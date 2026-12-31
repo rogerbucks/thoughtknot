@@ -18,6 +18,7 @@ import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { canShowLooks, createWordsBox } from './note-screen-words-box.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
+import { renamed } from './note-screen-write.js';
 import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -79,7 +80,7 @@ function askWhich(ctx, edit, theirs) {
 
 /** Sends the words, and where the highlights in them are now, in one go. */
 async function send(ctx, edit, words, changes) {
-  const door = ctx.inOwnStep(edit.step);
+  const { door } = edit;
   const patch = words === edit.saved ? {} : { content_json: withWords(edit.node, edit.key, words) };
   const { rev } = edit.node;
   const at = `${edit.base}/nodes/${encodeURIComponent(edit.id)}`;
@@ -171,6 +172,7 @@ export async function stopEditing(ctx) {
   if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
+  if (!why && edit.changed) await rename(edit).catch(() => {});
   // The stage waits while a box is open, so this one makes place for its words by itself.
   if (edit.frame.isConnected) {
     const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
@@ -195,6 +197,17 @@ export async function stopEditing(ctx) {
       .join(' '),
     onUndo: undoThis(ctx, { entry: `step/${edit.step}` }),
     durationMs: SHOWN_MS,
+  });
+}
+
+/** The first words of a note are its name, until the user gives it another. It is one step of Undo with the words. */
+async function rename(edit) {
+  const { node, door } = edit;
+  const title = renamed(node, edit.first, edit.saved);
+  if (!title || edit.key !== firstWords(node)) return;
+  await door(`${edit.base}/nodes/${encodeURIComponent(edit.id)}`, {
+    method: 'PATCH',
+    body: { expected_rev: node.rev, patch: { title } },
   });
 }
 
@@ -278,9 +291,11 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     line,
     node,
     saved: stored,
+    first: tried?.first ?? stored,
     base: ctx.coreBase(),
     step: ctx.newStep(),
   };
+  edit.door = ctx.inOwnStep(edit.step);
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
   // One at a time, so that each save starts from what the one before it wrote.
   edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));

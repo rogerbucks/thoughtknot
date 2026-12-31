@@ -623,6 +623,29 @@
   outline: none;
 }
 
+/* The place for the first words of a note */
+.tk-write-here {
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--tk-muted);
+  font-size: 16px;
+  line-height: 1.5;
+  cursor: text;
+}
+
+.tk-write-here::before {
+  content: attr(data-hint);
+}
+
+/* Lines that are too long are hard to read, so the words of the open note are as wide as a page. */
+.tk-container.is-root > :is(.tk-write-here, .tk-edit),
+.tk-container.is-root > .tk-note-page :is([data-words], .tk-edit),
+.tk-element.is-root > :is(.tk-write-here, .tk-edit),
+.tk-element.is-root > .tk-note-page :is([data-words], .tk-edit) {
+  max-inline-size: 760px;
+}
+
 /* Words look the same while they are typed as when they are read (#3451). */
 .tk-w {
   min-height: 1.5em;
@@ -1739,7 +1762,7 @@
 /* Search inside the note (#3437) */
 .tk-find {
   position: absolute;
-  right: 128px;
+  inset-inline-end: 128px;
   bottom: 16px;
   z-index: 32;
   display: flex;
@@ -1773,7 +1796,7 @@
   width: 190px;
   min-width: 90px;
   min-height: 40px;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   padding: 0 12px;
   border: 1px solid var(--tk-border);
   border-radius: 20px;

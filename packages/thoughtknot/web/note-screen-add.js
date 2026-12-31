@@ -172,7 +172,19 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
     kinds.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
-  row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
+  const write = (action, after) => () => run(() => createThing(ctx, 'create_element', action, after));
+  row(
+    'add-blank',
+    'Blank note',
+    'opens ready to type',
+    write({ kind: 'note' }, (id) => ctx.openNote(id)),
+  );
+  row(
+    'add-text',
+    'Text',
+    'type it here',
+    write({ kind: 'text' }, (id) => void ctx.editWords(id)),
+  );
   row('add-holder', 'Note that holds others', null, make('create_container', { kind: 'note', default_layout: 'flow' }));
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', 'Group', 'a heading with items under it', group);

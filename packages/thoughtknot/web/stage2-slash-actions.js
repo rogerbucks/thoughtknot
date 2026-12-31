@@ -5,8 +5,8 @@ import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
 
 function starterContent(kind) {
-  if (kind === 'text') return { text: 'New text block' };
-  if (kind === 'note') return { note: 'New note', text: 'New note' };
+  // Words that the user did not write would have to be taken out first.
+  if (kind === 'text' || kind === 'note') return {};
   if (kind === 'media')
     return { filename: 'Untitled media', blocks: [{ type: 'rich_text', text: 'Attach or drop media here.' }] };
   if (kind === 'data') return { fields: { key: 'value' } };
