@@ -31,6 +31,7 @@ export function openVault(t, name = 'vault') {
   const tool = async (name, args) =>
     (await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }))
       .result;
+  const rpc = (method, params, how) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params }, how);
   const ask = (method, at, body, more) => tool('thoughtknot_core_request', { method, path: at, body, ...more });
   /** A change of the words by an assistant. */
   const change = async (id, patch) => {
@@ -67,6 +68,9 @@ export function openVault(t, name = 'vault') {
     return place.state === 'gone' ? 'gone' : [place.node.title, ...place.items.map((one) => one.node.title)].join(', ');
   };
   return {
+    vaultRoot,
+    coordinator,
+    rpc,
     db,
     repo,
     tool,

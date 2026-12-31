@@ -7,7 +7,12 @@ import { capture } from '../web/note-files.js';
 import { recordVoice } from '../web/note-timeline-sound-add.js';
 import { keepPrivateIn } from '../web/private-lock.js';
 import { createSaveState } from '../web/save-state.js';
-import { buildCapturePlan, extractCaptureItems, showUndoToast } from '../web/uxin-capture-and-tabs.js';
+import {
+  bindDropAndPasteCapture,
+  buildCapturePlan,
+  extractCaptureItems,
+  showUndoToast,
+} from '../web/uxin-capture-and-tabs.js';
 import { createUnsent, unsent } from '../web/unsent-files.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -17,6 +22,9 @@ const voice = (name = 'My voice, 2 Jan.webm') => ({ name, type: 'audio/webm', si
 const planFor = (files) =>
   buildCapturePlan({ containerId: 'garden', defaultTopic: 'garden', items: extractCaptureItems({ files }) });
 const rest = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** Long enough for the next press to be one of its own. */
+const waitABit = (t) => t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
 
 /** A page with a body, and a window that remembers whether closing it asks first. */
 function makePage(doc = makeFakeDoc()) {
@@ -91,9 +99,62 @@ test('a dropped file that is refused is not kept, one that got no answer is, and
   await capture(ctx, planFor([voice()]), ctx.coreBase(), { isOnly: true });
   page.button('drop').onclick();
   assert.match(page.words(), /Yes, throw it away/, 'one press by accident loses nothing');
+  // The second click of a double-click lands on that button too.
+  page.button('drop').onclick({ detail: 2 });
+  page.button('drop').onclick({ detail: 1 });
   assert.equal(unsent.isBusy(), true);
-  page.button('drop').onclick();
+  let isStopped = false;
+  page.button('drop').onkeydown({ key: 'Enter', repeat: true, preventDefault: () => (isStopped = true) });
+  assert.equal(isStopped, true, 'and so does a key that is held down');
+  waitABit(t);
+  page.button('drop').onclick({ detail: 1 });
   assert.equal(unsent.isBusy(), false);
+});
+
+test('what was pasted stays while the user is signed out, and is stored once also when an answer gets lost', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const page = makePage(fx.doc);
+  const ctx = fx.ws.inner();
+  const stored = () => fx.repo.studioDb.db.prepare("SELECT count(*) FROM nodes WHERE kind = 'media'").pluck().get();
+  const on = {};
+  let going = null;
+  bindDropAndPasteCapture({
+    containerEl: { classList: { remove() {} }, addEventListener: (type, fn) => (on[type] = fn) },
+    containerId: 'garden',
+    onCapture: (plan, more) => (going = capture(ctx, plan, undefined, more)),
+  });
+  const ev = { preventDefault() {}, stopPropagation() {} };
+  for (const status of [401, 403, 423]) {
+    fx.before = (_method, at) => {
+      if (at.includes('/files?')) throw Object.assign(new Error('Sign in first.'), { status });
+    };
+    // Dropped files are held too, but the user still has those.
+    on.drop({ ...ev, dataTransfer: { files: [voice('Dropped.webm')] } });
+    await going;
+    assert.deepEqual([Boolean(page.button('again')), Boolean(page.button('save'))], [true, false]);
+    page.button('drop').onclick();
+  }
+  on.paste({ ...ev, clipboardData: { files: [voice('image.webm')] } });
+  await going;
+  assert.ok(Boolean(page.button('save')), 'a picture that was copied can be nowhere else');
+  await page.button('again').onclick();
+  for (let i = 0; i < 50; i += 1) await rest();
+  assert.match(page.words(), /"image\.webm" is not stored yet\. Sign in first/);
+  // Now it arrives, and the answer is lost on the way back.
+  fx.before = null;
+  let isLost = false;
+  fx.after = (method) => {
+    if (method !== 'POST' || isLost) return;
+    isLost = true;
+    throw new TypeError('Failed to fetch');
+  };
+  page.button('again').onclick();
+  for (let i = 0; i < 200 && !/Failed to fetch/.test(page.words()); i += 1) await rest();
+  assert.deepEqual([stored(), unsent.isBusy()], [1, true]);
+  page.button('again').onclick();
+  for (let i = 0; i < 200 && unsent.isBusy(); i += 1) await rest();
+  assert.deepEqual([stored(), unsent.isBusy()], [1, false], 'it is there once');
+  assert.ok(fx.inside('garden').some((id) => id.startsWith('node-')));
 });
 
 test('a private recording is not named or saved while Private is closed, and a dropped file leaves the page', () => {
@@ -106,8 +167,8 @@ test('a private recording is not named or saved while Private is closed, and a d
   assert.match(page.words(), /Diary.*Anyone who can use the device.*Scan/s);
   files.privateIs(false);
   assert.doesNotMatch(page.words(), /Diary|Scan/);
-  assert.match(page.words(), /recording from Private is not stored yet/);
-  assert.match(saving.why(), /^A recording from Private/, 'the sign does not name it either');
+  assert.match(page.words(), /file from Private is not stored yet/);
+  assert.match(saving.why(), /^A file from Private/, 'the sign does not name it either');
   assert.equal(Boolean(page.button('save')), false);
   files.hold({ ...one, file: voice('Later.pdf') });
   assert.doesNotMatch(page.words(), /Later/);
@@ -192,7 +253,7 @@ test('it stands in an open dialog, because nothing behind one can be pressed, an
   assert.deepEqual([isIn(dialog), isIn(doc.body)], [false, true]);
 });
 
-test('with two of them each button is about its own one, and a copy that may have failed changes nothing', async () => {
+test('with two of them each button is about its own one, and a copy that may have failed changes nothing', async (t) => {
   const { doc, words, buttons } = makePage();
   const files = createUnsent();
   const again = async () => {};
@@ -201,6 +262,7 @@ test('with two of them each button is about its own one, and a copy that may hav
   buttons('drop')[1].onclick();
   assert.equal(doc.activeElement === buttons('drop')[1], true);
   assert.equal(buttons('drop')[0] === first, true, 'the other one is not drawn again');
+  waitABit(t);
   buttons('drop')[1].onclick();
   assert.match(words(), /One\.webm/);
   assert.doesNotMatch(words(), /Two\.webm/);
@@ -216,6 +278,7 @@ test('with two of them each button is about its own one, and a copy that may hav
   assert.match(words(), /went to the downloads/);
   buttons('drop')[0].onclick();
   assert.equal(files.isBusy(), true);
+  t.mock.timers.tick(1000);
   buttons('drop')[0].onclick();
   assert.equal(files.isBusy(), false);
 });
@@ -254,7 +317,7 @@ test('a recording keeps Private awake, and one that ends by itself is kept until
     userApi: () => door,
     inOwnStep: () => door,
   });
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
   await recordVoice(ctx, ctx.timeline, () => {});
   assert.equal(page.asksFirst(), true);
   t.mock.timers.tick(45_000);
@@ -266,6 +329,7 @@ test('a recording keeps Private awake, and one that ends by itself is kept until
   assert.equal(asked.length, 5, 'and then no more');
   assert.match(page.words(), /My voice.*is not stored yet\. Private is locked/);
   page.button('drop').onclick();
+  t.mock.timers.tick(1000);
   page.button('drop').onclick();
   assert.equal(unsent.isBusy(), false);
 });

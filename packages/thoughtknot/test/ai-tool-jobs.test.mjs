@@ -93,6 +93,7 @@ test('the kind comes from the tool and from what it names', () => {
     ['thoughtknot_core_request', { path: '/search?kind=contracts&kind=note' }, 'read research+finance'],
     ['thoughtknot_core_query', { query: { kind: 'note', text: 'assets' } }, 'read research'],
     ['thoughtknot_core_query', { query: 'contracts limit:20' }, 'read research'],
+    ['thoughtknot_core_query', { query: 'kind~contracts' }, 'read research+finance'],
     ['thoughtknot_core_request', { path: '/search?q=contracts' }, 'read research'],
     ['thoughtknot_core_request', { path: '/search?q=roses&kind=contracts' }, 'read research+finance'],
     [

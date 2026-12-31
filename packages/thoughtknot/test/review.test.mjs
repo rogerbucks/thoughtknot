@@ -171,3 +171,18 @@ test('of two versions of the same words the user picks one, and can change their
   assert.equal(listReview(v.db).count, 0);
   assert.equal(noteNow(), 'Water.\n\nPrune in June.\n\nFeed.');
 });
+
+test('what the window saved is not a change by an assistant to look at', async (t) => {
+  const v = openVault(t);
+  const window_pass = v.pass();
+  const save = (record, more) => v.tool('thoughtknot_app_save', { collection: 'schedule', record: { id: 'dig', topic: 'garden', ...record }, ...more }); // prettier-ignore
+  await save({ title: 'Dig' }, { window_pass });
+  v.tick('dig');
+  await v.change('dig', { title: 'Dig deep' });
+  const waiting = () => listReview(v.db).changes.map((one) => one.id);
+  const before = waiting();
+  assert.equal(before.length, 1);
+  await save({ title: 'Dig by the wall', etag: `rev:${v.repo.getNode('dig').rev}` }, { window_pass });
+  assert.equal(v.repo.getNode('dig').title, 'Dig by the wall');
+  assert.deepEqual(waiting(), before);
+});

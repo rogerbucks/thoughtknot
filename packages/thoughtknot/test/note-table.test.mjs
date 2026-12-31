@@ -717,3 +717,71 @@ test('a cell that is typed in again while it is being saved keeps the newer word
   await settle();
   assert.deepEqual([fx.props('gate').Owner, saving.state(), fx.storage.kept.size], ['Cleo', 'saved', 0]);
 });
+
+const toastOf = (fx) => fx.all().findLast((el) => el.classList.contains('tk-undo-toast'));
+const isChecked = (fx, id) => fx.repo.getNode(id).trust_status === 'official';
+
+test('Enter, Space, a press and a double press change the tick of a row, and the table stays (#3698)', async (t) => {
+  const fx = await open(t);
+  const cell = () => fx.cell('gate', 'checked');
+  const stays = () => {
+    assert.equal(fx.ws.getActiveContainerId(), 'jobs');
+    assert.ok(fx.isAt('gate', 'checked'));
+  };
+  assert.equal(fx.text('gate', 'checked'), 'No');
+  cell().focus();
+  assert.equal(await fx.key(cell(), 'Enter'), true);
+  assert.equal(isChecked(fx, 'gate'), true);
+  assert.equal(fx.text('gate', 'checked'), 'Yes');
+  stays();
+  assert.equal(await fx.key(cell(), ' '), true);
+  assert.equal(isChecked(fx, 'gate'), false);
+  stays();
+  await fx.key(cell(), ' ', { repeat: true });
+  await fx.key(cell(), 'x');
+  assert.equal(isChecked(fx, 'gate'), false);
+  const press = (detail) => {
+    cell().onmousedown();
+    cell().onclick({ stopPropagation() {}, target: cell(), detail });
+  };
+  press(1);
+  press(2);
+  cell().ondblclick({ stopPropagation() {} });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await settle();
+  assert.equal(isChecked(fx, 'gate'), true);
+  stays();
+  await toastOf(fx)
+    .querySelector('button')
+    .onclick({ stopPropagation() {} });
+  await settle();
+  assert.equal(isChecked(fx, 'gate'), false);
+  assert.equal(isChecked(fx, 'seeds'), false);
+});
+
+test('a tick covers only the words that the table showed', async (t) => {
+  const fx = await open(t);
+  fx.cell('gate', 'checked').focus();
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, { title: 'Changed elsewhere' });
+  await fx.key(fx.cell('gate', 'checked'), 'Enter');
+  assert.equal(isChecked(fx, 'gate'), false);
+  assert.match(fx.words(toastOf(fx)), /changed since you looked/);
+});
+
+test("beside an assistant, and on a note that holds others, a table's tick stays as it is", async (t) => {
+  const fx = await open(t, { assistant: true });
+  for (const key of ['Enter', ' ']) {
+    fx.cell('gate', 'checked').focus();
+    await fx.key(fx.cell('gate', 'checked'), key);
+    assert.equal(isChecked(fx, 'gate'), false);
+    assert.equal(fx.ws.getActiveContainerId(), 'jobs');
+  }
+  const own = await open(t);
+  own.repo.createNode({ id: 'box', role: 'container', kind: 'note', topic: 'garden', title: 'Box', content_json: {} });
+  own.repo.createPlacement({ id: 'jobs-box', parent_id: 'jobs', child_id: 'box', order_idx: 9 });
+  await own.ws.load();
+  await settle();
+  own.cell('box', 'checked').focus();
+  await own.key(own.cell('box', 'checked'), 'Enter');
+  assert.equal(isChecked(own, 'box'), false);
+});

@@ -232,6 +232,13 @@ export function createFind(ctx, screen) {
     input.select?.();
   };
   const step = (by) => goTo(at + by);
+  /** Another vault is opened, and the words that were looked for go as well. */
+  const forget = () => {
+    close({ refocus: false });
+    Object.assign(input, { value: '' });
+    find.query = '';
+    say();
+  };
 
   input.oninput = () => {
     find.query = input.value;
@@ -249,7 +256,8 @@ export function createFind(ctx, screen) {
     'keydown',
     (ev) => {
       const isKey = (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && String(ev.key).toLowerCase() === 'f';
-      if (!isKey || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
+      // While presenting there is no place for it, and the browser looks by itself.
+      if (!isKey || ctx.show?.isOn() || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
       ev.preventDefault();
       ev.stopPropagation();
       open();
@@ -283,7 +291,7 @@ export function createFind(ctx, screen) {
     barButton(doc, { key: 'find-close', label: 'Close search', iconName: 'close', run: () => close() }),
   );
   bar.append(main, more);
-  return { open, close, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
+  return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
 }
 
 /** The button that opens it. */

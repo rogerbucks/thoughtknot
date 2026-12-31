@@ -221,6 +221,7 @@ test('a file that this browser can’t play stays in the note, and is not put on
 
 test('a voice is recorded into the note where it was started, and a refused microphone is said in words', async (t) => {
   const { fx, ctx, tl } = await withTimeline(t);
+  t.after(() => tl.recording?.cancel());
   const said = [];
   const tracks = [{ stop: () => (tracks[0].isStopped = true) }];
   let options = null;
@@ -261,7 +262,21 @@ test('a voice is recorded into the note where it was started, and a refused micr
   const added = [];
   await recordVoice(mine, tl, (node) => added.push(node));
   assert.ok(tl.recording);
-  tl.recording.cancel();
+  const bin = () => fx.byKey('tl-recording-drop');
+  assert.equal(bin().getAttribute('aria-label'), 'Stop without keeping it');
+  bin().onclick({ detail: 1 });
+  // The second click of a double-click, and a key that is held down, are the same press.
+  bin().onclick({ detail: 2 });
+  assert.ok(tl.recording, 'one press by accident loses nothing');
+  assert.equal(bin().getAttribute('aria-label'), 'Yes, throw it away');
+  // The panel has the same button, and it asks as well.
+  await fx.press('tl-sounds');
+  assert.match(fx.byKey('tl-sound-cancel').children[0]._text, /Yes, throw it away/);
+  fx.byKey('tl-sound-cancel').onclick({ detail: 1 });
+  assert.ok(tl.recording);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+  bin().onclick({ detail: 1 });
+  t.mock.timers.reset();
   await until(() => said.some((words) => /Nothing was kept/.test(words)));
   assert.equal(tl.recording, null);
   assert.equal(tracks[0].isStopped, true, 'the microphone is off');
@@ -305,4 +320,36 @@ test('a voice is recorded into the note where it was started, and a refused micr
   refuse = 'NotAllowedError';
   await recordVoice(mine, tl, () => {});
   assert.match(said.at(-1), /microphone is not allowed/);
+});
+
+test('in a note that repeats, one element plays the sound each time round, and goes when the sound does', async (t) => {
+  const { node, elements, tl } = await withTimeline(t);
+  const sound = {
+    id: 'bell',
+    nodeId: node.id,
+    at: 0,
+    from: 0,
+    to: 900,
+    volume: 1,
+    isOff: false,
+    kind: 'music',
+    words: '',
+  };
+  const data = { cues: [], moments: [{ at: 3000 }], sounds: [], inner: [{ how: 'loop', at: 0, long: 1000, data: { sounds: [sound] } }] }; // prettier-ignore
+  t.after(() => tl.sounds.show(null));
+  tl.sounds.show(data);
+  const heard = [];
+  for (const ms of [100, 1100, 2100]) {
+    tl.sounds.follow({ playing: true, ms });
+    tl.sounds.show(data);
+    // The item in the note has a player of its own, which stays silent.
+    heard.push(elements.flatMap((el, i) => (el.isOn ? [i] : [])).join());
+  }
+  assert.equal(heard[0].length, 1);
+  assert.deepEqual(heard, [heard[0], heard[0], heard[0]]);
+  tl.sounds.show(null);
+  assert.equal(
+    elements.some((el) => el.isOn),
+    false,
+  );
 });
