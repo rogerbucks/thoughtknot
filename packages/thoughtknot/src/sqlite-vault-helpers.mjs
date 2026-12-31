@@ -34,10 +34,10 @@ export function safeJson(raw, fb = {}) {
 }
 
 export function rowToRecord(row) {
-  const parsed = unsaid(safeJson(row.content_json, {}) ?? {});
+  const parsed = safeJson(row.content_json, {});
   const props = safeJson(row.properties_json, {});
   const lensMeta = isPlainObject(props._lens_meta) ? props._lens_meta : {};
-  const out = { ...lensMeta, ...parsed, id: String(props._legacy_id || parsed.id || row.id) };
+  const out = unsaid({ ...lensMeta, ...parsed, id: String(props._legacy_id || parsed.id || row.id) });
   if (row.role) out.role = row.role;
   if (row.role === 'lens') out.properties = listProperties(props);
   for (const key of NODE_META_KEYS) {

@@ -46,6 +46,17 @@ test('your own note does not wait in Review, and one that anything else wrote or
   save('by-ai', {}, { by: 'ai' });
   assert.deepEqual(waiting().sort(), ['by-ai', 'job', 'theirs'], 'saying that it is the user’s does not help');
 
+  // An assistant can write what a note keeps beside its words, and that is not believed either.
+  const hidden = { _legacy_collection: 'items', _lens_meta: { is_own_note: true } };
+  const more = { content_json: { is_own_note: true }, properties_json: hidden };
+  const ai = { actorKind: 'ai', actorId: 'mcp', source: 'mcp_core' };
+  app.srv.coordinator.researchRepo.createNode(
+    { id: 'sly', role: 'element', kind: 'items', title: 'Sly', topic: 'garden', ...more },
+    ai,
+  );
+  assert.ok(waiting().includes('sly'));
+  assert.equal('is_own_note' in store.get('research', 'items', 'sly'), false);
+
   // The user's window beside an assistant saves with the assistant's rights, under its own name.
   writingAs({ kind: 'window' }, () => save('window', {}, { source: 'mcp_app' }));
   assert.ok(!waiting().includes('window'));

@@ -2,7 +2,6 @@
 // Antigravity said nothing about notes.
 import { untitled } from './common-words.js';
 import { region } from './region.js';
-import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dashboardNotes', {
@@ -13,25 +12,6 @@ const say = wordsFor('dashboardNotes', {
 });
 
 const MOST = 5;
-const PARTS = new Set(['grouping', 'section']);
-/** A topic has a note of its own that the user did not write, and a titled group is a part of a note. */
-const isShown = (node) => !node.deleted_at && !PARTS.has(node.kind) && !isMirroredTopicNode(node);
-
-const newestFirst = (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at);
-
-/**
- * The notes that changed last, newest first. One that was written in Ideate, or started as a blank note, is no container,
- * so those are asked for apart. Of the blank ones, only those that are not an item of another note count.
- */
-async function readLatest(read) {
-  const list = async (which) => (await read(`/nodes?${which}`))?.nodes ?? [];
-  const found = await Promise.all(
-    ['role=container&limit=200', 'kind=items&limit=50', 'kind=note&role=element&alone=true&limit=5'].map(list),
-  );
-  const notes = [...new Map(found.flat().map((node) => [node.id, node])).values()].filter(isShown);
-  return notes.sort(newestFirst).slice(0, MOST);
-}
-
 /** `read` asks the notes screen's own address, `open` opens one and `openAll` the Notes screen. */
 export function createDashboardNotes({ doc, read, open, openAll }) {
   const mk = (tag, className, text = '') =>
@@ -41,7 +21,7 @@ export function createDashboardNotes({ doc, read, open, openAll }) {
   let latest = null;
   let turn = 0;
 
-  const rowOf = ({ id, title, updated_at: at }) => {
+  const rowOf = ({ id, title, changed_at: at }) => {
     const row = press('mm-dash-row', '', () => open(id));
     const main = mk('div', 'mm-dash-row-main');
     main.append(mk('span', 'mm-dash-row-title', title || untitled()));
@@ -68,7 +48,7 @@ export function createDashboardNotes({ doc, read, open, openAll }) {
     const mine = turn;
     // The screen is drawn first.
     const filled = Promise.resolve()
-      .then(() => readLatest(read))
+      .then(async () => (await read(`/latest-notes?limit=${MOST}`)).notes)
       .then(
         (next) => {
           if (mine !== turn) return;
