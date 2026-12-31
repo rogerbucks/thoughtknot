@@ -404,8 +404,8 @@ Each screen comes to the browser and the Antigravity app together.
 - Words that name exactly one row become a link, whether they are typed, pasted or there before. Words that name no row, or
   more than one, stay as they are and are marked.
 - A change to or from a link is logged for each cell, and Undo converts the cells that were filled since.
-- `web/data-table-pick.js` is the box to pick a row in. It adds a row to the other table as a step of its own, so Undo takes
-  back the link first and the row after that. When two rows have the same name, none is chosen until the user does.
+- `web/data-table-pick.js` is the box to pick a row in. A row that it adds to the other table is in the same step as
+  the link, so one Undo takes back both. When two rows have the same name, none is chosen until the user does.
 - The panel of a row lists the rows that point to it. The app says how many do before it removes a row or a table.
 - `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
   read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
