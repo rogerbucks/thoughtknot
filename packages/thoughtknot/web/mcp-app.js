@@ -3318,6 +3318,13 @@
         }
       };
     }
+    const recover = window.__TK_STAGE2_MODULES__?.['./private-recover.js']?.createRecover({
+      doc: document,
+      api: window.__tkHostApi,
+      onOpened: () => refreshHostStatus(),
+      tell: setStatus,
+    });
+    const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
     if (el.hostVaultBtn) {
       el.hostVaultBtn.onclick = async () => {
         if (hostState.privateStatus.unlocked) {
@@ -3329,11 +3336,12 @@
         // The file may have been put back since the last look.
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (!hostState.signedIn) return void setStatus('Sign in again to open your private notes.');
-        if (hostState.privateStatus.keyMissing) return void setStatus(hostState.privateStatus.keyMissing);
+        if (hostState.privateStatus.keyMissing) return void recover?.open({ isKeyFileLost: true });
         setVaultErr('');
         if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
         if (el.hostVaultPass) el.hostVaultPass.value = '';
         const isInit = Boolean(hostState.privateStatus.initialised);
+        showRecoverButton?.(isInit);
         if (el.hostVaultTitle)
           el.hostVaultTitle.textContent = isInit ? 'Unlock Private Vault' : 'Initialise Private Vault';
         if (el.hostVaultSubmit) el.hostVaultSubmit.textContent = isInit ? 'Unlock' : 'Initialise';

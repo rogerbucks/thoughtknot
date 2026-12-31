@@ -30,6 +30,7 @@ import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
+import { createRecover } from './private-recover.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 
 const state = {
@@ -425,11 +426,13 @@ async function loadZone() {
   if (state.topics.length === 0) {
     const starter = { id: 'workspace-main', name: 'General', rev: 1 };
     await putRecord('topics', starter);
+    if (zone !== state.zone) return;
     state.topics = [starter];
   }
   if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = ALL_AREAS;
   state.activeTopic = saveAreaFor(state.researchScope, state.topics);
   await loadTopicData();
+  if (zone !== state.zone) return;
   const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
   const topicLabel = active ? areaLabel(active) : ALL_AREAS_LABEL;
@@ -1542,11 +1545,14 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 
   setStatus('Sending rasterised ink to local oMLX Vision OCR…');
+  const { zone, activeTopic: topic } = state;
   try {
     const out = await api('/api/ai/ocr', {
       method: 'POST',
-      body: { zone: state.zone, imageDataUrl: canvas.toDataURL('image/png') },
+      body: { zone, imageDataUrl: canvas.toDataURL('image/png') },
     });
+    // The words belong to the vault that the drawing is in, and that one isn't open any more.
+    if (zone !== state.zone) return;
     const id = makeId('ocr');
     const spans = (out.regions || [])
       .filter((r) => r && r.box && r.box.w > 0 && r.box.h > 0)
@@ -1560,7 +1566,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
       }));
     await putRecord('items', {
       id,
-      topic: state.activeTopic,
+      topic,
       kind: 'note',
       name: 'Ink OCR Draft (not checked)',
       note: out.ocrText || '(no text recognised)',
@@ -1881,6 +1887,9 @@ el.authForm.onsubmit = async (ev) => {
   }
 };
 
+const recover = createRecover({ doc: document, api, onOpened: () => loadZone(), tell: setStatus });
+const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
+
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was typed just before the press is saved first.
@@ -1895,7 +1904,8 @@ el.btnVaultLock.onclick = async () => {
   }
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
-  if (state.privateStatus.keyMissing) return void setStatus(state.privateStatus.keyMissing);
+  if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });
+  showRecoverButton(state.privateStatus.initialised);
   el.vaultRecovery.hidden = true;
   setVaultError('');
   el.vaultPass.value = '';

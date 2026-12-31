@@ -144,6 +144,23 @@ test('a plain PASS never hides a broken newer backup, an old one, or private not
   assert.doesNotMatch(describeResult(result), /PASS/);
 });
 
+test('a backup from an install never hides a job that stopped or a disk that is not there', (t) => {
+  const s = setUp(t);
+  s.backUp();
+  const jobFolder = path.join(s.home, 'other-disk');
+  assert.match(s.practise({ vault: s.vault, jobFolder }).issues.join(), /not there, so this tested another copy/);
+  fs.mkdirSync(jobFolder);
+  assert.match(s.practise({ vault: s.vault, jobFolder }).issues.join(), /no backup in two days/);
+  assert.deepEqual(s.practise({ vault: s.vault, jobFolder: s.folder }).issues, []);
+});
+
+test('a key that can’t be read is not a fault of the backup', (t) => {
+  const s = setUp(t);
+  s.backUp();
+  const keyProvider = new EnvKeyProvider({ env: {} });
+  assert.throws(() => s.practise({ keyProvider }), /The key could not be read/);
+});
+
 test('the copy of a run that was stopped goes away, and one that was kept stays', (t) => {
   const s = setUp(t);
   s.backUp();

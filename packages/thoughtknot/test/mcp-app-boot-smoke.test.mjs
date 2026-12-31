@@ -601,6 +601,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
   ctx.createPageKeeping = createPageKeeping;
+  ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
   ctx.EventSource = class {
     addEventListener() {}
     close() {}
@@ -619,7 +620,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.fetch = respond;
-  return { byId, ...seen };
+  return { byId, ctx, ...seen };
 }
 
 test('in the browser app, a check refreshes the copies the other screens save from', async () => {
@@ -653,6 +654,58 @@ test('after private notes were closed, the page opens where the user was and say
   const ended = await bootWebApp(indexHtml, answer, { kept: kept('ended') });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(ended.byId.get('status-strip').textContent, /signed out/);
+});
+
+test('a late answer for one vault does not show in the other', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const late = [];
+  const answer = async (url) => {
+    const isItems = url.endsWith('/zones/research/collections/items') || url.includes('/research/collections/items?');
+    if (isItems) await new Promise((resolve) => late.push(resolve));
+    const records = url.includes('/collections/') ? [{ id: 'garden', name: 'Garden', topic: 'garden', rev: 1 }] : [];
+    return { ok: true, status: 200, json: async () => ({ records, privateVault: { initialised: true } }) };
+  };
+  const language = { connect: async () => {} };
+  const { byId, state, workspace } = await bootWebApp(indexHtml, answer, { language });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
+  workspace.load = async () => {};
+  Object.assign(state, { zone: 'private', items: [{ id: 'secret' }] });
+  byId.get('zone-select').value = 'research';
+  byId.get('zone-select').onchange();
+  assert.equal(state.items.length, 0, 'the lists empty at once');
+  await wait();
+  assert.equal(late.length, 1, 'the notes of research are on their way');
+  byId.get('zone-select').value = 'private';
+  byId.get('zone-select').onchange();
+  await wait();
+  late.forEach((answer) => answer());
+  await wait();
+  assert.equal(state.items.length, 0);
+  assert.match(byId.get('status-strip').textContent, /Private vault is locked/);
+});
+
+test('words read from a drawing are not saved when the vault was switched', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  for (const isSwitched of [false, true]) {
+    const saved = [];
+    let atModel = null;
+    const { byId, ctx, state } = await bootWebApp(indexHtml, async (url, opts) => {
+      if (url.includes('/ai/ocr')) await new Promise((resolve) => (atModel = resolve));
+      if (opts?.method === 'PUT') saved.push(url);
+      return { ok: true, status: 200, json: async () => ({ records: [], ocrText: 'private words' }) };
+    });
+    const drawing = { id: 'd1', topic: 'garden', pts: [[0, 0], [9, 9]] }; // prettier-ignore
+    Object.assign(state, { zone: 'private', activeTopic: 'garden', boardels: [drawing], selectedId: 'd1' });
+    const pen = new Proxy({}, { get: () => () => {}, set: () => true });
+    ctx.document.createElement = () => ({ getContext: () => pen, toDataURL: () => 'data:' });
+    const running = byId.get('btn-ocr-ink').onclick();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (isSwitched) state.zone = 'research';
+    atModel();
+    await running;
+    assert.equal(saved.length > 0, !isSwitched, `saved: ${saved}`);
+    assert.ok(saved.every((url) => url.includes('/zones/private/')));
+  }
 });
 
 test('leaving Private for Research loads the notes again, and their details do not stay on the other screens', async () => {
