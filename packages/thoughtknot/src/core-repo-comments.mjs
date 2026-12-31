@@ -6,7 +6,7 @@ import { commentsOn } from './core-repo-bin-versions.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { placeRecord, quoteOf } from './core-repo-places.mjs';
-import { SIGNED_IN } from './who-writes.mjs';
+import { isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -27,7 +27,7 @@ const MADE_BY = "SELECT actor_id FROM revisions WHERE table_name = 'nodes' AND r
  */
 function byWhom(db, row, { from }) {
   const maker = db.prepare(MADE_BY).pluck().get(row.id);
-  if (maker === SIGNED_IN) return 'you';
+  if (isBySignedIn(maker)) return 'you';
   if (maker === undefined ? from === 'window' : isByAppWindow(maker)) return 'window';
   return row.created_by_kind === 'human' ? 'you' : 'assistant';
 }

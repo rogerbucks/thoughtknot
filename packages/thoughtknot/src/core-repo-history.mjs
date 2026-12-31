@@ -3,7 +3,7 @@
 import { DELETED } from './core-repo-bin.mjs';
 import { partsOfRows } from './core-repo-change-words.mjs';
 import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
-import { SIGNED_IN } from './who-writes.mjs';
+import { BY_SIGNED_IN, isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 
@@ -18,10 +18,10 @@ const KINDS = Object.freeze({
   movement: ['timeline_tracks', 'timeline_cues'],
 });
 const WHO = Object.freeze({
-  me: `(r.actor_id = '${SIGNED_IN}'
+  me: `(${BY_SIGNED_IN}
     OR (r.actor_kind = 'human' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'))`,
   // The window beside an assistant. A click there can't be told from something that the assistant did with it.
-  window: `(r.actor_id = 'app-window' OR (r.actor_id LIKE 'app-window/%' AND r.actor_id <> '${SIGNED_IN}'))`,
+  window: `(r.actor_id = 'app-window' OR (r.actor_id LIKE 'app-window/%' AND NOT ${BY_SIGNED_IN}))`,
   assistant: "r.actor_kind = 'ai' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'",
   app: "r.actor_kind IN ('importer', 'system')",
 });
@@ -96,7 +96,7 @@ function entriesOf(db, filter) {
 
 /** Who made a change, for the screens. */
 export const writerOf = (row) => {
-  if (row.actor_id === SIGNED_IN) return 'me';
+  if (isBySignedIn(row.actor_id)) return 'me';
   if (isByAppWindow(row.actor_id)) return 'window';
   if (row.actor_kind === 'human') return 'me';
   return row.actor_kind === 'ai' ? 'assistant' : 'app';

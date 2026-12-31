@@ -5,8 +5,14 @@ import { revInEtag } from './rev-etag.mjs';
 
 /** The name in the change log of the user's window beside an assistant. */
 export const APP_WINDOW = 'app-window';
-/** The same tools in the user's own browser, where they signed in. It has the same rights, and only the user can be it. */
-export const SIGNED_IN = `${APP_WINDOW}/signed-in`;
+/**
+ * The same tools in the user's own browser, where they signed in. It has the same rights. A request can add the name of
+ * its device after a slash, and that can't hold a colon, so no request can call itself this.
+ */
+const SIGNED_IN = `${APP_WINDOW}/:signed-in`;
+export const isBySignedIn = (actorId) => `${actorId}/`.startsWith(`${SIGNED_IN}/`);
+/** The same test in SQL, on the change log as `r`. */
+export const BY_SIGNED_IN = `(r.actor_id = '${SIGNED_IN}' OR r.actor_id LIKE '${SIGNED_IN}/%')`;
 export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();

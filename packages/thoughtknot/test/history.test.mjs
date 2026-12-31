@@ -96,13 +96,19 @@ test('what the window beside an assistant saved is told apart from what the user
   assert.equal(newest(), 'me');
   const inWindow = listHistory(v.db, { by: 'window' }).changes.length;
   const core = (method, path, body) => v.rpc('tools/call', { name: 'thoughtknot_core_request', arguments: { method, path, body } }, { isSignedIn: true }); // prettier-ignore
-  await core('PATCH', '/nodes/roses', { expected_rev: 2, patch: { title: 'White' } });
+  await core('PATCH', '/nodes/roses?by=laptop-01', { expected_rev: 2, patch: { title: 'White' } });
   assert.equal(v.repo.getNode('roses').title, 'White');
   assert.equal(newest({ by: 'me' }), 'me');
   assert.match(listHistory(v.db, { by: 'me' }).changes[0].label, /White/);
   await core('POST', '/comments', { node_id: 'roses', body: 'Lovely' });
   assert.equal(listComments(v.db).comments[0]?.by, 'you');
   assert.equal(listHistory(v.db, { by: 'window' }).changes.length, inWindow);
+  // The window's pass is not enough to pass for the user, whatever a request calls its device.
+  for (const [i, name] of ['signed-in', ':signed-in'].entries()) {
+    await v.ask('PATCH', `/nodes/roses?by=${name}`, { expected_rev: 3 + i, patch: { title: name } }, { window_pass });
+    assert.equal(newest(), 'window');
+    assert.equal(v.repo.getNode('roses').title, name);
+  }
 });
 
 test('an assistant is always shown as one, whatever it calls itself', () => {
