@@ -175,6 +175,14 @@ test('a click or a swipe goes on, a drag with the mouse goes on once, and a link
   link.closest = (what) => (what.includes('a[href]') ? link : null);
   assert.equal(await send('click', 0, link), false);
   assert.equal(show.at, 0);
+  // So does the play button of a note inside.
+  const play = item.appendChild(fx.doc.createElement('button'));
+  play.closest = (what) => (what === '.tk-tl-press' ? play : null);
+  for (const type of ['pointerdown', 'pointerup', 'click']) assert.equal(await send(type, 0, play), false);
+  play.focus();
+  for (const key of [' ', 'Enter']) assert.equal(await fx.pressKey(key, { ctrlKey: false }), false);
+  assert.equal(show.at, 0);
+  assert.equal(await fx.pressKey('ArrowRight', { ctrlKey: false }), true, 'the other keys still go on');
   assert.equal(ui.scroll.contains(link), true);
 });
 

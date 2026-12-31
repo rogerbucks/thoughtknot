@@ -22,6 +22,7 @@ const WAYS = Object.freeze({
 });
 /** What keeps its own press while presenting. */
 const OWN = 'a[href], audio, video, summary';
+const PRESS = '.tk-tl-press';
 
 export const isDrawing = (ctx) => Boolean(ctx.inkController?.getState().drawMode);
 
@@ -39,7 +40,8 @@ export function bindShow(ctx) {
     (ev) => {
       if (!isHere() || screen.panels.current()) return;
       // A button at the foot is pressed as anywhere else.
-      const isButton = ui.showBar.contains?.(doc.activeElement) && [' ', 'Enter'].includes(ev.key);
+      const isOnButton = ui.showBar.contains?.(doc.activeElement) || doc.activeElement?.closest?.(PRESS);
+      const isButton = isOnButton && [' ', 'Enter'].includes(ev.key);
       // So is Undo, and its key works as in the note.
       const isUndo = doc.activeElement?.closest?.('.tk-undo-toast') && [' ', 'Enter'].includes(ev.key);
       if (ev.key === 'Tab' || isButton || isUndo || readUndoKey(ev)) return;
@@ -62,7 +64,8 @@ export function bindShow(ctx) {
     view.addEventListener?.(
       type,
       (ev) => {
-        if (!onPage(ev)) return;
+        // A note with a play button of its own is played while presenting too.
+        if (!onPage(ev) || ev.target.closest?.(PRESS)) return;
         // The pen has the page while it is on. On a slide it draws on an item, because the rest of the note is not there.
         if (isDrawing(ctx) && type !== 'wheel') {
           const isLoose = ctx.show.how === 'slides' && !ev.target.closest?.(ITEM);

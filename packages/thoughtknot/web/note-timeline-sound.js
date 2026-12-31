@@ -3,7 +3,7 @@
 // on by itself, because the playhead stands still while it waits for the user.
 
 /** How far a sound can be from the playhead before it is put right, in milliseconds. Less than this can't be heard. */
-const DRIFT = 120;
+const DRIFT = 90;
 /** How loud music stays while someone speaks. */
 const UNDER_SPEECH = 0.35;
 /** The most that loudness changes in one tenth of a second, so that it glides. */

@@ -2,7 +2,7 @@
 // The timeline of a note, on the real screen with the real routes: made, edited in three steps, played and taken off.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { snapTime, spanOf } from '../web/note-timeline-rows.js';
+import { snapTime, spanOf } from '../web/note-timeline-drag.js';
 import { boxElOf } from '../web/item-size.js';
 import { free, hold, measured } from '../web/note-screen-hold.js';
 import { fetchTimelines } from '../web/note-timeline-data.js';

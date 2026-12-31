@@ -28,14 +28,18 @@ const BITS = 64_000;
 const MOST_MS = 60 * 60_000;
 const MOST_BYTES = 45 * 1024 * 1024;
 
+/** Some regions write a date with slashes, and the name of a file begins after its last one. */
+export const voiceName = (date) => say('name', { when: region().moment(date) }).replace(/[\\/]/g, '-');
+
 /** What the button says while it records. */
 export const lasts = (recording) => say('recording', { time: clock(recording.lasts()) });
 
 /** The open note, for as long as a sound takes to get ready. The user can be anywhere by then, also in other notes. */
-function placeOf(ctx, tl) {
+export function placeOf(ctx, tl) {
   const base = ctx.coreBase();
-  const note = ctx.local.nodes.find((n) => n.id === tl.noteId);
-  return { base, note, isOpen: () => tl.noteId === note.id && ctx.coreBase() === base };
+  const { noteId } = tl;
+  const note = ctx.local.nodes.find((n) => n.id === noteId);
+  return { base, note, isOpen: () => tl.noteId === noteId && ctx.coreBase() === base };
 }
 
 /** Keeps files in that note, and puts them on its timeline while it is still open. */
@@ -109,7 +113,14 @@ export async function recordVoice(ctx, tl, add) {
   }
   tl.halt();
   const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-  const recorder = new MediaRecorder(stream, { audioBitsPerSecond: BITS, ...(mimeType ? { mimeType } : {}) });
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, { audioBitsPerSecond: BITS, ...(mimeType ? { mimeType } : {}) });
+    recorder.start(1000);
+  } catch (err) {
+    for (const track of stream.getTracks()) track.stop();
+    return void ctx.setStatus(say('failed', { why: err.message }));
+  }
   const parts = [];
   const from = Date.now();
   let isKept = false;
@@ -134,9 +145,7 @@ export async function recordVoice(ctx, tl, add) {
     redraw();
     if (!isKept || parts.length === 0) return void ctx.setStatus(say('stopped'));
     const type = (recorder.mimeType || 'audio/webm').split(';')[0];
-    const file = new win.File(parts, `${say('name', { when: region().moment(new Date()) })}.${type.split('/')[1]}`, {
-      type,
-    });
+    const file = new win.File(parts, `${voiceName(new Date())}.${type.split('/')[1]}`, { type });
     await keepFiles(ctx, [file], place, add);
   };
   const end = (keep) => {
@@ -144,7 +153,26 @@ export async function recordVoice(ctx, tl, add) {
     if (recorder.state !== 'inactive') recorder.stop();
   };
   tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false) };
-  recorder.start(1000);
   const bar = showBar(ctx, tl);
   redraw();
+}
+
+/** How long a file is, in milliseconds, or null when it can't be played here. */
+export function lengthOfFile(doc, url) {
+  const el = doc.createElement('audio');
+  return new Promise((resolve) => {
+    const done = (value) => {
+      el.removeAttribute('src');
+      el.load?.();
+      resolve(value);
+    };
+    el.preload = 'metadata';
+    el.onerror = () => done(null);
+    el.ondurationchange = () => {
+      // A recording doesn't say how long it is until its end was looked for.
+      if (el.duration === Infinity) el.currentTime = 1e7;
+      else if (el.duration > 0) done(Math.round(el.duration * 1000));
+    };
+    el.src = url;
+  });
 }

@@ -101,6 +101,14 @@ const nodesIn = (ctx, id) => {
   return local.nodes.filter((node) => ids.has(node.id));
 };
 
+/** The items of a note that have a date, each with its first day and how many days it takes, and the field that says so. */
+export function datedItems(ctx, id) {
+  const nodes = nodesIn(ctx, id);
+  const dates = datesOf(ctx, id, nodes);
+  const items = nodes.map((node) => ({ node, start: dayIn(node, dates.start) })).filter(({ start }) => start !== null);
+  return { field: dates.start, items: items.map((one) => ({ ...one, days: daysOf(one.node, dates, one.start) })) };
+}
+
 const keyOf = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
 /** A name for a new date that no other field has. */

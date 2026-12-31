@@ -2,18 +2,21 @@
 // changes how items look while the playhead moves, never the note. This file holds the panel and plays it. The strip for
 // editing is in note-timeline-edit.js, and the ruler and rows are in note-timeline-rows.js.
 
-import { showInk } from './note-ink-effects.js';
-import { barButton, icon, keepFocus, mk, panelButton } from './note-screen-menus.js';
+import { keepFocus, mk } from './note-screen-menus.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
 import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
+import { allDays, onDates, renderDays } from './note-timeline-dates.js';
 import { renderEdit } from './note-timeline-edit.js';
-import { clock } from './note-timeline-fx.js';
+import { spanOf } from './note-timeline-drag.js';
+import { bindMoving } from './note-timeline-fine.js';
+import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
+import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
 import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
-import { showLooks } from './note-timeline-look.js';
+import { bindPaint } from './note-timeline-paint.js';
 import { endPress, liftButtons, showPress } from './note-timeline-press.js';
-import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
+import { moveHeads, renderRows } from './note-timeline-rows.js';
 import { fillSettings } from './note-timeline-settings.js';
-import { bindSounds } from './note-timeline-sounds.js';
+import { bindSounds, soundsFor } from './note-timeline-sounds.js';
 import { TimelinePlayer } from './timeline-engine.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -40,27 +43,19 @@ function showMoment(ctx, moment) {
   el?.scrollIntoView?.({ block: 'nearest', behavior: isCalm(ctx) ? 'auto' : 'smooth' });
 }
 
-/** While lines are rubbed out or worked on, the drawing shows as it is stored. */
-const isBeingDrawn = ({ isRubbing, full }) => Boolean(isRubbing || full);
-const inkStateOf = (ink) => `${ink.picked} ${ink.also?.length ?? 0} ${isBeingDrawn(ink)}`;
-
 const lastMoment = (moments, ms) => moments.findLast((m) => m.at <= ms + NEAR) ?? null;
-
-/** What the time says: seconds, or how many moments have been reached. */
-function timeWords({ unit, moments }, ms) {
-  if (unit !== 'click') return clock(ms, { tenths: true });
-  return `${moments.filter((m) => m.at <= ms + NEAR).length} of ${moments.length}`;
-}
 
 /** Everything the parts of the panel can ask for. There is one for each note screen. */
 function createTimeline(ctx) {
-  const { doc, local } = ctx;
+  const { doc } = ctx;
   const tl = {
     noteId: null,
     data: null,
     picked: null,
     isFine: false,
     isDetails: false,
+    isMoving: false,
+    dragged: null,
     shown: new Map(),
     ink: {},
     seen: null,
@@ -69,6 +64,9 @@ function createTimeline(ctx) {
     isDrawing: false,
     typed: null,
     inkId: null,
+    end: null,
+    stops: [],
+    isHalting: false,
   };
   const player = new TimelinePlayer();
   tl.player = player;
@@ -76,47 +74,17 @@ function createTimeline(ctx) {
   tl.timeWords = (ms) => timeWords(tl.data, ms);
   tl.chosenItem = () => chosenItem(ctx);
   tl.redraw = () => drawPanel(ctx);
+  tl.openPanel = (isOpen) => openTimeline(ctx, isOpen);
   tl.sounds = bindSounds(ctx, tl);
+  tl.isCalm = () => isCalm(ctx);
+  tl.inner = createInner(ctx, tl, (how) => soundsFor(ctx, how));
+  /** Whether it plays, or waits for the turn of a timeline inside it that plays. */
+  tl.isRunning = () => player.playing || tl.inner.isPlaying();
 
-  const paint = () => {
-    const how = ctx.show?.how;
-    const isOn =
-      (local.timelineOpen || tl.isPressed || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
-    const isShown = isOn && !tl.isAside;
-    tl.inkId = local.ink.picked;
-    tl.inkState = inkStateOf(local.ink);
-    const { treeHost, stageBody } = ctx.ui;
-    const isStill = !player.playing && !ctx.show?.isOn();
-    const skip = showInk(stageBody, tl.ink, {
-      ...{ cues: isShown ? player.cues : null, ms: tl.now(), isCalm: player.isCalm },
-      wholeId: isBeingDrawn(local.ink) ? tl.inkId : null,
-      faintId: isStill ? tl.inkId : null,
-    });
-    const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
-    showLooks(treeHost, isShown ? player.snapshot().evaluation.overrides : null, tl.shown, more);
-    if (isOn) moveHeads(ctx, tl);
-    // The buttons of the chosen item go where the item is, once it stands still.
-    if (!player.playing) ctx.followItem?.();
-  };
-  tl.paint = paint;
-  /** While an item is moved or measured it looks as it does in the note, or a look would be saved as its size. */
-  tl.putAside = (isAside) => {
-    if (tl.isAside === isAside) return;
-    tl.isAside = isAside;
-    paint();
-  };
-  tl.afterInk = () => {
-    if (tl.inkState === inkStateOf(local.ink)) return;
-    const isOther = tl.inkId !== local.ink.picked;
-    paint();
-    if (!isOther || !tl.data || !local.timelineOpen) return;
-    if (local.ink.picked) tl.picked = null;
-    tl.redraw();
-    keepInSight(ctx);
-  };
+  bindPaint(ctx, tl);
   let wasPlaying = false;
   player.subscribe(() => {
-    paint();
+    tl.paint();
     if (tl.data) tl.sounds.follow({ playing: player.playing, ms: tl.now(), speed: player.speed });
     // It has stopped already when it tells of the moment that it stops at.
     if ((player.playing || wasPlaying) && tl.data && !ctx.show?.isOn()) {
@@ -126,6 +94,8 @@ function createTimeline(ctx) {
     }
     if (wasPlaying !== player.playing) {
       wasPlaying = player.playing;
+      // It stopped by itself, and that can be because a note inside has its turn.
+      if (!player.playing && tl.end !== null && !tl.isHalting) tl.inner.takeTurn(tl.now());
       if (tl.data) drawPanel(ctx);
       ctx.show?.resume();
     }
@@ -133,18 +103,32 @@ function createTimeline(ctx) {
 
   tl.halt = () => {
     tl.sounds.hold(tl.now());
+    tl.inner.dropTurn();
+    tl.isHalting = true;
     if (player.playing) player.pause();
+    tl.isHalting = false;
+  };
+  /** Pauses everything where it is, also a note inside that has its turn. */
+  tl.rest = () => {
+    if (!tl.inner.turn) return tl.halt();
+    tl.sounds.hold(tl.now());
+    if (tl.inner.isPlaying()) tl.inner.toggleTurn();
   };
   /** Goes on to a later time at once. What is heard runs on, and what would have begun on the way begins. */
   tl.skipTo = (ms) => {
     const from = tl.now();
+    tl.inner.dropTurn();
+    tl.isHalting = true;
     if (player.playing) player.pause();
+    tl.isHalting = false;
     player.seek(ms);
+    tl.inner.passTurns(ms);
     tl.sounds.reach(from, ms);
   };
   /** Goes to a time and stays there. */
   tl.jump = (ms, { see = null } = {}) => {
     tl.halt();
+    tl.inner.forgetTurns();
     player.seek(Math.max(0, Math.round(ms)));
     tl.seen = lastMoment(tl.data?.moments ?? [], tl.now())?.id ?? null;
     if (see) showMoment(ctx, see);
@@ -153,21 +137,46 @@ function createTimeline(ctx) {
   tl.play = (until = null) => {
     if (!tl.data) return;
     const end = until ?? lengthOf(tl.data);
-    if (end <= 0) return void ctx.setStatus('Nothing happens yet. Choose an item, then what it does.');
+    if (end <= 0 && tl.inner.turns().length === 0)
+      return void ctx.setStatus(
+        tl.data.days ? allDays(tl.data.days) : 'Nothing happens yet. Choose an item, then what it does.',
+      );
     if (tl.now() >= end - 1) {
       // Also a sound that is still running on after the end begins again.
       tl.sounds.hush();
+      tl.inner.forgetTurns();
       player.seek(0);
     }
     player.isCalm = isCalm(ctx);
-    player.stops = until === null && tl.data.unit === 'click' ? tl.data.moments.map((m) => m.at) : [];
-    player.until = end;
     tl.sounds.prime();
+    // Showing one effect stops for nothing.
+    if (until === null) return tl.playTo(end, tl.data.unit === 'click' ? tl.data.moments.map((m) => m.at) : []);
+    Object.assign(player, { stops: [], until: end });
+    tl.end = null;
     player.play();
   };
-  tl.toggle = () => (player.playing ? tl.halt() : tl.play());
+  /** Plays as far as `end`, and waits on the way at each of `stops` and for every note inside that takes a turn. */
+  tl.playTo = (end, stops = []) => {
+    Object.assign(tl, { end, stops });
+    if (tl.inner.takeTurn(tl.now())) return void drawPanel(ctx);
+    Object.assign(player, { stops: [...stops, ...tl.inner.turns()], until: end });
+    player.play();
+  };
+  tl.afterTurn = () => {
+    // Another one can wait at the same time.
+    if (tl.inner.takeTurn(tl.now())) return void drawPanel(ctx);
+    const isStop = tl.stops.some((at) => Math.abs(at - tl.now()) < NEAR);
+    if (!isStop && tl.now() < tl.end - 1) return tl.playTo(tl.end, tl.stops);
+    drawPanel(ctx);
+    ctx.show?.resume();
+  };
+  tl.toggle = () => {
+    if (tl.inner.turn) return tl.inner.toggleTurn();
+    return player.playing ? tl.halt() : tl.play();
+  };
   /** The moment before or after this time. */
   tl.step = (by) => {
+    if (by > 0) tl.inner.skipTurn(tl.now());
     const { moments } = tl.data;
     const next = by > 0 ? moments.find((m) => m.at > tl.now() + NEAR) : moments.findLast((m) => m.at < tl.now() - NEAR);
     if (by > 0 && next && tl.data.unit === 'click') return tl.play();
@@ -221,71 +230,12 @@ function firstInSight({ ui }) {
   return el?.dataset.nodeId ?? null;
 }
 
-function renderHead(ctx, tl) {
-  const { doc, screen } = ctx;
-  const head = mk(doc, 'div', 'tk-tl-head');
-  const button = (props) => barButton(doc, props);
-  const isPlaying = tl.player.playing;
-  const time = mk(doc, 'span', 'tk-tl-time', timeWords(tl.data, tl.now()));
-  const sounds = panelButton(screen, doc, 'tl-sounds', 'sounds', { label: 'Sounds', text: 'Sound', iconName: 'sound' });
-  const gear = panelButton(screen, doc, 'tl-set', 'timeline', { label: 'Timeline settings', iconName: 'options' });
-  head.append(
-    button({ key: 'tl-back', label: 'Moment before', iconName: 'back', cls: 'tk-tl-wide', run: () => tl.step(-1) }),
-    button({
-      key: 'tl-play',
-      label: isPlaying ? 'Pause' : 'Play',
-      iconName: isPlaying ? 'pause' : 'play',
-      cls: 'is-main',
-      run: () => tl.toggle(),
-    }),
-    button({ key: 'tl-next', label: 'Next moment', iconName: 'closed', cls: 'tk-tl-wide', run: () => tl.step(1) }),
-    time,
-    button({
-      key: 'tl-add-moment',
-      label: 'Add a moment at the playhead',
-      text: 'Moment',
-      iconName: 'add',
-      run: () => tl.addMoment(),
-    }),
-    sounds,
-    mk(doc, 'span', 'tk-tl-gap'),
-    gear,
-    button({
-      key: 'tl-details',
-      label: tl.isDetails ? 'Back to the simple view' : 'Show every row and dot',
-      text: 'Details',
-      iconName: 'list',
-      pressed: tl.isDetails,
-      run: () => {
-        tl.isDetails = !tl.isDetails;
-        tl.redraw();
-      },
-    }),
-    button({ key: 'tl-close', label: 'Close the timeline', iconName: 'close', run: () => openTimeline(ctx, false) }),
-  );
-  return head;
-}
-
-/** The thin bar that opens a closed timeline again. */
-function renderClosed(ctx, tl) {
-  const { doc } = ctx;
-  const bar = mk(doc, 'button', 'tk-tl-bar');
-  bar.type = 'button';
-  bar.dataset.k = 'tl-open';
-  const { moments } = tl.data;
-  const long = clock(lengthOf(tl.data));
-  const count = moments.length === 1 ? '1 moment' : `${moments.length} moments`;
-  bar.append(icon(doc, 'play'), mk(doc, 'b', '', 'Timeline'), mk(doc, 'span', 'tk-tl-hint', `${long} long, ${count}`));
-  bar.append(mk(doc, 'span', 'tk-tl-open', 'Open'));
-  bar.onclick = () => openTimeline(ctx, true);
-  return bar;
-}
-
 function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
   if (tl.isHeld) return;
   showPress(ctx);
+  hostEl.classList?.toggle('is-tl-moving', tl.isMoving && tl.isFine && local.timelineOpen);
   if (ctx.show?.isOn()) return;
   const host = ui.timelineHost;
   host.hidden = !tl.data;
@@ -301,7 +251,10 @@ function drawPanel(ctx) {
     const panel = mk(doc, 'section', `tk-tl${tl.isDetails ? ' has-details' : ''}`);
     panel.setAttribute('aria-label', 'Timeline');
     const rows = renderRows(ctx, tl);
-    panel.append(renderHead(ctx, tl), renderEdit(ctx, tl), rows);
+    const edit = (tl.data.days ? renderDays : renderEdit)(ctx, tl);
+    const item = tl.data.days && tl.chosenItem();
+    if (item) edit.append(...renderInnerChoice(ctx, tl, item));
+    panel.append(renderHead(ctx, tl), edit, rows);
     host.append(panel);
     moveHeads(ctx, tl);
   });
@@ -322,7 +275,7 @@ export function openTimeline(ctx, isOpen) {
   if (!isOpen) tl.recording?.keep();
   endPress(ctx);
   local.timelineOpen = isOpen;
-  Object.assign(tl, { picked: null, chosen: local.selectedNodeId });
+  Object.assign(tl, { picked: null, isMoving: false, chosen: local.selectedNodeId });
   if (isOpen && !tl.data) {
     const add = { id: newId('track'), name: 'Timeline' };
     const moments = [{ id: newId('m'), at: 0, name: 'Start' }];
@@ -343,15 +296,30 @@ export function showTimeline(ctx, note, canHold) {
     tl.sounds.hush();
     tl.recording?.keep();
     endPress(ctx);
+    tl.inner.stop();
+    tl.data = null;
     // The timeline of another note starts at its own beginning, and closed.
     if (tl.noteId) local.timelineOpen = false;
     Object.assign(tl, { noteId: note.id, picked: null, isFine: false, seen: null });
     tl.player.currentTimeMs = 0;
+    tl.inner.forgetTurns();
   }
-  tl.data = note._virtual || !canHold ? null : timelineOf(ctx, note.id);
+  const wasOnDates = Boolean(tl.data?.days);
+  const inner = tl.data?.inner ?? [];
+  tl.data = note._virtual || !canHold ? null : onDates(ctx, note.id, timelineOf(ctx, note.id), inner);
+  // The notes inside are read once the items are drawn. Until then they are as they were.
+  if (tl.data) tl.data.inner = inner;
+  // A time on dates is a day, so it says nothing about seconds.
+  if (tl.data && Boolean(tl.data.days) !== wasOnDates) {
+    tl.halt();
+    tl.player.currentTimeMs = 0;
+    tl.inner.forgetTurns();
+  }
   // It can be undone while it plays, and then there is no end to stop at.
-  if (!tl.data) tl.halt();
-  tl.sounds.show(tl.data);
+  if (!tl.data) {
+    tl.halt();
+    tl.sounds.show(null);
+  }
   tl.player.cues = tl.data?.cues ?? [];
   // The playhead can go past the end, because that is where the next effect may have to be.
   tl.player.lengthMs = tl.data ? spanOf(tl.data) : 0;
@@ -362,9 +330,18 @@ export function showTimeline(ctx, note, canHold) {
 
 /** Puts the looks back after the items were drawn again. */
 export function afterItems(ctx) {
-  ctx.timeline.shown.clear();
-  ctx.timeline.paint();
-  if (ctx.local.timelineOpen) drawPanel(ctx);
+  const { timeline: tl } = ctx;
+  tl.shown.clear();
+  const hadInner = tl.data?.inner?.length > 0;
+  const inner = readInner(ctx, tl.data);
+  if (tl.data) {
+    tl.data = { ...onDates(ctx, tl.noteId, timelineOf(ctx, tl.noteId), inner), inner };
+    tl.player.lengthMs = spanOf(tl.data);
+    tl.sounds.show(tl.data);
+  }
+  tl.inner.show(inner);
+  tl.paint();
+  if (ctx.local.timelineOpen || (tl.data && (hadInner || inner.length > 0))) drawPanel(ctx);
   ctx.show?.again();
 }
 
@@ -381,6 +358,7 @@ export function afterChoosing(ctx) {
 export function bindTimeline(ctx) {
   const { doc, hostEl, ui, local } = ctx;
   ctx.timeline = createTimeline(ctx);
+  bindMoving(ctx, ctx.timeline);
   doc.addEventListener?.('keydown', (ev) => {
     if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented) return;
     if (
