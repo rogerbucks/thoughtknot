@@ -278,16 +278,17 @@ function drawSounds(ctx, tl) {
 
 /** What is heard: the sounds of the timeline itself, or without any those of the first note inside that runs along. */
 export function heardIn(data) {
-  if (!data) return [];
-  if (data.sounds.length > 0) return data.sounds;
+  if (!data || data.sounds.length > 0) return data?.sounds ?? [];
   const one = data.inner?.find(({ how, data: its }) => ['follow', 'loop'].includes(how) && its.sounds.length > 0);
   if (!one) return [];
-  const times = one.how === 'loop' ? Math.max(1, Math.ceil((lengthOf(data) - one.at) / one.long)) : 1;
+  // On clicks a sound runs on by itself, so there it is not begun again at each time round.
+  const isAgain = one.how === 'loop' && data.unit !== 'click' && one.data.unit !== 'click';
+  const times = isAgain ? Math.max(1, Math.ceil((lengthOf(data) - one.at) / one.long)) : 1;
   // Each time round has an id of its own, and one element plays them all.
   return Array.from({ length: Math.min(times, MOST_TIMES) }, (_, i) =>
     one.data.sounds.map((sound) => {
-      const at = sound.at + one.at + i * (one.long ?? 0);
-      return i === 0 ? { ...sound, at } : { ...sound, at, id: `${sound.id}#${i}`, of: sound.id };
+      const more = i === 0 ? {} : { id: `${sound.id}#${i}`, of: sound.id };
+      return { ...sound, ...more, at: sound.at + one.at + i * (one.long ?? 0) };
     }),
   ).flat();
 }
