@@ -1,5 +1,6 @@
 // Making and changing the frames of a flip-book (#3402). Frame 1 is the lines of the drawing. What is asked for here is one
 // step of Undo, and is saved as a whole or not at all. See web/ink-frames.js for how a frame is kept.
+import { isDeepStrictEqual } from 'node:util';
 import crypto from 'node:crypto';
 import { MOST_FRAMES, MOST_FRAME_LINES, copyFrame, framesIn, isFrameLine } from '../web/ink-frames.js';
 import { isJoints, readJoints } from '../web/ink-joints.js';
@@ -99,7 +100,7 @@ function putFirst(db, joined, ctx, { drawing, rows, lines }) {
  * - `add`: a copy of the frame `at`, right after it.
  * - `save`: the frame with the id `frame` and the version `rev` has these `lines` now.
  * - `delete`: the frame `at` goes, but never the last one.
- * - `joints`: the lines of the part have these `joints`, in every frame.
+ * - `joints`: the lines of the part have these `joints`, in every frame. `was` has the ones that the screen shows.
  * - `grow`: these `lines` of the drawing are in frame 1 too.
  *
  * Frames are counted from 0, which is frame 1. `add` and `delete` name the later frame `at` with its id in `frame` too. Gives the `part`, and `at` which frame the user is now.
@@ -163,6 +164,8 @@ export function changeFrames(repo, body, rawCtx) {
     }
     if (what === 'joints') {
       if (!isJoints(body.joints)) throw new Refusal('schema', 'These joints can’t be read.');
+      // All of them are sent, so a screen that is behind would take off what was added somewhere else.
+      if (!isDeepStrictEqual(body.was, readJoints(part.joints))) throw new Refusal('conflict', CHANGED);
       keep({ joints: body.joints });
       return { part: part.id, at };
     }

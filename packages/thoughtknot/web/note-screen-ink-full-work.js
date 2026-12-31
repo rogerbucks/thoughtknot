@@ -160,7 +160,7 @@ export async function change(f, key, value) {
 }
 
 /** A drag of the paper itself, and a press on it that lets go of one line. */
-function pan(f, ev) {
+function pan(f, ev, press = null) {
   const { scrollLeft, scrollTop } = f.paper;
   let far = 0;
   return {
@@ -170,7 +170,9 @@ function pan(f, ev) {
       Object.assign(f.paper, { scrollLeft: scrollLeft - dx, scrollTop: scrollTop - dy });
     },
     end(isKept) {
-      if (!isKept || far > 4 || f.picks.length === 0) return;
+      if (!isKept || far > 4) return;
+      if (press) return void press();
+      if (f.picks.length === 0) return;
       dropLoop(f);
       f.picks = [];
       draw(f);
@@ -341,8 +343,7 @@ function startOf(f, ev) {
     return splitter(f, ev, { onNote, reach: ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch });
   }
   if (f.mode === 'joints') {
-    const end = (isKept) => isKept && void pressJoint(f, placeOf(f, ev.clientX, ev.clientY), ev.pointerType);
-    return { move() {}, end };
+    return pan(f, ev, () => pressJoint(f, placeOf(f, ev.clientX, ev.clientY), ev.pointerType));
   }
   if (f.handle.contains(ev.target)) return turn(f, ev);
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });

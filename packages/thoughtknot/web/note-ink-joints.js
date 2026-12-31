@@ -18,6 +18,7 @@ const say = wordsFor('ink-joints', {
   bendOff: 'Bend taken off.',
   pinOff: 'Pin taken off.',
   found: { one: '{count} joint found.', other: '{count} joints found.' },
+  noMore: 'No more joints found. Press on a line to add one.',
   noneFound: 'No joints found. Press on a line to add one.',
   nothing: 'Press on a line, away from its ends, or where two lines meet.',
 });
@@ -45,7 +46,7 @@ export function drawDots(f) {
   }
 }
 
-const saveJoints = (f, joints, message) => changeFrames(f, { do: 'joints', joints }, message);
+const saveJoints = (f, joints, message) => changeFrames(f, { do: 'joints', joints, was: f.book.joints }, message);
 const takeOff = (f, dot) => saveJoints(f, without(f.book.joints, dot), say(dot.of ? 'pinOff' : 'bendOff'));
 
 /** A press on the paper with the tool for joints. */
@@ -63,10 +64,10 @@ export function pressJoint(f, place, pointerType) {
 
 async function find(f) {
   const { joints } = f.book;
-  const found = foundIn(limbsIn(f), limbsNow(f));
-  const count = Object.values(found.bends).flat().length + found.pins.length;
-  if (count === 0) return void f.ctx.setStatus(say('noneFound'));
-  if (JSON.stringify(found) === JSON.stringify(joints)) return void f.ctx.setStatus(say('found', { count }));
+  const found = foundIn(limbsIn(f), limbsNow(f), joints);
+  const countOf = ({ bends, pins }) => Object.values(bends).flat().length + pins.length;
+  const count = countOf(found) - countOf(joints);
+  if (count === 0) return void f.ctx.setStatus(say(countOf(joints) > 0 ? 'noMore' : 'noneFound'));
   return saveJoints(f, found, say('found', { count }));
 }
 

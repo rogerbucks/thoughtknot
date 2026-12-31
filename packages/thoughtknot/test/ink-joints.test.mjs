@@ -9,6 +9,7 @@ import {
   jointAt,
   longOf,
   movedAll,
+  nearestOn,
   NONE,
   posed,
   swung,
@@ -65,6 +66,36 @@ test('half way between two poses a limb with joints keeps its length, and stays 
   assert.ok(Math.abs(longOf(half) - 60) < 0.1);
   near([half[0], half[2]], [[120, 30], [120 + 60 * Math.SQRT1_2, 30 + 60 * Math.SQRT1_2]]); // prettier-ignore
   near(swung(joints, MAN, other, 'arm', 1), other.get('arm'));
+});
+
+test('it swings to a pose of another size, and ends as exactly that', () => {
+  const joints = { bends: { arm: [0.5] }, pins: [{ of: 'arm', end: 0, to: 'body', at: 0.2 }, { of: 'head', end: 0, to: 'body', at: 0 }] }; // prettier-ignore
+  const big = new Map([...MAN].map(([id, points]) => [id, points.map(([x, y]) => [x * 2, y * 2])]));
+  for (const id of ['body', 'arm', 'head']) {
+    near(swung(joints, MAN, big, id, 0), MAN.get(id), 0.01);
+    near(swung(joints, MAN, big, id, 1), big.get(id), 0.01);
+  }
+  assert.ok(Math.abs(longOf(swung(joints, MAN, big, 'body', 0.5)) - 150) < 0.1);
+  assert.ok(Math.abs(longOf(swung(joints, MAN, big, 'arm', 0.5)) - 90) < 0.1);
+  // One that is curved, and drawn in another way there.
+  const curve = new Map([['a', [[0, 0], [20, 15], [50, 0], [80, -15], [100, 0]]]]); // prettier-ignore
+  const other = new Map([['a', [[0, 0], [0, 100], [40, 130], [100, 100]]]]); // prettier-ignore
+  const last = swung(bent('a'), curve, other, 'a', 1);
+  near(
+    [last[0], last.at(-1)],
+    [
+      [0, 0],
+      [100, 100],
+    ],
+  );
+  for (const at of last) assert.ok(nearestOn(other.get('a'), at).far < 0.5, String(at));
+});
+
+test('looking for joints adds to the ones that are there', () => {
+  const by = { bends: { arm: [0.5] }, pins: [{ of: 'ring', end: 1, to: 'body', at: 0.9 }] };
+  const found = foundIn([MAN], MAN, by);
+  assert.deepEqual([found.bends, found.pins[0], found.pins.length], [by.bends, by.pins[0], 3]);
+  assert.deepEqual(foundIn([MAN], MAN, found), found);
 });
 
 test('a press adds or takes off a joint, and corners are found in any frame', () => {

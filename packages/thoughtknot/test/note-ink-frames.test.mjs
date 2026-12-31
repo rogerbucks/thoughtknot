@@ -115,7 +115,8 @@ test('drawing, rubbing out, looks and Delete are for the frame on the paper', as
   assert.deepEqual(readFrame(row).lines.map(({ width }) => width), [10, 10, 10]); // prettier-ignore
   // Its panels are about the lines of this frame.
   await fx.press('full-style');
-  assert.ok(fx.byKey('ink-take'));
+  // Two lines are 10 wide there, and one of the drawing itself is 2.
+  assert.equal(fx.byKey('pen-width').getAttribute('aria-valuetext'), '10');
   await fx.press('full-align');
   assert.equal(fx.byKey('order-front'), undefined);
   await fx.press('full-align');
@@ -252,8 +253,13 @@ test('joints: a press adds one in every frame, and a dragged hand bends the arm'
   await fx.press('frame-joints');
   await fx.press('joint-bend-1');
   assert.deepEqual(Object.values((await fx.part()).joints.bends)[0], []);
+  const [, kept] = Object.values((await fx.part()).joints.bends);
   await fx.press('joint-find');
   assert.equal(Object.values((await fx.part()).joints.bends).flat().length, 2, 'the corners in both frames');
+  assert.deepEqual(Object.values((await fx.part()).joints.bends)[1], kept, 'one that was added by hand stays');
+  // A drag moves the paper, and is no press.
+  await fx.pull([15, 40], [40, 40]);
+  assert.equal(Object.values((await fx.part()).joints.bends).flat().length, 2);
   await fx.pull([200, 10], [200, 10]);
   assert.match(fx.said(), /away from its ends/);
 });

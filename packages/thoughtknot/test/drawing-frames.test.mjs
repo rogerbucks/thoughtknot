@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { framesIn, readFrame } from '../web/ink-frames.js';
+import { NONE } from '../web/ink-joints.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -76,7 +77,8 @@ test('frames are made, changed, put in order and taken away, each as one step of
   await assert.rejects(fx.book(id, { do: 'add', ...stale }), /changed since/);
   // Joints are of the part, and a step of Undo too.
   const joints = { bends: { [two[0]]: [0.5] }, pins: [{ of: two[1], end: 0, to: two[0], at: 1 }] };
-  await fx.book(id, { do: 'joints', part, joints });
+  await fx.book(id, { do: 'joints', part, joints, was: NONE });
+  await assert.rejects(fx.book(id, { do: 'joints', part, joints: NONE, was: NONE }), /changed since/);
   assert.deepEqual((await fx.parts())[0].joints, joints);
   await assert.rejects(fx.book(id, { do: 'joints', part, joints: { bends: 1 } }), /can’t be read/);
 
@@ -150,4 +152,14 @@ test('an older app, a list and an assistant know nothing of later frames, and on
   const body = { note: 'jobs', drawing: id, do: 'add', part, at: 0 };
   await assert.rejects(fx.assistant(`${HERE}/ink/frames`, { method: 'POST', body }));
   assert.equal((await fx.frames(id)).length, 1);
+});
+
+test('frame 1 has no more lines than the others can have', async (t) => {
+  const fx = await open(t);
+  const id = await fx.draw([line(0.1), ...Array.from({ length: 400 }, () => ({ ...line(0.5), path_json: [[0, 0], [1, 1]] }))]); // prettier-ignore
+  const [first, ...rest] = (await fx.lines(id)).map((one) => one.stroke_id);
+  const { part } = await fx.book(id, { do: 'start', lines: [first] });
+  await assert.rejects(fx.book(id, { do: 'grow', part, lines: rest }), /400 lines at most/);
+  await fx.book(id, { do: 'grow', part, lines: rest.slice(1) });
+  assert.equal((await fx.parts())[0].lines.length, 400);
 });

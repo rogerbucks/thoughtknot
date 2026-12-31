@@ -107,8 +107,11 @@ const turned = ([x, y], [cx, cy], [tx, ty], by) => [
   ty + (x - cx) * sin(by) + (y - cy) * cos(by),
 ];
 
-/** Puts a limb with its joints in other places. Each bit of ink stays with its own piece, which turns and never stretches. */
-function reshaped(points, stops, was, now) {
+/**
+ * Puts a limb with its joints in other places. Each bit of ink stays with its own piece, which turns. It never stretches,
+ * unless `isSized`: then a piece gets as long as the way between its new places.
+ */
+function reshaped(points, stops, was, now, isSized = false) {
   const lengths = lengthsOf(points);
   const long = longOf(points) || 1;
   let done = 0;
@@ -116,8 +119,13 @@ function reshaped(points, stops, was, now) {
     if (i > 0) done += lengths[i - 1];
     let k = 0;
     while (k < stops.length - 2 && done / long > stops[k + 1] + 1e-6) k += 1;
-    const by = far(was[k], was[k + 1]) < 1 ? 0 : angle(now[k], now[k + 1]) - angle(was[k], was[k + 1]);
-    return [...turned(at, was[k], now[k], by), ...at.slice(2)];
+    const span = far(was[k], was[k + 1]);
+    if (span < 1) return [...turned(at, was[k], now[k], 0), ...at.slice(2)];
+    const by = angle(now[k], now[k + 1]) - angle(was[k], was[k + 1]);
+    const size = isSized ? far(now[k], now[k + 1]) / span : 1;
+    const from = was[k];
+    const sized = size === 1 ? at : [0, 1].map((n) => from[n] + (at[n] - from[n]) * size);
+    return [...turned(sized, from, now[k], by), ...at.slice(2)];
   });
 }
 
@@ -225,6 +233,23 @@ export function posed(joints, now, id, at, [dx, dy], frames = []) {
   return out;
 }
 
+/** The places on a line that are as far along it as the points of another one are along theirs. */
+function likeOn(other, points) {
+  const [steps, want] = [lengthsOf(points), lengthsOf(other)];
+  const size = longOf(points) / (longOf(other) || 1);
+  let [i, done, left] = [0, 0, 0];
+  return other.map((_, n) => {
+    if (n === other.length - 1) return points.at(-1);
+    if (n > 0) left += want[n - 1] * size;
+    while (i < steps.length - 1 && done + steps[i] < left) {
+      done += steps[i];
+      i += 1;
+    }
+    const part = steps[i] ? min(1, max(0, (left - done) / steps[i])) : 0;
+    return mix(points[i], points[i + 1], part);
+  });
+}
+
 const mix = (a, b, by) => [0, 1].map((n) => a[n] + (b[n] - a[n]) * by);
 
 /** A limb with joints on its way from one frame to another: its angles and lengths change, so it never gets shorter half way. */
@@ -245,7 +270,12 @@ export function swung(joints, from, to, id, by) {
     const [x, y] = mix(off(was[root], here), off(will[root], there), by);
     start = [now[0] + x, now[1] + y];
   }
-  if (isClosed(a)) return a.map(([x, y]) => [x + start[0] - was[root][0], y + start[1] - was[root][1]]);
+  /** The shape of the one pose passes into that of the other, so it ends as exactly that pose. */
+  const passing = (here, there) => likeOn(here, there).map((at, i) => mix(here[i], at, by));
+  if (isClosed(a) || isClosed(b)) {
+    const from0 = ([x, y], [cx, cy]) => [x + start[0] - cx, y + start[1] - cy];
+    return passing(a.map((at) => from0(at, was[root])), b.map((at) => from0(at, will[root]))); // prettier-ignore
+  }
   const now = [];
   now[root] = start;
   const step = root === 0 ? 1 : -1;
@@ -257,7 +287,7 @@ export function swung(joints, from, to, id, by) {
     const long = far(was[i], was[next]) * (1 - by) + far(will[i], will[next]) * by;
     now[next] = [now[i][0] + cos(first + turn * by) * long, now[i][1] + sin(first + turn * by) * long];
   }
-  return reshaped(a, stops, was, now);
+  return passing(reshaped(a, stops, was, now, true), reshaped(b, stops, will, now, true));
 }
 
 /**
@@ -297,16 +327,20 @@ function cornersOf(points) {
   return out;
 }
 
-/** Looks for the joints: sharp corners in any frame, and in the one on the paper, ends that touch another line. */
-export function foundIn(frames, now) {
-  const bends = {};
+/**
+ * Looks for the joints: sharp corners in any frame, and in the one on the paper, ends that touch another line. They are
+ * added to the ones that are there.
+ */
+export function foundIn(frames, now, had = NONE) {
+  const bends = { ...had.bends };
   for (const id of new Set(frames.flatMap((frame) => [...frame.keys()]))) {
     const all = frames.flatMap((frame) => (frame.has(id) ? cornersOf(frame.get(id)) : []));
-    const got = [];
+    const own = had.bends[id] ?? [];
+    const got = [...own];
     for (const [, at] of all.toSorted((a, b) => b[0] - a[0])) if (got.every((n) => abs(n - at) > 0.12)) got.push(at);
-    if (got.length > 0) bends[id] = got.slice(0, 4);
+    if (got.length > 0) bends[id] = got.slice(0, max(4, own.length));
   }
-  let joints = { bends, pins: [] };
+  let joints = { bends, pins: had.pins };
   for (const [id, points] of now) {
     for (const end of isClosed(points) ? [0] : [0, 1]) {
       if (!pinOf(joints.pins, id)) joints = pinnedAt(joints, now, placeOn(points, end), TOUCHES);
