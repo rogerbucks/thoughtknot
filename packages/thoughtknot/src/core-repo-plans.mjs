@@ -16,10 +16,19 @@ const contentOf = (row) => {
   return isPlainObject(content) ? content : {};
 };
 /** Null for one that was put away, which says nothing about its to-do. */
-const isDoneIn = (row) => {
-  const status = String(contentOf(row).status ?? '').toLowerCase();
-  return status === 'archived' ? null : DONE.has(status);
+const isDoneBy = (value) => {
+  const name = String(value ?? '').toLowerCase();
+  return name === 'archived' ? null : DONE.has(name);
 };
+/** A card that was moved on the board has its column too, and the board goes by that. */
+const statesOf = ({ status, kanban_lane: lane }) => (lane ? [status, lane] : [status]);
+
+/** What a change of the record says about its to-do: by its status if that changed, and else by its column. */
+function saidBy(before, after) {
+  const [was, is] = [before, after].map(contentOf);
+  if (was.status !== is.status) return isDoneBy(is.status);
+  return was.kanban_lane !== is.kanban_lane && is.kanban_lane ? isDoneBy(is.kanban_lane) : null;
+}
 const isNow = ({ kind, properties_json: props }) =>
   kind === 'now' || JSON.parse(props || '{}')._legacy_collection === 'now';
 
@@ -36,6 +45,9 @@ function sameToDo(was, all) {
   return its.find((one) => one.part === was.part && one.at === was.at) ?? (its.length === 1 ? its[0] : null);
 }
 
+/** The records that are being told of a tick right now. They have nothing to tell the note in return. */
+const told = new Set();
+
 /** The user ticked, or took the tick off, in the note. */
 function tellRecords(joined, db, { before, after }, ctx) {
   const { privacyTier } = joined.studioDb;
@@ -46,21 +58,30 @@ function tellRecords(joined, db, { before, after }, ctx) {
     const was = toDoAt(old, place);
     const is = was && sameToDo(was, now);
     const record = is && is.isDone !== was.isDone ? joined.getNode(id) : null;
-    if (!record || [null, is.isDone].includes(isDoneIn(record))) continue;
-    const content = { ...contentOf(record), status: is.isDone ? 'done' : 'open' };
-    joined.updateNode(id, record.rev, { content_json: content }, ctx);
+    if (!record) continue;
+    const content = contentOf(record);
+    const states = statesOf(content).map(isDoneBy);
+    if (states.includes(null) || states.every((isDone) => isDone === is.isDone)) continue;
+    const next = { ...content, status: is.isDone ? 'done' : 'open' };
+    if (content.kanban_lane) next.kanban_lane = is.isDone ? 'done' : 'ready';
+    told.add(id);
+    try {
+      joined.updateNode(id, record.rev, { content_json: next }, ctx);
+    } finally {
+      told.delete(id);
+    }
   }
 }
 
 /** The record was finished or opened again. An assistant can't do that for a to-do in a checked note. */
-function tellNotes(joined, db, record, ctx) {
+function tellNotes(joined, db, { record, isDone }, ctx) {
   const { privacyTier } = joined.studioDb;
   for (const { node_id: nodeId } of notesOfPlan(db, record.id)) {
     const note = joined.getNode(nodeId);
     if (!note) continue;
     const { place } = plansIn(db, note, privacyTier).find((one) => one.id === record.id) ?? {};
     const toDo = toDoAt(toDosOf(note, privacyTier), place);
-    if (!toDo || toDo.isDone === isDoneIn(record)) continue;
+    if (!toDo || toDo.isDone === isDone) continue;
     const letter = toDo.isDone ? ' ' : 'x';
     joined.updateNode(nodeId, note.rev, { content_json: withLetter(contentOf(note), toDo, letter) }, ctx);
   }
@@ -86,7 +107,8 @@ export function followPlans(repo, db, { before, after }, given) {
   const ctx = { ...given, isRevStated: false };
   const joined = joinedTo(repo, db);
   if (isNow(after)) {
-    if (isDoneIn(after) !== null && isDoneIn(before) !== isDoneIn(after)) tellNotes(joined, db, after, ctx);
+    const isDone = told.has(after.id) ? null : saidBy(before, after);
+    if (isDone !== null) tellNotes(joined, db, { record: after, isDone }, ctx);
   } else tellRecords(joined, db, { before, after }, ctx);
 }
 

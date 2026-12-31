@@ -182,7 +182,7 @@ test('each tool that can change something asks why, and the others do not', asyn
   const asks = tools.filter((tool) => tool.inputSchema.properties.change_reason).map((tool) => tool.name);
   // A new tool belongs in this list when it changes nothing in the notes. Otherwise it has to ask.
   const changesNothing =
-    /^(?:open_thoughtknot|thoughtknot_(?:search|list|get|get_derived|workback_plan|list_types|core_query|app_snapshot|app_language|link|compose_page|search_lists|list_watchers|backup_status|backup_now|test_connection|change_fastmail_key))$/;
+    /^(?:open_thoughtknot|thoughtknot_(?:search|list|get|get_derived|workback_plan|list_types|core_query|app_snapshot|app_language|link|compose_page|search_lists|list_watchers|backup_status|backup_now|test_connection|change_fastmail_key|problem))$/;
   const others = tools.map((tool) => tool.name).filter((name) => !changesNothing.test(name));
   assert.deepEqual(asks.sort(), others.sort());
   assert.ok(asks.includes('thoughtknot_run_watcher') && asks.includes('thoughtknot_intake_run'));

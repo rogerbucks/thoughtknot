@@ -374,7 +374,6 @@ export const WITHOUT_BIN = [
   live('fields', 'id'),
   live('timeline_cues', 'id', 'target_node_id'),
   live('snapshots', 'id', 'root_node_id'),
-  live('datasets', 'dataset_id', 'dataset_id'),
-  `table_name NOT IN (SELECT d.table_name FROM datasets d JOIN nodes n ON n.id = d.dataset_id
-    WHERE n.deleted_at IS NOT NULL)`,
+  // Data tables are closed to assistants, and an entry can hold what was removed from one (#3542).
+  "table_name <> 'datasets' AND table_name NOT GLOB 'ds_*'",
 ].join(' AND ');

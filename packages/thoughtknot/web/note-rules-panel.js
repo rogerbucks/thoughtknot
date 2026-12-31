@@ -3,6 +3,7 @@
 import { NOT_A } from './field-values.js';
 import { COLOURS, canMarkWords } from './note-colours.js';
 import { fieldsFor, whenReleased } from './note-fields-data.js';
+import { datesText, fillDates, isDated } from './note-dates.js';
 import { GROUPED_LAYOUTS, TAGS, partsFor } from './note-groups.js';
 import {
   changeColours,
@@ -271,6 +272,7 @@ export function fillGroup(ctx, note, layout) {
   const { doc, ui, local } = ctx;
   const box = ui.groupPart;
   box.textContent = '';
+  if (isDated(layout)) return void fillDates(ctx, note, layout, box);
   const now = groupOf(ctx, note.id);
   if (!GROUPED_LAYOUTS.includes(layout)) {
     box.append(mk(doc, 'p', 'tk-nm-note', 'Groups show in Table, List, Grid and Board.'));
@@ -344,6 +346,8 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const clear = isBoard ? null : { label: 'Stop grouping', run };
     chips.push(chip(ctx, { tab: 'group', label: isBoard ? 'Lanes' : 'Groups', text, clear }));
   }
+  const dates = isDated(eff.layout_mode) ? datesText(ctx, id, eff.layout_mode) : null;
+  if (dates) chips.push(chip(ctx, { tab: 'group', label: 'Dates', text: dates }));
   const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);
   if (colours.length > 0) {
     const signs = colours.map((rule) => COLOURS[rule.colour][1]).join(' ');

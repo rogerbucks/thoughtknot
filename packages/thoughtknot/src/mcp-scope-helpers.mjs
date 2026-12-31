@@ -232,8 +232,9 @@ export function nodeRefInScope(ref, scope, store = null) {
   if (typeof ref !== 'string' || !ref) return false;
   if (!refAllowed(ref, scope)) return false;
   if (!store) return true;
+  // A record that isn't there gets the same answer as one that is hidden, so the two can't be told apart.
   const meta = lookupNodeMeta(store, ref);
-  if (!meta) return true;
+  if (!meta) return false;
   if (!isCollectionAllowed(scope, meta.collection)) return false;
   return Boolean(meta.topic && topicInScope(scope, meta.topic));
 }

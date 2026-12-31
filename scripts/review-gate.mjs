@@ -78,6 +78,7 @@ export const RISKY = {
     `${WEB}note-looks.js`,
     `${WEB}note-group*`,
     `${WEB}note-many.js`,
+    `${WEB}note-dates.js`,
     `${WEB}note-totals.js`,
     `${WEB}note-formula*`,
     `${WEB}note-timeline*`,
@@ -94,6 +95,8 @@ export const RISKY = {
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],
+  // It must never hold what a note says, and no assistant may read it (#3533).
+  'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
   // It can run anything a screen offers, deleting included (#3425).
   'the list of actions': [

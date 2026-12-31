@@ -12,6 +12,7 @@ import {
   placeFor,
   placeLine,
   remove,
+  takeAway,
   tick,
   turn,
   type,
@@ -227,10 +228,7 @@ export function createWordsBox(doc, words = '', { way = null, embed = null } = {
       const given = data?.getData(OWN_TYPE) || data?.getData('text/plain') || ev.data || '';
       return type(text, from, to, given.replace(/\r\n?/g, '\n'));
     }
-    if (from === to || (start === end && start <= placeFor(lines, from))) {
-      return kind.endsWith('Forward') ? forward(text, start) : back(text, start);
-    }
-    return remove(text, from, to);
+    return takeAway(text, { start, end, from, to, kind });
   };
 
   /** Bold and such, before the words are typed. For chosen words the buttons beside the box do it. */

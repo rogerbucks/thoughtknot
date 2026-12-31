@@ -29,6 +29,8 @@ const app = createStudioServer({
   }),
   accessSecret: 'test',
 });
+// A version from before the problem log has none.
+app.problems?.watchProcess();
 if (isNew) await addSampleNotes(app);
 fs.rmSync(unfinished, { force: true });
 
