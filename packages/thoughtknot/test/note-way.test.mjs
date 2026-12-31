@@ -25,6 +25,22 @@ test('each note goes by its own first letters, and one inside another can be rea
   assert.equal(fx.rootOf().getAttribute('dir'), 'ltr');
 });
 
+test('in a page from the right, what can be wider than the screen starts from the left, so that all of it can be reached', async (t) => {
+  const fx = await start(t);
+  const ctx = fx.ws.inner();
+  const { scroll, treeHost } = ctx.ui;
+  scroll.ownerDocument ??= {};
+  scroll.ownerDocument.documentElement = { dir: 'rtl' };
+  t.after(() => delete scroll.ownerDocument.documentElement);
+  // A name with no letters says nothing about how it is read, so the note goes with the page.
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { title: '2027', content_json: { note: '' } });
+  await fx.ws.load();
+  await pause();
+  assert.equal(fx.rootOf().getAttribute('dir'), 'rtl');
+  assert.equal(scroll.getAttribute('dir'), 'ltr');
+  for (let at = treeHost; at !== scroll; at = at.parentNode) assert.notEqual(at.getAttribute('dir'), 'rtl');
+});
+
 test('the user can set it by hand, which keeps the check and can be set back', async (t) => {
   const fx = await start(t);
   const before = fx.repo.getNode('garden');

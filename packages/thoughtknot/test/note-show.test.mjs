@@ -198,6 +198,17 @@ test('a click or a swipe goes on, a drag with the mouse goes on once, and a link
   await drag(10);
   await send('click', 0);
   assert.equal(show.at, 2);
+  // In a page that starts from the right, the bar is turned around, and so are the arrows and a swipe.
+  ui.showBar.ownerDocument = { documentElement: { dir: 'rtl' } };
+  await fx.key('ArrowRight');
+  assert.equal(show.at, 1);
+  await fx.key('ArrowLeft');
+  assert.equal(show.at, 2);
+  await drag(-120);
+  assert.equal(show.at, 1);
+  await drag(120);
+  assert.equal(show.at, 2);
+  delete ui.showBar.ownerDocument;
   show.go(0);
   // An open panel closes first.
   await fx.press('show-set');

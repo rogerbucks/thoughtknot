@@ -10,6 +10,8 @@
     quick: 'Quick Ideate',
     close: 'Close all notes',
     saved: 'Your drawing is saved.',
+    noPrivate: 'Private Tier 1 Core API is forbidden inside MCP ThoughtKnot.',
+    failed: 'Core request failed.',
     notSaved: 'Ink save failed: {reason}',
   });
 
@@ -21,7 +23,7 @@
     return async function mcpCoreApi(url, { method = 'GET', body } = {}) {
       const raw = String(url || '');
       if (raw.startsWith('/api/core/private') || raw.includes('/private/')) {
-        throw refusal('Private Tier 1 Core API is forbidden inside MCP ThoughtKnot.', 403, 'forbidden');
+        throw refusal(say('noPrivate'), 403, 'forbidden');
       }
       const corePath = raw.replace(/^\/api\/core\/research/, '') || '/';
       const res = await callTool('thoughtknot_core_request', {
@@ -31,7 +33,7 @@
       });
       const sc = res?.structuredContent;
       if (!sc || sc.ok === false) {
-        throw refusal(sc?.error || 'Core request failed.', sc?.status || 500, sc?.code || 'error');
+        throw refusal(sc?.error || say('failed'), sc?.status || 500, sc?.code || 'error');
       }
       return sc.data;
     };
@@ -290,18 +292,16 @@
     if (els.btnCanvasQuick) els.btnCanvasQuick.onclick = () => setSubMode('quick');
     if (els.btnGlobalInk) els.btnGlobalInk.onclick = () => toggleGlobalInk();
     if (els.btnGlobalInkDone) els.btnGlobalInkDone.onclick = () => toggleGlobalInk(false);
-    if (els.btnGlobalInkVis) {
+    if (els.btnGlobalInkVis)
       els.btnGlobalInkVis.onclick = () => {
         inkVisible = !inkVisible;
         syncOverlay();
       };
-    }
 
     if (els.globalInkOverlay) {
       const toOverlayPoint = (ev) => {
         const r = els.globalInkOverlay.getBoundingClientRect();
-        const cw = Number(els.globalInkOverlay.clientWidth) || 0;
-        const ch = Number(els.globalInkOverlay.clientHeight) || 0;
+        const { clientWidth: cw = 0, clientHeight: ch = 0 } = els.globalInkOverlay;
         const rawZoom = window.__TK_UI_PREFS__?.getPrefs?.().uiZoom || 1;
         const zoom = Number.isFinite(Number(rawZoom)) && Number(rawZoom) > 0 ? Number(rawZoom) : 1;
         const scaleX = r.width && cw ? cw / r.width : 1 / zoom;

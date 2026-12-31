@@ -72,6 +72,11 @@ test('ink on the hill is under the mouse on a wide screen', () => {
   all(draw())
     .find((el) => /Ink on Hill/.test(el.textContent) && el.onclick)
     .onclick();
+  const names = [];
+  window.__TK_A11Y__ = { makeActivatable: (_el, name) => names.push(name) };
+  window.__TK_STAGE2__.renderHillWithInkCard({ goals: [{ id: 'g', title: 'Fix the gate' }] });
+  assert.equal(names[0], 'Inspect goal Fix the gate', 'a screen reader says what it is');
+  delete window.__TK_A11Y__;
   const svg = all(draw()).find((el) => el.getAttribute?.('viewBox'));
   const showsAt = layOut(svg, { left: 100, top: 50, width: 1300, height: 205 });
   const pull = [

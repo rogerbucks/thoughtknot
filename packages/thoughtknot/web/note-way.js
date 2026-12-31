@@ -40,20 +40,21 @@ export const keyIn = (key, el) => (isFromRight(el) && { ArrowLeft: 'ArrowRight',
 
 /** Turns the open note, and each note in it, to the way it is read. Or only `some` of them. */
 export function showWays(ctx, some = ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
-  const { scroll, stageBody } = ctx.ui ?? {};
-  // Zooming, presenting and maps count from the left, so what scrolls stays, and what is in it goes with the page.
+  const { scroll, treeHost } = ctx.ui ?? {};
+  // What scrolls, zooms or can be wider than the screen starts from the left, or its far side could not be reached.
   scroll?.setAttribute('dir', 'ltr');
-  stageBody?.setAttribute('dir', stageBody.ownerDocument?.documentElement?.dir || 'ltr');
+  // What is in it goes with the page, until a note has a way of its own.
+  if (isFromRight(scroll)) for (const el of treeHost.children) el.setAttribute('dir', 'rtl');
   const byId = new Map(ctx.local.nodes.map((node) => [node.id, node]));
   for (const el of some) {
     const node = byId.get(el.dataset.nodeId);
     // A row of a table goes with its table, or its cells would not be under their columns.
     const way = node && el.tagName !== 'TR' && wayOfNote(ctx, node);
+    // The places on a map are where the user put them, so only what is in the items turns.
+    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) body.setAttribute('dir', 'ltr');
     if (!way) continue;
     el.dataset.way = way;
     el.setAttribute('dir', way);
-    // The places on a map are where the user put them, so only what is in the items turns.
-    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) body.setAttribute('dir', 'ltr');
     if (optionsOf(ctx, node.id).way) turnWords(el, way);
   }
 }
