@@ -10,20 +10,36 @@ import { wordsFor } from './words.js';
 
 const MOST_LISTED = 40;
 const MOST_TYPED = 8;
-const ICONS = { card: 'note', table: 'table', board: 'board', chart: 'chart' };
+/** Each view with its icon and its words in the menu, in the order they are offered. */
+const VIEWS = Object.freeze({
+  card: ['note', 'showCard'],
+  table: ['table', 'showTable'],
+  board: ['board', 'showBoard'],
+  calendar: ['calendar', 'showCalendar'],
+  schedule: ['schedule', 'showSchedule'],
+  hierarchy: ['hierarchy', 'showHierarchy'],
+  chart: ['chart', 'showChart'],
+});
+const DATED = new Set(['calendar', 'schedule']);
 
 const say = wordsFor('embedMenu', {
   card: 'as a card',
   table: 'as a table',
   board: 'as a board',
+  calendar: 'as a calendar',
+  schedule: 'as a schedule',
+  hierarchy: 'as a hierarchy',
   chart: 'as a chart',
   showCard: 'Show as a card',
   showTable: 'Show as a table',
   showBoard: 'Show as a board',
+  showCalendar: 'Show as a calendar',
+  showSchedule: 'Show as a schedule',
+  showHierarchy: 'Show as a hierarchy',
   showChart: 'Show as a chart',
   takeOut: 'Take out of the words',
   original: 'the original stays',
-  find: 'Find by name, or type table, board or chart',
+  find: 'Find by name, or type table, board or calendar',
   findName: 'Find something to show here',
   end: 'It goes after the last words. Press it there to show it another way.',
   none: 'Nothing by that name.',
@@ -36,20 +52,41 @@ const say = wordsFor('embedMenu', {
   untitled: 'Untitled',
 });
 
-/** The ways a note can be shown. One without items has nothing for the others. */
-function viewsOf(node, holders) {
+/** The notes that hold items, and those that hold two with a link between them. */
+function holdersIn({ placements, edges }) {
+  const [holders, linked, inside] = [new Set(), new Set(), new Map()];
+  for (const { parent_id: holder, child_id: id, deleted_at: isGone } of placements) {
+    if (isGone) continue;
+    holders.add(holder);
+    if (!inside.has(id)) inside.set(id, new Set());
+    inside.get(id).add(holder);
+  }
+  for (const { from_id: from, to_id: to, deleted_at: isGone } of edges) {
+    const others = isGone || from === to ? null : inside.get(to);
+    if (others) for (const holder of inside.get(from) ?? []) if (others.has(holder)) linked.add(holder);
+  }
+  return { holders, linked };
+}
+
+/**
+ * The ways a note can be shown, its own layout first. One without items has nothing for the others, and those that need
+ * dates or links are left out where there are none.
+ */
+function viewsOf({ local }, node, { holders, linked }, now = null) {
   if (!holders.has(node.id)) return ['card'];
-  const all = ['card', 'table', 'board', 'chart'];
-  const usual = ['table', 'board'].find((as) => as === node.default_layout) ?? 'card';
-  return [usual, ...all.filter((as) => as !== usual)];
+  const usual = !['card', 'chart'].includes(node.default_layout) && VIEWS[node.default_layout] ? node.default_layout : 'card'; // prettier-ignore
+  const hasDates = local.fields.some(({ kind }) => kind === 'date');
+  const fits = (as) => (DATED.has(as) ? hasDates : as !== 'hierarchy' || linked.has(node.id));
+  return [usual, ...Object.keys(VIEWS).filter((as) => as !== usual && (as === now || fits(as)))];
 }
 
 /**
  * What can be shown in the words of a note, the last changed first. Without a query each note is there once, in its
  * usual view. A query can name the view too, such as "costs chart".
  */
-export function placesToShow({ local }, noteId, query = '') {
-  const holders = new Set(local.placements.filter((p) => !p.deleted_at).map((p) => p.parent_id));
+export function placesToShow(ctx, noteId, query = '') {
+  const { local } = ctx;
+  const held = holdersIn(local);
   const wanted = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const can = local.nodes.filter(
     (n) => !n.deleted_at && n.id !== noteId && !['grouping', 'ink'].includes(n.kind) && sortOf(n) !== 'part',
@@ -57,7 +94,7 @@ export function placesToShow({ local }, noteId, query = '') {
   const found = can.flatMap((node) => {
     const title = node.title || say('untitled');
     const name = title.toLowerCase();
-    const views = viewsOf(node, holders);
+    const views = viewsOf(ctx, node, held);
     const fits = views.filter((as) =>
       wanted.every((word) => name.includes(word) || say(as).toLowerCase().includes(word)),
     );
@@ -132,12 +169,10 @@ export function embedRows(ctx, body, { el, node, run }) {
   const { doc, local } = ctx;
   const line = lineOf(ctx, el);
   if (!line) return;
-  const holders = new Set(local.placements.filter((p) => !p.deleted_at).map((p) => p.parent_id));
-  const names = { card: 'showCard', table: 'showTable', board: 'showBoard', chart: 'showChart' };
-  const views = viewsOf(node, holders);
+  const views = viewsOf(ctx, node, holdersIn(local), line.as);
   for (const as of views.length > 1 ? views : []) {
     const go = () => as !== line.as && run(() => showAs(ctx, line, as));
-    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(names[as]), checked: as === line.as, run: go }));
+    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: as === line.as, run: go }));
   }
   const takeOut = () => run(() => takeOutOfWords(ctx, line));
   body.append(menuRow(doc, { key: 'embed-out', label: say('takeOut'), hint: say('original'), run: takeOut }));
@@ -231,7 +266,7 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
       row.id = `${id}-${i}`;
       row.setAttribute('role', 'option');
       row.dataset.k = one.key ?? `slash-${one.node.id}-${one.as}`;
-      row.append(icon(doc, one.iconName ?? ICONS[one.as]), mk(doc, 'span', 'tk-place-name', one.label ?? one.title));
+      row.append(icon(doc, one.iconName ?? VIEWS[one.as][0]), mk(doc, 'span', 'tk-place-name', one.label ?? one.title));
       const hint = one.node ? hintOf(ctx, one) : one.hint;
       if (hint) row.append(mk(doc, 'span', 'tk-place-hint', hint));
       row.onclick = () => pick(one);

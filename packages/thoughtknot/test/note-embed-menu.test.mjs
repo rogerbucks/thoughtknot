@@ -117,7 +117,17 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.filter(({ node }) => node.id === 'jobs').length, 1);
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
-  assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 4);
+  const views = () => placesToShow(fx.ws.inner(), 'diary', 'jobs').map(({ as }) => as);
+  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'chart']);
+  await fx.api('/api/core/research/edges', {
+    method: 'POST',
+    body: { from_id: 'gate', to_id: 'seeds', kind: 'related' },
+  });
+  await fx.ws.load();
+  assert.ok(views().includes('hierarchy'), 'where two of its items are linked');
+  const { local } = fx.ws.inner();
+  local.fields = local.fields.filter(({ kind }) => kind !== 'date');
+  assert.deepEqual(views(), ['table', 'card', 'board', 'hierarchy', 'chart'], 'without dates there is no calendar');
 });
 
 test('a new table from "Show in the words" stands in the words, and one Undo takes out both', async (t) => {
