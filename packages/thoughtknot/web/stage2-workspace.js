@@ -29,6 +29,7 @@ import { showGroups } from './note-groups-view.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
+import { glide } from './note-screen-glide.js';
 import {
   bindInk,
   drawAllPictures,
@@ -205,6 +206,7 @@ function renderStage(ctx) {
         drawAllPictures(ctx, eff.layout_mode);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
+        glide(ctx);
       },
     },
   });

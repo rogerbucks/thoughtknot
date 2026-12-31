@@ -2,7 +2,7 @@
 // Putting items inside another note, showing them in a second one, and taking them up a level (#3369).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { listPlacements } from '../src/core-repo-crud.mjs';
+import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { moveItems, placeItem } from '../src/core-repo-move.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -252,7 +252,7 @@ test('an item keeps its width and height, and a wrong place to put it after is r
   const fx = await open(t);
   const at = `${HERE}/placements/${encodeURIComponent('garden>diary')}?${by}`;
   await fx.api(at, { method: 'PATCH', body: { expected_rev: 1, patch: { w: 600, h: 400 } } });
-  await assert.rejects(move(fx, 'garden', ['diary'], 'jobs', { after: true }), /are required/);
+  await assert.rejects(move(fx, 'garden', ['diary'], 'jobs', { after: true }), /not valid/);
   await move(fx, 'garden', ['diary'], 'jobs');
   const { w, h } = listPlacements(fx.db, { parentId: 'jobs' }).at(-1);
   assert.deepEqual([w, h], [600, 400]);
@@ -305,4 +305,228 @@ test('columns that were set in another layout do not change where a moved item g
   fx.db.db.prepare("UPDATE placements SET col = order_idx WHERE parent_id = 'garden'").run();
   await move(fx, 'jobs', ['gate', 'seeds'], 'garden', { after: 'garden>jobs' });
   assert.deepEqual(fx.inside('garden'), ['jobs', 'gate', 'seeds', 'diary']);
+});
+
+/** Changes the order: `at` is `{ after }` or `{ before }`, each an item of the note. */
+const order = (fx, id, moved, { after, before, ...more }) =>
+  post(fx, '/groups/order', {
+    in: id,
+    places: moved.map((one) => place(fx, id, one)),
+    ...(after ? { after: { id: place(fx, id, after).id } } : { before: { id: place(fx, id, before).id } }),
+    ...more,
+  });
+/** Every row that can change here, just as it is stored, apart from versions. */
+const stored = (fx) =>
+  JSON.stringify(
+    ['nodes', 'placements', 'edges', 'spans', 'view_overrides'].map((table) =>
+      fx.db.db
+        .prepare(`SELECT * FROM ${table} WHERE deleted_at IS NULL ORDER BY rowid`)
+        .all()
+        .map(({ rev: _rev, updated_at: _at, updated_by_kind: _by, ...row }) => row),
+    ),
+  );
+async function openFive(t, orders = [0, 1, 2, 3, 4]) {
+  const fx = await open(t);
+  fx.repo.createNode({ id: 'shed', role: 'container', kind: 'note', title: 'Shed', topic: 'garden' });
+  for (const [i, id] of ['a', 'b', 'c', 'd', 'e'].entries()) {
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+    fx.repo.createPlacement({ id: `shed>${id}`, parent_id: 'shed', child_id: id, order_idx: orders[i] });
+  }
+  return fx;
+}
+
+for (const [what, orders] of [
+  ['with room between them', [0, 1, 2, 3, 4]],
+  ['that all have the same number', [0, 0, 0, 0, 0]],
+  ['as large as a time', [1, 2, 3, 1_893_456_000_000, 1_893_456_000_001]],
+]) {
+  test(`items ${what} go before or after another, undo puts every row back, and no check comes off`, async (t) => {
+    const fx = await openFive(t, orders);
+    await check(fx, 'a');
+    const before = stored(fx);
+    for (const [moved, at, wanted] of [
+      [['a'], { after: 'c' }, 'bcade'],
+      [['e'], { before: 'a' }, 'eabcd'],
+      [['d', 'b'], { before: 'a' }, 'bdace'],
+      [['b', 'd'], { after: 'e' }, 'acebd'],
+      [['c'], { after: 'a' }, 'acbde'],
+    ]) {
+      await order(fx, 'shed', moved, at);
+      assert.equal(fx.inside('shed').join(''), wanted);
+      assert.equal(fx.repo.getNode('a').trust_status, 'official');
+      const undone = await step(fx, 'undo');
+      assert.deepEqual([undone.label, undone.status], [`Moved "${moved.toSorted().at(-1)}"`, 'done']);
+      assert.equal(stored(fx), before);
+    }
+  });
+}
+
+test('a hundred moves to the same spot keep the order right', async (t) => {
+  const fx = await openFive(t);
+  for (const _ of ids(50)) {
+    await order(fx, 'shed', ['c'], { after: 'a' });
+    await order(fx, 'shed', ['b'], { after: 'a' });
+  }
+  assert.equal(fx.inside('shed').join(''), 'abcde');
+});
+
+test('in columns an item takes the column of the one it is put beside', async (t) => {
+  const fx = await openFive(t);
+  for (const id of ['d', 'e']) updatePlacement(fx.db, `shed>${id}`, 1, { col: 1 });
+  await order(fx, 'shed', ['a'], { before: 'e', columns: true });
+  const at = listPlacements(fx.db, { parentId: 'shed' }).find((p) => p.child_id === 'a');
+  assert.equal(at.col, 1);
+  assert.ok(at.order_idx > 3 && at.order_idx < 4);
+});
+
+test('the order on the screen is kept first when the note was sorted', async (t) => {
+  const fx = await openFive(t);
+  const shown = ['e', 'd', 'c', 'b', 'a'].map((id) => ({ id: `shed>${id}` }));
+  const before = stored(fx);
+  await order(fx, 'shed', ['a'], { after: 'e', order: shown });
+  assert.equal(fx.inside('shed').join(''), 'eadcb');
+  assert.equal((await step(fx, 'undo')).label, 'Moved "a"');
+  assert.equal(stored(fx), before);
+});
+
+test('items that an area only lists get a place when one is put between them', async (t) => {
+  const fx = await openFive(t);
+  for (const id of ['x', 'y']) fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+  const before = stored(fx);
+  const body = { in: 'shed', items: ['y'], before: { item: 'x' }, order: [{ item: 'x' }, { item: 'y' }] };
+  const all = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id: `shed>${id}` }));
+  await post(fx, '/groups/order', { ...body, order: [...all, ...body.order] });
+  assert.equal(fx.inside('shed').join(''), 'abcdeyx');
+  const undone = await step(fx, 'undo');
+  assert.deepEqual([undone.label, undone.status], ['Moved "y"', 'done']);
+  assert.equal(stored(fx), before);
+});
+
+test('an item goes to an exact place in another note, also one that an area only lists', async (t) => {
+  const fx = await openFive(t);
+  await move(fx, 'garden', ['diary'], 'shed', { before: { id: 'shed>a' } });
+  await move(fx, 'jobs', ['gate'], 'shed', { after: { id: 'shed>b' } });
+  assert.equal(fx.inside('shed').join(' '), 'diary a b gate c d e');
+  fx.repo.createNode({ id: 'x', role: 'element', kind: 'note', title: 'x', topic: 'garden' });
+  await post(fx, '/groups/move', { from: 'garden', to: 'shed', items: ['x'], before: { id: 'shed>e' } });
+  assert.equal(fx.inside('shed').join(' '), 'diary a b gate c d x e');
+});
+
+test('only the user can change the order, and not when it changed since', async (t) => {
+  const fx = await openFive(t);
+  const body = { in: 'shed', places: [place(fx, 'shed', 'a')], after: { id: 'shed>b' } };
+  await assert.rejects(fx.assistant(`${HERE}/groups/order`, { method: 'POST', body }));
+  for (const wrong of [
+    { ...body, places: [{ id: 'shed>a', rev: 7 }] },
+    { ...body, after: { id: 'garden>diary' } },
+    { ...body, after: { id: 'shed>a' } },
+    { ...body, order: [{ item: 'nothing' }] },
+  ]) {
+    await assert.rejects(post(fx, '/groups/order', wrong), /changed or moved since/);
+  }
+  for (const wrong of [
+    { ...body, after: null },
+    { ...body, places: [] },
+    { ...body, before: { id: 'shed>c' } },
+  ]) {
+    await assert.rejects(post(fx, '/groups/order', wrong));
+  }
+  assert.equal(fx.inside('shed').join(''), 'abcde');
+});
+
+const addLoose = (fx, ...all) =>
+  all.map((id) => fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' }));
+
+test('an item is never in a note twice after a move, also when it is in the order that is kept', async (t) => {
+  const fx = await openFive(t);
+  addLoose(fx, 'x');
+  await move(fx, 'garden', ['diary'], 'jobs');
+  const before = stored(fx);
+  const order = [...['a', 'b', 'c', 'd', 'e'].map((id) => ({ id: `shed>${id}` })), { item: 'diary' }, { item: 'x' }];
+  await move(fx, 'jobs', ['diary'], 'shed', { after: { item: 'x' }, order });
+  assert.equal(fx.inside('shed').join(' '), 'a b c d e x diary');
+  await step(fx, 'undo');
+  assert.equal(stored(fx), before);
+  const twice = {
+    in: 'shed',
+    places: [place(fx, 'shed', 'a')],
+    after: { item: 'x' },
+    order: [{ item: 'x' }, { item: 'x' }],
+  };
+  await assert.rejects(post(fx, '/groups/order', twice), /in the order twice/);
+  assert.equal(stored(fx), before);
+});
+
+test('an item that is in the other note already goes to the spot that was asked for', async (t) => {
+  const fx = await openFive(t);
+  fx.repo.createPlacement({ id: 'also', parent_id: 'jobs', child_id: 'e', order_idx: 9 });
+  const before = stored(fx);
+  await move(fx, 'jobs', ['e', 'gate'], 'shed', { before: { id: 'shed>b' } });
+  assert.deepEqual([...fx.inside('shed')].sort().join(' '), 'a b c d e gate');
+  const now = fx.inside('shed');
+  assert.deepEqual([now[0], now[3]], ['a', 'b']);
+  assert.ok(!fx.inside('jobs').includes('e'));
+  assert.equal((await step(fx, 'undo')).status, 'done');
+  assert.equal(stored(fx), before);
+});
+
+test('what an area lists goes after the items that a filter hides', async (t) => {
+  const fx = await openFive(t);
+  addLoose(fx, 'x', 'y');
+  // Only a, x and y are on the screen.
+  const order = [{ id: 'shed>a' }, { item: 'y' }];
+  await post(fx, '/groups/order', { in: 'shed', items: ['x'], after: { item: 'y' }, order: [...order, { item: 'x' }] });
+  assert.equal(fx.inside('shed').join(''), 'abcdeyx');
+});
+
+test('a note that is kept in columns and looked at as a list takes an item where the list shows it', async (t) => {
+  const fx = await openFive(t);
+  fx.db.db.prepare("UPDATE nodes SET default_layout = 'columns' WHERE id = 'shed'").run();
+  for (const id of ['b', 'd']) updatePlacement(fx.db, `shed>${id}`, 1, { col: 1 });
+  await move(fx, 'jobs', ['gate'], 'shed', { after: { id: 'shed>a' }, columns: false });
+  const rows = listPlacements(fx.db, { parentId: 'shed' }).toSorted((a, b) => a.order_idx - b.order_idx);
+  assert.equal(rows.map((p) => p.child_id).join(' '), 'a gate b c d e');
+});
+
+test('an item sent without its place is refused once it has one', async (t) => {
+  const fx = await openFive(t);
+  const before = stored(fx);
+  for (const places of [[], [place(fx, 'shed', 'a')]]) {
+    const body = { in: 'shed', places, items: ['a'], after: { id: 'shed>c' } };
+    await assert.rejects(post(fx, '/groups/order', body), /changed or moved since/);
+  }
+  assert.equal(stored(fx), before);
+});
+
+for (const orders of [
+  [1e16, 2e16, 2e16, 3e16, 9e16],
+  [-1e17, -1e17, -1e17, 0, 1e17],
+]) {
+  test(`numbers too large to go between, such as ${orders[0]}, are counted again`, async (t) => {
+    const fx = await openFive(t, orders);
+    const before = stored(fx);
+    await order(fx, 'shed', ['a'], { after: 'd' });
+    assert.equal(fx.inside('shed').join(''), 'bcdae');
+    assert.equal((await step(fx, 'undo')).label, 'Moved "a"');
+    assert.equal(stored(fx), before);
+    await move(fx, 'jobs', ['gate'], 'shed');
+    assert.equal(fx.inside('shed').join(' '), 'a b c d e gate');
+  });
+}
+
+test('the end of a sort is saved with the new order, or neither is', async (t) => {
+  const fx = await openFive(t);
+  const deltas = { v: 1, sort: [{ field: 'name' }], widths: { cost: 200 } };
+  const input = { target_container_id: 'shed', owner_id: 'app:options', persistence: 'saved', deltas_json: deltas };
+  const { view_override: row } = await post(fx, '/view-overrides', input);
+  const before = stored(fx);
+  const other = { id: row.id, rev: row.rev + 1 };
+  await assert.rejects(order(fx, 'shed', ['a'], { after: 'e', sorted: other }), /changed or moved since/);
+  assert.equal(stored(fx), before);
+  await order(fx, 'shed', ['a'], { after: 'e', sorted: { id: row.id, rev: row.rev } });
+  const [now] = (await fx.api(`${HERE}/view-overrides?owner_id=app:options`)).view_overrides;
+  const kept = typeof now.deltas_json === 'string' ? JSON.parse(now.deltas_json) : now.deltas_json;
+  assert.deepEqual(kept, { ...deltas, sort: [] });
+  assert.equal((await step(fx, 'undo')).label, 'Moved "a"');
+  assert.equal(stored(fx), before);
 });

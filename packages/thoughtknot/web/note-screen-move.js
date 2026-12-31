@@ -3,6 +3,7 @@
 
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
+import { orderRows } from './note-screen-order.js';
 import { canTakeItems, placesOf, whereItIs } from './note-screen-used.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -72,12 +73,14 @@ function placed(ctx, what) {
   return others.length > 0 ? { ...what, onlyAlso: true } : { ...what, places: [place], from: place.parent_id };
 }
 
-async function send(ctx, { nodes, places, from }, to, { keep = false, after = null } = {}) {
+async function send(ctx, { nodes, places, from }, to, { keep = false, after = null, spot = null } = {}) {
   const post = (at, body) => ctx.userApi()(`${ctx.coreBase()}${at}`, { method: 'POST', body });
   if (places.length > 0) {
     const sent = places.map(({ id, rev }) => ({ id, rev }));
-    return post('/groups/move', { from, to, keep, after, places: sent });
+    return post('/groups/move', { from, to, keep, places: sent, ...(spot ?? { after }) });
   }
+  const isStored = ctx.local.nodes.some((n) => n.id === from);
+  if (spot && isStored) return post('/groups/move', { from, to, items: nodes.map((n) => n.id), ...spot });
   // There is no place to take away: it has none, or it stays in the ones it has.
   return post('/placements', { parent_id: to, child_id: nodes[0].id });
 }
@@ -117,36 +120,37 @@ async function moveTo(ctx, what, to, { say, ...how }) {
 }
 
 /** Takes items out of the note they are in, to the one that holds it. */
-function moveOut(ctx, what, up) {
+function moveOut(ctx, what, up, spot = null) {
   const from = named(nodeOf(ctx.local, what.from));
   const say = `Moved ${counted(what.nodes)} out of ${from}, into ${named(up.note)}.`;
-  return moveTo(ctx, what, up.note, { after: up.after, say });
+  return moveTo(ctx, what, up.note, { after: up.after, spot, say });
 }
 
 /** Puts items inside a note, or shows them there as well. */
-export const putInside = (ctx, what, to, keep = false) =>
+export const putInside = (ctx, what, to, keep = false, spot = null) =>
   moveTo(ctx, what, to, {
     keep,
+    spot,
     say: keep
       ? `${counted(what.nodes)} now also ${what.nodes.length === 1 ? 'shows' : 'show'} in ${named(to)}.`
       : `Put ${counted(what.nodes)} inside ${named(to)}.`,
   });
 
 /** What letting go of dragged items over a note does, in words, or nothing when it can't take them. */
-export function dropOn(ctx, shown, note, alsoShow) {
+export function dropOn(ctx, shown, note, alsoShow, spot = null) {
   const what = placed(ctx, shown);
   const keep = what.onlyAlso || (alsoShow && what.places.length > 0);
   const canGo = (kept) => listTargets(ctx, { ...what, keep: kept }).includes(note);
   if (!canGo(false)) return null;
   if (keep) {
     return canGo(true)
-      ? { say: `Also show in ${named(note)}`, run: () => putInside(ctx, what, note, true) }
+      ? { say: `Also show in ${named(note)}`, run: () => putInside(ctx, what, note, true, spot?.()) }
       : { say: `Already in ${named(note)}`, run: null };
   }
   const up = what.places.length > 0 ? noteAbove(ctx, what.from) : null;
   return up?.note === note
-    ? { say: `Move out, into ${named(note)}`, run: () => moveOut(ctx, what, up) }
-    : { say: `Put inside ${named(note)}`, run: () => putInside(ctx, what, note) };
+    ? { say: `Move out, into ${named(note)}`, run: () => moveOut(ctx, what, up, spot?.()) }
+    : { say: `Put inside ${named(note)}`, run: () => putInside(ctx, what, note, false, spot?.()) };
 }
 
 /** Fills a menu with the notes to choose from. */
@@ -190,6 +194,7 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
   if (!canMove(ctx, nodes)) return;
   const what = placed(ctx, shown);
   const { places, from, onlyAlso } = what;
+  if (target !== 'note') orderRows(ctx, body, { target, ...shown });
   const row = (key, label, hint, go) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: go }));
   if (!onlyAlso)
