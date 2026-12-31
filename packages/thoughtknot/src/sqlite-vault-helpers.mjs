@@ -303,7 +303,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const trustStatus = TRUST_LABELS.includes(rawTrust) ? rawTrust : 'not checked';
   const verifiedAt = trustStatus === 'official' ? checked.verifiedAt || new Date().toISOString() : null;
   const isOfficial = trustStatus === 'official';
-  const actorKind = actorForWrite({ trustStatus, source, confirmedByHost, by });
+  const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
   const propsObj = {
     ...mergeStoredProperties(safeJson(existing?.properties_json), safeJson(existing?.content_json), checked, role),
     _legacy_collection: collection,
