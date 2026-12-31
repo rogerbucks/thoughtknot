@@ -161,7 +161,9 @@ test('it never goes back to a version that can’t open the vault, and stops ins
     () => moveServices(mac.release('v2'), mac.ctx, backup, opts),
     (err) =>
       err.stopped.length === 3 &&
-      /ThoughtKnot is stopped.*backup is in \/copies\/research-1.*Going back/.test(err.message),
+      /may have updated the vault.*ThoughtKnot is stopped.*backup is in \/copies\/research-1.*Going back/.test(
+        err.message,
+      ),
   );
   assert.equal(mac.loaded.size, 0, 'no job may run from the version that can’t open the vault');
 
