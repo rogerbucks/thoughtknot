@@ -5,10 +5,10 @@ import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
 import { guardUntold } from './letting-go.mjs';
-import { DATA_TABLES, MARKED, hasTable, isOnlyForUser, listMarked, stampOf } from './only-for-user.mjs';
+import { DATA_KINDS, DATA_TABLES, MARKED, hasTable, isOnlyForUser, listMarked, stampOf } from './only-for-user.mjs';
 import { Refusal } from './schema.mjs';
 
-const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: ['dataset'], [MARKED]: [] });
+const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: DATA_KINDS, [MARKED]: [] });
 
 const quoted = (list) => list.map((word) => `'${word}'`).join(',');
 /** A record can say its type in any of these. */

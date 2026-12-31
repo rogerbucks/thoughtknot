@@ -18,7 +18,7 @@ const words = wordsFor('noteScreenGroup', {
 });
 
 const SHOWN_MS = 10_000;
-const canBeGroup = (node) => !node._virtual && !isMirroredTopicNode(node) && isNote(node);
+const canBeGroup = (node) => !node._virtual && !isMirroredTopicNode(node) && isNote(node) && node.kind !== 'row_note';
 
 async function convert(ctx, node, to) {
   await ctx.userApi()(`${ctx.coreBase()}/groups/convert`, {

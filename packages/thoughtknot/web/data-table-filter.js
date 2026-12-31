@@ -17,6 +17,30 @@ const say = wordsFor('dataFilter', {
   showing: 'Showing {count} of {all}.',
 });
 
+const presses = new WeakMap();
+/** What `draw` does waits while a button in the panel is held down, or the press would land on nothing. */
+function afterPress(body, draw) {
+  if (!presses.has(body)) {
+    const press = { isDown: false, late: null };
+    presses.set(body, press);
+    const end = () => {
+      press.isDown = false;
+      const { late } = press;
+      press.late = null;
+      late?.();
+    };
+    body.addEventListener('pointerdown', () => (press.isDown = true));
+    body.addEventListener('click', () => setTimeout(end));
+    // A press that ended elsewhere, or a drag, gives no click. On a phone the click comes a little later.
+    for (const name of ['pointerup', 'pointercancel', 'pointerleave']) {
+      body.addEventListener(name, () => press.isDown && setTimeout(end, 400));
+    }
+  }
+  const press = presses.get(body);
+  if (press.isDown) press.late = draw;
+  else draw();
+}
+
 /** Opens a panel that is filled again with every change of the table, unless the user is typing in it. */
 export function openPanel(view, key, button, fill, { isFresh = false } = {}) {
   const { ctx, model } = view;
@@ -25,7 +49,7 @@ export function openPanel(view, key, button, fill, { isFresh = false } = {}) {
   const mine = button?.dataset.k;
   const isOpen = () => screen.panels.current() === key && ctx.local.dataPanel === mine;
   if (isOpen() && !isFresh) return void screen.panels.close();
-  const draw = () => {
+  const drawNow = () => {
     const at = doc.activeElement;
     if (at?.dataset?.typed && body.contains(at)) return;
     keepFocus(doc, body, () => {
@@ -33,6 +57,7 @@ export function openPanel(view, key, button, fill, { isFresh = false } = {}) {
       fill(body);
     });
   };
+  const draw = () => afterPress(body, () => isOpen() && drawNow());
   ctx.local.dataPanel = mine;
   screen.fill[key] = draw;
   model.refill = () => isOpen() && draw();

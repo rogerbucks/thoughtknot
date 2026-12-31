@@ -8,6 +8,7 @@ import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import { isByUser } from './core-data-log.mjs';
 import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
 import { readData } from './core-data-read.mjs';
+import { notesThatGo, rowOfNote } from './core-data-notes.mjs';
 import { changeData, orBusy } from './core-data-requests.mjs';
 import { deleteNode } from './core-repo-bin.mjs';
 import {
@@ -351,6 +352,11 @@ export class CoreRepository {
   readData(id, opts, rawCtx) {
     this._dataCtx(rawCtx);
     return readData(this.studioDb, id, opts);
+  }
+  /** The row that a note is of, or the notes that would go with some rows of a table. */
+  readRowNotes({ note, table, rows }, rawCtx) {
+    this._dataCtx(rawCtx);
+    return note ? rowOfNote(this.studioDb, note) : notesThatGo(this.studioDb, table, rows);
   }
   holdPaste(input, rawCtx) {
     const ctx = this._dataCtx(rawCtx);

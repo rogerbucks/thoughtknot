@@ -1,7 +1,10 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
-import { isEmptying, isGoing, partsInBin } from './core-data-empty.mjs';
+import { asWords } from './core-data-choices.mjs';
+import { goneUpTo, isEmptying, isGoing, liveTables } from './core-data-empty.mjs';
+import { isEmptied, isShown } from './core-data-store.mjs';
+import { heldByRows } from './core-data-notes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
-import { DELETED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
+import { DELETED, inEntry, isEntryOf, isPartOfRow, lastRevision, wentWithRow } from './core-repo-bin.mjs';
 
 /** The user's own window in Antigravity is logged as an 'ai', but what it deleted was deleted by the user. */
 const byWhom = (last) => (last && isByAppWindow(last.actor_id) ? 'human' : (last?.actor_kind ?? null));
@@ -10,8 +13,39 @@ const byWhom = (last) => (last && isByAppWindow(last.actor_id) ? 'human' : (last
 const LOST_PLACES = `SELECT json_extract(diff_json, '$.child_id') FROM revisions
   WHERE table_name = 'placements' AND op = 'purge' AND json_extract(diff_json, '$.child_id') IS NOT NULL`;
 
+/** The rows and columns that are in the Bin, one entry for all rows that one change removed. The last removed comes first. */
+function partsInBin(db) {
+  const parts = [];
+  const entry = db.prepare('SELECT recorded_at, actor_kind, actor_id FROM revisions WHERE rev_id = ?');
+  const title = db.prepare('SELECT title FROM nodes WHERE id = ?').pluck();
+  // One that the user deleted by itself is in the Bin by itself.
+  const withNote = `(SELECT ${isPartOfRow('tx_id')} FROM revisions WHERE table_name = 'nodes' AND record_id = note_id
+    ORDER BY rev_id DESC LIMIT 1)`;
+  for (const { id, table, columns } of liveTables(db)) {
+    const of = { table: id, title: title.get(id) };
+    const add = (removedBy, part) => {
+      const { recorded_at: at = null, ...by } = entry.get(removedBy) ?? {};
+      parts.push({ ...of, ...part, removed_by: removedBy, removed_at: at, ...by });
+    };
+    const [first] = columns.filter(isShown).sort((a, b) => a.place - b.place);
+    const nameOf = first && db.prepare(`SELECT ${first.col} FROM ${table} WHERE row_id = ?`).pluck();
+    const name = (row) => (first ? asWords(first, nameOf.get(row)) : null);
+    const rows = db.prepare(
+      `SELECT hidden_by AS mark, COUNT(*) AS count, SUM(${withNote}) AS notes, MIN(row_id) AS first FROM ${table}
+       WHERE hidden_by > ? GROUP BY hidden_by`,
+    );
+    for (const { mark, ...found } of rows.all(goneUpTo(db, id)))
+      add(mark, { kind: 'rows', ...found, name: name(found.first) });
+    for (const c of columns) {
+      if (!isShown(c) && !isEmptied(c)) add(c.hidden_by, { kind: 'column', column: c.col, name: c.header });
+    }
+  }
+  return parts.sort((a, b) => b.removed_by - a.removed_by);
+}
+
 /** Every item in the bin with the deletion that put it there, newest first. A drawing that went with its note is not one. */
 export function itemsInBin(db, { isAll = false } = {}) {
+  const held = heldByRows(db);
   return db
     .prepare(
       'SELECT id, title, kind, role, topic, deleted_at FROM nodes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id',
@@ -19,6 +53,8 @@ export function itemsInBin(db, { isAll = false } = {}) {
     .all()
     .map((node) => ({ node, last: lastRevision(db, 'nodes', node.id) }))
     .filter(({ node, last }) => {
+      // The Bin lists the row or the table that it went with.
+      if (held.has(node.id) && wentWithRow(last, node.id)) return false;
       if (last?.source === 'vault_sync' || (!isAll && isGoing(db, node.id))) return false;
       return !last?.tx_id.startsWith(DELETED) || isEntryOf(last, node.id);
     });

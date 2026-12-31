@@ -3,6 +3,11 @@ import { isCopyMarkedPrivate, isMarkedPrivate } from './marked-private.mjs';
 
 /** Until there is a tool for them (#3542). */
 export const DATA_TABLES = 'data_tables';
+/** A table, and the note of one of its rows. */
+export const DATA_KINDS = Object.freeze(['dataset', 'row_note']);
+const KINDS = DATA_KINDS.map((kind) => `'${kind}'`).join(',');
+/** Whether the row of `nodes` is one of those. */
+export const IS_DATA = `LOWER(kind) IN (${KINDS})`;
 /**
  * A record that is marked private belongs in Private. New ones are refused (marked-private.mjs), and one that is in the
  * research notes from before is only for the user (#3584), who can take the mark off or move it.
@@ -19,11 +24,12 @@ function hasDataTables(db) {
   // A vault from before, on a connection that can't update it, has no place for pastes.
   const pastes = hasTable(db, 'data_pastes') ? 'EXISTS (SELECT 1 FROM data_pastes)' : '0';
   const sql = `SELECT EXISTS (SELECT 1 FROM datasets) OR ${pastes}
-    OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')`;
+    OR EXISTS (SELECT 1 FROM nodes WHERE ${IS_DATA})`;
   return Boolean(db.prepare(sql).pluck().get());
 }
 /** Whether this call has to go without the data tables. One that names the kind could make a note of it. */
-export const needsWithoutTables = (db, args) => hasDataTables(db) || /dataset/i.test(JSON.stringify(args ?? null));
+export const needsWithoutTables = (db, args) =>
+  hasDataTables(db) || /dataset|row_note/i.test(JSON.stringify(args ?? null));
 
 /** Where a mark can be, in each table that holds records, links, places, or a copy of those. */
 const PLACES = Object.freeze({

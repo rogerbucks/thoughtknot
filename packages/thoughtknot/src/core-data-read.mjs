@@ -126,6 +126,8 @@ function clockOf() {
   };
 }
 
+/** The note of a row, unless that is in the Bin. */
+const NOTE = '(SELECT id FROM nodes WHERE id = note_id AND deleted_at IS NULL) AS note';
 const cells = (ids) => ['row_id AS row', ...ids].join(', ');
 
 /** Every row that shows, with only the values that are needed to work something out. */
@@ -278,9 +280,10 @@ function pageOf(db, data, show, ids) {
   const wanted = data.columns.filter((c) => show.includes(c.col));
   const withIds = wanted.filter((c) => c.choices.length > 0);
   const rows = db
-    .prepare(`SELECT ${cells(show)} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
+    .prepare(`SELECT ${cells(show)}, ${NOTE} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
     .all(JSON.stringify(ids));
   for (const row of rows) for (const c of withIds) row[c.col] = asRead(c, row[c.col]);
+  for (const row of rows) if (row.note === null) delete row.note;
   const byId = new Map(rows.map((row) => [row.row, row]));
   return ids.map((id) => byId.get(id));
 }

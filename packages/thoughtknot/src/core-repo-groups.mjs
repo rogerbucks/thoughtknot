@@ -2,6 +2,7 @@
 // here is one entry in the change log, and either all of it is saved or none. Ungrouping is deleting the group: what
 // was inside moves up to where it was.
 import crypto from 'node:crypto';
+import { ROW_NOTE } from './core-data-store.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -11,7 +12,7 @@ import { propertiesToMove } from './sqlite-vault-links.mjs';
 
 export const GROUP_KIND = 'section';
 /** What can become a group. A research area, a map, a drawing or a photo is something else as well, so it can't. */
-const NOTE_KINDS = new Set(['note', 'items', 'page', 'container']);
+const NOTE_KINDS = new Set(['note', 'items', 'page', 'container', ROW_NOTE]);
 /** The older part of the app finds an item by the list it is in. With no list named, that is its kind, which stays. */
 export const isNote = ({ kind, properties_json: props }) =>
   NOTE_KINDS.has(kind) && (kind !== 'items' || Boolean(JSON.parse(props || '{}')._legacy_collection));
@@ -200,6 +201,8 @@ export function convertGroup(studioDb, { id, to, expected_rev: rev }, rawCtx) {
     if (node.rev !== rev) throw new Refusal('conflict', `Revision mismatch on nodes/${node.id}.`);
     const isGroup = node.kind === GROUP_KIND;
     if (to === 'group' ? isGroup && node.role === 'container' : !isGroup) return node;
+    // It would show without its row, and to assistants too (#3542).
+    if (node.kind === ROW_NOTE) throw new Refusal('schema', 'The note of a row can’t become a group.');
     if (to === 'group' && !((isGroup || isNote(node)) && ['element', 'container'].includes(node.role))) {
       throw new Refusal('schema', 'Only a note can become a group.');
     }

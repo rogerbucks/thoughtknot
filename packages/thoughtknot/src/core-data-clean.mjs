@@ -99,6 +99,7 @@ export function withoutGone(items, isRow, cols, { made, added } = madeIn(items))
     }
     if (item.t === 'clash') return gone.has(item.col) || (item.row !== undefined && !isRow(item.row)) ? [] : [item];
     if (item.t === 'col' && gone.has(item.col)) return [{ ...item, set: item.set.filter(([path]) => STAYS.has(path)) }];
+    if (item.t === 'note') return isRow(item.row) ? [item] : [];
     if (item.t !== 'cells') return [item];
     const stays = item.rows.map((row) => !gone.has(item.col) && isRow(row));
     if (stays.every(Boolean)) return [item];

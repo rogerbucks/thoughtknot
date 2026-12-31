@@ -540,12 +540,27 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
           { as: 'b', name: 'Cost' },
         ],
       },
-      { op: 'add_rows', table: '$t', columns: ['$a', '$b'], rows: [[TABLE_WORD, '7391.25']] },
+      {
+        op: 'add_rows',
+        table: '$t',
+        columns: ['$a', '$b'],
+        rows: [
+          [TABLE_WORD, '7391.25'],
+          [`${TABLE_WORD} two`, '1'],
+        ],
+      },
     ]);
     return made.answers[0].table;
   };
   const [kept, binned] = ['one', 'two'].map((name) => make(`Prices ${TABLE_WORD} ${name}`));
+  // The note of a row that shows, with all that a note can have, and the one of a row in the Bin.
+  const [note] = [2, 1].map((row) => change({ op: 'note_for_row', table: kept, row }).answers[0].note);
   change({ op: 'remove_rows', table: kept, rows: [1] });
+  repo.updateNode(note, repo.getNode(note).rev, { content_json: { text: `Lent the ${TABLE_WORD}` } }, USER);
+  repo.createPlacement({ id: 'note-in-holder', parent_id: 'holder', child_id: note, order_idx: 8 }, USER);
+  repo.createPlacement({ id: 'note-in-all', parent_id: 'everything', child_id: note, order_idx: 8 }, USER);
+  repo.createEdge({ id: 'to-note', from_id: 'linked', to_id: note, kind: 'related' }, USER);
+  addComment(repo, { node_id: note, body: `Where is the ${TABLE_WORD}` }, USER);
   // Words that the app says itself, and that no note has.
   for (const title of APP_WORDS) change({ op: 'create_table', as: 't', title, columns: [{ as: 'a', name: 'Item' }] });
   repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
@@ -558,7 +573,7 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   const typed = JSON.stringify({ at: Date.now(), data: { id: kept, title: TABLE_WORD } });
   researchDb.db.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(`draft/title/${kept}~w1`, typed);
   repo.softDeleteNode(binned, USER);
-  return { kept, binned };
+  return { kept, binned, note };
 }
 
 /**
@@ -586,11 +601,11 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
     extra(store, coordinator);
   };
   // The ids are made by the app, so the calls name them only once there are some.
-  const callsFor = ({ kept, binned }) => ({
+  const callsFor = ({ kept, binned, note = 'third' }) => ({
     ...READS,
     thoughtknot_search: [...READS.thoughtknot_search, { query: TABLE_WORD }, { query: 'prices' }],
-    thoughtknot_get: [...READS.thoughtknot_get, { collection: 'items', id: kept }],
-    thoughtknot_link: [...READS.thoughtknot_link, { note: kept }],
+    thoughtknot_get: [...READS.thoughtknot_get, { collection: 'items', id: kept }, { collection: 'items', id: note }],
+    thoughtknot_link: [...READS.thoughtknot_link, { note: kept }, { note }],
     thoughtknot_propose_note: [
       ...READS.thoughtknot_propose_note,
       { id: 'in-table', name: 'In', topic: 'garden', parent_id: kept },
@@ -598,6 +613,7 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
     thoughtknot_propose_placements: [
       ...READS.thoughtknot_propose_placements,
       { parent_id: 'everything', placements: [{ child_id: kept }] },
+      { parent_id: 'everything', placements: [{ child_id: note }] },
       { parent_id: kept, placements: [{ child_id: 'plain' }] },
       // These are in there already through a marked place.
       { parent_id: 'everything', placements: [{ child_id: 'plain' }], mode: 'replace_ai_only' },
@@ -605,7 +621,7 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
     ],
     thoughtknot_core_request: [
       ...READS.thoughtknot_core_request,
-      ...[kept, binned].flatMap((id) => [
+      ...[kept, binned, note].flatMap((id) => [
         ...[`/nodes/${id}`, `/nodes/${id}/tree`, `/revisions?record_id=${id}`, `/placements?child_id=${id}`],
         ...[`/edges?to_id=${id}`, `/comments?node_id=${id}`, `/nodes/${id}?include_deleted=true`],
         { method: 'PATCH', path: `/nodes/${id}`, body: { expected_rev: 1, patch: { title: 'Mine' } } },
@@ -628,12 +644,14 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
       `/data/${kept}`,
       '/data/pastes',
       { method: 'POST', path: '/data/read', body: { table: kept } },
+      { method: 'POST', path: '/data/row', body: { note } },
       { method: 'POST', path: '/data/change', body: { request_id: 'request-9', requests: [{ op: 'remove_rows', table: kept, rows: [1] }] } }, // prettier-ignore
       { method: 'POST', path: '/data/pastes/hold', body: { paste: 'paste-0009', part: 1, rows: [['a']] } },
       { method: 'POST', path: '/data/pastes/drop', body: { paste: 'paste-0001' } },
       { method: 'POST', path: '/data', body: { request_id: 'request-1', requests: [] } },
       { method: 'POST', path: '/nodes/query', body: { query: { limit: 200 } } },
       { method: 'POST', path: '/nodes', body: { role: 'element', kind: 'dataset', title: 'Mine', topic: 'garden' } },
+      { method: 'POST', path: '/nodes', body: { role: 'element', kind: 'row_note', title: 'Mine', topic: 'garden' } },
     ].map((one) => (typeof one === 'string' ? { path: one } : one)),
   });
   clock.restart();
@@ -650,6 +668,9 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
     const difference = firstDifference(plain(answer), plain(expected[i].answer));
     if (difference) failures.push(`${label}${difference}`);
     if (!words.test(JSON.stringify(args)) && words.test(answer)) failures.push(`${label} tells`);
+    // Nor by the id of a table or a note of a row, or by an entry of the log.
+    const isNamed = (text) => /\b(?:row|data)-[0-9a-f]{12}|"data\/|\/row\//.test(text);
+    if (!isNamed(JSON.stringify(args)) && isNamed(answer)) failures.push(`${label} names one`);
   });
   assert.equal(failures.join('\n\n'), '');
   return { full, ids, before };
@@ -658,10 +679,10 @@ async function answersTheSame(t, { fillMore, hidden, words }) {
 test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
   const hidden = (app) => {
     const { nodes, datasets, data_changes: changes, data_pastes: pastes } = app.research();
-    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
+    return { nodes: nodes.filter((n) => ['dataset', 'row_note'].includes(n.kind)), datasets, changes, pastes };
   };
   const { before } = await answersTheSame(t, { fillMore: fillTables, hidden, words: /wombat|7391/ });
-  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
+  assert.equal(before.nodes.length, 4 + APP_WORDS.length);
 });
 
 const MARK = { privacy_tier: 'tier1_private' };

@@ -11,6 +11,7 @@ import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenBin', {
+  ofRow: 'The note of {title}',
   deletedItemsStay: 'Deleted items stay here with their links, highlights and drawings.',
   binEmpty: 'The Bin is empty.',
   theseUsedInside: 'These used to be inside a note and now are in none.',
@@ -120,7 +121,8 @@ function deletedRow(ctx, screen, item) {
   };
   const label = say('putBack', { what: item.title || untitled() });
   const button = barButton(doc, { key: `back-${item.id}`, label, text: say('putBack2'), run: () => void press() });
-  return itemRow(doc, { title: item.title, hint: describeDeleted(item), button });
+  const title = item.kind === 'row_note' ? say('ofRow', { title: item.title || untitled() }) : item.title;
+  return itemRow(doc, { title, hint: describeDeleted(item), button });
 }
 
 /** A deleted field, with what it had on every note. */
