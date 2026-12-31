@@ -185,6 +185,8 @@ function renderStage(ctx) {
       ...makeTreeCallbacks(ctx, nodesById, activeNode),
       // Long containers are drawn in several steps, so mark the items once they are all there.
       onDone: () => {
+        // Only a calendar that is drawn right after it turns to what is looked for.
+        local.lookFor.clear();
         renderNothingHere(ctx, {
           activeNode,
           shown,

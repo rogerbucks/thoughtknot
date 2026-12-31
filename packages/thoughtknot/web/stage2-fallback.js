@@ -66,6 +66,10 @@ export function createStage2LocalState() {
     arrangedIn: null,
     optionsSaved: Promise.resolve(),
     itemsIn: new Map(),
+    // The month that each calendar shows, and what to look for in it. Neither is kept.
+    monthIn: new Map(),
+    datesIn: new Map(),
+    lookFor: new Map(),
     foldedGroups: new Set(),
     wantEmbed: null,
     formulaDrafts: new Map(),

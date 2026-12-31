@@ -25,18 +25,26 @@ export async function saveMany(ctx, save, message) {
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
 }
 
-/** Sets a field on these items, all or none. `valueFor` gives the value of each one, and null clears it. */
-export function setOnMany(ctx, nodes, field, valueFor, message) {
+/** Sets fields on these items, all or none. `setFor` gives what each one gets, as `[field, value]` pairs. */
+export function setAllOnMany(ctx, nodes, setFor, message) {
   const save = async () => {
+    const touched = [];
     const changes = nodes.map(({ id }) => {
       const now = noteOf(ctx, id);
-      return { node_id: id, expected_rev: now.rev, set: { [field.id]: valueFor(now) } };
+      const pairs = setFor(now);
+      touched.push(...pairs.map(([field]) => draftKey(ctx, now, field)));
+      const set = Object.fromEntries(pairs.map(([field, value]) => [field.id, value]));
+      return { node_id: id, expected_rev: now.rev, set };
     });
     await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
-    for (const node of nodes) ctx.local.fieldDrafts.delete(draftKey(ctx, node, field));
+    for (const key of touched) ctx.local.fieldDrafts.delete(key);
   };
   return saveMany(ctx, save, message);
 }
+
+/** Sets a field on these items. `valueFor` gives the value of each one, and null clears it. */
+export const setOnMany = (ctx, nodes, field, valueFor, message) =>
+  setAllOnMany(ctx, nodes, (node) => [[field, valueFor(node)]], message);
 
 function fieldPicker(ctx, nodes, now, pick) {
   const { doc } = ctx;

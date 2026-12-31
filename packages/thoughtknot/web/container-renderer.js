@@ -304,6 +304,9 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     const own = computed.mode === 'table' && callbacks.renderTable?.(node, computed, { readOnly });
     if (computed.mode === 'table') return void body.appendChild(own || renderTableLayout(doc, computed, { callbacks }));
     if (computed.mode === 'chart') return void body.appendChild(renderChartLayout(doc, computed, { callbacks }));
+    // Drawn as a whole. Without a note screen around it, it shows as a list.
+    const whole = callbacks.drawLayout?.(node, computed);
+    if (whole) return void body.appendChild(whole);
     if (computed.mode === 'tabs') {
       return renderTabsBody(ctx, body, computed, { node, depth, placementPath, ancestorIds, layoutMode, readOnly });
     }

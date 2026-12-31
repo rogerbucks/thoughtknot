@@ -205,6 +205,16 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return at ? dayText(at, style, { ...zone }) : '';
   };
 
+  /** Today in the user's time zone, as `2026-12-31`. */
+  const today = (now = new Date()) => {
+    const parts = kept(
+      Intl.DateTimeFormat,
+      { year: 'numeric', month: '2-digit', day: '2-digit', calendar: 'gregory', numberingSystem: 'latn', ...zone },
+      'en-CA',
+    ).formatToParts(now);
+    return ['year', 'month', 'day'].map((type) => parts.find((p) => p.type === type).value).join('-');
+  };
+
   const time = (instant) => {
     const at = instantOf(instant);
     return at ? kept(Intl.DateTimeFormat, { timeStyle: 'short', ...clock, ...zone }).format(at) : '';
@@ -276,6 +286,7 @@ export function makeRegion(saved = {}, device = deviceNow()) {
       }),
     day,
     dayOfInstant,
+    today,
     time,
     moment,
     /** The twelve months of the ordinary calendar, January first. Styles: short, long, narrow. */
