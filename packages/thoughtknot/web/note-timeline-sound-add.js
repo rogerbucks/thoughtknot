@@ -2,6 +2,7 @@
 // an item in the note first, so the sound is also there without the timeline.
 
 import { capture } from './note-files.js';
+import { barButton, mk } from './note-screen-menus.js';
 import { buildCapturePlan } from './uxin-capture-and-tabs.js';
 import { clock } from './note-timeline-fx.js';
 import { region } from './region.js';
@@ -14,12 +15,17 @@ const say = wordsFor('timeline-record', {
   unable: 'This browser can’t record.',
   name: 'My voice, {when}',
   recording: 'Stop and keep it, {time}',
+  isOn: 'The microphone is on',
+  keep: 'Stop and keep the recording',
+  cancel: 'Stop without keeping it',
   stopped: 'Recording stopped. Nothing was kept.',
 });
 /** The first one that the browser can write. Safari has only the first. */
 const TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
-/** As much as the server keeps, at the most that a voice needs, is more than three hours. This is for a forgotten one. */
+/** Clear for a voice, and an hour of it is about 30 MB. A browser can use more, so what was recorded is counted too. */
+const BITS = 64_000;
 const MOST_MS = 60 * 60_000;
+const MOST_BYTES = 45 * 1024 * 1024;
 
 /** What the button says while it records. */
 export const lasts = (recording) => say('recording', { time: clock(recording.lasts()) });
@@ -42,11 +48,37 @@ async function keepFiles(ctx, files, noteId) {
 export function addFiles(ctx, add) {
   const input = ctx.doc.createElement('input');
   Object.assign(input, { type: 'file', multiple: true, accept: 'audio/*,video/*' });
+  const { timeline: tl } = ctx;
+  const { noteId } = tl;
   input.onchange = async () => {
     if (input.files.length === 0) return;
-    for (const node of await keepFiles(ctx, [...input.files], ctx.timeline.noteId)) await add(node);
+    // Another note can be open by the time a large file is kept. Then it is only in the note where it was chosen.
+    for (const node of await keepFiles(ctx, [...input.files], noteId)) if (tl.noteId === noteId) await add(node);
   };
   input.click();
+}
+
+/** Says that the microphone is on, over everything else in the note, with a way to stop it. */
+function showBar({ doc, hostEl }, tl) {
+  const bar = mk(doc, 'div', 'tk-tl-recording');
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', say('isOn'));
+  const { recording } = tl;
+  const keep = barButton(doc, {
+    key: 'tl-recording-keep',
+    label: say('keep'),
+    text: lasts(recording),
+    run: recording.keep,
+  });
+  const drop = barButton(doc, {
+    key: 'tl-recording-drop',
+    label: say('cancel'),
+    iconName: 'bin',
+    run: recording.cancel,
+  });
+  bar.append(mk(doc, 'span', 'tk-tl-recording-dot'), keep, drop);
+  hostEl.append(bar);
+  return { remove: () => bar.remove(), said: keep.querySelector?.('.tk-nb-text') };
 }
 
 /** Records from the microphone until the user stops it. `tl.recording` is there for as long as it runs. */
@@ -68,19 +100,26 @@ export async function recordVoice(ctx, tl, add) {
   tl.halt();
   const noteId = tl.noteId;
   const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+  const recorder = new MediaRecorder(stream, { audioBitsPerSecond: BITS, ...(mimeType ? { mimeType } : {}) });
   const parts = [];
   const from = Date.now();
   let isKept = false;
   const redraw = () => ctx.screen.panels.current() === 'sounds' && ctx.screen.fill.sounds();
   const timer = setInterval(() => {
-    if (Date.now() - from > MOST_MS) return tl.recording.keep();
+    const isMuch = Date.now() - from > MOST_MS || size > MOST_BYTES;
+    // The microphone is never on where nothing on the screen says so.
+    if (isMuch || !ctx.hostEl.getClientRects?.().length) return tl.recording.keep();
     const b = ctx.screen.body.sounds.querySelector?.('[data-k="tl-sound-record"] .tk-nm-label');
-    if (b) b.textContent = lasts(tl.recording);
+    for (const el of [b, bar.said]) if (el) el.textContent = lasts(tl.recording);
   }, 1000);
-  recorder.ondataavailable = ({ data }) => data.size > 0 && parts.push(data);
+  let size = 0;
+  recorder.ondataavailable = ({ data }) => {
+    if (data.size > 0) parts.push(data);
+    size += data.size;
+  };
   recorder.onstop = async () => {
     clearInterval(timer);
+    bar.remove();
     for (const track of stream.getTracks()) track.stop();
     tl.recording = null;
     redraw();
@@ -98,5 +137,6 @@ export async function recordVoice(ctx, tl, add) {
   };
   tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false) };
   recorder.start(1000);
+  const bar = showBar(ctx, tl);
   redraw();
 }

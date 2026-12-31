@@ -110,14 +110,16 @@ test('a file that this browser can’t play stays in the note, and is not put on
 });
 
 test('a voice is recorded into the note where it was started, and a refused microphone is said in words', async (t) => {
-  const { ctx, tl } = await withTimeline(t);
+  const { fx, ctx, tl } = await withTimeline(t);
   const said = [];
   const tracks = [{ stop: () => (tracks[0].isStopped = true) }];
+  let options = null;
   class Recorder {
     static isTypeSupported = (type) => type === 'audio/webm';
     state = 'inactive';
-    constructor(_stream, { mimeType }) {
-      this.mimeType = mimeType;
+    constructor(_stream, given) {
+      options = given;
+      this.mimeType = given.mimeType;
     }
     start() {
       this.state = 'recording';
@@ -157,6 +159,15 @@ test('a voice is recorded into the note where it was started, and a refused micr
   tl.recording.keep();
   await until(() => added.length === 1);
   assert.match(added[0].title, /^My voice, /);
+  assert.equal(options.audioBitsPerSecond, 64_000, 'an hour fits');
+
+  tracks[0].isStopped = false;
+  await recordVoice(mine, tl, (node) => added.push(node));
+  assert.ok(fx.byKey('tl-recording-keep'), 'it can be stopped wherever the panel is');
+  await fx.press('tl-close');
+  await until(() => tl.recording === null && added.length === 2);
+  assert.equal(tracks[0].isStopped, true, 'closing the timeline turns the microphone off');
+  assert.equal(fx.byKey('tl-recording-keep') ?? null, null);
   refuse = 'NotAllowedError';
   await recordVoice(mine, tl, () => {});
   assert.match(said.at(-1), /microphone is not allowed/);

@@ -229,11 +229,14 @@ export function effectsIn(cues) {
 /** When a change of look is complete. */
 export const endOf = (cue) => cue.at_ms + cue.duration_ms;
 
-/** When a timeline ends: with its last effect, moment or sound. On clicks a sound runs on by itself, so only its start counts. */
+/** On clicks a sound runs on by itself, so only its start counts. That takes a moment, or nothing would play one at 0. */
+const BEGINS = 100;
+
+/** When a timeline ends: with its last effect, moment or sound. */
 export const lengthOf = ({ cues, moments, sounds = [], unit }) =>
   Math.max(
     0,
     ...cues.map(endOf),
     ...moments.map((m) => m.at),
-    ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? 0 : heardFor(one))),
+    ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? BEGINS : heardFor(one))),
   );

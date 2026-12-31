@@ -8,7 +8,7 @@ import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './n
 import { renderEdit } from './note-timeline-edit.js';
 import { clock } from './note-timeline-fx.js';
 import { showLooks } from './note-timeline-look.js';
-import { endPress, showPress } from './note-timeline-press.js';
+import { endPress, liftButtons, showPress } from './note-timeline-press.js';
 import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
 import { fillSettings } from './note-timeline-settings.js';
 import { bindSounds } from './note-timeline-sounds.js';
@@ -113,6 +113,13 @@ function createTimeline(ctx) {
     tl.sounds.hold(tl.now());
     if (player.playing) player.pause();
   };
+  /** Goes on to a later time at once. What is heard runs on, and what would have begun on the way begins. */
+  tl.skipTo = (ms) => {
+    const from = tl.now();
+    if (player.playing) player.pause();
+    player.seek(ms);
+    tl.sounds.reach(from, ms);
+  };
   /** Goes to a time and stays there. */
   tl.jump = (ms, { see = null } = {}) => {
     tl.halt();
@@ -125,7 +132,11 @@ function createTimeline(ctx) {
     if (!tl.data) return;
     const end = until ?? lengthOf(tl.data);
     if (end <= 0) return void ctx.setStatus('Nothing happens yet. Choose an item, then what it does.');
-    if (tl.now() >= end - 1) player.seek(0);
+    if (tl.now() >= end - 1) {
+      // Also a sound that is still running on after the end begins again.
+      tl.sounds.hush();
+      player.seek(0);
+    }
     player.isCalm = isCalm(ctx);
     player.stops = until === null && tl.data.unit === 'click' ? tl.data.moments.map((m) => m.at) : [];
     player.until = end;
@@ -247,21 +258,6 @@ function renderClosed(ctx, tl) {
   return bar;
 }
 
-/** Keeps the round buttons above the panel. */
-function liftButtons({ ui, hostEl }) {
-  const bottomOf = (el) => el.getBoundingClientRect?.().bottom ?? 0;
-  const lift = () => {
-    hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
-    // On a phone there is a row of buttons under it.
-    const under = ui.timelineHost.offsetHeight ? bottomOf(hostEl) - bottomOf(ui.timelineHost) : 0;
-    hostEl.style.setProperty?.('--tl-under', `${Math.max(0, Math.round(under))}px`);
-  };
-  lift();
-  if (ui.timelineSize || typeof ResizeObserver !== 'function') return;
-  ui.timelineSize = new ResizeObserver(lift);
-  for (const el of [ui.timelineHost, ui.phoneBar, hostEl]) if (el) ui.timelineSize.observe(el);
-}
-
 function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
@@ -300,6 +296,7 @@ export function openTimeline(ctx, isOpen) {
   const { local, timeline: tl } = ctx;
   tl.halt();
   tl.sounds.hush();
+  if (!isOpen) tl.recording?.keep();
   endPress(ctx);
   local.timelineOpen = isOpen;
   Object.assign(tl, { picked: null, chosen: local.selectedNodeId });
@@ -321,6 +318,7 @@ export function showTimeline(ctx, note, canHold) {
   if (tl.noteId !== note.id) {
     tl.halt();
     tl.sounds.hush();
+    tl.recording?.keep();
     endPress(ctx);
     // The timeline of another note starts at its own beginning, and closed.
     if (tl.noteId) local.timelineOpen = false;

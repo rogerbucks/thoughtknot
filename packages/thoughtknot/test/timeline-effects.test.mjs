@@ -81,6 +81,11 @@ test('the log says when a timeline was added, taken off, or its moments changed'
   const row = { target_container_id: 'garden', owner_id: 'app:timeline', persistence: 'saved', deltas_json: { v: 1 } };
   await post(fx, '/view-overrides', row);
   assert.equal(await label(), 'Changed the timeline of "garden"');
+  const sound = { id: 'bell', container_id: 'garden', name: 'Bell', audio_node_id: 'diary', duration_ms: 900 };
+  await post(fx, '/timelines', sound);
+  assert.equal(await label(), 'Added a sound to "garden"');
+  await post(fx, '/timelines/bell', {}, 'DELETE');
+  assert.equal(await label(), 'Took a sound off "garden"');
   await post(fx, '/timelines/tour', {}, 'DELETE');
   assert.equal(await label(), 'Took the timeline off "garden"');
 });

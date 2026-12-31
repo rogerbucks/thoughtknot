@@ -129,9 +129,15 @@ const isTimeline = (db, r) =>
   r.table_name.startsWith('timeline') ||
   (r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === 'app:timeline');
 
-function timelineWords(rows, row) {
-  const track = rows.find((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');
+/** A sound has a track of its own beside the one of the timeline (#3345). */
+const isSound = (db, r) => Boolean((readRow(db, 'timeline_tracks', r.record_id) || wasRow(db, r))?.audio_node_id);
+
+function timelineWords(db, rows, row) {
+  const tracks = rows.filter((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');
+  const track = tracks.find((r) => !isSound(db, r));
   if (track) return [track.op === 'insert' ? 'Added a timeline to' : 'Took the timeline off', track];
+  const [sound] = tracks;
+  if (sound) return [sound.op === 'insert' ? 'Added a sound to' : 'Took a sound off', sound];
   return ['Changed the timeline of', row];
 }
 
@@ -210,7 +216,7 @@ function describeRows(db, rows) {
   if (known) return [known[1], known[0]];
   const [row] = rows;
   const effect = rows.find((r) => isTimeline(db, r));
-  if (effect) return timelineWords(rows, effect);
+  if (effect) return timelineWords(db, rows, effect);
   return [row.table_name === 'view_overrides' ? 'Changed a view of' : 'Changed', row];
 }
 

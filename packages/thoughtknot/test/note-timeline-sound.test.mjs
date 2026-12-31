@@ -112,6 +112,35 @@ test('on clicks a sound starts when its time is reached and runs on while the pl
   assert.deepEqual(sounds.playing(), ['b'], 'what was before the start stays silent');
 });
 
+test('on clicks every sound plays again the second time, and what a moment jumps over begins', () => {
+  const { sounds, els } = desk([sound('a', { at: 0 }), sound('b', { at: 900 })], { onClicks: true });
+  const through = () => {
+    for (const ms of [0, 500, 1000]) sounds.follow({ playing: true, ms });
+    sounds.follow({ playing: false, ms: 1000 });
+  };
+  through();
+  sounds.follow({ playing: false, ms: 0 });
+  through();
+  assert.deepEqual([els.get('a').starts, els.get('b').starts], [2, 2]);
+
+  const next = desk([sound('music', { to: 90_000 }), sound('late', { at: 900 })], { onClicks: true });
+  for (const ms of [0, 100]) next.sounds.follow({ playing: true, ms });
+  next.sounds.follow({ playing: false, ms: 100 });
+  next.sounds.follow({ playing: false, ms: 1000 });
+  next.sounds.reach(100, 1000);
+  assert.deepEqual(next.sounds.playing(), ['music', 'late']);
+  assert.equal(next.els.get('music').starts, 1, 'the music runs on');
+});
+
+test('a sound that is turned off while it is paused stays off', () => {
+  const { sounds, els } = desk([sound('a')], { onClicks: true });
+  sounds.follow({ playing: true, ms: 0 });
+  sounds.hold(100);
+  sounds.set([sound('a', { isOff: true })]);
+  sounds.follow({ playing: true, ms: 100 });
+  assert.equal(els.get('a').isPlaying, false);
+});
+
 test('one that is off or was taken away is silent, and a browser that wants a press first says so', async () => {
   const { sounds, els } = desk([sound('a'), sound('b', { isOff: true })]);
   sounds.follow({ playing: true, ms: 10 });
@@ -138,5 +167,5 @@ test('the press on Play lets every sound play later, without a word of it heard'
 test('a timeline is as long as its sounds, and on clicks only their start counts', () => {
   const data = { cues: [], moments: [], sounds: [sound('a', { at: 2000 }), sound('b', { at: 9000, isOff: true })] };
   assert.equal(lengthOf({ ...data, unit: 'sec' }), 6000);
-  assert.equal(lengthOf({ ...data, unit: 'click' }), 2000);
+  assert.equal(lengthOf({ ...data, unit: 'click' }), 2100, 'long enough for it to begin');
 });

@@ -107,8 +107,7 @@ function createShow(ctx) {
   show.step = (way) => {
     if (player.playing && way > 0) {
       const { to } = stop();
-      ctx.timeline.halt();
-      player.seek(to);
+      ctx.timeline.skipTo(to);
       return void goOn();
     }
     const next = show.at + way;

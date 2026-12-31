@@ -37,6 +37,8 @@ export function createSounds({
   let wasPlaying = false;
   /** Where the playhead was when it began, for the sounds that start from there on. */
   let since = null;
+  /** Where the playhead was last seen. On clicks, going back from there begins everything afresh. */
+  let last = 0;
   /** What the user paused, and where. It goes on from there, unless the playhead was moved. */
   let held = null;
   /** On clicks: the sounds that have started, so that going on after a stop doesn't start them again. */
@@ -102,7 +104,7 @@ export function createSounds({
       since = null;
       return;
     }
-    for (const [id, from] of ids) if (byId(id)) start(byId(id), from);
+    for (const [id, from] of ids) if (byId(id) && !byId(id).isOff) start(byId(id), from);
   }
 
   function followClicks({ playing, ms }) {
@@ -148,6 +150,8 @@ export function createSounds({
       speed = rate;
       if (wasOnClicks !== isOnClicks()) this.hush();
       wasOnClicks = isOnClicks();
+      if (wasOnClicks && ms < last - NEAR) this.hush();
+      last = ms;
       (wasOnClicks ? followClicks : followTime)({ playing, ms });
       wasPlaying = playing;
       say();
@@ -157,6 +161,7 @@ export function createSounds({
       if (held) goOn(from);
       since ??= from;
       begin(from, to);
+      last = to;
       say();
     },
     /** The user paused, or moved the playhead. */

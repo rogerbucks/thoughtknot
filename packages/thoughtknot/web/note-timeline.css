@@ -626,6 +626,33 @@
   opacity: 0.45;
 }
 
+/* The microphone is on. It is over everything in the note, so that it can always be stopped. */
+.tk-tl-recording {
+  position: absolute;
+  top: 12px;
+  inset-inline: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  padding: 4px 6px 4px 16px;
+  border: 2px solid var(--tk-warn);
+  border-radius: 999px;
+  background: var(--tk-card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
+}
+
+.tk-tl-recording-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tk-warn);
+}
+
 /* What is being said, over the note and over a presentation. It takes no presses. */
 .tk-tl-words {
   position: absolute;
