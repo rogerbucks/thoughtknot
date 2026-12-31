@@ -4,7 +4,7 @@
 import { NOT_A, canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { renderAddField } from './note-field-add.js';
 import { openFieldPanel } from './note-field-settings.js';
-import { currencySign, draftKey, fieldsOn, rawOf, saveField, shownValue } from './note-fields-data.js';
+import { currencySign, draftKey, fieldsOn, rawOf, saveField, shownValue, whenReleased } from './note-fields-data.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
 
 /** With more than this, the rest fold away, so that the words of the note stay in sight. */
@@ -48,7 +48,7 @@ function textBox(doc, field, value) {
 }
 
 /** The control for one value. A date that can't be read as one is shown as text, so it can be put right. */
-function makeBox(doc, field, value, fits) {
+export function makeBox(doc, field, value, fits) {
   if (field.kind === 'choice') return { box: choiceBox(doc, field.choices, value, !fits), isPick: true };
   if (field.kind === 'yesno') return { box: choiceBox(doc, YES_NO, value, !fits), isPick: true };
   if (field.kind !== 'date' || !fits) return textBox(doc, field, value);
@@ -71,7 +71,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
     if (box.value === saved) {
       const hadWhy = fieldDrafts.get(key).why;
       fieldDrafts.delete(key);
-      if (hadWhy) ctx.renderStage();
+      if (hadWhy) void whenReleased(ctx).then(ctx.renderStage);
       return;
     }
     if (!again && fieldDrafts.get(key)?.why && fieldDrafts.get(key).text === box.value) return;
@@ -194,7 +194,7 @@ export function renderFieldRow(ctx, node) {
 export function holdField(ctx) {
   const { doc, local } = ctx;
   const at = doc.activeElement;
-  if (!at?.dataset?.k || !at.closest?.('.tk-fields')) return;
+  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table')) return;
   // Some browsers count being replaced as leaving, and that would save half a word.
   if (at.onblur) at.onblur = null;
   let caret = null;
@@ -205,13 +205,21 @@ export function holdField(ctx) {
 /** Puts the focus back there, or on a field that was just added. */
 export function returnToField(ctx) {
   const { doc, local, ui, screen } = ctx;
-  const { heldField: held, wantField: want } = local;
+  const { heldField: held, wantField, wantCell } = local;
+  const want = wantField || wantCell;
   local.heldField = null;
   local.wantField = null;
+  local.wantCell = null;
   screen.panels.syncButtons();
-  const k = want ? `value-${want}` : held?.note === local.activeContainerId ? held.k : null;
+  const k = wantCell
+    ? `box-${wantCell}`
+    : wantField
+      ? `value-${wantField}`
+      : held?.note === local.activeContainerId
+        ? held.k
+        : null;
   if (!k || (!want && ![null, doc.body, held.el].includes(doc.activeElement))) return;
-  const el = ui.treeHost.querySelector?.(`[data-k="${k}"]`);
+  const el = [...(ui.treeHost.querySelectorAll?.('[data-k]') || [])].find((one) => one.dataset.k === k);
   el?.focus?.({ preventScroll: !want });
   if (el && !want && held.caret) el.setSelectionRange?.(...held.caret);
 }

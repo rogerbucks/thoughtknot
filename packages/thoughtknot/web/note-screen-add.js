@@ -44,7 +44,7 @@ export function listExistingToAdd(local, containerId, query = '') {
   );
 }
 
-async function createThing(ctx, type, action, after = null) {
+export async function createThing(ctx, type, action, after = null) {
   const { doc, hostEl } = ctx;
   const id = await createSlashHandlers(ctx, applyAutoLayout)[type](action);
   if (!id) return;

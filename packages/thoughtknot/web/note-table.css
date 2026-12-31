@@ -1,0 +1,109 @@
+/* The table of a note (#3346). */
+
+.tk-table {
+  border-radius: 10px;
+}
+
+.tk-table:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+/* A wide table scrolls sideways in its own box, so the page never does. */
+.tk-t-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+}
+
+.tk-t {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--tk-ink);
+  font-size: 15px;
+}
+
+.tk-t th {
+  padding: 0 12px;
+  height: 40px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tk-t .tk-t-cell {
+  min-width: 96px;
+  max-width: 320px;
+  height: 44px;
+  padding: 0 12px;
+  border-top: 1px solid var(--tk-border);
+  cursor: default;
+  overflow-wrap: anywhere;
+}
+
+.tk-t .is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-t .is-short .tk-t-text {
+  white-space: nowrap;
+}
+
+.tk-t .tk-t-cell.is-name {
+  min-width: 144px;
+  font-weight: 600;
+}
+
+.tk-t tr.is-selected,
+.tk-t tr.is-picked {
+  background: color-mix(in srgb, var(--tk-brand) 10%, transparent);
+  outline: none;
+}
+
+.tk-t .tk-t-cell:focus {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-t .tk-t-cell.is-editing {
+  padding: 0;
+}
+
+.tk-t-cell[aria-invalid='true'] .tk-t-text {
+  text-decoration: underline wavy var(--tk-risk);
+}
+
+.tk-t-why {
+  display: block;
+  color: var(--tk-risk);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tk-note-screen .tk-t-box {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 128px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 0;
+  background: var(--tk-card);
+  text-align: inherit;
+}
+
+.tk-note-screen .tk-table > [data-k='new-row'] {
+  margin-top: 8px;
+}
+
+/* Beside a row the bar would lie on top of the next one, so it stands at the foot. On a phone it always does. */
+@media (min-width: 701px) {
+  .tk-note-item.is-row {
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
