@@ -7,6 +7,7 @@ import { startIn, startsOn } from './note-embed-places.js';
 import { addEmbed, followAgain, freezePlace, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
 import { readEverything } from './note-load.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
+import { openSince } from './note-since.js';
 import { safeObj, tellApartIfNeeded } from './note-screen-used.js';
 import { sortOf } from './whats-listed.js';
 import { wordsFor } from './words.js';
@@ -50,6 +51,8 @@ const say = wordsFor('embedMenu', {
   showPivot: 'Show as a pivot',
   showMap: 'Show as a map',
   showChart: 'Show as a chart',
+  since: 'What changed?',
+  sinceHint: 'since it was frozen',
   freeze: 'Freeze',
   freezeHint: 'keep it as it is now',
   update: 'Update',
@@ -223,11 +226,12 @@ export function embedRows(ctx, body, { el, node, run }) {
   }
   for (const [key, act] of line.kept
     ? [
+        ['since', openSince],
         ['update', freezePlace],
         ['follow', followAgain],
       ]
     : [['freeze', freezePlace]]) {
-    const go = () => run(() => act(ctx, line));
+    const go = () => (act === openSince ? void openSince(ctx, line) : run(() => act(ctx, line)));
     body.append(menuRow(doc, { key: `embed-${key}`, label: say(key), hint: say(`${key}Hint`), run: go }));
   }
   const takeOut = () => run(() => takeOutOfWords(ctx, line));
