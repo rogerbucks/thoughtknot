@@ -132,6 +132,7 @@ test('Dashboard module builds compact current-state view without big-number KPI 
   const proofCalls = [];
   const selectedCalls = [];
   const tree = api.renderDashboardLens({
+    openReviews: 5,
     state: {
       sqlcipherConnected: true,
       decisions: [{ id: 'd1', title: 'Pick layout', status: 'proposed' }],
@@ -177,6 +178,7 @@ test('Dashboard module builds compact current-state view without big-number KPI 
 
   const txt = walkText(tree);
   assert.ok(txt.includes('SQLCipher Live'));
+  assert.ok(txt.includes('5 Review'), 'the number that the button in the top bar shows');
   assert.ok(txt.includes('Primary Outcome'));
   assert.ok(txt.includes('Cash Floor'));
   assert.ok(txt.includes('Renewal Window'));
