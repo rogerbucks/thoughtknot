@@ -16,6 +16,7 @@ import { canMove, dropOn } from './note-screen-move.js';
 import { canPick, CONTROL, holderOf, ITEM, placeOf } from './note-screen-pick.js';
 import { drawSpot, dropAt, isAtEdge, spotUnder } from './note-screen-spot.js';
 import { canTakeItems } from './note-screen-used.js';
+import { isInTree } from './note-tree.js';
 
 const HOLD_MS = 350;
 const COPY_WIDTH = 340;
@@ -131,7 +132,7 @@ export function bindDragging(ctx) {
   const aim = () => {
     drag.isStale = false;
     const under = doc.elementFromPoint?.(drag.x, drag.y);
-    const target = noteUnder(ctx, drag.what, drag, under);
+    const target = isInTree(drag.what, under) ? null : noteUnder(ctx, drag.what, drag, under);
     if (target?.note.id !== drag.target?.note.id) {
       clearTimeout(drag.timer);
       drag.held = false;
@@ -142,7 +143,7 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    const lane = laneUnder(ctx, drag.what, under, drag.x);
+    const lane = laneUnder(ctx, drag.what, under, drag);
     const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
     drag.refused = lane && at && !at.run ? at.say : null;

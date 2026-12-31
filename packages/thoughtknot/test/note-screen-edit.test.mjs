@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findBy } from '../web/list-index.js';
+import { nameFrom, renamed } from '../web/note-screen-write.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -157,12 +158,41 @@ test('words that could not be saved stay on the screen, and can be tried again',
   assert.ok(!tryAgain(fx));
 });
 
-test('a note with no words offers to add them', async (t) => {
+const writeHere = async (fx) => {
+  const place = fx.all().find((el) => el.classList.contains('tk-write-here'));
+  place.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await wait(5);
+};
+
+test('a note with no words has a place to type them, and keeps the name it was given', async (t) => {
   const fx = await start(t, 'gate');
-  await fx.press('none-words');
+  await writeHere(fx);
   type(fx, 'The hinge is loose.');
   await done(fx);
   assert.equal(stored(fx, 'gate').note, 'The hinge is loose.');
+  assert.equal(fx.repo.getNode('gate').title, 'gate');
+});
+
+test('a new note opens ready to type, and its first words are its name', async (t) => {
+  const fx = await start(t, 'garden');
+  await fx.press('add');
+  await fx.press('add-blank');
+  await wait(40);
+  assert.ok(box(fx), 'the box is open at once');
+  assert.equal(box(fx).value, '');
+  type(fx, '# Trip to **Hobart**\n\nBook the ferry.');
+  await done(fx);
+  const titles = fx.db.db.prepare('SELECT title FROM nodes WHERE deleted_at IS NULL').all();
+  assert.ok(titles.some(({ title }) => title === 'Trip to Hobart'));
+});
+
+test('names that come from the words follow them, and others do not', () => {
+  const note = (title) => ({ title });
+  assert.equal(renamed(note('New Note'), '', '- [ ] Buy milk'), 'Buy milk');
+  assert.equal(renamed(note('Buy milk'), '- [ ] Buy milk', 'Buy tea'), 'Buy tea');
+  assert.equal(renamed(note('Shopping'), 'Buy milk', 'Buy tea'), null);
+  assert.equal(renamed(note('Buy milk'), 'Buy milk', ''), null);
+  assert.equal(nameFrom('---\n\n***\nשלום'), 'שלום');
 });
 
 test('Escape saves and stops, and the note stays open', async (t) => {

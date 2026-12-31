@@ -1,4 +1,5 @@
 // The parts of the core routes that have a file of their own, in the order they are tried.
+import { handleCoreCommentRoutes } from './server-core-comment-routes.mjs';
 import { handleCoreFieldRoutes } from './server-core-field-routes.mjs';
 import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
@@ -6,6 +7,7 @@ import { handleCorePlaceRoutes } from './server-core-place-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
+import { handleCoreToDoRoutes } from './server-core-to-do-routes.mjs';
 
 export const MORE_ROUTES = Object.freeze([
   handleCoreRevisionRoutes,
@@ -13,6 +15,8 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreGroupRoutes,
   handleCoreMarkRoutes,
   handleCorePlaceRoutes,
+  handleCoreCommentRoutes,
+  handleCoreToDoRoutes,
   handleCoreFieldRoutes,
   handleCoreSlice5Routes,
 ]);

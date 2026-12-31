@@ -2,6 +2,7 @@
 
 import { givePens } from './ink-pens.js';
 import { readOptions } from './note-options.js';
+import { readComments } from './note-screen-comments.js';
 import { readMarks } from './note-screen-highlights.js';
 import { readInk } from './note-screen-ink.js';
 import { readTimelines } from './note-timeline.js';
@@ -26,19 +27,21 @@ export async function readEverything(ctx) {
   const coreBase = () => base;
   const from = { ...ctx, coreBase };
   local.isLong ??= {};
-  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, timelines] = await Promise.all([
-    readList(from, 'nodes', 1000, '&fingerprints=true'),
-    readList(from, 'placements', 2000),
-    readList(from, 'edges', 1000),
-    api(`${coreBase()}/view-overrides?limit=200`),
-    readInk(from),
-    api(`${coreBase()}/tags?limit=200`),
-    api(`${coreBase()}/fields`),
-    readOptions(ctx),
-    readMarks(ctx),
-    readTimelines(from),
-    ctx.readSteps(ctx),
-  ]);
+  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, comments, timelines] =
+    await Promise.all([
+      readList(from, 'nodes', 1000, '&fingerprints=true'),
+      readList(from, 'placements', 2000),
+      readList(from, 'edges', 1000),
+      api(`${coreBase()}/view-overrides?limit=200`),
+      readInk(from),
+      api(`${coreBase()}/tags?limit=200`),
+      api(`${coreBase()}/fields`),
+      readOptions(ctx),
+      readMarks(ctx),
+      readComments(from),
+      readTimelines(from),
+      ctx.readSteps(ctx),
+    ]);
   return {
     nodes: nodes.rows,
     placements: placements.rows,
@@ -50,6 +53,7 @@ export async function readEverything(ctx) {
     fields: fields?.fields || [],
     noteOptions,
     marks,
+    comments,
     ...timelines,
   };
 }

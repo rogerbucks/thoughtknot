@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
 import { monthAfter, monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from '../web/layout-dates.js';
+import { setAllOnMany } from '../web/note-many.js';
 import { reveal } from '../web/note-screen-used.js';
 import { region } from '../web/region.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -262,6 +263,29 @@ test('a schedule without any date still has days to drop something on', async (t
   const day = dateOf(from + 4);
   assert.equal(await fx.drag('gate', time, [5, 45]), `Set Date to ${region().day(day)}`);
   assert.equal(fx.valueOf('gate'), day);
+});
+
+test('an item that has lost its date since stays without, and the others still go along', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const [ctx, start] = [fx.ws.inner(), fx.fields.Start];
+  const nodes = ['gate', 'seeds'].map((id) => ctx.local.nodes.find((n) => n.id === id));
+  const setFor = ({ id }) => (id === 'gate' ? [[ctx.local.fields.find((f) => f.id === start.id), on(11)]] : []);
+  await setAllOnMany(ctx, nodes, setFor, 'Moved.');
+  assert.deepEqual([fx.valueOf('gate'), fx.valueOf('seeds')], [on(11), null]);
+});
+
+test('a sort by a field that is gone does not keep a schedule from going by its dates', async (t) => {
+  const fx = await openDated(t, 'schedule');
+  await fx.set('seeds', { Start: on(3) });
+  const options = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' };
+  const deltas_json = { v: 1, sort: [{ field: 'gone', part: null, down: false }] };
+  await fx.api(`${CORE}/view-overrides`, { method: 'POST', body: { ...options, deltas_json } });
+  await fx.draw();
+  const bars = fx.all().filter((el) => el.classList.contains('tk-mini') && el.closest('.tk-sch-time'));
+  assert.deepEqual(
+    bars.map((el) => el.dataset.nodeId),
+    ['seeds', 'gate'],
+  );
 });
 
 test('it goes by a date that can be changed, before one that a formula works out', async (t) => {

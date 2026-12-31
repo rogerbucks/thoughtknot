@@ -38,6 +38,13 @@ const CODES = new Set(
     'ERR_STREAM_DESTROYED ERR_STREAM_WRITE_AFTER_END ERR_STRING_TOO_LONG ERR_BUFFER_OUT_OF_BOUNDS'
   ).split(' '),
 );
+/** What a "no" was about. A background job has nobody to tell, so a "no" is a problem there. */
+const REFUSALS = new Set(
+  (
+    'aborted auth conflict corrupt egress_blocked forbidden locked network not_found not_initialised oversized ' +
+    'precondition privacy rate_limited schema security tls trust unavailable'
+  ).split(' '),
+);
 /** Only the main part of the code is kept, such as SQLITE_IOERR of SQLITE_IOERR_READ. */
 const SQLITE_CODE =
   /^SQLITE_(?:ERROR|INTERNAL|PERM|ABORT|BUSY|LOCKED|NOMEM|READONLY|INTERRUPT|IOERR|CORRUPT|FULL|CANTOPEN|PROTOCOL|SCHEMA|TOOBIG|CONSTRAINT|MISMATCH|MISUSE|AUTH|RANGE|NOTADB)(?![A-Z])/;
@@ -61,7 +68,7 @@ const KNOWN_MEANINGS = new Set(MEANINGS.map(([meaning]) => meaning));
 /** The parts of our addresses. Anything else in one is an id or a search, so it is written as `:x`. */
 const ROUTE_WORDS = new Set(
   (
-    'ai altitude-bands annotations api app app-settings auth bin blocks capabilities changes chat checks cite ' +
+    'ai altitude-bands annotations api app app-settings auth bin blocks capabilities changes chat check checks cite ' +
     'collections compact confirms core edges empty events external external-refs external-tokens fields focus-filter ' +
     'groupings groups health host import ink ink-strokes intake items language login logout marks mcp members merge migrate ' +
     'models move nodes ocr options order passkeys placements point-folder problems promote prune put-back query ' +
@@ -126,7 +133,7 @@ const meaningOf = (message) => MEANINGS.find(([, pattern]) => pattern.test(messa
 /** An error that was made from another one often has the code only in its message. */
 function codeOf(err) {
   const text = typeof err?.code === 'string' ? err.code : '';
-  if (CODES.has(text)) return text;
+  if (CODES.has(text) || (isExpected(err) && REFUSALS.has(text))) return text;
   const words = typeof err?.message === 'string' ? err.message.split(/\W+/) : [];
   return SQLITE_CODE.exec(text)?.[0] ?? words.find((word) => CODES.has(word)) ?? null;
 }
@@ -183,7 +190,7 @@ const readOne = (file) => {
   }
 };
 
-/** `part` is the process that keeps the log: 'server' or 'plugin'. */
+/** `part` is the process that keeps the log: 'server', 'plugin', or the job 'backup' or 'watchers'. */
 export function createProblemLog({ configDir, part = 'server', runtime = {}, now = () => new Date() }) {
   const dir = path.join(configDir, 'problems');
   const recent = new Map();
@@ -309,7 +316,13 @@ export function openPluginLog({ isExternal, devMode, vaultRoot }) {
   return createProblemLog({ part: 'plugin', configDir, runtime: getRuntimeInfo({ devMode }) });
 }
 
-const PLACES = { server: 'the server', plugin: 'the Antigravity plugin', screen: 'a screen' };
+const PLACES = {
+  server: 'the server',
+  plugin: 'the Antigravity plugin',
+  screen: 'a screen',
+  backup: 'the backup job',
+  watchers: 'the watcher job',
+};
 const VAULTS = { test: 'TEST', dev: 'TEST (developer copy)', release: 'PROD' };
 
 function describe(one) {

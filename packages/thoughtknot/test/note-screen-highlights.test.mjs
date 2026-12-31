@@ -93,7 +93,7 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   const fx = await open(t);
   assert.deepEqual(buttons(fx), []);
   await select(fx, 'the soil');
-  assert.deepEqual(buttons(fx), ['hl-make', 'hl-link', 'hl-close']);
+  assert.deepEqual(buttons(fx), ['hl-make', 'comment-words', 'hl-link', 'hl-close']);
   await fx.press('hl-make');
   assert.deepEqual(shown(fx), ['yellow the soil']);
   assert.match(fx.said(), /Highlighted\./);
@@ -106,6 +106,30 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   await fx.click(fx.toastButton('Undo'));
   assert.deepEqual(shown(fx), ['green the soil']);
   assert.equal(JSON.parse(fx.repo.getNode('diary').content_json).note, TEXT);
+});
+
+test('a highlight under a comment is reached first, and the next press opens the comment', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'soil');
+  await fx.press('hl-make');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  const place = { part: 'note', start: TEXT.indexOf('the soil'), end: TEXT.indexOf('the soil') + 8, words: 'the soil' };
+  const body = { node_id: 'diary', body: 'How deep?', place };
+  await fx.api('/api/core/research/comments', { method: 'POST', body });
+  await fx.ws.load();
+  await wait(50);
+  const covered = () => fx.all().find((el) => el.dataset.marks?.includes(' '));
+  covered()
+    .closest('.tk-tree-host')
+    .dispatch('click', { target: covered(), preventDefault() {}, stopImmediatePropagation() {} });
+  await wait(50);
+  assert.ok(buttons(fx).includes('hl-green'), 'its colour can be changed');
+  covered()
+    .closest('.tk-tree-host')
+    .dispatch('click', { target: covered(), preventDefault() {}, stopImmediatePropagation() {} });
+  await wait(50);
+  await wait(50);
+  assert.equal(fx.ws.inner().screen.panels.current(), 'comments');
 });
 
 test('the keys highlight too, and Escape lets go', async (t) => {
@@ -237,5 +261,5 @@ test('an assistant sees highlights, and has no way to change them', async (t) =>
   assert.deepEqual(shown(fx), ['blue soil']);
   await select(fx, 'new bed');
   await pressMark(fx, drawn(fx)[0]);
-  assert.deepEqual([buttons(fx), fx.byKey('note-marks')], [[], undefined]);
+  assert.deepEqual([buttons(fx), fx.byKey('note-marks')], [['comment-words', 'hl-close'], undefined]);
 });

@@ -7,7 +7,7 @@ import { icon, mk } from './note-screen-menus.js';
 const KEPT_AS = 'tk-studio:letter-keys';
 const WAIT = 4000;
 
-const isTyping = (el) =>
+export const isTyping = (el) =>
   /^(?:INPUT|TEXTAREA|SELECT)$/i.test(el?.tagName || '') || Boolean(el?.isContentEditable) || el?.role === 'textbox';
 /** One letter or sign, or G and then a letter. People who speak to their computer can turn these off. */
 const isLetters = (keys) => !/^(?:mod|alt|ctrl)\+|^(?:enter|backspace|f\d+)$/.test(keys);
