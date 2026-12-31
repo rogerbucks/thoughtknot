@@ -1,0 +1,53 @@
+// Doing a deletion again, after its Put back was undone (#3359). What was inside goes to the same places as before, with
+// what the user changed there in the meantime. A change that was made while the note was back counts as well.
+import { twoVersions } from './core-repo-change-values.mjs';
+
+/** Finds the places that a Put back hid, and says what each one is now. `entry` is that Put back. */
+export function placesAgain(db, entry) {
+  // One that it hid goes before one that was hidden already, which is only noted there.
+  const hid = db.prepare(
+    `SELECT p.* FROM revisions r JOIN placements p ON p.id = r.record_id
+     WHERE r.tx_id = ? AND r.table_name = 'placements' AND r.op = 'delete'
+       AND p.parent_id = ? AND p.child_id = ? AND p.deleted_at IS NOT NULL
+     ORDER BY r.diff_json = '[]', r.rev_id DESC LIMIT 1`,
+  );
+  const later = db.prepare(
+    `SELECT * FROM revisions WHERE table_name = 'placements' AND record_id = ? AND rev_id > ? ORDER BY rev_id DESC`,
+  );
+  const before = db.prepare(
+    `SELECT * FROM revisions WHERE table_name = 'placements' AND record_id = ? AND rev_id <= ? ORDER BY rev_id`,
+  );
+  const { end } = db.prepare('SELECT MAX(rev_id) AS end FROM revisions WHERE tx_id = ?').get(entry);
+
+  /** A place just after the Put back, or null when it was made since. */
+  function asItWas(place) {
+    const since = later.all(place.id, end);
+    if (!since.some(({ op }) => op === 'insert'))
+      return since.reduce((was, change) => ({ ...was, ...twoVersions(change)?.[0] }), place);
+    // It was shown again since, by another deletion that was done again. So it is built up from when it was made.
+    const first = before.all(place.id, end);
+    const made = first.findLastIndex(({ op }) => op === 'insert');
+    if (made < 0) return null;
+    return first.slice(made).reduce((was, change) => ({ ...was, ...twoVersions(change)?.[1] }), {});
+  }
+  /** Whether these fields of a place are as they were just after the Put back. Moved and moved back is the same. */
+  const isSame = (place, fields) => {
+    const was = asItWas(place);
+    return Boolean(was) && fields.every((field) => (was[field] ?? null) === (place[field] ?? null));
+  };
+
+  return {
+    earlier: (holder, place) => hid.get(entry, holder.parent_id, place.child_id) ?? null,
+    /** The row to write: what it had, except where the note or the item in it was changed since. */
+    merged(old, row, { holder, place, inside }) {
+      const kept = {};
+      const keep = (isKept, ...fields) => isKept && fields.forEach((field) => (kept[field] = old[field]));
+      for (const field of ['w', 'h', 'col_span', 'row_span', 'frozen_snapshot_id', 'properties_json'])
+        keep(isSame(place, [field]), field);
+      keep(isSame(holder, ['x', 'y']) && isSame(place, ['x', 'y']), 'x', 'y');
+      keep(isSame(holder, ['col']), 'col');
+      keep(isSame(holder, ['order_idx']) && inside.every((one) => isSame(one, ['order_idx'])), 'order_idx');
+      return { ...row, id: old.id, ...kept };
+    },
+  };
+}

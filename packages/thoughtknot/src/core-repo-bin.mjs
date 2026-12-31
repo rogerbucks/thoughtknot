@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { isGoing } from './core-data-empty.mjs';
 import { detectPlacementCycle } from './core-constraints.mjs';
+import { placesAgain } from './core-repo-bin-again.mjs';
 import { commentsOn, versionsOf } from './core-repo-bin-versions.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { letGo, toldOf } from './letting-go.mjs';
@@ -128,7 +129,7 @@ const spotIn = (holder, place, inside) => {
 };
 
 /** Puts what was inside a note where the note was, in every note that held it. An item already there is not doubled. */
-function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
+function moveContentsUp(db, ctx, { holders, inside, entry }) {
   const nextPlace = db.prepare(
     'SELECT MIN(order_idx) AS at FROM placements WHERE parent_id = ? AND order_idx > ? AND deleted_at IS NULL',
   );
@@ -140,12 +141,7 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
              @properties_json, @created_by_kind)`,
   );
   // A deletion that is done again uses the places it made before, because later changes name those.
-  const [from, to] = [`${DELETED}${encodeURIComponent(id)}/`, `${DELETED}${encodeURIComponent(id)}0`];
-  const earlier = db.prepare(
-    `SELECT p.id FROM revisions r JOIN placements p ON p.id = r.record_id
-     WHERE r.tx_id >= ? AND r.tx_id < ? AND r.table_name = 'placements' AND r.op = 'insert'
-       AND p.parent_id = ? AND p.child_id = ? AND p.deleted_at IS NOT NULL ORDER BY r.rev_id DESC LIMIT 1`,
-  );
+  const again = ctx.again && placesAgain(db, ctx.again);
   const reuse = db.prepare(
     `UPDATE placements SET x = @x, y = @y, w = @w, h = @h, col = @col, order_idx = @order_idx, col_span = @col_span, row_span = @row_span,
        frozen_snapshot_id = @frozen_snapshot_id, properties_json = @properties_json, deleted_at = NULL, rev = rev + 1
@@ -156,9 +152,9 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
     const after = nextPlace.get(holder.parent_id, holder.order_idx).at ?? holder.order_idx + 1;
     inside.forEach((place, i) => {
       if (has.get(holder.parent_id, place.child_id)) return;
-      const again = ctx.again && earlier.get(from, to, holder.parent_id, place.child_id)?.id;
-      const row = {
-        id: again || `place-${crypto.randomUUID()}`,
+      const old = again && again.earlier(holder, place);
+      let row = {
+        id: `place-${crypto.randomUUID()}`,
         parent_id: holder.parent_id,
         child_id: place.child_id,
         ...spotIn(holder, place, inside),
@@ -173,7 +169,8 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
         // Whoever put it inside still owns its place, so a tool that tidies its own places leaves the user's alone.
         created_by_kind: place.created_by_kind,
       };
-      if (again) {
+      if (old) {
+        row = again.merged(old, row, { holder, place, inside });
         const { parent_id: _p, child_id: _c, created_by_kind: _k, ...rest } = row;
         reuse.run(rest);
       } else insert.run(row);
@@ -208,11 +205,7 @@ function hideWithAll(db, node, ctx) {
     for (const version of [...versionsOf(db, gone), ...commentsOn(db, gone)]) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry, id: node.id }), [
-    'child_id',
-    'from',
-    'of',
-  ]);
+  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry }), ['child_id', 'from', 'of']);
   return {
     id: node.id,
     deleted_at: ctx.now,
