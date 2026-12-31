@@ -9,7 +9,7 @@ export const listProperties = (stored) =>
  * The caller's `properties` replace the ones it was shown. Anything stored beside them that a record never showed, such
  * as a setting from a newer app, is kept, because the caller could not have known it was there to remove.
  */
-export function mergeStoredProperties(stored, storedContent, checked, role) {
+function mergeStoredProperties(stored, storedContent, checked, role) {
   if (!isPlainObject(checked.properties)) return stored;
   const content = isPlainObject(storedContent.properties) ? storedContent.properties : {};
   const shown = role === 'lens' ? listProperties(stored) : content;
@@ -20,6 +20,23 @@ export function mergeStoredProperties(stored, storedContent, checked, role) {
   const { _lens_meta: _drop, ...given } = checked.properties;
   return { ...unseen, ...given };
 }
+
+const read = (raw) => {
+  try {
+    return JSON.parse(raw || '{}');
+  } catch {
+    return {};
+  }
+};
+
+export const keptProperties = (row, checked, role) =>
+  mergeStoredProperties(read(row.properties_json), read(row.content_json), checked, role);
+
+/** The screens and the tag filter read a note's tags here. The user's own new note brings them in its record (#3518). */
+export const newProperties = (checked, role, source) => ({
+  ...(source === 'mcp_app' && Array.isArray(checked.tags) ? { tags: checked.tags } : {}),
+  ...mergeStoredProperties({}, {}, checked, role),
+});
 
 /** The newer screens rename only the row. A record that still gave the old name would bring that back when it is saved. */
 export function nameFromRow(record, row) {

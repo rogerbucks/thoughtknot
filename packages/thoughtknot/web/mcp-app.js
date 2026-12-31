@@ -2197,35 +2197,14 @@
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
         onSave: async (payload) => {
-          const res = await callTool('thoughtknot_app_save', {
-            collection: 'items',
-            record: payload.itemRecord,
-          });
-          if (stage2Host?.coreApi && payload.coreNodePayload) {
-            try {
-              const out = await stage2Host.coreApi('/nodes', {
-                method: 'POST',
-                body: payload.coreNodePayload,
-              });
-              const createdId = out?.node?.id || out?.id;
-              const containerId = payload.itemRecord?.context_container_id;
-              if (createdId && containerId) {
-                await stage2Host.coreApi('/placements', {
-                  method: 'POST',
-                  body: { parent_id: containerId, child_id: createdId },
-                });
-              }
-            } catch (_err) {
-              // Core API unavailable or offline: Tier 2 item record is already saved cleanly.
-            }
-          }
+          const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
           }
           if (stage2Host) stage2Host.reloadIfActive();
           setStatus(
-            `Saved note "${payload.itemRecord.name}"${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
+            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
         },
         onOpenAllNotes: () => openNotesOverlay(),
