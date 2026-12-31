@@ -9,6 +9,7 @@ import test from 'node:test';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
+import { handleCoreTypingRoutes } from '../src/server-core-typing-routes.mjs';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from '../web/private-lock.js';
 import { unsavedIn } from '../web/unsaved-words.js';
 
@@ -255,4 +256,45 @@ test('open pages hear of it once, by a press and when the vault locks by itself'
     store.lockPrivate();
     assert.equal(heard.length, 2, 'by a press');
   }
+});
+
+test('Private stays open while its typing key is asked for, as a recording does, and locks after that', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-awake-'));
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: root, keyHex: 'd4'.repeat(32) });
+  const store = new SqliteVaultStore(root, { coordinator, autoLockMs: 400 });
+  t.after(() => {
+    store.close();
+    coordinator.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  await store.keyRing.initAsync(crypto.randomBytes(24).toString('hex'));
+  const studioDb = coordinator.openPrivate(store.keyRing);
+  const res = { writeHead: () => res, end() {} };
+  const asked = { req: {}, res, method: 'GET', rest: '/typing-key', store, studioDb };
+  const ask = (zone) => handleCoreTypingRoutes({ ...asked, zone, actorCtxFrom: () => ({ actorKind: 'human' }) });
+  for (let i = 0; i < 8; i += 1) {
+    await rest(100);
+    await ask('private');
+  }
+  assert.equal(store.keyRing.isUnlocked(), true);
+  for (let i = 0; i < 40 && store.keyRing.isUnlocked(); i += 1) await rest(50);
+  await assert.rejects(ask('private'), /locked/);
+});
+
+test('words that are not saved are shown before the page waits for a recording', async () => {
+  const view = makeView();
+  let isStored = null;
+  const files = () => new Promise((resolve) => (isStored = resolve));
+  const notes = watch(view, { unsaved: () => ['Buy string'], files });
+  notes.wasRead();
+  notes.tell({ unlocked: false });
+  await rest();
+  const [dialog] = view.document.body.children;
+  assert.equal(dialog.open, true);
+  dialog.close();
+  await rest();
+  assert.equal(view.reloads, 0);
+  isStored();
+  await rest();
+  assert.equal(view.reloads, 1);
 });

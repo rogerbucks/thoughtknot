@@ -25,6 +25,8 @@ export function isWords(text) {
   if (!/\p{Ll}/u.test(words) && words !== 'OK') return false;
   // An address, a selector, a style, a piece of code or a name such as CustomEvent.
   if (/^(?:https?:|data:|\/(?!\s)|\.\/|#|@|--)|[[{}]|=>|\w\((?!s\))|\w:\w|\w=\w/.test(words)) return false;
+  // Keys that are pressed one after the other, such as `g f`.
+  if (/^\p{L}(?: \p{L})+$/u.test(words)) return false;
   // A sentence can have these as well.
   if (/[;<>]/.test(words) && !/^[^<>]*\p{Lu}\p{Ll}+ [^:=]*\p{Ll} \p{Ll}[^:=]*$|^< \d/u.test(words)) return false;
   if (text.includes(`:${GAP}`)) return false;

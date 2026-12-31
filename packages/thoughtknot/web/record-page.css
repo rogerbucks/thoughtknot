@@ -1,0 +1,89 @@
+/* A record that is no note, or every field of a note, opens as a page over the screen it came from (#3675). */
+.mm-drawer.tk-record-page,
+body.is-record-page.is-record-page .inspector {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  inline-size: auto;
+  max-block-size: none;
+  margin: 0;
+  padding: 16px max(16px, calc((100% - 760px) / 2)) 48px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.mm-drawer.tk-record-page {
+  background: var(--tk-base);
+}
+
+.mm-drawer.tk-record-page[hidden] {
+  display: none;
+}
+
+.tk-record-head {
+  position: sticky;
+  inset-block-start: -16px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-start: -16px;
+  padding-block: 12px;
+  background: inherit;
+}
+
+.tk-record-head h2 {
+  flex: 1 1 160px;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: calc(18px * var(--tk-text-scale, 1));
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.tk-record-back {
+  min-block-size: 44px;
+}
+
+.is-record-page {
+  overflow: hidden;
+}
+
+.tk-record-said {
+  margin: 0;
+}
+
+.tk-record-said:empty {
+  display: none;
+}
+
+/* The browser app. On its whiteboard only a line or a drawing has a panel beside it, because both have to be seen. */
+body:not(.is-beside, .is-record-page, .is-note-screen) .inspector {
+  display: none;
+}
+
+body:not(.is-beside, .is-note-screen) .workspace {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+@media (max-width: 960px) {
+  body:not(.is-beside, .is-note-screen) .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tk-opens {
+  cursor: pointer;
+}
+
+.is-record-page #btn-close-details {
+  display: none;
+}

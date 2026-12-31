@@ -6,6 +6,7 @@
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
 import { renderMarkdownBody } from './markdown-body.js';
 import { renderAttachedInkBadge } from './multimedia-ink-badge.js';
+import { drawSketch } from './note-sketch.js';
 import { firstWords, isOpenBlock } from './note-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
@@ -342,6 +343,8 @@ export function renderUnifiedMultimediaBody({
     if (rendered && wordKeys.has(b)) rendered.dataset.words = wordKeys.get(b);
     if (rendered) container.appendChild(rendered);
   }
+  const sketch = drawSketch(doc, node);
+  if (sketch) container.appendChild(sketch);
 
   if (fieldsEl && !asPage) container.appendChild(fieldsEl);
 
