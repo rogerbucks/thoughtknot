@@ -210,6 +210,24 @@ test('an old search in a note does not replace the words of the search of all no
 });
 
 const soon = () => new Promise((resolve) => setTimeout(resolve, 10));
+test('presenting shows every item, also when only the matches were shown', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  type(fx, 'gate');
+  await fx.click(fx.byKey('find-only'));
+  assert.equal(hidden(fx).length, 2);
+  const { show, screen } = fx.ws.inner();
+  t.after(() => show.stop());
+  show.start('tour');
+  assert.deepEqual([hidden(fx), screen.find.isOpen()], [[], false]);
+  await fx.pressKey('f', { ctrlKey: true });
+  assert.equal(screen.find.isOpen(), false, 'it does not open behind what is shown');
+  show.stop();
+  await fx.pressKey('f', { ctrlKey: true });
+  assert.equal(screen.find.isOpen(), true);
+});
+
 const titleOf = (fx, id) =>
   fx
     .all()

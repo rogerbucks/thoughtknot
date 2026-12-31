@@ -256,6 +256,10 @@ export function createInner(ctx, tl, makeSounds) {
       }
       drawButtons();
     },
+    /** An original that is shown in a note came after the rest, with items that the timelines inside can change. */
+    cameLate() {
+      for (const one of all) one.cues = cuesInside(ctx, one.id, one.data.cues);
+    },
     /** The times where the timeline around has to wait. */
     turns: () => all.filter((one) => one.how === 'turn').map((one) => one.at),
     /** Whether something still waits for its turn at this time. */
