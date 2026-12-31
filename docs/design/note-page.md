@@ -102,9 +102,8 @@ Roger asked to put a view, a table and the like inside the text. The details are
   list, and Enter picks. Add does the same.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
   belongs to the place, and the values to the original.
-- **Live** to start with. A change made in it changes the original, and every other place that shows it. **Snapshot**
-  keeps it as it is, with its date. **Live** brings it back up to date. _Frozen_ is another thing: a lock that the user
-  puts on a note or an item.
+- **Live** to start with. A change made in it changes the original, and every other place that shows it. A place can
+  also keep a copy as it was on a date, and go back to following. The words for that are being decided in #3457.
 - **Stored as one short line** in the Markdown, a paragraph of its own: `[Shown here: table](tk:note/ID?as=table)`. Its
   words are always the same for a view. Where it is not supported, that line stays as readable text.
 - **Exported** as a plain table, a picture or a link.
@@ -148,20 +147,14 @@ This is a rule, not a proposal.
   record from a to-do and links the two. From then on the record holds whether it is done, and the box in the note shows
   that. So one thing is never open in one place and done in another.
 
-### Changes to a Baseline or Frozen note _(Proposed)_
+### To-dos and comments in a checked note _(Proposed)_
 
-Roger's words: a **Baseline** is a dated version to check against, and an assistant's later changes show as a difference in
-review. **Frozen** is locked by the user, and an assistant asks before it changes anything. The full rules are in #3457.
+How a note is checked or locked, and the words for it, are being decided in #3457. These hold whichever way that goes:
 
-| Change                                                   | On a Baseline note                    | On a Frozen note |
-| -------------------------------------------------------- | ------------------------------------- | ---------------- |
-| Comment, reply or resolve, by anyone                     | Allowed, and never counts as a change | The same         |
-| An assistant ticks a to-do, or finishes its linked record | Goes in, and shows in the review     | Asks first       |
-| An assistant adds, rewords or removes a to-do            | As for any words                      | Asks first       |
-
-- A comment by an assistant is marked as theirs.
-- Where a note is shown inside another, or exported, it shows its baseline until the user has reviewed the change, and
-  says that a newer version is waiting.
+- A comment, reply or resolve never counts as a change to the note. One by an assistant is marked as theirs.
+- The user's own tick changes nothing about the check.
+- An assistant's tick, also by finishing the linked record, counts as a change that the user has not seen yet.
+- Adding, rewording or removing a to-do counts as any change of words.
 
 ## Which way it reads
 
