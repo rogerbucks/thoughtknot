@@ -1440,12 +1440,16 @@ el.inkLayer.addEventListener('pointermove', (ev) => {
   el.inkLayer.appendChild(live);
 });
 
-el.inkLayer.addEventListener('pointerup', async (ev) => {
+el.inkLayer.addEventListener('pointerup', (ev) => {
+  if (state.activeStroke?.length >= 2) ev.stopPropagation();
+  void saveStroke();
+});
+
+async function saveStroke() {
   if (!state.activeStroke || state.activeStroke.length < 2) {
     state.activeStroke = null;
     return;
   }
-  ev.stopPropagation();
   const id = makeId('ink');
   const rec = { id, topic: state.activeTopic, kind: 'ink', pts: state.activeStroke, rev: 1 };
   state.activeStroke = null;
@@ -1458,7 +1462,7 @@ el.inkLayer.addEventListener('pointerup', async (ev) => {
   });
   renderInk();
   setStatus(`Saved freehand stroke ${id} (${rec.pts.length} points).`);
-});
+}
 
 el.canvasWrap.addEventListener('click', (ev) => {
   if (state.tool === 'note') {
@@ -2413,6 +2417,8 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   const isStage2 = state.surface === 'stage2';
   const isResearch = state.surface === 'research';
   const isReview = state.surface === 'review';
+  // Before it is out of sight, because a line has its place by what is on the screen.
+  if (!isStage2 && el.stage2Wrap && !el.stage2Wrap.hidden) stage2Workspace?.stopDrawing();
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
@@ -2425,6 +2431,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.btnViewResearch?.classList.toggle('active', isResearch);
   el.btnViewReview?.classList.toggle('active', isReview);
   if ((isPub || isStage2 || isResearch || isReview) && state.tool === 'ink') {
+    void saveStroke();
     setTool('select');
   }
   const inkBtn = document.getElementById('tool-ink');

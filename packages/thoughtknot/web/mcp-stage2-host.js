@@ -4,13 +4,6 @@
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  function mk(doc, tag, cls, text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined && text !== null) n.textContent = String(text);
-    return n;
-  }
-
   function createMcpCoreApi(callTool) {
     return async function mcpCoreApi(url, { method = 'GET', body } = {}) {
       const raw = String(url || '');
@@ -95,6 +88,7 @@
     let inkActive = false;
     let inkVisible = true;
     let activeStroke = null;
+    let inkLens = null;
     let latestBoardels = [];
     let lastLens = getLens ? getLens() : 'dashboard';
     let savedScrollPos = null;
@@ -121,10 +115,8 @@
       });
       if (els.globalInkBar) els.globalInkBar.hidden = !inkActive && count === 0;
       if (els.globalInkStatus) {
-        const modeTxt = inkActive
-          ? 'Drawing Ink Review — Esc to finish'
-          : `${count} saved ink note${count === 1 ? '' : 's'}`;
-        els.globalInkStatus.textContent = modeTxt;
+        const saved = `${count} saved ink note${count === 1 ? '' : 's'}`;
+        els.globalInkStatus.textContent = inkActive ? 'Drawing Ink Review — Esc to finish' : saved;
       }
       if (els.btnGlobalInkVis) els.btnGlobalInkVis.textContent = inkVisible ? '👁 Hide Ink' : '👁 Show Ink';
       if (els.globalInkOverlay) {
@@ -178,6 +170,17 @@
     };
 
     const setSubMode = (next) => {
+      if (next !== subMode) stopInk();
+      showMode(next);
+      if (subMode === 'stage2') {
+        void ensureStage2()?.load();
+      } else if (typeof window.__TK_RENDER_QUICK_CANVAS__ === 'function') {
+        window.__TK_RENDER_QUICK_CANVAS__();
+      }
+      syncOverlay();
+    };
+
+    const showMode = (next) => {
       subMode = next === 'quick' ? 'quick' : 'stage2';
       if (els.btnCanvasStage2) els.btnCanvasStage2.classList.toggle('active', subMode === 'stage2');
       if (els.btnCanvasQuick) els.btnCanvasQuick.classList.toggle('active', subMode === 'quick');
@@ -186,46 +189,35 @@
       if (els.stage2Wrap) els.stage2Wrap.hidden = !useStage2;
       if (els.canvasToolbar) els.canvasToolbar.hidden = useStage2;
       if (els.stage) els.stage.hidden = useStage2;
-      if (useStage2) {
-        const ws = ensureStage2();
-        if (ws) void ws.load();
-      } else if (typeof window.__TK_RENDER_QUICK_CANVAS__ === 'function') {
-        window.__TK_RENDER_QUICK_CANVAS__();
-      }
-      syncOverlay();
+    };
+
+    /** Another screen comes: what was being drawn on this one is saved, and the pen is put away. */
+    const stopInk = () => {
+      endStroke();
+      if (inkActive) toggleGlobalInk(false);
+      stage2Ws?.stopDrawing?.();
     };
 
     const activateCanvas = () => setSubMode(subMode);
 
     const openNotesOverlay = () => {
-      if (!els.notesOverlayDialog) {
-        activateCanvas();
-        return;
-      }
-      if (typeof window !== 'undefined') {
-        savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
-      }
+      stopInk();
       activateCanvas();
-      if (!els.notesOverlayDialog.open && typeof els.notesOverlayDialog.showModal === 'function') {
-        els.notesOverlayDialog.showModal();
-      }
+      if (!els.notesOverlayDialog) return;
+      showDialog();
       syncOverlay();
     };
 
+    const showDialog = () => {
+      const { notesOverlayDialog: dialog } = els;
+      if (typeof window !== 'undefined') savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
+      if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+    };
+
     const openContainer = (containerId, at = null) => {
-      subMode = 'stage2';
-      if (els.btnCanvasStage2) els.btnCanvasStage2.classList.add('active');
-      if (els.btnCanvasQuick) els.btnCanvasQuick.classList.remove('active');
-      if (els.canvasModeBar) els.canvasModeBar.hidden = false;
-      if (els.stage2Wrap) els.stage2Wrap.hidden = false;
-      if (els.canvasToolbar) els.canvasToolbar.hidden = true;
-      if (els.stage) els.stage.hidden = true;
-      if (els.notesOverlayDialog) {
-        if (typeof window !== 'undefined') savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
-        if (!els.notesOverlayDialog.open && typeof els.notesOverlayDialog.showModal === 'function') {
-          els.notesOverlayDialog.showModal();
-        }
-      }
+      stopInk();
+      showMode('stage2');
+      if (els.notesOverlayDialog) showDialog();
       const ws = ensureStage2();
       if (ws && typeof ws.focusContainer === 'function') void ws.focusContainer(containerId, at);
       else if (ws) void ws.load();
@@ -234,6 +226,7 @@
 
     const closeNotesOverlay = () => {
       if (els.notesOverlayDialog && els.notesOverlayDialog.open) {
+        stopInk();
         els.notesOverlayDialog.close('close');
       }
     };
@@ -245,10 +238,10 @@
 
     const toggleGlobalInk = (force) => {
       inkActive = typeof force === 'boolean' ? force : !inkActive;
+      inkLens = getLens ? getLens() : lastLens;
       syncInkButton();
       if (isOverlayOpen() && subMode === 'stage2') {
-        const ws = ensureStage2();
-        if (ws && typeof ws.toggleInkDrawMode === 'function') ws.toggleInkDrawMode(inkActive);
+        ensureStage2()?.toggleInkDrawMode?.(inkActive);
       }
       syncOverlay();
       return inkActive;
@@ -283,6 +276,14 @@
       if (onSnapshot && res?.structuredContent) onSnapshot(res.structuredContent);
       setStatus(`Saved Ink annotation on ${lens}.`);
     };
+
+    function endStroke() {
+      const pts = activeStroke;
+      activeStroke = null;
+      // It is on the screen where the pen was taken up, which can be another one by now.
+      if (pts?.length >= 2) void saveScreenInk(pts, inkLens ?? lastLens);
+      return Boolean(pts);
+    }
 
     if (els.btnCloseStage2Side) els.btnCloseStage2Side.onclick = () => stage2Ws?.setDetails(false);
     if (els.btnCanvasStage2) els.btnCanvasStage2.onclick = () => setSubMode('stage2');
@@ -321,22 +322,20 @@
         syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointerup', () => {
-        if (!activeStroke) return;
-        const pts = activeStroke;
-        activeStroke = null;
-        if (pts.length >= 2) void saveScreenInk(pts, getLens ? getLens() : lastLens);
-        syncOverlay();
+        if (endStroke()) syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointercancel', () => {
-        if (!activeStroke) return;
         activeStroke = null;
         syncOverlay();
       });
     }
 
     if (els.notesOverlayDialog) {
+      // Escape closes it without the button. While it is still in sight, a line can be saved.
+      els.notesOverlayDialog.addEventListener('cancel', (ev) => ev.defaultPrevented || stopInk());
       els.notesOverlayDialog.addEventListener('close', () => {
         els.notesOverlayDialog.returnValue = '';
+        stopInk();
         if (savedScrollPos && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
           window.scrollTo(savedScrollPos.x, savedScrollPos.y);
           savedScrollPos = null;
@@ -353,7 +352,8 @@
 
     // Ensure status label container exists for accessibility.
     if (els.globalInkBar && !els.globalInkStatus) {
-      els.globalInkStatus = mk(doc, 'span', 'mm-sub', '');
+      els.globalInkStatus = doc.createElement('span');
+      els.globalInkStatus.className = 'mm-sub';
       els.globalInkBar.prepend(els.globalInkStatus);
     }
 
@@ -367,11 +367,11 @@
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
-      getCachedNodes: () => (stage2Ws && typeof stage2Ws.getNodes === 'function' ? stage2Ws.getNodes() : []),
-      getCachedPlacements: () =>
-        stage2Ws && typeof stage2Ws.getPlacements === 'function' ? stage2Ws.getPlacements() : [],
+      getCachedNodes: () => stage2Ws?.getNodes?.() ?? [],
+      getCachedPlacements: () => stage2Ws?.getPlacements?.() ?? [],
       toggleGlobalInk,
       syncGlobalInkForLens: (lens, boardels) => {
+        if (inkActive && lens !== inkLens) stopInk();
         lastLens = lens;
         if (Array.isArray(boardels)) latestBoardels = boardels;
         syncOverlay();

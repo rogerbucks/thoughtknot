@@ -23,6 +23,7 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | Standard icons and shortcut keys                                                                                | Roger                                                             |
 | Double-click opens the full view, with the style panel open. One click shows the style bar                      | Roger. The one click is Claude's proposal                         |
 | The newest drawing is selected by itself                                                                        | Roger                                                             |
+| The pencil is put away when the view changes | Roger |
 | No scissors icon for Split, because it means Cut and paste                                                      | Roger                                                             |
 | **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal                                       |
 | **Pencil draws, finger scrolls**, and **Lock a finished drawing**                                               | Claude's proposals. Roger answered "Go with all" to a longer list |
@@ -94,6 +95,8 @@ Keys 1 to 9 choose a pen while drawing.
 
 - When the pen lifts, the newest drawing is selected, with its style bar beside it.
 - A line drawn near the newest drawing joins it, however long the user waits. The lines stay separate.
+- The pen, the highlighter and the eraser are put away when the note, its layout or the screen changes. The line that is
+  being drawn is saved first.
 - **Keep apart** undoes that for one line, and **Esc** finishes the drawing.
 - Pencil draws, finger scrolls: a palm or finger leaves no mark while a pencil is used.
 - A locked drawing can't be moved or changed until it is unlocked.

@@ -35,6 +35,7 @@ import { drawMinimap, holdView, showOrder, viewNow } from './note-screen-canvas.
 import { lineChanged, openLine } from './note-screen-line-panel.js';
 import { linesOfChosen, showLinks } from './note-screen-lines.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
+import { endLine, keepPenFor, stopDrawing } from './note-pen-off.js';
 import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
 import { createSaveState, isOffline } from './save-state.js';
@@ -130,6 +131,7 @@ function renderStage(ctx) {
   const eff = resolveEffectiveView(activeNode, local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
   const edges = looseLinks(local);
+  keepPenFor(ctx, activeNode, eff);
   const inkSummary = renderWorkspaceInk({
     doc,
     ui,
@@ -302,7 +304,7 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
-    openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
+    openNote: (id, { back = false } = {}) => (endLine(ctx), openNote(ctx, id, back)),
     backTo: () => backTo(ctx),
     saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
@@ -313,7 +315,8 @@ export function createStage2Workspace({
       }),
       renderStage(ctx)
     ),
-    setOverride: (next) => (local.activeContainerId ? ((local.activeOverride = next), renderStage(ctx)) : undefined),
+    setOverride: (next) =>
+      local.activeContainerId ? (endLine(ctx), (local.activeOverride = next), renderStage(ctx)) : undefined,
     applyTemporaryOverride: (patch) =>
       ctx.setOverride({
         ...(local.activeOverride || { target_container_id: local.activeContainerId, owner_id: 'reader', name: '' }),
@@ -371,6 +374,7 @@ export function createStage2Workspace({
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
+    stopDrawing: () => stopDrawing(ctx),
     api: ctx.api,
     unsavedIn: (base) => unsavedIn(local, base),
     getRootNodeId: () => local.rootNodeId,
