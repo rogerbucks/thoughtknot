@@ -1,7 +1,7 @@
 // Reads everything the notes screen holds. The server gives a part of a long list at a time (#3473).
 
 import { readOptions } from './note-options.js';
-import { readMarks } from './note-screen-highlights.js';
+import { readBeside } from './note-screen-comments.js';
 import { readInk } from './note-screen-ink.js';
 import { readTimelines } from './note-timeline.js';
 import { ORDERS, readByParts } from './read-by-parts.js';
@@ -21,19 +21,21 @@ async function readList({ api, coreBase, local }, name, size, more = '') {
 export async function readEverything(ctx) {
   const { api, coreBase, local } = ctx;
   local.isLong ??= {};
-  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, timelines] = await Promise.all([
-    readList(ctx, 'nodes', 1000, '&fingerprints=true'),
-    readList(ctx, 'placements', 2000),
-    readList(ctx, 'edges', 1000),
-    api(`${coreBase()}/view-overrides?limit=200`),
-    readInk(ctx),
-    api(`${coreBase()}/tags?limit=200`),
-    api(`${coreBase()}/fields`),
-    readOptions(ctx),
-    readMarks(ctx),
-    readTimelines(ctx),
-    ctx.readSteps(ctx),
-  ]);
+  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, beside, timelines] = await Promise.all(
+    [
+      readList(ctx, 'nodes', 1000, '&fingerprints=true'),
+      readList(ctx, 'placements', 2000),
+      readList(ctx, 'edges', 1000),
+      api(`${coreBase()}/view-overrides?limit=200`),
+      readInk(ctx),
+      api(`${coreBase()}/tags?limit=200`),
+      api(`${coreBase()}/fields`),
+      readOptions(ctx),
+      readBeside(ctx),
+      readTimelines(ctx),
+      ctx.readSteps(ctx),
+    ],
+  );
   return {
     nodes: nodes.rows,
     placements: placements.rows,
@@ -44,7 +46,7 @@ export async function readEverything(ctx) {
     tags: tags.tags || [],
     fields: fields?.fields || [],
     noteOptions,
-    marks,
+    ...beside,
     ...timelines,
   };
 }

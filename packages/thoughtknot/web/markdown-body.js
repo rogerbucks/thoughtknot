@@ -20,6 +20,8 @@ export function renderMarkdownBody(doc, text, className = '', from = 0) {
       onText: (node, at) => pieces.push({ node, at: from + at }),
     });
     keepPieces(el, pieces);
+    if (from)
+      for (const box of el.querySelectorAll?.('.tk-md-check') || []) box.dataset.at = from + Number(box.dataset.at);
     el.className = [el.className, className].filter(Boolean).join(' ');
     return el;
   }

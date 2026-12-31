@@ -8,6 +8,7 @@ import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
+import { offerWriting } from './note-screen-write.js';
 import { canTakeItems, describeNamesake } from './note-screen-used.js';
 import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
@@ -98,15 +99,12 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
       );
     }
   } else if (!canHoldItems(activeNode)) {
-    if (hasOwn) return;
+    if (hasOwn || offerWriting(ctx, activeNode)) return;
     say('There are no words in this note yet.');
-    if (ctx.canEditWords(activeNode)) {
-      const write = () => void ctx.editWords(activeNode.id);
-      box.appendChild(barButton(doc, { key: 'none-words', label: 'Add words', text: 'Add words', run: write }));
-    }
   } else {
+    const canWrite = !hasOwn && offerWriting(ctx, activeNode);
     say(
-      hasOwn
+      hasOwn || canWrite
         ? 'There are no items in this note yet. Add some, or drop them here.'
         : 'Nothing is in this note yet. Add words, photos or notes, or drop them here.',
     );
@@ -244,6 +242,8 @@ function recordStep(local, id, back) {
 export function openNote(ctx, id, back) {
   const { local, ui } = ctx;
   const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
+  // Whatever way the user leaves a note, what they were typing in it is saved and put away.
+  if (id !== local.activeContainerId) void ctx.stopEditing?.();
   recordStep(local, id, back);
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
@@ -253,6 +253,7 @@ export function openNote(ctx, id, back) {
     picked: null,
     activeOverride: null,
     returnTop: was.top,
+    writeNext: back ? null : id,
   });
   ui.scroll.scrollTop = 0;
   ctx.renderStage();

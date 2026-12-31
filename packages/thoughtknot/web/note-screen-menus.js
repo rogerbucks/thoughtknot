@@ -31,6 +31,8 @@ const ICONS = Object.freeze({
   italic: 'M10 5h7M7 19h7M14 5l-4 14',
   heading: 'M6 5v14M18 5v14M6 12h12',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  comment: 'M5 5h14v10h-8l-4 4v-4H5zM8.5 10h7',
+  todo: 'M4 5h6v6H4zM4.5 17l2 2 3.5-4M14 8h6M14 17h6',
   steps: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c0-2 3-2 3 0 0 1-3 2.5-3 3.5h3',
   group: 'M4 5h16M8 10.5h12M8 15h12M8 19.5h12',
   play: 'M7 5l12 7-12 7z',

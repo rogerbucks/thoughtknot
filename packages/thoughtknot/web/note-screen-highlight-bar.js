@@ -12,12 +12,14 @@ import {
   shownMark,
   wordsAround,
 } from './note-screen-highlights.js';
+import { commentButton, commentOnChosen, drawPins } from './note-screen-comments.js';
 import { free, hold } from './note-screen-hold.js';
 import { drawInkOn, inkIn } from './note-screen-ink.js';
 import { inkButtons } from './note-screen-ink-bar.js';
 import { drawPickedInk } from './note-screen-ink-pick.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
+import { offerTicks } from './note-screen-to-do.js';
 import { plainWords } from './note-words.js';
 
 /** Below the words, the bar leaves room for the handles, or for those of the device. */
@@ -129,11 +131,14 @@ function placingButtons(ctx, mark) {
 }
 
 function chosenButtons(ctx) {
-  const { doc } = ctx;
+  const { doc, local } = ctx;
+  const node = local.nodes.find((n) => n.id === local.hl.chosen.id);
+  const say = ctx.canComment(node) ? [commentButton(ctx, () => commentOnChosen(ctx))] : [];
+  if (!ctx.canEditWords(node)) return [...say, closeButton(ctx, 'Unselect')];
   const props = { key: 'hl-make', label: 'Highlight', text: 'Highlight', iconName: 'highlight' };
   const make = barButton(doc, { ...props, run: () => highlightChosen(ctx) });
   const keys = isMac() ? '⇧⌘H' : 'Ctrl+Shift+H';
-  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), closeButton(ctx, 'Unselect')];
+  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), ...say, closeButton(ctx, 'Unselect')];
 }
 
 /** Where one end of some words is on the screen. */
@@ -253,6 +258,8 @@ function makeHandle(ctx, side) {
 function draw(ctx, done) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
+  offerTicks(ctx);
+  drawPins(ctx);
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
   for (const el of ui.treeHost.querySelectorAll?.('.tk-hl.is-on') || []) el.classList.remove('is-on');
   const usable = (mark) => mark && ctx.canEditWords(local.nodes.find((n) => n.id === mark.node_id)) && mark;
