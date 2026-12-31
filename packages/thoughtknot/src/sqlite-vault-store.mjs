@@ -4,22 +4,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { repeatsCheckedRecord } from './checked-records.mjs';
+import { assertNotBehind, repeatsCheckedRecord } from './checked-records.mjs';
 import { staysOut } from './core-repo-bin-empty.mjs';
 import { showNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
-import {
-  ALL_COLLECTIONS,
-  Refusal,
-  TRUST_LABELS,
-  assertNotOlderThanDeleted,
-  checkRecordSave,
-  isSafeId,
-  tierForZone,
-} from './schema.mjs';
+import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
   mapLegacyEdge,
@@ -178,7 +170,7 @@ export class SqliteVaultStore {
     return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source });
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+  save({ zone, collection, id, record, source = 'page', confirmedByHost = false, bringsBack = false }) {
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
     try {
@@ -194,7 +186,9 @@ export class SqliteVaultStore {
           const joined = joinedTo(repo, db);
           let existing = this._findNode(studioDb, collection, id, true);
           if (existing?.deleted_at) {
-            assertNotOlderThanDeleted({ collection, record, deleted: rowToRecord(existing) });
+            // An older version that is asked for by name, or that is in a backup, is meant to come back.
+            const isMeant = bringsBack || source === 'restore' || source === 'sync';
+            if (!isMeant) assertNotBehind(collection, checked, rowToRecord(existing));
             // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
             showNode(db, existing.id, { source });
             existing = this._findNode(studioDb, collection, id, true);

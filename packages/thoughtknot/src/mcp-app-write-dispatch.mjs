@@ -158,7 +158,8 @@ export async function handleAppWriteTools(id, toolName, args, ctx) {
         await collectSnapshot(after.topic || null),
       );
     }
-    store.save({ zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored, source: 'mcp_app' });
+    const what = { zone: ZONE, collection: ver.collection, id: ver.recordId, record: restored };
+    store.save({ ...what, source: 'mcp_app', bringsBack: true });
     recordJournal({
       collection: ver.collection,
       recordId: ver.recordId,

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { foldersWithBackups } from '../src/backup-folders.mjs';
 import { emptyBin, frozenCopiesOfBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from '../src/core-repo-bin-lists.mjs';
+import { applyBackupImport } from '../src/backup-import.mjs';
 import { WITHOUT_BIN, putBackNode } from '../src/core-repo-bin.mjs';
 import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
 import { listTimelineTracks } from '../src/core-repo-timelines.mjs';
@@ -405,6 +406,8 @@ test('a window that is behind does not bring a deleted note back over a newer ch
   assert.throws(() => save('old', 2), /newer copy of this/);
   assert.equal(words(), undefined);
   assert.equal(JSON.parse(repo.getNode('gate', { includeDeleted: true }).content_json).note, 'newer');
+  // The older copy can also lack something that was added since.
+  assert.throws(() => save(undefined, 1), /newer copy of this/);
   // The same words again, and an undo, which counts on from the last change, still bring it back.
   assert.equal(save('newer', 1), 'saved');
   assert.equal(words(), 'newer');
@@ -416,6 +419,29 @@ test('a window that is behind does not bring a deleted note back over a newer ch
   assert.equal(listBin(db).count, 1);
   assert.equal(save('undo', 3), 'saved');
   assert.deepEqual([words(), listBin(db).count], ['undo', 0]);
+});
+
+test('an older version comes back when that is asked for: from a backup, in full', (t) => {
+  const { store } = start(t);
+  const record = { id: 'gate', name: 'Gate', topic: 'garden', note: 'old', rev: 1, properties: { b: 1, a: [2] } };
+  const save = (more, how = {}) =>
+    store.save({ zone: 'research', collection: 'items', id: 'gate', record: { ...record, ...more }, ...how });
+  save({});
+  // The same words, with their parts in another order, are not an older version.
+  store.delete('research', 'items', 'gate');
+  save({ properties: { a: [2], b: 1 }, classification: { topics: ['garden'], status: 'active', goal_ids: [] } });
+  save({ note: 'newer', rev: 2 });
+  store.delete('research', 'items', 'gate');
+  assert.throws(() => save({}), /newer copy of this/);
+  const other = { id: 'shed', name: 'Shed', topic: 'garden', rev: 1 };
+  const backup = { format: 'thoughtknot-backup', version: 1, items: [record, other] };
+  assert.equal(applyBackupImport(store, backup, { zone: 'research' }).counts.added, 2);
+  assert.equal(store.get('research', 'items', 'gate').note, 'old');
+  assert.ok(store.get('research', 'items', 'shed'));
+  save({ note: 'newest', rev: 3 });
+  store.delete('research', 'items', 'gate');
+  save({}, { source: 'mcp_app', bringsBack: true });
+  assert.equal(store.get('research', 'items', 'gate').note, 'old');
 });
 
 test('the message can name each folder that holds a copy', (t) => {
