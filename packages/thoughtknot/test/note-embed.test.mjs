@@ -86,6 +86,23 @@ test("the view belongs to the place, and the original's own filter goes for it t
   assert.doesNotMatch(table, /seeds/);
 });
 
+test('a chart in the words goes by the number that was chosen for the note itself', async (t) => {
+  let field;
+  const fx = await open(t, [line('jobs', 'chart')], {
+    before: async ({ api, repo }) => {
+      const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+      field = (await post('fields', { name: 'Hours', kind: 'number' })).field;
+      const change = { node_id: 'gate', expected_rev: repo.getNode('gate').rev, set: { [field.id]: '7' } };
+      await post('fields/values', { changes: [change] });
+      const deltas = { v: 1, measures: { size: field.id } };
+      await post('view-overrides', {
+        ...{ target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved', deltas_json: deltas },
+      });
+    },
+  });
+  assert.match(fx.words(fx.boxes()[0]), /Hours.*gate.*7/);
+});
+
 test('a note that would show itself is one line that opens it', async (t) => {
   const fx = await open(t, [line('diary'), line('gate')], { before: (fx) => fx.write('gate', line('diary')) });
   assert.deepEqual(

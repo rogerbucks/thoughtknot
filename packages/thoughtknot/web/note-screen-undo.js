@@ -74,6 +74,7 @@ const askFirst = (ev) => ev.preventDefault();
  */
 export function createDoors({ api, userApi, getZone = () => null, saving = null }) {
   let begun = 0;
+  let hasFailed = false;
   /** A change is on its way: the sign says so, and closing the page asks first. Gives what says that it has arrived. */
   const begin = () => {
     begun += 1;
@@ -81,10 +82,13 @@ export function createDoors({ api, userApi, getZone = () => null, saving = null 
       saving?.typed(ON_ITS_WAY);
       globalThis.window?.addEventListener?.('beforeunload', askFirst);
     }
-    return () => {
+    return ({ failed = false } = {}) => {
       begun -= 1;
+      hasFailed ||= failed;
       if (begun > 0) return;
-      saving?.saved(ON_ITS_WAY);
+      // A change that was lost doesn't count as saved, or it would be tried again too often while offline.
+      saving?.[hasFailed ? 'gone' : 'saved'](ON_ITS_WAY);
+      hasFailed = false;
       globalThis.window?.removeEventListener?.('beforeunload', askFirst);
     };
   };
@@ -109,9 +113,12 @@ export function createDoors({ api, userApi, getZone = () => null, saving = null 
     stepBegins?.();
     const isThere = begin();
     try {
-      return await door(named(url, opts), opts);
-    } finally {
+      const out = await door(named(url, opts), opts);
       isThere();
+      return out;
+    } catch (err) {
+      isThere({ failed: true });
+      throw err;
     }
   };
   const user = () => {

@@ -81,8 +81,8 @@ const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() =
 /** What a field of a set is called when it is made. The name of a field can hold no square brackets. */
 const nameFor = (word) => say(word).replace(/[[\]]/g, '').trim();
 /** The field of a set that is there already: by its name in the user's language or in English, or by what it was made as. */
-const namedAs = (ctx, word) =>
-  named(ctx, nameFor(word)) ?? named(ctx, word) ?? ctx.local.fields.find((f) => isKnownAs(f, word));
+const namedAs = (ctx, { word, kind }) =>
+  named(ctx, nameFor(word)) ?? named(ctx, word) ?? ctx.local.fields.find((f) => f.kind === kind && isKnownAs(f, word));
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -98,10 +98,12 @@ export async function makeField(ctx, { name, kind, choices = [], settings = {} }
  */
 export async function makeKnownField(ctx, word, { name, ...more }) {
   const isTaken = ctx.local.fields.some((f) => isKnownAs(f, word) || f.name.toLowerCase() === word.toLowerCase());
-  if (isTaken || name === word) return makeField(ctx, { name, ...more });
+  // Only the user can give a field another name, so an assistant's window makes it with the one that shows.
+  const change = ctx.userApi();
+  if (isTaken || name === word || !change) return makeField(ctx, { name, ...more });
   const made = await makeField(ctx, { name: word, ...more });
   const url = `${ctx.coreBase()}/fields/${encodeURIComponent(made.id)}`;
-  const { field } = await ctx.api(url, { method: 'PATCH', body: { expected_rev: made.rev, patch: { name } } });
+  const { field } = await change(url, { method: 'PATCH', body: { expected_rev: made.rev, patch: { name } } });
   ctx.local.fields = ctx.local.fields.map((f) => (f.id === made.id ? field : f));
   return field;
 }
@@ -137,7 +139,7 @@ export async function addSet(ctx, nodeId, set) {
   const linked =
     isDates && fields.find((f) => f.kind === 'duration' && isDate(f.settings.start) && isDate(f.settings.end));
   if (linked) return show(ctx, nodeId, [linked.settings.start, linked.settings.end, linked.id]);
-  const other = set.fields.map((f) => [namedAs(ctx, f.word), f]).find(([had, f]) => had && had.kind !== f.kind);
+  const other = set.fields.map((f) => [namedAs(ctx, f), f]).find(([had, f]) => had && had.kind !== f.kind);
   if (other) {
     throw new Error(say('isKindHere', { name: other[0].name, kind: kindInside(other[0].kind) }));
   }
@@ -146,7 +148,7 @@ export async function addSet(ctx, nodeId, set) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
     const { word, kind, hasLevels } = spec;
     const made = { name: nameFor(word), kind, choices: hasLevels ? levels() : [], settings };
-    ids.push((namedAs(ctx, word) ?? (await makeKnownField(ctx, madeAs(word), made))).id);
+    ids.push((namedAs(ctx, spec) ?? (await makeKnownField(ctx, madeAs(word), made))).id);
   }
   if (isDates) await linkDuration(ctx, ids);
   return show(ctx, nodeId, ids);
@@ -196,10 +198,10 @@ export function renderAddField(ctx, screen, nodeId) {
       list.append(kinds);
     }
     if (!name) {
-      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(namedAs(ctx, f.word)?.id)));
+      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(namedAs(ctx, f)?.id)));
       if (sets.length > 0) list.append(menuHeading(doc, say('readyMadeSets')));
       for (const set of sets) {
-        const label = set.fields.map((f) => namedAs(ctx, f.word)?.name ?? nameFor(f.word)).join(', ');
+        const label = set.fields.map((f) => namedAs(ctx, f)?.name ?? nameFor(f.word)).join(', ');
         const run = add(() => addSet(ctx, nodeId, set));
         list.append(menuRow(doc, { key: `set-${set.id}`, label, hint: say(set.hint), run }));
       }

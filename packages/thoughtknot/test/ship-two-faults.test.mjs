@@ -5,7 +5,7 @@ import test from 'node:test';
 import { isPainting, togglePainter } from '../web/note-theme-painter.js';
 import { askedFor } from '../web/help-topics.js';
 import { isDone, setDone } from '../web/note-done.js';
-import { makeKnownField } from '../web/note-field-add.js';
+import { addSet, makeKnownField } from '../web/note-field-add.js';
 import { createDoors } from '../web/note-screen-undo.js';
 import { createSaveState } from '../web/save-state.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
@@ -115,6 +115,9 @@ test('the sign says that a change is being saved until it has arrived, and closi
   arrive({});
   await change;
   assert.deepEqual([saving.state(), [...heard]], ['saved', []]);
+  const failing = createDoors({ api, userApi: () => () => Promise.reject(new Error('no')), saving });
+  await assert.rejects(failing.asStep(() => failing.api('/a', { method: 'PATCH' })));
+  assert.deepEqual([saving.state(), [...heard]], ['saved', []], 'one that failed is not on its way any more');
   void doors.asStep(async () => {});
   assert.equal(saving.state(), 'saved', 'an action that saves nothing says nothing');
 });
@@ -138,4 +141,19 @@ test('ticks stay when Done gets another name, and when it is made in another lan
   assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[own.field.key], true);
   const made = await makeKnownField(ctx, 'Impact', { name: 'Auswirkung', kind: 'choice', choices: ['a', 'b'] });
   assert.deepEqual([made.key, made.name], ['Impact', 'Auswirkung']);
+});
+
+test('a ready-made set can be added after a field of another kind gave up its name', async (t) => {
+  const fx = await open(t, 'jobs');
+  const ctx = fx.ws.inner();
+  const FIELDS = '/api/core/research/fields';
+  const { field } = await fx.api(FIELDS, { method: 'POST', body: { name: 'Cost', kind: 'text' } });
+  await fx.ws.load();
+  const money = { id: 'money', fields: [{ word: 'cost', kind: 'money' }] };
+  await assert.rejects(addSet(ctx, 'jobs', money), /Rename it first/);
+  const body = { expected_rev: field.rev, patch: { name: 'Cost notes' } };
+  await fx.api(`${FIELDS}/${field.id}`, { method: 'PATCH', body });
+  await fx.ws.load();
+  await addSet(ctx, 'jobs', money);
+  assert.deepEqual(ctx.local.fields.map((f) => `${f.name}: ${f.kind}`).toSorted(), ['Cost notes: text', 'Cost: money']);
 });
