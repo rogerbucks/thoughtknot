@@ -30,6 +30,8 @@ import { faultText } from './problem-tool.mjs';
 const SELF_PATH = fileURLToPath(import.meta.url);
 const THIS_DIR = path.dirname(SELF_PATH);
 const HANDLERS_PATH = path.resolve(THIS_DIR, 'mcp-handlers.mjs');
+/** Goes to the workspaces when there is a list of them, and to `mcp-handlers.mjs` as before when there is none. */
+const PLUGIN_PATH = path.resolve(THIS_DIR, 'space-plugin.mjs');
 const VERSION_PARAM = 'tk_reload';
 
 function collectMjsEntries(rootDir, currentDir, resolvedIgnorePath, entries) {
@@ -140,13 +142,15 @@ function startIdleWatcher({ watchIntervalMs, realSrcDir, shouldCheck, onChange }
   return timer;
 }
 
+const startHandler = (mod, options) => (mod.createPluginHandler ?? mod.createStudioMcpHandler)(options);
+
 async function createStaticDispatcher({ handlersUrl, handlerOptions, eagerInit }) {
   const mod = await import(handlersUrl);
-  let activeHandler = eagerInit ? mod.createStudioMcpHandler(handlerOptions) : null;
+  let activeHandler = eagerInit ? startHandler(mod, handlerOptions) : null;
   let closed = false;
   const dispatch = async (msg) => {
     if (closed) throw new Error('MCP dispatcher is closed.');
-    if (!activeHandler) activeHandler = mod.createStudioMcpHandler(handlerOptions);
+    if (!activeHandler) activeHandler = startHandler(mod, handlerOptions);
     return activeHandler.handleRequest(msg);
   };
   dispatch.close = () => {
@@ -191,7 +195,7 @@ export async function createHotReloadDispatcher({
     const prevToolsDigest = toolsDigest;
     const versionToken = `${++reloadSeq}-${targetFingerprint}`;
     const mod = await import(`${handlersUrl}?${VERSION_PARAM}=${versionToken}`);
-    const nextHandler = mod.createStudioMcpHandler(handlerOptions);
+    const nextHandler = startHandler(mod, handlerOptions);
     if (closed) {
       nextHandler?.close?.();
       throw new Error('MCP hot-reload dispatcher is closed.');
@@ -281,7 +285,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let dispatch;
   try {
     dispatch = await createHotReloadDispatcher({
-      handlerOptions,
+      handlersPath: PLUGIN_PATH,
+      handlerOptions: { ...handlerOptions, onToolsChanged },
       eagerInit: scope.isExternal,
       onToolsChanged,
       watchIntervalMs,

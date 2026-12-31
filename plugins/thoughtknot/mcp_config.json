@@ -4,7 +4,7 @@
       "command": "/bin/sh",
       "args": [
         "-c",
-        "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" exec node \"$1\"",
+        "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" exec node \"$1\" --plugin",
         "_",
         "${PLUGIN_ROOT}/../../packages/thoughtknot/src/mcp-server.mjs"
       ]

@@ -118,7 +118,7 @@ export function writePlugin(home, testHome, versionDir, port) {
   const args = [
     ...['-c', start, '_', path.join(testHome, 'key')],
     ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
-    ...[process.execPath, path.join(versionDir, 'packages/thoughtknot/src/mcp-server.mjs')],
+    ...[process.execPath, path.join(versionDir, 'packages/thoughtknot/src/mcp-server.mjs'), '--plugin'],
   ];
   const plugin = {
     name: 'thoughtknot-test',
