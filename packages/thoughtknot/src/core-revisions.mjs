@@ -227,9 +227,14 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
 
     for (const row of rows) {
       // Checks that were taken off, and notes that were put back, are followed by their own entry, so it stays whole.
-      // So is a change of kind, which says what a titled group was before.
+      // So is a change of kind, which says what a titled group was before, and a change of settings, which names them.
       const setsKind = row.table_name === 'nodes' && row.diff_json.includes('"/kind"');
-      if (row.pinned_reason !== null || setsKind || /^(?:uncheck|putback)\//.test(row.tx_id)) {
+      if (
+        row.pinned_reason !== null ||
+        setsKind ||
+        /^(?:uncheck|putback)\//.test(row.tx_id) ||
+        row.table_name === 'settings'
+      ) {
         preservedPinned += 1;
         flush();
         continue;
