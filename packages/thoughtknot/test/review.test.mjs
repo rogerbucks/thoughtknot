@@ -190,6 +190,7 @@ test('what the window saved is not a change by an assistant to look at', async (
 
 test('a reason that the user takes from the other version is still by the assistant who wrote it', async (t) => {
   const v = openVault(t);
+  await v.rpc('initialize', { clientInfo: { name: 'Sara' } });
   const read = async () =>
     (await v.tool('thoughtknot_get', { collection: 'items', id: 'roses' })).structuredContent.record;
   const note = { id: 'roses', topic: 'garden', name: 'Roses', note: 'Prune.' };
@@ -203,12 +204,12 @@ test('a reason that the user takes from the other version is still by the assist
     const reasons = { [id]: { words: 'Prune.', why: 'I like it short' } };
     v.repo.updateNode('roses', v.repo.getNode('roses').rev, { content_json: { ...own(), reasons } }, ME);
   });
-  const by = () => readWriters(v.db, ['roses']).writers.roses[id].by;
-  assert.equal(by(), 'me');
+  const writer = () => readWriters(v.db, ['roses']).writers.roses[id];
+  assert.deepEqual(writer(), { by: 'me', who: null });
   await say('The guide says so', from);
   assert.equal(own().reasons[id].why, 'I like it short');
   const clash = listReview(v.db).changes.find((one) => one.kind === 'clash');
   user(() => useOther(v.repo, pick(clash), ME));
   assert.equal(own().reasons[id].why, 'The guide says so');
-  assert.equal(by(), 'assistant');
+  assert.deepEqual(writer(), { by: 'assistant', who: 'Sara' });
 });
