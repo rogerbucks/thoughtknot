@@ -129,6 +129,7 @@ test('M asks for the note to move an item to, and Undo brings the item back', as
   assert.ok(!fx.isOpen('item'));
   assert.equal(appActions.forKey(ev('m'))?.id, action.id, 'it can be asked for again');
   assert.equal(appActions.forKey(ev('c'))?.id, 'note.item.check');
+  assert.equal(fx.byKey('item-inside').title, 'Put inside... (M)');
   await appActions.run(action.id);
   await fx.click(fx.byKey('into-allotment'));
   await new Promise((resolve) => setTimeout(resolve, 60));
@@ -136,6 +137,15 @@ test('M asks for the note to move an item to, and Undo brings the item back', as
   await appActions.run('note.undo');
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
+});
+
+test('what is in the menu of the note can still be done after a list in it was closed', async (t) => {
+  const fx = await open(t, 'jobs');
+  await fx.press('more');
+  await fx.click(fx.byKey('note-inside'));
+  assert.ok(!fx.byKey('note-used'));
+  await fx.click(fx.byKey('more-close'));
+  assert.equal(offOf('note.used'), '');
 });
 
 test("an assistant's window is offered nothing that only the user can do", async (t) => {
