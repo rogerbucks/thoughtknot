@@ -129,6 +129,13 @@ for (const [mode, label] of [
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
 
+/** One page. The contents list and the numbers are added once the items are drawn (`note-document.js`). */
+registerLayout('document', {
+  label: 'Document',
+  spatial: false,
+  compute: ({ placements }) => ({ mode: 'document', items: sortByOrder(placements) }),
+});
+
 registerLayout('flow', {
   label: 'Flow',
   spatial: false,
