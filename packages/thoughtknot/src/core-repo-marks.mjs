@@ -3,7 +3,7 @@
 // alone. The text itself holds no sign of a highlight.
 //
 // A drawing round some words keeps them the same way, under `ink` in the place of `mark` (#3382). It has no colour here,
-// because its lines have their own, and `drawing` says which one it is.
+// because its lines have their own, and `drawing` says which one it is. A comment on words does too, under `comment` (#3453).
 import crypto from 'node:crypto';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { softDeleteEdge, softDeleteInkStroke } from './core-repo-crud.mjs';
@@ -24,7 +24,8 @@ const AROUND = 48;
 /** How many letters around the words have to be the same for a highlight to be found again. */
 const NEEDED = 8;
 const LIVE_MARKS = `SELECT * FROM spans WHERE deleted_at IS NULL AND span_type = 'text_block_range'
-  AND (json_type(locator_json, '$.mark') = 'object' OR json_type(locator_json, '$.ink') = 'object')`;
+  AND (json_type(locator_json, '$.mark') = 'object' OR json_type(locator_json, '$.ink') = 'object'
+    OR json_type(locator_json, '$.comment') = 'object')`;
 
 const ID = /^[\w-]{8,80}$/;
 
@@ -113,10 +114,14 @@ function boxOf(box) {
   return { box };
 }
 
-/** Works out all that is kept of a place, from the text itself. `words` is what the user saw there. */
-function placeIn(parts, { part, start, end, words, color, box }, drawing = null) {
+/**
+ * Works out all that is kept of a place, from the text itself. `words` is what the user saw there. `of` names the
+ * drawing or the comment that the place is for, and nothing for a highlight.
+ */
+function placeIn(parts, { part, start, end, words, color, box }, { drawing, comment } = {}) {
   const text = parts.get(String(part));
-  if (!drawing && !MARK_COLORS.includes(color))
+  const kind = drawing ? 'ink' : comment ? 'comment' : 'mark';
+  if (kind === 'mark' && !MARK_COLORS.includes(color))
     throw new Refusal('schema', `color must be one of ${MARK_COLORS.join(', ')}.`);
   if (text === undefined) throw new Refusal('conflict', 'These words are no longer in the note.');
   if (![start, end].every(Number.isInteger) || start < 0 || end <= start || end > text.length) {
@@ -134,32 +139,35 @@ function placeIn(parts, { part, start, end, words, color, box }, drawing = null)
   return canonicalJson({
     start_line: lineAt(start),
     end_line: lineAt(end),
-    [drawing ? 'ink' : 'mark']: {
+    [kind]: {
       part: String(part),
       start,
       end,
       words: found,
       before: text.slice(isCut(text, from) ? from + 1 : from, start),
       after: text.slice(end, isCut(text, to) ? to - 1 : to),
-      ...(drawing ? { drawing, ...boxOf(box) } : { color }),
+      ...(drawing ? { drawing, ...boxOf(box) } : comment ? { comment } : { color }),
     },
   });
 }
 
-/** What is kept of the words that a highlight or a drawing is on. */
+/** What is kept of the words that a highlight, a drawing or a comment is on. */
 const markOf = (row) => {
-  const { mark, ink } = JSON.parse(row.locator_json);
-  return mark ?? ink;
+  const { mark, ink, comment } = JSON.parse(row.locator_json);
+  return mark ?? ink ?? comment;
 };
+
+const isThere = (db, id) => Boolean(db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id));
 
 /** Whether a drawing has lines. Its points are not read, because this runs while the user types. */
 const hasLines = (db, id) =>
   Boolean(db.prepare('SELECT 1 FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL LIMIT 1').get(id));
 
-/** Highlights and drawings are read together, and go to the screen apart. */
+/** Highlights, drawings and the places of comments are read together, and go to the screen apart. */
 const apart = (db, all) => ({
-  marks: all.filter((one) => !one.drawing),
+  marks: all.filter((one) => !one.drawing && !one.comment),
   drawings: all.filter((one) => one.drawing && hasLines(db, one.drawing)),
+  comments: all.filter((one) => one.comment && isThere(db, one.comment)),
 });
 
 /** Changes whenever the highlight does, so that a screen with an old copy can't write over a newer one. */
@@ -171,11 +179,11 @@ const seenOf = (row) => crypto.createHash('sha256').update(row.locator_json).dig
  */
 function shown(row, parts) {
   const mark = markOf(row);
-  const { words, color, drawing, box } = mark;
+  const { words, color, drawing, comment, box } = mark;
   const place = findMark(mark, parts);
   const { locked } = parts;
   if (!place && (locked.has(mark.part) || [...locked.values()].some((text) => text.includes(words)))) return [];
-  const own = drawing ? { drawing, ...(box ? { box } : {}) } : { color };
+  const own = drawing ? { drawing, ...(box ? { box } : {}) } : comment ? { comment } : { color };
   return [{ id: row.span_id, node_id: row.node_id, words, ...own, place, seen: seenOf(row) }];
 }
 
@@ -280,6 +288,13 @@ function needsDrawing(db, { id, drawing }, nodeId) {
   if (taken.get(drawing, id)) throw new Refusal('conflict', 'This drawing is on some words already.');
 }
 
+/** Keeps the words that a new comment is on. The comment itself is a record of its own. */
+export function placeComment(joined, node, { id, place }, ctx) {
+  const locator = placeIn(partsOf(node, joined.studioDb.privacyTier), place, { comment: id });
+  const row = { span_id: `on-${id}`, node_id: node.id, span_type: 'text_block_range', locator_json: locator };
+  createSpanRecord(joined.studioDb, row, ctx);
+}
+
 /**
  * Adds, changes and removes the highlights of one note, together with new words for it if there are any. All of it is
  * saved, or none, as one entry in the change log. Highlights alone leave the note's version and its check as they are.
@@ -315,15 +330,15 @@ export function saveMarks(repo, body, rawCtx) {
     }
     for (const one of moved) {
       const row = rowOf(one);
-      const { color, drawing, box } = markOf(row);
-      const locator = placeIn(parts, { ...one, color: one.color ?? color, box }, drawing);
+      const { color, drawing, comment, box } = markOf(row);
+      const locator = placeIn(parts, { ...one, color: one.color ?? color, box }, { drawing, comment });
       if (locator !== canonicalJson(JSON.parse(row.locator_json))) {
         change(db, ctx, row, { locator_json: locator }, 'update');
       }
     }
     for (const one of add) {
       if (one.drawing) needsDrawing(db, one, nodeId);
-      const locator = placeIn(parts, one, one.drawing);
+      const locator = placeIn(parts, one, { drawing: one.drawing });
       const old = db.prepare('SELECT * FROM spans WHERE span_id = ?').get(one.id);
       // Asked for again, because the answer to the first time got lost.
       if (old && !old.deleted_at && old.node_id === nodeId && old.locator_json === locator) continue;

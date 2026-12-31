@@ -1455,7 +1455,7 @@
   cursor: pointer;
 }
 
-.tk-to-do-words > .tk-md-check {
+.tk-nm .tk-to-do-words > .tk-md-check {
   min-height: 0;
   margin: 0.2em 0 0;
   padding: 0;

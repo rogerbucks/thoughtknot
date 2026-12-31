@@ -2,6 +2,7 @@
 // the note depends on who made it: the user's leaves the check, and an assistant's is refused on a checked note.
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { sameColumn } from './checked-records.mjs';
+import { toDoComments } from './core-repo-comments.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const FIELDS = ['note', 'text', 'summary', 'body'];
@@ -99,21 +100,30 @@ function openTexts({ content_json: raw }, privacyTier) {
 
 const MOST = 500;
 
-/** Every open to-do in the notes of one vault. It is read from the notes each time, and nothing is kept (#3452). */
+/**
+ * Every open to-do in the notes of one vault, and every comment that is one. It is read from the notes each time, and
+ * nothing is kept (#3452).
+ */
 export function listToDos({ db, privacyTier }) {
+  const inComments = toDoComments(db);
   const rows = db.prepare(
-    `SELECT id, title, content_json, updated_at FROM nodes WHERE deleted_at IS NULL AND lifecycle_status IS NOT 'archived'
-      AND role IS NOT 'lens' AND instr(content_json, '[ ]') > 0 ORDER BY updated_at DESC, id`,
+    `SELECT id, title, kind, content_json FROM nodes WHERE deleted_at IS NULL AND lifecycle_status IS NOT 'archived'
+      AND role IS NOT 'lens' AND kind NOT IN ('journal', 'comments')
+      AND (instr(content_json, '[ ]') > 0 OR id IN (SELECT value FROM json_each(?)))
+      ORDER BY updated_at DESC, id`,
   );
   const out = [];
-  for (const row of rows.iterate()) {
-    const open = openTexts(row, privacyTier).flatMap(([part, text]) =>
+  let count = 0;
+  for (const row of rows.iterate(JSON.stringify([...inComments.keys()]))) {
+    const inWords = openTexts(row, privacyTier).flatMap(([part, text]) =>
       toDosIn(text)
         .filter((one) => !one.isDone && one.words)
         .map(({ at, words }) => ({ part, at, words })),
     );
+    const open = [...inWords, ...(inComments.get(row.id) ?? [])];
     if (open.length > 0) out.push({ id: row.id, title: row.title, to_dos: open });
-    if (out.reduce((n, one) => n + one.to_dos.length, 0) >= MOST) return { notes: out, is_cut: true };
+    count += open.length;
+    if (count >= MOST) return { notes: out, is_cut: true };
   }
   return { notes: out, is_cut: false };
 }
