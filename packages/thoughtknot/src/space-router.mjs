@@ -40,24 +40,13 @@ const stillProposes = (connection, entry, asked) =>
   entry.jobs.write === undefined;
 
 /**
- * For these a word in the text of a note, such as "contracts", already counts as finance. The database knows the real type
- * of a record, and keeps one of finance back because of `leaveOut`.
- */
-const BY_WORD = words('core_request core_query');
-function byType(tool, kind) {
-  if (!BY_WORD.includes(tool) || !kind.jobs.includes('finance')) return kind;
-  const jobs = kind.jobs.filter((job) => job !== 'finance');
-  return { ...kind, jobs, mayMeet: [...new Set([...(kind.mayMeet ?? []), 'finance'])] };
-}
-
-/**
  * Whether this connection may do this in this workspace. Returns what has to be left out of the answer, or throws. Finance
  * in the way of a search is not asked about: it is left out unless the user said yes to it.
  */
 export function checkWork(connection, entry, tool, args) {
   const kind = kindOfWork(tool, args);
   if (!kind) throw new Refusal('forbidden', REFUSED);
-  const { action, jobs, mayMeet } = byType(tool, kind);
+  const { action, jobs, mayMeet } = kind;
   const ai = aiOf(connection);
   const answer = mayDo(ai, { action, jobs }, entry);
   if (answer === 'no') throw new Refusal('forbidden', REFUSED);
@@ -106,8 +95,11 @@ function kindOfClick(tool, { collection, action }) {
  */
 function checkWindow(connection, entry, tool, args) {
   const known = kindOfWork(tool, args) ?? kindOfClick(tool, args);
-  if (!known) throw new Refusal('forbidden', REFUSED);
-  const kind = byType(tool, known);
+  // For this one a word in the text of a note, such as "contracts", already counts as finance. The tools know the real type
+  // of the record, and refuse one of finance because of `leaveOut`.
+  const isByWord = tool === 'thoughtknot_core_request';
+  const kind = isByWord && known ? { ...known, jobs: known.jobs.filter((job) => job !== 'finance') } : known;
+  if (!kind) throw new Refusal('forbidden', REFUSED);
   const ai = aiOf(connection);
   if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);
   if (jobsToAsk(ai, kind, entry).includes('finance')) throw new Refusal('forbidden', NEEDS_OK);
