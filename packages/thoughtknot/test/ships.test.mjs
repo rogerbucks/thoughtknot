@@ -12,9 +12,11 @@ import {
   findVersion,
   parseTryArgs,
   prepareHome,
+  removePlugin,
   start,
   stopTest,
   testEnv,
+  writePlugin,
 } from '../../../scripts/try-test.mjs';
 
 const MIGRATIONS = 'packages/thoughtknot/src/migrations';
@@ -166,6 +168,39 @@ test('the test copy opens with sample notes, says TEST, and keeps a session of i
   } finally {
     assert.equal(await stopTest(home), true);
   }
+});
+
+test('the plugin for Antigravity runs on the test vault, whatever Antigravity itself is set to', async (t) => {
+  const { tmp } = project(t);
+  const root = path.resolve(import.meta.dirname, '..', '..', '..');
+  const home = path.join(tmp, 'mac');
+  const testHome = path.join(home, '.thoughtknot-test');
+  fs.mkdirSync(testHome, { recursive: true });
+  prepareHome(testHome);
+  assert.throws(() => writePlugin(home, testHome, root, 1), /Antigravity is not set up/);
+  fs.mkdirSync(path.join(home, '.gemini'));
+  const at = writePlugin(home, testHome, root, 1);
+  const { mcpServers } = JSON.parse(fs.readFileSync(path.join(at, 'mcp_config.json'), 'utf8'));
+  const { command, args } = mcpServers['thoughtknot-test'];
+  assert.equal(args.join(' ').includes(fs.readFileSync(path.join(testHome, 'key'), 'utf8')), false);
+  const real = path.join(tmp, 'real-vault');
+  const ask = [
+    { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } },
+    { id: 2, method: 'tools/list' },
+  ];
+  const input = ask.map((one) => `${JSON.stringify({ jsonrpc: '2.0', ...one })}\n`).join('');
+  const env = { ...process.env, THOUGHTKNOT_VAULT_ROOT: real, THOUGHTKNOT_DEV: '1' };
+  const said = execFileSync(command, args, { input, env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+  assert.match(said, /"tools":\[/);
+  assert.equal(fs.existsSync(real), false);
+  assert.equal(fs.existsSync(path.join(testHome, 'vault', 'research.sqlite')), true);
+
+  assert.equal(removePlugin(home), true);
+  assert.equal(removePlugin(home), false);
+  fs.mkdirSync(at);
+  fs.writeFileSync(path.join(at, 'plugin.json'), '{"name":"thoughtknot-test"}');
+  assert.throws(() => removePlugin(home), /was not made by this command/);
+  assert.throws(() => writePlugin(home, testHome, root, 1), /was not made by this command/);
 });
 
 test('only the named options and one version are accepted', () => {

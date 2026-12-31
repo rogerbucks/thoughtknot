@@ -6,6 +6,7 @@ import { compareNumbers } from './exact-decimals.js';
 import { isNumberKind } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, keyFor, testOf } from './note-rules.js';
 import { resolveEffectiveView } from './view-overrides.js';
 
@@ -46,7 +47,8 @@ const tidyZoom = (zoom) =>
   );
 
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, looks, sort, filter, colours, totals, group, space, magnets, zoom }) {
+function tidy(raw) {
+  const { columns, widths, looks, sort, filter, colours, totals, group, space, magnets, zoom } = raw;
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -60,6 +62,10 @@ function tidy({ columns, widths, looks, sort, filter, colours, totals, group, sp
     totals: totals && typeof totals === 'object' ? totals : {},
     space: Number.isFinite(space) ? Math.min(SPACE.most, Math.max(SPACE.least, space)) : 1,
     magnets: magnets !== false,
+    theme: readTheme(raw.theme),
+    roles: readRoles(raw.roles),
+    // With what a newer app keeps in it, for saving it again.
+    allRoles: raw.roles && typeof raw.roles === 'object' ? raw.roles : {},
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
