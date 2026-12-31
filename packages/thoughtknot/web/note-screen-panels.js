@@ -12,6 +12,8 @@ import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
+import { reasonRow } from './note-reasons.js';
+import { whereRow } from './note-reasons-view.js';
 import { commentsRow } from './note-screen-comments.js';
 import { groupRow } from './note-screen-group.js';
 import { linkRow } from './note-link.js';
@@ -165,6 +167,7 @@ export function renderMoreTop(ctx, body, view) {
   reviewRow(ctx, body);
   historyRow(ctx, body, { key: 'more-history' });
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
+  whereRow(ctx, body);
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);
     const hint = ctx.timeline?.data ? null : 'change how items look over time';
@@ -215,6 +218,7 @@ export function renderMoreTop(ctx, body, view) {
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     wayRows(ctx, body, { note: activeNode, key: 'note-way' });
     allMiniRows(ctx, body, { note: activeNode, run });
+    reasonRow(ctx, body, { node: activeNode, key: 'note-reason' });
     const remarks = commentsRow(ctx, activeNode, 'note-comments');
     if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
@@ -292,6 +296,7 @@ export function renderItemPanel(
     const hint = 'then press others';
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
+  reasonRow(ctx, body, { node, key: 'item-reason' });
   const remarks = commentsRow(ctx, node, 'item-comments');
   if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');

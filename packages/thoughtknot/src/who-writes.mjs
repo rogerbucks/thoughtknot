@@ -21,12 +21,13 @@ const line = (value, limit) => {
  * Runs `fn`, and everything it waits for, as this writer. `kind` is
  * 'owner' for the signed-in user, 'window' for their window in Antigravity, 'assistant', 'tool' for a feed
  * or an inbox that the app reads by itself, or 'copy' for a vault that is
- * filled from a copy of itself.
+ * filled from a copy of itself. `leaveOut` gives a value as this assistant may read it.
  */
-export function writingAs({ kind, name, why, job, starts = null }, fn) {
+export function writingAs({ kind, name, why, job, starts = null, leaveOut = null }, fn) {
   const who = {
     kind,
     starts,
+    leaveOut,
     clashes: [],
     merged: new Set(),
     saved: new Map(),
