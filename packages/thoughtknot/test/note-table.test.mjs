@@ -644,27 +644,37 @@ test('words typed for a note that goes while the app is open can still be copied
 });
 
 test('a number that was changed elsewhere is not replaced by one that was still being typed', async (t) => {
-  const fx = await open(t);
-  const { local } = fx.ws.inner();
-  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Cost}`, { text: '7', from: '420.50' });
-  await settle();
-  fx.ws.inner().kept.forget('research');
-  const { rev } = fx.repo.getNode('gate');
-  const changes = [{ node_id: 'gate', expected_rev: rev, set: { [fx.ids.Cost]: 500 } }];
-  await fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
-  const next = await openRealScreen(t, 'jobs', { from: fx });
-  const there = next.ws.inner();
-  for (let i = 0; i < 50 && there.saving.state() !== 'failed'; i += 1) await settle();
-  await settle();
-  const enter = async () => {
-    await fx.key(next.byKey(`cell-gate|${fx.ids.Cost}`), 'F2');
-    await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
-  };
-  await enter();
-  assert.equal(fx.props('gate').Cost, 500);
-  assert.match([...there.local.fieldDrafts.values()][0].why, /changed to "500"/);
-  await enter();
-  assert.equal(fx.props('gate').Cost, 7, 'the user saw it, and chose');
+  // An empty field counts as a value too.
+  for (const before of [420.5, null]) await tryIt(before);
+  async function tryIt(before) {
+    const fx = await open(t);
+    const put = (value) => {
+      const changes = [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [fx.ids.Cost]: value } }];
+      return fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+    };
+    if (before === null) await put(null);
+    const { local } = fx.ws.inner();
+    local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Cost}`, {
+      text: '7',
+      from: before === null ? '' : '420.50',
+    });
+    await settle();
+    fx.ws.inner().kept.forget('research');
+    await put(500);
+    const next = await openRealScreen(t, 'jobs', { from: fx });
+    const there = next.ws.inner();
+    for (let i = 0; i < 50 && there.saving.state() !== 'failed'; i += 1) await settle();
+    await settle();
+    const enter = async () => {
+      await fx.key(next.byKey(`cell-gate|${fx.ids.Cost}`), 'F2');
+      await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
+    };
+    await enter();
+    assert.equal(fx.props('gate').Cost, 500);
+    assert.match([...there.local.fieldDrafts.values()][0].why, /changed to "500"/);
+    await enter();
+    assert.equal(fx.props('gate').Cost, 7, 'the user saw it, and chose');
+  }
 });
 
 test('half a date stays as it was typed in the row under a title too, and does not clear the date', async (t) => {

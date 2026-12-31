@@ -27,7 +27,7 @@ export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${co
 const isName = (col) => col.id === 'name';
 const canChange = ({ node, col }) => !col.isFixed && !formulaOf(col) && (isName(col) || canHaveFields(node));
 
-/** Which visit to a cell has the words that are kept for it. An earlier visit can still be saving. */
+/** Which visit has the words that are kept for a value. An earlier one, also in another row of the item, can still be saving. */
 const visits = new WeakMap();
 const visitsOf = (local) => visits.get(local) ?? visits.set(local, new Map()).get(local);
 
@@ -61,18 +61,18 @@ export function openCell(table, cell) {
   const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
   const own = isName(col) ? null : draftKey(ctx, node, col);
   // For what was typed before the app closed, it counts what stood there at that time.
-  const from = (draft?.isUnfinished && draft.from) || edit.from.text;
+  const from = (draft?.isUnfinished ? draft.from : null) ?? edit.from.text;
   /** Kept from the first letter on, in case the app closes before the cell is left. */
   const keep = (text = box.value) => {
     edit.isKept = true;
-    visitsOf(local).set(edit.key, edit);
+    visitsOf(local).set(own ?? node.id, edit);
     if (own) ctx.cellIsTyped(own, { text, from, isHalf: isHalfDate(box) });
     else if (!text.trim()) ctx.titleIsLeft(node.id);
     else ctx.titleIsTyped(node.id, from, text.trim());
   };
   const letGo = () => {
     // The user may have typed in the same cell again by the time that it is saved.
-    if (!edit.isKept || visitsOf(local).get(edit.key) !== edit) return;
+    if (!edit.isKept || visitsOf(local).get(own ?? node.id) !== edit) return;
     if (own) ctx.cellIsLeft(own);
     else ctx.titleIsLeft(node.id);
   };
