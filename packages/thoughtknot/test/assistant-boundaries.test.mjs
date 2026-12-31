@@ -523,6 +523,114 @@ test('every tool answers an AI without Finance as if there were no finance recor
   assert.ok(all.filter(({ answer }) => answer.includes(MONEY_WORD)).length > 20);
 });
 
+const TABLE_WORD = 'wombat';
+const USER = { actorKind: 'human', actorId: 'device-mac' };
+/** A data table of the user with everything that can hang on it, and one in the Bin. */
+function fillTables(store, { researchDb, researchRepo: repo }) {
+  let sent = 0;
+  const change = (requests) =>
+    repo.changeData({ request_id: `request-${(sent += 1)}`, requests: [requests].flat() }, USER);
+  const make = (title) => {
+    const made = change([
+      {
+        ...{ op: 'create_table', as: 't', title, in: 'everything' },
+        columns: [
+          { as: 'a', name: `Item ${TABLE_WORD}` },
+          { as: 'b', name: 'Cost' },
+        ],
+      },
+      { op: 'add_rows', table: '$t', columns: ['$a', '$b'], rows: [[TABLE_WORD, '7391.25']] },
+    ]);
+    return made.answers[0].table;
+  };
+  const [kept, binned] = ['one', 'two'].map((name) => make(`Prices ${TABLE_WORD} ${name}`));
+  change({ op: 'remove_rows', table: kept, rows: [1] });
+  repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
+  repo.createEdge({ id: 'to-table', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
+  addComment(repo, { node_id: kept, body: `Ask about ${TABLE_WORD}` }, USER);
+  repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode(kept)] } });
+  put(store, 'research', 'relations', { id: 'to-it', from: 'items/roses', to: `items/${kept}`, label: TABLE_WORD });
+  const typed = JSON.stringify({ at: Date.now(), data: { id: kept, title: TABLE_WORD } });
+  researchDb.db.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(`draft/title/${kept}~w1`, typed);
+  repo.softDeleteNode(binned, USER);
+  return { kept, binned };
+}
+
+test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
+  const clock = repeatable(t);
+  // The numbers of the history go up, and the file gets bigger, with everything that anyone does.
+  const plain = (answer) =>
+    answer.replace(
+      /((?:rev_id|change_?seq|as_at|tx_id|at_rev|last|db_?byte_?size)[a-z_]*\\?":)(\d+|"[^"]*")/gi,
+      '$1 0',
+    );
+  let ids;
+  const fill = (extra) => (store, coordinator) => {
+    const { db } = coordinator.researchDb;
+    fillVault(db, 'tier2_research');
+    db.exec(
+      "DELETE FROM datasets; DELETE FROM revisions WHERE record_id = 'sheet'; DELETE FROM nodes WHERE id = 'sheet'",
+    );
+    extra(store, coordinator);
+  };
+  // The ids are made by the app, so the calls name them only once there are some.
+  const callsFor = ({ kept, binned }) => ({
+    ...READS,
+    thoughtknot_search: [...READS.thoughtknot_search, { query: TABLE_WORD }, { query: 'prices' }],
+    thoughtknot_get: [...READS.thoughtknot_get, { collection: 'items', id: kept }],
+    thoughtknot_link: [...READS.thoughtknot_link, { note: kept }],
+    thoughtknot_propose_note: [
+      ...READS.thoughtknot_propose_note,
+      { id: 'in-table', name: 'In', topic: 'garden', parent_id: kept },
+    ],
+    thoughtknot_propose_placements: [
+      ...READS.thoughtknot_propose_placements,
+      { parent_id: 'everything', placements: [{ child_id: kept }] },
+      { parent_id: kept, placements: [{ child_id: 'plain' }] },
+    ],
+    thoughtknot_core_request: [
+      ...READS.thoughtknot_core_request,
+      ...[kept, binned].flatMap((id) => [
+        ...[`/nodes/${id}`, `/nodes/${id}/tree`, `/revisions?record_id=${id}`, `/placements?child_id=${id}`],
+        ...[`/edges?to_id=${id}`, `/comments?node_id=${id}`, `/nodes/${id}?include_deleted=true`],
+        { method: 'PATCH', path: `/nodes/${id}`, body: { expected_rev: 1, patch: { title: 'Mine' } } },
+        { method: 'DELETE', path: `/nodes/${id}` },
+        { method: 'POST', path: '/placements', body: { parent_id: 'everything', child_id: id } },
+        { method: 'POST', path: '/edges', body: { from_id: 'plain', to_id: id, kind: 'related' } },
+        { method: 'POST', path: '/comments', body: { node_id: id, body: 'Hello' } },
+        { method: 'POST', path: '/revisions/revert', body: { record_id: id, target_rev_id: 1 } },
+      ]),
+      '/revisions?table_name=datasets',
+      '/data',
+      `/data/${kept}`,
+      { method: 'POST', path: '/data', body: { request_id: 'request-1', requests: [] } },
+      { method: 'POST', path: '/nodes/query', body: { query: { limit: 200 } } },
+      { method: 'POST', path: '/nodes', body: { role: 'element', kind: 'dataset', title: 'Mine', topic: 'garden' } },
+    ].map((one) => (typeof one === 'string' ? { path: one } : one)),
+  });
+  clock.restart();
+  const full = openApp(t, { fill: fill((...app) => (ids = fillTables(...app))) });
+  const tables = () => {
+    const { nodes, datasets, data_changes: changes, data_pastes: pastes } = full.research();
+    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
+  };
+  const before = tables();
+  assert.equal(before.nodes.length, 2);
+  const calls = callsFor(ids);
+  const answers = await everyAnswer(full, clock, { calls });
+  assert.deepEqual(tables(), before, 'a tool changed a data table');
+  clock.restart();
+  const without = openApp(t, { fill: fill(() => {}) });
+  const expected = await everyAnswer(without, clock, { calls });
+  const failures = [];
+  answers.forEach(({ label, args, answer }, i) => {
+    const difference = firstDifference(plain(answer), plain(expected[i].answer));
+    if (difference) failures.push(`${label}${difference}`);
+    if (!/wombat|7391/.test(JSON.stringify(args)) && /wombat|7391/.test(answer)) failures.push(`${label} tells`);
+  });
+  assert.equal(failures.join('\n\n'), '');
+});
+
 test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {
   const app = openApp(t);
   const { researchDb, researchRepo } = app.coordinator;

@@ -6,6 +6,10 @@ import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
 import { Refusal } from './schema.mjs';
 
+/** Data tables are left out for every assistant until there is a tool for them (#3542). No one is asked about it. */
+export const DATA_TABLES = 'data_tables';
+const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: ['dataset'] });
+
 const quoted = (list) => list.map((word) => `'${word}'`).join(',');
 /** A record can say its type in any of these. */
 const typesOf = (n) => [
@@ -114,6 +118,17 @@ function addWhatBelongs(db, types) {
   } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
 }
 
+/** A vault without any is left as it is, so that no assistant waits for what isn't there. */
+const hasDataTables = (db) =>
+  Boolean(
+    db
+      .prepare("SELECT EXISTS (SELECT 1 FROM datasets) OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')")
+      .pluck()
+      .get(),
+  );
+/** Whether this call has to go without the data tables. One that names the kind could make a note of it. */
+export const needsWithoutTables = (db, args) => hasDataTables(db) || /dataset/i.test(JSON.stringify(args ?? null));
+
 const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
 
 /** What a draft or a reminder says that it is about: the parts of its name, and the ids in it. Not the words typed. */
@@ -130,10 +145,13 @@ function whatItIsOn(key, value) {
  * goes with it. `is_its_own` is 0 for one that only has a total in it, which may be changed.
  */
 function listKept(db, types) {
-  const rows = db.prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'");
+  const rows = db
+    .prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'")
+    .all();
+  if (rows.length === 0) return;
   const refs = readRefs(db, { isByRow: true });
   const add = db.prepare('INSERT INTO temp.left_out_kept VALUES (?, ?)');
-  for (const { key, value } of rows.all()) {
+  for (const { key, value } of rows) {
     const isTheirs =
       types.some((type) => key.includes(`/record/${type}/`)) ||
       whatItIsOn(key, JSON.parse(value)).some((one) => refs.has(one));
@@ -167,7 +185,7 @@ function listLeftOut(db, types) {
 }
 
 const typesFor = (jobs) => {
-  const types = jobs.flatMap((job) => TYPES_BY_JOB[job] ?? []);
+  const types = jobs.flatMap((job) => TYPES[job] ?? []);
   if (types.length === 0) throw new Refusal('forbidden', 'That kind of work can not be left out.');
   return types;
 };
@@ -198,6 +216,7 @@ export function hideBehindViews(db, jobs) {
  * something in them that is left out. A total that is only old is no reason to hide a note from a search.
  */
 function workOutTotals(db) {
+  if (!db.prepare(`SELECT 1 FROM main.nodes WHERE ${hasTotal('properties_json')} LIMIT 1`).get()) return;
   const notes = newAnswers(db, null);
   if (notes.length === 0) return;
   db.exec(`CREATE TEMP TABLE left_out_totals (id TEXT PRIMARY KEY, properties_json TEXT, content_json TEXT) WITHOUT ROWID;

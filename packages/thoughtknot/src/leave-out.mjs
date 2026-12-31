@@ -4,7 +4,15 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
-import { NOT_THERE, guardChanges, hideBehindViews, isTextOf, readRefs, readTitles } from './leave-out-views.mjs';
+import {
+  DATA_TABLES,
+  NOT_THERE,
+  guardChanges,
+  hideBehindViews,
+  isTextOf,
+  readRefs,
+  readTitles,
+} from './leave-out-views.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -46,11 +54,16 @@ function idsIn(value, found = new Set()) {
   return found;
 }
 
-/** The number of a row, and how rare a word is, count what is left out too. A note can have a value with such a name. */
+/**
+ * The number of a row, how rare a word is, and how much a backup holds count what is left out too. A note can have a value
+ * with such a name.
+ */
 const isCount = (row, key) =>
-  (key === 'rowid' && Object.keys(row)[0] === key) || (key === 'rank' && Object.hasOwn(row, 'snippet'));
+  (key === 'counts' && (Object.hasOwn(row, 'dbSha256') || Object.hasOwn(row, 'manifest_sha256'))) ||
+  (key === 'rowid' && Object.keys(row)[0] === key) ||
+  (key === 'rank' && Object.hasOwn(row, 'snippet'));
 
-function withoutCounts(value) {
+export function withoutCounts(value) {
   if (Array.isArray(value)) return value.map(withoutCounts);
   if (!isPlainObject(value)) return value;
   const kept = Object.entries(value).filter(([key]) => !isCount(value, key));
@@ -112,7 +125,8 @@ function actionOf(tool, args, { leaveOut, isWindow }) {
   // In the window, a word such as "contracts" can be in any note that the user is writing. The database knows the type.
   const isByWord = isWindow && tool === CORE;
   if (kind) return !isByWord && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
-  if (!isWindow) return null;
+  // Without only the data tables, a tool that isn't listed answers as it always does.
+  if (!isWindow) return leaveOut.every((job) => job === DATA_TABLES) ? 'change' : null;
   // Routes that only the window uses, such as files.
   if (tool === CORE) return String(args.method || 'GET').toUpperCase() === 'GET' ? 'read' : 'change';
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
@@ -165,7 +179,8 @@ export async function answerWithout({
 }) {
   const args = msg.params?.arguments ?? {};
   const action = actionOf(msg.params?.name, args, { leaveOut, isWindow });
-  if (!action || !leaveOut.every((job) => CAN_LEAVE_OUT.includes(job))) return answerOf(msg, NOT_NOW, true);
+  if (!action || !leaveOut.every((job) => job === DATA_TABLES || CAN_LEAVE_OUT.includes(job)))
+    return answerOf(msg, NOT_NOW, true);
   const at = { studioDb, vaultRoot };
   const view = (own) => {
     hideBehindViews(own.db, leaveOut);
@@ -194,7 +209,8 @@ export async function answerWithout({
   });
 }
 
-export const sayLeftOut = (answer, leaveOut) => endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
+export const sayLeftOut = (answer, leaveOut) =>
+  leaveOut.length === 0 ? answer : endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
 
 /** Everything that is there now, without the lists and sums that would say nothing, or zero. */
 export function withoutParts(snapshot, leaveOut) {
