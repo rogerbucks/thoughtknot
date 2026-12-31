@@ -1,6 +1,6 @@
 ---
 title: 'Several workspaces: one for each purpose, with a wall between them'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built and switched off
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 and the server part of step 2 are built and switched off
 issue: '#3553, #3542, #3457, #3506'
 scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
 ---
