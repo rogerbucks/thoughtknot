@@ -1,9 +1,10 @@
 // The answers of formulas on the notes of this screen (#3346). The screen and the server work them out with this. A book
 // is opened with the notes as they are now, and each answer is worked out once, when it is first asked for.
 
+import { cellOf } from './field-cells.js';
 import { Fraction } from './exact-fractions.js';
-import { Mistake, NOT_A, canHaveFields, isNumberKind, formulaOf, isEmptyValue, takesFormula } from './field-values.js';
-import { FormulaError, checkTotal, fieldsIn, isFormula, parseFormula, shownFormula } from './formula-parse.js';
+import { Mistake, NOT_A, canHaveFields, isNumberKind, formulaOf, isEmptyValue } from './field-values.js';
+import { FormulaError, checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { fail, runSteps, toRaw, toWork } from './formula-run.js';
 
 const LOOP = 'This goes round in a circle, because it needs its own answer.';
@@ -30,10 +31,7 @@ export function openBook({ fields, readProps, insideOf }) {
   for (const field of fields) books.set(field, book);
 }
 
-const storedIn = (book, node, field) => {
-  const props = book.propsOf(node);
-  return Object.hasOwn(props, field.key) ? props[field.key] : null;
-};
+const cellIn = (book, node, field) => cellOf(book.propsOf(node), field);
 
 const find = (book, id) => book.byId.get(id) ?? fail('A field in this formula is no longer there.');
 
@@ -47,7 +45,10 @@ function stepsOf(book, stored) {
 function isOn(book, node, field, seen = new Set()) {
   if (!canHaveFields(node)) return false;
   const formula = formulaOf(field);
-  if (!formula) return !isEmptyValue(storedIn(book, node, field));
+  if (!formula) {
+    const cell = cellIn(book, node, field);
+    return cell.formula !== null || !isEmptyValue(cell.value);
+  }
   const key = `${node.id}|${field.id}`;
   if (seen.has(key)) return false;
   seen.add(key);
@@ -106,10 +107,10 @@ function tried(fn) {
 /** What a field of a note says. A formula gives its answer, or the Mistake in it. */
 function answer(book, node, field) {
   const everywhere = formulaOf(field);
-  const stored = everywhere ?? storedIn(book, node, field);
-  if (!isFormula(stored)) return everywhere ? new Mistake('This formula is not one.') : stored;
-  // Another kind of field holds it as text, with the names in it.
-  if (!everywhere && !takesFormula(field)) return shownFormula(stored, book.fields);
+  const cell = cellIn(book, node, field);
+  const stored = everywhere ?? cell.formula;
+  if (stored === null) return cell.value;
+  if (!isFormula(stored)) return new Mistake('This formula is not one.');
   const key = `${node.id}|${field.id}`;
   if (book.answers.has(key)) return book.answers.get(key);
   if (book.running.has(key)) return new Mistake(LOOP, { isLoop: true });
@@ -120,12 +121,11 @@ function answer(book, node, field) {
   return out;
 }
 
-/** The answer of a stored formula, or what is stored while no book is open for this field. */
-export function answerFor(node, field, stored) {
-  const everywhere = formulaOf(field);
-  const book = (everywhere || isFormula(stored)) && books.get(field);
-  if (!book) return everywhere ? null : stored;
-  return answer(book, node, field);
+/** What a field of a note says, from what the note holds. While no book is open, that is the value it has. */
+export function answerFor(node, field, props) {
+  const book = books.get(field);
+  if (book) return answer(book, node, field);
+  return formulaOf(field) ? null : cellOf(props, field).value;
 }
 
 /** Whether a field that is worked out everywhere shows on this note. */

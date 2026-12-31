@@ -1,5 +1,6 @@
 // The values of fields on the notes of this screen: which fields a note has, how a value reads, and saving one (#3346).
 
+import { cellOf, withCell } from './field-cells.js';
 import { answerFor, isOnNote, openBook, totalOver } from './field-answers.js';
 import {
   Mistake,
@@ -25,10 +26,14 @@ export const propsOf = (node) => {
   }
 };
 export const noteOf = (ctx, id) => ctx.local.nodes.find((n) => n.id === id);
-/** What is stored for a field. A formula is stored as it is, with the ids of its fields. */
-const storedOf = (node, field) => (Object.hasOwn(propsOf(node), field.key) ? propsOf(node)[field.key] : null);
+/** What is stored for a field: its formula, with the ids of the fields in it, or else its value. */
+const storedOf = (node, field) => storedIn(propsOf(node), field);
+const storedIn = (props, field) => {
+  const { formula, value } = cellOf(props, field);
+  return formula ?? value;
+};
 /** What a field of a note says: its value, or the answer of the formula in it. */
-export const rawOf = (node, field) => answerFor(node, field, storedOf(node, field));
+export const rawOf = (node, field) => answerFor(node, field, propsOf(node));
 
 /** Works formulas out from the notes as they are now. An item that a filter hides still counts in the note it is in. */
 export function openNotes({ local }, tried = null) {
@@ -42,14 +47,16 @@ export function openNotes({ local }, tried = null) {
     if (local.isCut?.nodes && ids.some((one) => !byId.has(one))) return null;
     return ids.map((one) => byId.get(one)).filter(Boolean);
   };
-  const readProps = (node) => (node.id === tried?.id ? { ...propsOf(node), [tried.key]: tried.value } : propsOf(node));
+  const readProps = (node) => (node.id === tried?.id ? tried.props : propsOf(node));
   const fields = local.fields ?? [];
   const all = tried?.field ? [...fields.filter((f) => f.id !== tried.field.id), tried.field] : fields;
   openBook({ fields: all, readProps, insideOf });
 }
 
 /** Whether this one note has a formula of its own in a field. */
-export const hasFormula = (node, field) => !formulaOf(field) && takesFormula(field) && isFormula(storedOf(node, field));
+export const hasFormula = (node, field) => !formulaOf(field) && cellOf(propsOf(node), field).formula !== null;
+/** A formula that something was typed over, for example in an older version of the app. */
+export const waitingFormula = (node, field) => (formulaOf(field) ? null : cellOf(propsOf(node), field).waiting);
 
 /** The fields of a note that were added and hold nothing yet. They stay in sight until the app is closed. */
 export function blanksOf(ctx, nodeId) {
@@ -62,7 +69,8 @@ export function blanksOf(ctx, nodeId) {
 /** The fields that any of these notes has, by name. A start and an end stand before their duration. */
 export function fieldsFor(ctx, nodes) {
   const has = (node, f) =>
-    blanksOf(ctx, node.id).has(f.id) || (formulaOf(f) ? isOnNote(node, f) : !isEmptyValue(storedOf(node, f)));
+    blanksOf(ctx, node.id).has(f.id) ||
+    (formulaOf(f) ? isOnNote(node, f) : Boolean(waitingFormula(node, f)) || !isEmptyValue(storedOf(node, f)));
   const here = ctx.local.fields.filter((f) => nodes.some((node) => has(node, f)));
   const linked = new Map();
   for (const f of here.filter((one) => one.kind === 'duration')) {
@@ -141,8 +149,9 @@ export function readTyped(ctx, field, typed) {
 export function tryFormula(ctx, node, field, typed) {
   const { value, why } = readTyped(ctx, field, typed);
   if (why) return { why, isUnread: true };
-  openNotes(ctx, { id: node.id, key: field.key, value });
-  const answer = answerFor(node, field, value);
+  const props = withCell(propsOf(node), field, null, value);
+  openNotes(ctx, { id: node.id, props });
+  const answer = answerFor(node, field, props);
   openNotes(ctx);
   return answer instanceof Mistake ? { why: answer.why } : { answer };
 }
@@ -274,7 +283,7 @@ export async function saveField(ctx, id, field, typed) {
     await ctx.asStep(async () => {
       // An earlier change can have finished while this one waited for it.
       const before = propsOf(noteOf(ctx, id));
-      if (!sameValue(field, before[field.key] ?? null, value)) {
+      if (!sameValue(field, storedIn(before, field), value)) {
         await setValue(ctx, id, field, value);
         if (value === null) blanksOf(ctx, id).add(field.id);
         else blanksOf(ctx, id).delete(field.id);
@@ -296,12 +305,23 @@ export async function saveField(ctx, id, field, typed) {
   }
 }
 
+/** Answers what is to win where something was typed over a formula: what was typed. */
+export const keepTyped = (ctx, node, field) =>
+  ctx.asStep(async () => {
+    try {
+      await setValue(ctx, node.id, field, cellOf(propsOf(noteOf(ctx, node.id)), field).value);
+    } catch (err) {
+      ctx.setStatus(`${field.name} was not changed. ${err.message}`);
+    }
+    await ctx.loadStage();
+  });
+
 /** Takes fields off this one note. Undo puts their values back. */
 export async function takeOff(ctx, node, field) {
   const { doc, hostEl, local } = ctx;
   local.fieldDrafts.delete(draftKey(ctx, node, field));
   const before = propsOf(noteOf(ctx, node.id));
-  const isBlank = isEmptyValue(before[field.key]);
+  const isBlank = isEmptyValue(storedIn(before, field));
   if (!isBlank) await setValue(ctx, node.id, field, null);
   blanksOf(ctx, node.id).delete(field.id);
   await ctx.loadStage();

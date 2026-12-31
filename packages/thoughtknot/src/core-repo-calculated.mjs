@@ -1,5 +1,6 @@
 // Checks the formula of a field that is worked out on every note (#3346). The field holds the formula, and the notes hold
 // nothing for it. It is refused when it would hide values that are there, or when it needs its own answer.
+import { FORMULAS } from '../web/field-cells.js';
 import { answerFor, openBook } from '../web/field-answers.js';
 import { Mistake, formulaOf } from '../web/field-values.js';
 import { fieldsIn, isFormula, parseFormula } from '../web/formula-parse.js';
@@ -55,13 +56,12 @@ export function readCalculated(db, field, fields, used) {
   // One note can have a formula of its own that needs this field.
   const nodes = db
     .prepare(
-      `SELECT n.* FROM nodes n WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND EXISTS
-         (SELECT 1 FROM json_each(n.properties_json) j WHERE j.type = 'text' AND j.value LIKE '=%')`,
+      `SELECT n.* FROM nodes n WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'`,
     )
     .all();
   openBook(bookOf(db, all));
   for (const node of nodes) {
-    const answer = answerFor(node, next, null);
+    const answer = answerFor(node, next, {});
     if (answer instanceof Mistake && answer.isLoop) throw circle(`${field.name} on "${node.title || node.id}"`);
   }
   return next.settings;

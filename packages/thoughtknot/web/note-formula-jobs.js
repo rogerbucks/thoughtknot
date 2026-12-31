@@ -7,12 +7,16 @@ import {
   draftKey,
   fieldsFor,
   hasFormula,
+  inWords,
+  keepTyped,
   noteOf,
+  rawOf,
   saveField,
   textOf,
   tryEverywhere,
   tryFormula,
   tryTotal,
+  waitingFormula,
 } from './note-fields-data.js';
 import { openFormulaPanel } from './note-formula-panel.js';
 import { barButton } from './note-screen-menus.js';
@@ -48,12 +52,15 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
     const field = local.fields.find((f) => f.id === fieldId);
     if (!node || !field || formulaOf(field) || !takesFormula(field)) return null;
     const key = draftKey(ctx, node, field);
+    const waiting = waitingFormula(node, field);
     return {
       key,
       field,
       title: field.name,
       example: '[Cost] * 3',
-      text: hasFormula(node, field) ? textOf(ctx, node, field) : null,
+      text: waiting ? shownFormula(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
+      // What was typed over it, in words.
+      isWaiting: waiting && (inWords(field, rawOf(node, field)) || 'it empty'),
       pieces: piecesFor(ctx, [node], field),
       try: (typed) => tryFormula(ctx, node, field, typed),
       save: async (typed) => {
@@ -68,7 +75,7 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
       },
       remove: () => {
         local.fieldDrafts.delete(key);
-        return saveField(ctx, node.id, field, '');
+        return waiting ? keepTyped(ctx, node, field) : saveField(ctx, node.id, field, '');
       },
     };
   };
@@ -80,7 +87,9 @@ export function formulaButton(ctx, { node, field, leave, anchor }) {
   const run = () => {
     const typed = leave();
     // `=` stands in front of it from here on, also when a plain amount was typed.
-    if (typed !== null) ctx.local.formulaDrafts.set(draftKey(ctx, node, field), `=${typed.trim().replace(/^=/, '')}`);
+    // Over a formula that waits, the panel asks first.
+    if (typed !== null && !waitingFormula(node, field))
+      ctx.local.formulaDrafts.set(draftKey(ctx, node, field), `=${typed.trim().replace(/^=/, '')}`);
     openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: anchor });
   };
   const b = barButton(ctx.doc, { key: 'cell-formula', label: 'Work it out with a formula', text: '=', run });

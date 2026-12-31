@@ -1,10 +1,13 @@
-// Checks a formula before it is stored on a note (#3346): it has to be readable, name fields that are there, and not need
-// its own answer. What it works out to is never stored.
+// Formulas on notes, as the server sees them (#3346). One is checked before it is stored: it has to be readable, name
+// fields that are there, and not need its own answer. Its answer is worked out here too, and never taken from a screen.
 import { answerFor, openBook } from '../web/field-answers.js';
-import { Mistake } from '../web/field-values.js';
+import { FORMULAS, cellOf, withCell } from '../web/field-cells.js';
+import { Mistake, readValue, storedValue } from '../web/field-values.js';
 import { FormulaError, fieldsIn, parseFormula, storedFormula } from '../web/formula-parse.js';
 import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
-import { Refusal } from './schema.mjs';
+import { listFields } from './core-repo-fields.mjs';
+import { inside } from './field-privacy.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 
 /** The text to store for a formula that was typed, with an id for each name. An assistant sends names, and a screen ids. */
 export function readFormula(text, fields) {
@@ -29,23 +32,71 @@ export function bookOf(db, fields) {
   return { fields, readProps: (node) => JSON.parse(node.properties_json), insideOf: (node) => read.all(node.id) };
 }
 
-/** Whether stored text can be read as a formula, with fields that are there. */
-export function canWork(stored, fields) {
-  try {
-    return fieldsOfFormula(stored).every((id) => fields.some((f) => f.id === id));
-  } catch (err) {
-    if (err instanceof FormulaError) return false;
-    throw err;
+/**
+ * Works out the formulas on these notes, given what they are about to hold, by the id of the note. Returns the answer to
+ * keep beside each one, which is null for one that can't be worked out. `isNew` tells which were just given, and one of
+ * those that goes round in a circle is refused.
+ */
+export function answersOn(db, fields, notes, isNew) {
+  const book = bookOf(db, fields);
+  const readProps = (node) => notes.get(node.id)?.props ?? book.readProps(node);
+  openBook({ ...book, readProps });
+  const out = new Map();
+  for (const [id, { node, props }] of notes) {
+    const answers = new Map();
+    for (const field of fields) {
+      const { formula } = cellOf(props, field);
+      if (!formula) continue;
+      const answer = answerFor(node, field, props);
+      if (answer instanceof Mistake && answer.isLoop && isNew(id, field)) {
+        throw new Refusal(
+          'schema',
+          `This formula would go round in a circle: ${field.name} would need its own answer.`,
+        );
+      }
+      const isWorked = answer !== null && !(answer instanceof Mistake);
+      answers.set(field, { formula, value: isWorked ? storedValue(field, readValue(field, answer)) : null });
+    }
+    out.set(id, answers);
   }
+  return out;
 }
 
-/** Refuses formulas that go round in a circle. It looks at the notes as they were just written, before that is kept. */
-export function refuseLoops(db, fields, cells) {
-  openBook(bookOf(db, fields));
-  for (const { node, field } of cells) {
-    const answer = answerFor(node, field, JSON.parse(node.properties_json)[field.key]);
-    if (answer instanceof Mistake && answer.isLoop) {
-      throw new Refusal('schema', `This formula would go round in a circle: ${field.name} would need its own answer.`);
+/** The properties with these answers in them. */
+export const withAnswers = (props, answers) =>
+  [...answers].reduce((next, [field, { formula, value }]) => withCell(next, field, value, formula), props);
+
+/**
+ * An answer to an AI tool, with the formulas on each note worked out again. The answer that is kept beside a formula is
+ * from when the note was last saved, and what it is worked out from can have changed since.
+ */
+export function freshAnswers(db, answer) {
+  if (!db || !answer?.result || !JSON.stringify(answer.result).includes(FORMULAS)) return answer;
+  const fields = listFields(db);
+  const find = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL');
+  const seen = new Map();
+  const answersFor = (id) => {
+    if (seen.has(id)) return seen.get(id);
+    const node = find.get(id);
+    const props = node && JSON.parse(node.properties_json);
+    const found = node ? answersOn(db, fields, new Map([[id, { node, props }]]), () => false).get(id) : new Map();
+    seen.set(id, found);
+    return found;
+  };
+  const walk = (one) => {
+    if (Array.isArray(one)) return one.map((each) => inside(each, walk));
+    // The change log and frozen copies say what was there then.
+    if (!isPlainObject(one) || Number.isInteger(one.rev_id) || Number.isInteger(one.as_at_rev_id)) return one;
+    const out = Object.fromEntries(Object.entries(one).map(([key, each]) => [key, inside(each, walk)]));
+    for (const key of ['properties_json', 'properties']) {
+      if (typeof one.id !== 'string' || !(key in one)) continue;
+      out[key] = inside(one[key], (props) => {
+        if (!isPlainObject(props) || !isPlainObject(props[FORMULAS])) return props;
+        const now = [...answersFor(one.id)].filter(([field, { formula }]) => cellOf(props, field).formula === formula);
+        return withAnswers(props, now);
+      });
     }
-  }
+    return out;
+  };
+  return { ...answer, result: walk(answer.result) };
 }

@@ -1,10 +1,18 @@
 // Requirements: container_layouts, storage_contract
 // Formulas (#3346): how they are read, what they work out to, and what is refused when one is saved.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { answerFor, openBook } from '../web/field-answers.js';
-import { Mistake } from '../web/field-values.js';
-import { shownFormula, storedFormula } from '../web/formula-parse.js';
+import { cellOf, withCell } from '../web/field-cells.js';
+import { Mistake, takesFormula } from '../web/field-values.js';
+import { isFormula, shownFormula, storedFormula } from '../web/formula-parse.js';
+import { listFields } from '../src/core-repo-fields.mjs';
+import { freshAnswers } from '../src/core-repo-formulas.mjs';
+import { hideDeletedFields } from '../src/field-privacy.mjs';
+import { dumpVault } from './full-vault-fixture.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const make = (name, kind, more = {}) => ({
@@ -32,18 +40,25 @@ const fields = [
 ];
 const byName = (name) => fields.find((f) => f.name === name);
 
+/** What a note holds with these values, each formula with no answer yet. */
+const holding = (values) =>
+  Object.entries(values).reduce((props, [name, value]) => {
+    const isWorked = isFormula(value) && takesFormula(byName(name));
+    return isWorked ? withCell(props, byName(name), null, value) : withCell(props, byName(name), value);
+  }, {});
+
 /** The answer of a formula in `as` on a note with these values, or why there is none. */
 function run(formula, values = {}, { as = 'Out', inside = [] } = {}) {
   const field = byName(as);
   const stored = storedFormula(formula, fields);
   const all = [
-    { id: 'top', values: { ...values, [as]: stored } },
-    ...inside.map((v, i) => ({ id: `in-${i}`, values: v })),
+    { id: 'top', values: holding({ ...values, [as]: stored }) },
+    ...inside.map((v, i) => ({ id: `in-${i}`, values: holding(v) })),
   ];
   const nodes = all.map((one) => ({ kind: 'note', role: 'element', ...one }));
   const insideOf = ({ id }) => (id === 'top' ? nodes.slice(1) : []);
   openBook({ fields, readProps: (node) => node.values, insideOf });
-  const answer = answerFor(nodes[0], field, stored);
+  const answer = answerFor(nodes[0], field, nodes[0].values);
   return answer instanceof Mistake ? `! ${answer.why}` : answer;
 }
 const refused = (formula) => {
@@ -142,8 +157,8 @@ test('what is inside is added up, and says how many do not fit', () => {
     '! Cost is not an amount in this currency on 2 items inside.',
   );
   openBook({ fields, readProps: (node) => node.values, insideOf: () => null });
-  const node = { id: 'n', kind: 'note', role: 'element', values: { Out: '=SUM(inside [id-Cost])' } };
-  assert.match(answerFor(node, byName('Out'), node.values.Out).why, /Not all the items inside/);
+  const node = { id: 'n', kind: 'note', role: 'element', values: holding({ Out: '=SUM(inside [id-Cost])' }) };
+  assert.match(answerFor(node, byName('Out'), node.values).why, /Not all the items inside/);
 });
 
 test('a formula can use another, and one that needs its own answer says so', () => {
@@ -213,13 +228,15 @@ async function vault(t) {
       method: 'POST',
       body: { changes: [{ node_id: node, expected_rev: fx.repo.getNode(node).rev, set }] },
     });
-  return { fx, ids, put, props: (id) => JSON.parse(fx.repo.getNode(id).properties_json) };
+  const props = (id) => JSON.parse(fx.repo.getNode(id).properties_json);
+  const formula = (id, key = 'Total') => cellOf(props(id), { key, kind: 'number' }).formula;
+  return { fx, ids, put, props, formula };
 }
 
 test('a formula is saved with ids, survives a rename, and an assistant can set one by name', async (t) => {
-  const { fx, ids, put, props } = await vault(t);
+  const { fx, ids, put, props, formula } = await vault(t);
   await put('gate', { [ids.Total]: ' =[Price]*2 ' });
-  assert.equal(props('gate').Total, `=[${ids.Price}]*2`);
+  assert.equal(formula('gate'), `=[${ids.Price}]*2`);
   const { rev } = fx.repo.getNode('gate');
   await put('gate', { [ids.Total]: '=[price]*2' });
   assert.equal(fx.repo.getNode('gate').rev, rev, 'the same formula is no change');
@@ -232,14 +249,14 @@ test('a formula is saved with ids, survives a rename, and an assistant can set o
 });
 
 test('a circle is refused, on one note or through what is inside, and nothing is saved', async (t) => {
-  const { fx, ids, put, props } = await vault(t);
+  const { fx, ids, put, props, formula } = await vault(t);
   await assert.rejects(put('gate', { [ids.Total]: '=[Total]+1' }), /circle/);
   await put('gate', { [ids.Total]: '=[Price]*2' });
   await assert.rejects(put('gate', { [ids.Price]: '=[Total]/2' }), /circle/);
   assert.equal(props('gate').Price, undefined);
   const parent = fx.repo.getNode('jobs').id;
   await put(parent, { [ids.Total]: '=SUM(inside [Total])' });
-  assert.equal(props(parent).Total, `=SUM(inside [${ids.Total}])`, 'the same field further down is no circle');
+  assert.equal(formula(parent), `=SUM(inside [${ids.Total}])`, 'the same field further down is no circle');
 });
 
 test('dates that work each other out take no formula, and another kind says what it does to one', async (t) => {
@@ -248,7 +265,7 @@ test('dates that work each other out take no formula, and another kind says what
   const settings = { start: ids.Start, end: ids.End };
   await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Days', kind: 'duration', settings } });
   await assert.rejects(put('seeds', { [ids.End]: '=[Start]+3' }), /work each other out/);
-  await put('gate', { [ids.Total]: '=[Price]*2' });
+  await put('gate', { [ids.Price]: 4, [ids.Total]: '=[Price]*2' });
   const as = (kind) => fx.api(`${HERE}/fields/${ids.Total}/try?kind=${kind}&currency=AUD`);
   assert.equal((await as('money')).misfits, 0);
   await put('gate', { [ids.Owner]: '=2*3' });
@@ -256,11 +273,71 @@ test('dates that work each other out take no formula, and another kind says what
   const text = await fx.api(`${HERE}/fields/${ids.Owner}/try?kind=number`);
   assert.deepEqual(
     text.examples.map((e) => e.value),
-    ['=[Nope]'],
-    'the other one is worked out from then on',
+    ['=2*3', '=[Nope]'],
+    'words stay words',
   );
   assert.deepEqual(
-    (await as('choice')).examples.map((e) => e.value),
-    ['=[Price]*2'],
+    (await as('choice')).choices.map((c) => c.name),
+    ['8'],
+    'another kind goes by the last answer',
   );
+});
+
+test('the answer is kept beside the formula, and follows a change on the same note', async (t) => {
+  const { ids, put, props } = await vault(t);
+  await put('gate', { [ids.Price]: 3, [ids.Total]: '=[Price]*2' });
+  const text = `=[${ids.Price}]*2`;
+  assert.equal(props('gate').Total, 6);
+  assert.deepEqual(props('gate')._formulas, { Total: { text, answer: 6 } });
+  await put('gate', { [ids.Price]: 5 });
+  assert.equal(props('gate').Total, 10);
+  await put('gate', { [ids.Price]: null });
+  assert.equal(props('gate').Total, undefined);
+  assert.deepEqual(props('gate')._formulas, { Total: { text, answer: null } });
+  await put('gate', { [ids.Price]: 5 });
+  await put('gate', { [ids.Total]: 10 });
+  assert.equal(props('gate')._formulas, undefined, 'the same number typed over it is a number');
+});
+
+test('an answer to an AI tool is worked out again, and what was typed over a formula is left', async (t) => {
+  const { fx, ids, put, props } = await vault(t);
+  const parent = fx.repo.getNode('jobs').id;
+  await put('gate', { [ids.Price]: 3 });
+  await put(parent, { [ids.Total]: '=SUM(inside [Price])' });
+  await put('gate', { [ids.Price]: 4 });
+  const before = props(parent);
+  assert.equal(before.Total, 3, 'kept from when it was saved');
+  const ask = (node) =>
+    freshAnswers(fx.repo.studioDb.db, { result: { content: [{ text: JSON.stringify({ node }) }] } });
+  const read = (answer) => JSON.parse(JSON.parse(answer.result.content[0].text).node.properties_json);
+  const now = read(ask(fx.repo.getNode(parent)));
+  assert.equal(now.Total, 4);
+  assert.equal(now._formulas.Total.answer, 4, 'so it can be saved back');
+  const over = { ...fx.repo.getNode(parent), properties_json: JSON.stringify({ ...before, Total: 7 }) };
+  assert.equal(read(ask(over)).Total, 7);
+});
+
+test('a field that is deleted takes its formulas along, out of every AI answer, and brings them back', async (t) => {
+  const { fx, ids, put, props } = await vault(t);
+  await put('gate', { [ids.Price]: 1234, [ids.Total]: '=[Price]*2' });
+  const before = props('gate');
+  const by = 'by=device-of-the-mac';
+  const field = () => listFields(fx.repo.studioDb.db).find((f) => f.id === ids.Total);
+  await fx.api(`${HERE}/fields/${ids.Total}?${by}`, { method: 'DELETE', body: { expected_rev: field().rev } });
+  assert.equal(props('gate')._formulas, undefined);
+  assert.equal(props('gate').Total, undefined);
+  const { db } = fx.repo.studioDb;
+  const log = db.prepare("SELECT * FROM revisions WHERE record_id = 'gate' ORDER BY rev_id").all();
+  assert.match(JSON.stringify(log), /2468/);
+  const text = JSON.stringify(hideDeletedFields(db, { result: { content: [{ text: JSON.stringify(log) }] } }));
+  assert.doesNotMatch(text, /2468/);
+  const { undo } = await fx.api(`${HERE}/steps?${by}`);
+  await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step: undo.step } });
+  assert.deepEqual(props('gate'), before);
+  await fx.api(`${HERE}/fields/${ids.Total}?${by}`, { method: 'DELETE', body: { expected_rev: field().rev } });
+  const zoneDir = path.join(path.dirname(fx.repo.studioDb.dbPath), 'zone');
+  fs.mkdirSync(path.join(zoneDir, 'blobs'), { recursive: true });
+  const { last } = db.prepare('SELECT MAX(rev_id) AS last FROM revisions').get();
+  emptyBin(fx.repo.studioDb, { asAt: last, zoneDir, blobsDir: path.join(zoneDir, 'blobs') });
+  assert.equal(JSON.stringify(dumpVault(db)).includes('2468'), false, 'nowhere in the vault');
 });

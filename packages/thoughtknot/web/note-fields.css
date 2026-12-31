@@ -192,6 +192,10 @@
   color: var(--tk-ink);
 }
 
+.tk-note-screen .tk-f .tk-f-in ~ .tk-f-answer {
+  padding-left: 12px;
+}
+
 .tk-note-screen .tk-fx-box {
   height: auto;
   min-height: 64px;

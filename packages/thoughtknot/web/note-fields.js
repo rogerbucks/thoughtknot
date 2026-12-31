@@ -15,6 +15,7 @@ import {
   rawOf,
   saveField,
   shownValue,
+  waitingFormula,
   whenReleased,
 } from './note-fields-data.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
@@ -161,6 +162,20 @@ function renderAnswer(ctx, node, field) {
   return wrap;
 }
 
+/** Something was typed over the formula here, such as in an older version. The user says which one to keep. */
+function renderAsk(ctx, node, field) {
+  const { doc, screen } = ctx;
+  const b = panelButton(screen, doc, `value-ask-${field.id}`, 'formula', {
+    label: `${field.name}: something was typed over its formula. Choose which one to keep`,
+    text: 'Typed over a formula',
+    cls: 'tk-f-answer',
+    run: (button) => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button }),
+  });
+  b.dataset.each = 'formula';
+  b.prepend(formulaSign(doc, { isWaiting: true }));
+  return b;
+}
+
 function renderOne(ctx, node, field) {
   const { doc, local } = ctx;
   if (formulaOf(field) || (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field))))
@@ -183,6 +198,7 @@ function renderOne(ctx, node, field) {
   wrap.append(box);
   if (field.kind === 'percent') wrap.append(unit('%'));
   if (field.kind === 'duration') wrap.append(unit(box.value === '1' ? 'day' : 'days'));
+  if (waitingFormula(node, field)) wrap.append(renderAsk(ctx, node, field));
   const why = draft?.why ?? (fits || draft ? '' : `This ${NOT_A[field.kind] ?? NOT_A.text}.`);
   if (why) {
     const note = mk(doc, 'p', 'tk-f-why', why);

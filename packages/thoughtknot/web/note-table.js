@@ -6,7 +6,7 @@ import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
 import { formulaSign } from './note-formula-panel.js';
-import { draftKey, inWords, hasFormula, rawOf } from './note-fields-data.js';
+import { draftKey, inWords, hasFormula, rawOf, waitingFormula } from './note-fields-data.js';
 import { columnsOf, groupsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -31,6 +31,7 @@ function readCell(ctx, node, col) {
   return {
     text,
     isWorked: text !== '' && hasFormula(node, col),
+    isWaiting: Boolean(waitingFormula(node, col)),
     why: readValue(col, raw).fits ? '' : `This ${NOT_A[col.kind] ?? NOT_A.text}.`,
   };
 }
@@ -46,11 +47,11 @@ function fillCell(table, cell) {
   td.textContent = '';
   td.classList.remove('is-editing');
   td.removeAttribute('aria-invalid');
-  const { text, why, isWorked } = readCell(ctx, node, col);
+  const { text, why, isWorked, isWaiting } = readCell(ctx, node, col);
   if (!isFixed && local.cellEdit?.key === keyOf(cell)) return void openCell(table, cell);
   const words = mk(doc, 'span', 'tk-t-text', text);
   // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
-  if (isWorked) td.append(formulaSign(doc));
+  if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
   td.append(words);
   if (cell.hits.length > 0) colourCell(doc, cell, words);
   if (!why) return;

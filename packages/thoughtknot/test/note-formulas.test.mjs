@@ -1,13 +1,18 @@
 // Formulas in the note screen (#3346), pressed and typed as a person would.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cellOf } from '../web/field-cells.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const press = async (fx, key) => {
   await fx.press(key);
   await settle();
 };
-const stored = (fx, id = 'gate') => fx.props(id).Cost;
+/** The formula of a note, or else its value. */
+const stored = (fx, id = 'gate') => {
+  const { formula, value } = cellOf(fx.props(id), { key: 'Cost', kind: 'money' });
+  return formula ?? value ?? undefined;
+};
 const draft = (fx, text) => {
   const box = fx.byKey('formula-text');
   box.value = text;
@@ -149,4 +154,46 @@ test('formulas are pasted, sorted and filtered by their answers', async (t) => {
     heads.map((el) => el._text),
     ['$9', '$10'],
   );
+});
+
+test('what was typed over a formula in an older version wins, and the user says which one to keep', async (t) => {
+  const fx = await openTable(t);
+  const typeOver = async (id, cost) => {
+    fx.repo.updateNode(id, fx.repo.getNode(id).rev, { properties_json: { ...fx.props(id), Cost: cost } });
+    await fx.ws.load();
+  };
+  await fx.type('seeds', 'Cost', '=2*4');
+  assert.equal(fx.props('seeds').Cost, 8, 'an older version shows the answer');
+  await typeOver('seeds', 9);
+  const sign = () => fx.cell('seeds', 'Cost').querySelector('.tk-fx');
+  assert.equal(fx.text('seeds', 'Cost'), '$9');
+  assert.equal(sign().getAttribute('aria-label'), 'Typed over a formula');
+  const ask = async () => {
+    fx.cell('seeds', 'Cost').focus();
+    await fx.key(fx.cell('seeds', 'Cost'), 'Enter');
+    await press(fx, 'cell-formula');
+  };
+  await ask();
+  assert.equal(fx.byKey('formula-text').value, '=2*4');
+  assert.equal(fx.byKey('formula-remove').getAttribute('aria-label'), 'Keep $9');
+  await press(fx, 'formula-save');
+  assert.equal(fx.text('seeds', 'Cost'), '$8');
+  await typeOver('seeds', 9);
+  await ask();
+  await press(fx, 'formula-remove');
+  assert.equal(fx.text('seeds', 'Cost'), '$9');
+  assert.equal(sign(), null);
+  assert.equal(fx.props('seeds')._formulas, undefined);
+  // The same on a note that is open, under its title. One that was emptied asks too.
+  await fx.api('/api/core/research/fields/values', {
+    method: 'POST',
+    body: {
+      changes: [{ node_id: 'jobs', expected_rev: fx.repo.getNode('jobs').rev, set: { [fx.ids.Cost]: '=2*4' } }],
+    },
+  });
+  await typeOver('jobs', undefined);
+  await press(fx, `value-ask-${fx.ids.Cost}`);
+  assert.equal(fx.byKey('formula-remove').getAttribute('aria-label'), 'Keep it empty');
+  await press(fx, 'formula-save');
+  assert.equal(stored(fx, 'jobs'), '=2*4');
 });

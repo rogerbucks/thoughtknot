@@ -2,20 +2,12 @@
 // changes. The list says what each key is called and how its values are read, so renaming a field, or changing its kind,
 // touches no note. A key that has no row is still a field: it gets its row the first time something is changed about it.
 import crypto from 'node:crypto';
-import {
-  FIELD_KINDS,
-  formulaOf,
-  guessKind,
-  isCurrency,
-  isEmptyValue,
-  readValue,
-  takesFormula,
-} from '../web/field-values.js';
-import { isFormula, shownFormula } from '../web/formula-parse.js';
+import { FIELD_KINDS, formulaOf, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { readCalculated } from './core-repo-calculated.mjs';
-import { canWork, fieldsOfFormula } from './core-repo-formulas.mjs';
+import { FORMULAS } from '../web/field-cells.js';
+import { fieldsOfFormula } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -272,9 +264,21 @@ const valuesOf = (db, key) =>
     .map(({ properties_json: props, ...node }) => ({ ...node, value: JSON.parse(props)[key] }))
     .filter(({ value }) => !isEmptyValue(value));
 
+/** How many notes have a value under a key, or a formula that has no answer yet. */
+function countUsed(db, key) {
+  const waiting = db
+    .prepare(
+      `SELECT n.id FROM nodes n, json_each(n.properties_json, '$.${FORMULAS}') j
+       WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND j.key = ?`,
+    )
+    .pluck()
+    .all(key);
+  return new Set([...waiting, ...valuesOf(db, key).map((n) => n.id)]).size;
+}
+
 const choicesIn = (values) => {
   const texts = values
-    .filter(({ value }) => typeof value !== 'object' && !isFormula(value))
+    .filter(({ value }) => typeof value !== 'object')
     .map(({ value }) => String(value).trim())
     .filter((text) => text.length <= MAX_CHOICE);
   const byWord = new Map(texts.map((text) => [text.toLowerCase(), text]));
@@ -289,17 +293,8 @@ export function tryKind(db, id, { kind, currency = null }) {
   const values = valuesOf(db, field.key);
   const choices = kind === 'choice' && field.choices.length === 0 ? readChoices(choicesIn(values)) : field.choices;
   const as = { kind, choices, settings: { ...field.settings, ...(currency ? { currency } : {}) } };
-  // A formula goes on working in every kind that takes one. In the others it would only be text.
-  const wasFormula = (value) => takesFormula(field) && isFormula(value);
-  const fields = listFields(db);
-  // Text such as =2*3 is worked out from then on, when it can be read.
-  const fits = (value) => {
-    if (takesFormula(as) && isFormula(value)) return canWork(value, fields);
-    return !wasFormula(value) && readValue(as, value).fits;
-  };
-  const misfits = values.filter(({ value }) => !fits(value));
-  const said = (value) => (wasFormula(value) ? shownFormula(value, fields) : String(value));
-  const examples = misfits.slice(0, 5).map((m) => ({ node_id: m.id, title: m.title, value: said(m.value) }));
+  const misfits = values.filter(({ value }) => !readValue(as, value).fits);
+  const examples = misfits.slice(0, 5).map((m) => ({ node_id: m.id, title: m.title, value: String(m.value) }));
   return { used: values.length, misfits: misfits.length, examples, choices };
 }
 
@@ -325,7 +320,7 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
     }
     if (input.settings !== undefined || kind !== row.kind) {
       const given = readSettings(db, input.settings ?? JSON.parse(row.settings_json), kind, id);
-      const used = valuesOf(db, row.storage_key).length;
+      const used = countUsed(db, row.storage_key);
       const settings = readCalculated(db, { ...shown(row), kind, settings: given }, listFields(db), used);
       patch.settings_json = canonicalJson(settings);
       holdOthers(db, ctx, { kind, settings });
