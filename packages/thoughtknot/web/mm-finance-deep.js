@@ -395,7 +395,7 @@
     wrap.setAttribute('role', 'region');
     wrap.setAttribute('aria-label', 'Observed spend transactions');
     wrap.style.cssText =
-      'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
+      'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');

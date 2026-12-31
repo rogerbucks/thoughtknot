@@ -473,7 +473,7 @@
       dlg = document.createElement('dialog');
       dlg.id = 'mmSlideDialog';
       dlg.style.cssText =
-        'width:94vw;height:88vh;padding:28px;border-radius:16px;border:1.5px solid var(--tk-border);background:var(--tk-card);color:var(--tk-ink);';
+        'width:94vw;height:88vh;padding:28px;border-radius:calc(16px * var(--tk-corner, 1));border:1.5px solid var(--tk-border);background:var(--tk-card);color:var(--tk-ink);';
       document.body.appendChild(dlg);
     }
 
