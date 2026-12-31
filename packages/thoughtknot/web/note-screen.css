@@ -435,6 +435,10 @@
   cursor: auto;
 }
 
+.tk-edit-was {
+  white-space: pre-wrap;
+}
+
 .tk-edit-box {
   box-sizing: border-box;
   field-sizing: content;

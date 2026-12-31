@@ -2,7 +2,7 @@
 // Where a note keeps its words, and changing one part of them (#3374).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { firstWords, placeInWords, readWords, withWords } from '../web/note-words.js';
+import { firstWords, partIn, placeInWords, readWords, withWords } from '../web/note-words.js';
 
 const note = (content, role = 'element') => ({ role, content_json: JSON.stringify(content) });
 
@@ -51,6 +51,32 @@ test('two fields that held the same words stay the same', () => {
     body: 'C',
   });
   assert.deepEqual(withWords(note({ note: '', text: '' }), 'note', 'B'), { note: 'B', text: '' });
+});
+
+test('a part and a field that held the same words stay the same', () => {
+  const content = { summary: 'A', body: 'C', blocks: [{ type: 'text', text: 'A' }] };
+  assert.deepEqual(withWords(note(content), 'b0', 'B'), {
+    summary: 'B',
+    body: 'C',
+    blocks: [{ type: 'text', text: 'B' }],
+  });
+});
+
+test('line endings are read as a text box has them', () => {
+  assert.equal(readWords(note({ note: 'a\r\nb\rc' }), 'note'), 'a\nb\nc');
+});
+
+test('a part is found again in a newer version, or not at all', () => {
+  const text = (words) => ({ type: 'rich_text', text: words });
+  const at = (was, now, key, saved) => partIn(note({ blocks: was }), note({ blocks: now }), key, saved);
+  const [a, b, picture] = [text('A'), text('B'), { type: 'image' }];
+  assert.equal(at([a, b], [a, b, b], 'b1', 'B'), 'b1', 'still there');
+  assert.equal(at([a], [b, a], 'b0', 'A'), 'b1', 'moved');
+  assert.equal(at([a], [text('A2')], 'b0', 'A'), 'b0', 'changed in place');
+  assert.equal(at([a], [picture], 'b0', 'A'), null, 'something else is there now');
+  assert.equal(at([a], [b, a, a], 'b0', 'A'), null, 'two of them');
+  assert.equal(at([a, b], [b], 'b0', 'A'), null, 'removed');
+  assert.equal(at([picture], [picture, picture], 'b1', ''), 'b2', 'not there yet');
 });
 
 test('the cursor goes where the words were pressed, past the signs that are not drawn', () => {

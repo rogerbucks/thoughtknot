@@ -129,10 +129,13 @@ export const renderUnsaved = (ctx) =>
     .filter(([key]) => key.startsWith(unsavedKey(ctx, '')))
     .flatMap(([key, it]) => renderOneUnsaved(ctx, key, it));
 
+const GONE = 'That note is no longer here. Copy the words if you still need them.';
 const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words);
 
 function renderOneUnsaved(ctx, key, unsaved) {
   const { doc, local } = ctx;
+  // A note can have more than one, when saving fails again.
+  const which = unsaved.edit?.step ?? unsaved.id;
   const drop = () => {
     local.unsaved.delete(key);
     ctx.renderStage();
@@ -141,9 +144,10 @@ function renderOneUnsaved(ctx, key, unsaved) {
     // Read the note again first, because its version may be what was out of date.
     await ctx.loadStage();
     if (!unsaved.edit) return void (await ctx.saveTitle(unsaved.id, unsaved.title));
-    drop();
+    if (!local.nodes.some((n) => n.id === unsaved.id)) return void ctx.setStatus(GONE);
     if (local.activeContainerId !== unsaved.id) ctx.openNote(unsaved.id);
-    await ctx.editWords(unsaved.id, { key: unsaved.edit.key, words: unsaved.title, was: unsaved.edit.saved });
+    // The line goes once the words are in a box again, and not before.
+    if (await ctx.editWords(unsaved.id, { from: unsaved })) local.unsaved.delete(key);
   };
   const copy = async () => {
     try {
@@ -159,18 +163,18 @@ function renderOneUnsaved(ctx, key, unsaved) {
   return [
     words,
     barButton(doc, {
-      key: `unsaved-again-${unsaved.id}`,
+      key: `unsaved-again-${which}`,
       label: 'Try to save again',
       text: 'Try again',
       run: () => void again(),
     }),
     barButton(doc, {
-      key: `unsaved-copy-${unsaved.id}`,
+      key: `unsaved-copy-${which}`,
       label: 'Copy the words',
       text: 'Copy',
       run: () => void copy(),
     }),
-    barButton(doc, { key: `unsaved-drop-${unsaved.id}`, label: 'Let go of the words', text: 'Discard', run: drop }),
+    barButton(doc, { key: `unsaved-drop-${which}`, label: 'Let go of the words', text: 'Discard', run: drop }),
   ];
 }
 
@@ -232,7 +236,7 @@ export async function saveTitle(ctx, id, title) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
-  if (!node) return void ctx.setStatus('That note is no longer here. Copy the words if you still need them.');
+  if (!node) return void ctx.setStatus(GONE);
   try {
     await ctx.asStep(async () => {
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {

@@ -6,7 +6,7 @@ import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { warnShared } from './note-screen-used.js';
-import { firstWords, placeInWords, readWords, withWords } from './note-words.js';
+import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const PAUSE_MS = 900;
@@ -20,15 +20,18 @@ const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_
 /** Whether the user can change the words of a note here. An assistant's window has no way to. */
 export function canEditWords(ctx, node) {
   if (!node || node._virtual || node.deleted_at || node.role === 'lens' || NO_WORDS.has(node.kind)) return false;
+  // While the app changes between private and research, the notes on the screen can still be the other ones.
+  if (!hasParts(node) || (node.privacy_tier === 'tier1_private') !== (ctx.getZone() === 'private')) return false;
   return Boolean(ctx.userApi()) && !isMirroredTopicNode(node) && !ctx.inkController?.getState().drawMode;
 }
 
 /** While words are being typed the screen is not drawn again, so the cursor stays where it is. */
 export const isTyping = (ctx) => Boolean(ctx.local.editing?.box.isConnected);
 
+/** Shows what was saved, unless the screen already has something newer. */
 function keep(ctx, node) {
   const at = ctx.local.nodes.findIndex((n) => n.id === node.id);
-  if (at > -1) ctx.local.nodes[at] = { ...ctx.local.nodes[at], ...node };
+  if (at > -1 && ctx.local.nodes[at].rev < node.rev) ctx.local.nodes[at] = { ...ctx.local.nodes[at], ...node };
 }
 
 function say(edit, message, buttons = []) {
@@ -70,7 +73,13 @@ async function write(ctx, edit, again = true) {
       .userApi()(at)
       .catch(() => ({}));
     if (!node || node.rev === edit.node.rev) throw err;
-    if (readWords(node, edit.key) !== edit.saved) return askWhich(edit, node);
+    const key = partIn(edit.node, node, edit.key, edit.saved);
+    if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
+    edit.key = key;
+    const theirs = readWords(node, key);
+    // The answer to a save can get lost on the way back, and then the words are there already.
+    if (theirs === words) return void Object.assign(edit, { node, saved: words, changed: true });
+    if (theirs !== edit.saved) return askWhich(edit, node);
     edit.node = node;
     if (!again) throw err;
     await write(ctx, edit, false);
@@ -91,9 +100,8 @@ export async function stopEditing(ctx) {
   if (!edit) return;
   local.editing = null;
   clearTimeout(edit.timer);
+  Object.assign(edit.box, { readOnly: true, oninput: null });
   const words = edit.box.value;
-  const node = nodeOf(local, edit.id);
-  if (node && ctx.coreBase() === edit.base) keep(ctx, { ...node, content_json: withWords(node, edit.key, words) });
   let why = '';
   try {
     await edit.save();
@@ -101,13 +109,18 @@ export async function stopEditing(ctx) {
   } catch (err) {
     why = err.message;
   }
-  if (why) {
-    local.unsaved.set(`${edit.base}/${edit.id}/${edit.key}`, { id: edit.id, title: words, why, edit });
-  }
+  if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
+  // First from what is here, because the notes can't be read again either when there is no connection.
+  ctx.renderStage();
+  // The stage waits while another box is open, so this one makes place for its words by itself.
+  if (edit.frame.isConnected) {
+    const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
+    plain.dataset.words = edit.key;
+    edit.frame.replaceWith(plain);
+  }
   if (edit.changed || why) await ctx.loadStage();
-  else ctx.renderStage();
   if (!edit.changed) return;
   await ctx.onChecked().catch(() => {});
   if (why) return;
@@ -133,19 +146,27 @@ function findWords(ctx, id, key, shown) {
   return { put: (box) => frame.insertBefore(box, head ? head.nextSibling : frame.firstChild), like: null };
 }
 
-/** Opens a text box in the place of the words. `at` is where the cursor goes, and without it, after the last word. */
-export async function startEditing(ctx, id, { key = null, el = null, at = null, words = null, was = null } = {}) {
+/**
+ * Opens a text box in the place of the words, and says whether it did. `at` is where the cursor goes, and without it,
+ * after the last word. `from` is an earlier try that could not be saved, which is carried on from here.
+ */
+export async function startEditing(ctx, id, { key = null, el = null, at = null, from = null } = {}) {
   const { doc, local } = ctx;
   if (local.editing) await stopEditing(ctx);
   const node = nodeOf(local, id);
-  if (!canEditWords(ctx, node)) return void ctx.setStatus("The words of this can't be changed here.");
-  const part = key ?? firstWords(node);
+  if (!canEditWords(ctx, node)) {
+    ctx.setStatus("The words of this can't be changed here.");
+    return false;
+  }
+  // If the part is gone, the words go in one of their own, so nothing is written over.
+  const again = from && (partIn(from.edit.node, node, from.edit.key, from.edit.saved) ?? newPart(node));
+  const part = again || key || firstWords(node);
   const place = findWords(ctx, id, part, el);
-  if (!place) return;
+  if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
   const box = mk(doc, 'textarea', 'tk-edit-box');
-  box.value = words ?? stored;
+  box.value = from?.title ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
   box.placeholder = 'Add words';
   box.spellcheck = true;
@@ -153,7 +174,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   line.setAttribute('role', 'status');
   const done = barButton(doc, { key: 'edit-done', label: 'Done', text: 'Done', run: () => void stopEditing(ctx) });
   frame.append(box, line, done);
-  const edit = { doc, id, key: part, box, line, node, saved: stored, base: ctx.coreBase(), step: ctx.newStep() };
+  const edit = { doc, id, key: part, frame, box, line, node, saved: stored, base: ctx.coreBase(), step: ctx.newStep() };
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
   // One at a time, so that each save starts from what the one before it wrote.
   edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
@@ -172,6 +193,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     clearTimeout(edit.timer);
     edit.timer = setTimeout(saveNow, PAUSE_MS);
   };
+  // A button in the box must not take the focus, or the box would close before the button is pressed.
+  frame.addEventListener('mousedown', (ev) => ev.target.closest('button') && ev.preventDefault());
   // Presses in the box are for the words, and not for the item around it.
   for (const name of ['click', 'dblclick', 'mousedown']) frame.addEventListener(name, (ev) => ev.stopPropagation());
   frame.addEventListener('focusout', (ev) => {
@@ -189,10 +212,9 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   fit(edit);
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
-  // These are words that could not be saved before, so they are tried again, on top of what is there now.
-  if (words === null) return;
-  if (was !== null && was !== stored && words !== stored) askWhich(edit, node);
-  else void saveNow();
+  if (from && stored !== from.edit.saved && stored !== from.title && stored) askWhich(edit, node);
+  else if (from) void saveNow();
+  return true;
 }
 
 /** The drawn words before the place that was pressed. */
@@ -250,6 +272,8 @@ export function bindEditing(ctx) {
     ev.stopPropagation();
     const { id } = editing;
     void stopEditing(ctx).then(() => {
+      // Something else was opened in the meantime.
+      if (local.editing) return;
       const shown = [...ui.treeHost.querySelectorAll(ITEM)].find((el) => el.dataset.nodeId === id);
       (shown?.tabIndex >= 0 ? shown : ui.scroll).focus?.({ preventScroll: true });
     });

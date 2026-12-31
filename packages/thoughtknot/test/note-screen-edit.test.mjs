@@ -9,6 +9,19 @@ const itemOf = (fx, id) => fx.all().find((el) => el.dataset.nodeId === id && !el
 const box = (fx) => fx.all().find((el) => el.classList.contains('tk-edit-box'));
 const line = (fx) => fx.all().find((el) => el.classList.contains('tk-edit-line'));
 const stored = (fx, id) => JSON.parse(fx.repo.getNode(id).content_json);
+const tryAgain = (fx) => fx.all().find((el) => el.dataset.k?.startsWith('unsaved-again-'));
+const notSaved = (fx) =>
+  fx
+    .all()
+    .map((el) => el._text)
+    .filter((text) => /^Not saved: "/.test(text));
+const down = () => {
+  throw new Error('Failed to fetch');
+};
+/** A change made somewhere else, that this screen has not heard of. */
+const elsewhere = (fx, content, id = 'diary') =>
+  fx.repo.updateNode(id, fx.repo.getNode(id).rev, { content_json: content });
+const part = (text) => ({ type: 'rich_text', text });
 const CONTENT = { note: 'Week one.', fields: { cost: 5 }, later: [1] };
 
 /** The usual vault, with words in the diary. */
@@ -127,7 +140,7 @@ test('words that could not be saved stay on the screen, and can be tried again',
   fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { ...CONTENT, note: 'Theirs.' } });
   type(fx, 'Mine.');
   await done(fx);
-  const [again] = fx.all().filter((el) => el.dataset.k === 'unsaved-again-diary');
+  const again = tryAgain(fx);
   assert.ok(again, 'the line above the note keeps them');
   assert.equal(stored(fx, 'diary').note, 'Theirs.');
   await fx.click(again);
@@ -136,7 +149,7 @@ test('words that could not be saved stay on the screen, and can be tried again',
   await fx.press('edit-mine');
   await done(fx);
   assert.equal(stored(fx, 'diary').note, 'Mine.');
-  assert.ok(!fx.byKey('unsaved-again-diary'));
+  assert.ok(!tryAgain(fx));
 });
 
 test('a note with no words offers to add them', async (t) => {
@@ -175,4 +188,172 @@ test('an assistant, an area and a group are not offered it', async (t) => {
   assert.ok(!ai.byKey('item-edit'));
   const fx = await start(t, 'garden', { area: true });
   assert.ok(!fx.byKey('note-edit'));
+});
+
+test('opening the words and closing them never brings old words back', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  elsewhere(fx, { note: 'Week one. A long addition.' });
+  await fx.ws.load();
+  await done(fx);
+  await edit(fx);
+  assert.equal(box(fx).value, 'Week one. A long addition.');
+  await done(fx);
+  assert.equal(stored(fx, 'diary').note, 'Week one. A long addition.');
+});
+
+test('words from a conflict are not mixed into the next part that is changed', async (t) => {
+  const fx = await start(t);
+  elsewhere(fx, { blocks: [part('One.'), part('Two.')] });
+  await fx.ws.load();
+  await edit(fx);
+  type(fx, 'One, mine.');
+  elsewhere(fx, { blocks: [part('One, theirs.'), part('Two.')] });
+  await fx.ws.load();
+  const two = fx.all().find((el) => el.dataset.words === 'b1');
+  two.closest('.tk-tree-host').dispatch('click', { target: two });
+  await wait(400);
+  type(fx, 'Two, mine.');
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [part('One, theirs.'), part('Two, mine.')]);
+  assert.deepEqual(notSaved(fx), ['Not saved: "One, mine."']);
+});
+
+test('words for a note that was deleted stay on the screen after trying again', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.repo.softDeleteNode('diary', {});
+  await done(fx);
+  await fx.click(tryAgain(fx));
+  await wait(40);
+  assert.deepEqual(notSaved(fx), ['Not saved: "Mine."']);
+});
+
+test('without a connection the words stay on the screen, and are saved once it is back', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  const old = box(fx);
+  type(fx, 'Mine.');
+  fx.before = down;
+  await fx.press('edit-done').catch(() => {});
+  await wait(40);
+  assert.deepEqual(notSaved(fx), ['Not saved: "Mine."']);
+  assert.ok(!box(fx) && old.readOnly && !old.oninput, 'nothing more can be typed in a box that is closed');
+  fx.before = null;
+  await fx.click(tryAgain(fx));
+  await wait(40);
+  await done(fx);
+  assert.equal(stored(fx, 'diary').note, 'Mine.');
+  assert.deepEqual(notSaved(fx), []);
+});
+
+test('a second save that fails does not replace the first one', async (t) => {
+  const fx = await start(t);
+  fx.before = (method) => method === 'PATCH' && down();
+  for (const words of ['First.', 'Second.']) {
+    await edit(fx);
+    type(fx, words);
+    await done(fx);
+  }
+  assert.deepEqual(notSaved(fx), ['Not saved: "First."', 'Not saved: "Second."']);
+});
+
+test('words that did reach the server are not shown as a conflict when its answer got lost', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.afterChange = down;
+  await done(fx);
+  assert.equal(stored(fx, 'diary').note, 'Mine.');
+  assert.deepEqual(notSaved(fx), []);
+});
+
+test('words never go into a part that was put in their place', async (t) => {
+  const picture = (name) => ({ type: 'image', src: `https://x.example/${name}.png`, alt: name });
+  const fx = await start(t);
+  elsewhere(fx, { blocks: [picture('a')] });
+  await fx.ws.load();
+  await edit(fx);
+  type(fx, 'Mine.');
+  elsewhere(fx, { blocks: [picture('a'), picture('b')] });
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [picture('a'), picture('b'), part('Mine.')]);
+
+  await edit(fx);
+  type(fx, 'Mine again.');
+  elsewhere(fx, { blocks: [part('Theirs, first.'), picture('a'), picture('b'), part('Mine.')] });
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [
+    part('Theirs, first.'),
+    picture('a'),
+    picture('b'),
+    part('Mine again.'),
+  ]);
+});
+
+test('words whose part is gone are kept, and trying again adds them at the end', async (t) => {
+  const fx = await start(t);
+  elsewhere(fx, { blocks: [part('One.'), part('Two.')] });
+  await fx.ws.load();
+  await edit(fx);
+  type(fx, 'One, mine.');
+  elsewhere(fx, { blocks: [part('Two.')] });
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [part('Two.')]);
+  await fx.click(tryAgain(fx));
+  await wait(40);
+  await done(fx);
+  assert.deepEqual(stored(fx, 'diary').blocks, [part('Two.'), part('One, mine.')]);
+});
+
+test('content that is not in named parts can not be edited, so it stays as it is', async (t) => {
+  const fx = await start(t);
+  for (const raw of ['["a","b"]', '"plain words"']) {
+    fx.db.db.prepare('UPDATE nodes SET content_json = ? WHERE id = ?').run(raw, 'diary');
+    await fx.ws.load();
+    await fx.select('diary');
+    assert.ok(!fx.byKey('item-edit'), raw);
+  }
+});
+
+test('while the app changes between private and research, the notes still on the screen are not edited', async (t) => {
+  const fx = await start(t);
+  await fx.select('diary');
+  fx.zone = 'private';
+  await fx.press('item-edit');
+  assert.ok(!box(fx));
+});
+
+test('pressing a button in the box does not close the box first', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  let isKept = false;
+  const ev = { target: fx.byKey('edit-done'), preventDefault: () => (isKept = true), stopPropagation() {} };
+  box(fx).closest('.tk-edit').dispatch('mousedown', ev);
+  assert.ok(isKept);
+});
+
+test('leaving one box slowly does not take the cursor out of the next one', async (t) => {
+  const fx = await start(t);
+  fx.repo.createNode({
+    id: 'two',
+    role: 'element',
+    kind: 'note',
+    title: 'two',
+    topic: 'garden',
+    content_json: CONTENT,
+  });
+  fx.repo.createPlacement({ id: 'g2', parent_id: 'garden', child_id: 'two', order_idx: 9 });
+  await fx.ws.load();
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = (method) => method === 'PATCH' && wait(150);
+  box(fx).closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
+  await edit(fx, 'two');
+  const next = fx.doc.activeElement;
+  await wait(300);
+  assert.equal(box(fx), next, 'the closed box is gone');
+  assert.equal(stored(fx, 'diary').note, 'Mine.');
+  assert.ok(next.isConnected && fx.doc.activeElement === next);
 });

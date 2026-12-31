@@ -8,12 +8,30 @@ export const isWordsBlock = (block) => block?.type === 'rich_text' || block?.typ
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const blocksIn = (content) => (Array.isArray(content.blocks) ? content.blocks : []);
 
-/** The words of one part, as they are stored. */
+const inBlock = (key) => (/^b\d+$/.test(key) ? Number(key.slice(1)) : -1);
+
+/** Whether the content is a set of named parts. Anything else is kept as it is, and not edited. */
+export function hasParts(node) {
+  const raw = node?.content_json;
+  if (raw === null || raw === undefined || raw === '') return true;
+  try {
+    const content = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Boolean(content) && typeof content === 'object' && !Array.isArray(content);
+  } catch {
+    return false;
+  }
+}
+
+/** The words of one part. Line endings are as a text box has them, so that opening one is not a change. */
 export function readWords(node, key) {
   const content = safeObj(node?.content_json);
-  const found = /^b\d+$/.test(key) ? blocksIn(content)[Number(key.slice(1))]?.text : content[key];
-  return typeof found === 'string' ? found : '';
+  const at = inBlock(key);
+  const found = at < 0 ? content[key] : blocksIn(content)[at]?.text;
+  return typeof found === 'string' ? found.replace(/\r\n?/g, '\n') : '';
 }
+
+/** A part that is not there yet. */
+export const newPart = (node) => `b${blocksIn(safeObj(node?.content_json)).length}`;
 
 /** The first part that has words, or the one that new words go in. */
 export function firstWords(node) {
@@ -26,18 +44,34 @@ export function firstWords(node) {
   return FIELDS.find((name) => seen && isText(content[name])) ?? (blocks.length > 0 ? `b${blocks.length}` : 'note');
 }
 
+/**
+ * Which part it is in a newer version of the note, where blocks may have been added, removed or moved. `saved` is what
+ * the part held before. Null means that it can't be told, and then nothing may be written.
+ */
+export function partIn(older, newer, key, saved) {
+  const at = inBlock(key);
+  const [was, now] = [older, newer].map((node) => blocksIn(safeObj(node?.content_json)));
+  // Words that were still to be added go after what is there now.
+  if (at >= was.length) return `b${now.length}`;
+  if (at < 0) return key;
+  const holds = (i) => isWordsBlock(now[i]) && readWords(newer, `b${i}`) === saved;
+  if (holds(at)) return key;
+  const same = now.map((_, i) => i).filter(holds);
+  if (same.length === 1 && saved.trim()) return `b${same[0]}`;
+  return now.length === was.length && isWordsBlock(now[at]) ? key : null;
+}
+
 /** The whole content with new words in one part. Fields that held the same words as that part go along with it. */
 export function withWords(node, key, words) {
   const content = safeObj(node?.content_json);
-  if (/^b\d+$/.test(key)) {
-    const blocks = [...blocksIn(content)];
-    const at = Number(key.slice(1));
-    blocks[at] = { ...(blocks[at] || { type: 'rich_text' }), text: words };
-    return { ...content, blocks };
-  }
-  const was = content[key];
+  const at = inBlock(key);
+  const blocks = [...blocksIn(content)];
+  const was = at < 0 ? content[key] : blocks[at]?.text;
   const same = FIELDS.filter((name) => name === key || (isText(was) && content[name] === was));
-  return { ...content, ...Object.fromEntries(same.map((name) => [name, words])) };
+  const next = { ...content, ...Object.fromEntries(same.map((name) => [name, words])) };
+  if (at < 0) return next;
+  blocks[at] = { ...(blocks[at] || { type: 'rich_text' }), text: words };
+  return { ...next, blocks };
 }
 
 /** Where in the stored words a place in the drawn ones is. The signs for bold and such are not drawn, so they are skipped. */
