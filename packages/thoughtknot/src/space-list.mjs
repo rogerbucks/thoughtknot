@@ -120,13 +120,18 @@ export function checkListNumber(list, db, { mayNote }) {
   const seen = listSeenBy(db);
   if (list.number < seen) throw needsRepair('list', 'This list of workspaces is an older copy.');
   if (list.number === seen || !mayNote) return;
-  db.writeImmediate((raw) =>
-    raw
-      .prepare(
-        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      )
-      .run(LIST_SEEN_KEY, String(list.number)),
-  );
+  try {
+    db.writeImmediate((raw) =>
+      raw
+        .prepare(
+          'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        )
+        .run(LIST_SEEN_KEY, String(list.number)),
+    );
+  } catch (err) {
+    // A busy database learns it the next time that the list is read. The list itself is saved.
+    if (!String(err?.code).startsWith('SQLITE_BUSY')) throw err;
+  }
 }
 
 /**

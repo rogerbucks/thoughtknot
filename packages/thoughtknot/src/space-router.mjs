@@ -61,15 +61,23 @@ const hasWindow = ({ connection, isPlain }) => isPlain && connection.kind !== 't
 const WINDOW_READS = ['thoughtknot_app_snapshot', 'thoughtknot_app_language', 'thoughtknot_problem'];
 const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
 
+/** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
+function kindOfClick(tool) {
+  if (tool === 'thoughtknot_core_request') {
+    return { action: 'change', jobs: ['research', 'write', 'tables', 'upkeep'] };
+  }
+  if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
+  if (WINDOW_READS.includes(tool)) return { action: 'read', jobs: ['research'] };
+  return { action: 'change', jobs: ['research', WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write'] };
+}
+
 /**
  * The same for a call with the window's pass. A click there needs no OK, but the pass proves nothing, so it gives nothing
  * that the user said no to, and no finance without a yes.
  */
 function checkWindow(connection, entry, tool, args) {
-  const kind = kindOfWork(tool, args) ?? {
-    action: WINDOW_READS.includes(tool) ? 'read' : 'change',
-    jobs: WINDOW_READS.includes(tool) ? ['research'] : [WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write'],
-  };
+  const kind = kindOfWork(tool, args) ?? kindOfClick(tool);
+  if (!kind) throw new Refusal('forbidden', REFUSED);
   const ai = aiOf(connection);
   if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);
   if (jobsToAsk(ai, kind, entry).includes('finance')) throw new Refusal('forbidden', NEEDS_OK);

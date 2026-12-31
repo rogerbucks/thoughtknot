@@ -251,6 +251,25 @@ test('the pass of the window gives nothing that the user said no to', async () =
   }
   await click('thoughtknot_app_snapshot');
   assert.deepEqual(world.ran.at(-1).how.leaveOut, []);
+  const odd = [
+    ['thoughtknot_get', { collection: 'nope', id: 'x' }],
+    ['thoughtknot_get_derived', { section: 'nope' }],
+    ['thoughtknot_made_up', {}],
+  ];
+  for (const [name, args] of odd) assert.equal((await click(name, args)).isError, true, `${name} is not known`);
+  const routes = [
+    { method: 'GET', path: '/nodes/a%20b' },
+    { method: 'POST', path: '/fields/a%20b' },
+    { method: 'GET', path: '/bin' },
+  ];
+  for (const job of ['research', 'write', 'tables', 'upkeep']) {
+    world.list = withJobs(world.list, id, { [job]: 'no' });
+    for (const route of routes) {
+      assert.equal((await click('thoughtknot_core_request', route)).isError, true, `${job} ${route.path}`);
+    }
+  }
+  world.list = withJobs(world.list, id, {});
+  assert.equal((await click('thoughtknot_core_request', routes[2])).isError, false, 'the Bin works as today');
   world.list = withLevel(world.list, id, 'untrusted');
   assert.equal((await click('thoughtknot_app_snapshot')).isError, true);
   assert.ok((await world.send('resources/read', {}, null)).error);

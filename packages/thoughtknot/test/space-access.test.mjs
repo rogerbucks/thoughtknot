@@ -182,3 +182,14 @@ test('the first database is told at once, and only when it is the right one', (t
   assert.equal(db.meta().space_list_seen, before);
   assert.equal(before, String(list.number));
 });
+
+test('a busy database does not undo or stop a change of access', (t) => {
+  const { app, db, a, list, change } = three(t);
+  const busy = () => {
+    throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+  };
+  const asBusy = { meta: () => db.meta(), writeImmediate: busy };
+  changeAccess({ ...app, db: asBusy }, (now) => withLevelsOf(now, a, ['secure']));
+  assert.deepEqual(list().spaces.find((one) => one.code === a).levels, ['secure']);
+  change((now) => withLevelsOf(now, a, ['trusted']));
+});

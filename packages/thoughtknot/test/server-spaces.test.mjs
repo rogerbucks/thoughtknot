@@ -307,8 +307,8 @@ test('a list from an older copy of the settings is refused while the app runs', 
   const a = await page(code);
   assert.equal((await a.write('One')).status, 201);
   const older = fs.readFileSync(listPath(app.configDir));
+  // Nothing is asked in between, so this shows that the change itself told the first database.
   changeAccess(spaces.app, (list) => withLevelsOf(list, code, ['secure']));
-  assert.equal((await a.write('Two')).status, 201);
   fs.writeFileSync(listPath(app.configDir), older);
   for (const here of [code, first]) {
     const res = await ask(`/s/${here}/api/core/research/nodes`);
