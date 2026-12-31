@@ -236,3 +236,30 @@ test('another Mac gets the workspaces from their backups and the key, under a na
   assert.equal(fs.existsSync(spacePaths(spaceRoot(fresh.app.spacesRoot, b)).key), false);
   assert.throws(() => bring(said), /it is here already/);
 });
+
+test('another Mac gets a workspace with only private notes, and its name once those are open', async (t) => {
+  const old = await mac(t);
+  const passphrase = crypto.randomUUID();
+  const within = async (on, code) => {
+    const { csrf } = (await on.ask(`/s/${code}/api/status`)).json;
+    return (url, body) => on.ask(`/s/${code}${url}`, body, csrf);
+  };
+  const { code } = (await old.ask(ROUTE, { name: 'Mangosteen matters', kind: 'private', passphrase })).json;
+  const there = await within(old, code);
+  const note = { role: 'element', kind: 'note', topic: 'workspace-main', title: 'Figs' };
+  assert.equal((await there('/api/core/private/nodes', note)).status, 201);
+  await there('/api/host/vault/lock', {});
+  const backupRoot = path.join(old.home, 'backups');
+  backUpSpaces(old.app, { firstRoot: old.vaultRoot, backupRoot });
+  const key = sayAppKey(old.app.keyStore.find());
+
+  const fresh = await mac(t);
+  await make(fresh, 'Client A');
+  assert.match(bringWorkspaces({ app: fresh.app, backupRoot, terminal: terminalWith(key) }), /1/);
+  const viewOf = async () => (await fresh.list()).spaces.find((one) => one.code === code);
+  assert.deepEqual([(await viewOf()).name, (await viewOf()).isPrivateOnly], [null, true]);
+  const here = await within(fresh, code);
+  assert.equal((await here('/api/host/vault/unlock', { passphrase })).status, 200);
+  assert.equal((await viewOf()).name, 'Mangosteen matters');
+  assert.match(JSON.stringify((await here('/api/core/private/nodes')).json), /Figs/);
+});

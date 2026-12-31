@@ -3642,7 +3642,7 @@
       applySnapshot(r.structuredContent),
     );
   };
-  // Research area: one choice, made here or in a container, for every research screen (#3336).
+  // Topic: one choice, made here or in a container, for every research screen (#3336).
   function setResearchScope(scope) {
     state.researchScope = scope;
     state.activeTopic = SCOPE.saveAreaFor(scope, state.topics);
