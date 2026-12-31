@@ -92,12 +92,13 @@ export function sendJson(res, status, data, extraHeaders = {}) {
   res.end(body);
 }
 
-export async function readJsonBody(req) {
+/** `most` is for the few routes that take more than a screen usually sends. */
+export async function readJsonBody(req, most = MAX_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new Refusal('schema', 'Request body exceeds 2 MB limit.');
+    if (size > most) throw new Refusal('schema', `Request body exceeds ${most / 1024 / 1024} MB limit.`);
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();

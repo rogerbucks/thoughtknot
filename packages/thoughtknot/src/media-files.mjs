@@ -92,7 +92,7 @@ export function assertFits(kind, size) {
 }
 
 /** Keeps a file and makes the item that holds it. Without the item nothing would say that the file is used. */
-export function keepFile(vault, { buf, name, said, topic, context = null }, ctx) {
+export function keepFile(vault, { buf, name, said, topic, context = null, id, properties }, ctx) {
   if (buf.length === 0) throw new Refusal('schema', 'The file is empty.');
   const filename = cleanName(name);
   const { kind, mime, ext } = kindOfFile(buf, said);
@@ -107,6 +107,8 @@ export function keepFile(vault, { buf, name, said, topic, context = null }, ctx)
   try {
     node = vault.repo.createNode(
       {
+        id,
+        properties_json: properties,
         role: 'element',
         kind: 'media',
         title: filename.slice(0, filename.length - ending.length) || filename,
