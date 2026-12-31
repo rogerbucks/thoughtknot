@@ -4,11 +4,30 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
-import { NOT_THERE, guardChanges, hideBehindViews, isTextOf, readRefs, readTitles } from './leave-out-views.mjs';
+import { NOT_THERE, guardChanges, hideBehindViews, readRefs } from './leave-out-views.mjs';
 import { isOnlyForUser } from './only-for-user.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+
+/** The titles of what is left out. `isTable` is for one that only data tables have. */
+const readTitles = (db) =>
+  db
+    .prepare(
+      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
+       WHERE id IN (SELECT id FROM temp.left_out) AND title <> '' GROUP BY title`,
+    )
+    .all();
+
+/** Whether a text is in a record that this connection can see. */
+const isTextOf = (db, text) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM nodes WHERE instr(title, @text) OR instr(content_json, @inJson) OR instr(properties_json, @inJson) LIMIT 1`,
+      )
+      .get({ text, inJson: JSON.stringify(text).slice(1, -1) }),
+  );
 
 /** What can be left out so far. */
 export const CAN_LEAVE_OUT = Object.freeze(['finance']);

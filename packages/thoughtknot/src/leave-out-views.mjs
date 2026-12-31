@@ -337,15 +337,21 @@ export function guardChanges(db, jobs, from = null) {
     refuse('add', 'INSERT', table, is);
     refuse('remove', 'DELETE', table, was);
     // Something beside it in a list may move, and then its own place in the list gets another number.
-    const what = table === 'placements' ? 'UPDATE OF parent_id, child_id, deleted_at' : 'UPDATE';
+    const others = "SELECT name FROM pragma_table_info('placements') WHERE name NOT IN ('order_idx', 'rev')";
+    const what = table === 'placements' ? `UPDATE OF ${db.prepare(others).pluck().all().join(', ')}` : 'UPDATE';
     refuse('change', what, table, `${was} OR ${is}`);
   }
 }
 
+/** The ids of the links or places that are left out, also the ones that the app gave them. */
+const TIE_IDS = (table, ...ends) => `SELECT value FROM main.${table} t,
+  json_each(json_array(t.id, json_extract(t.properties_json, '$._legacy_id')))
+  WHERE ${ends.map((end) => `t.${end} IN (${OUT})`).join(' OR ')} OR t.id IN (SELECT id FROM temp.left_out_ties)`;
+
 /**
  * The ids and names by which a record that is left out could be told. Another record can have the same id in its own list,
  * and then it isn't clear which one is meant. What hangs on either is left out, but the other one can be changed. The id of
- * a row is only its own, so with `isByRow` it always counts.
+ * a row is only its own, so with `isByRow` it always counts. So do the ids of a link and a place.
  */
 export const readRefs = (db, { isByRow }) =>
   new Set(
@@ -354,26 +360,10 @@ export const readRefs = (db, { isByRow }) =>
         `SELECT ref FROM temp.left_out_refs WHERE ref NOT IN (SELECT id FROM main.nodes WHERE id NOT IN (${OUT})
            UNION SELECT json_extract(properties_json, '$._legacy_id') FROM main.nodes
              WHERE id NOT IN (${OUT}) AND json_extract(properties_json, '$._legacy_id') IS NOT NULL)
-         ${isByRow ? `UNION ${OUT}` : ''}`,
+         ${isByRow ? `UNION ${OUT}` : ''}
+         UNION SELECT value FROM (${TIE_IDS('edges', 'from_id', 'to_id')} UNION ${TIE_IDS('placements', 'parent_id', 'child_id')})
+           WHERE value IS NOT NULL`,
       )
       .pluck()
       .all(),
-  );
-/** The titles of what is left out. `isTable` is for one that only data tables have. */
-export const readTitles = (db) =>
-  db
-    .prepare(
-      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
-       WHERE id IN (${OUT}) AND title <> '' GROUP BY title`,
-    )
-    .all();
-
-/** Whether a text is in a record that this connection can see. */
-export const isTextOf = (db, text) =>
-  Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM nodes WHERE instr(title, @text) OR instr(content_json, @inJson) OR instr(properties_json, @inJson) LIMIT 1`,
-      )
-      .get({ text, inJson: JSON.stringify(text).slice(1, -1) }),
   );
