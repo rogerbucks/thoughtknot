@@ -123,3 +123,18 @@ export function buildStage2JsBundle(webDir) {
     '})();',
   ].join('\n');
 }
+
+const OWN_WEB = path.resolve(import.meta.dirname, '..', 'web');
+
+/** The user's formats and the app's words, for the older scripts, which are not modules and find them on `window`. */
+export function buildLanguageJs(webDir) {
+  const registered = new Set();
+  const blocks = ['region.js', 'words.js'].map((file) => {
+    const own = path.join(webDir, file);
+    const source = fs.readFileSync(fs.existsSync(own) ? own : path.join(OWN_WEB, file), 'utf8');
+    const block = transformEsmModule(file, source, registered);
+    registered.add(`./${file}`);
+    return block;
+  });
+  return ['(function () {', '  const __m = Object.create(null);', ...blocks, '})();'].join('\n');
+}

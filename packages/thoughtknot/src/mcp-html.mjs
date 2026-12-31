@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
-import { buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
+import { buildLanguageJs, buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -125,15 +125,6 @@ function inlineWorkbackCore() {
   const graph = stripEsmModule(fs.readFileSync(WORKBACK_GRAPH_PATH, 'utf8'));
   const planner = stripEsmModule(fs.readFileSync(WORKBACK_CORE_PATH, 'utf8'));
   return `(function () {\n${graph}\n${planner}\n  window.__TK_WORKBACK_CORE__ = { classifyWorkbackReadiness, buildWorkbackGraph, computeWorkbackPlan, formatWorkbackSummary };\n})();`;
-}
-
-/** The older scripts of the app are not modules, so they reach the user's formats and words through `window`. */
-function inlineLanguage(baseWeb) {
-  const [formats, words] = ['region.js', 'words.js'].map((name) => {
-    const own = path.join(baseWeb, name);
-    return stripEsmModule(fs.readFileSync(fs.existsSync(own) ? own : path.join(PKG_ROOT, 'web', name), 'utf8'));
-  });
-  return `(function () {\n${formats}\n})();\n(function () {\nconst { region } = window.__TK_REGION__;\n${words}\n})();`;
 }
 
 function computeFontVersionKey(baseWeb) {
@@ -285,7 +276,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readOpt(path.join(baseWeb, 'settings-dialog.css')))
     .replace('{{STAGE2_CSS}}', () => buildStage2CssBundle(baseWeb))
     .replace('{{ICON_SVG}}', () => readOpt(path.join(baseWeb, 'icon.svg')).trim())
-    .replace('{{LANGUAGE_JS}}', () => escapeHtmlScript(inlineLanguage(baseWeb)))
+    .replace('{{LANGUAGE_JS}}', () => escapeHtmlScript(buildLanguageJs(baseWeb)))
     .replace('{{ROUTER_JS}}', () => escapeHtmlScript(inlineRouterModule()))
     .replace('{{WORKBACK_CORE_JS}}', () => escapeHtmlScript(inlineWorkbackCore()))
     .replace('{{STAGE2_BUNDLE_JS}}', () => escapeHtmlScript(buildStage2JsBundle(baseWeb)));
