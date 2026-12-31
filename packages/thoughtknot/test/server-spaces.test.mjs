@@ -17,7 +17,8 @@ import { FileAppKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
 import { spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
-import { createSpace } from '../src/spaces.mjs';
+import { withLevelsOf } from '../src/space-access.mjs';
+import { changeAccess, createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -298,6 +299,21 @@ test('with a damaged list the app starts, and no notes are shown or made', async
   }
   assert.equal((await ask('/api/status')).status, 200);
   assert.equal(fs.readFileSync(listPath(path.join(home, 'config')), 'utf8'), '{}');
+});
+
+test('a list from an older copy of the settings is refused while the app runs', async (t) => {
+  const { app, ask, spaces, page, first } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  const a = await page(code);
+  assert.equal((await a.write('One')).status, 201);
+  const older = fs.readFileSync(listPath(app.configDir));
+  changeAccess(spaces.app, (list) => withLevelsOf(list, code, ['secure']));
+  assert.equal((await a.write('Two')).status, 201);
+  fs.writeFileSync(listPath(app.configDir), older);
+  for (const here of [code, first]) {
+    const res = await ask(`/s/${here}/api/core/research/nodes`);
+    assert.deepEqual([res.status, res.json.code], [503, 'needs_repair']);
+  }
 });
 
 test('an address from before opens the first workspace, and links from a new one name it', async (t) => {

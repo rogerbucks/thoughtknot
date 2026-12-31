@@ -196,7 +196,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, a
 /** Opens, keeps and closes the bundles. `first` is what the server already has open for today's notes. */
 export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
-    this.app = app;
+    this.app = { ...app, db: first.coordinator.researchDb };
     this.first = first;
     this.shared = { ...shared, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;

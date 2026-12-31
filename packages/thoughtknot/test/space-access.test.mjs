@@ -19,9 +19,9 @@ import {
   withoutConnection,
 } from '../src/space-access.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
-import { changeAccess, changeSpaceState, listPath, readSpaceList } from '../src/space-list.mjs';
+import { changeSpaceState, listPath, readSpaceList } from '../src/space-list.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
-import { adoptFirstSpace, createSpace, openSpace } from '../src/spaces.mjs';
+import { adoptFirstSpace, changeAccess, createSpace, openSpace } from '../src/spaces.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
 
 /** The first workspace, one for client A and one for client B. */
@@ -136,18 +136,32 @@ test('an older copy of the list is refused, so access that was taken back stays 
   const older = fs.readFileSync(listPath(app.configDir));
   change((now) => withSpaceTaken(now, id, a));
   const newest = list().number;
-  openSpace({ ...app, code: a, mayUpdate: true }).close();
-  start();
 
   fs.writeFileSync(listPath(app.configDir), older);
   assert.deepEqual(has(secret), [a], 'its seal is good');
-  assert.throws(start, { code: 'needs_repair', part: 'list' });
   assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'needs_repair', part: 'list' });
 
-  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db });
+  // Here the first one was put back too, so only the other workspace knows.
+  assert.throws(() => rebuildSpaceList({ ...app, vaultRoot, db }), { code: 'already_exists' });
+  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db, isOlder: true });
   assert.ok(again.number > newest);
   assert.equal(has(secret), null);
   assert.equal(has(null), null);
   start();
   openSpace({ ...app, code: a }).close();
+});
+
+test('the first database is told at once, and only when it is the right one', (t) => {
+  const { app, vaultRoot, db, a, start } = three(t);
+  const older = fs.readFileSync(listPath(app.configDir));
+  changeAccess({ ...app, db }, (now) => withLevelsOf(now, a, ['secure']));
+  fs.writeFileSync(listPath(app.configDir), older);
+  assert.throws(start, { code: 'needs_repair', part: 'list' });
+  const { list } = rebuildSpaceList({ ...app, vaultRoot, db });
+
+  const before = db.meta().space_list_seen;
+  changeAccess(app, (now) => withLevelsOf(now, a, ['secure']));
+  assert.throws(() => adoptFirstSpace({ ...app, vaultRoot: '/elsewhere', db }), { part: 'place' });
+  assert.equal(db.meta().space_list_seen, before);
+  assert.equal(before, String(list.number));
 });
