@@ -11,7 +11,6 @@ import {
 } from './focus-filter.js';
 import {
   bindInkSurfacePointers,
-  commitObjectInk,
   createGlobalInkController,
   fetchInkForTarget,
   renderWorkspaceInk,
@@ -32,6 +31,7 @@ import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere,
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
+import { hiddenWordInk, looseLinks, placeOnWords, saveInk } from './note-screen-ink.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
@@ -140,10 +140,11 @@ function renderStage(ctx) {
     visible: eff.layout_mode === 'spatial' && trail.length > 1,
     onPanTo: (pt) => setStatus(`Moved to ${pt.x}, ${pt.y}.`),
   });
+  const edges = looseLinks(local);
   const inkSummary = renderWorkspaceInk({
     doc,
     ui,
-    local,
+    local: { ...local, edges },
     activeNode,
     eff,
     childPlacements,
@@ -156,7 +157,7 @@ function renderStage(ctx) {
     eff,
     shown,
     areaName: areaNameOf(ctx),
-    hiddenInk: inkSummary.preservedHiddenCount,
+    hiddenInk: inkSummary.preservedHiddenCount + hiddenWordInk(local, activeNode.id, childPlacements, eff.layout_mode),
     onNavigate: (id) => ctx.openNote(id, { back: true }),
     onEditTitle: (id, title) => void ctx.saveTitle(id, title),
     onClearFilter: () => clearFilter(ctx),
@@ -169,7 +170,7 @@ function renderStage(ctx) {
     rootNodeId: activeNode.id,
     nodesById,
     placementsByParent,
-    edges: local.edges,
+    edges,
     inkStrokes: local.inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
@@ -325,11 +326,8 @@ export function createStage2Workspace({
   };
   ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.inkController = createGlobalInkController({
-    onCommitStroke: (p) =>
-      ctx
-        .asStep(() => commitObjectInk(ctx.api, ctx.coreBase(), p))
-        .then(() => loadStage(ctx))
-        .catch((err) => ctx.setStatus(`The drawing was not saved: ${err.message}`)),
+    onCommitStroke: (p) => saveInk(ctx, p),
+    placeOnWords: (points) => placeOnWords(ctx, points),
   });
   bindInkSurfacePointers({
     surfaceEl: ui.stageBody,

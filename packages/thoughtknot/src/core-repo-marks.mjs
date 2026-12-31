@@ -105,8 +105,16 @@ function findMark(mark, parts) {
   return isClear ? { part: best.part, start: best.start, end: best.end } : null;
 }
 
+/** The box that the words had when a drawing was made, in the measure of its points: left, top, width and height. */
+function boxOf(box) {
+  if (box === undefined) return {};
+  const isBox = Array.isArray(box) && box.length === 4 && box.every((n) => Number.isFinite(n) && Math.abs(n) <= 100);
+  if (!isBox || box[2] <= 0 || box[3] <= 0) throw new Refusal('schema', 'box must be left, top, width and height.');
+  return { box };
+}
+
 /** Works out all that is kept of a place, from the text itself. `words` is what the user saw there. */
-function placeIn(parts, { part, start, end, words, color }, drawing = null) {
+function placeIn(parts, { part, start, end, words, color, box }, drawing = null) {
   const text = parts.get(String(part));
   if (!drawing && !MARK_COLORS.includes(color))
     throw new Refusal('schema', `color must be one of ${MARK_COLORS.join(', ')}.`);
@@ -133,7 +141,7 @@ function placeIn(parts, { part, start, end, words, color }, drawing = null) {
       words: found,
       before: text.slice(isCut(text, from) ? from + 1 : from, start),
       after: text.slice(end, isCut(text, to) ? to - 1 : to),
-      ...(drawing ? { drawing } : { color }),
+      ...(drawing ? { drawing, ...boxOf(box) } : { color }),
     },
   });
 }
@@ -163,11 +171,11 @@ const seenOf = (row) => crypto.createHash('sha256').update(row.locator_json).dig
  */
 function shown(row, parts) {
   const mark = markOf(row);
-  const { words, color, drawing } = mark;
+  const { words, color, drawing, box } = mark;
   const place = findMark(mark, parts);
   const { locked } = parts;
   if (!place && (locked.has(mark.part) || [...locked.values()].some((text) => text.includes(words)))) return [];
-  const own = drawing ? { drawing } : { color };
+  const own = drawing ? { drawing, ...(box ? { box } : {}) } : { color };
   return [{ id: row.span_id, node_id: row.node_id, words, ...own, place, seen: seenOf(row) }];
 }
 
@@ -183,7 +191,13 @@ export function listMarks({ db, privacyTier }, { isUser }) {
     node.parts ??= partsOf(node, privacyTier);
     marks.push(...shown(row, node.parts));
   }
-  return apart(db, isUser ? marks : marks.filter((mark) => mark.place));
+  if (isUser) return apart(db, marks);
+  // That a drawing lost its words is said without them, or it would be taken for one that was never on words.
+  const bare = ({ id, node_id, drawing, place }) => ({ id, node_id, drawing, place });
+  return apart(
+    db,
+    marks.flatMap((mark) => (mark.place ? [mark] : mark.drawing ? [bare(mark)] : [])),
+  );
 }
 
 function change(db, ctx, row, patch, op) {
@@ -230,13 +244,14 @@ function readChanges(body) {
   return { add, moved, remove };
 }
 
-/** A drawing goes with its words. One that is on another note as well only leaves this one. */
+/** A drawing goes with its words. One that is on, or in, another note as well only leaves this one. */
 function takeOff(studioDb, ctx, drawing, nodeId) {
   const { db } = studioDb;
   const on = db
     .prepare("SELECT id, to_id FROM edges WHERE from_id = ? AND kind = 'annotates' AND deleted_at IS NULL")
     .all(drawing);
-  if (on.some((edge) => edge.to_id !== nodeId)) {
+  const isIn = db.prepare('SELECT 1 FROM placements WHERE child_id = ? AND parent_id <> ? AND deleted_at IS NULL');
+  if (isIn.get(drawing, nodeId) || on.some((edge) => edge.to_id !== nodeId)) {
     for (const edge of on.filter((one) => one.to_id === nodeId)) softDeleteEdge(studioDb, edge.id, ctx);
     return;
   }
@@ -298,8 +313,8 @@ export function saveMarks(repo, body, rawCtx) {
     }
     for (const one of moved) {
       const row = rowOf(one);
-      const { color, drawing } = markOf(row);
-      const locator = placeIn(parts, { ...one, color: one.color ?? color }, drawing);
+      const { color, drawing, box } = markOf(row);
+      const locator = placeIn(parts, { ...one, color: one.color ?? color, box }, drawing);
       if (locator !== canonicalJson(JSON.parse(row.locator_json))) {
         change(db, ctx, row, { locator_json: locator }, 'update');
       }

@@ -50,13 +50,14 @@ function wordsFor(db, all) {
   return describeRows(db, rows);
 }
 
-/** Whether a line lost one of its ends, which is what rubbing out does. Moving it changes both. */
-function lostAnEnd(row) {
+/** Whether a part of a line is left, which is what rubbing out does. The points between its new ends were there before. */
+function isRubbedOut(row) {
   const path = diffOf(row)?.find((d) => d.path === '/path_json');
   if (!path) return false;
   const [was, now] = [path.before, path.after].map((raw) => JSON.parse(raw));
-  const isKept = [0, -1].map((at) => String(was.at(at)) === String(now.at(at)));
-  return isKept.includes(true) && isKept.includes(false);
+  const had = new Set(was.map(String));
+  const isPart = now.length < was.length && now.slice(1, -1).every((at) => had.has(String(at)));
+  return isPart && (now.length > 2 || had.has(String(now[0])) || had.has(String(now.at(-1))));
 }
 
 function describeRows(db, rows) {
@@ -98,7 +99,7 @@ function describeRows(db, rows) {
     [has('x', 'y', 'order_idx', 'col', 'tab_order') && place, 'Moved'],
     [place, 'Resized'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
-    [line, line && lostAnEnd(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],
+    [line, line && isRubbedOut(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],
     [find('edges', 'insert'), 'Linked'],
     [find('edges', 'delete'), 'Removed a link from'],
     [find('spans', 'insert'), 'Highlighted'],

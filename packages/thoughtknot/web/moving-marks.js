@@ -165,9 +165,12 @@ export function followMarks(startText, startMarks) {
   const newIds = new Map();
   /** The ones that another screen added or changed. What was before that must not come back with Undo. */
   const later = new Set();
-  const first = new Set(startMarks.map((one) => one.id));
+  const first = new Map(startMarks.map((one) => [one.id, one]));
   const idNow = (id) => (newIds.has(id) ? idNow(newIds.get(id)) : id);
   const isIn = (id) => marks.some((one) => one.id === idNow(id));
+
+  const countLost = (fits) =>
+    [...first].filter(([id, one]) => fits(one) && !cleared.has(id) && !cleared.has(idNow(id)) && !isIn(id)).length;
 
   const show = (next) => {
     marks = next.filter((one) => !dropped.has(one.id)).map((one) => ({ ...one, id: idNow(one.id) }));
@@ -266,14 +269,15 @@ export function followMarks(startText, startMarks) {
     /** Whether all of these words are highlighted. */
     isOn(start, end) {
       let at = start;
-      for (const one of [...marks].sort((a, b) => a.start - b.start)) if (one.start <= at) at = Math.max(at, one.end);
+      const all = marks.filter((one) => !one.drawing).sort((a, b) => a.start - b.start);
+      for (const one of all) if (one.start <= at) at = Math.max(at, one.end);
       return end > start && at >= end;
     },
     /** Takes highlights off some words. One that goes on after them becomes two. */
     clear(start, end, newId) {
       steps.push(marks);
       const next = marks.flatMap((one) => {
-        if (one.start >= end || one.end <= start) return [one];
+        if (one.drawing || one.start >= end || one.end <= start) return [one];
         const left = { ...one, end: start };
         const right = { ...one, start: end };
         const parts = [left, right].filter((it) => it.end > it.start && !isBlank(text.slice(it.start, it.end)));
@@ -319,6 +323,7 @@ export function followMarks(startText, startMarks) {
     },
     isCleared: (id) => cleared.has(id),
     /** How many went with their words. The ones that the user took off are not counted. */
-    lost: () => [...first].filter((id) => !cleared.has(id) && !cleared.has(idNow(id)) && !isIn(id)).length,
+    lost: () => countLost((one) => !one.drawing),
+    lostDrawings: () => countLost((one) => one.drawing),
   };
 }

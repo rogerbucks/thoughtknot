@@ -5,7 +5,7 @@ import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
-import { CannotUndo, PATH, drawingOf, needsNoLaterCut, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
+import { CannotUndo, PATH, drawingOf, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
@@ -196,7 +196,7 @@ function takeBackFields(db, ctx, revision, row, out) {
   const diff = withoutEnded(db, revision, diffOf(revision));
   const check = checkBefore(db, ctx, revision, row, diff);
   const clashes = [];
-  const patch = takeBackPath(row, diff, clashes);
+  const patch = takeBackPath(db, revision, row, diff, clashes);
   for (const d of diff) {
     const field = d.path.slice(1);
     if (PATH.includes(field) || BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;
@@ -245,7 +245,6 @@ function takeBackRow(db, ctx, revision, out) {
   const { table_name: table, record_id: id, op } = revision;
   if (op === 'batch') {
     const { stroke_ids: made } = JSON.parse(revision.diff_json);
-    needsNoLaterCut(db, revision, made);
     for (const stroke of made) {
       const row = readRow(db, table, stroke);
       if (row?.deleted_at !== null) continue;

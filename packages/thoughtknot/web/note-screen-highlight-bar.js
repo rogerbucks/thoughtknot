@@ -12,6 +12,7 @@ import {
   shownMark,
   wordsAround,
 } from './note-screen-highlights.js';
+import { drawInkOn, inkIn } from './note-screen-ink.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { plainWords } from './note-words.js';
@@ -44,9 +45,14 @@ function removeButton(ctx, mark) {
         const now = marks.find((one) => one.id === mark.id);
         return now && { remove: [{ id: now.id, seen: now.seen }] };
       },
-      'Highlight removed.',
+      mark.drawing ? 'Drawing removed.' : 'Highlight removed.',
     );
-  return barButton(ctx.doc, { key: 'hl-remove', label: 'Remove the highlight', iconName: 'bin', run: remove });
+  return barButton(ctx.doc, {
+    key: 'hl-remove',
+    label: `Remove the ${mark.drawing ? 'drawing' : 'highlight'}`,
+    iconName: 'bin',
+    run: remove,
+  });
 }
 
 function colorButtons(ctx, mark) {
@@ -110,9 +116,9 @@ function placingButtons(ctx, mark) {
     iconName: 'check',
     run: () => {
       const [to] = local.hl.chosen.parts;
-      Object.assign(local.hl, { placing: null, chosen: null, picked: mark.id });
+      Object.assign(local.hl, { placing: null, chosen: null, picked: mark.drawing ? null : mark.id });
       doc.getSelection?.()?.removeAllRanges();
-      return moveMark(ctx, mark.id, () => to, 'Highlight placed.');
+      return moveMark(ctx, mark.id, () => to, mark.drawing ? 'Drawing placed.' : 'Highlight placed.');
     },
   });
   place.disabled = chosen?.id !== mark.node_id;
@@ -232,7 +238,7 @@ function makeHandle(ctx, side) {
 function draw(ctx, done) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
-  drawAllMarks(ctx, done);
+  drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
   for (const el of ui.treeHost.querySelectorAll?.('.tk-hl.is-on') || []) el.classList.remove('is-on');
   const usable = (mark) => mark && ctx.canEditWords(local.nodes.find((n) => n.id === mark.node_id)) && mark;
   const placing = usable(markBy(local, hl.placing));
