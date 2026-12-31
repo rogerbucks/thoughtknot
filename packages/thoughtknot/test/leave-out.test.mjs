@@ -60,7 +60,10 @@ test('a table that nobody has thought about is empty for an AI without Finance',
   assert.equal(count('new_one'), 0);
   assert.equal(count('main.new_one'), 1);
   assert.equal(count('ds_sheet'), 2);
-  for (const table of own) assert.ok(count(table) > 0, `${table} shows what isn't finance`);
+  assert.equal(count('data_pastes'), 0);
+  assert.ok(count('main.data_pastes') > 0);
+  for (const table of own.filter((name) => name !== 'data_pastes'))
+    assert.ok(count(table) > 0, `${table} shows what isn't finance`);
 });
 
 test('the database itself refuses a change to what is left out', (t) => {
