@@ -1,7 +1,7 @@
 // Move, worked out (#3402): a part of a drawing slides, changes size or turns. The rules are in docs/design/ink-effects.md,
 // "Move". Nothing here changes a line. It gives what a picture of the line is put through.
 
-import { MOST_PAUSED, inOrder, phaseAt } from './ink-passes.js';
+import { MOST_PAUSED, inOrder, phaseAt, timeFor } from './ink-passes.js';
 
 const { atan2, cos, hypot, max, min, sin, PI } = Math;
 /** Something without any size can't be drawn. */
@@ -113,7 +113,7 @@ export function moveAt(parts, id, ms, isCalm = false) {
     const now = { x: 0, y: 0, size: 1, turn: 0 };
     for (const one of effects) {
       const { effect, turns } = one;
-      if (!turns.has(id) || ms < effect.at) continue;
+      if (!turns.has(id) || timeFor(effect, ms) < effect.at) continue;
       const { dx = 0, dy = 0, size = 1, turn = 0, grow = false, path, faces } = effect;
       const by = farWith(one, id, ms, isCalm);
       const way = path ? alongWay(path, by) : { dx: 0, dy: 0, turn: 0 };

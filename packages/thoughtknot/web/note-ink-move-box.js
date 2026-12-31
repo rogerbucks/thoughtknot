@@ -60,7 +60,7 @@ function planOfItems(root, tl, group) {
   const its = groupBox(root, tl.data.groups.get(group) ?? { of: [] }, placesOf);
   if (!its) return null;
   const about = new Map([[group, its.box]]);
-  const effects = (tl.moving?.cues ?? tl.data.cues)
+  const effects = tl.playing()
     .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
     .filter(({ ink }) => ink?.group === group)
     .map(({ cue, ink }) => ({ ...ink, id: cue.id, order: 'once', at: cue.at_ms, length: cue.duration_ms, strokes: [group], about })); // prettier-ignore
@@ -86,7 +86,7 @@ export function goalOf(root, tl, { cue, ink }) {
   const { to } = items ?? whereIs(svg);
   const [w, h] = (line && unitOf(line)) ?? [1, 1];
   const at = (parts) => {
-    const put = moveAt(parts, id, atGoal(cue), plan.isCalm) ?? [1, 0, 0, 1, 0, 0];
+    const put = moveAt(parts, id, tl.whenAt(atGoal(cue)), plan.isCalm) ?? [1, 0, 0, 1, 0, 0];
     return (place) => {
       const [x, y] = moved(put, place);
       return to([x / w, y / h]);
@@ -203,7 +203,7 @@ export function bindMoveBox(ctx, tl) {
       id: cue.id,
       end: cue.at_ms + cue.duration_ms,
       next,
-      cues: tl.player.cues.map((one) => (one.id === cue.id ? change(one) : one)),
+      cues: tl.data.cues.map((one) => (one.id === cue.id ? change(one) : one)),
     };
     tl.jump(atGoal(cue));
     tl.paint();

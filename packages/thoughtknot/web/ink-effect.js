@@ -55,7 +55,7 @@ const ONLY_STYLE = ['color', 'width', 'strength'];
 const ONLY_MORPH = ['shape', 'to', 'here'];
 const ONLY_ZOOM = ['near', 'towards'];
 /** What an effect on the photo or the words of an item can have. `item` says that it is about those, and not about ink. */
-const ON_ITEM = ['item', 'edge', 'from', 'pace', 'repeat', 'back', 'follows', 'color', ...ONLY_ZOOM];
+const ON_ITEM = ['item', 'clock', 'edge', 'from', 'pace', 'repeat', 'back', 'follows', 'color', ...ONLY_ZOOM];
 /** What is about an edge that goes along the ink. One that takes the ink somewhere has none. */
 const ONLY_EDGE = [...ONLY_STYLE, 'edge', 'from', 'amount'];
 
@@ -80,7 +80,7 @@ export function isInkEffect(raw) {
     if (key === 'item') return value === true;
     if ([...GOES, 'zoom'].includes(kind) ? ONLY_EDGE.includes(key) : value === 'springy') return false;
     if (Object.hasOwn(INK_EFFECT, key)) return INK_EFFECT[key].includes(value);
-    if (['part', 'to', 'group'].includes(key))
+    if (['part', 'to', 'group', 'clock'].includes(key))
       return typeof value === 'string' && value.length > 0 && value.length <= 100;
     if (key === 'path') return isWay(value);
     if (key === 'follows') return isFollow(value);

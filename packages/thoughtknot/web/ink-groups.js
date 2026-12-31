@@ -40,8 +40,9 @@ export function withoutMember(raw, gone, used) {
   const own = groupOf(readGroups(raw), gone);
   if (!own) return null;
   const of = own.of.filter((id) => id !== gone);
-  if (of.length < 2) return takenApart(raw, own.id, used);
-  return raw.map((one) => (one.id === own.id ? { ...one, of } : one));
+  const without = raw.map((one) => (one.id === own.id ? { ...one, of } : one));
+  // The effects stay on what is left, and not on what was taken out.
+  return of.length < 2 ? takenApart(without, own.id, used) : without;
 }
 
 /** The groups after lines went from one drawing to another: a new one joins its group, and one that is gone leaves it. */

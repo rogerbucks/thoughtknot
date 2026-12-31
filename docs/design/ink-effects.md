@@ -627,7 +627,17 @@ strokes and My order came after that. Several in one bar came last.
   What is chosen on the page stands for its group, unless **Only …** is pressed. **Ungroup** keeps the effects, and the row
   of the group stays in Details for as long as it has any.
   What is split off a drawing joins its group. A drawing on an item of the group goes with that item.
-  Not built yet: single lines or other groups in a group, and a group with its own timeline.
+  Not built yet: single lines or other groups in a group.
+- **A group with its own timeline** (`web/group-clocks.js`, `web/note-group-time.js`, `web/note-group-clock.js`): `own` in the
+  group is `{ how, at, rounds, pause, rate }`, with `how` as for a note inside a note: `follow` (once), `loop` or `press`.
+  An effect on ink has the id of the group in `ink.clock`, and an older app does nothing with it. Any other look, such as
+  Appear, has it as `clock` beside the look, and an older app plays that on the timeline of the note.
+  Everything is worked out with one time for each clock, so what is done inside and to the whole group adds up.
+  What is on a note inside a note plays its groups too, but shows no play mark for those that wait for a click.
+  New effects on something in such a group run on its time, and those on the group itself on the timeline of the note.
+  What joins or leaves the group goes along at the same moment. Taking the group apart plays the inside once.
+  The clip can be dragged. Its speed, rounds and pause are in the panel. Not built yet: dragging the end of a clip, the
+  second speed of Loop, and folding the rows of a group away. The Safari and Firefox engines have not been tried.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first
