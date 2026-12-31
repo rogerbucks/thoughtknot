@@ -37,7 +37,7 @@ function blocksOf(node) {
 }
 
 /** The summary that folds away above the items, unless the note's blocks already hold the same words. */
-function summaryOf(node) {
+export function summaryOf(node) {
   const lead = canHoldItems(node) ? extractContainerLeadInfo(node) : null;
   const inBlocks = lead && blocksOf(node).some((b) => String(b?.text || '').includes(lead.text));
   return inBlocks ? null : lead;
@@ -76,7 +76,7 @@ export function renderNotePage(doc, node, frame, view) {
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
   // With every group folded nothing is drawn, but the headings say what is there.
-  if (!isEmpty || groupsIn(ctx, activeNode.id)?.length > 0) return;
+  if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
   const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select, textarea');

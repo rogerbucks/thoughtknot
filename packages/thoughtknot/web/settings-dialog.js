@@ -5,6 +5,7 @@
 
   const TABS = Object.freeze([
     { id: 'appearance', label: 'Appearance', icon: '🎨' },
+    { id: 'language', label: 'Language & Region', icon: '🌐' },
     { id: 'general', label: 'General & Workspace', icon: '⚙' },
     { id: 'vault', label: 'Vault, Backup & Sync', icon: '🗄' },
     { id: 'connectors', label: 'Connectors & Endpoints', icon: '🔌' },
@@ -730,6 +731,17 @@
       appearanceHost.appendChild(existingNodes.displaySection);
     }
     tabPanels.get('appearance').appendChild(appearanceHost);
+
+    const languageHost = mk(doc, 'div', 'tk-settings-panel tk-language');
+    tabPanels.get('language').append(languageHost);
+    const renderLanguage = () => {
+      window.__TK_LANGUAGE__?.renderSettings(languageHost, {
+        doc,
+        tagSearchable,
+        tell: setFootStatus,
+        drawn: () => searchInput.value.trim() && applySearch(),
+      });
+    };
 
     const generalHost = mk(doc, 'div', 'tk-settings-panel');
     tabPanels.get('general').append(generalHost, buildShortcutsCard(doc));
@@ -1617,6 +1629,7 @@
       if (tab && tabPanels.has(tab)) selectTab(tab);
       updateOrientation();
       renderAppearance();
+      renderLanguage();
       if (!dialog.open) dialog.showModal();
       void loadHostSettings();
       if (searchInput.value.trim()) applySearch();
@@ -1723,6 +1736,7 @@
 
     // Initial render for non-host tabs so test DOM assertions see complete structure immediately
     renderAppearance();
+    renderLanguage();
     if (!hostApi) {
       renderReadOnlyHostTabs();
     }

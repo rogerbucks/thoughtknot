@@ -101,6 +101,7 @@ export function withWords(node, key, words) {
 /** Words as they are read, without the signs for bold, lists, links and such, and not longer than a line or two. */
 export function plainWords(words, most = 90) {
   const plain = words
+    .replace(/\[\^[\p{L}\p{N}_-]{1,32}\](?!:)/gu, '')
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
     .replace(/^\s*(?:#{1,4}|[-+*>]|\d+[.)])\s+/gm, '')
     .replace(/[*`]+|~~/g, '')

@@ -34,6 +34,7 @@ const HARD_DISABLED_TOOLS = [
   'thoughtknot_app_save',
   'thoughtknot_app_restore',
   'thoughtknot_app_delete',
+  'thoughtknot_app_language',
   'thoughtknot_backup_status',
   'thoughtknot_backup_now',
   'thoughtknot_core_query',

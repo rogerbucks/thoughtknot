@@ -103,6 +103,7 @@ test('by itself it goes on after a while, can be paused, and starts again when i
   await fx.press('present-auto');
   await fx.press('present-loop');
   t.mock.timers.enable({ apis: ['setTimeout'] });
+  fx.ws.inner().screen.panels.close();
   show.start('tour');
   t.mock.timers.tick(5000);
   assert.equal(show.at, 1);

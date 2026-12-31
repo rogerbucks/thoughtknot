@@ -132,6 +132,7 @@ function openApp(t, { fill = () => {} } = {}) {
  * A tool missing from this list fails the test, so a new tool needs its own calls here.
  */
 const CALLS = {
+  thoughtknot_app_language: [{}, { ai: { on: true } }, { region: { language: PRIVATE_WORD } }],
   open_thoughtknot: [{}, { topic: 'garden' }, { topic: PRIVATE_WORD }],
   thoughtknot_search: [{ query: 'roses' }, { query: PRIVATE_WORD }, { query: 'prune', collection: 'items' }, {}],
   thoughtknot_list: [
@@ -256,6 +257,14 @@ const CALLS = {
     { action: 'restore', referenceId: 'book' },
     { action: 'restore', referenceId: 'only-private' },
     { action: 'nothing' },
+  ],
+  thoughtknot_link: [
+    { note: 'roses' },
+    { note: 'roses', words: 'Prune in July' },
+    { note: 'roses', at: 'tulips' },
+    { note: 'only-private' },
+    { note: 'roses', at: 'only-private' },
+    { note: 'roses', words: PRIVATE_WORD },
   ],
   thoughtknot_list_watchers: [{}],
   thoughtknot_save_watcher: [{ templateId: 'cyber-cisa-kev' }, { templateId: 'nothing' }],
@@ -1217,4 +1226,42 @@ test('an assistant learns only that something is hidden where a text shows a not
   const pass = windowPass(path.join(app.dir, 'config'));
   const own = JSON.stringify(await app.call(reads[0][0], { ...reads[0][1], window_pass: pass }));
   for (const line of [shown('tulips', 'card'), shown('only-private'), copy]) assert.ok(own.includes(line));
+});
+
+test('an assistant gets a link to a spot, with codes only, and one answer for what is private, hidden or missing', async (t) => {
+  const app = openApp(t, { fill: fillPrivate });
+  const line = writeEmbed({ id: 'only-private', as: 'table' });
+  const note = `Order the timber.\n\n- [ ] Paint the door twice\n\n${line}\n\nPaint the door again.`;
+  put(app.store, 'research', 'items', { id: 'timber', kind: 'note', name: 'Shed plan', note });
+  const before = app.research().nodes;
+  const link = async (args) => {
+    const { result } = await app.call('thoughtknot_link', args);
+    return result.isError ? { error: result.content[0].text } : result.structuredContent;
+  };
+  const { link: spot } = await link({ note: 'timber', words: 'Paint the door twice' });
+  assert.match(spot, /^http:\/\/localhost:\d+\/app\?note=timber&at=spot-[\w-]+$/);
+  assert.deepEqual(await link({ note: 'timber', words: 'Paint the door twice' }), { link: spot }, 'the same each time');
+  assert.match((await link({ note: 'items/timber', at: 'roses' })).link, /\?note=timber&at=roses$/);
+  assert.match((await link({ note: 'timber' })).link, /\?note=timber$/);
+  assert.match((await link({ note: 'timber', at: new URL(spot).searchParams.get('at') })).link, /at=spot-/);
+  assert.match((await link({ note: 'timber', words: 'Paint the door' })).error, /more than once/);
+  const answers = [];
+  for (const args of [
+    { note: 'only-private' },
+    { note: 'never-there' },
+    { note: 'timber', at: 'only-private' },
+    { note: 'timber', at: 'never-there' },
+    { note: 'timber', words: 'only-private' },
+    { note: 'timber', words: '[Shown here: table]' },
+    { note: 'timber', words: '[Shown here: chart]' },
+    { note: 'timber', words: 'Not in it' },
+  ])
+    answers.push(await link(args));
+  assert.deepEqual([...new Set(answers.map((one) => JSON.stringify(one)))].length, 1, JSON.stringify(answers));
+  assert.match(answers[0].error, /no such note or spot/);
+  const at = note.indexOf('[Shown here');
+  const body = { node_id: 'timber', part: 'note', start: at, end: at + 11, words: '[Shown here' };
+  const asked = await app.call('thoughtknot_core_request', { method: 'POST', path: '/spots', body });
+  assert.match(JSON.stringify(asked), /no longer in the note/);
+  assert.deepEqual(app.research().nodes, before, 'the notes stay as they were');
 });

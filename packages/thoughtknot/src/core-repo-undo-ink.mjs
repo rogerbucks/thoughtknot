@@ -5,6 +5,9 @@ import { sameColumn } from './checked-records.mjs';
 /** Stops the undoing, and everything it did so far is taken back. The message is shown to the user. */
 export class CannotUndo extends Error {}
 
+/** Whether a row only keeps the place of a link (#3506). The user put nothing on the note with it. */
+export const isSpot = (row) => Boolean(JSON.parse(row?.locator_json || '{}').spot);
+
 /** The drawing that a row in `spans` belongs to, or nothing when it is a highlight. */
 export const drawingOf = (row) => JSON.parse(row?.locator_json || '{}').ink?.drawing;
 

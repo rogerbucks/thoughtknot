@@ -42,6 +42,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'board',
+    title: 'Sort things into lanes on a board',
+    also: 'kanban lanes status stage drag move tasks to do doing done trello plan',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Board.',
+      'Drag an item to another lane. Its field or tag changes with it.',
+      'To choose what the lanes are, press Options, then Group.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'inside',
     title: 'Put a note inside another',
     also: 'nest folder container group move organise organize note notes',

@@ -62,7 +62,7 @@ const ROUTE_WORDS = new Set(
   (
     'ai altitude-bands annotations api app app-settings auth bin blocks capabilities changes chat checks cite ' +
     'collections compact confirms core edges empty events external external-refs external-tokens fields focus-filter ' +
-    'groupings groups health host import ink ink-strokes intake items login logout marks mcp members merge migrate ' +
+    'groupings groups health host import ink ink-strokes intake items language login logout marks mcp members merge migrate ' +
     'models move nodes ocr options order passkeys placements point-folder problems promote prune put-back query ' +
     'rebuild-index redo references register revert revisions revoke rpc run run-due schema search settings setup ' +
     'snapshots sqlcipher start-fresh status steps stores surfaces tags test-connection thoughtknot timeline-cues ' +

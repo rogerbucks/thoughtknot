@@ -1,9 +1,11 @@
 // Pictures on the note screen: which there are, where they show, and what keeps its shape for them (#3382).
 
 import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf } from './ink-on-items.js';
+import { addLineTo, penOn, setPoints } from './ink-line.js';
 import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, onItems, pictureItem } from './kept-ink.js';
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
+import { readPen } from './ink-style.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { placesOf } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
@@ -311,39 +313,42 @@ function liveLayer({ doc, ui }) {
   return ui.liveInk;
 }
 
+/** A line in that layer. What holds it goes, or is marked, as one thing, also when its pen shows more than the line. */
+function liveLine(ctx, look) {
+  const layer = liveLayer(ctx);
+  if (Object.keys(readPen(look.pen)).length === 0) {
+    const line = addLineTo(layer, look);
+    return { holder: line, line };
+  }
+  const holder = layer.appendChild(ctx.doc.createElementNS(SVG, 'g'));
+  return { holder, line: addLineTo(holder, look) };
+}
+
 /** Shows lines of a drawing that is being changed, by their places on the screen. */
 export function drawLines(ctx, lines) {
-  const { doc, ui } = ctx;
+  const { ui } = ctx;
   if (!ui.liveInk && lines.length === 0) return;
   const layer = liveLayer(ctx);
   for (const el of [...layer.querySelectorAll('.is-draft')]) el.remove();
   const at = ui.stageBody.getBoundingClientRect();
   for (const { el, points, width, scale } of lines) {
-    const line = doc.createElementNS(SVG, 'polyline');
-    line.setAttribute('class', 'is-draft');
-    line.setAttribute(
-      'points',
-      points.map(([x, y]) => `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`).join(' '),
-    );
-    line.setAttribute('stroke', el.getAttribute('stroke'));
-    line.setAttribute('stroke-width', String(width * scale));
-    layer.append(line);
+    const text = points.map(([x, y]) => `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`).join(' ');
+    const look = { color: el.getAttribute('stroke'), width: width * scale, pen: penOn(el) };
+    liveLine(ctx, { ...look, points: text }).holder.classList.add('is-draft');
   }
 }
 
 /** Shows the line while it is drawn. It stays until the drawing itself is there. Without points it is taken away. */
-export function drawLive(ctx, points, { color, width } = {}) {
+export function drawLive(ctx, points, { color, width, pen } = {}) {
   const { doc, ui, local } = ctx;
   if (!doc.createElementNS) return;
   if (!points) return void local.ink.live?.remove();
-  if (points.length === 1) {
-    local.ink.live = doc.createElementNS(SVG, 'polyline');
-    local.ink.live.setAttribute('stroke', color);
-    local.ink.live.setAttribute('stroke-width', String(width));
-    liveLayer(ctx).appendChild(local.ink.live);
-  }
   const at = ui.stageBody.getBoundingClientRect();
   const [x, y] = points.at(-1);
-  const was = points.length === 1 ? '' : `${local.ink.live.getAttribute('points')} `;
-  local.ink.live.setAttribute('points', `${was}${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`);
+  const now = `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`;
+  if (points.length === 1) {
+    const { holder, line } = liveLine(ctx, { points: now, color, width, pen });
+    return void Object.assign(local.ink, { live: holder, liveLine: line });
+  }
+  setPoints(local.ink.liveLine, `${local.ink.liveLine.getAttribute('points')} ${now}`);
 }
