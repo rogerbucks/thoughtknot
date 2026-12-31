@@ -2,11 +2,13 @@
 // drag it to slide, its corner to size and its top to turn. It has keys too, and the panel has the same as lists.
 
 import { whereIs } from './drawn-lines.js';
+import { groupBox } from './group-boxes.js';
 import { MOVE_LIMITS, readInkEffect } from './ink-effect.js';
-import { alongWay, far, moveAt, moved } from './ink-moves.js';
+import { alongWay, far, moveAt, moved, planMoves } from './ink-moves.js';
 import { areLettersOff } from './letter-keys.js';
-import { unitOf } from './note-ink-effects.js';
+import { placesOf, unitOf } from './note-ink-effects.js';
 import { mk } from './note-screen-menus.js';
+import { targetOf } from './note-timeline-data.js';
 import { clock } from './note-timeline-fx.js';
 import { turnHandle } from './note-turn.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -45,7 +47,7 @@ export function openMove(ctx, tl) {
     return null;
   if (tl.picked?.kind !== 'cue' || ctx.local.ink.full || ctx.local.ink.isRubbing) return null;
   const cue = tl.data.cues.find(({ id }) => id === tl.picked.id);
-  if (cue?.target_node_id !== tl.chosenItem()?.id) return null;
+  if (!cue || targetOf(cue) !== tl.chosenItem()?.id) return null;
   const ink = cue && readInkEffect(parseCueProps(cue.props_json).ink);
   return ink?.kind === 'move' && !ink.wave ? { cue, ink } : null;
 }
@@ -53,18 +55,36 @@ export function openMove(ctx, tl) {
 /** Just before the end of its first run, where it is at its goal, also when it goes back. */
 const atGoal = (cue) => cue.at_ms + cue.duration_ms * 0.9999;
 
+/** The moves of a group that has no ink in it, as one thing in the pixels of the note. */
+function planOfItems(root, tl, group) {
+  const its = groupBox(root, tl.data.groups.get(group) ?? { of: [] }, placesOf);
+  if (!its) return null;
+  const about = new Map([[group, its.box]]);
+  const effects = (tl.moving?.cues ?? tl.data.cues)
+    .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
+    .filter(({ ink }) => ink?.group === group)
+    .map(({ cue, ink }) => ({ ...ink, id: cue.id, order: 'once', at: cue.at_ms, length: cue.duration_ms, strokes: [group], about })); // prettier-ignore
+  const { left, top, width } = root.getBoundingClientRect();
+  const by = width / (root.offsetWidth || width) || 1;
+  const to = ([x, y]) => [left + x * by, top + y * by];
+  return { moves: planMoves(effects, new Map([[group, 1]]), new Map()), to, isCalm: tl.isCalm() };
+}
+
 /** Where the ink of a Move is on the screen at its goal: the corners, the middle, and where the middle was at first. */
-export function goalOf(tl, { cue, ink }) {
-  const { plan, keys } = tl.ink;
+export function goalOf(root, tl, { cue, ink }) {
+  const isIn = (all) => all?.moves.some(({ effects }) => effects.some(({ effect }) => effect.id === cue.id));
+  const { keys } = tl.ink;
+  const items = ink.group && !isIn(tl.ink.plan) ? planOfItems(root, tl, ink.group) : null;
+  const plan = items ?? tl.ink.plan;
   const nth = plan?.moves.findIndex(({ effects }) => effects.some(({ effect }) => effect.id === cue.id)) ?? -1;
   if (nth < 0) return null;
   const { ids, box, middle } = plan.moves[nth];
   const [id] = ids;
-  const line = [...keys.keys()].find((one) => keys.get(one) === id);
+  const line = items ? null : [...keys.keys()].find((one) => keys.get(one) === id);
   const svg = line?.closest('svg');
-  if (!svg || line.isConnected === false) return null;
-  const { to } = whereIs(svg);
-  const [w, h] = unitOf(line) ?? [1, 1];
+  if (!items && (!svg || line.isConnected === false)) return null;
+  const { to } = items ?? whereIs(svg);
+  const [w, h] = (line && unitOf(line)) ?? [1, 1];
   const at = (parts) => {
     const put = moveAt(parts, id, atGoal(cue), plan.isCalm) ?? [1, 0, 0, 1, 0, 0];
     return (place) => {
@@ -151,7 +171,7 @@ export function bindMoveBox(ctx, tl) {
   tl.placeBox = () => {
     tl.showWaying();
     const open = openMove(ctx, tl);
-    const goal = open && goalOf(tl, open);
+    const goal = open && goalOf(ui.stageBody, tl, open);
     box.hidden = !goal;
     hostEl.classList?.toggle('has-tl-goal', Boolean(goal));
     if (!goal) return void dashes.setAttribute('points', '');
@@ -219,7 +239,7 @@ export function bindMoveBox(ctx, tl) {
     ev.stopPropagation();
     if (resting) return void save();
     const open = openMove(ctx, tl);
-    const goal = open && !tl.moving && goalOf(tl, open);
+    const goal = open && !tl.moving && goalOf(ui.stageBody, tl, open);
     if (!goal) return;
     box.focus({ preventScroll: true });
     const part = corner.contains(ev.target) ? 'size' : handle.contains(ev.target) ? 'turn' : 'slide';
@@ -229,7 +249,7 @@ export function bindMoveBox(ctx, tl) {
   box.addEventListener('pointermove', (ev) => {
     if (!drag || drag.pen !== ev.pointerId) return;
     // The page can scroll meanwhile, because the box makes it wider or higher.
-    const now = goalOf(tl, drag)?.from ?? drag.goal.from;
+    const now = goalOf(ui.stageBody, tl, drag)?.from ?? drag.goal.from;
     const at = [ev.clientX, ev.clientY].map((n, i) => n - now[i] + drag.goal.from[i]);
     if (!tl.moving && far(drag.start, at) < SLIP) return;
     const ink = draggedTo(drag, at, ev.shiftKey);
@@ -251,7 +271,7 @@ export function bindMoveBox(ctx, tl) {
   box.addEventListener('keydown', (ev) => {
     if (ev.altKey || ev.ctrlKey || ev.metaKey || drag) return;
     const open = openMove(ctx, tl);
-    const goal = open && goalOf(tl, open);
+    const goal = open && goalOf(ui.stageBody, tl, open);
     const ink = goal && keyTo({ ...open.ink, ...tl.moving?.next }, goal, ev, !areLettersOff(doc));
     if (!ink) return;
     ev.preventDefault();

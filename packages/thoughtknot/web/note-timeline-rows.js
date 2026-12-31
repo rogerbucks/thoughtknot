@@ -174,9 +174,8 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
 
 /** Chooses a change of look, its item or drawing, and the time when it is complete. */
 export async function pickCue(ctx, tl, effect, cue) {
-  const { selectedNodeId, ink } = ctx.local;
   // The change is chosen after that, because choosing another drawing lets go of it.
-  if (![selectedNodeId, ink.picked].includes(effect.target)) await choose(ctx, effect.target);
+  if (tl.chosenItem()?.id !== effect.target) await choose(ctx, effect.target);
   tl.jump(endOf(cue));
   tl.pick({ kind: 'cue', id: cue.id });
 }
@@ -204,14 +203,19 @@ function renderDot(ctx, tl, { effect, cue, lane, span, title }) {
 /** The items in the order they are on the page, and then the ones that are not on it. */
 function targetsOf(ctx, effects) {
   const all = [...(ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].map((el) => el.dataset.nodeId);
-  const place = (id) => (all.includes(id) ? all.indexOf(id) : Infinity);
+  // A group is with the first of what is in it.
+  const { groups } = ctx.timeline.data;
+  const place = (id) => {
+    const at = (groups.get(id)?.of ?? [id]).map((one) => all.indexOf(one)).filter((n) => n >= 0);
+    return at.length > 0 ? Math.min(...at) - (groups.has(id) ? 0.5 : 0) : Infinity;
+  };
   return [...new Set(effects.map((e) => e.target))].sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)));
 }
 
 function renderItem(ctx, tl, { id, effects, span }) {
-  const { doc, local } = ctx;
+  const { doc } = ctx;
   const title = titleOf(ctx, id);
-  const row = mk(doc, 'div', `tk-tl-item${[local.selectedNodeId, local.ink.picked].includes(id) ? ' is-on' : ''}`);
+  const row = mk(doc, 'div', `tk-tl-item${tl.chosenItem()?.id === id ? ' is-on' : ''}`);
   const name = mk(doc, 'button', 'tk-tl-name', title);
   name.type = 'button';
   name.dataset.k = `tl-i-${id}`;

@@ -4,6 +4,7 @@
 
 import { takesIn } from './ink-effect.js';
 import { withFollowers } from './ink-follow.js';
+import { readGroups } from './ink-groups.js';
 import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -55,10 +56,11 @@ export async function fetchTimelines({ api, coreBase }) {
 const isTime = (n) => Number.isFinite(n) && n >= 0;
 
 /** What is stored beside the note, without anything that can't be read. */
-function tidy({ unit, moments, starts, parts }) {
+function tidy({ unit, moments, starts, parts, groups }) {
   const list = Array.isArray(moments) ? moments : [];
   return {
     parts: readParts(parts),
+    groups: readGroups(groups),
     unit: UNITS.includes(unit) ? unit : 'sec',
     starts: STARTS.includes(starts) ? starts : 'bar',
     moments: list
@@ -214,13 +216,16 @@ export function changeTimeline(ctx, id, change, onFail = null) {
   return local.timelineSaved;
 }
 
+/** What a change is about: an item, a drawing or a group. */
+export const targetOf = (cue, props = parseCueProps(cue.props_json)) => props.ink?.group ?? cue.target_node_id;
+
 /** The effects, each with its rows in order. A row without the name of an effect is one by itself. */
 export function effectsIn(cues) {
   const found = new Map();
   for (const cue of cues) {
     const props = parseCueProps(cue.props_json);
     const id = props.fx?.id ?? cue.id;
-    const one = found.get(id) ?? { id, name: props.fx?.name ?? 'look', target: cue.target_node_id, cues: [] };
+    const one = found.get(id) ?? { id, name: props.fx?.name ?? 'look', target: targetOf(cue, props), cues: [] };
     one.cues.push({ ...cue, props });
     found.set(id, one);
   }

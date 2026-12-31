@@ -12,6 +12,7 @@ import { validateNodeFields } from './core-constraints.mjs';
 import { atVersion, needNewest, saveFrom, startOf } from './core-repo-several.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
+import { unsaid } from './own-notes.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { keptProperties, listProperties, nameFromRow, newProperties } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
@@ -36,7 +37,7 @@ export function rowToRecord(row) {
   const parsed = safeJson(row.content_json, {});
   const props = safeJson(row.properties_json, {});
   const lensMeta = isPlainObject(props._lens_meta) ? props._lens_meta : {};
-  const out = { ...lensMeta, ...parsed, id: String(props._legacy_id || parsed.id || row.id) };
+  const out = unsaid({ ...lensMeta, ...parsed, id: String(props._legacy_id || parsed.id || row.id) });
   if (row.role) out.role = row.role;
   if (row.role === 'lens') out.properties = listProperties(props);
   for (const key of NODE_META_KEYS) {

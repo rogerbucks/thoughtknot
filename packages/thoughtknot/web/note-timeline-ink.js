@@ -2,12 +2,14 @@
 // by pressing it, as for its other tools.
 
 import { untitled } from './common-words.js';
+import { linesOf } from './group-boxes.js';
+import { groupOf } from './ink-groups.js';
 import { asDrawn } from './ink-order.js';
 import { linesOn } from './note-ink-effects.js';
 import { pickInk } from './note-screen-ink-pick.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('timeline-ink', { one: 'Drawing', many: 'Drawing {number}' });
+const say = wordsFor('timeline-ink', { one: 'Drawing', many: 'Drawing {number}', group: 'Group {number}' });
 
 /** The drawings on the screen, in the order they were drawn. */
 export function drawingsHere({ ui }) {
@@ -19,8 +21,13 @@ export function drawingsHere({ ui }) {
 
 const isInk = ({ local }, id) => local.nodes.some((node) => node.id === id && node.kind === 'ink');
 
+const NONE = new Map();
+const groupsOf = (ctx) => ctx.timeline?.data?.groups ?? NONE;
+
 /** What the timeline calls an item. Drawings have no names, so they are counted. */
 export function titleOf(ctx, id) {
+  const groups = groupsOf(ctx);
+  if (groups.has(id)) return groups.get(id).name || say('group', { number: [...groups.keys()].indexOf(id) + 1 });
   if (!isInk(ctx, id)) return ctx.local.nodes.find((node) => node.id === id)?.title || untitled();
   const all = drawingsHere(ctx);
   return all.length > 1 && all.includes(id) ? say('many', { number: all.indexOf(id) + 1 }) : say('one');
@@ -32,15 +39,50 @@ export function pickedDrawing(ctx) {
   return picked && also.length === 0 ? { id: picked, title: titleOf(ctx, picked), isInk: true } : null;
 }
 
-/** Chooses an item or a drawing, from a list or a row. */
-export const choose = (ctx, id) => (isInk(ctx, id) ? pickInk(ctx, id) : ctx.selectItem?.(id));
+/** Chooses an item, a drawing or a group. One that is in a group stands for all of it, unless `isExact`. */
+export function choose(ctx, id, { isExact = true } = {}) {
+  const { timeline: tl, ui, local } = ctx;
+  // For a group, what is chosen on the page is one of the things in it.
+  const { of = [id] } = groupsOf(ctx).get(id) ?? {};
+  const now = local.selectedNodeId ?? local.ink.picked;
+  const isIt = of.includes(now);
+  const isHere = (one) => (isInk(ctx, one) ? linesOn(ui.stageBody, one).length > 0 : true);
+  const one = isIt ? now : (of.find(isHere) ?? of[0]);
+  if (tl) Object.assign(tl, { wants: isExact ? id : null, wantsOn: one });
+  if (isIt) return tl?.redraw();
+  return isInk(ctx, one) ? pickInk(ctx, one) : ctx.selectItem?.(one);
+}
+
+/**
+ * What new effects go on when this is chosen: its group, unless the user asked for only this. `wants` has the id of what
+ * was asked for, and that lasts until something else is chosen on the page.
+ */
+export function withGroup(ctx, item) {
+  if (!item) return item;
+  const { wants, wantsOn } = ctx.timeline;
+  const its = wantsOn === item.id ? wants : null;
+  if (its === item.id) return item;
+  const asked = groupsOf(ctx).get(its);
+  const group = asked?.of.includes(item.id) ? asked : groupOf(groupsOf(ctx), item.id);
+  return group ? { id: group.id, title: titleOf(ctx, group.id), isGroup: true, member: item } : item;
+}
+
+/** What was asked for ends when something else is chosen on the page. */
+export function forgetWants({ local, timeline: tl }) {
+  const now = local.selectedNodeId ?? local.ink.picked;
+  if (now && now !== tl.wantsOn) Object.assign(tl, { wants: null, wantsOn: null });
+}
 
 /** The drawings on these items. */
 export const drawingsOn = ({ local }, ids) =>
   local.edges.filter((e) => !e.deleted_at && e.kind === 'annotates' && ids.has(e.to_id)).map((e) => e.from_id);
 
 /** How many lines of ink an effect on this item or drawing is about. */
-export const countLines = ({ ui }, id) => linesOn(ui.stageBody, id)[0]?.length ?? 0;
+export function countLines(ctx, id) {
+  const group = groupsOf(ctx).get(id);
+  if (group) return Math.max(1, new Set(linesOf(ctx.ui.stageBody, group).map((line) => line.dataset.line)).size);
+  return linesOn(ctx.ui.stageBody, id)[0]?.length ?? 0;
+}
 
 /** Scrolls to the picked drawing when the panel has grown over it. */
 export function keepInSight({ ui, local }) {

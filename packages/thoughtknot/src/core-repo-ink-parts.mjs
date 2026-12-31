@@ -1,8 +1,11 @@
 // Keeps the parts of drawings right when their lines change (#3402). A part is a list of lines beside the note that has
 // the timeline, and an effect names the part that it is about. See web/ink-parts.js.
+import { followLines } from '../web/ink-groups.js';
 import { readParts, withPieces } from '../web/ink-parts.js';
 import { updateViewOverride } from './core-repo-crud.mjs';
 
+const GROUPS = `SELECT * FROM view_overrides
+  WHERE owner_id = 'app:timeline' AND deleted_at IS NULL AND instr(deltas_json, '"groups"') > 0`;
 const ROWS = `SELECT * FROM view_overrides
   WHERE owner_id = 'app:timeline' AND deleted_at IS NULL AND instr(deltas_json, '"parts"') > 0`;
 
@@ -22,6 +25,16 @@ export function growParts(joined, db, made, ctx) {
     const parts = withPieces(deltas.parts, made);
     if (!parts) continue;
     updateViewOverride(joined.studioDb, row.id, row.rev, { deltas_json: JSON.stringify({ ...deltas, parts }) }, ctx);
+  }
+}
+
+/** Lines went to another drawing. A new one is in the same group, and one that is empty now leaves its place to the other. */
+export function moveInGroups(joined, db, move, ctx) {
+  for (const row of db.prepare(GROUPS).all()) {
+    const deltas = deltasOf(row);
+    const groups = followLines(deltas.groups, move);
+    if (!groups) continue;
+    updateViewOverride(joined.studioDb, row.id, row.rev, { deltas_json: JSON.stringify({ ...deltas, groups }) }, ctx);
   }
 }
 

@@ -8,6 +8,11 @@ import { parseCueProps } from './timeline-engine.js';
 
 const ONE = 'item';
 const NONE = 0.004;
+/** From when a word has its new colour. */
+export const HALF = 0.5;
+/** How far a drawing on a box can go over its sides, in pixels, and still be wiped with it. */
+const OVER = 600;
+const AS_IT_IS = [1, 0, 0, 1, 0, 0];
 /** Where a photo is gone closer to, from its start and its top. */
 const TOWARDS = Object.freeze({
   middle: [0.5, 0.5],
@@ -17,12 +22,22 @@ const TOWARDS = Object.freeze({
   bottom: [0.5, 1],
 });
 
-/** The effects on items among the changes of a timeline, by the item: its passes, and where it goes closer. */
-export function planItems(cues, { isCalm = false } = {}) {
+/**
+ * The effects on items among the changes of a timeline, by the item: its passes, and where it goes closer. `itemsIn` gives
+ * the ids of the items of a group. All of them come, go and change with the whole time of its effect.
+ */
+export function planItems(cues, { isCalm = false, itemsIn = () => [] } = {}) {
   const all = cues
     .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
-    .filter(({ ink }) => ink?.item)
-    .map(({ cue, ink }) => ({ ...ink, target: cue.target_node_id, at: cue.at_ms, length: cue.duration_ms }));
+    .filter(({ ink }) => ink?.item || (ink?.group && ink.kind !== 'move'))
+    .flatMap(({ cue, ink }) =>
+      (ink.group ? itemsIn(ink.group) : [cue.target_node_id]).map((target) => ({
+        ...ink,
+        target,
+        at: cue.at_ms,
+        length: cue.duration_ms,
+      })),
+    );
   const plans = new Map();
   for (const [target, its] of Map.groupBy(all, (one) => one.target)) {
     const passes = its.filter(({ kind }) => kind !== 'zoom').map((one) => ({ ...one, strokes: [ONE], order: 'once' }));
@@ -54,7 +69,8 @@ export function tonesAt({ passes, hasStyle }, ms) {
     styleAt(only, ONE, ms, [0]).forEach(({ color: [by] }, i, looks) => {
       // One look stands for all of them when they are the same.
       const its = looks.length === 1 ? tones.map((_, n) => n) : [i];
-      for (const n of by > NONE ? its : []) tones[n] = { tone: color ?? 'own', by };
+      // A new colour takes the place of the one before it halfway.
+      for (const n of by >= HALF || styles[0] === pass ? its : []) tones[n] = { tone: color ?? 'own', by };
     });
   }
   return tones.some(({ tone, by }) => tone !== 'own' && by > NONE) ? tones : null;
@@ -73,27 +89,57 @@ export function closerAt({ zooms, isCalm }, ms) {
 
 const round = (n) => Number(n.toFixed(3));
 
-/** A mask for a box that shows this much of each piece, from its left to its right. */
+/** A mask for a box that shows this much of each piece, from its left to its right, and past its sides as at those. */
 export function maskFor(shows, least = 0) {
   const much = shows.map((n) => round(least + (1 - least) * n));
   const stops = much.flatMap((n, i) => {
-    const isEdge = n !== much[i - 1] || n !== much[i + 1];
-    if (!isEdge) return [];
-    const at = (cell) => `rgb(0 0 0 / ${n}) ${round((cell / CELLS) * 100)}%`;
-    return [at(i), at(i + 1)];
+    const at = (cell) => `rgb(0 0 0 / ${n}) calc(${OVER}px + (100% - ${OVER * 2}px) * ${round(cell / CELLS)})`;
+    return [...(n !== much[i - 1] ? [at(i)] : []), ...(n !== much[i + 1] ? [at(i + 1)] : [])];
   });
   return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
-/** How a photo is made larger inside its own box: all but the part to see is cut off, and that part fills the box. */
-export function zoomFor({ by, x, y }) {
+/** The mask of a box with all it takes. It is wider than the box, so that what goes over the box is there too. */
+export const wipeFor = (shows, least = 0) => ({
+  maskImage: maskFor(shows, least),
+  maskSize: `calc(100% + ${OVER * 2}px) 100%`,
+  maskPosition: `${-OVER}px`,
+  maskRepeat: 'repeat-y',
+  maskOrigin: 'border-box',
+  maskClip: 'no-clip',
+});
+
+/**
+ * How a photo is made larger inside its own box: all but the part to see is cut off, and that part fills the box. One that is
+ * flipped is so outside of this, so the side to go to is the other one there.
+ */
+export function zoomFor({ by, x: toX, y: toY }, [isFlipped, isUpsideDown] = []) {
+  const [x, y] = [isFlipped ? 1 - toX : toX, isUpsideDown ? 1 - toY : toY];
   const off = (n) => `${round(n * (1 - 1 / by) * 100)}%`;
   return {
-    scale: String(round(by)),
-    transformOrigin: `${round(x * 100)}% ${round(y * 100)}%`,
+    transform: `translate(${[x, y].map((n) => `${round((1 - by) * (n - 0.5) * 100) + 0}%`).join(', ')}) scale(${round(by)})`,
     clipPath: `inset(${off(y)} ${off(1 - x)} ${off(1 - y)} ${off(x)})`,
   };
 }
 
 /** The piece that a word is in, when there are this many. */
 export const cellOf = (nth, count) => Math.min(CELLS - 1, Math.floor(((nth + 0.5) / count) * CELLS));
+
+/** One matrix after another, `b` being the first. */
+const after = ([a, b, c, d, e, f], [g, h, i, j, k, l]) => [
+  ...[a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j],
+  ...[a * k + c * l + e, b * k + d * l + f],
+];
+
+/**
+ * A move of a group for a box that has a slide, a turn and a size of its own. A browser puts a `transform` inside those, and
+ * the group has to go round all of them, so it is worked out the other way round. Both are about the middle of the box.
+ */
+export function insideOwn(move, { dx = 0, dy = 0, turn = 0, size = 1 } = {}) {
+  if (dx === 0 && dy === 0 && turn === 0 && size === 1) return move;
+  const by = (turn * Math.PI) / 180;
+  const [s, c] = [Math.sin(by), Math.cos(by)];
+  const own = after([1, 0, 0, 1, dx, dy], [c * size, s * size, -s * size, c * size, 0, 0]);
+  const back = after([c / size, -s / size, s / size, c / size, 0, 0], [1, 0, 0, 1, -dx, -dy]);
+  return size > 0 ? after(back, after(move, own)).map((n) => Number(n.toFixed(4)) + 0) : AS_IT_IS;
+}

@@ -57,13 +57,7 @@ export const SHELL_ACTIONS = Object.freeze([
     ['btnReview', 'btn-view-review'],
     { isPlace: true, keys: ['g i'] },
   ],
-  [
-    'go.notes',
-    'All notes',
-    'containers workspace',
-    ['fnExpandAllNotesBtn', 'btn-view-stage2'],
-    { isPlace: true, keys: ['g n'] },
-  ],
+  ['go.notes', 'All notes', 'containers workspace', ['lensNotes', 'btn-view-stage2'], { isPlace: true, keys: ['g n'] }],
   ['go.ideate', 'Ideate', 'whiteboard canvas sketch', ['btn-view-canvas'], { isPlace: true }],
   [
     'app.new-note',

@@ -18,7 +18,7 @@ const MAX_CHOICE = 200;
 /** Keys that the app writes for itself. Any that start with `_`, or hold a list or an object, are left out as well. */
 const APP_KEYS = new Set(
   `at bbox captured_at captured_via conflict context_lens context_target_id derived_kind grouping_mode ink_tool
-   latest_artefact_id mime ocr_model one_way scoped_grouping_id target_tier created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
+   latest_artefact_id mime copied_from ocr_model one_way scoped_grouping_id target_tier created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
    goal id intake kind level page pinned promoted promoted_from_relation quote reference renamed_by_human review
    routing_mode scope_profile source source_ref_id span_id status tags timestamp_ms title topic trust trust_status url
    verified_at verifiedAt watcher_id why working_autorule_id working_expires_at constructor toString valueOf`.split(

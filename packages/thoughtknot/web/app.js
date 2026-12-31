@@ -2628,6 +2628,7 @@ function renderReviewView() {
         kind: 'note',
         name: sig.title || sig.name || sig.id,
         note: sig.summary || sig.body || sig.note || '',
+        properties: { copied_from: `feeds/${sig.id}` },
         trust_status: 'not checked',
         status: 'not checked',
         rev: 1,
@@ -3152,6 +3153,7 @@ if (el.btnViewReview) {
 
 // First, because the shell reads the display settings that this loads.
 bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
+keeping.look.watch();
 
 startShell({
   doc: document,

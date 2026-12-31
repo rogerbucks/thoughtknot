@@ -214,3 +214,21 @@ test('a part of a drawing keeps its effects when lines are cut, split off and jo
   await fx.change({ drawing: two, take: [one], lines: all, place: fx.place });
   assert.deepEqual(await cues(), [['first', two], ['last', two], ['mixed', two]]); // prettier-ignore
 });
+
+test('what is split off joins the group on the timeline, and a joined drawing gives up its place there', async (t) => {
+  const fx = await open(t);
+  const [one, two] = [await fx.draw([line(0.1), line(0.2)]), await fx.draw([line(0.4)])];
+  const view = { target_container_id: 'jobs', owner_id: 'app:timeline', persistence: 'saved' };
+  const groups = [{ id: 'g', of: [one, 'photo'], name: 'Bird' }];
+  await fx.post('/view-overrides', { ...view, deltas_json: { v: 1, moments: [], groups } });
+  const now = async () =>
+    JSON.parse((await fx.api(`${HERE}/view-overrides?owner_id=app:timeline`)).view_overrides[0].deltas_json).groups;
+  const lines = await fx.lines(one);
+  const out = await fx.change({ drawing: one, split: true, lines: fx.send(lines.slice(1)), place: fx.place });
+  assert.deepEqual(await now(), [{ ...groups[0], of: [one, 'photo', out.drawing] }]);
+  await fx.undo();
+  assert.deepEqual(await now(), groups);
+  const all = fx.send([...(await fx.lines(two)), ...(await fx.lines(one))]);
+  await fx.change({ drawing: two, take: [one], lines: all, place: fx.place });
+  assert.deepEqual(await now(), [{ ...groups[0], of: [two, 'photo'] }]);
+});

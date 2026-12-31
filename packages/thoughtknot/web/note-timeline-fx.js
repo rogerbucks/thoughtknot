@@ -168,6 +168,7 @@ export const EFFECTS = Object.freeze({
     rows: () => [[0, 1200, inkMove({ dx: 120 })]],
   },
   morph: {
+    hasShape: true,
     needsInk: true,
     rows: () => [[0, 1400, { ink: { v: 1, kind: 'morph', shape: 'circle' } }]],
   },
@@ -263,6 +264,7 @@ export function makeLook({ track, cues }, target, at, look) {
 
 const placeWord = (_n, { dx, dy }) => (dx || dy ? 'moved' : 'inPlace');
 const INK_SAYS = Object.freeze({ on: 'drawn', off: 'rubbed', style: 'restyled', move: 'inkMoved', morph: 'reshaped' });
+const GROUP_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'restyled', move: 'moved' });
 const ITEM_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'coloured', zoom: 'closer' });
 /** For each part of a look, the key of the word for it. */
 const SAYS = Object.freeze({
@@ -273,7 +275,7 @@ const SAYS = Object.freeze({
   dx: placeWord,
   dy: placeWord,
   stroke_progress: (n) => (n >= 1 ? 'drawn' : 'notDrawn'),
-  ink: ({ kind, item }) => (item ? ITEM_SAYS : INK_SAYS)[kind] ?? 'newer',
+  ink: ({ kind, item, group }) => (item ? ITEM_SAYS : group ? GROUP_SAYS : INK_SAYS)[kind] ?? 'newer',
   fill: (tint) => (TINTS.includes(tint) ? tint : 'noTint'),
 });
 

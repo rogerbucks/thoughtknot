@@ -240,7 +240,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
         continue;
       }
       const same = (name) => current[0][name] === row[name];
-      const sameGroup = current.length > 0 && ['table_name', 'record_id', ...WRITER].every(same);
+      const sameGroup = current.length > 0 && ['table_name', 'record_id', 'source', ...WRITER].every(same);
       if (!sameGroup || isCut(current.at(-1).rev_id, row.rev_id)) flush();
       current.push(row);
     }
