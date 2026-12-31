@@ -29,6 +29,7 @@ import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
+import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { readEverything } from './note-load.js';
 import { placeItemBar } from './note-screen-item.js';
@@ -42,13 +43,7 @@ import {
   renderFocusSection,
   runSlash,
 } from './stage2-workspace-actions.js';
-import {
-  buildQuickLookSummary,
-  computeBreadcrumbTrail,
-  computeMinimapModel,
-  createQuickLookController,
-  renderSpatialMinimap,
-} from './uxin-nav-and-preview.js';
+import { buildQuickLookSummary, computeBreadcrumbTrail, createQuickLookController } from './uxin-nav-and-preview.js';
 import {
   buildUpdateDefaultPatch,
   createCalmModeOverride,
@@ -133,13 +128,6 @@ function renderStage(ctx) {
   });
   const eff = resolveEffectiveView(activeNode, local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
-  renderSpatialMinimap({
-    doc,
-    targetEl: ui.minimapHost,
-    model: computeMinimapModel({ placements: childPlacements, nodesById }),
-    visible: eff.layout_mode === 'spatial' && trail.length > 1,
-    onPanTo: (pt) => setStatus(`Moved to ${pt.x}, ${pt.y}.`),
-  });
   const edges = looseLinks(local);
   const inkSummary = renderWorkspaceInk({
     doc,
@@ -197,6 +185,9 @@ function renderStage(ctx) {
         drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
+        holdView(ctx);
+        showOrder(ctx);
+        drawMinimap(ctx);
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
@@ -317,7 +308,10 @@ export function createStage2Workspace({
         local.nodes.find((n) => n.id === local.activeContainerId),
         local.activeOverride,
       );
-      ctx.setOverride(eff.calmMode ? null : createCalmModeOverride(local.activeContainerId));
+      const { activeContainerId: id, activeOverride: now, beforeCalm: was } = local;
+      if (eff.calmMode) return ctx.setOverride(was?.id === id ? was.now : null);
+      local.beforeCalm = { id, now };
+      ctx.setOverride(createCalmModeOverride(id));
     },
   };
   ctx.screen = createNoteScreen(ctx, hostEl, host);

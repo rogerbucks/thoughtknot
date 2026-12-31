@@ -294,7 +294,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
           },
         });
         await loadStage();
-        setStatus('The map in this note will stay as it is now.');
+        setStatus('The canvas in this note will stay as it is now.');
       }),
     onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),

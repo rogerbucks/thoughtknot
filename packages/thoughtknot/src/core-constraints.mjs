@@ -99,20 +99,18 @@ export function assertValidPlacement(db, parentId, childId, { actorKind = null, 
 }
 
 /** Where an item can be on a map, and how big it can be. Null is an automatic one. */
-export const MAP_FIELDS = Object.freeze({ x: [0, 1e6], y: [0, 1e6], w: [1, 1e4], h: [1, 1e4] });
+export const MAP_FIELDS = Object.freeze({ x: [-1e6, 1e6], y: [-1e6, 1e6], w: [1, 1e4], h: [1, 1e4] });
 
 /**
- * Keeps what an assistant puts on a map within reach of the user. A little over the left or top edge is no problem,
- * because the map shows that at the edge. What was already there may stay.
+ * Keeps what an assistant puts on a map within reach of the user. What was already there may stay.
  */
 export function assertWithinReach(actorKind, next, before = null) {
   if (actorKind !== 'ai') return;
   for (const [field, [least, most]] of Object.entries(MAP_FIELDS)) {
     const n = next[field] ?? null;
-    const isPlace = field === 'x' || field === 'y';
     if (n === null || n === (before?.[field] ?? null)) continue;
-    if (!Number.isFinite(n) || n > most || n < (isPlace ? -most : least)) {
-      throw new Refusal('schema', `${field} must be between ${isPlace ? -most : least} and ${most}.`);
+    if (!Number.isFinite(n) || n > most || n < least) {
+      throw new Refusal('schema', `${field} must be between ${least} and ${most}.`);
     }
   }
 }

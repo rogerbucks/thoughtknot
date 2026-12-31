@@ -12,7 +12,7 @@ const say = wordsFor('embedLine', {
   boardHere: 'A board is shown here.',
   calendarHere: 'A calendar is shown here.',
   chartHere: 'A chart is shown here.',
-  mapHere: 'A map is shown here.',
+  mapHere: 'A canvas is shown here.',
 });
 
 /** What a line stands for, or null when it is ordinary text. An id or a view that is not known leaves it as text. */

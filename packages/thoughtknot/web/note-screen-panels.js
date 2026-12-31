@@ -26,6 +26,7 @@ import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
+import { canvasRows } from './note-screen-canvas.js';
 import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
@@ -54,7 +55,8 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
-  more.appendChild(menuHeading(doc, 'Tidy up the map'));
+  if (eff.layout_mode === 'spatial') canvasRows(ctx, more, activeNode);
+  more.appendChild(menuHeading(doc, 'Tidy up the canvas'));
   for (const [kind, label] of TIDY) {
     more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
   }
@@ -161,6 +163,7 @@ export function renderMoreTop(ctx, body, view) {
   };
   toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
 
+  const isCanvas = ctx.screen.lastView?.eff.layout_mode === 'spatial';
   const zoom = mk(doc, 'div', 'tk-nm-seg');
   zoom.setAttribute('role', 'group');
   zoom.setAttribute('aria-label', 'Zoom');
@@ -168,7 +171,7 @@ export function renderMoreTop(ctx, body, view) {
     ['zoomOut', '−', 'Zoom out'],
     ['zoomPct', nav?.buttons.zoomPct.textContent, 'Zoom options'],
     ['zoomIn', '+', 'Zoom in'],
-    ['fit', 'Fit', 'Fit everything'],
+    ['fit', 'Fit', isCanvas ? 'See all of it' : 'Fit everything'],
     ['fullscreen', '⤢', 'Full screen'],
   ]) {
     const press = () =>

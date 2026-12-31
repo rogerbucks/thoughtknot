@@ -6,7 +6,7 @@ export const SLASH_COMMANDS = Object.freeze([
     id: 'spatial',
     command: '/spatial',
     category: 'layout',
-    label: 'Switch layout to Map (Spatial)',
+    label: 'Switch layout to Canvas',
     action: { type: 'set_layout', layout_mode: 'spatial' },
   },
   {
@@ -200,14 +200,14 @@ export const SLASH_COMMANDS = Object.freeze([
     id: 'map',
     command: '/map',
     category: 'map',
-    label: 'Insert embedded Spatial Map',
+    label: 'Insert a canvas',
     action: { type: 'create_container', kind: 'map', default_layout: 'spatial' },
   },
   {
     id: 'freeze',
     command: '/freeze',
     category: 'map',
-    label: 'Freeze embedded Map as-at snapshot',
+    label: 'Freeze a canvas in this note as it is now',
     action: { type: 'freeze_snapshot' },
   },
   // Calm mode

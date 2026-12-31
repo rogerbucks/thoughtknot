@@ -92,6 +92,16 @@ const isSize = (rows) => {
   return paths.every((path) => isIts(path) || /^\/[xy]$/.test(path)) && (paths.length === 0 || paths.some(isIts));
 };
 
+/**
+ * Whether an item got its first place on a canvas, from the column that items stand in before that (#3528). It keeps the
+ * size it had there, so moving and sizing one look the same, and both have a name that is true for either.
+ */
+const isFirstPlace = (row) => {
+  if (row?.table_name !== 'placements' || row.op !== 'update') return false;
+  const changed = new Map(diffOf(row).flatMap((d) => (d.before === d.after ? [] : [[d.path, d]])));
+  return changed.get('/x')?.before === null && changed.has('/w') && changed.has('/properties_json');
+};
+
 /** Whether items of a map were moved. A drawing over them can have moved along, and items without a place got one. */
 const isMapMove = (rows) => {
   const last = lastPlace(rows);
@@ -175,6 +185,7 @@ function describeRows(db, rows) {
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
     [spaced(rows), 'Changed the space between items of'],
+    [isFirstPlace(lastPlace(rows)) && lastPlace(rows), 'Placed'],
     [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [isMapMove(rows) && lastPlace(rows), 'Moved'],
     // A line that is cut in two is one that changed and one that is new.
@@ -256,6 +267,7 @@ function drawnOn(db, node) {
  */
 function madeWay(row, last, verb) {
   if (row === last || row.table_name !== 'placements' || row.op !== 'update') return false;
+  if (isFirstPlace(row)) return true;
   const changed = diffOf(row).filter((d) => !STAMPS.has(d.path) && d.before !== d.after);
   const isPlace = changed.every(({ path }) => path === '/x' || path === '/y');
   return isPlace && (verb !== 'Moved' || changed.every((d) => d.before === null));

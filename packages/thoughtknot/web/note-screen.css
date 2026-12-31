@@ -241,6 +241,31 @@
   padding: 16px 20px 88px;
 }
 
+/* Lets a small canvas scroll, see note-screen-canvas.js */
+.tk-canvas-end {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* Where an item comes in the reading order */
+.tk-canvas-no {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 14px;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
 .tk-container.is-root {
   border: 0;
   background: none;

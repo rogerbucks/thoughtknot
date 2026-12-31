@@ -202,7 +202,7 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   row('add-table', 'Table', 'or paste one from a spreadsheet', () => renderNewTable(ctx, body, run));
   row('add-media', 'Photo, sound or file', 'a space to drop one on', make('create_element', { kind: 'media' }));
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
-  row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
+  row('add-map', 'Canvas', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
   row('add-tab', 'Tab', null, make('tab_add', {}));
   // A plain note shows no items, so there is nothing to change over time.
   if (!inAll && canHoldItems(ctx.screen?.lastView?.activeNode))

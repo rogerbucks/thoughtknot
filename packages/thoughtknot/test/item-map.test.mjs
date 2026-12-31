@@ -29,6 +29,11 @@ const stored = (fx) =>
 async function open(t, options = {}) {
   const fx = await openRealScreen(t, 'garden', options);
   fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
+  // Those that were put somewhere. Without that they stand in a column, which has tests of its own.
+  if (!options.isBlank) {
+    const put = fx.db.db.prepare("UPDATE placements SET x = ?, y = 40 WHERE parent_id = 'garden' AND child_id = ?");
+    for (const [i, id] of ['jobs', 'diary'].entries()) put.run(40 + i * 260, id);
+  }
   await fx.ws.load();
   return fx;
 }
@@ -97,7 +102,7 @@ test('nothing is put on top of something else', () => {
     [130, 90],
   ]) {
     const spot = freeSpot(boxAt(x, y, 80, 50), others);
-    assert.ok(isFree(spot, others) && spot.l >= 0 && spot.t >= 0, `${x},${y}`);
+    assert.ok(isFree(spot, others), `${x},${y}`);
   }
   assert.deepEqual(at(freeSpot(boxAt(300, 0, 80, 50), others)), [300, 0]);
   const group = makeWay([boxAt(0, 50, 50, 50), boxAt(300, 50, 50, 50)], others);
@@ -134,14 +139,13 @@ test('one that has grown moves the ones below it, and the ones without a place m
   ]);
 });
 
-test('a step goes past what is in the way, and not off the map', () => {
+test('a step goes past what is in the way, and a canvas has no edge', () => {
   const others = [boxAt(100, 0, 100, 100)];
   const step = (x, y, dx, dy) => stepTo([boxAt(x, y, 50, 50)], others, dx, dy)?.map(at)[0] ?? null;
   assert.deepEqual(step(0, 0, 40, 0), [40, 0]);
   assert.deepEqual(step(40, 0, 40, 0), [200, 0]);
-  assert.deepEqual(step(20, 0, -40, 0), [0, 0]);
-  assert.equal(step(0, 0, -40, 0), null);
-  assert.equal(step(20, 0, 0, -40), null);
+  assert.deepEqual(step(20, 0, -40, 0), [-20, 0]);
+  assert.deepEqual(step(20, 0, 0, -40), [20, -40]);
 });
 
 test('more space makes the gaps larger, and the items keep their sizes and their lines', () => {
@@ -172,7 +176,6 @@ test('an item is moved from the menu and with the keys, and the others are kept 
   await fx.press('item-map-right');
   await rest();
   assert.match(fx.said(), / Moved "diary"\./);
-  // The one that the user did not touch has the place it showed in, so nothing moves by itself later.
   assert.deepEqual(
     [whereIs(fx, 'diary'), whereIs(fx, 'jobs')],
     [
@@ -180,14 +183,46 @@ test('an item is moved from the menu and with the keys, and the others are kept 
       [40, 40, null, null],
     ],
   );
-  assert.deepEqual([itemOf(fx, 'diary').parentElement.style.left, placeOf(fx, 'jobs').rev], ['340px', 2]);
+  assert.deepEqual([itemOf(fx, 'diary').parentElement.style.left, placeOf(fx, 'jobs').rev], ['340px', 1]);
   await fx.pressKey('ArrowDown', { ctrlKey: false, altKey: true });
   await rest(80);
-  assert.deepEqual([whereIs(fx, 'diary').slice(0, 2), placeOf(fx, 'jobs').rev], [[340, 50], 2]);
+  assert.deepEqual([whereIs(fx, 'diary').slice(0, 2), placeOf(fx, 'jobs').rev], [[340, 50], 1]);
   await undo(fx);
   await undo(fx);
   assert.match(fx.said(), /Undone: Moved "diary"\./);
   assert.equal(stored(fx), before);
+});
+
+test('what was not put anywhere stands in one column, all of it in sight, and keeps its size once it has a place', async (t) => {
+  const fx = await open(t, { isBlank: true });
+  const before = stored(fx);
+  const slot = (id) => itemOf(fx, id).parentElement;
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => spotOf(slot(id)));
+  assert.deepEqual([jobs.l, jobs.t, diary.l], [40, 40, 40]);
+  assert.ok(diary.t >= jobs.b, 'in reading order');
+  assert.ok(slot('diary').classList.contains('is-fit'));
+  assert.equal(stored(fx), before, 'and nothing is stored for that');
+  await fx.select('diary');
+  await fx.press('item-more');
+  await fx.press('item-map-right');
+  await rest();
+  // As wide as the room that this small screen has.
+  const wide = 230;
+  assert.deepEqual(
+    ['diary', 'jobs'].map((id) => whereIs(fx, id)),
+    [
+      [80, diary.t, wide, null],
+      [40, 40, wide, null],
+    ],
+  );
+  for (const id of ['diary', 'jobs']) assert.equal(JSON.parse(placeOf(fx, id).properties_json).look.fit, true);
+  await undo(fx);
+  assert.match(fx.said(), /Undone: Placed "diary"\./);
+  assert.equal(stored(fx), before);
+  // A new one comes below what has a place, wherever that is.
+  fx.db.db.prepare("UPDATE placements SET x = 900, y = 700, h = 100 WHERE child_id = 'jobs'").run();
+  await fx.ws.load();
+  assert.deepEqual(at(spotOf(slot('diary'))), [40, spotOf(slot('jobs')).b + 40]);
 });
 
 test('an item on a map gets a width, a height, or all of its contents, and Undo names it', async (t) => {
@@ -243,7 +278,7 @@ test('items are put on a map where they are let go, all of them or none', async 
   const gate = placeOf(fx, 'gate', 'jobs');
   const places = [{ id: gate.id, rev: gate.rev }];
   const move = (at, as) => post('/groups/move', { from: 'jobs', to: 'garden', places, at }, as);
-  for (const wrong of [{ gate: { x: -5, y: 0 } }, { gate: { x: 'a', y: 0 } }, { gate: null }, []]) {
+  for (const wrong of [{ gate: { x: -2e6, y: 0 } }, { gate: { x: 'a', y: 0 } }, { gate: null }, []]) {
     await assert.rejects(move(wrong));
   }
   await assert.rejects(move({ gate: { x: 500, y: 300 } }, fx.assistant));
@@ -262,7 +297,8 @@ test('items are put on a map where they are let go, all of them or none', async 
 });
 
 test('a drawing over two items keeps them together, and moves with them, until they may move freely', async (t) => {
-  const fx = await open(t);
+  // The drawing is from before items without a place stood in a column, so they keep the rows it was drawn over.
+  const fx = await open(t, { isBlank: true });
   const kept = { as: 'page', w: 1000, layout: 'spatial', sized: true };
   // From the middle of the first to the middle of the second.
   const path = [
@@ -285,6 +321,7 @@ test('a drawing over two items keeps them together, and moves with them, until t
     },
   });
   await fx.ws.load();
+  assert.deepEqual(at(spotOf(itemOf(fx, 'diary').parentElement)), [300, 40]);
   const before = stored(fx);
   await fx.select('diary');
   await fx.press('item-more');
@@ -341,7 +378,7 @@ test('what is saved is what the screen shows, with the version that it shows', a
   const local = { placements: [{ ...diary, rev: 7 }, jobs] };
   const { places } = changesOn({ local }, slot.parentElement, new Map([[diary.id, { x: -30, y: 5 }]]));
   assert.deepEqual(places.at(-1), { id: diary.id, rev: diary.rev, patch: { x: -30, y: 5 } });
-  assert.deepEqual(places[0].patch, { x: 40, y: 40 });
+  assert.equal(places.length, 1, 'the other one shows where it is kept');
 });
 
 test('an item that made way stays where it shows while its size is changed, and goes back after Escape', async (t) => {
@@ -408,7 +445,7 @@ test('an item that is in a note twice keeps two places', async (t) => {
   );
 });
 
-test('a place over the edge does not hold up a change of another item', async (t) => {
+test('a place left of the start stays there, also with a change of another item', async (t) => {
   const fx = await open(t);
   fx.db.db.prepare('UPDATE placements SET x = -20 WHERE child_id = ? AND parent_id = ?').run('jobs', 'garden');
   await fx.ws.load();
@@ -416,7 +453,7 @@ test('a place over the edge does not hold up a change of another item', async (t
   await fx.press('item-more');
   await fx.press('item-map-down');
   await rest();
-  assert.deepEqual([whereIs(fx, 'jobs')[0], whereIs(fx, 'diary')[1]], [0, 80]);
+  assert.deepEqual([whereIs(fx, 'jobs')[0], whereIs(fx, 'diary')[1]], [-20, 80]);
 });
 
 test('a map with more than 500 items is saved in one go, with its space, or not at all', async (t) => {
@@ -448,7 +485,7 @@ test('Undo names the item that was moved, also where the others had no place yet
   await fx.press('item-map-down');
   await rest(80);
   await undo(fx);
-  assert.match(fx.said(), /Undone: Moved "diary"\./);
+  assert.match(fx.said(), /Undone: Placed "diary"\./);
 });
 
 test('an item is dragged to a place on the map, with the magnets or without, and in from another note', async (t) => {
@@ -505,8 +542,8 @@ test('the corner sizes an item on a map, also one that an area only lists, and E
   await rest(80);
   assert.ok(whereIs(fx, 'idea')[2] > 60, fx.said());
   await undo(fx);
-  assert.match(fx.said(), /Undone: Resized "idea"\./);
-  // Only wider: it still opens to read.
+  assert.match(fx.said(), /Undone: Placed "idea"\./);
+  // Only wider: it still shows all of it.
   await fx.select('idea');
   pull(160, 102);
   send('pointerup', 160, 102);
@@ -525,4 +562,44 @@ test('items that are stored too far out do not stop the user from moving another
   ]);
   assert.deepEqual(whereIs(fx, 'jobs').slice(0, 2), [1e6, 1e6]);
   assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [40, 60]);
+});
+
+test('an item of the column keeps its width and shows all of itself while it is sized, and the others stay', async (t) => {
+  const fx = await open(t, { isBlank: true });
+  const slot = (id) => itemOf(fx, id).parentElement;
+  const spots = () => ['jobs', 'diary'].map((id) => at(spotOf(slot(id))));
+  const before = spots();
+  await fx.select('diary');
+  const corner = fx.byKey('item-size-corner');
+  const send = (type, x, y) => corner.dispatch(type, { pointerId: 1, button: 0, clientX: x, clientY: y });
+  send('pointerdown', 100, 100);
+  send('pointermove', 160, 102);
+  assert.deepEqual(spots(), before);
+  assert.ok(slot('diary').classList.contains('is-fit'), 'only wider');
+  send('pointermove', 102, 400);
+  assert.equal(slot('diary').style.width, '230px', 'only higher');
+  send('pointerup', 102, 400);
+  await rest(80);
+  assert.deepEqual(spots(), before);
+  assert.equal(whereIs(fx, 'diary')[2], 230);
+  assert.ok(whereIs(fx, 'diary')[3] > 0, fx.said());
+});
+
+test('the column stays as wide as it was under a drawing, also while drawings are off', async (t) => {
+  const fx = await open(t, { isBlank: true });
+  const line = { color: '#111111', width: 2, ref_w: 1000, ref_h: 400, path_json: [[0.05, 0.12], [0.3, 0.12]] }; // prettier-ignore
+  const kept = { as: 'page', w: 1000, layout: 'spatial', sized: true, start: [0, 0], col: 512 };
+  const send = (own) =>
+    fx.api(`${HERE}/ink/annotate?by=device-of-the-mac`, {
+      ...{ method: 'POST' },
+      body: { target_id: 'garden', anchor_space: 'container', kept: { ...kept, ...own }, strokes: [line] },
+    });
+  await assert.rejects(send({ col: 0.5 }));
+  await send({ start: [1_000_100, 2_000_040], w: 1_000_500 });
+  await fx.ws.load();
+  const wide = () => itemOf(fx, 'jobs').parentElement.style.width;
+  assert.equal(wide(), '512px');
+  fx.ws.inner().local.inkVisibility.globalVisible = false;
+  await fx.ws.load();
+  assert.equal(wide(), '512px');
 });

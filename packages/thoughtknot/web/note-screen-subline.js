@@ -50,7 +50,7 @@ export function renderSubline(ctx, view) {
     }
   }
   if (eff.isOverridden) {
-    parts.push(mk(doc, 'span', 'tk-note-changed', `Shown as ${layoutName(eff.layout_mode)} for now`));
+    parts.push(mk(doc, 'span', 'tk-note-changed', `Shown as ${layoutName(eff.layout_mode)} on this device`));
     if (!activeNode._virtual) {
       parts.push(barButton(doc, { key: 'keep-view', label: 'Keep this view', text: 'Keep it', run: onKeepView }));
     }
