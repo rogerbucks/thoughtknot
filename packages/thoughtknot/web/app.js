@@ -24,6 +24,7 @@ import {
   isAllAreas,
   saveAreaFor,
 } from './research-scope.js';
+import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { startShell } from './app-shell-actions.js';
 import { createStage2Workspace } from './stage2-workspace.js';
@@ -323,8 +324,21 @@ async function refreshStatus() {
   el.btnConfirms.textContent = `Confirm (${state.pendingConfirms.length})`;
 }
 
+/** The user's language and formats are asked for once they are signed in. */
+function askLanguage() {
+  if (!state.authenticated) return;
+  void window.__TK_LANGUAGE__.connect({
+    call: (body) => api('/api/host/language', { method: 'POST', body }),
+    redraw: () => {
+      renderAll();
+      if (state.surface === 'stage2') stage2Workspace?.load();
+    },
+  });
+}
+
 async function loadZone() {
   await refreshStatus();
+  askLanguage();
   const setupDlg = document.getElementById('setup-repair-dialog');
   if (state.setupStatus?.needsSetup && setupDlg && window.__TK_SETUP_REPAIR__) {
     window.__TK_SETUP_REPAIR__.renderSetupRepairPanel(setupDlg, {

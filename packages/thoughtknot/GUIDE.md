@@ -67,7 +67,7 @@ ThoughtKnot enforces `Content != Placement != Layout`:
   placements. Removing a placement removes only the grouping reference, never the underlying element. Promoting a `note`
   or `items` element (`promoteNodeToContainer` / `promoteParent: true`) preserves `content_json`, `trust_status`,
   `verified_at`, and `rev`.
-- **MCP authoring (`THOUGHTKNOT_TOOLS`: 24 AI-callable, 10 app-only):** use `thoughtknot_propose_container` to author
+- **MCP authoring (`THOUGHTKNOT_TOOLS`: 24 AI-callable, 11 app-only):** use `thoughtknot_propose_container` to author
   narrative containers with atomic child placements, `thoughtknot_propose_placements` (`mode: "upsert"` or
   `"replace_ai_only"`) to reorder/position children safely without overwriting human placements, and
   `thoughtknot_propose_page` to publish curated topic pages.

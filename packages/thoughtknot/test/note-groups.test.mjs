@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareNumbers, over, plus } from '../web/exact-decimals.js';
 import { TAGS, groupsOf } from '../web/note-groups.js';
-import { CHECKED, MONTHS } from '../web/note-rules.js';
+import { CHECKED } from '../web/note-rules.js';
+import { region } from '../web/region.js';
 import { totalKind, totalOf, totalsFor } from '../web/note-totals.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
@@ -69,11 +70,11 @@ test('groups come in their own order, with nothing last', () => {
     ['No owner', 'n2'],
   ]);
   assert.deepEqual(by(day, ['2027-01-05', '2026-12-01', 'soon', '2027-01-20']), [
-    [`${MONTHS[11]} 2026`, 'n1'],
-    [`${MONTHS[0]} 2027`, 'n0,n3'],
+    [`${region().months()[11]} 2026`, 'n1'],
+    [`${region().months()[0]} 2027`, 'n0,n3'],
     ['Does not fit day', 'n2'],
   ]);
-  assert.deepEqual(by(day, ['2027-01-05', '2026-01-01'], 'month'), [[MONTHS[0], 'n0,n1']]);
+  assert.deepEqual(by(day, ['2027-01-05', '2026-01-01'], 'month'), [[region().months()[0], 'n0,n1']]);
   const size = field('size', 'choice', {
     choices: [
       { id: 'l', name: 'Low' },

@@ -4,6 +4,7 @@
 import { holdPlaces } from './note-screen-glide.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { region } from './region.js';
 
 const SHOWN_MS = 10_000;
 const WAIT_MS = 8_000;
@@ -202,8 +203,7 @@ function askWhich(ctx, kind, { label, parts, seen, step, after }) {
   screen.panels.open('pick', screen.moreButton());
 }
 
-const when = (iso) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (iso) => region().moment(iso);
 const WHO = { here: 'You', elsewhere: 'You, on another device or screen', ai: 'An AI tool' };
 
 async function openChanges(ctx) {

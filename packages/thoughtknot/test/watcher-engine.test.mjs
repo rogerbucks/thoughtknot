@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { languageSettings } from '../src/language-settings.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { assessItemApplicability, listWatchers, runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
@@ -137,10 +138,14 @@ test('Watcher oMLX enrichment uses scrubbed data and rejects unsafe model output
 
     const rss = `<rss><channel><title>ACSC</title><item><title>OpenSSL CVE-2026-7777</title><link>https://www.cyber.gov.au/x</link><description>Patch OpenSSL now.</description></item></channel></rss>`;
     let chatCalls = 0;
+    let told = '';
+    const settingsStore = { configDir: path.join(dir, 'config'), getSettings: () => ({}) };
+    languageSettings(settingsStore.configDir, { ai: { on: true }, device: { language: 'en-AU' } });
     const mockOmlx = {
       defaultModel: 'local-model',
-      async chat() {
+      async chat({ messages }) {
         chatCalls += 1;
+        told = messages[0].content;
         return { text: '{"executive_summary": "Update OpenSSL on affected macOS hosts this week."}' };
       },
     };
@@ -149,9 +154,11 @@ test('Watcher oMLX enrichment uses scrubbed data and rejects unsafe model output
       watcherId: 'watch-omlx-test',
       fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(rss) }),
       omlxClient: mockOmlx,
+      settingsStore,
       nowIso: '2026-12-29T05:00:00.000Z',
     });
     assert.equal(chatCalls, 1);
+    assert.match(told, /^How the user writes: Australian English[\s\S]*Return JSON only/);
     assert.equal(res.used_omlx, true);
     const artefact = store.get('research', 'items', res.artefact_id);
     assert.ok(artefact.note.includes('Update OpenSSL on affected macOS hosts'));

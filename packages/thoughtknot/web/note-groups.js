@@ -1,10 +1,11 @@
 // Items of a note under headings, by the values of a field (#3346): which groups there are, and what is in each.
 
 import { compareNumbers } from './exact-decimals.js';
-import { NAME, CHECKED, MONTHS, PARTS, keyFor } from './note-rules.js';
+import { NAME, CHECKED, PARTS, keyFor } from './note-rules.js';
 import { dateOf } from './field-values.js';
 import { inWords, rawOf } from './note-fields-data.js';
 import { extractNodeTags } from './tags-ui.js';
+import { region } from './region.js';
 
 /** Tags are not a field, but a note can be grouped by them. An item with two tags is in both groups. */
 export const TAGS = Object.freeze({ id: 'tags', name: 'Tags', kind: 'tags' });
@@ -62,8 +63,8 @@ function placer(field, part, nodes) {
     if (field.kind === 'date') {
       const [year, month] = dateOf(part === 'month' ? 0 : value).split('-');
       if (part === 'month')
-        return [{ key: String(value), name: MONTHS[value - 1], at: value, value: { month: value } }];
-      const name = `${MONTHS[Number(month) - 1]} ${year}`;
+        return [{ key: String(value), name: region().months()[value - 1], at: value, value: { month: value } }];
+      const name = `${region().months()[Number(month) - 1]} ${year}`;
       return [{ key: `${year}-${month}`, name, at: Number(year + month), value: { year, month: Number(month) } }];
     }
     const text = (part ? value : String(field === NAME ? node.title : rawOf(node, field))).trim();
@@ -71,8 +72,7 @@ function placer(field, part, nodes) {
   };
 }
 
-const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const compare = (a, b) => (typeof a === 'string' ? words.compare(a, b) : a - b);
+const compare = (a, b) => (typeof a === 'string' ? region().compare(a, b) : a - b);
 
 /**
  * The groups of these items, in order, each with its items in the order they came. What doesn't fit the field comes after

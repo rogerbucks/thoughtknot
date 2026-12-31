@@ -573,7 +573,105 @@ dialog::backdrop {
   display: none !important;
 }
 
+.tk-language p {
+  margin: 0;
+}
+
+.tk-language-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.tk-language-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid transparent;
+}
+
+/* The dot says it as well, so the colour is never the only sign. */
+.tk-language-row.is-changed {
+  border-inline-start-color: var(--tks-brand);
+}
+
+.tk-language-row.is-changed > label::after {
+  content: ' •';
+}
+
+.tk-language-row select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--tks-border);
+  border-radius: 8px;
+  background: var(--tks-well);
+  color: var(--tks-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.tk-language-row select:focus-visible {
+  outline: 2px solid var(--tks-brand);
+  outline-offset: 2px;
+}
+
+.tk-language-row > p {
+  grid-column: 2;
+}
+
+#tk-language-reset {
+  align-self: start;
+}
+
+.tk-language-sample {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.tk-language-sample dt {
+  color: var(--tks-muted);
+}
+
+.tk-language-sample dd {
+  margin: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tk-language-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--tks-brand);
+  background: var(--tks-well);
+  color: var(--tks-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tk-language-note.is-off {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--tks-border);
+  color: var(--tks-muted);
+}
+
 @media (max-width: 720px) {
+  .tk-language-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tk-language-row > p {
+    grid-column: 1;
+  }
+  .tk-language-row select {
+    min-height: 44px;
+    font-size: 16px;
+  }
   .tk-settings-dialog {
     width: calc(100vw - 12px);
     max-width: calc(100vw - 12px);
