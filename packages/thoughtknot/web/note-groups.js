@@ -10,7 +10,16 @@ import { region } from './region.js';
 /** Tags are not a field, but a note can be grouped by them. An item with two tags is in both groups. */
 export const TAGS = Object.freeze({ id: 'tags', name: 'Tags', kind: 'tags' });
 /** The layouts that can show headings between their items. */
-export const GROUPED_LAYOUTS = Object.freeze(['table', 'flow', 'document', 'grid', 'board']);
+export const GROUPED_LAYOUTS = Object.freeze([
+  'table',
+  'flow',
+  'document',
+  'grid',
+  'board',
+  'gallery',
+  'fold',
+  'checklist',
+]);
 const MOST_VALUES = 8;
 const BANDS = 5;
 

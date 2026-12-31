@@ -15,7 +15,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
 /** The layouts that show their items one after the other. */
-const IN_ORDER = ['flow', 'document', 'grid', 'columns', 'table'];
+const IN_ORDER = ['flow', 'document', 'grid', 'columns', 'table', 'main', 'gallery', 'fold', 'checklist'];
 
 export const placeIn = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
@@ -231,7 +231,9 @@ export function orderRows(ctx, body, { target, nodes, places, from }) {
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', 'Order');
-  for (const [way, label] of WAYS) {
+  const isMain = frame.classList.contains('layout-main');
+  for (const [way, name] of WAYS) {
+    const label = isMain && way === 'first' ? 'Make it the main item' : name;
     const isThere = !stepOf(ctx, frame, ids, way);
     const run = () => moveBy(ctx, () => ({ nodes, places, from }), way);
     seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label, disabled: isThere, run }));

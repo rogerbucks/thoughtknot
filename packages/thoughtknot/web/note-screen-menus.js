@@ -293,3 +293,12 @@ export function panelButton(screen, doc, key, panel, props) {
   b.dataset.panel = panel;
   return b;
 }
+
+/** Puts the focus on the first of these controls that is in the note and can be used, after that was drawn again. */
+export function focusKey({ ui }, ...keys) {
+  const all = [...(ui.treeHost.querySelectorAll?.('[data-k]') ?? [])].filter((el) => !el.disabled);
+  keys
+    .map((k) => all.find((el) => el.dataset.k === k))
+    .find(Boolean)
+    ?.focus?.({ preventScroll: true });
+}
