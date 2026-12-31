@@ -37,7 +37,7 @@ import {
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
 import { keepOrigin } from './core-repo-origin.mjs';
 import { keepPlaces } from './core-repo-places.mjs';
-import { partAfter } from './core-repo-parts.mjs';
+import { IN_NO_NOTE, partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { keepClashes, onTopOf } from './core-repo-several.mjs';
@@ -184,7 +184,9 @@ export class CoreRepository {
     const compiled = validateDeclarativeQuery(query, grammar, { ...opts, privacyTier: this.privacyTier });
     const part = partAfter(opts.after, compiled.orderSql);
     return this.studioDb.db
-      .prepare(`SELECT * FROM nodes WHERE ${compiled.whereSql}${part.where} ${part.order} LIMIT ?`)
+      .prepare(
+        `SELECT * FROM nodes WHERE ${compiled.whereSql}${opts.isAlone ? IN_NO_NOTE : ''}${part.where} ${part.order} LIMIT ?`,
+      )
       .all(...compiled.params, ...part.params, compiled.limit);
   }
 

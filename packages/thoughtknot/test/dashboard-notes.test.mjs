@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import '../web/words.js';
+import { start } from './folder-load-fixture.mjs';
 import { createDashboardNotes } from '../web/dashboard-notes.js';
 
 const makeEl = (tag) => ({
@@ -24,14 +25,11 @@ const note = (id, more = {}) => ({ id, title: id, role: 'container', kind: 'note
 test('the Dashboard starts with the five notes that changed last, and opens them', async () => {
   const went = [];
   let ideate = [note('board', { role: 'element', kind: 'items', updated_at: '2027-01-02T00:00:00Z' })];
-  let blank = [...Array(15).fill('line'), 'blank'].map((id) =>
-    note(id, { role: 'element', updated_at: '2027-01-03T00:00:00Z' }),
-  );
+  let blank = ['blank'].map((id) => note(id, { role: 'element', updated_at: '2027-01-03T00:00:00Z' }));
   let nodes = [note('t', { kind: 'topics' }), note('g', { kind: 'section' }), ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => note(id))]; // prettier-ignore
   const { card } = createDashboardNotes({
     doc: { createElement: makeEl },
     read: async (at) => {
-      if (at.startsWith('/placements')) return { placements: at.includes('child_id=line&') ? [{}] : [] };
       return { nodes: at.includes('kind=note') ? blank : at.includes('role=') ? nodes : ideate };
     },
     open: (id) => went.push(id),
@@ -44,7 +42,6 @@ test('the Dashboard starts with the five notes that changed last, and opens them
   rows(box)[0].onclick();
   all(box).find((one) => one.className === 'mm-dash-link').onclick(); // prettier-ignore
   assert.match(box.textContent, /\|blank\|.*\|board\|/);
-  assert.doesNotMatch(box.textContent, /line/, 'an item of a note is no note of its own');
   assert.deepEqual(went, ['blank', 'all']);
   assert.equal(rows(card().box).length, 5, 'they stay on the screen while they are read again');
   [nodes, ideate, blank] = [[], [], []];
@@ -77,4 +74,19 @@ test('notes that cannot be read are not called no notes', async () => {
 test('Notes is the first tab of the app', () => {
   const html = fs.readFileSync(new URL('../web/mcp-shell.html', import.meta.url), 'utf8');
   assert.match(html, /<nav class="mm-nav-tabs"[^>]*>\s*<button id="lensNotes"[^>]*>📝 Notes</);
+});
+
+test('a blank note is found among any number of newer items of other notes', async (t) => {
+  const { srv } = await start(t);
+  const repo = srv.coordinator.researchRepo;
+  const you = { actorKind: 'human', actorId: 'user', source: 'http_core' };
+  const make = (title, role) => repo.createNode({ role, kind: 'note', title, topic: 'garden' }, you).id;
+  const blank = make('Blank', 'element');
+  const long = make('Long', 'container');
+  for (let i = 0; i < 6; i += 1)
+    repo.createPlacement({ parent_id: long, child_id: make(`Line ${i}`, 'element'), order_idx: i }, you);
+  const query = { where: [{ field: 'role', op: '=', value: 'element' }], limit: 5 };
+  const found = (more) => repo.queryNodes(query, 'guard_v1', more).map((node) => node.id);
+  assert.deepEqual(found({ isAlone: true }), [blank]);
+  assert.ok(!found({}).includes(blank));
 });

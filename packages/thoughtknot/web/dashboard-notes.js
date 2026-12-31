@@ -13,7 +13,6 @@ const say = wordsFor('dashboardNotes', {
 });
 
 const MOST = 5;
-const AT_ONCE = 10;
 const PARTS = new Set(['grouping', 'section']);
 /** A topic has a note of its own that the user did not write, and a titled group is a part of a note. */
 const isShown = (node) => !node.deleted_at && !PARTS.has(node.kind) && !isMirroredTopicNode(node);
@@ -26,23 +25,11 @@ const newestFirst = (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at
  */
 async function readLatest(read) {
   const list = async (which) => (await read(`/nodes?${which}`))?.nodes ?? [];
-  const [holders, ideas, blank] = await Promise.all(
-    ['role=container&limit=200', 'kind=items&limit=50', 'kind=note&role=element&limit=50'].map(list),
+  const found = await Promise.all(
+    ['role=container&limit=200', 'kind=items&limit=50', 'kind=note&role=element&alone=true&limit=5'].map(list),
   );
-  const notes = [...new Map([...holders, ...ideas].map((node) => [node.id, node])).values()].filter(isShown);
-  const latest = notes.sort(newestFirst).slice(0, MOST);
-  const isNewer = (node) => latest.length < MOST || newestFirst(node, latest.at(-1)) < 0;
-  const isAlone = async ({ id }) =>
-    ((await read(`/placements?child_id=${encodeURIComponent(id)}&limit=1`))?.placements ?? []).length === 0;
-  const newer = blank.filter((node) => !node.deleted_at && isNewer(node));
-  const alone = [];
-  // A few at a time, because most can be items of one long note.
-  for (let at = 0; at < newer.length && alone.length < MOST; at += AT_ONCE) {
-    const some = newer.slice(at, at + AT_ONCE);
-    const answers = await Promise.all(some.map(isAlone));
-    alone.push(...some.filter((_, n) => answers[n]));
-  }
-  return [...latest, ...alone].sort(newestFirst).slice(0, MOST);
+  const notes = [...new Map(found.flat().map((node) => [node.id, node])).values()].filter(isShown);
+  return notes.sort(newestFirst).slice(0, MOST);
 }
 
 /** `read` asks the notes screen's own address, `open` opens one and `openAll` the Notes screen. */

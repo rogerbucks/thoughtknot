@@ -76,6 +76,12 @@ test('your own note does not wait in Review, and one that anything else wrote or
   save('back');
   assert.ok(!waiting().includes('back'), 'the user took it away and put it back');
 
+  // A vault that was moved from an older form has notes without a log. Who wrote them is not known.
+  save('older', {}, { source: 'ai' });
+  app.srv.coordinator.researchDb.db.prepare("DELETE FROM revisions WHERE record_id = 'older'").run();
+  save('older', { note: 'Moved on the board' });
+  assert.ok(waiting().includes('older'));
+
   // A job's change stays in the log when old changes are folded together.
   save('mixed', { note: 'one' });
   save('mixed', { note: 'two' }, { source: 'fastmail_intake' });

@@ -1065,6 +1065,7 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   const snap = makeFixtureSnapshot();
   const topic = snap.topics[0].id;
   Object.assign(snap, {
+    runtime: { version: '1.0.0' },
     items: [{ id: 'f1', topic, name: 'Clay soil', trust_status: 'not checked', rev: 1 }],
     questions: [{ id: 'q1', topic, question: 'Which tomato?', rev: 1 }],
   });
@@ -1111,6 +1112,8 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   assert.match(byId.get('insHead').textContent, /Which tomato/);
   byId.get('lensDashboard').click();
   assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
+  const [first] = all(byId.get('lensStage')).find((el) => el.className === 'mm-dash-grid').children;
+  assert.match(collectText(first), /Latest notes/, 'the notes come first on the Dashboard (#3754)');
 });
 
 test('the browser app opens on Notes, and does not count the notes of one screen as all of them', async () => {

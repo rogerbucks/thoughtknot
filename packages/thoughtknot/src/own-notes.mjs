@@ -3,8 +3,10 @@
 import { isPlainObject } from './schema.mjs';
 import { WRITTEN_BY_USER } from './who-writes.mjs';
 
-/** Whether only the user wrote a note. Like one made in Notes, it does not wait in Review (#3753). */
-export const OWN_NOTE = `, EXISTS (SELECT 1 FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = nodes.id)
+/** Whether only the user wrote a note. Like one made in Notes, it does not wait in Review (#3753).
+ * One from an older vault came without a log, so nothing tells who wrote it. */
+export const OWN_NOTE = `, EXISTS (SELECT 1 FROM revisions r
+    WHERE r.table_name = 'nodes' AND r.record_id = nodes.id AND r.op = 'insert' AND ${WRITTEN_BY_USER})
   AND NOT EXISTS (SELECT 1 FROM revisions r
     WHERE r.table_name = 'nodes' AND r.record_id = nodes.id AND NOT ${WRITTEN_BY_USER}) AS is_own_note`;
 /** Words that the user took over from a signal, a link or a picture were not written by them. */
