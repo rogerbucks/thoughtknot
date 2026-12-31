@@ -52,6 +52,7 @@ test('the line that is being drawn is saved first, on the note that it was drawn
     lift();
     await rest();
     assert.equal(isDrawing(fx), false);
+    assert.equal(fx.ws.inner().hostEl.classList.contains('has-pens'), false);
     assert.equal(lines(fx), was + 1);
     const on = fx.db.db.prepare("SELECT to_id FROM edges WHERE kind = 'annotates' ORDER BY rowid DESC").get().to_id;
     assert.notEqual(on, 'jobs');
@@ -61,8 +62,8 @@ test('the line that is being drawn is saved first, on the note that it was drawn
 test('the eraser is put away by another layout', async (t) => {
   const fx = await openRealScreen(t, 'garden');
   const { ink } = fx.ws.inner().local;
+  // Taking it up does not draw the page again.
   ink.isRubbing = true;
-  await fx.ws.load();
   assert.equal(ink.isRubbing, true);
   fx.ws.inner().applyTemporaryOverride({ layout_mode: 'table' });
   assert.equal(ink.isRubbing, false);
@@ -78,12 +79,12 @@ test('ink over a screen of the app ends when another screen or the notes come', 
   const dialog = el('dialog');
   let lens = 'dashboard';
   const saved = [];
-  window.__TK_INK_ANYWHERE__ = {
-    commitObjectInk: async (_api, _base, payload) => void saved.push(JSON.stringify(payload)),
-  };
   const host = window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({
     doc,
-    callTool: async () => ({ structuredContent: { ok: true, data: {} } }),
+    callTool: async (_name, args) => {
+      if (/annotate/.test(args.path)) saved.push(JSON.stringify(args.body));
+      return { structuredContent: { ok: true, data: {} } };
+    },
     getLens: () => lens,
     setStatus() {},
     els: { globalInkOverlay: overlay, globalInkBar: el(), btnGlobalInk: el('button'), notesOverlayDialog: dialog },
@@ -108,4 +109,16 @@ test('ink over a screen of the app ends when another screen or the notes come', 
   host.openNotesOverlay();
   host.closeNotesOverlay();
   assert.equal(isOn(), false);
+});
+
+test('both apps put the pen away on the way out, and save the line first', () => {
+  const read = (file) => fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8');
+  const web = read('app.js');
+  const leaving = web.slice(web.indexOf('function syncPublisherView('), web.indexOf('el.canvasWrap.hidden = isPub'));
+  assert.match(leaving, /stage2Workspace\?\.stopDrawing\(\)/, 'before the note screen is hidden');
+  assert.match(web, /void saveStroke\(\);\n\s+setTool\('select'\);/);
+  assert.match(
+    read('mcp-app.js'),
+    /__TK_RENDER_QUICK_CANVAS__ = \(\) => \{[^}]*if \(state\.tool === 'ink'\) setTool\('select'\);/,
+  );
 });

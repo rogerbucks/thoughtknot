@@ -79,6 +79,8 @@
     onSnapshot,
     setStatus,
     onNewNote = null,
+    getFrom = null,
+    menuFor = null,
     keeping = null,
     els,
   }) {
@@ -126,6 +128,11 @@
       }
     };
 
+    const readAgain = async () => {
+      const res = await callTool('thoughtknot_app_snapshot', {});
+      if (res?.structuredContent) onSnapshot?.(res.structuredContent);
+    };
+
     const ensureStage2 = () => {
       if (stage2Ws) return stage2Ws;
       const mod = window.__TK_STAGE2_WORKSPACE__;
@@ -151,16 +158,14 @@
             return address ? `${address}/app?note=${encodeURIComponent(id)}` : '';
           },
           // The rest of the app keeps its own copies, and would save an older one over a new check.
-          onChecked: async () => {
-            const res = await callTool('thoughtknot_app_snapshot', {});
-            if (res?.structuredContent) onSnapshot?.(res.structuredContent);
-          },
+          onChecked: readAgain,
           onClose: () => closeNotesOverlay(),
           onNewNote,
           onToggleDetails: (open) => {
             if (els.stage2Side) els.stage2Side.hidden = !open;
           },
           menu: () => [
+            ...(menuFor?.(stage2Ws?.getActiveContainerId()) ?? []),
             { label: 'Quick Ideate', wide: true, run: () => setSubMode('quick') },
             { label: 'Close all notes', run: () => closeNotesOverlay() },
           ],
@@ -169,18 +174,8 @@
       return stage2Ws;
     };
 
-    const setSubMode = (next) => {
-      if (next !== subMode) stopInk();
-      showMode(next);
-      if (subMode === 'stage2') {
-        void ensureStage2()?.load();
-      } else if (typeof window.__TK_RENDER_QUICK_CANVAS__ === 'function') {
-        window.__TK_RENDER_QUICK_CANVAS__();
-      }
-      syncOverlay();
-    };
-
-    const showMode = (next) => {
+    /** Shows the notes or the quick canvas. Returns whether it is the notes. */
+    const showSubMode = (next) => {
       subMode = next === 'quick' ? 'quick' : 'stage2';
       if (els.btnCanvasStage2) els.btnCanvasStage2.classList.toggle('active', subMode === 'stage2');
       if (els.btnCanvasQuick) els.btnCanvasQuick.classList.toggle('active', subMode === 'quick');
@@ -189,6 +184,7 @@
       if (els.stage2Wrap) els.stage2Wrap.hidden = !useStage2;
       if (els.canvasToolbar) els.canvasToolbar.hidden = useStage2;
       if (els.stage) els.stage.hidden = useStage2;
+      return useStage2;
     };
 
     /** Another screen comes: what was being drawn on this one is saved, and the pen is put away. */
@@ -198,37 +194,47 @@
       stage2Ws?.stopDrawing?.();
     };
 
+    const setSubMode = (next) => {
+      if (next !== subMode) stopInk();
+      if (showSubMode(next)) {
+        void ensureStage2()?.load();
+      } else if (typeof window.__TK_RENDER_QUICK_CANVAS__ === 'function') {
+        window.__TK_RENDER_QUICK_CANVAS__();
+      }
+      syncOverlay();
+    };
+
     const activateCanvas = () => setSubMode(subMode);
+
+    /** Lays the notes over the screen, which is at the same place afterwards. */
+    const showOverlay = () => {
+      if (!els.notesOverlayDialog) return;
+      if (typeof window !== 'undefined') savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
+      if (!els.notesOverlayDialog.open) els.notesOverlayDialog.showModal?.();
+    };
 
     const openNotesOverlay = () => {
       stopInk();
       activateCanvas();
-      if (!els.notesOverlayDialog) return;
-      showDialog();
+      showOverlay();
       syncOverlay();
-    };
-
-    const showDialog = () => {
-      const { notesOverlayDialog: dialog } = els;
-      if (typeof window !== 'undefined') savedScrollPos = { x: window.scrollX || 0, y: window.scrollY || 0 };
-      if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
     };
 
     const openContainer = (containerId, at = null) => {
       stopInk();
-      showMode('stage2');
-      if (els.notesOverlayDialog) showDialog();
-      const ws = ensureStage2();
-      if (ws && typeof ws.focusContainer === 'function') void ws.focusContainer(containerId, at);
-      else if (ws) void ws.load();
+      // A note that is opened from another screen goes back to it.
+      const title = isOverlayOpen() ? null : getFrom?.();
+      const from = title ? { title, run: () => closeNotesOverlay() } : null;
+      showSubMode('stage2');
+      showOverlay();
+      void ensureStage2()?.focusContainer(containerId, at, from);
       syncOverlay();
     };
 
     const closeNotesOverlay = () => {
-      if (els.notesOverlayDialog && els.notesOverlayDialog.open) {
-        stopInk();
-        els.notesOverlayDialog.close('close');
-      }
+      if (!isOverlayOpen()) return;
+      stopInk();
+      els.notesOverlayDialog.close('close');
     };
 
     const hideCanvasChrome = () => {
@@ -240,24 +246,17 @@
       inkActive = typeof force === 'boolean' ? force : !inkActive;
       inkLens = getLens ? getLens() : lastLens;
       syncInkButton();
-      if (isOverlayOpen() && subMode === 'stage2') {
-        ensureStage2()?.toggleInkDrawMode?.(inkActive);
-      }
+      if (isOverlayOpen() && subMode === 'stage2') ensureStage2()?.toggleInkDrawMode?.(inkActive);
       syncOverlay();
       return inkActive;
     };
 
     const saveScreenInk = async (pts, lens) => {
-      const inkMod = window.__TK_INK_ANYWHERE__;
       const payload = buildScreenInkPayload(pts, lens);
       // The workspace saves as the user where it can, and says which device drew it, so that it can be undone here.
       const save = ensureStage2()?.api || coreApi;
       try {
-        if (inkMod && typeof inkMod.commitObjectInk === 'function') {
-          await inkMod.commitObjectInk(save, '/api/core/research', payload);
-        } else {
-          await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
-        }
+        await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
         setStatus(`Saved object-attached Ink on ${lens}.`);
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
         return;
@@ -341,6 +340,9 @@
           savedScrollPos = null;
         }
         syncOverlay();
+        // Whichever way the notes were left, the screen under them shows what was changed.
+        stage2Ws?.forgetWay?.();
+        if (stage2Ws) void readAgain().catch(() => {});
       });
     }
 
@@ -352,8 +354,7 @@
 
     // Ensure status label container exists for accessibility.
     if (els.globalInkBar && !els.globalInkStatus) {
-      els.globalInkStatus = doc.createElement('span');
-      els.globalInkStatus.className = 'mm-sub';
+      els.globalInkStatus = Object.assign(doc.createElement('span'), { className: 'mm-sub' });
       els.globalInkBar.prepend(els.globalInkStatus);
     }
 
@@ -363,6 +364,7 @@
       openNotesOverlay,
       openContainer,
       closeNotesOverlay,
+      readAgain,
       isOverlayOpen,
       hideCanvasChrome,
       setSubMode,

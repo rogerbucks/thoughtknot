@@ -177,7 +177,7 @@ function drawClash(ctx, state, one) {
 }
 
 /** What the note itself says of how it got to these words: why, and where from. The rest is beside the note. */
-function drawKnown(ctx, one) {
+export function drawKnown(ctx, one) {
   const { doc } = ctx;
   // The note may not be on the screen, so its reasons come with the change.
   const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };

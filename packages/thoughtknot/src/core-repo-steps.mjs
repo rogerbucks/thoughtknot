@@ -180,6 +180,7 @@ function describeRows(db, rows) {
     [has('bin_state', 'persistence') && node, became(node, 'bin_state') === 'binned' ? 'Closed' : 'Kept'],
     [node, 'Changed'],
     [has('x', 'y', 'order_idx', 'col', 'tab_order') && lastPlace(rows), 'Moved'],
+    [has('frozen_snapshot_id') && place, 'Changed the version shown of'],
     [place, 'Resized'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [line, line && isRubbedOut(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],

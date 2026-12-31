@@ -349,6 +349,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'note.reason',
   },
   {
+    id: 'since',
+    title: 'See what changed since something was frozen',
+    also: 'freeze frozen update stay newest version older date decision what changed since',
+    steps: [
+      'What is shown inside a note can be frozen on a date. It says Frozen, and the date.',
+      'When there is something newer, press What changed? beside the date. You see each change, and why.',
+      'Then press Update to the newest, or stay on the date. If you stay, it asks again only after another change.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'bin',
     title: 'Get back something I deleted',
     also: 'bin trash restore recover lost removed gone note notes',

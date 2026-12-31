@@ -21,7 +21,9 @@ const WHO = Object.freeze({
   assistant: "r.actor_kind = 'ai' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'",
   app: "r.actor_kind IN ('importer', 'system')",
 });
-const SHOWN = "r.table_name NOT IN ('steps', 'clashes', 'reviews') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'";
+/** A dated copy that a place was frozen on is no change by itself. The place that shows it is. */
+const SHOWN =
+  "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'";
 
 /** The rows about one item: its own, the places it is in or holds, and what is drawn or marked on it. */
 const ABOUT = (ids) => `((r.table_name = 'nodes' AND r.record_id IN ${ids})
@@ -88,7 +90,8 @@ function entriesOf(db, filter) {
   return { entries: [...found], next: null };
 }
 
-const writerOf = (row) => {
+/** Who made a change, for the screens. */
+export const writerOf = (row) => {
   if (row.actor_kind === 'human' || isByAppWindow(row.actor_id)) return 'me';
   return row.actor_kind === 'ai' ? 'assistant' : 'app';
 };

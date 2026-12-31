@@ -15,6 +15,7 @@ export const PANELS = Object.freeze({
   review: 'Review changes',
   history: 'History',
   pick: 'Changed since',
+  since: 'What changed',
   used: 'Where it is used',
   line: 'Lines',
   comments: 'Comments',

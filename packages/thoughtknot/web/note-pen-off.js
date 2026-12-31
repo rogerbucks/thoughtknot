@@ -4,23 +4,26 @@
 /** Saves the line that is being drawn, as if the pen was lifted. */
 export const endLine = (ctx) => void ctx.inkController.endStroke();
 
+const isInHand = ({ inkController, local: { ink } }) =>
+  inkController.getState().drawMode || ink.isRubbing || ink.isAdding;
 const putAway = (ctx) => {
   const { ink } = ctx.local;
   ctx.inkController.toggleDrawMode(false);
-  Object.assign(ink, { view: null, newest: null, isRubbing: false, isAdding: false });
+  Object.assign(ink, { newest: null, isRubbing: false, isAdding: false });
 };
 
-/** For when the note screen itself goes out of sight. It is drawn again when it is back. */
+/** For when the note screen itself goes out of sight. */
 export function stopDrawing(ctx) {
   endLine(ctx);
+  if (!isInHand(ctx)) return;
   putAway(ctx);
+  ctx.renderStage();
 }
 
 /** Runs before the screen is drawn. What is in hand stays there for as long as the note and its layout are the same. */
 export function keepPenFor(ctx, { id }, { layout_mode: layout }) {
   const { ink } = ctx.local;
-  const isInUse = ctx.inkController.getState().drawMode || ink.isRubbing || ink.isAdding;
-  const view = isInUse ? JSON.stringify([ctx.coreBase(), id, layout]) : null;
-  if (ink.view && view && ink.view !== view) putAway(ctx);
-  else ink.view = view;
+  const view = JSON.stringify([ctx.coreBase(), id, layout]);
+  if (ink.view && ink.view !== view && isInHand(ctx)) putAway(ctx);
+  ink.view = view;
 }
