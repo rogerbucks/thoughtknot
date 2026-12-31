@@ -1,6 +1,52 @@
 // Stage 2 Widgets: Portfolio Map SVG, Shape Up Hill Chart + Ink-on-Hill, Situation Briefs, and What-If Composer.
 // Modular zero-innerHTML renderer matching Mission Map's exact visual aesthetic.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmStage2', {
+    what: 'Custom What-If Scenario',
+    buffer: 'Buffer Target',
+    monthly: 'Monthly Delta',
+    close: '✕ Close (Esc)',
+    map: '🗺️ Portfolio Map',
+    mapName: 'Portfolio Map',
+    mapHow: 'Strategy → Outcomes → Active Goals · Click any box to inspect',
+    strategy: 'Strategy',
+    outcomes: 'Outcomes',
+    goals: 'Goals',
+    strategyCount: '🧭 STRATEGY ({count})',
+    outcomesCount: '🏁 OUTCOMES ({count})',
+    goalsCount: '🎯 GOALS ({count})',
+    active: 'active',
+    inspect: 'Inspect {name}',
+    full: '⤢ Full Screen',
+    clickBox: 'Click any box to inspect',
+    scroll: '⌘/Ctrl + scroll to zoom',
+    reset: 'Click % to reset 100%',
+    fullEsc: '⤢ Full screen · Esc',
+    fullEscExit: '⤢ Full screen · Esc to exit',
+    hill: '⛰️ Shape Up Progress Hill',
+    hillName: 'Progress Hill',
+    hillHow: 'Figuring things out (left) → Making it happen (right) · Toggle Ink-on-Hill to circle/annotate',
+    inking: '✏ Inking Hill (On)',
+    ink: '✏ Ink on Hill',
+    clearInk: 'Clear Hill Ink',
+    figuringCaps: 'FIGURING THINGS OUT',
+    makingCaps: 'MAKING IT HAPPEN',
+    figuring: 'Figuring things out (left)',
+    making: 'Making it happen (right)',
+    inkLine: 'Ink on Hill annotation',
+    toggleInk: 'Toggle Ink on Hill to annotate',
+    clickDot: 'Click any dot to inspect goal',
+    situations: '📌 Active Situations & What-If Sandbox',
+    situationsHow: 'Toggle levers or open the parameter sandbox to test deterministic deltas',
+    closeWhatIf: '✕ Close What-If',
+    openWhatIf: '🧪 What-If Composer',
+    noSituations: 'No active situation briefs triggered. Open What-If Composer to model parameters.',
+    delta: 'Projected Delta: {delta} ∑',
+    lever: '{name} (base {base}, ×{weight})',
+    addLever: '+ Add Parameter',
+    customLever: 'Custom Lever {number}',
+  });
+
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -24,10 +70,9 @@
     activeHillStroke: null,
     activeLevers: {},
     whatIfOpen: false,
-    whatIfTitle: 'Custom What-If Scenario',
     whatIfParams: [
-      { id: 'p1', label: 'Buffer Target', base: 100, value: 100, step: 10, weight: 1 },
-      { id: 'p2', label: 'Monthly Delta', base: 0, value: 0, step: 5, weight: 12 },
+      { id: 'p1', words: 'buffer', base: 100, value: 100, step: 10, weight: 1 },
+      { id: 'p2', words: 'monthly', base: 0, value: 0, step: 5, weight: 12 },
     ],
   };
 
@@ -43,7 +88,7 @@
     dlg.textContent = '';
     const head = mk('div', 'mm-section-head');
     head.appendChild(mk('h2', '', title));
-    const close = mk('button', 'mm-icon-btn', '✕ Close (Esc)');
+    const close = mk('button', 'mm-icon-btn', say('close'));
     close.type = 'button';
     close.onclick = () => dlg.close();
     head.appendChild(close);
@@ -60,14 +105,14 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '🗺️ Portfolio Map'));
-    left.appendChild(mk('span', 'mm-sub', 'Strategy → Outcomes → Active Goals · Click any box to inspect'));
+    left.appendChild(mk('h2', '', say('map')));
+    left.appendChild(mk('span', 'mm-sub', say('mapHow')));
     head.appendChild(left);
 
     const cols = [
-      { key: 'strategic_goals', label: '🧭 Strategy', items: strategicGoals.slice(0, 7), color: 'var(--tk-sys)' },
-      { key: 'outcomes', label: '🏁 Outcomes', items: outcomes.slice(0, 7), color: 'var(--tk-ok)' },
-      { key: 'goals', label: '🎯 Goals', items: goals.slice(0, 9), color: 'var(--tk-brand)' },
+      { key: 'strategic_goals', heading: 'strategyCount', items: strategicGoals.slice(0, 7), color: 'var(--tk-sys)' },
+      { key: 'outcomes', heading: 'outcomesCount', items: outcomes.slice(0, 7), color: 'var(--tk-ok)' },
+      { key: 'goals', heading: 'goalsCount', items: goals.slice(0, 9), color: 'var(--tk-brand)' },
     ];
     const maxRows = Math.max(1, ...cols.map((c) => c.items.length));
     const h = 64 + maxRows * 56;
@@ -79,7 +124,7 @@
       const x = 24 + ci * 362;
       svg.appendChild(
         svgEl('text', { x: x + 4, y: 24, fill: 'var(--tk-muted)', 'font-size': 11, 'font-weight': 700 }),
-      ).textContent = col.label.toUpperCase() + ' (' + col.items.length + ')';
+      ).textContent = say(col.heading, { count: col.items.length });
 
       col.items.forEach((rec, ri) => {
         const y = 38 + ri * 54;
@@ -101,9 +146,10 @@
         t.textContent = String(rec.title || rec.name || rec.id || '').slice(0, 40);
         g.appendChild(t);
         const sub = svgEl('text', { x: x + 12, y: y + 35, fill: 'var(--tk-muted)', 'font-size': 10.5 });
-        sub.textContent = String(rec.status || rec.lifecycle_status || 'active') + (rec.owner ? ' · ' + rec.owner : '');
+        sub.textContent =
+          String(rec.status || rec.lifecycle_status || say('active')) + (rec.owner ? ' · ' + rec.owner : '');
         g.appendChild(sub);
-        makeAct(g, `Inspect ${col.key} ${rec.title || rec.name || rec.id}`, () => onSelect && onSelect(col.key, rec));
+        makeAct(g, say('inspect', { name: rec.title || rec.name || rec.id }), () => onSelect && onSelect(col.key, rec));
         svg.appendChild(g);
 
         if (ci < 2 && cols[ci + 1].items.length > 0) {
@@ -124,9 +170,9 @@
 
     const cnav = window.__TK_CONTAINER_NAV__;
     if (!cnav) {
-      const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
+      const fsBtn = mk('button', 'mm-icon-btn', say('full'));
       fsBtn.type = 'button';
-      fsBtn.onclick = () => openSvgFullScreen('🗺️ Portfolio Map', svg);
+      fsBtn.onclick = () => openSvgFullScreen(say('map'), svg);
       head.appendChild(fsBtn);
     }
     card.appendChild(head);
@@ -135,15 +181,15 @@
     wrap.appendChild(svg);
     if (cnav && typeof cnav.attachContainerNav === 'function') {
       cnav.attachContainerNav(wrap, {
-        label: 'Portfolio Map',
+        label: say('mapName'),
         contentEl: svg,
         fullscreenEl: wrap,
         legend: [
-          { kind: 'dot', color: 'var(--tk-sys)', label: 'Strategy' },
-          { kind: 'dot', color: 'var(--tk-ok)', label: 'Outcomes' },
-          { kind: 'dot', color: 'var(--tk-brand)', label: 'Goals' },
+          { kind: 'dot', color: 'var(--tk-sys)', label: say('strategy') },
+          { kind: 'dot', color: 'var(--tk-ok)', label: say('outcomes') },
+          { kind: 'dot', color: 'var(--tk-brand)', label: say('goals') },
         ],
-        hints: ['Click any box to inspect', '⌘/Ctrl + scroll to zoom', 'Click % to reset 100%', '⤢ Full screen · Esc'],
+        hints: [say('clickBox'), say('scroll'), say('reset'), say('fullEsc')],
       });
     }
     card.appendChild(wrap);
@@ -155,21 +201,15 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '⛰️ Shape Up Progress Hill'));
-    left.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Figuring things out (left) → Making it happen (right) · Toggle Ink-on-Hill to circle/annotate',
-      ),
-    );
+    left.appendChild(mk('h2', '', say('hill')));
+    left.appendChild(mk('span', 'mm-sub', say('hillHow')));
     head.appendChild(left);
 
     const tools = mk('div', 'mm-icon-group');
     const inkBtn = mk(
       'button',
       'mm-icon-btn' + (stage2State.inkOnHill ? ' active' : ''),
-      stage2State.inkOnHill ? '✏ Inking Hill (On)' : '✏ Ink on Hill',
+      say(stage2State.inkOnHill ? 'inking' : 'ink'),
     );
     inkBtn.type = 'button';
     inkBtn.onclick = () => {
@@ -178,7 +218,7 @@
     };
     tools.appendChild(inkBtn);
     if (stage2State.hillStrokes.length > 0) {
-      const clearBtn = mk('button', 'mm-icon-btn', 'Clear Hill Ink');
+      const clearBtn = mk('button', 'mm-icon-btn', say('clearInk'));
       clearBtn.type = 'button';
       clearBtn.onclick = () => {
         stage2State.hillStrokes = [];
@@ -212,10 +252,10 @@
     );
     svg.appendChild(
       svgEl('text', { x: 220, y: 180, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 11 }),
-    ).textContent = 'FIGURING THINGS OUT';
+    ).textContent = say('figuringCaps');
     svg.appendChild(
       svgEl('text', { x: 640, y: 180, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 11 }),
-    ).textContent = 'MAKING IT HAPPEN';
+    ).textContent = say('makingCaps');
 
     goals.forEach((g, i) => {
       const raw = Number(g.hill_pos ?? g.progress ?? 22 + ((i * 17) % 66));
@@ -231,7 +271,7 @@
         'stroke-width': 2,
       });
       dot.style.cursor = 'pointer';
-      makeAct(dot, `Inspect goal ${g.title || g.name || g.id}`, (ev) => {
+      makeAct(dot, say('inspect', { name: g.title || g.name || g.id }), (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
@@ -248,7 +288,7 @@
       });
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, (ev) => {
+      makeAct(tx, say('inspect', { name: g.title || g.name || g.id }), (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
@@ -310,9 +350,9 @@
 
     const cnav = window.__TK_CONTAINER_NAV__;
     if (!cnav) {
-      const fsBtn = mk('button', 'mm-icon-btn', '⤢ Full Screen');
+      const fsBtn = mk('button', 'mm-icon-btn', say('full'));
       fsBtn.type = 'button';
-      fsBtn.onclick = () => openSvgFullScreen('⛰️ Shape Up Progress Hill', svg);
+      fsBtn.onclick = () => openSvgFullScreen(say('hill'), svg);
       tools.appendChild(fsBtn);
     }
     head.appendChild(tools);
@@ -320,20 +360,15 @@
     wrap.appendChild(svg);
     if (cnav && typeof cnav.attachContainerNav === 'function') {
       cnav.attachContainerNav(wrap, {
-        label: 'Progress Hill',
+        label: say('hillName'),
         contentEl: svg,
         fullscreenEl: wrap,
         legend: [
-          { kind: 'dot', color: 'var(--tk-brand)', label: 'Figuring things out (left)' },
-          { kind: 'dot', color: 'var(--tk-ok)', label: 'Making it happen (right)' },
-          { kind: 'line', color: 'var(--tk-warn)', label: 'Ink on Hill annotation' },
+          { kind: 'dot', color: 'var(--tk-brand)', label: say('figuring') },
+          { kind: 'dot', color: 'var(--tk-ok)', label: say('making') },
+          { kind: 'line', color: 'var(--tk-warn)', label: say('inkLine') },
         ],
-        hints: [
-          'Toggle Ink on Hill to annotate',
-          'Click any dot to inspect goal',
-          '⌘/Ctrl + scroll to zoom',
-          '⤢ Full screen · Esc to exit',
-        ],
+        hints: [say('toggleInk'), say('clickDot'), say('scroll'), say('fullEscExit')],
       });
     }
     card.appendChild(wrap);
@@ -345,14 +380,14 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '📌 Active Situations & What-If Sandbox'));
-    left.appendChild(mk('span', 'mm-sub', 'Toggle levers or open the parameter sandbox to test deterministic deltas'));
+    left.appendChild(mk('h2', '', say('situations')));
+    left.appendChild(mk('span', 'mm-sub', say('situationsHow')));
     head.appendChild(left);
 
     const wiBtn = mk(
       'button',
       'mm-icon-btn' + (stage2State.whatIfOpen ? ' active' : ''),
-      stage2State.whatIfOpen ? '✕ Close What-If' : '🧪 What-If Composer',
+      say(stage2State.whatIfOpen ? 'closeWhatIf' : 'openWhatIf'),
     );
     wiBtn.type = 'button';
     wiBtn.onclick = () => {
@@ -370,25 +405,23 @@
         box.appendChild(mk('div', 'mm-micro', s.short_label || s.id));
         box.appendChild(mk('strong', '', s.title || s.id));
         if (s.summary) box.appendChild(mk('p', 'mm-sub', String(s.summary).slice(0, 120)));
-        makeAct(box, `Inspect situation ${s.title || s.id}`, () => onSelect && onSelect('situations', s));
+        makeAct(box, say('inspect', { name: s.title || s.id }), () => onSelect && onSelect('situations', s));
         grid.appendChild(box);
       }
       card.appendChild(grid);
     } else if (!stage2State.whatIfOpen) {
-      card.appendChild(
-        mk('p', 'mm-sub', 'No active situation briefs triggered. Open What-If Composer to model parameters.'),
-      );
+      card.appendChild(mk('p', 'mm-sub', say('noSituations')));
     }
 
     if (stage2State.whatIfOpen) {
       const box = mk('div', 'tk-pub-card');
       const totalDelta = stage2State.whatIfParams.reduce((acc, p) => acc + (p.value - p.base) * p.weight, 0);
       const top = mk('div', 'mm-section-head');
-      top.appendChild(mk('strong', '', '🧪 ' + stage2State.whatIfTitle));
+      top.appendChild(mk('strong', '', `🧪 ${say('what')}`));
       const resBadge = mk(
         'span',
         'mm-badge ' + (totalDelta >= 0 ? 'ok' : 'risk'),
-        'Projected Delta: ' + (totalDelta >= 0 ? '+' : '') + totalDelta + ' ∑',
+        say('delta', { delta: (totalDelta >= 0 ? '+' : '') + totalDelta }),
       );
       top.appendChild(resBadge);
       box.appendChild(top);
@@ -396,7 +429,9 @@
       for (const p of stage2State.whatIfParams) {
         const row = mk('div', 'tp-row');
         row.style.marginBottom = '8px';
-        row.appendChild(mk('span', '', p.label + ' (base ' + p.base + ', ×' + p.weight + ')'));
+        row.appendChild(
+          mk('span', '', say('lever', { name: say(p.words, { number: p.number }), base: p.base, weight: p.weight })),
+        );
         const ctrls = mk('div', 'mm-icon-group');
         const minus = mk('button', 'mm-icon-btn', '−' + p.step);
         const val = mk('span', 'mm-badge brand', String(p.value));
@@ -415,11 +450,12 @@
         row.appendChild(ctrls);
         box.appendChild(row);
       }
-      const addP = mk('button', 'mm-icon-btn', '+ Add Parameter');
+      const addP = mk('button', 'mm-icon-btn', say('addLever'));
       addP.onclick = () => {
         stage2State.whatIfParams.push({
           id: 'p' + Date.now(),
-          label: 'Custom Lever ' + (stage2State.whatIfParams.length + 1),
+          words: 'customLever',
+          number: stage2State.whatIfParams.length + 1,
           base: 0,
           value: 0,
           step: 10,

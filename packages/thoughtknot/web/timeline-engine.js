@@ -1,6 +1,12 @@
 // Zero-dependency Container Timeline playback & Keynote-style "Record by Step" engine (#3115 Slice 5, #3122).
 // Computes non-destructive visual state overrides without mutating underlying nodes, strokes, or spans.
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('timelineEngine', {
+  step: 'Step {number}',
+});
+
 export const ALLOWED_CUE_PROPS = Object.freeze([
   'visible',
   'opacity',
@@ -82,7 +88,7 @@ export function listTimelineSteps(cues = []) {
     if (cue.step_idx === null || cue.step_idx === undefined) continue;
     const idx = Number(cue.step_idx);
     if (!byStep.has(idx) || Number(cue.at_ms) < byStep.get(idx).at_ms) {
-      byStep.set(idx, { step_idx: idx, at_ms: Number(cue.at_ms) || 0, label: `Step ${idx + 1}` });
+      byStep.set(idx, { step_idx: idx, at_ms: Number(cue.at_ms) || 0, label: say('step', { number: idx + 1 }) });
     }
   }
   return [...byStep.values()].sort((a, b) => a.step_idx - b.step_idx);

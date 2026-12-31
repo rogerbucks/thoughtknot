@@ -8,7 +8,7 @@ import { renderMarkdownBody } from './markdown-body.js';
 import { renderAttachedInkBadge } from './multimedia-ink-badge.js';
 import { drawSketch } from './note-sketch.js';
 import { firstWords, isOpenBlock } from './note-words.js';
-import { say } from './multimedia-block-words.js';
+import { say, sayLocked } from './multimedia-block-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -213,7 +213,7 @@ const fileChip = (doc, { filename, mime, size, [OWN_FILE]: href }) => {
 
 function renderMediaBlock(doc, block, { activeZone }) {
   if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
-    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', say('locked', { type: block.type }));
+    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', sayLocked(sayLocked.has(block.type) ? block.type : 'file'));
     locked.setAttribute('data-privacy-blocked', 'true');
     return locked;
   }

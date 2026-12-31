@@ -9,6 +9,7 @@ import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { buildCapturePlan, extractCaptureItems } from '../web/uxin-capture-and-tabs.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const HERE = '/api/core/research';
 const MB = 1024 * 1024;
@@ -141,7 +142,7 @@ test('what can not be kept is said in plain words', () => {
 
 /** The New Note box, with every part of it as a plain element. */
 function openBox(given) {
-  const window = {};
+  const window = { ...PAGE_WORDS };
   const doc = makeFakeDoc();
   doc.createElementNS = (_ns, tag) => doc.createElement(tag);
   doc.createTextNode = (text) => Object.assign(doc.createElement('span'), { textContent: text });
@@ -248,5 +249,5 @@ test('a note that could not be saved after the box was closed says so, and is st
 test("the New Note box in an assistant's window says that a file can't be added there", async () => {
   const box = openBox({ onSave: () => assert.fail('nothing was added') });
   await box.choose([file('Quote.pdf', 'application/pdf', '%PDF-1.7')]);
-  assert.match(box.said(), /One file was not added\. Only a picture up to 256 KB can be added here\./);
+  assert.match(box.said(), /1 file was not added\. Only a picture up to 256 KB can be added here\./);
 });
