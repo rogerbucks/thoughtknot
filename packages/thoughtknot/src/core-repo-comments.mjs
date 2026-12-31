@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { placeRecord } from './core-repo-marks.mjs';
+import { placeRecord, quoteOf } from './core-repo-marks.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -22,7 +22,7 @@ const isOpen = ({ status }) => !['resolved', 'dismissed', 'archived'].includes(s
 const byWhom = (row, { from }) =>
   row.created_by_kind === 'human' ? 'you' : from === 'window' ? 'window' : 'assistant';
 
-function shown(row) {
+function shown(studioDb, isUser, row) {
   const content = contentOf(row);
   return {
     id: row.id,
@@ -32,14 +32,18 @@ function shown(row) {
     is_open: isOpen(content),
     is_to_do: content.is_to_do === true,
     reply_to: content.reply_to ?? null,
-    quote: content.quote ?? null,
+    quote: content.reply_to ? null : quoteOf(studioDb, row.id, { isUser }),
     at: row.created_at,
     rev: row.rev,
   };
 }
 
-export const listComments = ({ db }) => ({
-  comments: db.prepare(`${LIVE} ORDER BY c.created_at, c.rowid`).all().map(shown),
+/** `isUser` is false for an assistant, which gets no words that were taken out of the note. */
+export const listComments = (studioDb, { isUser = false } = {}) => ({
+  comments: studioDb.db
+    .prepare(`${LIVE} ORDER BY c.created_at, c.rowid`)
+    .all()
+    .map((row) => shown(studioDb, isUser, row)),
 });
 
 function readBody(body) {
@@ -51,6 +55,31 @@ function readBody(body) {
 
 const liveComment = (db, id) => db.prepare(`${LIVE} AND c.id = ?`).get(id);
 
+const isTheUsers = (row, ctx) =>
+  row.kind === 'comments' && row.created_by_kind === 'human' && !['human', 'system'].includes(ctx.actorKind);
+const withoutState = (raw) => {
+  const { status: _status, is_to_do: _isToDo, rev: _rev, ...rest } = JSON.parse(raw || '{}');
+  return JSON.stringify(rest);
+};
+
+/**
+ * Refuses an assistant that changes what the user wrote in a comment, whichever way it asks. It can resolve one, open it
+ * again and make it a to-do.
+ */
+export function keepComment(existing, updates, ctx) {
+  if (!isTheUsers(existing, ctx)) return;
+  const isChanged = Object.entries(updates).some(([name, value]) => {
+    if (name === 'status') return false;
+    if (name === 'content_json') return withoutState(value) !== withoutState(existing.content_json);
+    return value !== existing[name];
+  });
+  if (isChanged) throw new Refusal('forbidden', 'Only you can change the words of your own comment.');
+}
+
+export function keepFromBin(row, ctx) {
+  if (row && isTheUsers(row, ctx)) throw new Refusal('forbidden', 'Only you can delete your own comment.');
+}
+
 /** Adds a comment, or a reply to one. An assistant may too, and it is marked as theirs. */
 export function addComment(repo, input, rawCtx) {
   const { id = crypto.randomUUID(), node_id: nodeId, reply_to: replyTo = null, place = null } = input;
@@ -60,11 +89,12 @@ export function addComment(repo, input, rawCtx) {
   const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ(), txId: rawCtx.txId || crypto.randomUUID() };
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
+    const show = (one) => shown(joined.studioDb, ctx.actorKind === 'human', one);
     const node = joined.getNode(String(nodeId));
     if (!node || NOT_ON.has(node.kind)) throw new Refusal('not_found', 'What this comment is on is no longer there.');
     // Asked for again, because the answer to the first time got lost.
     const old = liveComment(db, id);
-    if (old && contentOf(old).body === body && contentOf(old).itemId === node.id) return shown(old);
+    if (old && contentOf(old).body === body && contentOf(old).itemId === node.id) return show(old);
     const first = replyTo === null ? null : liveComment(db, String(replyTo));
     if (replyTo !== null && (!first || contentOf(first).itemId !== node.id || contentOf(first).reply_to)) {
       throw new Refusal('not_found', 'The comment that this answers is no longer there.');
@@ -78,7 +108,6 @@ export function addComment(repo, input, rawCtx) {
       ...(node.topic ? { topic: node.topic } : {}),
       ...(input.is_to_do === true && !first ? { is_to_do: true } : {}),
       ...(first ? { reply_to: first.id } : {}),
-      ...(place && !first ? { quote: String(place.words ?? '') } : {}),
       ...(isByAppWindow(ctx.actorId) ? { from: 'window' } : {}),
     };
     const row = joined.createNode(
@@ -94,7 +123,7 @@ export function addComment(repo, input, rawCtx) {
       ctx,
     );
     if (place && !first) placeRecord(joined, node, { place, of: { comment: id } }, ctx);
-    return shown(row);
+    return show(row);
   }).result;
 }
 
@@ -108,16 +137,14 @@ export function changeComment(repo, id, { body, is_open: open, is_to_do: isToDo,
     if (content.reply_to && (open !== undefined || isToDo !== undefined)) {
       throw new Refusal('schema', 'A reply is resolved with the comment that it answers.');
     }
-    if (body !== undefined && ctx.actorKind !== 'human' && row.created_by_kind === 'human') {
-      throw new Refusal('forbidden', 'Only you can change the words of your own comment.');
-    }
     const next = { ...content };
     if (body !== undefined) next.body = readBody(body);
     if (open !== undefined) next.status = open ? 'open' : 'resolved';
     if (isToDo !== undefined) next.is_to_do = isToDo === true;
     const patch = { content_json: next };
     if (body !== undefined) patch.title = next.body.split('\n')[0].slice(0, 80);
-    return shown(joinedTo(repo, db).updateNode(row.id, row.rev, patch, ctx));
+    const joined = joinedTo(repo, db);
+    return shown(joined.studioDb, ctx.actorKind === 'human', joined.updateNode(row.id, row.rev, patch, ctx));
   }).result;
 }
 

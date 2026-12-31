@@ -290,6 +290,22 @@ function needsDrawing(db, { id, drawing }, nodeId) {
   if (taken.get(drawing, id)) throw new Refusal('conflict', 'This drawing is on some words already.');
 }
 
+/**
+ * The words that a comment is on, also when they are gone from the note. They are read from its place each time and are
+ * not kept in the comment, so they are never seen where the words themselves are not: behind a lock, by nobody, and
+ * after they were taken out, only by the user.
+ */
+export function quoteOf({ db, privacyTier }, id, { isUser }) {
+  const row = db
+    .prepare('SELECT s.*, n.content_json FROM spans s JOIN nodes n ON n.id = s.node_id WHERE s.span_id = ?')
+    .get(`on-${id}`);
+  if (!row) return null;
+  const mark = markOf(row);
+  const parts = partsOf(row, privacyTier);
+  if (!row.deleted_at && findMark(mark, parts)) return mark.words;
+  return isUser && parts.locked.size === 0 ? mark.words : null;
+}
+
 /** Keeps the words that a new comment, or the Now record of a to-do, is on. `of` names that record. */
 export function placeRecord(joined, node, { place, of }, ctx) {
   const locator = placeIn(partsOf(node, joined.studioDb.privacyTier), place, of);

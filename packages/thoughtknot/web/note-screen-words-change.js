@@ -198,6 +198,12 @@ export function enter(text, from, to) {
     return done(splice(text, line.from, line.to, space), line.from + space.length);
   }
   if (isEmpty && !line.signs.length) return put('\n');
+  // At the start of a line, the line goes down as it is, with its tick, and the new one above it is empty.
+  if (at === line.start && line.signs.length > 0) {
+    const above = isItem ? `${text.slice(line.from, at).replace(/\[[xX]\]/, '[ ]')}\n` : '\n\n';
+    const own = line.kind === 'step' ? nextSign(text, line) : text.slice(line.from, at);
+    return done(splice(text, line.from, at, above + own), line.from + above.length + own.length);
+  }
   const newLine = isItem ? `\n${nextSign(text, line)}` : '\n\n';
   const place = outside(line, at);
   const open = around(line, place).filter(({ start, end }) => start < place && place < end);
