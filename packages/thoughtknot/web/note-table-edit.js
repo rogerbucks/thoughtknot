@@ -8,7 +8,8 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
 
-export const keyOf = ({ node, col }) => `cell-${node.id}|${col.id}`;
+/** An item can stand in two groups, and then `copy` tells its rows apart. */
+export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${copy > 0 ? `|${copy}` : ''}`;
 const isName = (col) => col.id === 'name';
 const canChange = ({ node, col }) => !col.isFixed && (isName(col) || canHaveFields(node));
 
@@ -137,16 +138,22 @@ function readPasted(col, text) {
 
 /** Sorts what was copied into what to save, and how many cells can't take their value. */
 function planPaste(table, start, copied) {
-  const plan = { titles: [], values: new Map(), count: 0, refused: 0, outside: 0 };
+  const plan = { titles: [], values: new Map(), count: 0, refused: 0, repeated: 0, outside: 0 };
+  const done = new Set();
   for (const [y, line] of copied.entries()) {
     for (const [x, text] of line.entries()) {
       const cell = table.next(start, x, y);
+      const one = cell && keyOf({ ...cell, copy: 0 });
       if (!cell) plan.outside += 1;
       else if (!canChange(cell)) plan.refused += 1;
+      // An item in two groups has two rows, and the first one that is pasted over counts.
+      else if (done.has(one)) plan.repeated += 1;
       else if (isName(cell.col)) {
+        done.add(one);
         if (!text.trim()) plan.refused += 1;
         else plan.titles.push([cell.node.id, text.trim()]);
       } else {
+        done.add(one);
         const value = readPasted(cell.col, text);
         if (!readValue(cell.col, value).fits) plan.refused += 1;
         else {
@@ -164,9 +171,10 @@ function planPaste(table, start, copied) {
 
 const cellCount = (n) => (n === 1 ? '1 cell' : `${n} cells`);
 
-function pasteMessage({ count, refused, outside }) {
+function pasteMessage({ count, refused, repeated, outside }) {
   const words = [`Pasted ${cellCount(count)}.`];
   if (refused > 0) words.push(`${cellCount(refused)} left as before, because the value doesn't fit there.`);
+  if (repeated > 0) words.push(`${cellCount(repeated)} skipped, because the item is in the table twice.`);
   if (outside > 0) words.push(`${cellCount(outside)} fell outside the table. Add rows or fields first.`);
   return words.join(' ');
 }

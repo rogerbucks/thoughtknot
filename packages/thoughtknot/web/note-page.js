@@ -1,7 +1,7 @@
 // The top of an open note: its tags, fields and words, and one plain line when there is nothing to show (#3357).
 // Every note uses it, whether or not it holds others.
 
-import { clearFilterOf, leftIn } from './note-options.js';
+import { clearFilterOf, groupsIn, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
@@ -75,7 +75,8 @@ export function renderNotePage(doc, node, frame, view) {
 /** Says why a page is blank and what can be done, once everything has been drawn. */
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
-  if (!isEmpty) return;
+  // With every group folded nothing is drawn, but the headings say what is there.
+  if (!isEmpty || groupsIn(ctx, activeNode.id)?.length > 0) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
   const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select, textarea');

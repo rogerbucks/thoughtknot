@@ -63,6 +63,7 @@ export function createStage2LocalState() {
     arrangedIn: null,
     optionsSaved: Promise.resolve(),
     itemsIn: new Map(),
+    foldedGroups: new Set(),
     triedOptions: new Map(),
   };
 }
