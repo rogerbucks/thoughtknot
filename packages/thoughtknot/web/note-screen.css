@@ -2538,6 +2538,10 @@
   margin-inline: 10px;
 }
 
+.tk-rev-reason > .tk-ev {
+  margin-inline: 12px;
+}
+
 .tk-ev-sign {
   flex: none;
   width: 1.5em;
