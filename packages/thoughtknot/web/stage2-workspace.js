@@ -30,6 +30,7 @@ import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { isTyping } from './note-screen-edit.js';
 import { placeItemBar } from './note-screen-item.js';
 import { createDoors } from './note-screen-undo.js';
 import {
@@ -98,6 +99,7 @@ function renderEmptyScreen(ctx) {
 
 function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
+  if (isTyping(ctx)) return;
   setStage2ChromeHidden(ui, false);
   local.renderer?.cancel();
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);

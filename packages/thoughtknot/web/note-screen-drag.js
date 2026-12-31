@@ -146,7 +146,8 @@ export function bindDragging(ctx) {
     swallow = false;
     // A second finger means zooming.
     if (press || drag) return void end();
-    const isTouch = ev.pointerType === 'touch';
+    // A pen scrolls a touch screen as a finger does, so it has to hold first too.
+    const isTouch = ev.pointerType !== 'mouse';
     if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx) || ev.target.closest(CONTROL)) return;
     const editing = ev.target.closest('[contenteditable="true"]');
     const el = ev.target.closest(ITEM);

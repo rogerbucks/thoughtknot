@@ -59,6 +59,17 @@ export function placeItemBar(ctx, screen) {
   ui.itemBar.setAttribute('aria-label', node.title || 'Selected item');
   ui.itemBar.append(
     barButton(doc, { key: 'item-open', label: 'Open', text: 'Open', iconName: 'open', run: () => ctx.openNote(id) }),
+    ...(ctx.canEditWords(node)
+      ? [
+          barButton(doc, {
+            key: 'item-edit',
+            label: 'Edit the words',
+            text: 'Edit',
+            iconName: 'edit',
+            run: () => ctx.editWords(id, { el }),
+          }),
+        ]
+      : []),
     barButton(doc, {
       key: 'item-details',
       label: 'Details and tags',

@@ -226,14 +226,20 @@ test('container lead body renders summary/note prose above placed children acros
   assert.deepEqual(extractContainerLeadInfo({ content_json: { summary: 'Intro text' } }), {
     label: 'Summary',
     text: 'Intro text',
+    parts: [['summary', 'Intro text']],
   });
   assert.deepEqual(extractContainerLeadInfo({ content_json: JSON.stringify({ note: 'Body note' }) }), {
     label: 'Notes',
     text: 'Body note',
+    parts: [['note', 'Body note']],
   });
   assert.deepEqual(extractContainerLeadInfo({ content_json: { summary: 'Short lead', note: 'Longer detail' } }), {
     label: 'Summary',
     text: 'Short lead\n\nLonger detail',
+    parts: [
+      ['summary', 'Short lead'],
+      ['note', 'Longer detail'],
+    ],
   });
   assert.equal(extractContainerLeadInfo({ content_json: '{}' }), null);
   assert.equal(extractContainerLeadInfo({ content_json: '{bad-json' }), null);

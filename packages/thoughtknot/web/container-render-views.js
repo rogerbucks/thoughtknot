@@ -3,6 +3,7 @@
 import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media-ui.js';
 import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 
@@ -180,14 +181,12 @@ export function renderLeafElement(
       }),
     );
   } else {
-    let bodyText;
-    try {
-      const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
-      bodyText = parsed?.note || parsed?.text || parsed?.summary || parsed?.body || '';
-    } catch {
-      bodyText = '';
+    const field = fieldWords(node);
+    if (field) {
+      const words = renderMarkdownBody(doc, readWords(node, field), 'tk-element-body');
+      words.dataset.words = field;
+      el.appendChild(words);
     }
-    if (bodyText) el.appendChild(renderMarkdownBody(doc, bodyText, 'tk-element-body'));
   }
 
   const nodeTags = extractNodeTags(node);
@@ -260,7 +259,11 @@ export function extractContainerLeadInfo(node) {
   const note = typeof parsed?.note === 'string' ? parsed.note.trim() : '';
   if (!summary && !note) return null;
   const text = summary && note && summary !== note ? `${summary}\n\n${note}` : summary || note;
-  return { label: summary ? 'Summary' : 'Notes', text };
+  const parts = [
+    ['summary', summary],
+    ['note', note === summary ? '' : note],
+  ].filter(([, words]) => words);
+  return { label: summary ? 'Summary' : 'Notes', text, parts };
 }
 
 /** Renders a collapsible, DOM-safe lead body block above a container's placed children. */
@@ -273,7 +276,11 @@ export function renderContainerLeadBody(doc, node, parentEl = null) {
   toggle.onclick = (ev) => ev?.stopPropagation?.();
   details.appendChild(toggle);
   const body = mk(doc, 'div', 'tk-container-lead-body');
-  body.appendChild(renderMarkdownBody(doc, lead.text, 'tk-container-lead-text'));
+  for (const [key, words] of lead.parts) {
+    const part = renderMarkdownBody(doc, words, 'tk-container-lead-text');
+    part.dataset.words = key;
+    body.appendChild(part);
+  }
   details.appendChild(body);
   if (parentEl) parentEl.appendChild(details);
   return details;

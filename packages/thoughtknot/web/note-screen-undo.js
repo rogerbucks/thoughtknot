@@ -37,9 +37,10 @@ export function createDoors({ api, userApi }) {
   let wrote = false;
   let last = Promise.resolve();
   const isChange = (opts) => Boolean(opts?.method) && opts.method !== 'GET';
-  const named = (url, opts) => {
-    if (isChange(opts)) wrote = true;
-    const marks = `by=${device}${step && isChange(opts) ? `&step=${step}` : ''}`;
+  const named = (url, opts, given = null) => {
+    if (isChange(opts) && !given) wrote = true;
+    const mine = given ?? step;
+    const marks = `by=${device}${mine && isChange(opts) ? `&step=${mine}` : ''}`;
     return `${url}${url.includes('?') ? '&' : '?'}${marks}`;
   };
   const user = () => {
@@ -52,6 +53,9 @@ export function createDoors({ api, userApi }) {
   return {
     userApi: user,
     api: (url, opts) => (isChange(opts) ? door() : api)(url, opts),
+    newStep: newName,
+    /** For changes that go on for a while, such as typing: they share a step, and nothing else has to wait for them. */
+    inOwnStep: (name) => (url, opts) => userApi()(named(url, opts, name), opts),
     async asStep(fn) {
       // Another action that is still going finishes first, so that each has a step of its own. One that never ends, or
       // that has nothing to save yet, is not waited for.

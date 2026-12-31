@@ -41,12 +41,14 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     repo.createPlacement({ id: `${parent_id}>${child_id}`, parent_id, child_id, order_idx: i, col_span: 2 });
 
   const refreshed = [];
+  /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
-  const fx = { device: null, afterChange: null };
+  const fx = { device: null, before: null, afterChange: null, zone: 'research' };
   /** The real routes, as the user or as an assistant. */
   const serve =
     (user) =>
     async (at, { method = 'GET', body } = {}) => {
+      await fx.before?.(method);
       const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
       Object.assign(req, { method, headers: {} }, user ? {} : { _trustedActorKind: 'ai' });
       const url = new URL(at, 'http://127.0.0.1');
@@ -74,7 +76,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     doc,
     hostEl,
     inspectorEl,
-    getZone: () => 'research',
+    getZone: () => fx.zone,
     // On the Antigravity app's own local page the ordinary door is the assistant's, and the user has one beside it.
     api: serve(!assistant && !bridge),
     host: {
