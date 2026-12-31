@@ -25,6 +25,9 @@ export function partFor(kept, lines, newId) {
   return { id, parts: [...all, { id, lines: [...lines] }] };
 }
 
+/** The ids of the parts that some effects name. `inks` has what is stored of each. */
+export const partsNamed = (inks) => new Set(inks.flatMap((ink) => [ink?.part, ink?.to]).filter(Boolean));
+
 /** The same without the parts that no effect is about any more. `used` has their ids. */
 export const partsInUse = (parts, used) => parts.filter((one) => !isPart(one) || used.has(one.id));
 

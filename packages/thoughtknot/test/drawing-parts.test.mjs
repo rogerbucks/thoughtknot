@@ -109,7 +109,9 @@ test('effects go along with their lines, and the part has those of the whole dra
     props_json: { opacity: 0.5, fx: { v: 1, id, name: 'fade' } },
   });
   await fx.post('/timeline-cues', cue(one, rows[1].stroke_id, 'fx-line'));
-  await fx.post('/timeline-cues', cue(one, null, 'fx-whole'));
+  const whole = cue(one, null, 'fx-whole');
+  whole.props_json.ink = { v: 1, kind: 'on', follows: { id: 'another', how: 'after' } };
+  await fx.post('/timeline-cues', whole);
   const out = await fx.change({ drawing: one, split: true, lines: fx.send(rows.slice(1)), place: fx.place });
   const cues = async () => (await fx.api(`${HERE}/timeline-cues?track_id=${track.id}`)).cues;
   const on = (await cues()).map((row) => [row.target_node_id === out.drawing, row.target_stroke_id]);
@@ -122,6 +124,8 @@ test('effects go along with their lines, and the part has those of the whole dra
     ].sort(),
   );
   assert.equal(new Set((await cues()).map((row) => JSON.parse(row.props_json).fx.id)).size, 3);
+  const inks = (await cues()).map((row) => [row.target_node_id === out.drawing, JSON.parse(row.props_json).ink]);
+  assert.deepEqual(inks.filter(([isCopy, ink]) => ink && isCopy), [[true, { v: 1, kind: 'on' }]], 'a copy follows nothing'); // prettier-ignore
   const all = fx.send([...(await fx.lines(two)), ...(await fx.lines(one))]);
   // Whichever of them takes the other in, or the effect would be on lines it was not made for.
   for (const [drawing, other] of [

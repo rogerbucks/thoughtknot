@@ -3,6 +3,7 @@
 // of their own, so changing them takes no check off.
 
 import { takesIn } from './ink-effect.js';
+import { withFollowers } from './ink-follow.js';
 import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -157,6 +158,7 @@ async function save(ctx, id, change) {
   const now = timelineOf(ctx, id);
   const what = change(now);
   if (!what) return false;
+  if (what.cues && now) what.cues = withFollowers(now.cues, what.cues, effectsIn);
   const user = ctx.userApi();
   const isStored = ctx.local.nodes.some((n) => n.id === id);
   if (!user || !isStored) {

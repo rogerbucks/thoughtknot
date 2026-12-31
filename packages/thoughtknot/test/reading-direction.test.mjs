@@ -47,7 +47,7 @@ test('a quote is read from the right when its first letter is', () => {
 const PLACES = new RegExp(
   [
     /\.tk-(?:drag-copy|map-lines|note-item\.is-(?:foot|row)|word-ink|live-ink|ink-corner|slash-palette|w-tick)/,
-    /\.tk-(?:links|ink-now|map-small-in|tl-moment|tl-dot|tl-playhead)|\.tl-(?:grid-)?seg/,
+    /\.tk-(?:links|ink-now|map-small-in|tl-moment|tl-dot|tl-playhead|tl-way)|\.tl-(?:grid-)?seg/,
     /&::after\s*$|\.tk-slot(?::[^{]*)?::after|\.tk-cycle-arrow|data-span='float-/,
   ]
     .map((one) => one.source)

@@ -5,9 +5,10 @@ import { barButton, menuHeading, menuRow, mk, panelButton } from './note-screen-
 import { fitKept } from './kept-ink.js';
 import { bindShow, isAway, isDrawing } from './note-show-keys.js';
 import { resolveEffectiveView } from './view-overrides.js';
-import { aimAt, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.js';
+import { aimAt, isSmallWhole, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.js';
 import { clearSlide, readSlides, showSlide } from './note-show-slides.js';
 import { slideRows } from './note-slide-choices.js';
+import { effectRows, effectStops, hasEffects, keepPresent, keptPresent } from './note-show-effects.js';
 import { lengthOf } from './note-timeline-data.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -17,6 +18,8 @@ const say = wordsFor('noteShow', {
   slidesHint: 'made from the layout of the note',
   moments: 'Moments',
   momentsHint: 'plays the timeline from one moment to the next',
+  effects: 'Effects',
+  effectsHint: 'plays the timeline, one effect at a press',
   tour: 'Tour',
   tourHint: 'the whole note, then each item in turn',
   stopOf: '{at} of {all}',
@@ -42,20 +45,27 @@ const say = wordsFor('noteShow', {
 });
 
 /** How long each stop stays when it goes on by itself. */
-const STAY = Object.freeze({ slides: 8000, moments: 2500, tour: 5000 });
+const STAY = Object.freeze({ slides: 8000, moments: 2500, effects: 600, tour: 5000 });
+/** These follow the timeline. */
+const ON_TIME = ['moments', 'effects'];
 /** A moment ends just before the next one, so nothing of that one shows yet. */
 const JUST_BEFORE = 20;
 
 const isCalm = ({ doc }) => Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** The ways this note can be presented. */
-export const waysOf = (ctx) => ['slides', 'moments', 'tour'].filter((how) => how !== 'moments' || ctx.timeline?.data);
+export const waysOf = (ctx) =>
+  ['slides', 'moments', 'effects', 'tour'].filter((how) =>
+    how === 'effects' ? hasEffects(ctx.timeline) : how !== 'moments' || ctx.timeline?.data,
+  );
 
 /** The stops after the first one, which is the whole note, or the first slide. */
 function stopsOf(ctx) {
   const { show, timeline } = ctx;
   if (show.how === 'slides') return show.slides.slice(1);
   if (show.how === 'tour') return itemsOfNote(ctx).map((el) => ({ id: el.dataset.nodeId }));
+  // By itself it plays on, without stopping at each.
+  if (show.how === 'effects') return effectStops(timeline.data, show.isAuto ? 'all' : show.by, timeline.ink);
   const { moments, days } = timeline.data;
   // On dates it goes to the day itself, and rests there.
   if (days) return moments.map((m, i) => ({ id: m.see, name: m.name, from: moments[i - 1]?.at ?? m.at, to: m.at }));
@@ -76,9 +86,20 @@ const elementOf = (ctx, id) =>
       ))) ||
   null;
 
+/** An item, or for a drawing the item that it is on. A drawing on the page itself has none. */
+function holderNear(ctx, id) {
+  if (!id) return null;
+  const line = [...(ctx.ui.stageBody.querySelectorAll?.('[data-drawing]') ?? [])].find(
+    (el) => el.dataset.drawing === id,
+  );
+  const el = line?.closest?.('[data-node-id]') ?? elementOf(ctx, id);
+  return el?.classList.contains('is-root') ? null : el;
+}
+
 function createShow(ctx) {
   const { doc, hostEl, ui, local, screen } = ctx;
   const show = { how: null, at: 0, isAuto: false, isLoop: false, isPaused: false, isOnlyChecked: false };
+  Object.assign(show, { by: 'effect', speed: 1, isKeeping: false });
   show.slides = [];
   let timer = null;
   const wait = (ms, then) => {
@@ -99,7 +120,9 @@ function createShow(ctx) {
     show.lit = el?.dataset.nodeId ?? null;
     ctx.timeline.paint();
     lightUp(ctx, el);
-    aimAt(ctx, el, { isQuick: isQuick || isCalm(ctx) });
+    // Where the whole note is too small to read, it goes to what the effect is on, and dims nothing.
+    const near = !el && isSmallWhole(ctx) ? holderNear(ctx, stop()?.near) : null;
+    aimAt(ctx, el ?? near, { isQuick: isQuick || isCalm(ctx) });
     show.draw();
   };
   /** By itself, the next stop comes after a while, and after the last one it ends or starts again. */
@@ -113,7 +136,7 @@ function createShow(ctx) {
   /** The timeline at a stop. Going forward plays it, and going back shows how it ended. */
   const playTo = (now, isPlayed) => {
     ctx.timeline.halt();
-    if (show.how !== 'moments') return false;
+    if (!ON_TIME.includes(show.how)) return false;
     const { inner } = ctx.timeline;
     if (!isPlayed || show.at === 0) inner.forgetTurns();
     const isStill = now && now.to <= now.from && !inner.isDue(now.to);
@@ -159,21 +182,46 @@ function createShow(ctx) {
     // A note inside goes on with its turn.
     else if (ctx.timeline.inner.turn) ctx.timeline.inner.toggleTurn();
     // Something that was halfway plays to its end.
-    else if (show.how === 'moments' && stop() && (player.currentTimeMs < stop().to - 1 || isDue())) {
+    else if (ON_TIME.includes(show.how) && stop() && (player.currentTimeMs < stop().to - 1 || isDue())) {
       ctx.timeline.playTo(stop().to);
     } else {
-      if (show.how === 'moments') ctx.timeline.sounds.resume(player.currentTimeMs);
+      if (ON_TIME.includes(show.how)) ctx.timeline.sounds.resume(player.currentTimeMs);
       goOn();
     }
     show.draw();
   };
+  /** What was kept with the timeline, unless a change is on its way there. */
+  show.read = () => {
+    if (!show.isOn() && !show.isKeeping) Object.assign(show, keptPresent(ctx.timeline));
+  };
+  const keep = async (next) => {
+    const isKept = Object.keys(next).some((key) => ['by', 'speed', 'isAuto', 'isLoop'].includes(key));
+    if (ctx.timeline.data && isKept) {
+      show.isKeeping = true;
+      const saved = keepPresent(ctx.timeline, show);
+      fillPresent(ctx);
+      await saved;
+      show.isKeeping = false;
+    }
+    fillPresent(ctx);
+  };
+  const stayThere = () => {
+    const ms = player.currentTimeMs;
+    const isRunning = ctx.timeline.isRunning();
+    const all = stopsOf(ctx);
+    show.at = Math.min(all.length, all.filter(({ to }) => to <= ms + 1).length + (isRunning ? 1 : 0));
+    if (isRunning && stop()) ctx.timeline.playTo(stop().to);
+  };
   show.set = (next) => {
-    if (show.isOn() && next.how === 'moments') ctx.timeline.sounds.prime();
+    if (show.isOn() && ON_TIME.includes(next.how)) ctx.timeline.sounds.prime();
     const isOther = 'how' in next || 'isOnlyChecked' in next;
     Object.assign(show, next, { isPaused: false });
     // Chosen before it starts, it counts from then on.
-    if (!show.isOn()) return fillPresent(ctx);
+    if (!show.isOn()) return keep(next);
+    if ('speed' in next) player.setSpeed(show.speed);
     if (isOther) return begin();
+    // The stops can be others now, and it stays where it is.
+    if (show.how === 'effects' && ('by' in next || 'isAuto' in next)) stayThere();
     show.draw();
     return ctx.timeline.isRunning() ? undefined : goOn();
   };
@@ -209,8 +257,12 @@ function createShow(ctx) {
   };
 
   show.start = (how) => {
+    show.read();
+    show.wasSpeed = player.speed;
+    if (ON_TIME.includes(how) && 'speed' in keptPresent(ctx.timeline)) player.setSpeed(show.speed);
+    show.speed = player.speed;
     // Some browsers only let a sound play later when it was started in a press.
-    if (how === 'moments') ctx.timeline.sounds.prime();
+    if (ON_TIME.includes(how)) ctx.timeline.sounds.prime();
     if (local.selectedNodeId) ctx.selectItem?.(null);
     if (isDrawing(ctx)) ctx.toggleDraw();
     // Only matches would leave out the other items without a word.
@@ -246,6 +298,7 @@ function createShow(ctx) {
     show.isFull = false;
     unfold();
     ctx.timeline.inner.forgetTurns();
+    player.setSpeed(show.wasSpeed);
     player.seek(show.wasAt);
     ctx.timeline.redraw();
     [ui.scroll.scrollLeft, ui.scroll.scrollTop] = show.was;
@@ -339,6 +392,7 @@ function drawBar(ctx, stops) {
 function fillPresent(ctx) {
   const { doc, screen, show } = ctx;
   const { body } = screen;
+  show.read();
   const had = doc.activeElement?.dataset?.k;
   body.present.textContent = '';
   const row = (key, label, checked, run, hint = null) =>
@@ -357,6 +411,11 @@ function fillPresent(ctx) {
   row('auto', say('itself'), show.isAuto, () => show.set({ isAuto: true }), say('youCanPause'));
   row('loop', say('startAgainAfter'), show.isLoop, () => show.set({ isLoop: !show.isLoop }));
   row('checked', say('onlyCheckedItems'), show.isOnlyChecked, () => show.set({ isOnlyChecked: !show.isOnlyChecked }));
+  if (ctx.timeline?.data && !ctx.timeline.data.days && (!isOn || ON_TIME.includes(show.how))) {
+    effectRows(ctx, body.present, {
+      isBy: hasEffects(ctx.timeline) && (!isOn || show.how === 'effects') && !show.isAuto,
+    });
+  }
   if (show.how === 'slides') slideRows(ctx, body.present);
   if (had?.startsWith('present-')) body.present.querySelector?.(`[data-k="${had}"]`)?.focus?.();
 }
