@@ -3,7 +3,7 @@
 
 import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
-import { saveField } from './note-fields-data.js';
+import { noteOf, saveField, typedWords } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
@@ -13,11 +13,15 @@ import { wordsFor } from './words.js';
 const say = wordsFor('keeping', {
   elsewhere: 'The same words were also changed somewhere else.',
   gone: 'That note is no longer here. Copy the words if you still need them.',
+  fieldGone: 'That field is no longer here. Copy the words if you still need them.',
   notYet: 'Not saved yet. {why}',
   waiting: 'Waiting to be saved.',
+  unfinished: 'You were still typing "{words}" in {field}. Press Enter in its box to use it.',
   caughtUp: { one: 'What you typed earlier is saved now.', other: '{count} changes you typed earlier are saved now.' },
 });
 
+/** Half of one of these is another value, such as 4 of 420. So only the user can say that it is done. */
+const EXACT = ['number', 'money', 'percent', 'duration', 'date'];
 const KEEP_EVERY_MS = 250;
 const LOOK_AGAIN_MS = 60_000;
 const zoneOf = (base) => base.split('/').at(-1);
@@ -49,7 +53,9 @@ class KeptDrafts extends Map {
     super.set(key, value);
     if (!this.ctx) return this;
     const id = `${this.kind}/${key}`;
-    void this.ctx.keep(zoneIn(key), id, { kind: this.kind, key, value });
+    // Half a date would clear or change the stored one, so that much is only in its box.
+    if (value.isHalf) void this.ctx.unkeep(zoneIn(key), id);
+    else void this.ctx.keep(zoneIn(key), id, { kind: this.kind, key, value });
     this.ofBox?.(id, value);
     return this;
   }
@@ -105,7 +111,7 @@ async function bringBack(ctx, base) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(
         data.key,
-        isTried ? data.value : { ...data.value, why: say('waiting'), isWaiting: true },
+        isTried ? data.value : { ...data.value, why: say('waiting'), isWaiting: true, wasOpen: !data.value.why },
       );
     } else if (data.kind === 'comment' && !local.drafts.has(data.key)) {
       local.drafts.restore(data.key, data.value);
@@ -137,6 +143,33 @@ async function saveWords(ctx, key, one) {
   return true;
 }
 
+/** The note or the field of a value is gone, so its box is too. It gets a line of its own, to copy or to let go. */
+function showLost(ctx, key, id, draft) {
+  const { local, saving } = ctx;
+  const name = `field/${key}`;
+  const fieldNow = () => local.fields.find((f) => f.id === key.split('/').at(-1));
+  const why = () => say(noteOf(ctx, id) ? 'fieldGone' : 'gone');
+  const field = fieldNow();
+  const drop = () => {
+    ctx.unkeep(zoneIn(key), name);
+    saving.saved(name);
+  };
+  /** The note can have come out of the Bin since. */
+  const again = async () => {
+    await ctx.loadStage();
+    if (!fieldNow() || !noteOf(ctx, id)) return ctx.setStatus(why());
+    local.unsaved.delete(key);
+    local.fieldDrafts.restore(key, draft);
+    saving.typed(name);
+    await saveField(ctx, id, fieldNow(), draft.text, draft.from ?? null);
+  };
+  local.fieldDrafts.take(key);
+  void ctx.keep(zoneIn(key), name, { kind: 'field', key, value: { text: draft.text, from: draft.from } });
+  const title = field ? typedWords(field, draft.text) : draft.text;
+  local.unsaved.set(key, { id, step: key.split('/').slice(-2).join('-'), title, why: why(), again, drop });
+  saving.refused(name, why());
+}
+
 /** Saves what is waiting in this vault, one after the other. Something that is refused stays, for the user to decide. */
 async function saveWaiting(ctx, base) {
   const { local } = ctx;
@@ -154,11 +187,23 @@ async function saveWaiting(ctx, base) {
     }
   }
   for (const [key, draft] of [...local.fieldDrafts]) {
-    if (!key.startsWith(`${base}/`) || !draft.why || !isWaiting(draft) || isAway()) continue;
+    if (!key.startsWith(`${base}/`) || !draft.why || isAway()) continue;
     const at = key.lastIndexOf('/');
+    const id = key.slice(base.length + 1, at);
     const field = local.fields.find((f) => f.id === key.slice(at + 1));
-    if (!field) continue;
-    await saveField(ctx, key.slice(base.length + 1, at), field, draft.text, draft.from ?? null);
+    if (!field || !noteOf(ctx, id)) {
+      showLost(ctx, key, id, draft);
+      tried += 1;
+      continue;
+    }
+    if (!isWaiting(draft)) continue;
+    if (draft.wasOpen && EXACT.includes(field.kind)) {
+      const why = say('unfinished', { words: draft.text, field: field.name });
+      local.fieldDrafts.set(key, { text: draft.text, from: draft.from, why, isClash: true, isUnfinished: true });
+      tried += 1;
+      continue;
+    }
+    await saveField(ctx, id, field, draft.text, draft.from ?? null);
     count += Number(!local.fieldDrafts.has(key));
   }
   // What was refused is on the screen from now on, with the reason.
@@ -206,6 +251,24 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
   const box = (id, { why, isClash }) => (why || isClash ? saving.refused(id, why) : saving.typed(id));
   local.fieldDrafts = new KeptDrafts(ctx, 'field', box);
   local.drafts = new KeptDrafts(ctx, 'comment');
+
+  /** A cell of a table that is still open. It becomes a draft as any other when it is left and can't be saved. */
+  ctx.cellIsTyped = (key, value) => {
+    saving.typed(`field/${key}`);
+    if (value.isHalf) void ctx.unkeep(zoneIn(key), `field/${key}`);
+    else void ctx.keep(zoneIn(key), `field/${key}`, { kind: 'field', key, value });
+  };
+  ctx.valueIsLost = (key, id, draft) => {
+    showLost(ctx, key, id, draft);
+    ctx.renderStage();
+  };
+  ctx.cellIsLeft = (key) => {
+    if (local.unsaved.has(key)) return;
+    const draft = local.fieldDrafts.get(key);
+    if (draft) return void local.fieldDrafts.set(key, draft);
+    ctx.unkeep(zoneIn(key), `field/${key}`);
+    saving.saved(`field/${key}`);
+  };
 
   const keepNow = (edit) => {
     clearTimeout(edit.keeping);

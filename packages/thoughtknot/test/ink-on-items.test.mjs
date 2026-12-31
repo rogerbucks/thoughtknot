@@ -92,7 +92,7 @@ test('the items under one ring move together in a list, until they may move free
   await fx.ws.load();
   await order(fx, 'diary', 'first');
   assert.deepEqual(fx.inside('garden'), ['diary', 'apple', 'jobs', 'pear']);
-  assert.match(fx.said(), /Moved "diary" to 1 of 4, with the item under the same drawing\./);
+  assert.match(fx.said(), /Moved "diary" to 1 of 4\. The item under the same drawing goes along\./);
   assert.equal(topOf(fx), 45 - HIGH);
   await fx.pressKey('z');
   assert.deepEqual(fx.inside('garden'), ['jobs', 'diary', 'apple', 'pear']);

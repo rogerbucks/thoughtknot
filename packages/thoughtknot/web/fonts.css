@@ -1,4 +1,4 @@
-/* Arbux for the browser page. The app at /app and the Antigravity app carry the same fonts inside (src/mcp-html.mjs). */
+/* Arbux for both browser pages, / and /app. The Antigravity app carries the same fonts inside (src/mcp-html.mjs). */
 @font-face {
   font-family: 'ArbuxSans';
   src: url('/fonts/ArbuxSans-Variable.woff2') format('woff2');

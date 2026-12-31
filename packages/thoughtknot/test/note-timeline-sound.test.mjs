@@ -57,6 +57,9 @@ test('a sound follows the playhead: where it starts, after a jump, at another sp
   el.currentTime = 0.75;
   sounds.follow({ playing: true, ms: 1300, speed: 2 });
   assert.deepEqual([el.currentTime, el.playbackRate], [0.75, 2], 'so near that nobody hears it');
+  el.currentTime = 0.9;
+  sounds.follow({ playing: true, ms: 1300, speed: 1 });
+  assert.equal(el.currentTime, 0.8, 'a tenth of a second is put right');
   sounds.follow({ playing: true, ms: 2500, speed: 2 });
   assert.equal(el.currentTime, 2);
   sounds.follow({ playing: false, ms: 2600 });

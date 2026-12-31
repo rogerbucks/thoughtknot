@@ -1,7 +1,10 @@
 // The note "jobs" as a table, for pressing in tests (#3346).
-import { openRealScreen } from './note-screen-fixture.mjs';
+import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
-export const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+export const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await untilQuiet();
+};
 
 /** The note "jobs" as a table of two items, with a cost, a date, a choice and an owner. */
 export async function openTable(t, options) {

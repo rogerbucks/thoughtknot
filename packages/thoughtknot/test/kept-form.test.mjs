@@ -8,6 +8,7 @@ import { APP_WINDOW } from '../src/core-revisions.mjs';
 import { putDraft } from '../src/kept-drafts.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
+import { createVaultTyping } from '../web/vault-typing.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { makeStorage, makeVault } from './note-screen-fixture.mjs';
 import fs from 'node:fs';
@@ -572,4 +573,15 @@ test('a change without a form, such as a delete, is not called saved when it was
   await assert.rejects(change(refuse), /locked/);
   await change(async () => {});
   assert.equal(page.sign(), 'saved', 'the next one worked');
+});
+
+test('in Antigravity a draft only counts as kept when the vault says so', async () => {
+  for (const [answer, isKept] of [
+    [{ ok: true }, true],
+    [{}, false],
+    [undefined, false],
+  ]) {
+    const kept = createVaultTyping({ api: async () => answer });
+    assert.equal(await kept.put('research', 'form/x', {}), isKept);
+  }
 });

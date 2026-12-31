@@ -1,12 +1,15 @@
 // Zero-Lock-In Canonical Interchange Bundle (#3115 Slice 2).
 // Exports and imports a deterministic bundle (manifest.json + RFC 8785 sorted .jsonl tables +
-// datasets/*.csv + blobs/) verified through dbA -> bundle -> dbB exact hash parity.
+// datasets/*.jsonl + blobs/) verified through dbA -> bundle -> dbB exact hash parity.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
-import { buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { readLines, sumOfFile, writeLines } from './bundle-lines.mjs';
+import { linesOfData, loadData } from './core-data-bundle.mjs';
+import { rebuildOldTables } from './core-data-store.mjs';
+import { DATASET_TABLE_RE } from './core-repo-dataset-columns.mjs';
+import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
 import { isOfThisCopy } from './kept-drafts.mjs';
@@ -26,6 +29,8 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'node_goals', orderBy: 'node_id ASC, goal_id ASC' },
   { name: 'node_tags', orderBy: 'node_id ASC, tag ASC' },
   { name: 'datasets', orderBy: 'dataset_id ASC' },
+  { name: 'data_changes', orderBy: 'dataset_id ASC, rev_id ASC, part ASC' },
+  { name: 'data_pastes', orderBy: 'actor_kind ASC, actor_id ASC, paste_id ASC, part ASC' },
   { name: 'spans', orderBy: 'span_id ASC' },
   { name: 'ink_strokes', orderBy: 'stroke_id ASC' },
   { name: 'baselines', orderBy: 'id ASC' },
@@ -36,52 +41,11 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'revisions', orderBy: 'rev_id ASC' },
 ]);
 
+/** What came with format 10. */
+const FORMAT_10 = ['data_changes', 'data_pastes'];
+
 function sha256Buf(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
-}
-
-function escapeCsvCell(val) {
-  if (val === null || val === undefined) return '';
-  const str = Buffer.isBuffer(val) ? `base64:${val.toString('base64')}` : String(val);
-  if (/[",\r\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
-  return str;
-}
-
-function parseCsvRows(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i += 1;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        cell += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (ch === '\n') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else if (ch !== '\r') {
-      cell += ch;
-    }
-  }
-  if (cell.length > 0 || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
 }
 
 function readBlobFromStore(blobStore, blobRow) {
@@ -99,9 +63,19 @@ function readBlobFromStore(blobStore, blobRow) {
   return blobStore.get(blobRow.sha256, { ext });
 }
 
+function* linesOf(rows, goes) {
+  for (const row of rows.iterate()) if (goes(row)) yield canonicalJson(row);
+}
+
 /** Exports an encrypted SQLite3MC database to a deterministic Canonical Interchange Bundle directory. */
 export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {}) {
   assertWholeSchemaKnown(studioDb.db);
+  if (!studioDb.db.readonly) rebuildOldTables(studioDb.db);
+  // One moment for all files, also when another program saves something in between.
+  return studioDb.db.transaction(() => writeBundle(studioDb, outDir, blobStore)).deferred();
+}
+
+function writeBundle(studioDb, outDir, blobStore) {
   const absOut = path.resolve(outDir);
   const tablesDir = path.join(absOut, 'tables');
   const datasetsDir = path.join(absOut, 'datasets');
@@ -117,33 +91,18 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {
   const tableHashes = {};
   const rowCounts = {};
 
-  for (const { name, orderBy } of CANONICAL_TABLES) {
-    let rows = studioDb.db.prepare(`SELECT * FROM ${name} ORDER BY ${orderBy}`).all();
-    if (name === 'vault_meta') {
-      // Exclude volatile change_seq watermark so dbA -> bundle -> dbB achieves exact hash parity.
-      rows = rows.filter((r) => r.key !== 'change_seq' && !isOfThisCopy(r.key));
-    }
-    const content = rows.map((r) => `${canonicalJson(r)}\n`).join('');
-    const buf = Buffer.from(content, 'utf8');
-    fs.writeFileSync(path.join(tablesDir, `${name}.jsonl`), buf, { mode: fileMode });
-    tableHashes[name] = sha256Buf(buf);
-    rowCounts[name] = rows.length;
-  }
-
   const datasetHashes = {};
-  const dsRows = studioDb.db.prepare('SELECT * FROM datasets ORDER BY table_name ASC').all();
-  for (const ds of dsRows) {
-    const colNames = ['row_id', ...readDatasetColumns(ds).map((c) => c.col)];
-    const records = studioDb.db
-      .prepare(`SELECT ${colNames.join(', ')} FROM ${ds.table_name} ORDER BY row_id ASC`)
-      .all();
-    const lines = [colNames.join(',')];
-    for (const rec of records) {
-      lines.push(colNames.map((c) => escapeCsvCell(rec[c])).join(','));
-    }
-    const buf = Buffer.from(`${lines.join('\n')}\n`, 'utf8');
-    fs.writeFileSync(path.join(datasetsDir, `${ds.table_name}.csv`), buf, { mode: fileMode });
-    datasetHashes[ds.table_name] = sha256Buf(buf);
+  for (const { name, orderBy } of CANONICAL_TABLES) {
+    const rows = studioDb.db.prepare(`SELECT * FROM ${name} ORDER BY ${orderBy}`);
+    // The count of changes is left out, so that a vault filled from this export gives the same export again.
+    const goes = ({ key }) => name !== 'vault_meta' || !(key === 'change_seq' || isOfThisCopy(key));
+    const { sha256, count } = writeLines(path.join(tablesDir, `${name}.jsonl`), linesOf(rows, goes), fileMode);
+    tableHashes[name] = sha256;
+    rowCounts[name] = count;
+  }
+  for (const { dataset_id: id } of studioDb.db.prepare('SELECT dataset_id FROM datasets ORDER BY table_name').all()) {
+    const { table, lines } = linesOfData(studioDb.db, id);
+    datasetHashes[table] = writeLines(path.join(datasetsDir, `${table}.jsonl`), lines, fileMode).sha256;
   }
 
   const blobHashes = {};
@@ -178,14 +137,6 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {
   return manifest;
 }
 
-function coerceDatasetValue(raw, type) {
-  if (raw === '') return null;
-  if (type === 'INTEGER') return Number.parseInt(raw, 10);
-  if (type === 'REAL' || type === 'NUMERIC') return Number(raw);
-  if (type === 'BLOB' && raw.startsWith('base64:')) return Buffer.from(raw.slice(7), 'base64');
-  return raw;
-}
-
 function upcastBundleManifest(manifest) {
   const ver = manifest.format_version;
   if (ver === BUNDLE_FORMAT_VERSION) {
@@ -207,43 +158,34 @@ function upcastBundleManifest(manifest) {
   throw new Refusal('schema', `Unsupported canonical bundle format_version: ${String(ver)}`);
 }
 
-function verifyAndReadBundleFiles(absIn, manifest, blobStore, optionalMissingTables = new Set()) {
-  const parsedTables = new Map();
+/** Checks each file of a bundle against its sum, and says how to read them. Nothing is changed before all are right. */
+function verifyBundleFiles(absIn, manifest, blobStore, optionalMissingTables = new Set()) {
+  const files = new Map();
+  const add = (key, rel, sha256, missing) => {
+    const file = path.join(absIn, rel);
+    if (!fs.existsSync(file)) throw new Refusal('corrupt', missing);
+    if (sumOfFile(file) !== sha256) throw new Refusal('corrupt', `Hash mismatch on ${rel}.`);
+    files.set(key, { file, sha256, name: rel });
+  };
   for (const { name } of CANONICAL_TABLES) {
-    const filePath = path.join(absIn, 'tables', `${name}.jsonl`);
-    if (!fs.existsSync(filePath)) {
-      if (optionalMissingTables.has(name)) {
-        parsedTables.set(name, []);
-        continue;
-      }
-      throw new Refusal('corrupt', `Missing table file: tables/${name}.jsonl`);
-    }
-    const buf = fs.readFileSync(filePath);
-    if (sha256Buf(buf) !== manifest.table_hashes?.[name]) {
-      throw new Refusal('corrupt', `Hash mismatch on tables/${name}.jsonl.`);
-    }
-    parsedTables.set(
-      name,
-      buf
-        .toString('utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line)),
-    );
+    const rel = `tables/${name}.jsonl`;
+    if (optionalMissingTables.has(name) && !fs.existsSync(path.join(absIn, rel))) continue;
+    add(name, rel, manifest.table_hashes?.[name], `Missing table file: ${rel}`);
   }
-
-  const parsedDatasets = new Map();
-  for (const [tableName, expectedSha] of Object.entries(manifest.dataset_hashes || {})) {
-    if (!DATASET_TABLE_RE.test(tableName)) throw new Refusal('schema', `Unsafe dataset table in bundle: ${tableName}`);
-    const csvPath = path.join(absIn, 'datasets', `${tableName}.csv`);
-    if (!fs.existsSync(csvPath)) throw new Refusal('corrupt', `Missing dataset CSV: datasets/${tableName}.csv`);
-    const buf = fs.readFileSync(csvPath);
-    if (sha256Buf(buf) !== expectedSha) throw new Refusal('corrupt', `Hash mismatch on datasets/${tableName}.csv.`);
-    parsedDatasets.set(tableName, parseCsvRows(buf.toString('utf8')));
+  for (const [table, sha256] of Object.entries(manifest.dataset_hashes || {})) {
+    if (!DATASET_TABLE_RE.test(table)) throw new Refusal('schema', `Unsafe dataset table in bundle: ${table}`);
+    // Before format 10 these were files with commas.
+    const lines = `datasets/${table}.jsonl`;
+    const isOlder = Number(manifest.schema_version) < 10 && !fs.existsSync(path.join(absIn, lines));
+    const rel = isOlder ? `datasets/${table}.csv` : lines;
+    add(table, rel, sha256, `Missing dataset file: ${rel}`);
   }
+  const rowsOf = function* rowsOf(name) {
+    if (files.has(name)) for (const line of readLines(files.get(name).file, files.get(name))) yield JSON.parse(line);
+  };
 
   if (blobStore) {
-    const bySha = new Map((parsedTables.get('blobs') || []).map((b) => [b.sha256, b]));
+    const bySha = new Map([...rowsOf('blobs')].map((b) => [b.sha256, b]));
     for (const [sha, expectedSha] of Object.entries(manifest.blob_hashes || {})) {
       const blobFile = path.join(absIn, 'blobs', `${sha}.bin`);
       if (!fs.existsSync(blobFile)) throw new Refusal('corrupt', `Missing blob file: blobs/${sha}.bin`);
@@ -255,7 +197,7 @@ function verifyAndReadBundleFiles(absIn, manifest, blobStore, optionalMissingTab
       blobStore.put(buf, { mime: metaRow?.mime || 'application/octet-stream' });
     }
   }
-  return { parsedTables, parsedDatasets };
+  return { files, rowsOf };
 }
 
 /** A vault keeps its own format details, because its tables stay as they are whatever format the bundle came from. */
@@ -275,14 +217,6 @@ function columnsToFill(db, name, row) {
   const odd = Object.keys(row).find((col) => !known.some((c) => c.name === col));
   if (odd !== undefined) throw new Refusal('corrupt', `Unexpected column "${odd}" in tables/${name}.jsonl.`);
   return Object.keys(row);
-}
-
-/** The columns of a data table in a bundle. Their names must be the ones ThoughtKnot gives: c_1, c_2 and so on. */
-function datasetColumns(ds) {
-  const stored = JSON.parse(ds.columns_json);
-  const cols = buildDatasetSchema(ds.table_name, stored);
-  if (cols.every((col, i) => stored[i].col === col.col)) return cols;
-  throw new Refusal('corrupt', `Unexpected column name for the data table ${ds.table_name}.`);
 }
 
 /** Verifies manifest hashes and imports a Canonical Interchange Bundle into a target StudioSqliteDb. */
@@ -316,7 +250,8 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
   // The list of fields came with format 7.
   if (Number(manifest.schema_version) < 7) optionalMissingTables.add('fields');
   if (Number(manifest.schema_version) < 9) optionalMissingTables.add('baselines');
-  const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
+  if (Number(manifest.schema_version) < 10) for (const name of FORMAT_10) optionalMissingTables.add(name);
+  const { files, rowsOf } = verifyBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
 
   const load = (db) => {
     // Drop existing dataset tables before clearing registry.
@@ -332,41 +267,21 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
 
     // Insert core tables in FK-safe topological order.
     for (const { name } of CANONICAL_TABLES) {
-      const rows = (parsedTables.get(name) || []).filter((r) => name !== 'vault_meta' || !staysHere(r.key));
-      if (rows.length === 0) continue;
-      const cols = columnsToFill(db, name, rows[0]);
-      const placeholders = cols.map(() => '?').join(', ');
-      const stmt = db.prepare(`INSERT INTO ${name} (${cols.join(', ')}) VALUES (${placeholders})`);
-      for (const row of rows) stmt.run(...cols.map((c) => row[c] ?? null));
+      let cols = null;
+      let stmt = null;
+      for (const row of rowsOf(name)) {
+        if (name === 'vault_meta' && staysHere(row.key)) continue;
+        if (!stmt) {
+          cols = columnsToFill(db, name, row);
+          stmt = db.prepare(`INSERT INTO ${name} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
+        }
+        stmt.run(...cols.map((c) => row[c] ?? null));
+      }
     }
 
-    // Recreate dataset tables and load CSV rows.
-    for (const ds of parsedTables.get('datasets') || []) {
-      const cols = datasetColumns(ds);
-      const colDdl = cols.map((c) => `"${c.col}" ${c.type}`).join(', ');
-      db.exec(`CREATE TABLE "${ds.table_name}" (row_id INTEGER PRIMARY KEY, ${colDdl})`);
-      const csvRows = parsedDatasets.get(ds.table_name) || [];
-      if (csvRows.length <= 1) continue;
-      const header = csvRows[0];
-      const typeByCol = new Map([['row_id', 'INTEGER'], ...cols.map((c) => [c.col, c.type])]);
-      const seenCols = new Set();
-      for (const colName of header) {
-        if (typeof colName !== 'string' || !typeByCol.has(colName) || seenCols.has(colName)) {
-          throw new Refusal(
-            'corrupt',
-            `Unsafe or unexpected CSV header column "${String(colName)}" in dataset ${ds.table_name}.`,
-          );
-        }
-        seenCols.add(colName);
-      }
-      const quotedHeader = header.map((colName) => `"${colName}"`).join(', ');
-      const stmt = db.prepare(
-        `INSERT INTO "${ds.table_name}" (${quotedHeader}) VALUES (${header.map(() => '?').join(', ')})`,
-      );
-      for (let i = 1; i < csvRows.length; i += 1) {
-        const vals = header.map((colName, idx) => coerceDatasetValue(csvRows[i][idx] ?? '', typeByCol.get(colName)));
-        stmt.run(...vals);
-      }
+    // Recreate the data tables and load their rows.
+    for (const id of db.prepare('SELECT dataset_id FROM datasets ORDER BY dataset_id').pluck().all()) {
+      loadData(db, id, files);
     }
 
     // Rebuild FTS5 index to stay perfectly synced with imported nodes.

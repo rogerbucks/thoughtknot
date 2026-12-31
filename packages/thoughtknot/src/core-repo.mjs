@@ -5,6 +5,8 @@
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
+import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
+import { changeData, orBusy, readData } from './core-data-requests.mjs';
 import { deleteNode } from './core-repo-bin.mjs';
 import {
   attachBlobToNodeRecord,
@@ -14,7 +16,6 @@ import {
   createSnapshotRecord,
   createSpanRecord,
   createViewOverrideRecord,
-  queryDatasetRowsRecord,
   registerBlobRecord,
   setNodeGoalsRecord,
 } from './core-repo-entities.mjs';
@@ -26,8 +27,6 @@ import {
   canonicalJson,
   computeConfirmDigest,
   computeFieldDiffs,
-  createDatasetTable,
-  insertDatasetRows,
   nowUtcZ,
   sha256Canonical,
   validateDeclarativeQuery,
@@ -331,14 +330,31 @@ export class CoreRepository {
     this._ctx(rawCtx);
     return setNodeGoalsRecord(this.studioDb, nodeId, goalIds);
   }
-  createDataset(opts, rawCtx = {}) {
-    return createDatasetTable(this.studioDb, { ...opts, ...this._ctx(rawCtx), logRev: logRevision });
+  /** Data tables are for the user until assistants have a tool for them (#3542). Whoever calls says who is asking. */
+  _dataCtx(rawCtx) {
+    if (!rawCtx?.actorKind) throw new Refusal('forbidden', 'Say who is asking.');
+    const ctx = this._ctx(rawCtx);
+    assertActorAllowed(ctx.actorKind, { privileged: true });
+    return ctx;
   }
-  insertDatasetRows(opts, rawCtx = {}) {
-    return insertDatasetRows(this.studioDb, { ...opts, ...this._ctx(rawCtx), logRev: logRevision });
+  /** Changes data tables by named requests. */
+  changeData(call, rawCtx) {
+    return changeData(this, call, this._dataCtx(rawCtx));
   }
-  queryDatasetRows(opts) {
-    return queryDatasetRowsRecord(this.studioDb, opts);
+  readData(id, opts, rawCtx) {
+    this._dataCtx(rawCtx);
+    return readData(this.studioDb, id, opts);
+  }
+  holdPaste(input, rawCtx) {
+    const ctx = this._dataCtx(rawCtx);
+    return orBusy(() => holdPaste(this.studioDb, input, ctx));
+  }
+  listPastes(rawCtx) {
+    return listPastes(this.studioDb, this._dataCtx(rawCtx));
+  }
+  dropPaste(input, rawCtx) {
+    const ctx = this._dataCtx(rawCtx);
+    return orBusy(() => dropPaste(this.studioDb, input, ctx));
   }
   listRevisions(opts) {
     return listRevisions(this.studioDb, opts);

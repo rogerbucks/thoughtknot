@@ -1,0 +1,62 @@
+// Puts a timeline on the page (#3345): how the items and the drawings look at the playhead, together with what runs inside.
+
+import { showInk } from './note-ink-effects.js';
+import { dayAt, dayLooks } from './note-timeline-dates.js';
+import { withDrag } from './note-timeline-fine.js';
+import { keepInSight } from './note-timeline-ink.js';
+import { showLooks } from './note-timeline-look.js';
+import { moveHeads } from './note-timeline-rows.js';
+
+/** While lines are rubbed out or worked on, the drawing shows as it is stored. */
+const isBeingDrawn = ({ isRubbing, full }) => Boolean(isRubbing || full);
+const inkStateOf = (ink) => `${ink.picked} ${ink.also?.length ?? 0} ${isBeingDrawn(ink)}`;
+
+export function bindPaint(ctx, tl) {
+  const { local } = ctx;
+  const { player } = tl;
+  const paint = () => {
+    const how = ctx.show?.how;
+    const isOn =
+      (local.timelineOpen || tl.isPressed || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
+    const isShown = isOn && !tl.isAside;
+    tl.inkId = local.ink.picked;
+    tl.inkState = inkStateOf(local.ink);
+    const { treeHost, stageBody } = ctx.ui;
+    const isStill = !tl.isRunning() && !ctx.show?.isOn();
+    const ink = {
+      isCalm: tl.isCalm(),
+      wholeId: isBeingDrawn(local.ink) ? tl.inkId : null,
+      faintId: isStill ? tl.inkId : null,
+    };
+    const looks = () =>
+      tl.data.days ? dayLooks(tl.data.days, dayAt(tl.data.days, tl.now())) : player.snapshot().evaluation.overrides;
+    const own = isShown ? withDrag(looks(), tl.dragged) : null;
+    const isInner = !tl.isAside && (own || tl.inner.isOn());
+    const ms = own && tl.now();
+    const skip = new Set([
+      ...tl.inner.showInk(isInner, ms, ink),
+      ...showInk(stageBody, tl.ink, { cues: isShown ? player.cues : null, ms: tl.now(), ...ink }),
+    ]);
+    const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
+    showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
+    if (isOn) moveHeads(ctx, tl);
+    // The buttons of the chosen item go where the item is, once it stands still.
+    if (!player.playing) ctx.followItem?.();
+  };
+  tl.paint = paint;
+  /** While an item is moved or measured it looks as it does in the note, or a look would be saved as its size. */
+  tl.putAside = (isAside) => {
+    if (tl.isAside === isAside) return;
+    tl.isAside = isAside;
+    paint();
+  };
+  tl.afterInk = () => {
+    if (tl.inkState === inkStateOf(local.ink)) return;
+    const isOther = tl.inkId !== local.ink.picked;
+    paint();
+    if (!isOther || !tl.data || !local.timelineOpen) return;
+    if (local.ink.picked) tl.picked = null;
+    tl.redraw();
+    keepInSight(ctx);
+  };
+}

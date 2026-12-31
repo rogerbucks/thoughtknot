@@ -14,8 +14,8 @@ import { itemCount, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenOrder', {
-  notSorted: ' The note is no longer sorted.',
-  moved: 'Moved {what} to {at} of {count}{alongWith}.{sorted}',
+  notSorted: 'The note is no longer sorted.',
+  moved: 'Moved {what} to {at} of {count}.',
   read: '{what} is now read {at} of {count}.',
   first: 'First',
   main: 'Make it the main item',
@@ -41,6 +41,7 @@ const IN_ORDER = [
   'checklist',
   'steps',
   'pyramid',
+  'cycle',
 ];
 
 export const placeIn = (local, holder, id) =>
@@ -217,7 +218,7 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
     message: isMap(frame)
       ? say('read', { what, at, count })
-      : say('moved', { what, at, count, alongWith: alongWith(own, ids), sorted }),
+      : [say('moved', { what, at, count }), alongWith(own, ids), sorted].filter(Boolean).join(' '),
   });
 }
 

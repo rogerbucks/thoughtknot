@@ -349,3 +349,22 @@ test('a tick that could not be saved says why', async (t) => {
   assert.match(said.join(), /No connection/);
   assert.equal(ctx.local.fieldDrafts.size, 0);
 });
+
+test('each checklist keeps what is typed in it', async (t) => {
+  const fx = await openIn(t, 'checklist');
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'checklist' });
+  await fx.ws.load();
+  const type = (words) => {
+    const box = fx.byKey('done-add');
+    box.value = words;
+    box.oninput();
+  };
+  type('Order mulch');
+  await fx.ws.focusContainer('jobs');
+  await rest();
+  assert.equal(fx.byKey('done-add').value, '');
+  type('Oil the hinge');
+  await fx.ws.focusContainer('garden');
+  await rest();
+  assert.equal(fx.byKey('done-add').value, 'Order mulch');
+});

@@ -1,5 +1,56 @@
 // Compact current-state Dashboard view for ThoughtKnot (zero innerHTML, zero hardcoded personal data).
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmDashboard', {
+    financeSnapshot: '💳 Finance Snapshot',
+    openFinance: 'Open Finance →',
+    inspectCalculationProof: 'Inspect calculation proof',
+    currentStateSummary: 'Current state summary',
+    sqlcipherLive: '🔒 SQLCipher Live',
+    localVault: '⚠ Local Vault',
+    now: '⚡ {count} Now',
+    risks: '⚠ {count} Risks',
+    issues: '🔥 {count} Issues',
+    situations: '📌 {count} Situations',
+    review: '💬 {count} Review',
+    rightNowUpcoming: '⚡ Right Now & Upcoming',
+    openPlan: 'Open Plan →',
+    dLate: '{count}d late',
+    today: 'Today',
+    inDays: 'in {count}d',
+    owner: 'Owner: {owner}',
+    noOpenActions: 'No open actions or upcoming deadlines.',
+    strategyOutcomes: '🧭 Strategy & Outcomes',
+    openStrategy: 'Open Strategy →',
+    nowFloor: 'Now: {current} (floor {floor})',
+    outcomeSpecFloor: 'Outcome spec floor',
+    target: 'Target: {date}',
+    noActiveOutcomes: 'No active outcomes or goals yet.',
+    risksIssuesSituations: '⚠ Risks, Issues & Situations',
+    openGovernance: 'Open Governance →',
+    activeSituation: 'Active situation',
+    risk: 'Risk',
+    issue: 'Issue',
+    noActiveRisks: 'No active risks, issues, or situations.',
+    reviewDecisionsResearch: '🔬 Review, Decisions & Research',
+    openReview: 'Open Review →',
+    notesActions: 'Notes/Actions: {count}',
+    signals: 'Signals: {count}',
+    needsCheck: 'Needs Check: {count}',
+    decisionAwaitingCall: 'Decision awaiting call',
+    openQuestion: 'Open question',
+    openResearchQueue: 'Open Research Queue →',
+    activeAreasWatchers: '📡 Active Areas & Watchers',
+    openWatchers: 'Open Watchers →',
+    open: '{count} open',
+    unread: '{count} unread',
+    activeArea: 'Active area',
+    watcher: 'Watcher',
+    active: 'active',
+    paused: 'paused',
+    tierLocalNotice: 'Tier-1 Local Notice',
+    airGappedMailbox: 'Air-gapped mailbox',
+  });
+
   const CLOSED = new Set([
     'done',
     'complete',
@@ -17,12 +68,7 @@
     return n;
   };
   const isClosed = (r) => CLOSED.has(String(r?.status || r?.lifecycle_status || '').toLowerCase());
-  const numVal = (r, keys) => Number(keys.map((k) => Number(r?.[k])).find(Number.isFinite) || 0);
   const row = (title, sub, badge, tone, onClick) => ({ title, sub, badge, tone, onClick });
-  const fmtMoney = (val, cur) => {
-    if (val == null || !Number.isFinite(Number(val))) return '—';
-    return window.__TK_REGION__.region().money(val, cur || 'AUD', { whole: true });
-  };
   const defaultTone = (val) => {
     const s = String(val || '').toLowerCase();
     if (/^(official|done|green|ok|complete|completed|active|on_track|healthy)$/.test(s)) return 'ok';
@@ -30,66 +76,6 @@
     if (/^(medium|amber|warn|watching|mitigating|not checked|in_progress|watch)$/.test(s)) return 'warn';
     return 'brand';
   };
-
-  function buildFinanceSnapshot({ derived, spendOngoing = [], spendOneOff = [], assets = [], contracts = [] }) {
-    const plan = derived?.spend_plan;
-    const dAssets = derived?.assets;
-    const dContracts = derived?.contracts;
-    const cur = plan?.currency || dAssets?.currency || dContracts?.currency || 'AUD';
-    const rows = [];
-    if (plan?.monthly_by_scenario) {
-      const mbs = plan.monthly_by_scenario;
-      const list = mbs[mbs.base ? 'base' : Object.keys(mbs)[0]] || [];
-      const curr = list.find((m) => m.month === (plan.today_month || new Date().toISOString().slice(0, 7))) || list[0];
-      const last = list.at(-1);
-      const crunches = list.filter((m) => m.crunch).length;
-      if (curr) {
-        const ct = curr.closing_cash < 0 ? 'risk' : curr.crunch ? 'warn' : 'ok';
-        const ot = curr.one_off > curr.ongoing ? 'warn' : 'brand';
-        rows.push({
-          label: `Cash (${curr.month})`,
-          value: fmtMoney(curr.closing_cash, cur),
-          tone: ct,
-          proofId: 'kpi-cash-floor',
-        });
-        rows.push({ label: `Outflow (${curr.month})`, value: fmtMoney(curr.total_out, cur), tone: ot });
-      }
-      if (last && last !== curr) {
-        const lt = last.closing_cash < 0 ? 'risk' : crunches ? 'warn' : 'ok';
-        rows.push({
-          label: `Window End (${last.month})`,
-          value: fmtMoney(last.closing_cash, cur),
-          tone: lt,
-          note: crunches ? `${crunches} crunch mo` : '',
-        });
-      }
-    } else {
-      const ong = spendOngoing.reduce((a, r) => a + numVal(r, ['monthly_aud', 'monthly', 'amount']), 0);
-      const one = spendOneOff.reduce((a, r) => a + numVal(r, ['amount_aud', 'amount', 'cost']), 0);
-      rows.push({ label: 'Ongoing Spend (/mo)', value: fmtMoney(ong, cur), tone: 'brand' });
-      rows.push({ label: 'One-Off Spend', value: fmtMoney(one, cur), tone: one > 0 ? 'warn' : 'ok' });
-    }
-    if (dAssets?.totals?.net_equity != null) {
-      const net = dAssets.totals.net_equity;
-      rows.push({
-        label: 'Net Equity',
-        value: fmtMoney(net, cur),
-        tone: net >= 0 ? 'ok' : 'risk',
-        proofId: 'kpi-net-equity',
-      });
-    } else {
-      const sumA = assets.reduce((a, r) => a + numVal(r, ['value_aud', 'gross_value', 'value']), 0);
-      rows.push({ label: `Tracked Assets (${assets.length})`, value: fmtMoney(sumA, cur), tone: 'ok' });
-    }
-    const cItems = Array.isArray(dContracts?.items) ? dContracts.items : contracts;
-    const exp = cItems.filter((c) => Boolean(c.expiring_soon)).length;
-    rows.push({
-      label: 'Contracts',
-      value: exp ? `${cItems.length} (${exp} expiring)` : `${cItems.length}`,
-      tone: exp ? 'warn' : 'brand',
-    });
-    return { currency: cur, hasDerived: Boolean(plan?.monthly_by_scenario || dAssets?.totals), rows };
-  }
 
   function buildDashboardModel(inp = {}) {
     const arr = (k) => (Array.isArray(inp[k]) ? inp[k] : []);
@@ -129,7 +115,7 @@
     const orch = derived?.orchestrator || {};
     const goals = arr('goals');
     const watchers = arr('watchers');
-    const finance = buildFinanceSnapshot({
+    const finance = window.__TK_DASHBOARD_MONEY__.buildFinanceSnapshot({
       derived,
       spendOngoing: arr('spendOngoing'),
       spendOneOff: arr('spendOneOff'),
@@ -217,7 +203,7 @@
   }
 
   function makeFinanceCard(fin, go, onOpenProof) {
-    const card = makeCard('💳 Finance Snapshot', 'Open Finance →', () => go('finance'));
+    const card = makeCard(say('financeSnapshot'), say('openFinance'), () => go('finance'));
     const list = mk('div', 'mm-dash-kv-list');
     for (const r of fin.rows) {
       const line = mk('div', 'mm-dash-kv');
@@ -226,7 +212,7 @@
       if (r.proofId && onOpenProof && fin.hasDerived) {
         const pb = mk('button', 'mm-dash-proof', `${r.value} ∑`);
         pb.type = 'button';
-        pb.title = 'Inspect calculation proof';
+        pb.title = say('inspectCalculationProof');
         pb.onclick = () => onOpenProof(r.proofId);
         wrap.appendChild(pb);
       } else wrap.appendChild(mk('strong', 'mm-mono', r.value));
@@ -263,16 +249,16 @@
     const m = buildDashboardModel(inp);
     const wrap = mk('div', 'mm-dash');
     const strip = mk('section', 'mm-card mm-dash-strip');
-    strip.setAttribute('aria-label', 'Current state summary');
+    strip.setAttribute('aria-label', say('currentStateSummary'));
     const connCls = m.sqlcipherConnected ? 'ok' : 'warn';
-    const connTxt = m.sqlcipherConnected ? '🔒 SQLCipher Live' : '⚠ Local Vault';
+    const connTxt = m.sqlcipherConnected ? say('sqlcipherLive') : say('localVault');
     strip.appendChild(mk('span', `mm-badge ${connCls}`, connTxt));
     for (const [lbl, tone, target] of [
-      [`⚡ ${m.counts.now} Now`, m.counts.now ? 'brand' : '', 'plan'],
-      [`⚠ ${m.counts.risks} Risks`, m.counts.risks ? 'warn' : '', 'governance'],
-      [`🔥 ${m.counts.issues} Issues`, m.counts.issues ? 'risk' : '', 'governance'],
-      [`📌 ${m.counts.situations} Situations`, m.counts.situations ? 'warn' : '', 'mission'],
-      [`💬 ${m.counts.review} Review`, m.counts.review ? 'brand' : '', 'review'],
+      [say('now', { count: m.counts.now }), m.counts.now ? 'brand' : '', 'plan'],
+      [say('risks', { count: m.counts.risks }), m.counts.risks ? 'warn' : '', 'governance'],
+      [say('issues', { count: m.counts.issues }), m.counts.issues ? 'risk' : '', 'governance'],
+      [say('situations', { count: m.counts.situations }), m.counts.situations ? 'warn' : '', 'mission'],
+      [say('review', { count: m.counts.review }), m.counts.review ? 'brand' : '', 'review'],
     ]) {
       const b = mk('button', `mm-dash-pill${tone ? ' tone-' + tone : ''}`, lbl);
       b.type = 'button';
@@ -288,60 +274,75 @@
       return row(title, sub, badge, toneOf(badge), () => pick(st, r));
     };
 
-    const cNow = makeCard('⚡ Right Now & Upcoming', 'Open Plan →', () => go('plan'));
+    const cNow = makeCard(say('rightNowUpcoming'), say('openPlan'), () => go('plan'));
     addTags(
       cNow,
       m.exceptions.slice(0, 4).map((ex) => [ex.label || ex.kind, toneOf(ex.severity)]),
     );
     const agRows = m.agendaItems.slice(0, 3).map((a) => {
-      const when = a.diffDays < 0 ? `${Math.abs(a.diffDays)}d late` : a.diffDays === 0 ? 'Today' : `in ${a.diffDays}d`;
+      const when =
+        a.diffDays < 0
+          ? say('dLate', { count: Math.abs(a.diffDays) })
+          : a.diffDays === 0
+            ? say('today')
+            : say('inDays', { count: a.diffDays });
       const tone = a.diffDays < 0 ? 'risk' : a.diffDays <= 7 ? 'warn' : 'brand';
       return row(a.title, `${a.source}${a.owner ? ' · ' + a.owner : ''}`, when, tone, () => pick(a.store, a.rec));
     });
     const nowRows = m.openNow
       .slice(0, Math.max(2, 5 - agRows.length))
-      .map((n) => itemRow('now', n, n.owner ? `Owner: ${n.owner}` : '', 'open'));
-    addList(cNow, [...agRows, ...nowRows], 'No open actions or upcoming deadlines.');
+      .map((n) => itemRow('now', n, n.owner ? say('owner', { owner: n.owner }) : '', 'open'));
+    addList(cNow, [...agRows, ...nowRows], say('noOpenActions'));
     grid.appendChild(cNow);
 
-    const cStrat = makeCard('🧭 Strategy & Outcomes', 'Open Strategy →', () => go('mission'));
+    const cStrat = makeCard(say('strategyOutcomes'), say('openStrategy'), () => go('mission'));
     const specRow = (sp) => {
-      const sub = sp.current ? `Now: ${sp.current} (floor ${sp.threshold || '—'})` : 'Outcome spec floor';
+      const sub = sp.current
+        ? say('nowFloor', { current: sp.current, floor: sp.threshold || '—' })
+        : say('outcomeSpecFloor');
       return row(sp.title || sp.code || sp.id, sub, sp.status || 'watch', toneOf(sp.status), () => go('mission'));
     };
     const stratRows = [
       ...m.primaryOutcomes
         .slice(0, 4)
-        .map((o) => itemRow('outcomes', o, o.target_date ? `Target: ${o.target_date}` : o.code || '', 'active')),
+        .map((o) =>
+          itemRow('outcomes', o, o.target_date ? say('target', { date: o.target_date }) : o.code || '', 'active'),
+        ),
       ...m.attentionSpecs.slice(0, 2).map(specRow),
     ];
     if (!stratRows.length)
       stratRows.push(
-        ...m.goals.slice(0, 4).map((g) => itemRow('goals', g, g.owner ? `Owner: ${g.owner}` : '', 'active')),
+        ...m.goals
+          .slice(0, 4)
+          .map((g) => itemRow('goals', g, g.owner ? say('owner', { owner: g.owner }) : '', 'active')),
       );
-    addList(cStrat, stratRows, 'No active outcomes or goals yet.');
+    addList(cStrat, stratRows, say('noActiveOutcomes'));
     grid.appendChild(cStrat);
     grid.appendChild(makeFinanceCard(m.finance, go, onOpenProof));
 
-    const cGov = makeCard('⚠ Risks, Issues & Situations', 'Open Governance →', () => go('governance'));
+    const cGov = makeCard(say('risksIssuesSituations'), say('openGovernance'), () => go('governance'));
     const govRows = [
-      ...m.activeSituations.slice(0, 2).map((s) => itemRow('situations', s, 'Active situation', 'warn')),
-      ...m.openRisks.slice(0, 2).map((r) => itemRow('risks', r, 'Risk', 'warn')),
-      ...m.openIssues.slice(0, 2).map((i) => itemRow('issues', i, 'Issue', 'risk')),
+      ...m.activeSituations.slice(0, 2).map((s) => itemRow('situations', s, say('activeSituation'), 'warn')),
+      ...m.openRisks.slice(0, 2).map((r) => itemRow('risks', r, say('risk'), 'warn')),
+      ...m.openIssues.slice(0, 2).map((i) => itemRow('issues', i, say('issue'), 'risk')),
     ];
-    addList(cGov, govRows, 'No active risks, issues, or situations.');
+    addList(cGov, govRows, say('noActiveRisks'));
     grid.appendChild(cGov);
 
-    const cRes = makeCard('🔬 Review, Decisions & Research', 'Open Review →', () => go('review'));
+    const cRes = makeCard(say('reviewDecisionsResearch'), say('openReview'), () => go('review'));
     const rs = m.reviewSummary;
-    addTags(cRes, [[`Signals: ${rs.signals}`], [`Needs Check: ${rs.needsCheck}`], [`Notes/Actions: ${rs.comments}`]]);
+    addTags(cRes, [
+      [say('signals', { count: rs.signals })],
+      [say('needsCheck', { count: rs.needsCheck })],
+      [say('notesActions', { count: rs.comments })],
+    ]);
     const resRows = [
-      ...m.openDecisions.slice(0, 2).map((d) => itemRow('decisions', d, 'Decision awaiting call', 'proposed')),
-      ...m.openQuestions.slice(0, 2).map((q) => itemRow('questions', q, 'Open question', 'medium')),
+      ...m.openDecisions.slice(0, 2).map((d) => itemRow('decisions', d, say('decisionAwaitingCall'), 'proposed')),
+      ...m.openQuestions.slice(0, 2).map((q) => itemRow('questions', q, say('openQuestion'), 'medium')),
     ];
     if (resRows.length) addList(cRes, resRows);
     else {
-      const goRes = mk('button', 'mm-dash-link', 'Open Research Queue →');
+      const goRes = mk('button', 'mm-dash-link', say('openResearchQueue'));
       goRes.type = 'button';
       goRes.onclick = () => go('research');
       cRes.appendChild(goRes);
@@ -349,24 +350,28 @@
     grid.appendChild(cRes);
 
     if (m.projects.length || m.watchers.length || m.tier1Unread > 0) {
-      const cAreas = makeCard('📡 Active Areas & Watchers', 'Open Watchers →', () => go('watchers'));
+      const cAreas = makeCard(say('activeAreasWatchers'), say('openWatchers'), () => go('watchers'));
       const pRow = (p) => {
         const badge = p.now_open_count
-          ? `${p.now_open_count} open`
+          ? say('open', { count: p.now_open_count })
           : p.mailbox_unread
-            ? `${p.mailbox_unread} unread`
-            : 'active';
+            ? say('unread', { count: p.mailbox_unread })
+            : say('active');
         const tone = p.now_open_count || p.mailbox_unread ? 'warn' : 'ok';
-        return row(p.name || p.slug || p.id, 'Active area', badge, tone, () => go('mission'));
+        return row(p.name || p.slug || p.id, say('activeArea'), badge, tone, () => go('mission'));
       };
       const wRow = (w) => {
         const active = w.enabled !== false;
-        return row(w.name || w.title || w.id, 'Watcher', active ? 'active' : 'paused', active ? 'ok' : 'warn', () =>
-          go('watchers'),
+        return row(
+          w.name || w.title || w.id,
+          say('watcher'),
+          say(active ? 'active' : 'paused'),
+          active ? 'ok' : 'warn',
+          () => go('watchers'),
         );
       };
       const t1 = m.tier1Unread
-        ? [row('Tier-1 Local Notice', 'Air-gapped mailbox', `${m.tier1Unread} unread`, 'risk')]
+        ? [row(say('tierLocalNotice'), say('airGappedMailbox'), say('unread', { count: m.tier1Unread }), 'risk')]
         : [];
       addList(cAreas, [...m.projects.slice(0, 4).map(pRow), ...t1, ...m.watchers.slice(0, 2).map(wRow)]);
       grid.appendChild(cAreas);

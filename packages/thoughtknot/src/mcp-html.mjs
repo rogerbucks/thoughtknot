@@ -191,6 +191,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_FEEDS_JS}}', 'mm-feeds.js'],
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
+  ['{{MM_DASHBOARD_MONEY_JS}}', 'mm-dashboard-money.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
   ['{{MM_WORKBACK_JS}}', 'mm-workback.js'],
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
@@ -201,6 +202,7 @@ const SCRIPT_SLOTS = [
 ];
 
 const STATIC_CSS_FILES = [
+  'fonts.css',
   'mcp-shell.html',
   'mission-theme.css',
   'mm-chrome.css',
@@ -247,24 +249,22 @@ function computeSourcesVersionKey(baseWeb) {
   for (const f of STAGE2_CSS_FILES) checkPath(path.join(baseWeb, f));
   for (const f of listWebScripts(baseWeb)) checkPath(path.join(baseWeb, f));
   for (const [, f] of SCRIPT_SLOTS) checkPath(path.join(baseWeb, f));
-  checkPath(path.join(baseWeb, 'fonts', 'ArbuxSans-Variable.woff2'));
-  checkPath(path.join(baseWeb, 'fonts', 'ArbuxMono-Variable.woff2'));
+  for (const f of ['ArbuxSans', 'ArbuxMono']) checkPath(path.join(baseWeb, 'fonts', `${f}-Variable.woff2`));
   return `${maxMtime}:${fileCount}:${totalSize}`;
 }
 
-function hashBridgeJs(mcpBridgeJs) {
-  return crypto
+const hashBridgeJs = (mcpBridgeJs) =>
+  crypto
     .createHash('sha256')
     .update(String(mcpBridgeJs || ''))
     .digest('hex');
-}
 
-export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
+export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null, isServed = false } = {}) {
   const baseWeb = webDir ? path.resolve(webDir) : path.resolve(THIS_DIR, '..', 'web');
   const bridgeText = String(mcpBridgeJs || '');
   const versionKey = computeSourcesVersionKey(baseWeb);
   const bridgeHash = hashBridgeJs(bridgeText);
-  const cacheKey = `${baseWeb}\0${versionKey}\0${bridgeHash}`;
+  const cacheKey = `${baseWeb}\0${versionKey}\0${bridgeHash}\0${isServed}`;
   const cached = _htmlCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
@@ -275,7 +275,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
 
   html = html
     .replace(/<style>[\s\S]*?<\/style>/, applyLook)
-    .replace('{{ARBUX_FONT_CSS}}', () => buildArbuxFontCss(baseWeb))
+    .replace('{{ARBUX_FONT_CSS}}', () => (isServed ? readCss('fonts.css') : buildArbuxFontCss(baseWeb)))
     .replace('{{MISSION_THEME_CSS}}', () => readCss('mission-theme.css'))
     .replace('{{MM_CHROME_CSS}}', () => readCss('mm-chrome.css'))
     .replace('{{MM_MARKDOWN_CSS}}', () => readCss('mm-markdown.css'))

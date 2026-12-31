@@ -97,9 +97,13 @@ function makeMemoryKeyProvider() {
 }
 
 test('Dashboard module builds compact current-state view without big-number KPI wall', () => {
-  const code = fs.readFileSync(path.join(WEB_DIR, 'mm-dashboard.js'), 'utf8');
+  const files = ['mm-dashboard-money.js', 'mm-dashboard.js'];
+  const code = files.map((file) => fs.readFileSync(path.join(WEB_DIR, file), 'utf8')).join('\n');
   const fakeDoc = makeFakeDoc();
-  const sandbox = { window: { __TK_REGION__: globalThis.__TK_REGION__ }, document: fakeDoc };
+  const sandbox = {
+    window: { __TK_REGION__: globalThis.__TK_REGION__, __TK_WORDS__: globalThis.__TK_WORDS__ },
+    document: fakeDoc,
+  };
   vm.runInNewContext(code, sandbox);
 
   const api = sandbox.window.__TK_DASHBOARD__;
@@ -380,6 +384,7 @@ test('Guards: LIVE_MISSION_STORES contains only safe store names and edited file
     assert.match(s, /^[a-z0-9_]+$/, `Invalid store name in LIVE_MISSION_STORES: ${s}`);
   }
   for (const fp of [
+    path.join(WEB_DIR, 'mm-dashboard-money.js'),
     path.join(WEB_DIR, 'mm-dashboard.js'),
     path.join(SRC_DIR, 'sqlcipher-adapter.mjs'),
     path.join(SRC_DIR, 'mcp-handlers.mjs'),

@@ -122,8 +122,8 @@ const SAYS = Object.freeze({
   scale: (n) => (n === 1 ? 'normal size' : n > 1 ? 'bigger' : 'smaller'),
   highlight: (n) => (Number(n) > 0 ? 'highlighted' : 'no highlight'),
   spot: (n) => (n > 0 ? 'in the spotlight' : 'spotlight off'),
-  dx: (n) => (n ? 'moved across' : 'in its place'),
-  dy: (n) => (n ? 'moved up or down' : 'in its place'),
+  dx: (_n, { dx, dy }) => (dx || dy ? 'moved' : 'in its place'),
+  dy: (_n, { dx, dy }) => (dx || dy ? 'moved' : 'in its place'),
   stroke_progress: (n) => (n >= 1 ? 'ink drawn' : 'ink not drawn'),
   ink: ({ kind }) => INK_SAYS[kind] ?? 'changed by a newer version',
   fill: (word) => (TINTS[word] ? TINTS[word].toLowerCase() : 'no tint'),
@@ -133,7 +133,7 @@ const SAYS = Object.freeze({
 export function describeLook(props) {
   const words = Object.keys(SAYS)
     .filter((key) => key in props)
-    .map((key) => SAYS[key](props[key]));
+    .map((key) => SAYS[key](props[key], props));
   return [...new Set(words)].join(', ') || 'changed';
 }
 

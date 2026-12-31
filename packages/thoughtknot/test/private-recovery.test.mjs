@@ -83,6 +83,13 @@ test('a forgotten passphrase is replaced with the recovery key, and the notes op
   await assertNewPassphraseWorks(env);
 });
 
+test('a second try that is refused leaves the new passphrase of the first one', async (t) => {
+  const env = await start(t);
+  const [first, second] = await Promise.all([env.recover(env.recoveryKey), env.recover(WRONG)]);
+  assert.deepEqual([first.status, second.status], [200, 403]);
+  await assertNewPassphraseWorks(env);
+});
+
 test('a lost key file is made again, only with the key that opens the notes', async (t) => {
   const env = await start(t);
   fs.rmSync(env.keyFile);
@@ -179,5 +186,47 @@ test('the window says what is wrong before it asks the server', () => {
   assert.equal(faultIn({ key: key.slice(1), passphrase: NEW }), 'badKey');
   assert.equal(faultIn({ key: key.replace('0', 'x'), passphrase: NEW }), 'badKey');
   assert.equal(faultIn({ key, passphrase: 'short' }), 'short');
-  assert.equal(typeof createRecover({ doc: makeFakeDoc(), api: null }).open, 'function');
+});
+
+test('the window sends the key and the passphrase, and says it when they are refused', async () => {
+  const doc = makeFakeDoc();
+  const make = doc.createElement;
+  doc.createElement = (tag) => Object.assign(make.call(doc, tag), { showModal() {}, close() {}, focus() {} });
+  doc.body = doc.createElement('body');
+  const calls = [];
+  let answer = async () => {
+    throw new Error('Not this key.');
+  };
+  const api = (url, opts) => (calls.push([url, opts]), answer());
+  const events = [];
+  const recover = createRecover({ doc, api, onOpened: () => events.push('opened'), tell: (text) => events.push(text) });
+  const find = (el, test) => (test(el) ? el : (el.children ?? []).map((c) => find(c, test)).find(Boolean));
+  const dialog = recover.open({ isKeyFileLost: true });
+  const byId = (id) => find(dialog, (el) => el.id === id);
+  const form = find(dialog, (el) => el.tagName === 'FORM');
+  const submit = () => form.onsubmit({ preventDefault() {} });
+  await submit();
+  assert.equal(calls.length, 0, 'nothing is sent without a key');
+  byId('tk-recover-key').value = Array(8).fill('0123abcd').join('-');
+  byId('tk-recover-pass').value = NEW;
+  await submit();
+  const body = { recoveryKey: '0123abcd'.repeat(8), newPassphrase: NEW };
+  assert.deepEqual(calls, [['/api/host/vault/recover', { method: 'POST', body }]]);
+  assert.equal(find(dialog, (el) => el.className === 'form-error').textContent, 'Not this key.');
+  assert.deepEqual(events, []);
+  answer = async () => ({});
+  await submit();
+  assert.equal(events[0], 'opened');
+  assert.match(events[1], /new passphrase/);
+});
+
+test('both apps offer the window, and open it by themselves when the key file is lost', () => {
+  for (const [file, called] of [
+    ['app.js', 'recover.'],
+    ['mcp-app.js', 'recover?.'],
+  ]) {
+    const source = fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8');
+    assert.ok(source.includes(`${called}addTo(`), file);
+    assert.match(source, /keyMissing\) return void recover\??\.open\(\{ isKeyFileLost: true \}\)/, file);
+  }
 });

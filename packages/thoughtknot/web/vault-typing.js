@@ -17,7 +17,7 @@ export function createVaultTyping({ api }) {
     const next = turn
       .then(() => api(at, { method: 'POST', body }))
       .then(
-        ({ ok }) => ok !== false,
+        (answer) => answer?.ok === true,
         () => false,
       );
     turn = next;

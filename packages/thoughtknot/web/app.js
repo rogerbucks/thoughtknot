@@ -2048,7 +2048,7 @@ function updateReviewBadge() {
   const summary =
     inbox && typeof inbox.computeInboxSummary === 'function' ? inbox.computeInboxSummary(reviewPayloadArgs()) : null;
   const count = summary
-    ? (summary.actionableClusterCount ?? summary.totalOpen)
+    ? (summary.toLookAt ?? summary.totalOpen)
     : state.comments.filter((c) => c && c.status !== 'resolved').length;
   el.btnViewReview.textContent = `Review (${count})`;
   el.btnViewReview.title =
