@@ -128,6 +128,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'text-table',
+    title: 'Join cells in a table of text',
+    also: 'merge merged cells split table rows columns words note notes',
+    steps: [
+      'While you type in a note, type / and choose Table for text.',
+      'To change it later, press the table. It opens in a window.',
+      'Press a cell, then Join across or Join down. Split takes it back.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
