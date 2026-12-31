@@ -94,9 +94,9 @@ function gapsIn(dir) {
 
 /**
  * Backs up one workspace, also an archived one. In the answer `hasResearch` says that there is a good copy of that half,
- * also when the private half could not be copied.
+ * also when the private half could not be copied. Without `keep` no older copy is removed.
  */
-export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date() }) {
+export function backUpSpace(app, entry, { backupRoot, keep = null, now = new Date() }) {
   const dir = spaceBackupDir(backupRoot, entry.code);
   // It is held until the copy is there, so no restore or update runs through it. An old format is copied as it is.
   const { root, db, close } = openSpace({
@@ -113,7 +113,7 @@ export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date(
     const isSameRestore = ({ space }) =>
       space?.code === entry.code && space.restores === entry.restores && space.files?.['space-key.json'] === ownKey;
     const copy = (name, studioDb) => {
-      assertRoom({ vaultRoot: root, backupRoot: dir, researchDb: db, keep });
+      assertRoom({ vaultRoot: root, backupRoot: dir, researchDb: db, keep: keep ?? 30 });
       const snapshot = `${name}-${timestampSlug(now)}`;
       const at = path.join(dir, snapshot);
       copyOrClear({ vaultRoot: root, backupDir: at, tier: TIERS[name], studioDb, space: about, now });
@@ -124,15 +124,19 @@ export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date(
         fs.rmSync(at, { recursive: true, force: true });
         throw err;
       }
-      pruneTierSnapshots(dir, TIERS[name], keep, wasOpened);
       return path.join(dir, snapshot);
     };
+    // Only when the new one is kept, or a copy that fails each time would cost an older one each time.
+    const prune = (name) => keep && pruneTierSnapshots(dir, TIERS[name], keep, wasOpened);
     const snapshots = [];
     const format = Number(db.meta().schema_version);
     const seq = db.changeSeq();
     const last = newestOf(dir, TIERS.research);
     const isSame = (manifest) => isSameRestore(manifest) && manifest.space.change_seq === seq;
-    if (!isUnchanged(app, root, { dir, newest: last, isSame })) snapshots.push(copy('research', db));
+    if (!isUnchanged(app, root, { dir, newest: last, isSame })) {
+      snapshots.push(copy('research', db));
+      prune('research');
+    }
 
     const files = spacePaths(root);
     const hasPrivate = entry.holds.includes('private') && fs.existsSync(path.join(root, 'private', '.vault-key.json'));
@@ -146,6 +150,7 @@ export function backUpSpace(app, entry, { backupRoot, keep = 30, now = new Date(
       if (!isUnchanged(app, root, { dir, newest: newestOf(dir, TIERS.private), isSame: isSamePrivate })) {
         const changed = copyWhileLocked(root, () => snapshots[snapshots.push(copy('private', null)) - 1]);
         if (changed) return { ...done, snapshots: snapshots.slice(0, -1), ok: false, reason: changed.reason };
+        prune('private');
       }
     }
     return { ...done, ...gapsIn(dir), ok: true, state: snapshots.length ? 'copied' : 'unchanged' };

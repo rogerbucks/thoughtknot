@@ -287,6 +287,8 @@ export function openResearchDb({
   masterKey = null,
   vaultId = null,
   readonly = false,
+  // Leaves an older format as it is. Only for a note in vault_meta, which every format has.
+  isAsItIs = false,
 } = {}) {
   if (!dbPath) throw new Refusal('schema', 'dbPath is required to open research.sqlite.');
   const absPath = path.resolve(dbPath);
@@ -309,7 +311,7 @@ export function openResearchDb({
     release = holdNotes(absPath, { readonly });
     const db = openEncryptedSqlite(absPath, subkeys.dbKeyHex, { isPrivate: false, readonly });
     assertKnownSchemaVersion(db);
-    if (!readonly) {
+    if (!readonly && !isAsItIs) {
       applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
       rebuildOldTables(db);
       guardBaselines(db);
