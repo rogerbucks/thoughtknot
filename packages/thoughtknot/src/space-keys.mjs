@@ -112,7 +112,8 @@ export function createAppKeyStore({ configDir, env = process.env, platform = pro
 export function appPlaces({ homeDir = os.homedir(), env = process.env, platform, configDir: given } = {}) {
   const configDir = given || resolveConfigDir(homeDir, env);
   // A copy of the app with its own settings folder keeps its workspaces in there, away from the real ones.
-  const spacesRoot = env.THOUGHTKNOT_CONFIG_DIR ? path.join(configDir, 'spaces') : resolveSpacesRoot(homeDir);
+  const isOwn = env.THOUGHTKNOT_CONFIG_DIR || path.resolve(configDir) !== path.resolve(resolveConfigDir(homeDir, env));
+  const spacesRoot = isOwn ? path.join(configDir, 'spaces') : resolveSpacesRoot(homeDir);
   return { configDir, spacesRoot, keyStore: createAppKeyStore({ configDir, env, platform }) };
 }
 

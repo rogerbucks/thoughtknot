@@ -208,7 +208,7 @@ export function createStudioServer({
   startWatchers = false,
   watcherPollMs = 60_000,
   fetchImpl = globalThis.fetch,
-  spaces: spacesAt = SPACES_ON ? appPlaces() : null,
+  spaces: spacesAt = SPACES_ON ? appPlaces({ configDir }) : null,
 } = {}) {
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);

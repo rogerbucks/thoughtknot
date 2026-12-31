@@ -127,7 +127,7 @@ function isKnownHere({ configDir, spacesRoot }, id) {
   return listed === id || codes.some((code) => keyIdIn(path.join(spacesRoot, code)) === id);
 }
 
-/** Opens the workspaces that wait for their old app key, and wraps their keys with the new one. Returns their codes. */
+/** Opens the workspaces that wait for their old app key, and wraps their keys with the new one. */
 async function openWaiting(app, oldKey) {
   const id = appKeyId(oldKey);
   const waiting = requireSpaceList(app).spaces.filter(
@@ -135,7 +135,7 @@ async function openWaiting(app, oldKey) {
   );
   if (waiting.length === 0) throw new Refusal('auth', 'This key opens none of the workspaces that wait for one.');
   // Each by itself, so a damaged one doesn't keep the others shut.
-  const opened = [];
+  let fits = 0;
   let fault = null;
   for (const entry of waiting) {
     const { code } = entry;
@@ -146,26 +146,21 @@ async function openWaiting(app, oldKey) {
           wrapAgain(rootOf(entry, app.spacesRoot), code, oldKey, appKey, saveName);
         }),
       );
+      fits += 1;
     } catch (err) {
       // A busy Keychain or list is not about this one, so the user can try again.
       if (!(err instanceof Refusal) || err.code === 'unavailable') throw err;
       fault ??= err;
       continue;
     }
-    // From here this key is not needed for it any more, whatever the check says.
+    // From here this key is not needed for it any more. What the check finds is in the list, with what to do about it.
     try {
       await checkSpace(app, code);
-      opened.push(code);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
-      const isBusy = err.code === 'unavailable';
-      fault ??= isBusy
-        ? new Refusal('unavailable', 'The key fits. The workspace is busy now, so check it again soon.')
-        : err;
     }
   }
-  if (opened.length === 0) throw fault;
-  return opened;
+  if (fits === 0) throw fault;
 }
 
 /**

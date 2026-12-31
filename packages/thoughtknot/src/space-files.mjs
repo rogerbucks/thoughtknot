@@ -21,7 +21,7 @@ export const PRIVATE_NAME_KEY = 'space_name';
 export const LIST_SEEN_KEY = 'space_list_seen';
 export const FIRST_NAME = 'My notes';
 /** Whether this version of the app uses the list of workspaces. scripts/plugin-spaces.mjs reads this line before going back. */
-export const SPACES_ON = false;
+export const SPACES_ON = true;
 
 /** Small letters only, because the usual Mac disk treats A and a as the same folder. */
 export function newSpaceCode() {
