@@ -79,8 +79,9 @@ the old ones alone before then. A new screen says Topic, never Area.
 
 ## 2e. Lettering and icons
 
-- The base look uses the lettering of the device. The user can pick Arbux in Settings. Never name a font in a style: use
-  `var(--font)` or `var(--mono)`.
+- The base look uses Arbux (Roger, 31 Dec 2026). The user can pick the lettering of the device in Settings. Never name a font
+  in a style: use `var(--font)` or `var(--mono)`.
+- The browser loads Arbux from the app itself (`web/fonts.css`), and its security rule allows no other place.
 - The base look has plain icons, which are lines in the colour of the words. A new part uses `icon()` from
   `web/note-screen-menus.js`.
 - An emoji at the start of an older button, heading or label is drawn as a plain icon by `web/plain-signs.js`. The user can

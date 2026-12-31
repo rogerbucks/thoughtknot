@@ -360,8 +360,8 @@
         tabId: 'appearance',
         section: 'Theme & Mode',
         label: 'Lettering',
-        hint: 'Standard or Arbux',
-        keywords: 'font typeface letters lettering arbux system standard look',
+        hint: 'Arbux or Device',
+        keywords: 'font typeface letters lettering arbux system device standard look',
       });
       tagSearchable(access.signs, {
         tabId: 'appearance',
