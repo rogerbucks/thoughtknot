@@ -79,6 +79,7 @@ export const RISKY = {
     `${WEB}note-looks.js`,
     `${WEB}note-group*`,
     `${WEB}note-many.js`,
+    `${WEB}note-dates.js`,
     `${WEB}note-totals.js`,
     `${WEB}note-formula*`,
     `${WEB}note-timeline*`,

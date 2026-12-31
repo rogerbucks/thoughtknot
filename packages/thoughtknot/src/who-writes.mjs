@@ -56,7 +56,7 @@ const ASKED = Object.freeze({
 });
 
 const WRITES =
-  /^thoughtknot_(?:propose_|capture_|cite_|save_watcher$|run_watcher$|intake_run$|list_action$|workback_propose_|core_request$|app_save$|app_delete$|app_restore$|draft_mission$)/;
+  /^thoughtknot_(?:propose_|make_table$|capture_|cite_|save_watcher$|run_watcher$|intake_run$|list_action$|workback_propose_|core_request$|app_save$|app_delete$|app_restore$|draft_mission$)/;
 
 /** The tools, with the reason and the job as things to fill in on each one that can change something. */
 export const askingWhy = (tools) =>

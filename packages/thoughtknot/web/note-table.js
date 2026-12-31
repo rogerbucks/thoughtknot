@@ -11,6 +11,7 @@ import { draftKey, inWords, hasFormula, rawOf, typedWords, waitingFormula } from
 import { columnsOf, groupsIn, itemsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { canTakeItems } from './note-screen-used.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
 
 const DOUBLE_MS = 250;
@@ -185,16 +186,24 @@ function drawRow(table, node) {
 }
 
 /** The button under the table. The new item gets the cursor in its name. */
-function newRowButton(table) {
-  const { ctx } = table;
+function newRowButton(table, note) {
+  const { ctx, firstCopy } = table;
   const { local } = ctx;
   const after = (id) => {
-    const key = `cell-${id}|name`;
+    const key = keyOf({ node: { id }, col: NAME, copy: firstCopy });
     Object.assign(local, { cellEdit: { key, text: '', isNew: true }, wantCell: key });
     ctx.renderStage();
   };
-  const run = () => ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note' }, after));
-  return barButton(ctx.doc, { key: 'new-row', label: 'Add a row', text: 'New row', iconName: 'add', run });
+  const isOpen = note.id === local.activeContainerId;
+  const run = () => ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
+  return barButton(ctx.doc, {
+    key: isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`,
+    label: 'Add a row',
+    text: 'New row',
+    iconName: 'add',
+    cls: 'tk-t-new-row',
+    run,
+  });
 }
 
 /** `firstCopy` keeps the cells apart from those of the same items in another table on the screen. */
@@ -253,6 +262,6 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false, firstCo
     const cell = table.rows.flat().find((one) => one.td === ev.target);
     if (cell && !readOnly) pasteCells(table, cell, ev);
   };
-  if (canAdd) wrap.append(newRowButton(table));
+  if (!readOnly && canTakeItems(ctx, note)) wrap.append(newRowButton(table, note));
   return wrap;
 }

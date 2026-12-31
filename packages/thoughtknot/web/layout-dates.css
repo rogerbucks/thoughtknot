@@ -1,0 +1,235 @@
+/* A month of days and a line of time (#3488). Start and end only, and colours by name. */
+
+.tk-mini {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.tk-mini > .tk-element-title {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.tk-dates-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tk-well);
+}
+
+.tk-dates-none > p {
+  margin: 0;
+}
+
+/* Its own size decides between a grid and a list, because it can stand in a column. */
+.tk-cal {
+  container: tk-cal / inline-size;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-cal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tk-cal-title {
+  margin: 0;
+  margin-inline-end: 8px;
+  font-size: 18px;
+}
+
+.tk-cal-none {
+  color: var(--tk-muted);
+}
+
+.tk-dates-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tk-dates-btn:hover {
+  border-color: var(--tk-brand);
+}
+
+.tk-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tk-cal-weekday {
+  padding: 0 8px;
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+}
+
+.tk-cal-day {
+  grid-column-start: var(--tk-from, auto);
+  min-height: 88px;
+}
+
+.tk-day-head {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--tk-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tk-cal-day.is-today {
+  border-color: var(--tk-brand);
+}
+
+.is-today > .tk-day-head {
+  color: var(--tk-brand);
+  font-weight: 700;
+}
+
+.tk-cal-day .tk-day-name {
+  display: none;
+}
+
+.tk-tray {
+  margin-top: 8px;
+  border-style: dashed;
+}
+
+.tk-tray-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Where every item has a date, the tray is there only to take one off. */
+.tk-tray.is-empty:not(.is-dragging *) {
+  display: none;
+}
+
+/* With little room it is a list of the days that have something. */
+@container tk-cal (max-width: 44em) {
+  .tk-cal-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The other days are there while something is dragged, to drop it on. */
+  .tk-cal-weekday,
+  .tk-cal-day.is-empty:not(.is-today, .is-dragging *) {
+    display: none;
+  }
+
+  .tk-cal-day {
+    min-height: 0;
+  }
+
+  .tk-cal-day .tk-day-name {
+    display: inline;
+    margin-inline-end: 4px;
+  }
+
+  .tk-day-head {
+    font-size: 14px;
+  }
+}
+
+.tk-sch-scroll {
+  overflow-x: auto;
+}
+
+.tk-sch-time {
+  --tk-label: calc(200px * var(--tk-text-scale, 1));
+
+  container-type: inline-size;
+  position: relative;
+  min-width: max(100%, var(--tk-least, 0px));
+  padding: calc(28px * var(--tk-text-scale, 1)) 0 8px;
+}
+
+.tk-sch-time.is-empty {
+  min-height: calc(88px * var(--tk-text-scale, 1));
+}
+
+.tk-sch-line {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--tk-at) * 1%);
+  padding: 4px;
+  border-inline-start: 1px solid var(--tk-border);
+  color: var(--tk-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.tk-sch-line.is-today {
+  border-color: var(--tk-brand);
+  color: var(--tk-brand);
+  padding-top: calc(16px * var(--tk-text-scale, 1));
+}
+
+/* The words keep their room at the end of the line, and the bar stays on its day. */
+.tk-sch-time > .tk-slot {
+  --tk-start: calc(var(--tk-at) * 1cqi);
+  --tk-shown: min(var(--tk-start), 100cqi - var(--tk-label));
+
+  position: relative;
+  margin-block: 0 4px;
+  margin-inline-start: var(--tk-shown);
+}
+
+.tk-sch-time .tk-mini {
+  width: fit-content;
+  max-width: 100%;
+  min-width: calc(var(--tk-len) * 1cqi);
+  padding-inline: 0 8px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.tk-sch-bar {
+  flex: none;
+  width: max(6px, var(--tk-len) * 1cqi);
+  height: 24px;
+  margin-inline-start: calc(var(--tk-start) - var(--tk-shown));
+  border-radius: 6px;
+  background: var(--tk-brand);
+}
+
+.tk-sch-when {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-sch-time.is-drop-into {
+  outline-offset: -2px;
+}

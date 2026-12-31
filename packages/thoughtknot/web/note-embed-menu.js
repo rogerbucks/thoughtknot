@@ -1,5 +1,6 @@
 // Choosing what to show in the words of a note (#3459): from Add, after typing "/", and in the menu of what is shown.
 
+import { makeTable, renderNewTable, startTable, tablesLike } from './new-table.js';
 import { readEmbed, writeEmbed } from './note-embed-line.js';
 import { addEmbed, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
@@ -25,6 +26,10 @@ const say = wordsFor('embedMenu', {
   end: 'It goes after the last words. Press it there to show it another way.',
   none: 'Nothing by that name.',
   more: { one: '{count} more. Type a name to narrow it down.', other: '{count} more. Type a name to narrow it down.' },
+  newTable: 'New table',
+  newNamed: 'New table: {name}',
+  newHint: 'name it and start typing',
+  notMade: 'The table was not made. {why}',
   list: 'Add here',
   untitled: 'Untitled',
 });
@@ -70,6 +75,22 @@ function readable(id, as) {
 
 const hintOf = ({ local }, { node, as }) => [say(as), tellApartIfNeeded(local, node)].filter(Boolean).join(', ');
 
+/** A table for the words of a note is in the same area, and is no item of the note. */
+const areaOf = ({ local }, noteId) => local.nodes.find((n) => n.id === noteId)?.topic;
+
+async function newTableHere(ctx, noteId, wanted, use) {
+  const { table, firstRow } = await makeTable(ctx, { ...wanted, topic: areaOf(ctx, noteId) });
+  await use(table);
+  startTable(ctx, firstRow);
+}
+
+/** What was typed after "/" as a new table: null, or its name. "table suppliers" is one called "suppliers". */
+export function tableAsked(query) {
+  const [, name] = /^\s*(?:new\s+)?(?:t|ta|tab|tabl|table)(?:\s+(.*))?$/i.exec(query) ?? [null, null];
+  if (name === null && query.trim()) return null;
+  return (name ?? '').trim();
+}
+
 /** The list in the Add panel. */
 export function choosePlace(ctx, body, noteId, run) {
   const { doc } = ctx;
@@ -93,7 +114,11 @@ export function choosePlace(ctx, body, noteId, run) {
   };
   input.oninput = draw;
   draw();
-  body.append(input, mk(doc, 'p', 'tk-nm-note', say('end')), list);
+  const use = (node) => addEmbed(ctx, noteId, { id: node.id, as: 'table', title: node.title });
+  const make = (_, wanted) => newTableHere(ctx, noteId, wanted, use);
+  const fresh = { key: 'place-new-table', label: say('newTable'), hint: say('newHint'), iconName: 'table' };
+  const row = menuRow(doc, { ...fresh, run: () => renderNewTable(ctx, body, run, { make, use, not: noteId }) });
+  body.append(input, mk(doc, 'p', 'tk-nm-note', say('end')), row, list);
   input.focus?.();
 }
 
@@ -125,6 +150,16 @@ function putBeside(hostEl, menu, at) {
   Object.assign(menu.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` });
 }
 
+/** The tables with a name like the one that was typed, and then a new one. */
+function tablesFirst(ctx, noteId, text, make) {
+  const name = tableAsked(text);
+  if (name === null) return [];
+  const had = name ? tablesLike(ctx, name).filter((node) => node.id !== noteId && readable(node.id, 'table')) : [];
+  const label = name ? say('newNamed', { name }) : say('newTable');
+  const fresh = { key: 'slash-new-table', label, iconName: 'table', run: () => make(name) };
+  return [...had.map((node) => ({ node, title: node.title || say('untitled'), as: 'table' })), fresh];
+}
+
 let menus = 0;
 
 /**
@@ -145,6 +180,17 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
   menu.onmousedown = (ev) => ev.preventDefault();
   hostEl.append(menu);
   let [all, chosen, isOpen] = [[], 0, true];
+  // The words are still being typed, so what is on the screen is not drawn again.
+  const newTable = (title) =>
+    ctx
+      .asStep(() => makeTable(ctx, { title, topic: areaOf(ctx, noteId) }))
+      .then(
+        ({ table }) => {
+          ctx.local.nodes = [...ctx.local.nodes, table];
+          insert(writeEmbed({ id: table.id, as: 'table' }));
+        },
+        (err) => ctx.setStatus(say('notMade', { why: err.message })),
+      );
   const close = () => {
     if (!isOpen) return;
     isOpen = false;
@@ -169,7 +215,9 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
     at = where;
     const wanted = text.trim().toLowerCase();
     const own = rows.filter((one) => one.label.toLowerCase().includes(wanted));
-    all = [...own, ...placesToShow(ctx, noteId, text)].slice(0, MOST_TYPED);
+    all = [...own, ...tablesFirst(ctx, noteId, text, newTable), ...placesToShow(ctx, noteId, text)];
+    all = all.filter((one, i) => !one.node || all.findIndex((o) => o.node === one.node && o.as === one.as) === i);
+    all = all.slice(0, MOST_TYPED);
     chosen = 0;
     menu.textContent = '';
     if (all.length === 0) return (close(), false);
