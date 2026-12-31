@@ -1,5 +1,6 @@
 // What is kept beside the records and can still name one that an AI may not know of (see `leave-out-views.mjs`): typing that
 // is not saved, reminders, and the options of a note, such as where a line between two of its items goes.
+import { Refusal } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
 
 /** Where the ids in a text start and end: a key can hold two of them, as `<id>|<id>`. */
@@ -17,14 +18,18 @@ const asPart = (text) => {
   }
 };
 
-/** A setting without what names such a record. */
-function without(value, refs) {
-  const inText = asPart(value);
-  if (inText) return JSON.stringify(without(inText, refs));
-  if (Array.isArray(value)) return value.filter((one) => !refs.has(one)).map((one) => without(one, refs));
+const isEmpty = (value) => isPart(value) && Object.keys(value).length === 0;
+
+/** A setting without what names such a record. With `isTold` a group that has nothing left goes too, or it would tell. */
+function without(value, refs, isTold = true) {
+  // Other words of the user can look like JSON as well, and stay as they are.
+  const inText = typeof value === 'string' && namesOne(value, refs) ? asPart(value) : null;
+  if (inText) return JSON.stringify(without(inText, refs, isTold));
+  if (Array.isArray(value)) return value.filter((one) => !refs.has(one)).map((one) => without(one, refs, isTold));
   if (!isPart(value)) return value;
   const kept = Object.entries(value).filter(([key, one]) => !namesOne(key, refs) && !refs.has(one));
-  return Object.fromEntries(kept.map(([key, one]) => [key, without(one, refs)]));
+  const next = kept.map(([key, one]) => [key, without(one, refs, isTold), one]);
+  return Object.fromEntries(next.filter(([, one, was]) => !(isTold && isEmpty(one) && !isEmpty(was))));
 }
 
 /** What an AI saves, with what it could not see put back where it was. */
@@ -45,35 +50,53 @@ function withHidden(was, now, refs) {
 /** What may not be told, for each connection on which an AI makes changes. */
 const hiddenOn = new WeakMap();
 export const guardOptions = (db, refs) => hiddenOn.set(db, refs);
+/** A value for the one who uses this connection, without what they may not know of. */
+export function toTell(db, value) {
+  const refs = hiddenOn.get(db);
+  return refs ? (refs.has(value) ? '' : without(value, refs)) : value;
+}
 /** The options to save: `now`, and what the one who saves them may not know of. Both are JSON. */
 export function optionsToSave(db, was, now) {
   const refs = hiddenOn.get(db);
+  // The same for all options, so that it tells nothing.
+  if (refs && (!asPart(now) || Array.isArray(asPart(now))))
+    throw new Refusal('schema', 'deltas_json must be an object.');
   return refs && was && namesOne(was, refs) ? JSON.stringify(withHidden(JSON.parse(was), JSON.parse(now), refs)) : now;
 }
 
 /** Records that were removed for good are not named in any options, or in their history, any more. */
 export function dropFromOptions(db, ids) {
-  const refs = new Set(ids);
+  // An item can have an everyday word as its id, from an import, and then a setting can have the same word.
+  const refs = new Set(ids.filter((id) => /[^a-z]/i.test(id)));
   const clean = (read, save) => {
     for (const [key, text] of db.prepare(read).raw().all())
-      if (text && namesOne(text, refs)) db.prepare(save).run(without(text, refs), key);
+      if (text && namesOne(text, refs)) db.prepare(save).run(without(text, refs, false), key);
   };
   clean('SELECT id, deltas_json FROM view_overrides', 'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?'); // prettier-ignore
   clean("SELECT rev_id, diff_json FROM revisions WHERE table_name = 'view_overrides'", 'UPDATE revisions SET diff_json = ? WHERE rev_id = ?'); // prettier-ignore
 }
 
 const told = new WeakMap();
-/** The entries that name one of them. Only the new ones are read, as long as the same records are left out. */
+const MOST_SETS = 4;
+/** The entries that name one of them. Only the new ones are read, for each of the last few sets that were left out. */
 function namedInHistory(db, refs, from) {
+  if (!told.has(from)) told.set(from, new Map());
+  const sets = told.get(from);
   const key = [...refs].sort().join();
-  const known = told.get(from);
-  const found = known?.key === key ? known : { key, last: 0, ids: [] };
+  const count = db.prepare("SELECT COUNT(*) FROM main.revisions WHERE table_name = 'view_overrides' AND rev_id > ?").pluck(); // prettier-ignore
+  const known = sets.get(key);
+  // When entries were joined or removed, all of them are read again.
+  const isWhole = known && known.all + count.get(known.last) === count.get(0);
+  const found = isWhole ? known : { last: 0, all: 0, ids: [] };
   const read = db.prepare("SELECT rev_id, diff_json FROM main.revisions WHERE rev_id > ? AND table_name = 'view_overrides' ORDER BY rev_id"); // prettier-ignore
   for (const [rev, diff] of read.raw().iterate(found.last)) {
     if (diff && namesOne(diff, refs)) found.ids.push(String(rev));
     found.last = rev;
+    found.all += 1;
   }
-  told.set(from, found);
+  sets.delete(key);
+  sets.set(key, found);
+  if (sets.size > MOST_SETS) sets.delete(sets.keys().next().value);
   return found.ids;
 }
 

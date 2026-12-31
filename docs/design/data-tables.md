@@ -405,9 +405,10 @@ Each screen comes to the browser and the Antigravity app together.
   more than one, stay as they are and are marked.
 - A change to or from a link is logged for each cell, and Undo converts the cells that were filled since. Rows in the Bin
   change along, so they are right when they come back.
-- No row gets its name from itself. Where a link would do that, in the column that names the rows, the words stay.
-- Undo never puts a link to a row that was removed for good in the place of words. It asks before a row or table goes that
-  cells point to since.
+- No row gets its name from itself. Where a link would do that, in the column that names the rows, the words stay, and a
+  row that is picked is refused.
+- Undo never puts a link to a row that was removed for good in the place of words. It puts each other value back exactly, and
+  asks before a row or table goes that cells came to point to since.
 - `web/data-table-pick.js` is the box to pick a row in. A row that it adds to the other table is in the same step as
   the link, so one Undo takes back both. When two rows have the same name, none is chosen until the user does.
 - Typing in a cell that has a link is looking for another row. Without a pick the link stays, unless the words name exactly
@@ -416,14 +417,16 @@ Each screen comes to the browser and the Antigravity app together.
 - The panel of a row lists the rows that point to it. The app says how many do before it removes a row or a table.
 - `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
   read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
-- The options of a note can name a table, such as where its line goes. An assistant gets them without it
-  (`src/leave-out-options.mjs`).
+- The options of a note can name a table, such as where its line goes. An assistant gets them without it,
+  and saving them again loses nothing (`src/leave-out-options.mjs`). The history of the options then has a gap.
 - No update of the vault. An index for each link column is made when the column is.
 - Known and small:
   - Names and their parents pasted together in a table that points to itself are not matched to each other. Doing the parents
     after the names does it.
   - The number of cells on a line is from when the note was opened.
-  - When the first column goes or moves, another one names the rows. If that is a link in a circle, the rows show their number.
+  - Links can still name each other in a circle when the first column goes or moves, or by an Undo out of order. Those rows
+    show their number until one of them gets another value. The links themselves are kept.
+  - A link to a row without a name leaves its code in a cell that became text, once that table is removed for good.
   - Undo of a change from links to words also links words that got a row of that name since.
   - Redo of one call that makes a table and links to it misses a word that was typed in between.
   - A row with the same name as another says what tells it apart in the list and in the panel, not in the cell.

@@ -28,7 +28,7 @@ const isUntouched = (names, column, now, then) =>
 
 class TakingBack {
   constructor(work, entry, out, revId) {
-    Object.assign(this, { work, entry, out, revId, differs: [], left: entry.gone, links: [] });
+    Object.assign(this, { work, entry, out, revId, differs: [], left: entry.gone });
   }
 
   /** What comes back is shown first, and what goes is hidden last, so that each value is set where it can be seen. */
@@ -51,7 +51,8 @@ class TakingBack {
     this.hideAdded();
     for (const col of entry.goneColumns) this.hideColumn(work.column(col), entry.columns.get(col));
     this.settle();
-    this.unround();
+    // A column that names the rows again may have become one that can't.
+    for (const [col, { set }] of entry.columns) if (set.get('names')?.[0]) needNames(work, work.column(col));
   }
 
   /** What was filled in since, while a column was a link or was none, is made to fit the kind that it has again. */
@@ -63,19 +64,6 @@ class TakingBack {
       // Such a cell can have changed in this step already, so undoing this one has to look at each cell as a whole.
       if (settleLinks(work, column).size > 0) work.twice = true;
     }
-  }
-
-  /** A link that came back stays away where the row would now get its name from itself. */
-  unround() {
-    const { work, entry, links } = this;
-    const round = links.filter(({ row, col, before }) => work.names.isRound(before, { table: work.id, row, col }));
-    for (const { row, col, before, now } of round) {
-      if (work.cellsOf(row, [col])?.[col] !== before || !work.names.isRound(before, { table: work.id, row, col })) continue; // prettier-ignore
-      work.setCells(row, [[col, before, now]]);
-      work.twice = true;
-      this.left += 1;
-    }
-    for (const [col, { set }] of entry.columns) if (set.get('names')?.[0]) needNames(work, work.column(col));
   }
 
   /** The columns that became another kind of value after the entry. Only their values have to be made to fit. */
@@ -206,7 +194,6 @@ class TakingBack {
         this.differs.push({ key: `${number}/${col}`, row: number, path: `${column.header}, row ${number}`, ...words });
       }
       set.push([col, now, before]);
-      if (isRef(before)) this.links.push({ row: number, col, before, now });
     }
     work.setCells(number, set);
   }

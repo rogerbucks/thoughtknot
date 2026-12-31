@@ -314,7 +314,7 @@ export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
   const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
-  assertMayWriteView(ctx.actorKind, existing.owner_id, how);
+  assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: existing.persistence === 'saved' });
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(
       ctx.now,

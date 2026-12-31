@@ -167,6 +167,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
     changes.reduce((sum, one) => sum + sizeOfAll(one), 0),
   );
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
+  const named = new Map(cols.map((column) => [column, []]));
   const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
   // All of them before the first is saved, so that a table that links to itself is read once.
   const stored = changes.map(({ row, set, was }) =>
@@ -198,11 +199,12 @@ export function changeRows(run, work, { columns, rows, unique }) {
         if (clash.result === 'yours') cells.push([col, now, set]);
       } else if (holder === null) cells.push([col, now, set]);
     });
+    for (const [col, , set] of cells) if (isRef(set)) named.get(work.column(col)).push({ row });
     work.setCells(row, cells);
     answer.changed += cells.length;
   }
   // Two rows can come to point to each other in one call.
-  for (const column of cols) needNames(work, column, changes);
+  for (const [column, rows] of named) needNames(work, column, rows);
   work.edited(new Set(changes.map((one) => one.row)), new Set(cols.map((c) => c.col)));
   const typed = changes.flatMap(({ set, was }, at) => [...stored[at].entries()].filter(([i]) => set[i] !== was[i]));
   return { ...answer, ...noRow(cols, typed) };

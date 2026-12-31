@@ -10,6 +10,7 @@ import { windowPass } from '../src/app-window.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
+import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
@@ -546,9 +547,27 @@ test('an assistant that changes the options of a note loses nothing it was not s
   }
   assert.deepEqual(saved(), { ...deltas, zoom: 2 });
   const { dropFromOptions } = await import('../src/leave-out-options.mjs');
+  // An everyday word stays, because a setting can have the same one.
   dropFromOptions(researchDb.db, ['lease']);
-  assert.deepEqual(saved(), { links: { past: {}, unwanted: [] }, zoom: 2 });
+  assert.deepEqual(saved(), { ...deltas, zoom: 2 });
+  const next = { ...deltas, links: { past: {}, unwanted: ['data-1'] }, find: '[ 1.0 ]' };
+  updateViewOverride(researchDb, id, 3, { deltas_json: next }, HUMAN);
+  dropFromOptions(researchDb.db, ['data-1']);
+  assert.deepEqual(saved(), { ...next, links: { past: {}, unwanted: [] } });
   const history = researchDb.db.prepare('SELECT diff_json FROM revisions WHERE record_id = ?').pluck().all(id);
-  assert.equal(history.length, 3);
-  assert.doesNotMatch(history.join(), /lease/);
+  assert.equal(history.length, 4);
+  assert.doesNotMatch(history.join(), /data-1/);
+});
+
+test('what an assistant is asked at Undo does not name what is left out', async (t) => {
+  const { repo, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const deltas = { links: { past: {}, unwanted: ['lease'] } };
+  const { id } = repo.createViewOverride({ target_container_id: 'page', owner_id: 'app:options', deltas_json: deltas }, HUMAN); // prettier-ignore
+  const ask = (method, path, body) => call('thoughtknot_core_request', { method, path, body });
+  for (const [n, unwanted] of [[1, ['a']], [2, ['a', 'b']]]) // prettier-ignore
+    await ask('PATCH', `/view-overrides/${id}?by=device-one&step=step-000${n}`, { expected_rev: n, patch: { deltas_json: { links: { past: {}, unwanted } } } }); // prettier-ignore
+  const { text } = await ask('POST', '/steps/undo?by=device-one', { step: 'ai-step/step-0001' });
+  assert.match(text, /changed/);
+  assert.doesNotMatch(text, /lease/);
 });
