@@ -72,6 +72,7 @@ test('letting go in a lane sets the field, also in an empty one, and Undo puts i
   assert.deepEqual(fx.lanes()[1], ['Doing', 'gate']);
   assert.equal(await fx.drag('gate', fx.lane('No Stage')), 'Clear Stage');
   assert.equal(fx.valueOf('gate') ?? null, null);
+  assert.equal(fx.lanes().length, 4, 'the lanes stay when no item has a stage any more');
   await fx.pressKey('z');
   await rest();
   assert.equal(fx.valueOf('gate'), fx.stage.choices[1].id);
@@ -103,6 +104,7 @@ test('other lanes can be chosen, and a lane folds', async (t) => {
   assert.equal(fx.lanes().length, 4, 'automatic again');
   await fx.click(fx.all(fx.lane('No Stage')).find((el) => el.className === 'tk-g-fold'));
   assert.deepEqual(fx.lanes().at(-1), ['No Stage', '']);
+  assert.ok(!fx.lane('No Stage').classList.contains('is-empty'), 'a folded lane stays in sight, to open it again');
 });
 
 test('yes and no are two lanes, and what is worked out by the tick box has no empty one', () => {

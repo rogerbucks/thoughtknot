@@ -3,7 +3,7 @@
 
 import { canHaveFields, dayOf, formulaOf } from './field-values.js';
 import { boxOf } from './item-size.js';
-import { hasFormula, rawOf } from './note-fields-data.js';
+import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
 import { groupedBy, groupsIn } from './note-options.js';
@@ -37,7 +37,7 @@ export function laneUnder(ctx, what, under) {
   const head = headAt(what.from, under);
   const group = head && groupsIn(ctx, what.from)?.find((one) => one.key === head.dataset.group);
   if (!group || group.key === what.lane) return null;
-  return { group, box: boxOf(head), isWide: false, isAfter: true, isDeeper: false };
+  return { group, lit: head.closest('.tk-lane'), box: boxOf(head), isWide: false, isAfter: true, isDeeper: false };
 }
 
 /** A date in another month, on the same day where that month has it. One without a date yet starts on the first. */
@@ -96,7 +96,11 @@ export function dropInLane(ctx, what, { group }, isAdded) {
   if (field === TAGS) return retag(ctx, what, group, isAdded);
   const how = counted(nodes.length);
   if (group.key === '') {
-    const run = () => setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
+    const run = () => {
+      // An emptied field stays with its items, as when it is emptied by hand, or the lanes would go with the last value.
+      for (const { id } of nodes) blanksOf(ctx, id).add(field.id);
+      return setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
+    };
     return { say: `Clear ${field.name}`, run };
   }
   const valueFor = (node) => (field.kind === 'date' ? dateIn(rawOf(node, field), group.value) : group.value);

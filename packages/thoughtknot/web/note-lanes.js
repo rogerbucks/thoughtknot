@@ -1,5 +1,9 @@
 // The lanes of a board (#3488). A board is the groups of a note (`note-groups.js`) with each one in a box of its own.
 
+/** A folded lane shows no items either, and must stay to be opened again. */
+const isBare = ({ children: [head, ...items] }) =>
+  items.length === 0 && head.querySelector('.tk-g-fold')?.getAttribute('aria-expanded') !== 'false';
+
 /** Puts each heading with the items after it in a lane. `body` has the headings between its items already. */
 export function makeLanes(doc, body) {
   let lane = null;
@@ -13,8 +17,7 @@ export function makeLanes(doc, body) {
     }
     lane?.append(el);
   }
-  for (const one of body.children)
-    if (one.dataset.lane !== undefined) one.classList.toggle('is-empty', one.children.length === 1);
+  for (const one of body.children) if (one.dataset.lane !== undefined) one.classList.toggle('is-empty', isBare(one));
 }
 
 /** The boxes of the items of a note, also where those stand in lanes. */

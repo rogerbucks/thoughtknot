@@ -112,7 +112,3 @@
 .tk-lane.is-empty.is-rest:not(.is-dragging *, :only-child) {
   display: none;
 }
-
-.tk-lane:has(> .tk-g-head.is-drop-into) {
-  outline: 2px solid var(--tk-brand);
-}
