@@ -23,8 +23,9 @@ export const NOTE_ACTIONS = Object.freeze([
   ['new', 'New note in this note', 'create write', 'add-note'],
   ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
   ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen'], { keys: ['d'] }],
-  // On a phone the other search button opens the palette, so it is not pressed from there.
-  ['search', 'Search in this note', 'find filter words', 'search'],
+  // On a phone the other search button opens the palette, so it is not pressed from there. Its key is with `app.find`.
+  ['search', 'Search in this note', 'find words match', 'search'],
+  ['search-all', 'Search all notes', 'find filter everywhere', 'find-all'],
   ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-', keys: ['l'] }],
   ['tidy', 'Tidy up the map', 'arrange auto layout', null, { in: LAYOUT, startOf: 'tidy-' }],
   ['undo', 'Undo', 'back mistake', 'more-undo', { keys: ['mod+z'], isHandled: true, none: 'Nothing to undo yet.' }],

@@ -1,0 +1,274 @@
+// Search inside the open note (#3437): every match is marked, counted and stepped through. The marks are drawn over the
+// words by the browser, so the words, the highlights and the caret stay as they are, and nothing is stored.
+
+import { ITEM } from './note-screen-pick.js';
+import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
+import { isBehind } from './note-screen-undo.js';
+import { allWords, plainWords } from './note-words.js';
+import { normalizeSearchParams } from './search-filter-ui.js';
+
+const ALL = 'tk-find';
+const NOW = 'tk-find-now';
+/** What is not part of the words of a note. */
+const SKIP = 'button, select, option, input, textarea, script, style, svg, [hidden]';
+/** Words can be found across bold and links, but not from one of these into the next. */
+const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section';
+
+/** Where the words are in a text. Any space or line break counts as a space. */
+export function placesIn(text, query, { capitals = false } = {}) {
+  const words = query.trim();
+  if (!words) return [];
+  const safe = words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return [...text.matchAll(new RegExp(safe, capitals ? 'gu' : 'giu'))].map((m) => [m.index, m.index + m[0].length]);
+}
+
+/** Every item in a note, also inside the notes in it. */
+export function itemsWithin({ nodes, placements }, rootId) {
+  const inside = new Set();
+  const next = [rootId];
+  while (next.length > 0) {
+    const id = next.pop();
+    for (const p of placements) {
+      if (p.parent_id !== id || p.deleted_at || inside.has(p.child_id) || p.child_id === rootId) continue;
+      inside.add(p.child_id);
+      next.push(p.child_id);
+    }
+  }
+  return nodes.filter((n) => inside.has(n.id) && !n.deleted_at);
+}
+
+/** How many items have a match that the screen does not show: folded, in another tab, or filtered out. */
+export function countUnseen(local, rootId, seen, query, options) {
+  const has = (text) => placesIn(text, query, options).length > 0;
+  const isFound = (n) => has(n.title || '') || allWords(n).some((words) => has(plainWords(words, Infinity)));
+  return itemsWithin(local, rootId).filter((n) => !seen.has(n.id) && isFound(n)).length;
+}
+
+/** The words on the screen, in runs that belong together. */
+function runsIn(root) {
+  const { doc, view } = { doc: root.ownerDocument, view: root.ownerDocument?.defaultView };
+  if (!doc?.createTreeWalker || !view) return [];
+  const walker = doc.createTreeWalker(root, view.NodeFilter.SHOW_TEXT);
+  const runs = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!node.data || !el || el.closest(SKIP)) continue;
+    const block = el.closest(BLOCK);
+    if (runs.at(-1)?.block !== block) runs.push({ block, parts: [], text: '' });
+    const run = runs.at(-1);
+    run.parts.push({ node, at: run.text.length });
+    run.text += node.data;
+  }
+  return runs.filter(({ block }) => block?.getClientRects().length > 0);
+}
+
+/** The matches on the screen, as ranges. */
+function rangesIn(root, query, options) {
+  return runsIn(root).flatMap(({ parts, text }) =>
+    placesIn(text, query, options).map(([from, to]) => {
+      const start = parts.findLast(({ at }) => at <= from);
+      const end = parts.findLast(({ at }) => at < to);
+      const range = root.ownerDocument.createRange();
+      range.setStart(start.node, from - start.at);
+      range.setEnd(end.node, to - end.at);
+      return range;
+    }),
+  );
+}
+
+const itemOf = (range) => range.startContainer.parentElement?.closest(ITEM);
+
+function paint({ defaultView: view }, ranges, now) {
+  if (!view?.CSS?.highlights || !view.Highlight) return;
+  const put = (name, list) =>
+    list.length > 0 ? view.CSS.highlights.set(name, new view.Highlight(...list)) : view.CSS.highlights.delete(name);
+  put(
+    ALL,
+    ranges.filter((one) => one !== now),
+  );
+  put(NOW, now ? [now] : []);
+}
+
+const OUT = 'is-no-match';
+
+/** Hides the items without a match, or fades them on a map, where the others have to stay in their place. */
+function showOnly(ctx, isOn, ranges, wasOut) {
+  // An item that is being written in stays, also when its words no longer match.
+  const writing = [...(ctx.ui.treeHost.querySelectorAll?.('.tk-edit') ?? [])].map((el) => el.closest(ITEM));
+  const found = new Set([...ranges.map(itemOf), ...writing].filter(Boolean));
+  const holding = new Set();
+  for (const item of found) for (let el = item; el; el = el.parentElement?.closest(ITEM)) holding.add(el);
+  let isChanged = false;
+  for (const el of ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+    const isOut = isOn && ranges.length > 0 && !holding.has(el) && !el.classList.contains('is-root');
+    el.classList.toggle(OUT, isOut);
+    if (wasOut.has(el) !== isOut) isChanged = true;
+  }
+  return isChanged;
+}
+
+/** The search bar of a note. */
+export function createFind(ctx, screen) {
+  const { doc, ui, local, hostEl } = ctx;
+  const find = { isOpen: false, query: '', capitals: false, only: false };
+  local.find = find;
+  let ranges = [];
+  let at = -1;
+  let waiting = null;
+  let watcher = null;
+
+  const bar = ui.findBar;
+  bar.setAttribute('role', 'search');
+  bar.setAttribute('aria-label', 'Search this note');
+  bar.hidden = true;
+  const input = mk(doc, 'input', 'tk-find-words');
+  Object.assign(input, { type: 'search', placeholder: 'Search this note', autocomplete: 'off', spellcheck: false });
+  input.setAttribute('aria-label', 'Search this note');
+  input.dataset.k = 'find-words';
+  const count = mk(doc, 'span', 'tk-find-count');
+  count.setAttribute('role', 'status');
+
+  const say = () => {
+    if (!find.query.trim()) return void (count.textContent = '');
+    const options = { capitals: find.capitals };
+    const seen = new Set(ranges.map((one) => itemOf(one)?.dataset.nodeId));
+    const unseen = countUnseen(local, local.activeContainerId, seen, find.query, options);
+    count.textContent = `${ranges.length > 0 ? `${at + 1}/` : ''}${ranges.length}${unseen > 0 ? ` +${unseen} hidden` : ''}`;
+    count.title = unseen > 0 ? 'Items that are folded, in another tab or filtered out have a match too' : '';
+  };
+
+  const goTo = (next, { isMoving = true } = {}) => {
+    at = ranges.length > 0 ? (next + ranges.length) % ranges.length : -1;
+    const now = ranges[at] ?? null;
+    paint(doc, ranges, now);
+    if (now && isMoving) now.startContainer.parentElement.scrollIntoView({ block: 'center', inline: 'nearest' });
+    say();
+  };
+
+  /** Looks again. The match that the user was at stays the one, where it is still there. */
+  const look = ({ isNew = false } = {}) => {
+    const was = ranges[at];
+    // What the last search hid is shown first, or the new words would not be found in it.
+    const wasOut = new Set(ui.treeHost.querySelectorAll?.(`.${OUT}`) ?? []);
+    for (const el of wasOut) el.classList.remove(OUT);
+    ranges = find.isOpen ? rangesIn(ui.treeHost, find.query, { capitals: find.capitals }) : [];
+    if (showOnly(ctx, find.isOpen && find.only, ranges, wasOut)) ctx.drawMarks?.();
+    const same = was
+      ? ranges.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset)
+      : -1;
+    goTo(isNew ? 0 : same > -1 ? same : Math.max(0, Math.min(at, ranges.length - 1)), { isMoving: isNew });
+  };
+  const soon = () => {
+    if (waiting !== null) return;
+    const wait = doc.defaultView?.requestAnimationFrame ?? ((fn) => setTimeout(fn, 0));
+    waiting = wait(() => {
+      waiting = null;
+      if (find.isOpen) look();
+    });
+  };
+
+  const toggles = {
+    capitals: barButton(doc, { key: 'find-capitals', label: 'Match capitals', text: 'Aa', pressed: false }),
+    only: barButton(doc, { key: 'find-only', label: 'Show only the matches', text: 'Only matches', pressed: false }),
+  };
+  for (const [key, button] of Object.entries(toggles)) {
+    button.onclick = () => {
+      find[key] = !find[key];
+      button.setAttribute('aria-pressed', String(find[key]));
+      look({ isNew: key === 'capitals' });
+    };
+  }
+
+  const close = ({ refocus = true } = {}) => {
+    if (!find.isOpen) return;
+    find.isOpen = false;
+    watcher?.disconnect();
+    bar.hidden = true;
+    hostEl.classList.remove('is-finding');
+    look();
+    screen.showFinding();
+    if (refocus) screen.findButton()?.focus?.();
+  };
+  const open = () => {
+    if (ctx.inkController?.getState().drawMode) ctx.toggleDraw();
+    screen.panels.close({ refocus: false });
+    const isNew = !find.isOpen;
+    find.isOpen = true;
+    bar.hidden = false;
+    hostEl.classList.add('is-finding');
+    screen.showFinding();
+    if (isNew) {
+      const Watcher = doc.defaultView?.MutationObserver;
+      watcher ??= Watcher ? new Watcher(soon) : null;
+      watcher?.observe(ui.treeHost, { childList: true, characterData: true, subtree: true });
+      look({ isNew: true });
+    }
+    input.focus();
+    input.select?.();
+  };
+  const step = (by) => goTo(at + by);
+
+  input.oninput = () => {
+    find.query = input.value;
+    look({ isNew: true });
+  };
+  bar.addEventListener('keydown', (ev) => {
+    if (ev.isComposing || !(ev.key === 'Escape' || (ev.key === 'Enter' && ev.target === input))) return;
+    // The screen itself can be a dialog, and Escape would close that too.
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.key === 'Escape') close();
+    else step(ev.shiftKey ? -1 : 1);
+  });
+  doc.addEventListener?.(
+    'keydown',
+    (ev) => {
+      const isKey = (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && String(ev.key).toLowerCase() === 'f';
+      if (!isKey || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      open();
+    },
+    true,
+  );
+
+  const everywhere = () => {
+    // Words from a search that was closed are not carried along.
+    const query = find.isOpen ? find.query : '';
+    close({ refocus: false });
+    if (query.trim()) {
+      local.searchParams = normalizeSearchParams({ ...local.searchParams, q: query });
+      local.searchQuery = query;
+      ctx.renderStage();
+    }
+    screen.panels.open('search', screen.findButton());
+  };
+  const main = mk(doc, 'div', 'tk-find-row');
+  main.append(
+    input,
+    count,
+    barButton(doc, { key: 'find-back', label: 'Previous match', iconName: 'up', run: () => step(-1) }),
+    barButton(doc, { key: 'find-next', label: 'Next match', iconName: 'down', run: () => step(1) }),
+  );
+  const more = mk(doc, 'div', 'tk-find-row');
+  more.append(
+    toggles.capitals,
+    toggles.only,
+    barButton(doc, { key: 'find-all', label: 'Search all notes', text: 'All notes', run: everywhere }),
+    barButton(doc, { key: 'find-close', label: 'Close search', iconName: 'close', run: () => close() }),
+  );
+  bar.append(main, more);
+  return { open, close, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
+}
+
+/** The button that opens it. */
+export function findButton(ctx, screen, props) {
+  const b = barButton(ctx.doc, {
+    label: 'Search this note',
+    iconName: 'search',
+    pressed: Boolean(ctx.local.find?.isOpen),
+    run: () => screen.find.toggle(),
+    ...props,
+  });
+  return withKeys(b, isMac() ? 'Meta+F' : 'Control+F', isMac() ? '⌘F' : 'Ctrl+F');
+}
