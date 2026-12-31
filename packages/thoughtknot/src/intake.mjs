@@ -24,6 +24,7 @@ import {
   quarantineFile,
   readPrivateQuarantine,
 } from './intake-spans.mjs';
+import { readingIn } from './who-writes.mjs';
 import { holdStoredFiles, readProposals, storeAssetFile, writeProposalsFile } from './stored-files.mjs';
 import {
   DEFAULT_COLLECTION,
@@ -275,7 +276,9 @@ export async function runIntake(store, opts = {}) {
   const zone = opts.zone ?? 'research';
   tierForZone(zone);
   if (zone === 'private') store.keyRing.requireKey();
-  return withIntakeLock(`${path.resolve(store.vaultRoot)}:${zone}`, () => runIntakeUnlocked(store, { ...opts, zone }));
+  return withIntakeLock(`${path.resolve(store.vaultRoot)}:${zone}`, () =>
+    readingIn(() => runIntakeUnlocked(store, { ...opts, zone })),
+  );
 }
 
 async function runIntakeUnlocked(

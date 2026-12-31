@@ -29,6 +29,7 @@ import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
 import { Refusal } from './schema.mjs';
+import { writingAs } from './who-writes.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import {
   SESSION_COOKIE,
@@ -92,6 +93,21 @@ function requireSession(req, method, sessions) {
   return sess;
 }
 
+const SIGNED_IN = [
+  handleHostRoutes,
+  handleExternalTokenHostRoutes,
+  handleSetupRoutes,
+  handleCoreRoutes,
+  handleZoneAndRpcRoutes,
+  handleWatcherRoutes,
+  handleSqlCipherRoutes,
+  handleAiRoutes,
+];
+async function handleSignedIn(ctx) {
+  for (const handle of SIGNED_IN) if (await handle(ctx)) return true;
+  return false;
+}
+
 async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
   const isHttps = isTrustedHttpsRequest(req);
@@ -110,14 +126,8 @@ async function dispatchRequest(req, res, deps) {
     if (await handlePublicAuthRoutes(ctx)) return;
     if (await handleExternalMcpRoute(ctx)) return;
     ctx.sess = requireSession(req, method, deps.sessions);
-    if (await handleHostRoutes(ctx)) return;
-    if (await handleExternalTokenHostRoutes(ctx)) return;
-    if (await handleSetupRoutes(ctx)) return;
-    if (await handleCoreRoutes(ctx)) return;
-    if (await handleZoneAndRpcRoutes(ctx)) return;
-    if (await handleWatcherRoutes(ctx)) return;
-    if (await handleSqlCipherRoutes(ctx)) return;
-    if (await handleAiRoutes(ctx)) return;
+    // From here on it is the user who writes, unless a row says that something else did.
+    if (await writingAs({ kind: 'owner' }, () => handleSignedIn(ctx))) return;
     sendJson(res, 404, { error: 'Unknown API route.' });
   } catch (err) {
     const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);

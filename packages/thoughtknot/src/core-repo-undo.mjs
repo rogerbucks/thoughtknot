@@ -19,6 +19,7 @@ import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
 import { isByAppWindow, logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { undoing } from './who-writes.mjs';
 
 const RECENT = 40;
 /** Older changes than this many are not looked at for the list. */
@@ -254,7 +255,7 @@ function act(studioDb, kind, { step, pick = null, seen = null }, rawCtx) {
       if (newest ? newest.rev_id <= reachOf(db) : !last) {
         throw new Refusal('not_found', 'That change is no longer in the change log.');
       }
-      return run(db, ctx, { step, kind, entries, pick, seen });
+      return undoing(() => run(db, ctx, { step, kind, entries, pick, seen }));
     }).result;
   } catch (err) {
     if (err instanceof Stop) return err.result;

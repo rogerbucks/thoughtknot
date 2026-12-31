@@ -8,6 +8,7 @@ import path from 'node:path';
 import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
+import { writingAs } from './who-writes.mjs';
 
 export const BUNDLE_FORMAT_VERSION = 2;
 
@@ -25,6 +26,7 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'datasets', orderBy: 'dataset_id ASC' },
   { name: 'spans', orderBy: 'span_id ASC' },
   { name: 'ink_strokes', orderBy: 'stroke_id ASC' },
+  { name: 'baselines', orderBy: 'id ASC' },
   { name: 'timeline_tracks', orderBy: 'id ASC' },
   { name: 'timeline_cues', orderBy: 'id ASC' },
   { name: 'view_overrides', orderBy: 'id ASC' },
@@ -298,9 +300,10 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
   const { manifest: upcasted, upcastedFrom, optionalMissingTables } = upcastBundleManifest(manifest);
   // The list of fields came with format 7.
   if (Number(manifest.schema_version) < 7) optionalMissingTables.add('fields');
+  if (Number(manifest.schema_version) < 9) optionalMissingTables.add('baselines');
   const { parsedTables, parsedDatasets } = verifyAndReadBundleFiles(absIn, upcasted, blobStore, optionalMissingTables);
 
-  studioDb.writeImmediate((db) => {
+  const load = (db) => {
     // Drop existing dataset tables before clearing registry.
     const existingDs = db.prepare('SELECT table_name FROM datasets').all();
     for (const ds of existingDs) {
@@ -353,7 +356,8 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
 
     // Rebuild FTS5 index to stay perfectly synced with imported nodes.
     db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('rebuild')");
-  });
+  };
+  writingAs({ kind: 'copy' }, () => studioDb.writeImmediate(load));
 
   return {
     imported: true,
