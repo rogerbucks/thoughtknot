@@ -186,6 +186,8 @@ export function reachOnMap(body, list) {
 /** Says how far the lines on a canvas go. True when it had to move for them, and then the drawings follow. */
 export function linesOnMap(body, list) {
   const note = body.parentElement;
+  // The note was drawn again in the meantime.
+  if (!note) return false;
   led.set(note, list);
   const isMoved = makeRoom(body).some((by) => by !== 0);
   if (isMoved) followers.get(note)?.get('ink')?.();
