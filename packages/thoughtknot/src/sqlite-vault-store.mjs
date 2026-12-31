@@ -334,7 +334,8 @@ export class SqliteVaultStore {
     if (zone === 'private' && (!this.keyRing?.isUnlocked() || !this.coordinator.privateDb?.isOpen())) {
       return { zone, locked: true, collections: {}, total: 0 };
     }
-    const { studioDb } = this._requireRepo(zone);
+    // A page asks for this by itself, so it does not count as work in Private, which keeps the vault open.
+    const { studioDb } = zone === 'private' ? { studioDb: this.coordinator.privateDb } : this._requireRepo(zone);
     const collections = {};
     let total = 0;
     const rows = studioDb.db

@@ -20,6 +20,8 @@ test('research takes no record that is marked private, wherever the mark is', as
     { content_json: { properties: MARK } },
     { content_json: { parts: [{ text: 'x', ...MARK }] } },
     { properties_json: MARK },
+    { content_json: '{"text":"x","privacy\\u005ftier":"private"}' },
+    { properties_json: '{"privacy_tie\\u0072":"\\u0070rivate"}' },
   ];
   for (const [i, more] of marked.entries()) {
     assert.throws(() => add(`n${i}`, more), REFUSED, JSON.stringify(more));
