@@ -3,6 +3,7 @@
 
 import { icon, mk } from './note-screen-menus.js';
 import { createAssistants } from './spaces-assistants.js';
+import { createCopyScreens, offerMove } from './spaces-copy.js';
 import { createKeyScreens } from './spaces-key.js';
 import { createWorkflowScreen } from './spaces-workflow.js';
 import { region } from './region.js';
@@ -443,9 +444,23 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     focusBack: () => ui.back.focus(),
     focusClose: () => ui.shut.focus(),
     onClose: (run) => ui.dialog.addEventListener('close', run, { once: true }),
+    close: () => ui.dialog.close(),
+    focusMain: () => ui.body.querySelector('.is-main')?.focus(),
     focusFirst: () => (ui.body.querySelector('button') ?? ui.back).focus(),
   });
   const assistants = createAssistants({ doc, api, win, nameOf, spaces: () => all, onChange: refresh });
+  createCopyScreens({
+    doc,
+    api,
+    win,
+    nameOf,
+    here,
+    spaces: () => all,
+    refresh,
+    openWindow: (draw) => open(draw),
+    go,
+    saving,
+  });
   const flow = createWorkflowScreen({ doc, api, win });
   /** After a repair the page still shows what it had, so it is loaded again when the window closes. */
   const onDone = (answer, words) => {
@@ -536,7 +551,8 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     doc.body.append(dialog);
     ui = { dialog, back, title, body, said, shut };
   }
-  async function open() {
+  /** `draw` shows something else than the list. */
+  async function open(draw = drawAll) {
     if (!ui) build();
     if (ui.dialog.open) return;
     opener = doc.activeElement;
@@ -548,7 +564,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       return;
     }
     ui.dialog.showModal();
-    drawAll();
+    draw();
   }
 
   const action = {
@@ -581,6 +597,7 @@ export function startSpaces({ doc, api, setStatus, saving }) {
   doc.defaultView?.addEventListener?.('tk-signed-in', () => void read());
   // The name of one with only private notes comes and goes with them.
   doc.defaultView?.addEventListener?.('tk-private-opened', () => void spaces.refresh().catch(() => {}));
+  doc.addEventListener?.('tk-note-saved', ({ detail }) => offerMove(doc, detail.id));
   // An assistant that needs an OK says so to the user, who then comes here.
   doc.addEventListener?.('visibilitychange', () => {
     if (isRead && !doc.hidden) void spaces.refresh().catch(() => {});

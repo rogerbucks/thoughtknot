@@ -863,6 +863,12 @@
         ? `Add again before you save, because only words are kept: ${state.missing.join(', ')}`
         : '';
 
+    /** With more than one workspace, the user hears where a new note went (spaces-copy.js). */
+    const tellSaved = (id) => {
+      const { CustomEvent: Event } = globalThis;
+      if (Event && getActiveZone() !== 'private') doc.dispatchEvent?.(new Event('tk-note-saved', { detail: { id } }));
+    };
+
     const send = async () => {
       state.noteId ||= makeNoteId();
       const payload = readPayload();
@@ -892,6 +898,7 @@
         return setFeedback(words, true);
       }
       if (dialogEl.open) dialogEl.close('saved');
+      tellSaved(itemRecord.id);
     };
 
     const handleSave = async () => {

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { showSpaceName, spaceTag } from '../web/space-name.js';
+import { copyRowFor } from '../web/spaces-copy.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -31,6 +32,7 @@ async function opened({
   key,
   made = {},
   more = {},
+  copies = null,
 } = {}) {
   const doc = makeFakeDoc();
   const { createElement } = doc;
@@ -51,6 +53,7 @@ async function opened({
     if (url.startsWith('/api/host/assistants')) return assistants(url, body);
     if (key && /\/(key|key\/saved|mend)$/.test(url)) return key(url.split('/spaces')[1], body, answer);
     if (body) asked.push([url, body]);
+    if (copies && url.includes('/copies')) return copies(url.split('/copies')[1], body);
     if (!body && url.endsWith('/workflow')) return { workflow: 'check' };
     if (fail && body) throw new Error(fail);
     if (url.endsWith('/backups')) {
@@ -329,4 +332,92 @@ test('the name stands beside a title only when there is more than one, and follo
   assert.equal(spaceTag(doc).children.length, 2, 'one that is made later has it at once');
   showSpaceName(doc, null);
   assert.deepEqual([tag.hidden, tag.children.length], [true, 0]);
+});
+
+/** The app behind the copy screens. `bad` is what it refuses, by the end of the address. */
+const copying =
+  ({ bad = {}, asks = false } = {}) =>
+  (action, body) => {
+    if (bad[action]) throw new Error(bad[action]);
+    if (action === '/topics') return { topics: [{ id: 'workspace-main', title: 'General' }] };
+    if (action === '/look') {
+      return {
+        goes: { notes: 1, items: 4, files: 2 },
+        stays: { links: 3, comments: 0, alsoUsedHere: 0 },
+        notChecked: 1,
+      };
+    }
+    if (action === '/undo') return asks && !body.isSure ? { asks: 'changed' } : { isUndone: true };
+    return { openId: 'note-there', stayed: 0, missingFiles: 0, to: { code: THERE, zone: 'research' } };
+  };
+
+/** Opens the copy screen from the menu of a note, up to the choice between a copy and a move. */
+async function toCopy(options = {}, isMove = false) {
+  const page = await opened({ copies: copying(options), saving: options.saving });
+  page.dialog.close();
+  const ctx = { doc: page.doc, userApi: () => ({}), coreBase: () => '/api/core/research' };
+  await copyRowFor(ctx, [{ id: 'note-here', kind: 'note' }]).run();
+  await tick();
+  await page.press('Client A');
+  for (const one of page.dialog.querySelectorAll('input')) {
+    if (one.value === 'copy') one.checked = !isMove;
+    if (one.value === 'move') one.checked = isMove;
+  }
+  return { ...page, ctx, sent: (end) => page.asked.filter(([url]) => url.endsWith(end)).map(([, body]) => body) };
+}
+
+test('a copy says what goes and what stays, and the original goes in the Bin only when asked', async () => {
+  const { read, submit, press, sent, went, dialog } = await toCopy();
+  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*Stays: 3 links, old versions\..*its copy has no tick/);
+  await submit();
+  const [body] = sent('/copies');
+  assert.deepEqual([body.ids, body.to], [['note-here'], { code: THERE, zone: 'research', topic: 'workspace-main' }]);
+  assert.match(read(), /Copied to Client A, and checked/);
+  assert.equal(sent('/bin').length, 0);
+  await press('Put the original in the Bin');
+  assert.deepEqual(sent('/bin'), [{ copyId: body.copyId }]);
+  assert.match(read(), /Moved to Client A/);
+  dialog.close();
+  assert.deepEqual(went, [`/s/${HERE}/app`], 'the page no longer shows what is in the Bin');
+});
+
+test('a move that can not finish leaves both, and a copy again takes the earlier one away', async () => {
+  const { read, submit, press, sent } = await toCopy({ bad: { '/bin': 'The original was changed.' } }, true);
+  await submit();
+  assert.match(read(), /in both workspaces now\..*The original was changed\./);
+  const [first] = sent('/copies');
+  await press('Copy again');
+  const [, second] = sent('/copies');
+  assert.notEqual(second.copyId, first.copyId);
+  assert.deepEqual(sent('/undo'), [{ copyId: first.copyId }]);
+});
+
+test('a changed copy is not thrown away without asking, and unsaved words stop a copy', async () => {
+  const { read, submit, press, sent } = await toCopy({ asks: true });
+  await submit();
+  await press('Undo');
+  assert.match(read(), /changed after it was made/);
+  await press('Put the copy in the Bin');
+  assert.equal(sent('/undo').at(-1).isSure, true);
+  assert.match(read(), /Undone/);
+
+  const typing = await toCopy({ saving: { state: () => 'waiting', isKept: () => true } });
+  await typing.submit();
+  assert.match(typing.read(), /not saved yet/);
+  assert.equal(typing.sent('/copies').length, 0);
+});
+
+test('the row is not there beside an assistant, for private notes, or with one workspace', async () => {
+  const { ctx } = await toCopy();
+  const nodes = [{ id: 'note-here', kind: 'note' }];
+  assert.ok(copyRowFor(ctx, nodes));
+  assert.equal(copyRowFor({ ...ctx, userApi: () => null }, nodes), null);
+  assert.equal(copyRowFor({ ...ctx, coreBase: () => '/api/core/private' }, nodes), null);
+  assert.equal(copyRowFor({ ...ctx, doc: {} }, nodes), null);
+  const one = await opened({ spaces: [line(HERE, 'My notes')] });
+  assert.equal(copyRowFor({ ...ctx, doc: one.doc }, nodes), null);
+  assert.ok(
+    copyRowFor({ ...ctx, doc: one.doc }, [{ id: 'topic-here', kind: 'topics' }]),
+    'a topic can start a new one',
+  );
 });
