@@ -60,6 +60,8 @@ function twoSpaces(t) {
   return { ...base, first, client, clientFiles: spacePaths(spaceRoot(base.spacesRoot, client.code)) };
 }
 
+const isNoLock = (name) => name !== '.in-use';
+
 const filesUnder = (dir) =>
   fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => !f.startsWith('space-locks')) : [];
 
@@ -70,7 +72,7 @@ test("today's notes become the first workspace: same folder, same key, same file
     return { ...base, first: base.withFirst(adoptFirstSpace) };
   })();
   assert.equal(first.root, vaultRoot);
-  assert.deepEqual(fs.readdirSync(vaultRoot), ['research.sqlite']);
+  assert.deepEqual(fs.readdirSync(vaultRoot).filter(isNoLock), ['research.sqlite']);
   assert.equal(fs.statSync(listPath(configDir)).mode & 0o777, 0o600);
 
   assert.deepEqual(withFirst(adoptFirstSpace), first, 'a second start changes nothing');
@@ -184,7 +186,7 @@ test('the first workspace is not made again either', (t) => {
   const { app, first, vaultRoot } = twoSpaces(t);
   fs.rmSync(path.join(vaultRoot, 'research.sqlite'));
   assert.throws(() => openSpace({ ...app, code: first.code }), repair('research'));
-  assert.deepEqual(fs.readdirSync(vaultRoot), []);
+  assert.deepEqual(fs.readdirSync(vaultRoot).filter(isNoLock), []);
 });
 
 test("another workspace's key, database or folder is refused", (t) => {
@@ -351,7 +353,7 @@ test('a job that needs the workspace alone waits for holds, and new ones are ref
   assert.equal(state(), 'repair');
 });
 
-test('a hold ends when its program is killed, and what it was doing is up for repair', async (t) => {
+test('a hold ends when its program is killed, and the workspace is as it was before', async (t) => {
   const { app, client, configDir } = twoSpaces(t);
   const { code } = client;
   const script = `import { holdSpace } from ${JSON.stringify(path.join(SRC, 'space-locks.mjs'))};
@@ -370,7 +372,7 @@ test('a hold ends when its program is killed, and what it was doing is up for re
   child.kill('SIGKILL');
   (await waitUntilAlone(configDir, code, { waitMs: 5000 }))();
   assert.deepEqual(settleSpaceStates(app), [code]);
-  assert.equal(readSpaceList(app).spaces[1].state, 'repair');
+  assert.equal(readSpaceList(app).spaces[1].state, 'ready');
 });
 
 test('one with an older format is not opened by a program that may not update it', (t) => {

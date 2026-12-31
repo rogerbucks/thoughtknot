@@ -17,7 +17,8 @@ import { appPlaces, readSpaceKey } from '../src/space-keys.mjs';
 import { changeSpaceState, findSpace, listPath, requireSpaceList } from '../src/space-list.mjs';
 import { holdSpace } from '../src/space-locks.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
-import { listSetAside, listSpaceBackups, restoreSpace } from '../src/space-restore.mjs';
+import { listSpaceBackups, restoreSpace } from '../src/space-restore.mjs';
+import { listSetAside } from '../src/space-swap.mjs';
 import { adoptFirstSpace, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
 import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
 

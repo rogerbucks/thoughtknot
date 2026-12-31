@@ -2,21 +2,14 @@
 // folder is made beside the old one first. The old one is then set aside, and nothing in it is changed or deleted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { newestOf, readBackupNotes, spaceBackupDir, keyInside, wasOpened } from './space-backup.mjs';
+import { keyInside, readBackupNotes, spaceBackupDir, wasOpened } from './space-backup.mjs';
 import { restoreVaultBackup, verifyVaultBackup } from './backup-restore.mjs';
-import { timestampSlug } from './backup-run.mjs';
 import { Refusal } from './schema.mjs';
-import {
-  isRealFolder,
-  isSpaceCode,
-  readJsonIfThere,
-  readSpaceFile,
-  realPlace,
-  spacePaths,
-  syncFolder,
-} from './space-files.mjs';
+import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
-import { tryAlone } from './space-locks.mjs';
+import { tryAlone, tryPlaceAlone } from './space-locks.mjs';
+import { mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
+import { tellSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 
 const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
@@ -31,20 +24,6 @@ const HALVES = Object.freeze({
   ],
   private: [...['', '-wal', '-journal'].map((end) => `private.sqlite${end}`), 'private', path.join('blobs', 'private')],
 });
-const SET_ASIDE = '.set-aside';
-
-const setAsideRoot = (spacesRoot) => path.join(spacesRoot, SET_ASIDE);
-
-/** The folders of this workspace that a restore set aside, newest first. */
-export function listSetAside(spacesRoot, code) {
-  const dir = setAsideRoot(spacesRoot);
-  if (!isRealFolder(dir)) return [];
-  const names = fs.readdirSync(dir).filter((name) => name.startsWith(`${code}-`));
-  return names
-    .sort()
-    .reverse()
-    .map((name) => path.join(dir, name));
-}
 
 /** The folder with the backups that the job makes, or the one that `backupRoot` has for this workspace. */
 function folderOf(app, code, backupRoot) {
@@ -77,6 +56,13 @@ function pickCopy(dir, half, id) {
   return path.join(dir, id);
 }
 
+/** For a half that is gone: the newest copy that was opened, or else the newest that nobody tried. Never a damaged one. */
+function bestOf(dir, half) {
+  const all = listVaultBackups(dir, { tier: TIERS[half] }).snapshots.map(({ name }) => name);
+  const isOpened = (name) => wasOpened(path.join(dir, name));
+  return all.find((name) => isOpened(name) === true) ?? all.find((name) => isOpened(name) === null) ?? null;
+}
+
 function assertCopyOf(app, copy, code) {
   const { manifest } = verifyVaultBackup(copy, { keyProvider: keyInside(copy, app), allowMissingFiles: true });
   if (manifest.space?.code !== code) throw new Refusal('conflict', 'This is a backup of another workspace.');
@@ -84,8 +70,9 @@ function assertCopyOf(app, copy, code) {
 
 const isThere = {
   research: (root) => fs.existsSync(spacePaths(root).research),
+  // One without the other can't be opened.
   private: (root) =>
-    fs.existsSync(spacePaths(root).private) || fs.existsSync(path.join(root, 'private', '.vault-key.json')),
+    fs.existsSync(spacePaths(root).private) && fs.existsSync(path.join(root, 'private', '.vault-key.json')),
 };
 
 function keepHalf(half, root, made) {
@@ -101,27 +88,6 @@ function keepHalf(half, root, made) {
       mode: fs.constants.COPYFILE_FICLONE,
     });
   }
-}
-
-/** Sets the old folder aside and gives the new one its place. Returns where the old one is, or null without one. */
-function swap({ spacesRoot, code, root, made, now }) {
-  let aside = null;
-  if (fs.lstatSync(root, { throwIfNoEntry: false })) {
-    const dir = setAsideRoot(spacesRoot);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    aside = path.join(dir, `${code}-${timestampSlug(now)}`);
-    if (fs.existsSync(aside)) throw new Refusal('conflict', 'A restore was made just now. Try again in a moment.');
-    fs.renameSync(root, aside);
-    syncFolder(dir);
-  }
-  try {
-    fs.renameSync(made, root);
-  } catch (err) {
-    if (aside) fs.renameSync(aside, root);
-    throw err;
-  }
-  syncFolder(spacesRoot);
-  return aside;
 }
 
 /**
@@ -145,9 +111,9 @@ export async function restoreSpace(
   const dir = folderOf(app, code, backupRoot);
   const picked = { research: pickCopy(dir, 'research', research), private: pickCopy(dir, 'private', hidden) };
   const root = rootOf(entry, app.spacesRoot);
+  mendIfAlone(app, code);
   for (const half of entry.holds) {
-    if (!picked[half] && !isThere[half](root))
-      picked[half] = pickCopy(dir, half, newestOf(dir, TIERS[half])?.name ?? null);
+    if (!picked[half] && !isThere[half](root)) picked[half] = pickCopy(dir, half, bestOf(dir, half));
   }
   if (!picked.research && !isThere.research(root)) {
     throw new Refusal('not_found', 'The research notes of this workspace are gone, and there is no backup of them.');
@@ -156,8 +122,8 @@ export async function restoreSpace(
   const copies = Object.entries(picked).filter(([, copy]) => copy);
   for (const [, copy] of copies) assertCopyOf(app, copy, code);
 
-  return runAlone(app, code, { during: 'restoring', waitMs }, () => {
-    const made = path.join(app.spacesRoot, `.restoring-${code}`);
+  const done = await runAlone(app, code, { during: 'restoring', waitMs }, () => {
+    const made = newFolderOf(app.spacesRoot, code);
     let isSwapped = false;
     try {
       // From a restore that a crash stopped. Only copies are in it.
@@ -167,7 +133,7 @@ export async function restoreSpace(
       for (const [, copy] of copies) {
         restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, app) });
       }
-      const setAside = swap({ spacesRoot: app.spacesRoot, code, root, made, now });
+      const setAside = swapFolders({ spacesRoot: app.spacesRoot, code, now });
       isSwapped = true;
       return { code, setAside, from: Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)])) };
     } catch (err) {
@@ -176,6 +142,20 @@ export async function restoreSpace(
       throw err;
     }
   });
+  // The notes that came back don't know the newest list.
+  tellSpace(app, code);
+  return done;
+}
+
+/** The notes from before a restore that stopped half-way are looked for before a backup takes their place. */
+function mendIfAlone(app, code) {
+  const release = tryAlone(app.configDir, code);
+  if (!release) return;
+  try {
+    mendSwap(app.spacesRoot, code);
+  } finally {
+    release();
+  }
 }
 
 /**
@@ -204,15 +184,20 @@ export function guardPlace(app, target) {
     const found = list?.spaces.find((one) => one.first);
     if (found && realPlace(found.root) === to) first = found;
   }
-  const release = first && tryAlone(app.configDir, first.code);
-  if (first && !release) {
+  // Every program that has notes open holds their folder, also without a list of workspaces.
+  const hasNotes = ['research', 'private'].some((half) => fs.existsSync(spacePaths(to)[half]));
+  const releases = [];
+  const isFree = (release) => Boolean(release && releases.push(release));
+  const release = () => releases.splice(0).forEach((letGo) => letGo());
+  if ((hasNotes && !isFree(tryPlaceAlone(to))) || (first && !isFree(tryAlone(app.configDir, first.code)))) {
+    release();
     throw new Refusal(
       'unavailable',
       'ThoughtKnot still uses these notes. Close the app and Antigravity, then try again.',
     );
   }
   return {
-    release: () => release?.(),
+    release,
     check({ manifest, deep }) {
       const code = manifest.space?.code ?? deep?.code ?? null;
       const isUsed = isRealFolder(to) && fs.readdirSync(to).length > 0;

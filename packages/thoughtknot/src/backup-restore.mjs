@@ -10,6 +10,9 @@ import { Refusal, isSafeRelPath } from './schema.mjs';
 import { CODE_KEY } from './space-files.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
+import { copyFileAtomic, finishRestore, swapFilesIn } from './swap-files.mjs';
+
+export { copyFileAtomic };
 
 const SHA_CHUNK_BYTES = 64 * 1024;
 
@@ -26,15 +29,6 @@ export function sha256File(filePath) {
     fs.closeSync(fd);
   }
   return hash.digest('hex');
-}
-
-export function copyFileAtomic(src, dest, { mode, dirMode }) {
-  fs.mkdirSync(path.dirname(dest), { recursive: true, mode: dirMode });
-  const tmp = `${dest}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  // Clone where the disk supports it (APFS), so repeated backups of unchanged files take no extra space.
-  fs.copyFileSync(src, tmp, fs.constants.COPYFILE_FICLONE);
-  fs.chmodSync(tmp, mode);
-  fs.renameSync(tmp, dest);
 }
 
 export function copyTreeImmutable(srcRoot, destRoot, { fileMode, dirMode }) {
@@ -214,80 +208,6 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   };
 }
 
-/** Waits until a file, or the list of names in a folder, is on the disk and not only on its way there. */
-function flush(at) {
-  const fd = fs.openSync(at, 'r');
-  try {
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-/** Copies one file with its permissions. A power cut after this cannot lose the copy. */
-function copyForSure(from, to, mode = fs.statSync(from).mode & 0o777) {
-  copyFileAtomic(from, to, { mode, dirMode: 0o700 });
-  flush(to);
-  flush(path.dirname(to));
-}
-
-/**
- * Puts every file in place, and puts the old ones back if any part of it fails. First, everything that will be replaced
- * is copied to a folder beside the vault, with the newest changes that a database keeps in files of its own. That folder
- * stays, so a whole old vault exists even if the power goes half-way. Returns it, or '' when nothing was replaced.
- */
-function swapFilesIn(vaultRoot, files, onKept = () => {}) {
-  const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
-  const staging = path.join(vaultRoot, `.restoring-${id}`);
-  const replaced = `${vaultRoot}.replaced-${id}`;
-  const at = (rel) => path.join(vaultRoot, rel);
-  const beside = files
-    .filter(({ rel }) => rel.endsWith('.sqlite'))
-    .flatMap(({ rel }) => ['-wal', '-shm', '-journal'].map((end) => rel + end));
-  const old = [...files.map(({ rel }) => rel), ...beside].filter((rel) => fs.existsSync(at(rel)));
-  let isChanging = false;
-  try {
-    for (const { from, rel, mode = 0o600 } of files) copyForSure(from, path.join(staging, rel), mode);
-    for (const rel of old) copyForSure(at(rel), path.join(replaced, rel));
-    if (old.length) {
-      flush(path.dirname(replaced));
-      onKept(replaced);
-    }
-    isChanging = true;
-    // Never the new database beside the old one's changes.
-    for (const rel of beside) fs.rmSync(at(rel), { force: true });
-    if (beside.length) flush(vaultRoot);
-    for (const { rel, dirMode = 0o700 } of files) {
-      fs.mkdirSync(path.dirname(at(rel)), { recursive: true, mode: dirMode });
-      fs.renameSync(path.join(staging, rel), at(rel));
-      flush(path.dirname(at(rel)));
-    }
-  } catch (err) {
-    try {
-      if (isChanging) {
-        for (const { rel } of files) if (!old.includes(rel)) fs.rmSync(at(rel), { force: true });
-        // The database first, because every note is in it.
-        const isDb = (rel) => rel.includes('.sqlite');
-        for (const rel of [...old.filter(isDb), ...old.filter((one) => !isDb(one))]) {
-          copyForSure(path.join(replaced, rel), at(rel));
-        }
-      }
-      fs.rmSync(replaced, { recursive: true, force: true });
-      if (old.length) err.message += ' The vault is as it was before the restore.';
-    } catch {
-      err.message += ` The files from before are in ${replaced}.`;
-    }
-    throw err;
-  } finally {
-    try {
-      fs.rmSync(staging, { recursive: true, force: true });
-    } catch {
-      // Only copies of the backup are left in it.
-    }
-  }
-  return old.length ? replaced : '';
-}
-
 /** Verifies and restores a backup snapshot into a target vault root. Blobs only add, so they go first. */
 export function restoreVaultBackup(
   snapshotDir,
@@ -304,6 +224,8 @@ export function restoreVaultBackup(
   const absSnap = path.resolve(snapshotDir);
   const absTarget = path.resolve(targetVaultRoot);
   const targetDbPath = path.join(absTarget, manifest.db_file);
+  // One that a power cut stopped before is undone first.
+  finishRestore(absTarget);
 
   if (fs.existsSync(absTarget) && !overwrite) {
     const existingEntries = fs.readdirSync(absTarget);

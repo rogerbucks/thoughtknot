@@ -7,6 +7,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { guardBaselines, settleBaselines } from './baseline-guard.mjs';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
+import { holdPlace } from './space-locks.mjs';
 import { checkBeforeSave } from './space-recheck.mjs';
 import {
   applyMigrations,
@@ -14,6 +15,7 @@ import {
   getLatestSchemaVersion,
   rebuildTableWithForeignKeysOff,
 } from './sqlite-migrations.mjs';
+import { settleRestore } from './swap-files.mjs';
 
 export { applyMigrations, getLatestSchemaVersion, rebuildTableWithForeignKeysOff };
 
@@ -127,8 +129,9 @@ export function openEncryptedSqlite(dbPath, dbKeyHex, { isPrivate = false, reado
 
 /** Managed SQLite3MC connection for a single privacy tier with change watermarks and clean lock/close. */
 export class StudioSqliteDb {
-  constructor({ db, dbPath, privacyTier, subkeys }) {
+  constructor({ db, dbPath, privacyTier, subkeys, release = null }) {
     this.db = db;
+    this._release = release;
     this.dbPath = path.resolve(dbPath);
     this.privacyTier = privacyTier;
     this._subkeys = subkeys;
@@ -246,12 +249,24 @@ export class StudioSqliteDb {
       }
     } finally {
       if (this.db.open) this.db.close();
+      this._release?.();
       if (this.privacyTier === 'tier1_private' && safeToZeroize) {
         zeroizeSidecars(this.dbPath);
       }
       this._subkeys.zeroize();
     }
   }
+}
+
+/** Keeps a restore away from these notes until the function that it returns is called. */
+function holdNotes(dbPath, { readonly = false, mode = 0o755 }) {
+  const root = path.dirname(dbPath);
+  settleRestore(root, { readonly });
+  if (readonly) return null;
+  fs.mkdirSync(root, { recursive: true, mode });
+  const release = holdPlace(root);
+  if (!release) throw new Refusal('unavailable', 'A backup of these notes is being put back. Try again in a moment.');
+  return release;
 }
 
 /** Opens the Tier 2 research.sqlite database using a pluggable key provider or explicit 32-byte master key. */
@@ -278,15 +293,18 @@ export function openResearchDb({
   const subkeys = deriveSubkeys(dek, 'tier2_research');
   if (ownKey) dek.fill(0);
 
+  let release = null;
   try {
+    release = holdNotes(absPath, { readonly });
     const db = openEncryptedSqlite(absPath, subkeys.dbKeyHex, { isPrivate: false, readonly });
     assertKnownSchemaVersion(db);
     if (!readonly) {
       applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
       guardBaselines(db);
     }
-    return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys });
+    return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys, release });
   } catch (err) {
+    release?.();
     subkeys.zeroize();
     throw err;
   }
@@ -304,13 +322,16 @@ export function openPrivateDb({ dbPath, keyRing, ownerRole = 'server', vaultId =
   const dek = keyRing.requireKey();
   const subkeys = deriveSubkeys(dek, 'tier1_private');
 
+  let release = null;
   try {
+    release = holdNotes(path.resolve(dbPath), { mode: 0o700 });
     const db = openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: true });
     assertKnownSchemaVersion(db);
     applyMigrations(db, { privacyTier: 'tier1_private', vaultId });
     guardBaselines(db);
-    return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier1_private', subkeys });
+    return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier1_private', subkeys, release });
   } catch (err) {
+    release?.();
     subkeys.zeroize();
     throw err;
   }

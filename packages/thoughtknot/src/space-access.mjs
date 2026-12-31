@@ -207,6 +207,9 @@ export function withSpaceGiven(list, id, code) {
 export const withSpaceTaken = (list, id, code) =>
   changeOne(list, id, (one) => ({ ...one, spaces: one.spaces.filter((other) => other !== code) }));
 
+export const withSpaceTakenFromAll = (list, code) =>
+  list.connections.reduce((next, { id }) => withSpaceTaken(next, id, code), list);
+
 export function withLevel(list, id, level) {
   if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
   return changeOne(list, id, (one) => {
