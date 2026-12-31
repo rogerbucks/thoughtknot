@@ -9,8 +9,8 @@ const [LEAST, MOST] = [0.25, 8];
 export const AROUND = 8;
 const px = (n) => `${n.toFixed(1)}px`;
 
-/** The lines that a change is for: one of them, or the whole drawing. */
-export const picked = (f) => (f.only ? f.lines.filter(({ id }) => id === f.only) : f.lines);
+/** The lines that a change is for: the ones that are picked, or the whole drawing. */
+export const picked = (f) => (f.picks.length > 0 ? f.lines.filter(({ id }) => f.picks.includes(id)) : f.lines);
 
 /** Draws the lines and the box round the ones that are selected. */
 export function draw(f) {
@@ -29,6 +29,10 @@ export function draw(f) {
       ...{ width: 1.5 / f.zoom, color: 'currentColor', pen: {} },
     });
     ghost.classList.add('tk-ink-ghost');
+  }
+  if (f.ring) {
+    const points = [...f.ring, f.ring[0]].map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+    addLineTo(f.now, { points, width: 1.5 / f.zoom, color: 'currentColor', pen: {} }).classList.add('tk-ink-ghost');
   }
   const its = picked(f);
   f.box.hidden = its.length === 0;

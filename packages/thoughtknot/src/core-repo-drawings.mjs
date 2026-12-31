@@ -11,6 +11,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
+import { splitOff, takeIn } from './core-repo-drawing-parts.mjs';
 import { keepFirsts } from './core-repo-ink-first.mjs';
 import { keepAnchors, keepPens, putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
 import { penOf } from '../web/ink-pens.js';
@@ -121,11 +122,10 @@ function cut(joined, ctx, line, parts, looks) {
   const [first, ...rest] = parts.map(boundsOf);
   updateInkStroke(joined.studioDb, line.stroke_id, line.rev, { ...first, ...looks }, ctx);
   const { db } = joined.studioDb;
-  // Also after the parts that are gone, because Undo can bring those back.
+  // Also after the parts that are gone, because Undo can bring those back, and those that are in another drawing now.
   const after = db
-    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE ink_node_id = ? AND seq = ? AND stroke_id > ?')
-    .all(line.ink_node_id, line.seq, line.stroke_id)
-    .filter(({ id }) => id.startsWith(`${lineOf(line.stroke_id)}~`))
+    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE stroke_id > ? AND stroke_id > ? AND stroke_id < ?')
+    .all(line.stroke_id, `${lineOf(line.stroke_id)}~`, `${lineOf(line.stroke_id)}~~`)
     .map(({ id }) => keyOf(id))
     .sort();
   let low = keyOf(line.stroke_id);
@@ -138,22 +138,42 @@ function cut(joined, ctx, line, parts, looks) {
   return made.map((one) => one.stroke_id);
 }
 
+/** Splits these lines off, or takes the lines of other drawings in, before they are changed. */
+function regroup(db, joined, ctx, { from, lines, split, take }) {
+  if (!split && take === undefined) return { drawing: from, isMoved: () => false };
+  const read = db.prepare('SELECT ink_node_id, rev FROM ink_strokes WHERE stroke_id = ? AND deleted_at IS NULL');
+  const was = new Map(lines.map(({ id }) => [id, read.get(id)]));
+  // The versions are looked at first, because a line gets a new one when it goes to another drawing.
+  if (!lines.every(({ id, rev }) => was.get(id)?.rev === rev)) {
+    throw new Refusal('conflict', 'This drawing was changed since.');
+  }
+  if (split) return { drawing: splitOff(db, joined, ctx, from, new Set(was.keys())), isMoved: () => true };
+  takeIn(db, joined, ctx, from, take);
+  return { drawing: from, isMoved: (id) => was.get(id).ink_node_id !== from };
+}
+
 /**
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
  * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color`, `width` and `pen`; or `parts`, what is left of it after rubbing out, none
  * for all of it. `first` says that a `path` is a tidied one, so that the line keeps its first version, or that it is back at
  * that. `first_path` and `first_width` are the line from before that, in the same measure. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
  * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
+ *
+ * `split` makes these lines a drawing of their own first, and `rest` has the anchors of what stays. `take` has the other
+ * drawings whose lines come into this one first, and then `lines` has those too. `made` has the new parts of each line.
  */
 export function changeDrawing(repo, body, rawCtx) {
-  const { drawing, lines, place, anchors } = body;
-  if (typeof drawing !== 'string' || !Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
+  const { drawing: from, lines, place, anchors, split, take, rest } = body;
+  if (typeof from !== 'string' || !Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
     throw new Refusal('schema', `drawing and 1 to ${MAX_LINES} lines are required.`);
   }
   if (!lines.every((one) => isPlainObject(one) && typeof one.id === 'string' && Number.isInteger(one.rev))) {
     throw new Refusal('schema', 'Each line must have an id and a rev.');
   }
   if (place !== undefined && !isPlainObject(place)) throw new Refusal('schema', 'place must be an object.');
+  if (split !== undefined && (split !== true || take || !place)) {
+    throw new Refusal('schema', 'split must be true, with a place and without take.');
+  }
   if (new Set(lines.map(({ id }) => id)).size !== lines.length) {
     throw new Refusal('schema', 'Each line can be changed once.');
   }
@@ -164,13 +184,17 @@ export function changeDrawing(repo, body, rawCtx) {
     const joined = joinedTo(repo, db);
     const read = db.prepare('SELECT * FROM ink_strokes WHERE stroke_id = ? AND ink_node_id = ? AND deleted_at IS NULL');
     const all = db.prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL');
+    const { drawing, isMoved } = regroup(db, joined, ctx, { from, lines, split, take });
+    if (split && rest !== undefined) keepAnchors(joined, from, rest, ctx);
     // A line that the screen does not know of would stay behind.
     if ((place || body.whole === true) && all.get(drawing).n !== lines.length) {
       throw new Refusal('conflict', 'This drawing was changed since.');
     }
     const pens = {};
     const firsts = { was: new Map(), tidied: [], gone: [] };
-    for (const { id, rev, path, parts, pen, first, first_path: was, first_width: thick, ...looks } of lines) {
+    const made = {};
+    for (const { id, rev: seen, path, parts, pen, first, first_path: was, first_width: thick, ...looks } of lines) {
+      const rev = isMoved(id) ? seen + 1 : seen;
       // Only what changes is sent, so that what was changed on another device meanwhile stays.
       if (isPlainObject(pen)) pens[id] = { ...penOf(joined.getNode(drawing).properties_json, id), ...pen };
       else if (pen !== undefined) pens[id] = pen;
@@ -191,7 +215,8 @@ export function changeDrawing(repo, body, rawCtx) {
       else if (parts) {
         // Null is the plain pen, and says something too.
         const its = Object.hasOwn(pens, id) ? pens[id] : penOf(joined.getNode(drawing).properties_json, id);
-        for (const part of cut(joined, ctx, line, parts, patch)) pens[part] = its;
+        made[id] = cut(joined, ctx, line, parts, patch);
+        for (const part of made[id]) pens[part] = its;
       } else
         updateInkStroke(
           joined.studioDb,
@@ -212,6 +237,6 @@ export function changeDrawing(repo, body, rawCtx) {
     const now = left.all(drawing);
     // Nothing is left of it, so it is on no words either.
     if (now.length === 0) endPlaces(db, ctx, drawing);
-    return { drawing, lines: now };
+    return { drawing, lines: now, made };
   }).result;
 }

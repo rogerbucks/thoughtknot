@@ -1,5 +1,6 @@
 /** What Undo has to know about drawings: their lines, the parts of a line that was cut, and the words they are on. */
 
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { sameColumn } from './checked-records.mjs';
 
 /** Stops the undoing, and everything it did so far is taken back. The message is shown to the user. */
@@ -39,11 +40,12 @@ const LOG = "SELECT rev_id, tx_id, op, record_id, diff_json FROM revisions WHERE
 const listOf = (revision) => [JSON.parse(revision.diff_json)].flat();
 
 /** When a part of a line came and went, and from which lines it was cut. */
-function pastOf(db, { id, drawing }) {
-  const log = db.prepare(`${LOG} AND (record_id = ? OR (op = 'batch' AND record_id = ?)) ORDER BY rev_id`);
+function pastOf(db, { id }) {
+  // The drawing that it was made in can be another one than it is in now.
+  const log = db.prepare(`${LOG} AND (record_id = ? OR (op = 'batch' AND instr(diff_json, ?) > 0)) ORDER BY rev_id`);
   const events = [];
   let from = [];
-  for (const revision of log.all(id, drawing)) {
+  for (const revision of log.all(id, JSON.stringify(id))) {
     if (revision.op === 'batch') {
       if (!JSON.parse(revision.diff_json).stroke_ids.includes(id)) continue;
       events.push({ at: revision.rev_id, isThere: true });
@@ -66,17 +68,16 @@ function pastOf(db, { id, drawing }) {
  * part, is no problem.
  */
 function needsNoLaterCut(db, { tx_id: tx, record_id: record }) {
+  // Also those that are in another drawing now, because what is there would be there twice.
+  const line = lineOf(record);
   const parts = db
-    .prepare(
-      `SELECT stroke_id AS id, ink_node_id AS drawing FROM ink_strokes WHERE deleted_at IS NULL AND ink_node_id =
-         (SELECT ink_node_id FROM ink_strokes WHERE stroke_id = ?)`,
-    )
-    .all(record)
-    .filter(({ id }) => id !== record && id.includes('~') && lineOf(id) === lineOf(record));
+    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE deleted_at IS NULL AND stroke_id > ? AND stroke_id < ?')
+    .all(`${line}~`, `${line}~~`)
+    .filter(({ id }) => id !== record);
   if (parts.length === 0) return;
   const past = new Map();
   const read = (id) => {
-    if (!past.has(id)) past.set(id, pastOf(db, { id, drawing: parts[0].drawing }));
+    if (!past.has(id)) past.set(id, pastOf(db, { id }));
     return past.get(id);
   };
   const isFrom = (id, seen = new Set()) =>
@@ -117,8 +118,26 @@ export function takeBackPath(db, revision, row, diff, clashes) {
   };
 }
 
+const isEffect = ({ table_name: table, op }) => table === 'timeline_cues' && op === 'update';
+/** The rows of a change, the last one first. An effect needs its line in the drawing that it names, so lines come first. */
+export function linesFirst(revisions) {
+  const rows = [...revisions].reverse();
+  return [...rows.filter((r) => !isEffect(r)), ...rows.filter(isEffect)];
+}
+
+/** The rows of lines, and of their effects, that were given to a drawing which the same change made. */
+export function givenTo(db, made, rows) {
+  const line = db.prepare('SELECT ink_node_id AS drawing FROM ink_strokes WHERE stroke_id = ?');
+  const effect = db.prepare('SELECT target_node_id AS drawing FROM timeline_cues WHERE id = ?');
+  const on = { ink_strokes: line, timeline_cues: effect };
+  return rows.filter(
+    ({ table_name: table, record_id: id, op }) => op === 'update' && made.has(on[table]?.get(id)?.drawing),
+  );
+}
+
 /** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
 export function addedAs(table, row, id) {
+  if (row.owner_id === DRAWING_OWNER) return null;
   // The link to a drawing says that there is one, and the words it is on are a part of it.
   if (row.kind === 'at_altitude' || (table === 'spans' && drawingOf(row))) return null;
   if (table === 'nodes') return 'a comment';

@@ -5,7 +5,7 @@ import { addLineTo, penOn } from './ink-line.js';
 import { WAYS } from './ink-tidy.js';
 import { PEN, STRENGTH, colourOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
-import { changeEach, linesOn, pickInk, pickedLines, rowOf, save, whenSaved } from './note-screen-ink-pick.js';
+import { linesOn, pickInk, pickedLines, rowOf, saveEach, whenSaved } from './note-screen-ink-pick.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { createPens } from './pen-list.js';
 import { region } from './region.js';
@@ -385,9 +385,7 @@ export function drawPenBar(ctx) {
 async function restyle(ctx, change) {
   const { full } = ctx.local.ink;
   if (full) return void (await full.restyle(change, say('changed')));
-  await whenSaved(ctx, () =>
-    save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, change) }, say('changed')),
-  );
+  await whenSaved(ctx, () => saveEach(ctx, change, say('changed')));
 }
 
 function fillInk(ctx) {
