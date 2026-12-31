@@ -58,8 +58,8 @@ export function createSlash(ctx, box, noteId) {
     run: turnInto(kind),
   });
   const insert = (line) => {
-    const { from } = now() ?? {};
-    if (from !== undefined) box.putLine(from, box.selectionStart, line);
+    // A new table is saved first, and by then the user may have typed on. It goes in where the cursor is.
+    box.putLine(now()?.from ?? box.selectionEnd, box.selectionEnd, line);
   };
   const typed = (ev) => {
     const found = now();
