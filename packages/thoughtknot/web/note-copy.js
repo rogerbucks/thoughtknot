@@ -31,6 +31,7 @@ function notOnPage(ctx, kind) {
   return [
     HOW_SEEN,
     isMap && 'the end of long words in the boxes of a map',
+    ctx.ui.inkSvg?.children?.length > 0 && 'drawings on the page as a whole, which are not on an item',
     has('video, audio, iframe') && 'sound and video',
     kind === 'picture' && 'links that can be pressed, and words that can be copied',
   ].filter(Boolean);
@@ -45,11 +46,18 @@ async function make(ctx, kind) {
   if (kind === 'text') {
     const name = fileName(note.title, 'md', 'Note');
     const { text } = noteAsMarkdown(ctx, note, layoutOf(ctx));
-    return (await saveFile(ctx, name, text, { label: 'Markdown', type: 'text/markdown' })) ? `Saved ${name}.` : null;
+    return (await saveFile(ctx, name, () => text, { label: 'Markdown', type: 'text/markdown' }))
+      ? `Saved ${name}.`
+      : null;
   }
   const name = fileName(note.title, 'png', 'Note');
-  const { blob, missing } = await pictureOf(ctx);
-  if (!(await saveFile(ctx, name, blob, { label: 'Image', type: 'image/png' }))) return null;
+  let missing = 0;
+  const draw = async () => {
+    const made = await pictureOf(ctx);
+    missing = made.missing;
+    return made.blob;
+  };
+  if (!(await saveFile(ctx, name, draw, { label: 'Image', type: 'image/png' }))) return null;
   const lost = missing > 0 ? ` ${missing === 1 ? 'One photo is' : `${missing} photos are`} only a name in it.` : '';
   return `Saved ${name}.${lost}`;
 }

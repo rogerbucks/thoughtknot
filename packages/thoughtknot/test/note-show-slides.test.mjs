@@ -2,6 +2,7 @@
 // How a note becomes slides, and what the user can choose about them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { canMove, choiceOf, choicePatch, keptWith, pagesOf, partsOf, planSlides } from '../web/note-show-plan.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -432,6 +433,17 @@ test('while the settings are open the slide stays, and Undo works from the keybo
   await until(() => fx.choice('garden>diary').skip);
   await fx.pressKey('z');
   await until(() => !fx.choice('garden>diary').skip);
+
+  // Changed on another device since, so it asks, and by a name that the user knows.
+  await fx.at('diary');
+  await fx.press('present-skip');
+  await until(() => fx.choice('garden>diary').skip);
+  const place = fx.repo.studioDb.db.prepare('SELECT id, rev FROM placements WHERE id = ?').get('garden>diary');
+  const patch = { properties_json: { slide: { starts: 1, skip: false } } };
+  updatePlacement(fx.repo.studioDb, place.id, place.rev, patch, { actorKind: 'human', actorId: 'human/other-device' });
+  await fx.pressKey('z');
+  await until(() => fx.isOpen('pick'));
+  assert.match(fx.panel('pick'), /diary[^:]*: slides/i);
 });
 
 test('the looks of the timeline are not on slides', async (t) => {

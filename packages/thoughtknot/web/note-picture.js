@@ -61,6 +61,9 @@ export function copyOf(ctx, wide) {
     el.classList.remove('is-selected');
   }
   const note = local.nodes.find((n) => n.id === local.activeContainerId);
+  // The theme of the open note is on the box around it.
+  const looks = String(ui.scroll?.className ?? '').split(' ');
+  body.classList.add(...looks.filter((name) => /^(?:has-theme$|look-)/.test(name)));
   body.append(mk(doc, 'h1', 'tk-copy-title', note?.title || 'Untitled'), tree);
   all.append(body);
   doc.body.append(all);
@@ -85,22 +88,27 @@ export async function printNote(ctx) {
   const copy = copyOf(ctx, WIDE.paper);
   const root = doc.documentElement;
   let isAsked = false;
+  let isOver = false;
   const begun = () => (isAsked = true);
-  view.addEventListener('beforeprint', begun);
+  const done = () => {
+    isOver = true;
+    for (const [name, run] of Object.entries(heard)) view.removeEventListener(name, run, true);
+    root.classList.remove('is-printing-note');
+    copy.remove();
+  };
+  // Some browsers go on before the page is taken, and need the copy until they say so, or until the user is back here.
+  const heard = { beforeprint: begun, afterprint: done, pointerdown: () => isAsked && done() };
   try {
     await loaded(copy);
     root.classList.add('is-printing-note');
+    for (const [name, run] of Object.entries(heard)) view.addEventListener(name, run, true);
     view.print();
-  } finally {
-    const done = () => {
-      view.removeEventListener('beforeprint', begun);
-      root.classList.remove('is-printing-note');
-      copy.remove();
-    };
-    // Some browsers go on before the print window has closed, and still need the copy then.
-    if (isAsked && view.matchMedia?.('print').matches) view.addEventListener('afterprint', done, { once: true });
-    else done();
+    for (let i = 0; i < 10 && !isAsked; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  } catch (err) {
+    done();
+    throw err;
   }
+  if (!isAsked && !isOver) done();
   return isAsked;
 }
 

@@ -2,13 +2,16 @@
 // links, and everything inside it under headings. What has no place in plain text is counted, so the user hears of it.
 
 import { Mistake, isEmptyValue } from './field-values.js';
-import { fieldsFor, inWords, rawOf } from './note-fields-data.js';
+import { dataOf, extractUnifiedBlocks, formatDataValue } from './multimedia-block-view.js';
+import { fieldsFor, inWords, nameFields, rawOf } from './note-fields-data.js';
 import { columnsOf, inOrder, matching } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
+import { summaryOf } from './note-page.js';
 import { safeObj, usesOf } from './note-screen-used.js';
 import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
 import { isOpenBlock } from './note-words.js';
+import { extractNodeTags } from './tags-ui.js';
 
 const DEEPEST = 6;
 const oneLine = (text) =>
@@ -16,7 +19,7 @@ const oneLine = (text) =>
     .replace(/\s+/g, ' ')
     .trim();
 const nameOf = (node) => oneLine(node.title) || 'Untitled';
-const isOnWeb = (src) => /^https?:\/\//i.test(String(src ?? ''));
+const isOnWeb = (src) => /^https?:\/\//i.test(String(src ?? '')) && URL.canParse(src);
 /** A name that is not read as a link, a picture or bold. */
 const plain = (text) => text.replace(/[\\[\]*_`|<>]/g, '\\$&');
 
@@ -44,7 +47,21 @@ function valueOf(node, field) {
   return raw instanceof Mistake || isEmptyValue(raw) ? '' : oneLine(inWords(field, raw));
 }
 
+/** An address as it is, with only what would end the link early written another way. */
+const addressOf = (src) => new URL(src).href.replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+
+const listed = (rows) =>
+  rows.map(([name, value]) => `- **${plain(oneLine(name))}:** ${plain(oneLine(value))}`).join('\n');
+const listedData = (data) => listed(Object.entries(data).map(([name, value]) => [name, formatDataValue(value)]));
+
+/** The words of an item, in the order in which its page shows them. */
 function wordsOf(node, left) {
+  const lead = summaryOf(node);
+  const isBlank = !(safeObj(node.content_json).blocks?.length > 0);
+  return [...(lead && isBlank ? [] : blockWords(node, left)), ...(lead ? [lead.text] : [])];
+}
+
+function blockWords(node, left) {
   const content = safeObj(node.content_json);
   const blocks = Array.isArray(content.blocks) ? content.blocks.filter((b) => b && typeof b === 'object') : [];
   if (blocks.length === 0) {
@@ -55,21 +72,19 @@ function wordsOf(node, left) {
     const isLocked = !isOpenBlock(node, { ...block, type: 'text' });
     if (isLocked) left.locked += 1;
     if (isLocked) return '';
+    // A map in the note is among its links.
+    if (block.type === 'map_chip') return '';
+    if (block.type === 'data') {
+      const name = oneLine(block.title || block.label);
+      return [name && `**${plain(name)}**`, listedData(dataOf(block)) || block.text].filter(Boolean).join('\n\n');
+    }
     if (typeof block.text === 'string') return block.text;
     const name = plain(oneLine(block.caption || block.alt || block.title || block.filename || 'File'));
-    if (isOnWeb(block.src)) return `${block.type === 'image' ? '!' : ''}[${name}](${encodeURI(decodeSafe(block.src))})`;
+    if (isOnWeb(block.src)) return `${block.type === 'image' ? '!' : ''}[${name}](${addressOf(block.src)})`;
     left.files += 1;
     return '';
   });
 }
-
-const decodeSafe = (src) => {
-  try {
-    return decodeURI(src);
-  } catch {
-    return src;
-  }
-};
 
 function tableOf(ctx, note, nodes) {
   const cols = [NAME, ...columnsOf(ctx, note, nodes)];
@@ -107,11 +122,17 @@ export function noteAsMarkdown(ctx, root, layoutMode) {
     const values = fieldsFor(ctx, [node])
       .map((field) => [field, valueOf(node, field)])
       .filter(([, value]) => value);
-    if (values.length > 0)
-      parts.push(values.map(([f, value]) => `- **${plain(oneLine(f.name))}:** ${plain(value)}`).join('\n'));
+    const { fields, mapChips } = extractUnifiedBlocks(node, { nodesById: maps.nodesById, edges: local.edges });
+    const tags = extractNodeTags(node);
+    if (tags.length > 0) parts.push(`Tags: ${tags.map((tag) => plain(tag)).join(', ')}`);
+    parts.push(listed(values.map(([field, value]) => [field.name, value])));
+    // What the page shows that is not a field of the user's.
+    parts.push(listedData(nameFields(ctx, node, fields, { hasFieldRow: true })));
     parts.push(...wordsOf(node, left).map((text) => text.replace(/\r\n?/g, '\n').trim()));
     const { linksTo, linkedFrom } = node._virtual ? { linksTo: [], linkedFrom: [] } : usesOf(local, node.id);
-    const linked = [...new Set([...linksTo, ...linkedFrom].map((one) => nameOf(one.node)))];
+    const linked = [
+      ...new Set([...linksTo.map((one) => one.node), ...linkedFrom.map((one) => one.node), ...mapChips].map(nameOf)),
+    ];
     if (linked.length > 0) parts.push(`Linked with: ${linked.map(plain).join(', ')}`);
     if (node.role !== 'container') return;
     const layout = node === root ? layoutMode : (node.default_layout ?? 'flow');

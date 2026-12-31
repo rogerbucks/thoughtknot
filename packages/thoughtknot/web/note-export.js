@@ -70,20 +70,30 @@ export const fileName = (title, ending = 'csv', usual = 'Table') => {
 };
 
 /** Asks where to put the file, or hands it to the browser's downloads where it can't be asked. False when the user stopped. */
-export async function saveFile(ctx, name, data, { label = 'Table', type = 'text/csv' } = {}) {
+/** Saves a file where the user chooses. `make` can take a while, so the place is asked for first, while the press counts. */
+export async function saveFile(ctx, name, make, { label = 'Table', type = 'text/csv' } = {}) {
   const view = ctx.doc.defaultView ?? globalThis;
   if (view.showSaveFilePicker && view.self === view.top) {
     try {
       const types = [{ description: label, accept: { [type]: [name.slice(name.lastIndexOf('.'))] } }];
-      const out = await (await view.showSaveFilePicker({ suggestedName: name, types })).createWritable();
-      await out.write(data);
-      await out.close();
+      const place = await view.showSaveFilePicker({ suggestedName: name, types });
+      try {
+        const data = await make();
+        const out = await place.createWritable();
+        await out.write(data);
+        await out.close();
+      } catch (err) {
+        // The browser made an empty file when the place was chosen.
+        if ((await place.getFile?.())?.size === 0) await place.remove?.();
+        throw err;
+      }
       return true;
     } catch (err) {
       if (err.name === 'AbortError') return false;
       throw err;
     }
   }
+  const data = await make();
   const url = view.URL.createObjectURL(
     new view.Blob([data], { type: type.startsWith('text/') ? `${type};charset=utf-8` : type }),
   );
@@ -127,7 +137,7 @@ function drawExport(ctx) {
   const run = async () => {
     try {
       const name = fileName(note.title);
-      if (!(await saveFile(ctx, name, tableText(table)))) return;
+      if (!(await saveFile(ctx, name, () => tableText(table)))) return;
       screen.panels.close();
       ctx.setStatus(`Saved ${name}.`);
     } catch (err) {

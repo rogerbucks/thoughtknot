@@ -1,5 +1,5 @@
 /* A note on paper or in a picture (#3337, section 14). It is a copy of what is on the page, out of sight until then.
-   Paper is white in every theme, so this is the one colour that is not taken from the theme. */
+   Paper is white, whatever the theme of the app. A note that has a theme of its own keeps it. */
 
 .tk-note-screen.tk-copy {
   position: fixed;
@@ -26,8 +26,15 @@
   transform: none;
 }
 
-.tk-copy.has-edge .tk-stage2-body {
+.tk-copy.has-edge .tk-stage2-body,
+.tk-copy .tk-stage2-body.has-theme {
   padding: 24px;
+}
+
+/* Letters can take a little less room in the picture than on the page, and the colour still fills it. */
+.tk-copy.is-in-picture .tk-stage2-body {
+  box-sizing: border-box;
+  min-height: 100vh;
 }
 
 .tk-copy-title {
