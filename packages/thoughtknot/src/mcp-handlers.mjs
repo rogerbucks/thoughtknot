@@ -9,6 +9,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { storeForAssistant } from './assistant-store.mjs';
 import { isWindowPass, withWindowPass } from './app-window.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
+import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -104,7 +105,11 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
   if (method === 'tools/call') {
     const { window_pass: pass, ...args } = isPlainObject(params.arguments) ? params.arguments : {};
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
-    return dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow });
+    const answer = await dispatchToolCall(id, params.name, args, {
+      ...(isAppWindow ? ctx : ctx.forAssistant),
+      isAppWindow,
+    });
+    return isAppWindow ? answer : hideEmbeds(answer, ctx);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }

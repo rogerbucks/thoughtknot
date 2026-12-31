@@ -1,4 +1,5 @@
 // Atomic file writes and SQLite FTS5 indexing/search helpers for VaultStore.
+import { withoutPlaces } from './embed-privacy.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -112,7 +113,7 @@ function docRowValues(collection, rec) {
   const status = String(rec.trust_status || rec.status || rec.classification?.status || '');
   const goalList = Array.isArray(rec.classification?.goal_ids) ? rec.classification.goal_ids.map(String) : [];
   const paddedGoals = goalList.length > 0 ? ` ${goalList.join(' ')} ` : '';
-  return [collection, String(rec.id), title, topic, status, paddedGoals, searchableTextFor(rec)];
+  return [collection, String(rec.id), title, topic, status, paddedGoals, withoutPlaces(searchableTextFor(rec))];
 }
 
 export function createFtsSchema(db) {

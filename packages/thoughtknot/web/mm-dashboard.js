@@ -21,9 +21,7 @@
   const row = (title, sub, badge, tone, onClick) => ({ title, sub, badge, tone, onClick });
   const fmtMoney = (val, cur) => {
     if (val == null || !Number.isFinite(Number(val))) return '—';
-    const n = Number(val);
-    const sym = cur === 'GBP' ? '£' : cur === 'EUR' ? '€' : '$';
-    return `${n < 0 ? '-' : ''}${sym}${Math.round(Math.abs(n)).toLocaleString('en-AU')}`;
+    return window.__TK_REGION__.region().money(val, cur || 'AUD', { whole: true });
   };
   const defaultTone = (val) => {
     const s = String(val || '').toLowerCase();

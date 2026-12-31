@@ -2250,6 +2250,8 @@
 
       const rawKey = String(ev.key || '');
       const k = rawKey === 'Enter' ? 'Enter' : rawKey.toLowerCase();
+      const areLettersOff = typeof document !== 'undefined' && document.documentElement?.dataset?.letterKeys === 'off';
+      if (areLettersOff && k !== 'Enter') return;
       const prevent = () => {
         if (typeof ev.preventDefault === 'function') ev.preventDefault();
       };

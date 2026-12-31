@@ -1,3 +1,5 @@
 {
-  "ships": {}
+  "ships": {
+    "1": { "commit": "8bea0234df52c2908fa2b15561075b369c84e6b7" }
+  }
 }
