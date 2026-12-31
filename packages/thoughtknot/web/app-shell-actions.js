@@ -221,8 +221,8 @@ export function startShell(host, list = appActions) {
   };
   const screenNow = () =>
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
-  const problem = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
-  list.set('shell', [...own, area, find, theme, lessAction(), problem, keysAction, helpAction]);
+  const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
+  list.set('shell', [...own, area, find, theme, lessAction(), ...problems, keysAction, helpAction]);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {

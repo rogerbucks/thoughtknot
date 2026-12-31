@@ -194,6 +194,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.problem',
   },
   {
+    id: 'check',
+    title: 'Is everything working?',
+    also: 'check test health working backup database job watcher broken safe',
+    steps: [
+      'Press Check my app, here or in Settings.',
+      'Each line says Works, Needs you or Not tested.',
+      'A line that needs you says what to do.',
+    ],
+    run: 'app.check',
+  },
+  {
     id: 'safe',
     title: 'Where my notes are kept',
     also: 'private safe security encrypted backup cloud passphrase data note notes',
