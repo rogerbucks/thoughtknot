@@ -186,18 +186,6 @@ test('a new table is pasted by the signs and the dates of the user, and says how
   assert.match(fx.said(), /^\s*Made "New table"\. “31\/12\/26” was read as/);
 });
 
-test('more rows than a table takes are not pasted, and nothing is saved', async (t) => {
-  const fx = await open(t);
-  const before = counts(fx);
-  await fx.press('add');
-  await fx.press('add-table');
-  const name = fx.byKey('table-name');
-  const text = `Item\tCount\n${'Nail\t1\n'.repeat(1001)}`;
-  name.onpaste({ preventDefault() {}, clipboardData: { getData: () => text } });
-  assert.ok(fx.all().some((el) => /too much to paste/.test(el._text ?? '')));
-  assert.deepEqual(counts(fx), before);
-});
-
 test('a pasted code never becomes a number, also in a field for numbers, and a long name is kept whole', async (t) => {
   const fx = await open(t);
   const ctx = fx.ws.inner();

@@ -47,7 +47,7 @@
     activeLoadAcross: 'Active load across Backlog → Done · Flags overload at >4 In Progress or ≥2 Blocked',
     overloaded: '{count} overloaded',
     capacityBalanced: 'Capacity balanced',
-    noPeopleAssigned: 'No people or assigned work items in this workspace yet.',
+    noPeopleAssigned: 'No people or assigned work items in this topic yet.',
     owner: 'Owner',
     openLoad: 'Open Load',
     status: 'Status',

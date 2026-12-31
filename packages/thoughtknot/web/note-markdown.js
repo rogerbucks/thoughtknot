@@ -140,7 +140,8 @@ function shownPlace(given, { id, as, kept }, inside) {
   const ctx = isOther ? screenOf(given.ctx, got) : given.ctx;
   const job = isOther ? { ...given, ctx, raw: buildMaps(ctx.local), isOld: true } : given;
   const { raw, left, zone } = job;
-  const node = (kept && !isOther && !given.isOld) || got?.state === 'gone' ? null : raw.nodesById.get(id);
+  const node =
+    (kept && !isOther && !given.isOld) || ['gone', 'new'].includes(got?.state) ? null : raw.nodesById.get(id);
   if (!node || node.deleted_at) {
     // One that is still to be asked for is not known to be gone.
     if (!isUnknown) left.gone += 1;
@@ -228,6 +229,7 @@ export function notInMarkdown(ctx, { left, ids }) {
   const drawings = new Set(
     edges.filter((e) => !e.deleted_at && e.kind === 'annotates' && ids.has(e.to_id)).map((e) => e.from_id),
   ).size;
+  const dataTables = ctx.local.nodes.filter((n) => n.kind === 'dataset' && ids.has(n.id)).length;
   const highlights = marks.filter((one) => !one.drawing && ids.has(one.node_id)).length;
   return [
     (isCut?.nodes || isCut?.placements) &&
@@ -235,6 +237,7 @@ export function notInMarkdown(ctx, { left, ids }) {
     left.filtered > 0 && `${count(left.filtered, 'item')} that a filter hides`,
     left.locked > 0 && `${count(left.locked, 'part')} marked private`,
     left.tables > 0 && `the text of ${count(left.tables, 'item')} in a table`,
+    dataTables > 0 && `the rows of ${count(dataTables, 'data table')}`,
     left.files > 0 && `${count(left.files, 'photo or file', 'photos and files')} kept on this device`,
     left.gone > 0 &&
       `${count(left.gone, 'thing')} shown in the words that ${left.gone === 1 ? 'is' : 'are'} no longer there`,

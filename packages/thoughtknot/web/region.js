@@ -34,6 +34,7 @@ export const CURRENCIES = Object.freeze([...new Set(Object.values(MONEY))].sort(
 
 export const timeZones = () => Intl.supportedValuesOf('timeZone');
 
+// eslint-disable-next-line thoughtknot/words-in-a-list -- codes of scripts
 const RIGHT_TO_LEFT = new Set(['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg']);
 
 function localeOf(tag) {

@@ -59,3 +59,12 @@ export function choiceReader(column) {
   const ids = new Map(live.map((c) => [c.name.toLowerCase(), c.id]));
   return (value) => (value === null || isId(value) ? value : (ids.get(value.trim().toLowerCase()) ?? value));
 }
+
+/** The name and the place of a choice go back by themselves, each only when the entry had changed it. */
+const CHOICE_PARTS = ['name', 'place'];
+export const choiceBack = (before, after, now) => ({
+  ...now,
+  ...Object.fromEntries(CHOICE_PARTS.filter((one) => before[one] !== after[one]).map((one) => [one, before[one]])),
+});
+export const wasChoiceTouched = (before, after, now) =>
+  CHOICE_PARTS.some((one) => before[one] !== after[one] && now[one] !== after[one]);

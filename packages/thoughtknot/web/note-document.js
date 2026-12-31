@@ -147,6 +147,6 @@ export function showDocument(ctx) {
 export function documentRows(ctx, body, note) {
   const { doc } = ctx;
   const now = optionsOf(ctx, note.id).hasNumbers;
-  const run = () => void setOptions(ctx, note.id, ({ hasNumbers }) => ({ hasNumbers: !hasNumbers }));
+  const run = () => void setOptions(ctx, note.id, () => ({ hasNumbers: !now }));
   body.append(menuHeading(doc, say('page')), menuRow(doc, { key: 'document-numbers', label: say('numbers'), checked: now, run })); // prettier-ignore
 }

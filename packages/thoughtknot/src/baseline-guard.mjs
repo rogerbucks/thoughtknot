@@ -8,6 +8,9 @@ import { isPlainObject } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
 import { whoWrites } from './who-writes.mjs';
 
+/** The line in vault_meta with the workflow. */
+export const WORKFLOW = 'workflow';
+
 const NODE_COLS =
   'id role kind title topic default_layout default_chrome nesting_style representations content_json properties_json verified_at updated_at rev deleted_at';
 const ITEM_COLS = 'id child_id x y w h col order_idx col_span row_span tab_order properties_json frozen_snapshot_id';
@@ -63,6 +66,11 @@ function isByOthers(kind) {
   return who === 'owner' && kind !== 'ai' && (kind !== 'importer' || isOwnLoad) ? 0 : 1;
 }
 
+/**
+ * The workflow of this workspace (workflow.mjs): 'check' when nothing by others shows in another place before the user
+ * looked. So it is too for an assistant with more than one workspace. It is asked in the step that saves a change, so what is on its way follows the setting of now.
+ */
+const NEEDS_CHECK = `(tk_checked() OR COALESCE((SELECT value FROM main.vault_meta WHERE key = '${WORKFLOW}'), '') = 'check')`;
 const LAST_ENTRY = '(SELECT COALESCE(MAX(rev_id), 0) FROM revisions)';
 const CURRENT = (id) => `b.node_id = ${id} AND b.is_current = 1`;
 const isTicked = (id) =>
@@ -84,6 +92,10 @@ const LAST_TICK = (id) =>
   `(SELECT MAX(b.ticked_rev_id) FROM baselines b WHERE b.node_id = ${id} AND b.ended_at IS NULL)`;
 const isWaiting = (id) => `EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT(id)} AND b.waiting_since IS NOT NULL)`;
 
+/** One that others made, and that was not there yet when it was kept. */
+const isUnseen = (id) => `EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT(id)} AND b.waiting_since IS NOT NULL
+  AND json_extract(b.node_json, '$.deleted_at') IS NOT NULL)`;
+
 /**
  * Whether what is kept is still what the user stood behind. An item is held for each note that it is in. Once the user has
  * ticked one of those again, they have seen the item as it is now, so its next change needs a version of its own.
@@ -102,18 +114,24 @@ const keep = (id) => `
   UPDATE baselines SET is_current = 0 WHERE node_id = ${id} AND is_current = 1 AND NOT ${isHeld(id)};
   INSERT INTO baselines (id, node_id, set_at, kind, as_at_rev_id, ticked_rev_id, node_json, items_json, waiting_since)
     SELECT 'base-' || tk_id(), n.id, MAX(COALESCE(n.updated_at, tk_now()), COALESCE(n.verified_at, '')),
-      CASE WHEN n.trust_status = 'official' OR EXISTS (SELECT 1 FROM baselines b WHERE b.node_id = n.id
+      CASE WHEN n.trust_status = 'official' OR ${NEEDS_CHECK} OR EXISTS (SELECT 1 FROM baselines b WHERE b.node_id = n.id
         AND b.kind = 'user' AND b.ended_at IS NULL) THEN 'user' ELSE 'hold' END,
       ${LAST_ENTRY}, ${LAST_TICK(id)}, ${object(NODE_COLS, 'n')}, ${itemsOf(id)}, tk_now()
     FROM nodes n WHERE n.id = ${id} AND n.deleted_at IS NULL AND NOT ${isHeld(id)};`;
 
 /** Nothing waits any more when the note says again what it said, as after an undo. */
 const SETTLE = [
+  // One that was new, and is gone again before the user looked.
+  `DELETE FROM baselines WHERE node_id = @id AND is_current = 1 AND ${isUnseen('@id')}
+     AND (SELECT deleted_at FROM nodes WHERE id = @id) IS NOT NULL`,
   `UPDATE baselines SET waiting_since = NULL, strokes_json = NULL
    WHERE node_id = @id AND is_current = 1 AND waiting_since IS NOT NULL
      AND items_json = ${itemsOf('@id')} AND (strokes_json IS NULL OR strokes_json = ${strokesOf('@id')})
      AND tk_same(node_json, (SELECT ${object(NODE_COLS, 'n')} FROM nodes n WHERE n.id = @id))`,
   `DELETE FROM baselines WHERE node_id = @id AND kind = 'hold' AND is_current = 1 AND waiting_since IS NULL`,
+  // Kept only because of the workflow, so without a tick nobody stands behind it.
+  `DELETE FROM baselines WHERE node_id = @id AND kind = 'user' AND is_current = 1 AND waiting_since IS NULL
+     AND ticked_rev_id IS NULL AND (SELECT trust_status FROM nodes WHERE id = @id) IS NOT 'official'`,
   // An older one can still be what another note shows.
   `UPDATE baselines SET is_current = 1 WHERE rowid = (SELECT b.rowid FROM baselines b WHERE b.node_id = @id
        AND b.kind = 'hold' ORDER BY b.as_at_rev_id DESC, b.rowid DESC LIMIT 1)
@@ -135,13 +153,26 @@ function nodeTriggers() {
   const ofThisTick = `b.node_id = NEW.id AND b.kind = 'user' AND ${tickOf('b')} = NEW.verified_at`;
   const comesBack = `tk_undoes() <> '' AND EXISTS (SELECT 1 FROM baselines b WHERE ${ofThisTick})`;
   const isEndedTick = `OLD.trust_status = 'official' AND NEW.trust_status IS NOT 'official' AND ${says}`;
+  const isNewByOthers = `${NEEDS_CHECK} AND tk_others(NEW.updated_by_kind) AND NEW.deleted_at IS NULL`;
+  const keepNothing = `UPDATE baselines SET is_current = 0 WHERE node_id = NEW.id AND is_current = 1;
+    INSERT INTO baselines (id, node_id, set_at, kind, as_at_rev_id, ticked_rev_id, node_json, items_json, waiting_since)
+      VALUES ('base-' || tk_id(), NEW.id, tk_now(), 'user', ${LAST_ENTRY}, NULL,
+        json_set(${object(NODE_COLS, 'NEW')}, '$.deleted_at', tk_now()), '[]', tk_now());`;
   return [
     trigger(
       'node_keep',
       `BEFORE UPDATE ON main.nodes`,
       `(${changed}) AND tk_others(NEW.updated_by_kind) AND OLD.deleted_at IS NULL
-         AND (OLD.trust_status = 'official' OR ${isTicked('OLD.id')} OR ${isInTicked('OLD.id')}) AND NOT ${says}`,
+         AND (OLD.trust_status = 'official' OR ${NEEDS_CHECK} OR ${isTicked('OLD.id')} OR ${isInTicked('OLD.id')}) AND NOT ${says}`,
       keep('OLD.id'),
+    ),
+    // A new note by others was not there before, and that is what is kept of it. So with one that they bring back.
+    trigger('node_new', `AFTER INSERT ON main.nodes`, isNewByOthers, keepNothing),
+    trigger(
+      'node_again',
+      `AFTER UPDATE OF deleted_at ON main.nodes`,
+      `${isNewByOthers} AND OLD.deleted_at IS NOT NULL AND NOT ${isWaiting('NEW.id')}`,
+      keepNothing,
     ),
     trigger('node_settle', `AFTER UPDATE ON main.nodes`, `(${changed}) AND ${isWaiting('NEW.id')}`, touch('NEW.id')),
     // The user's tick. Undoing a change brings back the tick from before it, and accepts nothing else that waits.
@@ -205,11 +236,13 @@ function placeTriggers() {
   ]) {
     const moves = (col) => more.replaceAll('@', col);
     const id = `${row}.parent_id`;
+    // A new note that waits by itself shows nowhere, so putting it somewhere is not one more thing to check.
+    const isSeen = name === 'insert' ? ` AND NOT ${isUnseen('NEW.child_id')}` : '';
     out.push(
       trigger(
         `place_keep_${name}`,
         `BEFORE ${event} ON main.placements`,
-        `${moves('parent_id')}tk_others('') AND ${isTicked(id)} AND NOT ${isWaiting(id)}`,
+        `${moves('parent_id')}tk_others('') AND (${NEEDS_CHECK} OR ${isTicked(id)}) AND NOT ${isWaiting(id)}${isSeen}`,
         keep(id),
       ),
       trigger(`place_settle_${name}`, `AFTER ${event} ON main.placements`, isWaiting(id), touch(id)),
@@ -219,7 +252,7 @@ function placeTriggers() {
       trigger(
         `ink_keep_${name}`,
         `BEFORE ${event} ON main.ink_strokes`,
-        `${moves('ink_node_id')}tk_others('') AND (${isTicked(drawing)} OR ${isInTicked(drawing)}) AND NOT ${hasStrokes(drawing)}`,
+        `${moves('ink_node_id')}tk_others('') AND (${NEEDS_CHECK} OR ${isTicked(drawing)} OR ${isInTicked(drawing)}) AND NOT ${hasStrokes(drawing)}`,
         `${keep(drawing)}
          UPDATE baselines SET strokes_json = ${strokesOf(drawing)}
            WHERE node_id = ${drawing} AND is_current = 1 AND strokes_json IS NULL;`,
@@ -289,6 +322,7 @@ export function guardBaselines(db) {
   db.function('tk_undoes', () => whoWrites().undoes ?? '');
   db.function('tk_yesterday', () => new Date(Date.now() - 86_400_000).toISOString());
   db.function('tk_others', isByOthers);
+  db.function('tk_checked', () => (whoWrites().isChecked ? 1 : 0));
   db.function('tk_now', () => nowUtcZ());
   db.function('tk_id', () => crypto.randomUUID());
   db.function('tk_same', (a, b) => (b !== null && sameNote(JSON.parse(a), JSON.parse(b)) ? 1 : 0));

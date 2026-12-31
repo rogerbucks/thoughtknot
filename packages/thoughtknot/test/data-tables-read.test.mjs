@@ -171,3 +171,33 @@ test('what is not known, or asked twice, is refused', (t) => {
   assert.throws(read({ columns: ['c_1', 'c_1'] }), { code: 'schema' });
   assert.throws(read({ filters: [{ column: 'c_1', op: 'has', value: 'x'.repeat(200_000) }] }), { code: 'schema' });
 });
+
+test('words are looked for in every column that shows, as they show and as they are stored', (t) => {
+  const fx = withKinds(t);
+  const at = { region: { language: 'en', region: 'AU' } };
+  const found = (words, more = {}) => fx.found({ words, ...at, ...more });
+  assert.deepEqual(found('APPLE'), [3, 4]);
+  assert.deepEqual([found('1,234.5'), found('maybe'), found('0.2')], [[1], [6], [3]]);
+  assert.deepEqual([found('4 mar'), found('2027-01'), found('about')], [[1], [3, 6], [4]]);
+  assert.deepEqual(
+    [found('low'), found('yes'), found('choice-'), found(' ')],
+    [[1, 3], [1, 3], [], [1, 2, 3, 4, 5, 6]],
+  );
+  assert.deepEqual(found('low', { filters: [{ column: 'c_1', op: 'has', value: 'rake' }] }), [1]);
+  assert.equal(fx.ask({ words: 'low', ...at }).all, 6);
+  fx.send({ op: 'add_rows', table: fx.id, columns: [fx.col('c_2')], rows: [['.5'], ['5e-1']] });
+  assert.deepEqual(found('0.5'), [7, 8]);
+  const { answers } = fx.send([
+    { op: 'create_table', as: 't', title: 'Rates', columns: [{ as: 'a', name: 'Rate', kind: 'percent' }] },
+    { op: 'add_rows', table: '$t', columns: ['$a'], rows: [['.5%'], ['7%']] },
+  ]);
+  const rates = fx.repo.readData(answers[0].table, { words: '0.5', ...at }, MAC).rows;
+  assert.deepEqual(
+    rates.map(({ row }) => row),
+    [1],
+  );
+  assert.throws(() => fx.ask({ words: 'x'.repeat(201) }), /200/);
+  assert.throws(() => fx.ask({ words: 5 }), /text/);
+  fx.send({ op: 'remove_column', table: fx.id, column: 'c_5' });
+  assert.deepEqual(found('low'), []);
+});

@@ -322,3 +322,20 @@ test('research notes that are gone, or a problem with a workspace, are for the p
   assert.match(problems().join(), /backing up a workspace/);
   assert.doesNotMatch(problems().join(), new RegExp(a));
 });
+
+test('private notes that were backed up and are gone are for the problem log, though their key is there', (t) => {
+  const { app, env, vaultRoot, b, rootOf } = threeSpaces(t);
+  const job = () => {
+    const args = [CLI, '--once', '--vault', vaultRoot, '--config-dir', app.configDir, '--json'];
+    spawnSync(process.execPath, args, { env, encoding: 'utf8' });
+    const dir = path.join(app.configDir, 'problems');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')) : [];
+  };
+  fs.mkdirSync(path.join(vaultRoot, 'private'), { recursive: true });
+  for (const name of ['private.sqlite', path.join('private', '.vault-key.json')]) {
+    fs.copyFileSync(path.join(rootOf(b), name), path.join(vaultRoot, name));
+  }
+  assert.equal(job().length, 0);
+  fs.rmSync(path.join(vaultRoot, 'private.sqlite'));
+  assert.match(job().join(), /backing up the private notes, which are missing/);
+});

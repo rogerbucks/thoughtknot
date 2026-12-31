@@ -145,16 +145,18 @@ export async function saveOptions(ctx, id, change) {
 /** Makes one change as one step of Undo, and leaves an open panel open. */
 export function setOptions(ctx, id, change) {
   const { local } = ctx;
-  const save = async () => {
+  const save = async (isAgain = false) => {
     try {
       await ctx.asStep(() => saveOptions(ctx, id, change));
     } catch (err) {
       await ctx.loadStage();
+      // Another window changed them since. This change is made again on what is there now, once.
+      if ((err.status === 409 || err.code === 'conflict') && !isAgain) return save(true);
       ctx.setStatus(say('notChanged', { message: err.message }));
     }
   };
   // One after the other, so each change starts from what the one before it saved.
-  local.optionsSaved = local.optionsSaved.then(save);
+  local.optionsSaved = local.optionsSaved.then(() => save());
   return local.optionsSaved;
 }
 
@@ -420,7 +422,7 @@ export function moved(list, id, by) {
 }
 
 /** What is stored of a rule. */
-const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
+export const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
 
 export function changeFilter(ctx, id, change) {
   holdNone(ctx);

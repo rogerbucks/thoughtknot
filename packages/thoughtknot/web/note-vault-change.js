@@ -1,6 +1,7 @@
 // Goes from the notes of one vault to those of the other. Everything that is about the notes of the first one is closed
 // and let go of at once, so the screen is empty until the notes of the other one are there.
 
+import { leaveTables } from './data-table-model.js';
 import { stopDrawing } from './note-pen-off.js';
 import { whenReleased } from './note-fields-data.js';
 import { settle } from './note-screen-ink-pick.js';
@@ -14,6 +15,8 @@ const say = wordsFor('note-vault-change', {
   opening: 'Opening your notes.',
   failed: 'Your notes could not be opened. {why}',
   again: 'Try again',
+  locked: 'These private notes are locked.',
+  unlock: 'Unlock',
 });
 
 /**
@@ -21,7 +24,7 @@ const say = wordsFor('note-vault-change', {
  * way, and choices about the screen itself. Anything new is let go of unless it is named here.
  */
 const STAYS = new Set([
-  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites'],
+  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites', 'dataTables'],
   ...['optionsSaved', 'timelineSaved', 'inkVisibility', 'inspectorTab', 'detailsOpen', 'pens', 'ink', 'hl', 'find'],
 ]);
 
@@ -32,6 +35,7 @@ function clearLocal({ local, ownParts }) {
     if (key in fresh) local[key] = fresh[key];
     else delete local[key];
   }
+  leaveTables(local);
   const { queue, saving, isSaving, waiting } = local.ink;
   clearTimeout(local.ink.resting);
   Object.assign(local.ink, fresh.ink, { queue, saving, isSaving, waiting });
@@ -119,6 +123,12 @@ export function vaultChange(ctx, drawBars) {
 
 /** The notes could not be read, and there are none on the screen yet. */
 export function sayNotOpened(ctx, err, again) {
+  const { unlock } = ctx.screen.host;
+  if (err.code === 'locked' && unlock) {
+    const open = barButton(ctx.doc, { key: 'unlock', label: say('unlock'), text: say('unlock'), run: unlock });
+    open.classList.add('tk-less-btn', 'is-main');
+    return showNoNote(ctx, mk(ctx.doc, 'p', '', say('locked')), open);
+  }
   const button = barButton(ctx.doc, { key: 'open-again', label: say('again'), text: say('again'), run: again });
-  showNoNote(ctx, mk(ctx.doc, 'p', '', say('failed', { why: err.message })), button);
+  return showNoNote(ctx, mk(ctx.doc, 'p', '', say('failed', { why: err.message })), button);
 }

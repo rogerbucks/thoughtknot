@@ -7,7 +7,7 @@
     firmedDatesSolid: 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit',
     span: '− Span',
     span2: '+ Span',
-    noScheduleMilestones: 'No schedule milestones in this workspace yet.',
+    noScheduleMilestones: 'No schedule milestones in this topic yet.',
     masterTasksActions: '⚡ Master Tasks & Actions',
     now: 'Now',
     issue: 'Issue',

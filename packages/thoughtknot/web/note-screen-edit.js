@@ -28,13 +28,40 @@ import { renamed } from './note-screen-write.js';
 import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
 
-const ELSEWHERE = 'The same words were also changed somewhere else.';
+const say = wordsFor('noteScreenEdit', {
+  elsewhere: 'The same words were also changed somewhere else.',
+  changed: 'These words were also changed somewhere else:',
+  removed: 'All of them were removed.',
+  keepMine: 'Keep my words',
+  mine: 'Keep mine',
+  useTheirs: 'Use the other words',
+  theirs: 'Use the other',
+  rearranged: 'This note was rearranged somewhere else.',
+  highlights: { one: '{count} highlight', other: '{count} highlights' },
+  drawings: { one: '{count} drawing', other: '{count} drawings' },
+  went: '{what} went with the words you deleted.',
+  notHighlight: 'A highlight was not saved. {reason}',
+  savedCheck: 'Saved. It needs checking again.',
+  saved: 'Saved.',
+  dated: 'This is a dated version. Open the note to change it.',
+  cantChange: "The words of this can't be changed here.",
+  wordsOf: 'Words of {name}',
+  thisNote: 'this note',
+  add: 'Add words',
+  done: 'Done',
+  trySave: 'Try to save again',
+  tryAgain: 'Try again',
+  notSaved: 'Not saved: {reason}',
+});
+
 const PAUSE_MS = 900;
 const SHOWN_MS = 10_000;
 /** How long a press on a selected item waits, in case it is the first of a double one. */
 const DOUBLE_MS = 280;
-const NO_WORDS = new Set(['external_ref', 'grouping', 'ink', 'altitude_band', 'journal', 'section']);
+const NO_WORDS = new Set(['dataset', 'external_ref', 'grouping', 'ink', 'altitude_band', 'journal', 'section']);
 const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 
@@ -60,7 +87,7 @@ function keep(ctx, node) {
   if (at > -1 && nodes[at].rev < node.rev) ctx.local.nodes = nodes.with(at, { ...nodes[at], ...node });
 }
 
-function say(edit, message, buttons = []) {
+function tell(edit, message, buttons = []) {
   edit.line.textContent = '';
   if (message) edit.line.append(mk(edit.doc, 'span', 'tk-edit-say', message), ...buttons);
 }
@@ -77,13 +104,13 @@ function askWhich(ctx, edit, theirs) {
     paintMarks(ctx, edit);
     fit(edit);
     edit.box.focus();
-    say(edit, '');
+    tell(edit, '');
     void edit.saveNow();
   };
-  say(edit, 'These words were also changed somewhere else:', [
-    mk(doc, 'blockquote', 'tk-edit-theirs', text || 'All of them were removed.'),
-    barButton(doc, { key: 'edit-mine', label: 'Keep my words', text: 'Keep mine', run: pick(() => edit.box.value) }),
-    barButton(doc, { key: 'edit-theirs', label: 'Use the other words', text: 'Use the other', run: pick(() => text) }),
+  tell(edit, say('changed'), [
+    mk(doc, 'blockquote', 'tk-edit-theirs', text || say('removed')),
+    barButton(doc, { key: 'edit-mine', label: say('keepMine'), text: say('mine'), run: pick(() => edit.box.value) }),
+    barButton(doc, { key: 'edit-theirs', label: say('useTheirs'), text: say('theirs'), run: pick(() => text) }),
   ]);
 }
 
@@ -113,7 +140,7 @@ async function catchUp(ctx, edit, words, err) {
   const marks = await readAgain(ctx, edit);
   const isMoved = node.rev !== edit.node.rev;
   const key = isMoved ? partIn(edit.node, node, edit.key, edit.saved, words) : edit.key;
-  if (!key) throw new Error('This note was rearranged somewhere else.', { cause: err });
+  if (!key) throw new Error(say('rearranged'), { cause: err });
   edit.key = key;
   const theirs = isMoved ? readWords(node, key) : edit.saved;
   takeMarks(ctx, edit, marks, theirs);
@@ -170,9 +197,10 @@ function fit({ box }) {
 }
 
 function wentToo(marks) {
-  const some = (n, one) => (n > 0 ? [n === 1 ? `1 ${one}` : `${n} ${one}s`] : []);
-  const all = [...some(marks.lost(), 'highlight'), ...some(marks.lostDrawings(), 'drawing')];
-  return all.length > 0 ? `${all.join(' and ')} went with the words you deleted.` : '';
+  const [marked, drawn] = [marks.lost(), marks.lostDrawings()];
+  const all = [marked > 0 && say('highlights', { count: marked }), drawn > 0 && say('drawings', { count: drawn })];
+  const what = all.filter(Boolean);
+  return what.length > 0 ? say('went', { what: region().list(what) }) : '';
 }
 
 /** Leaves the box, and saves what is not saved yet. Words that can't be saved stay on the screen, above the note. */
@@ -192,7 +220,7 @@ export async function stopEditing(ctx) {
   let why = '';
   try {
     await edit.save();
-    if (edit.theirs) why = ELSEWHERE;
+    if (edit.theirs) why = say('elsewhere');
   } catch (err) {
     why = err.message;
   }
@@ -216,7 +244,7 @@ export async function stopEditing(ctx) {
   // First from what is here, because the notes can't be read again either when there is no connection.
   if (why || !edit.isWanted) ctx.renderStage();
   if (edit.changed || why) await ctx.loadStage();
-  const refused = edit.refused && !why ? `A highlight was not saved. ${edit.refused}` : '';
+  const refused = edit.refused && !why ? say('notHighlight', { reason: edit.refused }) : '';
   if (!edit.changed) return void (refused && ctx.setStatus(refused));
   await ctx.onChecked().catch(() => {});
   // In the other vault there is nothing to undo of it.
@@ -225,9 +253,7 @@ export async function stopEditing(ctx) {
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: [lost ? 'Saved. It needs checking again.' : 'Saved.', wentToo(edit.marks), refused]
-      .filter(Boolean)
-      .join(' '),
+    message: [say(lost ? 'savedCheck' : 'saved'), wentToo(edit.marks), refused].filter(Boolean).join(' '),
     onUndo: undoThis(ctx, { entry: `step/${edit.step}` }),
     durationMs: SHOWN_MS,
   });
@@ -290,8 +316,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   }
   const node = nodeOf(local, id);
   if (!canEditWords(ctx, node) || isFixed(el)) {
-    const why = isFixed(el) ? 'This is a dated version. Open the note to change it.' : null;
-    ctx.setStatus(why ?? "The words of this can't be changed here.");
+    const why = isFixed(el) ? say('dated') : null;
+    ctx.setStatus(why ?? say('cantChange'));
     return false;
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
@@ -310,12 +336,12 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     : mk(doc, 'textarea');
   box.classList.add('tk-edit-box');
   box.value = words ?? stored;
-  box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
-  box.placeholder = 'Add words';
+  box.setAttribute('aria-label', say('wordsOf', { name: node.title || say('thisNote') }));
+  box.placeholder = say('add');
   box.spellcheck = true;
   const line = mk(doc, 'div', 'tk-edit-line');
   line.setAttribute('role', 'status');
-  const done = barButton(doc, { key: 'edit-done', label: 'Done', text: 'Done', run: () => void leave(ctx) });
+  const done = barButton(doc, { key: 'edit-done', label: say('done'), text: say('done'), run: () => void leave(ctx) });
   const field = mk(doc, 'div', 'tk-edit-field');
   const back = mk(doc, 'div', 'tk-edit-back');
   back.setAttribute('aria-hidden', 'true');
@@ -340,13 +366,13 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   const saveNow = async () => {
     try {
       await edit.save();
-      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, ELSEWHERE);
-      say(edit, '');
+      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, say('elsewhere'));
+      tell(edit, '');
       if (isAllSaved(edit)) ctx.wordsAreSaved(edit);
     } catch (err) {
       ctx.wordsAreNotSaved(edit, err.message);
-      const again = { key: 'edit-again', label: 'Try to save again', text: 'Try again', run: () => void saveNow() };
-      say(edit, ctx.whyNotSaved(err) ?? `Not saved: ${err.message}`, [barButton(doc, again)]);
+      const again = { key: 'edit-again', label: say('trySave'), text: say('tryAgain'), run: () => void saveNow() };
+      tell(edit, ctx.whyNotSaved(err) ?? say('notSaved', { reason: err.message }), [barButton(doc, again)]);
     }
   };
   edit.saveNow = saveNow;
@@ -392,7 +418,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   if (from) ctx.wordsAreTyped(edit);
   if (from && !isNew && stored !== tried.saved && stored !== words) {
     askWhich(ctx, edit, node);
-    ctx.wordsAreNotSaved(edit, ELSEWHERE);
+    ctx.wordsAreNotSaved(edit, say('elsewhere'));
   } else if (from) void saveNow();
   return true;
 }

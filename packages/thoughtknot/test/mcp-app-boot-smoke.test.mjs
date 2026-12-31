@@ -11,6 +11,7 @@ import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
+import { createSaveNow } from '../web/save-now.js';
 import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
 import * as newCards from '../web/new-cards.js';
@@ -606,6 +607,8 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
   ctx.createPageKeeping = createPageKeeping;
+  ctx.createSaveNow = createSaveNow;
+  ctx.sayWhatLocks = async () => {};
   ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
   ctx.createPrivateSetup = () => ({ open() {}, showsKey: () => null });
   ctx.EventSource = class {

@@ -95,7 +95,7 @@ const same = (field, node) => {
 
 /**
  * One total over some items, each counted once. `leftOut` is how many have a value that doesn't fit the field: it is not
- * in the total, and it is never taken for zero. `size` is there for a number. The text is empty when there is nothing to add up.
+ * in the total, and it is never taken for zero. `size` is there for a number, a count and a percentage, because the text is written the reader's way. The text is empty when there is nothing to add up.
  */
 export function totalOf(field, kind, items, fields = []) {
   const nodes = [...new Set(items)].filter((node) => field === CHECKED || canHaveFields(node));
@@ -109,13 +109,14 @@ export function totalOf(field, kind, items, fields = []) {
   const filled = keys.filter(([, key]) => key.rank !== 2);
   const fits = keys.filter(([, key]) => key.rank === 0);
   const leftOut = filled.length - fits.length;
-  if (kind === 'count') return { text: region().number(filled.length), leftOut: 0 };
-  if (kind === 'different')
-    return { text: region().number(new Set(filled.map(([node]) => same(field, node))).size), leftOut: 0 };
+  const counted = (size) => ({ text: region().number(size), leftOut: 0, size });
+  if (kind === 'count') return counted(filled.length);
+  if (kind === 'different') return counted(new Set(filled.map(([node]) => same(field, node))).size);
   if (kind === 'ticked') {
     if (nodes.length === 0) return { text: '', leftOut };
     const yes = fits.filter(([, key]) => key.value === 0).length;
-    return { text: region().percentOf100(over(String(yes * 100), String(nodes.length), 0)), leftOut };
+    const size = over(String(yes * 100), String(nodes.length), 0);
+    return { text: region().percentOf100(size), leftOut, size: Number(size) };
   }
   if (fits.length === 0) return { text: '', leftOut };
   if (field.kind === 'date') {

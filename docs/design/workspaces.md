@@ -85,7 +85,8 @@ The rules that the rest depends on.
 ## Opening and switching _(Proposed)_
 
 - **The name is always on screen,** in words, with a colour and a symbol: in the top bar, beside the title of an open note, and
-  in every box that makes something ("New note in Client A"). After a new note, the message has **Move**.
+  in the boxes for a new note and a new topic. On a phone an open note has room for the symbol only. With one workspace there is
+  no name beside a note, because there is nothing to tell apart. After a new note, the message has **Move**.
 - **Click the name to switch.** Pinned and recent ones come first. The list has a search box from the eighth on, and ⌘K finds
   them too. In the browser it also shows what is due or waits for review in each: "Client B · 2 due".
 - **Switching loads the page again,** so nothing of the other one stays in memory.
@@ -102,12 +103,10 @@ The rules that the rest depends on.
 
 They are unlocked in one workspace at a time. The app has one queue for this:
 
-1. Check the passphrase for B. If it is wrong, nothing else happens.
-2. The unlock box has said: "This locks private notes in Personal". Windows on A save, and confirm it.
-3. Lock A, then open B. If A doesn't confirm in time, B stays locked and the app says why.
-
-The server's part is built: the check, and locking the others before it opens. Asking the windows on A to save comes with the
-screens (step 6). Until then, what is typed there and not saved may be lost when A locks.
+1. The windows on A are asked to save, or to keep what is typed locked in the browser until A opens again, and say when they have (`src/space-save-first.mjs`). Nothing is locked yet.
+2. If one doesn't answer within three seconds, B stays locked and the app says why. Pressing the button again goes on without it.
+3. Check the passphrase for B. If it is wrong, A stays open.
+4. Lock A, then open B. The windows on A say that their private notes are closed.
 
 Signing out, sleep and stopping the app lock every workspace. Only that, the automatic lock and the user do so.
 
@@ -119,8 +118,11 @@ Signing out, sleep and stopping the app lock every workspace. Only that, the aut
 |---|---|---|---|
 | **Client or confidential** (picked) | Research | None yet | Use after I check |
 | **Personal** | Research, and private notes when first needed | None yet | Use straight away |
-| **Only private notes** (from step 7) | Private notes | Never | Use straight away |
+| **Only private notes** | Private notes | Never | Use straight away |
 
+- **Only private notes** asks for a passphrase at once, because its name is kept in those notes. It shows their recovery key once,
+  and that window closes only with "I have saved it". It also has a research database, with no notes in it, for what the app has
+  to remember, such as its code. Nothing can be saved there, and its pages show private notes only (`src/space-private-only.mjs`).
 - A kind only fills in start settings. It never holds notes from another workspace.
 - The first screen's main button is "Write the first note". A quieter line says "Let Antigravity use this", and what that means.
 - Two can't have the same name. The colour and symbol are picked to differ from the recent ones.
@@ -141,17 +143,20 @@ Today one key in the Keychain opens the research database. Every new workspace g
 | A workspace's private key | As today, wrapped by the passphrase | Its private notes |
 
 - **One more recovery key, not one for each client.** Without the app key, every new workspace and its backups are lost. So
-  until its recovery key is saved, every new workspace says "Can't be opened on another Mac yet. **Save key**", and its backups
-  don't count as good. Making a workspace is never interrupted for it.
-- The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal as today. It is never shown in
-  the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this request alone, with
-  touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone who signed in with
-  the access code alone uses Terminal.
+  until its recovery key is saved, one card at the top of the window with all workspaces says so. Making a workspace is never
+  interrupted for it. Backups don't yet say that they need it.
+- The key is shown in the signed-in browser after the passkey is asked for again, or in Terminal with `npm run recovery-key`. It
+  is never shown in the Antigravity pane. The user types one part back to confirm. The passkey check is a new one, for this
+  request alone, with touch or the password. The answer is never cached or logged, and leaves the screen after a minute. Someone
+  who signed in with the access code alone uses Terminal.
+- **Only a passkey that is at least a day old shows it in the browser.** Who knows the access code can add a passkey, so a new one
+  proves no more than the code. The terminal command always works.
 - The two recovery keys have different names and a short check mark, so they can't be mistaken for each other.
 - **The app key has an id,** written in the list and in every wrap. Only the web app makes it, under a lock, once, and never over
   one that is there. "Can't read the Keychain" is not "there is no key".
 - **A wrap is tied to its workspace's code,** so a key file can't be used in another folder.
-- **On a new Mac,** the typed recovery key opens the wraps, and they are wrapped again with that Mac's app key.
+- **On a new Mac,** the typed recovery key opens the wraps, and they are wrapped again with that Mac's app key. `npm run
+  recovery-key` can also bring every workspace in from a folder of backups.
 - Only the first workspace may use the first key or a key from the environment. Any other without its own key is an error.
 - A database without its key file, or the other way round, opens the repair screen. This is so for private notes too.
 - Every file in a new workspace is encrypted, attachments and pictures included.
@@ -165,7 +170,8 @@ Today one key in the Keychain opens the research database. Every new workspace g
 - For each: code, place inside the app's folder, what it holds, colour, symbol, state, format, and which connections may use it.
   When it was last backed up is in a file of its own. When something is due is only in its own database.
 - **Names are sealed with the app key,** so the list opens no workspace to show itself. A workspace with only private notes has
-  its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol.
+  its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol. Its name can be changed only then,
+  and a name that two of them share is not noticed while one is locked.
 - **Only the web app writes it,** to a new file that is swapped in. The last good copy is kept. All other programs only read it,
   and check a workspace's state before they open it and before each write.
 - **The list is sealed with a key made from the app key.** A list that was changed by hand, access included, opens the repair
@@ -201,10 +207,11 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
-  marks the tokens that were there at the update, because those can still propose notes until step 6. After the list is made
+  marks the tokens that were there at the update, because those can still propose notes without a card, until the user chooses for each one. They are
+  asked for that choice when workspaces are turned on. After the list is made
   again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
-  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
+  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", in the first workspace too. Review doesn't say yet that it can read another one.
 - **With only the first workspace, nothing changes.** Tools, answers and errors are the same to the letter, however many exist. A plugin
   that has one other workspace uses the names with `_in` too, so that nothing is ever saved in the wrong one.
   Only what the connection may not do is refused in the door's own words.
@@ -221,9 +228,9 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
   before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between. It is checked once more
   before the answer is given, with the level and what has to be left out as they are then.
-- **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
-  switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
-- Until workflow is built (step 6), an assistant can only read in a new workspace.
+- **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane
+  shows one workspace and its name: the first one when Antigravity has it, or else the first that it was given. Switching in the
+  pane comes later. An assistant with several isn't shown the pane's own tools, and is refused them without the pane's pass.
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
   through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
@@ -246,7 +253,7 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 - **Reminders work for every workspace that isn't archived,** also while it is closed. The web app opens at most five closed ones in
   one pass, and waits five minutes after one failed. Each has its own switch for notices on the Mac. Outside the app, an alert from any but the
   first says "Something is due in ThoughtKnot", with no name and no words. A watcher's alert says "A watcher found something".
-- Not there yet in a new workspace: files, the public lists, and reading the inbox folder.
+- Not there yet in a new workspace: the public lists, and reading the inbox folder.
 
 ## Links between workspaces _(Proposed)_
 
@@ -296,7 +303,12 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 
 - No workflow lets an assistant check anything, and there is no "approved" status.
 - A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
-- It is read in one function, `isByOthers()`, in the step that saves the change. A change on its way follows the new setting.
+- **It is kept in the workspace's own database,** and read by the triggers in `src/baseline-guard.mjs` in the step that saves the
+  change. So every program that saves there follows it at once, a change on its way too. A restore brings back the setting of
+  that day.
+- **A new note by an assistant** keeps an empty baseline until you look. A place that should show it says that an assistant made it.
+  So does one that an assistant brings back from the Bin. Putting it somewhere is not a second thing to check.
+- Links between notes, and the timeline, have no baseline, so they show at once in every workflow, as in #3457.
 - It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
 - Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History.
 - The first workspace starts with "Use straight away", which is what the app does from Ship 5.
@@ -410,9 +422,9 @@ All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 | 7 | A workspace with only private notes |
 | 8 | Copy and move, a whole topic too |
 | 9 | **Second adversarial review, of steps 6 to 8. Workspaces are turned on only when it passes** |
-| Later | Hand over, delete, other drives, Formal, shared public lists |
+| Later | Switching in the Antigravity pane, hand over, delete, other drives, Formal, shared public lists |
 
-If time runs out, step 7 goes to the next ship first. Then workflow: assistants stay read-only in new workspaces until it is there. What slips gets its own review before it is turned on.
+If time runs out, step 7 goes to the next ship first. What slips gets its own review before it is turned on.
 
 **The tests that have to stay**
 
@@ -432,7 +444,7 @@ If time runs out, step 7 goes to the next ship first. Then workflow: assistants 
 
 ## Labels to change
 
-All of these change in the ship that turns workspaces on. Stored ids such as `workspace-main`, file names and settings keys stay. "Private vault" stays.
+**Done in step 6.** Stored ids such as `workspace-main`, file names and settings keys stay. "Private vault" stays.
 
 | Now | Where | Becomes |
 |---|---|---|
@@ -442,6 +454,6 @@ All of these change in the ship that turns workspaces on. Stored ids such as `wo
 | Active Workspaces, Workspaces & Threads | `web/mm-governance-deep.js`, `mm-portfolio-map.js` | Active topics, Topics & threads |
 | Search and filter workspace | `web/search-filter-ui.js` | Search and filter this topic |
 | Area, Research area, All areas | `web/app-shell-actions.js`, `research-scope.js`, `mm-dashboard.js`, `note-screen-*.js`, `stage2-*.js`, `mcp-app.js`, `mcp-shell.html` | Topic, All topics |
-| Workspace (Settings), Workspace root folder, Vault Root Folder | `web/settings-dialog.js`, `mcp-shell.html` | General. The folder is shown with each workspace |
-| Vault, Backup & Sync, Vault Status, Local Vault | `web/settings-dialog.js`, `mcp-shell.html`, `mcp-app.js`, `mm-dashboard.js`, `mm-stage5.js` | Workspaces and backup, Workspace status, Local workspace |
-| Connected to … vault, Vault zone | `web/app.js`, `web/index.html` | The workspace's name, and Research or Private |
+| Workspace (Settings), Workspace root folder, Vault Root Folder | `web/settings-dialog.js`, `mcp-shell.html` | General, and Folder of your notes |
+| Vault, Backup & Sync, Vault Status, Local Vault | `web/settings-dialog.js`, `mcp-shell.html`, `mcp-app.js`, `mm-dashboard.js`, `mm-stage5.js` | Workspace and backup, Workspace status, Local workspace |
+| Connected to … vault, Vault zone | `web/app.js`, `web/index.html` | Research notes, or Private notes |

@@ -19,6 +19,7 @@
     "plugin:status": "node scripts/plugin-release.mjs status",
     "try": "node scripts/try-test.mjs",
     "practise-restore": "node packages/thoughtknot/src/practice-restore.mjs",
+    "recovery-key": "node packages/thoughtknot/src/recovery-key.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 packages/thoughtknot/test/*.test.mjs test/*.test.js",
     "test:ai": "node scripts/run-ceiling.mjs node --test --test-timeout=300000 --test-reporter=./scripts/quiet-reporter.mjs packages/thoughtknot/test/*.test.mjs test/*.test.js",

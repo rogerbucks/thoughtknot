@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 function load(file) {
   const doc = makeFakeDoc();
-  const window = {};
+  const window = { ...PAGE_WORDS };
   const code = fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8');
   vm.runInNewContext(code, { window, document: doc });
   return { doc, window };

@@ -34,7 +34,8 @@ export function faultInNew({ passphrase, again }) {
   return passphrase === again ? null : 'different';
 }
 
-export function createPrivateSetup({ doc, api, onOpened, tell = () => {} }) {
+/** `onShown` gets the title of the first step, to say below it what opening these notes locks. */
+export function createPrivateSetup({ doc, api, onOpened, onShown = () => {}, tell = () => {} }) {
   const button = (label, cls, type, run) => {
     const b = mk(doc, 'button', cls, label);
     b.type = type;
@@ -111,8 +112,9 @@ export function createPrivateSetup({ doc, api, onOpened, tell = () => {} }) {
     const go = button(say('go'), 'tk-less-btn is-main', 'submit');
     const form = mk(doc, 'form', 'tk-help-body');
     form.noValidate = true;
+    const title = titleOf(dialog, say('title'));
     form.append(
-      titleOf(dialog, say('title')),
+      title,
       mk(doc, 'p', '', say('about')),
       pass.box,
       again.box,
@@ -168,6 +170,7 @@ export function createPrivateSetup({ doc, api, onOpened, tell = () => {} }) {
     dialog.append(shut, form);
     doc.body.append(dialog);
     dialog.showModal();
+    onShown(title);
     pass.input.focus();
     return dialog;
   };

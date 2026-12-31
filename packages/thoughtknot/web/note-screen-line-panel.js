@@ -153,7 +153,7 @@ export function lineRow(ctx, body, { target, nodes, from }) {
 export function linesSwitch(ctx, body, note) {
   if (!ctx.userApi()) return;
   const { links } = optionsOf(ctx, note.id);
-  const run = () => void setOptions(ctx, note.id, () => ({ links: { ...links, isOff: !links.isOff } }));
+  const run = () => void setOptions(ctx, note.id, (now) => ({ links: { ...now.links, isOff: !links.isOff } }));
   body.append(menuRow(ctx.doc, { key: 'lines-show', label: say('lines'), checked: !links.isOff, run }));
   if (ctx.local.lines?.isCut) body.append(mk(ctx.doc, 'p', 'tk-nm-note', say('cut', { count: MOST_LINES })));
 }

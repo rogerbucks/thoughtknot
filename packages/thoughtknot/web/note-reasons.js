@@ -2,7 +2,7 @@
 // baseline and its privacy. This reads and changes them. Where they show is in note-reasons-view.js.
 
 import { addressOf } from './note-link.js';
-import { backAgain, draftKey, keepReason, openWaiting } from './note-reason-drafts.js';
+import { backAgain, draftKey, keepReason, letGoOf, openWaiting } from './note-reason-drafts.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -87,7 +87,7 @@ async function save(ctx, { noteId, id, reason }) {
 export async function removeReason(ctx, { noteId, id }) {
   const key = draftKey(ctx, noteId, id);
   const isGone = await save(ctx, { noteId, id, reason: null });
-  if (isGone) ctx.local.reasonDrafts.delete(key);
+  if (isGone) letGoOf(ctx, key);
   return isGone;
 }
 
@@ -151,7 +151,7 @@ export function writeReason(ctx, node, { one = null, words = '' } = {}) {
   const newId = draft?.newId ?? `own-${ctx.newStep()}`;
   body.append(mk(doc, 'p', 'tk-nm-note', say('addTo', { title: node.title || say('untitled') })));
   if (draft) {
-    const letGo = () => (reasonDrafts.delete(key), writeReason(ctx, node, { one, words }));
+    const letGo = () => (letGoOf(ctx, key), writeReason(ctx, node, { one, words }));
     body.append(backAgain(ctx, letGo));
   }
   const { boxes, changed } = drawBoxes(ctx, body, { one, words, typed: draft?.boxes ?? {} });
@@ -166,7 +166,7 @@ export function writeReason(ctx, node, { one = null, words = '' } = {}) {
     const isSaved = await save(ctx, { noteId: node.id, id: one?.id ?? newId, reason });
     // What was typed since then is not saved, so it stays where it is.
     if (!isSaved || typed() !== sent) return sync();
-    reasonDrafts.delete(key);
+    letGoOf(ctx, key);
     // By now another panel can be open, or this one for another reason.
     if (screen.panels.current() === 'why' && screen.whyKey === key) screen.panels.close();
   };

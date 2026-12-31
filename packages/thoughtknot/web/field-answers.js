@@ -3,16 +3,17 @@
 
 import { cellOf } from './field-cells.js';
 import { Fraction } from './exact-fractions.js';
-import { Mistake, NOT_A, canHaveFields, isNumberKind, formulaOf, isEmptyValue } from './field-values.js';
+import { Mistake, canHaveFields, isNumberKind, formulaOf, isEmptyValue } from './field-values.js';
 import { FormulaError, checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { fail, runSteps, toRaw, toWork } from './formula-run.js';
 import { wordsFor } from './words.js';
+import { notFitInside } from './field-words.js';
 
 const say = wordsFor('fieldAnswers', {
   goesRoundCircle: 'This goes round in a circle, because it needs its own answer.',
   fieldFormulaNo: 'A field in this formula is no longer there.',
   notAllItems: 'Not all the items inside could be read, so they are not added up.',
-  inside: { one: '{name} {why} on {count} item inside.', other: '{name} {why} on {count} items inside.' },
+  needsSum: 'In a total, a field goes in a sum, such as SUM([Cost]).',
   tooBigWork: 'This is too big to work out.',
   formulaNotOne: 'This formula is not one.',
   thatIsOn: { one: '{why} That is on {count} row.', other: '{why} That is on {count} rows.' },
@@ -99,14 +100,7 @@ function work(book, node, field, stored) {
         wrong += 1;
       }
     }
-    if (wrong > 0)
-      fail(
-        say('inside', {
-          name: field.name,
-          why: NOT_A[field.kind] ?? NOT_A.text,
-          count: wrong,
-        }),
-      );
+    if (wrong > 0) fail(notFitInside(field.kind, field.name, wrong));
     return values;
   };
   const value = runSteps(stepsOf(book, stored), { own: (id) => read(node, id), inside });
@@ -162,7 +156,7 @@ export function totalOver(fields, nodes, as, stored) {
   const book = fields.length > 0 && books.get(fields[0]);
   if (!book) return null;
   const read = (one, id) => readExact(book, one, find(book, id));
-  const own = () => fail('In a total, a field goes in a sum, such as SUM([Cost]).');
+  const own = () => fail(say('needsSum'));
   const perRow = (steps) => {
     let wrong = 0;
     let why = '';

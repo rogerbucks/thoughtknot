@@ -41,19 +41,14 @@ html[data-tk-access] [data-tk-words] {
   border-radius: 10px;
 }
 
-html[data-tk-access] ::placeholder {
+/* For everyone: a browser's own colour for the hint in an empty box is too pale. */
+::placeholder {
   color: var(--tk-muted);
   opacity: 1;
 }
 
 html[data-tk-access] a:not([class]) {
   color: var(--tk-brand);
-}
-
-html[data-tk-access] .tool.active {
-  border-color: var(--tk-brand);
-  background: var(--tk-brand);
-  color: var(--tk-on-brand);
 }
 
 html[data-tk-access] [data-tk-words]::after {
@@ -124,16 +119,56 @@ html[data-tk-big-text] .tk-settings-search {
   padding-inline-start: 56px;
 }
 
-/* The bars at the foot of a phone go sideways, so that no word lies over the next one. */
+/* The bars at the foot of a phone take a second row when the words need it, so that every button can be seen. */
 @container note-screen (max-width: 700px) {
   html[data-tk-big-text] :is(.tk-note-item, .tk-note-phone) {
-    justify-content: flex-start;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
 
-  html[data-tk-big-text] :is(.tk-note-item, .tk-note-phone) .tk-nb {
+  html[data-tk-big-text] .tk-note-screen :is(.tk-note-item:not(.is-foot), .tk-note-phone) .tk-nb {
     flex: 1 0 auto;
+    min-width: 44px;
+    padding-inline: 2px;
   }
+}
+
+/* A message keeps its buttons in sight, also when its words are long or big. */
+.tk-undo-toast > span {
+  flex: 1 1 60%;
+  overflow-wrap: anywhere;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-undo-toast {
+  flex-wrap: wrap;
+}
+
+/* The buttons over the foot of a note have words here, so what lies there goes in rows, one above the other. */
+@container note-screen (min-width: 701px) {
+  html:is([data-tk-big-text], [data-tk-access]) .tk-find {
+    inset-inline-end: 16px;
+    bottom: 76px;
+    max-width: calc(100% - 32px);
+  }
+}
+
+@container note-screen (min-width: 701px) and (max-width: 1000px) {
+  html:is([data-tk-big-text], [data-tk-access]) .tk-note-zoom {
+    bottom: 76px;
+  }
+
+  html:is([data-tk-big-text], [data-tk-access]) .tk-find {
+    bottom: 136px;
+    flex-wrap: wrap;
+  }
+
+  html:is([data-tk-big-text], [data-tk-access]) .tk-find-row {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .is-finding .tk-note-item.is-foot {
+  bottom: 16px;
 }
 
 .tk-access-offer {

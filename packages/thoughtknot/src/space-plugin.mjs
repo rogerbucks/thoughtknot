@@ -5,6 +5,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { isWindowPass } from './app-window.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
+import { noteAsk } from './space-asks.mjs';
 import { toolsForNew } from './space-bundle.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
 import { CODE_KEY, realPlace } from './space-files.mjs';
@@ -40,6 +41,7 @@ class PluginDoor {
       find: (list, secret) => this.find(list, secret),
       nameOf: (entry) => this.nameOf(entry),
       run: (entry, fn) => this.run(entry, fn),
+      onAsk: (ask) => noteAsk(app.configDir, ask),
     });
     this.given = this.whatIsGiven();
     this.timer = setInterval(() => this.look(), options.lookEveryMs ?? LOOK_EVERY_MS);

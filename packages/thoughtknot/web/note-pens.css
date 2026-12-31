@@ -26,6 +26,21 @@
   box-shadow: 0 10px 30px color-mix(in srgb, var(--tk-ink) 24%, transparent);
 }
 
+.has-reasons > .tk-pen-bar {
+  max-width: calc(100% - 484px);
+}
+
+/* The buttons beside it have words. */
+.has-wide-floats > .tk-pen-bar {
+  inset-inline-end: 16px;
+  bottom: 76px;
+  max-width: calc(100% - 32px);
+}
+
+.has-wide-floats.has-reasons > .tk-pen-bar {
+  max-width: calc(100% - 372px);
+}
+
 .tk-pen-bar[hidden] {
   display: none;
 }
@@ -145,10 +160,15 @@
   bottom: 78px;
 }
 
+.has-pens.has-wide-floats .tk-note-item.is-foot {
+  bottom: 138px;
+}
+
 @container note-screen (max-width: 700px) {
   .tk-pen-bar {
     position: static;
     order: 8;
+    margin: 0;
     flex: none;
     max-width: none;
     padding: 4px 8px;

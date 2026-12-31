@@ -16,7 +16,7 @@ const say = wordsFor('keptForm', {
   elsewhere: 'It was changed somewhere else. Choose which words to keep.',
   openIt: '"{title}" is not saved yet.',
   isLost: 'This can’t be opened here',
-  isLostLong: '"{title}" may have been deleted, or be in another area. You typed: {words}',
+  isLostLong: '"{title}" may have been deleted, or be in another topic. You typed: {words}',
 });
 
 const KEEP_AFTER_MS = 250;

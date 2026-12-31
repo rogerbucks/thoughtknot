@@ -1,0 +1,327 @@
+/* Workspaces (#3553): the name in the top bar, and the window with all of them. It looks like the help, in app-help.css. */
+.tk-space-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Beside the title of a note, and in the boxes that make something. */
+.tk-space-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--tk-muted);
+  font-size: 0.875rem;
+}
+
+/* A phone has room for the shape and the title of the note. The name is still read aloud. */
+@media (width <= 640px) {
+  .tk-note-where .tk-space-tag > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.tk-space-tag[hidden] {
+  display: none;
+}
+
+.tk-space-mark[data-colour='blue'] {
+  fill: var(--tk-space-blue);
+}
+
+.tk-space-mark[data-colour='green'] {
+  fill: var(--tk-space-green);
+}
+
+.tk-space-mark[data-colour='amber'] {
+  fill: var(--tk-space-amber);
+}
+
+.tk-space-mark[data-colour='purple'] {
+  fill: var(--tk-space-purple);
+}
+
+.tk-space-mark[data-colour='teal'] {
+  fill: var(--tk-space-teal);
+}
+
+.tk-space-mark[data-colour='red'] {
+  fill: var(--tk-space-red);
+}
+
+.tk-space-mark[data-colour='pink'] {
+  fill: var(--tk-space-pink);
+}
+
+.tk-space-mark[data-colour='grey'] {
+  fill: var(--tk-space-grey);
+}
+
+.tk-space-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(320px, 60vw);
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-space-chip[hidden] {
+  display: none;
+}
+
+.tk-space-chip:hover {
+  background: var(--tk-well);
+}
+
+.tk-space-chip .tk-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--tk-muted);
+}
+
+.tk-space-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* A long name goes to a line of its own on a phone. */
+:is(.host-brand, .mm-brand):has(.tk-space-chip:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+.tk-space-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-block: 8px 0;
+  padding-inline: 16px 8px;
+}
+
+.tk-space-head [hidden] {
+  display: none;
+}
+
+.tk-space-head .tk-help-title {
+  flex: 1;
+  min-width: 0;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-space-head .tk-palette-close {
+  position: static;
+}
+
+.tk-space-list {
+  display: grid;
+}
+
+.tk-space-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-space-row > .tk-space-words {
+  padding-block: 8px;
+}
+
+.tk-space-open {
+  display: flex;
+  flex: 1 1 10em;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-space-open:hover:not(:disabled) {
+  background: var(--tk-well);
+}
+
+.tk-space-open:disabled {
+  color: var(--tk-muted);
+  cursor: default;
+}
+
+.tk-space-open .tk-space-mark {
+  width: 24px;
+  height: 24px;
+}
+
+.tk-space-words {
+  display: grid;
+  flex: 1 1 6em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-space-words small,
+.tk-space-hint {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-space-hint {
+  margin: 12px 0;
+}
+
+.tk-space-form {
+  display: grid;
+  gap: 16px;
+}
+
+.tk-space-label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.tk-spaces .tk-space-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.tk-space-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tk-help-body > .tk-space-pick + .tk-space-pick {
+  margin-top: 16px;
+}
+
+.tk-space-pick legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.tk-space-kind,
+.tk-space-look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.tk-space-kind {
+  flex: 1 1 100%;
+  padding-block: 8px;
+}
+
+.tk-space-kind:has(input:checked),
+.tk-space-look:has(input:checked) {
+  border-color: var(--tk-brand);
+  box-shadow: inset 0 0 0 1px var(--tk-brand);
+}
+
+.tk-space-job {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+
+.tk-space-job > span {
+  flex: 1 1 10em;
+}
+
+.tk-spaces .tk-space-job > .tk-space-field {
+  flex: 0 1 9em;
+}
+
+.tk-space-ask {
+  display: grid;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--tk-brand);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.tk-space-ask small {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+/* The title is not a field to type in, so on a phone it stays at the top. */
+@media (max-width: 700px) {
+  .tk-spaces[open] {
+    flex-direction: column;
+  }
+}
+
+/* With big letters the title gets a line of its own under the two buttons. */
+html[data-tk-big-text] .tk-space-head {
+  flex-wrap: wrap;
+}
+
+html[data-tk-big-text] .tk-space-head .tk-help-title {
+  flex-basis: 100%;
+  order: 1;
+}
+
+html[data-tk-big-text] .tk-space-head .tk-palette-close {
+  margin-inline-start: auto;
+}
+
+/* A key or a command, to be read and copied letter by letter. */
+.tk-space-code {
+  display: block;
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

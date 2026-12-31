@@ -38,7 +38,7 @@ export const say = wordsFor('searchFilterUi', {
   myLink: 'My link',
   notChecked: 'Not checked',
   thereMoreNotes: 'There are more notes than this screen can load. Only those are searched.',
-  searchFilterWorkspace: 'Search and filter workspace',
+  searchFilterWorkspace: 'Search and filter this topic',
   searchInside: 'Search in "{title}"…',
   searchTitleBody: 'Search title, body, tags, fields…',
   searchQuery: 'Search query',

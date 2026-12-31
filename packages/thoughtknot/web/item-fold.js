@@ -19,6 +19,7 @@ export function foldLeaf(doc, slot, { place, child, isShut, toggle, mode }) {
   slot.classList.toggle('is-mini', isShut);
   const b = doc.createElement('button');
   b.className = 'tk-expander';
+  b.dataset.tkNoWords = '';
   b.textContent = isShut ? '▸' : '▾';
   const name = `"${child.title || untitled()}"`;
   const label = isShut ? say('showFull', { name }) : say('makeSmallAgain', { name });

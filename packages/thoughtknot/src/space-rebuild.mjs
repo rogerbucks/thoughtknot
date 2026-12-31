@@ -2,6 +2,7 @@
 // read which workspace it is of. No assistant keeps its access.
 import fs from 'node:fs';
 import path from 'node:path';
+import { newPluginConnection } from './space-access.mjs';
 import {
   CODE_KEY,
   FIRST_NAME,
@@ -13,7 +14,7 @@ import {
   realPlace,
   spacePaths,
 } from './space-files.mjs';
-import { appKeyId, findOrMakeAppKey, readSpaceKey, sealSpaceName } from './space-keys.mjs';
+import { appKeyId, findOrMakeAppKey, readSpaceKey, sealSpaceName, writePluginSecret } from './space-keys.mjs';
 import {
   SPACE_HOLDS,
   checkListNumber,
@@ -123,7 +124,10 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
       }
       setAsideDamagedList(app, { newAppKey, seen });
       const rebuiltAt = new Date().toISOString();
-      const list = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt, seen });
+      // It gets a new secret and no workspace. The user gives it what it may use again.
+      const { connection, secret } = newPluginConnection();
+      writePluginSecret(app.configDir, secret);
+      const list = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt, seen, plugin: connection });
       checkListNumber(list, db, { mayNote: true });
       return { list, odd };
     } finally {

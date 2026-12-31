@@ -75,6 +75,16 @@ test('while typing, or behind another window, the keys are left alone', async (t
   assert.equal(readUndoKey({ key: 'y', metaKey: true }), null, 'on a Mac this key opens the browser history');
 });
 
+test('right after a tick the keys take it back, because nothing is typed in a box', async (t) => {
+  const fx = await open(t);
+  await retitle(fx, 'Garden plan');
+  fx.doc.activeElement = { tagName: 'INPUT', type: 'text' };
+  assert.equal(await fx.pressKey('z'), false);
+  fx.doc.activeElement = { tagName: 'INPUT', type: 'checkbox' };
+  assert.equal(await fx.pressKey('z'), true);
+  assert.notEqual(fx.repo.getNode('garden').title, 'Garden plan');
+});
+
 test('Redo in the message does it again, and Undo in a message takes back that change only', async (t) => {
   const fx = await open(t);
   await fx.select('diary');

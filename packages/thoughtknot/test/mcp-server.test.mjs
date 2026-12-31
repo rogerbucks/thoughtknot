@@ -114,7 +114,7 @@ test('Studio MCP server exposes Tier 2 research tools + MCP App UI, forces not-c
       html.includes('class="mm-zoom-body"') && html.indexOf('class="mm-zoom-body"') > html.indexOf('</header>'),
       'Expected zoom body to sit below the header so zoom buttons stay pixel-locked',
     );
-    assert.ok(html.includes('aria-label="Research area"'), 'Expected topicSelect to be labeled as Research area');
+    assert.ok(html.includes('aria-label="Topic"'), 'Expected topicSelect to be labelled as Topic');
     for (const removedId of ['modeView', 'modeEdit', 'modeReview', 'modeHistory', 'lensReview', 'lensHistory']) {
       assert.ok(!html.includes(`id="${removedId}"`), `Expected redundant ${removedId} control to be removed`);
     }
