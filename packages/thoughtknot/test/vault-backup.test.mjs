@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { runDualTierBackup } from '../src/backup-cli.mjs';
+import { runBackupCli, runDualTierBackup } from '../src/backup-cli.mjs';
 import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { PrivateKeyRing } from '../src/crypto-vault.mjs';
@@ -247,4 +247,21 @@ test('a backup of a vault folder that is not there fails, and makes no folder', 
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   assert.throws(() => runDualTierBackup({ vaultRoot: path.join(root, 'gone') }), /vault folder is missing/);
   assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('without the key file, private notes are not backed up over the older copies that have it', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-bak-key-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const vaultRoot = path.join(root, 'vault');
+  const keyRing = new PrivateKeyRing(path.join(vaultRoot, 'private'), { autoLockMs: 0 });
+  keyRing.init('tier1-backup-passphrase-14');
+  openPrivateDb({ dbPath: path.join(vaultRoot, 'private.sqlite'), keyRing, ownerRole: 'server' }).close();
+  const backupDir = path.join(root, 'backups');
+  const good = runDualTierBackup({ vaultRoot, backupDir, keep: 1 }).results.private;
+  assert.equal(good.vaultKeyIncluded, true);
+
+  fs.rmSync(keyRing.metaPath);
+  const args = ['--vault', vaultRoot, '--backup-dir', backupDir, '--keep', '1', '--quiet'];
+  assert.equal(runBackupCli(args), 1);
+  assert.deepEqual(fs.readdirSync(backupDir), [good.snapshot]);
 });

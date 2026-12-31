@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
@@ -133,6 +134,9 @@ export function runDualTierBackup({
     results.private = { skipped: true, reason: 'private.sqlite not found' };
   } else if (fs.existsSync(privateWal) && fs.statSync(privateWal).size > 0) {
     results.private = { skipped: true, reason: 'private.sqlite has active WAL (unlocked); lock cleanly before backup' };
+  } else if (isPrivateKeyMissing(absVault)) {
+    // A copy without the key can't be opened, and it would push out the older ones that can.
+    results.private = { skipped: true, keyMissing: true, reason: 'the key file of the private notes is missing' };
   } else {
     const snapName = `private-${stamp}`;
     const { manifest } = createVaultBackup({
@@ -316,17 +320,22 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   );
   const missingFiles = out.results.research?.missingStoredFiles?.length || 0;
   const unsealedSkipped = out.results.private?.unsealedFilesSkipped || 0;
-  const hasWarn = Boolean(out.results.research?.skipped || privateWalSkipped || missingFiles || unsealedSkipped);
-  const exitCode = privateWalSkipped ? 1 : 0;
-  const next = out.results.research?.skipped
-    ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
-    : privateWalSkipped
-      ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
-      : missingFiles || unsealedSkipped
-        ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
-        : out.sameDisk
-          ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
-          : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
+  const keyMissing = Boolean(out.results.private?.keyMissing);
+  const hasWarn = Boolean(
+    out.results.research?.skipped || privateWalSkipped || keyMissing || missingFiles || unsealedSkipped,
+  );
+  const exitCode = privateWalSkipped || keyMissing ? 1 : 0;
+  const next = keyMissing
+    ? 'Put private/.vault-key.json back from an older backup of the private notes. Those backups are kept.'
+    : out.results.research?.skipped
+      ? 'Verify research.sqlite path before installing the LaunchAgent plist.'
+      : privateWalSkipped
+        ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
+        : missingFiles || unsealedSkipped
+          ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
+          : out.sameDisk
+            ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
+            : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,

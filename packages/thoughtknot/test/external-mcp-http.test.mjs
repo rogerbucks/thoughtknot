@@ -436,22 +436,50 @@ test('a token that is taken back stops at once, and another program can not brin
   });
   await new Promise((done) => srv.server.listen(0, '127.0.0.1', done));
   const mine = new ExternalMcpTokenStore({ configDir: dirs.configDir });
-  const send = (token, whenHalf) =>
+  const send = (token, whenHalf, body = '[{"jsonrpc":"2.0","id":1,"method":"tools/list"}]') =>
     new Promise((resolve, reject) => {
       const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
       const at = { host: '127.0.0.1', port: srv.server.address().port, path: '/mcp/external', method: 'POST', headers };
       const req = http.request(at, (res) => res.resume().on('end', () => resolve(res.statusCode)));
       req.on('error', reject);
-      req.write('[{"jsonrpc":"2.0","id":1,');
+      req.write(body.slice(0, 20));
       setTimeout(() => {
         whenHalf();
-        req.end('"method":"tools/list"}]');
+        req.end(body.slice(20));
       }, 150);
     });
 
   const one = mine.mintToken({ clientId: 'one', topics: ['topic-a'] });
   assert.equal(await send(one.token, () => {}), 200);
   assert.equal(await send(one.token, () => mine.revokeToken(one.record.id)), 401);
+
+  // Between two calls of one batch.
+  const three = mine.mintToken({ clientId: 'three', topics: ['topic-a'] });
+  const { isGood } = srv.externalTokens;
+  let asked = 0;
+  srv.externalTokens.isGood = function (auth) {
+    asked += 1;
+    if (asked === 3) mine.revokeToken(three.record.id);
+    return isGood.call(this, auth);
+  };
+  const pair = [1, 2].map((id) => ({ jsonrpc: '2.0', id, method: 'tools/list' }));
+  assert.equal(await send(three.token, () => {}, JSON.stringify(pair)), 401);
+  assert.equal(asked, 3);
+  srv.externalTokens.isGood = isGood;
+
+  // The server writes its own copy, from before, just after the token was taken back.
+  const four = mine.mintToken({ clientId: 'four', topics: ['topic-a'] });
+  const tokens = path.join(dirs.configDir, EXTERNAL_TOKENS_FILENAME);
+  const copy = fs.readFileSync(tokens);
+  const { wait } = Atomics;
+  t.after(() => (Atomics.wait = wait));
+  Atomics.wait = (...args) => {
+    Atomics.wait = wait;
+    fs.writeFileSync(tokens, copy);
+    return wait(...args);
+  };
+  mine.revokeToken(four.record.id);
+  assert.equal(new ExternalMcpTokenStore({ configDir: dirs.configDir }).verifyToken(four.token), null);
 
   // The last use is not written again within a minute, so a write by the server can't undo one by the command line.
   const two = mine.mintToken({ clientId: 'two', topics: ['topic-a'] });
