@@ -175,8 +175,13 @@ test('what counts as being at work: a save, the panel, words that are not saved,
   const field = makeEl('input');
   panel.heard.input({ target: field });
   assert.equal(isAtWork(), true, 'typed and left, but not saved');
-  field.isConnected = false;
+  Object.assign(field, { type: 'text', value: 'Order seeds' });
+  const box = Object.assign(makeEl('input'), { type: 'checkbox', value: 'on' });
+  panel.heard.input({ target: box });
+  assert.deepEqual(isAtWork.typedWords(), ['Order seeds'], 'signing out shows these to copy');
+  for (const el of [field, box]) el.isConnected = false;
   assert.equal(isAtWork(), false, 'the panel was drawn again');
+  assert.deepEqual(isAtWork.typedWords(), []);
   words = ['Water the beans'];
   assert.equal(isAtWork(), true);
   words = [];
@@ -211,6 +216,24 @@ test('words not saved in one vault are never listed with those of the other', ()
   ]);
   assert.deepEqual(unsavedIn(local, research).at(-1), 'How deep?');
   assert.deepEqual(unsavedIn(local, own), ['Private title', 'Private cost', 'Private comment']);
+  // One line for a new to-do, and the cells of a table: refused, on its way, and in a row that is gone.
+  local.toDoDrafts = new Map([
+    [`${research}jobs`, 'Buy string'],
+    [`${own}jobs`, 'Private job'],
+  ]);
+  const cell = (value) => ({ field: { id: 'c', kind: 'text' }, value });
+  const table = (words) => ({
+    drafts: new Map([['1/c', cell(`${words} refused`)]]),
+    pending: new Map([['2/c', cell(`${words} sent`)]]),
+    lost: [cell(`${words} gone`)],
+  });
+  local.dataTables = new Map([
+    [`${research}prices`, table('Open')],
+    [`${own}prices`, table('Private')],
+  ]);
+  const shown = unsavedIn(local, research).slice(4);
+  assert.deepEqual(shown.sort(), ['Buy string', 'Open gone', 'Open refused', 'Open sent']);
+  assert.ok(!unsavedIn(local, own).some((words) => /Open|string/.test(words)));
 });
 
 test('the recovery key stays until its dialog is closed, and a browser that keeps nothing still starts again', async () => {

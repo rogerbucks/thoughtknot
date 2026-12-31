@@ -147,9 +147,12 @@ function showWords(doc, words, why) {
 export function watchWork({ doc, panel, changes, unsaved }) {
   const typed = new Set();
   panel.addEventListener('input', ({ target }) => typed.add(target));
-  return () => {
-    // The panel is drawn again after a save, so what was typed in is gone then.
+  // The panel is drawn again after a save, so what was typed in is gone then.
+  const sweep = () => {
     for (const el of typed) if (!el.isConnected) typed.delete(el);
+  };
+  const isAtWork = () => {
+    sweep();
     return (
       !changes.isQuiet() ||
       typed.size > 0 ||
@@ -158,6 +161,12 @@ export function watchWork({ doc, panel, changes, unsaved }) {
       Boolean(doc.querySelector('.tk-edit-box, dialog[open]:not(#auth-dialog)'))
     );
   };
+  /** The words in that panel that are not saved yet. */
+  const typedWords = () => {
+    sweep();
+    return [...typed].filter(({ type }) => /^(?:text|textarea|url|number)$/.test(type)).map(({ value }) => value);
+  };
+  return Object.assign(isAtWork, { typedWords: () => typedWords().filter((words) => words.trim()) });
 }
 
 /** The changes on their way to the server. One can wait behind another, so it is quiet only after a second. */

@@ -116,7 +116,7 @@ test('the main page goes to Private after the set-up, and the page without priva
   assert.match(read('app.js'), /createPrivateSetup\(\{[^}]*onOpened: \(\) => openNewPrivate\(\)/);
   assert.match(
     read('app.js'),
-    /openNewPrivate\(\) \{[^}]*zoneSelect\.value = 'private';\s+await el\.zoneSelect\.onchange\(\)/,
+    /openNewPrivate\(\) \{[^}]*zoneSelect\.value = 'private';\s+await el\.zoneSelect\.onchange\(\);[^}]*await zoneLoaded;/,
   );
   assert.match(read('mcp-app.js'), /createPrivateSetup\(\{[^}]*isResearchOnly: true/);
   for (const isResearchOnly of [true, false]) {
