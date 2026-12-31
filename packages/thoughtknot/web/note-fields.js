@@ -267,7 +267,13 @@ export function renderFieldRow(ctx, node) {
 export function holdField(ctx) {
   const { doc, local } = ctx;
   const at = doc.activeElement;
-  if (!at?.dataset?.k || !at.closest?.('.tk-fields, .tk-table, .tk-pivot, .tk-g-head')) return;
+  if (
+    !at?.dataset?.k ||
+    !at.closest?.(
+      '.tk-fields, .tk-table, .tk-pivot, .tk-g-head, .tk-read-bar, .tk-tick, .tk-done-add, .tk-cards, .tk-expander',
+    )
+  )
+    return;
   // Some browsers count being replaced as leaving, and that would save half a word.
   if (at.onblur) at.onblur = null;
   let caret = null;

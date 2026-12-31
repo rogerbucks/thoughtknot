@@ -32,7 +32,9 @@ export function pairsOf(links, ids) {
     const { from_id: a, to_id: b } = link;
     if (a === b || !ids.has(a) || !ids.has(b)) continue;
     const key = keyFor(a, b);
-    if (!pairs.has(key)) pairs.set(key, { key, from: a, to: b, links: [], isFrom: false, isTo: false });
+    // Always the same end first, so that the places it is led past stay in their order when a link is taken away.
+    const [from, to] = a < b ? [a, b] : [b, a];
+    if (!pairs.has(key)) pairs.set(key, { key, from, to, links: [], isFrom: false, isTo: false });
     const pair = pairs.get(key);
     pair.links.push(link);
     const isTurned = pair.from !== a;

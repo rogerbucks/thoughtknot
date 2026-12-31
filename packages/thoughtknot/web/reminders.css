@@ -1,0 +1,184 @@
+/* Reminders and quiet time (#3498). The window looks like the help, in app-palette.css and app-help.css. */
+.tk-remind-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 8px 0;
+  padding-inline: 16px 8px;
+}
+
+.tk-remind-head .tk-help-title {
+  flex: 1;
+  min-width: 0;
+  margin: 8px 0 4px;
+}
+
+.tk-remind-head .tk-palette-close {
+  position: static;
+}
+
+/* With large words the time goes under the choice. */
+.tk-reminders .tk-help-row {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.tk-reminders .tk-help-row span {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+.tk-reminders .tk-help-row small {
+  color: var(--tk-muted);
+  font-size: 0.85em;
+}
+
+.tk-remind-set,
+.tk-remind-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.tk-remind-times {
+  gap: 8px 16px;
+}
+
+.tk-remind-name {
+  flex: 1 1 10em;
+}
+
+.tk-remind-chip {
+  border-color: var(--tk-border);
+}
+
+.tk-remind-times label {
+  min-width: 0;
+  max-width: 100%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-remind-times input {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font: inherit;
+}
+
+.tk-remind-note {
+  margin: 4px 0 8px;
+  color: var(--tk-muted);
+  font-size: 0.875em;
+}
+
+.tk-remind-choices {
+  margin-block: 8px;
+}
+
+.tk-remind-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-remind-row {
+  padding-block: 8px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-remind-words {
+  display: block;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-remind-when {
+  color: var(--tk-muted);
+  font-size: 0.875em;
+}
+
+.tk-remind-row .tk-help-do {
+  margin-top: 4px;
+}
+
+.tk-remind-row .tk-less-btn:not(.is-main) {
+  border-color: var(--tk-border);
+}
+
+.tk-reminders .tk-palette-group {
+  margin: 12px 0 4px;
+  padding: 0;
+}
+
+.tk-nb.tk-remind-bell.is-set {
+  color: var(--tk-brand);
+}
+
+.tk-nb.tk-remind-bell.is-set .tk-i {
+  fill: currentColor;
+}
+
+/* What is due. It waits in a corner, and never takes the screen. */
+.tk-remind-card {
+  position: fixed;
+  z-index: 1090;
+  /* Above the round buttons of a screen, so none is covered. */
+  inset-block-end: calc(104px + env(safe-area-inset-bottom));
+  inset-inline-end: 24px;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 24px));
+  max-height: 70dvh;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 2px solid var(--tk-brand);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 16px 48px rgba(15, 23, 42, 0.35);
+}
+
+.tk-remind-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.tk-remind-card h2:focus {
+  outline: none;
+}
+
+@media (max-width: 700px) {
+  /* The sheets and the tools of a phone are at the bottom. */
+  .tk-remind-card {
+    inset: calc(58px + env(safe-area-inset-top)) 12px auto;
+    width: auto;
+  }
+}
+
+/* It has no box to type in beside the thumb, so its name stays at the top on a phone too. */
+.tk-palette.tk-reminders[open] {
+  flex-direction: column;
+}
+
+/* A date and a time in one box fit the narrowest phone, however large the words are. */
+.tk-remind-times input[type='datetime-local'] {
+  font-size: min(1em, 5.4vw);
+}

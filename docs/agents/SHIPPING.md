@@ -34,7 +34,8 @@ week of fixes only.
 - **There is always a way back.** One command goes back one version. If a ship changes the vault's format, the install
   first adds a version that can still open the vault, so going back lands on that one, which may not be the version you
   had. If there is no such version, the install stops. Every install also makes a backup first.
-- **From Ship 8, checks run by themselves:** Mac and Safari (#3535), speed (#3538), and a health check after each install (#3536).
+- **From Ship 4,** a health check runs by itself after each install (#3536).
+- **From Ship 8,** checks on a Mac and in Safari (#3535), and of speed (#3538), run by themselves too.
 
 TEST can move every day. PROD moves only on Roger's OK, with a version that has passed.
 

@@ -6,11 +6,13 @@ import { handleCoreFileRoutes } from './server-core-file-routes.mjs';
 import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
 import { handleCoreLoadRoutes } from './server-core-load-routes.mjs';
 import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
+import { handleCoreReminderRoutes } from './server-core-reminder-routes.mjs';
 import { handleCorePlaceRoutes } from './server-core-place-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
 import { handleCoreToDoRoutes } from './server-core-to-do-routes.mjs';
+import { handleCoreTypingRoutes } from './server-core-typing-routes.mjs';
 
 export const MORE_ROUTES = Object.freeze([
   handleCoreRevisionRoutes,
@@ -25,4 +27,6 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreLoadRoutes,
   handleCoreExportRoutes,
   handleCoreSlice5Routes,
+  handleCoreTypingRoutes,
+  handleCoreReminderRoutes,
 ]);
