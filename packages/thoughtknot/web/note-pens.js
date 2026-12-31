@@ -441,8 +441,9 @@ function fillInk(ctx) {
   const { doc, local, screen } = ctx;
   const all = local.ink.full ? local.ink.full.picked() : local.ink.picked ? pickedLines(ctx) : [];
   if (all.length === 0) return screen.panels.close({ refocus: false });
-  const looks = all.map(({ id, el }) => {
-    const row = rowOf(local, id);
+  const looks = all.map(({ id, el, limb, ...line }) => {
+    // A line of a later frame has no row of its own.
+    const row = limb ? line : rowOf(local, id);
     return { color: row?.color ?? '#facc15', width: row?.width ?? 2.5, pen: row?.pen ?? (el ? penOn(el) : {}) };
   });
   const set = (change) => restyle(ctx, change);

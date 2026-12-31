@@ -189,6 +189,17 @@
   font-size: 13px;
 }
 
+/* A round dot is a bend, and a square one a pin. */
+.tk-ink-now .tk-frame-dot {
+  fill: var(--tk-card);
+  stroke: var(--tk-brand);
+}
+
+.tk-ink-now .tk-frame-dot.is-pin {
+  fill: var(--tk-brand);
+  stroke: var(--tk-card);
+}
+
 /* The frames before and after the one that is on the paper. */
 .tk-ink-now .tk-ink-near {
   opacity: 0.25;

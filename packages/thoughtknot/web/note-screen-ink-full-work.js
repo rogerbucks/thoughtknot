@@ -3,6 +3,8 @@
 import { boxOf, growth, moved, rubMore, shapeAt, sized, stretched } from './drawn-lines.js';
 import { gripAt, pulled } from './ink-frames.js';
 import { addToFrame, apart, dressFrame, isFirstGone, isLater, noteOf, saveFrame } from './note-ink-frame-lines.js';
+import { hasJoints, poser, pressJoint } from './note-ink-joints.js';
+import { nearestOn, withBends } from './ink-joints.js';
 import { deleteFrame, stopPreview } from './note-ink-frames.js';
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
@@ -44,7 +46,13 @@ export function onNote(f, lines) {
   const to = ([x, y]) => [x * by + left, y * by + top];
   const put = (line) => ({ ...line, points: line.points.map(to), scale: by });
   // Of a pose, where the lines were is said too. The later frames stay where they are by that.
-  const beforeOf = ({ id }) => f.book && f.first.find((one) => one.id === id);
+  const beforeOf = ({ id, points }) => {
+    const was = f.book && f.first.find((one) => one.id === id);
+    // A straight line that bends got a point there.
+    return was && was.points.length !== points.length
+      ? { ...was, points: withBends(f.book.joints, id, was.points) }
+      : was;
+  };
   return lines.map((line) => {
     const before = beforeOf(line);
     return {
@@ -152,7 +160,7 @@ export async function change(f, key, value) {
 }
 
 /** A drag of the paper itself, and a press on it that lets go of one line. */
-function pan(f, ev) {
+function pan(f, ev, press = null) {
   const { scrollLeft, scrollTop } = f.paper;
   let far = 0;
   return {
@@ -162,7 +170,9 @@ function pan(f, ev) {
       Object.assign(f.paper, { scrollLeft: scrollLeft - dx, scrollTop: scrollTop - dy });
     },
     end(isKept) {
-      if (!isKept || far > 4 || f.picks.length === 0) return;
+      if (!isKept || far > 4) return;
+      if (press) return void press();
+      if (f.picks.length === 0) return;
       dropLoop(f);
       f.picks = [];
       draw(f);
@@ -186,22 +196,29 @@ function drag(f, ev, { line = null, isSize = false }) {
   const [x, y, width] = [-f.round, -f.round, f.size.width + f.round * 2];
   const others = all.filter((one) => !its.includes(one)).map((one) => [one]);
   // With the frames open, an end of a line can be pulled along.
-  const isPull = f.book && line && f.picks.length < 2 && !isMore;
-  const grip = isPull ? gripAt(line.points, placeOf(f, ev.clientX, ev.clientY)) : 'all';
+  const isPull = f.book && line && f.picks.length < 2;
+  const spot = placeOf(f, ev.clientX, ev.clientY);
+  const grip = isPull ? gripAt(line.points, spot) : 'all';
+  // With Shift, a line stretches as if it had no joints.
+  const pose = isPull && !ev.shiftKey && hasJoints(f, line) ? poser(f, line, nearestOn(line.points, spot).at) : null;
   const magnets =
-    isSize || grip !== 'all' ? null : magnetsFor(f.ctx, its, others, { body: f.sheet, zoom: f.zoom, x, y, width });
+    isSize || pose || grip !== 'all'
+      ? null
+      : magnetsFor(f.ctx, its, others, { body: f.sheet, zoom: f.zoom, x, y, width });
   return {
     isEdit: true,
     move(at) {
       const [dx, dy] = [(at.clientX - ev.clientX) / f.zoom, (at.clientY - ev.clientY) / f.zoom];
       far = Math.max(far, Math.hypot(dx, dy) * f.zoom);
       if (far < 4) return;
+      if (pose) return void swap(f, all, pose([dx, dy]));
       if (grip !== 'all') return void swap(f, all, [{ ...line, points: pulled(line.points, grip, [dx, dy]) }]);
       swap(f, all, isSize ? sized(its, growth(boxOf(its), dx, dy)) : moved(its, ...magnets.pull(dx, dy, at)));
     },
     end(isKept) {
       magnets?.stop();
-      if (isKept && far >= 4) return void commit(f, say(isSize ? 'resized' : grip === 'all' ? 'moved' : 'posed'));
+      if (isKept && far >= 4)
+        return void commit(f, say(isSize ? 'resized' : grip === 'all' && !pose ? 'moved' : 'posed'));
       if (!isKept) f.picks = f.loop || !was.some((id) => !all.some((one) => one.id === id)) ? was : [];
       else if (line && all.length > 1 && !f.loop) {
         const others = was.filter((id) => id !== line.id);
@@ -324,6 +341,9 @@ function startOf(f, ev) {
   if (f.mode === 'rub') return rub(f, ev);
   if (f.mode === 'split') {
     return splitter(f, ev, { onNote, reach: ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch });
+  }
+  if (f.mode === 'joints') {
+    return pan(f, ev, () => pressJoint(f, placeOf(f, ev.clientX, ev.clientY), ev.pointerType));
   }
   if (f.handle.contains(ev.target)) return turn(f, ev);
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
@@ -458,7 +478,11 @@ function press(f, ev) {
   const grip = f.book && f.picks.length === 1 ? f.book.grip : 'all';
   const goes = [dx * far, dy * far];
   const pull = () => picked(f).map((line) => ({ ...line, points: pulled(line.points, grip, goes) }));
-  const go = () => (grip === 'all' ? moved(picked(f), ...goes) : pull());
+  const [one] = picked(f);
+  // A limb with joints bends, and takes along what is pinned to it.
+  const isBent = f.book && f.picks.length === 1 && hasJoints(f, one);
+  const pose = () => poser(f, one, { start: 0, end: 1 }[grip] ?? grip)(goes);
+  const go = () => (isBent ? pose() : grip === 'all' ? moved(picked(f), ...goes) : pull());
   swap(f, f.lines, by ? turnNow(f.ctx, picked(f), by, f) : go());
   f.isMoved = by ? 'turned' : grip === 'all' ? true : 'posed';
   clearTimeout(f.resting);
