@@ -50,12 +50,12 @@ export function showLooks(ctx) {
   }
 }
 
-/** Changes the style of items in their places. `change` is null to take all of it away. */
+/** Changes the style of items in their places. */
 export async function saveStyle(ctx, it, change) {
   await savePlaces(ctx, it, (place) => {
     const props = typeof place.properties_json === 'string' ? JSON.parse(place.properties_json) : place.properties_json;
     const { style, ...rest } = props ?? {};
-    const next = change ? changed(style, change) : {};
+    const next = changed(style, change);
     return { properties_json: Object.keys(next).length > 0 ? { ...rest, style: next } : rest };
   });
 }
