@@ -29,11 +29,13 @@ const PAIRS = [
   { sign: '*', look: 'italic', endOf: endOfItalic, is: (src, i) => src[i] === '*' && src[i + 1] !== '*' },
 ];
 
-/** The way a line is read: that of its first letter. */
-export function wayOf(words) {
+/** The way that words are read: that of their first letter, or null when there is none. */
+export function wayFrom(words) {
   const [letter] = /\p{L}/u.exec(words) ?? [];
-  return letter && FROM_RIGHT.test(letter) ? 'rtl' : 'ltr';
+  return letter ? (FROM_RIGHT.test(letter) ? 'rtl' : 'ltr') : null;
 }
+
+export const wayOf = (words) => wayFrom(words) ?? 'ltr';
 
 const isSafe = (address) => {
   if (!SAFE_LINK.test(address)) return false;
@@ -166,7 +168,8 @@ export function readLines(text, at = null) {
     const [marks] = FENCE.exec(src)?.slice(1) ?? [];
     if (fence) {
       raw('code');
-      if (new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`).test(src)) fence = null;
+      const end = src.trim();
+      if (end.length >= fence.length && end === fence[0].repeat(end.length)) fence = null;
     } else if (marks) {
       fence = marks;
       raw('code');

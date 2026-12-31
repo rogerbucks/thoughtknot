@@ -21,11 +21,17 @@ const lineOf = (box, node) => {
   return el;
 };
 
-export function createWordsBox(doc, words = '') {
+/** `way` is for words that the user turned by hand. Without it, each line goes by its first letter. */
+export function createWordsBox(doc, words = '', { way = null } = {}) {
   const box = mk(doc, 'div', 'tk-w');
   box.contentEditable = 'true';
   box.setAttribute('role', 'textbox');
   box.setAttribute('aria-multiline', 'true');
+  const read = (at) => {
+    const all = readLines(text, at);
+    if (way) for (const line of all) if (line.kind !== 'code') line.way = way;
+    return all;
+  };
   let text = words;
   let [start, end] = [text.length, text.length];
   let lines = [];
@@ -40,7 +46,7 @@ export function createWordsBox(doc, words = '') {
 
   const draw = (isAll = false) => {
     const cursor = start === end ? start : null;
-    lines = readLines(text, cursor);
+    lines = read(cursor);
     const next = lines.map((line) => {
       const its = marks.filter((one) => one.start < line.to && one.end > line.from);
       const own = its.map((one) => [one.start - line.from, one.end - line.from, one.color]);
@@ -148,7 +154,7 @@ export function createWordsBox(doc, words = '') {
     if (isNew && isStep) steps.leaveFrom(start, end);
     ({ text } = next);
     [start, end] = [next.start, next.end];
-    lines = readLines(text, start === end ? start : null);
+    lines = read(start === end ? start : null);
     memory = next.join ? { join: next.join } : {};
     const { join } = memory;
     choose(start, end);

@@ -39,7 +39,8 @@ test('a quote is read from the right when its first letter is', () => {
 });
 
 /** These are places on a drawing or a map, the middle of the screen, or the picture of a tick, and not a side where reading starts. */
-const PLACES = /\.tk-(?:drag-copy|map-lines|note-item\.is-foot|word-ink|live-ink|ink-corner|slash-palette|w-tick)/;
+const PLACES =
+  /\.tk-(?:drag-copy|map-lines|note-item\.is-(?:foot|row)|word-ink|live-ink|ink-corner|slash-palette|w-tick)/;
 const SIDE = /^(?:(?:margin|padding|border)-)?(?:left|right)(?:-\w+)?$/;
 
 function sidesIn(css) {
@@ -64,6 +65,6 @@ test('the styles of a note use start and end, and not left and right', () => {
     sidesIn('.a { margin: 0 1px 0 2px } .b { left: 0 } .c { text-align: right } .d { padding: 1px 2px }'),
     ['.a { margin: 0 1px 0 2px }', '.b { left: 0 }', '.c { text-align: right }'],
   );
-  for (const name of ['mm-markdown.css', 'note-screen.css', 'stage2.css'])
+  for (const name of ['mm-markdown.css', 'note-screen.css', 'note-table.css', 'note-fields.css', 'stage2.css'])
     assert.deepEqual(sidesIn(read(name)), [], name);
 });

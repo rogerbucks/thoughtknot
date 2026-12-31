@@ -16,6 +16,7 @@ import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
+import { optionsOf } from './note-options.js';
 import { canShowLooks, createWordsBox } from './note-screen-words-box.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { renamed } from './note-screen-write.js';
@@ -268,7 +269,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
-  const box = canShowLooks(doc) ? createWordsBox(doc) : mk(doc, 'textarea');
+  const box = canShowLooks(doc) ? createWordsBox(doc, '', { way: optionsOf(ctx, id).way }) : mk(doc, 'textarea');
   box.classList.add('tk-edit-box');
   box.value = words ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);

@@ -387,6 +387,10 @@
   touch-action: none;
 }
 
+.tk-sizer.is-left {
+  cursor: nesw-resize;
+}
+
 .tk-sizer.is-down {
   cursor: ns-resize;
 }
