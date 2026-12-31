@@ -509,6 +509,14 @@ test('a workspace opens its private notes with the recovery key, also without it
   assert.match((await a.read()).text, /mangoalpha/);
   assert.equal((await b.read()).status, 403);
   assert.equal((await a.unlock(newPassphrase)).status, 200);
+
+  const keyFile = path.join(b.files.root, 'private', '.vault-key.json');
+  const before = fs.readFileSync(keyFile, 'utf8');
+  fs.rmSync(b.files.private);
+  const body = { recoveryKey: b.recoveryKey, newPassphrase };
+  const refused = await b.at('/api/host/vault/recover', { method: 'POST', body });
+  assert.equal(refused.json.code, 'needs_repair');
+  assert.equal(fs.readFileSync(keyFile, 'utf8'), before, 'the old passphrase still belongs to it');
 });
 
 test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {
