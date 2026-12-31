@@ -11,7 +11,7 @@ import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { choiceReader } from './core-data-choices.mjs';
 import { readValue } from '../web/field-values.js';
-import { hasRef } from '../web/row-links.js';
+import { hasRef, partsOf } from '../web/row-links.js';
 
 /** What the log calls an entry of a data table. */
 export const DATA = 'datasets';
@@ -251,7 +251,7 @@ export class TableWork {
   /** What two values are compared by. 1.50 and 1.5 are the same amount. */
   keyOf(column, value) {
     if (value === null) return null;
-    if (hasRef(value) && column.kind === 'link') return value;
+    if (hasRef(value) && column.kind === 'link') return partsOf(value).sort().join('\n');
     if (column.kind === 'choice') return this.names.words(column, value).trim().toLowerCase() || null;
     const { kind, settings } = column;
     const read = readValue({ kind, settings }, this.names.words(column, value));

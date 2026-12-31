@@ -27,10 +27,10 @@ export const refsIn = (value) =>
 export const hasRef = (value) => refsIn(value).length > 0;
 /** The parts of a cell: each link, and what else there is. A value without a link is one part. */
 export const partsOf = (value) => (hasRef(value) ? value.split('\n') : [value]);
-/** A cell with these parts, each of them once and the links first. */
+/** A cell with these parts, each link once and the links first. */
 export const cellOf = (parts) => {
-  const all = [...new Set(parts)];
-  return [...all.filter(isRef), ...all.filter((one) => !isRef(one))].join('\n') || null;
+  const words = parts.filter((one) => !isRef(one));
+  return [...new Set(parts.filter(isRef)), ...words].join('\n') || null;
 };
 /** Whether a cell has links and nothing else, or is empty. */
 export const isAllRefs = (value) => value === null || partsOf(value).every(isRef);
@@ -40,14 +40,16 @@ export const joined = (names) => names.join(names.some((name) => /[,،、;]/.tes
 /** The names in a line of words. */
 export const namesIn = (words) =>
   words
-    .split(/[;\n]/.test(words) ? /[;\n]/ : /[,،、]/)
+    .split(words.includes('\n') ? '\n' : words.includes(';') ? ';' : /[,،、]/)
     .map((one) => one.trim())
     .filter(Boolean);
 /** What a cell of links becomes as words. `nameOf` gives the name of a row, and one without a name keeps its number. */
 export function asNames(value, nameOf) {
   const parts = partsOf(value);
   if (parts.length === 1) return nameOf(value) ?? value;
-  return joined(parts.map((one) => (isRef(one) ? (nameOf(one) ?? `#${readRef(one).row}`) : one)));
+  const names = parts.map((one) => (isRef(one) ? (nameOf(one) ?? `#${readRef(one).row}`) : one));
+  // With both signs in a name, only a line for each keeps them apart.
+  return names.some((name) => name.includes(';')) ? names.join('\n') : joined(names);
 }
 
 /** Whether a cell is a link. Outside a column of links, text that only looks like one is what the user typed. */

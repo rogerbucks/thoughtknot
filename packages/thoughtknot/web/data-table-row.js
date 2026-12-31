@@ -5,7 +5,7 @@ import { askIn, noteButton, whatGoes } from './data-table-note.js';
 import { rowAt, rowsSeen } from './data-table-model.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
-import { change, draftOf, inBox, isPick, readCell, saveCell, toStore } from './data-table-save.js';
+import { change, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
 import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, noteNames, stays } from './data-table-pick.js';
@@ -131,10 +131,19 @@ function valueLine(view, row, field) {
     box.dataset.k = `data-value-${row.row}-${field.id}`;
     box.maxLength = LONGEST;
     box.setAttribute('aria-label', field.name);
-    if (pick) pick.onChange = () => (box.dataset.typed = '1');
+    if (pick)
+      pick.onChange = () => {
+        box.dataset.typed = '1';
+        ctx.saving?.typed(signKey(model, row.row, field));
+      };
     const save = () => {
-      box.dataset.typed = '';
       pick?.close();
+      const wait = pick?.leave?.();
+      if (wait) return void wait.then(saveNow);
+      saveNow();
+    };
+    const saveNow = () => {
+      box.dataset.typed = '';
       if (box.value === stored && !pick?.picked) return;
       const use = (out) => {
         noteNames(model, out);
@@ -149,6 +158,7 @@ function valueLine(view, row, field) {
             before: out.before,
             added: out.added,
           });
+        else if (pick?.picked && !draft) ctx.saving?.saved(signKey(model, row.row, field));
       };
       if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
       else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
@@ -160,11 +170,14 @@ function valueLine(view, row, field) {
     if (pick) {
       box.onclick = () => pick.open();
       box.onkeydown = (ev) => {
-        if (ev.isComposing || pick.key(ev, null) || ev.key !== 'Escape' || pick.list.hidden) return;
+        if (ev.isComposing || pick.key(ev, null)) return;
+        // With nothing to pick, Enter is the end of it, as in a cell.
+        if (ev.key === 'Enter' && pick.chosen) return void (ev.preventDefault(), save());
+        if (ev.key !== 'Escape' || pick.list.hidden) return;
         // The first Escape closes the list and leaves the link as it was. The next one closes the panel.
         ev.preventDefault();
         ev.stopPropagation();
-        if (refs.length > 0 || pick.picked) box.value = stored;
+        if (refs.length > 0 || pick.chosen) box.value = stored;
         box.dataset.typed = box.value === stored && !pick.picked ? '' : '1';
         pick.close();
       };

@@ -11,6 +11,9 @@ import { asNames, cellOf, hasRef, isRef, joined, namesIn, partsOf, readRef, refT
 export const nameKey = (name) => name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The name of a row can be a link itself, and links can go in a circle. */
 const MOST_STEPS = 5;
+/** How much of several links a name is made of. */
+const MOST_NAMES = 10;
+const LONGEST_NAME = 300;
 const ROUND = 'This column names the rows, and a row can not get its name from itself.';
 
 export const isLinkTo = (column, table) => column.kind === 'link' && column.settings.table === table;
@@ -49,6 +52,8 @@ export class RowNames {
 
   /** The name of a row, and `state` when it is in the Bin or gone for good. A row without a name has null. */
   about(ref, step = 0) {
+    const far = `${step}/${ref}`;
+    if (!this.rows.has(ref) && this.rows.has(far)) return this.rows.get(far);
     if (!this.rows.has(ref)) {
       const { table, row } = readRef(ref);
       const data = this.table(table);
@@ -59,7 +64,10 @@ export class RowNames {
         const found = { name: null, ...(isInBin ? { state: 'bin' } : {}) };
         if (step < MOST_STEPS) found.name = this.nameIn(data.first, there.name, step + 1);
         // At the end of a long line of links the name may only be out of reach from there.
-        if (step > 0 && found.name === null) return found;
+        if (step > 0 && found.name === null) {
+          this.rows.set(far, found);
+          return found;
+        }
         this.rows.set(ref, found);
       }
     }
@@ -79,8 +87,12 @@ export class RowNames {
   nameIn(column, value, step) {
     if (value === null || !column) return null;
     if (this.hasLink(column, value)) {
-      const names = partsOf(value).map((one) => (isRef(one) ? this.about(one, step).name : one));
-      return joined(names.filter(Boolean)) || null;
+      const parts = partsOf(value);
+      if (parts.length === 1) return this.about(value, step).name ?? null;
+      // Names of names would get longer with each step.
+      const names = parts.slice(0, MOST_NAMES).map((one) => (isRef(one) ? this.about(one, step).name : one));
+      const all = joined(names.filter(Boolean));
+      return all.length > LONGEST_NAME || parts.length > MOST_NAMES ? `${all.slice(0, LONGEST_NAME)}…` : all || null;
     }
     return choiceWords(column, value).replace(/\s+/g, ' ').trim() || null;
   }
@@ -172,15 +184,17 @@ export class RowNames {
       if (!this.hasLink(column, value)) return isRef(value) ? (this.about(value).name ?? value) : value;
       return asNames(value, (ref) => this.about(ref).name);
     }
-    const isList = partsOf(value).length > 1;
-    const whole = isList ? value : this.fittedOne(column, value, at);
-    if (isRef(whole) || !(isList || column.settings.several)) return whole;
-    // Words that name no row as a whole can be several names.
-    const names = (words) => (column.settings.several ? namesIn(words) : [words]);
-    const parts = partsOf(whole).flatMap((one) => (isRef(one) ? [one] : names(choiceWords(column, one))));
-    const to = parts.map((one) => this.fittedOne(column, one, at));
-    const out = cellOf([...to.filter(isRef), joined([...new Set(to.filter((one) => !isRef(one)))])].filter(Boolean));
-    return hasRef(out) && out.length <= LIMITS.cell ? out : whole;
+    // Each line by itself. One with several names becomes links when all of them do, or else it stays as it was typed.
+    const to = partsOf(value).flatMap((one) => {
+      const whole = this.fittedOne(column, one, at);
+      if (isRef(whole) || !column.settings.several) return [whole];
+      const names = namesIn(choiceWords(column, one)).map((name) => this.fittedOne(column, name, at));
+      return names.length > 1 && names.every(isRef) ? names : [whole];
+    });
+    if (to.length === 1) return to[0];
+    const all = cellOf(to);
+    // Links are longer than most names.
+    return all.length > LIMITS.cell && !hasRef(value) ? value : all;
   }
 
   fittedOne(column, value, at) {
@@ -272,14 +286,16 @@ export function settleLinks(work, column, check = () => {}) {
   const known = new Map();
   const cells = [];
   let bytes = 0;
+  let longest = 0;
   for (const [row, now] of all.iterate(work.gone)) {
     if (isNaming || !known.has(now)) known.set(now, work.names.fitted(column, now, { table: work.id, row, col }));
     const to = known.get(now);
     if (to === now) continue;
     cells.push([row, now, to]);
     bytes += now.length + to.length;
+    longest = Math.max(longest, to.length);
   }
-  check(cells.length, bytes);
+  check(cells.length, bytes, longest);
   for (const [row, now, to] of cells) work.setCells(row, [[col, now, to]]);
   return new Set(cells.map(([row]) => row));
 }

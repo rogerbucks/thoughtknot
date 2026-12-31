@@ -185,14 +185,21 @@ const saysNow = (path, now, was) => {
 /** The table of a link goes with its kind. `to` is what the kind becomes, and the cells are made to fit it. */
 function setKind(run, work, column, to, table) {
   const was = column.kind;
-  const several = to === 'link' ? getSetting(column, 'several') : null;
+  const several = to === 'link' && was === 'link' ? getSetting(column, 'several') : null;
   work.setColumn(column, [['kind', to], ['table', table], ['several', several]]); // prettier-ignore
   if (to === 'link' || was === 'link') refit(run, work, column);
 }
 
 /** The cells are made to fit what the column is now. */
 function refit(run, work, column) {
-  const done = settleLinks(work, column, (cells, bytes) => run.changing(cells, bytes));
+  const done = settleLinks(work, column, (cells, bytes, longest) => {
+    run.changing(cells, bytes);
+    if (longest > LIMITS.cell)
+      throw new Refusal(
+        'precondition',
+        `A cell would have more than ${LIMITS.cell} characters. Take some links out first.`,
+      );
+  });
   if (done.size > 0) work.edited(done, new Set([column.col]));
 }
 

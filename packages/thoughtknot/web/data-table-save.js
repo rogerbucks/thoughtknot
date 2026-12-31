@@ -10,13 +10,14 @@ import { isOffline } from './save-state.js';
 import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { asNames, hasRef, isAllRefs, isLinkIn, linkWords } from './row-links.js';
+import { asNames, hasRef, isAllRefs, isLinkIn, isRef, linkWords, partsOf } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
   noRow: 'No row in {table} has this name, or more than one has it. Press Enter in the cell to pick one.',
+  noRowOf: 'No row in {table} is called "{name}", or more than one.',
   added: 'Added {name} to {table}.',
   notSaved: 'Not saved. {why}',
   clash:
@@ -129,7 +130,11 @@ export function toStore(field, typed) {
 /** What a cell shows, and why when that doesn't fit its column. */
 export function readCell(field, raw) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
-  const noRow = () => ({ why: say('noRow', { table: field.link.title || untitled() }) });
+  const noRow = () => {
+    const table = field.link.title || untitled();
+    const name = partsOf(raw).filter((one) => !isRef(one)).join(', '); // prettier-ignore
+    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say('noRow', { table }) };
+  };
   if (isLinkIn(field, raw))
     return { text: linkWords(field.links, raw), ...(field.kind === 'link' && !isAllRefs(raw) ? noRow() : {}) };
   if (field.kind === 'link') return { text: raw, ...noRow() };

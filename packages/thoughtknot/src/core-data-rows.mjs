@@ -7,11 +7,11 @@ import { Refusal, isPlainObject } from './schema.mjs';
 import { cellOf, hasRef, isAllRefs, refsIn } from '../web/row-links.js';
 
 /** `at` says which value it is, such as `Row 3, value 2`. */
-export function checkValue(value, at) {
+export function checkValue(value, at, most = LIMITS.cell) {
   if (value === null) return value;
   if (typeof value !== 'string')
     throw new Refusal('schema', `${at}: a value is text or null, and a number is its digits.`);
-  if (value.length > LIMITS.cell) {
+  if (value.length > most) {
     throw new Refusal('schema', `${at}: a value can have ${LIMITS.cell} characters, and this one has ${value.length}.`);
   }
   if (value.includes('\0') || !value.isWellFormed())
@@ -129,7 +129,9 @@ export function readChanges(rows, width = null) {
     throw new Refusal('schema', 'Each row needs its number, and in set and was one value for each column.');
   }
   for (const { row, set, was } of rows) {
-    [set, was].forEach((list) => list.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`)));
+    // One that is there can be longer than what may be put in.
+    set.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`));
+    was.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`, Infinity));
   }
   const names = new Set(rows.map((one) => one.row));
   if (names.size < rows.length) throw new Refusal('schema', 'Each row can be in a request once.');

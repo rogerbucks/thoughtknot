@@ -245,3 +245,67 @@ test('where several are allowed, Enter puts one in and waits for the next, and p
   await settle();
   assert.equal((await fx.read()).at(0).c_2, ref(4));
 });
+
+/** The column of firms allows several, and the first plant has a firm and a word that is none. */
+async function openSeveral(t, value) {
+  const fx = await openLinked(t);
+  await fx.link();
+  const column = { id: 'c_2', kind_rev: 2 };
+  const requests = [{ op: 'change_column', table: fx.id, column, changes: [{ what: 'several', to: true, was: null }] }];
+  if (value) requests.push({ op: 'change_rows', table: fx.id, columns: [column], rows: [{ row: 1, set: [value(fx.firms)], was: [`tk-row:${fx.firms}:1`] }] }); // prettier-ignore
+  await fx.ask(requests);
+  await fx.ws.load();
+  await settle();
+  fx.first = async () => (await fx.read()).at(0).c_2.replaceAll(`tk-row:${fx.firms}:`, '#');
+  fx.names = async () => (await fx.ask([{ op: 'add_rows', table: fx.firms, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['Last']] }])).answers[0].rows[0][0] - 1; // prettier-ignore
+  return fx;
+}
+
+test('a word in the cell that names no row stays when another link is put in', async (t) => {
+  const fx = await openSeveral(t, (firms) => `tk-row:${firms}:1\nDune`);
+  const box = await edit(fx, 0, 'Darw');
+  assert.equal(box.value, 'Darw');
+  await edit(fx, 0);
+  const again = await edit(fx, 0, 'Cable');
+  await fx.key(again, 'Enter');
+  await settle();
+  await fx.key(again, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1\n#4\nDune');
+  assert.match(fx.cell(0, 'Firm').title, /No row in Firms is called "Dune"/);
+});
+
+test('typing a name that is in the cell already offers no second one, and part of a name is not left in it', async (t) => {
+  const fx = await openSeveral(t);
+  let box = await edit(fx, 0, 'acm');
+  assert.deepEqual(options(fx), ['Acme | Town: Perth, press to take it out', 'Add "acm" to Firms']);
+  assert.equal(box.getAttribute('aria-activedescendant'), null);
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1');
+  box = await edit(fx, 0, 'nothing');
+  box.onblur();
+  await settle();
+  assert.equal(await fx.first(), '#1');
+  assert.equal(await fx.names(), 3);
+});
+
+test('Enter before the rows are there is about the words typed so far', async (t) => {
+  const fx = await openSeveral(t);
+  await fx.tap(fx.cell(2, 'Firm'));
+  await fx.key(fx.cell(2, 'Firm'), 'F2');
+  const box = fx.box(2, 'Firm');
+  await settle();
+  box.value = 'acme';
+  box.oninput();
+  await fx.key(box, 'Enter');
+  box.value += 'cable';
+  box.oninput();
+  await fx.key(box, 'Enter');
+  await wait(150);
+  await settle();
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(fx.text(2, 'Firm'), 'Acme, cable, Nobody');
+  assert.equal(await fx.names(), 4);
+});

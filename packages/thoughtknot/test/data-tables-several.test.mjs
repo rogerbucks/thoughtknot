@@ -45,10 +45,10 @@ function jobs(t, rows, people = [['Ann'], ['Bob'], ['Cy']]) {
   return fx;
 }
 
-test('names with a comma between them become links, and one that is not there stays as words', (t) => {
+test('names with a comma between them become links, and with one that is not there the line stays as it was typed', (t) => {
   const fx = jobs(t, [['Dig', 'Ann, bob'], ['Mow', 'Cy'], ['Cut', 'Zed, Ann, Ann']]); // prettier-ignore
-  assert.deepEqual(fx.raw(), [fx.refs(1, 2), fx.refs(3), `${fx.refs(1)}\nZed`]);
-  assert.deepEqual(fx.said(), ['Ann, Bob', 'Cy', 'Ann, Zed']);
+  assert.deepEqual(fx.raw(), [fx.refs(1, 2), fx.refs(3), 'Zed, Ann, Ann']);
+  assert.deepEqual(fx.said(), ['Ann, Bob', 'Cy', 'Zed, Ann, Ann']);
   assert.equal(fx.read().columns[1].link.several, true);
 });
 
@@ -148,4 +148,49 @@ test('the history names the links, and never half of one', (t) => {
   fx.set(1, fx.refs(1, 2, 3, 4, 5, 6, 7), 'Ann');
   const [{ cells, links }] = dataOfStep(fx.db, fx.last).tables;
   assert.equal(linkWords(new Map(Object.entries(links)), cells[0].now), 'Person 1, Person 2, Person 3, Person 4, Person 5, …'); // prettier-ignore
+});
+
+test('words beside links are kept as they were typed', (t) => {
+  const fx = jobs(t, [['Dig', 'Ann, paid 1,200'], ['Mow', 'Ann\nline two\nline two']]); // prettier-ignore
+  assert.deepEqual(fx.raw(), ['Ann, paid 1,200', 'Ann\nline two\nline two']);
+  fx.set(1, `${fx.refs(1)}\npaid 1,200, x, x`, 'Ann, paid 1,200');
+  assert.equal(fx.raw()[0], `${fx.refs(1)}\npaid 1,200, x, x`);
+});
+
+test('a column that gets another table leaves no link to the old one', (t) => {
+  const fx = jobs(t, [['Dig', 'Ann, Bob']]);
+  const { answers } = fx.send([{ op: 'create_table', as: 't', title: 'Firms', columns: [{ name: 'Name' }] }]);
+  const change = { what: 'kind', to: 'link', to_table: answers[0].table, was: 'link' };
+  const { entry } = fx.send({ op: 'change_column', table: fx.id, column: fx.col('c_2'), changes: [change] });
+  assert.deepEqual(fx.raw(), ['Ann\nBob']);
+  fx.undo(entry);
+  assert.deepEqual(fx.raw(), [fx.refs(1, 2)]);
+});
+
+test('links that would be too long as text are refused, and a value that is too long can be emptied', (t) => {
+  const people = Array.from({ length: 60 }, (_, i) => [`${i} `.padEnd(400, 'x')]);
+  const fx = jobs(t, [['Dig', null]], people);
+  fx.set(1, fx.refs(...people.map((_, i) => i + 1)), null);
+  const change = { what: 'kind', to: 'text', was: 'link' };
+  assert.throws(() => fx.send({ op: 'change_column', table: fx.id, column: fx.col('c_2'), changes: [change] }), /more than 10000 characters/); // prettier-ignore
+});
+
+test('names that are made of names stay short, and are read once', (t) => {
+  const fx = start(t);
+  const [layers, wide] = [6, 12];
+  fx.make(
+    ['Name'],
+    Array.from({ length: layers * wide }, (_, i) => [`Person ${i}`]),
+  );
+  fx.send({ op: 'add_column', table: fx.id, name: 'Under', kind: 'link', to_table: fx.id, several: true });
+  const rows = Array.from({ length: (layers - 1) * wide }, (_, i) => {
+    const next = (Math.floor(i / wide) + 1) * wide;
+    return { row: i + 1, set: [Array.from({ length: wide }, (_one, n) => refTo(fx.id, next + n + 1)).join('\n')], was: [null] }; // prettier-ignore
+  });
+  fx.send({ op: 'change_rows', table: fx.id, columns: [fx.col('c_2')], rows });
+  fx.send({ op: 'change_column', table: fx.id, column: fx.col('c_2'), changes: [{ what: 'names', to: true }] });
+  const began = Date.now();
+  const { links } = fx.read();
+  assert.ok(Date.now() - began < 1000);
+  assert.ok(Object.values(links).every(({ name }) => (name ?? '').length <= 301));
 });

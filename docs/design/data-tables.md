@@ -441,19 +441,24 @@ Each screen comes to the browser and the Antigravity app together.
 
 - `several` is a setting of a link column. In the cell each link has a line of its own, and words that name no row come after
   them, marked as before.
-- Turning it on splits the words that are there. A line of names is split at `;`, or at commas when there is none. The whole is
-  looked up first, so a name with a comma in it stays one name.
+- Turning it on makes links of the words that are there. The whole is looked up first, so a name with a comma in it stays one
+  name. Then a line is split at `;`, or at commas when there is none. It becomes links only when every name in it has a row, or
+  else it stays exactly as it was typed.
 - Turning it off changes no cell. One that has several keeps them, and its box still shows them all.
-- As text, or in a file, the names have commas between them, or `;` when one of them has a comma.
+- As text, or in a file, the names have commas between them, or `;` when one of them has a comma. As text it is a line for each
+  when one of them has a `;`.
+- The box only looks for the next one. Leaving it puts in what is the name of one row, and says so when it isn't. Only in an
+  empty cell do such words stay.
 - In the box, those that are in the cell come first with a check mark, and pressing one takes it out. Enter puts one in and
   waits for the next. Enter with nothing picked, Tab, or leaving saves. It is one step of Undo.
 - What each of two added is there, and what each removed is not. That holds for the user on two devices, and for the user and an
   assistant.
-- Undo leaves out only the links to rows that were removed for good.
+- Undo leaves out only the links to rows that were removed for good. In a cell that is empty now they come back, and say so.
 - `web/row-links.js` reads and makes such a cell, for the screen and the server.
 - No update of the vault.
 - Known and small: a cell holds about 200 links at most. One without a name becomes its number, such as `#5`, when the column
-  becomes text. Sorting and filtering go by the names as they stand in the cell.
+  becomes text. A change to text that would make a cell too long is refused. A row that is named by its links shows the first
+  ten names, and 300 characters. Sorting and filtering go by the names as they stand in the cell.
 
 ### Notes for the build
 

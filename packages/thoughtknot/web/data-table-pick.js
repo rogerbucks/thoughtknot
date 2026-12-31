@@ -3,7 +3,8 @@
 
 import { askRows, modelOf, nowOf, queryOf, rowWhenHere } from './data-table-model.js';
 import { mk } from './note-screen-menus.js';
-import { cellOf, isAllRefs, isRef, joined, linkWords, partsOf, readRef, refsIn } from './row-links.js';
+import { chosenIn, fromMany, manyIn } from './data-table-pick-many.js';
+import { isRef, linkWords, namesIn, readRef, refsIn } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -19,6 +20,7 @@ const say = wordsFor('dataPick', {
   failed: 'The rows could not be read. {why}',
   chosen: 'press to take it out',
   another: 'Add another',
+  unknown: 'no such row',
   taken: 'Took out {name}.',
   put: 'Added {name}.',
   found: { one: '{count} row', other: '{count} rows' },
@@ -58,13 +60,6 @@ export const noteNames = (model, { names = [] }) => {
   for (const [ref, name] of names) if (!model.links.has(ref)) model.links.set(ref, { name });
 };
 
-/** What a box of links has chosen so far. `rest` is what else is in the cell, which names no row. */
-function chosenIn(field, raw) {
-  const about = (ref) => field.links?.get(ref);
-  const all = refsIn(raw).map((ref) => ({ ref, name: nameOfLink(field, ref), state: about(ref)?.state }));
-  return { all, rest: isAllRefs(raw ?? null) ? '' : joined(partsOf(raw).filter((one) => !isRef(one))) };
-}
-
 /** Puts the list under the box, or over it where there is no room. It lies above everything, so no edge cuts it off. */
 function place(list, box) {
   if (!list.showPopover) return;
@@ -97,9 +92,9 @@ export function linkBox(ctx, field, raw, { onPick }) {
   const told = mk(doc, 'span', 'tk-dt-why');
   // One that was allowed before still has all its links.
   const isMany = field.link.several === true || refsIn(raw).length > 1;
-  const had = isMany ? chosenIn(field, raw) : null;
+  const about = (ref) => ({ name: nameOfLink(field, ref), state: field.links?.get(ref)?.state });
   const isLinked = !isMany && isRef(raw);
-  const start = had ? had.rest : isLinked ? nameOfLink(field, raw) : (raw ?? '');
+  const start = isMany ? '' : isLinked ? nameOfLink(field, raw) : (raw ?? '');
   const name = title || untitled();
   const id = `tk-pick-${(made += 1)}`;
   Object.assign(box, { type: 'text', autocomplete: 'off', value: start });
@@ -110,11 +105,9 @@ export function linkBox(ctx, field, raw, { onPick }) {
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', say('list', { table: name }));
   told.setAttribute('role', 'status');
-  if (had) {
-    list.setAttribute('aria-multiselectable', 'true');
-    if (had.all.length > 0) box.placeholder = say('another');
-  }
-  const own = { box, list, told, raw, picked: null, stored: start, chosen: had?.all ?? null };
+  const own = { box, list, told, raw, picked: null, stored: start, chosen: isMany ? chosenIn(raw, about) : null };
+  if (isMany) list.setAttribute('aria-multiselectable', 'true');
+  if (own.chosen?.length > 0) box.placeholder = say('another');
   let [options, at, turn, timer, waiting] = [[], -1, 0, null, null];
 
   const mark = (next) => {
@@ -136,7 +129,9 @@ export function linkBox(ctx, field, raw, { onPick }) {
   };
   /** Puts one in or takes it out. With somewhere to go next, that was the last one. */
   const turnOver = ({ picked, isIn }, next) => {
-    own.chosen = isIn ? own.chosen.filter((one) => one !== picked) : [...own.chosen, picked];
+    own.chosen = isIn
+      ? own.chosen.filter((one) => one !== picked)
+      : [...own.chosen.filter((one) => one.words !== picked.name), picked];
     own.picked = { isMany: true };
     box.value = isIn ? box.value : '';
     box.placeholder = own.chosen.length > 0 ? say('another') : '';
@@ -159,7 +154,7 @@ export function linkBox(ctx, field, raw, { onPick }) {
   const line = (text, hint, one) => {
     const el = mk(doc, 'li', `tk-dt-pick-one${one ? '' : ' is-said'}`);
     const name = mk(doc, 'span', '', text);
-    if (one?.isIn) {
+    if (one?.isIn && !one.picked.words) {
       const sign = mk(doc, 'span', 'tk-dt-pick-sign', '✓ ');
       sign.setAttribute('aria-hidden', 'true');
       name.prepend(sign);
@@ -180,6 +175,16 @@ export function linkBox(ctx, field, raw, { onPick }) {
     };
     options.push({ el, ...one });
   };
+  const toAdd = (words, first) => {
+    if (first?.kind !== 'text') return null;
+    const { id: col, kind_rev } = first;
+    const before = [{ op: 'add_rows', table, columns: [{ id: col, kind_rev }], rows: [[words]], unique: col }];
+    return { add: true, name: words, before };
+  };
+  const addLine = (words, first) => {
+    const picked = toAdd(words, first);
+    if (picked) line(say('add', { name: words, table: name }), '', { picked });
+  };
   const show = (words, { rows, count, exact, name_column: first }, done) => {
     options = [];
     list.textContent = '';
@@ -188,26 +193,22 @@ export function linkBox(ctx, field, raw, { onPick }) {
     const chosen = (picked) => {
       const text = picked.state ? linkWords(field.links, picked.ref) : picked.name;
       const also = rows.find((one) => one.ref === picked.ref)?.also ?? [];
-      const hint = [...also.map((one) => say('about', one)), say('chosen')].join(', ');
+      const why = picked.words ? [say('unknown')] : also.map((one) => say('about', one));
+      const hint = [...why, say('chosen')].join(', ');
       line(text, hint, { isIn: true, picked });
     };
-    if (!words || box.value === start) own.chosen?.forEach(chosen);
+    own.chosen?.filter((one) => !words || rows.some(({ ref }) => ref === one.ref)).forEach(chosen);
+    if (!words) for (const one of own.chosen ?? []) if (one.words && namesIn(one.words).length === 1) addLine(one.words, first); // prettier-ignore
     for (const { row, ref, name: called, also } of rows.filter((one) => !isIn(one.ref))) {
       const text = called ?? say('noName', { n: row });
       const hint = also.map((one) => say('about', one)).join(', ');
       line(text, hint, { isRow: true, picked: { ref, name: text } });
     }
     if (count > rows.length) line(say('more', { count: count - rows.length }), '');
-    const canAdd = words && exact === 0 && first?.kind === 'text';
-    // What was typed is in the cell already.
-    if (options.length === 0 && !canAdd)
-      own.chosen?.filter((one) => rows.some(({ ref }) => ref === one.ref)).forEach(chosen);
+    // Several names in one line are no name of a new row.
+    const canAdd = words && exact === 0 && first?.kind === 'text' && !(own.chosen && namesIn(words).length > 1);
     if (count === 0 && !canAdd) line(say(words ? 'none' : 'empty', { table: name }), '');
-    if (canAdd) {
-      const { id: col, kind_rev } = first;
-      const before = [{ op: 'add_rows', table, columns: [{ id: col, kind_rev }], rows: [[words]], unique: col }];
-      line(say('add', { name: words, table: name }), '', { picked: { add: true, name: words, before } });
-    }
+    if (canAdd) addLine(words, first);
     // Last, so that the arrow keys come to the rows first.
     if (isLinked && box.value === start && !field.links?.get(raw)?.state) {
       const { row } = readRef(raw);
@@ -220,8 +221,11 @@ export function linkBox(ctx, field, raw, { onPick }) {
     box.dataset.hasList = '1';
     told.textContent = [done, say('found', { count })].filter(Boolean).join(' ');
     // With two of one name the user has to say which.
-    const isClear = rows.length < 2 || rows[0].name !== rows[1].name;
-    mark(words && box.value !== start && isClear ? options.findIndex((one) => one.picked && !one.isIn) : -1);
+    const free = rows.filter((one) => !isIn(one.ref));
+    const isClear = free.length < 2 || free[0].name !== free[1].name;
+    // A new row is only what is meant when none has these words.
+    const isMeant = (one) => one.isRow || (one.picked && !one.isIn && count === 0);
+    mark(words && box.value !== start && isClear ? options.findIndex(isMeant) : -1);
   };
   const look = async (done = '') => {
     const mine = (turn += 1);
@@ -242,8 +246,18 @@ export function linkBox(ctx, field, raw, { onPick }) {
     waiting = null;
     go?.();
   };
+  if (own.chosen) {
+    const ask = async (words) => {
+      const out = await askLinks(ctx, 'rows', { table, words, limit: 50 });
+      const rows = out.rows.map(({ row, ref, name: called }) => ({ ref, name: called ?? say('noName', { n: row }) }));
+      return { ...out, rows, first: out.name_column };
+    };
+    manyIn(ctx, own, { title, ask, toAdd });
+  }
   own.typed = () => {
     if (!own.chosen) own.picked = null;
+    // Enter was about the words before this letter.
+    waiting = null;
     clearTimeout(timer);
     // What it finds for the letters before this one says nothing any more.
     turn += 1;
@@ -262,10 +276,18 @@ export function linkBox(ctx, field, raw, { onPick }) {
     // Where there can be several, Enter puts one in and waits for the next.
     const stay = own.chosen && ev.key === 'Enter';
     if (timer !== null && box.value !== start) {
-      // The rows are on their way, and the first of them is what the user means.
-      const take = () => (options[at]?.picked ? choose(options[at], stay ? null : next) : onPick(next));
-      waiting = take;
       ev.preventDefault();
+      if (own.chosen) {
+        clearTimeout(timer);
+        [timer, turn] = [null, turn + 1];
+        const taken = own.take(box.value.trim());
+        if (next && !stay) onPick(next);
+        else void taken.then(() => box.isConnected && !box.value && look());
+        return true;
+      }
+      // The rows are on their way, and the first of them is what the user means.
+      const take = () => (options[at]?.picked ? choose(options[at], next) : onPick(next));
+      waiting = take;
       return true;
     }
     const one = options[at];
@@ -311,19 +333,9 @@ export async function apart(ctx, field, raw) {
 }
 
 /** What to save for a box of a link. */
-export function fromPick({ box, picked, stored, chosen, raw }) {
-  if (chosen) {
-    const words = box.value.trim();
-    const value = cellOf([...chosen.map(({ ref, name }) => ref ?? name), ...(words ? [words] : [])]);
-    if (value === (raw ?? null)) return null;
-    const made = chosen.filter((one) => one.add);
-    return {
-      ...{ value, names: chosen.filter((one) => one.ref).map(({ ref, name }) => [ref, name]) },
-      ...(made.length > 0
-        ? { before: made.flatMap((one) => one.before), added: joined(made.map((one) => one.name)) }
-        : {}),
-    };
-  }
+export function fromPick(own) {
+  if (own.chosen) return fromMany(own);
+  const { box, picked, stored } = own;
   if (picked?.ref) return { value: picked.ref, names: [[picked.ref, picked.name]] };
   if (picked?.add) return { value: picked.name, before: picked.before, added: picked.name };
   const text = box.value.trim();

@@ -88,7 +88,13 @@ export function openBox(view, td, { i, row, field }) {
   const pick = field.kind === 'link' ? linkBox(ctx, field, raw, { onPick }) : null;
   if (pick?.chosen) {
     if (edit.chosen) Object.assign(pick, { chosen: edit.chosen, picked: { isMany: true } });
-    pick.onChange = () => Object.assign(edit, { chosen: pick.chosen, text: pick.box.value });
+    edit.pick = pick;
+    pick.onChange = () => {
+      Object.assign(edit, { chosen: pick.chosen, text: pick.box.value });
+      // The cell can have been drawn again while a row was looked up.
+      if (edit.pick !== pick) Object.assign(edit.pick, { chosen: pick.chosen, picked: pick.picked });
+      ctx.saving?.typed(signKey(model, row.row, field));
+    };
   }
   const { box, isDate, isLong } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
   const stored = box.value;
@@ -111,8 +117,15 @@ export function openBox(view, td, { i, row, field }) {
     box.onblur = null;
     pick?.close();
     // Those that were picked stay, and what was only typed to find one goes.
-    if (isEscape && pick?.chosen && (hasRef(raw) || pick.picked)) box.value = stored;
+    if (isEscape && pick?.chosen) box.value = '';
     model.edit = null;
+    const wait = pick?.leave?.();
+    if (!wait) return void use(next, { again, isEscape });
+    view.fill(i, field);
+    if (next) view.go(...next);
+    void wait.then(() => use(null, { again, isEscape }));
+  };
+  const use = (next, { again, isEscape }) => {
     const isHalf = isDate && isHalfDate(box);
     if (isHalf) ctx.setStatus(say('half', { name: field.name }));
     const isUntouched = isHalf || (box.value === stored && !pick?.picked);
@@ -126,11 +139,11 @@ export function openBox(view, td, { i, row, field }) {
     if (isKept) return void (draft || letGo());
     // Typing in a link is looking for a row, so Escape leaves all as it was.
     const isBack = isEscape && isRef(raw) && !pick?.picked;
-    const use = ({ value, names }) => {
+    const useRow = ({ value, names }) => {
       noteNames(model, { names });
       if (value !== raw) void saveCell(ctx, model, { row: row.row, field, was: edit.was.raw ?? null, value });
     };
-    if (pick && (isBack || stays(ctx, field, raw, pick, use))) return void (draft || letGo());
+    if (pick && (isBack || stays(ctx, field, raw, pick, useRow))) return void (draft || letGo());
     if (out.unsure) ctx.setStatus(out.unsure);
     const { raw: was } = edit.was;
     if (out.value === (was ?? null)) {
