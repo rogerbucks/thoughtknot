@@ -1,6 +1,8 @@
 // Photos, sounds, videos and other files in a note (#3345): adding them, and where each one is read from. The server
 // keeps a file sealed with its item, and only the user can add or open one.
 
+import { markOf, urlOfFile } from './file-versions.js';
+import { menuRow } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
 import { createDoors, undoThis } from './note-screen-undo.js';
 import { whereToAdd } from './stage2-slash-actions.js';
@@ -22,6 +24,10 @@ const say = wordsFor('noteFiles', {
   addedItems: { one: 'Added {count} item.', other: 'Added {count} items.' },
   onlyInApp: 'Photos, sounds and other files can only be added in ThoughtKnot itself.',
   adding: 'Adding "{name}"...',
+  replace: 'Replace the file',
+  replaceHint: 'the earlier one stays in the history',
+  replaced: 'The file of "{name}" was replaced.',
+  notReplaced: 'The file was not replaced. {reason}',
   openNoteFirst: 'Open a note first, then add it there.',
 });
 
@@ -46,9 +52,8 @@ const parse = (text) => {
 export function fileUrl(ctx, node) {
   const { original } = parse(node?.representations);
   if (typeof original !== 'string' || !original || !ctx.userApi()) return null;
-  const url = `${ctx.coreBase()}/files/${encodeURIComponent(node.id)}`;
-  // The browser asks for it by itself, so the workspace has to be in the address already.
-  return globalThis.__TK_SPACE__?.at(url) ?? url;
+  // It says which file, so a dated copy shows its own, and a picture that was replaced is read again.
+  return urlOfFile(ctx, node.id, markOf(original));
 }
 
 /** Why a file can't be kept, or null. */
@@ -62,18 +67,22 @@ export function whyNot({ name, type = '', size = 0 }) {
 export const isForPrivate = (base) => base.endsWith('/private');
 
 /** Sends a file. The sign says so while it is on its way, and closing the page asks first. */
-async function keep(base, door, file, { topic, context_id, id }, { doc = globalThis.document, saving = null } = {}) {
-  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}), ...(id ? { id } : {}) });
+async function send(base, door, { at, method, file }, { doc = globalThis.document, saving = null }) {
   const isSent = unsent.begin(doc, { isPrivate: isForPrivate(base) });
   const key = {};
   saving?.typed(key, { isSlow: true });
   try {
-    return await door(`${base}/files?${about}`, { method: 'POST', file });
+    return await door(`${base}/${at}`, { method, file });
   } finally {
     saving?.saved(key);
     isSent();
   }
 }
+
+const keep = (base, door, file, { topic, context_id, id }, screen = {}) => {
+  const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}), ...(id ? { id } : {}) });
+  return send(base, door, { at: `files?${about}`, method: 'POST', file }, screen);
+};
 
 /** The user is signed out, or Private is locked. */
 const CLOSED = [401, 403, 423];
@@ -215,4 +224,38 @@ export function chooseFiles(ctx) {
   };
   input.click();
   return input;
+}
+
+/** Puts another file in the place of the one that an item has. The earlier one can be opened from its history. */
+export async function replaceFile(ctx, node, file) {
+  const base = ctx.coreBase();
+  const failed = (reason) => ctx.setStatus(say('notReplaced', { reason }));
+  const why = whyNot(file);
+  if (why) return void failed(why);
+  const step = ctx.newStep();
+  // Both the version and the item are those of the menu, so a change from somewhere else is not written over.
+  const at = `files/${encodeURIComponent(node.id)}?rev=${node.rev}`;
+  try {
+    await send(base, ctx.inOwnStep(step), { at, method: 'PUT', file }, ctx);
+  } catch (err) {
+    return void (base === ctx.coreBase() && failed(err.message));
+  }
+  // The names are of the other vault.
+  if (base !== ctx.coreBase()) return;
+  await ctx.loadStage();
+  const { doc, hostEl } = ctx;
+  const message = say('replaced', { name: node.title || untitled() });
+  showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx, { entry: `step/${step}` }), durationMs: SHOWN_MS });
+}
+
+/** The row in the menu of an item that has a file of its own. */
+export function replaceRow(ctx, body, { node, key, run }) {
+  if (node.kind !== 'media' || !fileUrl(ctx, node)) return;
+  const choose = () => {
+    const input = ctx.doc.createElement('input');
+    input.type = 'file';
+    input.onchange = () => input.files[0] && void replaceFile(ctx, node, input.files[0]);
+    input.click();
+  };
+  body.appendChild(menuRow(ctx.doc, { key, label: say('replace'), hint: say('replaceHint'), run: () => run(choose) }));
 }

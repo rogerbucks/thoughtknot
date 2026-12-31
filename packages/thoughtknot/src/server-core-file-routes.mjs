@@ -2,6 +2,7 @@
 // nothing in them or about them reaches an assistant through here.
 import { Refusal } from './schema.mjs';
 import { LARGEST_FILE, keepFile, keptBefore, openFile } from './media-files.mjs';
+import { openVersion, replaceFile } from './file-versions.mjs';
 import { sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -93,7 +94,18 @@ export async function handleCoreFileRoutes({ req, res, method, rest, url, store,
   }
   const id = /^\/files\/([^/]+)$/.exec(rest)?.[1];
   if (id && (method === 'GET' || method === 'HEAD')) {
-    return (sendFile(req, res, openFile(vault, decoded(id))), true);
+    const mark = url.searchParams.get('v');
+    const file = mark === null ? openFile(vault, decoded(id)) : openVersion(vault, decoded(id), mark);
+    return (sendFile(req, res, file), true);
+  }
+  if (id && method === 'PUT') {
+    const rev = Number(url.searchParams.get('rev'));
+    if (!Number.isInteger(rev) || rev < 1) throw new Refusal('schema', 'rev must be the version that was read.');
+    const file = {
+      ...{ id: decoded(id), rev, buf: await readFileBody(req) },
+      ...{ name: decoded(req.headers['x-thoughtknot-name']), said: req.headers['content-type'] },
+    };
+    return (sendJson(res, 200, { node: replaceFile(vault, file, actorCtxFrom(req)) }), true);
   }
   return false;
 }

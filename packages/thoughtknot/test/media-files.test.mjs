@@ -317,3 +317,69 @@ test('a backup holds every file, still sealed, and gives back the same bytes', a
     assert.ok(!fs.readFileSync(path.join(root, 'research', original)).includes('zucchini'));
   }
 });
+
+test('another file takes the place of one, and the earlier one can be opened, put back and is in the backup', async (t) => {
+  const fx = await start(t);
+  const { node } = await fx.add(png('first'), 'Plan.png', { type: 'image/png' });
+  const markOf = (one) => path.basename(JSON.parse(one.representations).original).slice(0, 16);
+  const put = async (buf, name, { rev = node.rev, id = node.id } = {}) => {
+    const headers = { 'content-type': 'application/octet-stream', 'x-thoughtknot-name': encodeURIComponent(name) };
+    const r = await fx.ask(`${RESEARCH}/files/${id}?rev=${rev}`, { method: 'PUT', headers, body: buf });
+    return { status: r.status, ...(await r.json()) };
+  };
+  const read = async (query = '') => {
+    const r = await fx.ask(`${RESEARCH}/files/${node.id}${query}`);
+    return r.status === 200 ? Buffer.from(await r.arrayBuffer()) : r.status;
+  };
+  assert.match((await put(png('first'), 'Plan.png')).error, /the file that is here already/);
+  assert.match((await put(wav(50), 'Song.wav')).error, /This item is a photo, and "Song\.wav" is not/);
+  assert.equal(fx.filesIn('research').length, 1, 'what was refused is not kept');
+  const jpg = Buffer.from('\xff\xd8\xffsecond', 'latin1');
+  const now = await put(jpg, 'Newer.jpg');
+  assert.deepEqual([now.status, now.node.title, now.node.id], [200, 'Plan', node.id]);
+  assert.equal((await put(png('third'), 'Third.png')).status, 409, 'someone else was first');
+  assert.deepEqual(await read(), jpg);
+  assert.deepEqual(await read(`?v=${markOf(node)}`), png('first'));
+  assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg);
+  const other = await fx.add(png('of another item'), 'Other.png');
+  assert.equal(await read(`?v=${markOf(other.node)}`), 404, 'only a file of this item');
+  assert.equal(await read('?v=../../x'), 400);
+
+  const { changes } = await (await fx.ask(`${RESEARCH}/history?note=${node.id}`)).json();
+  assert.equal(changes[0].label, 'Replaced the file of "Plan"');
+  assert.deepEqual(changes[0].parts, [
+    {
+      ...{ name: 'File', was: '', now: '', isLook: false, title: 'Plan' },
+      file: {
+        id: node.id,
+        was: { mark: markOf(node), ending: 'PNG', size: png('first').length },
+        now: { mark: markOf(now.node), ending: 'JPG', size: jpg.length },
+      },
+    },
+  ]);
+  const db = fx.srv.coordinator.researchDb;
+  const json = { 'content-type': 'application/json' };
+  await fx.ask(`${RESEARCH}/nodes/${other.node.id}`, { method: 'DELETE', headers: json, body: '{}' });
+  emptyBin(db, {
+    asAt: listBin(db).as_at,
+    zoneDir: path.join(fx.vaultRoot, 'research'),
+    blobsDir: path.join(fx.vaultRoot, 'blobs', 'research'),
+  });
+  assert.equal(fx.filesIn('research').length, 2, 'the file of the other item went');
+  assert.deepEqual(await read(`?v=${markOf(node)}`), png('first'), 'and this one did not');
+  const backupDir = path.join(fx.dir, 'backup');
+  createVaultBackup({ vaultRoot: fx.vaultRoot, backupDir, studioDb: db });
+  const kept = fs.readdirSync(backupDir, { recursive: true }).map(String);
+  assert.ok(
+    kept.some((one) => one.includes(markOf(node))),
+    'and it is in the backup',
+  );
+  const undone = await fx.ask(`${RESEARCH}/steps/undo`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ step: changes[0].step }),
+  });
+  assert.equal(undone.status, 200);
+  assert.deepEqual(await read(), png('first'));
+  assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg, 'and the other one can still be opened');
+});
