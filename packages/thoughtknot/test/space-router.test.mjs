@@ -51,7 +51,13 @@ function door({ canLeaveOut = ['finance'] } = {}) {
     },
   });
   world.connect = (about, ...codes) => {
-    const made = withNewConnection(world.list, { kind: 'plugin', name: 'Antigravity', level: 'trusted', ...about });
+    const made = withNewConnection(world.list, {
+      kind: 'plugin',
+      name: 'Antigravity',
+      level: 'trusted',
+      scope: { topics: ['workspace-main'] },
+      ...about,
+    });
     world.list = codes.reduce((all, code) => withSpaceGiven(all, made.connection.id, code), made.list);
     return { id: made.connection.id, secret: made.secret };
   };
