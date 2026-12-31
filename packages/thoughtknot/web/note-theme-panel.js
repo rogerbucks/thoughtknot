@@ -5,7 +5,7 @@ import { setOptions, optionsOf } from './note-options.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { elOf, placeNow, sizable } from './note-screen-size.js';
 import { lookAround, saveStyle } from './note-theme.js';
-import { NONE, ROLES, THEMES, changed, lookFrom, ownOf } from './note-theme-values.js';
+import { NONE, ROLES, THEMES, changed, lookFrom, lookName, ownOf } from './note-theme-values.js';
 import { isPainting, togglePainter } from './note-theme-painter.js';
 import { wordsFor } from './words.js';
 
@@ -43,7 +43,8 @@ function colourButton(doc, { key, value, label, pressed, run }) {
 
 /** One thing to set, with a way back when it was changed by hand. */
 function setRow(doc, { key, set, now, isChanged, theme, save }) {
-  const [label, choices] = set;
+  const [what, choices] = set;
+  const label = lookName(what);
   const head = mk(doc, 'div', 'tk-look-head');
   head.append(menuHeading(doc, isChanged ? say('isChanged', { name: label }) : label));
   if (isChanged) {
@@ -61,8 +62,8 @@ function setRow(doc, { key, set, now, isChanged, theme, save }) {
   if (isColour && theme) row.classList.add('has-theme', `look-${theme}`);
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', label);
-  for (const [value, name] of choices) {
-    const one = { key: `style-${key}-${value}`, label: name, run: () => save({ [key]: value }) };
+  for (const [value, choice] of choices) {
+    const one = { key: `style-${key}-${value}`, label: lookName(choice), run: () => save({ [key]: value }) };
     row.append(
       isColour
         ? colourButton(doc, { ...one, value, pressed: now === value })
@@ -80,12 +81,12 @@ function fillRoles(ctx, body, { base, own, theme, save, again }) {
   const strip = mk(doc, 'div', 'tk-nm-seg');
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', say('whatChange'));
-  for (const [role, { name }] of Object.entries(ROLES)) {
+  for (const role of Object.keys(ROLES)) {
     const run = () => {
       local.styleRole = role;
       again();
     };
-    strip.append(menuRow(doc, { key: `style-${role}`, label: name, checked: local.styleRole === role, run }));
+    strip.append(menuRow(doc, { key: `style-${role}`, label: lookName(role), checked: local.styleRole === role, run }));
   }
   body.append(strip);
   const keep = (change) =>
@@ -115,7 +116,7 @@ function fillTheme(ctx) {
   const set = (change) => setOptions(ctx, id, () => change);
   refill(ctx, 'theme', (body) => {
     const list = mk(doc, 'div', 'tk-look-themes');
-    for (const [key, name] of [[null, say('plain')], ...Object.entries(THEMES).map(([one, { name }]) => [one, name])]) {
+    for (const [key, name] of [[null, say('plain')], ...Object.keys(THEMES).map((one) => [one, lookName(one)])]) {
       const row = menuRow(doc, {
         key: `theme-${key ?? 'plain'}`,
         label: name,
@@ -148,7 +149,7 @@ function fillTheme(ctx) {
 export function themeRow(ctx, body) {
   const { doc, screen, local } = ctx;
   const { theme, roles } = optionsOf(ctx, local.activeContainerId);
-  const name = THEMES[theme]?.name ?? say('plain');
+  const name = Object.hasOwn(THEMES, theme) ? lookName(theme) : say('plain');
   const hint = Object.keys(roles).length > 0 ? say('isChanged', { name }) : name;
   const run = () => {
     screen.fill.theme = () => fillTheme(ctx);

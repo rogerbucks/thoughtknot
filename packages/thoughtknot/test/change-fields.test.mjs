@@ -175,3 +175,13 @@ test('since a frozen place the result of a rule shows the way the user writes it
   assert.deepEqual([total.raw, total.field.kind], [{ was: '20', now: '30' }, 'money']);
   assert.match(words(parts), /A\$20.*A\$30/);
 });
+
+test("the app's own mark of who checked a note is no change to review, and the status of a task is", (t) => {
+  const { v } = jobs(t);
+  const parts = (was, now) => {
+    const row = (status) => ({ ...v.repo.getNode('gate'), content_json: JSON.stringify({ note: 'Paint it', status }) });
+    return partsBetween(v.db, row(was), row(now)).map((one) => [one.name, one.was, one.now]);
+  };
+  assert.deepEqual(parts('working', 'official'), []);
+  assert.deepEqual(parts('todo', 'done'), [['status', 'todo', 'done']]);
+});

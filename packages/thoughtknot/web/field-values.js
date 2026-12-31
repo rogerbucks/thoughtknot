@@ -1,6 +1,15 @@
 // What the values of a field mean, by its kind (#3346). The screen and the server both read values with this, so a value
 // is never right on one and wrong on the other. A value that doesn't fit its kind is kept, and shown as text.
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('linkedDates', {
+  endFirst: 'The end can not be before the start.',
+  tooLong: 'A duration can be {most} days at most.',
+  tooFar: 'That date is too far away.',
+});
+
+/* eslint-disable thoughtknot/words-in-a-list -- for the server and assistants, in English. `field-words.js` has what the user reads */
 export const FIELD_KINDS = Object.freeze({
   text: 'Text',
   number: 'Number',
@@ -23,6 +32,7 @@ export const NOT_A = Object.freeze({
   date: 'is not a date',
   duration: 'is not a number of days, from 1',
 });
+/* eslint-enable thoughtknot/words-in-a-list */
 
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 100_000;
@@ -203,13 +213,12 @@ export function linkDates(was, set) {
     start = end - days + 1;
   }
   if (start !== null && end !== null) {
-    if (end < start) return { error: 'The end can not be before the start.' };
+    if (end < start) return { error: say('endFirst') };
     days = end - start + 1;
-    if (days > MAX_DAYS) return { error: `A duration can be ${MAX_DAYS} days at most.` };
+    if (days > MAX_DAYS) return { error: say('tooLong', { most: MAX_DAYS }) };
   }
   const put = (day) => (day === null ? null : dateOf(day));
-  if ([start, end].some((day) => day !== null && dayOf(put(day)) === null))
-    return { error: 'That date is too far away.' };
+  if ([start, end].some((day) => day !== null && dayOf(put(day)) === null)) return { error: say('tooFar') };
   return { start: put(start), end: put(end), duration: days };
 }
 

@@ -11,9 +11,12 @@ const say = wordsFor('tableText', { yes: 'Yes', no: 'No', untitled: 'Untitled' }
 /** Marks the text as UTF-8, or some spreadsheets show wrong letters. */
 const UTF8 = '\uFEFF';
 
+/** With the marks that it has itself, so that reading it again takes only one of them away. */
+const LIKE_FORMULA = /^'*(?:\s*[=+\-@]|[\t\r\n])/;
 /** Text that starts like this would be run as a formula by a spreadsheet, so it gets the mark that says it is text. */
-export const asText = (text) =>
-  /^\s*[=+\-@]|^[\t\r\n]/.test(text) && !/^-\d+(?:\.\d+)?$/.test(text) ? `'${text}` : text;
+export const asText = (text) => (LIKE_FORMULA.test(text) && !/^-\d+(?:\.\d+)?$/.test(text) ? `'${text}` : text);
+/** The same words without that mark. */
+export const withoutMark = (text) => (/^'+(?:\s*[=+\-@]|[\t\r\n])/.test(text) ? text.slice(1) : text);
 const quoted = (text) => (/[",;\r\n\t]/.test(text) || text.trim() !== text ? `"${text.replaceAll('"', '""')}"` : text);
 
 export function headOf({ name, kind, settings }) {
@@ -25,8 +28,11 @@ export function headOf({ name, kind, settings }) {
 
 /** The value of a field on a note, and whether it is words, which a spreadsheet must not run. Null when it has none. */
 export function valueIn(node, field) {
-  if (!canHaveFields(node)) return null;
-  const raw = rawOf(node, field);
+  return canHaveFields(node) ? wordsOf(field, rawOf(node, field)) : null;
+}
+
+/** The same for a value by itself. */
+export function wordsOf(field, raw) {
   if (raw instanceof Mistake || isEmptyValue(raw)) return null;
   const { fits, value } = readValue(field, raw);
   if (!fits) return { text: String(raw), isWords: true };

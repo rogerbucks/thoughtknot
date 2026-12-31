@@ -2,6 +2,7 @@
 // Requirements: container_layouts, storage_contract
 // To-dos in the words of a note (#3452): what a tick does to the check of the note, and the list of what is still to do.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
@@ -228,4 +229,16 @@ test('a Now record that is dropped leaves its to-do open, because nothing was do
   const { id } = await plan(fx, 'prune');
   setStatus(fx, id, 'dismissed');
   assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
+});
+
+test('the room around a box for a finger never lies over the box of the next line', () => {
+  const css = fs.readFileSync(new URL('../web/note-screen.css', import.meta.url), 'utf8');
+  for (const box of ['.tk-md-check.is-open', '.tk-w-tick']) {
+    const rule = css.split(`\n${box}::after {`)[1].split('}')[0];
+    const [, over] = /inset-block: -([\d.]+)em;/.exec(rule) ?? [];
+    // More than this reaches into the next line, and then its box takes the press.
+    assert.ok(Number(over) <= 0.2, box);
+    assert.doesNotMatch(rule, /\binset:|\btop:|\bbottom:|\bheight:/, box);
+  }
+  assert.match(css, /\.tk-md-task:has\(> \.is-open\) \{\s*position: relative;/, 'it is as high as its own line');
 });

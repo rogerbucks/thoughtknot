@@ -9,7 +9,8 @@
   let listener = null;
   let lastAct = -Infinity;
 
-  // The same names as in src/problem-log.mjs, which leaves out any other.
+  // The same names as in src/problem-log.mjs, which leaves out any other. They go in the log, in English.
+  /* eslint-disable thoughtknot/words-in-a-list -- kept in the log, never shown from here */
   const MEANINGS = [
     ['used something that was not there', /^Cannot (read|set) propert|^(undefined|null) is not an object/],
     ['called something that is not a function', /is not a function/],
@@ -17,6 +18,8 @@
     ['went round in circles', /call stack|too much recursion/i],
     ['text that is not JSON', /JSON/],
   ];
+
+  /* eslint-enable thoughtknot/words-in-a-list */
 
   /** `file:line:column` for each line of a stack that has one. The log keeps only those of our own files. */
   function framesOf(err) {
@@ -38,6 +41,7 @@
   function take(err, isAct) {
     if (!err || typeof err !== 'object' || isExpected(err)) return;
     const crash = {
+      // eslint-disable-next-line thoughtknot/words-in-a-list -- kept in the log
       name: String(err.name || 'Error'),
       meaning: MEANINGS.find(([, pattern]) => pattern.test(err.message || ''))?.[0] ?? null,
       frames: framesOf(err),

@@ -28,6 +28,16 @@ import {
 } from './note-screen-ink-pick.js';
 import { CONTROL } from './note-screen-pick.js';
 import { isBehind } from './note-screen-undo.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('inkDrag', {
+  resized: 'Drawing resized.',
+  turned: 'Drawing turned.',
+  moved: 'Drawing moved.',
+  partErased: 'Part of the drawing erased.',
+  keys: 'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, comma and full stop turn it, Delete deletes it, Enter opens its full view.',
+  size: 'Drag to make it bigger or smaller',
+});
 
 /** How close to a line a press has to be, in pixels, with a mouse and with a finger. */
 const REACH = { mouse: 6, touch: 12 };
@@ -126,7 +136,7 @@ function bindBox(ctx, box, corner, handle) {
     drag = null;
     ink.isHeld = false;
     if (!ink.draft || !isKept || drawing !== ink.picked) return letGoOfDraft(ctx);
-    void saveLines(ctx, draftNow(ctx), isSize ? 'Drawing resized.' : turn ? 'Drawing turned.' : 'Drawing moved.');
+    void saveLines(ctx, draftNow(ctx), say(isSize ? 'resized' : turn ? 'turned' : 'moved'));
   };
   box.addEventListener('pointerup', end(true));
   box.addEventListener('pointercancel', end(false));
@@ -178,7 +188,7 @@ function bindRub(ctx) {
     });
     const was = cuts.map(({ line }) => line.points);
     const left = cuts.flatMap(({ line, parts }) => parts ?? [line.points]);
-    void saveRubbed(ctx, { lines, left, was, message: 'Part of the drawing erased.' });
+    void saveRubbed(ctx, { lines, left, was, message: say('partErased') });
   };
   on('pointerup', end(true));
   on('pointercancel', end(false));
@@ -196,12 +206,9 @@ export function bindPickedInk(ctx) {
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');
-  box.setAttribute(
-    'aria-label',
-    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, comma and full stop turn it, Delete deletes it, Enter opens its full view.',
-  );
+  box.setAttribute('aria-label', say('keys'));
   const corner = mk(doc, 'span', 'tk-ink-corner');
-  corner.title = 'Drag to make it bigger or smaller';
+  corner.title = say('size');
   const handle = turnHandle(doc);
   box.append(corner, handle);
   ui.stageBody.appendChild(box);

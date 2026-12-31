@@ -2,6 +2,7 @@
 // can change one. Each step can be done again after a stop: the server knows what is in already.
 
 import { holderOf, leftOut, linkFinder, noteFrom, splitTop, wordsIn } from './folder-read.js';
+import { wordsFor } from './words.js';
 
 const MOST_READ = 100 * 1024 * 1024;
 const MOST_NOTES = 50;
@@ -21,6 +22,10 @@ function foldersOf(paths) {
   return [...found].sort();
 }
 
+const sayName = wordsFor('folderLoadNames', {
+  folder: 'Folder',
+});
+
 /** The files that a folder picker gave, as paths inside the folder, in the order of their names. */
 export function filesFrom(picked) {
   const all = [...picked].map((file) => {
@@ -31,7 +36,7 @@ export function filesFrom(picked) {
   // This order is stored, so it is the same for every language. Note 2 comes before Note 10.
   const key = ({ path }) => path.toLowerCase().replace(/\d+/g, (digits) => digits.padStart(12, '0'));
   const keyed = all.map((one) => [key(one), one]).sort(([a], [b]) => (a < b ? -1 : 1));
-  return { folder: all[0]?.folder || 'Folder', files: keyed.map(([, one]) => one) };
+  return { folder: all[0]?.folder || sayName('folder'), files: keyed.map(([, one]) => one) };
 }
 
 /** Reads each file once, to know what it is. The words are not kept, because a folder can be larger than the memory. */

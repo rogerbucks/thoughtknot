@@ -171,10 +171,13 @@ test('what changed since a dated copy also says who wrote a reason', async (t) =
   v.add('plan');
   v.tick('plan');
   const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
-  await v.change('plan', { content_json: { kind: 'note', name: 'plan', note: 'Dig', reasons: { a: { why: 'So' } } } });
+  await v.change('plan', {
+    content_json: { kind: 'note', name: 'plan', note: 'Dig', reasons: { a: { why: 'So', from: 'My shed' } } },
+  });
   v.tick('plan');
   const { changes } = changesSince(v.db, { note: 'plan', kept });
   assert.deepEqual(changes[0].writers, { a: { by: 'assistant', who: null } });
+  assert.equal(changes[0].evidence.a.state, 'outside', 'and what was found of its source');
 });
 
 test('two notes with a reason of the same id each open their own', async (t) => {
@@ -270,4 +273,14 @@ test('a second press after a lost answer adds no second reason', async (t) => {
   await fx.press('reason-save');
   await until(() => local.reasonDrafts.size === 0);
   assert.equal(count(), 1);
+});
+
+test('the note says beside a reason whether its words are in the source', async (t) => {
+  const fx = await open(t);
+  const set = (id, content) =>
+    fx.repo.updateNode(id, fx.repo.getNode(id).rev, { content_json: { ...JSON.parse(fx.repo.getNode(id).content_json || '{}'), ...content } }); // prettier-ignore
+  set('jobs', { note: 'Feed roses every 6 weeks in spring.' });
+  set('diary', { reasons: { b: { why: 'So', from: '[Jobs](tk:note/jobs)', quote: 'every 6 weeks in spring' } } });
+  await fx.ws.load();
+  await until(() => /Found in jobs, which you have not checked yet/.test(fx.words(fx.side())));
 });

@@ -12,6 +12,7 @@ import { embedPlace, isFixed as isInFixed, keepLanesOf } from './note-embed-line
 import { isLive, placeShows, screenOf } from './note-embed-places.js';
 import { lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
+import { renderDataTable } from './data-table.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates, showDays } from './note-dates.js';
 import { showDocument } from './note-document.js';
@@ -59,6 +60,8 @@ const say = wordsFor('embed', {
   asHierarchy: '{title}, shown as a hierarchy',
   asMap: '{title}, shown as a map',
   asDrawing: '{title}, a drawing',
+  asData: '{title}, a data table',
+  dataNow: 'A data table has no dated copy yet. Open it to see it as it is now.',
   bare: 'This drawing has no lines.',
   drawnOn: 'The drawings on this map show when the note is open.',
   held: { one: '{count} item in it', other: '{count} items in it' },
@@ -210,6 +213,12 @@ const VIEWS = {
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
 
+/** The rows are read as they are now, so a place that stands still can't show them as they were. */
+const drawData = ({ ctx, node, nth, isFixed }) => [
+  isFixed ? note(ctx, say('dataNow')) : renderDataTable(ctx, node, { nth: `in-${nth}` }),
+];
+
+const DATA = { name: 'asData', iconName: 'table', draw: drawData };
 const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
 
 /** Since when a place stands still, and the way to what is newer. */
@@ -255,7 +264,8 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const node = isFixed ? nodesById.get(given.id) : given;
   // One of a very long list of notes is not read with what is in it.
   const isLoaded = nodesById.has(node.id);
-  const view = node.kind === 'ink' ? DRAWING : (isLoaded && VIEWS[as]) || VIEWS.card;
+  const own = { ink: DRAWING, dataset: DATA }[node.kind];
+  const view = own ?? ((isLoaded && VIEWS[as]) || VIEWS.card);
   const stored = local.placements.filter((p) => p.parent_id === node.id && !p.deleted_at && nodesById.has(p.child_id));
   // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
   const before = local.itemsIn.get(node.id);

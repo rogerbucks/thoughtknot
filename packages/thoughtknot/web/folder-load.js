@@ -9,6 +9,7 @@ import { typedOn } from './typed-on.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('folderLoad', {
+  otherWords: 'import bring in upload folder files notes obsidian markdown word excel photos existing move',
   title: 'Load a folder',
   close: 'Close',
   intro:
@@ -344,7 +345,7 @@ export function createFolderLoad({
     scope: 'app',
     group: 'Make',
     label: say('title'),
-    words: 'import bring in upload folder files notes obsidian markdown word excel photos existing move',
+    words: say('otherWords'),
     icon: 'add',
     run: open,
   };

@@ -1,5 +1,6 @@
 // The Bin, and the items that are not in any note (#3359). Only the user can see them, never an assistant.
 
+import { countParts, partRow, saidAfterEmptying, sizeOfParts, stillEmptying } from './note-data-bin.js';
 import { addExisting, listExistingToAdd } from './note-screen-add.js';
 import { barButton, mk, renderElsewhere } from './note-screen-menus.js';
 import { putBack } from './note-screen-remove.js';
@@ -166,23 +167,27 @@ function looseRow(ctx, screen, item) {
 }
 
 const some = (count) => say('items', { count });
-const both = (items, fields) => {
+const both = (items, fields, parts = {}) => {
   const words = fields > 0 ? say('fields', { count: fields }) : '';
-  return region().list([items > 0 || !words ? some(items) : '', words].filter(Boolean));
+  const more = countParts(parts);
+  return region().list([items > 0 || (!words && more.length === 0) ? some(items) : '', words, ...more].filter(Boolean));
 };
 
 /** What to say after the bin was emptied. */
-export function describeEmptied({ removed, kept, media_kept: media = 0, files_left: left, fields = 0 }) {
-  const words = [say('removedGood', { what: both(removed, fields) })];
+export function describeEmptied(out) {
+  const { removed, kept, media_kept: media = 0, files_left: left, fields = 0 } = out;
+  const words = [say('removedGood', { what: both(removed, fields, out) })];
   if (kept > 0) words.push(say('stayed', { count: kept }));
   if (media > 0) words.push(say('mediaStayed', { count: media }));
   if (left > 0) words.push(say('filesLeft', { count: left }));
+  words.push(...saidAfterEmptying(out));
   return words.join(' ');
 }
 
 /** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
-function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen_copies: frozen = 0 }) {
+function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], backups = [], frozen_copies: frozen = 0 }) {
   const { doc, hostEl } = ctx;
+  const all = both(count, fields.length, sizeOfParts(parts));
   const box = mk(doc, 'div', 'tk-bin-empty');
   const start = () => {
     box.textContent = '';
@@ -194,6 +199,8 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen
       const url = `${ctx.coreBase()}/bin/empty`;
       const out = await ctx.userApi()(url, { method: 'POST', body: { as_at } });
       showUndoToast({ doc, hostEl, message: describeEmptied(out), durationMs: 10_000 });
+      // A column that is gone takes its filter with it, so the notes are read again.
+      await ctx.loadStage();
     } catch (err) {
       ctx.setStatus(say('binCouldNot', { message: err.message }));
     }
@@ -206,10 +213,10 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen
     const note = [say('backups')];
     if (backups.length > 0) note.push(say('look', { places: region().list(backups) }));
     if (frozen > 0) note.push(say('frozen'));
-    const sure = say('removeGood', { what: both(count, fields.length) });
+    const sure = say('removeGood', { what: all });
     const keep = barButton(doc, { key: 'bin-empty-keep', label: say('keepThem'), text: say('keepThem'), run: start });
     box.append(
-      mk(doc, 'p', 'tk-bin-ask', say('removeGoodCan', { what: both(count, fields.length) })),
+      mk(doc, 'p', 'tk-bin-ask', say('removeGoodCan', { what: all })),
       mk(doc, 'p', 'tk-nm-note', note.join(' ')),
       barButton(doc, { key: 'bin-empty-yes', label: sure, text: sure, cls: 'tk-bin-sure', run: () => void empty() }),
       keep,
@@ -241,14 +248,18 @@ export async function openList(ctx, screen, key) {
     const base = ctx.coreBase();
     const answer = await ctx.userApi()(`${base}${path}`);
     if (base !== ctx.coreBase()) return;
-    const { count, items, fields = [] } = answer;
+    const { count, items, fields = [], parts: inTables = [], emptying = false } = answer;
     const list = mk(doc, 'ul', 'tk-bin-list');
     list.append(...items.map((item) => (key === 'bin' ? deletedRow : looseRow)(ctx, screen, item)));
     list.append(...fields.map((field) => fieldRow(ctx, screen, field)));
-    parts.push(mk(doc, 'p', 'tk-nm-note', items.length + fields.length > 0 ? intro : empty), list);
+    const how = { row: itemRow, again: () => openList(ctx, screen, key) };
+    list.append(...inTables.map((part) => partRow(ctx, part, how)));
+    const shown = items.length + fields.length + inTables.length;
+    parts.push(mk(doc, 'p', 'tk-nm-note', shown > 0 ? intro : empty), list);
     if (count > items.length)
       parts.push(mk(doc, 'p', 'tk-nm-note', say('olderOnesNot', { count: count - items.length })));
-    if (key === 'bin' && count + fields.length > 0) parts.push(emptyRow(ctx, screen, answer));
+    if (emptying) parts.unshift(stillEmptying(doc));
+    if (key === 'bin' && count + fields.length + inTables.length > 0) parts.push(emptyRow(ctx, screen, answer));
   } catch (err) {
     parts.push(mk(doc, 'p', 'tk-nm-note', say('listCouldNot', { message: err.message })));
   }

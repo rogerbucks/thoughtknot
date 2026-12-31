@@ -124,6 +124,8 @@ export function createDoors({ api, userApi, getZone = () => null, saving = null 
   return {
     userApi: user,
     api: (url, opts) => (isChange(opts) ? door() : api)(url, opts),
+    /** Asks for something that takes more words than an address can hold. It changes no note, so it is no step. */
+    ask: (url, body) => (userApi() ?? api)(`${url}?by=${device}`, { method: 'POST', body }),
     newStep: newName,
     /** For changes that go on for a while, such as typing: they share a step, and nothing else has to wait for them. */
     inOwnStep: (name) => (url, opts) => userApi()(named(url, opts, name), opts),
@@ -328,7 +330,10 @@ export function bindUndoKeys(ctx) {
   doc.addEventListener?.('keydown', (ev) => {
     const kind = readUndoKey(ev);
     const at = doc.activeElement;
-    const typing = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') || at?.isContentEditable;
+    // Nothing is typed in a box that is only ticked, so there the keys are for the tick (#3452).
+    const isTick = /^(?:checkbox|radio)$/.test(at?.type ?? '');
+    const isField = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') && !isTick;
+    const typing = isField || at?.isContentEditable;
     if (!kind || typing || !hostEl.getClientRects?.().length) return;
     if (isBehind(doc, hostEl)) return;
     ev.preventDefault();

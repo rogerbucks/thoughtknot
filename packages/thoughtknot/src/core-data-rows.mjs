@@ -185,9 +185,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
     work.setCells(row, cells);
     answer.changed += cells.length;
   }
-  const isAgain = (one) => changes.some(({ row }) => one.rows.has(row)) && cols.some(({ col }) => one.cols.has(col));
-  work.twice ||= work.edits.some(isAgain);
-  work.edits.push({ rows: new Set(changes.map((one) => one.row)), cols: new Set(cols.map((c) => c.col)) });
+  work.edited(new Set(changes.map((one) => one.row)), new Set(cols.map((c) => c.col)));
   return answer;
 }
 

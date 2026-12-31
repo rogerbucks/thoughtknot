@@ -490,9 +490,16 @@ function lookAgain(ctx) {
   ctx.resized = setTimeout(() => ctx.renderStage(), 200);
 }
 
+/** How wide the two round buttons are, in pixels, with some room to spare. */
+const ROUND_ONES = 110;
+
 /** The pens of the note screen, and what happens when the user stops drawing. */
 export function bindPens(ctx, screen) {
   const { doc, local, hostEl } = ctx;
+  // The bar with the pens stands beside the round buttons. When those have words, it goes above them.
+  const { ResizeObserver } = globalThis;
+  const { floats } = ctx.ui;
+  if (ResizeObserver) new ResizeObserver(() => hostEl.classList.toggle('has-wide-floats', floats.offsetWidth > ROUND_ONES)).observe(floats); // prettier-ignore
   screen.fill.pen = () => fillPen(ctx);
   screen.fill.ink = () => fillInk(ctx);
   ctx.inkStyleAgain = () => inkStyleAgain(ctx);

@@ -1,6 +1,7 @@
 // Search inside the open note (#3437): every match is marked, counted and stepped through. The marks are drawn over the
 // words by the browser, so the words, the highlights and the caret stay as they are, and nothing is stored.
 
+import { drawDataFind } from './data-table-find.js';
 import { ITEM } from './note-screen-pick.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { isBehind } from './note-screen-undo.js';
@@ -26,7 +27,7 @@ const say = wordsFor('noteScreenFind', {
 const ALL = 'tk-find';
 const NOW = 'tk-find-now';
 /** What is not part of the words of a note. */
-const SKIP = 'select, option, input, textarea, script, style, svg, [hidden]';
+const SKIP = 'select, option, input, textarea, script, style, svg, [hidden], .tk-dt-states, .tk-dt-why';
 /** Buttons that show the name of an item. The words on the others belong to the app. */
 const NAMES = '.tk-chart-bar-row, .tk-cycle-chip, .tk-diamond-chip, .tk-map-chip, .tk-tab-btn';
 const isAppWords = (el) => Boolean(el.closest(SKIP) || (el.closest('button') && !el.closest(NAMES)));
@@ -34,6 +35,7 @@ const isAppWords = (el) => Boolean(el.closest(SKIP) || (el.closest('button') && 
 const isWritten = (el) => el.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 /** Words can be found across bold and links, but not from one of these into the next. */
 const BLOCK =
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- names of elements
   'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, summary, figcaption, dt, dd, div, section, header, article';
 
 /** Where the words are in a text. Any space or line break counts as a space. */
@@ -167,7 +169,11 @@ export function createFind(ctx, screen) {
   const count = mk(doc, 'span', 'tk-find-count');
   count.setAttribute('role', 'status');
 
+  const data = mk(doc, 'div', 'tk-find-row tk-find-data');
+  data.hidden = true;
+
   const showCount = () => {
+    drawDataFind(ctx, data, find.isOpen ? find.query : '');
     if (!find.query.trim()) return void (count.textContent = '');
     const options = { capitals: find.capitals };
     const seen = new Set([...ranges.map(idOf), ...writtenIn(ctx).map((el) => el.dataset.nodeId)]);
@@ -311,7 +317,7 @@ export function createFind(ctx, screen) {
     barButton(doc, { key: 'find-all', label: say('searchAllNotes'), text: say('allNotes'), run: everywhere }),
     barButton(doc, { key: 'find-close', label: say('closeSearch'), iconName: 'close', run: () => close() }),
   );
-  bar.append(main, more);
+  bar.append(main, more, data);
   return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
 }
 

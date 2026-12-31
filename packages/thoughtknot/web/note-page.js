@@ -84,6 +84,8 @@ export function renderNotePage(doc, node, frame, view) {
   if (fields) page.appendChild(fields);
   if (node.kind === 'external_ref') {
     page.appendChild(renderExternalRefCard({ doc, node, callbacks }));
+  } else if (node.kind === 'dataset' && callbacks.renderData) {
+    page.appendChild(callbacks.renderData(node, { readOnly: view.readOnly }));
   } else if (!node._virtual) {
     // With no blocks, the words here would be the summary a second time.
     const showBlocks = blocksOf(node).length > 0 || !summaryOf(node);
@@ -105,6 +107,7 @@ export function renderNotePage(doc, node, frame, view) {
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
   // With every group folded nothing is drawn, but the headings say what is there.
+  if (activeNode.kind === 'dataset') return;
   if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');

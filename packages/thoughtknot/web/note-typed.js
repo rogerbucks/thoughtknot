@@ -5,6 +5,16 @@
 import { dateOf, dayOf, isCurrency, isNumberKind, takesFormula } from './field-values.js';
 import { FormulaError, isFormula, shownFormula, storedFormula } from './formula-parse.js';
 import { region, wordsIn } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTyped', {
+  semicolons: 'Put a semicolon between values, as in {example}.',
+  decimals: 'Write decimals with a comma, as in 1,5, and leave out thousands.',
+  commaIs: 'A comma is for decimals here.',
+  semicolon: 'A semicolon or a closing bracket is missing before {sign}.',
+  decimalsAs: 'Write decimals as in {example}.',
+  readAs: '“{typed}” was read as {how}.',
+});
 
 const SPACES = /[\s\u00a0\u2009\u202f]/;
 const MINUS = /[\u2212\u2010\u2011\u2013]/g;
@@ -55,7 +65,7 @@ function readNumber(typed, signs) {
   return { ...read, text: (text.slice(0, run.index) + read.plain + text.slice(run.index + run[0].length)).trim() };
 }
 
-const fullYear = (text) => {
+export const fullYear = (text) => {
   if (text.length !== 2) return Number(text);
   // 26 is this century, and 87 is the last one.
   const now = new Date().getFullYear();
@@ -223,7 +233,7 @@ export function formulaShown(stored, fields) {
 
 /** What to know about the signs of a formula, where they differ from the usual ones. */
 export const formulaHint = () =>
-  isDecimalComma(region().signs) ? 'Put a semicolon between values, as in ROUND([Cost]; 2).' : '';
+  isDecimalComma(region().signs) ? say('semicolons', { example: 'ROUND([Cost]; 2)' }) : '';
 
 /** What is stored for a formula as the user typed it. Throws when it can't be read. */
 export function formulaTyped(typed, fields) {
@@ -234,8 +244,7 @@ export function formulaTyped(typed, fields) {
   if (!isComma) return storedFormula(text, fields);
   const found = { decimal: false, between: false };
   const plain = inFormula(text, (part, i) => {
-    if (region().signs.group === '.' && /\d\.\d/.test(part))
-      throw new FormulaError('Write decimals with a comma, as in 1,5, and leave out thousands.');
+    if (region().signs.group === '.' && /\d\.\d/.test(part)) throw new FormulaError(say('decimals'));
     // A comma after a number, a sign or an opening bracket belongs to a number. After a name or `)` it stands between two.
     const commas = part.replace(/,/g, (_, from) => {
       const next = part[from + 1] ?? '[';
@@ -247,11 +256,11 @@ export function formulaTyped(typed, fields) {
     });
     return commas.replaceAll(';', ',');
   });
-  if (found.decimal && found.between) throw new FormulaError(`A comma is for decimals here. ${formulaHint()}`);
+  if (found.decimal && found.between) throw new FormulaError(`${say('commaIs')} ${formulaHint()}`);
   try {
     return storedFormula(plain, fields);
   } catch (err) {
-    throw new FormulaError(err.message.replace('A comma', 'A semicolon'));
+    throw err.sign ? new FormulaError(say('semicolon', { sign: err.sign })) : err;
   }
 }
 
@@ -287,7 +296,7 @@ export function readLocal(field, typed) {
   const other = currency ? readNumber(bare, r.signs) : read;
   if (read ?? other)
     return { ...(read ?? other), isUnsure: (read ?? other).isUnsure || read?.plain !== (other ?? read).plain };
-  const why = signs.point !== '.' ? ` Write decimals as in ${numberShown(EXAMPLE, signs)}.` : '';
+  const why = signs.point !== '.' ? ` ${say('decimalsAs', { example: numberShown(EXAMPLE, signs) })}` : '';
   return { text: typed, isWrong: true, why };
 }
 
@@ -302,7 +311,7 @@ export function readingOf(field, typed) {
 /** The same in words, for the message after a paste. Empty when it could mean only one thing. */
 export function howRead(field, typed) {
   const how = readLocal(field, typed).isUnsure ? readingOf(field, typed) : '';
-  return how && `“${typed.trim()}” was read as ${how}.`;
+  return how && say('readAs', { typed: typed.trim(), how });
 }
 
 /** Whether the browser's own date box may write a date in another way than the app does. */

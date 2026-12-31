@@ -7,6 +7,7 @@ import { clockAt, region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('reminders', {
+  otherWords: 'remind me later nudge notify alert bell snooze quiet do not disturb',
   about: 'Go through the review inbox',
   all: 'Show all {total}',
   blocked: 'Your browser blocks notices from ThoughtKnot. You can allow them in its settings for this site.',
@@ -151,7 +152,7 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
   /** Who can show one outside the app: the server on this Mac, this browser, or nobody. */
   const outside = () => {
     if (isMac && (host.isInside || isLoopback())) return 'mac';
-    return !host.isInside && win?.isSecureContext && 'Notification' in win ? 'here' : null;
+    return !host.isInside && win?.isSecureContext && win.Notification ? 'here' : null;
   };
   const isHereOn = () => storage?.getItem(HERE) === 'on' && win?.Notification?.permission === 'granted';
 
@@ -514,7 +515,7 @@ export const remindersAction = (run) => ({
   scope: 'app',
   group: 'App',
   label: say('manage'),
-  words: 'remind me later nudge notify alert bell snooze quiet do not disturb',
+  words: say('otherWords'),
   icon: 'bell',
   run,
 });

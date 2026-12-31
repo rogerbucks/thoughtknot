@@ -1,5 +1,7 @@
 // The history of everything (#3509): who changed what, when and why, newest first. It reads the change log that Undo
 // uses, so what is shown here is what can be put back. Only the user can see it.
+import { goingTables } from './core-data-empty.mjs';
+import { isDataEntry } from './core-data-work.mjs';
 import { DELETED } from './core-repo-bin.mjs';
 import { partsOfRows } from './core-repo-change-words.mjs';
 import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
@@ -15,6 +17,7 @@ const KINDS = Object.freeze({
   layout: ['placements', 'view_overrides'],
   drawing: ['ink_strokes', 'spans'],
   field: ['fields'],
+  table: ['datasets'],
   movement: ['timeline_tracks', 'timeline_cues'],
 });
 const WHO = Object.freeze({
@@ -29,12 +32,23 @@ const WHO = Object.freeze({
  * A dated copy that a place was frozen on is no change by itself. The place that shows it is. The app also keeps a copy of
  * its own of what an assistant changed (`journal`), which nobody wrote.
  */
-const SHOWN = `r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge'
-  AND r.tx_id NOT LIKE 'link/%' AND NOT (r.table_name = 'nodes' AND EXISTS
-    (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))`;
+const SHOWN =
+  "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'" +
+  " AND NOT (r.table_name = 'nodes' AND EXISTS" +
+  " (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))" +
+  // A call to a data table that changed nothing, and what is left of a table that is being removed for good.
+  " AND NOT (r.table_name = 'datasets' AND r.op = 'batch' AND COALESCE(json_extract(r.diff_json, '$.still'), 0) = 1)" +
+  " AND NOT (r.table_name IN ('datasets', 'nodes') AND r.record_id IN (SELECT value FROM json_each(@going)))" +
+  " AND NOT (r.table_name = 'placements' AND r.record_id IN" +
+  ' (SELECT id FROM placements WHERE child_id IN (SELECT value FROM json_each(@going))))' +
+  " AND NOT (r.table_name = 'edges' AND r.record_id IN" +
+  ' (SELECT id FROM edges WHERE from_id IN (SELECT value FROM json_each(@going))' +
+  ' OR to_id IN (SELECT value FROM json_each(@going))))' +
+  " AND NOT (r.table_name = 'view_overrides' AND r.record_id IN" +
+  ' (SELECT id FROM view_overrides WHERE target_container_id IN (SELECT value FROM json_each(@going))))';
 
 /** The rows about one item: its own, the places it is in or holds, and what is drawn or marked on it. */
-const ABOUT = (ids) => `((r.table_name = 'nodes' AND r.record_id IN ${ids})
+const ABOUT = (ids) => `((r.table_name IN ('nodes', 'datasets') AND r.record_id IN ${ids})
   OR (r.table_name = 'placements' AND r.record_id IN
     (SELECT id FROM placements WHERE parent_id IN ${ids} UNION SELECT id FROM placements WHERE child_id IN ${ids}))
   OR (r.table_name = 'spans' AND r.record_id IN (SELECT span_id FROM spans WHERE node_id IN ${ids}))
@@ -82,6 +96,7 @@ function filterOf({ note, words, by, kind, before }) {
 /** Each entry once, at its newest row that fits. One that goes on after this page is told apart by its newest row. */
 function entriesOf(db, filter) {
   const { where, values } = filterOf(filter);
+  values.going = JSON.stringify(goingTables(db));
   const rows = db.prepare(`SELECT r.rev_id, r.tx_id FROM revisions r WHERE ${where} ORDER BY r.rev_id DESC`);
   const newest = db.prepare(
     `SELECT MAX(r.rev_id) FROM revisions r WHERE r.tx_id = @tx AND ${where.replace('r.rev_id < @before', '1')}`,
@@ -107,7 +122,10 @@ export const writerOf = (row) => {
 };
 
 function cardOf(db, step) {
-  const rows = rowsOfEntry(db, step);
+  // An entry about several tables says nothing of one that is being removed for good.
+  const going = new Set(goingTables(db));
+  const isLeft = (row) => !(['datasets', 'nodes'].includes(row.table_name) && going.has(row.record_id));
+  const rows = rowsOfEntry(db, step).filter(isLeft);
   const { label, node } = describeEntry(db, rows);
   const row = rows.at(-1);
   const isUndone = wasUndone(db, step);
@@ -122,6 +140,8 @@ function cardOf(db, step) {
     undone: isUndone,
     beside: isBeside,
     can: rows.some((one) => one.rev_id > reachOf(db)) && (isDeletion || canTakeBack(rows)),
+    // The cells are read when the user opens the change.
+    tables: rows.some(isDataEntry),
     ...partsOfRows(db, rows),
   };
 }
