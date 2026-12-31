@@ -172,6 +172,11 @@ export function createSounds({
       wasPlaying = false;
       settle();
     },
+    /** Goes on with what was paused, where the playhead waits for the user. */
+    resume(ms) {
+      if (held) goOn(ms);
+      say();
+    },
     /** Silence, and the next start begins afresh from where the playhead is then. */
     hush() {
       for (const id of [...on.keys()]) silence(id);

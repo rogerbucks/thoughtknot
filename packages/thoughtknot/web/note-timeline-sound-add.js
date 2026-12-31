@@ -2,6 +2,7 @@
 // an item in the note first, so the sound is also there without the timeline.
 
 import { capture } from './note-files.js';
+import { isAway } from './note-show-keys.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { buildCapturePlan } from './uxin-capture-and-tabs.js';
 import { clock } from './note-timeline-fx.js';
@@ -30,10 +31,16 @@ const MOST_BYTES = 45 * 1024 * 1024;
 /** What the button says while it records. */
 export const lasts = (recording) => say('recording', { time: clock(recording.lasts()) });
 
-/** Keeps files in the open note, and gives the items that were made. */
-async function keepFiles(ctx, files, noteId) {
+/** The open note, for as long as a sound takes to get ready. The user can be anywhere by then, also in other notes. */
+function placeOf(ctx, tl) {
+  const base = ctx.coreBase();
+  const note = ctx.local.nodes.find((n) => n.id === tl.noteId);
+  return { base, note, isOpen: () => tl.noteId === note.id && ctx.coreBase() === base };
+}
+
+/** Keeps files in that note, and puts them on its timeline while it is still open. */
+async function keepFiles(ctx, files, { base, note, isOpen }, add) {
   const { local } = ctx;
-  const note = local.nodes.find((n) => n.id === noteId);
   const items = files.map((file) => ({ kind: 'media', title: file.name.replace(/\.[a-z0-9]+$/i, ''), file }));
   const plan = buildCapturePlan({
     containerId: note.id,
@@ -41,19 +48,16 @@ async function keepFiles(ctx, files, noteId) {
     items,
     activeFocusFilter: local.focusFilter,
   });
-  return (await capture(ctx, plan)) ?? [];
+  for (const node of (await capture(ctx, plan, base)) ?? []) if (isOpen()) await add(node);
 }
 
 /** Lets the user choose sounds, then gives each one that was kept to `add`. */
 export function addFiles(ctx, add) {
   const input = ctx.doc.createElement('input');
   Object.assign(input, { type: 'file', multiple: true, accept: 'audio/*,video/*' });
-  const { timeline: tl } = ctx;
-  const { noteId } = tl;
-  input.onchange = async () => {
-    if (input.files.length === 0) return;
-    // Another note can be open by the time a large file is kept. Then it is only in the note where it was chosen.
-    for (const node of await keepFiles(ctx, [...input.files], noteId)) if (tl.noteId === noteId) await add(node);
+  const place = placeOf(ctx, ctx.timeline);
+  input.onchange = () => {
+    if (input.files.length > 0) void keepFiles(ctx, [...input.files], place, add);
   };
   input.click();
 }
@@ -87,6 +91,7 @@ export async function recordVoice(ctx, tl, add) {
   const { MediaRecorder, navigator } = win;
   if (!MediaRecorder || !navigator?.mediaDevices?.getUserMedia) return void ctx.setStatus(say('unable'));
   if (tl.recording || tl.isAsking) return;
+  const place = placeOf(ctx, tl);
   tl.isAsking = true;
   let stream;
   try {
@@ -97,8 +102,12 @@ export async function recordVoice(ctx, tl, add) {
   } finally {
     tl.isAsking = false;
   }
+  if (!place.isOpen() || !ctx.local.timelineOpen || isAway(ctx.hostEl)) {
+    // The question was open for longer than the note was.
+    for (const track of stream.getTracks()) track.stop();
+    return void ctx.setStatus(say('stopped'));
+  }
   tl.halt();
-  const noteId = tl.noteId;
   const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
   const recorder = new MediaRecorder(stream, { audioBitsPerSecond: BITS, ...(mimeType ? { mimeType } : {}) });
   const parts = [];
@@ -108,7 +117,7 @@ export async function recordVoice(ctx, tl, add) {
   const timer = setInterval(() => {
     const isMuch = Date.now() - from > MOST_MS || size > MOST_BYTES;
     // The microphone is never on where nothing on the screen says so.
-    if (isMuch || !ctx.hostEl.getClientRects?.().length) return tl.recording.keep();
+    if (isMuch || isAway(ctx.hostEl)) return tl.recording.keep();
     const b = ctx.screen.body.sounds.querySelector?.('[data-k="tl-sound-record"] .tk-nm-label');
     for (const el of [b, bar.said]) if (el) el.textContent = lasts(tl.recording);
   }, 1000);
@@ -128,8 +137,7 @@ export async function recordVoice(ctx, tl, add) {
     const file = new win.File(parts, `${say('name', { when: region().moment(new Date()) })}.${type.split('/')[1]}`, {
       type,
     });
-    // The user can have gone to another note since. It belongs in the one where it was started.
-    for (const node of await keepFiles(ctx, [file], noteId)) if (tl.noteId === noteId) await add(node);
+    await keepFiles(ctx, [file], place, add);
   };
   const end = (keep) => {
     isKept = keep;

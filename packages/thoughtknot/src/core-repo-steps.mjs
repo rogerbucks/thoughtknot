@@ -89,7 +89,11 @@ const isTimeline = (db, r) =>
   (r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === 'app:timeline');
 
 /** A sound has a track of its own beside the one of the timeline (#3345). */
-const isSound = (db, r) => Boolean((readRow(db, 'timeline_tracks', r.record_id) || wasRow(db, r))?.audio_node_id);
+function isSound(db, r) {
+  const track = readRow(db, 'timeline_tracks', r.record_id) || wasRow(db, r);
+  // A sound whose file was deleted for good has no item any more, and it still says how long it was.
+  return Boolean(track?.audio_node_id || track?.duration_ms);
+}
 
 function timelineWords(db, rows, row) {
   const tracks = rows.filter((r) => r.table_name === 'timeline_tracks' && r.op !== 'update');

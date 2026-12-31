@@ -2,7 +2,8 @@
 // someone speaks, and the elements that play. note-timeline-sound.js decides what is heard when.
 
 import { fileUrl } from './note-files.js';
-import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { isAway } from './note-show-keys.js';
+import { barButton, keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { newId, withSound, withoutSound } from './note-timeline-data.js';
 import { clock } from './note-timeline-fx.js';
 import { createSounds, heardFor } from './note-timeline-sound.js';
@@ -20,6 +21,7 @@ const say = wordsFor('timeline-sounds', {
   sound: 'Effect',
   kind: 'What it is',
   softer: 'Music gets softer while someone speaks.',
+  fixed: 'Loudness is set with the buttons of this device. Its browser can’t change it for one sound.',
   isOn: 'On',
   loudness: 'Loudness',
   begins: 'Leave out at its start',
@@ -40,9 +42,11 @@ const say = wordsFor('timeline-sounds', {
   only: 'only in ThoughtKnot itself',
   have: 'In this note already',
   press: 'The browser held the sound back. Press Play again.',
+  showing: 'The browser held a sound back. Go back one step, then on again.',
   unread: '"{name}" is in the note, but this browser can’t play it.',
 });
 const STEP = 500;
+const LOOK_MS = 250;
 
 const nodeOf = ({ local }, id) => local.nodes.find((n) => n.id === id);
 
@@ -63,6 +67,19 @@ function inTheNote(ctx, tl) {
   return local.nodes.filter(
     (n) => here.has(n.id) && !on.has(n.id) && /^(?:audio|video)\//.test(mimeOf(n)) && fileUrl(ctx, n),
   );
+}
+
+/** On an iPhone and an iPad a page can't set how loud a sound is. It goes back by itself, at once or a moment later. */
+function checkLoudness(ctx, tl) {
+  if (tl.isLoudFixed !== undefined) return;
+  tl.isLoudFixed = false;
+  const el = ctx.doc.createElement('audio');
+  el.volume = 0.5;
+  setTimeout(() => {
+    if (el.volume === 0.5) return;
+    tl.isLoudFixed = true;
+    if (ctx.screen.panels.current() === 'sounds') fillSounds(ctx, tl);
+  }, LOOK_MS);
 }
 
 /** How long a file is, in milliseconds, or null when it can't be played here. */
@@ -108,11 +125,18 @@ export const setSound = (tl, id, make, message = null) =>
     return patch ? { set: withSound(now, id, patch) } : null;
   }, message);
 
-function slider(doc, { key, label, value, max, step, show, save }) {
+function slider(doc, { key, label, value, max, step, show, save, isOff = false }) {
   const row = mk(doc, 'label', 'tk-tl-slide');
   const said = mk(doc, 'span', 'tk-tl-label', show(value));
   const input = mk(doc, 'input');
-  Object.assign(input, { type: 'range', min: '0', max: String(max), step: String(step), value: String(value) });
+  Object.assign(input, {
+    type: 'range',
+    min: '0',
+    max: String(max),
+    step: String(step),
+    value: String(value),
+    disabled: isOff,
+  });
   input.dataset.k = key;
   input.setAttribute('aria-valuetext', show(value));
   input.oninput = () => {
@@ -155,7 +179,7 @@ function renderSettings(ctx, tl, sound) {
   const ends = { max: sound.long, step: 100, show: time };
   box.append(
     kinds,
-    mk(doc, 'p', 'tk-tl-hint', say('softer')),
+    mk(doc, 'p', 'tk-tl-hint', say(tl.isLoudFixed ? 'fixed' : 'softer')),
     place,
     slider(doc, {
       key: 'tl-sound-volume',
@@ -165,6 +189,7 @@ function renderSettings(ctx, tl, sound) {
       step: 5,
       show: (n) => region().percent(n / 100),
       save: (n) => set({ volume: n / 100 }),
+      isOff: tl.isLoudFixed,
     }),
     slider(doc, {
       ...ends,
@@ -234,11 +259,14 @@ function renderSound(ctx, tl, sound) {
   return card;
 }
 
-function fillSounds(ctx, tl) {
+const fillSounds = (ctx, tl) => keepFocus(ctx.doc, ctx.hostEl, () => drawSounds(ctx, tl));
+
+function drawSounds(ctx, tl) {
   const { doc, screen } = ctx;
   const body = screen.body.sounds;
   body.textContent = '';
   if (!tl.data) return;
+  checkLoudness(ctx, tl);
   const { sounds } = tl.data;
   if (sounds.length === 0) body.append(mk(doc, 'p', 'tk-tl-hint', say('none')));
   for (const sound of sounds) body.append(renderSound(ctx, tl, sound));
@@ -297,10 +325,33 @@ export function bindSounds(ctx, tl) {
       words.textContent = said ?? '';
       words.hidden = !said;
     },
-    onRefused: () => ctx.setStatus(say('press')),
+    onRefused: () => ctx.setStatus(say(ctx.show?.isOn() ? 'showing' : 'press')),
   });
+  /** Nothing is heard where nothing on the screen can stop it. */
+  let timer = null;
+  const watch = () => {
+    if (timer !== null || !(tl.player.playing || sounds.playing().length > 0)) return;
+    timer = setInterval(() => {
+      if (isAway(hostEl)) tl.halt();
+      if (tl.player.playing || sounds.playing().length > 0) return;
+      clearInterval(timer);
+      timer = null;
+    }, LOOK_MS);
+  };
   return {
     ...sounds,
+    follow(now) {
+      sounds.follow(now);
+      watch();
+    },
+    reach(from, to) {
+      sounds.reach(from, to);
+      watch();
+    },
+    resume(ms) {
+      sounds.resume(ms);
+      watch();
+    },
     /** Brings the sounds up to date with the note. */
     show(data) {
       const all = data?.sounds ?? [];

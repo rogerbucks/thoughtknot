@@ -74,15 +74,16 @@ export async function addToNote({ door: api, base, note, onFile = () => {} }, fi
 
 /**
  * Puts what was dropped, pasted or chosen in the note, and gives the items that were made. Each file is kept by itself,
- * so one that fails loses no other.
+ * so one that fails loses no other. `base` is where they go, for a file that is ready only after a while: the user can
+ * have gone to other notes since, and it still belongs with the ones where it was started.
  */
-export function capture(ctx, plan) {
+export function capture(ctx, plan, base = ctx.coreBase()) {
   // An assistant's window has no door of its own, so its changes are tied together as any other action is.
-  return ctx.userApi() ? addAll(ctx, plan) : ctx.asStep(() => addAll(ctx, plan));
+  return ctx.userApi() ? addAll(ctx, plan, base) : ctx.asStep(() => addAll(ctx, plan, base));
 }
 
-async function addAll(ctx, plan) {
-  const { doc, hostEl, coreBase, local, setStatus } = ctx;
+async function addAll(ctx, plan, base) {
+  const { doc, hostEl, local, setStatus } = ctx;
   const isUser = Boolean(ctx.userApi());
   if (plan.some((item) => item.file) && !isUser) {
     return void setStatus('Photos, sounds and other files can only be added in ThoughtKnot itself.');
@@ -90,7 +91,7 @@ async function addAll(ctx, plan) {
   // A large file takes a while, and nothing else has to wait for it. All of it is one step of Undo.
   const step = ctx.newStep();
   const door = isUser ? ctx.inOwnStep(step) : ctx.api;
-  const post = (at, body) => door(`${coreBase()}/${at}`, { method: 'POST', body });
+  const post = (at, body) => door(`${base}/${at}`, { method: 'POST', body });
   const made = [];
   const failed = [];
   let isKept = false;
@@ -103,7 +104,7 @@ async function addAll(ctx, plan) {
     let node = null;
     try {
       if (file) setStatus(`Adding "${file.name}"...`);
-      ({ node } = file ? await keep(coreBase(), door, file, nodePayload) : await post('nodes', nodePayload));
+      ({ node } = file ? await keep(base, door, file, nodePayload) : await post('nodes', nodePayload));
       isKept = true;
       if (inheritedTags?.length > 0) await post(`nodes/${encodeURIComponent(node.id)}/tags`, { tags: inheritedTags });
       await post('placements', { ...placementPayload, child_id: node.id });
@@ -112,7 +113,8 @@ async function addAll(ctx, plan) {
       failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
     }
   }
-  for (const { id } of made) local.newItems.add(id);
+  const isHere = base === ctx.coreBase();
+  if (isHere) for (const { id } of made) local.newItems.add(id);
   await ctx.loadStage();
   setStatus('');
   const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
@@ -120,7 +122,7 @@ async function addAll(ctx, plan) {
     doc,
     hostEl,
     message: [...(made.length > 0 ? [added] : []), ...failed].join(' '),
-    onUndo: isKept ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
+    onUndo: isKept && isHere ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
     durationMs: SHOWN_MS,
   });
   return made;

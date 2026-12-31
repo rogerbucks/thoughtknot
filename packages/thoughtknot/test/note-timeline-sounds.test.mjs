@@ -101,6 +101,55 @@ test('its words are shown while it plays, and all of it stops with the timeline 
   await until(async () => (await fx.api(`${HERE}/timelines`)).timelines.length === 0);
 });
 
+test('the sound stops when another screen takes its place, and pauses with a presentation that waits', async (t) => {
+  const { ctx, node, elements, tl } = await withTimeline(t);
+  await addSound(ctx, tl, node, 'music');
+  const heard = () => elements.filter((el) => el.isOn).length;
+  tl.play();
+  tl.player.tick(500);
+  assert.equal(heard(), 1);
+  ctx.hostEl.getClientRects = () => [];
+  await until(() => heard() === 0);
+  assert.equal(tl.player.playing, false);
+  ctx.hostEl.getClientRects = () => [1];
+
+  await tl.change(() => ({ set: { unit: 'click', moments: [{ id: 'a', at: 0, name: 'Start' }] } }));
+  ctx.show.start('moments');
+  t.after(() => ctx.show.stop());
+  tl.jump(0);
+  tl.sounds.reach(0, 0);
+  assert.deepEqual([heard(), tl.player.playing], [1, false], 'it runs on while the playhead waits');
+  ctx.show.pause(true);
+  assert.equal(heard(), 0);
+  ctx.show.pause(false);
+  assert.equal(heard(), 1);
+});
+
+test('the panel keeps the keyboard where it was, and says when a device sets the loudness itself', async (t) => {
+  const { fx, ctx, node, tl } = await withTimeline(t);
+  await addSound(ctx, tl, node, 'music');
+  await fx.press('tl-sounds');
+  const slider = fx.byKey('tl-sound-volume');
+  Object.defineProperty(slider, 'isConnected', { get: () => fx.byKey('tl-sound-volume') === slider });
+  slider.focus();
+  slider.value = '50';
+  slider.onchange();
+  await until(() => tl.data.sounds[0].volume === 0.5);
+  const now = fx.byKey('tl-sound-volume');
+  assert.deepEqual([now === slider, ctx.doc.activeElement?.dataset.k], [false, 'tl-sound-volume']);
+  assert.equal(now.disabled, false);
+
+  delete tl.isLoudFixed;
+  const make = ctx.doc.createElement;
+  ctx.doc.createElement = (tag) => {
+    const el = make(tag);
+    if (tag === 'audio') Object.defineProperty(el, 'volume', { get: () => 1, set() {} });
+    return el;
+  };
+  ctx.screen.fill.sounds();
+  await until(() => fx.byKey('tl-sound-volume').disabled);
+});
+
 test('a file that this browser can’t play stays in the note, and is not put on the timeline', async (t) => {
   const { ctx, node, sounds, tl } = await withTimeline(t, { seconds: 0 });
   const said = [];
@@ -168,6 +217,23 @@ test('a voice is recorded into the note where it was started, and a refused micr
   await until(() => tl.recording === null && added.length === 2);
   assert.equal(tracks[0].isStopped, true, 'closing the timeline turns the microphone off');
   assert.equal(fx.byKey('tl-recording-keep') ?? null, null);
+
+  // The user goes to other notes while it records, or while the browser still asks.
+  await fx.press('tl-open');
+  let base = ctx.coreBase();
+  const other = Object.assign(Object.create(mine), { coreBase: () => base });
+  await recordVoice(other, tl, (node) => added.push(node));
+  base = '/api/core/personal';
+  tl.recording.keep();
+  const voices = async () => (await fx.api(`${HERE}/nodes`)).nodes.filter((n) => /^My voice/.test(n.title)).length;
+  await until(async () => (await voices()) === 3);
+  assert.equal(added.length, 2, 'it is kept where it was started, and on no other timeline');
+  tracks[0].isStopped = false;
+  const asked = recordVoice(mine, tl, (node) => added.push(node));
+  await fx.press('tl-close');
+  await asked;
+  assert.deepEqual([tl.recording, tracks[0].isStopped], [null, true]);
+  await fx.press('tl-open');
   refuse = 'NotAllowedError';
   await recordVoice(mine, tl, () => {});
   assert.match(said.at(-1), /microphone is not allowed/);
