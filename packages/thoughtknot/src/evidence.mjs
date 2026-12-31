@@ -50,19 +50,21 @@ function read(text) {
   return out;
 }
 
+/** The groups of three in one number, such as "1 500". */
+const joinGroups = (text) => text.replace(/(?<![\d.,])(\d{1,3})[ '](?=\d{3}(?!\d))/g, '$1,');
+
 /** Words as they are compared: the same with other quotes, spaces, Markdown or letters written in two ways. */
-const plain = (text) =>
-  read(text)
+const plain = (text, { join = joinGroups } = {}) => {
+  const clean = read(text)
     .normalize('NFKC')
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”„]/g, '"')
     .replace(/[‐‑–—]/g, '-')
     .replace(/\u00ad/g, '')
-    // Groups of three in one number, before a new line or cell becomes a space as well.
-    .replace(/(?<![\d.,])(\d{1,3})[ '](?=\d{3}(?!\d))/g, '$1,')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+    .replace(/[^\S\n]+/g, ' ');
+  // Before a new line or cell becomes a space as well.
+  return join(clean).replace(/\s+/g, ' ').trim().toLowerCase();
+};
 
 /** Some scripts put no space between words, so there a quote can start anywhere. */
 const JOINS = /^(?![\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}])[\p{L}\p{N}\p{M}]$/u;
@@ -126,12 +128,14 @@ function outcomeOf(reason, sourceOf, own) {
   const sources = ids.map(sourceOf).filter(Boolean);
   if (sources.length === 0) return { state: 'gone' };
   const given = typeof quote === 'string' ? plain(quote) : '';
-  const words = given.length < FEWEST_LETTERS ? '' : given;
+  // Someone who copies "12" and "300" from two lines puts a space between them, and that is no number.
+  const ways = given.length < FEWEST_LETTERS ? [] : [given, plain(quote, { join: (text) => text })];
+  const has = (text) => ways.some((words) => says(text, words));
   const about = ({ id, title }) => ({ source: { id, title } });
-  if (!words) return { state: 'unquoted', ...about(sources[0]) };
-  const checked = sources.find((one) => says(one.now, words) && one.checked && says(one.checked, words));
+  if (ways.length === 0) return { state: 'unquoted', ...about(sources[0]) };
+  const checked = sources.find((one) => has(one.now) && one.checked && has(one.checked));
   if (checked) return { state: 'confirmed', ...about(checked) };
-  const found = sources.find((one) => says(one.now, words));
+  const found = sources.find((one) => has(one.now));
   if (found) return { state: 'found', ...about(found) };
   const cut = sources.find((one) => one.isCut);
   return { state: cut ? 'cut' : 'missing', ...about(cut ?? sources[0]) };
