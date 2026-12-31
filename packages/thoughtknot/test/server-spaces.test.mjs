@@ -319,6 +319,38 @@ test('a copy of everything works at the address of the first workspace', async (
   assert.equal((await own.at(`${at}/state`)).json.state, 'done');
 });
 
+test('a new workspace saves a copy of its own notes, and no other address gives it', async (t) => {
+  const { app, page, first } = await start(t);
+  const [a, b] = ['A', 'B'].map((name) => createSpace({ ...app, name, kind: 'client' }).code);
+  const [own, other, main] = [await page(a), await page(b), await page(first)];
+  await own.write('Heron');
+  await other.write('Pelican');
+  const { status, json } = await own.at('/api/core/research/exports/start', { method: 'POST', body: {} });
+  assert.equal(status, 201);
+  const at = `/api/core/research/exports/${json.id}`;
+  for (const one of [other, main]) {
+    assert.equal((await one.at(at)).status, 404);
+    assert.notEqual((await one.at(`${at}/state`)).json.state, 'done');
+  }
+  const copy = await own.at(at);
+  assert.deepEqual([copy.status, copy.headers.get('content-type')], [200, 'application/zip']);
+  assert.equal((await own.at(`${at}/state`)).json.state, 'done');
+});
+
+test('a reminder on the Mac is turned on in each workspace by itself', async (t) => {
+  const { app, page, first } = await start(t);
+  const own = await page(createSpace({ ...app, name: 'A', kind: 'client' }).code);
+  const at = '/api/core/research/reminders';
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  t.after(() => Object.defineProperty(process, 'platform', real));
+  Object.defineProperty(process, 'platform', { ...real, value: 'darwin' });
+  assert.equal((await own.at(at)).json.is_mac, true);
+  const { json } = await own.at(at, { method: 'POST', body: { settings: { isOn: true, onMac: true } } });
+  Object.defineProperty(process, 'platform', real);
+  assert.equal(json.settings.onMac, true);
+  assert.equal((await (await page(first)).at(at)).json.settings.onMac, false);
+});
+
 test('what a new workspace has no part for yet is refused, and it says so', async (t) => {
   const { app, page } = await start(t);
   const code = createSpace({ ...app, name: 'Mine', kind: 'client' }).code;

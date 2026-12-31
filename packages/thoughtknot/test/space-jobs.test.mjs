@@ -8,7 +8,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
+import { keepFeedsFresh } from '../src/feed-refresh.mjs';
 import { EnvKeyProvider } from '../src/key-ring.mjs';
+import { keepReminding } from '../src/reminder-notices.mjs';
 import { addReminder, saveSettings } from '../src/reminders.mjs';
 import { SpaceReminders, placeOfJob } from '../src/space-jobs.mjs';
 import { appPlaces } from '../src/space-keys.mjs';
@@ -315,4 +317,35 @@ test('a fault in one workspace, also in the first, stops nobody else', (t) => {
   const done = spawnSync(process.execPath, args, { env: { ...process.env, ...env }, encoding: 'utf8' });
   assert.equal(done.status, 1);
   assert.equal(resultOf(app, a, 'mail').status, 'error', 'it had its turn');
+});
+
+test('while the web app runs, an archived first workspace is left alone and the others still have their turn', async (t) => {
+  const seen = { reminders: 0, lists: 0, others: 0 };
+  let isOn = true;
+  const spaces = { isFirstOn: () => isOn, remind: () => (seen.others += 1) };
+  const first = {
+    get researchDb() {
+      return void (seen.reminders += 1);
+    },
+  };
+  const store = {
+    get isSqliteBacked() {
+      return void (seen.lists += 1);
+    },
+  };
+  t.mock.method(console, 'error', () => {});
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const stops = [
+    keepReminding(first, { everyMs: 10, spaces }),
+    keepFeedsFresh(store, { everyMs: 10, isOn: () => spaces.isFirstOn() }),
+  ];
+  t.mock.timers.tick(10);
+  assert.ok(seen.reminders > 0 && seen.lists > 0 && seen.others === 1, JSON.stringify(seen));
+  isOn = false;
+  const { reminders, lists } = seen;
+  t.mock.timers.tick(10);
+  assert.deepEqual(seen, { reminders, lists, others: 2 });
+  for (const stop of stops) stop();
+  t.mock.timers.tick(10);
+  assert.equal(seen.others, 2);
 });

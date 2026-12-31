@@ -241,9 +241,10 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 - The file is `space-settings.json` (`src/space-settings.mjs`). All of it is sealed with the app key, because a mailbox can name a
   client. The model on this Mac and the words that mark private text are the same for all.
 - **The watcher job goes through all of them,** after the first one, each with its own settings (`src/space-jobs.mjs`). It leaves
-  alone what is archived, shut or not updated yet, opens at most five in one pass, and waits five minutes after one failed. One that fails doesn't stop the others, and is named by its code. The job never
+  alone what is archived, shut or not updated yet. One that fails doesn't stop the others, and is named by its code. The job never
   updates a format. The list keeps no due times: only the web app may write it, and a look in each one is quick.
-- **Reminders work for every workspace that isn't archived,** also while it is closed. Outside the app, an alert from any but the
+- **Reminders work for every workspace that isn't archived,** also while it is closed. The web app opens at most five closed ones in
+  one pass, and waits five minutes after one failed. Each has its own switch for notices on the Mac. Outside the app, an alert from any but the
   first says "Something is due in ThoughtKnot", with no name and no words. A watcher's alert says "A watcher found something".
 - Not there yet in a new workspace: files, the public lists, and reading the inbox folder.
 
