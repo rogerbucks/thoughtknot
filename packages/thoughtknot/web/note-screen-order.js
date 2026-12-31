@@ -112,8 +112,8 @@ export function orderFor(ctx, frame, ids) {
   return isOther ? null : (spotFor(ctx, frame, { after: ids[0] }, ids).order ?? null);
 }
 
-/** Changes the order of items in the note they are in. */
-export async function putInOrder(ctx, { nodes, places: picked, from }, frame, spot) {
+/** Changes the order of items in the note they are in. `kept` is what else changes with their places in the same step. */
+export async function putInOrder(ctx, { nodes, places: picked, from, kept }, frame, spot) {
   const { doc, hostEl, local } = ctx;
   const own = nodes.map((n) => n.id);
   const ids = movingIn(ctx, frame, own, spot);
@@ -132,6 +132,7 @@ export async function putInOrder(ctx, { nodes, places: picked, from }, frame, sp
     items: ids.filter((id) => !placed.has(id)),
     last: own[0],
     ...spotFor(ctx, frame, spot, ids),
+    ...(kept?.length > 0 ? { kept } : {}),
   };
   const isSorted = sortOf(ctx, from).length > 0;
   if (isSorted) body.sorted = sortedBy(ctx, from);
@@ -179,7 +180,7 @@ function stepOf(ctx, frame, ids, way) {
 }
 
 /** A long note is drawn in several steps. A press waits until its items are there. */
-async function whenDrawn({ local }) {
+export async function whenDrawn({ local }) {
   for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
 }
 

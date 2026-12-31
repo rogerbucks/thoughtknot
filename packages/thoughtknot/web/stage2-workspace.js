@@ -24,7 +24,7 @@ import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere,
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { holdField } from './note-fields.js';
 import { showRules } from './note-colours.js';
-import { shutIn } from './note-screen-mini.js';
+import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { showGroups } from './note-groups-view.js';
 import { isTyping } from './note-screen-edit.js';
@@ -174,7 +174,7 @@ function renderStage(ctx) {
     inkStrokes: local.inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
-    overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),
+    overridesByContainer: layoutsNow(ctx, activeNode),
     activeTabByContainer: local.activeTabByContainer,
     collapsedIds: shutIn(ctx, activeNode, eff),
     unrolledMirrorPaths: local.unrolledMirrorPaths,

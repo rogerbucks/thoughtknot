@@ -12,7 +12,10 @@ async function readObject(req) {
 }
 
 export async function handleCoreCommentRoutes({ req, res, method, rest, studioDb, repo, actorCtxFrom }) {
-  if (rest === '/comments' && method === 'GET') return (void sendJson(res, 200, listComments(studioDb)), true);
+  if (rest === '/comments' && method === 'GET') {
+    const isUser = actorCtxFrom(req).actorKind === 'human';
+    return (void sendJson(res, 200, listComments(studioDb, { isUser })), true);
+  }
   if (rest === '/comments' && method === 'POST') {
     const body = await readObject(req);
     return (void sendJson(res, 201, { comment: addComment(repo, body, actorCtxFrom(req, body)) }), true);

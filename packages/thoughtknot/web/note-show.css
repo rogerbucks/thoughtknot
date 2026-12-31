@@ -49,8 +49,34 @@
 }
 
 .is-show .is-show-out,
-.is-show :is(.tk-expander, .tk-slot-add, [data-k='add-field']) {
+.is-show
+  :is([data-k='new-row'], [data-k='add-column'], .tk-altitude-pill, .tk-expander, .tk-slot-add, [data-k='add-field']) {
   display: none;
+}
+
+/* What a slide leaves out, and the boxes and headings around what it shows */
+.is-show .is-show-away,
+.is-show .is-show-bare > .tk-container-head,
+/* A drawing over the whole note has its place only where all of the note shows. */
+.tk-note-screen.is-show:has(.is-show-away) :is(.tk-g-head, .is-root > .tk-kept-ink) {
+  display: none;
+}
+
+/* Something long has the whole width to itself. */
+.is-show .tk-slot.is-show-alone {
+  grid-column: 1 / -1;
+}
+
+.is-show .is-show-bare.is-show-bare {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* A slide that goes on stops at its title and at the buttons. */
+.is-show.is-show-page .tk-note-scroll {
+  clip-path: inset(80px 0 70px);
 }
 
 .tk-show-title {

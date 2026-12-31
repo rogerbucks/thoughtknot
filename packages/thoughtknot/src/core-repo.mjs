@@ -32,6 +32,7 @@ import {
   sha256Canonical,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
+import { keepComment, keepFromBin } from './core-repo-comments.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
@@ -218,6 +219,7 @@ export class CoreRepository {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
+    keepComment(existing, updates, ctx);
     if (ctx.actorKind !== 'human') refuseTicks(existing, updates);
     const isSame = ctx.actorKind === 'human' ? sameButTicks : sameColumn;
     applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core', isSame);
@@ -272,6 +274,7 @@ export class CoreRepository {
     if (expectedRev !== null && (!Number.isInteger(expectedRev) || expectedRev < 1)) {
       throw new Refusal('precondition', 'expectedRev must be a positive integer.');
     }
+    keepFromBin(this.getNode(id), ctx);
     return deleteNode(this.studioDb, id, ctx, expectedRev);
   }
 
