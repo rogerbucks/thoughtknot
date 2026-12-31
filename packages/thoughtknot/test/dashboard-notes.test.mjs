@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import '../web/words.js';
+import { softDeletePlacement } from '../src/core-repo-crud.mjs';
 import { start } from './folder-load-fixture.mjs';
 import { createDashboardNotes } from '../web/dashboard-notes.js';
 
@@ -71,25 +72,37 @@ test('Notes is the first tab of the app', () => {
   assert.match(html, /<nav class="mm-nav-tabs"[^>]*>\s*<button id="lensNotes"[^>]*>📝 Notes</);
 });
 
-test('the notes that changed last count their items, and are not topics, groups or items', async (t) => {
+test('the notes that changed last count what is in them, and are not topics, groups or lines', async (t) => {
   const app = await start(t);
   const repo = app.srv.coordinator.researchRepo;
-  const at = (minute) => ({
-    actorKind: 'human',
-    actorId: 'user',
-    source: 'http_core',
-    now: `2027-01-01T00:0${minute}:00.000Z`,
-  });
+  const at = (minute) => ({ actorKind: 'human', actorId: 'user', source: 'http_core', now: `2027-01-01T00:${10 + minute}:00.000Z` }); // prettier-ignore
   const make = (id, minute, more = {}) =>
     repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden', ...more }, at(minute));
+  const put = (child_id, parent_id) => repo.createPlacement({ parent_id, child_id, order_idx: 0 }, at(0)).id;
+  const read = async () => (await app.read('/latest-notes?limit=9')).notes.map((one) => one.id);
+  const change = (id, minute) => repo.updateNode(id, repo.getNode(id).rev, { title: `${id}, longer` }, at(minute));
+
+  make('area', 9, { kind: 'topics' });
+  make('group', 1, { kind: 'section' });
   make('long', 1);
-  const line = make('line', 1, { role: 'element' });
-  repo.createPlacement({ parent_id: 'long', child_id: 'line', order_idx: 0 }, at(1));
-  make('blank', 2, { role: 'element' });
-  make('idea', 3, { role: 'element', kind: 'items' });
-  make('group', 4, { kind: 'section' });
-  make('area', 4, { kind: 'topics' });
-  repo.updateNode('line', line.rev, { title: 'Line, longer' }, at(5));
-  const data = await app.read('/latest-notes?limit=3');
-  assert.deepEqual(data.notes.map((one) => one.id), ['long', 'idea', 'blank']); // prettier-ignore
+  // A line with a line of its own is a container, and still a line. So is one from Ideate that was put in a note.
+  make('line', 1);
+  const kinds = { sub: 'note', words: 'text', board: 'items', blank: 'note', plain: 'text', idea: 'items', photo: 'photo' }; // prettier-ignore
+  const minutes = { blank: 2, plain: 3, idea: 4 };
+  for (const [id, kind] of Object.entries(kinds)) make(id, minutes[id] ?? 1, { role: 'element', kind });
+  put('line', 'group');
+  put('group', 'long');
+  put('sub', 'line');
+  put('board', 'long');
+  const gone = put('words', 'long');
+  // The app puts each new note in its topic.
+  for (const id of ['long', 'blank', 'plain']) put(id, 'area');
+  assert.deepEqual(await read(), ['idea', 'plain', 'blank', 'long']);
+  change('sub', 5);
+  assert.deepEqual(await read(), ['long', 'idea', 'plain', 'blank']);
+  change('blank', 6);
+  assert.equal((await read())[0], 'blank');
+  softDeletePlacement(repo.studioDb, gone, at(7));
+  repo.softDeleteNode('words', at(7));
+  assert.deepEqual(await read(), ['long', 'blank', 'idea', 'plain']);
 });
