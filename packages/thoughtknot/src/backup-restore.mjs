@@ -201,51 +201,69 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   };
 }
 
+/** Waits until a file, or the list of names in a folder, is on the disk and not only on its way there. */
+function flush(at) {
+  const fd = fs.openSync(at, 'r');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** Copies one file with its permissions. A power cut after this cannot lose the copy. */
+function copyForSure(from, to, mode = fs.statSync(from).mode & 0o777) {
+  copyFileAtomic(from, to, { mode, dirMode: 0o700 });
+  flush(to);
+  flush(path.dirname(to));
+}
+
 /**
- * Puts every file in place, as one step that is undone if any part of it fails. All of them are copied first. What they
- * replace, with the newest changes that a database keeps in a file beside it, moves to a folder next to the vault and
- * stays there. Returns that folder, or '' when nothing was replaced.
+ * Puts every file in place, and puts the old ones back if any part of it fails. First, everything that will be replaced
+ * is copied to a folder beside the vault, with the newest changes that a database keeps in files of its own. That folder
+ * stays, so a whole old vault exists even if the power goes half-way. Returns it, or '' when nothing was replaced.
  */
 function swapFilesIn(vaultRoot, files) {
   const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
   const staging = path.join(vaultRoot, `.restoring-${id}`);
   const replaced = `${vaultRoot}.replaced-${id}`;
-  const moved = [];
-  const placed = [];
-  const move = (from, to) => {
-    fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
-    fs.renameSync(from, to);
-  };
+  const at = (rel) => path.join(vaultRoot, rel);
+  const beside = files
+    .filter(({ rel }) => rel.endsWith('.sqlite'))
+    .flatMap(({ rel }) => ['-wal', '-shm', '-journal'].map((end) => rel + end));
+  const old = [...files.map(({ rel }) => rel), ...beside].filter((rel) => fs.existsSync(at(rel)));
+  let isChanging = false;
   try {
-    for (const { from, rel, mode = 0o600 } of files) {
-      copyFileAtomic(from, path.join(staging, rel), { mode, dirMode: 0o700 });
-    }
-    for (const { rel } of files) {
-      const beside = rel.endsWith('.sqlite') ? ['-wal', '-shm', '-journal'].map((end) => rel + end) : [];
-      for (const old of [rel, ...beside]) {
-        if (!fs.existsSync(path.join(vaultRoot, old))) continue;
-        move(path.join(vaultRoot, old), path.join(replaced, old));
-        moved.push(old);
-      }
-    }
+    for (const { from, rel, mode = 0o600 } of files) copyForSure(from, path.join(staging, rel), mode);
+    for (const rel of old) copyForSure(at(rel), path.join(replaced, rel));
+    if (old.length) flush(path.dirname(replaced));
+    isChanging = true;
+    // Never the new database beside the old one's changes.
+    for (const rel of beside) fs.rmSync(at(rel), { force: true });
     for (const { rel, dirMode = 0o700 } of files) {
-      fs.mkdirSync(path.dirname(path.join(vaultRoot, rel)), { recursive: true, mode: dirMode });
-      fs.renameSync(path.join(staging, rel), path.join(vaultRoot, rel));
-      placed.push(rel);
+      fs.mkdirSync(path.dirname(at(rel)), { recursive: true, mode: dirMode });
+      fs.renameSync(path.join(staging, rel), at(rel));
+      flush(path.dirname(at(rel)));
     }
   } catch (err) {
     try {
-      for (const rel of placed) fs.rmSync(path.join(vaultRoot, rel), { force: true });
-      for (const old of moved) fs.renameSync(path.join(replaced, old), path.join(vaultRoot, old));
+      if (isChanging) {
+        for (const { rel } of files) if (!old.includes(rel)) fs.rmSync(at(rel), { force: true });
+        for (const rel of old) copyForSure(path.join(replaced, rel), at(rel));
+      }
       fs.rmSync(replaced, { recursive: true, force: true });
     } catch {
       err.message += ` The files from before are in ${replaced}.`;
     }
     throw err;
   } finally {
-    fs.rmSync(staging, { recursive: true, force: true });
+    try {
+      fs.rmSync(staging, { recursive: true, force: true });
+    } catch {
+      // Only copies of the backup are left in it.
+    }
   }
-  return moved.length ? replaced : '';
+  return old.length ? replaced : '';
 }
 
 /** Verifies and restores a backup snapshot into a target vault root. Blobs only add, so they go first. */

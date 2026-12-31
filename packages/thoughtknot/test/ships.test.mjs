@@ -5,13 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { runInstall } from '../../../scripts/plugin-release.mjs';
+import { assertNamed, runInstall } from '../../../scripts/plugin-release.mjs';
 import { findShip, shipNumber } from '../../../scripts/ships.mjs';
 import {
   assertKnowsTest,
   findVersion,
   parseTryArgs,
   prepareHome,
+  start,
   stopTest,
   testEnv,
 } from '../../../scripts/try-test.mjs';
@@ -135,6 +136,36 @@ test('a version without a session and mark of its own is refused, and no Mac key
   assert.throws(() => execFileSync('security', ['find-generic-password'], { env, stdio: 'pipe' }), { status: 1 });
   assert.equal(env.HOME, path.join(home, 'home'));
   assert.equal(env.THOUGHTKNOT_VAULT_ROOT, undefined);
+});
+
+test('the real releases folder takes only a named ship, unless told otherwise', () => {
+  const releasesDir = path.join(os.homedir(), '.thoughtknot', 'plugin-releases');
+  assert.throws(() => assertNamed({ releasesDir }), /Name the ship to install/);
+  assertNamed({ releasesDir, ship: '1' });
+  assertNamed({ releasesDir, unreviewed: true });
+  assert.throws(() => assertNamed({ releasesDir, ship: '1', copyNodeModules: true }), /leave out --copy-node-modules/);
+});
+
+test('the test copy opens with sample notes, says TEST, and keeps a session of its own', async (t) => {
+  const { tmp } = project(t);
+  const home = path.join(tmp, 'run');
+  prepareHome(home);
+  const root = path.resolve(import.meta.dirname, '..', '..', '..');
+  const port = 20_000 + (process.pid % 20_000);
+  await start(root, home, port);
+  try {
+    const at = `http://127.0.0.1:${port}`;
+    const headers = { 'content-type': 'application/json' };
+    const signIn = await fetch(`${at}/api/auth/login`, { method: 'POST', headers, body: '{"secret":"test"}' });
+    const cookie = signIn.headers.get('set-cookie').split(';')[0];
+    assert.match(cookie, /^tk_sid_test=/);
+    const status = await (await fetch(`${at}/api/status`, { headers: { cookie } })).json();
+    assert.equal(status.runtime.mode, 'test');
+    assert.equal(status.research.collections.topics, 2);
+    assert.equal(fs.existsSync(path.join(home, 'adding-sample-notes')), false);
+  } finally {
+    assert.equal(await stopTest(home), true);
+  }
 });
 
 test('only the named options and one version are accepted', () => {

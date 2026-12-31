@@ -1,5 +1,6 @@
 // proves: storage_contract
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -200,6 +201,32 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
   failing.mock.restore();
   assert.deepEqual(files(), before);
   assert.deepEqual(fs.readdirSync(tmp).sort(), ['live', 'snap', 'vault']);
+
+  // A power cut after each step in turn: the newest note is in the vault or in the folder beside it.
+  const script = `
+    import fs from 'node:fs';
+    import { restoreVaultBackup } from ${JSON.stringify(new URL('../src/vault-backup.mjs', import.meta.url).href)};
+    let left = Number(process.argv[3]);
+    for (const name of ['renameSync', 'rmSync']) {
+      const real = fs[name];
+      fs[name] = (...args) => {
+        real(...args);
+        if (--left === 0) process.kill(process.pid, 'SIGKILL');
+      };
+    }
+    restoreVaultBackup(process.argv[1], process.argv[2], { overwrite: true });`;
+  let cuts = 0;
+  for (let status = null; status === null; cuts += 1) {
+    const [home, cut] = [path.join(tmp, `cut-${cuts}`), path.join(tmp, `cut-${cuts}`, 'vault')];
+    fs.cpSync(vault, cut, { recursive: true });
+    ({ status } = spawnSync(process.execPath, ['--input-type=module', '-e', script, snap, cut, String(cuts + 1)]));
+    const found = fs
+      .readdirSync(home)
+      .map((name) => path.join(home, name))
+      .filter((dir) => fs.existsSync(path.join(dir, 'research.sqlite')) && titles(dir).includes('newest'));
+    assert.ok(found.length > 0, `cut ${cuts + 1} lost the newest note`);
+  }
+  assert.ok(cuts > 5);
 
   const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider });
   assert.deepEqual(titles(vault), ['old']);
