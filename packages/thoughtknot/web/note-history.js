@@ -1,6 +1,7 @@
 // The history of everything, or of one item (#3509): what changed, who did it, when and why. One change is open at a
 // time, with one thing to do: put the old one back.
 
+import { deviceHistory } from './device-history.js';
 import { drawFiles } from './file-versions.js';
 import { drawLook, saysLook } from './note-change-looks.js';
 import { drawDataOf } from './note-data-bin.js';
@@ -20,6 +21,7 @@ const say = wordsFor('history', {
   back: 'Put the old one back',
   beside: 'Someone else had changed the same words first. The other version is kept beside the note.',
   drawing: 'Drawings',
+  device: 'On this device',
   elsewhere: 'Only you can see this, so it opens in ThoughtKnot and not beside an assistant.',
   failed: 'The history could not be opened: {why}',
   field: 'Fields',
@@ -54,6 +56,7 @@ const say = wordsFor('history', {
   setting: 'Settings',
   settingBack: 'The old setting is back.',
   settingBackSome: 'The old settings are back, except the ones whose value is not kept here.',
+  settingLater: 'It was changed again since. Put the later change back first.',
   settingStuck: 'The setting was not put back. {why}',
   sameOther: { one: 'It stays the same on {count} note.', other: 'It stays the same on {count} notes.' },
   sameResult: 'The result stays the same: {value}',
@@ -132,7 +135,11 @@ const urlOf = (ctx, { note, words, by, kind }, before) => {
 };
 
 /** That is a change of its own, so it is in the history too. Dates and numbers show the new way at once. */
-async function putSettingBack(ctx, { step }) {
+async function putSettingBack(ctx, { step, isDevice }) {
+  if (isDevice) {
+    const isDone = deviceHistory.putBack(step);
+    return void ctx.setStatus(isDone ? say('settingBack') : say('settingStuck', { why: say('settingLater') }));
+  }
   let out;
   try {
     out = await ctx.userApi()(`${ctx.coreBase()}/history/setting`, { method: 'POST', body: { step } });
@@ -180,7 +187,7 @@ function rowOf(ctx, state, one) {
   const { doc } = ctx;
   const li = mk(doc, 'li', 'tk-hist-row');
   const isOpen = state.open === one.step;
-  const hint = `${whoMade(one)}, ${region().time(one.at)}.${one.undone ? ` ${say('undone')}` : ''}`;
+  const hint = `${whoMade(one)}, ${region().time(one.at)}.${one.isDevice ? ` ${say('device')}.` : ''}${one.undone ? ` ${say('undone')}` : ''}`;
   const b = mk(doc, 'button', 'tk-nm-row tk-hist-head');
   b.type = 'button';
   b.dataset.k = `history-${one.step}`;
@@ -269,9 +276,19 @@ export function focusKey(root, key) {
   return Boolean(found);
 }
 
+/** The changes to show: those of the notes, with those of this device in their place between them. */
+function allOf({ changes, next, note, by, kind, words }) {
+  if (note || (by && by !== 'me') || (kind && kind !== 'setting')) return changes;
+  // Older ones come with the older changes of the notes.
+  const from = next ? (changes.at(-1)?.at ?? '') : '';
+  const own = deviceHistory.list({ words }).filter(({ at }) => at >= from);
+  return [...changes, ...own].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 function draw(ctx, state) {
   const { doc, screen } = ctx;
-  const { list, changes, next } = state;
+  const { list, next } = state;
+  const changes = allOf(state);
   const focused = doc.activeElement?.dataset?.k;
   list.textContent = '';
   const isAny = state.words || state.by || state.kind;
