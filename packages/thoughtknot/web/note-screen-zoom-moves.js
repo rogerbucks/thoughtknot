@@ -174,6 +174,8 @@ function bindKeys(ctx, zoom) {
     const job = jobs[ev.key];
     if (!job || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
+    // The full view of a drawing lies over the note, and has a zoom of its own.
+    if (ctx.local.ink.full) return;
     if (ctx.screen?.panels.current() && ctx.screen.panels.current() !== 'zoom') return;
     const at = doc.activeElement;
     if (at?.isContentEditable || at?.matches?.('input, textarea, select')) return;

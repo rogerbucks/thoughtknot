@@ -329,7 +329,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       local.steppedInIds.add(id);
       renderStage();
     },
-    onEditTitle: (id, title) => ctx.saveTitle(id, title),
+    onEditTitle: (...title) => ctx.saveTitle(...title),
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     // Only the user can keep a copy, so an assistant's window does not offer it.
     onFreezeSnapshot:

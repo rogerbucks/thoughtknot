@@ -1,5 +1,6 @@
 // Tier 2-only MCP bridge into Stage 2–4 Core HTTP routes (/api/core/research/*).
 // Security invariant: strictly bound to zone = "research"; private/ and path traversal are refused.
+import { APP_WINDOW } from './core-revisions.mjs';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
@@ -125,7 +126,7 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       throw new Refusal('forbidden', 'MCP Core bridge is strictly limited to Tier 2 research/; private/ is forbidden.');
     }
     assertMcpRouteAllowed(url);
-    const req = makeInMemoryReq(method, args.body);
+    const req = Object.assign(makeInMemoryReq(method, args.body), { _aiName: ctx.isAppWindow ? APP_WINDOW : 'mcp' });
     const res = makeInMemoryRes();
     const handled = await handleCoreRoutes({
       req,

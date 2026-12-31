@@ -27,7 +27,7 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App, using `@simplewebau
 ## Plugin releases vs. `--dev` mode
 
 - Daily plugin (`plugins/thoughtknot/`): runs `mcp-server.mjs` with hot-reload **OFF** by default. Manage immutable
-  release copies under `~/.thoughtknot/plugin-releases/` with `npm run plugin:install`, `npm run plugin:status`, and
+  release copies under `~/.thoughtknot/plugin-releases/` with `npm run plugin:install -- --ship <number>`, `npm run plugin:status`, and
   1-step `npm run plugin:rollback` (backed by `scripts/plugin-release.mjs` and atomic `current`/`previous` symlinks).
   Install and rollback also restart the Mac's web, backup and watcher jobs on that release (`scripts/plugin-services.mjs`).
   Install also moves a live vault out of Antigravity's scratch folder (`scripts/plugin-vault-move.mjs`).

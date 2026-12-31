@@ -62,6 +62,7 @@ These apply too:
   with a test that fails on the old code.
 - **No private links** to a chat or workspace in a commit message.
 - **No new paid service** without Roger's word.
+- **Every ship follows the [shipping standard](SHIPPING.md)**: ten reviews, TEST first, then PROD on Roger's OK.
 - **Hands off releases and the repo's settings.** Roger does both.
 - **No secrets in the repo**, ever.
 

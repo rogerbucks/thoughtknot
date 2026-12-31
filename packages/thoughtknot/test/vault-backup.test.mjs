@@ -1,5 +1,6 @@
 // proves: storage_contract
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -160,4 +161,78 @@ test('Tier 1 private backup supports both unlocked snapshot and locked closed-ci
     fs.rmSync(backupRoot, { recursive: true, force: true });
     fs.rmSync(dstVault, { recursive: true, force: true });
   }
+});
+
+test('restoring over a vault keeps what it replaces, and puts it back when a step fails (#3435)', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-restore-over-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const keyProvider = new EnvKeyProvider({ keyHex: TEST_KEY });
+  const [live, vault, snap] = ['live', 'vault', 'snap'].map((name) => path.join(tmp, name));
+  const titles = (dir) => {
+    const db = openResearchDb({ dbPath: path.join(dir, 'research.sqlite'), keyProvider });
+    try {
+      return db.db
+        .prepare('SELECT title FROM nodes ORDER BY title')
+        .all()
+        .map((row) => row.title);
+    } finally {
+      db.close();
+    }
+  };
+  const db = openResearchDb({ dbPath: path.join(live, 'research.sqlite'), keyProvider });
+  const add = (title) =>
+    new CoreRepository(db).createNode({ id: title, role: 'element', kind: 'note', title, topic: 't1' });
+  add('old');
+  createVaultBackup({ vaultRoot: live, backupDir: snap, tier: 'tier2_research', studioDb: db });
+  add('newest');
+  // As after a power cut: the newest note is only in the file beside the database.
+  fs.cpSync(live, vault, { recursive: true });
+  db.close();
+  assert.ok(fs.statSync(path.join(vault, 'research.sqlite-wal')).size > 0);
+  const files = () => fs.readdirSync(vault).map((name) => [name, fs.statSync(path.join(vault, name)).size]);
+  const before = files();
+
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from.includes('.restoring-') && to === path.join(vault, 'research.sqlite')) throw new Error('disk full');
+    return rename(from, to);
+  });
+  assert.throws(() => restoreVaultBackup(snap, vault, { overwrite: true, keyProvider }), /disk full/);
+  failing.mock.restore();
+  assert.deepEqual(files(), before);
+  assert.deepEqual(fs.readdirSync(tmp).sort(), ['live', 'snap', 'vault']);
+
+  // A power cut after each step in turn: the newest note is in the vault or in the folder beside it.
+  const script = `
+    import fs from 'node:fs';
+    import { restoreVaultBackup } from ${JSON.stringify(new URL('../src/vault-backup.mjs', import.meta.url).href)};
+    let left = Number(process.argv[3]);
+    for (const name of ['renameSync', 'rmSync']) {
+      const real = fs[name];
+      fs[name] = (...args) => {
+        real(...args);
+        if (--left === 0) process.kill(process.pid, 'SIGKILL');
+      };
+    }
+    restoreVaultBackup(process.argv[1], process.argv[2], { overwrite: true });`;
+  let cuts = 0;
+  for (let status = null; status === null; cuts += 1) {
+    const [home, cut] = [path.join(tmp, `cut-${cuts}`), path.join(tmp, `cut-${cuts}`, 'vault')];
+    fs.cpSync(vault, cut, { recursive: true });
+    ({ status } = spawnSync(process.execPath, ['--input-type=module', '-e', script, snap, cut, String(cuts + 1)]));
+    const found = fs
+      .readdirSync(home)
+      .map((name) => path.join(home, name))
+      .filter((dir) => fs.existsSync(path.join(dir, 'research.sqlite')) && titles(dir).includes('newest'));
+    assert.ok(found.length > 0, `cut ${cuts + 1} lost the newest note`);
+  }
+  assert.ok(cuts > 5);
+
+  let said = '';
+  const onKept = (dir) => (said = titles(vault).includes('newest') ? dir : 'too late');
+  const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider, onKept });
+  assert.equal(said, replacedDir);
+  assert.deepEqual(titles(vault), ['old']);
+  assert.deepEqual(titles(replacedDir), ['newest', 'old']);
+  assert.equal(restoreVaultBackup(snap, path.join(tmp, 'new'), { keyProvider }).replacedDir, '');
 });

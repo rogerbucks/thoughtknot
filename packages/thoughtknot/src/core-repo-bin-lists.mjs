@@ -1,5 +1,9 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
+import { isByAppWindow } from './core-revisions.mjs';
 import { DELETED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
+
+/** The user's own window in Antigravity is logged as an 'ai', but what it deleted was deleted by the user. */
+const byWhom = (last) => (last && isByAppWindow(last.actor_id) ? 'human' : (last?.actor_kind ?? null));
 
 /** Items whose note was removed for good. The entry names the item, so it is still listed as in no note. */
 const LOST_PLACES = `SELECT json_extract(diff_json, '$.child_id') FROM revisions
@@ -39,7 +43,7 @@ export function listBin(studioDb, { limit = 200 } = {}) {
       .filter(Boolean)
       .map((n) => ({ id: n.id, title: n.title, deleted: n.deleted_at !== null }));
     const held = places.filter((p) => p.parent_id === node.id).length;
-    return { ...node, complete, was_in, held, deleted_by: last?.actor_kind ?? null };
+    return { ...node, complete, was_in, held, deleted_by: byWhom(last) };
   });
   return { count: rows.length, items, as_at };
 }

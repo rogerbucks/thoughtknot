@@ -249,7 +249,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const title = mk(doc, group ? 'h3' : 'span', 'tk-container-title', node.title || node.id);
   if (group) asGroupHeading(title, { depth, select: () => callbacks.onSelect?.(node.id) });
   else if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
-    editTitle(title, node.title || node.id, (next) => callbacks.onEditTitle?.(node.id, next));
+    editTitle(title, node.title || node.id, (next) => callbacks.onEditTitle?.(node.id, next, node.title ?? ''));
   }
   head.appendChild(title);
   const cAlt = renderAltitudeBadge(

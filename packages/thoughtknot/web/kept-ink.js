@@ -136,6 +136,20 @@ function picture(el, drawings, { left, top, size: now }) {
   return svg;
 }
 
+/** What is wider than its room scrolls, which cuts off what is below it. So it is as high as its lowest line. */
+function showWhole({ el, w, room, drawings }) {
+  const slot = el.parentElement;
+  const isWide = room / w < LEAST;
+  slot.classList.toggle('is-wide', isWide);
+  if (!isWide) return;
+  const lows = drawings.flatMap(({ isFree, lines }) =>
+    lines.map(({ points, size, width }) => around(points).bottom * (isFree ? el.offsetHeight : size.height) + width),
+  );
+  const style = el.ownerDocument.defaultView.getComputedStyle(slot);
+  const more = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  slot.style.setProperty?.('--tk-ink-foot', `${Math.ceil(max(0, ...lows) * LEAST + more)}px`);
+}
+
 /**
  * Draws what is held for these. Everything is measured before anything is changed, and changed before it is measured
  * again, so that the page is laid out twice and not twice for each item.
@@ -152,8 +166,8 @@ function draw(all) {
     const fits = min(1, room / w);
     el.style.width = `${w}px`;
     el.style.zoom = String(max(LEAST, fits));
-    el.parentElement.classList.toggle('is-wide', fits < LEAST);
   }
+  for (const { one } of moved) showWhole(one);
   const measured = seen.map(({ one }) => {
     const { el } = one;
     return { one, left: el.clientLeft, top: el.clientTop, size: { width: el.offsetWidth, height: el.offsetHeight } };
@@ -195,5 +209,6 @@ export function drawKeptInk(all) {
 /** Takes away what the last note left on the element that every note is drawn in. */
 export function letGo(slot) {
   slot.classList?.remove('holds-shape', 'is-wide');
+  slot.style?.removeProperty?.('--tk-ink-foot');
   held.delete(slot);
 }

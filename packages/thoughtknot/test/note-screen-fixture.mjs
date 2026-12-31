@@ -48,7 +48,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
   const serve =
     (user) =>
     async (at, { method = 'GET', body } = {}) => {
-      await fx.before?.(method);
+      await fx.before?.(method, at);
       const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
       Object.assign(req, { method, headers: {} }, user ? {} : { _trustedActorKind: 'ai' });
       const url = new URL(at, 'http://127.0.0.1');
@@ -143,6 +143,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     point,
     ws,
     byKey,
+    words,
     refreshed,
     click,
     /** Presses one of several elements for the same item, as a pointer does: the page hears of it first. */

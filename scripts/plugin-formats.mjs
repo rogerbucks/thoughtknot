@@ -53,13 +53,13 @@ export function canOpenAfter(older, newer) {
 }
 
 /**
- * The newest version on the way to `repo`'s checked-out commit that `current` can go back from, and that can itself open
+ * The newest version on the way to `from` that `current` can go back from, and that can itself open
  * the vault after `next`. Returns its commit, or null.
  */
-export function findStepBetween(repo, current, next) {
+export function findStepBetween(repo, current, next, from = 'HEAD') {
   let commits;
   try {
-    commits = git(repo, ['rev-list', '--first-parent', '--max-count=500', 'HEAD']).split('\n').filter(Boolean);
+    commits = git(repo, ['rev-list', '--first-parent', '--max-count=500', from]).split('\n').filter(Boolean);
   } catch {
     return null;
   }

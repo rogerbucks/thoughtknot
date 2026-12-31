@@ -66,6 +66,22 @@ async function select(fx, words) {
   await fx.pressKey('', { type: 'selectionchange' });
   await wait();
 }
+/** Drags the end of the selected highlight to the end of the words, and gives what lets go. */
+async function dragEnd(fx) {
+  const nodes = fx.all().filter((el) => el.tagName === '#TEXT' && body(fx).contains(el));
+  for (const el of drawn(fx)) el.getClientRects = () => [{ left: 20, right: 60, top: 20, bottom: 40, height: 20 }];
+  const selection = fx.doc.getSelection();
+  fx.doc.getSelection = () => ({ ...selection, rangeCount: 0, isCollapsed: true, setBaseAndExtent() {} });
+  fx.doc.caretPositionFromPoint = () => ({ offsetNode: nodes.at(-1), offset: nodes.at(-1)._text.length });
+  const [, end] = fx.all().filter((el) => el.classList.contains('tk-hl-end'));
+  const at = { clientX: 60, clientY: 40, button: 0, pointerId: 1, preventDefault() {}, stopPropagation() {} };
+  end.dispatch('pointerdown', at);
+  end.dispatch('pointermove', { ...at, clientX: 90 });
+  return async () => {
+    end.dispatch('pointerup', at);
+    await wait(50);
+  };
+}
 const pressMark = async (fx, el) => {
   fx.all()
     .find((one) => one.classList.contains('tk-tree-host'))
@@ -119,6 +135,20 @@ test('a highlight gets longer and shorter by a word', async (t) => {
   end.dispatch('keydown', { key: 'ArrowLeft' });
   await wait(50);
   assert.deepEqual(shown(fx), ['yellow the soil in the']);
+});
+
+test('the end of a highlight can be dragged, and Escape during it changes nothing', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'soil');
+  await fx.press('hl-make');
+  const letGo = await dragEnd(fx);
+  assert.ok(await fx.pressKey('Escape', { ctrlKey: false }));
+  await letGo();
+  assert.deepEqual(shown(fx), ['yellow soil']);
+  await (
+    await dragEnd(fx)
+  )();
+  assert.ok(shown(fx)[0].length > 'yellow soil in'.length, shown(fx)[0]);
 });
 
 test('a press picks a highlight, and a second one opens its words', async (t) => {

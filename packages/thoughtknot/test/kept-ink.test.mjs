@@ -163,6 +163,31 @@ test('a note keeps the columns it had under a drawing from before sizes came, an
   }
 });
 
+test('a drawing that is wider than the screen is not cut off below the words', async (t) => {
+  const fx = await open(t, 'jobs');
+  await drawOn(fx, {
+    ...{ target_id: 'jobs', anchor_space: 'container', kept: { as: 'page', w: 1000, layout: 'flow', sized: true } },
+    strokes: [
+      {
+        ...LINE,
+        path_json: [
+          [0.1, 1],
+          [0.2, 4],
+        ],
+        ref_w: 1000,
+        ref_h: 100,
+      },
+    ],
+  });
+  const slot = fx.all().find((el) => el.classList.contains('is-root')).parentElement;
+  const said = {};
+  slot.style.setProperty = (name, value) => (said[name] = value);
+  await fx.ws.load();
+  assert.ok(slot.classList.contains('is-wide'));
+  // The lowest point is at 400, and what is this wide shows at its smallest size.
+  assert.ok(parseFloat(said['--tk-ink-foot']) >= 400 * 0.5, JSON.stringify(said));
+});
+
 test('an item can be let change shape, and Undo keeps it again', async (t) => {
   const fx = await open(t, 'jobs');
   const { ink_node: ink } = await drawOn(fx, { target_id: 'gate', kept: CARD });
@@ -419,7 +444,10 @@ test('when the first drawing was not saved, the next stroke is one of its own', 
   const { last } = ctx.local.ink;
   await Promise.all([first, saveInk(ctx, drawn({ last }))]);
   assert.deepEqual([ctx.sent.length, ctx.sent[1].ink_node_id, ctx.sent[1].kept], [2, undefined, CARD]);
-  assert.match(ctx.said[0], /not saved/);
+  assert.deepEqual(
+    [...ctx.local.unsaved.values()].map(({ what, why }) => [what, Boolean(why)]),
+    [['the line you drew', true]],
+  );
 });
 
 test('nothing on the screen moves while the pen is down', async () => {

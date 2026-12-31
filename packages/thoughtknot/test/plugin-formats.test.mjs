@@ -35,15 +35,15 @@ function history(t, versions) {
   }
   const releasesDir = path.join(tmp, 'pool');
   const moves = [];
-  const install = (name, tag = name, fail = '') => {
+  const install = (name, tag = name, fail = '', more = {}) => {
     git('checkout', '-q', commits[name]);
     const opts = { sourceDir: repo, releasesDir, tag, skipNpmInstall: true };
     const moveServices = (dir) => {
       moves.push(which(dir));
-      if (which(dir) === fail) throw new Error('A job would not start.');
+      if (which(dir) === fail) throw Object.assign(new Error('A job would not start.'), { releaseStarted: true });
       return { services: [], backup: null };
     };
-    return runInstall({ ...opts, moveServices });
+    return runInstall({ ...opts, moveServices, ...more });
   };
   const which = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'packages/thoughtknot/package.json'), 'utf8')).name;
   const link = (name) => which(fs.realpathSync(path.join(releasesDir, name)));
@@ -87,8 +87,15 @@ test('nothing extra is installed when the current release can open the updated v
 test('an update with no way back is refused, and so is going back to a release that cannot open the vault', (t) => {
   const h = history(t, { careful: { files: FIRST }, changed: { files: CHANGES } });
   h.install('careful');
-  assert.throws(() => h.install('changed'), /no version to go back to.*Nothing was installed/);
+  assert.throws(() => h.install('changed'), /no version in between can go back.*Nothing was installed/);
   assert.deepEqual([h.link('current'), h.moves], ['careful', ['careful']]);
+
+  // A failure before any job starts the new release leaves the vault, and so the record of its format, as it was.
+  const busy = () => {
+    throw new Error('Still running.');
+  };
+  assert.throws(() => h.install('changed', 'x', '', { noWayBack: true, moveServices: busy }), /Still running/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.releasesDir, 'vault-formats.json'), 'utf8')).latest, 1);
 
   // As on a Mac where an earlier installer had already put the new release in.
   const release = path.join(h.releasesDir, 'releases', 'changed');
@@ -117,6 +124,19 @@ test('when the new release fails after the version in between, going further bac
   h.install('updated');
   h.rollback();
   assert.equal(h.link('current'), 'between');
+});
+
+test('a failure after the jobs moved keeps the record of the new format', (t) => {
+  const h = history(t, { careful: { files: FIRST }, updated: { files: ADDS } });
+  h.install('careful');
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === path.join(h.releasesDir, 'current')) throw new Error('disk full');
+    return rename(from, to);
+  });
+  assert.throws(() => h.install('updated'), /disk full/);
+  failing.mock.restore();
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.releasesDir, 'vault-formats.json'), 'utf8')).latest, 2);
 });
 
 test('the real app is read correctly', () => {
