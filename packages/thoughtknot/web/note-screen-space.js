@@ -21,6 +21,8 @@ export function showSizes(ctx) {
     show(body, optionsOf(ctx, body.parentElement?.dataset.nodeId).space);
   }
   keepSizes(treeHost);
+  // A note that shows whole is fitted again, now that all of it is there.
+  ctx.screen?.zoom?.again();
 }
 
 function fillSpace(ctx, body, note) {

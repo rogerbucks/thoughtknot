@@ -32,8 +32,14 @@ export async function readOptions(ctx) {
 const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
+/** The zoom that a note opens at, for each kind of screen: a number, or 'fit' to show all of it. */
+const tidyZoom = (zoom) =>
+  Object.fromEntries(
+    Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.25 && by <= 3)),
+  );
+
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, looks, sort, filter, colours, totals, group, space, magnets }) {
+function tidy({ columns, widths, looks, sort, filter, colours, totals, group, space, magnets, zoom }) {
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -47,6 +53,7 @@ function tidy({ columns, widths, looks, sort, filter, colours, totals, group, sp
     totals: totals && typeof totals === 'object' ? totals : {},
     space: Number.isFinite(space) ? Math.min(SPACE.most, Math.max(SPACE.least, space)) : 1,
     magnets: magnets !== false,
+    zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }
