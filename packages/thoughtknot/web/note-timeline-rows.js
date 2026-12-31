@@ -4,6 +4,7 @@
 import { mk } from './note-screen-menus.js';
 import { effectsIn, endOf, lengthOf } from './note-timeline-data.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
+import { choose, titleOf } from './note-timeline-ink.js';
 import { heardFor } from './note-timeline-sound.js';
 import { setSound } from './note-timeline-sounds.js';
 
@@ -266,9 +267,11 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   return [bar, ...dots];
 }
 
-/** Chooses a change of look, its item, and the time when it is complete. */
-export function pickCue(ctx, tl, effect, cue) {
-  if (ctx.local.selectedNodeId !== effect.target) ctx.selectItem?.(effect.target);
+/** Chooses a change of look, its item or drawing, and the time when it is complete. */
+export async function pickCue(ctx, tl, effect, cue) {
+  const { selectedNodeId, ink } = ctx.local;
+  // The change is chosen after that, because choosing another drawing lets go of it.
+  if (![selectedNodeId, ink.picked].includes(effect.target)) await choose(ctx, effect.target);
   tl.jump(endOf(cue));
   tl.pick({ kind: 'cue', id: cue.id });
 }
@@ -302,13 +305,13 @@ function targetsOf(ctx, effects) {
 
 function renderItem(ctx, tl, { id, effects, span }) {
   const { doc, local } = ctx;
-  const title = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
-  const row = mk(doc, 'div', `tk-tl-item${local.selectedNodeId === id ? ' is-on' : ''}`);
+  const title = titleOf(ctx, id);
+  const row = mk(doc, 'div', `tk-tl-item${[local.selectedNodeId, local.ink.picked].includes(id) ? ' is-on' : ''}`);
   const name = mk(doc, 'button', 'tk-tl-name', title);
   name.type = 'button';
   name.dataset.k = `tl-i-${id}`;
   name.title = title;
-  name.onclick = () => ctx.selectItem?.(id);
+  name.onclick = () => choose(ctx, id);
   const line = mk(doc, 'div', 'tk-tl-line');
   const lanes = lanesOf(effects);
   line.style.height = `${(Math.max(...lanes) + 1) * LANE}px`;

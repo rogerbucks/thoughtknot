@@ -552,7 +552,7 @@
             Object.assign({}, prop, {
               owner: ownerInp.value.trim(),
               due: dueInp.value.trim(),
-              trust_status: say('notChecked'),
+              trust_status: 'not checked',
             }),
           );
           wbState.dismissedIds.add(prop.id);

@@ -384,6 +384,7 @@ test('Guards: LIVE_MISSION_STORES contains only safe store names and edited file
     assert.match(s, /^[a-z0-9_]+$/, `Invalid store name in LIVE_MISSION_STORES: ${s}`);
   }
   for (const fp of [
+    path.join(WEB_DIR, 'mm-dashboard-money.js'),
     path.join(WEB_DIR, 'mm-dashboard.js'),
     path.join(SRC_DIR, 'sqlcipher-adapter.mjs'),
     path.join(SRC_DIR, 'mcp-handlers.mjs'),

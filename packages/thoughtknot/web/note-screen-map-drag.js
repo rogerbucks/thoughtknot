@@ -13,6 +13,7 @@ import { wordsFor } from './words.js';
 
 const words = wordsFor('noteScreenMapDrag', {
   moveHere: 'Move here',
+  moveHereAlso: 'Move here. {also}',
 });
 
 const ITEM = '[data-node-id]';
@@ -89,17 +90,13 @@ export function dropOnMap(ctx, what, drag, under) {
     );
   };
   const isSame = note.id === what.from;
+  const also = alongWith(
+    what.nodes.map((n) => n.id),
+    known.moving.map(idIn),
+  );
   const choice = isSame
     ? {
-        say: [
-          words('moveHere'),
-          alongWith(
-            what.nodes.map((n) => n.id),
-            known.moving.map(idIn),
-          ),
-        ]
-          .filter(Boolean)
-          .join('. '),
+        say: words(also ? 'moveHereAlso' : 'moveHere', { also }),
         run: () => moveOnMap(ctx, what, spotsNow),
       }
     : dropOn(ctx, what, note, drag.alt, () => ({

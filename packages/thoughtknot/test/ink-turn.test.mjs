@@ -75,3 +75,11 @@ test('the angle is stored with the drawing, survives a move, and goes to a part 
   await post('/steps/undo', { step: undo.step });
   assert.equal(await turn(), 30);
 });
+
+test('the middle of any number of points is found at once', () => {
+  // This many went round in their own order once, and took half a minute.
+  const spiral = Array.from({ length: 3959 }, (_, i) => [i * Math.cos(i / 9), i * Math.sin(i / 9)]);
+  const start = Date.now();
+  middleOf([line(spiral)]);
+  assert.ok(Date.now() - start < 2000);
+});

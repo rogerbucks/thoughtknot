@@ -45,6 +45,8 @@
     unread: '{count} unread',
     activeArea: 'Active area',
     watcher: 'Watcher',
+    active: 'active',
+    paused: 'paused',
     tierLocalNotice: 'Tier-1 Local Notice',
     airGappedMailbox: 'Air-gapped mailbox',
   });
@@ -354,7 +356,7 @@
           ? say('open', { count: p.now_open_count })
           : p.mailbox_unread
             ? say('unread', { count: p.mailbox_unread })
-            : 'active';
+            : say('active');
         const tone = p.now_open_count || p.mailbox_unread ? 'warn' : 'ok';
         return row(p.name || p.slug || p.id, say('activeArea'), badge, tone, () => go('mission'));
       };
@@ -363,7 +365,7 @@
         return row(
           w.name || w.title || w.id,
           say('watcher'),
-          active ? 'active' : 'paused',
+          say(active ? 'active' : 'paused'),
           active ? 'ok' : 'warn',
           () => go('watchers'),
         );
