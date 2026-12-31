@@ -38,8 +38,11 @@ function matchesSelector(el, sel) {
       .split('.')
       .every((name) => names.includes(name));
   }
-  const [, data] = /^\[data-([a-z-]+)\]$/.exec(sel) || [];
-  if (data) return Boolean(el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())]);
+  const [, data, wanted] = /^\[data-([a-z-]+)(?:="([^"]*)")?\]$/.exec(sel) || [];
+  if (data) {
+    const value = el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())];
+    return wanted === undefined ? Boolean(value) : value === wanted;
+  }
   return el.tagName === sel.toUpperCase();
 }
 

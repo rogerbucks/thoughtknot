@@ -33,6 +33,9 @@ export function createStage2LocalState() {
     returnTop: null,
     steps: [],
     unsaved: new Map(),
+    fields: [],
+    fieldDrafts: new Map(),
+    blankFields: new Map(),
   };
 }
 

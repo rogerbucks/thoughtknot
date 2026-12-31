@@ -1,0 +1,173 @@
+/* The fields under a note's title, and their two panels (#3346). */
+
+.tk-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.tk-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+}
+
+.tk-f:focus-within {
+  border-color: var(--tk-brand);
+}
+
+.tk-note-screen .tk-f .tk-f-name {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tk-f-unit {
+  color: var(--tk-muted);
+  font-size: 15px;
+}
+
+.tk-f-unit:first-of-type {
+  padding-left: 4px;
+}
+
+.tk-f-unit:last-child {
+  padding-right: 12px;
+}
+
+.tk-note-screen .tk-f-in {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* The box is as wide as its words, where the browser can do that. Elsewhere it goes by the number of characters. */
+@supports (field-sizing: content) {
+  .tk-note-screen input.tk-f-in[type='text'] {
+    field-sizing: content;
+    min-width: 5ch;
+  }
+}
+
+.tk-note-screen .tk-f-in:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-note-screen .tk-f-in[aria-invalid='true'] {
+  text-decoration: underline wavy var(--tk-risk);
+}
+
+.tk-f-why {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--tk-risk);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.tk-note-screen .tk-f-add {
+  color: var(--tk-muted);
+}
+
+/* Panels */
+.tk-f-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.tk-note-screen .tk-f-kinds .tk-nm-row {
+  width: auto;
+  border: 1px solid var(--tk-border);
+}
+
+.tk-note-screen .tk-f-kinds .tk-nm-row.is-on {
+  border-color: var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.tk-f-row {
+  display: block;
+  padding: 0 4px;
+}
+
+.tk-f-row > span {
+  display: block;
+  margin: 8px 6px 0;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-f-row > select {
+  width: calc(100% - 8px);
+  margin: 4px;
+}
+
+.tk-f-row > .tk-f-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tk-f-choice {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.tk-f-choice > .tk-f-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.tk-f-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 8px;
+  padding: 4px 10px 10px;
+  border: 1px solid var(--tk-warn);
+  border-radius: 10px;
+}
+
+.tk-f-ask > p {
+  flex: 1 1 100%;
+  margin: 4px 0;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-f {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .tk-f:has(input[type='date']),
+  .tk-f:has(.tk-f-why) {
+    flex-basis: 100%;
+  }
+
+  .tk-f-in {
+    flex: 1;
+  }
+}

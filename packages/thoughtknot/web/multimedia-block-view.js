@@ -313,6 +313,7 @@ export function renderUnifiedMultimediaBody({
   callbacks = {},
   asPage = false, // The open note: fields come first, and its drawings are already on the page.
   showBlocks = true,
+  hasFieldRow = false, // Its fields stand in a row of their own, where they can be changed.
 }) {
   const { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
     nodesById,
@@ -321,7 +322,7 @@ export function renderUnifiedMultimediaBody({
   });
 
   const container = mk(doc, 'div', `tk-mm-unified tk-mm-kind-${node.kind || 'note'}`);
-  const fieldsEl = renderDataFieldsGrid(doc, fields);
+  const fieldsEl = renderDataFieldsGrid(doc, callbacks.nameFields?.(node, fields, { hasFieldRow }) ?? fields);
   if (fieldsEl && asPage) container.appendChild(fieldsEl);
   for (const b of showBlocks ? blocks : []) {
     if (b.type === 'map_chip') continue;

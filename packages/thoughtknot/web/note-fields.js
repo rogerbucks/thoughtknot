@@ -1,0 +1,214 @@
+// The fields under a note's title, such as Cost or Due, filled in where they are read (#3346). A value is saved when the
+// user leaves it or presses Enter. One that can't be saved stays on screen, with the reason beside it.
+
+import { NOT_A, canHaveFields, isNumberKind, readValue } from './field-values.js';
+import { renderAddField } from './note-field-add.js';
+import { openFieldPanel } from './note-field-settings.js';
+import { currencySign, draftKey, fieldsOn, rawOf, saveField, shownValue } from './note-fields-data.js';
+import { barButton, mk, panelButton } from './note-screen-menus.js';
+
+/** With more than this, the rest fold away, so that the words of the note stay in sight. */
+const SHOWN = 6;
+const MAX_WIDE = 32;
+
+function choiceBox(doc, options, value, misfit) {
+  const box = mk(doc, 'select', 'tk-f-in');
+  const option = (id, name) => {
+    const one = mk(doc, 'option', '', name);
+    one.value = id;
+    one.selected = id === value;
+    box.append(one);
+  };
+  option('', 'Not set');
+  if (misfit) option(value, `"${value}" is not a choice`);
+  for (const { id, name } of options) option(id, name);
+  box.value = value;
+  return box;
+}
+
+const YES_NO = [
+  { id: 'yes', name: 'Yes' },
+  { id: 'no', name: 'No' },
+];
+
+function textBox(doc, field, value) {
+  const box = mk(doc, 'input', 'tk-f-in');
+  box.type = 'text';
+  box.autocomplete = 'off';
+  box.setAttribute('enterkeyhint', 'done');
+  const isNumber = isNumberKind(field.kind);
+  if (isNumber) box.setAttribute('inputmode', field.kind === 'duration' ? 'numeric' : 'decimal');
+  box.value = value;
+  const fit = () => (box.size = Math.min(MAX_WIDE, Math.max(isNumber ? 5 : 10, box.value.length + 1)));
+  fit();
+  return { box, fit };
+}
+
+/** The control for one value. A date that can't be read as one is shown as text, so it can be put right. */
+function makeBox(doc, field, value, fits) {
+  if (field.kind === 'choice') return { box: choiceBox(doc, field.choices, value, !fits), isPick: true };
+  if (field.kind === 'yesno') return { box: choiceBox(doc, YES_NO, value, !fits), isPick: true };
+  if (field.kind !== 'date' || !fits) return textBox(doc, field, value);
+  const box = mk(doc, 'input', 'tk-f-in');
+  box.type = 'date';
+  box.max = '9999-12-31';
+  box.value = value;
+  return { box, isDate: true };
+}
+
+function bindBox(ctx, node, field, { box, fit, isPick, isDate }, saved) {
+  const { fieldDrafts } = ctx.local;
+  const key = draftKey(ctx, node, field);
+  let isTyped = false;
+  const commit = ({ again = false } = {}) => {
+    isTyped = false;
+    if (box.value === saved && !fieldDrafts.has(key)) return;
+    if (box.value === saved) {
+      const hadWhy = fieldDrafts.get(key).why;
+      fieldDrafts.delete(key);
+      if (hadWhy) ctx.renderStage();
+      return;
+    }
+    if (!again && fieldDrafts.get(key)?.why && fieldDrafts.get(key).text === box.value) return;
+    void saveField(ctx, node.id, field, box.value);
+  };
+  box.oninput = () => {
+    fieldDrafts.set(key, { text: box.value });
+    box.removeAttribute('aria-invalid');
+    fit?.();
+  };
+  // A date that is typed changes with every digit, so it waits. One that is picked is done.
+  box.onchange = () => {
+    if (isPick || (isDate && !isTyped)) commit();
+  };
+  box.onblur = (_ev, how) => {
+    // A date that is only half typed says nothing, and must not clear the one that is stored.
+    if (isDate && box.validity?.badInput) {
+      fieldDrafts.delete(key);
+      box.value = saved;
+      return void ctx.setStatus(`${field.name} was not changed, because the date was not complete.`);
+    }
+    commit(how);
+  };
+  box.onkeydown = (ev) => {
+    if (ev.key === 'Escape') {
+      // Only out of the field. On its own, Escape would close the whole note.
+      ev.preventDefault();
+      ev.stopPropagation();
+      const wasTyped = fieldDrafts.delete(key);
+      box.value = saved;
+      box.blur();
+      if (wasTyped) ctx.renderStage();
+    } else if (ev.key === 'Enter' && !isPick) {
+      ev.preventDefault();
+      box.onblur?.(ev, { again: true });
+    } else if (ev.key !== 'Tab') isTyped = true;
+  };
+}
+
+function renderOne(ctx, node, field) {
+  const { doc, local, screen } = ctx;
+  const raw = rawOf(node, field);
+  const saved = shownValue(field, raw);
+  const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
+  const fits = readValue(field, raw).fits;
+  const wrap = mk(doc, 'div', 'tk-f');
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-label', field.name);
+  const name = panelButton(screen, doc, `field-${field.id}`, 'field', {
+    label: `${field.name}: rename, change or remove`,
+    text: field.name,
+    cls: 'tk-f-name',
+    run: (el) => openFieldPanel(ctx, screen, { nodeId: node.id, fieldId: field.id, button: el }),
+  });
+  name.dataset.each = 'field';
+  const made = makeBox(doc, field, saved, fits);
+  const { box } = made;
+  box.dataset.k = `value-${field.id}`;
+  box.setAttribute('aria-label', field.name);
+  bindBox(ctx, node, field, made, saved);
+  if (draft) box.value = draft.text;
+  made.fit?.();
+  const unit = (text) => mk(doc, 'span', 'tk-f-unit', text);
+  wrap.append(name);
+  if (field.kind === 'money') wrap.append(unit(currencySign(field.settings.currency)));
+  wrap.append(box);
+  if (field.kind === 'percent') wrap.append(unit('%'));
+  if (field.kind === 'duration') wrap.append(unit(box.value === '1' ? 'day' : 'days'));
+  const why = draft?.why ?? (fits || draft ? '' : `This ${NOT_A[field.kind] ?? NOT_A.text}.`);
+  if (why) {
+    const note = mk(doc, 'p', 'tk-f-why', why);
+    note.id = `tk-why-${field.id}`;
+    if (draft) note.setAttribute('role', 'alert');
+    box.setAttribute('aria-invalid', 'true');
+    box.setAttribute('aria-describedby', note.id);
+    wrap.append(note);
+  }
+  return wrap;
+}
+
+/** The row under the title: each field with its value, and the button that adds one. */
+export function renderFieldRow(ctx, node) {
+  if (!canHaveFields(node)) return null;
+  const { doc, local, screen } = ctx;
+  const row = mk(doc, 'div', 'tk-fields');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Fields');
+  // Pressing in the row is about the field, and not about the note around it.
+  for (const type of ['onclick', 'ondblclick']) row[type] = (ev) => ev.stopPropagation();
+  const here = fieldsOn(ctx, node);
+  const isLong = here.length > SHOWN + 1;
+  const shown = isLong && !local.allFields ? here.slice(0, SHOWN) : here;
+  row.append(...shown.map((f) => renderOne(ctx, node, f)));
+  if (isLong) {
+    const text = local.allFields ? 'Show fewer' : `${here.length - SHOWN} more`;
+    const label = local.allFields ? 'Show fewer fields' : `Show ${here.length - SHOWN} more fields`;
+    const run = () => {
+      local.allFields = !local.allFields;
+      ctx.renderStage();
+    };
+    const more = barButton(doc, { key: 'more-fields', label, text, run });
+    more.setAttribute('aria-expanded', String(Boolean(local.allFields)));
+    row.append(more);
+  }
+  screen.fill['add-field'] = () => renderAddField(ctx, screen, node.id);
+  ctx.openField = (nodeId, fieldId) => {
+    const button = ctx.ui.treeHost.querySelector?.(`[data-k="field-${fieldId}"]`);
+    openFieldPanel(ctx, screen, { nodeId, fieldId, button });
+  };
+  row.append(
+    panelButton(screen, doc, 'add-field', 'add-field', {
+      label: 'Add a field, such as a cost or a start date',
+      text: 'Field',
+      iconName: 'add',
+      cls: 'tk-f-add',
+    }),
+  );
+  return row;
+}
+
+/** Remembers which control in the row is in use, because drawing the note replaces it. */
+export function holdField(ctx) {
+  const { doc, local } = ctx;
+  const at = doc.activeElement;
+  if (!at?.dataset?.k || !at.closest?.('.tk-fields')) return;
+  // Some browsers count being replaced as leaving, and that would save half a word.
+  if (at.onblur) at.onblur = null;
+  let caret = null;
+  if (at.type === 'text') caret = [at.selectionStart, at.selectionEnd];
+  local.heldField = { note: local.activeContainerId, k: at.dataset.k, caret, el: at };
+}
+
+/** Puts the focus back there, or on a field that was just added. */
+export function returnToField(ctx) {
+  const { doc, local, ui, screen } = ctx;
+  const { heldField: held, wantField: want } = local;
+  local.heldField = null;
+  local.wantField = null;
+  screen.panels.syncButtons();
+  const k = want ? `value-${want}` : held?.note === local.activeContainerId ? held.k : null;
+  if (!k || (!want && ![null, doc.body, held.el].includes(doc.activeElement))) return;
+  const el = ui.treeHost.querySelector?.(`[data-k="${k}"]`);
+  el?.focus?.({ preventScroll: !want });
+  if (el && !want && held.caret) el.setSelectionRange?.(...held.caret);
+}

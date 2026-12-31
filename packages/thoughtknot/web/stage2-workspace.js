@@ -29,6 +29,7 @@ import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { holdField } from './note-fields.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
 import { hiddenWordInk, looseLinks, placeOnWords, saveInk } from './note-screen-ink.js';
@@ -96,6 +97,7 @@ function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
   if (isTyping(ctx)) return;
   setStage2ChromeHidden(ui, false);
+  holdField(ctx);
   local.renderer?.cancel();
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
@@ -218,7 +220,7 @@ function areaNameOf(ctx) {
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, t, c, tg, marks] = await Promise.all([
+    const [n, p, e, v, i, t, c, tg, f, marks] = await Promise.all([
       api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
@@ -227,6 +229,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/timelines?limit=200`),
       api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
+      api(`${coreBase()}/fields`),
       readMarks(ctx),
       ctx.readSteps(ctx),
     ]);
@@ -239,6 +242,7 @@ async function loadStage(ctx) {
       timelines: t.timelines || [],
       timelineCues: c.cues || [],
       tags: tg.tags || [],
+      fields: f?.fields || [],
       marks,
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');

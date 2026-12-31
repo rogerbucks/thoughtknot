@@ -1,0 +1,262 @@
+// Fields on the note screen (#3346), pressed in the real screen with the real routes behind it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { usualCurrency } from '../web/note-field-add.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+async function open(t, options) {
+  const fx = await openRealScreen(t, 'diary', options);
+  const nameOf = (name) => fx.fields().find((f) => f.name === name);
+  Object.assign(fx, {
+    fields: () => fx.listed,
+    readFields: async () => (fx.listed = (await fx.api('/api/core/research/fields')).fields),
+    id: (name) => nameOf(name).id,
+    box: (name) => fx.byKey(`value-${nameOf(name).id}`),
+    props: () => JSON.parse(fx.repo.getNode('diary').properties_json),
+    why: () => fx.all().find((el) => el.classList.contains('tk-f-why'))?._text,
+  });
+  /** Types into a box as a person does, and leaves it with Enter. */
+  fx.fill = async (name, text) => {
+    const box = fx.box(name);
+    box.focus();
+    if (box.tagName === 'SELECT') {
+      box.value = text;
+      box.onchange();
+    } else {
+      box.value = text;
+      box.oninput();
+      box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+    }
+    await settle();
+  };
+  fx.typeIn = async (key, text) => {
+    const input = fx.byKey(key);
+    input.value = text;
+    input.oninput?.();
+    input.onblur?.();
+    await settle();
+  };
+  /** Adds a field by name and kind, as the panel does. */
+  fx.add = async (name, kind) => {
+    await fx.press('add-field');
+    await fx.typeIn('field-find', name);
+    await fx.press(`new-${kind}`);
+    await settle();
+    await fx.readFields();
+  };
+  await fx.readFields();
+  return fx;
+}
+
+test('a new field is made from its name and kind, gets the focus, and is filled in where it stands', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  assert.ok(fx.doc.activeElement === fx.box('Plot'));
+  assert.deepEqual(fx.props(), {});
+  await fx.fill('Plot', '12.50');
+  assert.deepEqual(fx.props(), { Plot: 12.5 });
+  await fx.fill('Plot', '');
+  assert.deepEqual(fx.props(), {});
+  assert.ok(fx.box('Plot'), 'an emptied field stays in sight');
+  await fx.pressKey('z');
+  await settle();
+  assert.deepEqual(fx.props(), {}, 'while a box has the focus, Undo belongs to it');
+  fx.doc.activeElement = null;
+  await fx.pressKey('z');
+  await settle();
+  assert.deepEqual(fx.props(), { Plot: 12.5 });
+});
+
+test('a value that does not fit is kept on screen with the reason, and nothing is saved', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', 'abc');
+  assert.deepEqual(fx.props(), {});
+  assert.equal(fx.box('Plot').value, 'abc');
+  assert.equal(fx.why(), '"abc" is not a number.');
+  fx.box('Plot').onkeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  await settle();
+  assert.equal(fx.box('Plot').value, '');
+  assert.equal(fx.why(), undefined);
+});
+
+test('half a word survives the note being drawn again, with the caret where it was', async (t) => {
+  const fx = await open(t);
+  await fx.add('Owner', 'text');
+  const box = fx.box('Owner');
+  Object.assign(box, { value: 'Ann', selectionStart: 2, selectionEnd: 2 });
+  box.oninput();
+  await fx.ws.load();
+  assert.ok(fx.box('Owner') !== box);
+  assert.equal(fx.box('Owner').value, 'Ann');
+  assert.ok(fx.doc.activeElement === fx.box('Owner'));
+  assert.equal(fx.box('Owner').selectionStart, 2);
+  assert.deepEqual(fx.props(), {}, 'being replaced is not leaving');
+});
+
+test('the Dates set is linked: the end moves with the start, and one that is too early is refused', async (t) => {
+  const fx = await open(t);
+  await fx.press('add-field');
+  await fx.press('set-Dates');
+  await settle();
+  await fx.readFields();
+  await fx.fill('Start', '2027-02-01');
+  await fx.fill('Duration', '3');
+  assert.deepEqual(fx.props(), { Duration: 3, End: '2027-02-03', Start: '2027-02-01' });
+  assert.match(fx.said(), /End is now .*3/);
+  await fx.fill('Start', '2027-02-10');
+  assert.equal(fx.props().End, '2027-02-12');
+  await fx.fill('End', '2027-02-01');
+  assert.equal(fx.props().End, '2027-02-12');
+  assert.equal(fx.box('End').value, '2027-02-12');
+  assert.match(fx.said(), /End was not changed/);
+  await fx.press('add-field');
+  assert.ok(!fx.byKey('set-Dates'), 'a set that is here is not offered again');
+});
+
+test('adding a set is one step of Undo, and it never takes over a name that means something else', async (t) => {
+  const fx = await open(t);
+  await fx.press('add-field');
+  await fx.press('set-Risk');
+  await settle();
+  await fx.readFields();
+  assert.deepEqual(
+    fx.fields().map((f) => [f.name, f.choices.map((c) => c.name)]),
+    [
+      ['Impact', ['Low', 'Medium', 'High']],
+      ['Likelihood', ['Low', 'Medium', 'High']],
+    ],
+  );
+  await fx.fill('Impact', 'High');
+  assert.deepEqual(fx.props(), { Impact: 'High' });
+  await fx.add('Done', 'text');
+  await fx.press('add-field');
+  await fx.press('set-Task');
+  await settle();
+  assert.match(fx.said(), /"Done" is text here/);
+  assert.equal((await fx.readFields()).length, 3);
+});
+
+test('a field is renamed, changes kind after asking, and is taken off or deleted from its panel', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'text');
+  await fx.fill('Plot', 'north');
+  await fx.press(`field-${fx.id('Plot')}`);
+  assert.ok(fx.isOpen('field'));
+  await fx.typeIn('field-name', 'Bed');
+  await fx.readFields();
+  assert.equal(fx.fields()[0].name, 'Bed');
+  assert.deepEqual(fx.props(), { Plot: 'north' }, 'no note is touched');
+  await fx.press('kind-number');
+  await settle();
+  assert.match(fx.panel('field'), /1 value does not fit number:\s*"north" on diary/);
+  assert.equal((await fx.readFields())[0].kind, 'text');
+  await fx.press('kind-yes');
+  await settle();
+  assert.equal((await fx.readFields())[0].kind, 'number');
+  assert.equal(fx.box('Bed').value, 'north');
+  assert.equal(fx.why(), 'This is not a number.');
+  await fx.press('field-off');
+  await settle();
+  assert.deepEqual(fx.props(), {});
+  await fx.toastButton('Undo').onclick();
+  await settle();
+  assert.deepEqual(fx.props(), { Plot: 'north' });
+  await fx.press(`field-${fx.id('Bed')}`);
+  await fx.press('field-delete');
+  await settle();
+  assert.match(fx.said(), /Deleted Bed from 1 note\. It is in the Bin\./);
+  assert.deepEqual(fx.props(), {});
+});
+
+test('choices are added, renamed and moved without touching a note', async (t) => {
+  const fx = await open(t);
+  await fx.add('Size', 'choice');
+  assert.ok(fx.isOpen('field'), 'its choices are asked for at once');
+  for (const name of ['Large', 'Small']) await fx.typeIn('choice-new', name);
+  await fx.readFields();
+  await fx.fill('Size', 'Small');
+  await fx.typeIn('choice-1', 'Tiny');
+  await fx.press('choice-up-1');
+  await settle();
+  assert.deepEqual(
+    (await fx.readFields())[0].choices.map((c) => c.name),
+    ['Tiny', 'Large'],
+  );
+  assert.deepEqual(fx.props(), { Size: 'Small' });
+  assert.equal(fx.box('Size').value, 'Small');
+});
+
+test('a deleted field waits in the Bin with its values, and emptying the Bin counts it', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  await fx.press(`field-${fx.id('Plot')}`);
+  await fx.press('field-delete');
+  await settle();
+  const id = fx.id('Plot');
+  await fx.press('more-bin');
+  await settle();
+  assert.match(fx.panel('bin'), /Plot\s+Field\. Deleted .* Held values of 1 note\./);
+  await fx.press('bin-empty');
+  assert.match(fx.panel('bin'), /Remove 1 field for good\?/);
+  await fx.press(`back-${id}`);
+  await settle();
+  assert.deepEqual(fx.props(), { Plot: 4 });
+  assert.match(fx.panel('bin'), /The Bin is empty/);
+});
+
+test('beside an assistant a value can be set, but what a field is can not be changed', async (t) => {
+  const fx = await open(t, { assistant: true });
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  assert.deepEqual(fx.props(), { Plot: 4 });
+  await fx.press(`field-${fx.id('Plot')}`);
+  assert.ok(!fx.byKey('field-name'));
+  assert.ok(!fx.byKey('field-delete'));
+  assert.ok(fx.byKey('field-off'));
+  assert.match(fx.panel('field'), /Only you can rename/);
+});
+
+test('a value goes on top of a change to another part of the note, and not over one to the same field', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  const change = (patch) => fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, patch);
+  change({ title: 'Diary of the garden' });
+  await fx.fill('Plot', '4');
+  assert.deepEqual(fx.props(), { Plot: 4 });
+  change({ properties_json: { Plot: 9 } });
+  await fx.fill('Plot', '5');
+  assert.deepEqual(fx.props(), { Plot: 9 });
+  assert.equal(fx.box('Plot').value, '5');
+  assert.ok(fx.why());
+});
+
+test('money starts in the currency in use, or else the one of the place', () => {
+  assert.equal(usualCurrency([], ['en-AU', 'en']), 'AUD');
+  assert.equal(usualCurrency([], ['de-DE']), 'EUR');
+  assert.equal(usualCurrency([], ['en']), 'USD');
+  assert.equal(usualCurrency([{ kind: 'money', settings: { currency: 'NZD' } }], ['en-AU']), 'NZD');
+});
+
+test('a card shows its fields by name and in words, and the open note shows them once', async (t) => {
+  const fx = await open(t);
+  const made = async (input) => (await fx.api('/api/core/research/fields', { method: 'POST', body: input })).field;
+  await made({ name: 'Cost', kind: 'money', settings: { currency: 'AUD' } });
+  await made({ name: 'Done', kind: 'yesno' });
+  fx.repo.updateNode('diary', 1, { properties_json: { Cost: -420.5, Done: true, Plot: 'x' } });
+  await fx.readFields();
+  const body = { expected_rev: 0, patch: { name: 'Bed' } };
+  await fx.api(`/api/core/research/fields/${fx.id('Plot')}`, { method: 'PATCH', body });
+  const grid = () =>
+    fx
+      .all()
+      .filter((el) => /tk-mm-field-(?:key|val)/.test(el.className))
+      .map((el) => el._text);
+  await fx.ws.load();
+  assert.deepEqual(grid(), []);
+  await fx.ws.focusContainer('garden');
+  assert.deepEqual(grid(), ['Cost', '-$420.50', 'Done', 'Yes', 'Bed', 'x']);
+});

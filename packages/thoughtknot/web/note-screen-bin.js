@@ -60,6 +60,26 @@ function deletedRow(ctx, screen, item) {
   return itemRow(doc, { title: item.title, hint: describeDeleted(item), button });
 }
 
+/** A deleted field, with what it had on every note. */
+function fieldRow(ctx, screen, field) {
+  const { doc, hostEl } = ctx;
+  const press = async () => {
+    try {
+      const url = `${ctx.coreBase()}/fields/${encodeURIComponent(field.id)}/put-back`;
+      const out = await ctx.userApi()(url, { method: 'POST', body: {} });
+      await ctx.loadStage();
+      showUndoToast({ doc, hostEl, message: `Put the field ${out.field.name} back.`, durationMs: 10_000 });
+    } catch (err) {
+      ctx.setStatus(`That could not be put back: ${err.message}`);
+    }
+    await openList(ctx, screen, 'bin');
+  };
+  const label = `Put the field ${field.name} back`;
+  const button = barButton(doc, { key: `back-${field.id}`, label, text: 'Put back', run: () => void press() });
+  const held = field.used > 0 ? ` Held values of ${field.used} ${field.used === 1 ? 'note' : 'notes'}.` : '';
+  return itemRow(doc, { title: field.name, hint: `Field. Deleted ${day(field.deleted_at)}.${held}`, button });
+}
+
 function looseRow(ctx, screen, item) {
   const { doc, local } = ctx;
   const row = itemRow(doc, { title: item.title, hint: `Last changed ${day(item.updated_at)}.` });
@@ -76,10 +96,14 @@ function looseRow(ctx, screen, item) {
 }
 
 const some = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
+const both = (items, fields) => {
+  const words = fields > 0 ? `${fields} ${fields === 1 ? 'field' : 'fields'}` : '';
+  return [items > 0 || !words ? some(items) : '', words].filter(Boolean).join(' and ');
+};
 
 /** What to say after the bin was emptied. */
-export function describeEmptied({ removed, kept, media_kept: media = 0, files_left: left }) {
-  const words = [`${some(removed)} removed for good.`];
+export function describeEmptied({ removed, kept, media_kept: media = 0, files_left: left, fields = 0 }) {
+  const words = [`${both(removed, fields)} removed for good.`];
   if (kept > 0) words.push(`${some(kept)} stayed, because a frozen copy in another note still shows it.`);
   if (media > 0) {
     words.push(
@@ -92,7 +116,7 @@ export function describeEmptied({ removed, kept, media_kept: media = 0, files_le
 }
 
 /** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
-function emptyRow(ctx, screen, { count, as_at, backups = [], frozen_copies: frozen = 0 }) {
+function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen_copies: frozen = 0 }) {
   const { doc, hostEl } = ctx;
   const box = mk(doc, 'div', 'tk-bin-empty');
   const start = () => {
@@ -116,10 +140,10 @@ function emptyRow(ctx, screen, { count, as_at, backups = [], frozen_copies: froz
     box.setAttribute('aria-label', 'Empty the Bin');
     const where = backups.length > 0 ? ` Look in ${backups.join(' and ')}.` : '';
     const copies = frozen > 0 ? ' Frozen copies of other notes keep what they showed.' : '';
-    const sure = `Remove ${some(count)} for good`;
+    const sure = `Remove ${both(count, fields.length)} for good`;
     const keep = barButton(doc, { key: 'bin-empty-keep', label: 'Keep them', text: 'Keep them', run: start });
     box.append(
-      mk(doc, 'p', 'tk-bin-ask', `Remove ${some(count)} for good? This can’t be undone.`),
+      mk(doc, 'p', 'tk-bin-ask', `Remove ${both(count, fields.length)} for good? This can’t be undone.`),
       mk(
         doc,
         'p',
@@ -154,12 +178,13 @@ export async function openList(ctx, screen, key) {
   const parts = [];
   try {
     const answer = await ctx.userApi()(`${ctx.coreBase()}${path}`);
-    const { count, items } = answer;
+    const { count, items, fields = [] } = answer;
     const list = mk(doc, 'ul', 'tk-bin-list');
     list.append(...items.map((item) => (key === 'bin' ? deletedRow : looseRow)(ctx, screen, item)));
-    parts.push(mk(doc, 'p', 'tk-nm-note', items.length > 0 ? intro : empty), list);
+    list.append(...fields.map((field) => fieldRow(ctx, screen, field)));
+    parts.push(mk(doc, 'p', 'tk-nm-note', items.length + fields.length > 0 ? intro : empty), list);
     if (count > items.length) parts.push(mk(doc, 'p', 'tk-nm-note', `${count - items.length} older ones not shown.`));
-    if (key === 'bin' && count > 0) parts.push(emptyRow(ctx, screen, answer));
+    if (key === 'bin' && count + fields.length > 0) parts.push(emptyRow(ctx, screen, answer));
   } catch (err) {
     parts.push(mk(doc, 'p', 'tk-nm-note', `The list could not be opened: ${err.message}`));
   }

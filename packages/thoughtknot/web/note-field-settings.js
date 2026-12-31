@@ -1,0 +1,255 @@
+// The panel of one field: its name, kind and choices, for every note at once, and taking it away (#3346). Only the user
+// can change what a field is, so an assistant's window leads to ThoughtKnot for that.
+
+import { FIELD_KINDS, isCurrency } from './field-values.js';
+import { usualCurrency } from './note-field-add.js';
+import { currencySign, noteOf, takeOff } from './note-fields-data.js';
+import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const LONG_MS = 10_000;
+const notes = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+const at = (ctx, id) => `${ctx.coreBase()}/fields/${encodeURIComponent(id)}`;
+
+/** Runs a change and draws the panel again. What went wrong is said in the panel, where the user is looking. */
+async function change(ctx, view, fn) {
+  view.why = '';
+  try {
+    await ctx.asStep(async () => {
+      await fn();
+      await ctx.loadStage();
+    });
+    view.ask = null;
+  } catch (err) {
+    view.why = err.message;
+  }
+  view.draw();
+}
+
+const patchField = (ctx, field, patch) =>
+  ctx.userApi()(at(ctx, field.id), { method: 'PATCH', body: { expected_rev: field.rev, patch } });
+
+function textRow(ctx, { key, label, value, save, upper = false, isBare = false }) {
+  const { doc } = ctx;
+  const row = mk(doc, 'label', 'tk-f-row');
+  const input = mk(doc, 'input', 'tk-nm-input');
+  input.type = 'text';
+  input.dataset.k = key;
+  input.maxLength = upper ? 3 : 80;
+  input.autocomplete = 'off';
+  input.value = value;
+  const commit = () => {
+    const next = upper ? input.value.trim().toUpperCase() : input.value.trim();
+    if (next && next !== value) save(next);
+    else input.value = value;
+  };
+  input.onblur = commit;
+  input.onkeydown = (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    commit();
+  };
+  row.append(mk(doc, 'span', isBare ? 'tk-f-hidden' : '', label), input);
+  return row;
+}
+
+/** Asks first when some values would not fit the new kind. They are kept either way. */
+async function pickKind(ctx, view, field, kind) {
+  if (kind === field.kind) return;
+  const currency = kind === 'money' ? (field.settings.currency ?? usualCurrency(ctx.local.fields)) : null;
+  const settings = currency ? { settings: { ...field.settings, currency } } : {};
+  const apply = () => change(ctx, view, () => patchField(ctx, field, { kind, ...settings }));
+  try {
+    const query = new URLSearchParams({ kind, ...(currency ? { currency } : {}) });
+    const out = await ctx.userApi()(`${at(ctx, field.id)}/try?${query}`);
+    if (out.misfits === 0) return void (await apply());
+    view.ask = { ...out, kind, apply };
+    view.why = '';
+  } catch (err) {
+    view.why = err.message;
+  }
+  view.draw();
+}
+
+function renderAsk(ctx, view, field) {
+  const { doc } = ctx;
+  const { misfits, examples, kind, apply } = view.ask;
+  const box = mk(doc, 'div', 'tk-f-ask');
+  box.setAttribute('role', 'alert');
+  const few = examples.slice(0, 3).map((e) => `"${e.value}" on ${e.title || 'Untitled'}`);
+  const words = `${misfits} ${misfits === 1 ? 'value does' : 'values do'} not fit ${FIELD_KINDS[kind].toLowerCase()}`;
+  const stay = misfits === 1 ? 'It stays as it is, marked.' : 'They stay as they are, marked.';
+  box.append(
+    mk(doc, 'p', '', `${words}: ${few.join(', ')}${misfits > few.length ? ' and others' : ''}. ${stay}`),
+    barButton(doc, {
+      key: 'kind-yes',
+      label: `Change to ${FIELD_KINDS[kind]}`,
+      text: `Change to ${FIELD_KINDS[kind]}`,
+      run: () => void apply(),
+    }),
+    barButton(doc, {
+      key: 'kind-no',
+      label: `Keep ${FIELD_KINDS[field.kind]}`,
+      text: `Keep ${FIELD_KINDS[field.kind]}`,
+      run: () => {
+        view.ask = null;
+        view.draw();
+      },
+    }),
+  );
+  return box;
+}
+
+/** The choices in their order, lowest first. A note holds the id, so renaming one changes it everywhere. */
+function renderChoices(ctx, view, field) {
+  const { doc } = ctx;
+  const box = mk(doc, 'div', 'tk-f-choices');
+  const save = (choices) => void change(ctx, view, () => patchField(ctx, field, { choices }));
+  box.append(menuHeading(doc, 'Choices, lowest first'));
+  for (const [i, one] of field.choices.entries()) {
+    const row = mk(doc, 'div', 'tk-f-choice');
+    const input = textRow(ctx, {
+      key: `choice-${i}`,
+      label: `Choice ${i + 1}`,
+      isBare: true,
+      value: one.name,
+      save: (name) => save(field.choices.with(i, { ...one, name })),
+    });
+    const up = barButton(doc, {
+      key: `choice-up-${i}`,
+      label: `Move ${one.name} up`,
+      text: 'Up',
+      run: () => save(field.choices.with(i - 1, one).with(i, field.choices[i - 1])),
+    });
+    up.disabled = i === 0;
+    const drop = barButton(doc, {
+      key: `choice-drop-${i}`,
+      label: `Remove ${one.name}`,
+      iconName: 'close',
+      run: () => save(field.choices.toSpliced(i, 1)),
+    });
+    row.append(input, up, drop);
+    box.append(row);
+  }
+  const add = (name) => save([...field.choices, { name }]);
+  box.append(textRow(ctx, { key: 'choice-new', label: 'Add a choice', value: '', save: add }));
+  return box;
+}
+
+/** Which two dates a duration goes with. */
+function renderDates(ctx, view, field) {
+  const { doc, local } = ctx;
+  const box = mk(doc, 'div', 'tk-f-dates');
+  const dates = local.fields.filter((f) => f.kind === 'date');
+  const now = view.dates ?? { start: field.settings.start ?? '', end: field.settings.end ?? '' };
+  for (const [part, label] of [
+    ['start', 'Starts on'],
+    ['end', 'Ends on'],
+  ]) {
+    const row = mk(doc, 'label', 'tk-f-row');
+    const pick = mk(doc, 'select', '');
+    pick.dataset.k = `dates-${part}`;
+    for (const { id, name } of [{ id: '', name: 'Not linked' }, ...dates]) {
+      const option = mk(doc, 'option', '', name);
+      option.value = id;
+      option.selected = id === now[part];
+      pick.append(option);
+    }
+    pick.value = now[part];
+    pick.onchange = () => {
+      const next = { ...now, [part]: pick.value };
+      view.dates = next;
+      const { start: _start, end: _end, ...rest } = field.settings;
+      // One of the two says nothing yet, so it is saved once both are chosen, or neither.
+      if (Boolean(next.start) !== Boolean(next.end)) return void view.draw();
+      const settings = next.start ? { ...rest, ...next } : rest;
+      void change(ctx, view, () => patchField(ctx, field, { settings })).then(() => (view.dates = null));
+    };
+    row.append(mk(doc, 'span', '', label), pick);
+    box.append(row);
+  }
+  return box;
+}
+
+async function deleteEverywhere(ctx, field) {
+  const { doc, hostEl } = ctx;
+  const out = await ctx.userApi()(at(ctx, field.id), { method: 'DELETE' });
+  await ctx.loadStage();
+  const where = out.used > 0 ? ` from ${notes(out.used)}` : '';
+  const message = `Deleted ${field.name}${where}. It is in the Bin.`;
+  showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: LONG_MS });
+}
+
+function drawField(ctx, screen, view) {
+  const { doc, local } = ctx;
+  const body = screen.body.field;
+  const field = local.fields.find((f) => f.id === view.fieldId);
+  const node = noteOf(ctx, view.nodeId);
+  body.textContent = '';
+  if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
+  const isUser = Boolean(ctx.userApi());
+  if (isUser) {
+    const rename = (name) => void change(ctx, view, () => patchField(ctx, field, { name }));
+    body.append(textRow(ctx, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
+    body.append(menuHeading(doc, 'Kind'));
+    const kinds = mk(doc, 'div', 'tk-f-kinds');
+    kinds.setAttribute('role', 'group');
+    kinds.setAttribute('aria-label', 'Kind');
+    for (const [kind, label] of Object.entries(FIELD_KINDS)) {
+      const run = () => void pickKind(ctx, view, field, kind);
+      kinds.append(menuRow(doc, { key: `kind-${kind}`, label, checked: kind === field.kind, run }));
+    }
+    body.append(kinds);
+    if (view.ask) body.append(renderAsk(ctx, view, field));
+    if (field.kind === 'money') {
+      const { currency } = field.settings;
+      const save = (code) => {
+        if (isCurrency(code)) {
+          const settings = { ...field.settings, currency: code };
+          return void change(ctx, view, () => patchField(ctx, field, { settings }));
+        }
+        view.why = 'A currency has three letters, such as AUD.';
+        return view.draw();
+      };
+      const label = `Currency, shown as ${currencySign(currency)}`;
+      body.append(textRow(ctx, { key: 'field-currency', label, value: currency, save, upper: true }));
+    }
+    if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
+    if (field.kind === 'duration') body.append(renderDates(ctx, view, field));
+  }
+  if (view.why) {
+    const why = mk(doc, 'p', 'tk-f-why', view.why);
+    why.setAttribute('role', 'alert');
+    body.append(why);
+  }
+  const used = `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
+  body.append(mk(doc, 'p', 'tk-nm-note', used.trim()));
+  const run = (fn) => () => screen.run(fn);
+  const off = `Take off ${node.title || 'this note'}`;
+  body.append(
+    menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: run(() => takeOff(ctx, node, field)) }),
+  );
+  if (isUser) {
+    const go = run(() => deleteEverywhere(ctx, field));
+    body.append(menuRow(doc, { key: 'field-delete', label: 'Delete everywhere', hint: 'goes to the Bin', run: go }));
+  } else {
+    const text = 'Only you can rename, change or delete a field, so that opens in ThoughtKnot.';
+    renderElsewhere(doc, body, { text, url: ctx.checkUrl(node.id), key: 'field-elsewhere' });
+  }
+}
+
+/** Opens the panel under the name of the field, or closes it when it is open there. */
+export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
+  const view = { nodeId, fieldId, ask: null, why: '', dates: null };
+  view.draw = () => {
+    if (screen.panels.current() !== 'field') return;
+    keepFocus(ctx.doc, ctx.hostEl, () => drawField(ctx, screen, view));
+    screen.panels.holdFocus();
+  };
+  const isOpen = screen.panels.current() === 'field' && ctx.local.openField === fieldId;
+  if (isOpen) return void screen.panels.close();
+  ctx.local.openField = fieldId;
+  screen.fill.field = () => drawField(ctx, screen, view);
+  screen.panels.open('field', button);
+}

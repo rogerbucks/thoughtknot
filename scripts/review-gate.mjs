@@ -59,6 +59,7 @@ export const RISKY = {
   // (#3384), and the review had found faults here that damaged a note's words, so they wait by name.
   'the note screen': [
     `${WEB}note-screen*`,
+    `${WEB}note-field*`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
     `${WEB}moving-marks.js`,
