@@ -152,7 +152,8 @@ function checked(answer, { refs, titles, db, said, fromView }) {
   const isRef = (one, key) => isAddress(key) && refs.has(one);
   if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
   // A title such as "Car" is also in the words of other notes, and then it tells nothing.
-  const inText = (text) => (title) => text.includes(title) && !said.includes(title) && !isTextOf(db, title);
+  const own = (text) => text.replace(/ → HTTP \d{3}$/, '');
+  const inText = (text) => (title) => own(text).includes(title) && !said.includes(title) && !isTextOf(db, title);
   if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
   const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
   const seen = [];
@@ -183,30 +184,35 @@ export async function answerWithout({
     return answerOf(msg, NOT_NOW, true);
   const at = { studioDb, vaultRoot };
   const view = (own) => {
-    hideBehindViews(own.db, leaveOut);
+    hideBehindViews(own.db, leaveOut, { from: studioDb, isWindow });
     own.writeImmediate = writeNothing(own.db);
   };
   const withView = (run) => onItsOwn({ ...at, readonly: true, prepare: view }, run);
   const read = () => withView(async (tools) => withoutCounts(finish(tools.db, await call(tools, { isReading: true }))));
   if (action === 'read') return read();
-  return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
-    const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
-    // The tool itself then says that it isn't there, in its own words.
-    if ([...idsIn(args)].some((name) => refs.has(name))) return read();
-    const fromView = new Set();
-    const readMore = async (run) => {
-      const found = await withView(run);
-      if (found && typeof found === 'object') fromView.add(found);
-      return found;
-    };
-    const answer = await call(tools, { isReading: false, withView: readMore });
-    const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
-    const isError = Boolean(answer?.error || answer?.result?.isError);
-    return withView(({ db }) => {
-      const next = checked(answer, { ...about, db });
-      return next ? withoutCounts(finish(db, next)) : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
-    });
-  });
+  return onItsOwn(
+    { ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut, studioDb) },
+    async (tools) => {
+      const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
+      // The tool itself then says that it isn't there, in its own words.
+      if ([...idsIn(args)].some((name) => refs.has(name))) return read();
+      const fromView = new Set();
+      const readMore = async (run) => {
+        const found = await withView(run);
+        if (found && typeof found === 'object') fromView.add(found);
+        return found;
+      };
+      const answer = await call(tools, { isReading: false, withView: readMore });
+      const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
+      const isError = Boolean(answer?.error || answer?.result?.isError);
+      return withView(({ db }) => {
+        const next = checked(answer, { ...about, db });
+        return next
+          ? withoutCounts(finish(db, next))
+          : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
+      });
+    },
+  );
 }
 
 export const sayLeftOut = (answer, leaveOut) =>

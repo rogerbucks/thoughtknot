@@ -3,16 +3,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  carryOnEmptying,
-  clearLog,
-  finishEmptying,
-  isEmptying,
-  isLarge,
-  markGoing,
-  startEmptying,
-  wiping,
-} from './core-data-empty.mjs';
+import { carryOnEmptying, clearLog, finishEmptying, startEmptying, wiping } from './core-data-clean.mjs';
+import { isEmptying, isLastWhole, largeOf, markGoing } from './core-data-empty.mjs';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
 import { EMPTIED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
@@ -305,7 +297,7 @@ function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
   const shown = shownFrozen(db);
   const going = items.filter(({ node }) => !shown.has(node.id));
   // A large data table is emptied a little at a time first, and its note goes when it is empty.
-  const whole = isRest ? [] : going.map(({ node }) => node.id).filter((id) => isLarge(db, id));
+  const whole = isRest ? [] : largeOf(db, going.map(({ node }) => node.id)); // prettier-ignore
   const nodes = goesWith(db, going.filter(({ node }) => !whole.includes(node.id))); // prettier-ignore
   const media = db.prepare('SELECT blob_id FROM node_blobs WHERE node_id = ?');
   const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
@@ -313,7 +305,7 @@ function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
   if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
   const parts = isRest ? {} : markGoing(db, { asAt, whole }, log);
   const fields = isRest ? 0 : removeDeletedFields(db, asAt, log);
-  if (nodes.length + fields > 0) {
+  if (nodes.length + fields > 0 && (!isRest || isLastWhole(db))) {
     // The search index keeps words of removed rows until its parts are merged.
     db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
   }

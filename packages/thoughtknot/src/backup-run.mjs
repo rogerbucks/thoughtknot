@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
+import { isEmptying } from './core-data-empty.mjs';
+import { endEmptying } from './core-repo-bin-empty.mjs';
 import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
@@ -44,6 +46,23 @@ const sizesOf = (manifest) => ({
   storedFileCount: Object.keys(manifest.stored_files || {}).length,
 });
 
+/**
+ * What the user removed for good and the app hadn't cleared yet must not be in a copy. This connection updates no format.
+ * When another program has the vault, the copy is made all the same: it still says what is to be cleared, so an app that
+ * opens it does that.
+ */
+function finishRemoving(researchDb) {
+  if (!isEmptying(researchDb.db)) return;
+  const own = researchDb.openAnother({ readonly: false });
+  try {
+    endEmptying(own);
+  } catch (err) {
+    if (!/^SQLITE_(?:BUSY|LOCKED)/.test(String(err?.code))) throw err;
+  } finally {
+    own.close();
+  }
+}
+
 /** Runs one dual-tier encrypted backup pass across research.sqlite (read-only) and private.sqlite with retention pruning. */
 export function runDualTierBackup({
   vaultRoot,
@@ -84,6 +103,7 @@ export function runDualTierBackup({
     const kp = keyProvider || createResearchKeyProvider({ env });
     const db = openResearchDb({ dbPath: researchPath, keyProvider: kp, readonly: true });
     try {
+      finishRemoving(db);
       checkSpace(db);
       const code = db.meta()[CODE_KEY];
       about = code ? { code, files: [] } : null;

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { finishEmptying, isEmptying, isLarge, markGoing } from '../src/core-data-empty.mjs';
+import { finishEmptying } from '../src/core-data-clean.mjs';
+import { isEmptying, largeOf, markGoing } from '../src/core-data-empty.mjs';
 import { emptyBin, endEmptying } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { showNode } from '../src/core-repo-bin.mjs';
+import { runDualTierBackup } from '../src/backup-run.mjs';
 import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
 import { createVaultBackup } from '../src/vault-backup.mjs';
 import { MAC, start } from './data-tables-fixture.mjs';
@@ -103,7 +105,7 @@ test('a large table goes a little at a time, and is out of reach at once', (t) =
   const last = "SELECT tx_id FROM revisions WHERE tx_id LIKE 'delete/%'";
   const step = fx.db.db.prepare(last).pluck().get();
   const asAt = bin(fx).as_at;
-  assert.equal(isLarge(fx.db.db, fx.id), true);
+  assert.deepEqual(largeOf(fx.db.db, [fx.id]), [fx.id]);
   markOnly(fx, [fx.id]);
   assert.deepEqual([bin(fx).count, bin(fx).emptying], [0, true]);
   assert.throws(() => showNode(fx.db.db, fx.id, fx.repo._ctx(MAC)), { code: 'not_found' });
@@ -133,4 +135,97 @@ test('a backup and an export hold nothing of what was removed for good', async (
     assert.equal(isEmptying(fx.db.db), false);
     assert.doesNotMatch(history(fx), /zebra/);
   }
+});
+
+test('the backup that runs by itself finishes it first', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['zebra'], ['b']]);
+  fx.remove([1]);
+  markOnly(fx);
+  runDualTierBackup({ vaultRoot: fx.dir, backupDir: path.join(fx.dir, 'backups'), keyProvider: fx.keyProvider });
+  assert.equal(isEmptying(fx.db.db), false);
+  assert.doesNotMatch(history(fx), /zebra/);
+});
+
+test('rows of a table that was put back after the user opened the Bin stay', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a'], ['b']]);
+  fx.remove([1]);
+  fx.repo.softDeleteNode(fx.id);
+  const seen = bin(fx);
+  assert.deepEqual([seen.count, seen.parts], [1, []]);
+  showNode(fx.db.db, fx.id, fx.repo._ctx(MAC));
+  assert.deepEqual([empty(fx, seen.as_at).tables_kept, bin(fx).parts.length], [1, 1]);
+});
+
+test('a number that is too high takes nothing that is removed later', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a'], ['b']]);
+  fx.remove([1]);
+  const log = { txId: 'empty/x', recordedAt: new Date().toISOString(), source: 'host', actorKind: 'human', actorId: 'mac' }; // prettier-ignore
+  fx.db.writeImmediate((db) => markGoing(db, { asAt: 1e9 }, log));
+  fx.remove([2]);
+  endEmptying(fx.db, dirsOf(fx));
+  assert.equal(bin(fx).parts.length, 1);
+});
+
+test('a damaged table, or a false job from an import, holds up nothing else', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a'], ['b']]);
+  const damaged = fx.id;
+  fx.remove([1]);
+  fx.make(['Item', 'Cost'], [['zebra', '1'], ['b', '2']]); // prettier-ignore
+  fx.remove([1]);
+  markOnly(fx);
+  const broken = JSON.stringify([{ col: 'x y' }]);
+  fx.db.db.prepare('UPDATE datasets SET columns_json = ? WHERE dataset_id = ?').run(broken, damaged);
+  endEmptying(fx.db, dirsOf(fx));
+  assert.equal(isEmptying(fx.db.db), false);
+  assert.doesNotMatch(history(fx), /zebra/);
+  assert.deepEqual([bin(fx).parts, fx.rows()], [[], [[2, 'b', '2']]]);
+  const keep = fx.db.db.prepare("INSERT OR REPLACE INTO vault_meta (key, value) VALUES ('data_emptying', ?)");
+  const job = { id: fx.id, up_to: 0, row: 0, at: null };
+  for (const value of [
+    'nonsense',
+    '7',
+    '{"tables":7}',
+    JSON.stringify({ tables: [{ ...job, columns: ['c_1', 'c_9"'] }, { ...job, whole: true }, null] }),
+  ]) {
+    // prettier-ignore
+    keep.run(value);
+    endEmptying(fx.db, dirsOf(fx));
+    assert.deepEqual([isEmptying(fx.db.db), fx.rows()], [false, [[2, 'b', '2']]], value);
+  }
+});
+
+test('many small tables go in steps too, and long rows a few at a time', (t) => {
+  const fx = start(t);
+  const ids = Array.from({ length: 25 }, () => (fx.make(['Item'], [['a']]), fx.id));
+  assert.equal(largeOf(fx.db.db, ids).length, 5);
+  for (const id of ids) fx.repo.softDeleteNode(id);
+  empty(fx);
+  endEmptying(fx.db, dirsOf(fx));
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM datasets').pluck().get(), 0);
+  assert.equal(bin(fx).count, 0);
+  fx.make(['Item'], Array.from({ length: 9 }, () => ['x'.repeat(10_000)])); // prettier-ignore
+  fx.remove([1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(empty(fx).rows, 8);
+  endEmptying(fx.db, dirsOf(fx));
+  assert.deepEqual(Object.values(fx.db.db.prepare('SELECT row_count, size_bytes FROM datasets').get()), [1, 10_000]);
+});
+
+test('Undo of a call that put a column back, changed and removed it leaves it as it was', (t) => {
+  const fx = start(t);
+  fx.make(['Item', 'Cost'], [['a', '1']]); // prettier-ignore
+  removeColumn(fx, 'c_2');
+  const before = fx.whole();
+  const { entry } = fx.send([
+    { op: 'put_back_column', table: fx.id, column: 'c_2' },
+    { op: 'change_column', table: fx.id, column: 'c_2', changes: [{ what: 'name', to: 'Zoo', was: 'Cost' }] },
+    { op: 'change_rows', table: fx.id, columns: [fx.col('c_2')], rows: [{ row: 1, set: ['9'], was: ['1'] }] },
+    { op: 'remove_column', table: fx.id, column: 'c_2', as_at: fx.last() },
+  ]);
+  const done = fx.undo(entry);
+  assert.deepEqual([done.status, done.left_out, fx.whole()], ['done', 0, before]);
+  assert.equal(fx.one({ op: 'put_back_column', table: fx.id, column: 'c_2' }).name, 'Cost');
 });

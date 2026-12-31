@@ -4,7 +4,6 @@
 import { asRead } from './core-data-choices.mjs';
 import { lastEntry, shownColumns } from './core-data-log.mjs';
 import { dataTable } from './core-data-store.mjs';
-import { canonicalJson } from './core-repo-helpers.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { groupsOf } from '../web/note-groups.js';
 import { PARTS, keyFor, opsFor, testOf } from '../web/note-rules.js';
@@ -13,7 +12,7 @@ import { totalOf, totalsFor } from '../web/note-totals.js';
 import { cleanRegion, inRegion } from '../web/region.js';
 
 const MOST_MS = 5000;
-const MOST = Object.freeze({ page: 1000, filters: 20, sort: 5, totals: 128, groups: 1000, kept: 4 });
+const MOST = Object.freeze({ page: 1000, filters: 20, sort: 5, totals: 128, groups: 1000, kept: 4, asked: 100_000 });
 
 const list = (raw, most, what) => {
   if (raw === undefined || raw === null) return [];
@@ -37,9 +36,17 @@ const asField = ({ id, name, kind, currency, choices }) => ({
   choices,
 });
 
+const ASKED = new Set('columns filters match sort group totals after from limit region'.split(' '));
+
 /** What was asked, checked against the columns of this table that show. */
 function readQuery(raw, columns) {
   if (!isPlainObject(raw)) throw new Refusal('schema', 'The request must be a JSON object.');
+  const unknown = Object.keys(raw).find((key) => !ASKED.has(key));
+  if (unknown !== undefined) throw new Refusal('schema', `This can not be asked: ${unknown.slice(0, 100)}`);
+  const show = Array.isArray(raw.columns) ? raw.columns : columns.map((c) => c.id);
+  if (show.length > columns.length || new Set(show).size < show.length) {
+    throw new Refusal('schema', 'Name each column once.');
+  }
   const fields = new Map(columns.map((c) => [c.id, asField(c)]));
   const fieldOf = (id) => {
     if (typeof id === 'string' && fields.has(id)) return fields.get(id);
@@ -78,7 +85,7 @@ function readQuery(raw, columns) {
     sort: list(raw.sort, MOST.sort, 'sort').map(by),
     group: raw.group ? by(raw.group) : null,
     isAny: raw.match === 'any',
-    show: Array.isArray(raw.columns) ? raw.columns.map((id) => fieldOf(id).id) : columns.map((c) => c.id),
+    show: show.map((id) => fieldOf(id).id),
     after: place(raw.after, 'after'),
     from: place(raw.from, 'from'),
     limit: Math.min(Math.max(1, place(raw.limit, 'limit') ?? 100), MOST.page),
@@ -158,6 +165,7 @@ function workOut(db, data, query) {
   const rows = sorted(filtered(all, query, tick), sort, tick);
   const out = { all: all.length, count: rows.length, totals: totalsOf(rows, totals, tick), groups: null };
   if (!group) return { ...out, order: Float64Array.from(rows, (row) => row.id) };
+  tick(true);
   const groups = groupsOf(group, rows, { isDown: group.isDown });
   if (groups.length > MOST.groups) {
     throw new Refusal('precondition', `"${group.field.name}" makes ${groups.length} groups. It can be ${MOST.groups}.`);
@@ -177,9 +185,14 @@ const orders = new WeakMap();
 function workedOut(studioDb, data, query, asked) {
   if (!orders.has(studioDb)) orders.set(studioDb, new Map());
   const kept = orders.get(studioDb);
-  const { columns: _c, after: _a, from: _f, limit: _l, ...rest } = asked;
+  // Only what counts of what was asked, so that this stays small.
+  const plain = JSON.stringify([query.filters, query.sort, query.group, query.totals, query.isAny], (key, value) =>
+    key === 'field' ? value.id : value,
+  );
+  if (plain.length > MOST.asked) throw new Refusal('schema', 'The filters are too long.');
+  const region = isPlainObject(asked.region) ? cleanRegion(asked.region) : null;
   // The number goes up with every change of the vault, by any program. Some filters go by the day.
-  const key = canonicalJson([data.id, studioDb.changeSeq(), new Date().toDateString(), rest]);
+  const key = JSON.stringify([data.id, studioDb.changeSeq(), new Date().toDateString(), region, plain]);
   const found = kept.get(key) ?? workOut(studioDb.db, data, query);
   kept.delete(key);
   kept.set(key, found);

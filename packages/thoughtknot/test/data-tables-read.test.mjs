@@ -162,3 +162,12 @@ test('a long list adds up to the same as one by one, and short numbers compare a
   for (const a of values)
     for (const b of values) assert.equal(compareNumbers(a, b), compareNumbers(padded(a), padded(b)));
 });
+
+test('what is not known, or asked twice, is refused', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a']]);
+  const read = (asked) => () => fx.repo.readData(fx.id, asked, MAC);
+  assert.throws(read({ sorting: [] }), { code: 'schema' });
+  assert.throws(read({ columns: ['c_1', 'c_1'] }), { code: 'schema' });
+  assert.throws(read({ filters: [{ column: 'c_1', op: 'has', value: 'x'.repeat(200_000) }] }), { code: 'schema' });
+});

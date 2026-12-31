@@ -547,6 +547,8 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   change({ op: 'remove_rows', table: kept, rows: [1] });
   repo.holdPaste({ paste: 'paste-0001', part: 1, rows: [[TABLE_WORD]], parts: 2, about: TABLE_WORD }, USER);
   repo.createEdge({ id: 'to-table', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
+  repo.createPlacement({ id: 'in-holder', parent_id: 'holder', child_id: kept, order_idx: 9 }, USER);
+  repo.createEdge({ id: 'from-linked', from_id: 'linked', to_id: kept, kind: 'related' }, USER);
   addComment(repo, { node_id: kept, body: `Ask about ${TABLE_WORD}` }, USER);
   repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode(kept)] } });
   put(store, 'research', 'relations', { id: 'to-it', from: 'items/roses', to: `items/${kept}`, label: TABLE_WORD });
@@ -571,6 +573,10 @@ test('every tool answers an assistant as if there were no data tables, and chang
     db.exec(
       "DELETE FROM datasets; DELETE FROM revisions WHERE record_id = 'sheet'; DELETE FROM nodes WHERE id = 'sheet'",
     );
+    for (const id of ['holder', 'linked']) {
+      coordinator.researchRepo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
+      coordinator.researchRepo.createPlacement({ id: `in-${id}-all`, parent_id: 'everything', child_id: id }, USER);
+    }
     extra(store, coordinator);
   };
   // The ids are made by the app, so the calls name them only once there are some.
@@ -600,6 +606,7 @@ test('every tool answers an assistant as if there were no data tables, and chang
         { method: 'POST', path: '/comments', body: { node_id: id, body: 'Hello' } },
         { method: 'POST', path: '/revisions/revert', body: { record_id: id, target_rev_id: 1 } },
       ]),
+      ...['holder', 'linked'].map((id) => ({ method: 'DELETE', path: `/nodes/${id}` })),
       '/revisions?table_name=datasets',
       '/data',
       `/data/${kept}`,

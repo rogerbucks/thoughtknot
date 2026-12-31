@@ -321,11 +321,15 @@ Each screen comes to the browser and the Antigravity app together.
   gets in.
 - `src/core-data-read.mjs` reads: filters, order, groups, totals and pages, with the same rules as fields in notes. It keeps the
   last few orders, so the next page of 200,000 rows takes a thousandth of a second. A question that takes over 5 seconds stops.
-- `src/core-data-empty.mjs` empties. One transaction marks all that goes, and from then on neither Put back nor Undo brings it
-  back. Then the values go from the table and its history in steps of about a fifth of a second, with a pause in between. What
-  is left to do is kept with the vault, so it carries on after a restart. A backup or an export finishes it first.
-- A table of over 5,000 rows or 1 MB goes the same way, and its note goes last.
-- A table in which something was removed after the user opened the Bin is left for the next time.
+- `src/core-data-empty.mjs` marks all that goes in one transaction, and from then on neither Put back nor Undo brings it back.
+  `src/core-data-clean.mjs` then clears the table and its history in short steps, with a pause in between. What is left to do is
+  kept with the vault, so it carries on after a restart. A backup or an export finishes it first.
+- Whole tables with over 5,000 rows or 1 MB between them go the same way, and their notes go last.
+- A table in which something was removed after the user opened the Bin, or that was put back since, is left for the next time.
+- A damaged table is set aside, so that it holds up no other, and is tried again when the Bin is next emptied.
+- When an assistant deletes a note that holds a data table, the table moves up or loses its link as it does for the user, and
+  the answer says nothing of it. Two small hints stay: the place of a new item in a list can skip a number, and calls take
+  somewhat longer.
 - Undo of a change to rows that were emptied since puts back the others, and says how many could not come back.
 
 ### Notes for the build

@@ -1,5 +1,5 @@
 // HTTP routes for the change log. An assistant reads it without ticks (#3352) and without the bin (#3359).
-import { WITHOUT_BIN } from './core-repo-bin.mjs';
+import { WITHOUT_BIN } from './core-repo-bin-log.mjs';
 import { withoutTicks } from './core-repo-checks.mjs';
 import { revertNodeToRevision } from './core-repo-snapshots.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
