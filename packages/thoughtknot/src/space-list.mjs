@@ -11,7 +11,7 @@ import {
   areLevels,
   openConnection,
   outsideConnection,
-  withConnectionOn,
+  withSpaceTakenFromAll,
 } from './space-access.mjs';
 import {
   LIST_SEEN_KEY,
@@ -20,12 +20,15 @@ import {
   isSpaceCode,
   needsRepair,
   readJsonIfThere,
+  realPlace,
   spaceRoot,
   writeJsonSafely,
   writeSpaceFile,
 } from './space-files.mjs';
 import { requireAppKey, sealOfList } from './space-keys.mjs';
 import { tryAlone, waitUntilAlone, withListLock } from './space-locks.mjs';
+import { mendSwap } from './space-swap.mjs';
+import { isThere, lastGoodPath, listPath } from './space-traces.mjs';
 
 const LIST_FORMAT = 'thoughtknot-spaces-v1';
 export const SPACE_HOLDS = Object.freeze(['research', 'private']);
@@ -36,19 +39,21 @@ const NEXT_STATES = Object.freeze({
   archived: ['ready', 'updating', 'restoring', 'repair'],
   updating: ['ready', 'archived', 'repair'],
   restoring: ['ready', 'archived', 'repair'],
-  repair: ['ready', 'archived', 'restoring'],
+  // While it is updated, a workspace up for repair is only looked at.
+  repair: ['ready', 'archived', 'restoring', 'updating'],
 });
+const DURING = Object.freeze(['updating', 'restoring']);
 const COLOURS = Object.freeze(['blue', 'green', 'amber', 'purple', 'teal', 'red', 'pink', 'grey']);
 const SYMBOLS = Object.freeze(['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'leaf']);
 
-export const listPath = (configDir) => path.join(configDir, 'spaces.json');
-export const lastGoodPath = (configDir) => path.join(configDir, 'spaces.last-good.json');
+export { lastGoodPath, listPath };
 
 function isGoodEntry(entry) {
   return (
     isPlainObject(entry) &&
     isSpaceCode(entry.code) &&
     typeof entry.first === 'boolean' &&
+    (entry.format === undefined || Number.isSafeInteger(entry.format)) &&
     (entry.first ? typeof entry.root === 'string' && path.isAbsolute(entry.root) : entry.root === undefined) &&
     Object.hasOwn(NEXT_STATES, entry.state) &&
     Array.isArray(entry.holds) &&
@@ -56,7 +61,8 @@ function isGoodEntry(entry) {
     entry.holds.every((held) => SPACE_HOLDS.includes(held)) &&
     Number.isInteger(entry.restores) &&
     areLevels(entry.levels) &&
-    areJobs(entry.jobs)
+    areJobs(entry.jobs) &&
+    (entry.was === undefined || Object.hasOwn(NEXT_STATES, entry.was))
   );
 }
 
@@ -103,6 +109,15 @@ export function requireSpaceList(app) {
   const list = readSpaceList(app);
   if (!list) throw needsRepair('list', 'The list of workspaces is missing.');
   return list;
+}
+
+/** For a job that was given the folder of the first workspace. Null without a list. For another folder it is an error. */
+export function listFor(app, firstRoot) {
+  if (!isThere(listPath(app.configDir))) return null;
+  const list = requireSpaceList(app);
+  const first = list.spaces.find((entry) => entry.first);
+  if (first && realPlace(first.root) === realPlace(firstRoot)) return list;
+  throw needsRepair('place', 'The first workspace of the list is in another folder than the one that was given.');
 }
 
 /** The same answer for a code that is wrong and one that isn't there. */
@@ -173,7 +188,7 @@ export function startSpaceList(
 }
 
 /** Puts a damaged list aside, never deletes it. A good one stays, and is refused. Call it inside withListLock. */
-export function setAsideDamagedList(app, { newAppKey = false, isOlder = false, seen = 0 } = {}) {
+export function setAsideDamagedList(app, { newAppKey = false, seen = 0 } = {}) {
   const { configDir } = app;
   const setAside = () => fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${Date.now()}.json`));
   let good;
@@ -185,7 +200,7 @@ export function setAsideDamagedList(app, { newAppKey = false, isOlder = false, s
     setAside();
     return;
   }
-  if (good && (isOlder || good.number < seen)) return void setAside();
+  if (good && good.number < seen) return void setAside();
   if (good) throw new Refusal('already_exists', 'There is already a list of workspaces.');
 }
 
@@ -220,8 +235,6 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
     symbol: pick(SYMBOLS, 'symbol'),
     state: 'ready',
     restores: 0,
-    lastBackupAt: null,
-    dueAt: null,
     // The first one takes who it took before. A new one takes no outside assistant until the user says so.
     levels: first ? [...LEVELS] : LEVELS.filter((level) => level !== 'untrusted'),
     jobs: {},
@@ -229,18 +242,21 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
 }
 
 /** Moves a workspace from one state to the next. `from` must be its state now, so two changes can't cross. */
-export function changeSpaceState(app, code, { from, to }) {
+export function changeSpaceState(app, code, { from, to, format = null }) {
   return withListLock(app.configDir, () => {
     const list = requireSpaceList(app);
     const entry = findSpace(list, code);
     if (entry.state !== from) throw new Refusal('conflict', 'This workspace was just changed. Look at it again.');
     if (!NEXT_STATES[from].includes(to)) throw new Refusal('schema', `A workspace can't go from ${from} to ${to}.`);
-    const changed = { ...entry, state: to };
-    let next = { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) };
-    // One that shows no secret must not come back with the notes when they are taken out of the archive.
-    const open = entry.first && to === 'archived' && list.connections.find((one) => one.kind === 'open');
-    if (open) next = withConnectionOn(next, open.id, false);
-    saveList(app, next);
+    // A restore raises the number first, so that no program goes on with what it has open, also after a crash.
+    const restores = entry.restores + (to === 'restoring' ? 1 : 0);
+    const { was: _was, ...rest } = entry;
+    // After a crash it goes back to what it was.
+    const changed = { ...rest, state: to, restores, ...(DURING.includes(to) ? { was: from } : {}) };
+    if (format) changed.format = format;
+    const next = { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) };
+    // No assistant comes back with the notes when they are taken out of the archive.
+    saveList(app, to === 'archived' ? withSpaceTakenFromAll(next, code) : next);
     const root = rootOf(entry, app.spacesRoot);
     if (!entry.first && isRealFolder(root)) writeSpaceFile(root, changed);
     return changed;
@@ -249,12 +265,23 @@ export function changeSpaceState(app, code, { from, to }) {
 
 /**
  * Runs one job, such as an update or a restore, while nothing else uses the workspace. If it can't start, the state goes
- * back. If it fails half way, the workspace stays shut for repair.
+ * back. The answer of `job` can have the new `format` of the database. If it fails half way, the workspace stays shut for repair, unless the error says that it `isUnchanged`.
  */
 export async function runAlone(app, code, { during, waitMs }, job) {
   const before = findSpace(requireSpaceList(app), code).state;
-  const move = (from, to) => changeSpaceState(app, code, { from, to });
-  move(before, during);
+  const move = (from, to, format) => changeSpaceState(app, code, { from, to, format });
+  try {
+    move(before, during);
+  } catch (err) {
+    if (err instanceof Refusal) throw err;
+    // The list can be saved already, such as on a full disk. Nothing was done yet, so nothing needs repair.
+    try {
+      move(during, before);
+    } catch {
+      // It never left the state that it had.
+    }
+    throw err;
+  }
   let release;
   try {
     release = await waitUntilAlone(app.configDir, code, { waitMs });
@@ -264,25 +291,30 @@ export async function runAlone(app, code, { during, waitMs }, job) {
   }
   try {
     const result = await job();
-    move(during, before === 'repair' ? 'ready' : before);
+    move(during, before === 'repair' ? 'ready' : before, result?.format);
     return result;
   } catch (err) {
-    move(during, 'repair');
+    move(during, err?.isUnchanged ? before : 'repair');
     throw err;
   } finally {
     release();
   }
 }
 
-/** At a start: a workspace that says it is being updated or restored, with nobody doing it, was left by a crash. */
+/**
+ * At a start: a workspace that says it is being updated or restored, with nobody doing it, was left by a crash. It is as it
+ * was before, or as it is after: an update is one save in the database, and a restore swaps whole folders. Opening it
+ * checks it again. Only one without a folder needs repair. Returns the codes.
+ */
 export function settleSpaceStates(app) {
   const left = [];
-  for (const { code, state } of requireSpaceList(app).spaces) {
-    if (state !== 'updating' && state !== 'restoring') continue;
+  for (const { code, first, state, was = 'repair' } of requireSpaceList(app).spaces) {
+    if (!DURING.includes(state)) continue;
     const release = tryAlone(app.configDir, code);
     if (!release) continue;
     try {
-      changeSpaceState(app, code, { from: state, to: 'repair' });
+      const isWhole = first || mendSwap(app.spacesRoot, code);
+      changeSpaceState(app, code, { from: state, to: isWhole ? was : 'repair' });
       left.push(code);
     } finally {
       release();

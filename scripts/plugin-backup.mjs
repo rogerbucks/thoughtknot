@@ -35,10 +35,9 @@ function copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces) {
   const snapshots = [];
   for (const [name, result] of Object.entries(made.results)) {
     const exists = fs.existsSync(path.join(vault, `${name}.sqlite`));
-    if (exists && !result?.snapshot) throw new Error(result?.reason || `${name} was skipped.`);
+    if ((exists || result?.isLost) && !result?.snapshot) throw new Error(result?.reason || `${name} was skipped.`);
     if (result?.snapshot) snapshots.push(path.join(setDir, result.snapshot));
   }
-  if (!made.ok) throw new Error(made.summary);
   // The other workspaces (#3553). They are in the same set, and each was opened after it was copied.
   for (const { code, ok, reason, snapshots: copies } of made.spaces ?? []) {
     if (ok) snapshots.push(...copies);
@@ -64,9 +63,11 @@ function copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces) {
 }
 
 /** Each backup is a set of its own, so a failed attempt never costs an earlier good one. */
-function pruneSets(backupDir) {
-  const sets = fs.readdirSync(backupDir).filter((name) => SET_NAME.test(name));
-  for (const old of sets.sort().slice(0, -KEEP)) fs.rmSync(path.join(backupDir, old), { recursive: true, force: true });
+function pruneSets(backupDir, justMade) {
+  // With a clock that was ahead once, the new one is not the last by name.
+  const others = fs.readdirSync(backupDir).filter((name) => SET_NAME.test(name) && name !== justMade);
+  for (const old of others.sort().slice(0, 1 - KEEP))
+    fs.rmSync(path.join(backupDir, old), { recursive: true, force: true });
 }
 
 /**
@@ -85,7 +86,7 @@ export function backupVault(
     if (!fs.existsSync(vault)) throw new Error(`there is no vault at ${vault}.`);
     fs.mkdirSync(setDir, { recursive: true, mode: 0o700 });
     const saved = copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces);
-    pruneSets(backupDir);
+    pruneSets(backupDir, path.basename(setDir));
     return saved;
   } catch (err) {
     fs.rmSync(setDir, { recursive: true, force: true });
