@@ -208,6 +208,17 @@ test('a failure at any point puts everything back', (t) => {
   );
 });
 
+test('a move is undone when the app does not pass its health check with the moved vault', (t) => {
+  const h = scratchHome(t);
+  const before = h.state();
+  const { tryRun } = h.mac.ctx;
+  // Nothing answers there.
+  h.mac.ctx.tryRun = (cmd, args) =>
+    cmd === 'lsof' && args[0] !== '-t' ? 'node 1 me TCP 127.0.0.1:9 (LISTEN)' : tryRun(cmd, args);
+  assert.throws(h.move, /health check\. The app does not answer\. The old set-up is back/);
+  assert.deepEqual(h.state(), before);
+});
+
 test('an older vault beside the new folder is reported, because the app would stop at Setup & Repair', (t) => {
   const h = scratchHome(t);
   fs.mkdirSync(path.join(h.home, '.thoughtknot', 'studio-vault'));
