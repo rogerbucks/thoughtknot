@@ -16,11 +16,21 @@ const say = wordsFor('unsent-files', {
   again: 'Try again',
   save: 'Save to this device',
   saved: 'There is a copy on this device now.',
+  started: 'The copy went to the downloads of your browser. Look if it is there before you throw this one away.',
   open: 'A copy on this device is not locked. Anyone who can use the device can open it.',
   notSaved: 'It was not saved to this device. {why}',
   drop: 'Throw away',
   sure: 'Yes, throw it away',
 });
+
+/** An older browser doesn't know the word, and then an open dialog counts as one. */
+const isModal = (dialog) => {
+  try {
+    return dialog.matches(':modal');
+  } catch {
+    return true;
+  }
+};
 
 export function createUnsent() {
   /** What is on its way or being recorded: `over` resolves at the end, and `stop` ends a recording. */
@@ -29,6 +39,7 @@ export function createUnsent() {
   const held = new Set();
   let isPrivateOpen = true;
   let bar = null;
+  let watcher = null;
   let view = null;
   const whenOver = [];
   let look = async () => {};
@@ -48,17 +59,42 @@ export function createUnsent() {
     for (const done of whenOver.splice(0)) done();
   }
 
+  /** Behind an open dialog nothing can be pressed or seen, so then it is in there. */
+  const homeOf = (doc) => [...(doc.querySelectorAll?.('dialog[open]') ?? [])].findLast(isModal) ?? doc.body;
+
+  function place(doc) {
+    const home = homeOf(doc);
+    if (bar && home && bar.parentNode !== home) home.append(bar);
+  }
+
   function letGo(one) {
+    const hadFocus = one.el?.contains(one.doc.activeElement);
     held.delete(one);
     one.saving?.saved(one.key);
-    draw(one.doc);
+    one.el?.remove();
+    if (held.size === 0) {
+      bar?.remove();
+      watcher?.disconnect();
+      bar = watcher = null;
+    } else if (hadFocus) focusIn([...held].at(-1), 'again');
     update();
+  }
+
+  const focusIn = ({ el }, key) => el?.querySelector?.(`[data-k="unsent-${key}"]`)?.focus();
+
+  /** Draws one of them again, and leaves the others as they are, so that no screen reader says those again. */
+  function redraw(one, focus = null) {
+    const next = row(one);
+    if (one.el) one.el.replaceWith(next);
+    else bar?.append(next);
+    one.el = next;
+    if (focus) focusIn(one, focus);
   }
 
   async function sendAgain(one) {
     if (one.isSending) return;
     one.isSending = true;
-    draw(one.doc);
+    redraw(one, 'sending');
     // When it fails again it comes back as a new one, so there is never a moment without it.
     await look().catch(() => {});
     await one.again().catch((err) => hold({ ...one, why: err.message }));
@@ -67,14 +103,17 @@ export function createUnsent() {
 
   async function saveCopy(one) {
     const { doc, file } = one;
+    const view = doc.defaultView ?? globalThis;
+    // Only when the user chose the place is it known that the copy is there.
+    const isKnown = Boolean(view.showSaveFilePicker) && view.self === view.top;
     try {
       const data = async () => file;
       if (!(await saveFile({ doc }, file.name, data, { label: say('title'), type: file.type }))) return;
-      Object.assign(one, { isSaved: true, note: say('saved') });
+      Object.assign(one, { isSaved: isKnown, note: say(isKnown ? 'saved' : 'started') });
     } catch (err) {
       one.note = say('notSaved', { why: err.message });
     }
-    draw(doc);
+    redraw(one, 'save');
   }
 
   /** What stands there for one of them. Nothing of a private one is named or saved while Private is closed. */
@@ -90,7 +129,10 @@ export function createUnsent() {
       return b;
     };
     if (isSending) {
-      el.append(mk(doc, 'p', '', isClosed ? say('sendingPrivate') : say('sending', about)));
+      const words = mk(doc, 'p', '', isClosed ? say('sendingPrivate') : say('sending', about));
+      words.tabIndex = -1;
+      words.dataset.k = 'unsent-sending';
+      el.append(words);
       return el;
     }
     const words = mk(doc, 'p', '', isClosed ? say('closed') : say('notStored', about));
@@ -104,8 +146,7 @@ export function createUnsent() {
         // A recording is nowhere else, so one press by accident doesn't lose it.
         if (one.isSure || one.isSaved || !isOnly) return letGo(one);
         one.isSure = true;
-        draw(doc);
-        bar?.querySelector?.('[data-k="unsent-drop"]')?.focus();
+        redraw(one, 'drop');
       }),
     );
     el.append(words);
@@ -115,15 +156,18 @@ export function createUnsent() {
     return el;
   }
 
-  function draw(doc) {
-    bar?.remove();
-    bar = null;
-    if (held.size === 0 || !doc.body) return;
-    bar = mk(doc, 'div', 'tk-unsent');
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', say('title'));
-    bar.append(...[...held].map(row));
-    doc.body.append(bar);
+  /** Puts it on the page. Dialogs open and close while it is there. */
+  function show(doc) {
+    if (!doc.body) return;
+    if (!bar) {
+      bar = mk(doc, 'div', 'tk-unsent');
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', say('title'));
+      const { MutationObserver } = doc.defaultView ?? {};
+      watcher = MutationObserver ? new MutationObserver(() => place(doc)) : null;
+      watcher?.observe(doc.body, { subtree: true, attributeFilter: ['open'] });
+    }
+    place(doc);
   }
 
   /** Keeps a file that could not be sent. `again` sends it, and `isOnly` says that it is nowhere else. */
@@ -134,7 +178,8 @@ export function createUnsent() {
     held.add(one);
     saving?.refused(one.key, say('notStored', { name: file.name, why }));
     update(doc);
-    draw(doc);
+    show(doc);
+    redraw(one);
   }
 
   /** Something that begins now. Gives what to call when it is over. */
@@ -173,8 +218,7 @@ export function createUnsent() {
       if (isOpen === isPrivateOpen) return;
       isPrivateOpen = isOpen;
       for (const one of [...held]) if (!isOpen && one.isPrivate && !one.isOnly) letGo(one);
-      const [first] = held;
-      if (first) draw(first.doc);
+      for (const one of held) if (one.isPrivate) redraw(one);
     },
     /** Resolves when nothing is left. Recordings are ended first. */
     async allOver() {
@@ -182,7 +226,7 @@ export function createUnsent() {
       if (!isBusy()) return;
       // The page was emptied in the meantime.
       const [first] = held;
-      if (first) draw(first.doc);
+      if (first) show(first.doc);
       await new Promise((resolve) => whenOver.push(resolve));
     },
   };

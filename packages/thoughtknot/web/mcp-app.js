@@ -3313,9 +3313,11 @@
     if (el.hostAuthBtn) {
       el.hostAuthBtn.onclick = async () => {
         if (hostState.signedIn) {
+          await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000);
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
           hostState.privateStatus = { initialised: false, unlocked: false };
+          window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
           hostState.pendingConfirms = [];
           clearSessionData();
           renderHostBar();
