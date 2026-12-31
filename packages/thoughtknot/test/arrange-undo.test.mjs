@@ -33,6 +33,7 @@ const CHANGES = Object.freeze([
   { name: 'more space', layout: 'grid', keys: ['more', 'note-space', 'space-2.5'] },
   { name: 'along a map', layout: 'spatial', of: 'diary', keys: ['item-more', 'item-map-right'] },
   { name: 'a width on a map', layout: 'spatial', of: 'diary', keys: ['item-more', 'item-size', 'size-w-340'] },
+  { name: 'all of a note scaled', layout: 'spatial', of: 'jobs', keys: ['item-more', 'item-size', 'size-scale-150'] },
   { name: 'more space on a map', layout: 'spatial', keys: ['more', 'note-space', 'space-2.5'] },
   { name: 'no magnets', layout: 'spatial', keys: ['more', 'note-magnets'] },
   { name: 'a zoom that is kept', layout: 'flow', keys: ['zoom', 'zoom-keep-fit'] },
@@ -45,7 +46,7 @@ test('each change is taken back by one Undo, and every row is as it was', async 
       fx.repo.updateNode('garden', 1, { default_layout: layout });
       await fx.ws.load();
       const before = rowsOf(fx);
-      if (of) await fx.select(of);
+      if (of) fx.ws.inner().selectItem(of);
       for (const key of keys) await fx.press(key);
       await rest();
       assert.notDeepEqual(rowsOf(fx), before, 'it changed something');
@@ -62,7 +63,8 @@ test('each change is taken back by one Undo, and every row is as it was', async 
  */
 const ALSO = Object.freeze({
   'note-screen-drag.js': ["'item-order-earlier'", "'item-map-right'"],
-  'note-screen-sizer.js': ["'size-fixed'", "'size-across-12'", "'size-w-340'"],
+  'note-screen-sizer.js': ["'size-fixed'", "'size-across-12'", "'size-w-340'", "'size-scale-150'"],
+  'note-turn-map.js': ["'item-turn-by15'", "pressKey('.'"],
   // Moving around a zoomed note is scrolling, which the keys and the scrollbars do.
   'note-screen-zoom-moves.js': ["pressKey('+'", "'zoom-200'"],
   'note-column.js': ["'col-wider'"],

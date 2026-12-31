@@ -6,6 +6,7 @@
 import { isFixed, isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
+import { turnOfBox } from './item-turn.js';
 import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
@@ -64,7 +65,8 @@ function noteUnder(ctx, what, at, under) {
 
 /** The item itself follows the pointer, without what tells the page which one it is. */
 function copyOf(ctx, el, x, y) {
-  const { left, top, width, height } = boxOf(el);
+  const turn = turnOfBox(slotOf(el));
+  const { left, top, width, height } = turn ? slotOf(el).getBoundingClientRect() : boxOf(el);
   const zoom = Number(ctx.ui.treeHost.style.zoom) || 1;
   const copy = el.cloneNode(true);
   for (const one of [copy, ...copy.querySelectorAll('*')]) {
@@ -81,6 +83,12 @@ function copyOf(ctx, el, x, y) {
   Object.assign(box.style, { width: `${across / zoom}px`, zoom: String(zoom) });
   // It can be open for reading while the pointer is on it, and goes to the map as high as it is there.
   if (spot) Object.assign(box.style, { height: `${spot.b - spot.t}px`, overflow: 'hidden' });
+  if (turn) {
+    const { offsetWidth: w, offsetHeight: h } = slotOf(el);
+    const inset = { left: `${(spot.r - spot.l - w) / 2}px`, top: `${(spot.b - spot.t - h) / 2}px` };
+    Object.assign(copy.style, { ...inset, position: 'absolute', width: `${w}px`, height: `${h}px`, margin: '0' });
+    copy.style.rotate = `${turn}deg`;
+  }
   box.append(copy);
   const by = [Math.min(x - left, across - 16), y - top];
   const start = [x - by[0], top];

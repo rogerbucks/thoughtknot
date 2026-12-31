@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readInkEffect, takesIn } from '../web/ink-effect.js';
+import { showAsKept } from '../web/ink-line.js';
 import { drawingOf, pieceOf, sharpStretches } from '../web/note-ink-effects.js';
 import { nameOfEffect } from '../web/note-timeline-fx.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -185,4 +186,22 @@ test('a copy of an effect that goes several times ends at the playhead, and one 
   const [late, early] = (await fx.cues()).filter((cue) => cue.id !== first.id).sort((a, b) => b.duration_ms - a.duration_ms); // prettier-ignore
   assert.deepEqual([late.at_ms, late.duration_ms], [0, 500]);
   assert.deepEqual([early.at_ms, early.duration_ms], [0, 100]);
+});
+
+test('a copy of the page, for paper or for the full view, shows the drawing and not its effect', async (t) => {
+  for (const [kind, at] of [
+    ['draw', 750],
+    ['restyle', 900],
+  ]) {
+    const fx = await open(t);
+    await fx.select('diary');
+    await fx.press(`tl-fx-${kind}`);
+    await rest(60);
+    fx.tl.jump(at);
+    const added = () =>
+      fx.all().filter((el) => ['is-tl-part', 'is-ink-effect'].some((name) => el.classList.contains(name)));
+    assert.ok(added().length > 0, kind);
+    showAsKept(fx.ws.inner().ui.stageBody);
+    assert.deepEqual([added().length, fx.hidden(), fx.lines().length], [0, [false, false], 2], kind);
+  }
 });

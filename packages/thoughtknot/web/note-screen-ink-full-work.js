@@ -4,7 +4,8 @@ import { boxOf, growth, lineAt, moved, rubMore, sized, stretched } from './drawn
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
-import { angleOf, turnDrag, turnKey, turnNow } from './note-turn.js';
+import { angleOf, turnDrag, turnNow } from './note-turn.js';
+import { turnKey } from './note-turn-rows.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
 

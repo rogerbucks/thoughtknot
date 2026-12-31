@@ -3,6 +3,7 @@
 
 import { boxAt, freeSpot, makeWay, pullTo } from './item-map.js';
 import { spotOf } from './item-place.js';
+import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
@@ -39,7 +40,7 @@ function mapUnder(ctx, what, under) {
     else if (found && ids.includes(nodeId)) return null;
   }
   const note = found && ctx.local.nodes.find((n) => n.id === found.dataset.nodeId);
-  const body = note && bodyOf(found);
+  const body = note && !turnedAround(found) && bodyOf(found);
   return body && (note.id === what.from || canTakeItems(ctx, note)) ? { note, body } : null;
 }
 

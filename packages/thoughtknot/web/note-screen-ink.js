@@ -1,6 +1,7 @@
 // What a drawing on the note screen is on, and saving it (#3382).
 
 import { bindInkSurfacePointers, commitObjectInk, createGlobalInkController } from './ink-anywhere.js';
+import { turnedAround } from './item-turn.js';
 import { keptOf } from './kept-ink.js';
 import { canHoldItems } from './note-page.js';
 import { allMarksOf } from './note-screen-highlights.js';
@@ -102,7 +103,7 @@ export function findWords(ctx, points) {
   const found = [...ui.treeHost.querySelectorAll('[data-words]')].flatMap((el) => {
     const id = el.closest(ITEM)?.dataset.nodeId;
     const node = nodeOf(local, id);
-    if (!isNear(el.getBoundingClientRect()) || !ctx.hasOwnWords(node)) return [];
+    if (!isNear(el.getBoundingClientRect()) || !ctx.hasOwnWords(node) || turnedAround(el)) return [];
     const { words: part } = el.dataset;
     const text = readWords(node, part);
     const on = wordsUnder(points, wordsNear(doc, el, text, isNear));

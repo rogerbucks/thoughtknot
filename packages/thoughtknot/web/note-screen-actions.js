@@ -166,6 +166,8 @@ const KEYS_ONLY = Object.freeze([
   ['narrower', 'Make it narrower', 'alt+shift+arrowleft'],
   ['taller', 'Make it taller', 'alt+shift+arrowdown'],
   ['shorter', 'Make it shorter', 'alt+shift+arrowup'],
+  ['turn-right', 'Turn it to the right on a canvas', '.'],
+  ['turn-left', 'Turn it to the left on a canvas', ','],
 ]);
 
 /**

@@ -4,7 +4,7 @@
 
 import { createContainerNavBar } from './container-nav-bar.js';
 import { boxOf } from './drawn-lines.js';
-import { penOn } from './ink-line.js';
+import { penOn, showAsKept } from './ink-line.js';
 import { ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
@@ -70,6 +70,7 @@ function copyOf(f) {
   copy.classList.remove('is-selected');
   for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
   for (const el of copy.querySelectorAll('iframe, video, audio, source')) el.removeAttribute('src');
+  showAsKept(copy);
   for (const el of copy.querySelectorAll('polyline')) {
     if (el.dataset.drawing === local.ink.picked) el.classList.add('is-behind');
   }

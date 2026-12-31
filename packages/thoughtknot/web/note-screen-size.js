@@ -16,6 +16,7 @@ import {
   sizePatch,
   slotOf,
 } from './item-size.js';
+import { turnOfBox, zoomAround } from './item-turn.js';
 import { fillMapSizes, mapHint, mapStep, mapWords, saveMapSize } from './note-screen-map-size.js';
 import { measured } from './note-screen-hold.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -173,7 +174,7 @@ function fillSizes(ctx, body, it) {
   const isShut = what.nodes.some((_, i) => isSmall(elOf(ctx, { nodes: [what.nodes[i]], from: what.from })));
   if (mode === 'spatial') {
     const places = what.nodes.map(({ id }) => placeNow(ctx, what.from, id));
-    if (fillMapSizes(doc, body, { places, now: heightNow(ctx, el), row, isShut }))
+    if (fillMapSizes(doc, body, { places, nodes: what.nodes, now: heightNow(ctx, el), row, isShut }))
       fillOver(doc, body, { looks, el, tier, row });
     return;
   }
@@ -261,7 +262,7 @@ export function sizeBy(ctx, readWhat, key) {
         return void ctx.setStatus?.('It shows only its title. Show it in full to change its height.');
       }
       if (it.mode === 'spatial') {
-        return saveSize(ctx, { ...it, what }, mapStep(place, key, heightNow(ctx, it.el)));
+        return saveSize(ctx, { ...it, what }, mapStep(what.nodes[0], place, key, heightNow(ctx, it.el)));
       }
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         const fits = naturalHeight(it.el);
@@ -286,8 +287,16 @@ export function sizeBy(ctx, readWhat, key) {
 /** How much larger things are on the screen than in the note, which can be zoomed. */
 export function scaleOf(el) {
   const slot = slotOf(el);
-  return slot.getBoundingClientRect().width / slot.offsetWidth || 1;
+  return turnOfBox(slot) ? zoomAround(slot) : slot.getBoundingClientRect().width / slot.offsetWidth || 1;
 }
 
 /** How high an item is in the note, whatever a timeline or the zoom makes of it. */
-const heightNow = (ctx, el) => measured(ctx, () => boxOf(el).height / scaleOf(el));
+const heightNow = (ctx, el) => measured(ctx, () => sizeShown(el).height / scaleOf(el));
+
+/** How wide and high an item shows, along its own sides. */
+export function sizeShown(el) {
+  const slot = slotOf(el);
+  if (!turnOfBox(slot)) return boxOf(el);
+  const scale = zoomAround(slot);
+  return { width: slot.offsetWidth * scale, height: slot.offsetHeight * scale };
+}
