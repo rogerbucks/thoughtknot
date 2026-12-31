@@ -1,7 +1,7 @@
 // Two ways to get a new sound for a timeline (#3345): a file from the device, and the user's own voice. Both are kept as
 // an item in the note first, so the sound is also there without the timeline.
 
-import { capture } from './note-files.js';
+import { capture, isForPrivate } from './note-files.js';
 import { isAway } from './note-show-keys.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { buildCapturePlan } from './uxin-capture-and-tabs.js';
@@ -128,11 +128,12 @@ export async function recordVoice(ctx, tl, add) {
   const from = Date.now();
   let isKept = true;
   let isDone = () => {};
+  const isPrivate = isForPrivate(place.base);
   const wake = () =>
     void ctx
       .userApi()?.(`${place.base}/typing-key`)
       .catch(() => {});
-  const awake = place.base.endsWith('/private') ? setInterval(wake, AWAKE_MS) : null;
+  const awake = isPrivate ? setInterval(wake, AWAKE_MS) : null;
   if (awake) wake();
   const redraw = () => ctx.screen.panels.current() === 'sounds' && ctx.screen.fill.sounds();
   const timer = setInterval(() => {
@@ -169,7 +170,7 @@ export async function recordVoice(ctx, tl, add) {
     recorder.stop();
   };
   tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false) };
-  isDone = unsent.begin(ctx.doc, tl.recording.keep);
+  isDone = unsent.begin(ctx.doc, { stop: tl.recording.keep, isPrivate });
   const bar = showBar(ctx, tl);
   redraw();
 }

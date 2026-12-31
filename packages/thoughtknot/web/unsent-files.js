@@ -188,8 +188,8 @@ export function createUnsent() {
   }
 
   /** Something that begins now. Gives what to call when it is over. */
-  function begin(doc, stop = null) {
-    const one = { stop };
+  function begin(doc, { stop = null, isPrivate = false } = {}) {
+    const one = { stop, isPrivate };
     one.over = new Promise((resolve) => {
       one.end = () => {
         going.delete(one);
@@ -208,9 +208,12 @@ export function createUnsent() {
     begin,
     hold,
     isBusy,
-    /** Ends each recording, and waits until all that is on its way was sent or has failed. No longer than `maxMs`. */
-    async finish(maxMs = Infinity) {
-      const all = [...going];
+    /**
+     * Ends each recording, and waits until all that is on its way was sent or has failed. No longer than `maxMs`. Only
+     * what is for Private when `isPrivate` is set, because locking it changes nothing for the rest.
+     */
+    async finish(maxMs = Infinity, { isPrivate = false } = {}) {
+      const all = [...going].filter((one) => one.isPrivate || !isPrivate);
       for (const { stop } of all) stop?.();
       const over = Promise.all(all.map((one) => one.over));
       if (maxMs === Infinity) return void (await over);

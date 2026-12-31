@@ -7,7 +7,7 @@ import { capture } from '../web/note-files.js';
 import { recordVoice } from '../web/note-timeline-sound-add.js';
 import { keepPrivateIn } from '../web/private-lock.js';
 import { createSaveState } from '../web/save-state.js';
-import { buildCapturePlan, extractCaptureItems } from '../web/uxin-capture-and-tabs.js';
+import { buildCapturePlan, extractCaptureItems, showUndoToast } from '../web/uxin-capture-and-tabs.js';
 import { createUnsent, unsent } from '../web/unsent-files.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -121,7 +121,7 @@ test('when Private locks, the recording is ended first and the page starts again
   const screen = doc.createElement('main');
   doc.body.append(screen);
   let isRecording = true;
-  const isDone = files.begin(doc, () => (isRecording = false));
+  const isDone = files.begin(doc, { stop: () => (isRecording = false), isPrivate: true });
   let reloads = 0;
   const view = {
     document: doc,
@@ -157,7 +157,9 @@ test('locking by a press waits for what is on its way, but not for ever', async 
   const files = createUnsent();
   const { doc } = makePage();
   let isStopped = false;
-  const isDone = files.begin(doc, () => (isStopped = true));
+  const isDone = files.begin(doc, { stop: () => (isStopped = true) });
+  await files.finish(60_000, { isPrivate: true });
+  assert.equal(isStopped, false, 'locking Private leaves a recording for Research alone');
   await files.finish(10);
   assert.deepEqual([isStopped, files.isBusy()], [true, true]);
   setTimeout(isDone, 5);
@@ -266,6 +268,19 @@ test('a recording keeps Private awake, and one that ends by itself is kept until
   page.button('drop').onclick();
   page.button('drop').onclick();
   assert.equal(unsent.isBusy(), false);
+});
+
+test('a sound that was put on a timeline says so last, with its own Undo', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const ctx = fx.ws.inner();
+  const put = () => showUndoToast({ doc: fx.doc, hostEl: fx.hostEl, message: 'Added at 0:05.', durationMs: 0 });
+  await capture(ctx, planFor([voice()]), ctx.coreBase(), { onMade: put });
+  assert.match(fx.said(), /Added at 0:05/);
+});
+
+test('while presenting, the sign that the microphone is on stays in sight', () => {
+  const css = fs.readFileSync(new URL('../web/note-show.css', import.meta.url), 'utf8');
+  assert.match(css, /\.is-show\s+> :not\([^)]*\.tk-tl-recording[^)]*\)/);
 });
 
 test('both apps store a recording before Private locks and before signing out', () => {

@@ -280,3 +280,21 @@ test('Private stays open while its typing key is asked for, as a recording does,
   for (let i = 0; i < 40 && store.keyRing.isUnlocked(); i += 1) await rest(50);
   await assert.rejects(ask('private'), /locked/);
 });
+
+test('words that are not saved are shown before the page waits for a recording', async () => {
+  const view = makeView();
+  let isStored = null;
+  const files = () => new Promise((resolve) => (isStored = resolve));
+  const notes = watch(view, { unsaved: () => ['Buy string'], files });
+  notes.wasRead();
+  notes.tell({ unlocked: false });
+  await rest();
+  const [dialog] = view.document.body.children;
+  assert.equal(dialog.open, true);
+  dialog.close();
+  await rest();
+  assert.equal(view.reloads, 0);
+  isStored();
+  await rest();
+  assert.equal(view.reloads, 1);
+});

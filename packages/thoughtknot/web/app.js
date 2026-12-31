@@ -1910,7 +1910,8 @@ const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
     // What was recorded or typed just before the press is saved first.
-    await unsent.finish(STORE_FIRST_MS);
+    setStatus('Locking Private...');
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
     await changes.allSent();
     await api('/api/host/vault/lock', { method: 'POST' });
     keeping?.forget('private');

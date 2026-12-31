@@ -39,10 +39,13 @@ export function whyNot({ name, type = '', size = 0 }) {
   return size > most * MB ? `"${name}" is ${Math.ceil(size / MB)} MB. ${what} can be up to ${most} MB.` : null;
 }
 
+/** Whether what is kept at this address is private. */
+export const isForPrivate = (base) => base.endsWith('/private');
+
 /** Sends a file. The sign says so while it is on its way, and closing the page asks first. */
 async function keep(base, door, file, { topic, context_id }, { doc = globalThis.document, saving = null } = {}) {
   const about = new URLSearchParams({ topic, ...(context_id ? { context: context_id } : {}) });
-  const isSent = unsent.begin(doc);
+  const isSent = unsent.begin(doc, { isPrivate: isForPrivate(base) });
   const key = {};
   saving?.typed(key, { isSlow: true });
   try {
@@ -113,7 +116,7 @@ async function addAll(ctx, plan, base, more) {
   /** It stays in the page, for the user to send again. */
   const hold = (item, why) => {
     const again = () => addAll(ctx, [item], base, more);
-    unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: /\/private$/.test(base), saving, again });
+    unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
   };
   for (const item of plan) {
     const { file, nodePayload, placementPayload, inheritedTags } = item;
@@ -143,7 +146,6 @@ async function addAll(ctx, plan, base, more) {
   if (isHere) for (const { id } of made) local.newItems.add(id);
   if (isKept) await ctx.loadStage();
   setStatus('');
-  for (const node of made) await onMade(node);
   if (made.length + failed.length === 0) return made;
   const added = made.length === 1 ? `Added "${made[0].title || 'Untitled'}".` : `Added ${made.length} items.`;
   showUndoToast({
@@ -153,6 +155,8 @@ async function addAll(ctx, plan, base, more) {
     onUndo: isKept && isHere ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
     durationMs: SHOWN_MS,
   });
+  // What is done with one says so itself, in place of this message and with its own Undo.
+  for (const node of made) await onMade(node);
   return made;
 }
 

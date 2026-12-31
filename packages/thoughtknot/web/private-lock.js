@@ -43,8 +43,9 @@ export function keepPrivateIn({
     const dialog = stays();
     for (const el of [...body.children]) if (el !== dialog) el.remove();
     if (dialog) await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
-    await isStored;
+    // The words first: a recording can wait for as long as Private is closed.
     if (words.length > 0) await showWords(view.document, words);
+    await isStored;
     view.location.reload();
   }
 
