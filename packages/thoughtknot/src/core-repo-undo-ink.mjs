@@ -116,3 +116,13 @@ export function takeBackPath(db, revision, row, diff, clashes) {
     max_y: most(ys),
   };
 }
+
+/** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
+export function addedAs(table, row, id) {
+  // The link to a drawing says that there is one, and the words it is on are a part of it.
+  if (row.kind === 'at_altitude' || (table === 'spans' && drawingOf(row))) return null;
+  if (table === 'nodes') return 'a comment';
+  if (table === 'edges') return row.kind === 'annotates' ? 'a drawing' : 'a link';
+  if (table === 'placements') return row.parent_id === id ? 'an item inside it' : 'a place in another note';
+  return { spans: 'a highlight', view_overrides: 'a saved view', ink_strokes: 'a line' }[table] ?? 'a timeline';
+}

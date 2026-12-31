@@ -13,13 +13,13 @@ import {
   createPlacementRecord,
   createSnapshotRecord,
   createSpanRecord,
-  createTimelineCueRecord,
-  createTimelineTrackRecord,
   createViewOverrideRecord,
   queryDatasetRowsRecord,
   registerBlobRecord,
   setNodeGoalsRecord,
 } from './core-repo-entities.mjs';
+import { createTimelineCue } from './core-repo-timeline-cues.mjs';
+import { createTimelineTrack } from './core-repo-timelines.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -33,6 +33,7 @@ import {
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
+import { keepPlaces } from './core-repo-places.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
@@ -71,6 +72,7 @@ export class CoreRepository {
       txId: ctx.txId || crypto.randomUUID(),
       confirmDigest: ctx.confirmDigest ?? null,
       coalesceWindowMs: ctx.coalesceWindowMs || 0,
+      isRevStated: ctx.isRevStated === true,
       allowSystemPromotion: Boolean(ctx.allowSystemPromotion),
     };
   }
@@ -261,8 +263,11 @@ export class CoreRepository {
         confirmDigest: isOfficial ? ctx.confirmDigest : null,
         verifiedAt: isOfficial ? next.verified_at : null,
         coalesceWindowMs: isOfficial ? 0 : ctx.coalesceWindowMs,
+        fromRev: ctx.isRevStated ? expectedRev : null,
       });
       followPlans(this, db, { before: existing, after: next }, ctx);
+      if (differsInTicksOnly(existing.content_json, next.content_json))
+        keepPlaces(db, { before: existing, after: next }, this.privacyTier, ctx);
       return db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
     }).result;
   }
@@ -297,12 +302,10 @@ export class CoreRepository {
     return createInkStrokeBatch(this.studioDb, strokes, this._ctx(rawCtx));
   }
   createTimelineTrack(input, rawCtx = {}) {
-    this._ctx(rawCtx);
-    return createTimelineTrackRecord(this.studioDb, input);
+    return createTimelineTrack(this.studioDb, input, this._ctx(rawCtx));
   }
   createTimelineCue(input, rawCtx = {}) {
-    this._ctx(rawCtx);
-    return createTimelineCueRecord(this.studioDb, input);
+    return createTimelineCue(this.studioDb, input, this._ctx(rawCtx));
   }
   createViewOverride(input, rawCtx = {}) {
     return createViewOverrideRecord(this.studioDb, input, this._ctx(rawCtx));

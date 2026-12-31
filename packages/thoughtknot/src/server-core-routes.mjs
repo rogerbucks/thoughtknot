@@ -49,6 +49,7 @@ function entryFor(req, isAi) {
   return req._isUndone?.(entry) ? crypto.randomUUID() : entry;
 }
 
+/** Who makes a change, and when. The server says so itself: the history never takes its time, name or source from a page. */
 function actorCtxFrom(req, body = {}) {
   const actorKind = req._trustedActorKind || 'human';
   assertActorAllowed(actorKind);
@@ -56,11 +57,10 @@ function actorCtxFrom(req, body = {}) {
   return {
     actorKind,
     // The device is part of the name, so Undo steps back through the changes made on this one.
-    actorId: [isAi ? req._aiName || 'mcp' : String(body.actor_id || actorKind), req._device].filter(Boolean).join('/'),
+    actorId: [isAi ? req._aiName || 'mcp' : actorKind, req._device].filter(Boolean).join('/'),
     txId: entryFor(req, isAi),
-    source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
+    source: isAi ? 'mcp_core' : 'http_core',
     confirmDigest: isAi ? null : (body.confirm_digest ?? null),
-    now: isAi ? undefined : body.now || undefined,
   };
 }
 
@@ -73,6 +73,9 @@ function requireExpectedRev(body) {
   }
   return rev;
 }
+
+/** For a change to one record that the caller gave the version of. The change log keeps that version. */
+const ctxWithRev = (req, body) => ({ ...actorCtxFrom(req, body), isRevStated: true });
 
 async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
   if (method === 'POST' && rest === '/nodes/query') {
@@ -111,7 +114,7 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     const body = await readJsonBody(req);
     const patch = isPlainObject(body.patch) ? body.patch : {};
     return (
-      void sendJson(res, 200, { node: repo.updateNode(id, requireExpectedRev(body), patch, actorCtxFrom(req, body)) }),
+      void sendJson(res, 200, { node: repo.updateNode(id, requireExpectedRev(body), patch, ctxWithRev(req, body)) }),
       true
     );
   }
@@ -151,7 +154,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
           decodeRouteParam(pm[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
-          actorCtxFrom(req, body),
+          ctxWithRev(req, body),
         ),
       }),
       true
@@ -188,7 +191,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
           decodeRouteParam(em[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
-          actorCtxFrom(req, body),
+          ctxWithRev(req, body),
         ),
       }),
       true
@@ -222,7 +225,7 @@ async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, rep
           decodeRouteParam(vm[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
-          actorCtxFrom(req, body),
+          ctxWithRev(req, body),
         ),
       }),
       true
@@ -267,7 +270,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
           decodeRouteParam(im[1]),
           requireExpectedRev(body),
           isPlainObject(body.patch) ? body.patch : {},
-          actorCtxFrom(req, body),
+          ctxWithRev(req, body),
         ),
       }),
       true
@@ -338,7 +341,7 @@ async function handleSurfaceRoutes({ req, res, method, rest, studioDb, repo }) {
   }
   if (method === 'POST' && rest === '/surfaces/promote') {
     const body = await readJsonBody(req);
-    const ctx = actorCtxFrom(req, body);
+    const ctx = ctxWithRev(req, body);
     assertActorAllowed(ctx.actorKind, { privileged: true });
     const rev = requireExpectedRev(body);
     const patch = { persistence: 'saved', bin_state: 'open', closed_at: null, expires_at: null };
@@ -349,15 +352,8 @@ async function handleSurfaceRoutes({ req, res, method, rest, studioDb, repo }) {
     return (void sendJson(res, 200, { surface }), true);
   }
   if (method === 'POST' && rest === '/surfaces/prune') {
-    const ctx = actorCtxFrom(req, await readJsonBody(req).catch(() => ({})));
-    return (
-      void sendJson(
-        res,
-        200,
-        sweepEphemeralSurfaces(studioDb, { now: ctx.now, actorId: ctx.actorId, source: ctx.source }),
-      ),
-      true
-    );
+    const { now, actorId, source } = actorCtxFrom(req, await readJsonBody(req).catch(() => ({})));
+    return (void sendJson(res, 200, sweepEphemeralSurfaces(studioDb, { now, actorId, source })), true);
   }
   return false;
 }

@@ -12,7 +12,7 @@ import { validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-import { listProperties, mergeStoredProperties, nameFromRow } from './sqlite-vault-properties.mjs';
+import { keptProperties, listProperties, nameFromRow, newProperties } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
 import { actorForWrite } from './sqlite-vault-links.mjs';
@@ -305,7 +305,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const isOfficial = trustStatus === 'official';
   const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
   const propsObj = {
-    ...mergeStoredProperties(safeJson(existing?.properties_json), safeJson(existing?.content_json), checked, role),
+    ...(existing ? keptProperties(existing, checked, role) : newProperties(checked, role, source)),
     _legacy_collection: collection,
     _legacy_id: id,
   };

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { addComment, listComments } from '../src/core-repo-comments.mjs';
+import { undoStep } from '../src/core-repo-undo.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { PrivateKeyRing } from '../src/crypto-vault.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
@@ -208,4 +209,17 @@ test('the words of a comment go behind a lock with their block, and an assistant
   assert.deepEqual([(await list())[0].quote, (await list(assistant))[0].quote], ['soil', null]);
   put({ blocks: [{ type: 'rich_text', text: TEXT, privacy_tier: 'private' }] });
   assert.deepEqual([(await list())[0].quote, (await list(assistant))[0].quote], [null, null]);
+});
+
+test("an assistant can't take the user's reply away by undoing its own comment", async (t) => {
+  const { add, repo, list } = await start(t);
+  const AI = { actorKind: 'ai', actorId: 'mcp', source: 'mcp' };
+  const made = (txId, body) => addComment(repo, { node_id: 'diary', ...body }, { ...AI, txId }).id;
+  const undo = (step) => undoStep(repo.studioDb, { step }, AI);
+  made('ai-step/first', { body: 'Too dry?' });
+  assert.equal(undo('ai-step/first').status, 'done');
+  const id = made('ai-step/second', { body: 'About 20 cm.' });
+  await add({ body: 'Make it 30.', reply_to: id });
+  assert.equal(undo('ai-step/second').status, 'stuck');
+  assert.equal((await list()).length, 2);
 });
