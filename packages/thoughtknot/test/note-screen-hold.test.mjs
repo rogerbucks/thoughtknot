@@ -142,3 +142,47 @@ test('a line that could not be saved stays, and is saved by Try again', async (t
   assert.equal(new Set(rows.map((one) => one.ink_node_id)).size, 1, 'what was one drawing is one again');
   assert.ok(!line.isConnected && !fx.byKey('unsaved-again-lines'));
 });
+
+/** Types a title where it stands in the note, and gives the box with the way to press a key in it. */
+function typeIn(fx, id, words) {
+  const title = itemOf(fx, id)
+    .querySelectorAll('div, span')
+    .find((el) => /tk-(element|container)-title/.test(el.className));
+  fx.doc.activeElement = title;
+  title.blur = () => {
+    fx.doc.activeElement = null;
+    title.onblur();
+    title.dispatch('blur', {});
+  };
+  title.textContent = words;
+  title.oninput();
+  const press = (key, more = {}) => {
+    const ev = { key, isStopped: false, isPrevented: false, ...more };
+    title.onkeydown({
+      ...ev,
+      preventDefault: () => (ev.isPrevented = true),
+      stopPropagation: () => (ev.isStopped = true),
+    });
+    return ev;
+  };
+  return { title, press };
+}
+
+for (const [id, what] of [
+  ['diary', 'an item'],
+  ['jobs', 'a note inside a note'],
+])
+  test(`Enter and Escape save the title of ${what}, and Escape does not leave the note`, async (t) => {
+    const fx = await openRealScreen(t, 'garden');
+    const enter = typeIn(fx, id, 'Tulips red').press('Enter');
+    assert.ok(enter.isPrevented, 'Enter adds no line');
+    await rest();
+    assert.equal(fx.repo.getNode(id).title, 'Tulips red');
+
+    const { title, press } = typeIn(fx, id, 'Tulips white');
+    assert.ok(!press('Enter', { isComposing: true }).isPrevented, 'Enter that chooses a letter is left alone');
+    assert.equal(title.dataset.typed, 'yes');
+    assert.ok(press('Escape').isStopped);
+    await rest();
+    assert.equal(fx.repo.getNode(id).title, 'Tulips white');
+  });
