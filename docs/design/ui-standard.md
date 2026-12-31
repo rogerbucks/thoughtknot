@@ -123,6 +123,8 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 - A window with no storage, such as the app in Antigravity, keeps typing in the research vault (`src/kept-drafts.mjs`). No
   assistant can read it there. If the connection drops first, the sign says to keep the window open.
 - Two windows never share kept typing (`web/own-typing.js`). What a closed window left goes to one other window.
+- A number or a date that was still being typed when the app closed comes back, and waits for Enter. Half of it is another
+  value.
 - If the note changed elsewhere, both versions are kept and the user picks.
 - A screen reader hears of trouble and of its end, not of every save.
 

@@ -260,7 +260,8 @@ test('another window leaves alone a field, a title and a comment that wait in th
 test('what can never be saved by itself says why when the app opens again, and is not tried for ever', async (t) => {
   const fx = await start(t);
   const ctx = fx.ws.inner();
-  ctx.local.fieldDrafts.set('/api/core/research/diary/size', { text: 'four', why: 'That is not a number.' });
+  const { id } = createField(fx.db, { name: 'Size', kind: 'number' }, { actorKind: 'human', actorId: 'human' });
+  ctx.local.fieldDrafts.set(`/api/core/research/diary/${id}`, { text: 'four', why: 'That is not a number.' });
   await until(() => fx.storage.kept.size === 1, 'it is kept');
   await close(fx);
   const again = await open(t, 'garden', { from: fx });

@@ -34,6 +34,18 @@ export function makeStorage() {
   };
 }
 
+/** The requests of the newest screen that have no answer yet. Those of a test that is over do not count. */
+let busy = new Set();
+/** On a busy computer a fixed wait is too short: this goes on until nothing was asked for a while. */
+export async function untilQuiet() {
+  let calm = 0;
+  // One that is held back on purpose does not hold the test.
+  for (let i = 0; i < 300 && calm < 3; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    calm = busy.size === 0 ? calm + 1 : 0;
+  }
+}
+
 export function makeVault(t, { area = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-remove-'));
   const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
@@ -75,10 +87,10 @@ export async function openRealScreen(
   /** `before` runs before each request, and throwing in it is a server that can't be reached. */
   /** `afterChange` runs once, after the next edit is saved and before the screen hears of it. */
   const fx = { device: null, before: null, afterChange: null, after: null, zone: 'research' };
+  busy = new Set();
   /** The real routes, as the user or as an assistant. */
-  const serve =
-    (user) =>
-    async (at, { method = 'GET', body, file } = {}) => {
+  const serve = (user) => {
+    const ask = async (at, { method = 'GET', body, file } = {}) => {
       await fx.before?.(method, at);
       const req = Readable.from(file ? [file.bytes] : body ? [Buffer.from(JSON.stringify(body))] : []);
       const headers = file ? { 'content-type': file.type, 'x-thoughtknot-name': encodeURIComponent(file.name) } : {};
@@ -107,6 +119,16 @@ export async function openRealScreen(
       if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
     };
+    return async (...given) => {
+      const [now, one] = [busy, {}];
+      now.add(one);
+      try {
+        return await ask(...given);
+      } finally {
+        now.delete(one);
+      }
+    };
+  };
   const doc = makeFakeDoc();
   const heard = {};
   doc.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);

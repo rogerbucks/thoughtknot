@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveTitle } from '../web/note-page.js';
+import { isHalfDate } from '../web/note-fields-data.js';
 import { readCells } from '../web/note-table-edit.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable as open, settle } from './note-table-fixture.mjs';
 
 test('a table shows its items and the fields they have, in words', async (t) => {
@@ -472,4 +474,246 @@ test('a date that could not be saved stays in its cell with the reason', async (
   assert.equal(fx.text('gate', 'Due'), '2027-03-04');
   assert.equal(fx.cell('gate', 'Due').getAttribute('aria-invalid'), 'true');
   assert.equal(fx.props('gate').Due, '2027-02-01');
+});
+
+test('what is typed in a cell is saved the next time when the app closes before the cell is left', async (t) => {
+  const fx = await open(t);
+  const { saving, kept } = fx.ws.inner();
+  const typeIn = async (name, text) => {
+    fx.cell('gate', name).focus();
+    await fx.key(fx.cell('gate', name), text[0] === ' ' ? 'F2' : text[0]);
+    const box = fx.box('gate', name);
+    box.value = text;
+    box.oninput();
+    return box;
+  };
+  await fx.key(await typeIn('Owner', 'Ben'), 'Escape');
+  assert.deepEqual([fx.props('gate').Owner, saving.state(), fx.storage.kept.size], ['Ben', 'saved', 0]);
+  // Typed back to what it was: nothing is left waiting.
+  await fx.key(await typeIn('Owner', 'Ben'), 'Escape');
+  await fx.key(await typeIn('name', ' '), 'Escape');
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['saved', 0]);
+  await fx.key(await typeIn('Cost', 'lots'), 'Escape');
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['failed', 1], 'a value that does not fit waits');
+  await fx.key(await typeIn('Cost', '7'), 'Escape');
+  assert.deepEqual([fx.props('gate').Cost, saving.state(), fx.storage.kept.size], [7, 'saved', 0]);
+
+  // The window closes in the middle of a word, once in a value and once in a name.
+  for (const [name, text, stored] of [
+    ['Owner', 'Cleo', () => fx.props('gate').Owner],
+    ['name', 'Front gate', () => fx.repo.getNode('gate').title],
+  ]) {
+    const before = stored();
+    const page = await openRealScreen(t, 'jobs', { from: fx });
+    await settle();
+    page.byKey(`cell-gate|${fx.ids[name] ?? name}`).onkeydown({
+      key: text[0],
+      target: page.byKey(`cell-gate|${fx.ids[name] ?? name}`),
+      preventDefault() {},
+      stopPropagation() {},
+    });
+    const box = page.byKey(`box-cell-gate|${fx.ids[name] ?? name}`);
+    box.value = text;
+    box.oninput();
+    await settle();
+    assert.deepEqual([stored(), page.storage.kept.size], [before, 1]);
+    page.before = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    page.ws.inner().kept.forget('research');
+    const next = await openRealScreen(t, 'jobs', { from: fx });
+    for (let i = 0; i < 50 && stored() !== text; i += 1) await settle();
+    assert.equal(stored(), text);
+    await settle();
+    assert.equal(next.storage.kept.size, 0);
+  }
+  kept.forget('research');
+});
+
+test('a value whose note is gone can be copied or let go, and does not wait for ever', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/not-there/${fx.ids.Owner}`, { text: 'Dora' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  await settle();
+  const all = () =>
+    next
+      .all()
+      .map((el) => el._text)
+      .join(' ');
+  for (let i = 0; i < 50 && !/Not saved: "Dora"/.test(all()); i += 1) await settle();
+  assert.match(all(), /Not saved: "Dora".*no longer here/);
+  assert.equal(next.ws.inner().saving.state(), 'failed');
+  await next.click(next.all().find((el) => el.dataset.k?.startsWith('unsaved-drop-')));
+  await settle();
+  assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
+});
+
+test('a date that is only partly typed is never kept, so it can not clear the stored one later', async (t) => {
+  const fx = await open(t);
+  const { local, saving } = fx.ws.inner();
+  fx.cell('gate', 'Due').focus();
+  await fx.key(fx.cell('gate', 'Due'), 'F2');
+  const box = fx.box('gate', 'Due');
+  assert.equal(box.type, 'date');
+  const now = async (value, badInput) => {
+    Object.assign(box, { value, validity: { badInput } });
+    box.oninput();
+    await settle();
+    return fx.storage.kept.size;
+  };
+  assert.equal(await now('2027-03-01', false), 1);
+  assert.equal(await now('', true), 0, 'one part was cleared');
+  assert.equal(await now('0002-03-01', false), 0, 'the year is half typed');
+  await now('', true);
+  await fx.key(box, 'Escape');
+  assert.deepEqual([fx.props('gate').Due, saving.state(), fx.storage.kept.size], ['2027-02-01', 'saved', 0]);
+
+  // The row of fields under a title does the same.
+  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Due}`, { text: '', from: '2027-02-01', isHalf: true });
+  await settle();
+  assert.equal(fx.storage.kept.size, 0);
+  assert.ok(isHalfDate({ type: 'date', value: '', validity: { badInput: true } }));
+  assert.ok(!isHalfDate({ type: 'date', value: '', validity: { badInput: false } }), 'cleared on purpose');
+  assert.ok(!isHalfDate({ type: 'text', value: '07', validity: {} }));
+});
+
+test('a value of a note in the Bin says so in words, and is saved once the note is back', async (t) => {
+  const fx = await open(t);
+  const { field } = await fx.api('/api/core/research/fields', {
+    method: 'POST',
+    body: { name: 'State', kind: 'choice', choices: [{ name: 'Rusty' }] },
+  });
+  const [{ id: rusty }] = field.choices;
+  const bin = (when) => fx.db.db.prepare("UPDATE nodes SET deleted_at = ? WHERE id = 'gate'").run(when);
+  bin(new Date().toISOString());
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/gate/${field.id}`, { text: rusty });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  const line = () => next.all().find((el) => /^Not saved: "Rusty"/.test(el._text));
+  for (let i = 0; i < 50 && !line(); i += 1) await settle();
+  assert.ok(line());
+  const again = () => next.click(next.all().find((el) => el.dataset.k?.startsWith('unsaved-again-')));
+  await again();
+  await settle();
+  assert.ok(line(), 'it is still in the Bin');
+  bin(null);
+  await again();
+  for (let i = 0; i < 50 && line(); i += 1) await settle();
+  assert.equal(fx.props('gate')[field.key], rusty);
+  assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
+});
+
+test('a number or a date that was still being typed waits for the user when the app opens again', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  const at = (name) => `/api/core/research/gate/${fx.ids[name]}`;
+  local.fieldDrafts.set(at('Cost'), { text: '7', from: '420.50' });
+  local.fieldDrafts.set(at('Due'), { text: '1/3/20', from: '2027-02-01' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  const { saving, local: there } = next.ws.inner();
+  for (let i = 0; i < 50 && saving.state() !== 'failed'; i += 1) await settle();
+  await settle();
+  assert.match(there.fieldDrafts.get(at('Due')).why, /still typing "1\/3\/20" in Due/);
+  assert.deepEqual([fx.props('gate').Cost, fx.props('gate').Due], [420.5, '2027-02-01']);
+  assert.equal(next.storage.kept.size, 2);
+  const cell = next.byKey(`cell-gate|${fx.ids.Cost}`);
+  await fx.key(cell, 'F2');
+  await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
+  assert.equal(fx.props('gate').Cost, 7, 'Enter says that it is done');
+});
+
+test('words typed for a note that goes while the app is open can still be copied', async (t) => {
+  const fx = await open(t);
+  const { local, saving } = fx.ws.inner();
+  fx.cell('gate', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'E');
+  const box = fx.box('gate', 'Owner');
+  box.value = 'Elsa';
+  box.oninput();
+  local.nodes = local.nodes.filter((n) => n.id !== 'gate');
+  await fx.key(box, 'Escape');
+  assert.ok(fx.all().some((el) => /^Not saved: "Elsa"/.test(el._text)));
+  assert.deepEqual([saving.state(), fx.storage.kept.size], ['failed', 1]);
+});
+
+test('a number that was changed elsewhere is not replaced by one that was still being typed', async (t) => {
+  // An empty field counts as a value too.
+  for (const before of [420.5, null]) await tryIt(before);
+  async function tryIt(before) {
+    const fx = await open(t);
+    const put = (value) => {
+      const changes = [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [fx.ids.Cost]: value } }];
+      return fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+    };
+    if (before === null) await put(null);
+    const { local } = fx.ws.inner();
+    local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Cost}`, {
+      text: '7',
+      from: before === null ? '' : '420.50',
+    });
+    await settle();
+    fx.ws.inner().kept.forget('research');
+    await put(500);
+    const next = await openRealScreen(t, 'jobs', { from: fx });
+    const there = next.ws.inner();
+    for (let i = 0; i < 50 && there.saving.state() !== 'failed'; i += 1) await settle();
+    await settle();
+    const enter = async () => {
+      await fx.key(next.byKey(`cell-gate|${fx.ids.Cost}`), 'F2');
+      await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
+    };
+    await enter();
+    assert.equal(fx.props('gate').Cost, 500);
+    assert.match([...there.local.fieldDrafts.values()][0].why, /changed to "500"/);
+    await enter();
+    assert.equal(fx.props('gate').Cost, 7, 'the user saw it, and chose');
+  }
+});
+
+test('half a date stays as it was typed in the row under a title too, and does not clear the date', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Due}`, { text: '1/3/20', from: '2027-02-01' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'gate', { from: fx });
+  for (let i = 0; i < 50 && next.ws.inner().saving.state() !== 'failed'; i += 1) await settle();
+  await settle();
+  const box = next.byKey(`value-${fx.ids.Due}`);
+  assert.deepEqual([box.type, box.value], ['text', '1/3/20']);
+  box.onblur();
+  await settle();
+  assert.equal(fx.props('gate').Due, '2027-02-01');
+});
+
+test('a cell that is typed in again while it is being saved keeps the newer words', async (t) => {
+  const fx = await open(t);
+  const { saving } = fx.ws.inner();
+  const go = [];
+  const typeIn = async (text) => {
+    fx.cell('gate', 'Owner').focus();
+    await fx.key(fx.cell('gate', 'Owner'), text[0]);
+    const box = fx.box('gate', 'Owner');
+    box.value = text;
+    box.oninput();
+    await fx.key(box, 'Escape');
+  };
+  fx.before = (method) => (method === 'POST' ? new Promise((resolve) => go.push(resolve)) : null);
+  await typeIn('Ben');
+  await typeIn('Cleo');
+  assert.equal(go.length, 1);
+  go.shift()();
+  for (let i = 0; i < 50 && go.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(fx.storage.kept.size, 1, 'the second is still kept');
+  assert.notEqual(saving.state(), 'saved');
+  go.shift()();
+  await settle();
+  assert.deepEqual([fx.props('gate').Owner, saving.state(), fx.storage.kept.size], ['Cleo', 'saved', 0]);
 });

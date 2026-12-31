@@ -6,6 +6,7 @@ import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
   draftKey,
   hasFormula,
+  isHalfDate,
   noteOf,
   rawOf,
   readTyped,
@@ -25,6 +26,10 @@ const SHOWN_MS = 10_000;
 export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${copy > 0 ? `|${copy}` : ''}`;
 const isName = (col) => col.id === 'name';
 const canChange = ({ node, col }) => !col.isFixed && !formulaOf(col) && (isName(col) || canHaveFields(node));
+
+/** Which visit has the words that are kept for a value. An earlier one, also in another row of the item, can still be saving. */
+const visits = new WeakMap();
+const visitsOf = (local) => visits.get(local) ?? visits.set(local, new Map()).get(local);
 
 /** The box in a cell. What is typed is kept beside it, so it is still there after the note is drawn again. */
 export function openCell(table, cell) {
@@ -54,6 +59,24 @@ export function openCell(table, cell) {
   td.classList.add('is-editing');
   td.append(box);
   const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
+  const own = isName(col) ? null : draftKey(ctx, node, col);
+  // For what was typed before the app closed, it counts what stood there at that time.
+  const from = (draft?.isUnfinished ? draft.from : null) ?? edit.from.text;
+  /** Kept from the first letter on, in case the app closes before the cell is left. */
+  const keep = (text = box.value) => {
+    edit.isKept = true;
+    visitsOf(local).set(own ?? node.id, edit);
+    if (own) ctx.cellIsTyped(own, { text, from, isHalf: isHalfDate(box) });
+    else if (!text.trim()) ctx.titleIsLeft(node.id);
+    else ctx.titleIsTyped(node.id, from, text.trim());
+  };
+  const letGo = () => {
+    // The user may have typed in the same cell again by the time that it is saved.
+    if (!edit.isKept || visitsOf(local).get(own ?? node.id) !== edit) return;
+    if (own) ctx.cellIsLeft(own);
+    else ctx.titleIsLeft(node.id);
+  };
+  if (edit.text && !edit.isKept) keep();
   let isDone = false;
   const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
@@ -71,7 +94,11 @@ export function openCell(table, cell) {
     table.fill(cell);
     if (next) table.choose(next);
     const isBack = typed === edit.from.box;
-    if (!isSame && !(isUntouched && !draft) && !isBack) void save(ctx, cell, typed, stored, edit.from.text);
+    if (isSame || (isUntouched && !draft) || isBack) return letGo();
+    if (!own && [stored, ''].includes(typed.trim())) letGo();
+    else if (edit.isKept) keep(typed);
+    // A name says by itself how it went.
+    void save(ctx, cell, typed, stored, from).finally(() => own && letGo());
   };
   if (!isName(col) && takesFormula(col)) {
     const leave = () => {
@@ -80,6 +107,7 @@ export function openCell(table, cell) {
       local.cellEdit = null;
       table.fill(cell);
       table.choose(cell);
+      letGo();
       return box.value === stored ? null : box.value;
     };
     td.append(formulaButton(ctx, { node, field: col, leave, anchor: td }));
@@ -88,6 +116,7 @@ export function openCell(table, cell) {
   if (reading) td.append(reading.line);
   box.oninput = () => {
     edit.text = box.value;
+    keep();
     reading?.show();
   };
   // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.

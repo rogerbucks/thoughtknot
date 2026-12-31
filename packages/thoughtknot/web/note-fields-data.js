@@ -335,8 +335,9 @@ export async function saveField(ctx, id, field, typed, from = null) {
   const { local } = ctx;
   await whenReleased(ctx);
   const node = noteOf(ctx, id);
-  if (!node) return void ctx.setStatus('That note is no longer here.');
-  const key = draftKey(ctx, node, field);
+  const key = draftKey(ctx, { id }, field);
+  // Its box is gone as well, so the words get a line of their own.
+  if (!node) return void ctx.valueIsLost?.(key, id, { text: typed, from });
   stopAsking(ctx, key);
   const { value, why } = readTyped(ctx, field, typed);
   if (why) {
@@ -410,6 +411,12 @@ export function inWords(field, raw) {
   if (field.kind === 'choice') return field.choices.find((c) => c.id === value).name;
   return text;
 }
+
+/**
+ * A date that is only partly typed. The browser says it is empty, or gives a year such as 0002, so it must not be saved
+ * later as if the user meant it.
+ */
+export const isHalfDate = (box) => box.type === 'date' && Boolean(box.validity?.badInput || box.value.startsWith('0'));
 
 /** What was typed, or picked: a list holds the id of a choice, and its name is what the user picked. */
 export const typedWords = (field, text) => (['choice', 'yesno'].includes(field.kind) ? inWords(field, text) : text);
