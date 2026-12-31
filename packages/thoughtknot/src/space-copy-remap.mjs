@@ -99,12 +99,14 @@ function withoutStop(id, isKnown) {
 /** Makes the function that writes one text. `isOurs` tells whether a note is, or was, in the workspace it comes from. */
 function textWriter({ ids, from, to, isOurs }) {
   const isKnown = (id) => ids.has(id) || isOurs(id);
-  const toCopy = (all, code, longId, longAt) => {
+  /** `gone` stands for a note that has no address there. */
+  const toCopy = (gone, all, code, longId, longAt) => {
     // The last part of the address is the one with a stop behind it.
     const [rawAt, atStop] = longAt ? withoutStop(longAt, (id) => ids.has(decoded(id))) : [longAt, ''];
     const [rawId, idStop] = longAt ? [longId, ''] : withoutStop(longId, (id) => isKnown(decoded(id)));
     const next = toNote(all, code, rawId, rawAt);
-    return next === null || next === all ? next : next + atStop + idStop;
+    if (next === null) return gone && gone + atStop + idStop;
+    return next === all ? all : next + atStop + idStop;
   };
   const toNote = (all, code, rawId, at) => {
     const id = decoded(rawId);
@@ -132,10 +134,10 @@ function textWriter({ ids, from, to, isOurs }) {
         return ids.has(id) ? `tk:note/${ids.get(id)}${stop}` : isOurs(id) ? ELSEWHERE + stop : all;
       })
       .replace(NAMED_LINK, (all, label, url, ...parts) => {
-        const next = toCopy(url, ...parts);
+        const next = toCopy(null, url, ...parts);
         return next === null ? label : `[${label}](${next})`;
       })
-      .replace(BARE_LINK, (all, ...parts) => toCopy(all, ...parts) ?? ELSEWHERE)
+      .replace(BARE_LINK, (...parts) => toCopy(ELSEWHERE, ...parts))
       .replace(NAMED_PAGE, (all, label, url, code) => (code === from.code ? label : all))
       .replace(BARE_PAGE, (all, code) => (code === from.code ? ELSEWHERE : all));
   };
@@ -181,10 +183,10 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
   const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
   const writeText = textWriter({ ids, from, to, isOurs });
   const write = valueWriter(names, writeText, { isOurs, topic, fieldKeys: fields.typedKeys });
-  const json = (text, change = (value) => value) => {
+  const json = (text, change = (value) => value, prepare = (value) => value) => {
     if (typeof text !== 'string') return text;
     const before = JSON.parse(text);
-    return sameUnless(text, before, change(write(before)));
+    return sameUnless(text, before, change(write(prepare(before))));
   };
   const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
@@ -289,7 +291,7 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     ...first,
     id: ids.get(view.id),
     target_container_id: ids.get(view.target_container_id),
-    deltas_json: json(view.deltas_json, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
+    deltas_json: json(view.deltas_json, undefined, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
     updated_at: now,
   }));
   return out;

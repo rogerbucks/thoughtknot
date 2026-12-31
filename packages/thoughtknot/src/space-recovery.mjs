@@ -146,12 +146,22 @@ async function openWaiting(app, oldKey) {
           wrapAgain(rootOf(entry, app.spacesRoot), code, oldKey, appKey, saveName);
         }),
       );
-      await checkSpace(app, code);
-      opened.push(code);
     } catch (err) {
       // A busy Keychain or list is not about this one, so the user can try again.
       if (!(err instanceof Refusal) || err.code === 'unavailable') throw err;
       fault ??= err;
+      continue;
+    }
+    // From here this key is not needed for it any more, whatever the check says.
+    try {
+      await checkSpace(app, code);
+      opened.push(code);
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      const isBusy = err.code === 'unavailable';
+      fault ??= isBusy
+        ? new Refusal('unavailable', 'The key fits. The workspace is busy now, so check it again soon.')
+        : err;
     }
   }
   if (opened.length === 0) throw fault;

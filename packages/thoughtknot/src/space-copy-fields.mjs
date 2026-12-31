@@ -36,7 +36,7 @@ function formulasIn({ nodes, snapshots }) {
       }
     }
   };
-  for (const node of nodes) look(node.properties_json);
+  for (const node of nodes) [node.properties_json, node.content_json].forEach(look);
   for (const copy of snapshots) look(copy.payload_json);
   return found;
 }
@@ -85,7 +85,8 @@ const APP_WORD = /^[a-z][a-z0-9_-]*$/;
 
 /**
  * A saved view without the rules that name a choice that stays behind. A rule names its field, or stands under it, so there
- * it is that field's choice. Anywhere else a word of the app itself is left alone.
+ * it is that field's choice. The app writes them nowhere else, so there
+ * a word of the app itself is left alone.
  */
 export function withoutChoices(value, { of, any }, field = null) {
   const own = of.get(field);

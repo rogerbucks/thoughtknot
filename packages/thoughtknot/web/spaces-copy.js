@@ -171,6 +171,7 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       const { isMove: _isMove, ...picked } = what;
       await post('/look', picked);
       code ??= (await api('/api/host/spaces', { method: 'POST', body: { name: input.value, kind: 'client' } })).code;
+      input.readOnly = true;
       await refresh();
       const made = spaces().find((one) => one.code === code);
       try {

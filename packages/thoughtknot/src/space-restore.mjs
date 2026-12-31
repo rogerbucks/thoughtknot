@@ -7,11 +7,12 @@ import { restoreVaultBackup, verifyVaultBackup } from './backup-restore.mjs';
 import { IN_USE, takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
+import { readSpaceKey, requireAppKey } from './space-keys.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
 import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
 import { clearSwap, mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
 import { assertRealSpacesRoot, openSpace, tellSpace } from './spaces.mjs';
-import { getLatestSchemaVersion } from './sqlite-engine.mjs';
+import { getLatestSchemaVersion, openResearchDb } from './sqlite-engine.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 import { readWorkflow, setWorkflow } from './workflow.mjs';
 
@@ -110,18 +111,26 @@ function workflowNow(app, code) {
 }
 
 /**
- * A backup from before "After I check" must not let changes by assistants show unseen again. So the notes that came back
- * are not less strict than those before, and when nobody knows how those were, they are strict. Nobody uses them yet.
+ * A backup from before "After I check" must not let changes by assistants show unseen again. So the notes that come back
+ * are not less strict than those before, and when nobody knows how those were, they are strict. This is done in the new
+ * folder before it takes its place, so a crash can't leave them less strict.
  */
-function keepStrict(app, code, before) {
-  if (before === 'straight' || workflowNow(app, code) === 'check') return {};
-  const space = openSpace({ ...app, code, isAlone: true, mayUpdate: true, mayNote: true });
+function keepStrict(app, code, root, before) {
+  if (before === 'straight') return {};
+  const appKey = requireAppKey(app.keyStore, requireSpaceList(app).appKeyId);
+  let masterKey = null;
+  let db = null;
   try {
-    setWorkflow(space.db, 'check');
+    masterKey = readSpaceKey(root, code, appKey);
+    db = openResearchDb({ dbPath: spacePaths(root).research, masterKey });
+    const isLess = readWorkflow(db) !== 'check';
+    if (isLess) setWorkflow(db, 'check');
+    return { format: getLatestSchemaVersion(), isNowChecked: isLess && before === null };
   } finally {
-    space.close();
+    db?.close();
+    masterKey?.fill(0);
+    appKey.fill(0);
   }
-  return { format: getLatestSchemaVersion(), isNowChecked: before === null };
 }
 
 /**
@@ -172,10 +181,11 @@ export async function restoreSpace(
       for (const [, copy] of copies) {
         restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, app) });
       }
+      const strict = keepStrict(app, code, made, before);
       const setAside = swapFolders({ spacesRoot: app.spacesRoot, code, now });
       isSwapped = true;
       const from = Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)]));
-      return { code, setAside, from, ...keepStrict(app, code, before) };
+      return { code, setAside, from, ...strict };
     } catch (err) {
       fs.rmSync(made, { recursive: true, force: true });
       if (!isSwapped && (isRealFolder(root) || entry.state === 'repair')) err.isUnchanged = true;

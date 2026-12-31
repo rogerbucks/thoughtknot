@@ -509,7 +509,7 @@ test('the same copy asked for twice at once is made once', async (t) => {
 test('only what is used goes along: no other choice, no id of a note that stays, no address of this workspace', async (t) => {
   const { first, a, inside, live, copy } = await start(t);
   const main = await inside(first, ({ repo, studioDb, store }) => {
-    const names = ['Client Q', 'Client Z', 'Client Y'];
+    const names = ['Client Q', 'Client Z', 'Client Y', 'acme'];
     const who = createField(studioDb, { name: 'Client', kind: 'choice', choices: names });
     const from = createField(studioDb, { name: 'From', kind: 'date' });
     const until = createField(studioDb, { name: 'Until', kind: 'date' });
@@ -521,13 +521,24 @@ test('only what is used goes along: no other choice, no id of a note that stays,
       'See [it](/app?note=100%) and [the board](/s/CODE/board?x=client-z) or http://localhost:1/s/CODE/.',
       'And /s/CODEX/app stays.',
     ];
-    return note(repo, 'Main', {
+    const main = note(repo, 'Main', {
+      role: 'container',
+      default_layout: 'flow',
       content_json: {
         body: words.join(' ').replaceAll('CODE', first),
         source: { topic: 'client-z', item_id: secret.id, [secret.id]: 1 },
       },
       properties_json: { [who.key]: 'Client Q', [from.key]: '2027-01-01', [until.key]: '2027-01-03', [long.key]: 2 },
     });
+    const rules = ['acme', 'Client Z', 'Client Q'].map((value) => ({ field: who.id, ask: 'is', value }));
+    const deltas = { filter: { any: true, rules }, looks: { [who.id]: { acme: 'red' } } };
+    repo.createViewOverride({
+      owner_id: 'user',
+      target_container_id: main.id,
+      persistence: 'saved',
+      deltas_json: deltas,
+    });
+    return main;
   });
   await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Length', kind: 'duration' }));
   const made = await copy(first, { ids: [main.id] }, { code: a });
@@ -538,7 +549,13 @@ test('only what is used goes along: no other choice, no id of a note that stays,
   await inside(a, ({ db }) => {
     const fields = listFields(db);
     const said = JSON.stringify([row, fields]);
-    for (const other of ['Client Z', 'Client Y', 'client-z']) assert.equal(said.includes(other), false, other);
+    const [view] = db.prepare('SELECT deltas_json FROM view_overrides').pluck().all();
+    const who = fields.find((field) => field.name === 'Client').id;
+    assert.deepEqual(JSON.parse(view), {
+      filter: { any: true, rules: [{ field: who, ask: 'is', value: 'Client Q' }] },
+      looks: { [who]: {} },
+    });
+    for (const other of ['Client Z', 'Client Y', 'acme', 'client-z']) assert.equal(said.includes(other), false, other);
     const long = fields.filter(({ kind }) => kind === 'duration').map(({ name, settings }) => [name, settings]);
     const idOf = (name) => fields.find((field) => field.name === name).id;
     assert.deepEqual(

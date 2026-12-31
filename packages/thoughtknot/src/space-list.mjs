@@ -331,7 +331,10 @@ export async function runAlone(app, code, { during, waitMs }, job) {
     } catch {
       // Often only another program that has the list for a moment.
       await delay(AGAIN_MS);
-      end();
+      // The list can have it already, and only the file in the folder was not written.
+      const entry = findSpace(requireSpaceList(app), code);
+      if (entry.state === during) end();
+      else if (!entry.first) writeSpaceFile(rootOf(entry, app.spacesRoot), entry);
     }
     return result;
   } finally {
