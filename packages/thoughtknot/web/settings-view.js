@@ -10,7 +10,6 @@ export function bindSettingsScreen({ dialog, btnOpen, api, setStatus }) {
   return mod.createSettingsDialog({
     dialog,
     openTrigger: btnOpen,
-    titleText: 'ThoughtKnot Settings',
     hostApi: api,
     setStatus,
   });

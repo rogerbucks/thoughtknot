@@ -1,4 +1,7 @@
 // Every panel of the note screen, with its title. A new panel is one line here.
+import { wordsFor } from './words.js';
+
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `panelTitle` below makes it from these */
 export const PANELS = Object.freeze({
   layout: 'Layout',
   options: 'Options',
@@ -15,6 +18,7 @@ export const PANELS = Object.freeze({
   review: 'Review changes',
   history: 'History',
   pick: 'Changed since',
+  since: 'What changed',
   used: 'Where it is used',
   line: 'Lines',
   comments: 'Comments',
@@ -42,3 +46,5 @@ export const PANELS = Object.freeze({
   slides: 'On slides',
   copy: 'Print or save a copy',
 });
+export const panelTitle = wordsFor('panels', PANELS);
+/* eslint-enable thoughtknot/words-in-a-list */

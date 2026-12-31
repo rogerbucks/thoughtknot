@@ -3,6 +3,7 @@
 import { DELETED } from './core-repo-bin.mjs';
 import { partsOfRows } from './core-repo-change-words.mjs';
 import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
+import { BY_SIGNED_IN, isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 
@@ -17,11 +18,16 @@ const KINDS = Object.freeze({
   movement: ['timeline_tracks', 'timeline_cues'],
 });
 const WHO = Object.freeze({
-  me: "(r.actor_kind = 'human' OR r.actor_id = 'app-window' OR r.actor_id LIKE 'app-window/%')",
+  me: `(${BY_SIGNED_IN}
+    OR (r.actor_kind = 'human' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'))`,
+  // The window beside an assistant. A click there can't be told from something that the assistant did with it.
+  window: `(r.actor_id = 'app-window' OR (r.actor_id LIKE 'app-window/%' AND NOT ${BY_SIGNED_IN}))`,
   assistant: "r.actor_kind = 'ai' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'",
   app: "r.actor_kind IN ('importer', 'system')",
 });
-const SHOWN = "r.table_name NOT IN ('steps', 'clashes', 'reviews') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'";
+/** A dated copy that a place was frozen on is no change by itself. The place that shows it is. */
+const SHOWN =
+  "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'";
 
 /** The rows about one item: its own, the places it is in or holds, and what is drawn or marked on it. */
 const ABOUT = (ids) => `((r.table_name = 'nodes' AND r.record_id IN ${ids})
@@ -88,8 +94,11 @@ function entriesOf(db, filter) {
   return { entries: [...found], next: null };
 }
 
-const writerOf = (row) => {
-  if (row.actor_kind === 'human' || isByAppWindow(row.actor_id)) return 'me';
+/** Who made a change, for the screens. */
+export const writerOf = (row) => {
+  if (isBySignedIn(row.actor_id)) return 'me';
+  if (isByAppWindow(row.actor_id)) return 'window';
+  if (row.actor_kind === 'human') return 'me';
   return row.actor_kind === 'ai' ? 'assistant' : 'app';
 };
 

@@ -3,6 +3,18 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { revInEtag } from './rev-etag.mjs';
 
+/** The name in the change log of the user's window beside an assistant. */
+export const APP_WINDOW = 'app-window';
+/**
+ * The same tools in the user's own browser, where they signed in. It has the same rights. A request can add the name of
+ * its device after a slash, and that can't hold a colon, so no request can call itself this.
+ */
+const SIGNED_IN = `${APP_WINDOW}/:signed-in`;
+export const isBySignedIn = (actorId) => `${actorId}/`.startsWith(`${SIGNED_IN}/`);
+/** The same test in SQL, on the change log as `r`. */
+export const BY_SIGNED_IN = `(r.actor_id = '${SIGNED_IN}' OR r.actor_id LIKE '${SIGNED_IN}/%')`;
+export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
+
 const calls = new AsyncLocalStorage();
 const NOT_NAMED = Object.freeze({ kind: null, name: null, why: null, job: null });
 
@@ -21,11 +33,13 @@ const line = (value, limit) => {
  * Runs `fn`, and everything it waits for, as this writer. `kind` is
  * 'owner' for the signed-in user, 'window' for their window in Antigravity, 'assistant', 'tool' for a feed
  * or an inbox that the app reads by itself, or 'copy' for a vault that is
- * filled from a copy of itself. `leaveOut` gives a value as this assistant may read it.
+ * filled from a copy of itself. `isSignedIn` is for a window that the user signed in to, in their own browser.
+ * `leaveOut` gives a value as this assistant may read it.
  */
-export function writingAs({ kind, name, why, job, starts = null, leaveOut = null }, fn) {
+export function writingAs({ kind, name, why, job, starts = null, isSignedIn = false, leaveOut = null }, fn) {
   const who = {
     kind,
+    isSignedIn,
     starts,
     leaveOut,
     isChecked: whoWrites().isChecked === true,
@@ -63,16 +77,29 @@ export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(),
 
 export const whoWrites = () => calls.getStore() ?? NOT_NAMED;
 
+/** Whether this comes from the window beside an assistant, where it can't be told who of the two did it. */
+export const isBesideAssistant = () => whoWrites().kind === 'window' && !whoWrites().isSignedIn;
+
 /** Whether what was saved holds changes by others as well, so that it is not what the writer sent. */
 export const isMerged = () => (whoWrites().merged?.size ?? 0) > 0;
 
 /** Two changes are only shown as one when the same writer made them, for the same reason. */
 export const WRITER = ['actor_kind', 'actor_id', 'agent_name', 'why', 'job'];
 
-/** What the change log says of the writer. Only an assistant has a name and a reason here. */
+/** Some of the window's tools save with the rights of an assistant. The log still says that it was the window. */
+function idInLog(actorKind, actorId) {
+  const isWindows = whoWrites().kind === 'window' && ['human', 'ai'].includes(actorKind);
+  if (!isWindows || (actorKind === 'human' && !isBesideAssistant())) return actorId;
+  return String(actorId).startsWith(APP_WINDOW) ? actorId : windowName();
+}
+
+/**
+ * What the change log says of the writer. Only an assistant has a name and a reason here. What the window beside an
+ * assistant saves as the user's is told apart from what the user saves in ThoughtKnot itself.
+ */
 export function writerOf(actorKind, actorId) {
   const { name, why, job } = actorKind === 'ai' ? whoWrites() : NOT_NAMED;
-  return { actor_kind: actorKind, actor_id: actorId, agent_name: name, why, job };
+  return { actor_kind: actorKind, actor_id: idInLog(actorKind, actorId), agent_name: name, why, job };
 }
 
 const ASKED = Object.freeze({

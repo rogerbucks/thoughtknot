@@ -10,7 +10,7 @@ import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { embedPlace, isFixed as isInFixed, keepLanesOf } from './note-embed-line.js';
 import { isLive, placeShows, screenOf } from './note-embed-places.js';
-import { freezePlace, lineOf } from './note-embed-put.js';
+import { lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates, showDays } from './note-dates.js';
@@ -24,6 +24,7 @@ import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
+import { openSince } from './note-since.js';
 import { ITEM } from './note-screen-pick.js';
 import { picturesOf } from './note-screen-pictures.js';
 import { putBack } from './note-screen-remove.js';
@@ -71,8 +72,8 @@ const say = wordsFor('embed', {
   failed: "This can't be shown now. {why}",
   cut: 'Open the note to see what is in it.',
   frozen: 'Frozen, {when}',
-  update: 'Update',
-  updateIt: 'Update "{title}" to the newest version',
+  since: 'What changed?',
+  sinceIt: 'What changed in "{title}" since {when}',
   waiting: 'This is the version you checked on {when}. Changes to it wait for you in the note itself.',
   waitingInside: 'This has the versions you checked. Newer changes wait for you in the notes themselves.',
   unseen: 'An assistant made this note. It shows here after you check it, in Review.',
@@ -207,15 +208,15 @@ const VIEWS = {
 
 const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
 
-/** Since when a place stands still, and the way to a newer version. */
-function drawDate(ctx, el, node, { frozen_at: at, is_newer: isNewer }) {
+/** Since when a place stands still, and the way to what is newer. */
+function drawDate(ctx, el, node, { frozen_at: at, is_newer: isNewer, stays }) {
   const { doc } = ctx;
   const parts = [mk(doc, 'span', 'tk-embed-left', say('frozen', { when: dayOf(at) }))];
-  const line = isNewer && ctx.userApi() && lineOf(ctx, { parentElement: el });
+  const line = isNewer && !stays && ctx.userApi() && lineOf(ctx, { parentElement: el });
   if (!line) return parts;
-  const run = () => void ctx.screen.run(() => freezePlace(ctx, line));
-  const label = say('updateIt', { title: nameOf(node) });
-  parts.push(barButton(doc, { key: `embed-update-${node.id}`, label, text: say('update'), run }));
+  const run = () => void openSince(ctx, line);
+  const label = say('sinceIt', { title: nameOf(node), when: dayOf(at) });
+  parts.push(barButton(doc, { key: `embed-since-${node.id}`, label, text: say('since'), run }));
   return parts;
 }
 
@@ -352,6 +353,8 @@ function finishLate(ctx) {
     local.lateInWords = null;
     showLooks(ctx);
     showSizes(ctx);
+    ctx.timeline?.inner.cameLate();
+    ctx.timeline?.paint();
     ctx.drawItemBar?.();
   });
 }

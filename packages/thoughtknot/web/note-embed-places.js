@@ -117,12 +117,12 @@ function openAnswers(fields, versions, answers, { nodes, placements }) {
 
 /**
  * Makes a dated copy of what a place shows now, and gives its id. A copy is never taken back, so it has a step of its own,
- * and Undo is only about the line that names it.
+ * and Undo is only about the line that names it. `seen` is what the user looked at, when they chose this from a list.
  */
-export async function freeze(ctx, id) {
+export async function freeze(ctx, id, seen = null) {
   const { kept } = await ctx.inOwnStep(ctx.newStep())(`${ctx.coreBase()}/places/freeze`, {
     method: 'POST',
-    body: { note: id },
+    body: { note: id, seen },
   });
   return kept;
 }

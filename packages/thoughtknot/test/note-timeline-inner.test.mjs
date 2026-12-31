@@ -2,7 +2,7 @@
 // A note inside a note with a timeline of its own: in step, again and again, in turn, and with its own play button.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bothLooks, createInner, innerTime, waysFor } from '../web/note-timeline-inner.js';
+import { bothLooks, createInner, innerTime, readInner, waysFor } from '../web/note-timeline-inner.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -74,7 +74,7 @@ test('a note inside shows its play button only when its timeline plays on a clic
   await fx.press('tl-press-beds-hold');
   assert.equal(fx.byKey('tl-press-beds').getAttribute('aria-label'), 'Play on');
   await fx.press('tl-press-beds-stop');
-  assert.equal(fx.look('peas'), undefined);
+  assert.equal(Boolean(fx.look('peas')), false);
   await fx.press('tl-press-beds');
   await until(() => !fx.tl().inner.isOn());
   assert.equal(fx.look('peas'), undefined, 'at the end it is itself again');
@@ -300,6 +300,27 @@ test('a drawing in the note inside is drawn by its own timeline, and is itself a
   assert.equal(parts(), 0);
 });
 
+test('an effect on one line of a drawing plays on that line in the note inside too', async (t) => {
+  const fx = await start(t);
+  const line = (y) => ({ color: '#ff0000', width: 2, coord_unit: 'norm', ref_w: 100, ref_h: 50, path_json: [[0, y], [1, y]] }); // prettier-ignore
+  const kept = { as: 'card', w: 100 };
+  const strokes = [line(0.2), line(0.8)];
+  await post(fx, 'ink/annotate?by=me', { target_id: 'peas', anchor_space: 'element', strokes, kept });
+  await fx.ws.load();
+  const second = fx.all().filter((el) => el.dataset?.line)[1].dataset.line;
+  const deltas = { v: 1, unit: 'sec', starts: 'bar', parts: [{ id: 'one', lines: [second] }] };
+  fx.db.db
+    .prepare("UPDATE view_overrides SET deltas_json = ? WHERE target_container_id = 'beds'")
+    .run(JSON.stringify(deltas));
+  const cue = { track_id: 'track-beds', target_node_id: 'peas', at_ms: 0, duration_ms: 400 };
+  await post(fx, 'timeline-cues/change', { create: [{ ...cue, props_json: { ink: { v: 1, kind: 'on', part: 'one' } } }] }); // prettier-ignore
+  await fx.ws.load();
+  await fx.press('tl-open');
+  fx.tl().jump(200);
+  const undrawn = fx.all().filter((el) => el.classList.contains('is-tl-undrawn'));
+  assert.deepEqual(undrawn.map((el) => el.dataset.line), [second]); // prettier-ignore
+});
+
 test('a held key moves where the note inside begins at each press, also before the panel is drawn again', async (t) => {
   const { tl, press, byKey } = await start(t);
   await press('tl-open');
@@ -343,5 +364,21 @@ test('an item that was moved out of the note inside is no longer changed by its 
   await post(fx, 'placements', { parent_id: 'garden', child_id: 'peas', order_idx: 95 });
   await fx.ws.load();
   fx.tl().jump(200);
-  assert.equal(fx.look('peas'), undefined);
+  assert.equal(Boolean(fx.look('peas')), false);
+});
+
+test('an item that comes into the note inside after the rest was drawn gets its look too', async (t) => {
+  const fx = await start(t);
+  await fx.press('tl-open');
+  fx.tl().jump(200);
+  const el = fx.look('peas');
+  const { parentNode } = el;
+  el.remove();
+  fx.tl().inner.show(readInner(fx.ws.inner(), fx.tl().data));
+  fx.tl().paint();
+  assert.equal(Boolean(fx.look('peas')), false);
+  parentNode.append(el);
+  fx.tl().inner.cameLate();
+  fx.tl().paint();
+  assert.equal(Boolean(fx.look('peas')), true);
 });

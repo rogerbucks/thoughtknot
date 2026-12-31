@@ -3,6 +3,44 @@
 import { holdPlaces } from './note-screen-glide.js';
 import { menuRow, mk } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenUndo', {
+  keptNow: 'Kept as it is now.',
+  redo: 'Redo',
+  nothingUndo: 'Nothing to undo.',
+  nothingRedo: 'Nothing to redo.',
+  hasChangedSince: 'This has changed since: {label}. Which version do you want?',
+  earlier: 'Earlier',
+  now: 'Now',
+  empty: 'Empty',
+  keepWhatThere: 'Keep what is there now',
+  useEarlierVersion: 'Use the earlier version',
+  undo: 'Undo',
+  nothingYet: 'nothing yet',
+  undone: 'Undone: {label}.',
+  doneAgain: 'Done again: {label}.',
+  waiting: {
+    one: '{count} link will return with another deleted item.',
+    other: '{count} links will return with another deleted item.',
+  },
+  stayed: { one: '{count} item stays where you put it.', other: '{count} items stay where you put them.' },
+  unchecked: {
+    one: '{count} item changed since the check, so it is not checked.',
+    other: '{count} items changed since the check, so they are not checked.',
+  },
+  stuckUndo: '{label} can’t be undone. {why}',
+  stuckRedo: '{label} can’t be done again. {why}',
+  fromBin: 'You can put it back from the Bin.',
+  undoFailed: 'That could not be undone: {message}',
+  redoFailed: 'That could not be done again: {message}',
+  'part-title': 'title',
+  'part-words': 'words',
+  'part-place': 'place',
+  'part-style': 'style',
+  'part-size': 'size',
+  'part-slides': 'slides',
+});
 
 const SHOWN_MS = 10_000;
 const WAIT_MS = 8_000;
@@ -11,7 +49,6 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DEVICE_KEY = 'thoughtknot-device';
 /** Told apart from every other one, on any page. It is only a name, so it does not have to be hard to guess. */
 const newName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(8, '0')}`;
-const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A made-up name for this browser, so Undo steps back through what was done here. It says nothing about the person. */
 function deviceName() {
@@ -84,15 +121,10 @@ export function createDoors({ api, userApi }) {
 }
 
 function describeDone(kind, out) {
-  const words = [`${kind === 'undo' ? 'Undone' : 'Done again'}: ${out.label}.`];
-  if (out.waiting > 0) words.push(`${some(out.waiting, 'link')} will return with another deleted item.`);
-  if (out.stayed > 0)
-    words.push(`${some(out.stayed, 'item')} ${out.stayed === 1 ? 'stays' : 'stay'} where you put it.`);
-  if (out.unchecked > 0) {
-    words.push(
-      `${some(out.unchecked, 'item')} changed since the check, so ${out.unchecked === 1 ? 'it is' : 'they are'} not checked.`,
-    );
-  }
+  const words = [say(kind === 'undo' ? 'undone' : 'doneAgain', { label: out.label })];
+  if (out.waiting > 0) words.push(say('waiting', { count: out.waiting }));
+  if (out.stayed > 0) words.push(say('stayed', { count: out.stayed }));
+  if (out.unchecked > 0) words.push(say('unchecked', { count: out.unchecked }));
   return words.join(' ');
 }
 
@@ -117,14 +149,15 @@ async function takeStep(ctx, kind, { step, after = null, stuck = null, ...more }
   await refresh(ctx);
   if (out.status === 'done') await after?.();
   else await stuck?.();
-  const say = (message, extra = {}) => showUndoToast({ doc, hostEl, message, durationMs: SHOWN_MS, ...extra });
-  if (out.status === 'kept') return void say('Kept as it is now.');
-  const verb = kind === 'undo' ? 'undone' : 'done again';
-  if (out.status === 'stuck') return void say(`${out.label} can’t be ${verb}. ${out.why}`);
+  const tell = (message, extra = {}) => showUndoToast({ doc, hostEl, message, durationMs: SHOWN_MS, ...extra });
+  if (out.status === 'kept') return void tell(say('keptNow'));
+  if (out.status === 'stuck') {
+    return void tell(say(kind === 'undo' ? 'stuckUndo' : 'stuckRedo', { label: out.label, why: out.why }));
+  }
   const back = { step };
-  if (kind === 'redo') return void say(describeDone(kind, out), { onUndo: () => go(ctx, 'undo', back) });
-  if (out.can_return === false) return void say(`${describeDone(kind, out)} You can put it back from the Bin.`);
-  return void say(describeDone(kind, out), { more: [{ label: 'Redo', run: () => go(ctx, 'redo', back) }] });
+  if (kind === 'redo') return void tell(describeDone(kind, out), { onUndo: () => go(ctx, 'undo', back) });
+  if (out.can_return === false) return void tell(`${describeDone(kind, out)} ${say('fromBin')}`);
+  return void tell(describeDone(kind, out), { more: [{ label: say('redo'), run: () => go(ctx, 'redo', back) }] });
 }
 
 /** One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. */
@@ -140,9 +173,9 @@ export function go(ctx, kind, given = null) {
       if (!given) await ctx.readSteps(ctx);
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });
       if (input) await takeStep(ctx, kind, input);
-      else ctx.setStatus(kind === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.');
+      else ctx.setStatus(kind === 'undo' ? say('nothingUndo') : say('nothingRedo'));
     } catch (err) {
-      ctx.setStatus(`That could not be ${kind === 'undo' ? 'undone' : 'done again'}: ${err.message}`);
+      ctx.setStatus(say(kind === 'undo' ? 'undoFailed' : 'redoFailed', { message: err.message }));
       // Another device may have been first, so what the menu offers is read again.
       await ctx.loadStage();
     }
@@ -161,12 +194,12 @@ export function undoThis(ctx, { entry = null, after = null } = {}) {
 }
 
 const PARTS = [
-  [/^title$|^name$/, 'Title', true],
-  [/\.(?:text|body|summary|description|why|blocks|markdown|content)\b/, 'Words', true],
-  [/^(?:x|y|col|order_idx|tab_order)$/, 'Place', false],
-  [/^properties_json\.style\b|^deltas_json\.(?:theme|roles)\b/, 'Style', false],
-  [/^(?:w|h|col_span|row_span)$|^properties_json\.look\b/, 'Size', false],
-  [/^properties_json\.slide\b/, 'Slides', false],
+  [/^title$|^name$/, 'part-title', true],
+  [/\.(?:text|body|summary|description|why|blocks|markdown|content)\b/, 'part-words', true],
+  [/^(?:x|y|col|order_idx|tab_order)$/, 'part-place', false],
+  [/^properties_json\.style\b|^deltas_json\.(?:theme|roles)\b/, 'part-style', false],
+  [/^(?:w|h|col_span|row_span)$|^properties_json\.look\b/, 'part-size', false],
+  [/^properties_json\.slide\b/, 'part-slides', false],
 ];
 const lastName = (part) => part.split('.').at(-1).replaceAll('_', ' ');
 
@@ -177,30 +210,30 @@ function askWhich(ctx, kind, { label, parts, seen, step, after, stuck }) {
   ctx.local.ink?.full?.close();
   const body = screen.body.pick;
   body.textContent = '';
-  body.append(mk(doc, 'p', 'tk-nm-note', `This has changed since: ${label}. Which version do you want?`));
+  body.append(mk(doc, 'p', 'tk-nm-note', say('hasChangedSince', { label })));
   const shown = new Set();
   for (const { title, part, was, now } of parts) {
-    const [, name, inWords] = PARTS.find(([re]) => re.test(part)) ?? [null, lastName(part), true];
-    const head = `${title}: ${name.toLowerCase()}`;
+    const [, name, inWords] = PARTS.find(([re]) => re.test(part)) ?? [null, null, true];
+    const head = `${title}: ${name ? say(name) : lastName(part)}`;
     if (!inWords && shown.has(head)) continue;
     shown.add(head);
     body.append(mk(doc, 'h3', 'tk-nm-head', head));
     if (!inWords) continue;
     const pair = mk(doc, 'dl', 'tk-pick');
     for (const [term, text] of [
-      ['Earlier', was],
-      ['Now', now],
+      [say('earlier'), was],
+      [say('now'), now],
     ]) {
       const side = mk(doc, 'div', 'tk-pick-side');
-      side.append(mk(doc, 'dt', 'tk-bin-hint', term), mk(doc, 'dd', '', text || 'Empty'));
+      side.append(mk(doc, 'dt', 'tk-bin-hint', term), mk(doc, 'dd', '', text || say('empty')));
       pair.append(side);
     }
     body.append(pair);
   }
   const choose = (pick) => () => screen.run(() => go(ctx, kind, { step, pick, seen, after, stuck }));
   body.append(
-    menuRow(doc, { key: 'pick-now', label: 'Keep what is there now', run: choose('now') }),
-    menuRow(doc, { key: 'pick-earlier', label: 'Use the earlier version', run: choose('earlier') }),
+    menuRow(doc, { key: 'pick-now', label: say('keepWhatThere'), run: choose('now') }),
+    menuRow(doc, { key: 'pick-earlier', label: say('useEarlierVersion'), run: choose('earlier') }),
   );
   screen.panels.open('pick', screen.moreButton());
 }
@@ -211,14 +244,14 @@ const onMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '')
 export function renderUndoRows(ctx, body, run) {
   const { doc } = ctx;
   for (const [kind, label] of [
-    ['undo', 'Undo'],
-    ['redo', 'Redo'],
+    ['undo', say('undo')],
+    ['redo', say('redo')],
   ]) {
     const next = ctx.steps?.[kind];
     const row = menuRow(doc, {
       key: `more-${kind}`,
       label,
-      hint: next?.label ?? 'nothing yet',
+      hint: next?.label ?? say('nothingYet'),
       disabled: !next,
       run: () => run(() => go(ctx, kind, { step: next.step })),
     });

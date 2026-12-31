@@ -1,6 +1,53 @@
 // Shared native WebAuthn Passkeys client module for ThoughtKnot (/ and /app).
 // Zero innerHTML, zero third-party client libraries, zero CDN calls.
 (function (root) {
+  const say = window.__TK_WORDS__.wordsFor('passkeyClient', {
+    unableCheckPasskey: 'Unable to check passkey status.',
+    never: 'Never',
+    unknown: 'Unknown',
+    passkey: 'Passkey',
+    synced: 'Synced',
+    deviceBound: 'Device-bound',
+    backedUp: 'Backed up',
+    addedLastUsed: '{provider} · Added {added} · Last used {used}',
+    unknownPasskeyProvider: 'Unknown passkey provider',
+    rename: 'Rename',
+    delete: 'Delete',
+    passkeyNickname: 'Passkey nickname',
+    save: 'Save',
+    cancel: 'Cancel',
+    renamedPasskey: 'Renamed passkey to "{nextName}".',
+    renameFailed: 'Rename failed: {what}',
+    passkeyRemoved: 'Passkey removed.',
+    deleteFailed: 'Delete failed: {what}',
+    loadingPasskeys: 'Loading passkeys…',
+    unableLoadPasskeys: 'Unable to load passkeys: {what}',
+    addPasskey: '+ Add Passkey',
+    passkeysNotSupported: 'Passkeys are not supported in this browser; keep using your access code.',
+    worksPasswordIcloud: 'Works with 1Password, iCloud Keychain, Bitwarden, Google, or hardware keys.',
+    followYourBrowser: 'Follow your browser or password manager prompt to save a passkey…',
+    passkeySetupCancelled: 'Passkey setup cancelled.',
+    addedPasskey: 'Added passkey "{name}".',
+    addPasskeyFailed: 'Add passkey failed: {what}',
+    noPasskeysRegistered: 'No passkeys registered yet.',
+    signThoughtknot: 'Sign In to ThoughtKnot',
+    signPasskey: '🔑 Sign in with Passkey',
+    passkeyAccountOptional: 'Passkey account (optional)',
+    accessCodeFallback: 'Access code (fallback)',
+    sign: 'Sign In',
+    passkeySignFailed: 'Passkey sign-in failed.',
+    enterYourAccess: 'Enter your access code or use Passkey.',
+    signFailed: 'Sign-in failed.',
+    signInUnavailable: 'Passkey sign-in unavailable.',
+    verificationFailed: 'Passkey verification failed.',
+    notSupported: 'This browser does not support WebAuthn passkeys.',
+    alreadyRegistered: 'A passkey is already registered on this device.',
+    wrongAddress: 'Open http://localhost or HTTPS *.ts.net for Passkeys.',
+    couldNotCreate: 'Could not create passkey.',
+    signInCancelled: 'Sign-in cancelled.',
+    invalidCode: 'Invalid access code.',
+  });
+
   let conditionalAbort = null;
   let lastConditionalOpts = null;
   let activeAuthDialogPromise = null;
@@ -155,7 +202,7 @@
 
   async function fetchPasskeyStatus() {
     const res = await fetch('/api/auth/passkeys/status', { credentials: 'same-origin' });
-    if (!res.ok) return { supported: false, hasPasskeys: false, count: 0, reason: 'Unable to check passkey status.' };
+    if (!res.ok) return { supported: false, hasPasskeys: false, count: 0, reason: say('unableCheckPasskey') };
     return res.json();
   }
 
@@ -174,7 +221,7 @@
       body: '{}',
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Passkey sign-in unavailable.');
+    if (!res.ok) throw new Error(data.error || say('signInUnavailable'));
     return data;
   }
 
@@ -188,7 +235,7 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 404) await signalUnknownCredentialSafe(serverRpId, encoded.id);
-      const err = new Error(data.error || 'Passkey verification failed.');
+      const err = new Error(data.error || say('verificationFailed'));
       err.status = res.status;
       throw err;
     }
@@ -243,7 +290,7 @@
     } catch (err) {
       if (opts.rearm !== false && lastConditionalOpts) void startConditionalSignIn(lastConditionalOpts);
       if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return { cancelled: true };
-      throw new Error((err && err.message) || 'Passkey sign-in failed.', { cause: err });
+      throw new Error((err && err.message) || say('passkeySignFailed'), { cause: err });
     }
     if (!cred) return { cancelled: true };
     return verifyLoginResponse(payload.challengeId, serializeCredential(cred), serverRpId);
@@ -263,7 +310,7 @@
 
   async function registerPasskey({ apiCall, name = '' }) {
     const caps = await getPasskeyCapabilities();
-    if (!caps.supported) throw new Error('This browser does not support WebAuthn passkeys.');
+    if (!caps.supported) throw new Error(say('notSupported'));
     const payload = await apiCall('/api/host/passkeys/register/options', { method: 'POST', body: {} });
     const publicKey = parseCreationOptions(payload.options);
     const serverRpId = (publicKey.rp && publicKey.rp.id) || (payload.options.rp && payload.options.rp.id);
@@ -272,13 +319,13 @@
       cred = await navigator.credentials.create({ publicKey });
     } catch (err) {
       if (err && err.name === 'InvalidStateError') {
-        throw new Error('A passkey is already registered on this device.', { cause: err });
+        throw new Error(say('alreadyRegistered'), { cause: err });
       }
       if (err && err.name === 'SecurityError') {
-        throw new Error('Open http://localhost or HTTPS *.ts.net for Passkeys.', { cause: err });
+        throw new Error(say('wrongAddress'), { cause: err });
       }
       if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return { cancelled: true };
-      throw new Error((err && err.message) || 'Could not create passkey.', { cause: err });
+      throw new Error((err && err.message) || say('couldNotCreate'), { cause: err });
     }
     const encoded = serializeCredential(cred);
     try {
@@ -293,11 +340,11 @@
   }
 
   function formatPasskeyDate(ts) {
-    if (!ts) return 'Never';
+    if (!ts) return say('never');
     try {
-      return window.__TK_REGION__.region().dayOfInstant(ts) || 'Unknown';
+      return window.__TK_REGION__.region().dayOfInstant(ts) || say('unknown');
     } catch {
-      return 'Unknown';
+      return say('unknown');
     }
   }
 
@@ -305,24 +352,28 @@
     const row = mk(doc, 'div', 'passkey-row');
     const main = mk(doc, 'div', 'passkey-row-main');
     const head = mk(doc, 'div', 'passkey-row-head');
-    head.appendChild(mk(doc, 'strong', 'passkey-name', cred.name || cred.providerLabel || 'Passkey'));
-    const deviceLabel = cred.credentialDeviceType === 'multiDevice' ? 'Synced' : 'Device-bound';
+    head.appendChild(mk(doc, 'strong', 'passkey-name', cred.name || cred.providerLabel || say('passkey')));
+    const deviceLabel = cred.credentialDeviceType === 'multiDevice' ? say('synced') : say('deviceBound');
     head.appendChild(mk(doc, 'span', 'badge', deviceLabel));
-    if (cred.credentialBackedUp) head.appendChild(mk(doc, 'span', 'badge', 'Backed up'));
+    if (cred.credentialBackedUp) head.appendChild(mk(doc, 'span', 'badge', say('backedUp')));
     main.appendChild(head);
     const meta = mk(
       doc,
       'div',
       'muted passkey-meta',
-      `${cred.providerLabel || 'Unknown passkey provider'} · Added ${formatPasskeyDate(cred.registeredAt)} · Last used ${formatPasskeyDate(cred.lastUsedAt)}`,
+      say('addedLastUsed', {
+        provider: cred.providerLabel || say('unknownPasskeyProvider'),
+        added: formatPasskeyDate(cred.registeredAt),
+        used: formatPasskeyDate(cred.lastUsedAt),
+      }),
     );
     main.appendChild(meta);
     row.appendChild(main);
 
     const actions = mk(doc, 'div', 'passkey-row-actions');
-    const renameBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', 'Rename');
+    const renameBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', say('rename'));
     renameBtn.type = 'button';
-    const delBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', 'Delete');
+    const delBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', say('delete'));
     delBtn.type = 'button';
 
     renameBtn.onclick = () => {
@@ -332,10 +383,10 @@
       inp.type = 'text';
       inp.value = cred.name || '';
       inp.maxLength = 80;
-      inp.setAttribute('aria-label', 'Passkey nickname');
-      const saveBtn = mk(doc, 'button', 'btn-tiny btn-primary mm-icon-btn', 'Save');
+      inp.setAttribute('aria-label', say('passkeyNickname'));
+      const saveBtn = mk(doc, 'button', 'btn-tiny btn-primary mm-icon-btn', say('save'));
       saveBtn.type = 'button';
-      const cancelBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', 'Cancel');
+      const cancelBtn = mk(doc, 'button', 'btn-tiny mm-icon-btn', say('cancel'));
       cancelBtn.type = 'button';
       cancelBtn.onclick = () => reload();
       saveBtn.onclick = async () => {
@@ -347,10 +398,10 @@
             method: 'PUT',
             body: { name: nextName },
           });
-          notify(`Renamed passkey to "${nextName}".`);
+          notify(say('renamedPasskey', { nextName }));
           await reload();
         } catch (err) {
-          notify(`Rename failed: ${err.message || err}`);
+          notify(say('renameFailed', { what: err.message || err }));
           saveBtn.disabled = false;
         }
       };
@@ -363,11 +414,11 @@
       delBtn.disabled = true;
       try {
         const res = await apiCall(`/api/host/passkeys/${encodeURIComponent(cred.id)}`, { method: 'DELETE' });
-        notify('Passkey removed.');
+        notify(say('passkeyRemoved'));
         await signalAllAcceptedCredentialsSafe(res.rpId, res.userId, res.remainingIds || []);
         await reload(false);
       } catch (err) {
-        notify(`Delete failed: ${err.message || err}`);
+        notify(say('deleteFailed', { what: err.message || err }));
         delBtn.disabled = false;
       }
     };
@@ -379,7 +430,7 @@
 
   async function mountPasskeyManager(container, { apiCall, onStatus } = {}) {
     const doc = container.ownerDocument || document;
-    const msgEl = mk(doc, 'p', 'muted passkey-status', 'Loading passkeys…');
+    const msgEl = mk(doc, 'p', 'muted passkey-status', say('loadingPasskeys'));
     const notify = (text) => {
       msgEl.textContent = text || '';
       if (typeof onStatus === 'function') onStatus(text);
@@ -391,40 +442,36 @@
       try {
         data = await apiCall('/api/host/passkeys');
       } catch (err) {
-        container.appendChild(mk(doc, 'p', 'form-error', `Unable to load passkeys: ${err.message || err}`));
+        container.appendChild(mk(doc, 'p', 'form-error', say('unableLoadPasskeys', { what: err.message || err })));
         return;
       }
       const list = Array.isArray(data.credentials) ? data.credentials : [];
       if (!data.supported && data.reason) container.appendChild(mk(doc, 'p', 'recovery-box', data.reason));
 
       const bar = mk(doc, 'div', 'passkey-toolbar');
-      const addBtn = mk(doc, 'button', 'btn-primary mm-icon-btn', '+ Add Passkey');
+      const addBtn = mk(doc, 'button', 'btn-primary mm-icon-btn', say('addPasskey'));
       addBtn.type = 'button';
       const canAdd = Boolean(data.supported && caps.supported);
       addBtn.hidden = !canAdd;
       if (!canAdd && data.supported) {
-        bar.appendChild(
-          mk(doc, 'span', 'muted', 'Passkeys are not supported in this browser; keep using your access code.'),
-        );
+        bar.appendChild(mk(doc, 'span', 'muted', say('passkeysNotSupported')));
       } else if (canAdd) {
-        bar.appendChild(
-          mk(doc, 'span', 'muted', 'Works with 1Password, iCloud Keychain, Bitwarden, Google, or hardware keys.'),
-        );
+        bar.appendChild(mk(doc, 'span', 'muted', say('worksPasswordIcloud')));
       }
       addBtn.onclick = async () => {
         addBtn.disabled = true;
-        notify('Follow your browser or password manager prompt to save a passkey…');
+        notify(say('followYourBrowser'));
         try {
           const out = await registerPasskey({ apiCall });
           if (out && out.cancelled) {
-            notify('Passkey setup cancelled.');
+            notify(say('passkeySetupCancelled'));
           } else {
-            notify(`Added passkey "${(out && out.credential && out.credential.name) || 'Passkey'}".`);
+            notify(say('addedPasskey', { name: (out && out.credential && out.credential.name) || say('passkey') }));
             await load(false);
             return;
           }
         } catch (err) {
-          notify(`Add passkey failed: ${err.message || err}`);
+          notify(say('addPasskeyFailed', { what: err.message || err }));
         } finally {
           addBtn.disabled = false;
         }
@@ -434,7 +481,7 @@
 
       const listWrap = mk(doc, 'div', 'passkey-list');
       if (list.length === 0) {
-        listWrap.appendChild(mk(doc, 'p', 'muted', 'No passkeys registered yet.'));
+        listWrap.appendChild(mk(doc, 'p', 'muted', say('noPasskeysRegistered')));
       } else {
         for (const cred of list)
           listWrap.appendChild(renderCredentialRow(doc, cred, { apiCall, reload: load, notify }));
@@ -460,14 +507,14 @@
     dlg.id = 'tk-auth-dialog';
     dlg.setAttribute('aria-labelledby', 'tk-auth-title');
 
-    const title = mk(doc, 'h1', 'tk-dialog-title', 'Sign In to ThoughtKnot');
+    const title = mk(doc, 'h1', 'tk-dialog-title', say('signThoughtknot'));
     title.id = 'tk-auth-title';
     const hint = mk(doc, 'p', 'recovery-box tk-auth-hint', '');
     hint.id = 'tk-auth-hint';
     hint.hidden = true;
 
     const passkeyWrap = mk(doc, 'div', 'auth-passkey-block');
-    const passkeyBtn = mk(doc, 'button', 'btn-primary mm-icon-btn active', '🔑 Sign in with Passkey');
+    const passkeyBtn = mk(doc, 'button', 'btn-primary mm-icon-btn active', say('signPasskey'));
     passkeyBtn.type = 'button';
     passkeyBtn.id = 'tk-auth-passkey-btn';
     passkeyWrap.appendChild(passkeyBtn);
@@ -479,18 +526,19 @@
 
     const userLabel = mk(doc, 'label', 'settings-field');
     userLabel.htmlFor = 'tk-auth-username';
-    userLabel.textContent = 'Passkey account (optional)';
+    userLabel.textContent = say('passkeyAccountOptional');
     const userInput = mk(doc, 'input');
     userInput.id = 'tk-auth-username';
     userInput.name = 'username';
     userInput.type = 'text';
+    // eslint-disable-next-line thoughtknot/words-in-a-list -- a code for the browser
     userInput.autocomplete = 'username webauthn';
     userInput.autofocus = true;
     userInput.setAttribute('aria-describedby', 'tk-auth-title');
 
     const pwLabel = mk(doc, 'label', 'settings-field');
     pwLabel.htmlFor = 'tk-auth-secret';
-    pwLabel.textContent = 'Access code (fallback)';
+    pwLabel.textContent = say('accessCodeFallback');
     const pwInput = mk(doc, 'input');
     pwInput.id = 'tk-auth-secret';
     pwInput.name = 'password';
@@ -503,10 +551,10 @@
     errBox.hidden = true;
 
     const actions = mk(doc, 'div', 'dialog-actions');
-    const cancelBtn = mk(doc, 'button', 'btn-secondary mm-icon-btn', 'Cancel');
+    const cancelBtn = mk(doc, 'button', 'btn-secondary mm-icon-btn', say('cancel'));
     cancelBtn.type = 'button';
     cancelBtn.id = 'tk-auth-cancel';
-    const submitBtn = mk(doc, 'button', 'btn-primary mm-icon-btn', 'Sign In');
+    const submitBtn = mk(doc, 'button', 'btn-primary mm-icon-btn', say('sign'));
     submitBtn.type = 'submit';
     actions.append(cancelBtn, submitBtn);
 
@@ -551,9 +599,9 @@
       passkeyBtn.hidden = true;
       hint.hidden = true;
 
-      cancelBtn.onclick = () => finish(false, new Error('Sign-in cancelled.'));
+      cancelBtn.onclick = () => finish(false, new Error(say('signInCancelled')));
       dlg.onclose = () => {
-        if (!settled) finish(false, new Error('Sign-in cancelled.'));
+        if (!settled) finish(false, new Error(say('signInCancelled')));
       };
       passkeyBtn.onclick = async () => {
         showErr('');
@@ -563,7 +611,7 @@
           if (out && out.cancelled) return;
           finish(true, out);
         } catch (err) {
-          showErr(err.message || 'Passkey sign-in failed.');
+          showErr(err.message || say('passkeySignFailed'));
         } finally {
           passkeyBtn.disabled = false;
         }
@@ -573,7 +621,7 @@
         showErr('');
         const secret = pwInput.value;
         if (!secret) {
-          showErr('Enter your access code or use Passkey.');
+          showErr(say('enterYourAccess'));
           pwInput.focus();
           return;
         }
@@ -585,10 +633,10 @@
             body: JSON.stringify({ secret }),
           });
           const data = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(data.error || 'Invalid access code.');
+          if (!r.ok) throw new Error(data.error || say('invalidCode'));
           finish(true, data);
         } catch (err) {
-          showErr(err.message || 'Sign-in failed.');
+          showErr(err.message || say('signFailed'));
         }
       };
 
@@ -604,7 +652,7 @@
           void startConditionalSignIn({
             status,
             onSuccess: (verified) => finish(true, verified),
-            onError: (err) => showErr(err.message || 'Passkey sign-in failed.'),
+            onError: (err) => showErr(err.message || say('passkeySignFailed')),
           });
         }
       });

@@ -208,7 +208,7 @@ test('buildMcpAppHtml ships full accessibility semantics and keeps #hostAuthBar 
   const indexHtml = readWeb('index.html');
 
   // #drawer dialog semantics + Escape close + focus return
-  assert.match(html, /<aside[^>]*id="drawer"[^>]*role="dialog"[^>]*aria-modal="false"[^>]*aria-labelledby="insHead"/);
+  assert.match(html, /<aside[^>]*id="drawer"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="insHead"/);
   assert.match(mcpAppJs, /ev\.key === 'Escape' && el\.drawer && !el\.drawer\.hidden/);
   assert.match(mcpAppJs, /lastDrawerOpener/);
 

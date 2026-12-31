@@ -35,6 +35,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'save-sign.css',
   'app-help.css',
   'less-on-screen.css',
+  'record-page.css',
   'reminders.css',
   'problem-report.css',
   'folder-load.css',
@@ -46,6 +47,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
 export const STAGE2_JS_ENTRIES = Object.freeze([
   'container-nav-bar.js',
   'containers-ui.js',
+  'record-page.js',
   'research-scope.js',
   'ink-anywhere.js',
   'app-shell-actions.js',

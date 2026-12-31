@@ -229,7 +229,7 @@ export class CoreRepository {
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
     keepOrigin(existing, updates);
-    keepComment(existing, updates, ctx);
+    keepComment(this.studioDb.db, existing, updates, ctx);
     if (ctx.actorKind !== 'human') refuseTicks(existing, updates);
     const isSame = ctx.actorKind === 'human' ? sameButTicks : sameColumn;
     applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS, ctx.source !== 'mcp_core', isSame);

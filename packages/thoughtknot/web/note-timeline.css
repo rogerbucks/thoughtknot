@@ -49,6 +49,23 @@
   opacity: 0.2;
 }
 
+/* One that is picked for the next effect is easier to see there. */
+.tk-note-screen polyline.is-tl-faint.is-tl-mine,
+.tk-note-screen polyline.is-tl-faint.is-tl-mine + .tk-ink-look {
+  opacity: 0.55;
+}
+
+/* The lines of a chosen drawing that an effect will not be about, once some of them are picked. */
+.tk-note-screen polyline.is-tl-other,
+.tk-note-screen polyline.is-tl-other + .tk-ink-look {
+  opacity: 0.25;
+}
+
+.tk-tl-lines {
+  max-height: 104px;
+  overflow-y: auto;
+}
+
 /* The panel */
 .tk-timeline-host {
   flex: none;

@@ -2,8 +2,10 @@
 // its id, its points, its direction, its pen, its first version and its effects. No line is ever merged with another.
 import crypto from 'node:crypto';
 import { logChange } from './core-repo-crud.mjs';
+import { frontsOf, keepFronts, keepStack, placeNow, stackOf } from './core-repo-ink-fronts.mjs';
 import { moveFirsts } from './core-repo-ink-first.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
+import { partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
 import { keepPens } from './core-repo-multimedia-ink.mjs';
 import { createTimelineCue, updateTimelineCue } from './core-repo-timeline-cues.mjs';
 import { diffOf } from './core-repo-undo-rows.mjs';
@@ -20,7 +22,8 @@ const LINKS = "SELECT * FROM edges WHERE from_id = ? AND kind = 'annotates' AND 
 function give(db, joined, ctx, { from, to, lines, seqOf = (line) => line.seq }) {
   const write = db.prepare('UPDATE ink_strokes SET ink_node_id = ?, seq = ?, rev = rev + 1 WHERE stroke_id = ?');
   const effects = db.prepare('SELECT * FROM timeline_cues WHERE target_stroke_id = ?');
-  const { properties_json: was } = joined.getNode(from);
+  const node = joined.getNode(from);
+  const { properties_json: was } = node;
   for (const line of lines) {
     const next = { ...line, ink_node_id: to, seq: seqOf(line), rev: line.rev + 1 };
     write.run(next.ink_node_id, next.seq, line.stroke_id);
@@ -32,12 +35,26 @@ function give(db, joined, ctx, { from, to, lines, seqOf = (line) => line.seq }) 
   }
   const ids = lines.map((line) => line.stroke_id);
   keepPens(joined, db, to, Object.fromEntries(ids.map((id) => [id, penOf(was, id)])), ctx);
+  keepFronts(joined, db, to, { fronts: frontsOf(node, ids) }, ctx);
   moveFirsts(joined, db, { from, to, ids }, ctx);
 }
 
-/** The effects that a whole drawing has go on in the part that is split off, as effects of their own. */
-function copyEffects(db, joined, ctx, from, to) {
-  const all = db.prepare('SELECT * FROM timeline_cues WHERE target_node_id = ? AND target_stroke_id IS NULL').all(from);
+/** The effects on a drawing that are not on one of its lines: those on `whole`, and those on `parts` of it. */
+function effectsOf(db, drawing) {
+  const all = db.prepare('SELECT * FROM timeline_cues WHERE target_node_id = ? AND target_stroke_id IS NULL');
+  const { parts = [], whole = [] } = Object.groupBy(all.all(drawing), (cue) => (partOfCue(cue) ? 'parts' : 'whole'));
+  return { parts, whole };
+}
+
+/** The effects on a part go where its lines went. Gives those that are about lines in both drawings now. */
+function moveEffects(db, joined, ctx, { from, to }) {
+  const { go, both } = sortEffects(db, effectsOf(db, from).parts, { from, to });
+  for (const { id, rev } of go) updateTimelineCue(joined.studioDb, id, rev, { target_node_id: to }, ctx);
+  return both;
+}
+
+/** These effects go on in the part that is split off, as effects of their own. */
+function copyEffects(joined, ctx, all, to) {
   const names = new Map();
   for (const { id: _id, rev: _rev, target_span_id: span, ...cue } of all) {
     if (span) continue;
@@ -57,7 +74,7 @@ export function splitOff(db, joined, ctx, drawing, ids) {
   const lines = all.filter((line) => ids.has(line.stroke_id));
   if (!node || lines.length !== ids.size) throw new Refusal('conflict', 'This drawing was changed since.');
   if (lines.length === all.length) throw new Refusal('schema', 'Some of the drawing has to stay.');
-  const { pen: _pen, pens: _pens, ...properties } = JSON.parse(node.properties_json || '{}');
+  const { pen: _pen, pens: _pens, fronts: _fronts, ...properties } = JSON.parse(node.properties_json || '{}');
   const { role, kind, title, topic, context_id, content_json } = node;
   const part = joined.createNode(
     {
@@ -67,7 +84,8 @@ export function splitOff(db, joined, ctx, drawing, ids) {
       topic,
       context_id,
       content_json: JSON.parse(content_json || '{}'),
-      properties_json: properties,
+      // It stays where it was between the other drawings, right on top of the rest.
+      properties_json: { ...properties, front: placeNow(db, node) },
     },
     ctx,
   );
@@ -75,7 +93,8 @@ export function splitOff(db, joined, ctx, drawing, ids) {
     joined.createEdge({ from_id: part.id, to_id, kind: link, anchor_space, anchor_json }, ctx);
   }
   give(db, joined, ctx, { from: drawing, to: part.id, lines });
-  copyEffects(db, joined, ctx, drawing, part.id);
+  const both = moveEffects(db, joined, ctx, { from: drawing, to: part.id });
+  copyEffects(joined, ctx, [...effectsOf(db, drawing).whole, ...both], part.id);
   return part.id;
 }
 
@@ -85,17 +104,17 @@ export function takeIn(db, joined, ctx, drawing, others) {
   if (!isList || new Set([drawing, ...others]).size !== others.length + 1) {
     throw new Refusal('schema', `take must be a list of 1 to ${MOST} other drawings.`);
   }
-  const effect = db.prepare('SELECT 1 FROM timeline_cues WHERE target_node_id = ? AND target_stroke_id IS NULL');
   const last = db.prepare('SELECT MAX(seq) AS last FROM ink_strokes WHERE ink_node_id = ?');
   // What the one that takes them in is on, or does as a whole, would go for their lines too.
   for (const one of [drawing, ...others]) {
     if (db.prepare(LINKS).all(one).length > 1) {
       throw new Refusal('conflict', 'One of these drawings is on another note too, so it can’t be joined.');
     }
-    if (effect.get(one)) {
+    if (effectsOf(db, one).whole.length > 0) {
       throw new Refusal('conflict', 'One of these drawings has effects on the timeline. Take those off first.');
     }
   }
+  const stack = stackOf(db, joined, [drawing, ...others]);
   for (const other of others) {
     const lines = db.prepare(LIVE).all(other);
     if (lines.length === 0) throw new Refusal('conflict', 'One of these drawings is not there any more.');
@@ -103,8 +122,10 @@ export function takeIn(db, joined, ctx, drawing, others) {
     const order = [...new Set(lines.map((line) => line.seq))];
     const from = (last.get(drawing).last ?? 0) + 1;
     give(db, joined, ctx, { from: other, to: drawing, lines, seqOf: (line) => from + order.indexOf(line.seq) });
+    moveEffects(db, joined, ctx, { from: other, to: drawing });
     endPlaces(db, ctx, other);
   }
+  keepStack(joined, db, drawing, stack, ctx);
 }
 
 /** What Undo calls it when lines went to another drawing, with the row that says it. */

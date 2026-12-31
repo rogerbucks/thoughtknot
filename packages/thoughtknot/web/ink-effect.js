@@ -11,7 +11,7 @@ export const INK_EFFECT = Object.freeze({
   kind: ['on', 'off', 'style'],
   edge: ['sharp', 'faded', 'even'],
   from: ['start', 'middle', 'end'],
-  order: ['drawn', 'last', 'once'],
+  order: ['drawn', 'last', 'once', 'mine'],
   pace: ['steady', 'smooth'],
   color: PEN.tone,
 });
@@ -30,6 +30,7 @@ export function isInkEffect(raw) {
   return Object.entries(more).every(([key, value]) => {
     if (ONLY_STYLE.includes(key) && kind !== 'style') return false;
     if (Object.hasOwn(INK_EFFECT, key)) return INK_EFFECT[key].includes(value);
+    if (key === 'part') return typeof value === 'string' && value.length > 0 && value.length <= 100;
     if (key === 'repeat') return Number.isInteger(value) && value >= 1 && value <= MOST_RUNS;
     if (key === 'back') return typeof value === 'boolean';
     const [least, most] = Object.hasOwn(NUMBERS, key) ? NUMBERS[key] : [1, 0];

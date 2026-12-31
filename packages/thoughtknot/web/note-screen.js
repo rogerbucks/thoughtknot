@@ -10,6 +10,7 @@ import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { openReview, reviewButton } from './note-review.js';
 import { backTo, canHoldItems } from './note-page.js';
+import { recordWords } from './record-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
@@ -29,7 +30,7 @@ import {
   panelButton,
 } from './note-screen-menus.js';
 import { bindKeeping } from './note-screen-keep.js';
-import { PANELS } from './note-screen-titles.js';
+import { PANELS, panelTitle } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -107,7 +108,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
-  const body = Object.fromEntries(Object.entries(PANELS).map(([key, title]) => [key, panels.add(key, title)]));
+  const body = Object.fromEntries(Object.keys(PANELS).map((key) => [key, panels.add(key, panelTitle(key))]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
@@ -197,8 +198,9 @@ function renderTopBar(ctx, screen, view) {
   ui.toolbar.textContent = '';
   const up = backTo(ctx, trail);
   if (up) {
-    const label = `Back to ${up.title}`;
-    ui.toolbar.appendChild(barButton(doc, { key: 'back', label, iconName: 'back', run: () => onNavigate(up.id) }));
+    const run = up.run ? () => leaving(ctx, up.run) : () => onNavigate(up.id);
+    const label = recordWords('backTo', { title: up.title });
+    ui.toolbar.appendChild(barButton(doc, { key: 'back', label, iconName: 'back', run }));
   }
   const where = mk(doc, 'div', 'tk-note-where');
   ui.breadcrumbHost = mk(doc, 'nav', 'tk-note-path');

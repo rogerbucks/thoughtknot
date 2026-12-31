@@ -155,3 +155,52 @@ test('a line that was cut can’t get back what was cut again in another drawing
   assert.deepEqual([said.status, /cut again/.test(said.why)], ['stuck', true], JSON.stringify(said));
   assert.deepEqual([told(await fx.lines(id)), told(await fx.lines(other.drawing))], was);
 });
+
+test('a part of a drawing keeps its effects when lines are cut, split off and joined', async (t) => {
+  const fx = await open(t);
+  const [one, two] = [await fx.draw([line(0.1), line(0.2), line(0.3)]), await fx.draw([line(0.4)])];
+  const rows = await fx.lines(one);
+  const ids = rows.map((row) => row.stroke_id);
+  const { timeline: track } = await fx.post('/timelines', { container_id: 'jobs', name: 'Time' });
+  const parts = [
+    { id: 'last', lines: [ids[2]] },
+    { id: 'mixed', lines: [ids[1], ids[0]] },
+    { id: 'first', lines: [ids[0]] },
+  ];
+  const view = { target_container_id: 'jobs', owner_id: 'app:timeline', persistence: 'saved' };
+  await fx.post('/view-overrides', { ...view, deltas_json: { v: 1, moments: [], parts, newer: 1 } });
+  for (const { id: part } of parts) {
+    const props_json = { ink: { v: 1, kind: 'on', part }, fx: { v: 1, id: `fx-${part}`, name: 'draw' } };
+    await fx.post('/timeline-cues', {
+      track_id: track.id,
+      target_node_id: one,
+      at_ms: 0,
+      duration_ms: 500,
+      props_json,
+    });
+  }
+  const kept = async () =>
+    JSON.parse((await fx.api(`${HERE}/view-overrides?owner_id=app:timeline`)).view_overrides[0].deltas_json);
+  const cues = async () => {
+    const all = (await fx.api(`${HERE}/timeline-cues?track_id=${track.id}`)).cues;
+    return all.map((cue) => [JSON.parse(cue.props_json).ink.part, cue.target_node_id]).sort();
+  };
+  // The new piece of a line is in the same parts, right after it.
+  const cutUp = { ...fx.send([rows[1]])[0], parts: [pathOf(0.2).slice(0, 2), pathOf(0.2).slice(3)] };
+  const { made } = await fx.change({ drawing: one, lines: [cutUp] });
+  const [piece] = made[ids[1]];
+  assert.deepEqual((await kept()).parts.map((part) => part.lines), [[ids[2]], [ids[1], piece, ids[0]], [ids[0]]]); // prettier-ignore
+  assert.equal((await kept()).newer, 1);
+  assert.match(await fx.undo(), /ubbed out/);
+  assert.deepEqual((await kept()).parts, parts);
+  // One line goes: its own effect goes along, the mixed one is on both, and the first stays.
+  const now = await fx.lines(one);
+  const out = await fx.change({ drawing: one, split: true, lines: fx.send(now.slice(1)), place: fx.place });
+  assert.deepEqual(await cues(), [['first', one], ['last', out.drawing], ['mixed', one], ['mixed', out.drawing]].sort()); // prettier-ignore
+  await fx.undo();
+  assert.deepEqual(await cues(), [['first', one], ['last', one], ['mixed', one]]); // prettier-ignore
+  // Another drawing takes them in, and the effects still know their lines.
+  const all = fx.send([...(await fx.lines(two)), ...(await fx.lines(one))]);
+  await fx.change({ drawing: two, take: [one], lines: all, place: fx.place });
+  assert.deepEqual(await cues(), [['first', two], ['last', two], ['mixed', two]]); // prettier-ignore
+});
