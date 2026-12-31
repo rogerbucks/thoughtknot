@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { snapTime, spanOf } from '../web/note-timeline-rows.js';
+import { fetchTimelines } from '../web/note-timeline-data.js';
+import { EFFECTS } from '../web/note-timeline-fx.js';
 import { looksOf, showLooks } from '../web/note-timeline-look.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -334,17 +336,16 @@ test('a card on a map gets its look where its box is drawn, and so does one with
 });
 
 test('ink is drawn one line after the other, and is whole again when the timeline is closed', () => {
+  const whole = '0,0 0.5,0 0.5,0.5';
   const makeLine = () => {
-    const set = {};
-    const classes = new Set();
+    const [set, classes] = [{ points: whole }, new Set()];
     return {
       set,
       classes,
       dataset: { drawing: 'd' },
       classList: { toggle: (name, isOn) => (isOn ? classes.add(name) : classes.delete(name)) },
+      getAttribute: (name) => set[name],
       setAttribute: (name, value) => (set[name] = value),
-      removeAttribute: (name) => delete set[name],
-      style: { setProperty: (name, value) => (set[name] = value) },
     };
   };
   const lines = [makeLine(), makeLine()];
@@ -354,18 +355,39 @@ test('ink is drawn one line after the other, and is whole again when the timelin
   const root = { querySelectorAll: () => [item] };
   const shown = new Map();
   const drawn = (stroke_progress) => new Map([['node:a', { target_node_id: 'a', stroke_progress }]]);
+  const points = () => lines.map((line) => line.set.points);
   showLooks(root, drawn(0.75), shown);
-  assert.deepEqual([...lines[0].classes, ...lines[1].classes], ['is-tl-drawn']);
-  assert.equal(lines[1].set['--tl-left'], '0.5');
+  assert.deepEqual(points(), [whole, '0,0 0.5,0']);
+  showLooks(root, drawn(0.875), shown);
+  assert.deepEqual(points(), [whole, '0,0 0.5,0 0.5,0.25']);
   showLooks(root, drawn(0), shown);
-  // Not a dot is left of a line that has not begun.
   assert.deepEqual(
-    lines.map((line) => line.set['--tl-left']),
-    ['1.1', '1.1'],
+    lines.map((line) => line.classes.has('is-tl-undrawn')),
+    [true, true],
   );
   showLooks(root, null, shown);
+  assert.deepEqual([points(), lines[0].classes.size + lines[1].classes.size, shown.size], [[whole, whole], 0, 0]);
+});
+
+test('Grow never makes an item smaller, and more timelines than one answer holds are all read', async (t) => {
+  const grown = (scale) => EFFECTS.grow.rows({ scale })[0][2].scale;
+  assert.deepEqual([1, 1.55, 2, 3].map(grown), [1.12, 1.67, 2.12, 3]);
+  const fx = await openRealScreen(t);
+  for (const id of ['a', 'b', 'c']) {
+    await fx.api(`${HERE}/timelines`, { method: 'POST', body: { id, container_id: 'garden', name: id } });
+  }
+  const { timelines } = await fx.api(`${HERE}/timelines?limit=2&offset=2`);
   assert.deepEqual(
-    [lines[0].classes.size + lines[1].classes.size, shown.size, lines[1].set.pathLength],
-    [0, 0, undefined],
+    timelines.map((one) => one.id),
+    ['c'],
   );
+  const asked = [];
+  const api = async (at) => {
+    asked.push(at);
+    const from = Number(/offset=(\d+)/.exec(at)?.[1] ?? 0);
+    const rows = Array.from({ length: at.includes('/timelines?') ? 1001 : 0 }, (_, i) => ({ id: i }));
+    return { timelines: rows.slice(from, from + 1000), cues: [], view_overrides: [] };
+  };
+  const all = await fetchTimelines({ api, coreBase: () => '' });
+  assert.deepEqual([all.timelines.length, asked.length], [1001, 4]);
 });

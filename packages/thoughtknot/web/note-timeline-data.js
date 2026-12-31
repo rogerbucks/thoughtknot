@@ -25,13 +25,22 @@ export const newId = (kind) =>
 
 /** Every timeline, every effect, and the moments of each. */
 export async function fetchTimelines({ api, coreBase }) {
-  const [t, c, sets] = await Promise.all([
-    api(`${coreBase()}/timelines?limit=200`),
-    api(`${coreBase()}/timeline-cues?limit=5000`),
-    api(`${coreBase()}/view-overrides?owner_id=${encodeURIComponent(OWNER)}&limit=1000`),
+  /** The server gives a part at a time. */
+  const all = async (at, name, most) => {
+    const rows = [];
+    for (;;) {
+      const from = rows.length > 0 ? `&offset=${rows.length}` : '';
+      const some = (await api(`${coreBase()}/${at}limit=${most}${from}`))?.[name] || [];
+      rows.push(...some);
+      if (some.length < most) return rows;
+    }
+  };
+  const [timelines, timelineCues, sets] = await Promise.all([
+    all('timelines?', 'timelines', 1000),
+    all('timeline-cues?', 'cues', 5000),
+    all(`view-overrides?owner_id=${encodeURIComponent(OWNER)}&`, 'view_overrides', 1000),
   ]);
-  const timelineSets = (sets?.view_overrides || []).filter((row) => row.owner_id === OWNER);
-  return { timelines: t?.timelines || [], timelineCues: c?.cues || [], timelineSets };
+  return { timelines, timelineCues, timelineSets: sets.filter((row) => row.owner_id === OWNER) };
 }
 
 const isTime = (n) => Number.isFinite(n) && n >= 0;

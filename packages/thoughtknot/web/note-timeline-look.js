@@ -55,17 +55,37 @@ export function looksOf(root, overrides) {
 export const inkOn = (el) =>
   [...(el.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing && line.closest(ITEM) === el);
 
-const isNear = (a, b) => Math.abs(a - b) < 1e-6;
+const wholeLines = new WeakMap();
+
+/** The first part of a line, by its length. Dashes can't do this, because a line can be drawn in a stretched picture. */
+export function startOf(points, part) {
+  const all = points
+    .trim()
+    .split(/\s+/)
+    .map((one) => one.split(',').map(Number));
+  const far = all.map(([x, y], i) => (i === 0 ? 0 : Math.hypot(x - all[i - 1][0], y - all[i - 1][1])));
+  let left = far.reduce((sum, n) => sum + n, 0) * part;
+  const kept = [all[0]];
+  for (let i = 1; i < all.length && left > 0; i += 1) {
+    const by = far[i] > left ? left / far[i] : 1;
+    kept.push([0, 1].map((n) => all[i - 1][n] + (all[i][n] - all[i - 1][n]) * by));
+    left -= far[i];
+  }
+  return kept.map((at) => at.join(',')).join(' ');
+}
 
 /** Draws the lines one after the other, as a pen does. */
 function drawInk(el, part) {
   const lines = inkOn(el);
   for (const [i, line] of lines.entries()) {
     const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
-    line.classList.toggle('is-tl-drawn', own < 1);
-    if (own < 1) line.setAttribute('pathLength', '1');
-    else line.removeAttribute('pathLength');
-    line.style.setProperty?.('--tl-left', String(isNear(own, 0) ? 1.1 : 1 - own));
+    const whole = wholeLines.get(line) ?? line.getAttribute('points') ?? '';
+    // Not a dot is left of a line that has not begun.
+    line.classList.toggle('is-tl-undrawn', own === 0);
+    if (own < 1) wholeLines.set(line, whole);
+    if (own > 0 && own < 1) line.setAttribute('points', startOf(whole, own));
+    else if (wholeLines.has(line)) line.setAttribute('points', whole);
+    if (own === 1) wholeLines.delete(line);
   }
 }
 

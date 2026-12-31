@@ -204,6 +204,7 @@ async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, rep
       targetContainerId: url.searchParams.get('target_container_id'),
       ownerId: url.searchParams.get('owner_id'),
       limit: url.searchParams.get('limit'),
+      offset: url.searchParams.get('offset'),
     });
     return (void sendJson(res, 200, { count: view_overrides.length, view_overrides }), true);
   }

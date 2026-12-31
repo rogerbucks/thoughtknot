@@ -115,7 +115,7 @@ const SHOWS = [
 ];
 const HAS_TRACK = 'EXISTS (SELECT 1 FROM timeline_tracks t WHERE t.id = track_id AND t.deleted_at IS NULL)';
 
-export function listTimelineCues(studioDb, { trackId = null, targetNodeId = null, limit = 1000 } = {}) {
+export function listTimelineCues(studioDb, { trackId = null, targetNodeId = null, limit = 1000, offset = 0 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 1000), 5000);
   const clauses = [...SHOWS, HAS_TRACK];
   const params = [];
@@ -129,9 +129,9 @@ export function listTimelineCues(studioDb, { trackId = null, targetNodeId = null
   }
   return studioDb.db
     .prepare(
-      `SELECT * FROM timeline_cues WHERE ${clauses.join(' AND ')} ORDER BY at_ms ASC, step_idx ASC, id ASC LIMIT ?`,
+      `SELECT * FROM timeline_cues WHERE ${clauses.join(' AND ')} ORDER BY at_ms ASC, step_idx ASC, id ASC LIMIT ? OFFSET ?`,
     )
-    .all(...params, cap);
+    .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
 }
 
 /** How many effects of each timeline wait for something that is deleted, by the id of the timeline. */

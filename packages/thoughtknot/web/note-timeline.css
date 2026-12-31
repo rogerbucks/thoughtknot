@@ -39,9 +39,8 @@
   background: transparent;
 }
 
-.tk-note-screen polyline.is-tl-drawn {
-  stroke-dasharray: 1 1.2;
-  stroke-dashoffset: var(--tl-left);
+.tk-note-screen polyline.is-tl-undrawn {
+  visibility: hidden;
 }
 
 /* The panel */

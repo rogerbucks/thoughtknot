@@ -4,6 +4,8 @@ import { endOf, newId } from './note-timeline-data.js';
 import { cueTargetKey, evaluateTimelineAt, parseCueProps } from './timeline-engine.js';
 
 const DIM = 0.25;
+const LARGEST = 3; // As far as A+ goes.
+const larger = (scale) => Math.max(scale, Math.min(LARGEST, Number((scale + 0.12).toFixed(2))));
 
 /**
  * Every effect: its name, what a message says it does, and its rows as [start, length, look]. A row without a length
@@ -45,7 +47,7 @@ export const EFFECTS = Object.freeze({
   grow: {
     name: 'Grow',
     does: 'grows',
-    rows: (now) => [[0, 600, { scale: Math.min(1.6, Number(((now.scale ?? 1) + 0.12).toFixed(2))) }]],
+    rows: (now) => [[0, 600, { scale: larger(now.scale ?? 1) }]],
   },
   dim: { name: 'Dim', does: 'dims', rows: () => [[0, 600, { opacity: DIM }]] },
   leave: { name: 'Disappear', does: 'disappears', rows: () => [[0, 800, { opacity: 0 }]] },
