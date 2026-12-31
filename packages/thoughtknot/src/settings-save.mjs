@@ -53,7 +53,13 @@ const KINDS = {
   },
   workflow: {
     read: ({ studioDb }) => ({ value: readWorkflow(studioDb) }),
-    save: ({ studioDb }, { value }) => setWorkflow(studioDb, value),
+    save({ studioDb }, { value }) {
+      // This lets changes by assistants show unchecked, so the window for it asks who it is (space-screens.mjs).
+      if (value !== 'check') {
+        throw new Refusal('precondition', 'Change this in Workspaces: press the name at the top, then Change.');
+      }
+      setWorkflow(studioDb, value);
+    },
   },
 };
 

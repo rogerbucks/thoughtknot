@@ -46,10 +46,12 @@ function startOf(db, { ids, topic }) {
       throw new Refusal('schema', 'One of these is not a note. Pick a whole topic by itself.');
     return new Set(ids);
   }
-  // General is there in every workspace, so only what is in it goes.
+  // General is there in every workspace, so only what is in it goes. The record of a topic is in that topic itself.
   const own = topic === GENERAL ? null : topicNode(db, String(topic));
   const inTopic = db
-    .prepare(`SELECT id FROM nodes WHERE topic = ? AND deleted_at IS NULL AND kind NOT IN (${KINDS_THAT_STAY})`)
+    .prepare(
+      `SELECT id FROM nodes WHERE topic = ? AND deleted_at IS NULL AND kind NOT IN (${KINDS_THAT_STAY}, 'topics')`,
+    )
     .pluck()
     .all(String(topic));
   if (!own && inTopic.length === 0) throw new Refusal('not_found', 'There is nothing in this topic.');
