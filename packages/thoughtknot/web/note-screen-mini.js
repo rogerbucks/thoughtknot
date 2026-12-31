@@ -50,10 +50,16 @@ export function shutIn({ local, show }, activeNode, eff) {
     if (was.get(id) !== kept.get(id)) local.collapsedIds.delete(path);
   }
   local.keptSmall = kept;
+  // What an area only lists has no place that is kept, so all of it starts closed in these layouts.
+  const mode = FOLDED.includes(eff.layout_mode) ? eff.layout_mode : null;
+  const [isPlaced, before] = [new Set(local.placements.map(({ id }) => id)), local.listedIn];
+  if (before && before.id === activeNode.id && before.mode !== mode)
+    for (const path of local.collapsedIds)
+      if (path.startsWith(`${activeNode.id}/`) && !isPlaced.has(placeIdIn(path))) local.collapsedIds.delete(path);
+  local.listedIn = { id: activeNode.id, mode };
   // Slides show everything in full.
   if (show?.how === 'slides') return { has: () => false };
-  // What an area only lists has no place that is kept.
-  const isListed = (path) => FOLDED.includes(eff.layout_mode) && path.split('/').length === 2;
+  const isListed = (path) => mode !== null && path.split('/').length === 2;
   return { has: (path) => local.collapsedIds.has(path) !== (kept.has(placeIdIn(path)) || isListed(path)) };
 }
 

@@ -28,9 +28,12 @@ export function isWorkedOut(ctx, node) {
   return Boolean(field) && (formulaOf(field) !== null || hasFormula(node, field));
 }
 
+export const asStored = (places) =>
+  [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+
 /** The places of a note with what is done after the rest. The order that is stored stays, so a tick can be taken back. */
 export function doneLast(ctx, places, nodesById) {
-  const own = [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
+  const own = asStored(places);
   const done = new Set(own.filter((place) => isDone(ctx, nodesById.get(place.child_id))));
   if (done.size === 0) return places;
   return [...own.filter((place) => !done.has(place)), ...done].map((place, i) => ({ ...place, order_idx: i }));

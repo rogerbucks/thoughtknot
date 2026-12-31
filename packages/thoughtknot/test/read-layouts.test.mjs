@@ -263,3 +263,73 @@ test('what an area only lists can be ticked off as well', async (t) => {
   await rest();
   assert.equal(fx.byKey('done-loose').getAttribute('aria-checked'), 'true');
 });
+
+test('an item of a checklist is moved among those that are open, while others are done', async (t) => {
+  const fx = await openIn(t, 'checklist');
+  await fx.tick('jobs');
+  assert.deepEqual(fx.shown(), ['diary', 'peas', 'beans', 'corn', 'jobs']);
+  const move = async (id, way) => {
+    const { moveBy } = await import('../web/note-screen-order.js');
+    const { local } = fx.ws.inner();
+    const nodes = [local.nodes.find((one) => one.id === id)];
+    const places = local.placements.filter((one) => one.parent_id === 'garden' && one.child_id === id);
+    await moveBy(fx.ws.inner(), () => ({ nodes, places, from: 'garden' }), way);
+    await rest();
+  };
+  await move('corn', 'later');
+  assert.deepEqual(fx.shown(), ['diary', 'peas', 'beans', 'corn', 'jobs'], 'it is the last of the open ones');
+  await move('peas', 'last');
+  assert.deepEqual(fx.shown(), ['diary', 'beans', 'corn', 'peas', 'jobs']);
+  assert.match(fx.said(), /to 4 of 5/);
+  await move('corn', 'first');
+  assert.deepEqual(fx.shown(), ['corn', 'diary', 'beans', 'peas', 'jobs']);
+  await fx.tick('jobs');
+  assert.equal(fx.shown()[0], 'jobs', 'what was done has kept its place in the order');
+});
+
+test('what is typed stays when it could not be added', async (t) => {
+  const fx = await openIn(t, 'checklist');
+  fx.before = (method) => {
+    if (method === 'POST') throw new Error('No connection');
+  };
+  const box = fx.byKey('done-add');
+  box.value = 'Order mulch';
+  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await rest(150);
+  fx.before = null;
+  assert.equal(fx.byKey('done-add').value, 'Order mulch');
+});
+
+test('a card that goes out of sight is not selected any more', async (t) => {
+  const fx = await openIn(t, 'flashcards');
+  const { local } = fx.ws.inner();
+  await fx.press('card-next');
+  await fx.select('diary');
+  await fx.press('card-turn');
+  assert.equal(local.selectedNodeId, 'diary');
+  await fx.press('card-next');
+  assert.equal(local.selectedNodeId, null);
+  await fx.select('peas');
+  await fx.press('card-turn');
+  await fx.press('card-know');
+  await rest();
+  assert.equal(local.selectedNodeId, null);
+});
+
+test('what an area only lists shows in full again in another layout', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true });
+  const properties_json = { _legacy_collection: 'items', topic_id: 'garden', topicId: 'garden' };
+  fx.repo.createNode({ id: 'loose', role: 'element', kind: 'note', title: 'loose', topic: 'garden', properties_json });
+  const show = async (layout) => {
+    fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: layout });
+    await fx.ws.load();
+    await rest();
+  };
+  const isShut = () => fx.all().some((el) => el.classList.contains('is-mini') && el.children[0].dataset.nodeId === 'loose'); // prettier-ignore
+  await show('fold');
+  assert.equal(isShut(), true);
+  await fx.press('openAll-garden');
+  assert.equal(isShut(), false);
+  await show('flow');
+  assert.equal(isShut(), false);
+});

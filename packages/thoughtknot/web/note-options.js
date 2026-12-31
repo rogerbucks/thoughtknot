@@ -6,7 +6,7 @@ import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readLinks } from './canvas-links.js';
-import { doneLast, readKnown } from './note-done.js';
+import { asStored, doneLast, readKnown } from './note-done.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
@@ -337,7 +337,8 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const sorted = hasDone ? doneLast(ctx, own, nodesById) : own;
   // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
   const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
-  const order = sorted.map((p) => p.child_id);
+  // Moving an item goes by the order without what is done put last, because that is not stored.
+  const order = (hasDone ? asStored(own) : sorted).map((p) => p.child_id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;

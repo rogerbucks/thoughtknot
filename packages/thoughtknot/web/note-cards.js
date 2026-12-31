@@ -50,11 +50,14 @@ export function dressCards(ctx, frame) {
     slot.classList.toggle('is-away', slot !== shown);
     slot.classList.toggle('is-front', slot === shown && !now.isBack);
   }
-  frame.append(drawBar(ctx, frame, { id, deck, at, now, count: slots.length - deck.length }));
+  frame.append(drawBar(ctx, frame, { id, slots, deck, at, now }));
 }
 
-function drawBar(ctx, frame, { id, deck, at, now, count }) {
-  const { doc } = ctx;
+function drawBar(ctx, frame, { id, slots, deck, at, now }) {
+  const { doc, local } = ctx;
+  const count = slots.length - deck.length;
+  // A card that goes out of sight is not the selected item any more, or Delete would still be for it.
+  const isPicked = () => slots.some((slot) => idIn(slot) === local.selectedNodeId);
   const { number } = region();
   const canKeep = Boolean(ctx.userApi());
   const bar = mk(doc, 'div', 'tk-cards');
@@ -63,7 +66,8 @@ function drawBar(ctx, frame, { id, deck, at, now, count }) {
   bar.onclick = (ev) => ev?.stopPropagation?.();
   const show = (change, k) => {
     Object.assign(now, change);
-    dressCards(ctx, frame);
+    if ('item' in change && isPicked()) ctx.selectItem(null);
+    else dressCards(ctx, frame);
     focusKey(ctx, k, 'card-turn');
   };
   const goTo = (nth) => ({ item: null, nth, isBack: false });
@@ -97,6 +101,7 @@ function drawBar(ctx, frame, { id, deck, at, now, count }) {
     add(marks, 'again', 'againIs', () => show(goTo((at + 1) % deck.length), 'card-turn'), { text: say('again') });
     const know = () => {
       const { item } = now;
+      if (isPicked()) local.selectedNodeId = null;
       Object.assign(now, goTo(at >= deck.length - 1 ? 0 : at));
       const isSaved = setKnown(ctx, id, (known) => [...new Set([...known, item])]);
       void isSaved.then(() => focusKey(ctx, 'card-turn', 'card-all'));

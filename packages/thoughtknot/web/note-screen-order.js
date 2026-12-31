@@ -49,12 +49,39 @@ export const itemsOf = (el) =>
   );
 
 /** The ids of all items that a note shows, also of those that show as a link because they are elsewhere on the screen. */
-const shownIn = (el) =>
-  [...el.querySelectorAll(`${ITEM}, [data-chip-for]`)]
+const shownIn = (ctx, el) => {
+  const ids = [...el.querySelectorAll(`${ITEM}, [data-chip-for]`)]
     .filter(
       (one) => one.parentElement?.closest(ITEM) === el && !isShownInWords(one) && one.getClientRects?.().length !== 0,
     )
     .map((one) => one.dataset.nodeId ?? one.dataset.chipFor);
+  const { order } = (hasDoneLast(el) && ctx.local.itemsIn.get(el.dataset.nodeId)) || {};
+  return order ? ids.sort((a, b) => order.indexOf(a) - order.indexOf(b)) : ids;
+};
+
+/** A checklist shows what is done last, whatever its order is. */
+const hasDoneLast = (el) => el.classList.contains('layout-checklist');
+const doneIn = (el) =>
+  new Set(
+    itemsOf(el).flatMap((one) => (one.closest('.tk-slot')?.classList.contains('is-done') ? [one.dataset.nodeId] : [])),
+  );
+
+/** The items that these can go before or after. In a checklist an item stays with those that are done, or with the others. */
+function besideIn(ctx, frame, moved) {
+  const shown = shownIn(ctx, frame);
+  if (!hasDoneLast(frame)) return shown;
+  const done = doneIn(frame);
+  return shown.filter((id) => moved.includes(id) || done.has(id) === done.has(moved[0]));
+}
+
+/** A spot beside an item of the other kind is the nearest one among its own: the last of the open, or the first done. */
+function ownSpot(ctx, frame, moved, spot) {
+  const beside = besideIn(ctx, frame, moved);
+  if (beside.includes(spot.after ?? spot.before)) return spot;
+  const rest = beside.filter((id) => !moved.includes(id));
+  if (!hasDoneLast(frame) || rest.length === 0) return spot;
+  return doneIn(frame).has(moved[0]) ? { before: rest[0] } : { after: rest.at(-1) };
+}
 
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
 const frameOf = ({ ui, local }, id) =>
@@ -101,23 +128,23 @@ function movingIn(ctx, frame, ids, spot = {}) {
 
 /** Whether letting go there would change anything. */
 export function wouldMove(ctx, frame, ids, spot) {
-  const shown = shownIn(frame);
   const moved = movingIn(ctx, frame, ids, spot);
-  return orderWith(shown, moved, spot, colsOf(ctx, frame)) !== null;
+  return orderWith(besideIn(ctx, frame, moved), moved, ownSpot(ctx, frame, moved, spot), colsOf(ctx, frame)) !== null;
 }
 
 /**
  * Says to the server where in a note something goes. What an area lists by itself has no place yet, and gets one when
  * something is put after it.
  */
-export function spotFor(ctx, frame, { after = null, before = null }, moved = []) {
+export function spotFor(ctx, frame, wanted, moved = []) {
   const { local } = ctx;
+  const { after = null, before = null } = moved.length > 0 ? ownSpot(ctx, frame, moved, wanted) : wanted;
   const { nodeId: holder } = frame.dataset;
   const to = (id) => {
     const place = placeIn(local, holder, id);
     return place ? { id: place.id } : { item: id };
   };
-  const shown = shownIn(frame);
+  const shown = shownIn(ctx, frame);
   const last = Math.max(...[after ?? before, ...moved].map((id) => shown.indexOf(id)));
   const isSorted = sortOf(ctx, holder).length > 0;
   const isLoose = shown.slice(0, last + 1).some((id) => !placeIn(local, holder, id));
@@ -145,9 +172,11 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
     .slice(own.length)
     .flatMap((id) => (held.get(id)?.rev ? held.get(id) : (placeIn(local, from, id) ?? [])));
   const places = [...picked, ...more];
-  const shown = shownIn(frame);
-  const next = orderWith(shown, ids, spot, colsOf(ctx, frame));
+  const next = orderWith(besideIn(ctx, frame, ids), ids, ownSpot(ctx, frame, ids, spot), colsOf(ctx, frame));
   if (!next) return;
+  // What is done comes after all that is not.
+  const [isDone, count] = [hasDoneLast(frame) && doneIn(frame).has(own[0]), shownIn(ctx, frame).length];
+  const above = isDone ? count - next.length : 0;
   const placed = new Set(places.map((p) => p.child_id));
   const body = {
     in: from,
@@ -169,20 +198,20 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
   }
   await ctx.loadStage();
   await ctx.onChecked().catch(() => {});
-  const at = next.indexOf(nodes.length === 1 ? own[0] : next.find((id) => own.includes(id))) + 1;
+  const at = next.indexOf(nodes.length === 1 ? own[0] : next.find((id) => own.includes(id))) + 1 + above;
   const what = nodes.length === 1 ? `"${nodes[0].title || untitled()}"` : itemCount(nodes.length);
   const sorted = isSorted ? say('notSorted') : '';
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
     message: isMap(frame)
-      ? say('read', { what, at, count: next.length })
-      : say('moved', { what, at, count: next.length, alongWith: alongWith(own, ids), sorted }),
+      ? say('read', { what, at, count })
+      : say('moved', { what, at, count, alongWith: alongWith(own, ids), sorted }),
   });
 }
 
 /** Where `way` takes the items: `first`, `earlier`, `later` or `last`. Null when they are there. */
-function spotOf(frame, moved, way) {
-  const shown = shownIn(frame);
+function spotOf(ctx, frame, moved, way) {
+  const shown = besideIn(ctx, frame, moved);
   const rest = shown.filter((id) => !moved.includes(id));
   const at = shown.findIndex((id) => moved.includes(id));
   const end = shown.findLastIndex((id) => moved.includes(id));
@@ -199,9 +228,9 @@ function spotOf(frame, moved, way) {
 /** The same, with what a drawing holds together: first their order under it, and at the end of that all of them. */
 function stepOf(ctx, frame, ids, way) {
   const all = movingIn(ctx, frame, ids);
-  const alone = spotOf(frame, ids, way);
+  const alone = spotOf(ctx, frame, ids, way);
   const isInside = alone && all.includes(alone.after ?? alone.before) && (way === 'earlier' || way === 'later');
-  return isInside ? alone : (spotOf(frame, all, way) ?? alone);
+  return isInside ? alone : (spotOf(ctx, frame, all, way) ?? alone);
 }
 
 /** A long note is drawn in several steps. A press waits until its items are there. */

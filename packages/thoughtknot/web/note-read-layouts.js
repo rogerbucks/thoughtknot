@@ -93,9 +93,21 @@ function drawAdd(ctx) {
     ev.stopPropagation();
     box.value = '';
     local.toDoDraft = '';
-    const add = () => ctx.addThing('create_element', { kind: 'note', title });
+    let isAdded = false;
+    const add = async () => {
+      await ctx.addThing('create_element', { kind: 'note', title });
+      isAdded = true;
+    };
     // The next one can be typed at once, so the new one is not chosen.
-    void ctx.screen.run(add, { stays: true }).then(() => (ctx.selectItem(null), focusKey(ctx, 'done-add')));
+    void ctx.screen.run(add, { stays: true }).then(() => {
+      if (isAdded) ctx.selectItem(null);
+      else if (!local.toDoDraft) {
+        // What was typed is not lost with it.
+        local.toDoDraft = title;
+        ctx.renderStage();
+      }
+      focusKey(ctx, 'done-add');
+    });
   };
   return box;
 }
