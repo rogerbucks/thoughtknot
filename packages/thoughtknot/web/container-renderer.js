@@ -11,6 +11,7 @@ import {
   renderTableLayout,
   sizeSpatialFrame,
 } from './container-render-views.js';
+import { sizeAll, sizeSlot } from './item-size.js';
 import { getLayout } from './layout-registry.js';
 import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
 import { editTitle } from './note-screen-menus.js';
@@ -85,7 +86,7 @@ export class ProgressiveRenderer {
     }
   }
 
-  run(onDone = null) {
+  run(onDone = null, onChunk = null) {
     this._cancelled = false;
     const step = () => {
       this._handle = null;
@@ -98,6 +99,7 @@ export class ProgressiveRenderer {
         this.stats.tasksRun += 1;
         if (this.now() - t0 >= this.chunkBudgetMs) break;
       }
+      onChunk?.();
       if (ran > 0) {
         this.stats.chunks += 1;
         this.stats.maxChunkMs = Math.max(this.stats.maxChunkMs, this.now() - t0);
@@ -136,7 +138,7 @@ function mountChild(
   ctx,
   parentEl,
   placement,
-  { depth, parentPath, ancestorIds, parentNode, parentLayout, readOnly, gridSpan = null, spatialBox = null },
+  { depth, parentPath, ancestorIds, parentNode, parentLayout, readOnly, spatialBox = null },
 ) {
   const { doc, nodesById, renderedIds, unrolledMirrorPaths, stateRef, stepInOnDoubleClick, steppedInIds, callbacks } =
     ctx;
@@ -144,10 +146,7 @@ function mountChild(
   if (!child) return;
   const childPath = `${parentPath}/${placement.id}`;
   const slot = mk(doc, 'div', 'tk-slot');
-  if (gridSpan) {
-    slot.style.gridColumn = `span ${gridSpan.colSpan}`;
-    slot.style.gridRow = `span ${gridSpan.rowSpan}`;
-  }
+  sizeSlot(slot, placement);
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
@@ -179,7 +178,7 @@ function mountChild(
   }
   if (step.kind === 'dag_diamond') {
     const chip = mk(doc, 'button', 'tk-diamond-chip', `↗ ${child.title || child.id}`);
-    chip.type = 'button';
+    Object.assign(chip, { type: 'button' }).dataset.chipFor = child.id;
     chip.onclick = () => callbacks.onJumpToNode?.(child.id);
     slot.appendChild(chip);
     parentEl.appendChild(slot);
@@ -326,10 +325,10 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
         parentNode: node,
         parentLayout: layoutMode,
         readOnly,
-        gridSpan: computed.mode === 'grid' ? { colSpan: p.col_span || 1, rowSpan: p.row_span || 1 } : null,
         spatialBox: computed.mode === 'spatial' ? item : null,
       });
     }
+    ctx.unsized.push(body);
   }, depth + 1);
 }
 
@@ -378,6 +377,7 @@ export function renderContainerTree({
     callbacks,
     renderedIds: new Set(),
     stateRef: { mirrorCount: 0 },
+    unsized: [],
   };
   mountContainer(ctx, targetEl, rootNodeId, {
     depth: 0,
@@ -385,6 +385,6 @@ export function renderContainerTree({
     ancestorIds: new Set(),
     readOnly: false,
   });
-  renderer.run(callbacks.onDone);
+  renderer.run(callbacks.onDone, () => sizeAll(ctx.unsized.splice(0)));
   return renderer;
 }

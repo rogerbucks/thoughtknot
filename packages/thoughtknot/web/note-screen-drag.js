@@ -2,6 +2,7 @@
 // (#3398). Held still over a note for a third of a second, it goes inside (#3369). A label says what letting go will do.
 // The menus do the same.
 
+import { boxOf } from './item-size.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
@@ -52,7 +53,7 @@ function noteUnder(ctx, what, at, under) {
 
 /** The item itself follows the pointer, without what tells the page which one it is. */
 function copyOf(ctx, el, x, y) {
-  const { left, top, width, height } = el.getBoundingClientRect();
+  const { left, top, width, height } = boxOf(el);
   const zoom = Number(ctx.ui.treeHost.style.zoom) || 1;
   const copy = el.cloneNode(true);
   for (const one of [copy, ...copy.querySelectorAll('*')]) {

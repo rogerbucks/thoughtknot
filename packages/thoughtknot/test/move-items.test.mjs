@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
+import { resizeItems } from '../src/core-repo-move.mjs';
 import { moveItems, placeItem } from '../src/core-repo-move.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -528,5 +529,51 @@ test('the end of a sort is saved with the new order, or neither is', async (t) =
   const kept = typeof now.deltas_json === 'string' ? JSON.parse(now.deltas_json) : now.deltas_json;
   assert.deepEqual(kept, { ...deltas, sort: [] });
   assert.equal((await step(fx, 'undo')).label, 'Moved "a"');
+  assert.equal(stored(fx), before);
+});
+
+test('items that get a place in columns do not change the order of another column', async (t) => {
+  const fx = await openFive(t);
+  addLoose(fx, 'x');
+  for (const id of ['b', 'c']) updatePlacement(fx.db, `shed>${id}`, 1, { col: 1 });
+  const order = [{ id: 'shed>a' }, { item: 'x' }, { id: 'shed>b' }];
+  const items = [{ item: 'x', patch: { col_span: 2 } }];
+  await post(fx, '/groups/size', { in: 'shed', items, order, columns: true });
+  const rows = listPlacements(fx.db, { parentId: 'shed' }).filter((p) => p.col === 1);
+  assert.deepEqual(
+    rows.map((p) => [p.child_id, p.order_idx]),
+    [
+      ['b', 1],
+      ['c', 2],
+    ],
+  );
+});
+
+test('a size for several items is saved for all of them or for none, and is only for the user', async (t) => {
+  const fx = await openFive(t);
+  addLoose(fx, 'x');
+  const patch = { col_span: 3, properties_json: { look: { across: 8 } } };
+  const places = (rev) => ['a', 'b'].map((id) => ({ id: `shed>${id}`, rev: id === 'b' ? rev : 1, patch }));
+  const before = stored(fx);
+  for (const [body, says] of [
+    [{ places: places(7) }, /changed or moved since/],
+    [{ places: [{ ...places(1)[0], patch: { child_id: 'c' } }] }, /size is not valid/],
+    [{ places: [{ ...places(1)[0], patch: { col_span: 99 } }] }, /size is not valid/],
+    [{ items: [{ item: 'a', patch }] }, /changed or moved since/],
+    [{ places: places(1).slice(0, 1), items: [{ item: 'nothing', patch }] }, /changed or moved since/],
+    [{ items: ['x', 'x'].map((item) => ({ item, patch })) }, /listed twice/],
+  ]) {
+    await assert.rejects(post(fx, '/groups/size', { in: 'shed', ...body }), says);
+    assert.equal(stored(fx), before);
+  }
+  const input = { in: 'shed', places: places(1), items: [{ item: 'x', patch }] };
+  assert.throws(() => resizeItems(fx.repo, input, { actorKind: 'ai' }));
+  assert.throws(() =>
+    updatePlacement(fx.db, 'shed>a', 1, { properties_json: patch.properties_json }, { actorKind: 'ai' }),
+  );
+  assert.equal(stored(fx), before);
+  await post(fx, '/groups/size', input);
+  assert.equal(fx.inside('shed').join(''), 'abcdex');
+  assert.match((await step(fx, 'undo')).label, /^Resized/);
   assert.equal(stored(fx), before);
 });

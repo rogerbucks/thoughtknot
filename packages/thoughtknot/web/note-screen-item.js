@@ -1,11 +1,13 @@
 // The bar for the selected item of the note screen (#3352).
 
+import { boxOf } from './item-size.js';
 import { arrangeStops } from './note-screen-keys.js';
 import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
+import { followSizer, showSizer } from './note-screen-size.js';
 import { markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
 
@@ -22,7 +24,8 @@ function placeBar(ctx, el) {
   const isRow = el.tagName === 'TR';
   ctx.ui.itemBar.classList.toggle('is-row', isRow);
   if (isRow) Object.assign(ctx.ui.itemBar.style, { top: '', left: '', visibility: '' });
-  else placeBeside(ctx, el);
+  // Beside what is seen of it, when it has a height of its own.
+  else placeBeside(ctx, { getBoundingClientRect: () => boxOf(el) });
 }
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
@@ -36,6 +39,7 @@ export function placeItemBar(ctx, screen) {
   local.nameNext = null;
   for (const el of ui.treeHost.querySelectorAll?.('.is-selected') || []) el.classList.remove('is-selected');
   endNaming(ctx);
+  showSizer(ctx, null);
   if (drawPicked(ctx, screen)) return;
   const id = local.selectedNodeId;
   // While drawing, the phone bar keeps its Stop button.
@@ -114,12 +118,16 @@ export function placeItemBar(ctx, screen) {
     el.scrollIntoView?.({ block: 'center' });
   }
   placeBar(ctx, el);
+  showSizer(ctx, el);
   nameGroup(ctx, node, el, naming === id);
 }
 
 export function followItem(ctx) {
+  // A long note is drawn in several steps, and what is selected may not be there yet. It gets its place at the end.
+  if (ctx.local.renderer?._queue.length > 0) return;
   const id = ctx.local.selectedNodeId;
   const el = id && !ctx.ui.itemBar.hidden ? ctx.ui.treeHost.querySelector?.('.is-selected') : null;
   if (el) placeBar(ctx, el);
+  followSizer(ctx);
   ctx.followMark?.();
 }

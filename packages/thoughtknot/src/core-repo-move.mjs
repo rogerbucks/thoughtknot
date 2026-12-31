@@ -3,7 +3,7 @@
 import { detectPlacementCycle } from './core-constraints.mjs';
 import { asShown, change, isNote, joinedTo, keptOf, nodeRow, readPlaces } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { Refusal } from './schema.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_MOVED = 500;
@@ -65,27 +65,30 @@ function countAgain(db, ctx, note) {
 /**
  * Makes the order in which items show the stored one, as far as it is not: those of a sorted note, and those that an
  * area lists without a place. Those go after every item that has one, also after the ones that a filter hides. `order`
- * has the place or the item of each.
+ * has the place or the item of each. In columns, each column has an order of its own.
  */
-function keepOrder(repo, db, ctx, note, order) {
+function keepOrder(repo, db, ctx, note, order, isLanes = false) {
   const live = placesIn(db, note.id);
   const joined = joinedTo(repo, db);
   const end = Math.max(-1, ...live.map((p) => p.order_idx));
-  let last = -Infinity;
+  const lasts = new Map();
   for (const one of order) {
     const isLoose = one?.id === undefined && live.every((p) => p.child_id !== one?.item);
     if (isLoose) {
       if (typeof one?.item !== 'string' || !nodeRow(db, one.item)) throw changedSince();
       refuseLoop(db, note, one.item);
-      last = Math.floor(Math.max(last, end)) + 1;
+      const last = Math.floor(Math.max(lasts.get(0) ?? end, end)) + 1;
+      lasts.set(0, last);
       joined.createPlacement({ parent_id: note.id, child_id: one.item, order_idx: last }, ctx);
       continue;
     }
     const place = placeOf(live, one);
-    if (place.order_idx > last) last = place.order_idx;
+    const lane = isLanes ? (place.col ?? 0) : 0;
+    const last = lasts.get(lane) ?? -Infinity;
+    if (place.order_idx > last) lasts.set(lane, place.order_idx);
     else {
-      last = Math.floor(last) + 1;
-      change(db, ctx, 'placements', place, { order_idx: last });
+      lasts.set(lane, Math.floor(last) + 1);
+      change(db, ctx, 'placements', place, { order_idx: Math.floor(last) + 1 });
     }
   }
 }
@@ -217,6 +220,7 @@ export function moveItems(repo, input, rawCtx) {
     if (keep && fresh.length === 0) throw new Refusal('schema', `They are in ${named(target)} already.`);
     const isMoving = (one) =>
       moving.some(({ child_id: id }) => id === one?.item || (one?.id && before.get(id)?.id === one.id));
+    const isLanes = columns ?? target.default_layout === 'columns';
     if (order)
       keepOrder(
         repo,
@@ -224,13 +228,13 @@ export function moveItems(repo, input, rawCtx) {
         ctx,
         target,
         order.filter((one) => !isMoving(one)),
+        isLanes,
       );
     const now = new Map(placesIn(db, to).map((p) => [p.child_id, p]));
     const without = moving.map((one) => now.get(one.child_id)?.id).filter(Boolean);
-    const spots = makeRoom(db, ctx, target, spot, moving.length, { without, isLanes: columns });
+    const spots = makeRoom(db, ctx, target, spot, moving.length, { without, isLanes });
     const joined = joinedTo(repo, db);
     if (!keep) for (const row of rows) change(db, ctx, 'placements', row, { deleted_at: ctx.now }, 'delete');
-    const isLanes = columns ?? target.default_layout === 'columns';
     const made = moving.flatMap((one, i) => {
       const row = now.get(one.child_id);
       if (!row) return [joined.createPlacement({ parent_id: to, ...spots[i], ...one }, ctx)];
@@ -260,7 +264,7 @@ export function arrangeItems(repo, input, rawCtx) {
     refusePlaced(db, note, items);
     if (input.sorted) endSort(db, ctx, note, input.sorted);
     countAgain(db, ctx, note);
-    if (order) keepOrder(repo, db, ctx, note, order);
+    if (order) keepOrder(repo, db, ctx, note, order, Boolean(columns));
     const live = placesIn(db, id);
     const wanted = [...places, ...items.map((item) => ({ item }))].map((one) => placeOf(live, one));
     const rows = asShown({ default_layout: columns ? 'columns' : 'flow' }, wanted);
@@ -268,5 +272,50 @@ export function arrangeItems(repo, input, rawCtx) {
     const spots = makeRoom(db, ctx, note, spot, rows.length, { without, isLanes: Boolean(columns) });
     rows.forEach((row, i) => putAt(db, ctx, row, spots[i], Boolean(columns)));
     return { count: rows.length };
+  }).result;
+}
+
+/** What a size may change. */
+const SIZE_FIELDS = new Set(['col_span', 'row_span', 'properties_json']);
+
+function readSize(patch) {
+  const { col_span: across = 1, row_span: down = 1, properties_json: props = {} } = patch ?? {};
+  const isSpan = (n) => Number.isInteger(n) && n >= 1 && n <= 12;
+  const isValid = isPlainObject(patch) && Object.keys(patch).every((key) => SIZE_FIELDS.has(key));
+  if (!isValid || !isSpan(across) || !isSpan(down) || !isPlainObject(props)) {
+    throw new Refusal('schema', 'The size is not valid.');
+  }
+  return { ...patch, ...(patch.properties_json ? { properties_json: JSON.stringify(props) } : {}) };
+}
+
+/**
+ * Gives items of one note a size, all of them or none. Each has its own `patch`, because other things are kept beside
+ * the size. `items` have no place yet, because an area lists them, and get one to keep the size with: where they show
+ * when `order` says so, and otherwise at the end.
+ */
+export function resizeItems(repo, input, rawCtx) {
+  const { in: id, places = [], items = [], columns = false } = input;
+  if (typeof id !== 'string') throw new Refusal('schema', 'in is required.');
+  const isList = [places, items].every((list) => Array.isArray(list) && list.every(isPlainObject));
+  if (!isList) throw new Refusal('schema', 'places are required.');
+  const loose = items.map((one) => one.item);
+  if (readMoved({ places, items: loose }).items.length !== loose.length) {
+    throw new Refusal('schema', 'An item is listed twice.');
+  }
+  const { order } = readSpot({ order: input.order ?? null });
+  assertActorAllowed(rawCtx.actorKind, { privileged: true });
+  const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ() };
+  return repo.studioDb.writeImmediate((db) => {
+    const note = nodeRow(db, id);
+    if (!note) throw new Refusal('not_found', `Node not found: ${id}`);
+    readPlaces(db, note, places);
+    refusePlaced(db, note, loose);
+    if (loose.length > 0) {
+      countAgain(db, ctx, note);
+      keepOrder(repo, db, ctx, note, order ?? loose.map((item) => ({ item })), Boolean(columns));
+    }
+    const live = placesIn(db, id);
+    for (const one of [...places, ...items]) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
+    return { count: places.length + items.length };
   }).result;
 }

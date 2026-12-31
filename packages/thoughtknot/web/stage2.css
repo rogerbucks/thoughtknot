@@ -183,8 +183,55 @@
 
 .layout-body-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 10px;
+}
+
+.layout-body-grid > .tk-slot {
+  grid-row: span var(--tk-down, 1);
+  grid-column: span var(--tk-across, 3);
+  min-width: 0;
+}
+
+/* As high as its row, or as high as the user set (#3398) */
+.tk-slot.is-row-high {
+  display: grid;
+}
+
+.tk-slot.has-height {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--tk-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.25));
+  border-radius: 8px;
+  background: var(--tk-card, rgba(15, 23, 42, 0.55));
+}
+
+.tk-slot.has-height > [data-node-id][data-node-id] {
+  min-height: 100%;
+  border-color: transparent;
+  box-sizing: border-box;
+}
+
+.tk-fit-zoom {
+  position: sticky;
+  z-index: 4;
+  bottom: 4px;
+  display: block;
+  min-width: 44px;
+  min-height: 32px;
+  margin: -36px 4px 4px auto;
+  padding: 0 8px;
+  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.4));
+  border-radius: 8px;
+  background: var(--tk-card, #0f172a);
+  color: var(--tk-ink, inherit);
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .layout-body-spatial {

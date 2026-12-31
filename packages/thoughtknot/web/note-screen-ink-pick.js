@@ -248,7 +248,8 @@ function placeBox({ ui }, lines) {
 export function drawPickedInk(ctx) {
   const { local, ui } = ctx;
   const { ink } = local;
-  if (ink.isSaving) {
+  // A long note is drawn in several steps, and the drawing may not be there yet. This runs again at the end.
+  if (ink.isSaving || local.renderer?._queue.length > 0) {
     if (!ink.picked) ui.inkBox.hidden = true;
     return Boolean(ink.picked);
   }
