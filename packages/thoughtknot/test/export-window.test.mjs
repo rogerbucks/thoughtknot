@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createExportAll } from '../web/export-all.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
-const COUNTS = { notes: 2, files: 1, drawings: 0, tables: 1, comments: 0, bytes: 3 * 1024 * 1024, locked: 1, gone: 0 };
+const COUNTS = { notes: 2, files: 1, drawings: 0, tables: 1, comments: 0, bytes: 3 * 1024 * 1024, locked: 1, gone: 2 };
 const pause = () => new Promise((done) => setTimeout(done));
 
 /** The window, with the answers of the server. `states` are what it says of the download, one after another. */
@@ -61,6 +61,7 @@ test('nothing is chosen or counted before the user picks a part, and Research as
   assert.match(w.said(), /2 notes.*\n.*\(3 MB\)/s);
   assert.match(w.said(), /not protected/);
   assert.match(w.said(), /1 part of a research note/);
+  assert.match(w.said(), /2 links lead to something/);
   assert.equal(w.ask(), undefined);
   await w.submit();
   assert.deepEqual(w.calls[1], ['/api/core/research/exports/start', {}]);

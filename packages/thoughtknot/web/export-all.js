@@ -37,6 +37,10 @@ const say = wordsFor('exportAll', {
     one: 'Also not in it: {count} part of a research note that is marked private.',
     other: 'Also not in it: {count} parts of research notes that are marked private.',
   },
+  gone: {
+    one: '{count} link leads to something that is not in the copy, such as a note in the bin. It will not open.',
+    other: '{count} links lead to something that is not in the copy, such as a note in the bin. They will not open.',
+  },
   warn: 'The copy is not protected. Anyone, or any assistant, who can read your files can read it.',
   warnPrivate:
     'These are your private notes, and the copy is not protected. Anyone, or any assistant, who can read your files can read it. Your Downloads folder may also be copied to the cloud or to another backup.',
@@ -123,7 +127,7 @@ export function createExportAll({ doc, api = null, wait = (ms) => new Promise((d
       return void host.replaceChildren(text(isLocked ? say('locked') : err.message));
     }
     if (mine !== turn) return;
-    const { notes, files, drawings, tables, comments, bytes, locked } = counts;
+    const { notes, files, drawings, tables, comments, bytes, locked, gone } = counts;
     if (notes + files + drawings + tables + comments === 0) return void host.replaceChildren(text(say('nothing')));
     const size = Math.round(bytes / MB);
     const line = (key, count, more = {}) => count > 0 && say(key, { count, ...more });
@@ -173,6 +177,7 @@ export function createExportAll({ doc, api = null, wait = (ms) => new Promise((d
         ]),
         text(say('leftOut'), 'tk-load-hint'),
         locked > 0 && text(say('marked', { count: locked }), 'tk-load-hint'),
+        gone > 0 && text(say('gone', { count: gone }), 'tk-load-hint'),
         warning(say(isPrivate ? 'warnPrivate' : 'warn')),
         isPrivate && label,
         fault,

@@ -1,5 +1,6 @@
 // What is marked private in a research note stays out of a copy of everything (#3590), wherever it is in the note. This runs
 // before anything else reads the note, so that no list or file has to know of it.
+import { FORMULAS } from '../web/field-cells.js';
 import { isMediaBlockPrivacyBlocked } from '../web/multimedia-block-view.js';
 import { isPlainObject } from './schema.mjs';
 
@@ -77,6 +78,24 @@ export function openItems(items, db) {
   const isOnClosed = ({ id, kind, content }) =>
     (kind === 'ink' && on.has(id)) || (kind === 'comments' && closed.has(content.itemId));
   return open.map((one) => (!one.isClosed && isOnClosed(one) ? closedItem(one) : one));
+}
+
+/**
+ * What an item keeps, with each formula but not the answer it had when it was last saved: that can be worked out from a
+ * note that stays behind. The answer that may go out is at the top of the note. A value that was typed over one stays.
+ */
+export function withoutAnswers(kept) {
+  if (!isPlainObject(kept)) return kept;
+  const next = { ...kept };
+  if (isPlainObject(kept.properties)) next.properties = withoutAnswers(kept.properties);
+  if (!isPlainObject(kept[FORMULAS])) return next;
+  next[FORMULAS] = {};
+  for (const [key, one] of Object.entries(kept[FORMULAS])) {
+    const { answer, ...rest } = isPlainObject(one) ? one : {};
+    next[FORMULAS][key] = rest;
+    if ((answer ?? null) === (kept[key] ?? null)) delete next[key];
+  }
+  return next;
 }
 
 /** Whether words that a comment or a highlight kept from this item may be told: not when only a closed part has them. */

@@ -9,7 +9,7 @@ import { asWords } from './core-data-choices.mjs';
 import { listComments } from './core-repo-comments.mjs';
 import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { listMarks } from './core-repo-marks.mjs';
-import { maySay, openPart } from './export-private.mjs';
+import { maySay, openPart, withoutAnswers } from './export-private.mjs';
 
 const cell = (value) => {
   if (value === null || value === undefined) return '';
@@ -39,7 +39,14 @@ export const allNotes = (rows) =>
 export const otherRecords = (own) =>
   list(
     ['Title', 'Kind', 'Made', 'Changed', 'Contents', 'Details'],
-    own.map((one) => [one.title, one.kind, one.created_at, one.updated_at, one.content, one.props]),
+    own.map((one) => [
+      one.title,
+      one.kind,
+      one.created_at,
+      one.updated_at,
+      withoutAnswers(one.content),
+      withoutAnswers(one.props),
+    ]),
   );
 
 export function links({ db, privacyTier }, pathOf, byId) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { asText } from '../web/table-text.js';
 import { createRun } from '../web/folder-load-run.js';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
@@ -155,7 +156,7 @@ test('everything comes out as files, with links between them', async (t) => {
     /Notes\/Garden\/Beds north south\/Rose\.md,Notes\/Garden\/Jobs\/Fix the gate\.md,depends_on,,because/,
   );
   assert.match(text('Lists/All notes.csv'), /Rose\.md,Rose,note,[^\r]*Notes\/Garden\/Jobs\/Jobs\.md/);
-  assert.match(text('Read me first.txt'), /NOT PROTECTED/);
+  assert.match(text('Read me first.txt'), /NOT PROTECTED[^]*in the bin: 1\./);
   for (const [at, buf] of files) assert.doesNotMatch(`${at}${buf}`, /Never in the copy|In the bin/);
 
   // Each file is on the list with what it holds.
@@ -213,6 +214,10 @@ test('what is marked private in a research note is in no file of the copy, where
   setFieldValues(repo, { changes: [{ node_id: 'm8', expected_rev: repo.getNode('m8').rev, set }] }, HUMAN);
   const { properties_json: held } = repo.getNode('m8');
   repo.createPlacement({ id: 'pm8', parent_id: 'jobs', child_id: 'm8', order_idx: 9 }, HUMAN);
+  // The sum was worked out and kept before the note was marked. 420.5 of it is of a note that is open.
+  const sum = { [cost.id]: '=SUM(inside [Cost])' };
+  setFieldValues(repo, { changes: [{ node_id: 'jobs', expected_rev: repo.getNode('jobs').rev, set: sum }] }, HUMAN);
+  assert.match(repo.getNode('jobs').properties_json, /99185\.5/);
   app.coordinator.researchDb.writeImmediate((db) => {
     const given = { ...JSON.parse(held), privacy_tier: 'private', tags: ['hush16'], _legacy_id: 'hush17' };
     db.prepare('UPDATE nodes SET properties_json = ? WHERE id = ?').run(JSON.stringify(given), 'm8');
@@ -249,7 +254,7 @@ test('what is marked private in a research note is in no file of the copy, where
   repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
-  assert.deepEqual(all.match(/hush\d\d|98765/g), null);
+  assert.deepEqual(all.match(/hush\d\d|98765|99185/g), null);
   for (const seen of [
     'Seen here',
     'Seen inside',
@@ -264,6 +269,7 @@ test('what is marked private in a research note is in no file of the copy, where
   assert.ok(files.has('Notes/Garden/IMG_1.png'));
   assert.equal(how.counts.locked, 12);
   assert.match(files.get('Read me first.txt').toString(), /marked private: 12/);
+  assert.match(all, /=SUM\(inside/);
   const item = { locked: 1, content: { blocks: [open('Seen here')] } };
   assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
 });
@@ -428,6 +434,12 @@ test('a data table comes out as it is read: in its order, with the names of choi
   fx.remove([2]);
   const [one] = dataTables(fx.db.db, new Map([[fx.id, {}]]));
   assert.deepEqual([one.title, one.make().trim()], ['Prices', "Size,Item\r\nLarge,'=Spade"]);
+});
+
+test('only what a spreadsheet would run is marked as text', () => {
+  const same = ['-5', '-5.25', 'a=1', '5-1'];
+  assert.deepEqual(same.map(asText), same);
+  for (const one of ['-5+1', '=1', '+1', '@a', ' =1', '\n=1', '\na', '-']) assert.equal(asText(one), `'${one}`);
 });
 
 test('no name leads out of the folder, and thousands of the same name are quick', async (t) => {

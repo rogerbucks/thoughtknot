@@ -8,6 +8,7 @@ import { openBook } from '../web/field-answers.js';
 import { collectionOf, placeNotes, readItems } from './export-tree.mjs';
 import { createNames, joinPath, linkTo, safeName } from './export-names.mjs';
 import { linkedIn, pointAtFiles, topOf, wordsOf } from './export-words.mjs';
+import { withoutAnswers } from './export-private.mjs';
 import * as lists from './export-lists.mjs';
 import { sha256Hex } from './intake-validate.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -217,7 +218,7 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     const at = own ? own.slice(0, Math.max(0, own.lastIndexOf('/'))) : dir;
     const alsoIn = [...new Set(holders.get(node.id) ?? [])].filter((id) => byId.has(id) && places.get(id).own !== at);
     const { tags: _tags, ...props } = node.props;
-    const details = node.isClosed ? {} : { ...words.get(node.id).kept, ...props };
+    const details = node.isClosed ? {} : { ...withoutAnswers(words.get(node.id).kept), ...withoutAnswers(props) };
     if (!node.isClosed && node.kind !== collectionOf(node)) details.type = collectionOf(node);
     return { node, path: said(node.id), title, tags: tags.get(node.id) ?? [], alsoIn: alsoIn.map(said), details };
   });
@@ -262,7 +263,7 @@ In this copy
 
 Not in this copy
   Older versions, the bin, frozen copies, and how things are laid out on the screen. Your backups have those.
-${counts.locked > 0 ? `  Parts of research notes that are marked private: ${counts.locked}\n` : ''}${missing.length > 0 ? `  Files that could not be read:\n${missing.map((path) => `    ${path}`).join('\n')}\n` : ''}`;
+${counts.gone > 0 ? `  Notes that a link or a card points to, such as one in the bin: ${counts.gone}. Those links do not open.\n` : ''}${counts.locked > 0 ? `  Parts of research notes that are marked private: ${counts.locked}\n` : ''}${missing.length > 0 ? `  Files that could not be read:\n${missing.map((path) => `    ${path}`).join('\n')}\n` : ''}`;
 
 export const exportName = (zone, now = new Date()) =>
   `ThoughtKnot ${zone === 'private' ? 'Private' : 'Research'} ${dayOf(now)}`;
