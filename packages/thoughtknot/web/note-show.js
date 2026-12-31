@@ -2,6 +2,7 @@
 // from item to item. It moves on at each press, or by itself. Nothing in the note changes.
 
 import { barButton, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import { fitKept } from './kept-ink.js';
 import { bindShow, isAway, isDrawing } from './note-show-keys.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { aimAt, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.js';
@@ -202,6 +203,7 @@ function createShow(ctx) {
     unfold();
     ctx.timeline.paint();
     leaveOut(ctx, show.isOnlyChecked);
+    fitKept(ui.treeHost);
     if (show.how === 'slides') show.slides = readSlides(ctx, show.own);
     show.go(0, { isQuick: true });
   };
@@ -237,6 +239,7 @@ function createShow(ctx) {
     ctx.timeline.halt();
     screen.panels.close();
     letGo(ctx);
+    fitKept(ui.treeHost);
     ui.showBar.hidden = true;
     ui.showTitle.hidden = true;
     if (show.isFull) void doc.exitFullscreen?.().catch(() => {});
