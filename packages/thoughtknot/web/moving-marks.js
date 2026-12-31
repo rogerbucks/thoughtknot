@@ -303,9 +303,9 @@ export function followMarks(startText, startMarks) {
       const mine = find(marks);
       const withIt = (all) => {
         const had = find(all);
-        // It was longer before a part of it was taken off here, and then Undo still brings that part back.
-        const isCut = had && mine && (had.start !== mine.start || had.end !== mine.end);
-        const next = isCut ? { ...one, start: had.start, end: had.end } : one;
+        // When the other screen left its place alone, Undo still brings back a part that was taken off here.
+        const isHere = had && mine && one.start === mine.start && one.end === mine.end;
+        const next = isHere ? { ...one, start: had.start, end: had.end } : one;
         return [...all.filter(({ id }) => idNow(id) !== one.id), next];
       };
       // Nothing was typed since these, so its place is the same in them.

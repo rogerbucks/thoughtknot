@@ -2,7 +2,7 @@
 // AI answer can show them and no later save can lose them, and wait on the field's own row. Putting the field back puts
 // them back. The user took them away, so this is not a change to what was checked, and a note keeps its check.
 import { hideKeys } from './field-privacy.mjs';
-import { CannotUndo } from './core-repo-undo-merge.mjs';
+import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';

@@ -6,9 +6,6 @@ import { isPlainObject } from './schema.mjs';
 /** Version numbers, times and copies of the check in a record's own first level. They follow the row, so they agree. */
 const FOLLOWS = new Set(['rev', 'trust_status', 'verifiedAt', 'verified_at', 'updatedAt', 'updated_at']);
 
-/** Stops the undoing, and everything it did so far is taken back. The message is shown to the user. */
-export class CannotUndo extends Error {}
-
 const same = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
 const parse = (raw) => {

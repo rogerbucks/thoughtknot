@@ -15,7 +15,8 @@ import {
   rowsOfEntry,
   stacksOf,
 } from './core-repo-steps.mjs';
-import { CannotUndo, askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
+import { CannotUndo } from './core-repo-undo-ink.mjs';
+import { askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
