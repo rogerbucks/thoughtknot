@@ -134,13 +134,13 @@ test('thoughtknot_propose_container creates/updates containers with atomic child
     assert.equal(upd.result.structuredContent.default_layout, 'columns');
     assert.equal(h.repo.getNode('ctr-brief').title, 'Project Brief (Updated)');
 
-    // Topic default layout is 'spatial'; grouping creates role='container' without _legacy_collection; tabs/chart work.
     const logged = h.coord.researchDb.db
       .prepare("SELECT * FROM revisions WHERE table_name = 'nodes' AND record_id = 'ctr-brief' ORDER BY rev_id DESC")
       .get();
     assert.deepEqual([logged.actor_kind, logged.source, logged.op], ['ai', 'mcp', 'update']);
     assert.equal(logged.trust_status, h.repo.getNode('ctr-brief').trust_status);
 
+    // Topic default layout is 'spatial'; grouping creates role='container' without _legacy_collection; tabs/chart work.
     const tRes = await h.call(3, 'thoughtknot_propose_container', { id: 'topic-x', kind: 'topic', title: 'Topic X' });
     assert.equal(tRes.result.structuredContent.default_layout, 'spatial');
     const gRes = await h.call(4, 'thoughtknot_propose_container', {
