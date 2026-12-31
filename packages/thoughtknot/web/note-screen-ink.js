@@ -148,8 +148,8 @@ export function putOnWords(ctx, { id, el, ...on }, points) {
 export function placeStroke(ctx, points) {
   const more = goesOnWith(ctx, points, ctx.local.ink.began);
   if (more) {
-    const { rect, size, last } = more;
-    return { target: { targetId: last.target, anchorSpace: last.anchorSpace, rect, size }, kept: last.kept, last };
+    const { rect, size, last, kept } = more;
+    return { target: { targetId: last.target, anchorSpace: last.anchorSpace, rect, size }, kept, last };
   }
   return placeOnWords(ctx, points) ?? placePicture(ctx, points);
 }
@@ -182,14 +182,6 @@ export function waitsForPen(ctx) {
   return ink.isOwed;
 }
 
-/** The first 1,000 notes may leave drawings out, and those say what a line is on and how. */
-export async function withDrawings(ctx, nodes, most) {
-  if (nodes.length < most) return nodes;
-  const { nodes: all = [] } = await ctx.api(`${ctx.coreBase()}/nodes?kind=ink&limit=${most}`);
-  const has = new Set(nodes.map((node) => node.id));
-  return [...nodes, ...all.filter((node) => !has.has(node.id))];
-}
-
 /** Every line there is. The server gives a part of them at a time. */
 export async function readInk(ctx) {
   const all = [];
@@ -199,14 +191,6 @@ export async function readInk(ctx) {
     all.push(...some);
     if (some.length < most) return all;
   }
-}
-
-/** The first 1,000 links may leave out what a drawing is on. */
-export async function withInkLinks(ctx, edges, most) {
-  if (edges.length < most) return edges;
-  const { edges: all = [] } = await ctx.api(`${ctx.coreBase()}/edges?kind=annotates&limit=2000`);
-  const has = new Set(edges.map((edge) => edge.id));
-  return [...edges, ...all.filter((edge) => !has.has(edge.id))];
 }
 
 /** Saves one stroke, and gives the id of the drawing that it is in. */

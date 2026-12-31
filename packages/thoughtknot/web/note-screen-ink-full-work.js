@@ -2,7 +2,7 @@
 
 import { boxOf, growth, lineAt, moved, rubMore, sized, stretched, turned } from './drawn-lines.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
-import { addLine, backTo, save, saveLines } from './note-screen-ink-pick.js';
+import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
 
 /** How close to a line a press has to be, and how wide the eraser is, in pixels on the screen. */
 const REACH = { mouse: 7, touch: 14 };
@@ -36,6 +36,12 @@ export const flush = (f) => (f.isMoved ? commit(f, 'Drawing moved.') : f.ctx.loc
 const isBusy = (f) => f.ctx.local.ink.isSaving;
 const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
 
+/** Saves what is left of the lines on the paper. */
+function rubbed(f, { left, was, ...more }) {
+  const [now, before] = [left, was].map((all) => onNote(f, all).map((line) => line.points));
+  return saveRubbed(f.ctx, { ...more, left: now, was: before }, f.frame);
+}
+
 /** Changes the look of what is selected. */
 async function dress(f, how, message) {
   await flush(f);
@@ -45,7 +51,13 @@ async function dress(f, how, message) {
 }
 export const recolor = (f, name, color) => dress(f, { color }, `It is ${name} now.`);
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
-export const erase = (f) => dress(f, { parts: [] }, f.only ? 'Line deleted.' : 'Drawing deleted.');
+export async function erase(f) {
+  if (!f.only) return dress(f, { parts: [] }, 'Drawing deleted.');
+  await flush(f);
+  if (isBusy(f)) return null;
+  const left = f.lines.filter(({ id }) => id !== f.only);
+  return rubbed(f, { lines: each(f, { parts: [] }), left, was: f.lines, message: 'Line deleted.' });
+}
 
 /** What was filled in as an exact number. */
 export async function change(f, key, value) {
@@ -164,7 +176,7 @@ function rub(f, ev) {
       const lines = changed.map(({ line, parts }) => {
         return { id: line.id, rev: line.rev, parts: parts.map((points) => backTo(line, points)) };
       });
-      void save(f.ctx, { drawing: f.ctx.local.ink.picked, lines }, 'Part of the drawing erased.');
+      void rubbed(f, { lines, left: f.lines, was: all, message: 'Part of the drawing erased.' });
     },
   };
 }

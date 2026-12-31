@@ -48,8 +48,10 @@ export const isTyping = (ctx) => Boolean(ctx.local.editing?.box.isConnected);
 
 /** Shows what was saved, unless the screen already has something newer. */
 function keep(ctx, node) {
-  const at = ctx.local.nodes.findIndex((n) => n.id === node.id);
-  if (at > -1 && ctx.local.nodes[at].rev < node.rev) ctx.local.nodes[at] = { ...ctx.local.nodes[at], ...node };
+  const { nodes } = ctx.local;
+  const at = nodes.findIndex((n) => n.id === node.id);
+  // A new list, because what was looked up in the old one is remembered (`findBy`).
+  if (at > -1 && nodes[at].rev < node.rev) ctx.local.nodes = nodes.with(at, { ...nodes[at], ...node });
 }
 
 function say(edit, message, buttons = []) {

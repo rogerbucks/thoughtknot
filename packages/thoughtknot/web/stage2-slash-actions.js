@@ -100,7 +100,7 @@ export function sayIfNotOpen({ local, doc, hostEl }) {
   if (!local.cannotOpen) return;
   local.cannotOpen = false;
   const message = local.isCut?.nodes
-    ? "That note can't be opened yet: the notes screen only holds the newest 1,000 records. It is safe."
+    ? "That note can't be shown: there are more notes than this screen can load, or it is in the Bin."
     : 'That note is not here. It may be in the Bin.';
   showUndoToast({ doc, hostEl, message, durationMs: 10_000 });
 }

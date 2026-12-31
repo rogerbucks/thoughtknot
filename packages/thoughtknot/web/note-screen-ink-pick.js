@@ -6,7 +6,7 @@ import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
 import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
 import { keptOf } from './kept-ink.js';
 import { placeOnWords, putOnWords } from './note-screen-ink.js';
-import { drawLines, keepOn, placePicture } from './note-screen-pictures.js';
+import { anchorsWith, drawLines, frameOf, gone, keepOn, placePicture } from './note-screen-pictures.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { boxesOf, unstretch } from './word-ink.js';
@@ -130,7 +130,19 @@ function placeFor(ctx, lines, frame) {
   const same = frame || !isOne ? stayOnWords(ctx, lines) : null;
   const words = same ?? (isOne ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on)) : null);
   const isHere = words && (!frame || words.target.targetId === link.to_id);
-  const found = isHere ? words : frame ? keepOn(ctx, frame) : placePicture(ctx, points);
+  const found = isHere
+    ? words
+    : frame
+      ? keepOn(
+          ctx,
+          frame,
+          lines.map((one) => one.points),
+        )
+      : placePicture(
+          ctx,
+          points,
+          lines.map((one) => one.points),
+        );
   if (!found) return null;
   const { target, kept, on = null } = found;
   const from = link.to_id;
@@ -184,11 +196,25 @@ export function addLine(ctx, line, lines, frame) {
     const at = lines[0].el.closest('svg').getBoundingClientRect();
     points = line.points.map(([x, y]) => [(x - at.left) / at.width, (y - at.top) / at.height]);
   }
+  // It is stored by where the drawing was made, and shows where its items are now.
+  const [dx, dy] = isOn ? [0, 0] : gone(ctx, drawing, frame);
+  points = points.map(([x, y]) => [x - dx / size.width, y - dy / size.height]);
   const payload = buildObjectAttachedInkPayload({
     ...{ targetId: link.to_id, anchorSpace: link.anchor_space, points, size },
     ...{ rect: { left: 0, top: 0, width: 1, height: 1 }, color: line.color, width: line.width },
   });
-  return save(ctx, { ...payload, ink_node_id: drawing }, 'Line added.', '/ink/annotate');
+  const was = lines.map((one) => one.points);
+  const on = isOn ? null : anchorsWith(ctx, drawing, frame, { lines: [...was, line.points], was });
+  const own = on?.length ? { kept: { ...keptOf(local.nodes.find((node) => node.id === drawing)), on } } : {};
+  return save(ctx, { ...payload, ...own, ink_node_id: drawing }, 'Line added.', '/ink/annotate');
+}
+
+/** Saves what is left after rubbing out. `left` are the lines that stay and `was` the ones there were, on the screen. */
+export function saveRubbed(ctx, { lines, left, was, message }, frame = frameOf(ctx.ui)) {
+  const drawing = ctx.local.ink.picked;
+  const rubbed = lines.filter(({ parts }) => parts.length === 0).map(({ id }) => id);
+  const on = left.length > 0 && anchorsWith(ctx, drawing, frame, { lines: left, was, rubbed });
+  return save(ctx, { drawing, lines, ...(on ? { anchors: on } : {}) }, message);
 }
 
 /** Points on the screen in the measure that the line is stored in. Its own points stay just as they were. */
@@ -242,6 +268,14 @@ function placeBox({ ui }, lines) {
     width: px(right - left + AROUND * 2),
     height: px(bottom - top + AROUND * 2),
   });
+}
+
+/** The lines were drawn again somewhere else, because their items went there. So does what shows round them. */
+export function drawnAgain(ctx) {
+  const { ink } = ctx.local;
+  if (!ink.picked) return;
+  if (ink.draft) for (const { el } of linesOn(ctx, ink.picked)) el.style.visibility = 'hidden';
+  if (!ink.isHeld) ctx.drawMarks();
 }
 
 /** Draws the box round the selected drawing. False when it is not on the screen, and then nothing is selected. */
