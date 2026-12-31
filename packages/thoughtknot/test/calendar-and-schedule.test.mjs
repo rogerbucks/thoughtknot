@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
 import { monthAfter, monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from '../web/layout-dates.js';
+import { setAllOnMany } from '../web/note-many.js';
 import { reveal } from '../web/note-screen-used.js';
 import { region } from '../web/region.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -262,6 +263,15 @@ test('a schedule without any date still has days to drop something on', async (t
   const day = dateOf(from + 4);
   assert.equal(await fx.drag('gate', time, [5, 45]), `Set Date to ${region().day(day)}`);
   assert.equal(fx.valueOf('gate'), day);
+});
+
+test('an item that has lost its date since stays without, and the others still go along', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const [ctx, start] = [fx.ws.inner(), fx.fields.Start];
+  const nodes = ['gate', 'seeds'].map((id) => ctx.local.nodes.find((n) => n.id === id));
+  const setFor = ({ id }) => (id === 'gate' ? [[ctx.local.fields.find((f) => f.id === start.id), on(11)]] : []);
+  await setAllOnMany(ctx, nodes, setFor, 'Moved.');
+  assert.deepEqual([fx.valueOf('gate'), fx.valueOf('seeds')], [on(11), null]);
 });
 
 test('it goes by a date that can be changed, before one that a formula works out', async (t) => {
