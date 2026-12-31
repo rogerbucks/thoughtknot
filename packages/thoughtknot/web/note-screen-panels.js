@@ -244,7 +244,7 @@ export function renderItemPanel(
   body.textContent = '';
   if (inWords) embedRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), node, run });
   // A note that holds others has its own tick box once it is open.
-  if (node.role !== 'container' && ctx.userApi()) {
+  if (node.role !== 'container' && node.kind !== 'ink' && ctx.userApi()) {
     const checked = node.trust_status === 'official';
     body.appendChild(
       menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),

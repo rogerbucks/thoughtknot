@@ -386,3 +386,32 @@ test('a calendar, a schedule and a hierarchy stand in the words, with the colour
   assert.equal(fx.props('gate').Due, '2027-02-10');
   assert.match(fx.words(days()[9]), /gate/);
 });
+
+test('a map and a drawing stand in the words, and a drawing opens the note that it is in', async (t) => {
+  let ink;
+  const fx = await open(t, [line('jobs', 'map')], {
+    before: async (fx) => {
+      const stroke = { path_json: [[0.1, 0.1], [0.5, 0.4]], color: '#e11d48', width: 2, coord_unit: 'px', ref_w: 100, ref_h: 50 }; // prettier-ignore
+      const kept = { as: 'page', w: 100, layout: 'table' };
+      const body = { target_id: 'jobs', anchor_space: 'element', strokes: [stroke], kept };
+      ink = (await fx.api('/api/core/research/ink/annotate', { method: 'POST', body })).ink_node;
+      fx.write('diary', line('jobs', 'map'), line(ink.id));
+    },
+  });
+  const [map, drawing] = fx.boxes();
+  assert.equal(map.attrs['aria-label'], 'jobs, shown as a map');
+  assert.deepEqual(
+    map.querySelectorAll('article').map((el) => el.dataset.nodeId),
+    ['gate', 'seeds'],
+  );
+  assert.match(fx.words(map), /drawings on this map show when/);
+  const [, wide] = map.querySelectorAll('.tk-slot');
+  assert.equal(wide.style.getPropertyValue?.('--tk-x') ?? '138px', '138px', 'half as far as on the map');
+  const svg = drawing.querySelector('.tk-embed-ink');
+  assert.equal(svg.getAttribute('aria-label'), `${ink.title}, a drawing`);
+  assert.equal(svg.children.length, 1);
+  await fx.click(fx.byKey(`embed-open-${ink.id}`));
+  await wait();
+  assert.equal(fx.ws.getActiveContainerId(), 'jobs');
+  assert.equal(fx.ws.inner().local.ink.picked, ink.id);
+});

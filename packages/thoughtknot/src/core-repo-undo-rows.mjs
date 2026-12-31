@@ -7,8 +7,8 @@ import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
-import { CannotUndo, PATH, isSpot, needsNoLaterMove, needsOnePlace } from './core-repo-undo-ink.mjs';
-import { addedAs, takeBackPath } from './core-repo-undo-ink.mjs';
+import { CannotUndo, PATH, addedAs, givenTo, isSpot, linesFirst } from './core-repo-undo-ink.mjs';
+import { needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
@@ -341,20 +341,17 @@ function askAboutTakenOut(db, moves, out) {
   }
 }
 
-/**
- * Takes back every row of one entry, the last one first. A note that the entry added goes to the bin with what is on it.
- * Returns the entries that were written, in order.
- */
+/** Takes back every row of one entry. A note that it added goes to the bin with what is on it. Returns what it wrote. */
 export function takeBackRows(db, ctx, revisions, out) {
   const entries = [];
   const binned = (out.binned = new Set());
-  const newest = [...revisions].reverse();
+  const newest = linesFirst(revisions);
   const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
   // Items that were put in a new group go back to where they were before the group goes, or they would only move up.
   const isPlace = (r) => r.table_name === 'placements' && !made.has(readRow(db, 'placements', r.record_id)?.child_id);
   const moved = newest.some((r) => isPlace(r) && r.op === 'delete') ? newest.filter(isPlace) : [];
   askAboutTakenOut(db, moved, out);
-  const moves = made.size > 0 ? moved : [];
+  const moves = made.size > 0 ? [...moved, ...givenTo(db, made, newest)] : [];
   for (const revision of moves) takeBackRow(db, ctx, revision, out);
   if (moves.length > 0) entries.push(ctx.entry);
   for (const { record_id: id } of newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert')) {
