@@ -4,7 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, canonicalJson, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
-import { CannotUndo, PATH, drawingOf, needsNoLaterCut, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
+import { CannotUndo, PATH, drawingOf, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
@@ -251,7 +251,6 @@ function takeBackRow(db, ctx, revision, out) {
   const { table_name: table, record_id: id, op } = revision;
   if (op === 'batch') {
     const { stroke_ids: made } = JSON.parse(revision.diff_json);
-    needsNoLaterCut(db, revision, made);
     for (const stroke of made) {
       const row = readRow(db, table, stroke);
       if (row?.deleted_at !== null) continue;

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { followMarks } from '../web/moving-marks.js';
-import { looseInk } from '../web/note-screen-ink.js';
+import { hiddenWordInk, looseLinks } from '../web/note-screen-ink.js';
 import { stretch, wordsUnder } from '../web/word-ink.js';
 
 /** Two lines of three words, each 40 wide and 16 high, with 8 between them and 24 from line to line. */
@@ -97,11 +97,32 @@ test('a ring keeps its shape round words that got longer, and what sticks out ke
   ]);
 });
 
-test('drawings on words are not drawn over the whole item too', () => {
-  const inkStrokes = [{ ink_node_id: 'ring' }, { ink_node_id: 'arrow' }];
-  const marks = [{ id: 'a' }, { id: 'b', drawing: 'ring', place: null }];
-  assert.deepEqual(looseInk({ inkStrokes, marks }), [{ ink_node_id: 'arrow' }]);
-  assert.equal(looseInk({ inkStrokes, marks: [] }), inkStrokes);
+test('a ring much higher than its line is round something else', () => {
+  assert.equal(under(ring(90, 60, 250, 118)), null);
+});
+
+const LOCAL = {
+  inkVisibility: { globalVisible: true, containerVisible: {} },
+  activeContainerId: 'garden',
+  inkStrokes: ['ring', 'ring', 'arrow', 'lost'].map((id) => ({ ink_node_id: id })),
+  marks: [
+    { id: 'a', node_id: 'diary', place: {} },
+    { id: 'b', node_id: 'diary', drawing: 'ring', place: {} },
+    { id: 'c', node_id: 'diary', drawing: 'lost', place: null },
+  ],
+};
+
+test('a drawing on words is not drawn over that item too, but it is over another', () => {
+  const link = (from_id, to_id, kind = 'annotates') => ({ from_id, to_id, kind });
+  const edges = [link('ring', 'diary'), link('ring', 'gate'), link('arrow', 'diary'), link('diary', 'gate', 'about')];
+  assert.deepEqual(looseLinks({ ...LOCAL, edges }), edges.slice(1));
+  assert.equal(looseLinks({ edges, marks: [] }), edges);
+});
+
+test('lines on words count as hidden in a table and when drawings are off', () => {
+  const count = (layout, more = {}) => hiddenWordInk({ ...LOCAL, ...more }, 'garden', [{ child_id: 'diary' }], layout);
+  assert.deepEqual([count('grid'), count('table')], [0, 2]);
+  assert.equal(count('grid', { inkVisibility: { globalVisible: false, containerVisible: {} } }), 2);
 });
 
 test('the highlight button leaves drawings alone, and typing moves them', () => {

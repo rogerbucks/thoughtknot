@@ -31,7 +31,7 @@ import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere,
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
-import { looseInk, placeOnWords, saveInk } from './note-screen-ink.js';
+import { hiddenWordInk, looseLinks, placeOnWords, saveInk } from './note-screen-ink.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
@@ -140,11 +140,11 @@ function renderStage(ctx) {
     visible: eff.layout_mode === 'spatial' && trail.length > 1,
     onPanTo: (pt) => setStatus(`Moved to ${pt.x}, ${pt.y}.`),
   });
-  const inkStrokes = looseInk(local);
+  const edges = looseLinks(local);
   const inkSummary = renderWorkspaceInk({
     doc,
     ui,
-    local: { ...local, inkStrokes },
+    local: { ...local, edges },
     activeNode,
     eff,
     childPlacements,
@@ -157,7 +157,7 @@ function renderStage(ctx) {
     eff,
     shown,
     areaName: areaNameOf(ctx),
-    hiddenInk: inkSummary.preservedHiddenCount,
+    hiddenInk: inkSummary.preservedHiddenCount + hiddenWordInk(local, activeNode.id, childPlacements, eff.layout_mode),
     onNavigate: (id) => ctx.openNote(id, { back: true }),
     onEditTitle: (id, title) => void ctx.saveTitle(id, title),
     onClearFilter: () => clearFilter(ctx),
@@ -170,8 +170,8 @@ function renderStage(ctx) {
     rootNodeId: activeNode.id,
     nodesById,
     placementsByParent,
-    edges: local.edges,
-    inkStrokes,
+    edges,
+    inkStrokes: local.inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
     overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),

@@ -191,7 +191,13 @@ export function listMarks({ db, privacyTier }, { isUser }) {
     node.parts ??= partsOf(node, privacyTier);
     marks.push(...shown(row, node.parts));
   }
-  return apart(db, isUser ? marks : marks.filter((mark) => mark.place));
+  if (isUser) return apart(db, marks);
+  // That a drawing lost its words is said without them, or it would be taken for one that was never on words.
+  const bare = ({ id, node_id, drawing, place }) => ({ id, node_id, drawing, place });
+  return apart(
+    db,
+    marks.flatMap((mark) => (mark.place ? [mark] : mark.drawing ? [bare(mark)] : [])),
+  );
 }
 
 function change(db, ctx, row, patch, op) {

@@ -448,6 +448,7 @@ test('a ring whose words changed elsewhere waits to be placed, and can be placed
   const fx = await openWithRing(t);
   fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Dig a new bed.' } });
   await fx.ws.load();
+  assert.equal(fx.byKey('marks-lost').getAttribute('aria-label'), '1 drawing to place', 'also where the item is shown');
   await fx.press('item-open');
   assert.equal(fx.byKey('marks-lost').getAttribute('aria-label'), '1 highlight and 1 drawing to place');
   await fx.press('marks-lost');

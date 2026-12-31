@@ -85,7 +85,9 @@ test('a ring is found again by its words, and an assistant is not told words tha
   assert.equal((await read(fx)).drawings[0].place.start, 16);
   fx.repo.updateNode('diary', rev(fx), { content_json: { note: 'Other words.' } });
   assert.equal((await read(fx)).drawings[0].place, null);
-  assert.deepEqual((await fx.assistant(`${HERE}/marks`)).drawings, []);
+  // It hears that the drawing is on words, so that it is not taken for a picture, but not on which.
+  const bare = { id: 'ring-00001', node_id: 'diary', drawing: fx.drawing, place: null };
+  assert.deepEqual((await fx.assistant(`${HERE}/marks`)).drawings, [bare]);
 });
 
 test('a drawing can only be on words of its own note, and on one place', async (t) => {
@@ -225,6 +227,42 @@ test('a line that was cut after a move, or after a cut that was done again, is n
   assert.equal((await post(again, '/steps/undo', { step: cut })).status, 'stuck');
   for (let n = 0; n < 2; n += 1) await step(again, 'undo');
   assert.equal((await lines(again)).length, 3);
+});
+
+test('a cut can be undone after its parts were moved, removed and brought back', async (t) => {
+  const at = (from, to, y = 0.2) => [from, to].map((x) => [x, y]);
+  const cut = async () => {
+    const fx = await draw(t);
+    await fx.change(1, { parts: [at(0, 0.2), at(0.3, 0.5)] });
+    return fx;
+  };
+  const all = async (fx, how) =>
+    post(fx, '/ink/change', {
+      drawing: fx.drawing,
+      lines: (await lines(fx)).map(({ stroke_id: id, rev: seen }, i) => ({ id, rev: seen, ...how(i) })),
+    });
+  const move = (i) => ({ path: at(0, 0.2, 0.5 + i / 10) });
+  const shapes = async (fx, kinds) => {
+    for (const kind of kinds) assert.ok(await step(fx, kind));
+    return (await lines(fx)).map((one) => JSON.parse(one.path_json)[0]);
+  };
+  const removed = await cut();
+  await all(removed, () => ({ parts: [] }));
+  assert.equal((await shapes(removed, ['undo', 'undo'])).length, 3);
+  const moved = await cut();
+  await all(moved, move);
+  await all(moved, () => ({ parts: [] }));
+  assert.equal((await shapes(moved, ['undo', 'undo', 'undo'])).length, 3);
+  const again = await cut();
+  await all(again, move);
+  const there = await shapes(again, []);
+  assert.deepEqual(await shapes(again, ['undo', 'undo', 'redo', 'redo']), there);
+  // The other part was cut since, which has nothing to do with this one.
+  const other = await cut();
+  await other.change(2, { path: at(0.3, 0.5, 0.9) });
+  const { step: first } = (await other.api(`${HERE}/steps?${by}`)).undo;
+  await other.change(1, { parts: [at(0, 0.05), at(0.1, 0.2)] });
+  assert.equal((await post(other, '/steps/undo', { step: first })).status, 'done');
 });
 
 test('making a line smaller is not called rubbing out, and leaving its middle is', async (t) => {

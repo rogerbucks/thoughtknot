@@ -17,27 +17,57 @@ export function needsOnePlace(db, row) {
 }
 
 const lineOf = (id) => id.split('~')[0];
+const LOG = "SELECT rev_id, tx_id, op, record_id, diff_json FROM revisions WHERE table_name = 'ink_strokes'";
+const listOf = (revision) => [JSON.parse(revision.diff_json)].flat();
+
+/** When a part of a line came and went, and from which lines it was cut. */
+function pastOf(db, { id, drawing }) {
+  const log = db.prepare(`${LOG} AND (record_id = ? OR (op = 'batch' AND record_id = ?)) ORDER BY rev_id`);
+  const events = [];
+  let from = [];
+  for (const revision of log.all(id, drawing)) {
+    if (revision.op === 'batch') {
+      if (!JSON.parse(revision.diff_json).stroke_ids.includes(id)) continue;
+      events.push({ at: revision.rev_id, isThere: true });
+      const cuts = db.prepare(`${LOG} AND op = 'update' AND tx_id = ?`).all(revision.tx_id);
+      from = cuts.filter((cut) => listOf(cut).some((d) => d.path === '/path_json')).map((cut) => cut.record_id);
+    } else {
+      const gone = listOf(revision).find((d) => d.path === '/deleted_at');
+      if (gone) events.push({ at: revision.rev_id, isThere: gone.after === null });
+    }
+  }
+  return {
+    from: from.filter((one) => lineOf(one) === lineOf(id)),
+    wasThere: (at) => events.findLast((one) => one.at <= at)?.isThere,
+  };
+}
 
 /**
- * A line that was cut has parts, named after it. When it was cut again since, the line can't be whole again first, or
- * the newer parts would lie on top of it. `ids` are the lines that would change.
+ * A line that was cut has parts, named after it. It can't get back the points it had before a cut while a part from
+ * that cut is there, or the part would lie on top of it. A part that was there at the time, or that comes from another
+ * part, is no problem.
  */
-export function needsNoLaterCut(db, { rev_id: at, tx_id: tx, record_id: record }, ids) {
-  const lines = new Set(ids.map(lineOf));
-  const live = db
+function needsNoLaterCut(db, { tx_id: tx, record_id: record }) {
+  const parts = db
     .prepare(
       `SELECT stroke_id AS id, ink_node_id AS drawing FROM ink_strokes WHERE deleted_at IS NULL AND ink_node_id =
          (SELECT ink_node_id FROM ink_strokes WHERE stroke_id = ?)`,
     )
-    .all(ids[0])
-    .filter(({ id }) => id.includes('~') && lines.has(lineOf(id)));
-  // A part is there since it was made, or since Undo brought it back.
-  const since = db.prepare(`SELECT 1 FROM revisions WHERE table_name = 'ink_strokes' AND rev_id > ? AND tx_id <> ? AND (
-      (op = 'batch' AND record_id = ? AND EXISTS (SELECT 1 FROM json_each(diff_json, '$.stroke_ids') WHERE value = ?))
-      OR (record_id = ? AND EXISTS (SELECT 1 FROM json_each(diff_json) d WHERE d.type = 'object'
-        AND json_extract(d.value, '$.path') = '/deleted_at' AND json_extract(d.value, '$.after') IS NULL)))`);
-  const isLater = ({ id, drawing }) => id !== record && since.get(at, tx, drawing, id, id);
-  if (live.some(isLater)) throw new CannotUndo('This line was cut again since. Undo that first.');
+    .all(record)
+    .filter(({ id }) => id !== record && id.includes('~') && lineOf(id) === lineOf(record));
+  if (parts.length === 0) return;
+  const past = new Map();
+  const read = (id) => {
+    if (!past.has(id)) past.set(id, pastOf(db, { id, drawing: parts[0].drawing }));
+    return past.get(id);
+  };
+  const isFrom = (id, seen = new Set()) =>
+    !seen.has(id) && read(id).from.some((one) => one === record || isFrom(one, seen.add(id)));
+  const { first, last } = db
+    .prepare('SELECT MIN(rev_id) AS first, MAX(rev_id) AS last FROM revisions WHERE tx_id = ?')
+    .get(tx);
+  const isLater = ({ id }) => !read(id).wasThere(first - 1) && !read(id).wasThere(last) && isFrom(id);
+  if (parts.some(isLater)) throw new CannotUndo('This line was cut again since. Undo that first.');
 }
 
 /** The points of a line and how far they reach. They only mean something together. */
@@ -49,7 +79,7 @@ export function takeBackPath(db, revision, row, diff, clashes) {
   if (path.length === 0) return {};
   const isSame = (name, value) => sameColumn(name, value, row[name]);
   if (path.every((d) => isSame(d.path.slice(1), d.before))) return {};
-  needsNoLaterCut(db, revision, [row.stroke_id]);
+  needsNoLaterCut(db, revision);
   const wasMoved = !path.every((d) => isSame(d.path.slice(1), d.after));
   if (wasMoved) clashes.push({ path: 'line', was: 'Where it was', now: 'Moved again since' });
   // How far the earlier points reach is not in this change when only some of it was different, so it is worked out.

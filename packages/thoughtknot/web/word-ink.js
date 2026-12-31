@@ -2,10 +2,12 @@
 // words had then. Here it is found out which words a drawing is on, and it is drawn again round the box they have now.
 
 import { piecesOf } from './markdown-body.js';
-import { spotAt } from './drawn-words.js';
+import { wordsIn } from './drawn-words.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
+/** How many times as high as its words a ring can be. */
+const MOST_HIGH = 3.2;
 const middle = (at) => at.top + at.height / 2;
 const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
 const around = (all) =>
@@ -31,13 +33,21 @@ function inLines(all) {
   return lines;
 }
 
+const sizeOf = (points) => around(points.map(([x, y]) => box(x, y, x, y)));
+const isFlat = (size) => size.width > 8 && size.height < size.width / 2;
+
 /** Whether a line comes back to where it began, more or less. */
 function isRing(points, size) {
-  const steps = points.slice(1).map(([x, y], i) => hypot(x - points[i][0], y - points[i][1]));
-  const long = steps.reduce((a, b) => a + b, 0);
+  const long = points.reduce((n, [x, y], i) => (i ? n + hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0), 0);
   const [[ax, ay], [bx, by]] = [points[0], points.at(-1)];
   const round = size.width + size.height;
   return long > round * 1.15 && hypot(ax - bx, ay - by) < round * 0.35;
+}
+
+/** Whether a stroke has the shape of one on words, so that it is worth looking for them. */
+export function canBeOnWords(points) {
+  const size = sizeOf(points);
+  return points.length > 1 && (isFlat(size) || isRing(points, size));
 }
 
 const overlap = (a, b) => max(0, min(a.right, b.right) - max(a.left, b.left));
@@ -59,37 +69,61 @@ function onLine(lines, size) {
  * more than one line. `words` are those near it, each with its place in the text and `at`, where it is on the screen.
  */
 export function wordsUnder(points, words) {
-  if (points.length < 2) return null;
-  const size = around(points.map(([x, y]) => box(x, y, x, y)));
+  if (!canBeOnWords(points)) return null;
+  const size = sizeOf(points);
   const lines = inLines(words);
-  const isFlat = size.width > 8 && size.height < size.width / 2;
-  let on = isFlat ? onLine(lines, size) : [];
+  let on = isFlat(size) ? onLine(lines, size) : [];
   if (on.length === 0 && isRing(points, size)) {
     const isIn = ({ at }) => overlap(at, size) > at.width * 0.6 && middle(at) > size.top && middle(at) < size.bottom;
     const found = lines.map((line) => line.filter(isIn)).filter((line) => line.length > 0);
-    on = found.length === 1 ? found[0] : [];
+    // One that is much higher than the words is round something else as well.
+    const isClose = found.length === 1 && size.height < around(found[0].map(({ at }) => at)).height * MOST_HIGH;
+    on = isClose ? found[0] : [];
   }
   if (on.length === 0) return null;
   return { start: min(...on.map((one) => one.start)), end: max(...on.map((one) => one.end)) };
 }
 
-/** The boxes that some words have on the screen, one for each line they fall on. */
-export function boxesOf(doc, el, start, end) {
-  const [from, to] = [spotAt(el, start + 1), spotAt(el, end)];
-  if (!from || !to || !doc.createRange) return [];
-  const range = doc.createRange();
-  range.setStart(from.node, max(0, from.offset - 1));
-  range.setEnd(to.node, to.offset);
+/** The boxes of some words in these pieces of text. */
+function measure(doc, pieces, start, end) {
   // Around a word in bold there is a box for the word and one for the bold, so only the text itself is measured.
-  const all = piecesOf(el)
-    .filter(({ node }) => range.intersectsNode(node))
-    .flatMap(({ node }) => {
-      const part = doc.createRange();
-      part.setStart(node, node === from.node ? max(0, from.offset - 1) : 0);
-      part.setEnd(node, node === to.node ? to.offset : node.textContent.length);
-      return [...part.getClientRects()];
-    });
+  const all = pieces.flatMap(({ node, at }) => {
+    const [from, to] = [max(0, start - at), min(node.textContent.length, end - at)];
+    if (to <= from) return [];
+    const range = doc.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    return [...range.getClientRects()];
+  });
   return inLines(all.map((at) => ({ at }))).map((line) => around(line.map(({ at }) => at)));
+}
+
+/** The boxes that some words have on the screen, one for each line they fall on. */
+export const boxesOf = (doc, el, start, end) => (doc.createRange ? measure(doc, piecesOf(el), start, end) : []);
+
+/** The words of `el` that are near something, for `wordsUnder`. A long text is only measured where it is near. */
+export function wordsNear(doc, el, text, isNear) {
+  const pieces = piecesOf(el).filter(({ node }) => {
+    const range = doc.createRange();
+    range.selectNodeContents(node);
+    return isNear(range.getBoundingClientRect());
+  });
+  if (pieces.length === 0) return [];
+  const last = pieces.at(-1);
+  // A word can go on in the next piece, when a part of it is bold.
+  let [from, to] = [pieces[0].at, last.at + last.node.textContent.length];
+  while (from > 0 && /\S/.test(text[from - 1])) from -= 1;
+  while (to < text.length && /\S/.test(text[to])) to += 1;
+  const all = piecesOf(el);
+  let n = 0;
+  return wordsIn(el, text, from, to).flatMap(({ start, end }) => {
+    while (n < all.length && all[n].at + all[n].node.textContent.length <= start) n += 1;
+    let stop = n;
+    while (stop < all.length && all[stop].at < end) stop += 1;
+    return measure(doc, all.slice(n, stop), start, end)
+      .filter(isNear)
+      .map((at) => ({ start, end, at }));
+  });
 }
 
 /**

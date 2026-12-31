@@ -147,32 +147,51 @@ function goToMark(ctx, mark) {
 }
 
 /** What the list shows. A drawing on its words is there to see, so only the ones to place are in it. */
-const listed = (local, id) => allMarksOf(local, id).filter((mark) => !mark.drawing || !mark.place);
+function listed(ctx, node) {
+  const { local } = ctx;
+  const own = ctx.canEditWords(node) ? allMarksOf(local, node.id) : [];
+  // A highlight that lost its place leaves its words where they were, but of a drawing nothing is left to see, so the
+  // note that holds the item says it too.
+  const inside = node.id === local.activeContainerId ? itemsIn(local, node.id) : [];
+  const theirs = inside.filter((id) => ctx.canEditWords(nodeOf(local, id))).flatMap((id) => allMarksOf(local, id));
+  const isToPlace = (mark) => mark.drawing && !mark.place;
+  return [...own.filter((mark) => !mark.drawing || !mark.place), ...theirs.filter(isToPlace)];
+}
+
+/** Everything that is shown in a note, also in the notes in it. */
+function itemsIn(local, id, found = new Set([id])) {
+  for (const p of local.placements) {
+    if (p.deleted_at || p.parent_id !== id || found.has(p.child_id)) continue;
+    found.add(p.child_id);
+    itemsIn(local, p.child_id, found);
+  }
+  return [...found].slice(1);
+}
 
 /** The list of highlights in a note, which is also the way to them for the keyboard. */
 function openMarks(ctx, node, anchor) {
   const { doc, local, screen } = ctx;
   const body = screen.body.marks;
   body.textContent = '';
-  const all = listed(local, node.id).sort((a, b) => Boolean(a.place) - Boolean(b.place));
+  const all = listed(ctx, node).sort((a, b) => Boolean(a.place) - Boolean(b.place));
   if (all.some((mark) => !mark.place)) {
     const why = 'The words changed somewhere else, so some of these lost their place. Press one to put it back.';
     body.appendChild(mk(doc, 'p', 'tk-nm-note', why));
   }
+  const placeName = ({ node_id: id }) => (id === node.id ? '' : ` in "${nodeOf(local, id)?.title || 'Untitled'}"`);
   for (const mark of all) {
     const label = plainWords(mark.words);
-    const hint = mark.place ? mark.color : mark.drawing ? 'drawing to place' : 'to place';
+    const hint = mark.place ? mark.color : `${mark.drawing ? 'drawing ' : ''}to place${placeName(mark)}`;
     body.appendChild(menuRow(doc, { key: `mark-${mark.id}`, label, hint, run: () => goToMark(ctx, mark) }));
   }
   screen.panels.open('marks', anchor);
 }
 
-const lostIn = (ctx, node) =>
-  ctx.canEditWords(node) ? allMarksOf(ctx.local, node.id).filter((mark) => !mark.place) : [];
+const lostIn = (ctx, node) => listed(ctx, node).filter((mark) => !mark.place);
 
 /** The row in a menu that opens the list, when there is something in it. */
 export function marksRow(ctx, body, node, key) {
-  const all = ctx.canEditWords(node) ? listed(ctx.local, node.id) : [];
+  const all = listed(ctx, node);
   if (all.length === 0) return;
   const lost = lostIn(ctx, node).length;
   const label = all.some((mark) => mark.drawing) ? 'Highlights and drawings' : 'Highlights';
