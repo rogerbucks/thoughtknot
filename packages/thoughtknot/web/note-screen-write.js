@@ -1,6 +1,7 @@
 // A note with nothing in it is ready to be written in (#3451): the place for its words has the cursor, no title or kind
 // has to come first, and its first words become its name.
 
+import { isGivenTitle } from './common-words.js';
 import { isFixed } from './note-embed-line.js';
 import { mk } from './note-screen-menus.js';
 import { firstWords, plainWords } from './note-words.js';
@@ -14,9 +15,6 @@ const say = wordsFor('noteScreenWrite', {
 
 const ITEM = '[data-node-id]';
 const NAME_LENGTH = 80;
-/** Names that the app gave, and not the user. They are stored in English whatever the language. */
-// eslint-disable-next-line thoughtknot/words-in-a-list -- stored and compared, never shown from here
-const GIVEN = new Set(['', 'Untitled', 'New Note', 'New Text']);
 
 /** The name that a note gets from its words: the first line that says something. */
 export const nameFrom = (words) => {
@@ -28,7 +26,7 @@ export const nameFrom = (words) => {
 export function renamed(node, was, now) {
   const title = node.title ?? '';
   const next = nameFrom(now);
-  const isOurs = GIVEN.has(title) || (was.trim() !== '' && title === nameFrom(was));
+  const isOurs = isGivenTitle(title) || (was.trim() !== '' && title === nameFrom(was));
   return isOurs && next && next !== title ? next : null;
 }
 

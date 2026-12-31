@@ -8,6 +8,7 @@ import { renderMarkdownBody } from './markdown-body.js';
 import { renderAttachedInkBadge } from './multimedia-ink-badge.js';
 import { drawSketch } from './note-sketch.js';
 import { firstWords, isOpenBlock } from './note-words.js';
+import { say } from './multimedia-block-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -83,14 +84,14 @@ export function isMediaBlockPrivacyBlocked(block, { activeZone = 'research' } = 
  * Where the app's own copy of a file is. Only code can name it, because what is stored can't have a symbol. So an address
  * that was written in a note, by an assistant or anyone else, never becomes something to press.
  */
-const OWN_FILE = Symbol('own file');
+const OWN_FILE = Symbol('own-file');
 
 /** Saves a file to the device. It is never opened in the app, because it can carry a script. */
 function saveLink(doc, href, name, words, cls = '') {
   const link = mk(doc, 'a', cls, words);
   link.href = href;
   link.setAttribute('download', name || '');
-  link.title = 'Save this file';
+  link.title = say('save');
   return link;
 }
 
@@ -128,11 +129,11 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
       if (!file && safeJson(node.representations).original) {
         // It is kept, and this window may not open it.
         blocks.push({ ...more, type: 'file', filename: name, isElsewhere: true });
-      } else if (type === 'image') blocks.push({ ...more, type, src, alt: name || 'Image' });
+      } else if (type === 'image') blocks.push({ ...more, type, src, alt: name || say('image') });
       else if (type === 'file') {
         blocks.push({ ...more, type, filename: filename || `${name || 'attachment'}${content.ending ?? ''}`, src });
       } else {
-        const said = name || (type === 'audio' ? 'Audio' : 'Video');
+        const said = name || say(type);
         // An item with a file of its own is called after it already.
         blocks.push({ ...more, type, src, title: file ? null : said, name: said });
       }
@@ -191,7 +192,6 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   return { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems };
 }
 
-const ONLY_THE_NAME = 'Only the name was kept, not the file. Keep your original.';
 const FILES = new Set(['image', 'audio', 'video', 'file']);
 /** Before files were kept, what was dropped, pasted or attached had a name with nothing behind it. */
 const isNameOnly = (block) =>
@@ -202,14 +202,18 @@ const isNameOnly = (block) =>
   ['src', 'url', 'path', 'href'].every((key) => !block[key]);
 
 const fileChip = (doc, { filename, mime, size, [OWN_FILE]: href }) => {
-  const parts = [filename || 'Attachment', !href && mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
+  const parts = [
+    filename || say('attachment'),
+    !href && mime,
+    size && say('kb', { size: Math.max(1, Math.round(size / 1024)) }),
+  ];
   const words = `📎 ${parts.filter(Boolean).join(' · ')}`;
   return href ? saveLink(doc, href, filename, words, 'tk-mm-file-chip') : mk(doc, 'div', 'tk-mm-file-chip', words);
 };
 
 function renderMediaBlock(doc, block, { activeZone }) {
   if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
-    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', `🔒 Tier 1 private ${block.type} hidden in Tier 2 view`);
+    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', say('locked', { type: block.type }));
     locked.setAttribute('data-privacy-blocked', 'true');
     return locked;
   }
@@ -218,7 +222,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
   }
   if (isNameOnly(block) || block.isElsewhere) {
     const box = mk(doc, 'div', 'tk-mm-name-only');
-    const why = block.isElsewhere ? 'It opens in ThoughtKnot itself, not beside an assistant.' : ONLY_THE_NAME;
+    const why = block.isElsewhere ? say('elsewhere') : say('onlyName');
     box.append(fileChip(doc, block), mk(doc, 'p', 'tk-mm-missing', why));
     return box;
   }
@@ -227,7 +231,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     const img = mk(doc, 'img', 'tk-mm-image');
     img.setAttribute('loading', 'lazy');
     if (isSafeBrowserMediaUrl(block.src)) img.setAttribute('src', block.src || '');
-    img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
+    img.setAttribute('alt', block.alt || block.caption || say('picture'));
     // Its name still says what was there, and where to look for it.
     img.onerror = () => {
       const name =
@@ -236,13 +240,13 @@ function renderMediaBlock(doc, block, { activeZone }) {
         String(block.src || '')
           .split('/')
           .at(-1) ||
-        'a photo';
+        say('aPhoto');
       img.hidden = true;
       // It is there, and this browser can't show its kind, such as a photo straight from an iPhone.
       const canSave = block[OWN_FILE] && block.mime === 'image/heic';
-      const words = canSave ? `This browser can't show ${name}. ` : `This photo can't be found: ${name}`;
+      const words = canSave ? `${say('cantShow', { name })} ` : say('notFound', { name });
       const line = mk(doc, 'p', 'tk-mm-missing', words);
-      if (canSave) line.appendChild(saveLink(doc, block[OWN_FILE], name, 'Save it'));
+      if (canSave) line.appendChild(saveLink(doc, block[OWN_FILE], name, say('saveIt')));
       fig.insertBefore(line, img);
     };
     fig.appendChild(img);

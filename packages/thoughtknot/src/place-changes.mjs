@@ -16,6 +16,7 @@ import {
 } from './baseline-places.mjs';
 import { answerPart } from './core-repo-change-fields.mjs';
 import { partsBetween, partsOfRows } from './core-repo-change-words.mjs';
+import { evidenceOf } from './evidence.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { writerOf } from './core-repo-history.mjs';
@@ -74,11 +75,18 @@ function answersBetween(db, id, copy, newest) {
 function between(db, copy, newest) {
   const [then, now] = [copy, newest].map((one) => new Map([one, ...one.items].map((it) => [it.node.id, it])));
   const changes = [];
+  const sources = new Map();
   let rest = 0;
   const add = (it, state, parts, was = null) => {
     const { node } = it;
     const known =
-      state === 'removed' ? {} : { reasons: reasonsIn(node.content_json), writers: writersOfReasons(db, node) };
+      state === 'removed'
+        ? {}
+        : {
+            reasons: reasonsIn(node.content_json),
+            writers: writersOfReasons(db, node),
+            evidence: evidenceOf(db, node, sources),
+          };
     const made = madeBy(db, state, it, was);
     changes.push({ id: node.id, title: nameOf(node), state, parts, ...known, ...made });
   };

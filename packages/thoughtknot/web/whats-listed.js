@@ -2,12 +2,10 @@
 // tools all use this, so they give the same list. Nothing is stored for it: it follows from where each item is now.
 
 /** What can go inside a note. Anything else, such as a note, a risk or a research area, is always listed. */
-export const PIECE_KINDS = Object.freeze(
-  (
-    'text media data ink table list livelist livelists source sources reference external_ref file files photo image ' +
-    'video audio voice comment comments captures boardels highlights section'
-  ).split(' '),
-);
+export const PIECE_KINDS = Object.freeze([
+  ...'text media data ink table list livelist livelists source sources reference external_ref file files'.split(' '),
+  ...'photo image video audio voice comment comments captures boardels highlights section'.split(' '),
+]);
 const PIECES = new Set(PIECE_KINDS);
 const lower = (text) =>
   String(text || '')

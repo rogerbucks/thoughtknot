@@ -4,8 +4,9 @@
 /** Saves the line that is being drawn, as if the pen was lifted. */
 export const endLine = (ctx) => void ctx.inkController.endStroke();
 
-const isInHand = ({ inkController, local: { ink } }) =>
-  inkController.getState().drawMode || ink.isRubbing || ink.isAdding;
+/** The pen, the eraser, or the pen that adds to a drawing. */
+export const isInHand = ({ inkController, local: { ink } }) =>
+  Boolean(inkController?.getState().drawMode || ink?.isRubbing || ink?.isAdding);
 const putAway = (ctx) => {
   const { ink } = ctx.local;
   ctx.inkController.toggleDrawMode(false);

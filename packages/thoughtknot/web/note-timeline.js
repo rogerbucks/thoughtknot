@@ -8,7 +8,8 @@ import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './n
 import { allDays, onDates, renderDays } from './note-timeline-dates.js';
 import { renderEdit } from './note-timeline-edit.js';
 import { pressLine } from './note-ink-parts.js';
-import { spanOf } from './note-timeline-drag.js';
+import { isInHand } from './note-pen-off.js';
+import { bindLetGo, spanOf } from './note-timeline-drag.js';
 import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
 import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
@@ -69,6 +70,7 @@ function createTimeline(ctx) {
     isDetails: false,
     isMoving: false,
     dragged: null,
+    letGo: null,
     shown: new Map(),
     ink: {},
     seen: null,
@@ -247,6 +249,8 @@ function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
   if (tl.isHeld) return;
+  // The pen and "Move it" both take a drag on the page, so the one that was taken up last has it.
+  if (isInHand(ctx)) tl.isMoving = false;
   showPress(ctx);
   hostEl.classList?.toggle('is-tl-moving', tl.isMoving && tl.isFine && local.timelineOpen);
   if (ctx.show?.isOn()) return;
@@ -371,6 +375,7 @@ export function afterChoosing(ctx) {
 export function bindTimeline(ctx) {
   const { doc, hostEl, ui, local } = ctx;
   ctx.timeline = createTimeline(ctx);
+  bindLetGo(ctx, ctx.timeline);
   bindMoving(ctx, ctx.timeline);
   doc.addEventListener?.('keydown', (ev) => {
     if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented) return;

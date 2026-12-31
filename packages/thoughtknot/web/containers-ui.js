@@ -1,7 +1,29 @@
 // Shared Containers & Narratives UI helpers for Research view & Inspector across /app and /.
 // Zero external dependencies, zero innerHTML, strictly DOM-safe textContent rendering (#3264).
 
-export const CONTAINER_LAYOUT_LABELS = Object.freeze({
+import { itemCount } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('containersUi', {
+  name: 'Containers and Narratives',
+  heading: 'Containers & Narratives',
+  headingCount: 'Containers & Narratives ({count})',
+  what: 'Pages and groups',
+  whatIn: 'Pages and groups in {name}',
+  empty: 'Nothing here yet. Open a note and choose Convert to Container to start one.',
+  open: 'Open Container',
+  openNamed: 'Open container {name}',
+  actions: 'Container actions',
+  actionsTitle: 'Container Actions',
+  layoutTitle: 'Container Layout',
+  layoutMode: 'Container layout mode',
+  existing: 'Existing element to add',
+  choose: 'Choose element to add…',
+  chooseToo: 'Optional: also add element…',
+  convert: 'Convert to Container / Add Element',
+  add: 'Add Element',
+});
+const sayLayout = wordsFor('containerLayouts', {
   flow: 'Flow',
   spatial: 'Canvas',
   map: 'Canvas',
@@ -11,28 +33,19 @@ export const CONTAINER_LAYOUT_LABELS = Object.freeze({
   table: 'Table',
   chart: 'Chart',
 });
-
-export const CONTAINER_LAYOUT_OPTIONS = Object.freeze([
-  ['flow', 'Flow'],
-  ['columns', 'Columns'],
-  ['grid', 'Grid'],
-  ['tabs', 'Tabs'],
-  ['spatial', 'Canvas'],
-  ['table', 'Table'],
-  ['chart', 'Chart'],
-]);
-
-const KIND_LABELS = Object.freeze({
-  containers: 'Container',
+const sayKind = wordsFor('containerKinds', {
   container: 'Container',
-  pages: 'Page',
   page: 'Page',
-  sections: 'Section',
   section: 'Section',
   grouping: 'Grouping',
-  items: 'Composite Note',
   note: 'Composite Note',
 });
+
+const LAYOUTS = ['flow', 'columns', 'grid', 'tabs', 'spatial', 'table', 'chart'];
+/** The lists of older records, by what one of them is. */
+const KIND_OF_LIST = Object.freeze({ containers: 'container', pages: 'page', sections: 'section', items: 'note' });
+const kindName = (kind, collection) =>
+  sayKind([kind, KIND_OF_LIST[kind], KIND_OF_LIST[collection]].find((one) => one && sayKind.has(one)) ?? 'container');
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -45,7 +58,8 @@ export function formatContainerLayoutLabel(rawLayout) {
   const key = String(rawLayout || 'flow')
     .trim()
     .toLowerCase();
-  return CONTAINER_LAYOUT_LABELS[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Flow');
+  if (sayLayout.has(key || 'flow')) return sayLayout(key || 'flow');
+  return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
 function matchesTopic(rec, activeTopic) {
@@ -86,7 +100,7 @@ function buildEntry({ id, collection, kind, title, layoutMode, childCount, recor
     id,
     collection,
     kind,
-    kindLabel: KIND_LABELS[kind] || KIND_LABELS[collection] || 'Container',
+    kindLabel: kindName(kind, collection),
     title: title || id,
     layoutMode: normLayout || 'flow',
     layoutLabel: formatContainerLayoutLabel(normLayout),
@@ -229,20 +243,19 @@ export function renderContainersAndNarrativesSection({
   loading = null,
 } = {}) {
   const card = mk(doc, 'section', 'mm-card tk-containers-section');
-  card.setAttribute('aria-label', 'Containers and Narratives');
+  card.setAttribute('aria-label', say('name'));
 
   const head = mk(doc, 'div', 'mm-section-head');
-  head.appendChild(mk(doc, 'h2', '', `Containers & Narratives${loading ? '' : ` (${containers.length})`}`));
-  head.appendChild(mk(doc, 'span', 'mm-sub', areaName ? `Pages and groups in ${areaName}` : 'Pages and groups'));
+  const heading = loading ? say('heading') : say('headingCount', { count: containers.length });
+  head.appendChild(mk(doc, 'h2', '', heading));
+  head.appendChild(mk(doc, 'span', 'mm-sub', areaName ? say('whatIn', { name: areaName }) : say('what')));
   card.appendChild(head);
 
   // None is known yet, which is not the same as none.
   if (loading) card.appendChild(mk(doc, 'p', 'mm-sub', loading));
   if (containers.length === 0) {
     if (loading) return card;
-    card.appendChild(
-      mk(doc, 'p', 'mm-sub', 'Nothing here yet. Open a note and choose Convert to Container to start one.'),
-    );
+    card.appendChild(mk(doc, 'p', 'mm-sub', say('empty')));
     return card;
   }
 
@@ -258,15 +271,14 @@ export function renderContainersAndNarrativesSection({
       titleEl.onclick = () => onInspectContainer(entry);
     }
     const meta = mk(doc, 'div', 'tk-container-row-meta');
-    const countText = `${entry.childCount} ${entry.childCount === 1 ? 'item' : 'items'}`;
     const area = areaNameOf ? areaNameOf(entry.record?.topic) : '';
-    const facts = [entry.kindLabel, countText, area].filter(Boolean).join(' · ');
+    const facts = [entry.kindLabel, itemCount(entry.childCount), area].filter(Boolean).join(' · ');
     meta.appendChild(mk(doc, 'span', 'mm-sub tk-container-facts', facts));
     info.append(titleEl, meta);
 
-    const openBtn = mk(doc, 'button', 'mm-icon-btn tk-open-container-btn', 'Open Container');
+    const openBtn = mk(doc, 'button', 'mm-icon-btn tk-open-container-btn', say('open'));
     openBtn.type = 'button';
-    openBtn.setAttribute('aria-label', `Open container ${entry.title}`);
+    openBtn.setAttribute('aria-label', say('openNamed', { name: entry.title }));
     openBtn.onclick = (ev) => {
       ev?.stopPropagation?.();
       onOpenContainer?.(entry);
@@ -292,14 +304,14 @@ export function renderNoteContainerActions({
 } = {}) {
   const isContainer = rec?.role === 'container';
   const wrap = mk(doc, 'section', 'tp-section tk-note-container-actions');
-  wrap.setAttribute('aria-label', 'Container actions');
+  wrap.setAttribute('aria-label', say('actions'));
 
   const head = mk(doc, 'div', 'tk-note-container-head');
-  head.appendChild(mk(doc, 'div', 'tp-title', isContainer ? 'Container Layout' : 'Container Actions'));
+  head.appendChild(mk(doc, 'div', 'tp-title', say(isContainer ? 'layoutTitle' : 'actionsTitle')));
   if (isContainer) {
     const count = countActiveChildren(placements, rec.id, collection);
     const label = formatContainerLayoutLabel(rec.default_layout || 'flow');
-    head.appendChild(mk(doc, 'span', 'mm-badge brand', `${label} · ${count} ${count === 1 ? 'item' : 'items'}`));
+    head.appendChild(mk(doc, 'span', 'mm-badge brand', `${label} · ${itemCount(count)}`));
   }
   wrap.appendChild(head);
 
@@ -307,9 +319,9 @@ export function renderNoteContainerActions({
   let layoutSel = null;
   if (!isContainer) {
     layoutSel = mk(doc, 'select', 'tk-container-layout-select');
-    layoutSel.setAttribute('aria-label', 'Container layout mode');
-    for (const [val, lbl] of CONTAINER_LAYOUT_OPTIONS) {
-      const opt = mk(doc, 'option', '', lbl);
+    layoutSel.setAttribute('aria-label', say('layoutMode'));
+    for (const val of LAYOUTS) {
+      const opt = mk(doc, 'option', '', sayLayout(val));
       opt.value = val;
       opt.selected = val === (rec?.default_layout || 'flow');
       layoutSel.appendChild(opt);
@@ -320,8 +332,8 @@ export function renderNoteContainerActions({
   let elemSel = null;
   if (candidateElements.length > 0) {
     elemSel = mk(doc, 'select', 'tk-container-element-select');
-    elemSel.setAttribute('aria-label', 'Existing element to add');
-    const blank = mk(doc, 'option', '', isContainer ? 'Choose element to add…' : 'Optional: also add element…');
+    elemSel.setAttribute('aria-label', say('existing'));
+    const blank = mk(doc, 'option', '', say(isContainer ? 'choose' : 'chooseToo'));
     blank.value = '';
     elemSel.appendChild(blank);
     for (const cand of candidateElements) {
@@ -334,7 +346,7 @@ export function renderNoteContainerActions({
 
   const actions = mk(doc, 'div', 'mm-icon-group tk-note-container-btns');
   if (!isContainer && onPromoteNote) {
-    const btn = mk(doc, 'button', 'mm-icon-btn tk-convert-container-btn', 'Convert to Container / Add Element');
+    const btn = mk(doc, 'button', 'mm-icon-btn tk-convert-container-btn', say('convert'));
     btn.type = 'button';
     btn.onclick = () => {
       const layoutMode = layoutSel ? layoutSel.value || 'flow' : 'flow';
@@ -344,7 +356,7 @@ export function renderNoteContainerActions({
     actions.appendChild(btn);
   } else if (isContainer) {
     if (onAddElement && elemSel) {
-      const addBtn = mk(doc, 'button', 'mm-icon-btn tk-add-element-btn', 'Add Element');
+      const addBtn = mk(doc, 'button', 'mm-icon-btn tk-add-element-btn', say('add'));
       addBtn.type = 'button';
       addBtn.onclick = () => {
         const childId = elemSel.value || '';
@@ -353,7 +365,7 @@ export function renderNoteContainerActions({
       actions.appendChild(addBtn);
     }
     if (onOpenContainer) {
-      const openBtn = mk(doc, 'button', 'mm-icon-btn tk-open-container-btn', 'Open Container');
+      const openBtn = mk(doc, 'button', 'mm-icon-btn tk-open-container-btn', say('open'));
       openBtn.type = 'button';
       openBtn.onclick = () => onOpenContainer(rec);
       actions.appendChild(openBtn);

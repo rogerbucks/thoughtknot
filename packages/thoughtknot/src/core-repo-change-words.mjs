@@ -29,6 +29,8 @@ const REASONS = {
   why: 'Why it says this',
   matters: 'Does it matter',
   from: 'Where it came from',
+  quote: 'The exact words there',
+  tag: 'How sure it is',
   affects: 'What else it affects',
   ruled_out: 'What was ruled out',
 };
@@ -47,13 +49,19 @@ function trimmed(was, now) {
   return { was: cut(a, endA), now: cut(b, endB) };
 }
 
+/** The app's own mark of who checked a note. A task can have a status too, with words of its own. */
+const CHECKED = /^(?:official|not checked|working|reference)?$/;
+const isMark = ({ path, was, now }) =>
+  path.at(-1) === 'status' && [was, now].every((one) => CHECKED.test(String(one ?? '')));
+
 function partOf(column, { path, was, now }) {
   if (column === 'default_layout') return layoutPart(was ?? null, now ?? null, null);
   const [key] = path;
-  const isLook = path.some((one) => LOOKS.test(one));
+  const isReason = column === 'content_json' && key === 'reasons';
+  const isLook = !isReason && path.some((one) => LOOKS.test(one));
   const field = path.at(-1);
   const named = () => {
-    if (column === 'content_json' && key === 'reasons') return REASONS[field] ?? 'Reason';
+    if (isReason) return REASONS[field] ?? 'Reason';
     if (column === 'content_json' && NAMES[key]) return NAMES[key];
     return field;
   };
@@ -63,7 +71,13 @@ function partOf(column, { path, was, now }) {
   const words = trimmed(asWords(was), asWords(now));
   // The same words with something else in them, such as a tick or a size.
   if (words.was === words.now) return { name: 'Details', was: '', now: '', isLook: false };
-  return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook: false };
+  return {
+    name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column],
+    ...words,
+    isLook: false,
+    // Which part of which reason, so a screen that shows the reason whole can leave it out here.
+    ...(isReason && path.length > 1 ? { reason: { id: path[1], part: path[2] ?? null } } : {}),
+  };
 }
 
 const areFields = (...versions) => versions.every((one) => one === undefined || isPlainObject(one));
@@ -75,7 +89,8 @@ function eachOnce(found) {
   const kept = new Map();
   for (const { key, isRule, ...part } of found) {
     if (key && !isRule && others.has(words(part, NAMES[key] ?? part.name))) continue;
-    const own = key ? [key, isRule ?? false] : part.isLook ? [part.name, part.look ?? null] : null;
+    const look = part.isLook ? [part.name, part.look ?? null] : null;
+    const own = key ? [key, isRule ?? false] : (part.reason ?? look);
     const id = words(part, own);
     if (!kept.has(id)) kept.set(id, part);
   }
@@ -89,15 +104,18 @@ const withoutOrigin = (props) => {
   return rest;
 };
 
-/** The parts of two versions of a note that differ. A title is stored in several places, and is one part. */
-export function partsBetween(db, was, now) {
+/**
+ * The parts of two versions of a note that differ. A title is stored in several places, and is one part. `revId` is the
+ * change that made the newer one, when that is not the note as it is now.
+ */
+export function partsBetween(db, was, now, revId = null) {
   const found = [];
   for (const column of Object.keys(COLUMNS)) {
     const read = (one) => (column.endsWith('_json') ? parse(one || '{}') : one);
     const own = (one) => (column === 'properties_json' ? withoutOrigin(read(one)) : read(one));
     const [a, b] = [was?.[column], now?.[column]].map(own);
     if (column === 'properties_json' && areFields(a ?? undefined, b ?? undefined)) {
-      found.push(...fieldParts(db, a ?? undefined, b ?? undefined));
+      found.push(...fieldParts(db, a ?? undefined, b ?? undefined, revId));
       continue;
     }
     const out = [];
@@ -105,8 +123,9 @@ export function partsBetween(db, was, now) {
     const fields = [a, b].map((one) => one?.properties ?? undefined);
     // An import can store a list or a text there. That shows like any other words.
     const hasFields = column === 'content_json' && areFields(...fields);
-    if (hasFields) found.push(...fieldParts(db, ...fields));
-    found.push(...out.filter(({ path }) => !hasFields || path[0] !== 'properties').map((one) => partOf(column, one)));
+    if (hasFields) found.push(...fieldParts(db, ...fields, revId));
+    const isOwn = (one) => !(hasFields && one.path[0] === 'properties') && !isMark(one);
+    found.push(...out.filter(isOwn).map((one) => partOf(column, one)));
   }
   return eachOnce(found);
 }
@@ -133,17 +152,13 @@ function rowParts(db, row) {
   if (row.op === 'delete' && !versions?.[0]?.title) {
     return [{ name: 'Whole note', was: titleOf(db, row.record_id), now: '', isLook: false }];
   }
-  const parts = versions ? partsBetween(db, ...versions) : [];
+  const parts = versions ? partsBetween(db, ...versions, row.rev_id) : [];
   return row.op === 'insert' ? parts.filter((one) => !one.isLook && !FILLED_IN.has(one.name)) : parts;
 }
 
-/** In how many notes the notes whose look changed are shown. */
-const usesOf = (db, ids) =>
-  ids
-    .map((id) =>
-      db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck().get(id),
-    )
-    .reduce((sum, count) => sum + count, 0);
+/** In how many notes a note is shown. */
+const usesOf = (db, id) =>
+  db.prepare('SELECT COUNT(*) FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck().get(id);
 
 /** What the rows of one change did, by note. The rest of a long one is only counted. */
 export function partsOfRows(db, rows) {
@@ -169,6 +184,7 @@ export function partsOfRows(db, rows) {
   return {
     parts: parts.slice(0, MOST_PARTS),
     more: Math.max(0, parts.length - MOST_PARTS),
-    ...(looked.size > 0 ? { uses: usesOf(db, [...looked]) } : {}),
+    // Of two notes, one number would be true of neither.
+    ...(looked.size === 1 ? { uses: usesOf(db, [...looked][0]) } : {}),
   };
 }

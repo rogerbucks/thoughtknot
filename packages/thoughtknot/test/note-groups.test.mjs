@@ -4,8 +4,8 @@ import test from 'node:test';
 import { compareNumbers, over, plus } from '../web/exact-decimals.js';
 import { TAGS, groupsOf } from '../web/note-groups.js';
 import { CHECKED } from '../web/note-rules.js';
-import { region } from '../web/region.js';
-import { totalKind, totalOf, totalsFor } from '../web/note-totals.js';
+import { region, useRegion } from '../web/region.js';
+import { totalInWords, totalKind, totalName, totalOf, totalsFor } from '../web/note-totals.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 test('sums are exact, and halves are rounded away from zero', () => {
@@ -58,6 +58,19 @@ test('what does not fit is left out and counted, and an item is only counted onc
   assert.equal(totalKind({ cost: 'none' }, cost), null);
   assert.equal(totalKind({ owner: 'sum' }, owner), null, 'a kind it had before');
   assert.ok(!Object.hasOwn(totalsFor(owner), 'sum'));
+});
+
+test('a total is named and written in the language of the user, and its kind stays the same', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  assert.deepEqual([totalName(day, 'lowest'), totalInWords(cost, 'sum', '$5')], ['Earliest', 'sum $5']);
+  assert.equal(totalOf(cost, 'count', make('cost', Array(1200).fill(1))).text, '1,200');
+  const kinds = Object.keys(totalsFor(cost));
+  useRegion({}, { languages: ['en-XA'] });
+  assert.deepEqual(Object.keys(totalsFor(cost)), kinds);
+  assert.match(totalsFor(cost).sum, /^\[Šúm/);
+  useRegion({}, { languages: ['de-DE'] });
+  assert.equal(totalOf(cost, 'count', make('cost', Array(1200).fill(1))).text, '1.200');
+  assert.equal(totalOf(CHECKED, 'ticked', make('x', [1])).text.replace(/\s/g, ' '), '0 %');
 });
 
 const names = (groups) => groups.map((g) => [g.name, g.nodes.map((n) => n.id).join()]);
