@@ -377,13 +377,3 @@ export function takeBackRows(db, ctx, revisions, out) {
   if (rest.length > 0 && moves.length === 0) entries.push(ctx.entry);
   return entries;
 }
-
-/**
- * Whether an item got its first place on a canvas, from the column that items stand in before that (#3528). It keeps the
- * size it had there, so moving and sizing one look the same, and both have a name that is true for either.
- */
-export const isFirstPlace = (row) => {
-  if (row?.table_name !== 'placements' || row.op !== 'update') return false;
-  const changed = new Map(diffOf(row).flatMap((d) => (d.before === d.after ? [] : [[d.path, d]])));
-  return changed.get('/x')?.before === null && changed.has('/w') && changed.has('/properties_json');
-};
