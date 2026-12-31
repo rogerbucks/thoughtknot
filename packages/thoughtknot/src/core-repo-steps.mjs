@@ -87,9 +87,12 @@ const isSize = (rows) => {
 
 /** Showing only the title of an item is kept with its size, and has a name of its own. */
 function sizeWords(rows) {
-  const props = diffOf(lastPlace(rows)).find((d) => d.path === '/properties_json');
   const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
-  if (!props || isMini(props.before) === isMini(props.after)) return 'Resized';
+  // Some of the items can have been that way already, so any of the rows can say it.
+  const props = rows
+    .flatMap((r) => (r.table_name === 'placements' && r.op === 'update' ? diffOf(r) : []))
+    .find((d) => d.path === '/properties_json' && isMini(d.before) !== isMini(d.after));
+  if (!props) return 'Resized';
   return isMini(props.after) ? 'Minimised' : 'Showed in full';
 }
 

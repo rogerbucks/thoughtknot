@@ -85,11 +85,26 @@ test('everything is made small in one step, and other layouts show it in full', 
   await fx.press('layout');
   await fx.press('layout-spatial');
   assert.equal(isSmall(fx, 'diary'), false);
+  assert.equal(itemOf(fx, 'diary').querySelector('.tk-expander'), null);
   await fx.press('layout');
   await fx.press('layout-grid');
   await fx.pressKey('z');
   await rest();
   assert.equal(stored(fx), before);
+});
+
+test('making everything small says so in Undo when the last item was small already', async (t) => {
+  const fx = await open(t);
+  const last = fx.db.db
+    .prepare("SELECT child_id FROM placements WHERE parent_id = 'garden' ORDER BY order_idx DESC")
+    .get();
+  await choose(fx, last.child_id, 'item-mini');
+  await fx.press('more');
+  await fx.press('all-mini');
+  await rest();
+  await fx.pressKey('z');
+  await rest();
+  assert.match(fx.said(), /Undone: Minimised/);
 });
 
 test('an item that shows only its title is not checked with the note', async (t) => {
@@ -116,6 +131,33 @@ test('an item is left out where there is little room, and a button shows it for 
   assert.deepEqual([isOut(), button().textContent], [false, 'Hide 1 item again']);
   await fx.click(button());
   assert.equal(isOut(), true);
+});
+
+test('an item that is left out in a list can be put back in, on a narrow and on a wide screen', async (t) => {
+  for (const isWide of [false, true]) {
+    const fx = await open(t);
+    if (isWide) {
+      const make = fx.doc.createElement;
+      fx.doc.createElement = (...given) => Object.assign(make(...given), { clientWidth: 1190 });
+      await fx.ws.load();
+    }
+    const before = stored(fx);
+    await choose(fx, 'diary', 'item-size');
+    await fx.press('size-hide');
+    await rest();
+    assert.deepEqual(lookOf(fx, 'diary'), { narrow: { hide: true } });
+    if (!isWide) await fx.click(fx.byKey('left-out-garden'));
+    await choose(fx, 'diary', 'item-size');
+    await fx.press('size-hide');
+    await rest();
+    assert.deepEqual(lookOf(fx, 'diary'), {});
+    assert.match(fx.said(), /shows when space is narrow too/);
+    await fx.pressKey('z');
+    await rest();
+    await fx.pressKey('z');
+    await rest();
+    assert.equal(stored(fx), before);
+  }
 });
 
 test('the space between items is an option of the note, one step of Undo, and an assistant can only try it', async (t) => {

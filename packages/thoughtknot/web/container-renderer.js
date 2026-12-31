@@ -208,8 +208,8 @@ function mountChild(
         callbacks,
       }),
     );
-    const toggle = () => callbacks.onToggleCollapse?.(childPath);
-    foldLeaf(doc, slot, { place: placement, title: child.title, isShut: ctx.collapsedIds.has(childPath), toggle });
+    const fold = { isShut: ctx.collapsedIds.has(childPath), toggle: () => callbacks.onToggleCollapse?.(childPath) };
+    foldLeaf(doc, slot, { ...fold, place: placement, child, mode: parentLayout });
   }
 }
 

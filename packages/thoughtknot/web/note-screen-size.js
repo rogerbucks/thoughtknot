@@ -23,7 +23,9 @@ import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
-const gapOf = (body) => 10 * (Number(body.style.getPropertyValue?.('--tk-space')) || 1);
+/** As in the style sheet, where the gaps of a small grid leave room for its items. */
+const gapOf = (body) =>
+  Math.min(10 * (Number(body.style.getPropertyValue?.('--tk-space')) || 1), body.clientWidth * 0.025);
 /** One step with the arrow keys, and how close to the height of the contents a drag goes back to fitting them. */
 const STEP = 40;
 const NEAR = 10;
@@ -61,6 +63,7 @@ function wordsFor({ nodes }, { across, height, over, mini, hide }) {
     mini && (isOne ? 'shows only its title' : 'show only their titles'),
     mini === null && (isOne ? 'shows in full' : 'show in full'),
     hide && `${isOne ? 'is' : 'are'} hidden when space is narrow`,
+    hide === null && across === undefined && `${isOne ? 'shows' : 'show'} when space is narrow too`,
     across && `${isOne ? 'is' : 'are'} now ${across === ACROSS ? 'the full width' : `${width} of the width`}`,
     across === null && (isOne ? 'has an automatic width' : 'have an automatic width'),
     height === null && (isOne ? 'fits its contents' : 'fit their contents'),
@@ -135,7 +138,8 @@ function fillSizes(ctx, body, it) {
   }
   const hideRow = (at) => {
     const checked = all(({ narrow }) => narrow.hide);
-    body.append(row('hide', 'Hide', { hide: true }, { at, checked, hint: 'a button shows it' }));
+    // Pressed again, it shows as before.
+    body.append(row('hide', 'Hide', { hide: checked ? null : true }, { at, checked, hint: 'a button shows it' }));
   };
   if (isNarrow) hideRow(it);
   const heights = looks.map((look) => heightIn(look, tier));
@@ -158,13 +162,14 @@ function fillSizes(ctx, body, it) {
       row('zoom', 'Shrink to fit', { over: 'zoom' }, { checked: isShrunk }),
     );
   }
-  if (mode !== 'grid' || isNarrow) return;
+  if (isNarrow) return;
   const at = { ...it, tier: 'narrow' };
   body.append(menuHeading(doc, 'On phones and where space is narrow'));
-  for (const [across, label] of [
+  const widths = [
     [null, 'Automatic'],
     [6, 'Half'],
-  ]) {
+  ];
+  for (const [across, label] of mode === 'grid' ? widths : []) {
     const checked = all(({ narrow }) => !narrow.hide && (across === 6) === (narrow.across === 6));
     const hint = across ? null : 'full width';
     body.append(row(`narrow-${across ?? 'auto'}`, label, { across, hide: null }, { at, checked, hint }));

@@ -185,6 +185,8 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: calc(10px * var(--tk-space, 1));
+  /* There are eleven of these, and a small grid has to have room for its items too. */
+  column-gap: min(calc(10px * var(--tk-space, 1)), 2.5%);
 }
 
 .layout-body-grid > .tk-slot {
