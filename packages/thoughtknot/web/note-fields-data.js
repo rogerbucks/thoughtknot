@@ -85,26 +85,27 @@ const shortDay = (date) =>
     timeZone: 'UTC',
   });
 
-/** Says which of the other dates moved along with the one that was set. */
-function sayMoved(ctx, id, field, before) {
-  const { doc, hostEl, local } = ctx;
-  const duration = local.fields.find(
+/** What happened to the other dates that go with the one that was set, in words. One that was cleared stays in sight. */
+function movedWords(ctx, id, field, before) {
+  const { fields } = ctx.local;
+  const duration = fields.find(
     (f) => f.kind === 'duration' && [f.id, f.settings.start, f.settings.end].includes(field.id),
   );
-  if (!duration) return;
+  if (!duration) return [];
   const others = [duration.settings.start, duration.settings.end, duration.id]
     .filter((other) => other !== field.id)
-    .map((other) => local.fields.find((f) => f.id === other))
+    .map((other) => fields.find((f) => f.id === other))
     .filter(Boolean);
   const words = [];
   for (const other of others) {
-    const now = rawOf(noteOf(ctx, id), other);
-    if (isEmptyValue(now) || sameValue(other, before[other.key] ?? null, now)) continue;
-    words.push(
-      `${other.name} is now ${other.kind === 'date' ? shortDay(now) : `${now} ${now === 1 ? 'day' : 'days'}`}.`,
-    );
+    const [was, now] = [before[other.key] ?? null, rawOf(noteOf(ctx, id), other)];
+    if (sameValue(other, was, now)) continue;
+    if (isEmptyValue(now)) {
+      blanksOf(ctx, id).add(other.id);
+      words.push(`${other.name} was cleared.`);
+    } else words.push(`${other.name} is now ${inWords(other, now)}.`);
   }
-  if (words.length > 0) showUndoToast({ doc, hostEl, message: words.join(' '), onUndo: undoThis(ctx) });
+  return words;
 }
 
 /** Sets one value. If only something else in the note changed since, it goes on top of that. */
@@ -148,7 +149,10 @@ export async function saveField(ctx, id, field, typed) {
       }
       if (local.fieldDrafts.get(key)?.text === typed) local.fieldDrafts.delete(key);
       await ctx.loadStage();
-      sayMoved(ctx, id, field, before);
+      const words = movedWords(ctx, id, field, before);
+      if (words.length === 0) return;
+      ctx.renderStage();
+      showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message: words.join(' '), onUndo: undoThis(ctx) });
     });
   } catch (err) {
     // A date that can't be, such as an end before the start, goes back to the one that was there.
@@ -163,12 +167,15 @@ export async function saveField(ctx, id, field, typed) {
 export async function takeOff(ctx, node, field) {
   const { doc, hostEl, local } = ctx;
   local.fieldDrafts.delete(draftKey(ctx, node, field));
-  const isBlank = isEmptyValue(rawOf(noteOf(ctx, node.id), field));
+  const before = propsOf(noteOf(ctx, node.id));
+  const isBlank = isEmptyValue(before[field.key]);
   if (!isBlank) await setValue(ctx, node.id, field, null);
   blanksOf(ctx, node.id).delete(field.id);
   await ctx.loadStage();
   if (isBlank) return;
-  const message = `Took ${field.name} off ${node.title || 'this note'}.`;
+  const words = movedWords(ctx, node.id, field, before);
+  if (words.length > 0) ctx.renderStage();
+  const message = [`Took ${field.name} off ${node.title || 'this note'}.`, ...words].join(' ');
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: 10_000 });
 }
 

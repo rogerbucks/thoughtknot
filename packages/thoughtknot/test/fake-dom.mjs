@@ -71,7 +71,14 @@ export function makeFakeDoc() {
       },
       set textContent(v) {
         el._text = String(v ?? '');
-        if (v === '') el.children = [];
+        if (v !== '') return;
+        // Chrome counts being taken away as losing the focus.
+        const at = doc.activeElement;
+        if (at && at !== el && el.contains(at)) {
+          doc.activeElement = null;
+          at.onblur?.();
+        }
+        el.children = [];
       },
       get parentElement() {
         return el.parentNode ?? null;

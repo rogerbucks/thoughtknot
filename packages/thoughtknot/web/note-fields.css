@@ -171,3 +171,9 @@
     flex: 1;
   }
 }
+
+.tk-note-screen textarea.tk-f-in {
+  width: min(480px, 100%);
+  padding: 10px 12px;
+  resize: vertical;
+}

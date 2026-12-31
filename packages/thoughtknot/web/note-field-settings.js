@@ -30,7 +30,7 @@ async function change(ctx, view, fn) {
 const patchField = (ctx, field, patch) =>
   ctx.userApi()(at(ctx, field.id), { method: 'PATCH', body: { expected_rev: field.rev, patch } });
 
-function textRow(ctx, { key, label, value, save, upper = false, isBare = false }) {
+function textRow(ctx, view, { key, label, value, save, upper = false, isBare = false }) {
   const { doc } = ctx;
   const row = mk(doc, 'label', 'tk-f-row');
   const input = mk(doc, 'input', 'tk-nm-input');
@@ -38,11 +38,19 @@ function textRow(ctx, { key, label, value, save, upper = false, isBare = false }
   input.dataset.k = key;
   input.maxLength = upper ? 3 : 80;
   input.autocomplete = 'off';
-  input.value = value;
+  input.value = view.typed.get(key) ?? value;
+  let sent = null;
   const commit = () => {
     const next = upper ? input.value.trim().toUpperCase() : input.value.trim();
-    if (next && next !== value) save(next);
+    view.typed.delete(key);
+    // Enter saves, and leaving the box after it has nothing more to say.
+    if (next === sent) return;
+    if (next && next !== value) save((sent = next));
     else input.value = value;
+  };
+  input.oninput = () => {
+    sent = null;
+    view.typed.set(key, input.value);
   };
   input.onblur = commit;
   input.onkeydown = (ev) => {
@@ -109,7 +117,7 @@ function renderChoices(ctx, view, field) {
   box.append(menuHeading(doc, 'Choices, lowest first'));
   for (const [i, one] of field.choices.entries()) {
     const row = mk(doc, 'div', 'tk-f-choice');
-    const input = textRow(ctx, {
+    const input = textRow(ctx, view, {
       key: `choice-${i}`,
       label: `Choice ${i + 1}`,
       isBare: true,
@@ -132,8 +140,12 @@ function renderChoices(ctx, view, field) {
     row.append(input, up, drop);
     box.append(row);
   }
-  const add = (name) => save([...field.choices, { name }]);
-  box.append(textRow(ctx, { key: 'choice-new', label: 'Add a choice', value: '', save: add }));
+  const add = (name) => {
+    // A choice keeps its id when it is renamed, so its first name can be taken as an id and still be free as a name.
+    const isTaken = field.choices.some((c) => c.id.toLowerCase() === name.toLowerCase());
+    save([...field.choices, isTaken ? { id: `${name.slice(0, 40)}-${Date.now().toString(36)}`, name } : { name }]);
+  };
+  box.append(textRow(ctx, view, { key: 'choice-new', label: 'Add a choice', value: '', save: add }));
   return box;
 }
 
@@ -186,12 +198,14 @@ function drawField(ctx, screen, view) {
   const body = screen.body.field;
   const field = local.fields.find((f) => f.id === view.fieldId);
   const node = noteOf(ctx, view.nodeId);
+  // Some browsers count being taken away as leaving, and that would save again, or save half a word.
+  for (const input of body.querySelectorAll('input')) input.onblur = null;
   body.textContent = '';
   if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
   const isUser = Boolean(ctx.userApi());
   if (isUser) {
     const rename = (name) => void change(ctx, view, () => patchField(ctx, field, { name }));
-    body.append(textRow(ctx, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
+    body.append(textRow(ctx, view, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
     body.append(menuHeading(doc, 'Kind'));
     const kinds = mk(doc, 'div', 'tk-f-kinds');
     kinds.setAttribute('role', 'group');
@@ -213,7 +227,7 @@ function drawField(ctx, screen, view) {
         return view.draw();
       };
       const label = `Currency, shown as ${currencySign(currency)}`;
-      body.append(textRow(ctx, { key: 'field-currency', label, value: currency, save, upper: true }));
+      body.append(textRow(ctx, view, { key: 'field-currency', label, value: currency, save, upper: true }));
     }
     if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
     if (field.kind === 'duration') body.append(renderDates(ctx, view, field));
@@ -241,7 +255,7 @@ function drawField(ctx, screen, view) {
 
 /** Opens the panel under the name of the field, or closes it when it is open there. */
 export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
-  const view = { nodeId, fieldId, ask: null, why: '', dates: null };
+  const view = { nodeId, fieldId, ask: null, why: '', dates: null, typed: new Map() };
   view.draw = () => {
     if (screen.panels.current() !== 'field') return;
     keepFocus(ctx.doc, ctx.hostEl, () => drawField(ctx, screen, view));

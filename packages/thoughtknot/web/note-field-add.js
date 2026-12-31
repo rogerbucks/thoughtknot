@@ -87,11 +87,24 @@ async function show(ctx, nodeId, ids) {
   await ctx.loadStage();
 }
 
+/** A duration that was there before the set may not be linked to these dates yet. */
+async function linkDuration(ctx, [start, end, id]) {
+  const field = ctx.local.fields.find((f) => f.id === id);
+  if (field.settings.start === start && field.settings.end === end) return;
+  if (!ctx.userApi()) throw new Error(`Only you can link "${field.name}" to its dates, in ThoughtKnot.`);
+  const patch = { settings: { ...field.settings, start, end } };
+  const url = `${ctx.coreBase()}/fields/${encodeURIComponent(id)}`;
+  await ctx.userApi()(url, { method: 'PATCH', body: { expected_rev: field.rev, patch } });
+}
+
 /** A set uses the fields that are there already. A name that is used for something else is not taken over. */
 export async function addSet(ctx, nodeId, set) {
   const { fields } = ctx.local;
   const isDates = set.name === 'Dates';
-  const linked = isDates && fields.find((f) => f.kind === 'duration' && f.settings.start && f.settings.end);
+  // One of its dates can have been deleted since.
+  const isDate = (id) => fields.some((f) => f.id === id && f.kind === 'date');
+  const linked =
+    isDates && fields.find((f) => f.kind === 'duration' && isDate(f.settings.start) && isDate(f.settings.end));
   if (linked) return show(ctx, nodeId, [linked.settings.start, linked.settings.end, linked.id]);
   const other = set.fields.map((f) => [named(ctx, f.name), f]).find(([had, f]) => had && had.kind !== f.kind);
   if (other) {
@@ -102,6 +115,7 @@ export async function addSet(ctx, nodeId, set) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
     ids.push((named(ctx, spec.name) ?? (await makeField(ctx, { ...spec, settings }))).id);
   }
+  if (isDates) await linkDuration(ctx, ids);
   return show(ctx, nodeId, ids);
 }
 

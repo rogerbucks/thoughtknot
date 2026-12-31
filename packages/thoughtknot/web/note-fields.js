@@ -32,16 +32,19 @@ const YES_NO = [
 ];
 
 function textBox(doc, field, value) {
-  const box = mk(doc, 'input', 'tk-f-in');
-  box.type = 'text';
+  // A box of one line would drop the line breaks of a longer text.
+  const isLong = /[\r\n]/.test(value);
+  const box = mk(doc, isLong ? 'textarea' : 'input', 'tk-f-in');
+  if (isLong) box.rows = 3;
+  else box.type = 'text';
   box.autocomplete = 'off';
   box.setAttribute('enterkeyhint', 'done');
   const isNumber = isNumberKind(field.kind);
   if (isNumber) box.setAttribute('inputmode', field.kind === 'duration' ? 'numeric' : 'decimal');
   box.value = value;
-  const fit = () => (box.size = Math.min(MAX_WIDE, Math.max(isNumber ? 5 : 10, box.value.length + 1)));
+  const fit = () => isLong || (box.size = Math.min(MAX_WIDE, Math.max(isNumber ? 5 : 10, box.value.length + 1)));
   fit();
-  return { box, fit };
+  return { box, fit, isLong };
 }
 
 /** The control for one value. A date that can't be read as one is shown as text, so it can be put right. */
@@ -56,7 +59,9 @@ function makeBox(doc, field, value, fits) {
   return { box, isDate: true };
 }
 
-function bindBox(ctx, node, field, { box, fit, isPick, isDate }, saved) {
+function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
+  // What the box makes of the value, so that only what is typed counts as a change.
+  const saved = box.value;
   const { fieldDrafts } = ctx.local;
   const key = draftKey(ctx, node, field);
   let isTyped = false;
@@ -97,7 +102,7 @@ function bindBox(ctx, node, field, { box, fit, isPick, isDate }, saved) {
       ev.stopPropagation();
       // Leaving saves what was typed, so Escape never loses it.
       box.blur();
-    } else if (ev.key === 'Enter' && !isPick) {
+    } else if (ev.key === 'Enter' && !isPick && !isLong) {
       ev.preventDefault();
       box.onblur?.(ev, { again: true });
     } else if (ev.key !== 'Tab') isTyped = true;
@@ -124,7 +129,7 @@ function renderOne(ctx, node, field) {
   const { box } = made;
   box.dataset.k = `value-${field.id}`;
   box.setAttribute('aria-label', field.name);
-  bindBox(ctx, node, field, made, saved);
+  bindBox(ctx, node, field, made);
   if (draft) box.value = draft.text;
   made.fit?.();
   const unit = (text) => mk(doc, 'span', 'tk-f-unit', text);
@@ -193,7 +198,7 @@ export function holdField(ctx) {
   // Some browsers count being replaced as leaving, and that would save half a word.
   if (at.onblur) at.onblur = null;
   let caret = null;
-  if (at.type === 'text') caret = [at.selectionStart, at.selectionEnd];
+  if (at.type === 'text' || at.tagName === 'TEXTAREA') caret = [at.selectionStart, at.selectionEnd];
   local.heldField = { note: local.activeContainerId, k: at.dataset.k, caret, el: at };
 }
 

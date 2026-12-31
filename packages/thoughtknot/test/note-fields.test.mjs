@@ -270,3 +270,102 @@ test('a card shows its fields by name and in words, and the open note shows them
   await fx.ws.focusContainer('garden');
   assert.deepEqual(grid(), ['Cost', '-$420.50', 'Done', 'Yes', 'Bed', 'x']);
 });
+
+test('Enter in the panel saves once, and half a word there survives the panel being drawn again', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'text');
+  await fx.press(`field-${fx.id('Plot')}`);
+  const box = fx.byKey('field-name');
+  box.focus();
+  box.value = 'Bed';
+  box.oninput();
+  box.onkeydown({ key: 'Enter', preventDefault() {} });
+  await settle();
+  assert.equal((await fx.readFields())[0].name, 'Bed');
+  assert.ok(!/changed since/.test(fx.panel('field')), fx.panel('field'));
+  const next = fx.byKey('field-name');
+  next.focus();
+  next.value = 'Bed 2';
+  next.oninput();
+  await fx.press('kind-number');
+  await settle();
+  assert.equal(fx.byKey('field-name').value, 'Bed 2');
+  assert.equal((await fx.readFields())[0].name, 'Bed');
+});
+
+test('clearing one of three linked values says what else was cleared, and Undo puts both back', async (t) => {
+  const fx = await open(t);
+  await fx.press('add-field');
+  await fx.press('set-Dates');
+  await settle();
+  await fx.readFields();
+  await fx.fill('Start', '2027-02-01');
+  await fx.fill('Duration', '3');
+  const all = { Duration: 3, End: '2027-02-03', Start: '2027-02-01' };
+  await fx.fill('Duration', '');
+  assert.deepEqual(fx.props(), { Start: '2027-02-01' });
+  assert.match(fx.said(), /End was cleared\./);
+  assert.ok(fx.box('End'), 'the emptied field stays in sight');
+  await fx.toastButton('Undo').onclick();
+  await settle();
+  assert.deepEqual(fx.props(), all);
+  await fx.press(`field-${fx.id('Duration')}`);
+  await fx.press('field-off');
+  await settle();
+  assert.match(fx.said(), /Took Duration off diary\. End was cleared\./);
+  assert.ok(fx.box('End'));
+  await fx.toastButton('Undo').onclick();
+  await settle();
+  assert.deepEqual(fx.props(), all);
+});
+
+test('a text of several lines keeps them, and looking at it changes nothing', async (t) => {
+  const fx = await open(t);
+  await fx.add('Story', 'text');
+  const { rev } = fx.repo.getNode('diary');
+  fx.repo.updateNode('diary', rev, { properties_json: { Story: 'one\r\ntwo' } });
+  await fx.ws.load();
+  const box = fx.box('Story');
+  assert.equal(box.tagName, 'TEXTAREA');
+  box.focus();
+  box.blur();
+  await settle();
+  assert.deepEqual(fx.props(), { Story: 'one\r\ntwo' });
+  let isTaken = false;
+  box.onkeydown({ key: 'Enter', preventDefault: () => (isTaken = true), stopPropagation() {} });
+  assert.equal(isTaken, false, 'Enter is a new line there');
+});
+
+test('the Dates set makes a date that was deleted, and links a duration that is on its own', async (t) => {
+  const fx = await open(t);
+  await fx.add('Duration', 'duration');
+  await fx.press('add-field');
+  await fx.press('set-Dates');
+  await settle();
+  await fx.readFields();
+  const settings = () => fx.fields().find((f) => f.name === 'Duration').settings;
+  assert.deepEqual([settings().start, settings().end], [fx.id('Start'), fx.id('End')]);
+  await fx.press(`field-${fx.id('End')}`);
+  await fx.press('field-delete');
+  await settle();
+  await fx.press('add-field');
+  await fx.press('set-Dates');
+  await settle();
+  await fx.readFields();
+  assert.ok(fx.box('End'));
+  assert.equal(settings().end, fx.id('End'));
+});
+
+test('the first name of a choice can be used again after it was renamed', async (t) => {
+  const fx = await open(t);
+  await fx.add('Size', 'choice');
+  await fx.typeIn('choice-new', 'Small');
+  await fx.typeIn('choice-0', 'Tiny');
+  await fx.typeIn('choice-new', 'Small');
+  const [{ choices }] = await fx.readFields();
+  assert.deepEqual(
+    choices.map((c) => c.name),
+    ['Tiny', 'Small'],
+  );
+  assert.equal(choices[0].id, 'Small');
+});
