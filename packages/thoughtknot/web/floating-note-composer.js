@@ -5,6 +5,8 @@
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_INLINE_IMAGE_BYTES = 262144;
+  /** As `ONLY_THE_NAME` in uxin-capture-and-tabs.js, before it is saved. */
+  const ONLY_THE_NAME = 'Only the name will be kept, not the file. Keep your original.';
   function getLensLabels() {
     const reg = window.__TK_VIEW_REGISTRY__;
     if (reg && typeof reg.getLensLabels === 'function') return reg.getLensLabels();
@@ -667,6 +669,7 @@
         };
         chip.appendChild(rm);
         els.attachList.appendChild(chip);
+        if (!blocked && !att.src) els.attachList.appendChild(mk(doc, 'span', 'mm-sub', ONLY_THE_NAME));
       });
     };
 

@@ -18,7 +18,7 @@ import { TimelinePlayer, applyTimelineOverridesToDom, computeStepDiffCues } from
 import { renderTimelineBar } from './timeline-ui.js';
 import { undoThis } from './note-screen-undo.js';
 import { canTakeItems, holdersOf, isGroup, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
-import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { ONLY_THE_NAME, ONLY_THE_NAMES, showUndoToast } from './uxin-capture-and-tabs.js';
 
 /**
  * Goes to what was found, and closes the panel. A piece is shown in the note it was found through. An item that is not on
@@ -288,13 +288,15 @@ export async function handleDropCapture(ctx, plan) {
       });
     }
   }
+  const names = plan.filter(({ nodePayload: { content_json: held } }) => held?.filename && !held.src).length;
   for (const id of createdIds) ctx.local?.newItems?.add(id);
   await loadStage();
   showUndoToast({
     doc,
     hostEl,
-    message: `Captured ${createdIds.length} item(s).`,
+    message: names > 0 ? (names > 1 ? ONLY_THE_NAMES : ONLY_THE_NAME) : `Captured ${createdIds.length} item(s).`,
     onUndo: undoThis(ctx),
+    durationMs: names > 0 ? 30_000 : 6000,
   });
 }
 
