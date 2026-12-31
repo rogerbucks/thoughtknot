@@ -40,7 +40,9 @@ export async function handlePublicAuthRoutes(ctx) {
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const cookies = parseCookies(req.headers.cookie);
     // Only a signed-in person can lock the vault this way; a stranger's logout request changes nothing.
+    const live = sessions.get(cookies[SESSION_COOKIE])?.live;
     if (sessions.delete(cookies[SESSION_COOKIE])) {
+      for (const stream of live ?? []) stream.end();
       store.lockPrivate();
       ctx.spaces?.lockOthers(store);
     }
@@ -135,7 +137,15 @@ export async function handleHostRoutes(ctx) {
     });
     res.write(`data: ${JSON.stringify({ type: 'connected' })}\n\n`);
     sseClients.add(res);
-    req.on('close', () => sseClients.delete(res));
+    // Live updates end with the sign-in that they came with.
+    sess.live.add(res);
+    const over = setTimeout(() => res.end(), sess.expiresAt - Date.now());
+    over.unref();
+    req.on('close', () => {
+      clearTimeout(over);
+      sess.live.delete(res);
+      sseClients.delete(res);
+    });
     return true;
   }
   if (await handlePrivateVaultRoutes({ req, res, method, pathname, store })) return true;

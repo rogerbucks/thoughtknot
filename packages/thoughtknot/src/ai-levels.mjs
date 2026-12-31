@@ -1,6 +1,6 @@
 // How far each AI is trusted, and for which kind of work. The rules are in docs/design/ai-levels.md.
 // This is the one place that says what a level may do. Callers ask `mayDo` and never copy the table.
-// Nothing calls it yet: the connections get their level with workspaces (#3553).
+// The door of the workspaces does (space-router.mjs, #3553), which is switched off until step 9.
 
 /** The values that are stored. Anything else, or nothing, counts as untrusted. */
 export const LEVELS = Object.freeze(['untrusted', 'trusted', 'secure']);

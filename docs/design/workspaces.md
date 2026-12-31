@@ -1,6 +1,6 @@
 ---
 title: 'Several workspaces: one for each purpose, with a wall between them'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Steps 1 and 2 are built and switched off
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Steps 1 to 5 are built and switched off
 issue: '#3553, #3542, #3457, #3506'
 scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
 ---
@@ -162,8 +162,8 @@ Today one key in the Keychain opens the research database. Every new workspace g
 
 `spaces.json`, in the settings folder, for this user only (mode 0600).
 
-- For each: code, place inside the app's folder, what it holds, colour, symbol, state, format, last good backup, next time that
-  something is due, and which connections may use it.
+- For each: code, place inside the app's folder, what it holds, colour, symbol, state, format, and which connections may use it.
+  When it was last backed up is in a file of its own. When something is due is only in its own database.
 - **Names are sealed with the app key,** so the list opens no workspace to show itself. A workspace with only private notes has
   its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol.
 - **Only the web app writes it,** to a new file that is swapped in. The last good copy is kept. All other programs only read it,
@@ -181,6 +181,14 @@ Today one key in the Keychain opens the research database. Every new workspace g
 
 **States:** being made, ready, archived, being updated, being restored, needs repair. Anything that runs (a request, a watcher, a
 backup) holds the workspace. A change of state is set first, then waits until nothing holds it. A hold ends when its program does.
+A crash while one is updated or restored leaves it as it was before, or as it is after, so at the next start it goes back to the
+state that it had. Only one whose folder is gone needs repair.
+
+- **A list for another folder is an error,** not "no list". A job that was given the wrong folder then stops and says so.
+- **While the first workspace's database can't be opened, nobody gets any notes,** the outside tokens included, because only that
+  database can say whether the list is an older copy.
+- **A fault in the list or in one workspace never stops the app.** It is in the problem log, and is tried again: after ten
+  seconds, or when the list changes.
 
 ## Assistants _(Proposed)_
 
@@ -197,7 +205,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
   again the line is off, so none of them works.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
-- **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
+- **With only the first workspace, nothing changes.** Tools, answers and errors are the same to the letter, however many exist. A plugin
+  that has one other workspace uses the names with `_in` too, so that nothing is ever saved in the wrong one.
   Only what the connection may not do is refused in the door's own words.
 - **With more, every tool needs `in`.** One tool lists the names and codes that this connection was given. Every change
   answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's. The tools then have other names, so an older version of the app refuses them and doesn't save in the first workspace.
@@ -210,7 +219,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
   untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
-  before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between.
+  before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between. It is checked once more
+  before the answer is given, with the level and what has to be left out as they are then.
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
   switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
 - Until workflow is built (step 6), an assistant can only read in a new workspace.
@@ -219,6 +229,7 @@ An assistant reaches a workspace only if the user gave it, and only its research
   through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
 - **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. A click
   there needs no OK, but the pass gives nothing that the user said no to, and no finance without a yes.
+- **The developer copy of the plugin has no door,** so it refuses a folder that is or was in a list.
 - With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.
 
 This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says where every connection's limits end.
@@ -227,9 +238,14 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 
 - Mail keys, mailbox, alert addresses and watchers are filed under the workspace's code, in a new file that older versions don't touch. What is set today belongs to the first, and stays where it is.
   A new one has none. A missing setting means none, never the first one's.
-- The list keeps when each has something due, so the job opens only those. It never updates a format.
-- **Reminders work for every workspace that isn't archived.** An alert outside the app says "Something is due in ThoughtKnot",
-  with no name.
+- The file is `space-settings.json` (`src/space-settings.mjs`). All of it is sealed with the app key, because a mailbox can name a
+  client. The model on this Mac and the words that mark private text are the same for all.
+- **The watcher job goes through all of them,** after the first one, each with its own settings (`src/space-jobs.mjs`). It leaves
+  alone what is archived, shut or not updated yet, opens at most five in one pass, and waits five minutes after one failed. One that fails doesn't stop the others, and is named by its code. The job never
+  updates a format. The list keeps no due times: only the web app may write it, and a look in each one is quick.
+- **Reminders work for every workspace that isn't archived,** also while it is closed. Outside the app, an alert from any but the
+  first says "Something is due in ThoughtKnot", with no name and no words. A watcher's alert says "A watcher found something".
+- Not there yet in a new workspace: files, the public lists, and reading the inbox folder.
 
 ## Links between workspaces _(Proposed)_
 
@@ -290,15 +306,30 @@ itself,** marked not checked, with Undo. What can wait is every other place that
   last good one. The first workspace's backups stay where they are.
 - **A backup has everything that is needed:** databases, files, wrapped key and code. It is good only after it was opened with the key inside it. The job has no passphrase, so a backup of private notes says "Complete, not opened yet" when all of it matches. It is tested at the next unlock. The newest complete one and the newest opened one are never cleared, and neither state stops an install.
 - Where they are: `spaces/CODE` beside the first one's backups (`src/space-backup.mjs`). When each was last safe is in `space-backups.json` in the settings folder, which only the job writes.
-- The job goes through all, one at a time. One that fails doesn't stop the rest. One without changes is checked, not copied, and
+- The job goes through all, one at a time, the archived ones too. One that fails doesn't stop the rest. One without changes is opened and checked, not copied, and
   shows "Checked today, no change". Red means changes without a backup for three days.
 - **Restore is on screen.** It refuses to go over another workspace, on the command line too. If the original is lost or broken,
   one button says **Use this copy from now on**. The old folder is set aside, not deleted. The copy takes its place on disk, so the jobs and an older version of the app find it too.
+- How (`src/space-restore.mjs`): the copies are checked first. Then the workspace is shut, a whole new folder is made beside the
+  old one, and the two are swapped. The user can pick a copy of the research notes, the private notes or both. A half that isn't
+  picked stays as it is, or comes from its newest copy when it is gone. If it fails before the swap, nothing has changed.
+- **A file that is missing makes a gap, not an end to the backups.** The copy is kept, the gap is counted and shown, and a new
+  copy is made when the file is back.
+- **While a restore runs, nothing else can open those notes** (`src/safe-restore.mjs`). The file `.in-use` in the folder is only for
+  that, and may be deleted when the app is closed. This is so for the first workspace too, without any list.
+- Folders that were set aside are in `spaces/.set-aside`, named by code and time. "Empty the bin" names them as places that still
+  hold the items.
+- **The first workspace is restored with the backup command for now,** because its folder also holds its backups and older versions
+  use it. The command refuses while the app or the plugin has it open.
+- A copy of private notes is tried two seconds after they are unlocked, once for each copy. A damaged one is made again by the next
+  job. This is for the workspaces beside the first one.
+- An export doesn't say which workspace it is from, and an import keeps the code that is there.
 - Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
 - A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
 - **A release backs up every workspace first,** as one set for each install. If one fails, the install stops and names its code, and
   `--without-workspace CODE` goes on without it. That one isn't updated until it has a good backup.
-- **A workspace is updated when the user first opens it,** each by itself, with a copy taken just before. If it fails, only that one
+- **A workspace is updated when the user first opens it in the browser,** each by itself, and never by an assistant or a job. The
+  database makes a copy just before. If it fails, only that one
   stays shut, at its old format.
 - The backup and watcher jobs keep the arguments that they have. The new version finds the list by itself, so the jobs still
   work after going back.
@@ -310,16 +341,17 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 | First workspace | Opens as before |
 | The others | Doesn't know them, and leaves their files alone. No new backups until the next update |
 | Addresses and tokens of the others | Not found |
-| An assistant that was taken off the first workspace | Has it again. Going back lists these first, and offers to turn them off |
+| An assistant that was taken off the first workspace | Has it again. Going back names these and stops. It goes on with `--give-access-again` |
 | A chat with an assistant that is still open | Start a new one. The install says so |
 
-Later versions keep the format of each workspace in the list. Going back names those that the older app couldn't open.
+Between two versions that both know the list, going back names the workspaces that the older one couldn't open. The backup job
+notes the format of each. `SPACES_ON` in `src/space-files.mjs` says whether a version uses the list. Step 9 sets it to true.
 
 ## Closing a workspace _(Proposed)_
 
 | Action | What happens | When |
 |---|---|---|
-| **Archive** | Assistants and watchers stop, then a last backup is made. It moves to "Archived" at the end of the list. One click opens it again, without assistants | First version |
+| **Archive** | A last backup is made, and without one it isn't archived. Then it is taken from every assistant, and watchers and live updates stop. It moves to "Archived" at the end of the list. One click opens it again, without assistants | First version |
 | **Hand over** | A new, clean copy with a new key, locked with a passphrase that the user types, with readable documents beside it | Later |
 | **Delete** | After 30 days in "Archived" | Later |
 

@@ -107,6 +107,19 @@ function checkWindow(connection, entry, tool, args) {
   return { action: kind.action, leaveOut: hasFinance ? [] : ['finance'] };
 }
 
+/** The change is made, so the answer says that, and nothing of what is in the notes. */
+function stillSee(stillMay) {
+  try {
+    stillMay();
+  } catch (err) {
+    if (!(err instanceof Refusal)) throw err;
+    throw new Refusal(
+      'forbidden',
+      'It may be saved, but this connection has no access any more, so there is no answer.',
+    );
+  }
+}
+
 const withSuffix = (text) => text.replace(NAMES_A_TOOL, (name) => name + SUFFIX);
 /** Every hint in a schema that names a tool, at any depth. */
 const hintsIn = (part) => {
@@ -204,11 +217,26 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     return { entry: requireSpaceFor(list, connection, code), name: name.slice(0, -SUFFIX.length), args: rest };
   }
 
+  /** Each one is opened first, because its notes know when the list is an older copy. One that refuses is left out. */
+  async function namesOf({ spaces, connection }) {
+    const good = [];
+    for (const entry of spaces) {
+      try {
+        await run(entry, () => {}, connection);
+        good.push({ in: entry.code, name: nameOf(entry) });
+      } catch (err) {
+        if (!(err instanceof Refusal)) throw err;
+      }
+    }
+    if (good.length === 0) throw new Refusal('unavailable', REFUSED);
+    return good;
+  }
+
   async function call(msg, seen, { secret, isWindow }) {
     const { connection, spaces, isPlain } = seen;
     if (spaces.length === 0) return refuse(msg, REFUSED);
     if (!isPlain && msg.params?.name === LIST_TOOL) {
-      const workspaces = spaces.map((entry) => ({ in: entry.code, name: nameOf(entry) }));
+      const workspaces = await namesOf(seen);
       const text = workspaces.map((one) => `${one.name}: ${one.in}`).join('\n');
       return answerTo(msg, { ...textOf(text), structuredContent: { workspaces } });
     }
@@ -218,9 +246,12 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     const check = isOwn ? checkWindow : checkWork;
     const { action, leaveOut } = check(connection, entry, name, args);
     const stillMay = () => {
-      const { list, connection: now } = look(secret);
-      if (now?.id !== connection.id) throw new Refusal('forbidden', REFUSED);
-      check(now, requireSpaceFor(list, now, entry.code), name, args);
+      const again = look(secret);
+      const { list, connection: now } = again;
+      // The right to act as the window can be gone too, and more may have to be left out than at the start.
+      if (now?.id !== connection.id || (isOwn && !hasWindow(again))) throw new Refusal('forbidden', REFUSED);
+      const { leaveOut: more } = check(now, requireSpaceFor(list, now, entry.code), name, args);
+      if (!more.every((job) => leaveOut.includes(job))) throw new Refusal('forbidden', REFUSED);
     };
     // Without this right, the window's pass must not reach the tools.
     if (!isOwn) delete args.window_pass;
@@ -234,6 +265,9 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       },
       connection,
     );
+    // It can have been taken back while the tool was reading.
+    if (action === 'change') stillSee(stillMay);
+    else stillMay();
     const { result } = answer ?? {};
     if (isPlain || action !== 'change' || !Array.isArray(result?.content) || result.isError) return answer;
     const where = { type: 'text', text: `Saved in ${nameOf(entry)}.` };

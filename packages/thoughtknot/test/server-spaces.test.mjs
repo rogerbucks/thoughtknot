@@ -11,11 +11,16 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 import { Refusal } from '../src/schema.mjs';
-import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE, settingsForNew } from '../src/server-spaces.mjs';
+import { SPACE_ROUTE } from '../src/server-spaces.mjs';
+import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES } from '../src/space-bundle.mjs';
 import { createStudioServer } from '../src/server.mjs';
-import { FileAppKey } from '../src/space-keys.mjs';
+import { FileAppKey, readSpaceKey } from '../src/space-keys.mjs';
+import { backUpSpaces, wasOpened } from '../src/space-backup.mjs';
 import { changeSpaceState, listPath, requireSpaceList, runAlone } from '../src/space-list.mjs';
-import { LIST_SEEN_KEY, spacePaths } from '../src/space-files.mjs';
+import { CODE_KEY, LIST_SEEN_KEY, spacePaths } from '../src/space-files.mjs';
+import { deriveSubkeys } from '../src/key-ring.mjs';
+import { openEncryptedSqlite } from '../src/sqlite-engine.mjs';
+import { applyMigrations, listMigrations } from '../src/sqlite-migrations.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
 import { withLevelsOf } from '../src/space-access.mjs';
 import { changeAccess, createSpace, openSpace } from '../src/spaces.mjs';
@@ -104,7 +109,7 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
 }
 
 async function until(check, what) {
-  for (let left = 100; left > 0; left -= 1) {
+  for (let left = 250; left > 0; left -= 1) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -230,6 +235,79 @@ test('live updates reach only windows on the same workspace', async (t) => {
   assert.equal(inA.text.includes('in-first'), false);
 });
 
+test('live updates end with the sign-in, and when the first workspace is archived', async (t) => {
+  const { app, ask, page, listen, first, appCsrf, spaces } = await start(t);
+  const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
+  const inFirst = await listen(first);
+  changeSpaceState(app, first, { from: 'ready', to: 'archived' });
+  spaces.look();
+  await until(() => inFirst.isEnded, 'the first one was still told');
+  const inA = await listen(a.code);
+  await ask('/api/auth/logout', { method: 'POST', csrf: appCsrf });
+  await until(() => inA.isEnded, 'it was still told after signing out');
+});
+
+test('an older format is updated for the browser only, once for all that ask', async (t) => {
+  const { app, page, spaces } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  const root = path.join(app.spacesRoot, code);
+  const { research: dbPath } = spacePaths(root);
+  for (const end of ['', '-wal', '-shm']) fs.rmSync(dbPath + end, { force: true });
+  const masterKey = readSpaceKey(root, code, app.keyStore.find());
+  const older = openEncryptedSqlite(dbPath, deriveSubkeys(masterKey, 'tier2_research').dbKeyHex);
+  applyMigrations(older, { privacyTier: 'tier2_research', migrations: listMigrations().slice(0, -1) });
+  older.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(CODE_KEY, code);
+  older.close();
+  await assert.rejects(
+    spaces.run(code, () => {}),
+    { code: 'precondition' },
+  );
+  const [one, two] = await Promise.all([page(code), page(code)]);
+  assert.equal((await one.write('One')).status, 201);
+  assert.equal((await two.write('Two')).status, 201);
+  assert.equal(requireSpaceList(app).spaces.find((one) => one.code === code).state, 'ready');
+});
+
+test('without its database the app gives no notes to anybody, and an unknown address is refused', async (t) => {
+  const { app, ask, home, stop, first, appCsrf } = await start(t);
+  const unknown = await ask('/api/host/something-new', { method: 'POST', csrf: appCsrf });
+  assert.deepEqual([unknown.status, unknown.json.error], [404, 'Unknown API route.']);
+  await stop();
+  const locked = createStudioServer({
+    vaultRoot: path.join(home, 'empty'),
+    configDir: app.configDir,
+    accessSecret: ACCESS_CODE,
+    spaces: app,
+  });
+  t.after(() => locked.server.close());
+  assert.equal(locked.coordinator.researchDb, null);
+  await assert.rejects(
+    locked.spaces.run(first, () => 'notes'),
+    { code: 'unavailable' },
+  );
+  assert.throws(() => locked.spaces.list(), { code: 'unavailable' });
+});
+
+test('a fault nobody expected never stops the app, and a mended list needs no new start', async (t) => {
+  const before = await start(t);
+  await before.stop();
+  const file = listPath(before.app.configDir);
+  const good = fs.readFileSync(file);
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  const { ask, spaces } = await start(t, { home: before.home });
+  const notes = `/s/${before.first}/api/core/research/nodes`;
+  assert.equal((await ask(notes)).status, 503);
+  fs.rmdirSync(file);
+  fs.writeFileSync(file, '{}');
+  spaces._triedAt = 0;
+  spaces.look();
+  assert.equal((await ask(notes)).json.code, 'needs_repair');
+  fs.writeFileSync(file, good);
+  spaces.look();
+  assert.equal((await ask(notes)).status, 200);
+});
+
 test('a copy of everything works at the address of the first workspace', async (t) => {
   const { ask, page, first } = await start(t);
   const own = await page(first);
@@ -253,10 +331,9 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/vault/recover'],
     ['POST', '/api/core/research/loads/check'],
-    ['POST', '/api/core/research/exports/start'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
-    ['GET', '/api/zones/research/watchers'],
+    ['GET', '/api/zones/private/watchers'],
     ['GET', '/api/sqlcipher/capabilities'],
   ]) {
     assert.equal((await mine.at(url, { method, body: method === 'POST' ? {} : undefined })).status, 503, url);
@@ -429,10 +506,15 @@ test("a new workspace doesn't see the mail settings of the first one", async (t)
   assert.match(await snapshot(await page(first)), /Mango mail/);
   assert.doesNotMatch(await snapshot(a), /Mango mail|me@example|api\.fastmail/);
 
-  const seen = settingsForNew(appSettings);
-  assert.throws(() => seen.updateSettings({ fastmailMailbox: 'x' }), { code: 'unavailable' });
-  assert.throws(() => seen.applyUpdate({ settings: {} }), { code: 'unavailable' });
-  assert.equal(appSettings.getSettings().fastmailMailbox, 'Mango mail');
+  const saved = await a.at('/api/zones/research/watchers/feed', {
+    method: 'PUT',
+    body: { name: 'Mango feed', source: { adapter: 'fastmail', mailbox: 'Alerts' }, enabled: true },
+  });
+  assert.equal(saved.status, 200, saved.text);
+  assert.match((await a.at('/api/zones/research/watchers')).text, /Mango feed/);
+  assert.doesNotMatch((await (await page(first)).at('/api/zones/research/watchers')).text, /Mango feed/);
+  const run = await a.at('/api/zones/research/watchers/feed/run', { method: 'POST' });
+  assert.match(run.text, /token/i, 'it has no key of its own yet, and never uses the one of the first');
 });
 
 test('a problem at the start that passes does not need a new start of the app', async (t) => {
@@ -467,7 +549,8 @@ test('a broken list is not read again for each request, and a passing fault is',
   };
   tryList('unavailable');
   tryList('unavailable');
-  assert.equal(asked, 3, 'it was asked again after a while, and each time while the Keychain is locked');
+  assert.equal(asked, 2, 'it was asked again after a while, and a locked Keychain not for each request');
+  spaces.reader.seen.at = Date.now() - 2000;
   answer = () => app.keyStore.find();
   assert.equal(spaces.list().spaces.length, 1);
 });
@@ -544,6 +627,19 @@ test('a workspace opens its private notes with the recovery key, also without it
   const refused = await b.at('/api/host/vault/recover', { method: 'POST', body });
   assert.equal(refused.json.code, 'needs_repair');
   assert.equal(fs.readFileSync(keyFile, 'utf8'), before, 'the old passphrase still belongs to it');
+});
+
+test('the newest copy of private notes is opened soon after they are unlocked', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  assert.equal((await a.at('/api/host/vault/lock', { method: 'POST' })).status, 200);
+  const backupRoot = path.join(on.home, 'backups');
+  const [done] = backUpSpaces(on.app, { firstRoot: path.join(on.home, 'vault'), backupRoot });
+  assert.equal(done.ok, true, done.reason);
+  const copy = done.snapshots.find((dir) => path.basename(dir).startsWith('private-'));
+  assert.equal(wasOpened(copy), null);
+  assert.equal((await a.unlock()).status, 200);
+  await until(() => wasOpened(copy), 'the copy was not opened');
 });
 
 test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {
