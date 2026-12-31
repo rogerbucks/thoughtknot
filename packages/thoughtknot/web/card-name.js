@@ -19,7 +19,7 @@ export function createCardName({ doc, save }) {
     save(rec, box.value.trim() || null);
   }
 
-  /** `words` is what stood in it before, for a name that could not be saved. */
+  /** `words` is what stood in it before, for a name that could not be saved. That one waits, and takes no cursor. */
   function start(rec, words = '') {
     end();
     const box = doc.createElement('input');
@@ -35,7 +35,8 @@ export function createCardName({ doc, save }) {
       ev.stopPropagation();
       end();
     });
-    open = { rec, box, isMoving: false };
+    box.addEventListener('focus', () => open?.box === box && (open.isWaiting = false));
+    open = { rec, box, isMoving: false, isWaiting: words !== '' };
   }
 
   /** Puts the box in place of the title of its own card, and keeps the cursor in it. */
@@ -45,6 +46,7 @@ export function createCardName({ doc, save }) {
     const at = [box.selectionStart, box.selectionEnd];
     title.textContent = '';
     title.append(box);
+    if (open.isWaiting) return;
     box.focus({ preventScroll: false });
     if (at[0] !== null) box.setSelectionRange?.(...at);
   }

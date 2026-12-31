@@ -265,6 +265,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.export-all',
   },
   {
+    id: 'present',
+    title: 'Show a note as slides',
+    also: 'present presentation slides slideshow deck powerpoint talk full screen show note notes',
+    steps: [
+      'Open the note, press More and choose Present.',
+      'Go on with the arrow keys or the buttons at the foot. Each part of the note is a slide.',
+      'Press Esc to stop.',
+    ],
+    at: ['notes'],
+    run: 'note.present',
+  },
+  {
     id: 'hierarchy',
     title: 'Show what belongs under what',
     also: 'hierarchy tree org chart family outline organisation parent child',
@@ -522,7 +534,8 @@ export const readTopics = (keys) =>
 /* eslint-enable thoughtknot/words-in-a-list */
 
 /** What a question asks about, without the words that every question has, such as “how do I”. */
-const ASKING = /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there)$/i;
+const ASKING =
+  /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there|make|a|an|the|my)$/i;
 export function askedFor(query) {
   const all = query.trim().split(/\s+/);
   const rest = all.filter((word) => !ASKING.test(word.replace(/\W+$/, '')));

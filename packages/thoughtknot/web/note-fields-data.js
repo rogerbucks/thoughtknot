@@ -312,6 +312,8 @@ async function setValue(ctx, id, field, value) {
     await ctx.loadStage();
     const now = noteOf(ctx, id);
     if (!now || now.rev === rev) throw err;
+    // It was stored, and only the answer got lost.
+    if (sameValue(field, storedOf(now, field), value)) return null;
     if (!sameValue(field, storedOf(now, field), was)) throw new Clash(field, textOf(ctx, now, field));
     return send();
   }

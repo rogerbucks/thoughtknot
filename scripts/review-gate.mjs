@@ -135,6 +135,7 @@ export const RISKY = {
     `${WEB}note-links.js`,
     // Sets how far an item is, and changes fields side by side.
     `${WEB}note-measures.js`,
+    `${WEB}note-lane-rows.js`,
     `${WEB}note-compare.js`,
     // Ticks things off, and puts flashcards aside.
     `${WEB}note-done.js`,

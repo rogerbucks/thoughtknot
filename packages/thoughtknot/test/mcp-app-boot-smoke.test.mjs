@@ -1091,6 +1091,31 @@ test('the browser app opens on Notes, and does not count the notes of one screen
   assert.ok(!asked.some((url) => url.includes('/collections/watchers')), 'there is no such list to ask for');
 });
 
+test('in the Antigravity app, signing in while something is saved changes the sign-in button too', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  let isSignedIn = false;
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+      __tkHostApi: async () => {
+        if (!isSignedIn) throw new Error('Sign in first.');
+        return { privateVault: { initialised: false, unlocked: false } };
+      },
+    },
+  });
+  const heard = {};
+  pane.win.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-sign-in-${i}.js` }).runInContext(pane.ctx),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign In/);
+  isSignedIn = true;
+  heard['tk-signed-in'].forEach((fn) => fn());
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
+});
+
 test('a new note on the whiteboard is stored, named, undone at once, and kept when the server did not get it', async () => {
   const puts = [];
   let isDown = false;
@@ -1103,7 +1128,7 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
     return { ok: true, status: 200, json: async () => ({ records: [], zones: [], items: [] }) };
   };
   const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
-  const { state, calls } = await bootWebApp(html, respond);
+  const { byId, state, calls } = await bootWebApp(html, respond);
   Object.assign(state, { authenticated: true, items: [], activeTopic: 'made-up' });
 
   await calls.createNoteAt(100, 100);
@@ -1118,6 +1143,10 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
   await calls.createNoteAt(400, 400);
   const second = state.items.find((one) => one.id !== note.id) ?? null;
   assert.equal(second, null, 'what is not stored is not among the notes');
+
+  const lost = { id: state.selectedId, topic: 'made-up', name: 'New note', x: 0, y: 0 };
+  await calls.nameNewNote(lost, 'Typed offline');
+  assert.match([...byId.values()].map((el) => el.textContent).join(' '), /"Typed offline" was not saved/);
 
   isDown = false;
   const again = { id: state.selectedId, topic: 'made-up', name: 'New note', x: 0, y: 0 };

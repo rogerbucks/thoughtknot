@@ -1059,6 +1059,7 @@
   z-index: 31;
   display: flex;
   flex-wrap: wrap;
+  width: max-content;
   max-width: calc(100% - 16px);
   gap: 2px;
   padding: 3px;
@@ -1314,6 +1315,33 @@
   text-align: start;
 }
 
+/* Where there is little room, the name of the note comes first. The way up is the Back button, a box with a tick says it
+   without words, and the words of the buttons are in their tooltips. */
+@container note-screen (max-width: 1000px) {
+  .tk-note-path,
+  .tk-note-bar .tk-nc:not(.has-new) .tk-nb-text,
+  .tk-note-tools .tk-nb:not(.is-main) .tk-nb-text {
+    display: none;
+  }
+
+  .tk-note-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-block: 6px;
+    padding-block: 0;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tk-note-title:focus {
+    display: block;
+    max-height: 2.4em;
+    overflow-y: auto;
+  }
+}
+
 /* Phone */
 .tk-note-phone,
 .tk-only-phone {
@@ -1402,6 +1430,7 @@
   .tk-note-item {
     position: static;
     order: 9;
+    width: auto;
     max-width: none;
     justify-content: space-around;
     padding: 4px 4px max(6px, env(safe-area-inset-bottom));
@@ -1478,6 +1507,14 @@
   text-decoration: underline;
 }
 
+/* The bar of an item is beside that item, often near the top. The message goes to the foot, so neither covers the other. */
+@media (min-width: 701px) {
+  .tk-note-screen.has-item:not(:has(.tk-note-item:is(.is-row, .is-foot))) .tk-undo-toast {
+    top: auto;
+    bottom: 16px;
+  }
+}
+
 /* A panel opens at the right, so a message moves to the left of it. */
 @media (min-width: 1001px) {
   .tk-note-screen:has(.tk-nm:not([hidden])) .tk-undo-toast {
@@ -1513,6 +1550,11 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
+}
+
+/* The sign has a place of its own there, so it never covers the name. */
+.tk-tree .tk-mini:has(> .tk-pin.is-loose) {
+  padding-inline-end: 52px;
 }
 
 .tk-nm-comments {
@@ -2412,6 +2454,7 @@
   }
 
   .tk-find-row {
+    flex-wrap: wrap;
     justify-content: space-between;
   }
 }

@@ -2,7 +2,7 @@
    microphone is on, what says so stays too. */
 
 .tk-note-screen.is-show
-  > :not(.tk-note-scroll, .tk-show-bar, .tk-show-title, .tk-nm-present, .tk-undo-toast, .tk-tl-recording) {
+  > :not(.tk-note-scroll, .tk-show-bar, .tk-show-title, .tk-nm-present, .tk-nm-pick, .tk-undo-toast, .tk-tl-recording) {
   display: none;
 }
 

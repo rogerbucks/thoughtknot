@@ -3391,6 +3391,8 @@
       renderHostBar();
     };
     window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.lookFirst(refreshHostStatus);
+    // Saving asks for the sign-in too, and not only the button.
+    window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
       el.hostAuthBtn.onclick = async () => {
         if (hostState.signedIn) {

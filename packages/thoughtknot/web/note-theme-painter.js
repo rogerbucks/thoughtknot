@@ -59,6 +59,8 @@ export function togglePainter(ctx, { style }) {
     local.painter.stays = true;
     return void ctx.setStatus(say('pressEachItem'));
   }
+  // The pen takes every press too, so it is one or the other.
+  if (ctx.inkController?.getState().drawMode) ctx.toggleDraw(false);
   const press = (ev) => {
     const el = ev.target?.closest?.(ITEM);
     ev.preventDefault?.();
@@ -69,10 +71,14 @@ export function togglePainter(ctx, { style }) {
     else void paint(ctx, el);
   };
   const key = (ev) => {
-    if (ev.key !== 'Escape') return;
+    // Enter and Space on an item do what a press on it does. On a button they stay the button's own.
+    const isPress = ['Enter', ' '].includes(ev.key) && ev.target?.closest?.(ITEM) === ev.target;
+    const on = isPress ? (ev.target ?? null) : null;
+    if (ev.key !== 'Escape' && !on) return;
     ev.preventDefault();
     ev.stopPropagation();
-    stopPainting(ctx);
+    if (on && !on.classList.contains('is-root')) void paint(ctx, on);
+    else stopPainting(ctx);
   };
   const kinds = ['pointerdown', 'mousedown', 'click', 'dblclick'];
   for (const kind of kinds) ui.scroll.addEventListener(kind, press, true);

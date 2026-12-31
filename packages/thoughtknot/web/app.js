@@ -275,7 +275,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
-    document.body.classList.remove('is-note-screen');
+    markNoteScreen();
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
     privateNotes.ended();
@@ -728,7 +728,8 @@ function drawCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
   const cards = withNewCard(onCanvas(state.items));
-  if (cards.length === 0 && state.boardels.length === 0 && state.authenticated) el.nodeLayer.append(emptyCanvas());
+  if (cards.length === 0 && onCanvas(state.boardels).length === 0 && state.authenticated)
+    el.nodeLayer.append(emptyCanvas());
   cards.forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
@@ -859,7 +860,7 @@ const sayCanvas = wordsFor('whiteboard', {
   added: 'New note. Type its name.',
   named: 'Added "{name}".',
   failed: 'The note was not added. {why}',
-  notNamed: 'The name was not saved. {why}',
+  notNamed: 'The name "{name}" was not saved. {why}',
   empty: 'Nothing is on this whiteboard yet. Press + Note to begin.',
   elsewhere: 'Everything you have written is in Notes.',
   open: 'Open Notes',
@@ -943,17 +944,18 @@ async function nameNewNote(rec, name) {
     storing.delete(rec.id);
     const now = state.items.find((one) => one.id === rec.id);
     if (zone !== state.zone) return;
-    if (name && now && now.name !== name) {
+    if (!name || !now) return void renderAll();
+    if (now.name !== name) {
       const next = { ...now, name, rev: (now.rev || 0) + 1 };
       await putRecord('items', next);
       Object.assign(now, next);
-      setStatus(sayCanvas('named', { name }));
     }
+    setStatus(sayCanvas('named', { name }));
   } catch (err) {
     if (zone !== state.zone) return;
-    // The words stay in their box, for the next try.
-    if (name) cardName.start(rec, name);
-    setStatus(sayCanvas('notNamed', { why: err.message }));
+    // The words stay in their box, for the next try. One that the user types in by now is not closed for it.
+    if (name && !cardName.of()) cardName.start(rec, name);
+    setStatus(name ? sayCanvas('notNamed', { name, why: err.message }) : sayCanvas('failed', { why: err.message }));
   }
   renderAll();
 }
@@ -2048,7 +2050,7 @@ async function finishAuthSignIn(res) {
 /** The notes and the screen that is chosen, once the user is signed in. */
 async function openHere() {
   await loadZone();
-  syncPublisherView({ skipStage2Load: true });
+  markNoteScreen();
   if (state.surface === 'stage2') await stage2Workspace?.load();
 }
 
@@ -2107,7 +2109,7 @@ el.btnAuth.onclick = async () => {
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
-    document.body.classList.remove('is-note-screen');
+    markNoteScreen();
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
@@ -2663,6 +2665,10 @@ function renderResearchLens() {
   el.researchWrap.appendChild(qCard);
 }
 
+/** On a phone this leaves only the notes. Before the user has signed in there are none, nor a button to sign in. */
+const markNoteScreen = () =>
+  document.body.classList.toggle('is-note-screen', state.surface === 'stage2' && state.authenticated);
+
 function syncPublisherView({ skipStage2Load = false } = {}) {
   // Another screen was chosen, so the record that lay over the last one goes.
   closeRecordPage();
@@ -2676,8 +2682,7 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
-  // On a phone that leaves only the notes, and before the user has signed in there are none, nor a button to sign in.
-  document.body.classList.toggle('is-note-screen', isStage2 && state.authenticated);
+  markNoteScreen();
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);

@@ -67,3 +67,19 @@ test('with nothing typed it says so, and a second new note ends the first', () =
     ['b', null],
   ]);
 });
+
+test('a name that could not be saved stands in its box again, and takes no cursor', () => {
+  const { names, saved, draw, box, press } = start();
+  names.start({ id: 'a' }, 'Late peas');
+  let focused = 0;
+  draw('a');
+  const field = box('a');
+  field.focus = () => (focused += 1);
+  draw('a');
+  assert.deepEqual([field.value, focused], ['Late peas', 0]);
+  field.dispatch('focus', {});
+  draw('a');
+  assert.equal(focused, 1, 'once the user is in it, it stays that way');
+  press('a', 'Enter');
+  assert.deepEqual(saved, [['a', 'Late peas']]);
+});
