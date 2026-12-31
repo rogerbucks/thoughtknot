@@ -269,7 +269,7 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Show a note as slides',
     also: 'present presentation slides slideshow deck powerpoint talk full screen show note notes',
     steps: [
-      'Open the note, press More and choose Present.',
+      'Open the note and press Present at the top. On a phone it is under Tools.',
       'Go on with the arrow keys or the buttons at the foot. Each part of the note is a slide.',
       'Press Esc to stop.',
     ],

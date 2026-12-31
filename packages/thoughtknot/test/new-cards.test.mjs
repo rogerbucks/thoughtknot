@@ -19,6 +19,7 @@ function start() {
     find: (id) => fx.items.find((one) => one.id === id),
     store: async (rec) => {
       fx.stores += 1;
+      await fx.slow?.();
       if (fx.fails) throw fx.fails;
       fx.items.push({ ...rec });
     },
@@ -114,4 +115,19 @@ test('before the page starts again it gives the words, and then nothing asks any
   assert.deepEqual([fx.cards.wordsIn('research'), fx.cards.wordsIn('private'), fx.asks], [['Late peas'], [], 1]);
   fx.cards.forget();
   assert.deepEqual([fx.cards.wordsIn('research'), fx.shown(), fx.asks, fx.saving.state()], [[], [], 0, 'saved']);
+});
+
+test('a name that waited for its note when the other vault was chosen is saved when this one is opened again', async () => {
+  const fx = start();
+  let arrive;
+  const isThere = new Promise((resolve) => (arrive = resolve));
+  fx.slow = () => isThere;
+  void fx.cards.begin({ id: 'a', name: 'New note' });
+  await fx.type('a', 'Slow peas');
+  fx.zone = 'private';
+  arrive();
+  await rest();
+  fx.zone = 'research';
+  await fx.cards.sendAgain();
+  assert.deepEqual([fx.items[0].name, fx.cards.isBusy()], ['Slow peas', false]);
 });

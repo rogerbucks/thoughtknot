@@ -108,11 +108,13 @@ export function createNewCards({ doc, view = null, zoneOf, find, store, rename, 
     addTo(items) {
       const has = new Set(items.map(({ id }) => id));
       const more = [...waiting.values()].filter((one) => isHere(one) && !has.has(one.rec.id));
-      return [...items, ...more.map((one) => ({ ...one.rec, name: one.words ?? one.rec.name }))];
+      return [...items, ...more.map((one) => ({ ...one.rec, name: one.words ?? one.rec.name, isWaiting: true }))];
     },
     /** For when the server answers again, the user has signed in again, or this vault is opened again. */
     async sendAgain() {
-      for (const one of [...waiting.values()]) if (one.why && isHere(one) && !names.isUsed(one.rec.id)) await send(one);
+      for (const one of [...waiting.values()])
+        // A name can also have waited for its note when the other vault was chosen.
+        if ((one.why || one.words !== null) && isHere(one) && !names.isUsed(one.rec.id)) await send(one);
     },
     isBusy,
     /** The names in this vault that are typed and not stored, for the user to copy. */

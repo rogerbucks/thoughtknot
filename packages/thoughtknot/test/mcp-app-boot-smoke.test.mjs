@@ -1125,6 +1125,8 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
     },
   });
   const did = [];
+  const heard = {};
+  pane.win.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
   const mark = (name, out) => async () => (did.push(name), out);
   const host = {
     loadNotes: mark('read'),
@@ -1146,7 +1148,10 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   assert.deepEqual(did, ['read']);
   await pane.byId.get('hostAuthBtn').onclick();
   await rest();
-  assert.deepEqual(did.slice(0, 5), ['read', 'leave', 'close', 'empty', 'read']);
+  assert.deepEqual(did, ['read', 'leave', 'close', 'empty'], 'nothing is read while nobody is signed in');
+  heard['tk-signed-in'].forEach((fn) => fn());
+  await rest();
+  assert.deepEqual(did.slice(4), ['read']);
 });
 
 test('a new note on the whiteboard is stored, named, undone at once, and kept when the server did not get it', async () => {

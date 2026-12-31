@@ -771,12 +771,14 @@ function drawCanvas() {
     metaEl.append(trustEl, kindEl);
     card.append(titleEl, metaEl);
 
+    el.nodeLayer.appendChild(card);
+    newCards.names.place(item.id, titleEl);
+    // One that is not stored yet can't be moved or linked. It can only get its name.
+    if (item.isWaiting) return;
     card.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, item, r, card));
     card.addEventListener('dblclick', () => {
       if (state.tool === 'select') void openRecord('items', item);
     });
-    el.nodeLayer.appendChild(card);
-    newCards.names.place(item.id, titleEl);
   });
 
   renderEdges(rects);

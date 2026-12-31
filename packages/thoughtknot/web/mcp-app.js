@@ -1131,9 +1131,11 @@
 
   let areNotesRead = false;
   let isReadingNotes = false;
+  /** Nothing is read then, because it would ask to sign in again. */
+  let isSignedOut = false;
   /** The notes are read when the first one opens, or when a screen lists them. Says whether that is still going on. */
   function readNotesFirst() {
-    if (areNotesRead || !stage2Host?.loadNotes) return false;
+    if (areNotesRead || isSignedOut || !stage2Host?.loadNotes) return false;
     if (stage2Host.getCachedNodes().length > 0) return !(areNotesRead = true);
     if (isReadingNotes) return true;
     isReadingNotes = true;
@@ -3381,6 +3383,9 @@
       try {
         const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
         hostState.signedIn = true;
+        const isBack = isSignedOut;
+        isSignedOut = false;
+        if (isBack && state.lens === 'research') renderAll();
         hostState.privateStatus = st.privateVault || { initialised: false, unlocked: false };
         if (Number(st.pendingConfirms || 0) > 0) {
           const cf = await window
@@ -3420,6 +3425,7 @@
           stage2Host?.closeNotesOverlay();
           notes?.enterVault();
           areNotesRead = false;
+          isSignedOut = true;
           renderHostBar();
           renderAll();
           uncover?.();
