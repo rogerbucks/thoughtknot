@@ -5,7 +5,7 @@ import { logChange } from './core-repo-crud.mjs';
 import { frontsOf, keepFronts, keepStack, placeNow, stackOf } from './core-repo-ink-fronts.mjs';
 import { moveFirsts } from './core-repo-ink-first.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
-import { partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
+import { moveInGroups, partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
 import { keepPens } from './core-repo-multimedia-ink.mjs';
 import { createTimelineCue, deleteTimelineCue, updateTimelineCue } from './core-repo-timeline-cues.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
@@ -114,6 +114,7 @@ export function splitOff(db, joined, ctx, drawing, ids) {
   give(db, joined, ctx, { from: drawing, to: part.id, lines });
   const both = moveEffects(db, joined, ctx, { from: drawing, to: part.id });
   copyEffects(joined, ctx, [...effectsOf(db, drawing).whole, ...both], part.id);
+  moveInGroups(joined, db, { from: drawing, to: part.id }, ctx);
   return part.id;
 }
 
@@ -142,6 +143,7 @@ export function takeIn(db, joined, ctx, drawing, others) {
     const from = (last.get(drawing).last ?? 0) + 1;
     give(db, joined, ctx, { from: other, to: drawing, lines, seqOf: (line) => from + order.indexOf(line.seq) });
     moveEffects(db, joined, ctx, { from: other, to: drawing });
+    moveInGroups(joined, db, { from: other, to: drawing, isGone: true }, ctx);
     endPlaces(db, ctx, other);
   }
   endDoubles(db, joined, ctx, drawing);

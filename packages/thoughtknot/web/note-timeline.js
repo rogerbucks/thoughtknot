@@ -13,7 +13,7 @@ import { bindLetGo, spanOf } from './note-timeline-drag.js';
 import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
 import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
-import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
+import { keepInSight, pickedDrawing, titleOf, withGroup } from './note-timeline-ink.js';
 import { bindMoveBox } from './note-ink-move-box.js';
 import { bindWay } from './note-ink-way.js';
 import { bindPaint } from './note-timeline-paint.js';
@@ -91,7 +91,7 @@ function createTimeline(ctx) {
   tl.player = player;
   tl.now = () => player.currentTimeMs;
   tl.timeWords = (ms) => timeWords(tl.data, ms);
-  tl.chosenItem = () => chosenItem(ctx);
+  tl.chosenItem = () => (tl.data?.days ? chosenItem(ctx) : withGroup(ctx, chosenItem(ctx)));
   tl.redraw = () => drawPanel(ctx);
   tl.openPanel = (isOpen) => openTimeline(ctx, isOpen);
   tl.sounds = bindSounds(ctx, tl);

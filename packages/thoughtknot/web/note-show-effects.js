@@ -35,12 +35,17 @@ function endsOf(spans) {
   return joined.map(([, to]) => to);
 }
 
+const aboutOf = ({ props_json: raw }) => {
+  const { part, group } = parseCueProps(raw).ink ?? {};
+  return [part, group];
+};
+
 /** Where a press stops: `[{ near, from, to }]`. `ink` is what the page has worked out for the lines. */
 export function effectStops(data, by, ink = null) {
   const all = lengthOf(data);
   const parts = Map.groupBy(
     by === 'all' ? [] : data.cues.filter((cue) => cue.duration_ms > 0),
-    (cue) => `${cue.target_node_id} ${cue.target_stroke_id ?? ''} ${parseCueProps(cue.props_json).ink?.part ?? ''}`,
+    (cue) => `${cue.target_node_id} ${cue.target_stroke_id ?? ''} ${JSON.stringify(aboutOf(cue))}`,
   );
   const ends = [...parts.values()].flatMap((cues) =>
     endsOf(cues.map((cue) => [cue.at_ms, cue.at_ms + takesIn(cue, parseCueProps(cue.props_json))])),

@@ -54,7 +54,8 @@ const saveWay = (tl, cue, path) =>
 /** The settings of the way. */
 export function renderWay(ctx, cue, ink, save) {
   const { doc, timeline: tl, ui } = ctx;
-  const all = lineIds(ctx, cue.target_node_id);
+  // A group has no lines of its own to go along.
+  const all = ink.group ? [] : lineIds(ctx, cue.target_node_id);
   const own = tl.data.parts.get(ink.part)?.lines ?? [];
   const value = ink.path ? 'own' : 'straight';
   const list = mk(doc, 'select', 'tk-tl-select');

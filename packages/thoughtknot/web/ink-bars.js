@@ -14,7 +14,7 @@ const SHARE = 0.4;
 /** Whether it is made of effects that can share a bar. */
 export const isInk = (effect) =>
   effect.cues.every(({ props: { ink } }) => ink && (ink.item || Object.hasOwn(NAME_OF, ink.kind)));
-/** What it is about: all the ink there, a part of it, or the photo or the words of the item. */
+/** What it is about: all the ink there, a part of it, or the photo or the words of the item. A group is a target. */
 const partOf = ({ cues: [{ props }] }) => (props.ink.item ? true : (props.ink.part ?? null));
 export const nameFor = ({ ink, fx }) => (ink.item ? fx?.name : NAME_OF[ink.kind]);
 const isOnSame = (a, b) => isInk(b) && a.target === b.target && partOf(a) === partOf(b);
@@ -50,7 +50,11 @@ export const onlyThis = (effect, id) => ({
 export const missingIn = (effect) =>
   effect.cues[0].props.ink.item
     ? []
-    : Object.keys(NAME_OF).filter((kind) => !effect.cues.some((cue) => cue.props.ink.kind === kind));
+    : Object.keys(NAME_OF).filter(
+        (kind) =>
+          (kind !== 'morph' || !effect.cues[0].props.ink.group) &&
+          !effect.cues.some((cue) => cue.props.ink.kind === kind),
+      );
 
 /** When an effect that is put in a bar goes: Draw on first, Rub out last, and any other all along. */
 export function placeIn({ at, end }, kind) {
@@ -65,8 +69,10 @@ export function addTo(effect, made) {
   const { ink } = made.props_json;
   const part = partOf(effect);
   const fx = { v: 1, id: effect.id, name: NAME_OF[ink.kind] };
-  const props_json = { ...made.props_json, ink: { ...ink, ...(part && { part }) }, fx };
-  return { create: [{ ...made, ...placeIn(effect, ink.kind), props_json }] };
+  const [{ target_node_id, props }] = effect.cues;
+  const { group } = props.ink;
+  const props_json = { ...made.props_json, ink: { ...ink, ...(part && { part }), ...(group && { group }) }, fx };
+  return { create: [{ ...made, target_node_id, ...placeIn(effect, ink.kind), props_json }] };
 }
 
 /** Makes a bar longer or shorter, and every start and length in it in proportion. Null when nothing can get shorter. */

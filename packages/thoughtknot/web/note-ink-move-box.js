@@ -7,6 +7,7 @@ import { alongWay, far, moveAt, moved } from './ink-moves.js';
 import { areLettersOff } from './letter-keys.js';
 import { unitOf } from './note-ink-effects.js';
 import { mk } from './note-screen-menus.js';
+import { targetOf } from './note-timeline-data.js';
 import { clock } from './note-timeline-fx.js';
 import { turnHandle } from './note-turn.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -45,7 +46,7 @@ export function openMove(ctx, tl) {
     return null;
   if (tl.picked?.kind !== 'cue' || ctx.local.ink.full || ctx.local.ink.isRubbing) return null;
   const cue = tl.data.cues.find(({ id }) => id === tl.picked.id);
-  if (cue?.target_node_id !== tl.chosenItem()?.id) return null;
+  if (!cue || targetOf(cue) !== tl.chosenItem()?.id) return null;
   const ink = cue && readInkEffect(parseCueProps(cue.props_json).ink);
   return ink?.kind === 'move' && !ink.wave ? { cue, ink } : null;
 }

@@ -3,7 +3,8 @@
 
 import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
-import { effectsIn, endOf } from './note-timeline-data.js';
+import { groupDone, onGroup, renderGroup } from './note-ink-groups.js';
+import { effectsIn, endOf, targetOf } from './note-timeline-data.js';
 import { aboutPart, linesOfEffect, onPicked, pickedOf, pickLines, renderLines } from './note-ink-parts.js';
 import {
   EFFECTS,
@@ -229,12 +230,14 @@ async function addEffect(ctx, tl, item, name) {
   const at = Math.round(tl.now());
   let end = at;
   const make = (now) => {
-    const { create, ...more } = onPicked(now, makeEffect(now, name, item.id, at, lines), its);
+    const made = makeEffect(now, name, item.id, at, lines);
+    const { create, ...more } = item.isGroup ? onGroup(tl, item.id, made) : onPicked(now, made, its);
     end = Math.max(...create.map(endOf));
     return { cues: { create }, ...more };
   };
   tl.picked = null;
-  if (!(await tl.change(make, effectDone(name, { title: item.title, time: clock(at) })))) return;
+  const done = item.isGroup ? groupDone : effectDone;
+  if (!(await tl.change(make, done(name, { title: item.title, time: clock(at) })))) return;
   keepInSight(ctx);
   tl.jump(at);
   tl.play(end);
@@ -350,9 +353,10 @@ function renderItem(ctx, tl, item) {
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
-  const its = item.isInk ? null : kindOfItem(ctx.ui.treeHost, item.id);
+  const its = item.isInk || item.isGroup ? null : kindOfItem(ctx.ui.treeHost, item.id);
   const ready = mk(doc, 'div', 'tk-tl-choices');
   for (const [name, effect] of Object.entries(EFFECTS)) {
+    if (item.isGroup && (!effect.needsInk || effect.hasShape)) continue;
     if (effect.needsInk ? !hasInk : item.isInk || (effect.isFor && !effect.isFor.includes(its))) continue;
     const run = () => void addEffect(ctx, tl, item, name);
     (effect.isReady ? ready : buttons).append(
@@ -374,22 +378,23 @@ function renderItem(ctx, tl, item) {
   const label = say('setExactLook');
   // A drawing has no box of its own, so what is for boxes is left out.
   const tune = { key: 'tl-fine', label, text: say('fineTune'), iconName: 'options', pressed: tl.isFine, run: fine };
-  if (!item.isInk) buttons.append(barButton(doc, tune));
+  if (!item.isInk && !item.isGroup) buttons.append(barButton(doc, tune));
   const lines = item.isInk && renderLines(ctx, item.id);
   const more = hasInk && tl.isReady ? [row(doc, ready)] : [];
   const parts = [
     row(doc, ask, buttons),
     ...more,
     ...(lines ? [row(doc, lines)] : []),
+    ...renderGroup(ctx, tl, item, buttons),
     ...renderInnerChoice(ctx, tl, item),
   ];
-  if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
+  if (tl.isFine && !item.isInk && !item.isGroup) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');
     chips.append(mk(doc, 'span', 'tk-tl-label', say('far')), ...own.map((effect) => renderChip(ctx, tl, effect)));
     const clear = () => {
       tl.picked = null;
-      const rows = (now) => now.cues.filter((c) => c.target_node_id === item.id);
+      const rows = (now) => now.cues.filter((c) => targetOf(c) === item.id);
       void tl.change(
         (now) => ({ cues: { delete: rows(now).map((c) => ({ id: c.id, expected_rev: c.rev })) } }),
         say('everyEffectTaken', { title: item.title }),

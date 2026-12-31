@@ -42,6 +42,7 @@ export function bindPaint(ctx, tl) {
       ...showInk(stageBody, tl.ink, {
         cues: isShown ? (tl.moving?.cues ?? player.cues) : null,
         parts: tl.data?.parts,
+        groups: tl.data?.groups,
         ms: tl.now(),
         ...ink,
       }),
@@ -49,7 +50,7 @@ export function bindPaint(ctx, tl) {
     const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
     showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
     const runs = [
-      ...(own && !tl.data.days ? [{ cues: player.cues, ms }] : []),
+      ...(own && !tl.data.days ? [{ cues: tl.moving?.cues ?? player.cues, groups: tl.data.groups, ms }] : []),
       ...(isInner ? tl.inner.running(ms) : []),
     ];
     showItems(treeHost, tl.items, { runs, isCalm: ink.isCalm, faintId: isStill ? local.selectedNodeId : null });
