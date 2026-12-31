@@ -5,7 +5,7 @@ import { showPicked } from './note-ink-parts.js';
 import { dayAt, dayLooks } from './note-timeline-dates.js';
 import { showItems } from './note-item-effects.js';
 import { withDrag } from './note-timeline-fine.js';
-import { keepInSight } from './note-timeline-ink.js';
+import { forgetWants, keepInSight } from './note-timeline-ink.js';
 import { showLooks } from './note-timeline-look.js';
 import { moveHeads } from './note-timeline-rows.js';
 
@@ -71,6 +71,7 @@ export function bindPaint(ctx, tl) {
     if (tl.inkState === inkStateOf(local.ink)) return void tl.placeBox();
     const isOther = tl.inkId !== local.ink.picked;
     if (isOther) tl.lines = null;
+    forgetWants(ctx);
     paint();
     if (!isOther || !tl.data || !local.timelineOpen) return;
     if (local.ink.picked) tl.picked = null;

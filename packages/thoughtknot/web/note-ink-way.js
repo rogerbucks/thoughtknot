@@ -159,7 +159,7 @@ export function bindWay(ctx, tl) {
     const its = open();
     const { points } = tl.waying;
     ended = Date.now();
-    const goal = its && goalOf(tl, its);
+    const goal = its && goalOf(ui.stageBody, tl, its);
     const path = goal && wayOf(points.map((at) => stepIn(goal, at[0] - points[0][0], at[1] - points[0][1])));
     stop();
     if (path) void saveWay(tl, its.cue, path);

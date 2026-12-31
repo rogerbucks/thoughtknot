@@ -53,11 +53,14 @@ export function effectStops(data, by, ink = null) {
   if (by === 'line' && ink) ends.push(...lineEnds(ink));
   const stops = [];
   /** The item that what ends there is on. Everything at once has none. */
-  const nearAt = (ms) =>
-    [...parts.values()]
+  const nearAt = (ms) => {
+    const cue = [...parts.values()]
       .flat()
-      .findLast((cue) => cue.at_ms < ms && ms <= cue.at_ms + takesIn(cue, parseCueProps(cue.props_json)) + SAME)
-      ?.target_node_id ?? null;
+      .findLast((cue) => cue.at_ms < ms && ms <= cue.at_ms + takesIn(cue, parseCueProps(cue.props_json)) + SAME);
+    // An effect on a group has the note itself as its target, so something in the group stands for it.
+    const { group } = cue ? (parseCueProps(cue.props_json).ink ?? {}) : {};
+    return group ? (data.groups?.get(group)?.of[0] ?? null) : (cue?.target_node_id ?? null);
+  };
   for (const to of [...ends, all].map(Math.round).sort((a, b) => a - b)) {
     const from = stops.at(-1)?.to ?? 0;
     // Of two that are nearly the same, the later one.

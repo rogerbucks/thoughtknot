@@ -65,7 +65,9 @@ function renderMembers(ctx, tl, { id, group }) {
   for (const one of all) {
     const isIn = Boolean(group?.of.includes(one.id));
     const other = isIn ? null : groupOf(tl.data.groups, one.id);
-    const run = () =>
+    const run = () => {
+      // What is chosen stands for the group from now on.
+      if (!isIn) tl.wants = null;
       void tl.change(
         ({ deltas, cues }) => {
           const groups = isIn
@@ -75,6 +77,7 @@ function renderMembers(ctx, tl, { id, group }) {
         },
         isIn ? null : say('done'),
       );
+    };
     const button = barButton(doc, {
       key: `tl-in-${one.id}`,
       label: other ? say('taken', { title: one.title }) : one.title,
@@ -130,7 +133,7 @@ export function renderGroup(ctx, tl, item, buttons) {
   row.append(name);
   if (group.apart) return [row];
   const ungroup = () => {
-    tl.wants = null;
+    Object.assign(tl, { wants: null, isGrouping: null });
     void tl.change(
       ({ deltas, cues }) => ({ set: { groups: takenApart(deltas.groups, group.id, inUse(cues)) } }),
       say('apart'),

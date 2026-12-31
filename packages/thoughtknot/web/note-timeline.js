@@ -13,7 +13,7 @@ import { bindLetGo, spanOf } from './note-timeline-drag.js';
 import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
 import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
-import { keepInSight, pickedDrawing, titleOf, withGroup } from './note-timeline-ink.js';
+import { forgetWants, keepInSight, pickedDrawing, titleOf, withGroup } from './note-timeline-ink.js';
 import { bindMoveBox } from './note-ink-move-box.js';
 import { bindWay } from './note-ink-way.js';
 import { bindPaint } from './note-timeline-paint.js';
@@ -372,6 +372,7 @@ export function afterItems(ctx) {
 export function afterChoosing(ctx) {
   const { local, timeline: tl } = ctx;
   if (!tl?.data || !local.timelineOpen) return;
+  forgetWants(ctx);
   if (tl.chosen !== local.selectedNodeId) tl.picked = null;
   tl.chosen = local.selectedNodeId;
   drawPanel(ctx);

@@ -39,28 +39,38 @@ export function pickedDrawing(ctx) {
   return picked && also.length === 0 ? { id: picked, title: titleOf(ctx, picked), isInk: true } : null;
 }
 
-/** Chooses an item or a drawing, from a list or a row. */
-export function choose(ctx, id) {
+/** Chooses an item, a drawing or a group. One that is in a group stands for all of it, unless `isExact`. */
+export function choose(ctx, id, { isExact = true } = {}) {
   const { timeline: tl, ui, local } = ctx;
-  if (tl) tl.wants = id;
   // For a group, what is chosen on the page is one of the things in it.
   const { of = [id] } = groupsOf(ctx).get(id) ?? {};
-  if (of.includes(local.selectedNodeId ?? local.ink.picked)) return tl?.redraw();
+  const now = local.selectedNodeId ?? local.ink.picked;
+  const isIt = of.includes(now);
   const isHere = (one) => (isInk(ctx, one) ? linesOn(ui.stageBody, one).length > 0 : true);
-  const one = of.find(isHere) ?? of[0];
+  const one = isIt ? now : (of.find(isHere) ?? of[0]);
+  if (tl) Object.assign(tl, { wants: isExact ? id : null, wantsOn: one });
+  if (isIt) return tl?.redraw();
   return isInk(ctx, one) ? pickInk(ctx, one) : ctx.selectItem?.(one);
 }
 
 /**
  * What new effects go on when this is chosen: its group, unless the user asked for only this. `wants` has the id of what
- * was asked for last.
+ * was asked for, and that lasts until something else is chosen on the page.
  */
 export function withGroup(ctx, item) {
-  const { wants } = ctx.timeline;
-  if (!item || wants === item.id) return item;
-  const asked = groupsOf(ctx).get(wants);
+  if (!item) return item;
+  const { wants, wantsOn } = ctx.timeline;
+  const its = wantsOn === item.id ? wants : null;
+  if (its === item.id) return item;
+  const asked = groupsOf(ctx).get(its);
   const group = asked?.of.includes(item.id) ? asked : groupOf(groupsOf(ctx), item.id);
   return group ? { id: group.id, title: titleOf(ctx, group.id), isGroup: true, member: item } : item;
+}
+
+/** What was asked for ends when something else is chosen on the page. */
+export function forgetWants({ local, timeline: tl }) {
+  const now = local.selectedNodeId ?? local.ink.picked;
+  if (now && now !== tl.wantsOn) Object.assign(tl, { wants: null, wantsOn: null });
 }
 
 /** The drawings on these items. */

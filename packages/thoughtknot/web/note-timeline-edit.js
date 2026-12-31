@@ -147,7 +147,7 @@ function renderSteps(ctx, tl) {
     change: (id) => {
       if (!id) return;
       ctx.local.bringIntoView = id;
-      choose(ctx, id);
+      choose(ctx, id, { isExact: false });
     },
   });
   return [row(doc, steps, items.length > 0 && list, waitingNote(ctx, tl))];

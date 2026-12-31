@@ -3,10 +3,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addTo, missingIn } from '../web/ink-bars.js';
-import { isInkEffect } from '../web/ink-effect.js';
+import { isInkEffect, readInkEffect } from '../web/ink-effect.js';
 import { followLines, groupOf, readGroups, takenApart, withMember, withoutMember } from '../web/ink-groups.js';
 import { moveAt, planMoves } from '../web/ink-moves.js';
 import { insideOwn } from '../web/item-passes.js';
+import { goalOf } from '../web/note-ink-move-box.js';
+import { effectStops } from '../web/note-show-effects.js';
+import { choose } from '../web/note-timeline-ink.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -122,4 +125,42 @@ test('a drawing and an item are grouped in the panel, and a Move takes both', as
   await fx.press('tl-close');
   await rest();
   assert.deepEqual([moved(), copies()], [0, 0]);
+});
+
+test('something that was chosen from the list stands for its group once it is in one', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.createNode({ id: 'well', role: 'element', kind: 'items', title: 'Well', topic: 'garden' });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'well', order_idx: 9 });
+  await fx.ws.load();
+  await fx.press('add-timeline');
+  await rest();
+  const tl = fx.ws.inner().timeline;
+  for (const isExact of [false, true]) {
+    choose({ ...fx.ws.inner(), timeline: tl }, 'diary', { isExact });
+    await rest();
+    assert.equal(tl.chosenItem().id, 'diary');
+    await fx.press('tl-group');
+    await fx.press('tl-in-well');
+    await rest();
+    assert.equal(tl.chosenItem().isGroup, true, `chosen ${isExact ? 'by its row' : 'in the list'}`);
+    await fx.press('tl-group-one');
+    assert.equal(tl.chosenItem().id, 'diary');
+    await fx.select('well');
+    await fx.select('diary');
+    assert.equal(tl.chosenItem().isGroup, true, 'only this ends with the next press on the page');
+    if (!isExact) {
+      await fx.press('tl-ungroup');
+      await rest();
+    }
+  }
+  // Without ink in it, the box on the page still shows where it goes, and so a way can be drawn.
+  await fx.press('tl-fx-move');
+  await rest();
+  const [cue] = tl.data.cues;
+  const ink = JSON.parse(cue.props_json).ink;
+  const [stop] = effectStops(tl.data, 'effect');
+  assert.equal(stop.near, 'diary', 'presenting goes to something in the group');
+  const goal = goalOf(fx.ws.inner().ui.stageBody, tl, { cue, ink: readInkEffect(ink) });
+  assert.equal(goal === null, false);
+  assert.ok(Math.abs(goal.middle[0] - goal.from[0] - 120) < 0.1, 'as far as the Move goes');
 });
