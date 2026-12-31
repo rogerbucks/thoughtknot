@@ -257,7 +257,9 @@
   /** Where bold ends. When italic words end at the same place there are three stars, and the last two are for bold. */
   function endOfBold(src, from) {
     const close = src.indexOf('**', from);
-    return close > -1 && src[close + 2] === '*' && src[close + 3] !== '*' ? close + 1 : close;
+    const isThree = close > -1 && src[close + 2] === '*' && src[close + 3] !== '*';
+    // The first of the three is for italic only when italic is open in here.
+    return isThree && src.slice(from, close).split('*').length % 2 === 0 ? close + 1 : close;
   }
 
   /** Where italic ends. Bold words inside it have signs of their own, which are skipped. */

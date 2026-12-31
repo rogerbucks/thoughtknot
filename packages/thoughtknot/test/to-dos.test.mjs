@@ -149,8 +149,33 @@ test('Plan this makes a Now record, and from then on a tick on either one is on 
   assert.equal(statusOf(fx, id), 'done');
   setStatus(fx, id, 'in_progress');
   assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
-  setStatus(fx, id, 'done');
+  setStatus(fx, id, 'shipped');
   assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/);
+  setStatus(fx, id, 'archived', AI);
+  assert.match(fx.repo.getNode('diary').content_json, /\[x\] prune/, 'putting it away leaves the tick');
+});
+
+test('a to-do and its record stay joined through every tick, on the last line and beside one with the same words', async (t) => {
+  for (const text of ['- [ ] prune', 'Days\n\n## Mon\n- [ ] prune\n## Tue\n- [ ] prune']) {
+    const fx = await start(t);
+    fx.save(text);
+    const { notes } = await fx.api(`${HERE}/to-dos`);
+    const node = fx.repo.getNode('diary');
+    const body = { node_id: 'diary', expected_rev: node.rev, ...notes[0].to_dos.at(-1) };
+    const { id } = await fx.api(`${HERE}/to-dos/plan`, { method: 'POST', body });
+    const words = () => JSON.parse(fx.repo.getNode('diary').content_json).note;
+    const ticked = text.slice(0, text.lastIndexOf('[ ]')) + text.slice(text.lastIndexOf('[ ]')).replace('[ ]', '[x]');
+    for (let i = 0; i < 2; i += 1) {
+      setStatus(fx, id, 'done');
+      assert.equal(words(), ticked);
+      setStatus(fx, id, 'open');
+      assert.equal(words(), text);
+      fx.save(ticked);
+      assert.equal(statusOf(fx, id), 'done');
+      fx.save(text);
+      assert.equal(statusOf(fx, id), 'open');
+    }
+  }
 });
 
 test('a record that is finished leaves the check of the note, and an assistant can not finish it', async (t) => {

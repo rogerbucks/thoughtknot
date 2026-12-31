@@ -23,6 +23,7 @@ export const bothOf = ({ marks, drawings, comments, plans }) => [
   ...(comments || []).map((one) => ({ ...one, color: 'comment' })),
   ...(plans || []),
 ];
+const lengthOf = ({ place }) => (place ? place.end - place.start : Infinity);
 export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
 const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
 /** Read apart from the notes, so it is only drawn where the words are the ones it was put on. */
@@ -299,18 +300,23 @@ export function bindMarks(ctx) {
     const isReady = id && (id === local.activeContainerId || id === local.selectedNodeId);
     const isFree = !local.picked && !hl.placing && !String(doc.getSelection?.() ?? '');
     const ids = at?.dataset.marks.split(' ') || [];
-    // A second press on it goes to its words.
-    const comment = ids.map((one) => markBy(local, one)?.comment).find(Boolean);
-    if (comment && isReady && isPlain && isFree) {
+    const under = ids.map((one) => markBy(local, one));
+    const comment = under.find((one) => one?.comment);
+    // A highlight that a comment covers goes first, or it could not be reached. The next press opens the comment.
+    const covered =
+      comment && under.find((one) => one && !one.comment && !one.plan && lengthOf(one) <= lengthOf(comment));
+    const isPicking = covered && covered.id !== hl.picked && ctx.canEditWords(nodeOf(local, id));
+    if (comment && !isPicking && isReady && isPlain && isFree) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       return void ctx.openComments(id, { anchor: at, isToggled: false });
     }
+    // A second press on it goes to its words.
     const isNew = isReady && isPlain && isFree && !ids.includes(hl.picked);
     if (isNew && ctx.canEditWords(nodeOf(local, id))) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      return void pickMark(ctx, ids[0]);
+      return void pickMark(ctx, covered?.id ?? ids[0]);
     }
     if (hl.picked) leaveMark(ctx);
   });

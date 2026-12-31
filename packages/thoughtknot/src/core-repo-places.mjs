@@ -1,7 +1,8 @@
 // The records that have a place in the words of a note: comments (#3453), and the Now records of to-dos (#3452). Each
 // place is kept in the same way as a highlight.
 import { createSpanRecord } from './core-repo-entities.mjs';
-import { LIVE_MARKS, findMark, markOf, partsOf, placeIn } from './core-repo-marks.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
+import { LIVE_MARKS, change, findMark, markOf, partsOf, placeIn } from './core-repo-marks.mjs';
 
 /**
  * The words that a comment is on, also when they are gone from the note. They are read from its place each time and are
@@ -25,6 +26,25 @@ export function placeRecord(joined, node, { place, of }, ctx) {
   const [id] = Object.values(of);
   const row = { span_id: `on-${id}`, node_id: node.id, span_type: 'text_block_range', locator_json: locator };
   createSpanRecord(joined.studioDb, row, ctx);
+}
+
+/**
+ * After a tick, which moves no letter: every place in the note stays where it was, and what is kept of the words around
+ * it is made new. If not, it could be lost at the next change, or be found at a to-do with the same words.
+ */
+export function keepPlaces(db, { before, after }, privacyTier, ctx) {
+  const rows = db.prepare(`${LIVE_MARKS} AND node_id = ?`).all(after.id);
+  if (rows.length === 0) return;
+  const [was, now] = [before, after].map((node) => partsOf(node, privacyTier));
+  for (const row of rows) {
+    const mark = markOf(row);
+    const place = findMark(mark, was);
+    if (!place) continue;
+    const words = now.get(place.part).slice(place.start, place.end);
+    const locator = placeIn(now, { ...place, words, color: mark.color, box: mark.box }, mark);
+    if (locator !== canonicalJson(JSON.parse(row.locator_json)))
+      change(db, ctx, row, { locator_json: locator }, 'update');
+  }
 }
 
 /** The to-dos of a note that have a Now record, with where each one is in the words of the note. */

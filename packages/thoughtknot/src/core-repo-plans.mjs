@@ -9,13 +9,17 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 import { openTexts, toDosIn } from './to-do-checks.mjs';
 
 /** A record that was dropped, such as a dismissed one, is not done, so its to-do stays open. */
-const DONE = new Set(['done', 'complete', 'completed', 'closed', 'resolved']);
+const DONE = new Set(['done', 'complete', 'completed', 'closed', 'resolved', 'shipped']);
 
 const contentOf = (row) => {
   const content = JSON.parse(row.content_json || '{}');
   return isPlainObject(content) ? content : {};
 };
-const isDoneIn = (row) => DONE.has(String(contentOf(row).status ?? '').toLowerCase());
+/** Null for one that was put away, which says nothing about its to-do. */
+const isDoneIn = (row) => {
+  const status = String(contentOf(row).status ?? '').toLowerCase();
+  return status === 'archived' ? null : DONE.has(status);
+};
 const isNow = ({ kind, properties_json: props }) =>
   kind === 'now' || JSON.parse(props || '{}')._legacy_collection === 'now';
 
@@ -42,7 +46,7 @@ function tellRecords(joined, db, { before, after }, ctx) {
     const was = toDoAt(old, place);
     const is = was && sameToDo(was, now);
     const record = is && is.isDone !== was.isDone ? joined.getNode(id) : null;
-    if (!record || isDoneIn(record) === is.isDone) continue;
+    if (!record || [null, is.isDone].includes(isDoneIn(record))) continue;
     const content = { ...contentOf(record), status: is.isDone ? 'done' : 'open' };
     joined.updateNode(id, record.rev, { content_json: content }, ctx);
   }
@@ -76,11 +80,13 @@ function withLetter(content, { part, at }, letter) {
 }
 
 /** Keeps a to-do and its record the same after one of them changed. Runs inside the change itself. */
-export function followPlans(repo, db, { before, after }, ctx) {
+export function followPlans(repo, db, { before, after }, given) {
   if (before.content_json === after.content_json) return;
+  // Whoever made the change said which version of this one it started from, and nothing about the other one.
+  const ctx = { ...given, isRevStated: false };
   const joined = joinedTo(repo, db);
   if (isNow(after)) {
-    if (isDoneIn(before) !== isDoneIn(after)) tellNotes(joined, db, after, ctx);
+    if (isDoneIn(after) !== null && isDoneIn(before) !== isDoneIn(after)) tellNotes(joined, db, after, ctx);
   } else tellRecords(joined, db, { before, after }, ctx);
 }
 

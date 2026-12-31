@@ -147,7 +147,19 @@ function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], se
   return form;
 }
 
-const newId = (ctx) => `c-${ctx.newStep()}`;
+/**
+ * The same id for the same words until they are saved. When the answer to a save got lost, a second press then finds the
+ * comment that is there, and adds no other one.
+ */
+async function sendNew(ctx, key, given) {
+  const { sending } = ctx.local;
+  const was = sending.get(key);
+  const id = was?.body === given.body ? was.id : `c-${ctx.newStep()}`;
+  sending.set(key, { id, body: given.body });
+  const isSaved = await save(ctx, '', { method: 'POST', body: { id, ...given } });
+  if (isSaved) sending.delete(key);
+  return isSaved;
+}
 
 function head(ctx, one) {
   const { doc } = ctx;
@@ -261,7 +273,7 @@ function thread(ctx, one) {
   };
   const send = (body) => {
     done();
-    return save(ctx, '', { method: 'POST', body: { id: newId(ctx), node_id: at.id, reply_to: one.id, body } });
+    return sendNew(ctx, `answer-${one.id}`, { node_id: at.id, reply_to: one.id, body });
   };
   const cancel = () => (done(), fill(ctx));
   el.append(writeBox(ctx, { key: `answer-${one.id}`, label: say('reply'), isFirst: true, send, cancel }));
@@ -273,8 +285,8 @@ function newComment(ctx) {
   const at = local.commenting;
   const [place] = at.places ?? [];
   const send = async (body) => {
-    const given = { id: newId(ctx), node_id: at.id, body, is_to_do: Boolean(at.isToDo), ...(place ? { place } : {}) };
-    const isSaved = await save(ctx, '', { method: 'POST', body: given });
+    const given = { node_id: at.id, body, is_to_do: Boolean(at.isToDo), ...(place ? { place } : {}) };
+    const isSaved = await sendNew(ctx, `new-${at.id}`, given);
     if (!isSaved) return false;
     Object.assign(at, { places: null, isToDo: false });
     fill(ctx);
@@ -380,7 +392,7 @@ export function commentOnChosen(ctx) {
 
 export function bindComments(ctx) {
   const { local } = ctx;
-  Object.assign(local, { comments: [], commenting: null });
+  Object.assign(local, { comments: [], commenting: null, sending: new Map() });
   ctx.canComment = (node) => canComment(ctx, node);
   ctx.settleComment = (id) => save(ctx, `/${id}`, { method: 'PATCH', body: { is_open: false } });
   ctx.openComments = (id, how) => openComments(ctx, id, how);

@@ -37,7 +37,7 @@ const SAMPLES = [
   '- [ ] open\n- [x] done\n- [X] *also*\n- [y] not a box',
   '> said\n> > twice\n> - in a list',
   '**bold *and italic* too** *a **b** c*',
-  '***both*** and **a *b*** and *a **b*** and **a****b**',
+  '***both*** and **a *b*** and *a **b*** and **a****b** and **a***b* and ***a** b*',
   '[site](https://example.com/a?b=1) [bad](javascript:alert(1)) [here](#part) [no](/x) [ ](https://a.b)',
   '```js\nconst a = **1**;\n# no\n```\nafter',
   'loose * star, 2 * 3 * 4, **open, `tick, ~~wave, [half](',
@@ -84,6 +84,13 @@ test('what each line is, and which way it is read', () => {
     'rule',
     'text',
   ]);
+  const code = '> ```\n> - [ ] b\n> ```\n> - [ ] c\n> ```\n> d\n- [ ] e';
+  assert.deepEqual(
+    kinds(code),
+    ['code', 'code', 'code', 'task', 'code', 'code', 'task'],
+    'code in a quote ends with it',
+  );
+  assert.deepEqual(kinds('```\n> ```\n- [ ] a\n```'), ['code', 'code', 'code', 'code']);
   assert.deepEqual(
     readLines('- [x] שלום\nHi שלום\n12').map(({ way }) => way),
     ['rtl', 'ltr', 'ltr'],
@@ -121,6 +128,21 @@ test('bold that is turned on before the words', () => {
   const space = type(...at('**a|**'), ' ');
   assert.equal(show(type(space.text, space.start, space.end, 'b', turn(space, '**'))), '**a** b|');
   assert.deepEqual(turn(turn({}, '*'), '*'), { looks: [] });
+});
+
+test('italic right after bold is read as it was typed', () => {
+  const looks = (text) =>
+    readLines(text)[0]
+      .parts.filter((p) => p.looks.length > 0 && text[p.from] !== '*')
+      .map((p) => [text.slice(p.from, p.to), ...p.looks]);
+  assert.deepEqual(looks('**a***b*'), [
+    ['a', 'bold'],
+    ['b', 'italic'],
+  ]);
+  assert.deepEqual(looks('**a *b***'), [
+    ['a ', 'bold'],
+    ['b', 'bold', 'italic'],
+  ]);
 });
 
 test('signs at the start of a line make a to-do', () => {
