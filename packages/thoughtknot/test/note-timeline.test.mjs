@@ -63,10 +63,10 @@ test('a timeline is added in one step of Undo, and an effect goes on the chosen 
   await until(async () => (await cuesOf(fx)).length === 0);
   // The timeline itself is one step too, with its first moment.
   // Undone while it plays, it stops.
-  fx.ws.timeline().player.play();
+  fx.ws.inner().timeline.player.play();
   await fx.pressKey('z');
   await until(async () => !(await setOf(fx)));
-  assert.equal(fx.ws.timeline().player.playing, false);
+  assert.equal(fx.ws.inner().timeline.player.playing, false);
   assert.match(fx.said(), /Added a timeline to "garden"/);
   assert.equal(fx.byKey('tl-play'), undefined);
 });
@@ -103,10 +103,10 @@ test('moments are named, moved with buttons, and stop the playhead when it runs 
   await fx.press('tl-set');
   await fx.press('tl-unit-click');
   await until(async () => (await setOf(fx)).unit === 'click');
-  const { player } = fx.ws.timeline();
+  const { player } = fx.ws.inner().timeline;
   player.seek(0);
   const gone = [];
-  fx.ws.timeline().data.moments.at(-1).see = 'diary';
+  fx.ws.inner().timeline.data.moments.at(-1).see = 'diary';
   for (const el of fx.all()) if (el.dataset.nodeId === 'diary') el.scrollIntoView = () => gone.push('diary');
   await fx.press('tl-play');
   player.tick(9000);
@@ -156,7 +156,7 @@ test('a key that is held down moves things as often as it repeats, and never pas
   await until(async () => looks(await cuesOf(fx))[0][1] === 0);
   const dot = fx.all().filter((el) => el.dataset.k?.startsWith('tl-c-'))[0];
   for (let i = 0; i < 12; i += 1) arrow(dot, 'ArrowRight');
-  await fx.ws.timeline().change(() => null);
+  await fx.ws.inner().timeline.change(() => null);
   const [hides, shows] = (await cuesOf(fx)).toSorted((a, b) => a.duration_ms - b.duration_ms);
   assert.deepEqual([hides.at_ms, shows.at_ms], [400, 400]);
 
@@ -178,7 +178,7 @@ test('a bar and the playhead are dragged with the pointer, and a press without a
   };
   // The ruler is 100 pixels wide here, for ten seconds.
   drag(fx.byKey('tl-ruler'), 70);
-  assert.equal(fx.ws.timeline().player.currentTimeMs, 7000);
+  assert.equal(fx.ws.inner().timeline.player.currentTimeMs, 7000);
   drag(keyOf(fx, 'tl-e-'), 15);
   await until(async () => (await cuesOf(fx))[0].at_ms === 3500);
   const revs = (await cuesOf(fx))[0].rev;
@@ -216,7 +216,7 @@ test('the exact look at a time is saved, changed again in its place, and copied 
 test('Space plays and pauses, and a plain note offers no timeline', async (t) => {
   const fx = await withTimeline(t);
   await add(fx, 'diary', 'dim', 2);
-  const { player } = fx.ws.timeline();
+  const { player } = fx.ws.inner().timeline;
   player.pause();
   fx.doc.activeElement = null;
   assert.equal(await fx.pressKey(' ', { ctrlKey: false }), true);
@@ -253,7 +253,7 @@ test('an effect whose item was taken out waits, and the note says so', async (t)
 test('the note looks as it always does while the timeline is closed', async (t) => {
   const fx = await withTimeline(t);
   await add(fx, 'diary', 'dim', 0);
-  const { player } = fx.ws.timeline();
+  const { player } = fx.ws.inner().timeline;
   player.pause();
   player.seek(5000);
   const isChanged = () => fx.all().filter((el) => el.getAttribute?.('data-tl')).length;
@@ -281,6 +281,19 @@ test('the spotlight dims everything beside the item once, and nothing that is ar
     [0.25, 0.25, undefined, undefined],
   );
   assert.equal(found.get(inner).light, 1);
+  // Two at once: neither dims the other, and the rest is dimmed once.
+  const spot = (id, amount) => [`node:${id}`, { target_node_id: id, spot: amount }];
+  const both = looksOf(root, new Map([spot('inner', 1), spot('a', 1)]));
+  assert.deepEqual(
+    [a, beside, group, inner, deep].map((el) => both.get(el)?.opacity ?? 1),
+    [1, 0.25, 1, 1, 1],
+  );
+  // One that is fading out goes down to the others without a jump.
+  const fading = looksOf(root, new Map([spot('inner', 0.5), spot('beside', 1)]));
+  assert.deepEqual(
+    [a, beside, inner].map((el) => fading.get(el)?.opacity ?? 1),
+    [0.25, 1, 0.625],
+  );
 });
 
 test('the ruler has room after the end, and a drag holds on to moments and effects', () => {
@@ -378,7 +391,7 @@ test('ink is drawn one line after the other, and is whole again when the timelin
     lines.map((line) => line.set.points),
     [whole, whole],
   );
-  showLooks(root, drawn(0.875), shown, 'd');
+  showLooks(root, drawn(0.875), shown, { inkId: 'd' });
   assert.deepEqual(seen(), [[false, false], []], 'a drawing that is selected shows whole');
   showLooks(root, drawn(0), shown);
   assert.deepEqual(seen(), [[true, true], []]);
@@ -398,6 +411,23 @@ test('Grow never makes an item smaller, and more timelines than one answer holds
     timelines.map((one) => one.id),
     ['c'],
   );
+  const inNote = await fx.api(`${HERE}/timelines?container_id=garden&limit=2&offset=2`);
+  assert.equal(inNote.timelines.length, 1);
+  for (const track_id of ['a', 'b']) {
+    await fx.api(`${HERE}/timeline-cues`, { method: 'POST', body: { track_id, target_node_id: 'diary', at_ms: 0 } });
+    const more = { owner_id: 'app:timeline', persistence: 'saved', deltas_json: {} };
+    const target_container_id = track_id === 'a' ? 'garden' : 'diary';
+    await fx.api(`${HERE}/view-overrides`, { method: 'POST', body: { target_container_id, ...more } });
+  }
+  for (const [at, name] of [
+    ['timeline-cues?', 'cues'],
+    ['view-overrides?owner_id=app:timeline&', 'view_overrides'],
+  ]) {
+    const read = async (offset) => (await fx.api(`${HERE}/${at}limit=1&offset=${offset}`))[name].map((one) => one.id);
+    const [first, second, third] = [await read(0), await read(1), await read(2)];
+    assert.ok(first[0] !== second[0] && second.length === 1, name);
+    assert.deepEqual(third, [], name);
+  }
   const asked = [];
   const api = async (at) => {
     asked.push(at);
@@ -412,7 +442,7 @@ test('Grow never makes an item smaller, and more timelines than one answer holds
 test('an item is measured and moved as it is in the note, and not as a timeline shows it', async (t) => {
   const fx = await withTimeline(t);
   await add(fx, 'diary', 'grow', 1);
-  const ctx = { local: { isHolding: false, ink: {} }, timeline: fx.ws.timeline() };
+  const ctx = { local: { isHolding: false, ink: {} }, timeline: fx.ws.inner().timeline };
   const itemOf = () => fx.all().find((el) => el.dataset.nodeId === 'diary');
   const isLarger = () => (boxElOf(itemOf()).getAttribute('data-tl') ?? null) !== null;
   ctx.timeline.halt();
@@ -426,4 +456,27 @@ test('an item is measured and moved as it is in the note, and not as a timeline 
   assert.equal(isLarger(), false, 'measuring does not end what is held');
   await free(ctx);
   assert.ok(isLarger());
+});
+
+test('a name that is being typed stays when the panel is drawn again, and a sound is not taken for the timeline', async (t) => {
+  const fx = await withTimeline(t);
+  goTo(fx, 3);
+  await fx.press('tl-add-moment');
+  await until(() => fx.byKey('tl-moment-name'));
+  const box = fx.byKey('tl-moment-name');
+  box.value = 'Pri';
+  box.oninput();
+  await fx.api(`${HERE}/timelines`, {
+    method: 'POST',
+    body: { id: 'a-sound', container_id: 'garden', name: 'Rain', audio_node_id: 'diary' },
+  });
+  await fx.ws.load();
+  await until(() => fx.byKey('tl-moment-name') !== box);
+  const now = fx.byKey('tl-moment-name');
+  assert.equal(now.value, 'Pri');
+  assert.notEqual(fx.ws.inner().timeline.data.track.id, 'a-sound');
+  now.value = 'Prices';
+  now.oninput();
+  now.onblur();
+  await until(async () => (await setOf(fx)).moments.at(-1).name === 'Prices');
 });

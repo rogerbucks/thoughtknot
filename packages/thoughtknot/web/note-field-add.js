@@ -128,7 +128,7 @@ export function renderAddField(ctx, screen, nodeId) {
   if (!node) return;
   const input = mk(doc, 'input', 'tk-nm-input');
   input.type = 'text';
-  input.dataset.k = 'field-find';
+  Object.assign(input.dataset, { k: 'field-find', first: '1' });
   input.maxLength = 80;
   input.autocomplete = 'off';
   input.placeholder = 'Find a field, or name a new one';

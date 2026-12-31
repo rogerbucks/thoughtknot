@@ -47,6 +47,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['timeline', 'Timeline', 'animate time effects', 'more-timeline'],
   ['timeline-play', 'Play or pause the timeline', 'start stop', 'tl-play', { keys: ['space'], isHandled: true }],
   ['timeline-moment', 'Add a moment to the timeline', 'stop marker present', 'tl-add-moment'],
+  ['present', 'Present', 'show slides tour moments full screen', ['present', 'p-present']],
   ['drawings', 'Show all drawings', 'ink hide', 'more-ink-all'],
   ['zoom-in', 'Zoom in on the note', 'bigger larger', 'more-zoomIn'],
   ['zoom-out', 'Zoom out of the note', 'smaller', 'more-zoomOut'],

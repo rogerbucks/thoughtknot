@@ -26,6 +26,7 @@ import {
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
+import { createPresenting, presentButton } from './note-show.js';
 import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
@@ -114,6 +115,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     formula: panels.add('formula', 'Formula'),
     export: panels.add('export', 'Save the table'),
     timeline: panels.add('timeline', 'Timeline settings'),
+    present: panels.add('present', 'Present'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -160,6 +162,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   bindUndoKeys(ctx);
   bindTimeline(ctx);
+  createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
@@ -185,7 +188,9 @@ function renderTitle(ctx, view) {
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
-  editTitle(title, activeNode.title || 'Untitled', (next) => onEditTitle(activeNode.id, next, activeNode.title ?? ''));
+  editTitle(title, activeNode.title || 'Untitled', (next, was = activeNode.title ?? '') =>
+    onEditTitle(activeNode.id, next, was),
+  );
   return title;
 }
 
@@ -220,6 +225,7 @@ function renderTopBar(ctx, screen, view) {
       iconName: 'layout',
     }),
     panelButton(screen, doc, 'options', 'options', { label: 'Options', text: 'Options', iconName: 'options' }),
+    presentButton(ctx, screen),
   ];
   right.append(
     ...(holds ? forItems : []),
@@ -309,6 +315,7 @@ function renderMenu(ctx, screen, view) {
   ui.phoneMore.append(
     menuRow(doc, { key: 'p-layout', label: 'Layout', hint, run: from('layout') }),
     menuRow(doc, { key: 'p-options', label: 'Options', hint: 'fields, sort, filter, colours', run: from('options') }),
+    menuRow(doc, { key: 'p-present', label: 'Present', hint: 'moments or a tour', run: from('present') }),
   );
 }
 

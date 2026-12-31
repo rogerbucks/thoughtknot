@@ -1,0 +1,124 @@
+/* Presenting a note (#3337, section 12): only the note and a small bar are left. */
+
+.tk-note-screen.is-show > :not(.tk-note-scroll, .tk-show-bar, .tk-show-title, .tk-nm-present, .tk-undo-toast) {
+  display: none;
+}
+
+.tk-note-screen.is-show:fullscreen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.is-show .tk-note-scroll {
+  overflow: hidden;
+  touch-action: none;
+  cursor: default;
+}
+
+.tk-note-screen.is-show .tk-stage2-body {
+  transform-origin: 0 0;
+  transition: transform 550ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.tk-note-screen.is-show.is-show-quick .tk-stage2-body {
+  transition: none;
+}
+
+.is-show .is-measured [data-tl] {
+  translate: none;
+  scale: none;
+}
+
+.is-show :is([data-node-id], .tk-slot) {
+  cursor: default;
+  transition: filter 300ms;
+}
+
+/* Narrower than a wide screen, so that the words can be larger. A picture keeps all the room. */
+.is-show .tk-stage2-body:not(:has(> .tk-tree-host > :is(.layout-spatial, .layout-table, .layout-chart))) {
+  width: min(100%, 1000px);
+}
+
+/* A filter, because the timeline has the opacity. */
+.is-show .is-show-dim {
+  filter: opacity(0.25);
+}
+
+.is-show .is-show-out,
+.is-show :is(.tk-expander, .tk-slot-add, [data-k='add-field']) {
+  display: none;
+}
+
+.tk-show-title {
+  position: absolute;
+  top: 20px;
+  left: 40px;
+  right: 40px;
+  z-index: 33;
+  margin: 0;
+  overflow: hidden;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tk-show-title[hidden],
+.tk-show-bar[hidden] {
+  display: none;
+}
+
+.tk-show-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 12px);
+  padding: 4px;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 25%);
+  transform: translateX(-50%);
+}
+
+.tk-show-bar .tk-nb[aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+.tk-show-count {
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-show-title {
+    top: 24px;
+    left: 12px;
+    right: 12px;
+    font-size: 24px;
+  }
+
+  .tk-show-bar .tk-nb-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-note-screen.is-show .tk-stage2-body,
+  .is-show :is([data-node-id], .tk-slot) {
+    transition: none;
+  }
+}

@@ -48,7 +48,11 @@ export function isHolding(ctx) {
   if (title && !watched.has(title)) {
     watched.add(title);
     // The title has said by then whether it saves anything, and that draws the screen.
-    title.addEventListener('blur', () => title.dataset.typed !== 'saves' && showWaiting(ctx), { once: true });
+    const left = () => {
+      watched.delete(title);
+      if (title.dataset.typed !== 'saves') showWaiting(ctx);
+    };
+    title.addEventListener('blur', left, { once: true });
   }
   return Boolean(ctx.local.isHolding || title);
 }
