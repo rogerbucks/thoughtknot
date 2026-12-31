@@ -197,7 +197,7 @@ const PARTS = [
   [/^title$|^name$/, 'part-title', true],
   [/\.(?:text|body|summary|description|why|blocks|markdown|content)\b/, 'part-words', true],
   [/^(?:x|y|col|order_idx|tab_order)$/, 'part-place', false],
-  [/^properties_json\.style\b|^deltas_json\.(?:theme|roles)\b/, 'part-style', false],
+  [/^properties_json\.style\b|^deltas_json\.(?:theme|roles|ground|tones)\b/, 'part-style', false],
   [/^(?:w|h|col_span|row_span)$|^properties_json\.look\b/, 'part-size', false],
   [/^properties_json\.slide\b/, 'part-slides', false],
 ];

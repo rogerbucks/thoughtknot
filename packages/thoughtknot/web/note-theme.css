@@ -39,6 +39,79 @@
   background-attachment: local;
 }
 
+/* What is behind a note (#3401). It goes over what the theme has there, and a fade is as long as the whole note. */
+.has-theme.look-ground {
+  background: var(--look-top);
+}
+
+.has-theme.look-fade {
+  background: linear-gradient(var(--look-top), var(--look-bottom)) local var(--look-top);
+}
+
+.look-top-sky {
+  --look-top: var(--look-paint-sky);
+}
+
+.look-bottom-sky {
+  --look-bottom: var(--look-paint-sky);
+}
+
+.look-top-grass {
+  --look-top: var(--look-paint-grass);
+}
+
+.look-bottom-grass {
+  --look-bottom: var(--look-paint-grass);
+}
+
+.look-top-soil {
+  --look-top: var(--look-paint-soil);
+}
+
+.look-bottom-soil {
+  --look-bottom: var(--look-paint-soil);
+}
+
+.look-top-sunny {
+  --look-top: var(--look-paint-sunny);
+}
+
+.look-bottom-sunny {
+  --look-bottom: var(--look-paint-sunny);
+}
+
+.look-top-rose {
+  --look-top: var(--look-paint-rose);
+}
+
+.look-bottom-rose {
+  --look-bottom: var(--look-paint-rose);
+}
+
+.look-top-lilac {
+  --look-top: var(--look-paint-lilac);
+}
+
+.look-bottom-lilac {
+  --look-bottom: var(--look-paint-lilac);
+}
+
+.look-top-grey {
+  --look-top: var(--look-paint-grey);
+}
+
+.look-bottom-grey {
+  --look-bottom: var(--look-paint-grey);
+}
+
+.look-top-paper {
+  --look-top: var(--look-paint-paper);
+}
+
+.look-bottom-paper {
+  --look-bottom: var(--look-paint-paper);
+}
+
 /* Each item starts from the plain look, or it would take the changes of the item that it is in. */
 .tk-note-screen [data-node-id] {
   --look-head: initial;

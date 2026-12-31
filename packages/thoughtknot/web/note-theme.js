@@ -1,17 +1,39 @@
-// Shows how a note looks (#3380): its theme, the changes to one role in it, and the changes to one item.
+// Shows how a note looks (#3380): its theme, what is behind it (#3401), the changes to one role in it, and the changes to one item.
 
 import { isShownInWords } from './note-embed-line.js';
 import { optionsOf } from './note-options.js';
 import { ITEM, holderOf, placeOf } from './note-screen-pick.js';
 import { savePlaces } from './note-screen-size.js';
-import { THEMES, USUAL, changed, lookFrom, ownOf, within } from './note-theme-values.js';
+import { PAINTS, THEMES, USUAL, changed, lookFrom, ownOf, within } from './note-theme-values.js';
 
-const CLASSES = Object.keys(THEMES).map((id) => `look-${id}`);
+const CLASSES = [
+  ...Object.keys(THEMES).map((id) => `look-${id}`),
+  ...['dark', 'light'].map((tones) => `look-always-${tones}`),
+  ...['look-ground', 'look-fade', ...PAINTS.flatMap((paint) => [`look-top-${paint}`, `look-bottom-${paint}`])],
+];
 
-/** Puts a theme on an element. All that is in it follows, up to a note that has a theme of its own. */
-function dress(el, theme) {
+/** The classes for how a note looks. All that is in it follows, up to a note that has a look of its own. */
+export function classesFor({ theme, tones, ground }) {
+  if (!theme && !tones && !ground) return [];
+  const out = ['has-theme'];
+  if (theme) out.push(`look-${theme}`);
+  if (tones) out.push(`look-always-${tones}`);
+  if (ground) out.push('look-ground', `look-top-${ground.top}`);
+  if (ground?.kind === 'fade') out.push('look-fade', `look-bottom-${ground.bottom}`);
+  return out;
+}
+
+function dress(el, look) {
   el?.classList?.remove(...CLASSES, 'has-theme');
-  if (theme) el.classList.add('has-theme', `look-${theme}`);
+  const now = classesFor(look);
+  if (now.length > 0) el.classList.add(...now);
+}
+
+/** Gives `el` the look that is round something on the note, for where that is shown outside the note. */
+export function wearLookAt(el, from) {
+  const outer = from?.closest?.('.has-theme');
+  el.classList.remove(...CLASSES, 'has-theme');
+  if (outer) el.classList.add(...['has-theme', ...CLASSES].filter((name) => outer.classList.contains(name)));
 }
 
 /** Only what differs from the plain look is put on an element, so a note without a look is drawn as before. */
@@ -35,7 +57,7 @@ export function lookAround(ctx, el) {
 export function showLooks(ctx) {
   const { ui, local } = ctx;
   const looks = new Map();
-  dress(ui.scroll, optionsOf(ctx, local.activeContainerId).theme);
+  dress(ui.scroll, optionsOf(ctx, local.activeContainerId));
   // An item comes after the note that holds it, so the look around it is known by then.
   for (const el of ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
     const id = el.dataset.nodeId;
@@ -45,7 +67,7 @@ export function showLooks(ctx) {
     if (el.classList.contains('tk-container')) {
       const own = optionsOf(ctx, id);
       looks.set(el, within(around, own));
-      if (!isRoot) dress(el, own.theme);
+      if (!isRoot) dress(el, own);
     }
     show(
       el,

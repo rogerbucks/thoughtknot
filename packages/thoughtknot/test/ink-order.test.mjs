@@ -161,6 +161,24 @@ test('one line goes behind another in the full view, and effects still play in t
   const view = { target_container_id: 'jobs', owner_id: 'app:timeline', persistence: 'saved', deltas_json };
   await fx.post('/view-overrides', view);
   await fx.ws.load();
+  // Only while there is one: a part without an effect says nothing.
+  await fx.key(']');
+  await rest();
+  assert.deepEqual(nth(), [0, 2, 1]);
+  await fx.key('[');
+  await rest();
+  assert.deepEqual(nth(), [2, 0, 1]);
+  const { timeline } = await fx.post('/timelines', { container_id: 'jobs', name: 'Time' });
+  const props_json = { ink: { v: 1, kind: 'on', part: 'hills' }, fx: { v: 1, id: 'fx-hills', name: 'draw' } };
+  const cue = { track_id: timeline.id, target_node_id: id, at_ms: 0, duration_ms: 500, props_json };
+  await fx.post('/timeline-cues', cue);
+  await fx.ws.load();
+  // With the keys of one sign turned off, this one does nothing.
+  ctx.doc.documentElement = { dataset: { letterKeys: 'off' } };
+  await fx.key(']');
+  await rest();
+  assert.deepEqual(nth(), [2, 0, 1]);
+  delete ctx.doc.documentElement;
   await fx.key(']');
   await rest();
   assert.deepEqual(nth(), [0, 1, 2]);

@@ -364,7 +364,7 @@ export function renderNoteScreen(ctx, screen, view) {
         renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column', 'total', 'space', 'zoom', 'theme'].includes(screen.panels.current()))
+    if (['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground'].includes(screen.panels.current()))
       screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);

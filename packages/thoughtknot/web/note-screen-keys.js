@@ -10,6 +10,7 @@ import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
 import { turnItemsWithKey } from './note-turn-map.js';
+import { areLettersOff } from './letter-keys.js';
 import { turnKey } from './note-turn-rows.js';
 import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
@@ -132,7 +133,7 @@ export function bindKeys(ctx) {
     const way = { ArrowUp: 'earlier', ArrowDown: 'later' }[ev.key];
     const isSize = ev.shiftKey && ev.key.startsWith('Arrow');
     const onMap = KEYS[ev.key];
-    const isTurn = !ev.altKey && turnKey(ev.key);
+    const isTurn = !ev.altKey && !areLettersOff(doc) && turnKey(ev.key);
     if (!isTurn && (!(ev.shiftKey ? isSize : onMap) || !ev.altKey)) return;
     if (ev.ctrlKey || ev.metaKey || ev.defaultPrevented || ev.isComposing) return;
     if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ctx.screen?.panels.current()) return;

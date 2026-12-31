@@ -379,7 +379,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   local.editing = edit;
   Object.assign(local.hl, { picked: null, chosen: null, placing: null });
   ctx.drawMarks();
-  for (const el of [ctx.ui.itemBar, ctx.ui.sizer]) if (el) el.hidden = true;
+  for (const el of [ctx.ui.itemBar, ctx.ui.sizer, ctx.ui.turner]) if (el) el.hidden = true;
   box.focus({ preventScroll: true });
   const cursor = at === null ? box.value.length : cursorAt(box.value, at);
   box.setSelectionRange(cursor, cursor);

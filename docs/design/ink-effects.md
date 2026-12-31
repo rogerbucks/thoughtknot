@@ -1,6 +1,6 @@
 ---
 title: 'Drawings: animate, paint and tidy. Design rules'
-status: approved by Roger on 31 December 2026 (Tidy is built, and the first step of Animate)
+status: approved by Roger on 31 December 2026 (built so far: Tidy, Paint, and the first steps of Animate)
 issue: '#3402, #3401, #3400'
 scope: how drawings, photos, text, video and sound are animated and presented, and how a drawing is painted and tidied
 ---
@@ -389,7 +389,13 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 
 **Built so far (#3401):** Fill with the eight paints, and the outline shown or hidden, in the Style panel of a drawing and of a
 pen. To the front, Forward, Backward and To the back, in the panel that also lines things up, and with the keys `]` and `[`,
-with Shift for all the way. Not built yet: background, and locking the colours to dark or light.
+with Shift for all the way. Background, and colours that stay dark or light, in the options of a note and with the key `B`.
+
+- A background is behind all of a note, also behind its words and items, and a note inside another one can have its own. It
+  comes in the place of what the theme has there. The full view of a drawing shows it too, and so does a printed copy.
+- On a paint, the app's own colours for words stand out more: they are mixed with black in light, and with white in dark.
+  A test keeps each at 4.5:1 on every paint, in every theme.
+- Always dark or always light goes for the whole note and what is in it, and for the app's own bars it does not.
 
 - A fill is part of the pen: `fill` and `rim` beside the texture and the tip. So it is copied, split, joined, undone and
   kept in the user's own pens like those, and needs no row of its own.
@@ -515,7 +521,7 @@ The storage rules in #3337, section 15, apply. The oldest app that can open the 
 | How it presents, a set length, and Moments (#3345)           | The same row                                                                                                                    |
 | A group's own timeline, and a video's or sound's clip        | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id                                  |
 | An effect inside a group with its own timeline               | An ordinary cue on the note's track. `ink.clock` names the group, and `at_ms` counts from the start of the group's own timeline |
-| Background, colours to follow                                | A saved `view_overrides` row for the note, with owner `app:drawing`                                                             |
+| Background, colours to follow                                | A `ground` and `tones` in the settings of the note (`app:options`), where its theme is                                          |
 | Front-to-back order                                          | `front` and `fronts` in the ink item's `properties_json`, only for what the user moved                                          |
 | Fill and hidden outline                                      | The pen of the line, in the ink item's `properties_json` (`pen` and `pens`)                                                     |
 | The first version of a tidied stroke                         | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id                                           |

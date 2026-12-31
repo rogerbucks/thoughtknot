@@ -6,6 +6,7 @@ import { isOver, placeOfDrawing, restack } from './ink-order.js';
 import { readParts } from './ink-parts.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { linesOn, pickedDrawings, rowOf, save, whenSaved } from './note-screen-ink-pick.js';
+import { parseCueProps } from './timeline-engine.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('ink-order', {
@@ -65,10 +66,11 @@ function restackDrawings(ctx, way) {
 /** The lines that are picked in the full view, among the other lines of that drawing. */
 function restackLines({ local }, f, way) {
   const lines = new Map(f.lines.map((line) => [line.id, withPen(line)]));
+  const used = new Set(local.timelineCues.map((cue) => parseCueProps(cue.props_json).ink?.part));
   const parts = local.timelineSets.flatMap((row) => {
     try {
       const { parts: all } = typeof row.deltas_json === 'string' ? JSON.parse(row.deltas_json) : row.deltas_json;
-      return [...readParts(all).values()];
+      return [...readParts(all).values()].filter(({ id }) => used.has(id));
     } catch {
       return [];
     }
