@@ -2210,6 +2210,15 @@
     }
   };
 
+  // Files go through the user's own door, which an assistant's window doesn't have.
+  const noteFiles = () => window.__TK_STAGE2_MODULES__?.['./note-files.js'];
+  const keepsFiles = () => typeof window.__tkHostApi === 'function' && Boolean(noteFiles());
+  const addFiles = async (note, files) => {
+    if (files.length === 0) return [];
+    const onFile = (file) => setStatus(`Adding "${file.name}"...`);
+    return noteFiles().addToNote({ door: window.__tkHostApi, base: '/api/core/research', note, onFile }, files);
+  };
+
   const floatingNoteComposer = window.__TK_FLOATING_NOTE__
     ? window.__TK_FLOATING_NOTE__.createFloatingNoteComposer({
         doc: document,
@@ -2221,8 +2230,11 @@
         }),
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
+        fileCheck: () => (keepsFiles() ? noteFiles().whyNot : null),
         onSave: async (payload) => {
           const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
+          const { id, topic } = payload.itemRecord;
+          const failed = await addFiles({ id, topic }, payload.files || []);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
@@ -2231,6 +2243,7 @@
           setStatus(
             `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
+          return { failed };
         },
         onOpenAllNotes: () => openNotesOverlay(),
         onStatus: setStatus,
@@ -2255,8 +2268,7 @@
   window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
   // A link can name the note to open, and the spot in it.
   const linked = new URLSearchParams(window.location?.search || '');
-  // A link can name another set of notes one day, by a code. The same id can be there too, so that one is not opened here.
-  const linkedNote = linked.get('note') && (linked.has('in') ? 'in:other' : linked.get('note'));
+  const linkedNote = linked.get('note');
   if (linkedNote)
     window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
@@ -3178,6 +3190,7 @@
         }
         // The file may have been put back since the last look.
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
+        if (!hostState.signedIn) return void setStatus('Sign in again to open your private notes.');
         if (hostState.privateStatus.keyMissing) return void setStatus(hostState.privateStatus.keyMissing);
         setVaultErr('');
         if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;

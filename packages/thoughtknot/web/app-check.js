@@ -84,6 +84,10 @@ const MEANINGS = {
       'The last one did not finish. This can happen when your private notes were unlocked at the time.',
       'Lock your private notes when you stop, and check again tomorrow. If this stays, copy the problem report.',
     ],
+    'no-key': [
+      'They leave out your private notes, because their key file is missing. Older backups of them are kept.',
+      'Put the file .vault-key.json back in the vault’s private folder, from any older copy of that folder or a backup of the private notes.',
+    ],
     elsewhere: [
       'They save another vault, not this one.',
       '{first}Press Backup in Settings, under Vault, Backup & Sync. Then ask for help.',

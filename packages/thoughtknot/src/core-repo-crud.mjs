@@ -2,7 +2,7 @@
 
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
-import { assertWithinReach } from './core-constraints.mjs';
+import { assertMayWriteView, assertWithinReach } from './core-constraints.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -283,15 +283,13 @@ export function listViewOverrides(
     .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
 }
 
-export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}) {
+export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
   const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
   const updates = pickPatch(patch, VIEW_OVERRIDE_EDITABLE, 'view_overrides');
-  if (existing.owner_id === 'default' || updates.persistence === 'saved') {
-    assertActorAllowed(ctx.actorKind, { privileged: true });
-  }
+  assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: updates.persistence === 'saved' });
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };
   return studioDb.writeImmediate((db) => {
@@ -311,11 +309,11 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   }).result;
 }
 
-export function softDeleteViewOverride(studioDb, id, rawCtx = {}) {
+export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
   const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
-  if (existing.owner_id === 'default') assertActorAllowed(ctx.actorKind, { privileged: true });
+  assertMayWriteView(ctx.actorKind, existing.owner_id, how);
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(
       ctx.now,

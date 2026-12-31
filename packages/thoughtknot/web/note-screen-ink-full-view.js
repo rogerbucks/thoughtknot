@@ -23,6 +23,13 @@ export function draw(f) {
       pen,
     });
   }
+  for (const { points } of f.ghosts?.() ?? []) {
+    const ghost = addLineTo(f.now, {
+      ...{ points: points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ') },
+      ...{ width: 1.5 / f.zoom, color: 'currentColor', pen: {} },
+    });
+    ghost.classList.add('tk-ink-ghost');
+  }
   const its = picked(f);
   f.box.hidden = its.length === 0;
   if (its.length === 0) return;

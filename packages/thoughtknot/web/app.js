@@ -14,6 +14,7 @@ import {
   renderContainersAndNarrativesSection,
   renderNoteContainerActions,
 } from './containers-ui.js';
+import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -197,8 +198,35 @@ function pushHistory(entry) {
   updateHistoryButtons();
 }
 
-async function api(url, { method = 'GET', body, signal } = {}) {
+const changes = changesOnTheirWay();
+const unsavedInResearch = () => stage2Workspace?.unsavedIn('/api/core/research/') ?? [];
+const privateNotes = keepPrivateIn({
+  view: window,
+  isPrivateOpen: () => state.zone === 'private',
+  next: () => ({
+    isInNotes: state.surface === 'stage2',
+    area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
+  }),
+  // The one time that the recovery key is shown.
+  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  unsaved: unsavedInResearch,
+  isAtWork: watchWork({ doc: document, panel: el.inspectorBody, changes, unsaved: unsavedInResearch }),
+});
+
+async function api(url, options = {}) {
+  const answer = request(url, options);
+  if (options.method && options.method !== 'GET') return changes.send(answer);
+  const data = await answer;
+  if (/^\/api\/(core|zones)\/private\//.test(url) && privateNotes.wasRead()) void refreshStatus().catch(() => {});
+  return data;
+}
+
+async function request(url, { method = 'GET', body, file, signal } = {}) {
   const headers = {};
+  if (file) {
+    headers['content-type'] = file.type || 'application/octet-stream';
+    headers['x-thoughtknot-name'] = encodeURIComponent(file.name);
+  }
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && state.csrf) {
     headers['x-thoughtknot-csrf'] = state.csrf;
@@ -207,13 +235,14 @@ async function api(url, { method = 'GET', body, signal } = {}) {
     method,
     credentials: 'same-origin',
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
     signal,
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
     el.btnAuth.textContent = 'Sign In';
+    privateNotes.ended();
     openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
@@ -286,6 +315,8 @@ function connectEvents() {
       loadTopicData().catch(() => {});
     }
   };
+  // After sleep, or a lost connection, the vault can have locked without a message.
+  evs.onopen = evs.onerror = () => void refreshStatus().catch(() => {});
   state.events = evs;
 }
 
@@ -294,6 +325,7 @@ async function refreshStatus() {
   state.authenticated = true;
   if (st.csrf) state.csrf = st.csrf;
   state.privateStatus = st.privateVault;
+  privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
   el.btnAuth.textContent = 'Sign Out';
 
@@ -1501,7 +1533,18 @@ el.zoneSelect.onchange = () => {
     restoreZoneSnapshot(nextZone);
   }
   updateHistoryButtons();
-  loadZone();
+  const isLoaded = loadZone();
+  if (prevZone !== 'private' || nextZone === 'private') return;
+  // These are not drawn again by themselves.
+  state.selectedReviewRecord = null;
+  el.searchInput.value = '';
+  el.searchResults.textContent = '';
+  el.publisherWrap?.replaceChildren();
+  void Promise.allSettled([isLoaded, stage2Workspace?.load()]).then(() => {
+    syncPublisherView({ skipStage2Load: true });
+    // Notes put their own details in the panel, also when they are not on the screen.
+    if (state.surface !== 'stage2') renderInspector();
+  });
 };
 
 function promptTextDialog(opts) {
@@ -1730,12 +1773,14 @@ if (el.authPasskeyBtn) {
 
 el.btnAuth.onclick = async () => {
   if (state.authenticated) {
+    await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
     state.csrf = '';
     if (state.events) state.events.close();
     el.btnAuth.textContent = 'Sign In';
     setStatus('Signed out.');
+    privateNotes.ended();
     return;
   }
   openAuthDialog();
@@ -1767,6 +1812,8 @@ el.authForm.onsubmit = async (ev) => {
 
 el.btnVaultLock.onclick = async () => {
   if (state.privateStatus.unlocked) {
+    // What was typed just before the press is saved first.
+    await changes.allSent();
     await api('/api/host/vault/lock', { method: 'POST' });
     setStatus('Private vault locked (key and in-memory search index cleared).');
     await loadZone();
@@ -2527,8 +2574,16 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
+// A browser can put back what was chosen before the page started again.
+el.zoneSelect.value = state.zone;
+const next = afterPrivate(window);
+if (next.area) state.researchScope = next.area;
 loadZone()
-  .then(() => connectEvents())
+  .then(() => {
+    connectEvents();
+    if (next.isInNotes) el.btnViewStage2?.click();
+    if (next.said) setStatus(next.said);
+  })
   .catch(() => {
-    setStatus('Sign in with your ThoughtKnot access code to open the vault.');
+    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open the vault.');
   });

@@ -52,6 +52,7 @@ async function open(id, { host = {}, fail = {}, zone = { now: 'research' }, ink 
     if (url.includes('/ink-strokes?')) return { ink_strokes: ink };
     if (url.includes('/edges?')) return { edges };
     if (opts.method) calls.push([opts.method, url.replace('/api/core/research', ''), opts.body]);
+    if (opts.method === 'POST' && url.includes('/files?')) return { node: { id: 'made', title: opts.file.name } };
     if (opts.method === 'POST' && url.endsWith('/nodes')) return { node: { id: 'made', ...opts.body } };
     if (opts.method === 'PATCH') {
       if (fail.on) throw new Error('disk is full');

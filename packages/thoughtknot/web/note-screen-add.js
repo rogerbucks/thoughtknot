@@ -3,6 +3,7 @@
 import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { renderNewTable } from './new-table.js';
 import { choosePlace } from './note-embed-menu.js';
+import { chooseFiles } from './note-files.js';
 import { canHoldItems } from './note-page.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -200,7 +201,9 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
   const group = make('create_container', { kind: 'section', default_layout: 'flow' });
   row('add-group', 'Group', 'a heading with items under it', group);
   row('add-table', 'Table', 'or paste one from a spreadsheet', () => renderNewTable(ctx, body, run));
-  row('add-media', 'Photo, sound or file', 'a space to drop one on', make('create_element', { kind: 'media' }));
+  const canKeep = Boolean(ctx.userApi());
+  const where = canKeep ? 'from this device' : 'only in ThoughtKnot itself';
+  row('add-media', 'Photo, sound or file', where, () => run(() => void chooseFiles(ctx)), !canKeep);
   row('add-data', 'Fields', 'names and values', make('create_element', { kind: 'data' }));
   row('add-map', 'Map', null, make('create_container', { kind: 'map', default_layout: 'spatial' }));
   row('add-tab', 'Tab', null, make('tab_add', {}));
