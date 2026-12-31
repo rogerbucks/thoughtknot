@@ -234,6 +234,8 @@ test('a new workspace has no private notes, mail, files or backups yet, and says
     ['GET', '/api/core/private/nodes'],
     ['GET', '/api/zones/private/collections/topics'],
     ['POST', '/api/host/vault/init'],
+    ['POST', '/api/core/research/files?topic=workspace-main'],
+    ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['POST', '/api/zones/research/references/capture'],

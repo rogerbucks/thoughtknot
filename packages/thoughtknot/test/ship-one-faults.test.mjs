@@ -348,15 +348,18 @@ test('a search result on another tab, or in a group there, opens that tab', asyn
   assert.deepEqual([openTitle(fx), isShown('mint')], ['garden', true], 'the tab opens, and not the group by itself');
 });
 
-test('a dropped file says that only its name was kept, when it is dropped and on its card', async (t) => {
+test('a file from before files were kept says that only its name is there', async (t) => {
   const fx = await openRealScreen(t, 'garden');
-  const frame = () => fx.all().find((el) => el.dataset.nodeId === 'garden' && el.className.startsWith('tk-container'));
-  const drop = async (...files) => {
-    frame().dispatch('drop', { dataTransfer: { files, types: ['Files'], getData: () => '' } });
-    await rest();
-  };
-  await drop({ name: 'bed.jpg', type: 'image/jpeg', size: 3_000_000 }, { name: 'quote.pdf', type: 'application/pdf' });
-  assert.match(fx.said(), /Only the names were kept, not the files\. Keep your originals\./);
+  const old = [
+    { filename: 'bed.jpg', mime: 'image/jpeg', size: 3_000_000 },
+    { filename: 'quote.pdf', mime: 'application/pdf' },
+  ];
+  for (const content_json of old) {
+    const { filename: id } = content_json;
+    fx.repo.createNode({ id, role: 'element', kind: 'media', title: id, topic: 'garden', content_json });
+    fx.repo.createPlacement({ id: `garden>${id}`, parent_id: 'garden', child_id: id, order_idx: 9 });
+  }
+  await fx.ws.load();
   const cards = fx.all().filter((el) => el.className === 'tk-mm-name-only');
   assert.deepEqual(
     cards.map(fx.words).map((words) => words.trim().replace(/\s+/g, ' ')),
@@ -366,11 +369,18 @@ test('a dropped file says that only its name was kept, when it is dropped and on
     ],
   );
   assert.doesNotMatch(fx.words(fx.hostEl), /Pending|OCR/);
-  await fx.click(fx.toastButton('Undo'));
-  await rest();
-  assert.equal(fx.inside('garden').length, 2);
-  await drop({ name: 'bird.mp3', type: 'audio/mpeg', size: 9000 });
-  assert.match(fx.said(), /Only the name was kept, not the file\. Keep your original\./);
+});
+
+test('beside an assistant a file that is kept says where it opens, and not that it is gone', () => {
+  const content_json = { ending: '.png', mime: 'image/png', size: 4096 };
+  const node = { id: 'n', role: 'element', kind: 'media', title: 'Bed', content_json };
+  node.representations = JSON.stringify({ original: 'media/a.sealed.json' });
+  const doc = makeFakeDoc();
+  const body = renderUnifiedMultimediaBody({ doc, node, callbacks: { fileUrl: () => null } });
+  const [card] = body.querySelectorAll('.tk-mm-name-only');
+  assert.match(card.children[0].textContent, /Bed · image\/png · 4 KB/);
+  assert.match(card.children[1].textContent, /opens in ThoughtKnot itself/);
+  assert.equal(body.querySelectorAll('img').length + body.querySelectorAll('a').length, 0);
 });
 
 test('a picture or a sound that is there is shown as before', () => {

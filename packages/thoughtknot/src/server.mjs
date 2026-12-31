@@ -18,6 +18,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
+import { forgetFiles } from './media-files.mjs';
 import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import {
   clearExternalMcpHandlerCache,
@@ -166,6 +167,7 @@ function wirePrivateSqliteLifecycle(store, coordinator) {
   }
   const origLock = store.keyRing.lock.bind(store.keyRing);
   store.keyRing.lock = () => {
+    forgetFiles(store, 'private');
     coordinator.lockPrivate();
     return origLock();
   };
