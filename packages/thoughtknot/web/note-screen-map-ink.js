@@ -2,6 +2,7 @@
 // together in the layout they were drawn on, and the drawing with them, unless the user lets the items move freely.
 
 import { heldOf, itemsIn } from './ink-on-items.js';
+import { placeFor } from './item-size.js';
 import { onItems } from './kept-ink.js';
 import { frameOf, picturesOf } from './note-screen-pictures.js';
 import { linesOf } from './word-ink.js';
@@ -45,7 +46,9 @@ export function keptTogether(ctx, frame, ids, layout) {
     }
   }
   const slots = new Set([...all].map(({ slot }) => slot));
-  return { ids: new Set([...ids, ...[...all].map(({ id }) => id)]), slots, drawings: [...drawings] };
+  // An item can be in the note twice, and only the one under the drawing goes along.
+  const places = new Map([...all].map(({ id, slot }) => [id, placeFor(slot)]));
+  return { ids: new Set([...ids, ...[...all].map(({ id }) => id)]), slots, places, drawings: [...drawings] };
 }
 
 /** The boxes on a map that make way together, because a drawing that remembers them goes over them. */

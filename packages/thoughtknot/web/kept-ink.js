@@ -199,8 +199,8 @@ function draw(all) {
   const measured = seen.map(({ one }) => {
     const { el } = one;
     const size = { width: el.offsetWidth, height: el.offsetHeight };
-    const shifts = one.drawings.map(({ on, isFree, lines }) =>
-      on && lines[0] ? shiftOf(el, on, lines[0].size, isFree ? size : undefined) : [0, 0],
+    const shifts = one.drawings.map(({ on, isFree, isLoose, lines }) =>
+      on && lines[0] ? shiftOf(el, on, lines[0].size, { now: isFree ? size : undefined, isLoose }) : [0, 0],
     );
     return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
   });

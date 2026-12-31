@@ -93,28 +93,31 @@ export function anchorsRubbed(anchors, items, { before, after }, shift, by) {
 const withGone = (anchors, items, now) => [...now, ...anchors.filter((one) => !matchOf(one, items))].slice(0, MOST);
 
 /**
- * How far a drawing goes with its items, in pixels. `size` is how large the note was when it was drawn and `now` how
- * large it counts as now, which is only another size when the items may move freely.
+ * How far a drawing goes with its items, in pixels: as far as the top left corner of all that are there, so two that
+ * change places leave it where it is. Where they are `isLoose`, one of them can go away alone, so the first says it.
+ * `size` is how large the note was when it was drawn and `now` how large it counts as now, which is only another size
+ * when the drawing changes shape with the note.
  */
-export function shiftOf(root, anchors, size, now = size) {
+export function shiftOf(root, anchors, size, { now = size, isLoose = false } = {}) {
   if (!Array.isArray(anchors) || anchors.length === 0) return [0, 0];
   const all = elementsIn(root).map(named);
   const inner = ({ id }) => {
     const el = [...root.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === id && one.tagName !== 'TR');
     return el && named(el);
   };
-  const inPlace = ({ place }) => place && all.find((one) => one.place === place);
   // One that went into a group or another note on the screen is still there.
-  for (const find of [inPlace, ({ id }) => all.find((one) => one.id === id), inner]) {
-    for (const anchor of anchors) {
+  for (const find of [(anchor) => matchOf(anchor, all), inner]) {
+    const found = anchors.flatMap((anchor) => {
       const one = find(anchor);
       const at = one && placeIn(root, one.el);
-      if (at) {
-        return [at.x - (anchor.x * now.width) / size.width, at.y - (anchor.y * now.height) / size.height].map(
-          Math.round,
-        );
-      }
-    }
+      return at
+        ? [{ at, was: { x: (anchor.x * now.width) / size.width, y: (anchor.y * now.height) / size.height } }]
+        : [];
+    });
+    if (found.length === 0) continue;
+    const count = isLoose ? found.slice(0, 1) : found;
+    const by = (way) => Math.min(...count.map(({ at }) => at[way])) - Math.min(...count.map(({ was }) => was[way]));
+    return [by('x'), by('y')].map(Math.round);
   }
   return [0, 0];
 }

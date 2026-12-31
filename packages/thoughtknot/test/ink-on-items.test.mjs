@@ -104,6 +104,10 @@ test('the items under one ring move together in a list, until they may move free
   const own = typeof raw === 'string' ? JSON.parse(raw) : raw;
   fx.repo.updateNode(id, rev, { properties_json: { ...own, kept: { ...own.kept, free: true } } });
   await fx.ws.load();
+  await order(fx, 'apple', 'first');
+  assert.deepEqual(fx.inside('garden'), ['apple', 'jobs', 'diary', 'pear']);
+  assert.equal(topOf(fx), 45 + HIGH, 'the ring goes with the first one it was drawn on');
+  await fx.pressKey('z');
   await order(fx, 'diary', 'first');
   assert.deepEqual(fx.inside('garden'), ['diary', 'jobs', 'apple', 'pear']);
 });
@@ -130,6 +134,7 @@ test('two items under one ring can change places, also when the ring goes over a
   await order(fx, 'diary', 'later');
   assert.deepEqual(fx.inside('garden'), ['jobs', 'apple', 'diary', 'pear']);
   assert.match(fx.said(), /Moved "diary" to 3 of 4\./, 'the other one did not go along');
+  assert.equal(topOf(fx), 45, 'and the ring stays round both of them');
   await order(fx, 'diary', 'later');
   assert.deepEqual(fx.inside('garden'), ['jobs', 'pear', 'apple', 'diary'], 'then both of them');
   const all = await open(t);

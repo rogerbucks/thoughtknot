@@ -62,6 +62,7 @@ function heldBy(local, el, pictures, as) {
       id,
       // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
       isFree: Boolean(kept.free) && Boolean(as),
+      isLoose: Boolean(kept.free),
       on: kept.as === 'page' ? kept.on : null,
       lines: linesOf(local.inkStrokes, id),
     })),
@@ -197,7 +198,8 @@ const freeSize = (ctx, kept, el) =>
 export function gone(ctx, drawing, el) {
   const kept = keptOf(nodeOf(ctx.local, drawing));
   const [line] = linesOf(ctx.local.inkStrokes, drawing);
-  return kept?.as === 'page' && kept.on && line ? shiftOf(el, kept.on, line.size, freeSize(ctx, kept, el)) : [0, 0];
+  if (kept?.as !== 'page' || !kept.on || !line) return [0, 0];
+  return shiftOf(el, kept.on, line.size, { now: freeSize(ctx, kept, el), isLoose: Boolean(kept.free) });
 }
 
 /** The items whose middle is in the box round these lines. A ring with a gap in it is still round them. */

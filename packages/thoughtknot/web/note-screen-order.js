@@ -61,12 +61,14 @@ function orderWith(shown, moved, { after = null, before = null }, colOf = () => 
 const colsOf = ({ local }, frame) =>
   frame.classList.contains('layout-columns') ? (id) => placeIn(local, frame.dataset.nodeId, id)?.col ?? 0 : undefined;
 
+const layoutOf = (frame) => IN_ORDER.find((mode) => frame.classList.contains(`layout-${mode}`));
+
 /**
  * These items with the ones that a drawing holds together with them. In columns, each column keeps its own. Where they
  * go to one of those, as `spot` says, only they move, because that changes the order under the drawing.
  */
 function movingIn(ctx, frame, ids, spot = {}) {
-  const layout = IN_ORDER.find((mode) => frame.classList.contains(`layout-${mode}`));
+  const layout = layoutOf(frame);
   const col = colsOf(ctx, frame) ?? (() => 0);
   const cols = ids.map(col);
   const { ids: all } = keptTogether(ctx, frame, ids, layout);
@@ -115,7 +117,10 @@ export async function putInOrder(ctx, { nodes, places: picked, from }, frame, sp
   const { doc, hostEl, local } = ctx;
   const own = nodes.map((n) => n.id);
   const ids = movingIn(ctx, frame, own, spot);
-  const more = ids.slice(own.length).flatMap((id) => placeIn(local, from, id) ?? []);
+  const { places: held } = keptTogether(ctx, frame, own, layoutOf(frame));
+  const more = ids
+    .slice(own.length)
+    .flatMap((id) => (held.get(id)?.rev ? held.get(id) : (placeIn(local, from, id) ?? [])));
   const places = [...picked, ...more];
   const shown = shownIn(frame);
   const next = orderWith(shown, ids, spot, colsOf(ctx, frame));
