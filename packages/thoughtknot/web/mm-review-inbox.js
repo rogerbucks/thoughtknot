@@ -1017,7 +1017,8 @@
       if (!list) continue;
       for (const rec of list) {
         if (!rec || !isNeedsCheck(rec)) continue;
-        if (col === 'relations' && foldedEdgeIds.has(rec.id)) continue;
+        // The user had written the links of a loaded folder already (#3589).
+        if (col === 'relations' && (foldedEdgeIds.has(rec.id) || rec.is_loaded)) continue;
         if (col === 'sources' && foldedSourceIds.has(rec.id)) continue;
         const parentKey = `${col}/${rec.id}`;
         const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;
