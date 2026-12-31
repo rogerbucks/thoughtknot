@@ -192,7 +192,7 @@ const rankOf = ({ isFirst, isPlaced }) => (isFirst ? 2 : isPlaced ? 1 : 0);
 export function settle(boxes) {
   const groups = new Map();
   boxes.forEach((box, i) => {
-    const key = box.block === undefined ? `one ${i}` : `block ${box.block}`;
+    const key = box.block === undefined ? `one-${i}` : `block-${box.block}`;
     groups.set(key, [...(groups.get(key) ?? []), { ...box, block: undefined, i }]);
   });
   const all = [...groups.values()].map((list) => ({

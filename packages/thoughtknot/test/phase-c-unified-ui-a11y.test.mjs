@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
-import '../web/words.js';
+import '../web/known-names.js';
 
 const WEB_DIR = path.resolve(new URL('../web', import.meta.url).pathname);
 const SRC_DIR = path.resolve(new URL('../src', import.meta.url).pathname);

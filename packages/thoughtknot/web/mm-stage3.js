@@ -3,6 +3,7 @@
 // Zero innerHTML; reuses Mission Map's exact CSS tokens.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmStage3', {
+    today: '▶ TODAY',
     adaptivePlanTimeline: '📅 Adaptive Plan Timeline (Baseline vs. Current)',
     firmedDatesSolid: 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit',
     span: '− Span',
@@ -85,6 +86,7 @@
     upstreamPrerequisites: '← Upstream Prerequisites',
     downstreamUnlocks2: 'Downstream Unlocks →',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -184,7 +186,7 @@
     );
     svg.appendChild(
       svgEl('text', { x: todayX + 4, y: 34, fill: 'var(--tk-risk)', 'font-size': 10, 'font-weight': 700 }),
-    ).textContent = '▶ TODAY';
+    ).textContent = say('today');
 
     schedule.forEach((m, idx) => {
       const y = 40 + idx * rowH;
@@ -205,7 +207,7 @@
 
       g.appendChild(svgEl('rect', { x: x1, y: y + 4, width: x2 - x1, height: 20, rx: 6, fill, opacity: 0.88 }));
       const lbl = svgEl('text', { x: x2 + 6, y: y + 18, fill: 'var(--tk-muted)', 'font-size': 10 });
-      lbl.textContent = String(m.target_date || m.date || m.status || '');
+      lbl.textContent = String(m.target_date || m.date || choiceName(m.status) || '');
       g.appendChild(lbl);
       g.onclick = () => onSelect && onSelect('schedule', m);
       svg.appendChild(g);
@@ -285,7 +287,7 @@
       const c3 = document.createElement('td');
       c3.appendChild(mk('span', 'mm-badge', item.rec.owner || say('unassigned')));
       const c4 = document.createElement('td');
-      c4.appendChild(mk('span', 'mm-badge warn', item.rec.status || 'open'));
+      c4.appendChild(mk('span', 'mm-badge warn', choiceName(item.rec.status || 'open')));
       tr.appendChild(c1);
       tr.appendChild(c2);
       tr.appendChild(c3);
@@ -1228,7 +1230,9 @@
       topLeft.appendChild(mk('span', 'mm-badge brand', selNode.kindLabel));
       topLeft.appendChild(mk('strong', '', selNode.title));
       if (selNode.status)
-        topLeft.appendChild(mk('span', `mm-badge ${selNode.tone === 'brand' ? '' : selNode.tone}`, selNode.status));
+        topLeft.appendChild(
+          mk('span', `mm-badge ${selNode.tone === 'brand' ? '' : selNode.tone}`, choiceName(selNode.status)),
+        );
       if (selNode.owner) topLeft.appendChild(mk('span', 'mm-sub', say('withOwner', { owner: selNode.owner })));
       top.appendChild(topLeft);
 

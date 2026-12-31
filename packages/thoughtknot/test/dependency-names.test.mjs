@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import '../web/words.js';
+import '../web/known-names.js';
 
 const code = fs.readFileSync(new URL('../web/mm-stage3.js', import.meta.url), 'utf8');
 

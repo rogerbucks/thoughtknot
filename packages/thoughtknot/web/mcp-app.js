@@ -5,6 +5,9 @@
   // eslint-disable-next-line thoughtknot/words-in-a-list
   const DEFAULT_MAILBOX = 'References';
   const say = window.__TK_WORDS__.wordsFor('mcpApp', {
+    figuringCaps: 'FIGURING THINGS OUT',
+    makingCaps: 'MAKING IT HAPPEN',
+    expiresOn: 'expires {date}',
     allStores: 'All Stores',
     working: 'Working · Trusted',
     testMark: 'v{version} · TEST, sample notes',
@@ -231,12 +234,22 @@
     hintFit: 'Fit frames notes in view',
     hintFull: '⤢ Full screen · Esc to exit',
   });
+  const { choiceName, fieldName, kindName, screenName } = window.__TK_WORDS__.names;
 
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
   const VIEW_REG = window.__TK_VIEW_REGISTRY__ || null;
   const SCOPE = window.__TK_RESEARCH_SCOPE__;
   const getViewList = () => (VIEW_REG ? VIEW_REG.listViews() : []);
+  /** A new record of a kind. Its first name is in the user's language, as it is for a new note. */
+  const emptyRecord = (kind, more) => {
+    const record = TYPE_REG.buildDefaultRecord(kind, more);
+    const label = TYPE_REG.getTypeDef(kind)?.label ?? kind;
+    for (const key of ['title', 'name', 'term', 'question', 'body']) {
+      if (record[key] === `New ${label}`) record[key] = say('newRecord', { kind: kindName(label) });
+    }
+    return record;
+  };
   const storeChoices = () =>
     TYPE_REG
       ? [
@@ -244,7 +257,7 @@
           ...TYPE_REG.listTypes({ liveMission: true })
             .slice()
             .sort((a, b) => (a.liveOrder ?? 999) - (b.liveOrder ?? 999))
-            .map((d) => [d.id, d.icon + ' ' + d.label]),
+            .map((d) => [d.id, d.icon + ' ' + kindName(d.label)]),
         ]
       : [['all', say('allStores')]];
 
@@ -469,12 +482,12 @@
 
   function formatTrustLabel(val) {
     const s = String(val || 'not checked').trim();
-    return s.toLowerCase() === 'working' ? say('working') : s;
+    return s.toLowerCase() === 'working' ? say('working') : choiceName(s);
   }
 
   function formatExpiryCue(rec) {
     const raw = rec && rec.expires_at ? String(rec.expires_at).slice(0, 10) : '';
-    return raw ? `expires ${raw}` : '';
+    return raw ? say('expiresOn', { date: formats().day(raw) }) : '';
   }
 
   const LIVE_MISSION_SET = new Set(TYPE_REG ? TYPE_REG.listTypes({ liveMission: true }).map((d) => d.id) : []);
@@ -525,11 +538,15 @@
       },
       redraw: () => {
         showHostBar();
+        showBar();
         showSettingsLines();
+        syncPresetOptions();
         nameConnectionRows();
         syncConnectionRows(state.appSettingsStatus);
         canvasNav?.rename();
         renderAll();
+        // Something else may have been said since.
+        if (el.status?.textContent === counts) sayCounts();
         stage2Host?.reloadIfActive?.();
       },
     });
@@ -571,6 +588,53 @@
     if (el.btnBackup) {
       el.btnBackup.title = vaultLine;
     }
+  }
+
+  /** The badge of the workspace, Review and History in the top bar, from what was last read. */
+  function showBar() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+
+    if (el.dbBadge) {
+      el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
+      if (state.setupStatus?.needsSetup) {
+        el.dbBadge.textContent = say('setupNeeded');
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = say('setupNeededHow');
+      } else if (sqlcipherOffline) {
+        el.dbBadge.textContent = say('sqlcipherOffline');
+        el.dbBadge.className = 'mm-badge risk';
+        el.dbBadge.title = state.sqlcipherError || say('sqlcipherOfflineHow');
+      } else if (!state.sqlcipherConnected) {
+        el.dbBadge.textContent = say('localOnly');
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = say('localOnlyHow');
+      }
+    }
+
+    const { reviewSummary, openReviewCount } = readReviewCount();
+    if (el.btnReview) {
+      el.btnReview.textContent = say('review', { number: openReviewCount });
+      el.btnReview.title =
+        reviewSummary && reviewSummary.snoozedCount > 0
+          ? say('toReviewSnoozed', { count: openReviewCount, snoozed: reviewSummary.snoozedCount })
+          : say('toReview', { count: openReviewCount });
+    }
+    if (el.btnHistory) el.btnHistory.textContent = say('history', { number: state.journal.length });
+  }
+
+  let counts = '';
+  function sayCounts() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+    const offline = state.sqlcipherError ? say('offlineWhy', { reason: state.sqlcipherError }) : say('vaultOffline');
+    counts = say('counts', {
+      vault: state.sqlcipherConnected ? say('live') : sqlcipherOffline ? offline : say('localTier'),
+      goals: say('goals', { count: getStoreList('goals').length }),
+      outcomes: say('outcomes', { count: getStoreList('outcomes').length }),
+      risks: say('risks', { count: getStoreList('risks').length }),
+      issues: say('issues', { count: getStoreList('issues').length }),
+      glossary: say('glossary', { number: getStoreList('glossary').length }),
+    });
+    setStatus(counts);
   }
 
   function applySnapshot(snap) {
@@ -639,24 +703,6 @@
       el.appVersionBadge.title = tip.join(' · ');
       el.appVersionBadge.hidden = false;
     }
-    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
-
-    if (el.dbBadge) {
-      el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
-      if (state.setupStatus?.needsSetup) {
-        el.dbBadge.textContent = say('setupNeeded');
-        el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = say('setupNeededHow');
-      } else if (sqlcipherOffline) {
-        el.dbBadge.textContent = say('sqlcipherOffline');
-        el.dbBadge.className = 'mm-badge risk';
-        el.dbBadge.title = state.sqlcipherError || say('sqlcipherOfflineHow');
-      } else if (!state.sqlcipherConnected) {
-        el.dbBadge.textContent = say('localOnly');
-        el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = say('localOnlyHow');
-      }
-    }
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
@@ -664,29 +710,10 @@
     syncConnectionRows(snap.appSettingsStatus);
     if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
 
-    const { reviewSummary, openReviewCount } = readReviewCount();
-    if (el.btnReview) {
-      el.btnReview.textContent = say('review', { number: openReviewCount });
-      el.btnReview.title =
-        reviewSummary && reviewSummary.snoozedCount > 0
-          ? say('toReviewSnoozed', { count: openReviewCount, snoozed: reviewSummary.snoozedCount })
-          : say('toReview', { count: openReviewCount });
-    }
-    if (el.btnHistory) el.btnHistory.textContent = say('history', { number: state.journal.length });
-
+    showBar();
     syncPresetOptions();
     renderAll();
-    const offline = state.sqlcipherError ? say('offlineWhy', { reason: state.sqlcipherError }) : say('vaultOffline');
-    setStatus(
-      say('counts', {
-        vault: state.sqlcipherConnected ? say('live') : sqlcipherOffline ? offline : say('localTier'),
-        goals: say('goals', { count: getStoreList('goals').length }),
-        outcomes: say('outcomes', { count: getStoreList('outcomes').length }),
-        risks: say('risks', { count: getStoreList('risks').length }),
-        issues: say('issues', { count: getStoreList('issues').length }),
-        glossary: say('glossary', { number: getStoreList('glossary').length }),
-      }),
-    );
+    sayCounts();
   }
 
   function syncPresetOptions() {
@@ -764,7 +791,7 @@
     lblL.setAttribute('text-anchor', 'middle');
     lblL.setAttribute('fill', 'var(--tk-muted)');
     lblL.setAttribute('font-size', '11');
-    lblL.textContent = 'FIGURING THINGS OUT';
+    lblL.textContent = say('figuringCaps');
     svg.appendChild(lblL);
     const lblR = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     lblR.setAttribute('x', '640');
@@ -772,7 +799,7 @@
     lblR.setAttribute('text-anchor', 'middle');
     lblR.setAttribute('fill', 'var(--tk-muted)');
     lblR.setAttribute('font-size', '11');
-    lblR.textContent = 'MAKING IT HAPPEN';
+    lblR.textContent = say('makingCaps');
     svg.appendChild(lblR);
 
     goals.forEach((g, i) => {
@@ -916,7 +943,7 @@
       addBtn.onclick = async () => {
         const id = uid(state.missionStore.slice(0, 3));
         const record = TYPE_REG
-          ? TYPE_REG.buildDefaultRecord(state.missionStore, { id, topic: state.activeTopic })
+          ? emptyRecord(state.missionStore, { id, topic: state.activeTopic })
           : {
               id,
               topic: state.activeTopic,
@@ -961,7 +988,7 @@
         c2.appendChild(mk('strong', '', rec.title || rec.name || rec.term || rec.vendor || rec.id));
         const c3 = document.createElement('td');
         const stVal = rec.status || rec.lifecycle_status || rec.severity || rec.trust_status || 'active';
-        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(stVal), stVal));
+        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(stVal), choiceName(stVal)));
         if (rec.owner) {
           c3.appendChild(document.createTextNode(' '));
           c3.appendChild(mk('span', 'mm-badge', rec.owner));
@@ -1125,7 +1152,7 @@
           mk(
             'span',
             'mm-badge ' + badgeTone(activePage.trust_status || 'not checked'),
-            activePage.trust_status || 'not checked',
+            choiceName(activePage.trust_status || 'not checked'),
           ),
         );
       }
@@ -1156,7 +1183,7 @@
         mk('h4', 'tk-pub-block-title', title || rec.title || rec.name || rec.question || rec.term || rec.id),
       );
       const statusText = badge || rec.status || rec.priority || rec.trust_status || 'active';
-      head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), statusText));
+      head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), choiceName(statusText)));
       sec.appendChild(head);
       const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || rec.definition || '';
       if (prose) {
@@ -1266,7 +1293,7 @@
             tr.appendChild(mk('td', '', m.store));
             tr.appendChild(mk('td', '', m.record.title || m.record.name || m.record.question || m.record.id));
             tr.appendChild(
-              mk('td', '', m.record.trust_status || m.record.status || m.record.severity || 'not checked'),
+              mk('td', '', choiceName(m.record.trust_status || m.record.status || m.record.severity || 'not checked')),
             );
             tr.onclick = () => openRecord(m.store, m.record);
             tbody.appendChild(tr);
@@ -1464,7 +1491,7 @@
         tr.appendChild(mk('td', '', say('question')));
         tr.appendChild(mk('td', '', q.question || q.id));
         const c3 = document.createElement('td');
-        c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
+        c3.appendChild(mk('span', 'mm-badge warn', choiceName(q.priority || 'medium')));
         tr.appendChild(c3);
         makeAct(tr, say('inspectQuestion', { name: q.question || q.id }), () => openRecord('questions', q));
         tbody.appendChild(tr);
@@ -1955,7 +1982,7 @@
       d.style.left = r.x + 'px';
       d.style.top = r.y + 'px';
       d.appendChild(mk('strong', '', item.name || item.id));
-      d.appendChild(mk('div', 'mm-sub', item.trust_status || 'not checked'));
+      d.appendChild(mk('div', 'mm-sub', choiceName(item.trust_status || 'not checked')));
       d.onpointerdown = (ev) => {
         if (state.tool === 'ink' || state.tool === 'lasso') return;
         ev.stopPropagation();
@@ -2020,7 +2047,7 @@
   }
 
   function buildTypedFieldControl(field, rec) {
-    const labelText = field.label + (field.unit ? ' (' + field.unit + ')' : '');
+    const labelText = fieldName(field.label) + (field.unit ? ' (' + field.unit + ')' : '');
     const wrap = mk('label', '', labelText);
     const val = rec[field.key];
     let control;
@@ -2054,7 +2081,7 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : opt);
+        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : choiceName(opt));
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
@@ -2143,9 +2170,7 @@
   }
 
   const makeRecord = (col, id, topic) =>
-    TYPE_REG
-      ? TYPE_REG.buildDefaultRecord(col, { id, topic })
-      : { id, topic, title: say('newRecord', { kind: col }), rev: 1 };
+    TYPE_REG ? emptyRecord(col, { id, topic }) : { id, topic, title: say('newRecord', { kind: col }), rev: 1 };
 
   let opening = 0;
   /** A note opens in the note screen, front and centre. Anything else opens as a page of its fields (#3675). */
@@ -2193,7 +2218,7 @@
     if ($('recordSaid')) $('recordSaid').textContent = '';
     const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
     el.insHead.textContent =
-      (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) +
+      (typeDef ? typeDef.icon + ' ' + kindName(typeDef.label) : collection) +
       ' · ' +
       (rec.title || rec.name || rec.question || rec.term || rec.id);
     el.insBody.textContent = '';
@@ -2612,7 +2637,7 @@
         onScopeChange: (scope) => setResearchScope(scope),
         keeping,
         getAppAddress: () => state.runtime?.appAddress,
-        getFrom: () => VIEW_REG?.getLensLabels?.()[state.lens] ?? PAGE?.recordWords('lastScreen'),
+        getFrom: () => screenName(VIEW_REG?.getLensLabels?.()[state.lens]) ?? PAGE?.recordWords('lastScreen'),
         menuFor: openFieldsOfNote,
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
@@ -2835,7 +2860,8 @@
     if (el.activeViewHeading) {
       const labels = VIEW_REG && typeof VIEW_REG.getLensLabels === 'function' ? VIEW_REG.getLensLabels() : {};
       const heading =
-        labels[state.lens] || (state.lens ? state.lens.charAt(0).toUpperCase() + state.lens.slice(1) : 'ThoughtKnot');
+        screenName(labels[state.lens]) ||
+        (state.lens ? state.lens.charAt(0).toUpperCase() + state.lens.slice(1) : 'ThoughtKnot');
       el.activeViewHeading.textContent = heading;
     }
     el.lensStage.textContent = '';

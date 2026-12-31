@@ -57,6 +57,7 @@
     },
     sameMissionCross: '━━ Same Mission · ╌╌ Cross-Mission / ★ Cross-Link',
   });
+  const { dataName } = window.__TK_WORDS__.names;
 
   const atlasState = {
     mode: {}, // lensId -> 'diagram' | 'matrix'
@@ -671,7 +672,7 @@
       'data-atlas-svg': lensId,
       viewBox: `0 0 ${svgW} ${svgH}`,
       role: 'img',
-      'aria-label': lens.title || lensId,
+      'aria-label': dataName(lens.title) || lensId,
     });
     if (svgW > 1120) svg.style.minWidth = `${svgW}px`;
 
@@ -944,7 +945,7 @@
       'data-atlas-svg': lensId,
       viewBox: `0 0 ${svgW} ${svgH}`,
       role: 'img',
-      'aria-label': lens.title || lensId,
+      'aria-label': dataName(lens.title) || lensId,
     });
 
     (lens.columns || []).forEach((c, ci) => {
@@ -1131,8 +1132,8 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     const hLeft = mk('div');
-    hLeft.appendChild(mk('h2', '', `${lens.icon || '🕸'} ${lens.title || lensId}`));
-    hLeft.appendChild(mk('div', 'mm-sub', [lens.subtitle, say('clickAnyBox')].filter(Boolean).join(' ')));
+    hLeft.appendChild(mk('h2', '', `${lens.icon || '🕸'} ${dataName(lens.title) || lensId}`));
+    hLeft.appendChild(mk('div', 'mm-sub', [dataName(lens.subtitle), say('clickAnyBox')].filter(Boolean).join(' ')));
     head.appendChild(hLeft);
 
     const ctrls = mk('div', 'mm-icon-group');
@@ -1190,9 +1191,9 @@
       for (const g of gaps) {
         const chip = mk('button', 'atlas-gap-chip');
         chip.type = 'button';
-        chip.title = g.detail || g.label || '';
+        chip.title = g.detail || dataName(g.label) || '';
         chip.appendChild(mk('span', '', g.severity === 'risk' ? '🔴' : g.severity === 'warn' ? '🟡' : 'ℹ️'));
-        chip.appendChild(mk('span', '', g.label || say('gap')));
+        chip.appendChild(mk('span', '', dataName(g.label) || say('gap')));
         chip.onclick = () => {
           if (g.node_id) onSpot(g.node_id);
         };
@@ -1239,7 +1240,7 @@
         atlasLegend.push({ kind: 'dot', color: '#e11d48', label: say('diagnosticGaps2', { count: gaps.length }) });
       }
       cnav.attachContainerNav(visWrap, {
-        label: lens.title || say('connectionAtlas2'),
+        label: dataName(lens.title) || say('connectionAtlas2'),
         contentEl: visWrap.firstChild,
         isFullscreen: isWide,
         ...(onToggleFullscreen ? { onToggleFullscreen } : {}),

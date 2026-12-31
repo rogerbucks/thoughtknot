@@ -51,12 +51,15 @@
     tags: 'Tags',
     newNote: 'New Note',
   });
+  const { screenName } = window.__TK_WORDS__.names;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_INLINE_IMAGE_BYTES = 262144;
   function getLensLabels() {
     const reg = window.__TK_VIEW_REGISTRY__;
-    if (reg && typeof reg.getLensLabels === 'function') return reg.getLensLabels();
+    if (reg && typeof reg.getLensLabels === 'function') {
+      return Object.fromEntries(Object.entries(reg.getLensLabels()).map(([id, name]) => [id, screenName(name)]));
+    }
     return { dashboard: say('dashboard'), review: say('review'), history: say('history') };
   }
 

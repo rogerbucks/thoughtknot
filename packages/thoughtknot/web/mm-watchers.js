@@ -2,6 +2,7 @@
 // Zero innerHTML; plain-language cards, 1-click cyber/feed templates, Run Now, and direct links to sources/ & artefacts.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmWatchers', {
+    cisaKev: 'CISA KEV (JSON)',
     eGCyber: 'e.g. Cyber Alerts (CISA KEV)',
     rssFeedHttps: 'RSS Feed (HTTPS)',
     atomFeedHttps: 'Atom Feed (HTTPS)',
@@ -87,6 +88,7 @@
     recentAnalysisArtefacts: '📄 Recent Analysis Artefacts (items/ · linked to sources/)',
     applicableSourceS: '{applicable} applicable · {sources} source(s) · {trust}',
   });
+  const { watcherName } = window.__TK_WORDS__.names;
 
   const uiState = {
     showForm: false,
@@ -200,7 +202,7 @@
 
     const adapterSel = mk('select');
     for (const [val, lbl] of [
-      ['cisa_kev', 'CISA KEV (JSON)'],
+      ['cisa_kev', say('cisaKev')],
       ['rss', say('rssFeedHttps')],
       ['atom', say('atomFeedHttps')],
       ['json_feed', say('jsonFeedHttps')],
@@ -552,9 +554,13 @@
       tplRow.style.marginBottom = '12px';
       tplRow.appendChild(mk('span', 'mm-sub', say('quickStarterTemplates')));
       for (const tpl of templates) {
-        const tb = mk('button', 'mm-icon-btn', '+ ' + tpl.name.replace(/^Cyber Alerts · |^Fastmail Mailbox · /, ''));
+        const tb = mk(
+          'button',
+          'mm-icon-btn',
+          '+ ' + watcherName(tpl.name.replace(/^Cyber Alerts · |^Fastmail Mailbox · /, '')),
+        );
         tb.type = 'button';
-        tb.title = tpl.description || tpl.name;
+        tb.title = watcherName(tpl.description) || tpl.name;
         tb.onclick = () => {
           uiState.editingId = null;
           uiState.draft = {

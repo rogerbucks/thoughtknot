@@ -50,6 +50,7 @@
     tierLocalNotice: 'Tier-1 Local Notice',
     airGappedMailbox: 'Air-gapped mailbox',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const CLOSED = new Set([
     'done',
@@ -191,7 +192,7 @@
       left.appendChild(mk('span', 'mm-dash-row-title', r.title));
       if (r.sub) left.appendChild(mk('span', 'mm-dash-row-sub', r.sub));
       el.appendChild(left);
-      if (r.badge) el.appendChild(mk('span', `mm-badge ${r.tone || 'brand'}`, r.badge));
+      if (r.badge) el.appendChild(mk('span', `mm-badge ${r.tone || 'brand'}`, choiceName(r.badge)));
       list.appendChild(el);
     }
     card.appendChild(list);
