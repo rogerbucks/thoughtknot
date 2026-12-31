@@ -40,7 +40,7 @@ const NAMES = new Map([
 ]);
 export const CHOICES = Object.freeze({ wide: [...NAMES.keys()], middle: [6, 8, ACROSS], narrow: [6, ACROSS] });
 
-const elOf = ({ ui }, { nodes, from }) =>
+export const elOf = ({ ui }, { nodes, from }) =>
   [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].find(
     (el) => el.dataset.nodeId === nodes[0].id && holderOf(el) === from,
   );
@@ -76,16 +76,17 @@ function wordsFor({ nodes }, { across, height, over, mini, hide, ...map }) {
   return `${name} ${parts.filter(Boolean).join(' and ')}.`;
 }
 
-/** Saves a size for items of one note. `tier` says how much room there was when it was chosen. */
-export async function saveSize(ctx, { what, tier, el, mode }, change) {
-  const { doc, hostEl } = ctx;
+/**
+ * Saves what is kept with the places of items in one note. `patchOf` gives the change for each place. An item that an area
+ * only lists gets a place for it, where it shows now.
+ */
+export async function savePlaces(ctx, { what, el }, patchOf, onSaved = null) {
   const { from, nodes } = what;
-  if (mode === 'spatial') return saveMapSize(ctx, what, change, wordsFor(what, change));
   const frame = el.parentElement.closest(ITEM);
   const [places, items] = [[], []];
   for (const { id } of nodes) {
     const place = placeIn(ctx.local, from, id);
-    const patch = sizePatch(place ?? {}, change, tier === 'narrow');
+    const patch = patchOf(place ?? {});
     if (place) places.push({ id: place.id, rev: place.rev, patch });
     else items.push({ item: id, patch });
   }
@@ -101,13 +102,27 @@ export async function saveSize(ctx, { what, tier, el, mode }, change) {
   const body = { in: from, places, items, columns, ...(order ? { order } : {}) };
   try {
     await ctx.userApi()(`${ctx.coreBase()}/groups/size`, { method: 'POST', body });
-    // Nothing stays selected that can't be seen.
-    if (change.hide && el.parentElement.parentElement.dataset.room === 'narrow') ctx.local.selectedNodeId = null;
+    onSaved?.();
   } finally {
     // What is on the screen may be out of date, so the next try starts from what is there now.
     await ctx.loadStage();
   }
   await ctx.onChecked().catch(() => {});
+}
+
+/** Saves a size for items of one note. `tier` says how much room there was when it was chosen. */
+export async function saveSize(ctx, { what, tier, el, mode }, change) {
+  const { doc, hostEl } = ctx;
+  if (mode === 'spatial') return saveMapSize(ctx, what, change, wordsFor(what, change));
+  await savePlaces(
+    ctx,
+    { what, el },
+    (place) => sizePatch(place, change, tier === 'narrow'),
+    () => {
+      // Nothing stays selected that can't be seen.
+      if (change.hide && el.parentElement.parentElement.dataset.room === 'narrow') ctx.local.selectedNodeId = null;
+    },
+  );
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
     message: wordsFor(what, change),
