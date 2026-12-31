@@ -20,7 +20,7 @@ export function placesAgain(db, entry) {
   const { end } = db.prepare('SELECT MAX(rev_id) AS end FROM revisions WHERE tx_id = ?').get(entry);
 
   /** A place just after the Put back, or null when it was made since. */
-  function asItWas(place) {
+  function readAsItWas(place) {
     const since = later.all(place.id, end);
     if (!since.some(({ op }) => op === 'insert'))
       return since.reduce((was, change) => ({ ...was, ...twoVersions(change)?.[0] }), place);
@@ -30,6 +30,12 @@ export function placesAgain(db, entry) {
     if (made < 0) return null;
     return first.slice(made).reduce((was, change) => ({ ...was, ...twoVersions(change)?.[1] }), {});
   }
+  const read = new Map();
+  /** Each place is asked for once for every item, so its history is read only the first time. */
+  const asItWas = (place) => {
+    if (!read.has(place.id)) read.set(place.id, readAsItWas(place));
+    return read.get(place.id);
+  };
   /** Whether these fields of a place are as they were just after the Put back. Moved and moved back is the same. */
   const isSame = (place, fields) => {
     const was = asItWas(place);
@@ -46,7 +52,11 @@ export function placesAgain(db, entry) {
         keep(isSame(place, [field]), field);
       keep(isSame(holder, ['x', 'y']) && isSame(place, ['x', 'y']), 'x', 'y');
       keep(isSame(holder, ['col']), 'col');
-      keep(isSame(holder, ['order_idx']) && inside.every((one) => isSame(one, ['order_idx'])), 'order_idx');
+      // An item that was put in since doesn't change the order of the others.
+      keep(
+        isSame(holder, ['order_idx']) && inside.every((one) => !asItWas(one) || isSame(one, ['order_idx'])),
+        'order_idx',
+      );
       return { ...row, id: old.id, ...kept };
     },
   };

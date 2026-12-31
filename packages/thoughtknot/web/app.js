@@ -1184,10 +1184,10 @@ let opening = 0;
 async function openRecord(collection, rec) {
   if (!rec?.id) return;
   const nth = (opening += 1);
-  const { zone } = state;
+  const { zone, surface } = state;
   const isInNotes = stage2Workspace && (await isNote(collection, rec, (at) => api(`/api/core/${zone}${at}`)));
-  // Another one was pressed, or the vault was changed meanwhile.
-  if (nth !== opening || zone !== state.zone) return;
+  // Another one was pressed, or another screen or vault was chosen meanwhile.
+  if (nth !== opening || zone !== state.zone || surface !== state.surface) return;
   if (isInNotes) return openInNotes(rec.id);
   showFields(collection, rec);
 }
@@ -1561,7 +1561,7 @@ function renderInspector() {
     fields: boxes,
     latest: readLatest,
     save: saveRecord,
-    isShown: () => (state.isRecordPage || state.surface === 'canvas') && state.selectedId === rec.id,
+    isShown: () => (state.isRecordPage || (rel && state.surface === 'canvas')) && state.selectedId === rec.id,
   });
   document.getElementById('ins-save').onclick = async () => {
     try {

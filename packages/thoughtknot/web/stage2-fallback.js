@@ -58,7 +58,6 @@ export function createStage2LocalState() {
     collapsedIds: new Set(),
     unrolledMirrorPaths: new Set(),
     steppedInIds: new Set(),
-    inspectorTab: 'auto',
     inkVisibility: { globalVisible: true, containerVisible: {} },
     focusFilter: null,
     peekingAll: false,

@@ -250,7 +250,7 @@ test('the details stay about the open note after an item is chosen and let go', 
   ctx.selectItem('gate');
   ctx.selectItem(null);
   await settle();
-  assert.match(fx.details(), /diary element/);
+  assert.match(fx.details(), /diary\s+What\s+Note/);
 });
 
 test('a press on a word after a shown table puts the cursor on that word', async (t) => {

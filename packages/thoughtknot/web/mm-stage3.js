@@ -47,6 +47,12 @@
     selectedNode: 'Selected Node',
     downstreamUnlock: 'Downstream Unlock',
     blockedRisk: 'Blocked / At Risk',
+    whichOne: 'Which one?',
+    whichWhy:
+      'These links name a title that several items have, so they are not drawn yet. What you pick here lasts until you reload the page.',
+    whichNeeds: '“{from}” needs “{name}”',
+    whichUnlocks: '“{from}” unlocks “{name}”',
+    whichLinks: 'The links of “{name}”',
     noDependencyNodes: 'No dependency nodes yet. Add outcomes or goals to map dependencies.',
     outcomes: 'Outcomes ({count})',
     goals: 'Goals ({count})',
@@ -97,6 +103,7 @@
     selectedDepId: null,
     depFilter: 'all', // 'all' | 'connected' | 'blocked'
     ganttZoom: 1,
+    depPicks: new Map(), // Which item the user meant by a name that several have
   };
 
   function parseDateMs(raw) {
@@ -384,6 +391,35 @@
     return { upstream, downstream, upEdges, downEdges };
   }
 
+  /** The links that name an item by a title that several items have. Each asks which one is meant, and none is drawn. */
+  function whichOneBox(unsure, nodeMap) {
+    const box = mk('div', 'dep-which');
+    box.appendChild(mk('strong', '', say('whichOne')));
+    box.appendChild(mk('p', 'mm-sub', say('whichWhy')));
+    for (const { key, name, by, isBefore, ids } of unsure) {
+      const from = by && nodeMap.get(by).title;
+      const text = from ? say(isBefore ? 'whichNeeds' : 'whichUnlocks', { from, name }) : say('whichLinks', { name });
+      const row = mk('div', 'dep-insp-col');
+      row.appendChild(mk('div', '', text));
+      const list = mk('div', 'dep-chip-list');
+      for (const id of ids) {
+        const { title, kindLabel, status, owner } = nodeMap.get(id);
+        const label = [title, kindLabel, status, owner, id].filter(Boolean).join(' · ');
+        const chip = mk('button', 'atlas-gap-chip', label);
+        chip.type = 'button';
+        chip.setAttribute('aria-label', `${text}: ${label}`);
+        chip.onclick = () => {
+          st3.depPicks.set(key, id);
+          if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+        };
+        list.appendChild(chip);
+      }
+      row.appendChild(list);
+      box.appendChild(row);
+    }
+    return box;
+  }
+
   /** Widget 3: Layered Dependency Graph SVG (Left-to-right DAG with multi-hop upstream amber / downstream green trace) */
   function renderDepsGraphCard({
     goals = [],
@@ -496,52 +532,71 @@
     // Synthesize derived program dependency links (and materialize dependency nodes when needed)
     const derivedDeps =
       derived && derived.lenses && Array.isArray(derived.lenses.dependencies) ? derived.lenses.dependencies : [];
+    const unsure = [];
     if (derivedDeps.length) {
-      const titleToId = new Map();
-      const indexTitle = (n) => {
-        if (!n) return;
-        titleToId.set(n.title.toLowerCase(), n.id);
-        if (n.rec && n.rec.code) titleToId.set(String(n.rec.code).trim().toLowerCase(), n.id);
+      const idsByName = new Map();
+      const indexName = (n) => {
+        for (const name of [n?.title, n?.rec?.code]) {
+          const key = String(name ?? '')
+            .trim()
+            .toLowerCase();
+          if (key) idsByName.set(key, (idsByName.get(key) ?? new Set()).add(n.id));
+        }
       };
-      for (const n of nodeMap.values()) indexTitle(n);
-      const resolveRef = (ref, createKind = null, createCol = 1) => {
+      for (const n of nodeMap.values()) indexName(n);
+      // An item without an id of its own goes by its name, which is no surer than any other name.
+      const goesByName = ({ title, id }) => normDepId(title) === id;
+      const hasOwnId = ({ rec, id }) =>
+        ['id', 'itemId', 'item_id', 'goal_id', 'outcome_id', 'code', 'slug'].some((key) => normDepId(rec[key]) === id);
+      /** The item that a link means. Several with that name are never guessed between: the link waits in `unsure`. */
+      const resolveRef = (ref, { by = null, isBefore = false, create = null } = {}) => {
         const str = String(ref || '').trim();
         if (!str) return '';
         const clean = normDepId(str);
-        if (nodeMap.has(clean)) return clean;
-        const byTitle = titleToId.get(str.toLowerCase());
-        if (byTitle) return byTitle;
-        if (createKind) {
-          const nid = addNode('dependencies', createKind, { id: clean, title: str, status: '' }, createCol);
-          if (nid) indexTitle(nodeMap.get(nid));
+        const own = nodeMap.get(clean);
+        if (own && (hasOwnId(own) || !goesByName(own))) return clean;
+        const extra = !own && extraIndex.get(clean);
+        if (extra) {
+          const nid = addNode(extra.store, extra.kind, extra.rec, extra.baseCol);
+          indexName(nodeMap.get(nid));
           return nid;
         }
-        return '';
+        const ids = [...(idsByName.get(str.toLowerCase()) ?? [])];
+        if (ids.length > 1) {
+          const key = JSON.stringify([by, str, isBefore]);
+          const picked = st3.depPicks.get(key);
+          if (ids.includes(picked)) return picked;
+          if (!unsure.some((one) => one.key === key)) unsure.push({ key, name: str, by, isBefore, ids });
+          return null;
+        }
+        if (ids.length === 1) return ids[0];
+        if (!create) return '';
+        const nid = addNode('dependencies', create.kind, { id: clean, title: str, status: '' }, create.col);
+        indexName(nodeMap.get(nid));
+        return nid;
       };
+      const listOf = (value) => (Array.isArray(value) ? value : value ? [value] : []);
       for (const d of derivedDeps) {
         if (!d || typeof d !== 'object') continue;
         const depLabel = String(d.label || d.title || d.id || '').trim();
-        const needs = Array.isArray(d.needs) ? d.needs : d.needs ? [d.needs] : [];
-        const unlocks = Array.isArray(d.unlocks) ? d.unlocks : d.unlocks ? [d.unlocks] : [];
         let dId = resolveRef(d.id || depLabel);
-        if (!dId && depLabel) {
+        if (dId === '' && depLabel) {
           dId = addNode(
             'dependencies',
             'dependency',
             { id: d.id || depLabel, title: depLabel, status: d.status || '', owner: d.owner || '' },
             1,
           );
-          if (dId) indexTitle(nodeMap.get(dId));
+          indexName(nodeMap.get(dId));
         }
-        if (dId) {
-          for (const req of needs) {
-            const rId = resolveRef(req, 'prerequisite', 0);
-            if (rId) pushEdge(rId, dId, say('needs'));
-          }
-          for (const ulk of unlocks) {
-            const uId = resolveRef(ulk, 'unlock', 2);
-            if (uId) pushEdge(dId, uId, say('unlocksIt'));
-          }
+        if (!dId) continue;
+        for (const req of listOf(d.needs)) {
+          const rId = resolveRef(req, { by: dId, isBefore: true, create: { kind: 'prerequisite', col: 0 } });
+          if (rId) pushEdge(rId, dId, say('needs'));
+        }
+        for (const ulk of listOf(d.unlocks)) {
+          const uId = resolveRef(ulk, { by: dId, create: { kind: 'unlock', col: 2 } });
+          if (uId) pushEdge(dId, uId, say('unlocksIt'));
         }
       }
     }
@@ -608,6 +663,7 @@
     addLegend('is-dn', say('downstreamUnlock'));
     addLegend('is-risk', say('blockedRisk'));
     card.appendChild(legend);
+    if (unsure.length > 0) card.appendChild(whichOneBox(unsure, nodeMap));
 
     if (allNodes.length === 0) {
       card.appendChild(mk('p', 'mm-sub', say('noDependencyNodes')));
