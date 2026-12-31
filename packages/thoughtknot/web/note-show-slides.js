@@ -1,7 +1,7 @@
 // Slides of the open note (#3337, section 12): reads what is on the page, plans the slides, and shows one of them. The items
 // are the ones on the page, with the others out of the way, so a slide is as up to date as the note.
 
-import { pagesOf, planSlides } from './note-show-plan.js';
+import { isSkipped, pagesOf, planSlides } from './note-show-plan.js';
 import { slotOf } from './item-size.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { isGroup } from './note-screen-used.js';
@@ -14,6 +14,8 @@ const AWAY = 'is-show-away';
 const BARE = 'is-show-bare';
 const DIM = 'is-show-dim';
 const ALONE = 'is-show-alone';
+/** A link in the place of an item: one that is on the page already, or a map of its own. */
+const LINKS = '.tk-cycle-chip, .tk-diamond-chip, .tk-map-chip';
 const LEAD = ['tk-note-page', 'tk-container-lead'];
 
 const modeOf = (frame) => /(?:^|\s)layout-([\w-]+)/.exec(frame.className)?.[1] ?? 'flow';
@@ -132,9 +134,15 @@ export function showSlide(ctx, slide, { isCalm = false } = {}) {
   if (!slide) return;
   const shown = new Set(slide.units.flatMap((u) => u.els));
   const boxes = [...shown];
-  for (const { els } of slide.all)
-    for (const el of els)
-      if (!boxes.some((one) => one === el || one.contains?.(el) || el.contains?.(one))) el.classList.add(AWAY);
+  const isBeside = (el) => !boxes.some((one) => one === el || one.contains?.(el) || el.contains?.(one));
+  // What is skipped stays out, also where the note that it is in shows whole.
+  for (const unit of slide.all) for (const el of unit.els) if (isSkipped(unit) || isBeside(el)) el.classList.add(AWAY);
+  // A link can't be pressed on a slide, so it has none of its own. It goes with the note that it is in, and with a picture of that note.
+  for (const link of ui.treeHost.querySelectorAll?.(LINKS) ?? []) {
+    const slot = link.closest('.tk-slot');
+    const isInPicture = slide.isWhole && boxes[0]?.parentElement === slot?.parentElement;
+    if (slot && !isInPicture && isBeside(slot)) slot.classList.add(AWAY);
+  }
   // What the slide is in has no box or heading here, because the title says it.
   for (const { frame, els } of slide.all)
     if (frame && els.some((el) => !shown.has(el) && boxes.some((one) => el.contains?.(one)))) frame.classList.add(BARE);

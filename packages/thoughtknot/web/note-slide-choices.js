@@ -1,7 +1,7 @@
 // What the user chooses about slides (#3337, section 12): where one starts, what stays together, what is skipped and in what
 // order they come. It is for the user alone, it is kept with the places of the items, and each is one step of Undo.
 
-import { choiceOf, choicePatch, keptWith } from './note-show-plan.js';
+import { canMove, choiceOf, choicePatch, keptWith } from './note-show-plan.js';
 import { clearSlide } from './note-show-slides.js';
 import { menuHeading, menuRow } from './note-screen-menus.js';
 import { placeIn, putInOrder, whenDrawn } from './note-screen-order.js';
@@ -134,9 +134,7 @@ export function slideRows(ctx, body) {
     row('join', 'Join with the slide before', () =>
       saveChoice(ctx, [places[0]], { starts: -1 }, 'Joined with the slide before.'),
     );
-  // A column or a tab has its place in the note, which is not changed from here.
-  const canMove = places.length > 0 && !slide.isWhole && units.every((u) => u.lane === undefined && !u.isTab);
-  if (canMove) {
+  if (canMove(slide)) {
     if (besides(show, -1)) row('earlier', 'Move earlier', () => moveSlide(ctx, -1));
     if (besides(show, 1)) row('later', 'Move later', () => moveSlide(ctx, 1));
   }

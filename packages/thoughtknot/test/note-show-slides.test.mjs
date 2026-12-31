@@ -2,7 +2,7 @@
 // How a note becomes slides, and what the user can choose about them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { choiceOf, choicePatch, keptWith, pagesOf, partsOf, planSlides } from '../web/note-show-plan.js';
+import { canMove, choiceOf, choicePatch, keptWith, pagesOf, partsOf, planSlides } from '../web/note-show-plan.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const MOST = 500;
@@ -67,6 +67,25 @@ test('a note inside the note stays an item while it fits, and becomes slides whe
     ['inner', 220, { note: inside(100) }],
   ]);
   assert.deepEqual(plan(small), [['Plan', 'a,inner']]);
+  // It is also slides when the user starts one inside it.
+  const parted = note('Plan', [
+    ['a', 100],
+    [
+      'inner',
+      220,
+      {
+        note: note('inner', [
+          ['x', 100],
+          ['y', 100, {}, { starts: 1 }],
+        ]),
+      },
+    ],
+  ]);
+  assert.deepEqual(plan(parted), [
+    ['Plan', 'a'],
+    ['inner', 'x'],
+    ['inner', 'y'],
+  ]);
   const large = note('Plan', [
     ['a', 100],
     ['inner', 820, { note: inside(400) }],
@@ -162,6 +181,9 @@ test('columns and headings each start a slide, and a map is shown whole and then
     slides.map((s) => s.focus?.map((u) => u.id)),
     [undefined, ['a', 'c']],
   );
+  assert.equal(planSlides(heads, { most: MOST }).some(canMove), false);
+  assert.equal(planSlides(lanes, { most: MOST }).some(canMove), false);
+  assert.equal(slides.some(canMove), false);
   // With everything joined, or nothing, the parts would be the whole again.
   assert.deepEqual(partsOf(map.units, []), []);
   assert.deepEqual(partsOf(map.units.slice(0, 2), [{ from_id: 'a', to_id: 'b' }]), []);
@@ -321,6 +343,27 @@ test('an item that is kept as its title shows in full, and skipped items of seve
   await until(() => isBack(true));
   fx.show.stop();
   await until(() => jobs().classList.contains('is-folded'));
+});
+
+test('what is skipped stays out of a note that shows whole, and a link is not beside items it has nothing to do with', async (t) => {
+  const fx = await withSlides(t, async ({ change, fx: { api } }) => {
+    // The allotment is in the garden and in the jobs, which has a link to it.
+    for (const parent_id of ['garden', 'jobs'])
+      await api(`${HERE}/placements`, { method: 'POST', body: { parent_id, child_id: 'allotment', order_idx: 9 } });
+    await change('allotment>diary', { properties_json: { slide: { skip: true } } }, 'placements');
+    await change('jobs>seeds', { properties_json: { slide: { starts: 1 } } }, 'placements');
+  });
+  await fx.start();
+  await until(() => fx.seen().length === 3);
+  assert.deepEqual(fx.seen(), ['gate', 'seeds', 'diary,allotment']);
+  const link = fx.all().find((el) => el.classList.contains('tk-diamond-chip'));
+  const [plot] = fx.all().filter((el) => el.dataset.nodeId === 'allotment');
+  const skipped = plot.querySelectorAll('[data-node-id]').find((el) => el.dataset.nodeId === 'diary');
+  const isAway = (el) => Boolean(el.closest('.is-show-away'));
+  for (const [id, isPlotAway] of Object.entries({ gate: true, seeds: true, allotment: false })) {
+    await fx.at(id);
+    assert.deepEqual([isAway(link), isAway(plot), isAway(skipped)], [true, isPlotAway, true]);
+  }
 });
 
 test('slides do not go on by themselves while the pen is on', async (t) => {

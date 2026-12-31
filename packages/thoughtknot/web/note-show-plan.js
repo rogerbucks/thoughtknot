@@ -31,7 +31,12 @@ export function choicePatch(place, change) {
 }
 
 const heightOf = (units) => Math.max(...units.map((u) => u.bottom)) - Math.min(...units.map((u) => u.top));
-const isSkipped = (unit) => choiceOf(unit.place).skip;
+/** Whether the user leaves an item out of the slides. */
+export const isSkipped = (unit) => choiceOf(unit.place).skip;
+/** Whether the user starts a slide somewhere inside a note, which then can't stay whole. */
+const isParted = (note) =>
+  FLOWS.has(note.mode) &&
+  note.units.some((u) => !isSkipped(u) && (choiceOf(u.place).starts === 1 || (u.note && isParted(u.note))));
 
 /** Parts of a map that hang together by their lines. One part, or none with a line, is only the whole. */
 export function partsOf(units, edges) {
@@ -75,7 +80,7 @@ export function planSlides(note, { most, edges = [] }) {
     // It can stay with what is before it in the same note, also when that is more than fits.
     if (starts === -1 && now.length > 0) return void now.push(unit);
     const kids = unit.note?.units.length > 0 ? unit.note : null;
-    if (kids && (unit.isOwn || unit.bottom - unit.top > most)) {
+    if (kids && (unit.isOwn || unit.bottom - unit.top > most || isParted(kids))) {
       push();
       const inside = planSlides(kids, { most, edges });
       const isOne = inside.length === 1 && !inside[0].isWhole;
@@ -103,3 +108,9 @@ export function pagesOf(high, most, both = 48) {
 
 /** What the choices of a slide are kept with: the group it shows, or else its items. */
 export const keptWith = (slide) => (slide?.of ? [slide.of] : (slide?.units ?? [])).filter((u) => u.place);
+
+/** Whether a slide can go elsewhere. A column, a heading or a tab has its place in the note, which is not changed from here. */
+export const canMove = (slide) =>
+  !slide.isWhole &&
+  keptWith(slide).length > 0 &&
+  keptWith(slide).every((u) => u.lane === undefined && u.heading === undefined && !u.isTab);
