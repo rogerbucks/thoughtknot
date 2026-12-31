@@ -2357,3 +2357,162 @@
   color: var(--tk-muted);
   font-size: 14px;
 }
+
+/* How we got here: the reasons, beside the note or inside it */
+.tk-note-middle {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.tk-note-middle > .tk-note-scroll {
+  min-width: 0;
+}
+
+.tk-note-reasons {
+  flex: none;
+  box-sizing: border-box;
+  width: 340px;
+  padding: 0 16px 88px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-note-reasons[hidden] {
+  display: none;
+}
+
+.has-reasons > :is(.tk-note-floats, .tk-find, .tk-minimap-host) {
+  margin-inline-end: 340px;
+}
+
+.tk-why-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  background: var(--tk-card);
+}
+
+.tk-why-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.tk-why-one {
+  padding-block: 10px;
+  padding-inline: 12px 0;
+  border-inline-start: 3px solid var(--tk-border);
+  color: var(--tk-ink);
+  font-size: 15px;
+}
+
+.tk-why-list > .tk-why-one {
+  margin-bottom: 16px;
+}
+
+.tk-why-one.is-now {
+  border-inline-start-color: var(--tk-brand);
+}
+
+.tk-note-screen .is-why-now {
+  border-radius: 6px;
+  outline: 2px solid color-mix(in srgb, var(--tk-brand) 55%, transparent);
+  outline-offset: 3px;
+}
+
+.tk-why-for {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-why-for:hover {
+  text-decoration: underline;
+}
+
+.tk-why-parts {
+  margin: 0;
+}
+
+.tk-why-parts dt {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.tk-why-parts dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.tk-why-words > :first-child {
+  margin-top: 0;
+}
+
+.tk-why-words > :last-child {
+  margin-bottom: 0;
+}
+
+.tk-why-more summary {
+  min-height: 32px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  line-height: 32px;
+  cursor: pointer;
+}
+
+.tk-why-acts {
+  display: flex;
+  gap: 4px;
+}
+
+.tk-why {
+  margin: -6px 0;
+}
+
+.tk-note-screen .tk-why .tk-why-open {
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--tk-brand);
+  font-size: 14px;
+}
+
+.tk-rev-known {
+  padding: 4px 12px;
+  font-size: 15px;
+}
+
+.tk-why-field {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.tk-why-field span {
+  padding: 0 4px;
+}
+
+.tk-note-screen .tk-why-field .tk-nm-input {
+  padding-block: 10px;
+}
+
+@media print {
+  .tk-note-reasons,
+  .tk-why {
+    display: none;
+  }
+}

@@ -25,12 +25,14 @@ const line = (value, limit) => {
  * 'owner' for the signed-in user, 'window' for their window in Antigravity, 'assistant', 'tool' for a feed
  * or an inbox that the app reads by itself, or 'copy' for a vault that is
  * filled from a copy of itself. `isSignedIn` is for a window that the user signed in to, in their own browser.
+ * `leaveOut` gives a value as this assistant may read it.
  */
-export function writingAs({ kind, name, why, job, starts = null, isSignedIn = false }, fn) {
+export function writingAs({ kind, name, why, job, starts = null, isSignedIn = false, leaveOut = null }, fn) {
   const who = {
     kind,
     isSignedIn,
     starts,
+    leaveOut,
     clashes: [],
     merged: new Set(),
     saved: new Map(),

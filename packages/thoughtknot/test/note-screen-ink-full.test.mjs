@@ -70,7 +70,7 @@ test('a double press, Enter and the button each open it, and Esc goes back to th
     await fx.key('Escape');
     await rest(20);
     assert.deepEqual([fx.isOpen(), fx.find('tk-ink-box').hidden], [false, false]);
-    assert.equal(fx.find('tk-note-scroll').inert, false);
+    assert.equal(fx.find('tk-note-middle').inert, false);
   }
 });
 

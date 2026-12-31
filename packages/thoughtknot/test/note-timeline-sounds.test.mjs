@@ -184,6 +184,29 @@ test('without sounds of its own a timeline plays those of the note in step with 
   const inner = (how) => [{ how, at: 500, data: { sounds: [sound] } }];
   assert.deepEqual(heardIn({ sounds: [], inner: inner('follow') }), [{ id: 'a', at: 600 }]);
   assert.deepEqual(heardIn({ sounds: [], inner: inner('press') }), []);
+  const loop = { how: 'loop', at: 500, long: 1000, data: { sounds: [sound] } };
+  const all = heardIn({ cues: [], moments: [{ at: 3000 }], sounds: [], inner: [loop] });
+  assert.deepEqual(
+    all.map(({ id, at, of }) => [id, at, of]),
+    [
+      ['a', 600, undefined],
+      ['a#1', 1600, 'a'],
+      ['a#2', 2600, 'a'],
+    ],
+    'one that repeats is heard each time round',
+  );
+  const onClicks = { ...loop, long: 100, data: { ...loop.data, unit: 'click' } };
+  for (const [unit, one] of [
+    ['click', loop],
+    ['click', onClicks],
+    ['sec', onClicks],
+  ])
+    // prettier-ignore
+    assert.deepEqual(
+      heardIn({ cues: [], moments: [{ at: 3000 }], sounds: [], unit, inner: [one] }).map(({ id }) => id),
+      ['a'],
+      'on clicks a sound runs on by itself, so it begins once',
+    );
   assert.deepEqual(heardIn({ sounds: [{ id: 'b', at: 0 }], inner: inner('follow') }), [{ id: 'b', at: 0 }]);
   assert.deepEqual(heardIn(null), []);
 });

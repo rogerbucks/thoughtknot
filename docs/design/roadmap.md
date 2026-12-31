@@ -63,6 +63,8 @@ Estimates. Each step needs its ship in 🟢 PROD on Roger's OK, and a practice r
 
 No dates yet. Features keep shipping after Ship 12, at the same pace.
 
+- Split view: two notes side by side, only when the user asks. Then tabs and up to four panes. Full docking is an idea to
+  decide on after those (#3674)
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)

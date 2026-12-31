@@ -337,6 +337,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'note.review',
   },
   {
+    id: 'reasons',
+    title: 'See why a note says what it says',
+    also: 'how we got here reason source evidence companion side by side explain where from',
+    steps: [
+      'Open the note. The reasons are beside it, and on a phone you press Why? under the words.',
+      'Press a line to see its reason, or press a reason to see its line.',
+      'To add one, press More, then Add a reason. More also has where to show them, or to turn them off.',
+    ],
+    at: ['notes'],
+    run: 'note.reason',
+  },
+  {
     id: 'bin',
     title: 'Get back something I deleted',
     also: 'bin trash restore recover lost removed gone note notes',
