@@ -1,6 +1,6 @@
 // The panel that adds a field to a note: find one, make a new one, or take a ready-made set (#3346).
 
-import { FIELD_KINDS, isCurrency } from './field-values.js';
+import { FIELD_KINDS, isCurrency, isKnownAs } from './field-values.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -47,6 +47,9 @@ export function usualCurrency(fields, now = region()) {
 }
 
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
+/** The field of a set that is there already: by its name, or by what it was made as. */
+const namedAs = (ctx, { name, kind }) =>
+  named(ctx, name) ?? ctx.local.fields.find((f) => f.kind === kind && isKnownAs(f, name));
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -55,6 +58,25 @@ export async function makeField(ctx, { name, kind, choices = [], settings = {} }
   ctx.local.fields = [...ctx.local.fields, field];
   return field;
 }
+
+/**
+ * Makes a field that the app itself looks for, such as Done. A field keeps the name it was made with as its key, so it is
+ * made with the English word and then gets its name. The user can give it any other one, and the language can change.
+ */
+export async function makeKnownField(ctx, word, { name, ...more }) {
+  const isTaken = ctx.local.fields.some((f) => isKnownAs(f, word) || f.name.toLowerCase() === word.toLowerCase());
+  // Only the user can give a field another name, so an assistant's window makes it with the one that shows.
+  const change = ctx.userApi();
+  if (isTaken || name === word || !change) return makeField(ctx, { name, ...more });
+  const made = await makeField(ctx, { name: word, ...more });
+  const url = `${ctx.coreBase()}/fields/${encodeURIComponent(made.id)}`;
+  const { field } = await change(url, { method: 'PATCH', body: { expected_rev: made.rev, patch: { name } } });
+  ctx.local.fields = ctx.local.fields.map((f) => (f.id === made.id ? field : f));
+  return field;
+}
+
+/** What the field of a set or of a matrix is made as. */
+export const madeAs = (word) => word[0].toUpperCase() + word.slice(1);
 
 /** Shows these fields on the note, ready to be filled in, starting with the first. */
 async function show(ctx, nodeId, ids) {
@@ -84,14 +106,14 @@ export async function addSet(ctx, nodeId, set) {
   const linked =
     isDates && fields.find((f) => f.kind === 'duration' && isDate(f.settings.start) && isDate(f.settings.end));
   if (linked) return show(ctx, nodeId, [linked.settings.start, linked.settings.end, linked.id]);
-  const other = set.fields.map((f) => [named(ctx, f.name), f]).find(([had, f]) => had && had.kind !== f.kind);
+  const other = set.fields.map((f) => [namedAs(ctx, f), f]).find(([had, f]) => had && had.kind !== f.kind);
   if (other) {
     throw new Error(`"${other[0].name}" is ${FIELD_KINDS[other[0].kind].toLowerCase()} here. Rename it first.`);
   }
   const ids = [];
   for (const spec of set.fields) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
-    ids.push((named(ctx, spec.name) ?? (await makeField(ctx, { ...spec, settings }))).id);
+    ids.push((namedAs(ctx, spec) ?? (await makeField(ctx, { ...spec, settings }))).id);
   }
   if (isDates) await linkDuration(ctx, ids);
   return show(ctx, nodeId, ids);
@@ -143,10 +165,10 @@ export function renderAddField(ctx, screen, nodeId) {
       list.append(kinds);
     }
     if (!name) {
-      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(named(ctx, f.name)?.id)));
+      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(namedAs(ctx, f)?.id)));
       if (sets.length > 0) list.append(menuHeading(doc, 'Ready-made sets'));
       for (const set of sets) {
-        const label = set.fields.map((f) => f.name).join(', ');
+        const label = set.fields.map((f) => namedAs(ctx, f)?.name ?? f.name).join(', ');
         const run = add(() => addSet(ctx, nodeId, set));
         list.append(menuRow(doc, { key: `set-${set.name}`, label, hint: set.hint, run }));
       }

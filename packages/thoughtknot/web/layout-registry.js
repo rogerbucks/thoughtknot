@@ -234,22 +234,18 @@ registerLayout('table', {
 registerLayout('chart', {
   label: 'Chart',
   spatial: false,
+  // The note screen draws it by the field that the user chose. Anywhere else it goes by a value that the items have.
   compute({ placements, nodesById, valueField = 'value' }) {
-    const ordered = sortByOrder(placements);
-    const points = ordered.map((p, idx) => {
+    const items = sortByOrder(placements);
+    const points = items.flatMap((p) => {
       const node = nodesById.get(p.child_id);
       const props = parseProps(node);
-      const raw = props[valueField] ?? props.score ?? props.amount ?? props.progress ?? idx + 1;
-      const numeric = Number.isFinite(Number(raw)) ? Number(raw) : idx + 1;
-      return {
-        placement: p,
-        nodeId: p.child_id,
-        label: node?.title || p.child_id,
-        value: numeric,
-        kind: node?.kind || 'note',
-      };
+      const raw = props[valueField] ?? props.score ?? props.amount ?? props.progress ?? '';
+      // An item without a number has no bar. A made-up one would look like a fact.
+      if (String(raw).trim() === '' || !Number.isFinite(Number(raw))) return [];
+      return [{ placement: p, nodeId: p.child_id, label: node?.title || p.child_id, value: Number(raw) }];
     });
-    const maxVal = Math.max(1, ...points.map((pt) => Math.abs(pt.value)));
-    return { mode: 'chart', valueField, maxVal, points };
+    const maxVal = Math.max(...points.map((pt) => Math.abs(pt.value)), 0) || 1;
+    return { mode: 'chart', valueField, maxVal, points, items };
   },
 });

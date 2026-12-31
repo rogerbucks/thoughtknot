@@ -3,10 +3,12 @@
 
 import { blocksOf, placesIn, placesOn, scaleOf, stepAt } from './amounts.js';
 import { canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
+import { renderChartLayout } from './container-render-views.js';
 import { boxOf } from './item-size.js';
 import { renderBlocksLayout, renderDashboardLayout, renderHillLayout, renderScatterLayout } from './layout-measures.js';
 import { makeField } from './note-field-add.js';
 import { fieldsFor, hasFormula, inWords, isShort, rawOf } from './note-fields-data.js';
+import { untitled } from './common-words.js';
 import { counted, setOnMany } from './note-many.js';
 import { countedIn, itemsIn, optionsOf, saveOptions, setOptions } from './note-options.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -19,6 +21,9 @@ const say = wordsFor('note-measures', {
   across: 'From side to side',
   up: 'From bottom to top',
   size: 'Size by',
+  chart: 'Show the amounts of',
+  needBar: 'Items need a number to have a bar, such as a cost.',
+  noBar: { one: '{count} item has no {name}', other: '{count} items have no {name}' },
   hill: 'How far, by',
   progress: 'Progress',
   amount: 'Amount',
@@ -46,7 +51,7 @@ const say = wordsFor('note-measures', {
   short: 'There are no totals, because not all items are loaded.',
 });
 
-const MODES = ['scatter', 'blocks', 'hill', 'dashboard'];
+const MODES = ['chart', 'scatter', 'blocks', 'hill', 'dashboard'];
 export const isMeasured = (mode) => MODES.includes(mode);
 /** More blocks than these can't be told apart, so the smallest ones are one block. */
 const MOST_BLOCKS = 60;
@@ -246,7 +251,37 @@ function dashboardFor(ctx, note, items, how) {
   return wrap;
 }
 
-const DRAW = Object.freeze({ scatter: scatterFor, blocks: blocksFor, hill: hillFor, dashboard: dashboardFor });
+/** A bar for each item, as long as its amount. What has no number has no bar, and is counted under them. */
+function chartFor(ctx, note, items, { callbacks }) {
+  const { doc } = ctx;
+  const wrap = mk(doc, 'div', 'tk-chart');
+  const { size: field } = measuresOf(ctx, note.id);
+  if (!field) {
+    wrap.append(needs(ctx, note, { text: say('needBar'), keys: ['size'] }));
+    return wrap;
+  }
+  const points = items.flatMap(({ node }) => {
+    const value = numberIn(node, field);
+    if (value === null) return [];
+    return [{ nodeId: node.id, label: node.title || untitled(), value, text: valueText(node, field) }];
+  });
+  const maxVal = points.reduce((most, { value }) => Math.max(most, Math.abs(value)), 0) || 1;
+  const none = items.length - points.length;
+  wrap.append(
+    mk(doc, 'p', 'tk-chart-name', field.name),
+    renderChartLayout(doc, { points, maxVal }, { callbacks: { onSelect: callbacks.onPick } }),
+  );
+  if (none > 0) wrap.append(mk(doc, 'p', 'tk-chart-none', say('noBar', { count: none, name: field.name })));
+  return wrap;
+}
+
+const DRAW = Object.freeze({
+  chart: chartFor,
+  scatter: scatterFor,
+  blocks: blocksFor,
+  hill: hillFor,
+  dashboard: dashboardFor,
+});
 
 /** Draws a note by the amounts of its items. */
 export function renderMeasures(ctx, note, { mode, items: places }, nodesById) {
@@ -336,7 +371,13 @@ export function hillRows(ctx, body, { el, node, from, run }) {
   body.append(menuHeading(doc, say('heading')), seg);
 }
 
-const PARTS = Object.freeze({ scatter: ['across', 'up'], blocks: ['size'], hill: ['hill'], dashboard: [] });
+const PARTS = Object.freeze({
+  chart: ['size'],
+  scatter: ['across', 'up'],
+  blocks: ['size'],
+  hill: ['hill'],
+  dashboard: [],
+});
 
 /** Which fields a note goes by, under the layouts in the picker. */
 export function measureRows(ctx, body, note, mode) {
@@ -344,7 +385,7 @@ export function measureRows(ctx, body, note, mode) {
   const now = measuresOf(ctx, note.id);
   for (const key of PARTS[mode]) {
     const fields = key === 'hill' ? now.all.filter(isPercent) : now.all;
-    body.append(menuHeading(doc, say(key)));
+    body.append(menuHeading(doc, say(mode === 'chart' ? 'chart' : key)));
     if (fields.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('noFields')));
     for (const field of fields) {
       // The one that is on the other side changes places with it.

@@ -256,7 +256,7 @@ test('a value that was cleared elsewhere while the user types is said to be clea
   fx.box('Plot').onblur();
   await settle();
   const [draft] = fx.ws.inner().local.fieldDrafts.values();
-  assert.equal(draft.why, 'This was cleared while you were typing.');
+  assert.equal(draft.why, 'This was changed to "nothing" while you were typing.');
   assert.ok(fx.all().some((el) => el._text === 'Keep "nothing"'));
 });
 
