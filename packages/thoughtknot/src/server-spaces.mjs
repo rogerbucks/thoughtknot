@@ -74,6 +74,7 @@ export async function routeInSpace(ctx, space, route) {
       ...parts,
       spaces: null,
       space: { isFirst },
+      signIn: ctx.sess,
       sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) },
     });
   };

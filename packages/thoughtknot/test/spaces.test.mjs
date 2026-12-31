@@ -407,8 +407,10 @@ test('the list can be made again from the folders, without access for assistants
     [
       ['open', false],
       ['outside', false],
+      ['plugin', true],
     ],
   );
+  assert.deepEqual(list.connections.at(-1).spaces, [], 'the plugin has to be given each one again');
   assert.equal(readSpaceNames(list, keyStore.find()).get(client.code), 'Client A');
   assert.equal(fs.readdirSync(configDir).filter((f) => f.startsWith('spaces.damaged-')).length, 1);
 });

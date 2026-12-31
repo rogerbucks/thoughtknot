@@ -334,7 +334,11 @@ function connectEvents() {
 }
 
 async function refreshStatus() {
-  const st = await api('/api/status');
+  const st = await api('/api/status').catch((err) => {
+    // The window with the workspaces can still help, and it needs to know that somebody is signed in.
+    if (err.code === 'needs_repair') void space.token('/api/host/spaces');
+    throw err;
+  });
   space.saw(st);
   state.authenticated = true;
   state.privateStatus = st.privateVault;

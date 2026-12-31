@@ -58,13 +58,13 @@ function pickCopy(dir, half, id) {
 }
 
 /** For a half that is gone: the newest copy that was opened, or else the newest that nobody tried. Never a damaged one. */
-function bestOf(dir, half) {
+export function bestOf(dir, half) {
   const all = listVaultBackups(dir, { tier: TIERS[half] }).snapshots.map(({ name }) => name);
   const isOpened = (name) => wasOpened(path.join(dir, name));
   return all.find((name) => isOpened(name) === true) ?? all.find((name) => isOpened(name) === null) ?? null;
 }
 
-function assertCopyOf(app, copy, code) {
+export function assertCopyOf(app, copy, code) {
   const { manifest } = verifyVaultBackup(copy, { keyProvider: keyInside(copy, app), allowMissingFiles: true });
   if (manifest.space?.code !== code) throw new Refusal('conflict', 'This is a backup of another workspace.');
 }

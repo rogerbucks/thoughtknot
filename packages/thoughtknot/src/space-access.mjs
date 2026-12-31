@@ -195,11 +195,14 @@ export function withNewConnection(
   return { list: { ...list, connections: [...list.connections, connection] }, connection, secret };
 }
 
-/** The Antigravity plugin at the update: it has what it had before, now with a secret of its own. */
-export function newPluginConnection(firstCode) {
+/**
+ * The Antigravity plugin at the update: it has what it had before, now with a secret of its own. Without a code, for a list
+ * that is made again, it has nothing.
+ */
+export function newPluginConnection(firstCode = null) {
   const about = { kind: 'plugin', name: 'Antigravity', level: 'trusted' };
   const { connection, secret } = withNewConnection({ connections: [] }, about);
-  return { connection: { ...connection, spaces: [firstCode] }, secret };
+  return { connection: { ...connection, spaces: firstCode ? [firstCode] : [] }, secret };
 }
 
 export function withSpaceGiven(list, id, code) {

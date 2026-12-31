@@ -53,6 +53,15 @@ export class SpaceBundles {
     this._listMark = this._markOfList();
   }
 
+  /** After the user mended the list or put the app key back. */
+  startAgain() {
+    for (const [code, bundle] of this.open) this._drop(code, bundle);
+    this._releaseFirst?.();
+    this._releaseFirst = null;
+    this.reader.seen = null;
+    this._tryStart();
+  }
+
   /** Is another one when the list was put back or mended. */
   _markOfList() {
     const stat = fs.statSync(listPath(this.app.configDir), { bigint: true, throwIfNoEntry: false });

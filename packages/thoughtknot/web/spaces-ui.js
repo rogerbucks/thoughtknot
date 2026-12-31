@@ -3,6 +3,7 @@
 
 import { icon, mk } from './note-screen-menus.js';
 import { createAssistants } from './spaces-assistants.js';
+import { createKeyScreens } from './spaces-key.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -32,6 +33,8 @@ const say = wordsFor('workspaces', {
   look: 'Name and colour',
   make: 'Make it',
   name: 'Name',
+  needRepair: 'Workspaces need repair',
+  needsKey: 'Needs its recovery key',
   noBackup: 'No backup yet',
   noBackups: 'There is no backup to go back to yet. The first one is made tonight.',
   noName: 'A workspace without a name',
@@ -110,6 +113,7 @@ const whenOf = (iso) => region().moment(iso);
 
 /** What one line of the list says under the name. */
 export function lineOf(one, codeNow) {
+  if (one.needsKey) return say('needsKey');
   if (one.state !== 'ready' && one.state !== 'archived') return say('notReady');
   if (one.code === codeNow) return say('here');
   if (one.isFirst) return '';
@@ -129,6 +133,8 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   let ui = null;
   let opener = null;
   let isBusy = false;
+  let fault = null;
+  let isKeySaved = true;
   const nameOf = (one) => one.name ?? say('noName');
   const here = () => all.find((one) => one.code === space?.code) ?? all.find((one) => one.isFirst);
 
@@ -142,9 +148,14 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
 
   function drawChip() {
     const one = here();
-    chip.hidden = !one;
-    if (!one) return;
+    chip.hidden = !one && !fault;
     chip.textContent = '';
+    if (fault) {
+      chip.append(icon(doc, 'tools'), mk(doc, 'span', 'tk-space-name', say('needRepair')));
+      chip.title = say('needRepair');
+      chip.setAttribute('aria-label', chip.title);
+    }
+    if (!one) return;
     chip.append(mark(doc, one), mk(doc, 'span', 'tk-space-name', nameOf(one)));
     if (hasAsks()) chip.append(icon(doc, 'bell'));
     chip.append(icon(doc, 'opened'));
@@ -154,7 +165,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   function take(answer) {
     if (!answer?.isOn) return false;
     all = answer.spaces;
-    choices = answer.looks;
+    fault = answer.fault ?? null;
+    choices = answer.looks ?? choices;
+    isKeySaved = answer.isKeySaved ?? true;
     drawChip();
     return true;
   }
@@ -234,7 +247,10 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     return row;
   }
   function drawAll() {
+    if (fault) return keys.drawFault(fault);
     const cards = hasAsks() ? assistants.cards(drawAll) : [];
+    // One thing to decide at a time, so what an assistant asks comes first.
+    if (cards.length === 0 && !isKeySaved && all.some((one) => !one.isFirst)) cards.push(keys.card(drawAll));
     const list = mk(doc, 'div', 'tk-space-list');
     const fill = (typed = '') => {
       const wanted = typed.trim().toLocaleLowerCase();
@@ -257,6 +273,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     foot.append(button(say('add'), 'tk-less-btn is-main', drawNew));
     show(say('title'), null, ...cards, find, list, mk(doc, 'p', 'tk-space-hint', say('walls')), foot);
     (find ?? ui.body.querySelector('[aria-current], .tk-space-open'))?.focus();
+    return undefined;
   }
 
   function drawUnsaved(one) {
@@ -360,6 +377,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     if (!isShut && one.holds.includes('research')) {
       more.append(button(assistants.title(), 'tk-less-btn', () => openAssistants(one.code)));
     }
+    if (one.needsKey) more.append(button(keys.typeIt(), 'tk-less-btn', () => keys.drawType(() => drawOne(code))));
     if (isShut) more.append(button(say('reopen'), 'tk-less-btn', act('reopen', 'reopened')));
     else if (one.state === 'ready') more.append(button(say('archive'), 'tk-less-btn', act('archive', 'archivedNow')));
     show(
@@ -385,9 +403,20 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   Object.assign(win, {
     tell: (text) => tell(text),
     focusBack: () => ui.back.focus(),
+    focusClose: () => ui.shut.focus(),
+    onClose: (run) => ui.dialog.addEventListener('close', run, { once: true }),
     focusFirst: () => (ui.body.querySelector('button') ?? ui.back).focus(),
   });
   const assistants = createAssistants({ doc, api, win, nameOf, spaces: () => all, onChange: refresh });
+  /** After a repair the page still shows what it had, so it is loaded again when the window closes. */
+  const onDone = (answer, words) => {
+    const wasShut = fault !== null;
+    take(answer);
+    drawAll();
+    tell(words);
+    if (wasShut) win.onClose(() => go(`${doc.defaultView.location.pathname}`));
+  };
+  const keys = createKeyScreens({ doc, api, win, onDone });
 
   async function drawBackups(one) {
     let found = { research: [], private: [] };
@@ -462,7 +491,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
     dialog.addEventListener('close', () => opener?.isConnected && opener.focus?.());
     doc.body.append(dialog);
-    ui = { dialog, back, title, body, said };
+    ui = { dialog, back, title, body, said, shut };
   }
   async function open() {
     if (!ui) build();
@@ -489,7 +518,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     state: () => (chip.hidden ? null : { off: '' }),
     run: () => open(),
   };
-  return { chip, action, refresh, open };
+  return { chip, action, refresh, open, needsRepair: () => fault !== null };
 }
 
 /** Puts the name in the top bar of either app. Without workspaces, or without a sign-in, nothing is there. */
@@ -503,6 +532,8 @@ export function startSpaces({ doc, api, setStatus, saving }) {
     if (isRead) return;
     isRead = true;
     await spaces.refresh().catch(() => (isRead = false));
+    // No notes can be shown until it is mended, so the page doesn't wait for the user to find the button.
+    if (spaces.needsRepair()) await spaces.open();
   };
   doc.defaultView?.addEventListener?.('tk-signed-in', () => void read());
   // An assistant that needs an OK says so to the user, who then comes here.

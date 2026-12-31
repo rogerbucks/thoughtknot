@@ -135,6 +135,14 @@ function assertNewName(list, appKey, name, code = null) {
   }
 }
 
+/** The same name, with a number behind it when another one has it. */
+export function freeName(list, appKey, name) {
+  const taken = [...readSpaceNames(list, appKey).values()].filter(Boolean);
+  let free = name;
+  for (let at = 2; taken.some((one) => sameName(one, free)); at += 1) free = `${name.slice(0, MAX_NAME - 8)} (${at})`;
+  return free;
+}
+
 /** Gives a workspace another name, colour or symbol. What isn't given stays. */
 export function changeLook(app, code, { name: rawName, colour, symbol }) {
   const name = rawName === undefined ? null : cleanName(rawName);

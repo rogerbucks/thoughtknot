@@ -1,10 +1,12 @@
 // proves: ui_contract
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
+const MADE_UP = JSON.parse(fs.readFileSync(new URL('./fixtures/made-up-recovery-key.json', import.meta.url), 'utf8'));
 const HERE = 'aaaaaaaaaaaa';
 const THERE = 'bbbbbbbbbbbb';
 const line = (code, name, more = {}) => ({
@@ -25,6 +27,8 @@ async function opened({
   saving,
   fail = null,
   assistants,
+  key,
+  more = {},
 } = {}) {
   const doc = makeFakeDoc();
   const { createElement } = doc;
@@ -40,9 +44,10 @@ async function opened({
   doc.body = doc.createElement('body');
   doc.defaultView.location = { pathname: `/s/${HERE}/app`, href: 'http://localhost/now' };
   const [asked, went] = [[], []];
-  const answer = { isOn: true, spaces, looks: { colours: ['blue', 'red'], symbols: ['circle', 'star'] } };
+  const answer = { isOn: true, spaces, looks: { colours: ['blue', 'red'], symbols: ['circle', 'star'] }, ...more };
   const api = async (url, { body } = {}) => {
     if (url.startsWith('/api/host/assistants')) return assistants(url, body);
+    if (key && /\/(key|key\/saved|mend)$/.test(url)) return key(url.split('/spaces')[1], body, answer);
     if (body) asked.push([url, body]);
     if (fail && body) throw new Error(fail);
     if (url.endsWith('/backups')) {
@@ -199,4 +204,66 @@ test('each line says what matters most about its workspace', () => {
   assert.equal(say({ backup: { ok: false, goodAt } }), 'The last backup did not work');
   assert.match(say({ backup: { ok: true, goodAt, missingFiles: 2 } }), /some files were left out/);
   assert.match(say({ backup: { ok: true, goodAt } }), /^Backed up /);
+});
+
+test('the recovery key is on the screen for a moment, and saved once a part of it was typed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.__TK_PASSKEYS__ = { answerAgain: async (again) => ({ challengeId: again }) };
+  t.after(() => delete globalThis.__TK_PASSKEYS__);
+  const { shown, part } = MADE_UP;
+  const sent = [];
+  const key = (path, body, answer) => {
+    sent.push([path, body]);
+    if (path === '/key/saved') return { ...answer, isKeySaved: true };
+    return body.isQuestion ? { again: 'q1' } : { key: shown, part };
+  };
+  const { ui, dialog, press, submit, read, field } = await opened({ key, more: { isKeySaved: false } });
+  await press('Save the key');
+  await tick();
+  assert.ok(read().includes(shown), read());
+  t.mock.timers.tick(60_000);
+  assert.equal(read().includes(shown), false);
+  assert.match(read(), /Type part 2 of the 8/);
+  await press('Show it again');
+  await tick();
+  assert.ok(read().includes(shown));
+  dialog.close();
+  assert.equal(read().includes(shown), false, 'also when the window is closed');
+  await ui.open();
+  await press('Save the key');
+  await tick();
+  await press('I saved it');
+  field(0).value = '22222222';
+  await submit();
+  assert.deepEqual(sent.at(-1), ['/key/saved', { text: '22222222' }]);
+  assert.match(read(), /The recovery key is saved/);
+  assert.doesNotMatch(read(), /on another Mac yet/);
+});
+
+test('a list that needs repair says so in the top bar, and has one thing to do', async () => {
+  const sent = [];
+  const key = (path, body, answer) => (
+    sent.push([path, body]),
+    { ...answer, fault: undefined, spaces: [line(HERE, 'My notes')] }
+  );
+  const about = (part) => ({ key, spaces: [], more: { fault: { part, message: 'Look at the folder.' } } });
+  const one = await opened(about('list'));
+  assert.match(one.ui.chip.getAttribute('aria-label'), /need repair/);
+  await one.press('Make the list again');
+  assert.match(one.read(), /are back/);
+  one.dialog.close();
+  assert.deepEqual(one.went, [`/s/${HERE}/app`], 'the page is loaded again');
+
+  const two = await opened(about('app-key'));
+  two.field(0).value = 'W-1';
+  await two.submit();
+  const three = await opened(about('app-key'));
+  await three.press("I don't have it");
+  await three.press('Go on without it');
+  assert.deepEqual(sent, [
+    ['/mend', {}],
+    ['/mend', { key: 'W-1' }],
+    ['/mend', { isNewKey: true }],
+  ]);
+  assert.match((await opened(about('place'))).read(), /Look at the folder/);
 });

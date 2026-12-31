@@ -6,8 +6,10 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
 import { readBackupNotes } from './space-backup.mjs';
 import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
+import { faultOf, handleMend } from './space-mend.mjs';
 import { requireAppKey } from './space-keys.mjs';
-import { COLOURS, SYMBOLS, findSpace } from './space-list.mjs';
+import { COLOURS, SYMBOLS, findSpace, rootOf } from './space-list.mjs';
+import { isKeySaved, keyIdIn } from './space-recovery.mjs';
 import { listSpaceBackups, restoreSpace } from './space-restore.mjs';
 import { changeLook, createSpace, readSpaceNames } from './spaces.mjs';
 
@@ -21,7 +23,7 @@ function backupOf(notes, { code, first }) {
   return { at, goodAt, ok, missingFiles, unsealedFiles };
 }
 
-const viewOf = (entry, names, notes, asks) => ({
+const viewOf = (entry, names, notes, asks, isOther) => ({
   code: entry.code,
   // One that can't be read is null, and the screen says so.
   name: names.get(entry.code) ?? null,
@@ -31,8 +33,16 @@ const viewOf = (entry, names, notes, asks) => ({
   symbol: entry.symbol,
   state: entry.state,
   backup: backupOf(notes, entry),
+  // Its key is wrapped by an app key that this Mac doesn't have.
+  needsKey: isOther,
   asks: asks.filter(({ code }) => code === entry.code).length,
 });
+
+function hasOtherKey(app, list, entry) {
+  if (entry.first || entry.state !== 'repair') return false;
+  const id = keyIdIn(rootOf(entry, app.spacesRoot));
+  return id !== null && id !== list.appKeyId;
+}
 
 /** All workspaces, for the signed-in user. */
 export function listForScreen({ app, list }) {
@@ -43,7 +53,8 @@ export function listForScreen({ app, list }) {
     const asks = openAsks(app, list);
     return {
       isOn: true,
-      spaces: list.spaces.map((entry) => viewOf(entry, names, notes, asks)),
+      isKeySaved: isKeySaved(app, list),
+      spaces: list.spaces.map((entry) => viewOf(entry, names, notes, asks, hasOtherKey(app, list, entry))),
       looks: { colours: COLOURS, symbols: SYMBOLS },
     };
   } finally {
@@ -83,7 +94,14 @@ export async function handleSpaceScreens(ctx) {
   const { app } = spaces;
   const answer = (status = 200, more = {}) =>
     sendJson(res, status, { ...listForScreen({ app, list: spaces.list() }), ...more });
-  if (spaces.fault) throw spaces.fault;
+  if (await handleMend(ctx, answer)) return true;
+  const fault = faultOf(spaces);
+  if (fault) {
+    // The window says what is wrong, and what the user can do about it.
+    if (method !== 'GET' || pathname !== ROUTE || fault.code !== 'needs_repair') throw fault;
+    sendJson(res, 200, { isOn: true, spaces: [], fault: { part: fault.part, message: fault.message } });
+    return true;
+  }
   if (pathname === ROUTE && method === 'GET') {
     answer();
     return true;

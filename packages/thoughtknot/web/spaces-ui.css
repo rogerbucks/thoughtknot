@@ -285,3 +285,17 @@ html[data-tk-big-text] .tk-space-head .tk-help-title {
 html[data-tk-big-text] .tk-space-head .tk-palette-close {
   margin-inline-start: auto;
 }
+
+/* A key or a command, to be read and copied letter by letter. */
+.tk-space-code {
+  display: block;
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
