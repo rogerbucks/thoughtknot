@@ -1,6 +1,7 @@
 // Pictures on the note screen: which there are, where they show, and what keeps its shape for them (#3382).
 
 import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, pictureItem } from './kept-ink.js';
+import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
@@ -30,9 +31,16 @@ export function picturesOf(local, id) {
   });
 }
 
+const itemsIn = (local, id) => local.placements.filter((p) => p.parent_id === id && !p.deleted_at);
+const tabOf = (local, id) => openTab(itemsIn(local, id), local.activeTabByContainer.get(id));
+
+/** Whether what a picture was drawn over shows now. One on a tab that is gone shows on every tab. */
+const isOnTab = (local, id, tab) =>
+  !tab || tab === tabOf(local, id) || !itemsIn(local, id).some((p) => p.child_id === tab);
+
 /** A picture on an item that is in no other note can only show on the open note. */
-const showsAsPage = (local, id, { as, layout }, layoutMode) =>
-  as === 'page' ? !layout || layout === layoutMode : placesOf(local, id).length === 0;
+const showsAsPage = (local, id, { as, layout, tab }, layoutMode) =>
+  as === 'page' ? !layout || (layout === layoutMode && isOnTab(local, id, tab)) : placesOf(local, id).length === 0;
 
 /** The element of the open note, which has its items in it. */
 export const frameOf = (ui) => ui.treeHost.querySelector?.('.is-root') || null;
@@ -91,22 +99,27 @@ export function picturesElsewhere(ctx, { activeNode, eff }, layoutName) {
   const { doc, local } = ctx;
   const { id } = activeNode;
   const all = picturesOf(local, id).filter(({ kept }) => !showsAsPage(local, id, kept, eff.layout_mode));
-  const byLayout = Map.groupBy
-    ? Map.groupBy(all, ({ kept }) => (kept.as === 'card' ? '' : kept.layout))
-    : all.reduce((map, one) => {
-        const key = one.kept.as === 'card' ? '' : one.kept.layout;
-        return map.set(key, [...(map.get(key) ?? []), one]);
-      }, new Map());
-  return [...byLayout].map(([layout, its]) => {
+  const where = ({ kept }) => (kept.as === 'card' ? '' : [kept.layout, kept.tab].filter(Boolean).join('-'));
+  const groups = all.reduce((map, one) => map.set(where(one), [...(map.get(where(one)) ?? []), one]), new Map());
+  return [...groups].map(([key, its]) => {
+    const [{ kept }] = its;
+    const { layout, tab } = kept.as === 'card' ? {} : kept;
     const [place] = placesOf(local, id);
-    const text = `${count(its.length)} ${layout ? `in ${layoutName(layout)}` : 'on its card'}`;
+    const inTab = tab && layout === eff.layout_mode ? `on "${nodeOf(local, tab)?.title || 'Untitled'}"` : null;
+    const text = `${count(its.length)} ${inTab ?? (layout ? `in ${layoutName(layout)}` : 'on its card')}`;
     const show = layout
-      ? () => ctx.applyTemporaryOverride({ layout_mode: layout })
+      ? () => {
+          if (tab) local.activeTabByContainer.set(id, tab);
+          if (inTab) ctx.renderStage();
+          else ctx.applyTemporaryOverride({ layout_mode: layout });
+        }
       : () => {
-          local.bringIntoView = local.selectedNodeId = id;
+          // Opening a note goes back to where it was, so what is shown there comes after.
           ctx.openNote(place.parent_id, { back: true });
+          Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
+          ctx.renderStage();
         };
-    return barButton(doc, { key: `ink-${layout || 'card'}`, label: `Show ${text}`, text, run: show });
+    return barButton(doc, { key: `ink-${key || 'card'}`, label: `Show ${text}`, text, run: show });
   });
 }
 
@@ -174,6 +187,7 @@ export function keepOn(ctx, el) {
     as: isPage ? 'page' : 'card',
     w: size.width,
     ...(layout ? { layout } : {}),
+    ...(layout === 'tabs' ? { tab: tabOf(local, targetId) } : {}),
     ...(thin ? { thin } : {}),
   };
   const anchorSpace = isPage && holds ? 'container' : 'element';
@@ -210,22 +224,47 @@ export function remember(ctx, { size, points, box = null, ...more }) {
   ctx.local.ink.last = { ...more, size, box: boxRound(local, box), ended: Date.now() };
 }
 
+/** The layer over the note for lines that are not stored yet. */
+function liveLayer({ doc, ui }) {
+  if (!ui.liveInk) {
+    ui.liveInk = doc.createElementNS(SVG, 'svg');
+    ui.liveInk.setAttribute('class', 'tk-live-ink');
+    ui.liveInk.setAttribute('aria-hidden', 'true');
+    ui.stageBody.appendChild(ui.liveInk);
+  }
+  return ui.liveInk;
+}
+
+/** Shows lines of a drawing that is being changed, by their places on the screen. */
+export function drawLines(ctx, lines) {
+  const { doc, ui } = ctx;
+  if (!ui.liveInk && lines.length === 0) return;
+  const layer = liveLayer(ctx);
+  for (const el of [...layer.querySelectorAll('.is-draft')]) el.remove();
+  const at = ui.stageBody.getBoundingClientRect();
+  for (const { el, points, width, scale } of lines) {
+    const line = doc.createElementNS(SVG, 'polyline');
+    line.setAttribute('class', 'is-draft');
+    line.setAttribute(
+      'points',
+      points.map(([x, y]) => `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`).join(' '),
+    );
+    line.setAttribute('stroke', el.getAttribute('stroke'));
+    line.setAttribute('stroke-width', String(width * scale));
+    layer.append(line);
+  }
+}
+
 /** Shows the line while it is drawn. It stays until the drawing itself is there. Without points it is taken away. */
 export function drawLive(ctx, points, { color, width } = {}) {
   const { doc, ui, local } = ctx;
   if (!doc.createElementNS) return;
   if (!points) return void local.ink.live?.remove();
   if (points.length === 1) {
-    if (!ui.liveInk) {
-      ui.liveInk = doc.createElementNS(SVG, 'svg');
-      ui.liveInk.setAttribute('class', 'tk-live-ink');
-      ui.liveInk.setAttribute('aria-hidden', 'true');
-      ui.stageBody.appendChild(ui.liveInk);
-    }
     local.ink.live = doc.createElementNS(SVG, 'polyline');
     local.ink.live.setAttribute('stroke', color);
     local.ink.live.setAttribute('stroke-width', String(width));
-    ui.liveInk.appendChild(local.ink.live);
+    liveLayer(ctx).appendChild(local.ink.live);
   }
   const at = ui.stageBody.getBoundingClientRect();
   const [x, y] = points.at(-1);

@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boxRound, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
 import { bindInkSurfacePointers, createGlobalInkController } from '../web/ink-anywhere.js';
-import { hiddenInk, looseLinks, saveInk, waitsForPen, withDrawings } from '../web/note-screen-ink.js';
+import {
+  hiddenInk,
+  looseLinks,
+  readInk,
+  saveInk,
+  waitsForPen,
+  withDrawings,
+  withInkLinks,
+} from '../web/note-screen-ink.js';
 import { picturesOf } from '../web/note-screen-pictures.js';
 import { createStage2LocalState } from '../web/stage2-fallback.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
@@ -85,11 +93,13 @@ test('only the pen draws, and letting go anywhere ends the stroke', () => {
   on.pointerdown(at(7, 10));
   on.pointerdown(at(8, 90));
   on.pointermove(at(8, 95));
+  on.pointermove(at(7, 13));
+  assert.equal(captured, null, 'a press on a button that slips is still one on the button');
   on.pointermove(at(7, 20));
   on.pointerup(at(8, 95));
   assert.deepEqual([captured, all.length], [7, 0]);
   on.lostpointercapture(at(7, 20));
-  assert.deepEqual([all.length, all[0].length], [1, 2]);
+  assert.deepEqual([all.length, all[0].length], [1, 3]);
 });
 
 /** The open screen, with every item in a place of its own: 200 wide and 100 high, 10 apart. */
@@ -157,6 +167,32 @@ test('a note says where a drawing of it shows, and goes there', async (t) => {
   const root = fx.all().find((one) => one.classList.contains('is-root'));
   const drawn = fx.all(root).filter((one) => one.dataset.drawing);
   assert.deepEqual([root.style.width, root.style.zoom, drawn.length], ['800px', '0.6', 1]);
+});
+
+test('a drawing over a tab shows on that tab only, and the note says where it is', async (t) => {
+  const fx = await open(t, 'jobs');
+  const kept = { as: 'page', w: 800, layout: 'tabs', tab: 'gate' };
+  await drawOn(fx, { target_id: 'jobs', anchor_space: 'container', kept });
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'tabs' });
+  await fx.ws.load();
+  const drawn = () => fx.all().filter((one) => one.dataset.drawing).length;
+  const tab = (id) => fx.click(fx.all().find((one) => one.dataset.tabId === id));
+  await tab('gate');
+  assert.deepEqual([drawn(), fx.byKey('ink-tabs-gate')], [1, undefined]);
+  await tab('seeds');
+  assert.equal(drawn(), 0);
+  assert.match(fx.byKey('ink-tabs-gate').getAttribute('aria-label'), /1 drawing on "gate"/i);
+  await fx.press('ink-tabs-gate');
+  assert.equal(drawn(), 1);
+});
+
+test('the way to a drawing on a card selects that card', async (t) => {
+  const fx = await open(t, 'gate');
+  await drawOn(fx, { target_id: 'gate', kept: CARD });
+  await fx.ws.load();
+  await fx.press('ink-card');
+  const picked = fx.all().filter((one) => one.classList.contains('is-selected'));
+  assert.deepEqual([...new Set(picked.map((one) => one.dataset.nodeId))], ['gate']);
 });
 
 test('lines keep the order they were drawn in, whatever number the screen sends', async (t) => {
@@ -346,4 +382,23 @@ test('drawings are read apart when there are more notes than fit in one answer',
   };
   const read = async (most) => (await withDrawings(ctx, [{ id: 'a' }], most)).map((one) => one.id);
   assert.deepEqual([await read(2), await read(1)], [['a'], ['a', 'b']]);
+});
+
+test('every line is read, and every link of a drawing, however many there are', async () => {
+  const lines = Array.from({ length: 6001 }, (_, i) => i);
+  const asked = [];
+  const ctx = {
+    coreBase: () => HERE,
+    api: async (url) => {
+      asked.push(url);
+      const at = new URL(url, 'http://x').searchParams;
+      if (url.includes('/edges')) return { edges: [{ id: 'a' }, { id: 'b' }] };
+      const from = Number(at.get('offset') ?? 0);
+      return { ink_strokes: lines.slice(from, from + Number(at.get('limit'))) };
+    },
+  };
+  assert.deepEqual(await readInk(ctx), lines);
+  assert.equal(asked.length, 3);
+  const links = async (most) => (await withInkLinks(ctx, [{ id: 'a' }], most)).map((one) => one.id);
+  assert.deepEqual([await links(2), await links(1)], [['a'], ['a', 'b']]);
 });

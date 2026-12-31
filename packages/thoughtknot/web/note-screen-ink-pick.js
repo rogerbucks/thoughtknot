@@ -1,0 +1,204 @@
+// A drawing that is selected on the note screen (#3382): press one of its lines, or choose it in the list. It can be
+// moved, made bigger or smaller, get another colour, be rubbed out in part, or be deleted. Every change is one step of
+// Undo. What it is dropped on is what it belongs to from then on, and that can be words.
+
+import { boxOf, moved, readLines } from './drawn-lines.js';
+import { normalizePointsToBounds } from './ink-anywhere.js';
+import { keptOf } from './kept-ink.js';
+import { placeOnWords } from './note-screen-ink.js';
+import { drawLines, placePicture } from './note-screen-pictures.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+const AROUND = 8;
+
+/** The lines on the screen, without those in a text box, which move while the words are typed. */
+export const linesOn = ({ ui }, drawing = null) =>
+  readLines(
+    [...(ui.stageBody.querySelectorAll?.('.tk-kept-ink, .tk-word-ink, .tk-ink-overlay') || [])].filter(
+      (svg) => !svg.closest('.tk-edit-back'),
+    ),
+    drawing ? (el) => el.dataset.drawing === drawing : undefined,
+  );
+
+/**
+ * The lines of the selected drawing as they are now, with what is stored of each. One on words that wrap is drawn again
+ * for each line of words, and one on two notes for each note. Then it is the one that was pressed.
+ */
+export function pickedLines(ctx) {
+  const { ink } = ctx.local;
+  const all = Map.groupBy
+    ? Map.groupBy(linesOn(ctx, ink.picked), ({ id }) => id)
+    : linesOn(ctx, ink.picked).reduce((map, one) => map.set(one.id, [...(map.get(one.id) ?? []), one]), new Map());
+  return [...all].flatMap(([id, copies]) => {
+    const row = rowOf(ctx.local, id);
+    const line = copies[ink.copy] ?? copies[0];
+    const from = line.el.closest?.('[data-node-id]')?.dataset.nodeId ?? ctx.local.activeContainerId;
+    return row ? [{ ...line, from, rev: row.rev, own: row.path_json, copies: copies.length }] : [];
+  });
+}
+
+export const rowOf = (local, id) => local.inkStrokes.find((one) => one.stroke_id === id && !one.deleted_at);
+/** The link of a drawing to what it is on where it was picked. */
+function linkOf(local, drawing, from) {
+  const all = local.edges.filter((edge) => edge.from_id === drawing && edge.kind === 'annotates' && !edge.deleted_at);
+  return all.find((edge) => edge.to_id === from) ?? all[0];
+}
+
+/**
+ * Saves a change of the selected drawing. A failure draws the screen again as it is stored. Until the screen has what
+ * was saved, the next change waits, or it would start from what was there before.
+ */
+export function save(ctx, body, message) {
+  const { doc, hostEl, local } = ctx;
+  const { ink } = local;
+  ink.isSaving = true;
+  const done = ctx.screen.run(async () => {
+    try {
+      await ctx.userApi()(`${ctx.coreBase()}/ink/change`, { method: 'POST', body });
+    } finally {
+      await ctx.loadStage();
+      Object.assign(ink, { isSaving: false, draft: null });
+      showAgain(ctx);
+    }
+    showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+  });
+  ink.saving = done;
+  return done;
+}
+
+function showAgain(ctx) {
+  for (const { el } of linesOn(ctx)) el.style.visibility = '';
+  ctx.drawMarks();
+}
+
+export const changeEach = (ctx, how) => pickedLines(ctx).map(({ id, rev }) => ({ id, rev, ...how }));
+
+/** A ring on words that wrap stays on all of them when the part of it that was moved is still on some. */
+function widen(local, { copies }, on) {
+  const isSame = ({ drawing, node_id: id, place }) =>
+    drawing === local.ink.picked && id === on.id && place?.part === on.part;
+  const was = copies > 1 ? (local.marks ?? []).find(isSame) : null;
+  if (!was || was.place.start >= on.end || was.place.end <= on.start) return on;
+  return { ...on, start: was.place.start, end: was.place.end, words: was.words };
+}
+
+/** What lines are on when they are where they are now, for the server. A single ring or line can be on words. */
+function placeFor(ctx, lines) {
+  const { local } = ctx;
+  const drawing = local.ink.picked;
+  const link = linkOf(local, drawing, lines[0]?.from);
+  if (!link) return null;
+  const words = lines.length === 1 ? placeOnWords(ctx, lines[0].points, (on) => widen(local, lines[0], on)) : null;
+  const found = words ?? placePicture(ctx, lines.length === 1 ? lines[0].points : lines.flatMap((one) => one.points));
+  if (!found) return null;
+  const { target, kept, on = null } = found;
+  const from = link.to_id;
+  const was = keptOf(local.nodes.find((node) => node.id === drawing));
+  const isFree = Boolean(was?.free) && from === target.targetId && was.as === kept.as;
+  const place = { from, target_id: target.targetId, anchor_space: target.anchorSpace, on };
+  return { target, place: { ...place, kept: { ...kept, ...(isFree ? { free: true } : {}) } } };
+}
+
+export function saveLines(ctx, lines, message) {
+  const { local } = ctx;
+  const found = placeFor(ctx, lines);
+  if (!found) {
+    local.ink.draft = null;
+    ctx.renderStage();
+    return null;
+  }
+  const { rect, size } = found.target;
+  // It keeps its thickness on the screen where things show smaller.
+  const scale = rect.width / size.width;
+  const changed = lines.map(({ id, rev, points, width, scale: had }) => ({
+    ...{ id, rev, path: normalizePointsToBounds(points, rect, false) },
+    ...{ width: Math.min(200, (width * had) / scale), ref_w: size.width, ref_h: size.height },
+  }));
+  return save(ctx, { drawing: local.ink.picked, lines: changed, place: found.place }, message);
+}
+
+/** Shows lines where they would go, in place of where they are. */
+export function show(ctx, lines) {
+  const { local, ui } = ctx;
+  const { left, top } = ui.stageBody.getBoundingClientRect();
+  Object.assign(local.ink, { draft: lines, draftAt: [left, top] });
+  drawLines(ctx, lines);
+  for (const { el } of linesOn(ctx, local.ink.picked)) el.style.visibility = 'hidden';
+  if (lines.length > 0) placeBox(ctx, lines);
+  ui.markBar.style.visibility = 'hidden';
+}
+
+/** The lines that are shown but not saved, where they are now. The page may have been scrolled since. */
+export function draftNow({ local: { ink }, ui }) {
+  if (!ink.draft) return null;
+  const { left, top } = ui.stageBody.getBoundingClientRect();
+  return moved(ink.draft, left - ink.draftAt[0], top - ink.draftAt[1]);
+}
+
+function placeBox({ ui }, lines) {
+  const { left, top, right, bottom } = boxOf(lines);
+  const at = ui.stageBody.getBoundingClientRect();
+  const px = (n) => `${n.toFixed(1)}px`;
+  Object.assign(ui.inkBox.style, {
+    left: px(left - at.left - AROUND),
+    top: px(top - at.top - AROUND),
+    width: px(right - left + AROUND * 2),
+    height: px(bottom - top + AROUND * 2),
+  });
+}
+
+/** Draws the box round the selected drawing. False when it is not on the screen, and then nothing is selected. */
+export function drawPickedInk(ctx) {
+  const { local, ui } = ctx;
+  const { ink } = local;
+  if (ink.isSaving) {
+    if (!ink.picked) ui.inkBox.hidden = true;
+    return Boolean(ink.picked);
+  }
+  const isDrawing = ctx.inkController?.getState().drawMode;
+  const lines = ink.picked && ctx.userApi() && !isDrawing && !local.editing ? pickedLines(ctx) : [];
+  if (!ink.draft) drawLines(ctx, []);
+  const is = lines.length > 0;
+  if (!is && ink.picked) {
+    clearTimeout(ink.resting);
+    Object.assign(ink, { picked: null, isRubbing: false, draft: null, resting: null });
+    drawLines(ctx, []);
+  }
+  if (ui.inkBox) ui.inkBox.hidden = !is;
+  ui.stageBody.classList?.toggle('is-rubbing', is && ink.isRubbing);
+  // The screen was drawn again before the arrow keys rested.
+  if (is && ink.draft && !ink.isHeld) show(ctx, draftNow(ctx));
+  else if (is) placeBox(ctx, ink.draft ?? lines);
+  return is;
+}
+
+export function letGoOfInk(ctx) {
+  const { ink } = ctx.local;
+  if (ink.resting) void settle(ctx);
+  Object.assign(ink, { picked: null, isRubbing: false, ...(ink.isSaving ? {} : { draft: null }) });
+}
+
+/** Selects a drawing. `copy` says which one of it was pressed, when it shows more than once. */
+export async function pickInk(ctx, drawing, copy = 0) {
+  const { local, ui } = ctx;
+  if (local.ink.resting) void settle(ctx);
+  if (local.ink.isSaving) await local.ink.saving;
+  Object.assign(local.hl, { picked: null, chosen: null, placing: null, isSizing: false });
+  if (local.selectedNodeId) ctx.selectItem(null);
+  Object.assign(local.ink, { picked: drawing, copy, isRubbing: false, draft: null });
+  ctx.drawMarks();
+  if (!ui.inkBox.hidden) ui.inkBox.focus({ preventScroll: true });
+}
+
+/** Saves what the arrow keys did, when they rest. */
+export function settle(ctx) {
+  const { ink } = ctx.local;
+  clearTimeout(ink.resting);
+  ink.resting = null;
+  return ink.draft ? saveLines(ctx, draftNow(ctx), 'Drawing moved.') : null;
+}
+
+export const remove = (ctx) =>
+  save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, { parts: [] }) }, 'Drawing deleted.');

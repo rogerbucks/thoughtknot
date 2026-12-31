@@ -117,17 +117,23 @@ registerLayout('flow', {
   },
 });
 
+const inTabOrder = (placements) =>
+  [...placements].sort((a, b) => {
+    const ta = a.tab_order ?? a.order_idx ?? 0;
+    const tb = b.tab_order ?? b.order_idx ?? 0;
+    return ta - tb || String(a.id).localeCompare(String(b.id));
+  });
+
+/** The item of the tab that is open: the chosen one, or else the first. */
+export const openTab = (placements, chosen) =>
+  placements.some((p) => p.child_id === chosen) ? chosen : (inTabOrder(placements)[0]?.child_id ?? null);
+
 registerLayout('tabs', {
   label: 'Tabs',
   spatial: false,
   compute({ placements, nodesById, placementsByParent, activeTabId = null, searchQuery = '' }) {
-    const sorted = [...placements].sort((a, b) => {
-      const ta = a.tab_order ?? a.order_idx ?? 0;
-      const tb = b.tab_order ?? b.order_idx ?? 0;
-      return ta - tb || String(a.id).localeCompare(String(b.id));
-    });
-    const resolvedActive =
-      activeTabId && sorted.some((p) => p.child_id === activeTabId) ? activeTabId : sorted[0]?.child_id || null;
+    const sorted = inTabOrder(placements);
+    const resolvedActive = openTab(sorted, activeTabId);
     const tabs = sorted.map((p) => {
       const child = nodesById.get(p.child_id) || null;
       const isActive = p.child_id === resolvedActive;

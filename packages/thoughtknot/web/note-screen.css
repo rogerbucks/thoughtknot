@@ -1365,3 +1365,55 @@
   color: var(--tk-muted);
   font-size: 13px;
 }
+
+/* A selected drawing. The box lies over the note, so that a drag moves the drawing and not what is under it (#3382). */
+.tk-ink-box {
+  position: absolute;
+  z-index: 25;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--tk-brand);
+  border-radius: 8px;
+  cursor: move;
+  touch-action: none;
+}
+
+.tk-ink-box[hidden] {
+  display: none;
+}
+
+.tk-ink-box:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.tk-ink-corner {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  width: 44px;
+  height: 44px;
+  cursor: nwse-resize;
+}
+
+.tk-ink-corner::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 2px solid var(--tk-card);
+  border-radius: 50%;
+  background: var(--tk-brand);
+}
+
+.is-rubbing {
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+
+.is-rubbing .tk-ink-box {
+  pointer-events: none;
+}
+
+.is-rubbing .tk-ink-corner {
+  display: none;
+}

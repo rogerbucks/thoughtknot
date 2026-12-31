@@ -305,7 +305,7 @@ export function softDeleteViewOverride(studioDb, id, rawCtx = {}) {
   }).result;
 }
 
-export function listInkStrokes(studioDb, { inkNodeId = null, page = null, limit = 1000 } = {}) {
+export function listInkStrokes(studioDb, { inkNodeId = null, page = null, limit = 1000, offset = 0 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 1000), 5000);
   const clauses = ['deleted_at IS NULL'];
   const params = [];
@@ -318,8 +318,10 @@ export function listInkStrokes(studioDb, { inkNodeId = null, page = null, limit 
     params.push(Number(page));
   }
   return studioDb.db
-    .prepare(`SELECT * FROM ink_strokes WHERE ${clauses.join(' AND ')} ORDER BY seq ASC, stroke_id ASC LIMIT ?`)
-    .all(...params, cap);
+    .prepare(
+      `SELECT * FROM ink_strokes WHERE ${clauses.join(' AND ')} ORDER BY seq ASC, stroke_id ASC LIMIT ? OFFSET ?`,
+    )
+    .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
 }
 
 export function updateInkStroke(studioDb, strokeId, expectedRev, patch, rawCtx = {}) {
