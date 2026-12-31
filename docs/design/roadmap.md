@@ -28,9 +28,9 @@ Wed 6 Jan    7  Help, offline, reminders, languages
 | 1 | Fields and tables (#3346), search, editing in place, map and zoom |
 | 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items |
 | 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469) |
-| 4 | Placing things in the text (#3459), footnotes and merged cells (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468). Baselines, Follows, Frozen, and a record of who changed what (#3457) |
+| 4 | Placing things in the text (#3459), footnotes and merged cells (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3507). Baselines, Follows, Frozen, and a record of who changed what (#3457) |
 | 5 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345) |
-| 6 | The review screen, the companion note and its history, and "What's changed since this was frozen" (#3457), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
+| 6 | The review screen, with links to a change or a baseline, the companion note and its history, and "What's changed since this was frozen" (#3457), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 | 7 | First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499), right-to-left menus (#3471), the first languages (#3472) |
 
 ## After Ship 7
@@ -50,6 +50,6 @@ Not decided. Don't build these as if they were.
 - Whether the language settings are right as drawn. Claude recommends that the note to AI starts off (#3467, #3469).
 - The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
 - Whether a picked layout saves straight away (#3337).
-- The mock-up of the review screen. No app code for #3457 starts before it is approved.
+- The mock-up of the review screen, which shows one change at a time (#3457, Ship 6). The part in Ship 4 can start.
 - Whether assistants may read finances (#3349).
 - Whether watchers show public alerts that mention passwords (#3350).
