@@ -6,13 +6,18 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { wayFrom } from './note-screen-words-read.js';
 import { firstWords, plainWords, readWords } from './note-words.js';
 import { optionsOf, setOptions } from './note-options.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteWay', {
+  words: 'By its words',
+  ltr: 'From the left',
+  rtl: 'From the right',
+  reads: 'Reads',
+});
 
 const ITEM = '[data-node-id]';
-const NAMES = Object.freeze([
-  [null, 'By its words'],
-  ['ltr', 'From the left'],
-  ['rtl', 'From the right'],
-]);
+/** The ways, as they are stored. Null goes by the words. */
+const WAYS = Object.freeze([null, 'ltr', 'rtl']);
 /** Enough to find a first letter, without reading all of a long note. */
 const START = 400;
 
@@ -79,12 +84,13 @@ function turnWords(el, way) {
 export function wayRows(ctx, body, { note, key }) {
   if (note._virtual || !ctx.canEditWords(note)) return;
   const { doc } = ctx;
-  const title = 'Reads';
+  const title = say('reads');
   const now = optionsOf(ctx, note.id).way;
   const group = mk(doc, 'div', 'tk-nm-seg');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', title);
-  for (const [way, label] of NAMES) {
+  for (const way of WAYS) {
+    const label = say(way ?? 'words');
     const run = () => setOptions(ctx, note.id, () => ({ way }));
     group.append(menuRow(doc, { key: `${key}-${way ?? 'auto'}`, label, checked: now === way, run }));
   }

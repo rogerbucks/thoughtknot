@@ -7,8 +7,31 @@ import { filterOf, itemsIn } from './note-options.js';
 import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { tableText } from './table-text.js';
+import { wordsFor } from './words.js';
 
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const say = wordsFor('noteExport', {
+  notLoaded: 'rows that may be missing from the screen, because there are more notes than it can load',
+  filterHides: { one: '{count} row that the filter hides', other: '{count} rows that the filter hides' },
+  notColumns: { one: '{count} field that is not a column here', other: '{count} fields that are not a column here' },
+  mistakes: {
+    one: 'the answers of formulas with a mistake, on {count} row',
+    other: 'the answers of formulas with a mistake, on {count} rows',
+  },
+  insideItems: 'what is inside the items',
+  neverIn: 'the text of the items, pictures, drawings, links, totals and colours',
+  table: 'Table',
+  notProtected:
+    'This note is private, and the file will not be protected. Anyone, or any assistant, who can read your files can read it. Keep it out of folders that an assistant works in.',
+  notInFile: 'Not in the file:',
+  noTable: 'There is no table here now.',
+  inOrder: '{rows} and {columns}, in the order on the screen. Any spreadsheet opens it.',
+  rows: { one: '{count} row', other: '{count} rows' },
+  columns: { one: '{count} column', other: '{count} columns' },
+  saved: 'Saved {name}.',
+  fileNotSaved: 'The file was not saved. {message}',
+  saveWithoutProtection: 'Save without protection',
+  saveFile: 'Save the file',
+});
 
 /** What is not in the file, in words. */
 export function leftOut(ctx, { note, cols, nodes, own }) {
@@ -20,24 +43,23 @@ export function leftOut(ctx, { note, cols, nodes, own }) {
     (n) => canHaveFields(n) && cols.some((c) => !c.isFixed && c !== NAME && rawOf(n, c) instanceof Mistake),
   );
   const parts = [
-    (isCut?.nodes || isCut?.placements) &&
-      'rows that may be missing from the screen, because there are more notes than it can load',
-    all > nodes.length && `${count(all - nodes.length, 'row')} that the filter hides`,
-    hidden > 0 && `${count(hidden, 'field')} that ${hidden === 1 ? 'is' : 'are'} not a column here`,
-    wrong.length > 0 && `the answers of formulas with a mistake, on ${count(wrong.length, 'row')}`,
-    placements.some((p) => ids.has(p.parent_id)) && 'what is inside the items',
+    (isCut?.nodes || isCut?.placements) && say('notLoaded'),
+    all > nodes.length && say('filterHides', { count: all - nodes.length }),
+    hidden > 0 && say('notColumns', { count: hidden }),
+    wrong.length > 0 && say('mistakes', { count: wrong.length }),
+    placements.some((p) => ids.has(p.parent_id)) && say('insideItems'),
   ];
-  return [...parts, 'the text of the items, pictures, drawings, links, totals and colours'].filter(Boolean);
+  return [...parts, say('neverIn')].filter(Boolean);
 }
 
-export const fileName = (title, ending = 'csv', usual = 'Table') => {
+export const fileName = (title, ending = 'csv', usual = say('table')) => {
   const name = (title || usual).replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/^[\s.]+|[\s.]+$/g, '');
   return `${name.slice(0, 80) || usual}.${ending}`;
 };
 
 /** Asks where to put the file, or hands it to the browser's downloads where it can't be asked. False when the user stopped. */
 /** Saves a file where the user chooses. `make` can take a while, so the place is asked for first, while the press counts. */
-export async function saveFile(ctx, name, make, { label = 'Table', type = 'text/csv' } = {}) {
+export async function saveFile(ctx, name, make, { label = say('table'), type = 'text/csv' } = {}) {
   const view = ctx.doc.defaultView ?? globalThis;
   if (view.showSaveFilePicker && view.self === view.top) {
     try {
@@ -76,14 +98,13 @@ export async function saveFile(ctx, name, make, { label = 'Table', type = 'text/
 export function warnAndList(ctx, body, left) {
   const { doc } = ctx;
   if (ctx.getZone() === 'private') {
-    const text =
-      'This note is private, and the file will not be protected. Anyone, or any assistant, who can read your files can read it. Keep it out of folders that an assistant works in.';
+    const text = say('notProtected');
     const warn = mk(doc, 'p', 'tk-x-warn', text);
     warn.setAttribute('role', 'alert');
     body.append(warn);
   }
   if (left.length === 0) return;
-  body.append(mk(doc, 'p', 'tk-nm-note', 'Not in the file:'));
+  body.append(mk(doc, 'p', 'tk-nm-note', say('notInFile')));
   const list = mk(doc, 'ul', 'tk-x-left');
   list.append(...left.map((text) => mk(doc, 'li', '', text)));
   body.append(list);
@@ -94,10 +115,13 @@ function drawExport(ctx) {
   const body = screen.body.export;
   body.textContent = '';
   const table = local.shownTable;
-  if (!table || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', 'There is no table here now.'));
+  if (!table || !ctx.userApi()) return void body.append(mk(doc, 'p', 'tk-nm-note', say('noTable')));
   const { note, cols, nodes } = table;
   const isPrivate = ctx.getZone() === 'private';
-  const what = `${count(nodes.length, 'row')} and ${count(cols.length, 'column')}, in the order on the screen. Any spreadsheet opens it.`;
+  const what = say('inOrder', {
+    rows: say('rows', { count: nodes.length }),
+    columns: say('columns', { count: cols.length }),
+  });
   body.append(mk(doc, 'p', 'tk-nm-note', what));
   warnAndList(ctx, body, leftOut(ctx, table));
   const run = async () => {
@@ -105,12 +129,12 @@ function drawExport(ctx) {
       const name = fileName(note.title);
       if (!(await saveFile(ctx, name, () => tableText(table)))) return;
       screen.panels.close();
-      ctx.setStatus(`Saved ${name}.`);
+      ctx.setStatus(say('saved', { name }));
     } catch (err) {
-      ctx.setStatus(`The file was not saved. ${err.message}`);
+      ctx.setStatus(say('fileNotSaved', { message: err.message }));
     }
   };
-  const text = isPrivate ? 'Save without protection' : 'Save the file';
+  const text = isPrivate ? say('saveWithoutProtection') : say('saveFile');
   const row = mk(doc, 'div', 'tk-fx-do');
   row.append(barButton(doc, { key: 'export-save', label: text, text, cls: 'is-main', run: () => void run() }));
   body.append(row);

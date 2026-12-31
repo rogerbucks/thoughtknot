@@ -224,13 +224,13 @@ const inSteps = (color) => color.map((n) => Math.min(255, Math.round(n / GRAIN_S
 /** A fill comes over the last part of a line that is drawn, and is the first to go. */
 const FILLS_FROM = 0.6;
 
-function showDrawing(line, { pieces, strength, mask, share }) {
+function showDrawing(line, { pieces, strength, mask, share, faint }) {
   const doc = line.ownerDocument;
   const group = doc.createElementNS(SVG_NS, 'g');
   group.setAttribute('class', 'is-ink-effect');
   const fill = fillOn(line);
   const much = !fill ? 0 : fill.isAlone ? share : (share - FILLS_FROM) / (1 - FILLS_FROM);
-  if (much > NONE) group.appendChild(fillFor(line, Math.min(1, much)));
+  if (much > NONE) group.appendChild(fillFor(line, Math.min(1, much) * faint));
   if (fill?.isAlone) return group;
   const text = line.getAttribute('points');
   const hasGrain = Boolean(penOn(line).grain);
@@ -302,5 +302,7 @@ function lookNow(root, state, line, ms) {
   const looks = styleAt(plan, key, ms, color).map((one) => ({ ...one, isOwn: one.color === color }));
   const shows = showingAt(plan, key, ms);
   const drawing = drawingOf(shows, looks);
-  return drawing && { ...drawing, share: shows.reduce((sum, n) => sum + n, 0) / shows.length };
+  const middle = (all) => all.reduce((sum, n) => sum + n, 0) / all.length;
+  // A fill has no start and no end, so it goes with the middle of what its line has.
+  return drawing && { ...drawing, share: middle(shows), faint: middle(looks.map((look) => look.strength)) };
 }

@@ -1,4 +1,10 @@
 // Buttons, icons and pop-up panels for the note screen (#3352). On a phone the same panels open as sheets from the bottom.
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenMenus', {
+  openInApp: 'Open this note in ThoughtKnot',
+  close: 'Close {label}',
+});
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -163,7 +169,7 @@ export function menuHeading(doc, text) {
 export function renderElsewhere(doc, body, { text, url, key }) {
   body.append(mk(doc, 'p', 'tk-nm-note', text));
   if (!url) return;
-  const link = mk(doc, 'a', 'tk-nm-row tk-nc-link', 'Open this note in ThoughtKnot');
+  const link = mk(doc, 'a', 'tk-nm-row tk-nc-link', say('openInApp'));
   link.href = url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
@@ -276,7 +282,7 @@ export function createPanels({ doc, hostEl, onChange = null }) {
       const head = mk(doc, 'div', 'tk-nm-top');
       head.appendChild(mk(doc, 'span', 'tk-nm-title', label));
       head.appendChild(
-        barButton(doc, { key: `${key}-close`, label: `Close ${label}`, iconName: 'close', run: () => close() }),
+        barButton(doc, { key: `${key}-close`, label: say('close', { label }), iconName: 'close', run: () => close() }),
       );
       const body = mk(doc, 'div', 'tk-nm-body');
       panel.append(head, body);

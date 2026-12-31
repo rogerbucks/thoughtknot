@@ -5,16 +5,54 @@ import { undoThis } from './note-screen-undo.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { itemCount, quoted, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteCheck', {
+  noteNot: 'Note not checked',
+  checkedOf: '{done} of {all} checked',
+  checkedOfMore: '{done} of {all} or more checked',
+  notLoaded: 'Items not loaded',
+  checked: 'Checked',
+  notChecked: 'Not checked',
+  changedSince: {
+    one: '{count} item changed since you looked, so look again.',
+    other: '{count} items changed since you looked, so look again.',
+  },
+  withItems: { one: 'this note and {count} item in it', other: 'this note and {count} items in it' },
+  leftOut: { one: '{count} item not showing was left out.', other: '{count} items not showing were left out.' },
+  checkedWhat: 'Checked {what}.',
+  tookOff: { one: 'Took off {count} check.', other: 'Took off {count} checks.' },
+  checkedInNote: 'Checked in this note',
+  checkHidden: { one: 'Check the {count} item not showing too', other: 'Check the {count} items not showing too' },
+  takeOffTick: { one: 'Take off this tick ({count} item)', other: 'Take off this tick ({count} items)' },
+  takeOffAll: { one: 'Take off {count} check', other: 'Take off all {count} checks' },
+  separately: {
+    one: '{count} item here was checked separately, not by this tick.',
+    other: '{count} items here were checked separately, not by this tick.',
+  },
+  allShowing: {
+    one: 'Everything showing is checked. {count} item not showing is not.',
+    other: 'Everything showing is checked. {count} items not showing are not.',
+  },
+  showChecked: 'Show what is checked',
+  willLeaveOut: {
+    one: '{count} item not showing will be left out.',
+    other: '{count} items not showing will be left out.',
+  },
+  checksAll: 'This checks everything showing in "{title}".',
+  checkItems: { one: 'Check {count} item', other: 'Check {count} items' },
+  newSince: { one: '{count} new since you checked', other: '{count} new since you checked' },
+  withNew: { one: '{text} · {count} new', other: '{text} · {count} new' },
+  didNotWork: 'That did not work: {message}',
   onlyYou: 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.',
   holdsMore: 'Open "{title}" to check it, because it holds other notes.',
 });
 
 const ASK_ABOVE = 10;
 const isChecked = (node) => node?.trust_status === 'official';
-const count = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
+/** Sentences after each other. Some have nothing to say. */
+const together = (...sentences) => sentences.filter(Boolean).join(' ');
 
 /** Every link the screen draws from. An area also shows items that no note holds, which have no stored link. */
 function placementsOf(ctx) {
@@ -61,10 +99,10 @@ export function readCheckState(nodes, placements, note, isCut = false) {
   const on = isChecked(note);
   const fresh = on ? items.filter((it) => !isChecked(it.node) && it.placedAt > (note.verified_at || '')).length : 0;
   let state = 'mixed';
-  let text = done === all && !unsure ? 'Note not checked' : `${done} of ${all}${unsure ? ' or more' : ''} checked`;
-  if (all === 0 && on && unsure) text = 'Items not loaded';
-  if (on && done === all && !unsure) [state, text] = ['true', 'Checked'];
-  else if (!on && done === 0) [state, text] = ['false', 'Not checked'];
+  let text = done === all && !unsure ? say('noteNot') : say(unsure ? 'checkedOfMore' : 'checkedOf', { done, all });
+  if (all === 0 && on && unsure) text = say('notLoaded');
+  if (on && done === all && !unsure) [state, text] = ['true', say('checked')];
+  else if (!on && done === 0) [state, text] = ['false', say('notChecked')];
   return { state, text, fresh, missing, inside: items.map((it) => it.node) };
 }
 
@@ -93,22 +131,22 @@ async function send(ctx, path, body) {
 
 function changedNote(out) {
   const n = out.changed.length;
-  return n > 0 ? ` ${count(n)} changed since you looked, so look again.` : '';
+  return n > 0 ? say('changedSince', { count: n }) : '';
 }
 
 function whatWas(ids, note) {
-  if (!ids.includes(note.id)) return count(ids.length);
-  return ids.length > 1 ? `this note and ${count(ids.length - 1)} in it` : `"${note.title || 'Untitled'}"`;
+  if (!ids.includes(note.id)) return itemCount(ids.length);
+  return ids.length > 1 ? say('withItems', { count: ids.length - 1 }) : quoted(note);
 }
 
 async function putOn(ctx, note, nodes, hidden = 0) {
   const { doc, hostEl } = ctx;
   const out = await send(ctx, '/checks', { note_id: note.id, items: asItems(nodes) });
-  const left = hidden > 0 ? ` ${count(hidden)} not showing ${hidden === 1 ? 'was' : 'were'} left out.` : '';
+  const left = hidden > 0 ? say('leftOut', { count: hidden }) : '';
   showUndoToast({
     doc,
     hostEl,
-    message: `Checked ${whatWas(out.checked, note)}.${left}${changedNote(out)}`,
+    message: together(say('checkedWhat', { what: whatWas(out.checked, note) }), left, changedNote(out)),
     onUndo: out.checked.length ? undoThis(ctx, out) : null,
   });
 }
@@ -120,7 +158,7 @@ async function takeOff(ctx, note, nodes = null) {
   showUndoToast({
     doc,
     hostEl,
-    message: `Took off ${n} ${n === 1 ? 'check' : 'checks'}.${changedNote(out)}`,
+    message: together(say('tookOff', { count: n }), changedNote(out)),
     onUndo: n > 0 ? undoThis(ctx, out) : null,
   });
 }
@@ -132,7 +170,7 @@ export const toggleOne = (ctx, node) => (isChecked(node) ? takeOff(ctx, node, [n
 export async function toggleInTable(ctx, node) {
   if (!ctx.userApi()) return void ctx.setStatus(say('onlyYou'));
   // As in its menu, a note that holds others has its own tick box, which shows what the tick covers.
-  if (node.role === 'container') return void ctx.setStatus(say('holdsMore', { title: node.title || 'Untitled' }));
+  if (node.role === 'container') return void ctx.setStatus(say('holdsMore', { title: node.title || untitled() }));
   if (ctx.isChecking) return;
   ctx.isChecking = true;
   // The row stays in sight, also when a filter goes by the tick.
@@ -158,7 +196,7 @@ function renderQuestion(ctx, screen, body, { text, rows }) {
 function renderList(ctx, screen, body, nodes) {
   const { doc, local } = ctx;
   body.textContent = '';
-  body.append(menuHeading(doc, 'Checked in this note'));
+  body.append(menuHeading(doc, say('checkedInNote')));
   for (const n of nodes) {
     const pick = () => {
       if (!listShowing(ctx.ui.treeHost).has(n.id)) {
@@ -168,7 +206,7 @@ function renderList(ctx, screen, body, nodes) {
       local.selectedNodeId = n.id;
       ctx.renderStage();
     };
-    body.append(menuRow(doc, { key: `checked-${n.id}`, label: n.title || 'Untitled', run: () => screen.run(pick) }));
+    body.append(menuRow(doc, { key: `checked-${n.id}`, label: n.title || untitled(), run: () => screen.run(pick) }));
   }
 }
 
@@ -183,22 +221,19 @@ async function askAboutOff(ctx, screen, note, { inside, hidden, open }) {
   const { body } = screen;
   const rows = [];
   if (hidden.length > 0) {
-    rows.push(['check-hidden', `Check the ${count(hidden.length)} not showing too`, () => putOn(ctx, note, hidden)]);
+    rows.push(['check-hidden', say('checkHidden', { count: hidden.length }), () => putOn(ctx, note, hidden)]);
   }
-  if (mine > 0) rows.push(['check-off', `Take off this tick (${count(ids.length)})`, () => takeOff(ctx, note)]);
+  if (mine > 0) rows.push(['check-off', say('takeOffTick', { count: ids.length }), () => takeOff(ctx, note)]);
   if (elsewhere > 0) {
-    const all = `Take off all ${checked.length} checks`;
+    const all = say('takeOffAll', { count: checked.length });
     rows.push(['check-off-all', all, () => takeOff(ctx, note, checked)]);
   }
-  const text =
-    elsewhere > 0
-      ? `${count(elsewhere)} here ${elsewhere === 1 ? 'was' : 'were'} checked separately, not by this tick.`
-      : `Everything showing is checked. ${count(hidden.length)} not showing ${hidden.length === 1 ? 'is' : 'are'} not.`;
+  const text = elsewhere > 0 ? say('separately', { count: elsewhere }) : say('allShowing', { count: hidden.length });
   open(() => {
     renderQuestion(ctx, screen, body.check, { text, rows });
     const show = menuRow(ctx.doc, {
       key: 'check-show',
-      label: 'Show what is checked',
+      label: say('showChecked'),
       run: () => renderList(ctx, screen, body.check, checked),
     });
     body.check.append(show);
@@ -231,10 +266,13 @@ async function press(ctx, screen, note, button) {
   const left = hidden.length + missing;
   const go = () => putOn(ctx, note, now, left);
   if (now.length <= ASK_ABOVE) return go();
-  const rest = left > 0 ? ` ${count(left)} not showing will be left out.` : '';
+  const rest = left > 0 ? say('willLeaveOut', { count: left }) : '';
   open(() => {
-    const text = `This checks everything showing in "${note.title || 'Untitled'}".${rest}`;
-    renderQuestion(ctx, screen, body.check, { text, rows: [['check-go', `Check ${count(now.length)}`, go]] });
+    const text = together(say('checksAll', { title: note.title || untitled() }), rest);
+    renderQuestion(ctx, screen, body.check, {
+      text,
+      rows: [['check-go', say('checkItems', { count: now.length }), go]],
+    });
   });
 }
 
@@ -248,12 +286,12 @@ export function renderCheckBox(ctx, screen, note) {
   b.dataset.panel = 'check';
   b.setAttribute('role', 'checkbox');
   b.setAttribute('aria-checked', state);
-  const added = fresh > 0 ? `${fresh} new since you checked` : '';
+  const added = fresh > 0 ? say('newSince', { count: fresh }) : '';
   b.title = [text, added].filter(Boolean).join('. ');
   b.setAttribute('aria-label', b.title);
   const box = mk(doc, 'span', 'tk-nc-box');
   if (state !== 'false') box.append(icon(doc, state === 'true' ? 'check' : 'dash'));
-  b.append(box, mk(doc, 'span', 'tk-nb-text', added ? `${text} · ${fresh} new` : text));
+  b.append(box, mk(doc, 'span', 'tk-nb-text', added ? say('withNew', { text, count: fresh }) : text));
   b.onclick = async (ev) => {
     ev?.stopPropagation?.();
     // A second press before the first is saved would send words that the first has just changed.
@@ -262,7 +300,7 @@ export function renderCheckBox(ctx, screen, note) {
     try {
       await press(ctx, screen, note, b);
     } catch (err) {
-      ctx.setStatus?.(`That did not work: ${err.message}`);
+      ctx.setStatus?.(say('didNotWork', { message: err.message }));
     } finally {
       ctx.isChecking = false;
     }

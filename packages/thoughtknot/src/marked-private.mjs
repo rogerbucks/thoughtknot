@@ -13,7 +13,8 @@ function holdsMark(value) {
 /** Whether a record, or a column of one that holds JSON, is marked private anywhere in it. */
 export function isMarkedPrivate(value) {
   if (typeof value !== 'string') return holdsMark(value);
-  if (!value.includes('privacy_tier')) return false;
+  // The name can also be written with an escape, such as \u005f for the line in it.
+  if (!value.includes('privacy_tier') && !value.includes('\\u')) return false;
   try {
     return holdsMark(JSON.parse(value));
   } catch {

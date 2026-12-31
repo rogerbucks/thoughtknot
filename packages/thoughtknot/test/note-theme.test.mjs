@@ -3,7 +3,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { THEMES, changed, lookFrom, ownOf, readRoles, readTheme, within } from '../web/note-theme-values.js';
+import {
+  PAINTS,
+  THEMES,
+  changed,
+  lookFrom,
+  ownOf,
+  readGround,
+  readRoles,
+  readTheme,
+  readTones,
+  within,
+} from '../web/note-theme-values.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const css = fs.readFileSync(new URL('../web/mission-theme.css', import.meta.url), 'utf8');
@@ -49,11 +61,18 @@ const mix = (a, b, part) => a.map((v, i) => v * part + b[i] * (1 - part));
 test('every colour can be read on every fill of every theme, in light and dark', () => {
   const named = [...css.matchAll(/--look-(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)];
   assert.equal(named.length, 5);
+  const paints = [...css.matchAll(/--look-paint-(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)];
+  assert.deepEqual(
+    paints.map(([, name]) => name),
+    [...PAINTS],
+  );
+  // On a paint the app's own colours are mixed with black or white, by this much.
+  const partOf = (key) => Number(css.match(new RegExp(`--tk-${key}-light\\) (\\d+)%, black`))[1]) / 100;
   const grounds = Object.keys(THEMES).flatMap((id) => {
     const rule = css.match(new RegExp(`\\.look-${id} \\{([^}]*)\\}`))?.[1];
     if (!rule || id === 'lively') return [];
     const of = (name) => rgb(rule.match(new RegExp(`--tk-${name}: (#\\w{6})`))[1]);
-    return [{ id, isDark: rule.includes('color-scheme: dark'), of }];
+    return [{ id, isDark: rule.includes('color-scheme: dark'), of, onPaint: of }];
   });
   assert.equal(grounds.length, 3, 'Lively has the colours of the app');
   // The app's own light and dark themes. What one doesn't set comes from the first.
@@ -62,16 +81,21 @@ test('every colour can be read on every fill of every theme, in light and dark',
     const end = isDark ? 'dark' : 'light';
     for (const [name, rule] of [first, ...others.filter(([head]) => head.includes(`data-${end}-theme`))]) {
       const find = (key, from) => from.match(new RegExp(`--tk-${key}-${end}: (#\\w{6})`))?.[1];
-      grounds.push({
-        id: `${end} ${name.split('{')[0]}`,
-        isDark,
-        of: (key) => rgb(find(key, rule) ?? find(key, first[1])),
-      });
+      const of = (key) => rgb(find(key, rule) ?? find(key, first[1]));
+      const edge = isDark ? [255, 255, 255] : [0, 0, 0];
+      const onPaint = (key) => (key === 'ink' ? of(key) : mix(of(key), edge, partOf(key)));
+      grounds.push({ id: `${end} ${name.split('{')[0]}`, isDark, of, onPaint });
     }
   }
   assert.equal(grounds.length, 9);
-  for (const { id, isDark, of } of grounds) {
+  for (const { id, isDark, of, onPaint } of grounds) {
     const colours = named.map(([, name, light, dark]) => [name, rgb(isDark ? dark : light)]);
+    const words = ['ink', 'muted', 'brand', 'ok', 'warn', 'risk', 'sys'].map((key) => [key, onPaint(key)]);
+    for (const [, paint, light, dark] of paints)
+      for (const [name, colour] of [...colours, ...words]) {
+        const by = contrast(colour, rgb(isDark ? dark : light));
+        assert.ok(by >= 4.5, `${id}: ${name} on ${paint}, ${by.toFixed(2)}`);
+      }
     for (const [fill, tint] of colours) {
       const under = [of('base'), of('card'), mix(tint, of('card'), 0.09), mix(tint, of('card'), 0.28)];
       for (const [name, colour] of [...colours, ['ink', of('ink')], ['muted', of('muted')], ['brand', of('brand')]]) {
@@ -109,6 +133,74 @@ test('a theme covers the note, is stored beside it, and Undo takes it off', asyn
   for (let i = 0; i < 3; i++) await fx.pressKey('z');
   assert.ok(!scroll(fx).classList.contains('has-theme'));
   assert.equal(at(fx, 'diary').dataset.lookHeadColor, undefined);
+});
+
+test('a background goes behind the note, keeps its theme, and Undo takes it off again', async (t) => {
+  assert.equal(readGround({ kind: 'url(x)', top: 'sky' }), null);
+  assert.deepEqual(readGround({ kind: 'fade', top: 'constructor' }), { kind: 'fade', top: 'sky', bottom: 'rose' });
+  assert.equal(readTones('red'), null);
+  const fx = await open(t);
+  const { rev } = fx.repo.getNode('garden');
+  const looks = () =>
+    scroll(fx)
+      .className.split(' ')
+      .filter((name) => /^(?:has-theme|look-)/.test(name));
+  assert.deepEqual(looks(), [], 'a note without one is as it was');
+  await fx.click(fx.byKey('look-ground'));
+  assert.equal(fx.byKey('ground-top-sky'), undefined, 'colours show once there is a background');
+  await fx.click(fx.byKey('ground-plain'));
+  await fx.click(fx.byKey('ground-top-grass'));
+  assert.deepEqual(looks(), ['has-theme', 'look-app-words', 'look-ground', 'look-top-grass']);
+  assert.ok(fx.isOpen('ground'), 'the panel stays for the next press');
+  await fx.click(fx.byKey('ground-fade'));
+  await fx.click(fx.byKey('ground-bottom-soil'));
+  assert.deepEqual(looks(), [
+    'has-theme',
+    'look-app-words',
+    'look-ground',
+    'look-top-grass',
+    'look-fade',
+    'look-bottom-soil',
+  ]);
+  await fx.click(fx.byKey('ground-tones-dark'));
+  assert.ok(looks().includes('look-always-dark'));
+  assert.equal(fx.repo.getNode('garden').rev, rev, 'the note itself is not changed');
+  await fx.pressKey('z');
+  await fx.pressKey('z');
+  assert.deepEqual(looks().slice(4), ['look-fade', 'look-bottom-rose']);
+  await fx.click(fx.byKey('ground-none'));
+  assert.deepEqual(looks(), []);
+});
+
+test('a note inside another has a background of its own', async (t) => {
+  const fx = await open(t);
+  const row = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' };
+  const deltas_json = JSON.stringify({ v: 1, ground: { kind: 'plain', top: 'lilac' }, theme: 'chalk' });
+  fx.repo.createViewOverride({ ...row, deltas_json });
+  await fx.ws.load();
+  assert.ok(['look-chalk', 'look-ground', 'look-top-lilac'].every((name) => at(fx, 'jobs').classList.contains(name)));
+  assert.ok(!scroll(fx).classList.contains('has-theme'));
+});
+
+test('words on a paint are the app’s own by the nearest note that has a theme', async (t) => {
+  const fx = await open(t);
+  const look = async (id, own) => {
+    const row = { target_container_id: id, owner_id: 'app:options', persistence: 'saved' };
+    fx.db.db.prepare("DELETE FROM view_overrides WHERE target_container_id = ? AND owner_id = 'app:options'").run(id);
+    fx.repo.createViewOverride({ ...row, deltas_json: JSON.stringify({ v: 1, ...own }) });
+    await fx.ws.load();
+  };
+  const isApps = () => at(fx, 'jobs').classList.contains('look-app-words');
+  const ground = { kind: 'plain', top: 'lilac' };
+  await look('jobs', { ground });
+  assert.equal(isApps(), true);
+  await look('garden', { theme: 'chalk' });
+  assert.equal(isApps(), false);
+  await look('jobs', { ground, theme: 'lively' });
+  assert.equal(isApps(), true);
+  await look('jobs', { ground });
+  await look('garden', { theme: 'chalk', tones: 'dark' });
+  assert.equal(isApps(), true);
 });
 
 test('a style is kept with the place of the item, beside its size', async (t) => {
@@ -220,4 +312,35 @@ test('going back to the theme is offered when any of the selected items was chan
   await fx.click(fx.byKey('style-reset'));
   assert.equal(JSON.parse(places(fx, 'seeds', 'jobs').properties_json ?? '{}').style, undefined);
   assert.equal(fx.byKey('style-reset'), undefined);
+});
+
+test('a part of a look takes the rest from the notes round it, up to one with a theme', async () => {
+  const { classesFor, wearLookAt } = await import('../web/note-theme.js');
+  const doc = makeFakeDoc();
+  const nest = (...looks) =>
+    looks.reduce((outer, look) => {
+      const el = doc.createElement('div');
+      el.classList.add(...classesFor(look));
+      outer.appendChild(el);
+      return el;
+    }, doc.createElement('div'));
+  const worn = (...looks) => {
+    const paper = doc.createElement('div');
+    wearLookAt(paper, nest(...looks));
+    return ['has-theme', 'look-chalk', 'look-lively', 'look-always-dark', 'look-ground', 'look-top-sky', 'look-top-soil'].filter((n) => paper.classList.contains(n)); // prettier-ignore
+  };
+  const [sky, soil] = ['sky', 'soil'].map((top) => ({ ground: { kind: 'plain', top } }));
+  assert.deepEqual(worn({ theme: 'chalk' }, sky), ['has-theme', 'look-chalk', 'look-ground', 'look-top-sky']);
+  assert.deepEqual(worn(soil, sky), ['has-theme', 'look-ground', 'look-top-sky']);
+  assert.deepEqual(worn({ ...soil, theme: 'chalk', tones: 'dark' }, { theme: 'lively' }), ['has-theme', 'look-lively']);
+  assert.deepEqual(worn({}), []);
+});
+
+test('a background of a note inside another one goes over the box fill that the outer note gives', () => {
+  const css = fs.readFileSync(new URL('../web/note-theme.css', import.meta.url), 'utf8');
+  const fills = [...css.matchAll(/&\[data-look-box-fill='[^']*'\]([^{]*)\{/g)].map(([, more]) => more);
+  assert.equal(fills.length, 6);
+  assert.ok(fills.every((more) => /\.look-ground|\.has-theme/.test(more)));
+  // Its own colours for words need its own background, also when it has no box.
+  assert.match(css, /\.has-theme\.chrome-unbounded \{\s*background-color: var\(--tk-base\)/);
 });

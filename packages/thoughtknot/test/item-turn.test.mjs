@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements } from '../src/core-repo-crud.mjs';
 import { spotOf } from '../web/item-place.js';
-import { lookOf, sizePatch, slotOf } from '../web/item-size.js';
+import { lookOf, placeFor, sizePatch, slotOf } from '../web/item-size.js';
 import { growsWhole, scaledBy, sizedFor } from '../web/note-screen-map-scale.js';
 import { flipped, roundOf, shiftFor, turnedStep } from '../web/item-turn.js';
 import { sizeBy } from '../web/note-screen-size.js';
@@ -120,6 +120,36 @@ test('keys turn what is selected, and nothing else', async (t) => {
   assert.deepEqual([turnIn(fx, 'jobs'), turnIn(fx, 'diary')], [29, 0]);
 });
 
+test('the keys that turn rest while one-letter keys are off', async (t) => {
+  const fx = await open(t);
+  await select(fx, 'jobs');
+  fx.doc.documentElement = { dataset: { letterKeys: 'off' } };
+  await fx.pressKey('.', { ctrlKey: false });
+  await rest(120);
+  assert.equal(turnIn(fx, 'jobs'), 0);
+});
+
+test('an item that is on the canvas twice turns from its own angle in each place', async (t) => {
+  const fx = await open(t);
+  const [first] = listPlacements(fx.db, { parentId: 'garden' }).filter((p) => p.child_id === 'jobs');
+  const { id, ...row } = { ...first, x: 900, y: 900, properties_json: JSON.stringify({ look: { turn: 90 } }) };
+  const names = Object.keys(row).filter((name) => fx.db.db.prepare('PRAGMA table_info(placements)').all().some((c) => c.name === name)); // prettier-ignore
+  fx.db.db
+    .prepare(`INSERT INTO placements (id, ${names.join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`)
+    .run(`${id}-2`, ...names.map((name) => row[name]));
+  await measure(fx);
+  const ctx = fx.ws.inner();
+  const slots = fx.all().filter((el) => el.classList.contains('tk-slot') && placeFor(el)?.child_id === 'jobs');
+  assert.equal(slots.length, 2);
+  // The handle of the first was dragged to 30 degrees, so that one shows as it will be. The other was at 90.
+  const what = { nodes: ctx.local.nodes.filter((n) => n.id === 'jobs'), from: 'garden' };
+  await turnItemsTo(ctx, what, 90, { slot: slots[0], was: 0 });
+  await rest();
+  const rows = () => listPlacements(fx.db, { parentId: 'garden' }).filter((p) => p.child_id === 'jobs');
+  assert.deepEqual(rows().map((p) => lookOf(p).turn), [90, 90]); // prettier-ignore
+  assert.deepEqual(rows().find((p) => p.id === `${id}-2`).x, 900);
+});
+
 test('writing stays upright, alone and with others', async (t) => {
   const fx = await open(t, { kinds: { diary: ['note', 'element'] } });
   await select(fx, 'diary');
@@ -171,6 +201,16 @@ test('the handle turns, pulls to a quarter, and Escape leaves it as it was', asy
   send('pointerup', 400, 447);
   await rest(80);
   assert.equal(turnIn(fx, 'jobs'), 90);
+});
+
+test('the handle that turns goes away while the words are edited', async (t) => {
+  const { startEditing } = await import('../web/note-screen-edit.js');
+  const fx = await open(t);
+  await select(fx, 'jobs');
+  const { ui } = fx.ws.inner();
+  assert.equal(ui.turner.hidden, false);
+  await startEditing(fx.ws.inner(), 'jobs');
+  assert.equal(ui.turner.hidden, true);
 });
 
 test('a photo flips in any layout, turns only on a canvas, and leans the other way after that', async (t) => {

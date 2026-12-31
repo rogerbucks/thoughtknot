@@ -51,6 +51,26 @@ test('an effect is added with a press, plays on the lines, and leaves them as th
   assert.deepEqual(fx.lines().map((line) => line.getAttribute('points')), before); // prettier-ignore
 });
 
+test('a fill is as faint as its line where that is restyled', async (t) => {
+  const fx = await open(t);
+  const ring = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9], [0.1, 0.12]]; // prettier-ignore
+  const strokes = [{ ...LINE, pen: { fill: 'sky' }, path_json: ring }];
+  const body = { target_id: 'diary', anchor_space: 'element', strokes, kept: { as: 'card', w: 100 } };
+  await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  await fx.select('diary');
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  const ink = { v: 1, kind: 'style', strength: 0.5 };
+  fx.db.db.prepare("UPDATE timeline_cues SET props_json = json_set(props_json, '$.ink', json(?))").run(JSON.stringify(ink)); // prettier-ignore
+  await fx.ws.load();
+  await rest(60);
+  fx.tl.jump(5000);
+  const fills = fx.copies().concat(fx.all().filter((el) => el.classList.contains('is-ink-effect')));
+  const fill = fills.flatMap((el) => [...el.children]).find((el) => el.classList.contains('tk-ink-fill'));
+  assert.equal(fill?.getAttribute('opacity') ?? fill?.getAttribute('fill-opacity'), '0.5');
+});
+
 test('its settings are saved one at a time, and one from a newer version is left alone', async (t) => {
   const fx = await open(t);
   await fx.select('diary');

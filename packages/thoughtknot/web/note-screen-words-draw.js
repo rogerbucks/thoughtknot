@@ -1,6 +1,11 @@
 // How the box where words are typed is drawn and read back, and its own Undo (#3451).
 
 import { mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenWordsDraw', {
+  done: 'Done',
+});
 
 const PAUSE_MS = 1000;
 const MAX_STEPS = 500;
@@ -82,7 +87,7 @@ export function drawLine(doc, text, line, marks, pieces) {
     box.contentEditable = 'false';
     box.setAttribute('role', 'checkbox');
     box.setAttribute('aria-checked', String(line.isDone));
-    box.setAttribute('aria-label', 'Done');
+    box.setAttribute('aria-label', say('done'));
     el.prepend(box);
   }
   // Without a letter to stand on, the cursor needs this.

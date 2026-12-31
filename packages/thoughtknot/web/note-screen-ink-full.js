@@ -29,6 +29,7 @@ import { upright } from './item-turn.js';
 import { turnHandle } from './note-turn.js';
 import { inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
+import { wearLookAt } from './note-theme.js';
 import { frameOf, sizeOf } from './note-screen-pictures.js';
 import { numbers } from './note-screen-ink-numbers.js';
 
@@ -74,6 +75,7 @@ function copyOf(f) {
   const holder = mk(doc, 'div', ui.treeHost.className);
   holder.inert = true;
   holder.setAttribute('aria-hidden', 'true');
+  wearLookAt(f.paper, f.frame.parentElement);
   if (!f.frame.cloneNode) return holder;
   const copy = f.frame.cloneNode(true);
   copy.classList.remove('is-selected');

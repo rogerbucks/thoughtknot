@@ -297,6 +297,8 @@ test('Frontend #3116 & #3117: tag autocomplete, auto-attach on create, 0-3 hop e
   assert.equal(ev0.visibleCount, 1);
   assert.equal(ev0.hiddenCount, 3);
   assert.ok(formatFocusSummary(ev0).includes('showing 1 of 4'));
+  assert.equal(formatFocusSummary({ active: false, totalCount: 1 }), 'Showing the only item');
+  assert.equal(formatFocusSummary({ active: false, totalCount: 4 }), 'Showing all 4 items');
 
   const ev2 = evaluateFocusFilter({
     nodes,
