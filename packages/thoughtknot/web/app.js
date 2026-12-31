@@ -223,8 +223,12 @@ async function api(url, options = {}) {
   return data;
 }
 
-async function request(url, { method = 'GET', body, signal } = {}) {
+async function request(url, { method = 'GET', body, file, signal } = {}) {
   const headers = {};
+  if (file) {
+    headers['content-type'] = file.type || 'application/octet-stream';
+    headers['x-thoughtknot-name'] = encodeURIComponent(file.name);
+  }
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && method !== 'HEAD' && url !== '/api/auth/login') {
     headers['x-thoughtknot-csrf'] = await space.token(url);
@@ -233,7 +237,7 @@ async function request(url, { method = 'GET', body, signal } = {}) {
     method,
     credentials: 'same-origin',
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
     signal,
   });
   const data = await res.json().catch(() => ({}));
@@ -344,6 +348,7 @@ async function refreshStatus() {
     el.appVersionBadge.title = tip.join(' · ');
     el.appVersionBadge.hidden = false;
   }
+  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
   el.btnVaultLock.textContent = state.privateStatus.unlocked
     ? 'Lock Private Now'
     : state.privateStatus.initialised || state.privateStatus.keyMissing
@@ -394,9 +399,12 @@ async function loadZone() {
     state.boardels = [];
     renderAll();
     const actionLabel = state.privateStatus.initialised ? 'Unlock Private' : 'Initialise Private';
-    const msg = state.privateStatus.initialised
-      ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
-      : state.privateStatus.keyMissing || `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
+    const msg = state.privateStatus.isOff
+      ? 'This workspace has no private notes.'
+      : state.privateStatus.initialised
+        ? `Private vault is locked. Use "${actionLabel}" in the host bar.`
+        : state.privateStatus.keyMissing ||
+          `Private vault is not initialised yet. Use "${actionLabel}" in the host bar.`;
     setStatus(msg);
     return;
   }

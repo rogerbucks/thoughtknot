@@ -29,6 +29,7 @@ import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
 import { createAppCheck } from './app-check.mjs';
+import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { createProblemLog } from './problem-log.mjs';
 import { answerFault, handleProblemRoutes } from './problem-routes.mjs';
 import { Refusal } from './schema.mjs';
@@ -144,33 +145,6 @@ async function dispatchRequest(req, res, deps) {
 
 const serverRuntime = () => getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1' });
 
-function wirePrivateSqliteLifecycle(store, coordinator) {
-  const openIfUnlocked = () => {
-    if (store.keyRing.isUnlocked()) coordinator.openPrivate(store.keyRing);
-  };
-  for (const method of ['init', 'unlockWithPassphrase', 'unlockWithRecoveryKey']) {
-    const orig = store.keyRing[method].bind(store.keyRing);
-    store.keyRing[method] = (...args) => {
-      const res = orig(...args);
-      openIfUnlocked();
-      return res;
-    };
-  }
-  for (const method of ['initAsync', 'unlockWithPassphraseAsync']) {
-    const orig = store.keyRing[method].bind(store.keyRing);
-    store.keyRing[method] = async (...args) => {
-      const res = await orig(...args);
-      openIfUnlocked();
-      return res;
-    };
-  }
-  const origLock = store.keyRing.lock.bind(store.keyRing);
-  store.keyRing.lock = () => {
-    coordinator.lockPrivate();
-    return origLock();
-  };
-}
-
 function createServerStores({
   resolvedVaultRoot,
   researchKeyProvider,
@@ -179,6 +153,7 @@ function createServerStores({
   appSettings,
   autoLockMs,
   fetchImpl,
+  onOpening,
 }) {
   const coordinator = new StudioSqliteCoordinator({
     vaultRoot: resolvedVaultRoot,
@@ -195,7 +170,7 @@ function createServerStores({
     coordinator.researchDb && !httpSqlCipher
       ? new SqliteVaultStore(resolvedVaultRoot, { coordinator, autoLockMs })
       : new VaultStore(resolvedVaultRoot, { autoLockMs, keepIndexOpen: true });
-  wirePrivateSqliteLifecycle(store, coordinator);
+  wirePrivateSqliteLifecycle(store, coordinator, { onOpening });
   return { coordinator, store, sqlcipherAdapter: sqlcipher || httpSqlCipher || coordinator.missionAdapter || null };
 }
 
@@ -235,6 +210,7 @@ export function createStudioServer({
     appSettings,
     autoLockMs,
     fetchImpl,
+    onOpening: () => deps.spaces?.lockOthers(store),
   });
   const runtime = serverRuntime();
   const problems = createProblemLog({ configDir: appSettings.configDir, runtime });
@@ -286,7 +262,11 @@ export function createStudioServer({
   if (spacesAt && coordinator.researchDb) {
     const app = { ...spacesAt, configDir: appSettings.configDir };
     const first = { vaultRoot: resolvedVaultRoot, store, coordinator };
-    deps.spaces = new SpaceBundles({ app, first, shared: { appSettings, omlx, problems, fetchImpl, dbPollMs } });
+    deps.spaces = new SpaceBundles({
+      app,
+      first,
+      shared: { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs },
+    });
   }
   const watcherScheduler = startWatchers
     ? startWatcherScheduler({

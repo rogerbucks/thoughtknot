@@ -166,6 +166,12 @@ export function makeWay(boxes, others) {
   }
 }
 
+/** The same to the right, for items that were lined up above each other. */
+export function makeWayAcross(boxes, others) {
+  const turn = ({ l, t, r, b }) => ({ l: t, t: l, r: b, b: r });
+  return makeWay(boxes.map(turn), others.map(turn)).map(turn);
+}
+
 /** One step in a direction, for items that go together. What is in the way is passed. Null when there is no room. */
 export function stepTo(boxes, others, dx, dy) {
   for (let n = 1; n <= 500; n += 1) {

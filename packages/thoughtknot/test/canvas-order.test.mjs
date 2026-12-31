@@ -2,6 +2,7 @@
 // The reading order of a canvas, and that going between Canvas and Document changes nothing that is stored (#3528).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { canvasOf, reachOnMap, roomBefore, spotOf } from '../web/item-place.js';
 import { changeSort, optionsOf } from '../web/note-options.js';
 import { NAME } from '../web/note-rules.js';
 import { PLACE, readingOrder } from '../web/note-sort.js';
@@ -154,4 +155,40 @@ test('along a row, a note is read the way its own name is', async (t) => {
   fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { title: 'חצר 2' });
   await fx.ws.load();
   assert.deepEqual(fx.shown(), ['jobs', 'diary']);
+});
+
+test('what is left of the start or above it gets room, and the view stays where it is', async (t) => {
+  const fx = await openCanvas(t);
+  const { ui } = fx.ws.inner();
+  const canvas = () => canvasOf(fx.all().find((el) => el.classList.contains('is-root')));
+  const put = async (x, y) => {
+    fx.db.db.prepare("UPDATE placements SET x = ?, y = ? WHERE parent_id = 'garden' AND child_id = 'diary'").run(x, y);
+    await fx.ws.load();
+    await rest();
+    const { left, top } = canvas().style;
+    return [left, top];
+  };
+  assert.deepEqual(await put(0, 0), ['', '']);
+  Object.assign(ui.scroll, { scrollLeft: 100, scrollTop: 50 });
+  assert.deepEqual(await put(-300, -200), ['340px', '240px']);
+  assert.deepEqual([ui.scroll.scrollLeft, ui.scroll.scrollTop], [440, 290]);
+  const slot = [...canvas().children].find((one) => spotOf(one)?.l === -300);
+  assert.equal(slot.style.left, '-300px', 'the item itself is where the user put it');
+  assert.deepEqual(await put(0, 0), ['', '']);
+  assert.deepEqual([ui.scroll.scrollLeft, ui.scroll.scrollTop], [100, 50]);
+  // A drawing gets room in the same way, and the items stay.
+  assert.equal(reachOnMap(canvas(), [{ l: -60, t: 10, r: 50, b: 50 }]), true);
+  assert.deepEqual(roomBefore(canvas()), [100, 0]);
+  assert.equal(reachOnMap(canvas(), [{ l: -60, t: 10, r: 50, b: 50 }]), false, 'nothing moved again');
+});
+
+test('a small map shows while some of the canvas is out of sight', async (t) => {
+  const fx = await openCanvas(t);
+  const { ui } = fx.ws.inner();
+  const drawn = () => fx.all(ui.minimapHost).filter((el) => /tk-mm-(node|frame)/.test(el.attrs?.class ?? '')).length;
+  assert.equal(ui.minimapHost.hidden, false);
+  assert.ok(drawn() >= 2, String(drawn()));
+  Object.assign(ui.scroll, { clientWidth: 5000, clientHeight: 5000 });
+  ui.drawMinimap();
+  assert.equal(ui.minimapHost.hidden, true);
 });

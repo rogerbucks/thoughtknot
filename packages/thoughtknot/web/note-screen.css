@@ -524,6 +524,10 @@
   pointer-events: none;
 }
 
+.tk-note-screen.has-ink-full .tk-map-lines > span {
+  z-index: 41;
+}
+
 .tk-map-lines > .is-gap::before,
 .tk-map-lines > .is-gap::after {
   position: absolute;
