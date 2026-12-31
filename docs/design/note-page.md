@@ -116,9 +116,9 @@ This is a rule, not a proposal.
 
 - Private (Tier 1) content never reaches an assistant or a cloud tool through an embed. It sees only that something is
   hidden, without a title, a kind or a count.
-- A snapshot is as private as its original, and stays so if the original is deleted or made less private.
+- A copy kept that way is as private as its original, and stays so if the original is deleted or made less private.
 - To an assistant that can't read the original, the line is `[Something is hidden here](tk:hidden)`. The same goes for
-  every snapshot, and for an original that was deleted. An assistant can't save text with that line in it.
+  every such copy, and for an original that was deleted. An assistant can't save text with that line in it.
 - An answer to an assistant never holds what an embed shows, also when it may read the original. It asks for that note
   itself.
 - A saved filter shows an assistant only what that assistant may already see.
