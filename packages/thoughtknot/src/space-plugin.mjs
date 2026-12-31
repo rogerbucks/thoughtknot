@@ -208,6 +208,12 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
   let door = null;
   let plain = null;
   let hello = null;
+  let running = 0;
+  const closePlain = () => {
+    if (running > 0) return;
+    plain?.close();
+    plain = null;
+  };
   /** Asked for each message, because the web app can make the list while the plugin runs. It never goes back. */
   const current = () => {
     if (door) return door;
@@ -217,18 +223,37 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
       // Notes that were in a list need it. Without it nobody knows who may read them.
       if (!db?.isOpen() || !db.meta()[CODE_KEY]) return plain;
     }
-    plain?.close();
-    plain = null;
+    clearInterval(timer);
     door = new PluginDoor(app, options);
     door.hello = hello;
+    closePlain();
+    // It may have been given more than the first workspace before the plugin noticed the list.
+    if (hello) options.onToolsChanged?.();
     return door;
   };
+  // An assistant that is waiting for the user sends nothing, and still has to hear that its tools changed.
+  const timer = setInterval(() => {
+    if (fs.existsSync(listPath(app.configDir))) current();
+  }, options.lookEveryMs ?? LOOK_EVERY_MS);
+  timer.unref();
   current();
   return {
-    handleRequest(msg) {
+    async handleRequest(msg) {
       if (msg?.method === 'initialize') hello = msg;
-      return current().handleRequest(msg);
+      const now = current();
+      if (now === door) return door.handleRequest(msg);
+      running += 1;
+      try {
+        return await now.handleRequest(msg);
+      } finally {
+        running -= 1;
+        if (door) closePlain();
+      }
     },
-    close: () => (door ?? plain)?.close(),
+    close() {
+      clearInterval(timer);
+      door?.close();
+      plain?.close();
+    },
   };
 }

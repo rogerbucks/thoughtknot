@@ -244,6 +244,9 @@ test('the pass of the window gives nothing that the user said no to', async () =
   const click = (name, args) => world.call(null, name, { ...args, window_pass: 'x' }, { isWindow: () => true });
   assert.equal((await click('thoughtknot_run_watcher')).isError, false, 'a click is the OK');
   assert.match((await click('thoughtknot_list', { collection: 'contracts' })).text, /needs the user's OK/);
+  const note = { method: 'POST', path: '/nodes', body: { title: 'Look at the contracts' } };
+  assert.equal((await click('thoughtknot_core_request', note)).isError, false, 'a word in a note is not finance');
+  assert.deepEqual(world.ran.at(-1).how.leaveOut, ['finance']);
   await click('thoughtknot_app_snapshot');
   assert.deepEqual(world.ran.at(-1).how.leaveOut, ['finance']);
   world.list = withJobs(world.list, id, { write: 'no', upkeep: 'no', finance: 'yes' });

@@ -9,7 +9,9 @@ import path from 'node:path';
 import readline from 'node:readline';
 import test from 'node:test';
 import { windowPass } from '../src/app-window.mjs';
+import { runIntake } from '../src/intake.mjs';
 import { parseMcpCliArgs } from '../src/mcp-scope.mjs';
+import { Refusal } from '../src/schema.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import {
   findConnection,
@@ -22,6 +24,7 @@ import {
 import { appPlaces, readPluginSecret } from '../src/space-keys.mjs';
 import { listPath, requireSpaceList, runAlone } from '../src/space-list.mjs';
 import { createPluginHandler } from '../src/space-plugin.mjs';
+import { askingBeforeSaves } from '../src/space-recheck.mjs';
 import { createSpaceRouter } from '../src/space-router.mjs';
 import { changeAccess, createSpace } from '../src/spaces.mjs';
 
@@ -163,6 +166,35 @@ test('with a second workspace the plugin has to say which one, and is told that 
   assert.equal((await call('thoughtknot_search_in', { in: code, query: 'heron' })).isError, true);
   assert.match((await call('thoughtknot_search', { query: 'pelican' })).all, /n-pelican/);
   await until(() => told === 2, 'it was not told');
+});
+
+test('a plugin that waits hears of a second workspace, also when there was no list at its start', async (t) => {
+  const { app, vaultRoot, web, plugin } = makeHome(t);
+  await (await web({ isOn: false })).stop();
+  let told = 0;
+  const { names } = await plugin(FROM_INSTALL, { vaultRoot, onToolsChanged: () => (told += 1) });
+  assert.ok((await names()).includes('thoughtknot_search'));
+  await web({ isOn: true });
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  change(app, (list) => withSpaceGiven(list, lineOf(app, 'plugin').id, code));
+  await until(() => told > 0, 'it was not told');
+});
+
+test('files that wait in the inbox stay there when the workspace is taken back', async (t) => {
+  const { vaultRoot, web } = makeHome(t);
+  const { store } = await web({ isOn: true });
+  const inbox = path.join(vaultRoot, 'research', 'inbox');
+  fs.mkdirSync(inbox, { recursive: true });
+  for (const name of ['one.md', 'two.md']) fs.writeFileSync(path.join(inbox, name), `# ${name}\n`);
+  const stop = () => {
+    throw new Refusal('forbidden', 'It was taken back.');
+  };
+  await assert.rejects(
+    askingBeforeSaves(stop, () => runIntake(store)),
+    { code: 'forbidden' },
+  );
+  assert.deepEqual(fs.readdirSync(inbox).sort(), ['one.md', 'two.md']);
+  assert.equal((await runIntake(store)).ingested, 2);
 });
 
 test('without its secret, its list or the right folder the plugin gets nothing', async (t) => {

@@ -94,7 +94,11 @@ function kindOfClick(tool, { collection, action }) {
  * that the user said no to, and no finance without a yes.
  */
 function checkWindow(connection, entry, tool, args) {
-  const kind = kindOfWork(tool, args) ?? kindOfClick(tool, args);
+  const known = kindOfWork(tool, args) ?? kindOfClick(tool, args);
+  // For this one a word in the text of a note, such as "contracts", already counts as finance. The tools know the real type
+  // of the record, and refuse one of finance because of `leaveOut`.
+  const isByWord = tool === 'thoughtknot_core_request';
+  const kind = isByWord && known ? { ...known, jobs: known.jobs.filter((job) => job !== 'finance') } : known;
   if (!kind) throw new Refusal('forbidden', REFUSED);
   const ai = aiOf(connection);
   if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);
