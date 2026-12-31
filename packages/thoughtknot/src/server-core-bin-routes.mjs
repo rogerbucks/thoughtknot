@@ -1,7 +1,7 @@
 // HTTP routes for the bin (#3359). An assistant is refused on all of them, so it never learns what the bin holds.
 import path from 'node:path';
 import { foldersWithBackups } from './backup-folders.mjs';
-import { emptyBin, frozenCopiesOfBin, removeWaitingFiles } from './core-repo-bin-empty.mjs';
+import { emptyBin, foldersOf, frozenCopiesOfBin, goOnEmptying, removeWaitingFiles } from './core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
@@ -9,17 +9,11 @@ import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
-function foldersOf(studioDb) {
-  const vaultRoot = path.dirname(path.resolve(studioDb.db.name));
-  const zone = studioDb.privacyTier === 'tier1_private' ? 'private' : 'research';
-  return { vaultRoot, zoneDir: path.join(vaultRoot, zone), blobsDir: path.join(vaultRoot, 'blobs', zone) };
-}
-
 /** The list, with what the user needs to know before emptying it. Files left from last time are tried again. */
 function readBin(studioDb, limit) {
-  const { vaultRoot, ...dirs } = foldersOf(studioDb);
-  removeWaitingFiles(studioDb, dirs);
-  const backups = foldersWithBackups(vaultRoot);
+  removeWaitingFiles(studioDb, foldersOf(studioDb));
+  goOnEmptying(studioDb);
+  const backups = foldersWithBackups(path.dirname(path.resolve(studioDb.db.name)));
   const fields = listFields(studioDb.db, { deleted: true });
   return { ...listBin(studioDb, { limit }), fields, backups, frozen_copies: frozenCopiesOfBin(studioDb.db) };
 }
@@ -39,8 +33,7 @@ export async function handleCoreBinRoutes({ req, res, method, rest, url, studioD
   }
   if (method === 'POST' && rest === '/bin/empty') {
     const body = await readJsonBody(req);
-    const { vaultRoot: _root, ...dirs } = foldersOf(studioDb);
-    const out = emptyBin(studioDb, { asAt: body?.as_at, ...dirs }, actorCtxFrom(req, body));
+    const out = emptyBin(studioDb, { asAt: body?.as_at, ...foldersOf(studioDb) }, actorCtxFrom(req, body));
     return (void sendJson(res, 200, out), true);
   }
   return false;

@@ -1,6 +1,7 @@
 // Deleting and putting back (#3359). One deletion is one entry in the change log. It names every row it hid and
 // every place it added when the contents moved up, so putting back can follow it. Nothing here removes a row.
 import crypto from 'node:crypto';
+import { isGoing } from './core-data-empty.mjs';
 import { detectPlacementCycle } from './core-constraints.mjs';
 import { commentsOn, versionsOf } from './core-repo-bin-versions.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
@@ -331,7 +332,7 @@ export function showNode(db, id, rawCtx = {}) {
     now: nowUtcZ(),
   };
   const node = nodeRow(db, id);
-  if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
+  if (!node || isGoing(db, id)) throw new Refusal('not_found', 'That item is no longer in the bin.');
   if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
   const entry = newEntry(PUT_BACK, id);
   const deletion = lastRevision(db, 'nodes', id);

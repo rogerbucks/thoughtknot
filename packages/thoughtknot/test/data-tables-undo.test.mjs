@@ -95,8 +95,8 @@ test('one of two tables that is in the Bin does not hold up the other', (t) => {
   fx.repo.softDeleteNode(first);
   const done = fx.undo(entry);
   assert.deepEqual([done.status, done.left_out, fx.rows().length], ['done', 1, 2]);
-  fx.redo(entry);
   emptyBin(fx.db, { asAt: fx.last() ?? 0, zoneDir: fx.dir, blobsDir: fx.dir });
+  fx.redo(entry);
   const again = fx.send([{ op: 'put_back_rows', table: fx.id, rows: [1] }]).entry;
   assert.equal(fx.undo(again).status, 'done');
 });

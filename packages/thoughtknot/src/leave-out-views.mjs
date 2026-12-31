@@ -42,7 +42,8 @@ const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', 
 /** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
 export const ROWS = Object.freeze({
   // An old import kept versions of records in here.
-  vault_meta: "key NOT LIKE 'backup_history%' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
+  vault_meta:
+    "key NOT LIKE 'backup_history%' AND key <> 'data_emptying' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
   nodes: isIn('id'),
   edges: `${isIn('from_id')} AND ${isIn('to_id')}`,
   placements: `${isIn('parent_id')} AND ${isIn('child_id')}`,

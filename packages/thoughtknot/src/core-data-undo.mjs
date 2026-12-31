@@ -25,8 +25,10 @@ function readEntry(db, id, revId) {
   const marks = new Map();
   const columns = new Map();
   const added = [];
+  let gone = 0;
   for (const item of itemsBack(db, id, revId)) {
     if (item.t === 'add') added.push(...item.rows);
+    if (item.t === 'gone') gone += item.cells;
     if (item.t === 'marks') {
       for (const [from, to, before, after] of item.rows) {
         for (let row = from; row <= to; row += 1) foldIn(marks, row, before, after);
@@ -47,6 +49,8 @@ function readEntry(db, id, revId) {
   return {
     marks,
     columns,
+    /** How many of its cells were removed for good since. */
+    gone,
     added: joinRanges(added),
     // What goes when this is taken back: the rows and columns that it added or put back.
     goneRows: joinRanges([...added, ...goes.map(([row]) => [row, row])]),
@@ -65,7 +69,7 @@ function settingWords(path, value, isNow) {
 
 class TakingBack {
   constructor(work, entry, out) {
-    Object.assign(this, { work, entry, out, differs: [], left: 0 });
+    Object.assign(this, { work, entry, out, differs: [], left: entry.gone });
   }
 
   /** What comes back is shown first, and what goes is hidden last, so that each value is set where it can be seen. */
@@ -313,7 +317,8 @@ export function takeBackData(db, ctx, revision, out) {
   const { twice = false } = JSON.parse(revision.diff_json);
   taking.run(rowsOf(cellsOf(db, id, revId, twice)));
   taking.report(ctx);
-  if (!work.finish() && taking.left > 0) out.why = 'What it changed is in the Bin, or was changed again since.';
+  if (!work.finish() && taking.left > 0)
+    out.why = 'What it changed is in the Bin, was removed for good, or was changed again since.';
 }
 
 /** Tables that were removed for good are gone from the log too, so an entry says how many it was about. */

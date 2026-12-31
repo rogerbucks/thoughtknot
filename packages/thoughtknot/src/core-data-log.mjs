@@ -8,6 +8,7 @@
 //   { t: 'cells', col, rows: [], before: [], after: [] }          the values of one column
 //   { t: 'col', col, made, set: [[path, before, after]] }         a new column, or settings of one
 //   { t: 'clash', row, col, path, stands, other, base }           a value that was not used
+//   { t: 'gone', cells }                                          how many cells were removed for good since
 //   { t: 'answer', at, answer }                                   what the caller was told, without values
 import { liveChoices } from './core-data-choices.mjs';
 import { LIMITS, isShown } from './core-data-store.mjs';

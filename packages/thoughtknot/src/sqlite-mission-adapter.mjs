@@ -11,6 +11,7 @@ import { LIVE_MISSION_STORES } from './mcp-tools-schema.mjs';
 import { computeMissionDerived } from './mission-derived.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { parseRevEtag } from './rev-etag.mjs';
+import { goOnEmptying } from './core-repo-bin-empty.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { sanitizeFts } from './sqlite-vault-helpers.mjs';
 import { createVaultBackup, listVaultBackups } from './vault-backup.mjs';
@@ -257,6 +258,7 @@ export class StudioSqliteCoordinator {
     const keyProvider = this._keyProvider;
     this.researchDb = keyProvider.openDb?.() ?? openResearchDb({ dbPath, keyProvider, readonly: this.readOnly });
     this.researchRepo = new CoreRepository(this.researchDb);
+    if (this.ownerRole === 'server') goOnEmptying(this.researchDb);
     this.missionAdapter = this.disableMission
       ? null
       : new SqliteMissionAdapter({ studioDb: this.researchDb, repo: this.researchRepo, vaultRoot: this.vaultRoot });
@@ -274,6 +276,7 @@ export class StudioSqliteCoordinator {
       ownerRole: this.ownerRole,
     });
     this.privateRepo = new CoreRepository(this.privateDb);
+    goOnEmptying(this.privateDb);
     return this.privateDb;
   }
 
