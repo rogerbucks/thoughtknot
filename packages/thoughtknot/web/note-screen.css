@@ -1517,6 +1517,11 @@
   stroke-dasharray: 6 6;
 }
 
+/* One with a flat tip or a brush is a filled shape, which has no dashes. */
+.tk-live-ink g.is-unsaved {
+  opacity: 0.45;
+}
+
 .tk-kept-ink polyline,
 .tk-live-ink polyline {
   fill: none;

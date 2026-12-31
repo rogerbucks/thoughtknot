@@ -67,10 +67,10 @@ export function togglePainter(ctx, { style }) {
     stop(ctx);
   };
   const kinds = ['pointerdown', 'mousedown', 'click', 'dblclick'];
-  for (const kind of kinds) ui.treeHost.addEventListener(kind, press, true);
+  for (const kind of kinds) ui.scroll.addEventListener(kind, press, true);
   doc.addEventListener?.('keydown', key, true);
   const end = () => {
-    for (const kind of kinds) ui.treeHost.removeEventListener(kind, press, true);
+    for (const kind of kinds) ui.scroll.removeEventListener(kind, press, true);
     doc.removeEventListener?.('keydown', key, true);
   };
   local.painter = { style, since: Date.now(), stays: false, isBusy: false, end };

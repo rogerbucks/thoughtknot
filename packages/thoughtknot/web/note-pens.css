@@ -1,0 +1,163 @@
+/* The pens (#3337): what a line looks like, the bar with the pens, and the panel for one. */
+
+/* A line with a pen of its own shows what the pen makes of it, right after the line (#3337). */
+.tk-note-screen polyline.has-look,
+.tk-ink-overlay polyline.has-look {
+  stroke: none;
+}
+
+.tk-note-screen polyline:is(.is-tl-undrawn, .is-behind) + .tk-ink-look {
+  visibility: hidden;
+}
+
+.tk-pen-bar {
+  position: absolute;
+  inset-inline-end: 128px;
+  bottom: 16px;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 144px);
+  padding: 3px 6px;
+  border: 1px solid var(--tk-border);
+  border-radius: 24px;
+  background: var(--tk-card);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--tk-ink) 24%, transparent);
+}
+
+.tk-pen-bar[hidden] {
+  display: none;
+}
+
+.tk-pen-row {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tk-note-screen :is(.tk-pen-bar, .tk-pen-row) .tk-nb {
+  flex: none;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+}
+
+.tk-note-screen .tk-pen-row .tk-nb[aria-pressed='true'] {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-pen-sample {
+  display: block;
+}
+
+.tk-pen-sample polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tk-pen-sample .has-look {
+  stroke: none;
+}
+
+.tk-pen-top,
+.tk-pen-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+}
+
+.tk-pen-foot {
+  flex-wrap: wrap;
+}
+
+.tk-note-screen .tk-pen-foot .tk-nb {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.tk-pen-foot .is-turned .tk-i {
+  transform: scaleX(-1);
+}
+
+.tk-pen-title {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.tk-pen-slide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+.tk-pen-slide input[type='range'] {
+  flex: 1 1 100px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  accent-color: var(--tk-brand);
+}
+
+.tk-pen-name {
+  min-width: 4.55em;
+}
+
+.tk-pen-amount {
+  min-width: 3.4em;
+  margin-inline-start: auto;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-pen-colour {
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tk-pen-warn {
+  color: var(--tk-warn);
+}
+
+.has-pens .tk-note-item.is-foot {
+  bottom: 78px;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-pen-bar {
+    position: static;
+    order: 8;
+    flex: none;
+    max-width: none;
+    padding: 4px 8px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .tk-pen-bar .tk-pen-row {
+    flex: 1;
+  }
+}

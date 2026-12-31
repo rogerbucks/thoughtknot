@@ -1,6 +1,7 @@
 // Rings, underlines and strikes that stay on their words (#3382). A drawing is kept as it was made, with the box that its
 // words had then. Here it is found out which words a drawing is on, and it is drawn again round the box they have now.
 
+import { addLineTo } from './ink-line.js';
 import { piecesOf } from './markdown-body.js';
 import { wordsIn } from './drawn-words.js';
 
@@ -175,14 +176,10 @@ function draw(doc, el, drawings) {
     for (const now of boxesOf(doc, el, start, end)) {
       const [left, top] = [(now.left - at.left) / zoom + dx, (now.top - at.top) / zoom + dy];
       const here = box(left, top, left + now.width / zoom, top + now.height / zoom);
-      for (const { id: part, points, color, width, size } of lines) {
-        const line = doc.createElementNS(SVG, 'polyline');
+      for (const { id: part, points, size, ...looks } of lines) {
         const to = stretch(points, was, size, here);
-        line.setAttribute('points', to.map((xy) => xy.map((n) => n.toFixed(1)).join(',')).join(' '));
-        line.setAttribute('stroke', color);
-        line.setAttribute('stroke-width', String(width));
-        Object.assign(line.dataset, { drawing: id, line: part });
-        svg.append(line);
+        const text = to.map((xy) => xy.map((n) => n.toFixed(1)).join(',')).join(' ');
+        Object.assign(addLineTo(svg, { ...looks, points: text }).dataset, { drawing: id, line: part });
       }
     }
   }
@@ -203,11 +200,12 @@ export function linesOf(strokes, drawing) {
   return strokes
     .filter((one) => one.ink_node_id === drawing && !one.deleted_at)
     .sort((a, b) => a.seq - b.seq || (a.stroke_id < b.stroke_id ? -1 : 1))
-    .map(({ stroke_id: id, path_json: path, color, width, ref_w: w, ref_h: h }) => ({
+    .map(({ stroke_id: id, path_json: path, color, width, pen, ref_w: w, ref_h: h }) => ({
       id,
       points: typeof path === 'string' ? JSON.parse(path) : path,
       size: { width: w || 1, height: h || 1 },
       color,
       width,
+      ...(pen ? { pen } : {}),
     }));
 }
