@@ -1,6 +1,7 @@
 // The keys, presses and swipes of a presentation (#3337, section 12).
 
 import { isBehind, readUndoKey } from './note-screen-undo.js';
+import { isFromRight, keyIn } from './note-way.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteShowKeys', {
@@ -47,7 +48,7 @@ export function bindShow(ctx) {
       if (ev.key === 'Tab' || isButton || isUndo || readUndoKey(ev)) return;
       ev.stopImmediatePropagation();
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      const way = WAYS[ev.key];
+      const way = WAYS[keyIn(ev.key, ui.showBar)];
       if (!way && !['Escape', 'Home'].includes(ev.key)) return;
       ev.preventDefault();
       if (ev.key === 'Escape' && isDrawing(ctx)) ctx.inkController.dropStroke() || ctx.toggleDraw();
@@ -77,7 +78,7 @@ export function bindShow(ctx) {
         if (type === 'pointerup' && from) {
           const [dx, dy] = [ev.clientX - from.x, ev.clientY - from.y];
           isSwipe = Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy);
-          if (isSwipe) ctx.show.step(dx < 0 ? 1 : -1);
+          if (isSwipe) ctx.show.step(dx < 0 === isFromRight(ui.showBar) ? -1 : 1);
         }
         if (type === 'pointerup' || type === 'pointercancel') from = null;
         if (type !== 'click' || isDrawing(ctx) || ev.target.closest?.(OWN)) return;

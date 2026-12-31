@@ -1997,8 +1997,10 @@
       const idx = TABS.findIndex((t) => t.id === activeTab);
       if (idx < 0) return;
       let nextIdx = -1;
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
-      else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+      const [on, back] =
+        document.documentElement?.dir === 'rtl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+      if (ev.key === 'ArrowDown' || ev.key === on) nextIdx = (idx + 1) % TABS.length;
+      else if (ev.key === 'ArrowUp' || ev.key === back) nextIdx = (idx - 1 + TABS.length) % TABS.length;
       else if (ev.key === 'Home') nextIdx = 0;
       else if (ev.key === 'End') nextIdx = TABS.length - 1;
       if (nextIdx >= 0) {

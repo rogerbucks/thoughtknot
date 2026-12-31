@@ -158,7 +158,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  margin: 0 12px 0 0;
+  margin-block: 0;
+  margin-inline: 0 12px;
   padding: 0;
   list-style: none;
   counter-reset: step;
@@ -255,7 +256,8 @@
 
   position: relative;
   min-height: 0;
-  padding: 0 28px 8px 0;
+  padding-block: 0 8px;
+  padding-inline: 0 28px;
   overflow: hidden auto;
   user-select: none;
   -webkit-user-select: none;
@@ -344,14 +346,15 @@
 .tk-tl-name {
   display: block;
   min-height: 34px;
-  padding: 0 10px 0 18px;
+  padding-block: 0;
+  padding-inline: 18px 10px;
   overflow: hidden;
   border: 0;
   background: none;
   color: var(--tk-ink);
   font: inherit;
   font-size: 14px;
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -381,7 +384,7 @@
   color: var(--tk-ink);
   font: inherit;
   font-size: 13px;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
   cursor: grab;
   touch-action: none;
@@ -429,9 +432,9 @@
 .tk-tl-rail {
   position: absolute;
   top: 0;
-  right: 28px;
+  inset-inline-end: 28px;
   bottom: 0;
-  left: var(--tl-names);
+  inset-inline-start: var(--tl-names);
   z-index: 6;
   pointer-events: none;
 }
@@ -523,7 +526,7 @@
   background: none;
   color: var(--tk-ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -536,7 +539,7 @@
 }
 
 .tk-tl-open {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--tk-brand);
   font-weight: 650;
 }
@@ -607,7 +610,7 @@
   }
 
   .tk-tl-name {
-    padding-left: 10px;
+    padding-inline-start: 10px;
   }
 
   .tk-tl-moment {
@@ -699,7 +702,8 @@
   width: fit-content;
   max-width: calc(100% - 24px);
   margin-inline: auto;
-  padding: 4px 6px 4px 16px;
+  padding-block: 4px;
+  padding-inline: 16px 6px;
   border: 2px solid var(--tk-warn);
   border-radius: 999px;
   background: var(--tk-card);

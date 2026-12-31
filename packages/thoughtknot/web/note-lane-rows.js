@@ -2,6 +2,7 @@
 
 import { dayIn } from './date-fields.js';
 import { dropOnDay } from './note-dates.js';
+import { isFixed, lanesIn, placeAround } from './note-embed-line.js';
 import { dropInLane, laneOf } from './note-group-drop.js';
 import { groupedBy, groupsIn } from './note-options.js';
 import { menuHeading, menuRow } from './note-screen-menus.js';
@@ -24,15 +25,17 @@ function dayRows(ctx, body, { node, from, run }) {
 
 /** `el` is the item as it is shown in the note `from`. */
 export function laneRows(ctx, body, { el, node, from, run }) {
-  if (!el || !ctx.userApi()) return;
+  if (!el || !ctx.userApi() || isFixed(el)) return;
   if (el.closest('.tk-cal, .tk-sch')) return dayRows(ctx, body, { node, from, run });
-  const by = groupedBy(ctx, from);
+  // A board that is shown inside the words has groups of its own.
+  const box = placeAround(el, from) ?? null;
+  const by = box ? lanesIn(box)?.by : groupedBy(ctx, from);
   const lane = laneOf(from, el);
   // Named boxes have a choice of their own.
   if (!by || by.layout || lane === null) return;
-  const rows = (groupsIn(ctx, from) ?? [])
+  const rows = ((box ? lanesIn(box)?.groups : groupsIn(ctx, from)) ?? [])
     .filter((group) => group.key !== lane)
-    .map((group) => [group, dropInLane(ctx, { from, nodes: [node], lane, box: null }, { group }, false)])
+    .map((group) => [group, dropInLane(ctx, { from, nodes: [node], lane, box }, { group }, false)])
     .filter(([, to]) => to?.run);
   if (rows.length === 0) return;
   body.append(menuHeading(ctx.doc, say('lane')));

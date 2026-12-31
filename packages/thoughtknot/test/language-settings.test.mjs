@@ -186,7 +186,12 @@ test('the screen saves each change at once, and puts it back when that fails', a
   assert.match(region().day('2026-12-31'), /Dez|12/);
   assert.equal(redrawn, 1);
   assert.equal(globalThis.document.documentElement.lang, 'en-GB', 'the words on the screen are still English');
+  assert.equal(globalThis.document.documentElement.dir, 'ltr');
   assert.ok(says('Menus are in English for now'));
+  await pick('tk-language-language', 'ar-XB');
+  assert.equal(globalThis.document.documentElement.dir, 'rtl', 'the page turns around with its words');
+  await pick('tk-language-language', 'de');
+  assert.equal(globalThis.document.documentElement.dir, 'ltr');
 
   globalThis.window.getComputedStyle = () => ({ getPropertyValue: () => '2' });
   doc.documentElement = globalThis.document.documentElement;

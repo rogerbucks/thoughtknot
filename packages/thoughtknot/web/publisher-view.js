@@ -4,6 +4,11 @@
 // - Builds an automatic live Publisher Page from the active workspace when no custom placements exist.
 
 import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('publisherPage', {
+  empty: 'Nothing is laid out on this page yet. Everything you have written is in Notes.',
+});
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -395,15 +400,7 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
 
   const flow = el('div', 'tk-pub-flow');
   if (model.blocks.length === 0) {
-    flow.appendChild(
-      el(
-        'p',
-        'muted',
-        model.isCurated
-          ? 'No resolved blocks on this curated page yet.'
-          : 'No items in this topic yet. Add notes, ink sketches, or draft a mission from research.',
-      ),
-    );
+    flow.appendChild(el('p', 'muted', model.isCurated ? 'No resolved blocks on this curated page yet.' : say('empty')));
   }
 
   let lastSection = null;

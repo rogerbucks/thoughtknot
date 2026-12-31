@@ -18,6 +18,7 @@ data, or compared by a test. Stored days stay `2026-12-31`, and stored numbers k
 | A sorted list for a person | `.sort((a, b) => region().compare(a, b))` | `localeCompare` alone |
 | Words | `say('found', { count })` | text built from pieces, or an `s` added for a plural |
 | A side | `margin-inline-start`, `inset-inline-end`, `text-align: start` | `left` and `right`, except on a map or drawing |
+| An arrow key, or an icon that points along the line | `keyIn()` and `isFromRight()` in `web/note-way.js`, and `:dir(rtl)` in the styles | `ArrowRight` for next, without asking which way it is read |
 
 ```js
 import { region } from './region.js';

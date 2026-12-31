@@ -1,5 +1,5 @@
 // Which way a note is read (#3454). It goes by the first words of the note, or by its name when it has no others, and the
-// user can set it by hand. Its items, pins, columns and tables then start from that side. The app's own bars don't turn.
+// user can set it by hand. Its items, pins, columns and tables then start from that side. The app's own bars go with the language of the app.
 
 import { readEmbed } from './note-embed-line.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -31,23 +31,30 @@ export function wayOfNote(ctx, node) {
   return optionsOf(ctx, node.id).way ?? wayFrom(words) ?? wayFrom(node.title ?? '');
 }
 
-export const isFromRight = (el) => el?.closest('[data-way]')?.dataset.way === 'rtl';
+/** Whether this is read from the right. What is in no note goes with the page. */
+export const isFromRight = (el) =>
+  (el?.closest('[data-way]')?.dataset.way ?? el?.ownerDocument?.documentElement?.dir) === 'rtl';
 
 /** The arrow key as it would be in a note that is read from the left, so that what is next is next. */
 export const keyIn = (key, el) => (isFromRight(el) && { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[key]) || key;
 
 /** Turns the open note, and each note in it, to the way it is read. Or only `some` of them. */
 export function showWays(ctx, some = ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+  const { scroll, treeHost } = ctx.ui ?? {};
+  // What scrolls, zooms or can be wider than the screen starts from the left, or its far side could not be reached.
+  scroll?.setAttribute('dir', 'ltr');
+  // What is in it goes with the page, until a note has a way of its own.
+  if (isFromRight(scroll)) for (const el of treeHost.children) el.setAttribute('dir', 'rtl');
   const byId = new Map(ctx.local.nodes.map((node) => [node.id, node]));
   for (const el of some) {
     const node = byId.get(el.dataset.nodeId);
     // A row of a table goes with its table, or its cells would not be under their columns.
     const way = node && el.tagName !== 'TR' && wayOfNote(ctx, node);
+    // The places on a map are where the user put them, so only what is in the items turns.
+    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) body.setAttribute('dir', 'ltr');
     if (!way) continue;
     el.dataset.way = way;
     el.setAttribute('dir', way);
-    // The places on a map are where the user put them, so only what is in the items turns.
-    for (const body of el.children) if (body.classList.contains('layout-body-spatial')) body.setAttribute('dir', 'ltr');
     if (optionsOf(ctx, node.id).way) turnWords(el, way);
   }
 }

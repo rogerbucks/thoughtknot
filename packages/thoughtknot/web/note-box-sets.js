@@ -1,7 +1,7 @@
 // The boxes of two layouts (#3637), as groups of the note, like the lanes of a board. In Named boxes the user says which
 // box an item is in, for this note only. In a matrix two fields of the item say it.
 
-import { canHaveFields } from './field-values.js';
+import { canHaveFields, isKnownAs } from './field-values.js';
 import { overlapBy, overlapText, readOverlap } from './note-overlap-tags.js';
 import { keyFor } from './note-rules.js';
 import { wordsFor } from './words.js';
@@ -140,13 +140,14 @@ export const sidesFor = (fields) => fields.filter((f) => f.kind === 'choice' && 
 function sideNamed(fields, word) {
   const name = say(word);
   const found = fields.filter((f) => [name.toLowerCase(), word].includes(f.name.toLowerCase()));
-  const field = sidesFor(found)[0] ?? null;
+  // With none of that name, it is the one that was made for this side, whatever the user calls it now.
+  const field = sidesFor(found)[0] ?? sidesFor(fields).find((f) => isKnownAs(f, word)) ?? null;
   const isLevel = (choice, level) => [say(level).toLowerCase(), level].includes(choice.name.trim().toLowerCase());
   // A field of the user's can go from High to Low, and a side always goes up.
   const isDown = Boolean(field) && isLevel(field.choices[0], 'high') && !isLevel(field.choices.at(-1), 'high');
   const own = isDown ? field.choices.toReversed() : field?.choices;
   const choices = own ?? LEVELS.map((level) => ({ id: level, name: say(level) }));
-  return { name: field?.name ?? name, field, choices, taken: field ? null : (found[0] ?? null) };
+  return { word, name: field?.name ?? name, field, choices, taken: field ? null : (found[0] ?? null) };
 }
 const sideOf = (field) => ({ name: field.name, field, choices: field.choices, taken: null });
 

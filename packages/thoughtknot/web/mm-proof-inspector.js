@@ -437,9 +437,11 @@
         ev.preventDefault();
         shell.classList.add('is-resizing');
         const startX = ev.clientX;
+        // It stands at the end of the page, which is on the left where reading starts from the right.
+        const way = document.documentElement?.dir === 'rtl' ? -1 : 1;
         const startW = shell.getBoundingClientRect().width;
         const onMove = (m) => {
-          const nw = Math.max(360, Math.min(960, Math.round(startW + (startX - m.clientX))));
+          const nw = Math.max(360, Math.min(960, Math.round(startW + (startX - m.clientX) * way)));
           proofState.drawerWidth = nw;
           shell.style.setProperty('--proof-drawer-w', `${nw}px`);
         };

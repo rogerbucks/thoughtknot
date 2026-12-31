@@ -15,6 +15,7 @@ import {
   listViews,
   registerView,
 } from '../src/view-registry.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.resolve(THIS_DIR, '..', 'src');
@@ -293,6 +294,7 @@ test('globalInkOverlay divides pointer coords by active UI zoom', () => {
   const overlay = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   let activeZoom = 1.5;
   const win = {
+    ...PAGE_WORDS,
     __TK_UI_PREFS__: {
       getPrefs: () => ({ uiZoom: activeZoom }),
     },
