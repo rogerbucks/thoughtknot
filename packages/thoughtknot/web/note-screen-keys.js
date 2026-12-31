@@ -9,6 +9,8 @@ import { KEYS, mapFor, nudge } from './note-screen-map.js';
 import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
+import { turnItemsWithKey } from './note-turn-map.js';
+import { turnKey } from './note-turn-rows.js';
 import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
 import { keyIn } from './note-way.js';
@@ -130,7 +132,9 @@ export function bindKeys(ctx) {
     const way = { ArrowUp: 'earlier', ArrowDown: 'later' }[ev.key];
     const isSize = ev.shiftKey && ev.key.startsWith('Arrow');
     const onMap = KEYS[ev.key];
-    if (!(ev.shiftKey ? isSize : onMap) || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
+    const isTurn = !ev.altKey && turnKey(ev.key);
+    if (!isTurn && (!(ev.shiftKey ? isSize : onMap) || !ev.altKey)) return;
+    if (ev.ctrlKey || ev.metaKey || ev.defaultPrevented || ev.isComposing) return;
     if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ctx.screen?.panels.current()) return;
     const at = doc.activeElement;
     const el = ui.treeHost.contains(at) ? at.closest(ITEM) : null;
@@ -144,6 +148,7 @@ export function bindKeys(ctx) {
       const now = find();
       return now && now.tagName !== 'TR' ? whatIsAt(ctx, now) : null;
     };
+    if (isTurn) return void (turnItemsWithKey(ctx, what, ev) && ev.preventDefault());
     const now = what();
     const isOnMap = now && mapFor(ctx, now.from);
     if (!now || !(isSize || way || isOnMap)) return;
