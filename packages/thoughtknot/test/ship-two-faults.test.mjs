@@ -6,6 +6,7 @@ import { isPainting, togglePainter } from '../web/note-theme-painter.js';
 import { askedFor } from '../web/help-topics.js';
 import { isDone, setDone } from '../web/note-done.js';
 import { addSet, makeKnownField } from '../web/note-field-add.js';
+import { placeBeside } from '../web/note-screen-menus.js';
 import { createDoors } from '../web/note-screen-undo.js';
 import { createSaveState } from '../web/save-state.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
@@ -141,6 +142,37 @@ test('ticks stay when Done gets another name, and when it is made in another lan
   assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[own.field.key], true);
   const made = await makeKnownField(ctx, 'Impact', { name: 'Auswirkung', kind: 'choice', choices: ['a', 'b'] });
   assert.deepEqual([made.key, made.name], ['Impact', 'Auswirkung']);
+});
+
+test('the second press of a double press does nothing on the page that the first one opened', async (t) => {
+  const fx = await open(t);
+  const ctx = fx.ws.inner();
+  const heard = [];
+  const press = (detail) =>
+    ctx.ui.stageBody.dispatch('click', { detail, target: ctx.ui.treeHost, stopPropagation: () => heard.push(detail) });
+  ctx.openNote('jobs');
+  press(1);
+  assert.deepEqual(heard, []);
+  press(2);
+  assert.deepEqual(heard, [2]);
+  ctx.local.openedAt -= 1000;
+  press(2);
+  assert.deepEqual(heard, [2], 'later it is a press like any other');
+});
+
+test('the bar of an item stands clear of search at the foot', () => {
+  const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  const at = (it) => ({ getBoundingClientRect: () => it });
+  const place = (item, find) => {
+    const bar = { style: {}, offsetHeight: 52, offsetWidth: 300 };
+    const hostEl = { ...at(box(0, 0, 1400, 900)), querySelector: () => find && at(find) };
+    placeBeside({ ui: { scroll: at(box(0, 60, 1400, 900)) }, hostEl }, at(item), bar);
+    return Number.parseInt(bar.style.top, 10);
+  };
+  const find = box(800, 830, 1270, 884);
+  assert.equal(place(box(600, 890, 1200, 1200), null), 832);
+  assert.equal(place(box(600, 890, 1200, 1200), find), 770);
+  assert.equal(place(box(100, 890, 500, 1200), find), 832, 'one that is beside it stays');
 });
 
 test('a ready-made set can be added after a field of another kind gave up its name', async (t) => {

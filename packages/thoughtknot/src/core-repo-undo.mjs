@@ -147,7 +147,7 @@ function takeBackEntry(db, ctx, entry, out) {
     const node = readRow(db, 'nodes', noteOf(entry));
     if (!node || node.deleted_at !== null) throw new CannotUndo('It is already in the Bin.');
     askBeforeHiding(db, ctx, rowsOfEntry(db, entry), node, out);
-    return [hideNode(db, node, { ...ctx, again: true }).entry];
+    return [hideNode(db, node, { ...ctx, again: entry }).entry];
   }
   const rows = rowsOfEntry(db, entry);
   if (!canTakeBack(rows)) throw new CannotUndo('It was removed for good.');

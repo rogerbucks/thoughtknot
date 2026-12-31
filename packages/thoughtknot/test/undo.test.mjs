@@ -486,6 +486,77 @@ test('undoing a Put back and then the deletion before it brings the note back', 
   assert.deepEqual(fx.showing(), before);
 });
 
+test('undoing a Put back keeps what was moved before it, and the Undo after that takes the move back', async (t) => {
+  const fx = start(t);
+  await fx.mac.del('/nodes/jobs');
+  const deleted = fx.showing();
+  const place = (id) => listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === id);
+  await fx.mac.patch(`/placements/${place('gate').id}`, place('gate').rev, { x: 340, y: 60, w: 420 });
+  await fx.mac.patch(`/placements/${place('seeds').id}`, place('seeds').rev, { order_idx: -1, col_span: 3 });
+  const moved = fx.showing();
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(fx.showing(), moved);
+  for (const kind of ['undo', 'undo']) assert.equal((await fx.mac.go(kind)).status, 'done');
+  assert.deepEqual(fx.showing(), deleted);
+  for (const kind of ['redo', 'redo']) assert.equal((await fx.mac.go(kind)).status, 'done');
+  assert.deepEqual(fx.showing(), moved);
+});
+
+test('each Undo of a second deletion and its Put back leads to the places from before', async (t) => {
+  const fx = start(t);
+  const seen = [];
+  const did = async (what) => (await what, seen.push(fx.showing()));
+  const place = (id) => listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === id);
+  await did(null);
+  await did(fx.mac.del('/nodes/jobs'));
+  await did(fx.mac.patch(`/placements/${place('gate').id}`, place('gate').rev, { x: 340, y: 60 }));
+  for (const _ of [1, 2]) {
+    await did(fx.mac.post('/bin/put-back', { id: 'jobs' }));
+    await did(fx.mac.del('/nodes/jobs'));
+  }
+  const all = [...seen];
+  for (const at of [5, 4, 3, 2, 1, 0]) {
+    assert.equal((await fx.mac.go('undo')).status, 'done', `to ${at}`);
+    // A place that a deletion makes has an id of its own.
+    const plain = ({ placements }) => placements.map(({ id: _, ...one }) => JSON.stringify(one)).sort();
+    assert.deepEqual(plain(fx.showing()), plain(all[at]), `to ${at}`);
+  }
+});
+
+test('a move after two nested deletions is there again when both are done again', async (t) => {
+  const fx = start(t);
+  await fx.mac.post('/placements', { parent_id: 'jobs', child_id: 'shed' });
+  await fx.mac.post('/placements', { parent_id: 'shed', child_id: 'diary' });
+  await fx.mac.del('/placements/garden-diary');
+  await fx.mac.del('/nodes/shed');
+  await fx.mac.del('/nodes/jobs');
+  const place = () => listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'diary');
+  const unmoved = fx.showing();
+  await fx.mac.patch(`/placements/${place().id}`, place().rev, { x: 88, y: 88 });
+  const moved = fx.showing();
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  await fx.mac.post('/bin/put-back', { id: 'shed' });
+  for (const kind of ['undo', 'undo']) assert.equal((await fx.mac.go(kind)).status, 'done');
+  assert.deepEqual(fx.showing(), moved);
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(fx.showing(), unmoved);
+});
+
+test('deleting again keeps what another device changed while the note was back', async (t) => {
+  const fx = start(t);
+  await fx.mac.patch('/placements/garden-jobs', 1, { x: 10, y: 20 });
+  await fx.mac.patch('/placements/jobs-gate', 1, { x: 5, y: 5 });
+  await fx.mac.del('/nodes/jobs');
+  await fx.mac.go('undo');
+  const rev = (id) => listPlacements(fx.db, {}).find((p) => p.id === id).rev;
+  await fx.phone.patch('/placements/garden-jobs', rev('garden-jobs'), { x: 900, y: 900, order_idx: 9 });
+  await fx.phone.patch('/placements/jobs-gate', rev('jobs-gate'), { w: 420 });
+  await fx.mac.go('redo');
+  const { x, y, w, order_idx: at } = listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'gate');
+  assert.deepEqual([x, y, w, at], [905, 905, 420, 9]);
+});
+
 test('undoing a tag leaves the user’s check alone, as adding it did', async (t) => {
   const fx = start(t);
   await check(fx, 'gate');

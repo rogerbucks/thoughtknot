@@ -144,6 +144,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   screen.showFinding = () => {
     for (const b of finders())
       if (b.dataset.k === 'search') b.setAttribute('aria-pressed', String(screen.find.isOpen()));
+    ctx.followItem?.();
   };
   screen.find = createFind(ctx, screen);
   ui.nav = screen.zoom.nav;
