@@ -32,7 +32,7 @@ shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
 These names are for this page. On screen both are a **table**.
 
 - **The app picks, not the user and not an assistant.** Add, Table makes a note table, as in #3541. A paste or import of more
-  than 1,000 rows makes a data table. So does a table that an assistant fills with more than 200 rows.
+  than 1,000 rows makes a data table. The same goes for a table that an assistant makes.
 - **Both have the same actions on a row and the same kinds of column**, links to another table included.
 - Comment or Attach on a plain row gives that row a note, in the same step of Undo. **The values stay in the row**, and the
   note reads them from there. Removing the row takes its note to the Bin, and both come back together. Emptying only the note
@@ -62,7 +62,9 @@ These names are for this page. On screen both are a **table**.
 - **Allow several** makes a third table with two link columns, without the user seeing it. It belongs to the table with that
   column, and goes to the Bin and comes back with it. The same pair can't be in it twice, also after Put back.
 - Making a text column a link matches names first, and shows how many match, how many don't and how many are unclear. The
-  other way writes the names as text. Both are in History cell by cell.
+  other way writes the names as text. Both are in History cell by cell. **Undoing either one also converts the cells that were filled
+  since**, and logs them, so a row number never shows as a value.
+- A link cell holds the table and the row, so it never points into another table.
 - Both kinds of table can link to both kinds. On a note, the link is a field of the same kind.
 - The Map layout draws its lines from the link columns, so it can't disagree with the data. Links may go in a circle.
 - Removing a row that others use says how many first. The cell then reads "Acme (in the Bin)", and is right again when the
@@ -77,6 +79,9 @@ These names are for this page. On screen both are a **table**.
 - A value that fits is stored without a region: plain digits, and dates as `2026-04-03`. So it reads the same everywhere.
 - Gaps are shown: "12 empty cells came from merged cells. **Fill down**". Where the clipboard doesn't tell, it only says that
   there are gaps.
+- The pasted text is kept until the user closes that line, so **Change** reads it again from the start.
+- A misfit is marked, and is never read as a number later without asking. Changing a text column to numbers or dates asks how
+  to read them, and is in History cell by cell.
 - Codes with a zero in front stay text. One odd value doesn't turn a column of numbers into text.
 - A value that doesn't fit is kept as it was typed. A total says how many values it left out.
 - When it looks like a table that is there, adding to that one is offered first.
@@ -106,7 +111,8 @@ Removing a whole table uses the same Bin as any note.
 - Rows show in the order they were added, until the user sorts them.
 - **Removing hides.** The Bin lists "3 rows from Suppliers" and "Column Cost from Prices", each with **Put back**. Emptying it
   says what still uses them.
-- **Changing a column's kind changes no value.** One that doesn't fit is kept and shown as text, as fields do.
+- **Changing a column's kind changes no value**, except to or from a link, and from text that has to be read in a region's way.
+  One that doesn't fit is kept and shown as text, as fields do.
 - When the name of a new column is taken by one that shows, the user is asked, and an assistant gets that column back.
 - `add_rows` can name a column that has to be unique, such as a code. A row that is there already is then reported, not added
   again.
@@ -203,7 +209,8 @@ This is the rule of #3521, for cells.
 
 - Rows that were added need no copy of their values. **Any earlier state is worked out from now, going back.** Undo,
   baselines and "What's changed since" all use that one piece of code.
-- Going back through a very long history shows its progress. A checkpoint is kept for every 50 MB of changes.
+- Going back through a very long history shows its progress. A checkpoint is kept for every 50 MB of changes. It holds
+  values, so it goes with the table and is cleaned when the Bin is emptied.
 - Tidying never joins or drops these entries.
 - **Emptying the Bin is where history ends for what was emptied.** The values go from the table and from `data_changes`,
   clashes included. What was removed after the user opened the Bin stays.
@@ -236,7 +243,8 @@ The engine has a start on this, never used by a screen: a `datasets` list, and a
   that goes, in one transaction, and from then on it can't come back. Then it blanks the values, the name and the choices, and
   cleans `data_changes`, in small steps that carry on after a restart. Each step wipes what it frees, as emptying does today.
   A backup or export finishes this first.
-- `ds_…` tables from before are rebuilt in this form, each in one transaction and before anything is written to it. The same
+- `note_id` never stops an older app from emptying that note.
+- `ds_…` tables from before are rebuilt in this form, each in one transaction and before anything is read from or written to it. The same
   happens to those in an older export.
 - A new table, its note and its place are one transaction.
 
@@ -260,7 +268,7 @@ The engine has a start on this, never used by a screen: a `datasets` list, and a
 | Made by one connection in a day | 10 tables and 50,000 rows |
 
 At a limit, the app tells the user what fits before anything is saved, and never cuts a value short. When rows in the Bin are
-what fills it: "20,000 removed rows still count. **Empty the Bin** to make room."
+what fills it: "20,000 removed rows still count. **Remove them for good** to make room." That is for this table only, and asks first.
 
 Reading goes on from the last row that was seen, not by counting from the start. A read that takes over five seconds stops and
 says so.
@@ -283,6 +291,21 @@ says so.
 | 7 | Changing over a whole table | Yes |
 
 Each screen comes to the browser and the Antigravity app together.
+
+### Notes for the build
+
+From the reviewers, for the step that each belongs to.
+
+- `note_for_row` twice at once gives the second caller the note that is there.
+- A repeated `request_id` also says which cells clashed.
+- An assistant that removes what another assistant changed is told so.
+- A unique column is checked by `change_rows` and `put_back_rows` too.
+- Removing rows with notes, or changing over a table, is one entry for all those notes. A table in the Bin takes the notes of
+  its rows along. When a note is also shown elsewhere, the app says so first.
+- What the user saw in the Bin is compared with the last time a row was hidden, not with an earlier mark.
+- When a column goes or changes kind while someone types in it, the words stay on the screen.
+- Changing over also changes links in rows and notes that are in the Bin.
+- Step 5 raises the oldest app that can open the vault, because an older one doesn't know what a Frozen place still needs.
 
 ## Reviews
 
