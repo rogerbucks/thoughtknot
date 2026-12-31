@@ -72,7 +72,10 @@ export async function addToNote({ door: api, base, note, onFile = () => {} }, fi
   return failed;
 }
 
-/** Puts what was dropped, pasted or chosen in the note. Each file is kept by itself, so one that fails loses no other. */
+/**
+ * Puts what was dropped, pasted or chosen in the note, and gives the items that were made. Each file is kept by itself,
+ * so one that fails loses no other.
+ */
 export function capture(ctx, plan) {
   // An assistant's window has no door of its own, so its changes are tied together as any other action is.
   return ctx.userApi() ? addAll(ctx, plan) : ctx.asStep(() => addAll(ctx, plan));
@@ -120,6 +123,7 @@ async function addAll(ctx, plan) {
     onUndo: isKept ? undoThis(ctx, isUser ? { entry: `step/${step}` } : {}) : null,
     durationMs: SHOWN_MS,
   });
+  return made;
 }
 
 /** Lets the user choose files from the device, and adds them at the end of the open note. */

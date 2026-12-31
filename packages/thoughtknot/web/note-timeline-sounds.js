@@ -1,0 +1,318 @@
+// The sounds of a timeline on the screen (#3345): the panel where they are added and set, the words that are shown while
+// someone speaks, and the elements that play. note-timeline-sound.js decides what is heard when.
+
+import { fileUrl } from './note-files.js';
+import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { newId, withSound, withoutSound } from './note-timeline-data.js';
+import { clock } from './note-timeline-fx.js';
+import { createSounds, heardFor } from './note-timeline-sound.js';
+import { addFiles, lasts, recordVoice } from './note-timeline-sound-add.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('timeline-sounds', {
+  none: 'No sounds yet. Add music, a voice or a sound effect. It plays from where the playhead is.',
+  when: 'from {from} to {to}',
+  off: 'off',
+  gone: 'its file was deleted',
+  music: 'Music',
+  speech: 'Speech',
+  sound: 'Effect',
+  kind: 'What it is',
+  softer: 'Music gets softer while someone speaks.',
+  isOn: 'On',
+  loudness: 'Loudness',
+  begins: 'Leave out at its start',
+  ends: 'Play it until',
+  place: 'When it starts',
+  here: 'At the playhead',
+  earlier: 'Start earlier',
+  later: 'Start later',
+  words: 'Words to show while it plays',
+  remove: 'Take off',
+  removed: '"{name}" taken off the timeline. It is still in the note.',
+  added: '"{name}" plays from {at}.',
+  add: 'Add a sound',
+  choose: 'Choose a file',
+  device: 'from this device',
+  record: 'Record your voice',
+  cancel: 'Stop without keeping it',
+  only: 'only in ThoughtKnot itself',
+  have: 'In this note already',
+  press: 'The browser held the sound back. Press Play again.',
+  unread: '"{name}" is in the note, but this browser can’t play it.',
+});
+const STEP = 500;
+
+const nodeOf = ({ local }, id) => local.nodes.find((n) => n.id === id);
+
+const mimeOf = (node) => {
+  try {
+    const held = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
+    return String(held?.mime ?? '');
+  } catch {
+    return '';
+  }
+};
+
+/** What can be put on the timeline: sounds and videos in the open note that have a file, and are not on it yet. */
+function inTheNote(ctx, tl) {
+  const { local } = ctx;
+  const on = new Set(tl.data.sounds.map((one) => one.nodeId));
+  const here = new Set(local.placements.filter((p) => p.parent_id === tl.noteId).map((p) => p.child_id));
+  return local.nodes.filter(
+    (n) => here.has(n.id) && !on.has(n.id) && /^(?:audio|video)\//.test(mimeOf(n)) && fileUrl(ctx, n),
+  );
+}
+
+/** How long a file is, in milliseconds, or null when it can't be played here. */
+export function lengthOfFile(doc, url) {
+  const el = doc.createElement('audio');
+  return new Promise((resolve) => {
+    const done = (value) => {
+      el.removeAttribute('src');
+      el.load?.();
+      resolve(value);
+    };
+    el.preload = 'metadata';
+    el.onerror = () => done(null);
+    el.ondurationchange = () => {
+      // A recording doesn't say how long it is until its end was looked for.
+      if (el.duration === Infinity) el.currentTime = 1e7;
+      else if (el.duration > 0) done(Math.round(el.duration * 1000));
+    };
+    el.src = url;
+  });
+}
+
+/** Puts an item on the timeline, from the playhead on. */
+export async function addSound(ctx, tl, node, kind = null) {
+  const at = Math.round(tl.now());
+  const long = await lengthOfFile(ctx.doc, fileUrl(ctx, node));
+  const name = node.title || 'Untitled';
+  if (long === null) return void ctx.setStatus(say('unread', { name }));
+  const track = { id: newId('track'), name, audio_node_id: node.id, duration_ms: long };
+  const how = { at, kind: kind ?? (long > 20_000 ? 'music' : 'sound') };
+  tl.openSound = track.id;
+  await tl.change(
+    (now) => now && { tracks: { add: [track] }, set: withSound(now, track.id, how) },
+    say('added', { name, at: clock(at) }),
+  );
+}
+
+/** Changes one sound. Nothing happens when it is gone by then. */
+export const setSound = (tl, id, make, message = null) =>
+  tl.change((now) => {
+    const one = now?.sounds.find((sound) => sound.id === id);
+    const patch = one && make(one);
+    return patch ? { set: withSound(now, id, patch) } : null;
+  }, message);
+
+function slider(doc, { key, label, value, max, step, show, save }) {
+  const row = mk(doc, 'label', 'tk-tl-slide');
+  const said = mk(doc, 'span', 'tk-tl-label', show(value));
+  const input = mk(doc, 'input');
+  Object.assign(input, { type: 'range', min: '0', max: String(max), step: String(step), value: String(value) });
+  input.dataset.k = key;
+  input.setAttribute('aria-valuetext', show(value));
+  input.oninput = () => {
+    said.textContent = show(Number(input.value));
+    input.setAttribute('aria-valuetext', said.textContent);
+  };
+  input.onchange = () => void save(Number(input.value));
+  row.append(mk(doc, 'span', '', label), input, said);
+  return row;
+}
+
+/** Everything that can be set about one sound. */
+function renderSettings(ctx, tl, sound) {
+  const { doc } = ctx;
+  const { id } = sound;
+  const box = mk(doc, 'div', 'tk-tl-sound-set');
+  const set = (patch) => setSound(tl, id, () => patch);
+  const kinds = mk(doc, 'div', 'tk-nm-seg');
+  kinds.setAttribute('role', 'group');
+  kinds.setAttribute('aria-label', say('kind'));
+  for (const kind of ['music', 'speech', 'sound']) {
+    const checked = sound.kind === kind;
+    kinds.append(menuRow(doc, { key: `tl-kind-${kind}`, label: say(kind), checked, run: () => void set({ kind }) }));
+  }
+  const move = (by) => setSound(tl, id, ({ at }) => ({ at: Math.max(0, at + by) }));
+  const place = mk(doc, 'div', 'tk-tl-choices');
+  place.append(
+    mk(doc, 'span', 'tk-tl-label', say('place')),
+    barButton(doc, { key: 'tl-sound-earlier', label: say('earlier'), text: '−', run: () => void move(-STEP) }),
+    mk(doc, 'span', 'tk-tl-label', clock(sound.at, { tenths: true })),
+    barButton(doc, { key: 'tl-sound-later', label: say('later'), text: '+', run: () => void move(STEP) }),
+    barButton(doc, {
+      key: 'tl-sound-here',
+      label: say('here'),
+      text: say('here'),
+      run: () => void set({ at: Math.round(tl.now()) }),
+    }),
+  );
+  const time = (ms) => clock(ms, { tenths: true });
+  const ends = { max: sound.long, step: 100, show: time };
+  box.append(
+    kinds,
+    mk(doc, 'p', 'tk-tl-hint', say('softer')),
+    place,
+    slider(doc, {
+      key: 'tl-sound-volume',
+      label: say('loudness'),
+      value: Math.round(sound.volume * 100),
+      max: 100,
+      step: 5,
+      show: (n) => region().percent(n / 100),
+      save: (n) => set({ volume: n / 100 }),
+    }),
+    slider(doc, {
+      ...ends,
+      key: 'tl-sound-from',
+      label: say('begins'),
+      value: sound.from,
+      save: (from) => setSound(tl, id, ({ to }) => ({ from: Math.min(from, to - 100) })),
+    }),
+    slider(doc, {
+      ...ends,
+      key: 'tl-sound-to',
+      label: say('ends'),
+      value: sound.to,
+      save: (to) => setSound(tl, id, ({ from }) => ({ to: Math.max(to, from + 100) })),
+    }),
+  );
+  if (sound.kind === 'speech') {
+    const label = mk(doc, 'label', 'tk-tl-words-in', say('words'));
+    const words = mk(doc, 'textarea', 'tk-nm-input');
+    Object.assign(words, { value: sound.words, rows: 3, dir: 'auto' });
+    words.dataset.k = 'tl-sound-words';
+    words.onchange = () => void set({ words: words.value.trim() });
+    label.append(words);
+    box.append(label);
+  }
+  return box;
+}
+
+function renderSound(ctx, tl, sound) {
+  const { doc } = ctx;
+  const { id, name } = sound;
+  const isOpen = tl.openSound === id;
+  const card = mk(doc, 'div', 'tk-tl-sound');
+  const end = sound.at + heardFor(sound);
+  const when = say('when', { from: clock(sound.at), to: clock(end) });
+  const hint = !nodeOf(ctx, sound.nodeId) ? say('gone') : sound.isOff ? say('off') : when;
+  const open = menuRow(doc, {
+    key: `tl-sound-${id}`,
+    label: name,
+    hint,
+    run: () => {
+      tl.openSound = isOpen ? null : id;
+      ctx.screen.fill.sounds();
+    },
+  });
+  open.setAttribute('aria-expanded', String(isOpen));
+  const remove = () => {
+    tl.openSound = null;
+    const off = (now) => ({ tracks: { remove: [id] }, set: withoutSound(now, id) });
+    void tl.change((now) => (now?.sounds.some((one) => one.id === id) ? off(now) : null), say('removed', { name }));
+  };
+  const turn = () => void setSound(tl, id, ({ isOff }) => ({ isOff: !isOff }));
+  const top = mk(doc, 'div', 'tk-tl-sound-top');
+  top.append(
+    open,
+    barButton(doc, {
+      key: `tl-sound-on-${id}`,
+      label: `${say('isOn')}: ${name}`,
+      text: say('isOn'),
+      pressed: !sound.isOff,
+      run: turn,
+    }),
+    barButton(doc, { key: `tl-sound-off-${id}`, label: `${say('remove')}: ${name}`, iconName: 'bin', run: remove }),
+  );
+  card.append(top);
+  if (isOpen) card.append(renderSettings(ctx, tl, sound));
+  return card;
+}
+
+function fillSounds(ctx, tl) {
+  const { doc, screen } = ctx;
+  const body = screen.body.sounds;
+  body.textContent = '';
+  if (!tl.data) return;
+  const { sounds } = tl.data;
+  if (sounds.length === 0) body.append(mk(doc, 'p', 'tk-tl-hint', say('none')));
+  for (const sound of sounds) body.append(renderSound(ctx, tl, sound));
+  const isUser = Boolean(ctx.userApi());
+  const add = (node, kind) => addSound(ctx, tl, node, kind);
+  const only = isUser ? null : say('only');
+  body.append(menuHeading(doc, say('add')));
+  const choose = () => addFiles(ctx, add);
+  const hint = only ?? say('device');
+  body.append(menuRow(doc, { key: 'tl-sound-file', label: say('choose'), hint, disabled: !isUser, run: choose }));
+  const { recording } = tl;
+  const label = recording ? lasts(recording) : say('record');
+  const record = () => (recording ? recording.keep() : void recordVoice(ctx, tl, (node) => add(node, 'speech')));
+  body.append(menuRow(doc, { key: 'tl-sound-record', label, hint: only, disabled: !isUser, run: record }));
+  if (recording) {
+    body.append(menuRow(doc, { key: 'tl-sound-cancel', label: say('cancel'), run: () => recording.cancel() }));
+  }
+  const have = inTheNote(ctx, tl);
+  if (have.length > 0) body.append(menuHeading(doc, say('have')));
+  for (const node of have) {
+    const run = () => void add(node);
+    body.append(menuRow(doc, { key: `tl-sound-have-${node.id}`, label: node.title || 'Untitled', run }));
+  }
+}
+
+/** The parts of the timeline that are about sound. */
+export function bindSounds(ctx, tl) {
+  const { doc, hostEl, ui } = ctx;
+  const words = mk(doc, 'p', 'tk-tl-words');
+  words.hidden = true;
+  words.dir = 'auto';
+  hostEl.appendChild(words);
+  const kept = new Map();
+  /** A video plays where it is in the note, and a sound from an element of its own. */
+  function elementOf({ id, nodeId }) {
+    const node = nodeOf(ctx, nodeId);
+    const url = node && fileUrl(ctx, node);
+    if (!url) return null;
+    if (mimeOf(node).startsWith('video/')) {
+      const boxes = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])];
+      const video = boxes.find((el) => el.dataset.nodeId === nodeId)?.querySelector?.('video');
+      if (video) return video;
+    }
+    const was = kept.get(id);
+    if (was?.url === url) return was.el;
+    const el = doc.createElement('audio');
+    Object.assign(el, { preload: 'auto', src: url });
+    kept.set(id, { url, el });
+    return el;
+  }
+  const sounds = createSounds({
+    elementOf,
+    // Between two moments of a presentation the playhead waits too, and a sound runs on.
+    isOnClicks: () => tl.data?.unit === 'click' || Boolean(ctx.show?.isOn()),
+    onWords(said) {
+      words.textContent = said ?? '';
+      words.hidden = !said;
+    },
+    onRefused: () => ctx.setStatus(say('press')),
+  });
+  return {
+    ...sounds,
+    /** Brings the sounds up to date with the note. */
+    show(data) {
+      const all = data?.sounds ?? [];
+      for (const [id, { el }] of kept) {
+        if (all.some((one) => one.id === id)) continue;
+        kept.delete(id);
+        el.pause();
+        el.removeAttribute('src');
+      }
+      sounds.set(all);
+      ctx.screen.fill.sounds = () => fillSounds(ctx, tl);
+      if (ctx.screen.panels.current() === 'sounds') fillSounds(ctx, tl);
+    },
+  };
+}

@@ -85,6 +85,7 @@ function createShow(ctx) {
     if (show.how !== 'moments') return false;
     if (!now || !isPlayed || isCalm(ctx) || now.to <= now.from) {
       player.seek(now?.to ?? 0);
+      if (now && isPlayed) ctx.timeline.sounds.reach(now.from, now.to);
       return false;
     }
     player.seek(now.from);

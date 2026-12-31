@@ -20,6 +20,7 @@ export function endPress(ctx) {
   if (!tl.isPressed) return false;
   tl.isPressed = false;
   tl.halt();
+  tl.sounds.hush();
   tl.player.seek(0);
   tl.seen = null;
   return true;
