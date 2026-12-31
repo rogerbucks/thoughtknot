@@ -36,7 +36,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
-      'Choose one. If it asks, press Keep it.',
+      'Choose one. The note keeps it, and Undo goes back to the one before.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -90,6 +90,18 @@ export const HELP_TOPICS = Object.freeze([
     also: 'pen ink sketch handwriting picture note notes',
     steps: ['Open your notes.', 'Press Draw, the pen.', 'Draw. Press it again to stop.'],
     run: 'note.draw',
+  },
+  {
+    id: 'pivot',
+    title: 'Add things up by two fields',
+    also: 'pivot total sum count average cross table budget money numbers',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Pivot.',
+      'Choose what goes down, what goes across, and what to add up.',
+      'Press a number to see the items behind it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
   },
   {
     id: 'undo',

@@ -25,6 +25,8 @@ import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 
+const PIVOT = 'What goes down and across, and what is added up, is chosen above the numbers.';
+
 function picker(doc, { key, label, value, options, save }) {
   const pick = mk(doc, 'select', 'tk-o-pick');
   pick.dataset.k = key;
@@ -285,6 +287,7 @@ export function fillGroup(ctx, note, layout) {
   const { doc, ui, local } = ctx;
   const box = ui.groupPart;
   box.textContent = '';
+  if (layout === 'pivot') return void box.append(mk(doc, 'p', 'tk-nm-note', PIVOT));
   if (isDated(layout)) return void fillDates(ctx, note, layout, box);
   const now = groupOf(ctx, note.id);
   if (!GROUPED_LAYOUTS.includes(layout)) {

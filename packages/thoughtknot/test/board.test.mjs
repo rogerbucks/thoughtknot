@@ -222,7 +222,7 @@ const type = (fx, words, key = null) => {
 test('the picker knows other words, and Enter takes the first', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 11);
+  assert.equal(tiles(fx, 'layout-').length, 12);
   type(fx, 'kanban');
   assert.deepEqual(tiles(fx, 'layout-'), ['board']);
   type(fx, 'zebra');
@@ -232,10 +232,10 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   assert.ok(fx.byKey('layout-table').classList.contains('is-on'));
   type(fx, '');
   await fx.press('kind-numbers');
-  assert.deepEqual(tiles(fx, 'layout-'), ['table', 'chart']);
+  assert.deepEqual(tiles(fx, 'layout-'), ['table', 'pivot', 'chart']);
   await fx.press('layout');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 11, 'it opens with all of them again');
+  assert.equal(tiles(fx, 'layout-').length, 12, 'it opens with all of them again');
 });
 
 test('the layouts that suit the items come first, with the reason', () => {
@@ -268,4 +268,42 @@ test('every layout can be drawn, and assistants can use it', async (t) => {
   for (const mode of all) assert.ok(hasLayout(mode), mode);
   assert.deepEqual([...CONTAINER_LAYOUTS].sort(), all.sort());
   assert.equal(layoutName('from-a-newer-app'), 'List');
+});
+
+test('a layout that is picked is kept with the note at once, and Undo goes back', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const kept = () => fx.repo.getNode('jobs').default_layout || 'flow';
+  const shown = () => fx.ws.inner().screen.lastView.eff;
+  const was = kept();
+  await fx.press('layout');
+  await fx.press('layout-board');
+  await fx.press('layout-grid');
+  await rest(120);
+  assert.equal(kept(), 'grid', 'the last one of two');
+  assert.equal(shown().isOverridden, false, 'and nothing asks to keep it');
+  // The panel has the cursor in its search box.
+  fx.ws.inner().doc.activeElement?.blur?.();
+  await fx.pressKey('z');
+  await rest(80);
+  assert.match(fx.said(), /Undone: Changed the layout of/);
+  await fx.pressKey('z');
+  await rest(80);
+  assert.equal(kept(), was);
+  assert.equal(shown().layout_mode, was);
+});
+
+test('a layout that can not be kept still shows, and other borders that are tried out stay', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const { applyTemporaryOverride, local } = fx.ws.inner();
+  applyTemporaryOverride({ chrome: 'boxed' });
+  await fx.press('layout');
+  await fx.press('layout-grid');
+  await rest(80);
+  assert.equal(fx.repo.getNode('jobs').default_layout, 'grid');
+  assert.equal(local.activeOverride.chrome, 'boxed');
+  fx.ws.inner().userApi = () => null;
+  await fx.press('layout-table');
+  await rest(80);
+  assert.equal(fx.repo.getNode('jobs').default_layout, 'grid');
+  assert.equal(fx.ws.inner().screen.lastView.eff.layout_mode, 'table');
 });

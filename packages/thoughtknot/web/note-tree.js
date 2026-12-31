@@ -62,7 +62,9 @@ function idsIn(ctx, id) {
 function linksOn({ local }, ids) {
   return local.edges
     .filter((e) => live(e) && e.from_id !== e.to_id && ids.has(e.from_id) && ids.has(e.to_id) && e.kind !== 'annotates')
-    .map((e) => (UPWARD.has(String(e.kind).toLowerCase()) ? [e.to_id, e.from_id] : [e.from_id, e.to_id]));
+    .map((e) =>
+      UPWARD.has(String(e.kind).toLowerCase().replace(/\s+/g, '_')) ? [e.to_id, e.from_id] : [e.from_id, e.to_id],
+    );
 }
 
 /** Whether an item is this one, or somewhere under it. */
@@ -92,16 +94,13 @@ export function treeOf(ctx, id) {
 /** The items as branches. One whose upper item is filtered out goes under the next one up that shows. */
 function branchesOf(ctx, note, places, nodesById) {
   const { up, links } = treeOf(ctx, note.id);
-  const shown = new Map(places.map((p) => [p.child_id, p]));
+  const shown = new Map(places.filter((p) => nodesById.has(p.child_id)).map((p) => [p.child_id, p]));
   const above = (id) => {
     let at = up.get(id);
     while (at && !shown.has(at)) at = up.get(at);
     return at ?? null;
   };
-  const byParent = Map.groupBy(
-    [...shown.values()].filter((p) => nodesById.has(p.child_id)),
-    (p) => above(p.child_id),
-  );
+  const byParent = Map.groupBy([...shown.values()], (p) => above(p.child_id));
   const also = Map.groupBy(
     links.filter(([a, b]) => shown.has(a) && up.get(b) !== a && up.get(a) !== b),
     ([, b]) => b,
@@ -155,8 +154,11 @@ function withUnder(ctx, id, moved, above) {
   if (above) for (const one of moved) up.set(one, above);
   // One at the top is only written down where a link would put it elsewhere.
   const told = [...new Set([...ids, ...moved])].filter((one) => up.has(one) || linked.has(one));
-  const under = Object.fromEntries(told.map((one) => [one, up.get(one) ?? null]));
-  return ({ tree }) => ({ tree: { ...tree, under } });
+  const now = told.map((one) => [one, up.get(one) ?? null]);
+  // What is not here now, such as an item in the Bin, can come back to where it was.
+  const isAway = ([one, was]) => !moved.includes(one) && (!ids.has(one) || (was !== null && !ids.has(was)));
+  const away = Object.entries(optionsOf(ctx, id).tree.under).filter(isAway);
+  return ({ tree }) => ({ tree: { ...tree, under: { ...Object.fromEntries(now), ...Object.fromEntries(away) } } });
 }
 
 /** Puts items under another one or at the top, and beside a given one there. Their branches come along. */

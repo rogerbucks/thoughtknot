@@ -58,6 +58,9 @@ const say = wordsFor('layouts', {
   hierarchy: 'Hierarchy',
   hierarchyHint: 'what is under what',
   hierarchyWords: 'org chart tree family outline organisation',
+  pivot: 'Pivot',
+  pivotHint: 'totals by two fields',
+  pivotWords: 'crosstab totals summary budget money',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
@@ -65,7 +68,7 @@ const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'tabs'],
   plan: ['board', 'calendar', 'schedule'],
   think: ['spatial', 'hierarchy'],
-  numbers: ['table', 'chart'],
+  numbers: ['table', 'pivot', 'chart'],
 });
 
 /** The picture of each as boxes: x, y, width and height of one after the other. */
@@ -81,6 +84,8 @@ const PICTURES = Object.freeze({
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
   hierarchy: '23,2,18,9,2,18,16,8,24,18,16,8,46,18,16,8,13,34,14,8,37,34,14,8,31,11,2,7',
   table: '2,2,60,7,2,12,18,6,23,12,39,6,2,21,18,6,23,21,39,6,2,30,18,6,23,30,39,6',
+  pivot:
+    '2,2,16,8,21,2,12,8,35,2,12,8,49,2,13,8,2,13,16,8,21,13,12,8,35,13,12,8,49,13,13,8,2,24,16,8,21,24,12,8,35,24,12,8,49,24,13,8,2,35,60,7',
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
 
@@ -117,14 +122,17 @@ export function suggest(ctx, nodes) {
   const fields = fieldsFor(ctx, own);
   const ids = new Set(nodes.map((node) => node.id));
   const links = ctx.local.edges.filter((e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id));
-  const stage = fields.find((field) => field.kind === 'choice' && !formulaOf(field));
+  const sorts = fields.filter((field) => field.kind === 'choice' && !formulaOf(field));
+  const [stage] = sorts;
+  const hasAmounts = own.length > 2 && fields.some(({ kind }) => AMOUNTS.has(kind));
   const todo = nodes.filter((node) => extractNodeTags(node).some((tag) => /^to-?do$/i.test(tag)));
   const dates = fields.filter(({ kind }) => kind === 'date');
   const dated = own.filter((node) => dates.some((field) => !isEmptyValue(rawOf(node, field)))).length;
   const found = [
     stage && ['board', say('by', { name: stage.name })],
     !stage && todo.length > 1 && ['board', say('todo')],
-    ...(own.length > 2 && fields.some(({ kind }) => AMOUNTS.has(kind))
+    sorts.length > 1 && hasAmounts && ['pivot', say('amounts')],
+    ...(hasAmounts
       ? [
           ['table', say('amounts')],
           ['chart', say('amounts')],

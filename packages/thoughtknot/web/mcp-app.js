@@ -3240,7 +3240,7 @@
         if (hostState.signedIn) {
           el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
             ? 'Private Unlocked'
-            : hostState.privateStatus.initialised
+            : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
               ? 'Unlock Private'
               : 'Initialise Private';
         }
@@ -3305,6 +3305,9 @@
           await refreshHostStatus();
           return;
         }
+        // The file may have been put back since the last look.
+        if (hostState.privateStatus.keyMissing) await refreshHostStatus();
+        if (hostState.privateStatus.keyMissing) return void setStatus(hostState.privateStatus.keyMissing);
         setVaultErr('');
         if (el.hostVaultRecovery) el.hostVaultRecovery.hidden = true;
         if (el.hostVaultPass) el.hostVaultPass.value = '';

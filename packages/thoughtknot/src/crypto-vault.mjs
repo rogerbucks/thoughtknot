@@ -86,6 +86,17 @@ export function unsealBuffer(envelope, keyBuf, expectedCollection, expectedId) {
   }
 }
 
+const KEY_MISSING =
+  'You have private notes, but their key file is missing. Put private/.vault-key.json back from a backup. Nothing was changed.';
+
+/** Whether there are private notes but no key file. Older vaults keep each note in a sealed file instead of a database. */
+export function isPrivateKeyMissing(vaultRoot) {
+  const dir = path.join(vaultRoot, 'private');
+  if (fs.existsSync(path.join(dir, '.vault-key.json'))) return false;
+  if (fs.existsSync(path.join(vaultRoot, 'private.sqlite'))) return true;
+  return fs.existsSync(dir) && fs.readdirSync(dir, { recursive: true }).some((name) => name.endsWith('.sealed.json'));
+}
+
 export class PrivateKeyRing {
   constructor(privateRoot, { autoLockMs = 30 * 60 * 1000, maxFailures = 5, baseCooldownMs = 2000 } = {}) {
     this.privateRoot = path.resolve(privateRoot);
@@ -115,6 +126,10 @@ export class PrivateKeyRing {
     return fs.existsSync(this.metaPath);
   }
 
+  _isKeyMissing() {
+    return !this.isInitialised() && isPrivateKeyMissing(path.dirname(this.privateRoot));
+  }
+
   isUnlocked() {
     return this._key !== null;
   }
@@ -122,6 +137,8 @@ export class PrivateKeyRing {
   status() {
     return {
       initialised: this.isInitialised(),
+      // What to tell the user, or null.
+      keyMissing: this._isKeyMissing() ? KEY_MISSING : null,
       unlocked: this.isUnlocked(),
       unlockedAt: this._unlockedAt,
       lastTouchedAt: this._lastTouchedAt,
@@ -177,12 +194,7 @@ export class PrivateKeyRing {
   /** A new key can't open private notes that are there already, and it would take the place of the old one in backups. */
   _assertCanInit() {
     if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
-    if (fs.existsSync(path.join(this.privateRoot, '..', 'private.sqlite'))) {
-      throw new Refusal(
-        'precondition',
-        'You have private notes, but their key file is missing. Put private/.vault-key.json back from a backup. Nothing was changed.',
-      );
-    }
+    if (this._isKeyMissing()) throw new Refusal('precondition', KEY_MISSING);
   }
 
   _finishInit(passKey, salt) {

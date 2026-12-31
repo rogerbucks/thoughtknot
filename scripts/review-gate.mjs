@@ -106,6 +106,8 @@ export const RISKY = {
     `${WEB}kept-form.js`,
     `${WEB}vault-typing.js`,
     `${WEB}page-keeping.js`,
+    // Which layout the note opens in, kept as soon as it is picked.
+    `${WEB}note-layout-keep.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
