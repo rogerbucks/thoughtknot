@@ -202,7 +202,11 @@ const swapNames = (text, swap) =>
 export function storedFormula(typed, fields) {
   const idOf = (name) => {
     const low = name.toLowerCase();
-    const found = fields.find((f) => f.name.toLowerCase() === low) ?? fields.find((f) => f.id === name);
+    // `Cost` and `cost` can both be there, so the name as it is written comes first.
+    const found =
+      fields.find((f) => f.name === name) ??
+      fields.find((f) => f.name.toLowerCase() === low) ??
+      fields.find((f) => f.id === name);
     return found?.id ?? refuse(name ? `There is no field called ${name}.` : 'A field is missing between the brackets.');
   };
   parseFormula(typed, idOf);

@@ -174,3 +174,63 @@ test('two fields with the same name are offered as one, and each clash is picked
   await fx.press('field-merge');
   assert.ok(fx.byKey(`into-${(await named('cost')).id}`));
 });
+
+test('a note in the Bin is merged too, can still be put back, and Undo gives it what it had', async (t) => {
+  const { fx, named, props, give, look, make, put, merge, step } = await open(t);
+  give('gate', { Cost: 5 });
+  give('seeds', { Cost: 3, cost: 4 });
+  give('jobs', { Cost: 1, cost: 1 });
+  const [from, into] = [await named('Cost'), await named('cost')];
+  const total = await make('Total', 'number');
+  await put('gate', { [total.id]: '=[Cost]*2' });
+  const before = [props('gate'), props('seeds')];
+  for (const id of ['gate', 'seeds']) await fx.api(`${HERE}/nodes/${id}?${by}`, { method: 'DELETE' });
+  const [clash] = (await look(from, into)).clashes;
+  await merge(from, into, [{ ...clash, keep: 'from' }]);
+  assert.deepEqual([props('gate').cost, props('seeds')], [5, { cost: 3 }]);
+  assert.equal(props('gate')._formulas.Total.text, `=[${into.id}]*2`);
+  await step('undo');
+  assert.deepEqual([props('gate'), props('seeds')], before);
+  await merge(from, into, [{ ...(await look(from, into)).clashes[0], keep: 'from' }]);
+  await fx.api(`${HERE}/bin/put-back`, { method: 'POST', body: { id: 'seeds' } });
+  assert.equal(fx.repo.getNode('seeds').deleted_at, null);
+  assert.deepEqual(props('seeds'), { cost: 3 });
+});
+
+test('answers follow the value that stays, and a rule keeps its choice', async (t) => {
+  const { fx, make, props, put, look, merge, step } = await open(t);
+  const [a, b, total] = [await make('A', 'number'), await make('B', 'number'), await make('Total', 'number')];
+  await put('gate', { [a.id]: 1234, [b.id]: 2, [total.id]: '=[A]*1' });
+  const before = props('gate');
+  await merge(a, b, [{ ...(await look(a, b)).clashes[0], keep: 'into' }]);
+  assert.equal(props('gate').Total, 2);
+  assert.doesNotMatch(JSON.stringify(props('gate')), /1234/);
+  await step('undo');
+  assert.deepEqual(props('gate'), before);
+  const c = await make('C', 'choice', { choices: [{ id: 'x', name: 'Done' }] });
+  const d = await make('D', 'choice', { choices: [{ id: 'y', name: 'done' }] });
+  const rule = { field: c.id, part: null, op: 'is', value: 'x' };
+  const deltas = { v: 1, filter: { any: false, rules: [rule] }, colours: [{ ...rule, colour: 'red' }] };
+  const body = { target_container_id: 'jobs', owner_id: 'app:options', deltas_json: deltas };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await merge(c, d);
+  const row = fx.db.db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:options'").get();
+  const { filter, colours } = JSON.parse(row.deltas_json);
+  for (const one of [filter.rules[0], colours[0]]) assert.deepEqual([one.field, one.value], [d.id, 'y']);
+});
+
+test('a formula that waited in the Bin while its field was merged names the one that stayed', async (t) => {
+  const { fx, make, named, props, put, merge } = await open(t);
+  const [a, b, own] = [await make('A', 'number'), await make('B', 'number'), await make('Own', 'number')];
+  const twice = await make('Twice', 'number', { settings: { formula: '=[A]*2' } });
+  await put('gate', { [a.id]: 5, [own.id]: '=[A]+1' });
+  for (const { id } of [twice, own]) await fx.api(`${HERE}/fields/${id}`, { method: 'DELETE' });
+  await merge(a, b);
+  for (const { id } of [twice, own]) await fx.api(`${HERE}/fields/${id}/put-back`, { method: 'POST' });
+  assert.equal((await named('Twice')).settings.formula, `=[${b.id}]*2`);
+  assert.equal(props('gate')._formulas.Own.text, `=[${b.id}]+1`);
+  assert.equal(props('gate').Own, 6);
+  // A note that something else wrote badly doesn't stop any of this.
+  fx.repo.updateNode('seeds', fx.repo.getNode('seeds').rev, { properties_json: { _formulas: { Own: null } } });
+  await fx.api(`${HERE}/fields/${own.id}`, { method: 'DELETE' });
+});

@@ -7,9 +7,9 @@ import { FIELD_KINDS, formulaOf, isEmptyValue, readValue } from '../web/field-va
 import { shownFormula } from '../web/formula-parse.js';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { refuseCircles } from './core-repo-calculated.mjs';
-import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
+import { HAS_FIELDS, cellUnder, keepMerge, save } from './core-repo-fields-kept.mjs';
 import { fieldCtx, listFields, readChoices, rowFor } from './core-repo-fields.mjs';
-import { answersOn } from './core-repo-formulas.mjs';
+import { newAnswers } from './core-repo-formulas.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { MERGED } from './core-repo-steps.mjs';
 import { readRow, write } from './core-repo-undo-rows.mjs';
@@ -88,7 +88,7 @@ function compare(db, { from, into }) {
     const how = mine.isEmpty ? 'empty' : theirs.isEmpty ? 'move' : isSame(mine, theirs) ? 'same' : 'clash';
     return { node, mine, theirs, how };
   });
-  return { found: found.filter((one) => one.how !== 'empty'), choices };
+  return { found: found.filter((one) => one.how !== 'empty'), choices, same };
 }
 
 /** What merging would do. Nothing is changed. */
@@ -126,62 +126,83 @@ function readPicks(raw, found) {
   return picks;
 }
 
-/** The value on one note, under the key of the field that stays. */
-function moveCell(db, ctx, { node, mine, how }, into) {
-  const put = (props) => withCell(props, into, mine.value, mine.formula, mine.answer);
-  const patch = { properties_json: canonicalJson(put(JSON.parse(node.properties_json))) };
-  const content = JSON.parse(node.content_json);
-  if (isPlainObject(content.properties)) {
-    const rev = Number.isInteger(content.rev) ? { rev: content.rev + 1 } : {};
-    patch.content_json = canonicalJson({ ...content, ...rev, properties: put(content.properties) });
+/** Writes a note. One in the Bin is written without an entry in the log, and `binned` holds how to take that back. */
+function writeNote(db, ctx, node, patch, back = {}) {
+  if (!node.deleted_at) {
+    return write(db, ctx, 'nodes', node, patch, { trustStatus: patch.trust_status ?? node.trust_status });
   }
-  // A value that only goes to another name says the same as what was checked. One that takes another's place does not.
-  if (how === 'clash') applyOfficialDemotion(node, patch, NODE_SUBSTANTIVE_FIELDS);
-  write(db, ctx, 'nodes', node, patch, { trustStatus: patch.trust_status ?? node.trust_status });
+  const { trust_status, verified_at } = { ...node, ...patch };
+  const content = patch.content_json ? JSON.parse(patch.content_json) : null;
+  save(db, node, { props: JSON.parse(patch.properties_json), content, trust: { trust_status, verified_at } });
+  const was = ctx.binned.get(node.id) ?? { key: ctx.into.key, renamed: [], from: ctx.from.id, into: ctx.into.id };
+  ctx.binned.set(node.id, { ...was, ...back });
 }
 
-const inText = (raw, { from, into }) => raw.replaceAll(`[${from.id}]`, `[${into.id}]`);
+/** The properties of a note with this change made to them, and to the second copy of them that some notes have. */
+function patchOf(node, change) {
+  const patch = { properties_json: canonicalJson(change(JSON.parse(node.properties_json))) };
+  const content = JSON.parse(node.content_json);
+  if (!isPlainObject(content.properties)) return patch;
+  const rev = Number.isInteger(content.rev) ? { rev: content.rev + 1 } : {};
+  return { ...patch, content_json: canonicalJson({ ...content, ...rev, properties: change(content.properties) }) };
+}
 
-/** Formulas name a field by its id, so those that name the one that goes now name the other. */
-function renameInFormulas(db, ctx, pair) {
-  const { from, into } = pair;
+/** The value on one note, under the key of the field that stays. */
+function moveCell(db, ctx, { node, mine, how }) {
+  const { into } = ctx;
+  const patch = patchOf(node, (props) => withCell(props, into, mine.value, mine.formula, mine.answer));
+  const had = cellUnder(JSON.parse(node.properties_json), into.key);
+  const got = cellUnder(JSON.parse(patch.properties_json), into.key);
+  // A value that only goes to another name says the same as what was checked. One that takes another's place does not.
+  if (how === 'clash') applyOfficialDemotion(node, patch, NODE_SUBSTANTIVE_FIELDS);
+  writeNote(db, ctx, node, patch, { had, got });
+}
+
+/** Formulas name a field by its id, so those that name the one that goes now name the other, and get their new answers. */
+function renameInFormulas(db, ctx) {
+  const { from, into } = ctx;
+  const inText = (text) => text.replaceAll(`[${from.id}]`, `[${into.id}]`);
+  const naming = (props) =>
+    Object.keys(isPlainObject(props[FORMULAS]) ? props[FORMULAS] : {}).filter(
+      (key) => key !== from.key && String(props[FORMULAS][key]?.text).includes(`[${from.id}]`),
+    );
   const holds = `instr(n.properties_json, '[' || ? || ']') > 0`;
   for (const node of db.prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND ${holds}`).all(from.id)) {
-    const rename = (props) => {
-      if (!isPlainObject(props?.[FORMULAS])) return props;
-      return { ...props, [FORMULAS]: JSON.parse(inText(JSON.stringify(props[FORMULAS]), pair)) };
-    };
-    const patch = { properties_json: canonicalJson(rename(JSON.parse(node.properties_json))) };
-    const content = JSON.parse(node.content_json);
-    if (isPlainObject(content.properties)) {
-      patch.content_json = canonicalJson({ ...content, properties: rename(content.properties) });
-    }
-    const isChanged = patch.properties_json !== canonicalJson(JSON.parse(node.properties_json));
-    if (isChanged) write(db, ctx, 'nodes', node, patch, { trustStatus: node.trust_status });
+    const renamed = naming(JSON.parse(node.properties_json));
+    if (renamed.length === 0) continue;
+    const patch = patchOf(node, (props) => {
+      const next = structuredClone(props);
+      for (const key of naming(next)) next[FORMULAS][key].text = inText(next[FORMULAS][key].text);
+      return next;
+    });
+    writeNote(db, ctx, node, patch, { renamed });
   }
   for (const field of listFields(db)) {
     if (!formulaOf(field)?.includes(`[${from.id}]`)) continue;
     const row = rowFor(db, ctx, field.id);
-    const next = { ...field, settings: { ...field.settings, formula: inText(formulaOf(field), pair) } };
+    const next = { ...field, settings: { ...field.settings, formula: inText(formulaOf(field)) } };
     refuseCircles(db, next, listFields(db));
     write(db, ctx, 'fields', row, { settings_json: canonicalJson(next.settings) });
   }
-  const notes = db
-    .prepare(
-      `SELECT n.* FROM nodes n WHERE n.deleted_at IS NULL AND ${HAS_FIELDS}
-         AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'
-         AND (instr(n.properties_json, '[' || ? || ']') > 0
-              OR EXISTS (SELECT 1 FROM json_each(n.properties_json, '$.${FORMULAS}') j WHERE j.key = ?))`,
-    )
-    .all(into.id, into.key);
-  const all = new Map(notes.map((node) => [node.id, { node, props: JSON.parse(node.properties_json) }]));
   // The field that goes is still there, and what it holds is about to go.
-  const left = listFields(db).filter((f) => f.id !== from.id);
-  answersOn(db, left, all, () => true);
+  const fields = listFields(db).filter((f) => f.id !== from.id);
+  const isLive = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
+  for (const { node, props, content } of newAnswers(db, into.id, { fields, isNew: (id) => Boolean(isLive.get(id)) })) {
+    const patch = { properties_json: canonicalJson(props) };
+    writeNote(db, ctx, node, content ? { ...patch, content_json: canonicalJson(content) } : patch);
+  }
 }
 
 /** The columns, sort, filters, colours and totals of notes that show the field that goes. */
-function renameInViews(db, ctx, { from, into }) {
+function renameInViews(db, ctx, same) {
+  const { from, into } = ctx;
+  // A rule holds the id of a choice, and the same choice has another one in the other field.
+  const choice = (rule) => {
+    if (from.kind !== 'choice' || rule?.field !== from.id) return rule;
+    const next = { ...rule };
+    for (const part of ['value', 'to']) if (same.has(next[part])) next[part] = same.get(next[part]);
+    return next;
+  };
   const views = db.prepare(
     `SELECT * FROM view_overrides WHERE owner_id = 'app:options' AND deleted_at IS NULL AND instr(deltas_json, ?) > 0`,
   );
@@ -192,6 +213,8 @@ function renameInViews(db, ctx, { from, into }) {
       const { [from.id]: was, ...rest } = view[part];
       view[part] = { [into.id]: was, ...rest };
     }
+    if (Array.isArray(view.colours)) view.colours = view.colours.map(choice);
+    if (Array.isArray(view.filter?.rules)) view.filter.rules = view.filter.rules.map(choice);
     const next = JSON.parse(JSON.stringify(view).replaceAll(from.id, into.id));
     if (Array.isArray(next.columns)) next.columns = [...new Set(next.columns)];
     if (Array.isArray(next.sort)) {
@@ -210,7 +233,8 @@ export function mergeFields(studioDb, intoId, { from: fromId, picks = [] }, rawC
   return studioDb.writeImmediate((db) => {
     const pair = readPair(listFields(db), fromId, intoId);
     const { from, into } = pair;
-    const { found, choices } = compare(db, pair);
+    Object.assign(ctx, pair, { binned: new Map() });
+    const { found, choices, same } = compare(db, pair);
     const picked = readPicks(picks, found);
     for (const { id } of [from, into]) rowFor(db, ctx, id);
     if (choices.length !== into.choices.length) {
@@ -219,10 +243,13 @@ export function mergeFields(studioDb, intoId, { from: fromId, picks = [] }, rawC
     const moves = found.filter(
       (one) => one.how === 'move' || (one.how === 'clash' && picked.get(one.node.id).keep === 'from'),
     );
-    for (const one of moves) moveCell(db, ctx, one, into);
-    renameInFormulas(db, ctx, pair);
-    renameInViews(db, ctx, pair);
-    write(db, ctx, 'fields', readRow(db, 'fields', from.id), { deleted_at: ctx.now }, { op: 'delete' });
+    for (const one of moves) moveCell(db, ctx, one);
+    renameInFormulas(db, ctx);
+    renameInViews(db, ctx, same);
+    const settings_json = canonicalJson({ ...from.settings, merged_into: into.id });
+    const gone = { deleted_at: ctx.now, settings_json };
+    write(db, ctx, 'fields', readRow(db, 'fields', from.id), gone, { op: 'delete' });
+    keepMerge(db, from.id, ctx.binned);
     return { field: listFields(db).find((f) => f.id === into.id), notes: found.length };
   }).result;
 }

@@ -212,6 +212,8 @@ test('the id of a field is stored, and its name now is shown', () => {
   assert.equal(shownFormula(stored, []), '=[deleted field] * 2');
   assert.equal(storedFormula('=IF([Owner]="[Cost]",1,2)', fields), '=IF([id-Owner]="[Cost]",1,2)');
   assert.equal(storedFormula(stored, fields), stored);
+  const both = [make('cost', 'number'), ...fields];
+  assert.equal(storedFormula('=[Cost]+[cost]', both), '=[id-Cost]+[id-cost]');
 });
 
 const HERE = '/api/core/research';

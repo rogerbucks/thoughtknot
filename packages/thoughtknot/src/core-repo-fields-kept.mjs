@@ -38,6 +38,35 @@ function putKey(props, key, { value, formula }) {
   if (formula !== undefined) props[FORMULAS] = { ...props[FORMULAS], [key]: formula };
 }
 
+/** What props hold under a key, with its formula. */
+export const cellUnder = (props, key) => takeKey(structuredClone(props), key);
+
+/**
+ * Notes in the Bin have no entry in the log for a merge, because their last entry is what brings them back. So the field
+ * that went keeps what they had. A value that was given since stays.
+ */
+export function keepMerge(db, id, notes) {
+  const kept = JSON.parse(db.prepare('SELECT kept_json FROM fields WHERE id = ?').pluck().get(id));
+  for (const [node, back] of notes) {
+    let one = kept.find((each) => each.id === node);
+    if (!one) kept.push((one = { id: node, copies: [] }));
+    one.back = back;
+  }
+  db.prepare('UPDATE fields SET kept_json = ? WHERE id = ?').run(canonicalJson(kept), id);
+}
+
+/** Takes one note back to before a merge. */
+function takeApart(props, { key, had, got, renamed, from, into }) {
+  if (got && canonicalJson(cellUnder(props, key)) === canonicalJson(got)) {
+    takeKey(props, key);
+    putKey(props, key, had);
+  }
+  for (const name of renamed) {
+    const one = props[FORMULAS]?.[name];
+    if (one?.text) one.text = one.text.replaceAll(`[${into}]`, `[${from}]`);
+  }
+}
+
 /** Every place in a record that holds this key as a property, as the way to it. */
 function placesIn(value, key, at = []) {
   if (Array.isArray(value)) return value.flatMap((one, i) => placesIn(one, key, [...at, i]));
@@ -88,15 +117,17 @@ export function putValuesBack(db, field) {
   const key = field.storage_key;
   const read = db.prepare('SELECT * FROM nodes WHERE id = ?');
   const kept = db.prepare('SELECT kept_json FROM fields WHERE id = ?').pluck().get(field.id);
-  for (const { id, copies, ...own } of JSON.parse(kept)) {
+  for (const { id, copies, back: merge = null, ...own } of JSON.parse(kept)) {
     const node = read.get(id);
     if (!node) continue;
     const props = JSON.parse(node.properties_json);
     if (holds(props, key)) continue;
     putKey(props, key, own);
+    if (merge) takeApart(props, merge);
     const content = JSON.parse(node.content_json);
     const back = copies.filter(({ at }) => isPlainObject(follow(content, at)));
     for (const { at, ...copy } of back) putKey(follow(content, at), key, copy);
+    if (merge && isPlainObject(content.properties)) takeApart(content.properties, merge);
     // The user checked it without this value on it.
     const updates = { properties_json: canonicalJson(props), content_json: canonicalJson(content) };
     const isNews = node.trust_status === 'official' && node.verified_at > field.deleted_at;
@@ -104,7 +135,7 @@ export function putValuesBack(db, field) {
     const { trust_status, verified_at } = updates;
     save(db, node, {
       props: JSON.parse(updates.properties_json),
-      content: isNews || back.length > 0 ? JSON.parse(updates.content_json) : null,
+      content: isNews || back.length > 0 || merge ? JSON.parse(updates.content_json) : null,
       trust: isNews ? { trust_status, verified_at } : null,
     });
   }
@@ -139,8 +170,10 @@ export function comeBack(db, row) {
          WHERE ${HAS_FIELDS} AND j.key = ? AND j.type <> 'null' LIMIT 1`,
       )
       .get(row.storage_key);
+  const { merged_into: merged, ...settings } = JSON.parse(row.settings_json);
   return {
     deleted_at: null,
+    ...(merged ? { settings_json: canonicalJson(settings) } : {}),
     ...(name === row.name ? {} : { name }),
     ...(isTaken ? { storage_key: `${row.id}-${row.rev}` } : {}),
   };
