@@ -45,7 +45,7 @@ function lengthIn(points, { left, right, top, bottom }) {
 export function pictureItem(points, items) {
   const size = around(points);
   const isIn = ({ left, right, top, bottom }) =>
-    size.left > left - SLIP && size.right < right + SLIP && size.top > top - SLIP && size.bottom < bottom + SLIP;
+    size.left >= left && size.right <= right && size.top >= top && size.bottom <= bottom;
   const inside = items.filter(({ at }) => isIn(at)).at(-1);
   if (inside) return inside;
   const isRound = ({ left, right, top, bottom }) => {
@@ -55,6 +55,8 @@ export function pictureItem(points, items) {
   const on = items
     .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
     .filter(({ long, isRound: is }) => is || long >= SLIP);
+  // A short one can be on an edge, with less than that on any item.
+  if (on.length === 0 && max(size.right - size.left, size.bottom - size.top) < SLIP * 2) return mostlyOn(points, items);
   const outer = on.filter(({ item }) => !on.some((other) => other.item !== item && other.item.el?.contains(item.el)));
   if (outer.length !== 1) return null;
   // One that comes from outside it, such as from the words of the note, goes over the whole note.

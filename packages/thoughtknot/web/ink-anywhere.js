@@ -230,8 +230,6 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
     // A second finger or a palm is not the pen.
     if (pen !== null || !canStart(ev)) return;
     pen = ev.pointerId ?? 0;
-    // So that letting go outside the note also ends the stroke.
-    surfaceEl.setPointerCapture?.(pen);
     inkController.beginStroke({
       targetEl: ev.target,
       surfaceEl,
@@ -243,6 +241,8 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
   };
   const isPen = (ev) => pen !== null && (ev.pointerId ?? pen) === pen;
   const onMove = (ev) => {
+    // So that letting go outside the note also ends the stroke. A press that never moves is still one on a button.
+    if (isPen(ev) && !surfaceEl.hasPointerCapture?.(pen)) surfaceEl.setPointerCapture?.(pen);
     if (isPen(ev) && inkController?.getState().drawMode) inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
   };
   const onUp = (ev) => {

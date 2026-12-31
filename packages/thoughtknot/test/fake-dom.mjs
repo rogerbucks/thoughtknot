@@ -195,10 +195,17 @@ export function makeFakeDoc() {
         el.selectionEnd = end;
       },
       getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 50 }),
+      ownerDocument: doc,
+      clientWidth: 100,
+      clientLeft: 0,
+      clientTop: 0,
+      offsetWidth: 100,
+      offsetHeight: 50,
     };
     el.classList = makeClassList(el);
     return el;
   }
+  doc.defaultView = { getComputedStyle: () => ({ paddingLeft: '0px', paddingRight: '0px' }) };
   doc.createElement = (tag) => makeEl(tag);
   doc.createElementNS = (_ns, tag) => makeEl(tag);
   return doc;

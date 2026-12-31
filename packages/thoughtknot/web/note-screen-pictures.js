@@ -144,14 +144,18 @@ async function saveChange(ctx, pictures, free) {
   }
 }
 
+/** What can be drawn on in a note, with where it is. */
+const itemsOf = (root) =>
+  [...root.querySelectorAll(ITEM)]
+    .filter((el) => el.tagName !== 'TR' && !el.closest('.is-mirror'))
+    .map((el) => ({ el, at: el.getBoundingClientRect() }));
+
 /** What a picture is drawn on, and how that is kept. */
 export function placePicture(ctx, points) {
   const { ui } = ctx;
   const root = frameOf(ui);
   if (!root) return null;
-  const items = [...root.querySelectorAll(ITEM)]
-    .filter((el) => el.tagName !== 'TR' && !el.closest('.is-mirror'))
-    .map((el) => ({ el, at: el.getBoundingClientRect() }));
+  const items = itemsOf(root);
   // All research is not a stored record, so there it goes on the item that most of it is on.
   const find = isAllAreas(root.dataset.nodeId) ? mostlyOn : pictureItem;
   return keepOn(ctx, find(points, items)?.el ?? root);
@@ -180,7 +184,12 @@ export function keepOn(ctx, el) {
 export function goesOnWith(ctx, points, began) {
   const { last } = ctx.local.ink;
   if (!last || began - last.ended > SOON) return null;
-  const el = [...ctx.ui.treeHost.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === last.target);
+  const root = frameOf(ctx.ui);
+  const all = [root, ...root.querySelectorAll(ITEM)];
+  const el = all.find((one) => one.dataset.nodeId === last.target);
+  // Two ticks on two items are two drawings, however close they are. One over several items can end on any of them.
+  const on = el && el !== root && pictureItem(points, itemsOf(root))?.el;
+  if (on && !el.contains(on) && !on.contains(el)) return null;
   const at = el?.getBoundingClientRect();
   // Kept in the measure of the item, because the page can move between two strokes.
   const inside = at && points.map(([x, y]) => [(x - at.left) / at.width, (y - at.top) / at.height]);

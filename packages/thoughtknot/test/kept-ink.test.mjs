@@ -50,6 +50,12 @@ test('a picture is on one item, and on the whole note when it goes over two', ()
   assert.equal(pictureItem(ring, [a]), a, 'round one');
 });
 
+test('a small mark by the edge of an item is on that one, and not on the next', () => {
+  const [a, b] = [box(0, 0, 200, 100), box(0, 110, 200, 210)];
+  assert.equal(pictureItem(between([20, 92], [40, 98]), [a, b]), a);
+  assert.equal(pictureItem(between([20, 95], [30, 104]), [a, b]), a, 'over the edge');
+});
+
 test('inside an item in another one, a picture is on the inner one', () => {
   const [inner, next] = [box(20, 20, 100, 100), box(120, 20, 200, 100)];
   const outer = box(0, 0, 300, 120, [inner.el, next.el]);
@@ -84,6 +90,73 @@ test('only the pen draws, and letting go anywhere ends the stroke', () => {
   assert.deepEqual([captured, all.length], [7, 0]);
   on.lostpointercapture(at(7, 20));
   assert.deepEqual([all.length, all[0].length], [1, 2]);
+});
+
+/** The open screen, with every item in a place of its own: 200 wide and 100 high, 10 apart. */
+function lay(fx, ids) {
+  const el = (id) => fx.all().find((one) => one.dataset.nodeId === id);
+  for (const one of fx.all().filter((it) => it.dataset.nodeId)) {
+    const top = ids.indexOf(one.dataset.nodeId) * 110;
+    const [height, width] = top < 0 ? [400, 200] : [100, 200];
+    one.getBoundingClientRect = () => ({
+      ...{ left: 0, right: width, width, height },
+      top: max(top),
+      bottom: max(top) + height,
+    });
+    Object.assign(one, { offsetWidth: width, offsetHeight: height, clientLeft: 0, clientTop: 0 });
+  }
+  return el;
+}
+const max = (n) => Math.max(0, n);
+const linesNow = async (fx, id) => (await fx.api(`${HERE}/ink/for-target/${id}`)).strokes.map((one) => one.ink_node_id);
+async function pullPen(fx, from, to) {
+  const surface = fx.all().find((one) => one.classList.contains('tk-stage2-body'));
+  const target = surface;
+  const at = ([clientX, clientY]) => ({ target, pointerId: 1, clientX, clientY });
+  surface.dispatch('pointerdown', at(from));
+  for (const point of between(from, to)) surface.dispatch('pointermove', at(point));
+  surface.dispatch('pointerup', at(to));
+}
+const rest = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+test('an arrow and its head are one drawing, and quick marks on two items are two', async (t) => {
+  const fx = await open(t, 'jobs');
+  fx.press('pen');
+  lay(fx, ['gate', 'seeds']);
+  await pullPen(fx, [20, 20], [90, 90]);
+  await pullPen(fx, [60, 92], [90, 90]);
+  await rest();
+  const on = await linesNow(fx, 'gate');
+  assert.deepEqual([on.length, new Set(on).size], [2, 1]);
+  lay(fx, ['gate', 'seeds']);
+  await pullPen(fx, [60, 115], [90, 130]);
+  await rest();
+  assert.deepEqual([(await linesNow(fx, 'gate')).length, (await linesNow(fx, 'seeds')).length], [2, 1]);
+});
+
+test('an item can be let change shape, and Undo keeps it again', async (t) => {
+  const fx = await open(t, 'jobs');
+  const { ink_node: ink } = await drawOn(fx, { target_id: 'gate', kept: CARD });
+  const free = () => Boolean(keptOf(fx.repo.getNode(ink.id)).free);
+  await fx.ws.load();
+  await fx.select('gate');
+  await fx.press('item-shape');
+  assert.equal(free(), true);
+  await fx.pressKey('z');
+  assert.equal(free(), false);
+});
+
+test('a note says where a drawing of it shows, and goes there', async (t) => {
+  const fx = await open(t, 'jobs');
+  await drawOn(fx, { target_id: 'jobs', anchor_space: 'container', kept: { as: 'page', w: 800, layout: 'grid' } });
+  await fx.ws.load();
+  const link = () => fx.byKey('ink-grid');
+  assert.match(link().getAttribute('aria-label'), /1 drawing in Grid/);
+  await fx.press('ink-grid');
+  assert.equal(link(), undefined);
+  const root = fx.all().find((one) => one.classList.contains('is-root'));
+  const drawn = fx.all(root).filter((one) => one.dataset.drawing);
+  assert.deepEqual([root.style.width, root.style.zoom, drawn.length], ['800px', '0.6', 1]);
 });
 
 test('lines keep the order they were drawn in, whatever number the screen sends', async (t) => {
