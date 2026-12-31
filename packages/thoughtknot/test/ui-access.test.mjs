@@ -88,6 +88,7 @@ function load(saved, { browserText = 16 } = {}) {
     querySelectorAll: (q) => (q === '[data-tk-words]' ? buttons.filter((b) => b.words) : buttons),
   };
   const window = {
+    ...PAGE_WORDS,
     localStorage: { getItem: () => JSON.stringify(saved) },
     matchMedia: () => ({ matches: false }),
     getComputedStyle: () => ({ fontSize: `${browserText}px` }),

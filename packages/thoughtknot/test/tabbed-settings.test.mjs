@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { AppSettingsStore, buildAppSettingsStatus } from '../src/app-settings.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -217,6 +218,7 @@ function createFakeDom() {
 }
 
 function loadSettingsDialogInVm(env) {
+  Object.assign(env.win, PAGE_WORDS);
   const code = fs.readFileSync(path.join(WEB_DIR, 'settings-dialog.js'), 'utf8');
   const ctx = vm.createContext({
     window: env.win,
@@ -685,4 +687,20 @@ test('Settings dialog hides obsolete SQLCipher daemon controls in default embedd
   const roConn = roDialog.querySelector('#tk-set-panel-connectors');
   assert.ok(roConn.textContent.includes('Database'));
   assert.ok(roConn.textContent.includes('Embedded SQLCipher 4'));
+});
+
+test('the page loads the word lists before the scripts that use them, and app.js after those', () => {
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script ([^>]*)src="\/([^"]+)"/g)].map(([, how, file]) => ({ how, file }));
+  const placeOf = (file) => scripts.findIndex((one) => one.file === file);
+  const users = scripts.filter(({ file }) =>
+    fs.readFileSync(path.join(WEB_DIR, file), 'utf8').includes('__TK_WORDS__.wordsFor('),
+  );
+  assert.ok(users.length >= 7, 'the scripts with words are in the page');
+  assert.match(scripts[placeOf('words.js')].how, /type="module"/);
+  for (const { how, file } of users) {
+    // A module waits for the page. A script without `defer` would run before it and stop.
+    assert.match(how, /\bdefer\b/, file);
+    assert.ok(placeOf(file) > placeOf('words.js') && placeOf(file) < placeOf('app.js'), file);
+  }
 });

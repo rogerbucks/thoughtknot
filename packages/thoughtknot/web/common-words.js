@@ -21,6 +21,16 @@ const sayGroup = wordsFor('actionGroups', {
   'Used lately': 'Used lately',
   'Put away': 'Put away',
 });
+/** Groups that the palette and the list of shortcuts name themselves. In English, as in an action. */
+/* eslint-disable thoughtknot/words-in-a-list -- groupName() changes them when they are drawn */
+export const GROUPS = {
+  go: 'Go to',
+  anywhere: 'Anywhere',
+  review: 'Review inbox',
+  lately: 'Used lately',
+  away: 'Put away',
+};
+/* eslint-enable thoughtknot/words-in-a-list */
 /** The name of a group of actions as the user reads it. */
 export const groupName = (group) => (sayGroup.has(group) ? sayGroup(group) : group);
 

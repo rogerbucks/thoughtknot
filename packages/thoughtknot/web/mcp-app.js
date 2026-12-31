@@ -3290,7 +3290,6 @@
     settingsCtrl = window.__TK_SETTINGS_DIALOG__.createSettingsDialog({
       dialog: el.settingsDialog,
       openTrigger: el.themeMenuBtn,
-      titleText: 'ThoughtKnot Settings',
       hostApi,
       setStatus,
       existingNodes: {

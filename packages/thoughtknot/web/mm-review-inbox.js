@@ -4,6 +4,7 @@
 // Zero innerHTML/outerHTML/insertAdjacentHTML/window.prompt; respects human-only trust rules.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmReviewInbox', {
+    upcoming: 'upcoming',
     untitled: 'Untitled',
     tomorrow: 'Tomorrow',
     threeDays: '3 days',
@@ -557,7 +558,7 @@
   function formatRelativeAge(updatedMs, nowMs) {
     if (!Number.isFinite(updatedMs) || updatedMs <= 0) return '';
     const diff = nowMs - updatedMs;
-    if (diff < 0) return 'upcoming';
+    if (diff < 0) return say('upcoming');
     if (diff < HOUR_MS) {
       const mins = Math.max(1, Math.floor(diff / (60 * 1000)));
       return mins <= 1 ? say('justNow') : say('mAgo', { mins });
@@ -1414,9 +1415,7 @@
     if (nc && typeof nc.computeNoteContext === 'function') {
       const ctx = nc.computeNoteContext(entry.collection, entry.rec, contextState);
       const rawAnchors = Array.isArray(ctx && ctx.biggerPicture) ? ctx.biggerPicture : [];
-      anchors = rawAnchors
-        .filter((a) => a && a.roleLabel !== 'Topic')
-        .concat(rawAnchors.filter((a) => a && a.roleLabel === 'Topic'));
+      anchors = rawAnchors.filter((a) => a && !a.isTopic).concat(rawAnchors.filter((a) => a && a.isTopic));
     }
     const assets = getMatchedAssetLabels(entry.rec);
     if (anchors.length === 0 && assets.length === 0) {
