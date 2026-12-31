@@ -26,5 +26,9 @@ export function foldersWithBackups(vaultRoot, { home = os.homedir(), temp = os.t
   if (!isInside(root, path.resolve(temp)) && list(releases).some((name) => name.startsWith('release-'))) {
     found.push(releases);
   }
+  // A copy that the user kept after practising a restore.
+  const practice = path.join(home, '.thoughtknot', 'practice');
+  if (!isInside(root, path.resolve(temp)) && list(practice).some((name) => name.startsWith('kept-')))
+    found.push(practice);
   return found.map((dir) => (isInside(dir, home) ? path.join('~', path.relative(home, dir)) : dir));
 }
