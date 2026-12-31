@@ -84,6 +84,8 @@ async function groupPicked(ctx, { holder, ids }) {
 /** Fills the menu of the selected items with the ways to move them. */
 function showMoves(ctx, screen) {
   const { local } = ctx;
+  // They were let go of while this was open.
+  if (!local.picked?.ids.length) return;
   const { holder, ids } = local.picked;
   const body = screen.body.item;
   body.textContent = '';

@@ -11,6 +11,7 @@ import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { groupRow } from './note-screen-group.js';
+import { linkRow } from './note-link.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { marksRow } from './note-screen-highlights.js';
 import { moveRows } from './note-screen-move.js';
@@ -198,6 +199,7 @@ export function renderMoreTop(ctx, body, view) {
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
+    linkRow(ctx, body, { node: activeNode, key: 'note-link', run });
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
       body.appendChild(
@@ -267,6 +269,7 @@ export function renderItemPanel(
   marksRow(ctx, body, node, 'item-marks');
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
+  linkRow(ctx, body, { node, key: 'item-link', run });
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
