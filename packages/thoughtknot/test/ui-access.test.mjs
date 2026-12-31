@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { splitSign } from '../web/plain-signs.js';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { serveStaticOrStudio } from '../src/server-static.mjs';
 import { scaleCorners, scaleTextSizes } from '../src/text-size-css.mjs';
@@ -145,6 +146,44 @@ test('corners can be square, slightly rounded or round', () => {
   assert.equal(load({ corners: 'square' }).corners(), '0.2 2px');
   assert.equal(load({ corners: 'round' }).corners(), '1 999px');
   assert.equal(load({ corners: 'toString' }).corners(), '0.6 6px');
+});
+
+test('the base look has plain icons and the lettering of the device, and both can be changed', () => {
+  const marks = (saved) => [...load(saved).attrs].sort();
+  assert.deepEqual(marks({}), []);
+  assert.deepEqual(marks({ letters: 'arbux', signs: 'colour' }), ['data-tk-arbux', 'data-tk-colour-signs']);
+  assert.deepEqual(marks({ letters: 'other', signs: 'other' }), []);
+  const css = read('mission-theme.css');
+  assert.match(css, /html\[data-tk-arbux\] \{\s+--font: 'ArbuxSans'/);
+  assert.match(css, /html\[data-tk-colour-signs\] \.tk-sign-line \{\s+display: none/);
+});
+
+test('both apps may load Arbux from themselves, and from nowhere else', () => {
+  for (const at of ['/app', '/']) {
+    let rule = '';
+    serveStaticOrStudio('GET', at, { writeHead: (_code, h) => (rule = h['content-security-policy']), end() {} });
+    const fonts = /font-src ([^;]+)/.exec(rule)?.[1] ?? /default-src ([^;]+)/.exec(rule)[1];
+    assert.equal(fonts, at === '/app' ? "'self' data:" : "'self'");
+  }
+  for (const [, file] of read('fonts.css').matchAll(/url\('\/([^']+)'\)/g))
+    assert.ok(fs.existsSync(path.join(WEB, file)), file);
+});
+
+test('a sign at the start of a label is found, and other words are left alone', () => {
+  const parts = splitSign('⚠️ Gaps (3)');
+  assert.deepEqual([parts.before, parts.sign, parts.rest], ['', '⚠️', ' Gaps (3)']);
+  assert.equal(splitSign('+ ⚡ Action').before, '+ ');
+  assert.equal(splitSign('🔍').rest, '');
+  for (const text of ['Gaps ⚠ here', 'Dashboard', '✓ Enable', '✕ Close', '👩‍🔬 Ann', '', null])
+    assert.equal(splitSign(text), null, text);
+});
+
+test('every emoji before the words of a screen has a plain icon', () => {
+  const lead = /(['"`>])((?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F))\uFE0F? \p{L}/gu;
+  const missing = new Set();
+  for (const file of fs.readdirSync(WEB).filter((f) => /\.(js|html)$/.test(f) && f !== 'plain-signs.js'))
+    for (const [, , sign] of read(file).matchAll(lead)) if (!splitSign(`${sign} Word`)) missing.add(`${file} ${sign}`);
+  assert.deepEqual([...missing], []);
 });
 
 test('no script sets a corner that the user cannot change', () => {
