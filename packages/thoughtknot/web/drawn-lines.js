@@ -134,3 +134,19 @@ export function growth({ left, top, right, bottom }, dx, dy) {
   const [w, h] = [max(1, right - left), max(1, bottom - top)];
   return max(0.2, min(6, 1 + (dx * w + dy * h) / (w * w + h * h)));
 }
+
+/** Makes lines wider or higher from the corner at the top left, each way by its own measure. */
+export function stretched(lines, byX, byY) {
+  const { left, top } = boxOf(lines);
+  const to = ([x, y]) => [left + (x - left) * byX, top + (y - top) * byY];
+  return lines.map((line) => ({ ...line, points: line.points.map(to) }));
+}
+
+/** Turns lines round their middle, to the right. */
+export function turned(lines, degrees) {
+  const { left, top, right, bottom } = boxOf(lines);
+  const [mx, my, turn] = [(left + right) / 2, (top + bottom) / 2, (degrees * Math.PI) / 180];
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  const to = ([x, y]) => [mx + (x - mx) * cos - (y - my) * sin, my + (x - mx) * sin + (y - my) * cos];
+  return lines.map((line) => ({ ...line, points: line.points.map(to) }));
+}

@@ -79,7 +79,8 @@ function put(db, joined, ctx, drawing, place) {
   };
   const isSame = Object.entries(now).every(([key, value]) => isDeepStrictEqual(objectOf(node[key]), value));
   if (!isSame) joined.updateNode(drawing, node.rev, now, ctx);
-  endPlaces(db, ctx, drawing);
+  // One that is on another note as well stays on its words there, unless it gets new ones here.
+  endPlaces(db, ctx, drawing, on ? null : from);
   if (on) putOnWords(joined, target, drawing, on, ctx);
 }
 

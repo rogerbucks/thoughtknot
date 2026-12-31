@@ -1,6 +1,8 @@
 // The bar for a selected drawing on the note screen, and the list of the drawings in a note (#3382).
 
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
+import { openFull } from './note-screen-ink-full.js';
 import {
   changeEach,
   letGoOfInk,
@@ -14,13 +16,6 @@ import {
 } from './note-screen-ink-pick.js';
 import { plainWords } from './note-words.js';
 
-export const INK_COLORS = Object.freeze({
-  yellow: '#facc15',
-  green: '#22c55e',
-  blue: '#3b82f6',
-  pink: '#ec4899',
-  orange: '#f97316',
-});
 const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 const recolor = (ctx, name) =>
@@ -39,21 +34,13 @@ export function inkButtons(ctx) {
     const done = () => ((ink.isRubbing = false), ctx.drawMarks());
     return [say, barButton(doc, { key: 'ink-rubbed', label: 'Done', text: 'Done', run: done })];
   }
-  const now = new Set(pickedLines(ctx).map(({ id }) => rowOf(local, id)?.color?.toLowerCase()));
-  const dots = Object.entries(INK_COLORS).map(([name, color]) => {
-    const label = `${name[0].toUpperCase()}${name.slice(1)}`;
-    const pressed = now.size === 1 && now.has(color);
-    const button = barButton(doc, { key: `ink-${name}`, label, pressed, run: () => pressed || recolor(ctx, name) });
-    const dot = mk(doc, 'span', 'tk-hl-dot');
-    dot.style.background = color;
-    button.append(dot);
-    button.dataset.color = name;
-    return button;
-  });
+  const now = colorOf(pickedLines(ctx).map(({ id }) => rowOf(local, id)?.color));
+  const dots = inkDots(doc, { now, run: (name) => void recolor(ctx, name) });
   const rub = () => ((ink.isRubbing = true), ctx.drawMarks());
   return [
     ...dots,
     barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
+    barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
     barButton(doc, { key: 'ink-delete', label: 'Delete the drawing', iconName: 'bin', run: () => remove(ctx) }),
     barButton(doc, {
       key: 'ink-close',

@@ -2,7 +2,8 @@
 // What a press, an eraser and a handle do to the lines of a drawing (#3382).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxOf, growth, lineAt, moved, rubMore, rubOut, sized } from '../web/drawn-lines.js';
+import { stretch, unstretch } from '../web/word-ink.js';
+import { boxOf, growth, lineAt, moved, rubMore, rubOut, sized, stretched, turned } from '../web/drawn-lines.js';
 
 const line = (id, points, more = {}) => ({ id, points, width: 2, scale: 1, ...more });
 const FLAT = [
@@ -66,4 +67,19 @@ test('an underline gets shorter when its corner is dragged to the left', () => {
     [growth(box, -100, 0), growth(box, 0, 6)].map((n) => n.toFixed(1)),
     ['0.5', '1.0'],
   );
+});
+
+test('lines get wider from the left, and turn round their middle', () => {
+  const one = [line('a', [[10, 10], [30, 20]])]; // prettier-ignore
+  assert.deepEqual(stretched(one, 2, 1)[0].points, [[10, 10], [50, 20]]); // prettier-ignore
+  const round = turned(one, 90)[0].points.map((at) => at.map((n) => Math.round(n)));
+  assert.deepEqual(round, [[25, 5], [15, 25]]); // prettier-ignore
+});
+
+test('a line that is added on words goes to the measure of the ring, and shows where it was drawn', () => {
+  const [was, size] = [[0.1, 0.2, 0.3, 0.1], { width: 400, height: 200 }];
+  const now = { left: 50, top: 30, width: 90, height: 25 };
+  const points = [[40, 28], [80, 40], [160, 60]]; // prettier-ignore
+  const back = stretch(unstretch(points, was, size, now), was, size, now);
+  back.flat().forEach((n, i) => assert.ok(Math.abs(n - points.flat()[i]) < 1e-9));
 });

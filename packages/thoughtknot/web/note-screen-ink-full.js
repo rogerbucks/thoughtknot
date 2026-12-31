@@ -1,0 +1,251 @@
+// The full view of a drawing (#3382): what it is on, copied onto dotted paper, up to 8 times as big. The note stays as it
+// is underneath, and what is changed here is saved through the same door as on the note. Everything here is in the
+// pixels of what the drawing is on.
+
+import { createContainerNavBar } from './container-nav-bar.js';
+import { boxOf } from './drawn-lines.js';
+import { colorOf, inkDots } from './note-screen-ink-dots.js';
+import { draw, middle, picked, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
+import { bindPaper, change, erase, flush, recolor, thicken } from './note-screen-ink-full-work.js';
+import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
+import { barButton, keepFocus, mk } from './note-screen-menus.js';
+import { frameOf, sizeOf } from './note-screen-pictures.js';
+import { numbers } from './note-screen-ink-numbers.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** The paper round what is drawn on, in its pixels. */
+const ROUND = 160;
+const WIDTHS = Object.freeze({ Thin: 1.5, Medium: 2.5, Thick: 5, 'Very thick': 10 });
+const px = (n) => `${n.toFixed(1)}px`;
+
+/** The lines as they are on the note, in the pixels of what they are on. */
+function readLines(f) {
+  const lines = pickedLines(f.ctx);
+  const frame = lines[0].el.closest?.('[data-node-id]') ?? frameOf(f.ctx.ui);
+  const { left, top, width } = frame.getBoundingClientRect();
+  const size = sizeOf(frame);
+  const by = width / size.width || 1;
+  Object.assign(f, { frame, size });
+  f.lines = lines.map((line) => ({
+    ...line,
+    points: line.points.map(([x, y]) => [(x - left) / by, (y - top) / by]),
+    width: (line.width * line.scale) / by,
+    scale: 1,
+    color: line.el.getAttribute('stroke'),
+  }));
+  const at = boxOf(f.lines);
+  f.round = ROUND + Math.max(0, -at.left, -at.top, at.right - size.width, at.bottom - size.height);
+}
+
+/** What the drawing is on, to look at. Nothing in it can be pressed, played or loaded again. */
+function copyOf(f) {
+  const { doc, ui, local } = f.ctx;
+  const holder = mk(doc, 'div', ui.treeHost.className);
+  holder.inert = true;
+  holder.setAttribute('aria-hidden', 'true');
+  if (!f.frame.cloneNode) return holder;
+  const copy = f.frame.cloneNode(true);
+  copy.classList.remove('is-selected');
+  for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
+  for (const el of copy.querySelectorAll('iframe, video, audio, source')) el.removeAttribute('src');
+  for (const el of copy.querySelectorAll('polyline')) {
+    if (el.dataset.drawing === local.ink.picked) el.classList.add('is-behind');
+  }
+  Object.assign(copy.style, { zoom: '1', margin: '0', width: px(f.size.width), height: px(f.size.height) });
+  holder.append(copy);
+  return holder;
+}
+
+/** Shows the whole drawing, with room round it. */
+function fit(f) {
+  const at = boxOf(f.lines);
+  const { clientWidth: width = 0, clientHeight: height = 0 } = f.paper;
+  const by = Math.min(
+    (width * 0.6) / Math.max(1, at.right - at.left),
+    (height * 0.6) / Math.max(1, at.bottom - at.top),
+  );
+  zoomTo(f, Math.min(4, by || 1), middle(f), [(at.left + at.right) / 2, (at.top + at.bottom) / 2]);
+}
+
+/** The drawing as it is stored now, after a change here or somewhere else. False when it is not there any more. */
+function refresh(f) {
+  const { ink } = f.ctx.local;
+  if (ink.isSaving || ink.isHeld || f.isMoved) return;
+  if (!ink.picked) return void f.close();
+  readLines(f);
+  if (!f.lines.some(({ id }) => id === f.only)) f.only = null;
+  f.live = null;
+  f.layer.querySelector('.tk-tree-host')?.remove();
+  f.layer.insertBefore(copyOf(f), f.now);
+  zoomTo(f, f.zoom);
+  tools(f);
+}
+
+/** The buttons above and below the paper. */
+function tools(f) {
+  const { ctx, head, foot } = f;
+  const { doc, local } = ctx;
+  const id = f.frame.dataset.nodeId;
+  const all = ctx.drawings.in({ id });
+  const at = all.findIndex((one) => one.id === local.ink.picked);
+  const go = (by) => async () => {
+    await flush(f);
+    await pickInk(ctx, all[(at + by + all.length) % all.length].id);
+    fit(f);
+  };
+  const step = (key, label, by) => {
+    const button = barButton(doc, { key, label, iconName: 'back', run: go(by) });
+    if (by > 0) button.classList.add('is-turned');
+    return button;
+  };
+  const title = local.nodes.find((node) => node.id === id)?.title || 'Untitled';
+  const name = mk(doc, 'h2', 'tk-ink-full-name', `Drawing on "${title}"`);
+  const steps = [
+    step('full-before', 'Previous drawing', -1),
+    mk(doc, 'span', 'tk-ink-full-count', `${at + 1} of ${all.length}`),
+    step('full-next', 'Next drawing', 1),
+  ];
+  const back = barButton(doc, { key: 'full-back', label: 'Back to the note', iconName: 'back', run: f.close });
+  const done = barButton(doc, { key: 'full-done', label: 'Done', text: 'Done', cls: 'is-main', run: f.close });
+  keepFocus(doc, head, () => {
+    head.textContent = '';
+    head.append(back, name, ...(all.length > 1 ? steps : []), done);
+  });
+  keepFocus(doc, foot, () => {
+    foot.textContent = '';
+    foot.append(modes(f), looks(f), f.numbers);
+  });
+  f.paper.dataset.mode = f.mode;
+}
+
+function groupOf(f, label, buttons) {
+  const el = mk(f.ctx.doc, 'div', '');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', label);
+  el.append(...buttons);
+  return el;
+}
+
+function modes(f) {
+  const { doc } = f.ctx;
+  const mode = (key, label, iconName) => {
+    const run = () => (flush(f), (f.mode = key), draw(f), tools(f));
+    return barButton(doc, { key: `full-${key}`, label, iconName, pressed: f.mode === key, run });
+  };
+  const more = () => {
+    f.numbers.classList.toggle('is-open');
+    tools(f);
+  };
+  const isOpen = f.numbers.classList.contains('is-open');
+  return groupOf(f, 'What a press does', [
+    mode('select', 'Select and move', 'pointer'),
+    mode('pen', 'Add a line. Shift makes it straight', 'pen'),
+    mode('rub', 'Erase part of it', 'rub'),
+    barButton(doc, {
+      key: 'full-delete',
+      label: f.only ? 'Delete this line' : 'Delete the drawing',
+      iconName: 'bin',
+      run: () => void erase(f),
+    }),
+    barButton(doc, {
+      ...{ key: 'full-numbers', label: 'Exact numbers', iconName: 'options', cls: 'tk-ink-only-phone' },
+      ...{ pressed: isOpen, run: more },
+    }),
+  ]);
+}
+
+/** Colours and pen widths. With the pen they are for the next line, and else for what is selected. */
+function looks(f) {
+  const { doc } = f.ctx;
+  const isPen = f.mode === 'pen';
+  const its = picked(f);
+  const now = isPen ? f.pen.color : colorOf(its.map((one) => one.color));
+  const set = (what) => (Object.assign(f.pen, what), tools(f));
+  const dots = inkDots(doc, {
+    ...{ now, start: 'full' },
+    run: (name, color) => (isPen ? set({ color }) : void recolor(f, name, color)),
+  });
+  const wide = Object.entries(WIDTHS).map(([label, width]) => {
+    const pressed = isPen ? f.pen.width === width : its.every((one) => Math.abs(one.width - width) < 0.05);
+    const run = () => (isPen ? set({ width }) : void thicken(f, width));
+    const key = `full-wide-${width}`;
+    const button = barButton(doc, { key, label: `${label} line`, pressed, run });
+    const bar = mk(doc, 'span', 'tk-ink-wide');
+    bar.style.height = px(width);
+    button.append(bar);
+    return button;
+  });
+  return groupOf(f, isPen ? 'The next line' : 'Colour and width', [...dots, ...wide]);
+}
+
+function build(ctx) {
+  const { doc, hostEl, local } = ctx;
+  const el = (cls, parent, tag = 'div') => parent.appendChild(mk(doc, tag, cls));
+  const root = mk(doc, 'div', 'tk-ink-full');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', 'Full view of the drawing');
+  const f = { ctx, root, zoom: 1, mode: 'select', only: null, live: null, isMoved: false, resting: null };
+  f.head = el('tk-note-bar', root);
+  const middleEl = el('tk-ink-middle', root);
+  f.paper = el('tk-ink-paper', middleEl);
+  f.paper.tabIndex = 0;
+  f.paper.setAttribute('role', 'group');
+  f.paper.setAttribute('aria-label', 'Drawing. Arrow keys move it, plus and minus zoom, Delete deletes it.');
+  f.sheet = el('tk-ink-sheet', f.paper);
+  f.layer = el('tk-ink-layer', f.sheet);
+  f.now = doc.createElementNS(SVG, 'svg');
+  f.now.setAttribute('class', 'tk-ink-now');
+  f.now.setAttribute('aria-hidden', 'true');
+  f.layer.append(f.now);
+  f.box = el('tk-ink-box', f.sheet);
+  f.corner = el('tk-ink-corner', f.box, 'span');
+  f.nav = createContainerNavBar({
+    ...{ doc, label: 'Drawing', placement: 'inline', hints: [] },
+    onZoomIn: () => zoomBy(f, 'in'),
+    onZoomOut: () => zoomBy(f, 'out'),
+    onResetZoom: () => zoomTo(f, 1),
+    onFit: () => fit(f),
+  });
+  el('tk-ink-zoom', middleEl).append(f.nav.el);
+  f.foot = el('tk-ink-foot', root);
+  f.foot.setAttribute('role', 'toolbar');
+  f.foot.setAttribute('aria-label', 'Drawing');
+  f.numbers = numbers(doc, (key, value) => void change(f, key, value));
+  // Nothing under it takes a press or the focus.
+  const under = [...hostEl.children].filter((one) => !one.inert);
+  for (const one of under) one.inert = true;
+  hostEl.append(root);
+  hostEl.classList.add('has-ink-full');
+  f.refresh = () => refresh(f);
+  f.tools = () => tools(f);
+  f.close = () => {
+    if (local.ink.full !== f) return;
+    void flush(f);
+    local.ink.full = null;
+    f.nav.destroy();
+    root.remove();
+    for (const one of under) one.inert = false;
+    hostEl.classList.remove('has-ink-full');
+    if (!ctx.ui.inkBox.hidden) ctx.ui.inkBox.focus({ preventScroll: true });
+  };
+  bindPaper(f);
+  return f;
+}
+
+/** Opens the selected drawing on its own. */
+export async function openFull(ctx) {
+  const { ink } = ctx.local;
+  if (!ink.picked || ink.full) return;
+  if (ink.resting) void settle(ctx);
+  if (ink.isSaving) await ink.saving;
+  if (!ink.picked || ink.full || pickedLines(ctx).length === 0) return;
+  const f = build(ctx);
+  ink.full = f;
+  ink.isRubbing = false;
+  const { color, width } = (readLines(f), f.lines.at(-1));
+  f.pen = { color, width };
+  refresh(f);
+  fit(f);
+  f.paper.focus({ preventScroll: true });
+}

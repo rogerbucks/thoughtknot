@@ -259,3 +259,17 @@ test('choosing a highlight lets go of the drawing', async (t) => {
   await fx.click(row);
   assert.equal(isPicked(fx), false);
 });
+
+test('Esc during a drag shows the drawing where it was', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  put(fx, 20);
+  fx.box().dispatch('pointerdown', { ...ON, target: fx.box() });
+  fx.box().dispatch('pointermove', { ...ON, clientX: 60 });
+  await key(fx, 'Escape');
+  fx.box().dispatch('pointerup', { ...ON, clientX: 60 });
+  await rest();
+  const shown = fx.all().filter((el) => el.dataset.drawing === fx.ink.id);
+  assert.deepEqual([shown.length > 0, shown.some((el) => el.style.visibility === 'hidden')], [true, false]);
+  assert.equal((await fx.lines())[0].rev, 1);
+});

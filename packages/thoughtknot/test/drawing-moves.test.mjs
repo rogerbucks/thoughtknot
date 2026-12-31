@@ -155,3 +155,13 @@ test('lines are read a part at a time', async (t) => {
   const read = async (more) => (await fx.api(`${HERE}/ink-strokes?limit=1${more}`)).ink_strokes.length;
   assert.deepEqual([await read(''), await read('&offset=1'), await read('&offset=no')], [1, 0, 1]);
 });
+
+test('one that is on words of one note, and moved on another, stays on its words', async (t) => {
+  const fx = await draw(t, { on: words('soil'), kept: undefined });
+  fx.repo.createEdge(
+    { from_id: fx.drawing, to_id: 'other', kind: 'annotates', anchor_space: 'element' },
+    { actorKind: 'human' },
+  );
+  await fx.move({ from: 'other', target_id: 'other' });
+  assert.deepEqual(await fx.ring(), [['diary', 'soil']]);
+});

@@ -23,6 +23,7 @@ export function createStage2LocalState() {
       saving: null,
       draftAt: null,
       copy: 0,
+      full: null,
       resting: null,
       began: 0,
     },
