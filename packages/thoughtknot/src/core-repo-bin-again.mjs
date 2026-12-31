@@ -10,6 +10,16 @@ export const lastPutBack = (db, id) =>
     .pluck()
     .get(`${PUT_BACK}${encodeURIComponent(id)}/`, `${PUT_BACK}${encodeURIComponent(id)}0`);
 
+/** The deletion that hid the note of a table's row, when `deletion` hid the table with all of its rows. */
+export const rowDeletion = (db, id, deletion) =>
+  db
+    .prepare(
+      `SELECT tx_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND op = 'delete'
+         AND rev_id < (SELECT MAX(rev_id) FROM revisions WHERE tx_id = ?) ORDER BY rev_id DESC LIMIT 1`,
+    )
+    .pluck()
+    .get(id, deletion) ?? null;
+
 /**
  * What was inside a note when `deletion` hid it, and is elsewhere now that the note is back. A Put back in between left it
  * out, because the user had moved it, so Undo has to say that it stays where it is.

@@ -49,6 +49,7 @@
     addLever: '+ Add Parameter',
     customLever: 'Custom Lever {number}',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -168,7 +169,8 @@
         g.appendChild(t);
         const sub = svgEl('text', { x: x + 12, y: y + 35, fill: 'var(--tk-muted)', 'font-size': 10.5 });
         sub.textContent =
-          String(rec.status || rec.lifecycle_status || say('active')) + (rec.owner ? ' · ' + rec.owner : '');
+          String(choiceName(rec.status || rec.lifecycle_status) || say('active')) +
+          (rec.owner ? ' · ' + rec.owner : '');
         g.appendChild(sub);
         makeAct(
           g,

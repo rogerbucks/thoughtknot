@@ -86,6 +86,9 @@ test('the notes that changed last count what is in them, and are not topics, gro
   make('area-by-assistant', 9, { kind: 'topic' });
   make('mission', 9, { kind: 'mission' });
   make('kept-mission', 9, { kind: 'missions' });
+  make('mission-line', 9, { role: 'element', kind: 'text' });
+  put('mission-line', 'mission');
+  make('in-both', 0, { role: 'element', kind: 'text' });
   make('group', 1, { kind: 'section' });
   make('tool-group', 9, { kind: 'sections' });
   make('long', 1);
@@ -102,14 +105,15 @@ test('the notes that changed last count what is in them, and are not topics, gro
   // The app puts each new note in its topic.
   for (const id of ['long', 'blank']) put(id, 'area');
   put('plain', 'area-by-assistant');
-  assert.deepEqual(await read(), ['idea', 'plain', 'blank', 'long']);
+  for (const id of ['mission', 'area']) put('in-both', id);
+  assert.deepEqual(await read(), ['idea', 'plain', 'blank', 'long', 'in-both']);
   change('sub', 5);
-  assert.deepEqual(await read(), ['long', 'idea', 'plain', 'blank']);
+  assert.deepEqual(await read(), ['long', 'idea', 'plain', 'blank', 'in-both']);
   change('blank', 6);
   assert.equal((await read())[0], 'blank');
   softDeletePlacement(repo.studioDb, gone, at(7));
   repo.softDeleteNode('words', at(7));
-  assert.deepEqual(await read(), ['long', 'blank', 'idea', 'plain']);
+  assert.deepEqual(await read(), ['long', 'blank', 'idea', 'plain', 'in-both']);
   // To put something that is there already in a note changes only where it is.
   change('blank', 8);
   repo.createPlacement({ parent_id: 'line', child_id: 'photo', order_idx: 1 }, at(9));

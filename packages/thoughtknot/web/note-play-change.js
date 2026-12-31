@@ -1,6 +1,7 @@
 // "Play it", beside a movement in the review and the history (#3457): the note plays that one movement, as it is now. It is
 // the same as showing one effect from the timeline, so nothing is changed or saved.
 
+import { clockOf } from './group-clocks.js';
 import { barButton } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
 
@@ -32,6 +33,10 @@ async function play(ctx, { play: { note, see }, now }) {
   if (hostEl.clientWidth <= NARROW) screen.panels.close();
   // With the timeline closed, the note looks as it always does and nothing would move.
   if (!ctx.local.timelineOpen) tl.openPanel(true);
+  // What is in a group can run on the time of that group. Nothing that is chosen may take the panel elsewhere then.
+  const clock = clockOf({ props: now.props ?? {} });
+  if (clock !== tl.open) ctx.selectItem?.(null);
+  tl.show(clock);
   tl.jump(now.at, { see: { see } });
   tl.play(now.end);
 }

@@ -57,6 +57,7 @@ test('a value that does not fit stays in the cell with the reason, and nothing i
   assert.equal(fx.props('gate').Cost, 420.5);
   assert.equal(fx.text('gate', 'Cost'), 'lots');
   assert.match(fx.cell('gate', 'Cost').querySelector('.tk-t-why')._text, /"lots" is not/);
+  assert.match(fx.said(), /Cost was not changed\. "lots" is not/, 'it is read out too');
   await fx.type('gate', 'Cost', '7');
   assert.equal(fx.props('gate').Cost, 7);
   assert.ok(!fx.cell('gate', 'Cost').querySelector('.tk-t-why'));

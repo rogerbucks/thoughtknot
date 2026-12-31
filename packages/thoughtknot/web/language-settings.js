@@ -1,8 +1,17 @@
 // Settings › Language & Region: how dates, numbers and money are shown, and whether AI is told (#3467, #3469). A change
 // is saved at once, on this computer, and both apps share it. Rules: docs/design/language-and-region.md.
-import { CURRENCIES, REGIONS, REGION_CHOICES, makeRegion, region, timeZones, useRegion } from './region.js';
+import {
+  CURRENCIES,
+  REGIONS,
+  REGION_CHOICES,
+  languageSteps,
+  makeRegion,
+  region,
+  timeZones,
+  useRegion,
+} from './region.js';
 import { fillPage } from './page-text.js';
-import { shownDirection, shownLanguage, wordsFor } from './words.js';
+import { holdWords, shownDirection, shownLanguage, wordsFor } from './words.js';
 
 const say = wordsFor('language', {
   languageRegionFormat: 'language region format locale',
@@ -32,6 +41,8 @@ const say = wordsFor('language', {
   us: 'US',
   uk: 'UK',
   english: 'Menus are in English for now. Dates, numbers and sorting follow the language you picked.',
+  draft:
+    'A draft by AI. No fluent speaker has checked these words yet, and some may still be in English. If something is unclear, pick English.',
   unitsHint: 'So far, only AI uses this.',
   reset: 'Put all back to automatic',
   sample: 'How it looks',
@@ -58,6 +69,7 @@ const LANGUAGES =
     ' ',
   );
 const KEPT = 'tk-studio:region';
+const KEPT_WORDS = 'tk-studio:words';
 const NOTHING = Object.freeze({ region: {}, ai: { on: false, zone: false }, note: '' });
 
 let link = null;
@@ -71,17 +83,17 @@ let queue = Promise.resolve();
 let place = null;
 
 /** Kept in the browser as well, so that the first screen is already written the user's way. */
-function remembered() {
+function remembered(what = KEPT) {
   try {
-    return JSON.parse(window.localStorage.getItem(KEPT)) ?? {};
+    return JSON.parse(window.localStorage.getItem(what)) ?? {};
   } catch {
     return {};
   }
 }
 
-function remember(set) {
+function remember(set, what = KEPT) {
   try {
-    window.localStorage.setItem(KEPT, JSON.stringify(set));
+    window.localStorage.setItem(what, JSON.stringify(set));
   } catch {
     // The computer still has it.
   }
@@ -102,6 +114,35 @@ function use(next) {
   remember(set);
   markLanguage();
   link?.redraw?.();
+}
+
+/** The words that are on the screen, when they are not English, and the language that was last asked for. */
+let words = null;
+let askedFor = '';
+
+function takeWords(next) {
+  words = next;
+  holdWords(next.language, next.words);
+}
+
+/** Gets the words of the user's language from this computer. Until they are here, the ones from last time are shown. */
+async function bringWords() {
+  const { language } = region();
+  if (askedFor === language || language.split('-')[0] === 'en') return;
+  askedFor = language;
+  try {
+    const next = (await ask({ words: language })).words;
+    if (!next || JSON.stringify(next) === JSON.stringify(words)) return;
+    takeWords(next);
+    remember(next, KEPT_WORDS);
+    if (!languageSteps(region().language).includes(next.language)) return;
+    markLanguage();
+    link.redraw?.();
+    draw();
+  } catch {
+    // The app stays in English, or in the words from last time. They are asked for again with the next reading.
+    askedFor = '';
+  }
 }
 
 const thisDevice = () => {
@@ -132,6 +173,7 @@ async function load(change = {}) {
     const isNew = JSON.stringify(answer) !== JSON.stringify(now);
     use(answer);
     if (first || isNew) draw();
+    void bringWords();
   } catch {
     // Still what this browser remembers. The settings screen offers to try again.
   }
@@ -156,7 +198,9 @@ async function save(change) {
   draw();
   try {
     confirmed = await ask({ ...change, device: thisDevice() });
-    if (mine === latest) finish('saved');
+    if (mine !== latest) return;
+    finish('saved');
+    void bringWords();
   } catch {
     if (mine === latest) finish('failed');
   }
@@ -214,10 +258,15 @@ function row(key, choices, automatic, hint = '') {
   return search(line, say('formats'), say(key), say('languageRegionFormat'));
 }
 
+function languageHint(inUse) {
+  if (region().language.split('-')[0] !== inUse.split('-')[0]) return say('english');
+  return words?.isDraft && words.language === inUse ? say('draft') : '';
+}
+
 /** Each choice is shown as the user would see it, so nobody has to know what `dmy` or `latn` means. */
 function rows(at) {
-  const words = shownLanguage();
-  const name = (type, code) => region().nameOf(type, code, words);
+  const inUse = shownLanguage();
+  const name = (type, code) => region().nameOf(type, code, inUse);
   const own = (code) => region().nameOf('language', code, code);
   const but = (key, value) => {
     const { [key]: _was, ...rest } = now.region;
@@ -239,7 +288,7 @@ function rows(at) {
       'language',
       LANGUAGES.map((code) => [code, own(code)]),
       own(but('language').language),
-      region().language.split('-')[0] === words.split('-')[0] ? '' : say('english'),
+      languageHint(inUse),
     ),
     row('region', byName('region', REGIONS), name('region', but('region').region)),
     line('dateOrder', day),
@@ -360,5 +409,7 @@ export function renderSettings(host, { doc, tagSearchable, tell, drawn }) {
 }
 
 useRegion(remembered());
+const lastWords = remembered(KEPT_WORDS);
+if (lastWords.language && lastWords.words) takeWords(lastWords);
 markLanguage();
 window.__TK_LANGUAGE__ = { connect, renderSettings, isRead: () => isLoaded, refresh: () => (isLoaded ? load() : null) };

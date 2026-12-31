@@ -167,6 +167,20 @@ test('a movement can be played only while its item is still in the note, and whe
   assert.equal(playOf('slow'), null);
   v.db.db.prepare("UPDATE nodes SET kind = 'topics' WHERE id = 'map'").run();
   assert.deepEqual(playOf('slow'), { note: 'map', see: 'rose' }, 'the page of a topic lists what is in no note');
+  const canPlay = () => playOf('slow') !== null;
+  const set = (sql) => v.db.db.exec(sql);
+  set("UPDATE nodes SET topic = 'default' WHERE id = 'rose'");
+  assert.ok(canPlay(), 'one with no topic is on the page of each');
+  set("UPDATE nodes SET topic = 'kitchen' WHERE id = 'rose'");
+  assert.equal(canPlay(), false, 'one of another topic is not');
+  set("UPDATE nodes SET topic = 'garden' WHERE id = 'rose'");
+  v.add('shed');
+  v.put('shed', 'rose');
+  assert.equal(canPlay(), false, 'it is in a note of this topic now');
+  set("UPDATE nodes SET topic = 'kitchen' WHERE id = 'shed'");
+  assert.ok(canPlay(), 'a note of another topic does not count');
+  set("UPDATE nodes SET topic = 'garden', kind = 'grouping' WHERE id = 'shed'");
+  assert.ok(canPlay(), 'nor does a group');
 });
 
 test('the old place counts the items that were there then', (t) => {

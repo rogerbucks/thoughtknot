@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
 import { boxAt, freeSpot, isFree, makeWay, pullSize, pullTo, settle, spread, stepTo } from '../web/item-map.js';
-import { spotOf } from '../web/item-place.js';
+import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn } from '../web/note-screen-map.js';
@@ -44,6 +44,26 @@ const chooseSize = async (fx, id, key) => {
   await fx.press('item-size');
   await fx.press(key);
   await rest();
+};
+/** Drags an item. Every box starts in the same corner here, so how far the mouse goes is the place on the map. */
+const dragTo = async (fx, id, x, y, more = {}) => {
+  const root = () => fx.all().find((el) => el.classList.contains('is-root') && el.dataset.nodeId === 'garden');
+  const el = itemOf(fx, id);
+  // What the mouse carries is a copy, and it is only measured here.
+  el.cloneNode = () => fx.hostEl.ownerDocument.createElement('div');
+  const pointer = (dx, dy) => ({ clientX: 80 + dx, clientY: 60 + dy });
+  await fx.point('pointerdown', el, pointer(-20, 0));
+  await fx.point('pointermove', el, pointer(0, 0));
+  await fx.point('pointermove', root(), { ...pointer(x, y), ...more });
+  await fx.point('pointerup', root(), { ...pointer(x, y), ...more });
+  await rest(80);
+};
+const showDiaryOnly = async (fx) => {
+  const deltas_json = { v: 1, filter: { any: false, rules: [{ field: 'name', op: 'has', value: 'diary' }] } };
+  const body = { target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.equal(itemOf(fx, 'jobs'), undefined);
 };
 const undo = async (fx) => {
   await fx.pressKey('z');
@@ -215,6 +235,97 @@ test('an item is moved from the menu and with the keys, and the others are kept 
   await undo(fx);
   assert.match(fx.said(), /Undone: Moved "diary"\./);
   assert.equal(stored(fx), before);
+});
+
+test('a key that is held down moves the item along, and saves once when it is let go', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  const down = (repeat) => fx.pressKey('ArrowRight', { ctrlKey: false, altKey: true, repeat });
+  await down(false);
+  await rest();
+  const { x, rev } = placeOf(fx, 'diary');
+  for (let i = 0; i < 6; i += 1) await down(true);
+  assert.equal(itemOf(fx, 'diary').parentElement.style.translate, '60px 0px');
+  assert.equal(placeOf(fx, 'diary').rev, rev, 'nothing is saved yet');
+  await fx.pressKey('ArrowRight', { type: 'keyup' });
+  await rest();
+  assert.deepEqual([placeOf(fx, 'diary').x, placeOf(fx, 'diary').rev], [x + 60, rev + 1]);
+  await undo(fx);
+  assert.equal(placeOf(fx, 'diary').x, x, 'and it is one step of Undo');
+});
+
+test('nothing goes where an item is that a filter leaves out', async (t) => {
+  const fx = await open(t);
+  await showDiaryOnly(fx);
+  await fx.select('diary');
+  for (let i = 0; i < 26; i += 1) await fx.pressKey('ArrowLeft', { ctrlKey: false, altKey: true });
+  await rest(300);
+  // It goes past the one that nobody sees, as it does when that shows.
+  const { l, r } = spotOf(itemOf(fx, 'diary').parentElement);
+  assert.ok(r <= 40, `at ${l}`);
+  assert.deepEqual([placeOf(fx, 'jobs').x, placeOf(fx, 'jobs').rev], [40, 1]);
+});
+
+test('an item is dragged and lined up clear of one that a filter leaves out, and no magnet pulls to that', async (t) => {
+  const fx = await open(t);
+  await showDiaryOnly(fx);
+  const jobs = boxAt(40, 40, 100, 50);
+  const diary = () => spotOf(itemOf(fx, 'diary').parentElement);
+  await dragTo(fx, 'diary', 44, 300);
+  assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [44, 300], 'not in line with what nobody sees');
+  await dragTo(fx, 'diary', 60, 60);
+  assert.ok(isFree(diary(), [jobs]), 'it is not put on it');
+  await dragTo(fx, 'diary', 400, 40);
+  await alignOnMap(fx.ws.inner(), 'garden', ['diary'], 'left');
+  assert.equal(diary().l, 0);
+  assert.ok(isFree(diary(), [jobs]), 'it makes way for it');
+});
+
+test('a held key ends where the item showed, also when the first press was still being saved', async (t) => {
+  const fx = await open(t);
+  // The first step goes past "jobs".
+  updatePlacement(fx.db, placeOf(fx, 'diary').id, placeOf(fx, 'diary').rev, { x: 140 });
+  await fx.ws.load();
+  await fx.select('diary');
+  const key = { ctrlKey: false, altKey: true };
+  // Nothing waits here, so the first press is saved after the others came.
+  const all = [false, true, true, true].map((repeat) => fx.pressKey('ArrowLeft', { ...key, repeat }));
+  const slot = itemOf(fx, 'diary').parentElement;
+  const shown = spotOf(slot).l + parseFloat(slot.style.translate);
+  await Promise.all([...all, fx.pressKey('ArrowLeft', { type: 'keyup' })]);
+  await rest(300);
+  assert.deepEqual([shown, placeOf(fx, 'diary').x], [-80, -80]);
+});
+
+test('a canvas that is read by its places leaves nothing out, and one that the focus hides keeps its place', async (t) => {
+  const fx = await open(t);
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => itemOf(fx, id).parentElement);
+  jobs.classList.add('is-fit');
+  let high = 100;
+  Object.defineProperty(jobs, 'offsetHeight', { get: () => high });
+  stopTrying(diary, placeOf(fx, 'diary'));
+  high = 0;
+  stopTrying(diary, placeOf(fx, 'diary'));
+  assert.equal(spotOf(jobs).b, 140);
+  const deltas_json = { v: 1, sort: [{ field: 'place' }] };
+  const body = { target_container_id: 'garden', owner_id: 'app:options', persistence: 'saved', deltas_json };
+  await fx.api(`${HERE}/view-overrides`, { method: 'POST', body });
+  await fx.ws.load();
+  assert.deepEqual(leftOutOn(itemOf(fx, 'jobs').parentElement.parentElement), []);
+});
+
+test('zooming out does not move the items of a canvas, though they measure a little higher then', async (t) => {
+  const fx = await open(t);
+  const [jobs, diary] = ['jobs', 'diary'].map((id) => itemOf(fx, id).parentElement);
+  const host = jobs.closest('.tk-tree-host');
+  jobs.classList.add('is-fit');
+  Object.defineProperty(jobs, 'offsetHeight', { get: () => (host.style.zoom ? 130 : 100) });
+  const place = { ...placeOf(fx, 'diary'), x: 40, y: 150 };
+  stopTrying(diary, place);
+  const was = at(spotOf(diary));
+  Object.assign(host.style, { zoom: '0.3', width: '30%' });
+  stopTrying(diary, place);
+  assert.deepEqual([at(spotOf(diary)), was, host.style.zoom, host.style.width], [[40, 150], [40, 150], '0.3', '30%']);
 });
 
 test('what was not put anywhere stands in one column, all of it in sight, and keeps its size once it has a place', async (t) => {
@@ -515,19 +626,7 @@ test('Undo names the item that was moved, also where the others had no place yet
 test('an item is dragged to a place on the map, with the magnets or without, and in from another note', async (t) => {
   const fx = await open(t);
   const before = stored(fx);
-  const root = () => fx.all().find((el) => el.classList.contains('is-root') && el.dataset.nodeId === 'garden');
-  // Every box starts in the same corner here, so how far the mouse goes is the place on the map.
-  const drag = async (id, x, y, more = {}) => {
-    const el = itemOf(fx, id);
-    // What the mouse carries is a copy, and it is only measured here.
-    el.cloneNode = () => fx.hostEl.ownerDocument.createElement('div');
-    const pointer = (dx, dy) => ({ clientX: 80 + dx, clientY: 60 + dy });
-    await fx.point('pointerdown', el, pointer(-20, 0));
-    await fx.point('pointermove', el, pointer(0, 0));
-    await fx.point('pointermove', root(), { ...pointer(x, y), ...more });
-    await fx.point('pointerup', root(), { ...pointer(x, y), ...more });
-    await rest(80);
-  };
+  const drag = (...how) => dragTo(fx, ...how);
   await drag('diary', 44, 300);
   assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [40, 300], 'in line with "jobs"');
   await undo(fx);

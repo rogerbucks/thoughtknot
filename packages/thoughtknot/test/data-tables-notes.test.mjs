@@ -6,6 +6,8 @@ import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { dataWords } from '../src/core-data-undo.mjs';
+import { promoteNodeToContainer } from '../src/core-constraints.mjs';
+import { listPlacements, softDeletePlacement } from '../src/core-repo-crud.mjs';
 import { convertGroup } from '../src/core-repo-groups.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
@@ -157,6 +159,25 @@ test('a table takes the notes of its rows to the Bin, back, and away for good', 
   fx.table.deletes();
   fx.empty();
   assert.deepEqual([live(), fx.bin().count], [[undefined, undefined], 0]);
+});
+
+test('Undo of a removed table says what stays outside the note of a row', (t) => {
+  const fx = withNote(t);
+  for (const id of ['home', 'lent'])
+    fx.repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'workspace-main' }, MAC);
+  promoteNodeToContainer(fx.db, fx.repo, fx.note, {}, MAC);
+  fx.repo.createPlacement({ parent_id: 'home', child_id: fx.note, order_idx: 1 }, MAC);
+  fx.repo.createPlacement({ parent_id: fx.note, child_id: 'lent', order_idx: 1 }, MAC);
+  const inside = (parentId) => listPlacements(fx.db, { parentId }).map((p) => p.child_id);
+  const gone = fx.table.deletes();
+  const place = listPlacements(fx.db, { parentId: 'home' }).find((p) => p.child_id === 'lent');
+  softDeletePlacement(fx.db, place.id, { ...MAC, txId: 'taken-out' });
+  const back = putBackNode(fx.db, fx.id, MAC).entry;
+  assert.deepEqual([inside('home'), inside(fx.note)], [[fx.note], []]);
+  fx.undo(back);
+  fx.undo('taken-out');
+  const { status, stayed } = fx.undo(gone);
+  assert.deepEqual([status, stayed, inside(fx.note)], ['done', 1, []]);
 });
 
 test('Undo of adding rows says that they have notes now', (t) => {
