@@ -218,6 +218,31 @@ test('an item that is open for reading turns as high as it is when it is closed'
   assert.deepEqual([placeOf(fx, 'jobs').x, placeOf(fx, 'jobs').y], [445, 355]);
 });
 
+test('one that was never placed keeps the height of its contents when it is turned', async (t) => {
+  const fx = await open(t, { kinds: { diary: ['note', 'element'] } });
+  fx.db.db.prepare("UPDATE placements SET x = NULL, y = NULL, w = NULL, h = NULL WHERE parent_id = 'garden'").run();
+  await fx.ws.load();
+  const { turnItems } = await import('../web/note-turn-map.js');
+  const ctx = fx.ws.inner();
+  const nodes = ['jobs', 'diary'].map((id) => ctx.local.nodes.find((n) => n.id === id));
+  await turnItems(ctx, { nodes, from: 'garden' }, 90);
+  await rest();
+  const told = ['jobs', 'diary'].map((id) => [placeOf(fx, id).x !== null, lookOf(placeOf(fx, id)).fit, turnIn(fx, id)]);
+  assert.deepEqual(told, [[true, true, 90], [true, true, 0]]); // prettier-ignore
+});
+
+test('the message says how large it is now, also when it could not go as far as was asked', async (t) => {
+  const fx = await open(t);
+  fx.db.db.prepare("UPDATE placements SET h = 60 WHERE child_id = 'jobs'").run();
+  await fx.ws.load();
+  await select(fx, 'jobs');
+  await fx.press('item-size-corner');
+  await fx.press('size-scale-50');
+  await rest();
+  assert.equal(lookOf(placeOf(fx, 'jobs')).scale, 0.733);
+  assert.ok(fx.all().some((el) => /"jobs" shows at 73%/.test(el.textContent)));
+});
+
 test('what is dragged shows as large as it is, also when it is turned and scaled', async (t) => {
   const fx = await open(t);
   fx.db.db

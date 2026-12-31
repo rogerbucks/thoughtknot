@@ -80,7 +80,7 @@ export function copyOf(ctx, wide) {
     const item = [...slot.children].find((el) => el.classList.contains('has-kept-ink'));
     const own = Number.parseFloat(item?.style.width);
     // On a canvas it can be scaled to more than its own size.
-    const most = Math.max(1, Number(item.style.zoom) || 1);
+    const most = Math.max(1, Number(item?.style.zoom) || 1);
     if (own > 0) item.style.zoom = String(Math.min(most, slot.clientWidth / own));
   }
   // Something wider than the paper, such as a map, is made smaller until it fits.

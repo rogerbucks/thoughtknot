@@ -5,6 +5,7 @@ import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
 import { angleOf, turnDrag, turnNow } from './note-turn.js';
+import { upright } from './item-turn.js';
 import { turnKey } from './note-turn-rows.js';
 import { AROUND, draw, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
 import { addLine, backTo, save, saveLines, saveRubbed } from './note-screen-ink-pick.js';
@@ -16,7 +17,7 @@ const REST_MS = 700;
 
 /** Lines by their places on the note, where they are saved from. */
 export function onNote(f, lines) {
-  const { left, top, width } = f.frame.getBoundingClientRect();
+  const { left, top, width } = upright(f.frame, () => f.frame.getBoundingClientRect());
   const by = width / f.size.width || 1;
   const to = ([x, y]) => [x * by + left, y * by + top];
   const put = (line) => ({ ...line, points: line.points.map(to), scale: by });

@@ -118,8 +118,15 @@ export function mapStep(node, place, key, height) {
     : { h: within(height + by, MAP.least), fit: null };
 }
 
-/** Shows the new sizes, so that the others make way, and saves what that gives. */
-export async function saveMapSize(ctx, what, change, message) {
+/** What was asked for, with how large the items show now. They only go as far as they can still be pressed and seen. */
+function reached(change, looks) {
+  if (!change.scale) return change;
+  const [scale, ...others] = new Set(looks.map((look) => look.scale));
+  return { ...change, scale: others.length > 0 ? null : scale };
+}
+
+/** Shows the new sizes, so that the others make way, and saves what that gives. `say` gives the message. */
+export async function saveMapSize(ctx, what, change, say) {
   const body = await mapNow(ctx, what.from);
   const ids = what.nodes.map((n) => n.id);
   const own = new Map();
@@ -133,5 +140,6 @@ export async function saveMapSize(ctx, what, change, message) {
       return [slot, { ...placeFor(slot), ...patch }, change.by];
     });
   trySizes(tried);
-  await saveOnMap(ctx, body, own, { message });
+  const looks = tried.map(([, place]) => lookOf(place));
+  await saveOnMap(ctx, body, own, { message: say(reached(change, looks)) });
 }

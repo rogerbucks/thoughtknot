@@ -46,6 +46,25 @@ export const turnOfBox = (slot) => turns.get(slot) ?? 0;
 /** The box of a turned item that something is in, or null. Its places on the screen are not those of upright things. */
 export const turnedAround = (el) => el?.closest?.('.is-turned') ?? null;
 
+/**
+ * Runs something with the item that `el` is in standing upright, for as long as that takes. Nothing of it is seen. What is
+ * measured by the box of a turned item, such as the words in it, would be wrong otherwise.
+ */
+export function upright(el, run) {
+  const slot = turnedAround(el);
+  const by = slot ? turnOfBox(slot) : 0;
+  if (!by) return run();
+  // The class stays, because without it the item could open for reading.
+  turns.delete(slot);
+  slot.style.rotate = '';
+  try {
+    return run();
+  } finally {
+    turns.set(slot, by);
+    slot.style.rotate = `${by}deg`;
+  }
+}
+
 /** How large things on a canvas show. A turned item can't say it itself. */
 export function zoomAround(slot) {
   const body = slot.parentElement;

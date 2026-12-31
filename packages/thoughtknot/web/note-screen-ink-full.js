@@ -23,6 +23,7 @@ import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
 import { alignButton } from './note-align.js';
+import { upright } from './item-turn.js';
 import { turnHandle } from './note-turn.js';
 import { inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
@@ -37,6 +38,12 @@ const px = (n) => `${n.toFixed(1)}px`;
 
 /** The lines as they are on the note, in the pixels of what they are on. */
 function readLines(f) {
+  const [{ el }] = pickedLines(f.ctx);
+  // On an item that is turned, they are shown and changed as they are when it stands upright.
+  upright(el, () => readUpright(f));
+}
+
+function readUpright(f) {
   const lines = pickedLines(f.ctx);
   const frame = lines[0].el.closest?.('[data-node-id]') ?? frameOf(f.ctx.ui);
   const { left, top, width } = frame.getBoundingClientRect();

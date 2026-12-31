@@ -2,7 +2,7 @@
 // selected item. Writing stays upright: when it is turned with others, only its place goes round. Each is one step of Undo.
 
 import { turnBy } from './ink-turn.js';
-import { highOf, restOf } from './item-place.js';
+import { highOf, restOf, sizeInColumn } from './item-place.js';
 import { lookOf, placeFor, sizePatch, slotOf, stopTrying, trySizes } from './item-size.js';
 import { flipped, onScreen, shiftFor, tidyAngle, turnOfBox, turnedStep } from './item-turn.js';
 import { free, hold } from './note-screen-hold.js';
@@ -51,7 +51,8 @@ function standOnMap(ctx, { nodes, from }, message, changeOf) {
     const tried = slots.flatMap((slot) => {
       const change = changeOf(slot, slots);
       if (!change) return [];
-      const patch = sizePatch(storedFor(ctx, slot) ?? {}, change, false);
+      // One that was never placed gets a place with this, and keeps the size that the column gave it.
+      const patch = sizePatch(storedFor(ctx, slot) ?? {}, { ...sizeInColumn(placeFor(slot)), ...change }, false);
       own.set(keyOf(slot), patch);
       return [[slot, { ...placeFor(slot), ...patch }, change.by]];
     });

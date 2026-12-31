@@ -3,6 +3,7 @@
 // Undo. What it is dropped on is what it belongs to from then on, and that can be words.
 
 import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
+import { upright } from './item-turn.js';
 import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
 import { showLine } from './ink-line.js';
 import { keptOf } from './kept-ink.js';
@@ -181,7 +182,10 @@ function placeFor(ctx, lines, frame) {
 }
 
 /** What saves these lines of one drawing where they are now. Null when they are on nothing. */
-export function bodyFor(ctx, lines, frame = null) {
+export const bodyFor = (ctx, lines, frame = null) =>
+  frame ? upright(frame, () => bodyOf(ctx, lines, frame)) : bodyOf(ctx, lines, frame);
+
+function bodyOf(ctx, lines, frame) {
   const found = placeFor(ctx, lines, frame);
   if (!found) return null;
   const { rect, size } = found.target;
@@ -218,7 +222,12 @@ export function saveLines(ctx, lines, message, frame = null) {
  * Adds a line to the selected drawing. `line` is by its place on the screen, and `lines` are the ones there now. Null
  * when it could not be added.
  */
-export function addLine(ctx, line, lines, frame) {
+export const addLine = (ctx, line, lines, frame) => {
+  const body = upright(frame, () => bodyWith(ctx, line, lines, frame));
+  return body && save(ctx, body, 'Line added.', '/ink/annotate');
+};
+
+function bodyWith(ctx, line, lines, frame) {
   const { local } = ctx;
   const drawing = local.ink.picked;
   const link = linkOf(local, drawing, lines[0].from);
@@ -250,7 +259,7 @@ export function addLine(ctx, line, lines, frame) {
   const was = lines.map((one) => one.points);
   const on = isOn ? null : anchorsWith(ctx, drawing, frame, { lines: [...was, line.points], was });
   const own = on?.length ? { kept: { ...keptOf(local.nodes.find((node) => node.id === drawing)), on } } : {};
-  return save(ctx, { ...payload, ...own, ink_node_id: drawing }, 'Line added.', '/ink/annotate');
+  return { ...payload, ...own, ink_node_id: drawing };
 }
 
 /** Saves what is left after rubbing out. `left` are the lines that stay and `was` the ones there were, on the screen. */

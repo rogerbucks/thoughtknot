@@ -116,7 +116,7 @@ export async function savePlaces(ctx, { what, el }, patchOf, onSaved = null) {
 /** Saves a size for items of one note. `tier` says how much room there was when it was chosen. */
 export async function saveSize(ctx, { what, tier, el, mode }, change) {
   const { doc, hostEl } = ctx;
-  if (mode === 'spatial') return saveMapSize(ctx, what, change, wordsFor(what, change));
+  if (mode === 'spatial') return saveMapSize(ctx, what, change, (its) => wordsFor(what, its));
   await savePlaces(
     ctx,
     { what, el },

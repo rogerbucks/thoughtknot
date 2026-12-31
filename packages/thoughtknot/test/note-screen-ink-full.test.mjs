@@ -436,3 +436,40 @@ test('the full view shows the drawing as it is kept while a timeline shows only 
   assert.ok(fx.isOpen());
   assert.deepEqual(copy.children.map((one) => one.className), ['']); // prettier-ignore
 });
+
+test('on an item that is turned, the lines are shown and saved as they are when it stands upright', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'spatial' });
+  fx.db.db
+    .prepare("UPDATE placements SET x = 40, y = 40, w = 100, h = 50, properties_json = ? WHERE child_id = 'gate'")
+    .run(JSON.stringify({ look: { turn: 90 } }));
+  // As in a browser: a slot that is turned has the box round it, and so has all that is in it.
+  for (const name of ['createElement', 'createElementNS']) {
+    const make = fx.doc[name];
+    fx.doc[name] = (...given) => {
+      const el = Object.assign(make(...given), { clientHeight: 50 });
+      el.getBoundingClientRect = () => {
+        const turn = el.closest('.is-turned')?.style.rotate;
+        const [width, height] = turn ? [50, 100] : [100, 50];
+        const [left, top] = [60 - width / 2, 45 - height / 2];
+        return { left, top, width, height, right: left + width, bottom: top + height };
+      };
+      return el;
+    };
+  }
+  await fx.ws.load();
+  const slot = fx.all().find((el) => el.classList.contains('is-turned'));
+  assert.equal(slot.style.rotate, '90deg');
+  const was = await fx.points();
+  const { pickInk } = await import('../web/note-screen-ink-pick.js');
+  await pickInk(fx.ws.inner(), fx.ink.id);
+  await fx.press('ink-full');
+  assert.ok(fx.isOpen());
+  const { full } = fx.ws.inner().local.ink;
+  assert.deepEqual(full.lines[0].points.map((at) => at.map(Math.round)), was[0]); // prettier-ignore
+  fx.find('tk-ink-paper').focus();
+  await fx.key('ArrowRight');
+  await rest(900);
+  assert.deepEqual(await fx.points(), [was[0].map(([x, y]) => [x + 1, y])]);
+  assert.equal(slot.style.rotate, '90deg');
+});

@@ -19,6 +19,7 @@ const say = wordsFor('map-scale', {
   scale: 'Scale it all',
   shows: 'shows at {part}%',
   show: 'show at {part}%',
+  scaled: 'are scaled, each as far as it goes',
   cornerScales: 'scales from its corner',
   cornersScale: 'scale from their corners',
   cornerWraps: 'rearranges from its corner',
@@ -93,6 +94,8 @@ export function fillScales(doc, body, { places, nodes, row }) {
 
 /** What was done, for the message. */
 export function scaleWords(isOne, { scale, grows }) {
+  // Null is for several that each went as far as they could.
+  if (scale === null) return [say('scaled')];
   const [one, many] = scale
     ? ['shows', 'show']
     : grows
