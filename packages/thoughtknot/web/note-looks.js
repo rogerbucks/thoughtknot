@@ -3,12 +3,14 @@
 
 import { isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
-import { lookIn, setLook } from './note-options.js';
+import { lookIn, optionsOf, setLook } from './note-options.js';
 import { CHECKED } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
 
 /** Stars and dots are out of 5, and progress is out of 100. */
 const MOST = 5;
+/** How long a bar is, and what else a cell needs room for: its edges and the mark of a colour rule. */
+const BAR = Object.freeze({ least: 12, usual: 72, alone: 104, beside: 48 });
 const MOST_CHOICES = 10;
 const BARS = { bar: 'Bar', both: 'Bar and number' };
 const SIGNS = Object.freeze({ stars: ['★', '☆'], dots: ['●', '○'] });
@@ -47,9 +49,14 @@ export function drawerFor(ctx, id, field, nodes) {
     least = all.reduce((a, b) => Math.min(a, b), 0);
     most = all.reduce((a, b) => Math.max(a, b), 0);
   }
+  // Every bar of a column is as long as the others, or a longer one would not mean more. A wider column has longer ones.
+  const width = optionsOf(ctx, id).widths[field.id];
+  const usual = look === 'bar' ? BAR.alone : BAR.usual;
+  const isRoomy = look === 'bar' && width;
+  const long = width ? Math.max(BAR.least, isRoomy ? width - BAR.beside : Math.min(usual, width - BAR.beside)) : usual;
   return (node, words) => {
     const value = valueIn(field, node);
-    if (value !== null) draw(ctx.doc, { field, look, value, least, most }, words);
+    if (value !== null) draw(ctx.doc, { field, look, value, least, most, long, isSized: Boolean(width) }, words);
   };
 }
 
@@ -62,7 +69,7 @@ function barOf(doc, n, least, most) {
   return bar;
 }
 
-function draw(doc, { field, look, value, least, most }, words) {
+function draw(doc, { field, look, value, least, most, long, isSized }, words) {
   const put = (el, isAlone) => {
     el.setAttribute('aria-hidden', 'true');
     if (isAlone) {
@@ -73,7 +80,13 @@ function draw(doc, { field, look, value, least, most }, words) {
   };
   if (look === 'pill') return void words.classList.add('tk-l-pill');
   if (look === 'tick') return void put(mk(doc, 'span', 'tk-l-signs', value ? '✓' : '✕'), true);
-  if (!SIGNS[look]) return void put(barOf(doc, Number(value), least, most), look === 'bar');
+  if (!SIGNS[look]) {
+    const bar = barOf(doc, Number(value), least, most);
+    bar.style.width = `${long}px`;
+    // With no width of its own, the column is as wide as what is in it.
+    words.parentElement.classList.toggle('is-one-line', !isSized);
+    return void put(bar, look === 'bar');
+  }
   const isNumber = isNumberKind(field.kind);
   const n = isNumber ? Number(value) : field.choices.findIndex((one) => one.id === value) + 1;
   const all = isNumber ? MOST : field.choices.length;

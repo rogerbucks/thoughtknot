@@ -103,3 +103,37 @@ test('a drawn cell is changed as before, and one that does not fit shows why', a
   await fx.type('gate', 'Cost', '7');
   assert.ok(fx.part('gate', 'Cost', 'tk-l-bar'));
 });
+
+test('a colour rule leaves every bar of the column as long as the others, with the mark in front', async (t) => {
+  const fx = await withFields(t);
+  await fx.set('gate', { Cost: 300 });
+  await fx.set('seeds', { Cost: 290 });
+  const bar = (row) => fx.part(row, 'Cost', 'tk-l-bar');
+  const save = async (deltas) => {
+    const url = '/api/core/research/view-overrides';
+    const [old] = (await fx.api(`${url}?owner_id=app:options`)).view_overrides;
+    if (old) {
+      const body = { expected_rev: old.rev, patch: { deltas_json: deltas } };
+      await fx.api(`${url}/${old.id}`, { method: 'PATCH', body });
+    } else {
+      const body = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved', deltas_json: deltas };
+      await fx.api(url, { method: 'POST', body });
+    }
+    await fx.ws.load();
+    await settle();
+  };
+  const id = fx.ids.Cost;
+  const colours = [{ field: id, op: 'over', value: '295', on: 'field', colour: 'red' }];
+  for (const look of ['bar', 'both']) {
+    for (const [widths, long] of [
+      [{}, look === 'bar' ? '104px' : '72px'],
+      [{ [id]: 64 }, '16px'],
+      [{ [id]: 400 }, look === 'bar' ? '352px' : '72px'],
+    ]) {
+      await save({ v: 1, looks: { [id]: look }, colours, widths });
+      assert.deepEqual([bar('gate').style.width, bar('seeds').style.width], [long, long], look);
+      const kinds = fx.cell('gate', 'Cost').children.map((el) => el.className.split(' ')[0]);
+      assert.deepEqual(kinds, ['tk-r-mark', 'tk-l-bar', 'tk-t-text']);
+    }
+  }
+});

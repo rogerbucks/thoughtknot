@@ -96,6 +96,7 @@ test('formulas and the options of notes go on with the field that stays', async 
     v: 1,
     columns: [b.id, total.id, a.id],
     widths: { [a.id]: 90, [b.id]: 80 },
+    looks: { [a.id]: 'stars', [b.id]: 'bar' },
     sort: [{ field: a.id }, { field: b.id }],
     totals: { [a.id]: `=SUM([${a.id}])` },
   };
@@ -114,6 +115,7 @@ test('formulas and the options of notes go on with the field that stays', async 
   const now = view();
   assert.deepEqual(now.columns, [b.id, total.id]);
   assert.deepEqual(now.widths, { [b.id]: 80 });
+  assert.deepEqual(now.looks, { [b.id]: 'bar' });
   assert.deepEqual(now.sort, [{ field: b.id }]);
   assert.deepEqual(now.totals, { [b.id]: `=SUM([${b.id}])` });
   await step('undo');

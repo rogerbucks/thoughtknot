@@ -54,8 +54,9 @@ function fillCell(table, cell) {
   // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
   if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
   td.append(words);
-  if (!why) table.drawers.get(col)?.(node, words);
   if (cell.hits.length > 0) colourCell(doc, cell, words);
+  // After the mark of a colour rule, so that the mark never moves or shortens what is drawn.
+  if (!why) table.drawers.get(col)?.(node, words);
   if (!why) return;
   td.setAttribute('aria-invalid', 'true');
   td.append(mk(doc, 'span', 'tk-t-why', why));
