@@ -185,11 +185,24 @@ export function groupOf(ctx, id) {
 /** Items that were just made or added stay in sight until another one is chosen, also when a filter would hide them. */
 const isNew = ({ local }, id) => local.newItems.has(id);
 
+/** So does a row that was just changed in a table, or what is typed next in it would go with it. */
+const isInHand = (ctx, id) => isNew(ctx, id) || (id === ctx.local.changedRow && id === ctx.local.selectedNodeId);
+
+/** A filter or a sort that is set now goes for every item there is. */
+function holdNone({ local }) {
+  local.newItems.clear();
+  local.changedRow = null;
+}
+
 /** Once another item is chosen, a new one goes where the filter and the sort put it. */
 export async function leaveNew(ctx, chosen) {
   const { local } = ctx;
-  if (local.newItems.size === 0 || local.newItems.has(chosen)) return;
-  local.newItems.clear();
+  const isLeft = local.changedRow !== null && local.changedRow !== chosen;
+  if (isLeft) local.changedRow = null;
+  const others = [...local.newItems].filter((id) => id !== chosen);
+  const isNewLeft = others.length > 0;
+  for (const id of others) local.newItems.delete(id);
+  if (!isLeft && !isNewLeft) return;
   const { sort, filter } = optionsOf(ctx, local.activeContainerId);
   if (sort.length === 0 && filter.rules.length === 0) return;
   await whenReleased(ctx);
@@ -243,7 +256,7 @@ function inGroups(ctx, id, by, places, nodesById) {
   const drawn = [];
   const groups = groupsOf(by, nodes, { isDown }).map((group) => {
     const key = `${triedKey(ctx, id)}|${by.field.id}|${by.part}|${group.key}`;
-    const isFolded = ctx.local.foldedGroups.has(key) && !group.nodes.some((node) => isNew(ctx, node.id));
+    const isFolded = ctx.local.foldedGroups.has(key) && !group.nodes.some((node) => isInHand(ctx, node.id));
     const from = drawn.length;
     if (!isFolded) drawn.push(...group.nodes.map((node) => placeOf.get(node.id)));
     return { ...group, id: key, isFolded, from };
@@ -264,7 +277,9 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
   openNotes(ctx);
   local.itemsIn = new Map();
   // Opening another note leaves them too.
-  if (local.arrangedIn !== local.activeContainerId) local.newItems.clear();
+  if (local.arrangedIn !== local.activeContainerId) {
+    holdNone(ctx);
+  }
   local.arrangedIn = local.activeContainerId;
   if (local.noteOptions.length === 0 && local.triedOptions.size === 0) return placementsByParent;
   const next = new Map(placementsByParent);
@@ -278,10 +293,10 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
     const ordered = sort.length > 0 && layout !== 'spatial' ? inOrder(ctx, id, places, nodesById) : places;
     const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
     const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
-    const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isNew(ctx, p.child_id)) : ordered;
+    const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
     const by = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
     const grouped = by && inGroups(ctx, id, by, left, nodesById);
-    local.itemsIn.set(id, { nodes, left: fits?.size, groups: grouped?.groups });
+    local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups });
     next.set(id, grouped?.places ?? left);
   }
   return next;
@@ -296,13 +311,22 @@ export function leftIn({ local }, id) {
   return left === undefined ? null : { left, all: nodes.length };
 }
 
+/** The items that a total goes over: one that only stays in sight while it is filled in is not counted, as above. */
+export function countedIn({ local }, id, nodes) {
+  const { fits } = local.itemsIn.get(id) ?? {};
+  return fits ? nodes.filter((node) => fits.has(node.id)) : nodes;
+}
+
 /** The groups of a note as they are drawn, or null when it has none. */
 export const groupsIn = ({ local }, id) => local.itemsIn.get(id)?.groups ?? null;
 
 const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id, part, down }));
 
 /** Changes the list of rules. What is no longer there goes at the same time. */
-export const changeSort = (ctx, id, change) => setOptions(ctx, id, () => ({ sort: only(change(sortOf(ctx, id))) }));
+export function changeSort(ctx, id, change) {
+  holdNone(ctx);
+  return setOptions(ctx, id, () => ({ sort: only(change(sortOf(ctx, id))) }));
+}
 
 /** From a heading. A field that is sorted by already is turned round or let go, and any other takes over. */
 export const sortBy = (ctx, id, field, down) =>
@@ -345,11 +369,13 @@ export function moved(list, id, by) {
 /** What is stored of a rule. */
 const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
 
-export const changeFilter = (ctx, id, change) =>
-  setOptions(ctx, id, () => {
+export function changeFilter(ctx, id, change) {
+  holdNone(ctx);
+  return setOptions(ctx, id, () => {
     const next = change(filterOf(ctx, id));
     return next && { filter: { any: next.any, rules: next.rules.map(bare) } };
   });
+}
 
 export const clearFilterOf = (ctx, id) => changeFilter(ctx, id, () => ({ any: false, rules: [] }));
 

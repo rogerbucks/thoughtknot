@@ -263,6 +263,7 @@ test('the status says which vault PROD writes to, and changes nothing', (t) => {
     return formatSummary(result);
   };
   assert.match(status('export THOUGHTKNOT_VAULT_ROOT=/data/live'), /PROD writes to the vault \/data\/live\./);
+  assert.match(status('export THOUGHTKNOT_VAULT_ROOT="$HOME/live"'), /writes to is unclear: .*\.$/);
   assert.match(status(''), /vault .*\.thoughtknot\/vault\./);
 });
 

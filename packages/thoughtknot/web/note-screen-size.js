@@ -16,6 +16,7 @@ import {
   slotOf,
 } from './item-size.js';
 import { fillMapSizes, mapHint, mapStep, mapWords, saveMapSize } from './note-screen-map-size.js';
+import { measured } from './note-screen-hold.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { canPick, holderOf, ITEM } from './note-screen-pick.js';
 import { whatIsAt } from './note-screen-drag.js';
@@ -155,7 +156,7 @@ function fillSizes(ctx, body, it) {
   const isShut = what.nodes.some((_, i) => isSmall(elOf(ctx, { nodes: [what.nodes[i]], from: what.from })));
   if (mode === 'spatial') {
     const places = what.nodes.map(({ id }) => placeNow(ctx, what.from, id));
-    if (fillMapSizes(doc, body, { places, now: boxOf(el).height / scaleOf(el), row, isShut }))
+    if (fillMapSizes(doc, body, { places, now: heightNow(ctx, el), row, isShut }))
       fillOver(doc, body, { looks, el, tier, row });
     return;
   }
@@ -243,11 +244,11 @@ export function sizeBy(ctx, readWhat, key) {
         return void ctx.setStatus?.('It shows only its title. Show it in full to change its height.');
       }
       if (it.mode === 'spatial') {
-        return saveSize(ctx, { ...it, what }, mapStep(place, key, boxOf(it.el).height / scaleOf(it.el)));
+        return saveSize(ctx, { ...it, what }, mapStep(place, key, heightNow(ctx, it.el)));
       }
       if (key === 'ArrowUp' || key === 'ArrowDown') {
         const fits = naturalHeight(it.el);
-        const now = boxOf(it.el).height / scaleOf(it.el);
+        const now = heightNow(ctx, it.el);
         const next = Math.round(
           Math.max(HEIGHT.least, Math.min(now + (key === 'ArrowUp' ? -STEP : STEP), HEIGHT.most)),
         );
@@ -269,3 +270,6 @@ export function scaleOf(el) {
   const slot = slotOf(el);
   return slot.getBoundingClientRect().width / slot.offsetWidth || 1;
 }
+
+/** How high an item is in the note, whatever a timeline or the zoom makes of it. */
+const heightNow = (ctx, el) => measured(ctx, () => boxOf(el).height / scaleOf(el));

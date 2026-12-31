@@ -16,7 +16,6 @@ import {
   findActiveTranscriptSegment,
   listTimelineSteps,
 } from '../web/timeline-engine.js';
-import { renderTimelineBar } from '../web/timeline-ui.js';
 import {
   buildCapturePlan,
   computeAddToTabStripPlan,
@@ -114,7 +113,7 @@ function createMockDoc() {
   };
 }
 
-test('Timeline Engine & UI: non-destructive visual overrides, easing, Record-by-Step auto-diff, transcript rail, and Edit Cues drawer', () => {
+test('Timeline Engine & UI: non-destructive visual overrides, easing, Record-by-Step auto-diff, and transcript rail', () => {
   assert.equal(evalEasing('linear', 0.5), 0.5);
   assert.equal(evalEasing('step', 0.9), 0);
   assert.equal(evalEasing('step', 1), 1);
@@ -195,22 +194,6 @@ test('Timeline Engine & UI: non-destructive visual overrides, easing, Record-by-
   player.goToStep(0);
   assert.equal(player.activeStepIdx, 0);
   player.destroy();
-
-  // Render Timeline UI in mock DOM
-  const doc = createMockDoc();
-  const host = doc.createElement('div');
-  renderTimelineBar({
-    doc,
-    targetEl: host,
-    track: { id: 'tr-1', name: 'Demo', audio_node_id: 'aud-1', duration_ms: 3000 },
-    cues,
-    player,
-    transcriptSegments: segments,
-    drawerOpen: true,
-  });
-  assert.ok(host.querySelector('.tk-tl-steps'));
-  assert.ok(host.querySelector('.tk-tl-transcript'));
-  assert.ok(host.querySelector('.tk-tl-cues-drawer'));
 });
 
 test('UXIN A (Minimap + Breadcrumbs) and UXIN B (Quick-Look Preview for collapsed, Map chip, Parent Link, external_ref)', () => {

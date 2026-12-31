@@ -1,9 +1,21 @@
 // Nothing on the screen is replaced under what the user is doing (#3398). A change that comes in waits, and is shown when
 // the item, the corner or the handle is let go, or the title is left.
 
-/** From now on the screen stays as it is. */
-export function hold({ local }) {
-  local.isHolding = true;
+/** From now on the screen stays as it is. Call it before anything is measured, because a timeline can show other sizes. */
+export function hold(ctx) {
+  ctx.local.isHolding = true;
+  ctx.timeline?.putAside(true);
+}
+
+/** Measures an item as it is in the note. */
+export function measured(ctx, read) {
+  if (ctx.local.isHolding) return read();
+  ctx.timeline?.putAside(true);
+  try {
+    return read();
+  } finally {
+    ctx.timeline?.putAside(false);
+  }
 }
 
 /** Lets go. `job` saves what was done, and that draws the screen itself. What came in and still waits is shown then. */
@@ -12,6 +24,7 @@ export async function free(ctx, job = null) {
   try {
     await job?.();
   } finally {
+    if (!ctx.local.isHolding) ctx.timeline?.putAside(false);
     showWaiting(ctx);
   }
 }

@@ -20,14 +20,16 @@ export {
 
 const TRACK_EDITABLE = new Set(['name', 'audio_node_id', 'duration_ms']);
 
-export function listTimelineTracks(studioDb, { containerId = null, limit = 200 } = {}) {
+export function listTimelineTracks(studioDb, { containerId = null, limit = 200, offset = 0 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
   if (containerId) {
     return studioDb.db
       .prepare('SELECT * FROM timeline_tracks WHERE container_id = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT ?')
       .all(containerId, cap);
   }
-  return studioDb.db.prepare('SELECT * FROM timeline_tracks WHERE deleted_at IS NULL ORDER BY id ASC LIMIT ?').all(cap);
+  return studioDb.db
+    .prepare('SELECT * FROM timeline_tracks WHERE deleted_at IS NULL ORDER BY id ASC LIMIT ? OFFSET ?')
+    .all(cap, Math.max(0, Math.trunc(Number(offset)) || 0));
 }
 
 export function getTimelineTrack(studioDb, id) {
