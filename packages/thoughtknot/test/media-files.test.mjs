@@ -9,6 +9,7 @@ import test from 'node:test';
 import { FILE_LIMITS, assertFits, cleanName, kindOfFile } from '../src/media-files.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { createTimelineTrack } from '../src/core-repo-timelines.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { partOf } from '../src/server-core-file-routes.mjs';
 import { createStudioServer } from '../src/server.mjs';
@@ -343,7 +344,15 @@ test('another file takes the place of one, and the earlier one can be opened, pu
   assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg);
   const other = await fx.add(png('of another item'), 'Other.png');
   assert.equal(await read(`?v=${markOf(other.node)}`), 404, 'only a file of this item');
-  assert.equal(await read('?v=../../x'), 400);
+  assert.equal(await read('?v=../../x'), 404);
+  // A file from an older vault is named after its title, and that can have a full stop in it.
+  const old = `media/${'ab'.repeat(6)}-v.2.png`;
+  fs.writeFileSync(path.join(fx.vaultRoot, 'research', old), png('old'));
+  const user = { actorKind: 'human', actorId: 'human', now: new Date().toISOString() };
+  const named = { representations: { original: old } };
+  fx.srv.coordinator.researchRepo.updateNode(other.node.id, 1, named, user);
+  const dotted = await fx.ask(`${RESEARCH}/files/${other.node.id}?v=${path.basename(old).slice(0, 16)}`);
+  assert.equal(dotted.status, 200);
 
   const { changes } = await (await fx.ask(`${RESEARCH}/history?note=${node.id}`)).json();
   assert.equal(changes[0].label, 'Replaced the file of "Plan"');
@@ -381,5 +390,20 @@ test('another file takes the place of one, and the earlier one can be opened, pu
   });
   assert.equal(undone.status, 200);
   assert.deepEqual(await read(), png('first'));
+
+  // Two recordings of the same length, of a kind that only its own words tell from a video.
+  const sound = (letter) => Buffer.concat([Buffer.from('\x1a\x45\xdf\xa3', 'latin1'), Buffer.from(letter.repeat(40))]);
+  const song = (await fx.add(sound('a'), 'Song.webm', { type: 'audio/webm' })).node;
+  const headers = { 'content-type': 'audio/webm', 'x-thoughtknot-name': 'Song.webm' };
+  const at = `${RESEARCH}/files/${song.id}`;
+  const again = await fx.ask(`${at}?rev=1`, { method: 'PUT', headers, body: sound('b') });
+  assert.equal(again.status, 200);
+  assert.match((await fx.ask(`${at}?v=${markOf(song)}`)).headers.get('content-type'), /^audio\//);
+  const [{ parts }] = (await (await fx.ask(`${RESEARCH}/history?note=${song.id}`)).json()).changes;
+  assert.deepEqual([parts[0].file.was.ending, parts[0].file.was.size], ['WEBM', 44]);
+  const track = { id: 'tl', container_id: song.id, name: 'Birds', audio_node_id: song.id, duration_ms: 900 };
+  createTimelineTrack(db, track, user);
+  const third = await fx.ask(`${at}?rev=2`, { method: 'PUT', headers, body: sound('c') });
+  assert.match((await third.json()).error, /This sound is on a timeline/);
   assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg, 'and the other one can still be opened');
 });

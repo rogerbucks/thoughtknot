@@ -9,7 +9,6 @@ import { SEALED_SUFFIX, isStoredFileRel } from './stored-files.mjs';
 
 /** How much of its name says which file is meant. The name is made from what is in the file. */
 const MARK_LETTERS = 16;
-const SAFE_MARK = /^[\w-]{1,40}$/;
 const KIND_WORDS = { image: 'a photo', audio: 'a sound', video: 'a video', file: 'a file' };
 
 const originalOf = (row) => {
@@ -17,7 +16,7 @@ const originalOf = (row) => {
   return typeof original === 'string' && isStoredFileRel(original) ? original : null;
 };
 
-/** What stands for one file in an address. The same rule is in web/note-files.js. */
+/** What stands for one file in an address. The same rule is in web/file-versions.js. */
 const markOf = (rel) => path.posix.basename(rel).replace(SEALED_SUFFIX, '').slice(0, MARK_LETTERS);
 
 /** The file of one version of an item, for the history: which one it is, what kind and how large. */
@@ -50,7 +49,6 @@ function* versionsOf(db, id) {
 
 /** The file with this mark, which has to be one that this item has or had. */
 export function openVersion(vault, id, mark) {
-  if (!SAFE_MARK.test(mark)) throw new Refusal('schema', 'That is not a file of this item.');
   const node = vault.repo.getNode(id);
   if (node) {
     for (const row of versionsOf(vault.repo.studioDb.db, id)) {
@@ -91,7 +89,9 @@ export function replaceFile(vault, { id, rev, buf, name, said }, ctx) {
     // Text that was read from the earlier file is not in this one.
     const patch = {
       representations: { original },
-      content_json: { ...rest, ending: endingOf(filename) || ext, mime, size: buf.length },
+      // The log keeps only what differs. With the mark that is always the content as well, so the history knows what
+      // kind of file each one is, also when both are the same size.
+      content_json: { ...rest, ending: endingOf(filename) || ext, mime, size: buf.length, mark: markOf(original) },
     };
     return vault.repo.updateNode(id, rev, patch, ctx);
   });

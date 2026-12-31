@@ -15,7 +15,7 @@ const LOOKS = /^(?:style|look|slide|theme|roles|size|chrome)$/;
 const FILLED_IN = new Set(['Kind', 'Topic', 'Look', 'Layout', 'Details', 'status']);
 const PLACES = new Set(['placements', 'view_overrides', 'timeline_tracks', 'timeline_cues']);
 /** What the app keeps in an item about its file. */
-const OF_FILE = new Set(['ending', 'mime', 'size', 'filename']);
+const OF_FILE = new Set(['ending', 'mime', 'size', 'filename', 'mark']);
 const COLUMNS = {
   title: 'Title',
   content_json: 'Words',
