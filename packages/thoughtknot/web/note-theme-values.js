@@ -83,6 +83,9 @@ export const USUAL = Object.freeze(
   ),
 );
 
+/** Takes every change away, but not what a newer app keeps beside them. */
+export const NONE = Object.freeze(Object.fromEntries(Object.keys(USUAL).map((key) => [key, null])));
+
 /** Only what can be read. What a newer app keeps beside it is left where it is stored. */
 export const readRoles = (raw) =>
   Object.fromEntries(

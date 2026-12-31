@@ -3,6 +3,9 @@
 // less room. `kept` says how, and is stored with the drawing: `as` is 'card' for an item among others and 'page' for the
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
+import { shiftOf } from './ink-on-items.js';
+import { whenPlaced } from './item-place.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
 /** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
@@ -51,9 +54,23 @@ function under(points, items) {
     .filter(({ long, isRound: is }) => is || long >= SLIP);
 }
 
+/** A ring ends about where it began. */
+function isRing(points) {
+  const { left, right, top, bottom } = around(points);
+  const [[ax, ay], [bx, by]] = [points[0], points.at(-1)];
+  return points.length > 3 && hypot(bx - ax, by - ay) < max(right - left, bottom - top) / 3;
+}
+
+/** The items a line belongs to. A ring round some items also goes over the edges of those beside them. */
+function belongsTo(points, items) {
+  const all = under(points, items);
+  const inside = isRing(points) ? all.filter(({ isRound }) => isRound) : [];
+  return inside.length > 0 ? inside : all;
+}
+
 /** The items that a drawing of one or more lines is on. */
 export const onItems = (lines, items) => {
-  const on = new Set(lines.flatMap((points) => under(points, items).map(({ item }) => item)));
+  const on = new Set(lines.flatMap((points) => belongsTo(points, items).map(({ item }) => item)));
   return items.filter((item) => on.has(item));
 };
 
@@ -126,15 +143,16 @@ const pointsOf = (points, by, left, top) =>
   points.map(([x, y]) => `${(x * by.width - left).toFixed(1)},${(y * by.height - top).toFixed(1)}`).join(' ');
 
 /** The lines of all drawings on `el`, in its own pixels. */
-function picture(el, drawings, { left, top, size: now }) {
+function picture(el, drawings, { left, top, size: now, shifts }) {
   const doc = el.ownerDocument;
   const svg = doc.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'tk-kept-ink');
   svg.setAttribute('aria-hidden', 'true');
-  for (const { id, isFree, lines } of drawings) {
+  for (const [i, { id, isFree, lines }] of drawings.entries()) {
+    const [dx, dy] = shifts[i];
     for (const { id: part, points, color, width, size } of lines) {
       const line = doc.createElementNS(SVG, 'polyline');
-      line.setAttribute('points', pointsOf(points, isFree ? now : size, left, top));
+      line.setAttribute('points', pointsOf(points, isFree ? now : size, left - dx, top - dy));
       line.setAttribute('stroke', color);
       line.setAttribute('stroke-width', String(width));
       Object.assign(line.dataset, { drawing: id, line: part });
@@ -145,13 +163,16 @@ function picture(el, drawings, { left, top, size: now }) {
 }
 
 /** What is wider than its room scrolls, which cuts off what is below it. So it is as high as its lowest line. */
-function showWhole({ el, w, room, least, drawings }) {
+function showWhole({ el, w, room, least, drawings }, shifts) {
   const slot = el.parentElement;
   const isWide = room / w < least;
   slot.classList.toggle('is-wide', isWide);
   if (!isWide) return;
-  const lows = drawings.flatMap(({ isFree, lines }) =>
-    lines.map(({ points, size, width }) => around(points).bottom * (isFree ? el.offsetHeight : size.height) + width),
+  const lows = drawings.flatMap(({ isFree, lines }, i) =>
+    lines.map(
+      ({ points, size, width }) =>
+        around(points).bottom * (isFree ? el.offsetHeight : size.height) + shifts[i][1] + width,
+    ),
   );
   const style = el.ownerDocument.defaultView.getComputedStyle(slot);
   const more = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
@@ -175,14 +196,20 @@ function draw(all) {
     el.style.width = `${w}px`;
     el.style.zoom = String(max(least, fits));
   }
-  for (const { one } of moved) showWhole(one);
   const measured = seen.map(({ one }) => {
     const { el } = one;
-    return { one, left: el.clientLeft, top: el.clientTop, size: { width: el.offsetWidth, height: el.offsetHeight } };
+    const size = { width: el.offsetWidth, height: el.offsetHeight };
+    const shifts = one.drawings.map(({ on, isFree, isLoose, lines }) =>
+      on && lines[0] ? shiftOf(el, on, lines[0].size, { now: isFree ? size : undefined, isLoose }) : [0, 0],
+    );
+    return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
   });
   for (const { one, ...at } of measured) {
-    const key = JSON.stringify(one.drawings.some(({ isFree }) => isFree) ? at : [at.left, at.top]);
-    if (key === one.key) continue;
+    const key = JSON.stringify(one.drawings.some(({ isFree }) => isFree) ? at : [at.left, at.top, at.shifts]);
+    const isSame = key === one.key;
+    // Its room can be another one while the drawing itself stays the same.
+    if (one.w && (!isSame || moved.some((other) => other.one === one))) showWhole(one, at.shifts);
+    if (isSame) continue;
     const next = picture(one.el, one.drawings, at);
     one.svg?.remove();
     one.el.append(next);
@@ -190,28 +217,49 @@ function draw(all) {
   }
 }
 
+/** Draws them again, and says so where something changed. */
+function redraw(all) {
+  const was = all.map(({ svg }) => svg);
+  draw(all);
+  all.forEach((one, i) => one.svg !== was[i] && one.again?.());
+}
+
 /**
  * Draws pictures on items and on a note, in place, and again when those get another size. Each of `all` has its `el`,
- * its `drawings`, and `w`: the width it keeps, or null when it can change shape.
+ * its `drawings`, and `w`: the width it keeps, or null when it can change shape. `again` runs when they were drawn again.
  */
-export function drawKeptInk(all) {
+export function drawKeptInk(all, again = null) {
   const its = all.filter(({ el }) => el.parentElement);
   if (its.length === 0) return;
   watcher ??=
     globalThis.ResizeObserver &&
-    new ResizeObserver((seen) => draw(seen.map(({ target }) => held.get(target)).filter(Boolean)));
+    new ResizeObserver((seen) => redraw(seen.map(({ target }) => held.get(target)).filter(Boolean)));
   for (const one of its) {
     const slot = one.el.parentElement;
     one.el.classList.add('has-kept-ink');
     if (one.w) slot.classList.add('holds-shape');
   }
   draw(its);
+  for (const one of its) one.again = again;
   for (const one of its) {
     // What it is in says how much room there is, and the item itself how high it is.
     const watched = one.w ? one.el.parentElement : one.el;
     held.set(watched, one);
     watcher?.observe(watched);
+    // When one of its items gets higher, those below it move.
+    if (one.drawings.some(({ on }) => on)) {
+      held.set(one.el, one);
+      watcher?.observe(one.el);
+      // On a map one can grow, and push others away, while the note keeps its size.
+      whenPlaced(one.el, () => redraw([one]));
+    }
   }
+}
+
+/** Draws them again where their items are now, once those have their sizes. */
+export function followItems(el) {
+  const one = held.get(el) ?? held.get(el.querySelector?.('.is-root'));
+  if (one) redraw([one]);
 }
 
 /** Takes away what the last note left on the element that every note is drawn in. */

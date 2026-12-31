@@ -180,11 +180,16 @@ hot-reload state.
   ```sh
   npm run try -- ship-1    # the version of Ship 1; without a name, the newest main
   npm run try -- --fresh   # new sample notes; the ones from before are kept beside them
+  npm run try -- ship-1 --plugin   # also in the Antigravity app, as "ThoughtKnot TEST"
   npm run try -- --stop
   ```
   It runs at `http://localhost:8788`, with the access code `test`, and the page says TEST. Its notes stay after a restart.
   Everything is in `~/.thoughtknot-test`: its own vault, key, settings and code. That folder is also the app's home, and
-  settings from the Terminal are left out, so the test copy cannot open the real vault.
+  settings from the Terminal are left out, so the test copy cannot open the real vault. `--plugin` adds one folder outside it,
+  `~/.gemini/config/plugins/thoughtknot-test`, which runs the same version on the same test vault. Restart Antigravity to
+  see it, and turn the daily ThoughtKnot plugin off while testing. Both offer tools with the same
+  names, so with both on an assistant could write to the real vault. The two test windows share notes, not Settings.
+  `--stop` takes the folder out again.
 - **Install or update an immutable release copy** (stored under `~/.thoughtknot/plugin-releases/releases/<id>/`, with
   atomic `current` and `previous` symlinks and a generated `release.json`):
   ```sh

@@ -3,6 +3,7 @@
 // was on the screen. Each is one step of Undo.
 
 import { sortOf, sortedBy } from './note-options.js';
+import { alongWith, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
@@ -60,9 +61,25 @@ function orderWith(shown, moved, { after = null, before = null }, colOf = () => 
 const colsOf = ({ local }, frame) =>
   frame.classList.contains('layout-columns') ? (id) => placeIn(local, frame.dataset.nodeId, id)?.col ?? 0 : undefined;
 
+const layoutOf = (frame) => IN_ORDER.find((mode) => frame.classList.contains(`layout-${mode}`));
+
+/**
+ * These items with the ones that a drawing holds together with them. In columns, each column keeps its own. Where they
+ * go to one of those, as `spot` says, only they move, because that changes the order under the drawing.
+ */
+function movingIn(ctx, frame, ids, spot = {}) {
+  const layout = layoutOf(frame);
+  const col = colsOf(ctx, frame) ?? (() => 0);
+  const cols = ids.map(col);
+  const { ids: all } = keptTogether(ctx, frame, ids, layout);
+  const more = [...all].filter((id) => !ids.includes(id) && cols.includes(col(id)));
+  return more.includes(spot.after ?? spot.before) ? ids : [...ids, ...more];
+}
+
 /** Whether letting go there would change anything. */
-export function wouldMove(ctx, frame, moved, spot) {
+export function wouldMove(ctx, frame, ids, spot) {
   const shown = shownIn(frame);
+  const moved = movingIn(ctx, frame, ids, spot);
   return orderWith(shown, moved, spot, colsOf(ctx, frame)) !== null;
 }
 
@@ -96,9 +113,15 @@ export function orderFor(ctx, frame, ids) {
 }
 
 /** Changes the order of items in the note they are in. `kept` is what else changes with their places in the same step. */
-export async function putInOrder(ctx, { nodes, places, from, kept }, frame, spot) {
-  const { doc, hostEl } = ctx;
-  const ids = nodes.map((n) => n.id);
+export async function putInOrder(ctx, { nodes, places: picked, from, kept }, frame, spot) {
+  const { doc, hostEl, local } = ctx;
+  const own = nodes.map((n) => n.id);
+  const ids = movingIn(ctx, frame, own, spot);
+  const { places: held } = keptTogether(ctx, frame, own, layoutOf(frame));
+  const more = ids
+    .slice(own.length)
+    .flatMap((id) => (held.get(id)?.rev ? held.get(id) : (placeIn(local, from, id) ?? [])));
+  const places = [...picked, ...more];
   const shown = shownIn(frame);
   const next = orderWith(shown, ids, spot, colsOf(ctx, frame));
   if (!next) return;
@@ -107,6 +130,7 @@ export async function putInOrder(ctx, { nodes, places, from, kept }, frame, spot
     in: from,
     places: places.map(({ id, rev }) => ({ id, rev })),
     items: ids.filter((id) => !placed.has(id)),
+    last: own[0],
     ...spotFor(ctx, frame, spot, ids),
     ...(kept?.length > 0 ? { kept } : {}),
   };
@@ -122,12 +146,12 @@ export async function putInOrder(ctx, { nodes, places, from, kept }, frame, spot
   }
   await ctx.loadStage();
   await ctx.onChecked().catch(() => {});
-  const at = next.indexOf(nodes.length === 1 ? ids[0] : next.find((id) => ids.includes(id))) + 1;
+  const at = next.indexOf(nodes.length === 1 ? own[0] : next.find((id) => own.includes(id))) + 1;
   const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
   const sorted = isSorted ? ' The note is no longer sorted.' : '';
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
-    message: `Moved ${what} to ${at} of ${next.length}.${sorted}`,
+    message: `Moved ${what} to ${at} of ${next.length}${alongWith(own, ids)}.${sorted}`,
   });
 }
 
@@ -147,6 +171,14 @@ function spotOf(frame, moved, way) {
   return orderWith(shown, moved, spot) ? spot : null;
 }
 
+/** The same, with what a drawing holds together: first their order under it, and at the end of that all of them. */
+function stepOf(ctx, frame, ids, way) {
+  const all = movingIn(ctx, frame, ids);
+  const alone = spotOf(frame, ids, way);
+  const isInside = alone && all.includes(alone.after ?? alone.before) && (way === 'earlier' || way === 'later');
+  return isInside ? alone : (spotOf(frame, all, way) ?? alone);
+}
+
 /** A long note is drawn in several steps. A press waits until its items are there. */
 export async function whenDrawn({ local }) {
   for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
@@ -160,13 +192,8 @@ export function moveBy(ctx, readWhat, way) {
       await whenDrawn(ctx);
       const what = readWhat();
       const frame = what && frameOf(ctx, what.from);
-      const spot =
-        frame &&
-        spotOf(
-          frame,
-          what.nodes.map((n) => n.id),
-          way,
-        );
+      const ids = what?.nodes.map((n) => n.id);
+      const spot = frame && stepOf(ctx, frame, ids, way);
       if (!spot) return;
       await putInOrder(ctx, what, frame, spot);
       const now = frameOf(ctx, what.from);
@@ -194,7 +221,7 @@ export function orderRows(ctx, body, { target, nodes, places, from }) {
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', 'Order');
   for (const [way, label] of WAYS) {
-    const isThere = !spotOf(frame, ids, way);
+    const isThere = !stepOf(ctx, frame, ids, way);
     const run = () => moveBy(ctx, () => ({ nodes, places, from }), way);
     seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label, disabled: isThere, run }));
   }

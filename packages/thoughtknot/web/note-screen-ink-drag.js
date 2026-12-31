@@ -7,13 +7,14 @@ import { openFull } from './note-screen-ink-full.js';
 import {
   backTo,
   draftNow,
+  drawnAgain,
   letGoOfInk,
   linesOn,
   pickInk,
   pickedLines,
   remove,
-  save,
   saveLines,
+  saveRubbed,
   settle,
   show,
 } from './note-screen-ink-pick.js';
@@ -137,7 +138,9 @@ function bindRub(ctx) {
     const lines = changed.map(({ line, parts }) => {
       return { id: line.id, rev: line.rev, parts: parts.map((points) => backTo(line, points)) };
     });
-    void save(ctx, { drawing, lines }, 'Part of the drawing erased.');
+    const was = cuts.map(({ line }) => line.points);
+    const left = cuts.flatMap(({ line, parts }) => parts ?? [line.points]);
+    void saveRubbed(ctx, { lines, left, was, message: 'Part of the drawing erased.' });
   };
   on('pointerup', end(true));
   on('pointercancel', end(false));
@@ -168,6 +171,7 @@ export function bindPickedInk(ctx) {
     rows: (body, node) => inkRows(ctx, body, node),
     in: (node) => drawingsIn(ctx, node),
     letGo: () => letGoOfInk(ctx),
+    again: () => drawnAgain(ctx),
   };
   bindBox(ctx, box, corner);
   bindRub(ctx);

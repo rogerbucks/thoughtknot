@@ -261,6 +261,9 @@ export function moveItems(repo, input, rawCtx) {
   }).result;
 }
 
+/** The last change names the step in Undo, so the item that the user changed, which `last` says, goes last. */
+const isNamed = ({ last }, { id, item }) => last !== undefined && [id, item].includes(last);
+
 /**
  * Changes the order of items in their note. They keep the order they have among themselves. `isLanes` says that the
  * note shows in columns, each with an order of its own. `sorted` is the row of options that sort the note, which ends.
@@ -288,7 +291,9 @@ export function arrangeItems(repo, input, rawCtx) {
     const rows = asShown({ default_layout: columns ? 'columns' : 'flow' }, wanted);
     const without = rows.map((row) => row.id);
     const spots = makeRoom(db, ctx, note, spot, rows.length, { without, isLanes: Boolean(columns) });
-    rows.forEach((row, i) => putAt(db, ctx, row, spots[i], Boolean(columns)));
+    const isLast = ({ row }) => isNamed(input, { id: row.id, item: row.child_id });
+    const all = rows.map((row, i) => ({ row, spot: spots[i] })).sort((a, b) => isLast(a) - isLast(b));
+    for (const { row, spot: to } of all) putAt(db, ctx, row, to, Boolean(columns));
     return { count: rows.length };
   }).result;
 }
@@ -322,12 +327,10 @@ function readSize(sent) {
 
 /** Changes what is kept with places of one note. The caller has checked that the user may. */
 function changeKept(db, ctx, note, places) {
-  if (!note || !Array.isArray(places) || !places.every(isPlainObject))
-    throw new Refusal('schema', 'places are not valid.');
-  for (const row of readPlaces(db, note, places)) {
-    const { patch } = places.find((p) => p.id === row.id);
-    change(db, ctx, 'placements', row, readSize(patch));
-  }
+  const isList = note && Array.isArray(places) && places.every(isPlainObject);
+  if (!isList) throw new Refusal('schema', 'places are not valid.');
+  const patches = new Map(places.map((p) => [p.id, p.patch]));
+  for (const row of readPlaces(db, note, places)) change(db, ctx, 'placements', row, readSize(patches.get(row.id)));
 }
 
 /** Keeps how much space is between the items of a note, beside its other options. `id` and `rev` are of the row it has. */
@@ -347,8 +350,7 @@ function saveSpace(repo, db, ctx, note, { id = null, rev, v, space }) {
  * Gives items of one note a size, all of them or none. Each has its own `patch`, because other things are kept beside
  * the size. On a map that includes where they are. `items` have no place yet, because an area lists them, and get one to
  * keep the size with: where they show when `order` says so, and otherwise at the end. `drawings` move along, each as
- * `changeDrawing` takes it, and `options` has the new space between the items. `others` are places in other notes that
- * change in the same step, as a list of `{ in, places }`.
+ * `changeDrawing` takes it, and `options` has the new space between the items. `others` has `{ in, places }` of more notes.
  */
 export function resizeItems(repo, input, rawCtx) {
   const { in: id, places = [], items = [], drawings = [], others = [], options = null, columns = false } = input;
@@ -372,8 +374,7 @@ export function resizeItems(repo, input, rawCtx) {
       keepOrder(repo, db, ctx, note, order ?? loose.map((item) => ({ item })), Boolean(columns));
     }
     const live = placesIn(db, id);
-    // The last change names the step in Undo, so the one that the user changed goes last.
-    const isLast = (one) => input.last !== undefined && [one.id, one.item].includes(input.last);
+    const isLast = (one) => isNamed(input, one);
     const all = [...places, ...items].sort((a, b) => isLast(a) - isLast(b));
     for (const one of all) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
     for (const one of others) changeKept(db, ctx, nodeRow(db, String(one.in)), one.places);

@@ -12,9 +12,12 @@ import {
   findVersion,
   parseTryArgs,
   prepareHome,
+  removePlugin,
+  runTry,
   start,
   stopTest,
   testEnv,
+  writePlugin,
 } from '../../../scripts/try-test.mjs';
 
 const MIGRATIONS = 'packages/thoughtknot/src/migrations';
@@ -165,6 +168,72 @@ test('the test copy opens with sample notes, says TEST, and keeps a session of i
     assert.equal(fs.existsSync(path.join(home, 'adding-sample-notes')), false);
   } finally {
     assert.equal(await stopTest(home), true);
+  }
+});
+
+test('the plugin for Antigravity runs on the test vault, whatever Antigravity itself is set to', async (t) => {
+  const { tmp } = project(t);
+  const root = path.resolve(import.meta.dirname, '..', '..', '..');
+  const home = path.join(tmp, 'mac');
+  const testHome = path.join(home, '.thoughtknot-test');
+  fs.mkdirSync(testHome, { recursive: true });
+  prepareHome(testHome);
+  assert.throws(() => writePlugin(home, testHome, root, 1), /Antigravity is not set up/);
+  fs.mkdirSync(path.join(home, '.gemini'));
+  const at = writePlugin(home, testHome, root, 1);
+  const { mcpServers } = JSON.parse(fs.readFileSync(path.join(at, 'mcp_config.json'), 'utf8'));
+  const { command, args } = mcpServers['thoughtknot-test'];
+  assert.equal(args.join(' ').includes(fs.readFileSync(path.join(testHome, 'key'), 'utf8')), false);
+  const real = path.join(tmp, 'real-vault');
+  const ask = [
+    { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } },
+    { id: 2, method: 'tools/list' },
+  ];
+  const input = ask.map((one) => `${JSON.stringify({ jsonrpc: '2.0', ...one })}\n`).join('');
+  const env = { ...process.env, THOUGHTKNOT_VAULT_ROOT: real, THOUGHTKNOT_DEV: '1' };
+  const said = execFileSync(command, args, { input, env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+  assert.match(said, /"tools":\[/);
+  assert.equal(fs.existsSync(real), false);
+  assert.equal(fs.existsSync(path.join(testHome, 'vault', 'research.sqlite')), true);
+
+  assert.equal(removePlugin(home), true);
+  assert.equal(removePlugin(home), false);
+  fs.mkdirSync(at);
+  fs.writeFileSync(path.join(at, 'plugin.json'), '{"name":"thoughtknot-test"}');
+  assert.equal(removePlugin(home), false);
+  assert.equal(fs.existsSync(at), true);
+  assert.throws(() => writePlugin(home, testHome, root, 1), /was not made by this command/);
+});
+
+test('Antigravity follows the version of the page, and --stop takes it out', async (t) => {
+  const p = project(t);
+  const newer = p.commit({ 'word.txt': 'newer' });
+  const home = path.join(p.tmp, 'mac');
+  fs.mkdirSync(home);
+  // Each version is this folder under its own name.
+  const prepare = (_repo, testHome, commit) => {
+    const at = path.join(testHome, 'versions', commit);
+    if (!fs.existsSync(at)) fs.symlinkSync(path.resolve(import.meta.dirname, '..', '..', '..'), at);
+    return at;
+  };
+  const port = 40_000 + (process.pid % 20_000);
+  const run = (...argv) => runTry([...argv, '--no-open'], { home, repo: p.repo, port, prepare });
+  await assert.rejects(run('--plugin'), /Antigravity is not set up/);
+  assert.equal(fs.existsSync(path.join(home, '.thoughtknot-test')), false, 'nothing was started');
+  fs.mkdirSync(path.join(home, '.gemini'));
+
+  try {
+    assert.equal((await run(p.first)).plugin, '');
+    const { plugin, text } = await run(p.first, '--plugin');
+    assert.match(text, /Turn off the daily ThoughtKnot plugin/);
+    const runs = () => fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8');
+    assert.match(runs(), new RegExp(p.first));
+    await run(newer);
+    assert.match(runs(), new RegExp(newer));
+    assert.match((await run('--stop')).text, /out of Antigravity too/);
+    assert.equal(fs.existsSync(plugin), false);
+  } finally {
+    await run('--stop');
   }
 });
 

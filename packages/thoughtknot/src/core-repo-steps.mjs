@@ -131,6 +131,8 @@ function timelineWords(rows, row) {
   return ['Changed the timeline of', row];
 }
 
+const isInk = (db, row) => Boolean(row) && readRow(db, 'nodes', row.record_id)?.kind === 'ink';
+
 function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
@@ -167,7 +169,10 @@ function describeRows(db, rows) {
     [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
-    [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],
+    // What it is on can change with that.
+    [isInk(db, node) && find('ink_strokes', 'delete'), 'Rubbed out ink on'],
+    [isInk(db, node) && line && isRubbedOut(line) && line, 'Rubbed out ink on'],
+    [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
