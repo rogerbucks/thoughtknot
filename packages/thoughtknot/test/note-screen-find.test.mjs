@@ -131,14 +131,25 @@ function makeReadable(fx) {
     return false;
   };
   doc.defaultView.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
+  const watchers = new Set();
+  fx.redrawn = () => watchers.forEach((fn) => fn());
+  fx.timesRead = 0;
   doc.defaultView.MutationObserver = class {
     constructor(fn) {
-      fx.redrawn = fn;
+      this.fn = fn;
     }
-    observe() {}
-    disconnect() {}
+    observe() {
+      watchers.add(this.fn);
+    }
+    takeRecords() {
+      return [];
+    }
+    disconnect() {
+      watchers.delete(this.fn);
+    }
   };
   doc.createTreeWalker = (from) => {
+    if (from.dataset.k !== 'title') fx.timesRead += 1;
     const texts = [];
     const walk = (el) => {
       Object.assign(el, { getClientRects: () => (isOut(el) ? [] : [{}]), scrollIntoView() {} });
@@ -272,6 +283,23 @@ test('after the page is drawn again, the search stays at the same match', async 
   fx.redrawn();
   await soon();
   assert.equal(said(fx), was);
+});
+
+test('the words of a note are read once for a whole search, and again after something in it changed', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  for (const words of ['p', 'po', 'pon', 'pond']) type(fx, words);
+  assert.equal(fx.timesRead, 1);
+  const was = said(fx);
+  titleOf(fx, 'diary').textContent = 'Pond diary';
+  fx.redrawn();
+  await soon();
+  assert.equal(fx.timesRead, 2);
+  assert.notEqual(said(fx), was, 'the new words are found');
+  press(fx, 'Escape');
+  await fx.click(fx.byKey('search'));
+  assert.equal(fx.timesRead, 3, 'what changed while the search was shut is read when it opens');
 });
 
 test('a line break counts as a space, and the capitals button asks for the same capitals', async (t) => {
