@@ -30,22 +30,43 @@ export function backAgain({ doc }, letGo) {
 }
 
 /** There is no note to save it in, so the words get a line of their own, to copy or to let go. */
-function showLost(ctx, key, { noteId, boxes }) {
+function showLost(ctx, key, { noteId, boxes }, write) {
   const { local } = ctx;
   const title = Object.values(boxes).filter(Boolean).join(' / ');
   const lost = { id: noteId, step: 'reason', title, why: say('gone'), drop: () => local.reasonDrafts.delete(key) };
-  local.unsaved.set(key, { ...lost, again: () => ctx.setStatus(say('gone')) });
+  /** The note can have come out of the Bin since. */
+  const again = async () => {
+    await ctx.loadStage();
+    if (!openWaiting(ctx, write, key)) ctx.setStatus(say('gone'));
+  };
+  local.unsaved.set(key, { ...lost, again });
   ctx.renderStage();
 }
 
-/** Opens the first one that waits. `write` opens the panel for a note and a reason. False when none is to be opened. */
-export function openWaiting(ctx, write) {
+const noteOf = ({ local }, id) => local.nodes.find((n) => n.id === id && !n.deleted_at);
+
+/** Saved or let go, so nothing on the screen speaks of it any more. */
+export function letGoOf({ local, renderStage }, key) {
+  local.reasonDrafts.delete(key);
+  if (local.unsaved.delete(key)) renderStage();
+}
+
+/**
+ * Opens the first one that waits, or the one with the key `only`. `write` opens the panel for a note and a reason. False
+ * when none is to be opened.
+ */
+export function openWaiting(ctx, write, only = null) {
   const { local, screen } = ctx;
-  const [key, draft] = [...local.reasonDrafts].find(([at]) => at.startsWith(`${ctx.coreBase()}/`)) ?? [];
-  if (!key || local.unsaved.has(key)) return false;
-  if (screen.panels.current() === 'why' && screen.whyKey === key) return false;
-  const node = local.nodes.find((n) => n.id === draft.noteId && !n.deleted_at);
-  if (node) write(node, draft.id);
-  else showLost(ctx, key, draft);
+  const isOpen = (key) => screen.panels.current() === 'why' && screen.whyKey === key;
+  const waits = ([key, { noteId }]) =>
+    key.startsWith(`${ctx.coreBase()}/`) && !isOpen(key) && (noteOf(ctx, noteId) || !local.unsaved.has(key));
+  const [key, draft] = [...local.reasonDrafts].find((one) => (only ? one[0] === only : true) && waits(one)) ?? [];
+  if (!key) return false;
+  const node = noteOf(ctx, draft.noteId);
+  if (!node) showLost(ctx, key, draft, write);
+  else {
+    if (local.unsaved.delete(key)) ctx.renderStage();
+    write(node, draft.id);
+  }
   return true;
 }
