@@ -170,7 +170,7 @@ function rowParts(db, row) {
   }
   // A change names only what it changed, so the item comes from the row.
   const own = (part) => {
-    if (part.look?.kind === 'layout') return withGoneFields(db, part, row.record_id, row.rev_id);
+    if (part.look?.kind === 'layout' && row.op !== 'insert') return withGoneFields(db, part, row.record_id, row.rev_id);
     return part.file ? { ...part, file: { ...part.file, id: row.record_id } } : part;
   };
   const parts = versions ? partsBetween(db, ...versions, row.rev_id).map(own) : [];
