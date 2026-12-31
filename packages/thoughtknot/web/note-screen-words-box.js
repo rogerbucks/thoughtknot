@@ -3,7 +3,19 @@
 // drawings can go on using those places. It answers to the same names as an ordinary text box: `value`,
 // `selectionStart`, `selectionEnd`, `setSelectionRange`, `readOnly` and `oninput`.
 
-import { back, enter, forward, placeFor, remove, tick, turn, type } from './note-screen-words-change.js';
+import {
+  back,
+  below,
+  enter,
+  forward,
+  isOnEmbed,
+  placeFor,
+  placeLine,
+  remove,
+  tick,
+  turn,
+  type,
+} from './note-screen-words-change.js';
 import { lineAt, readLines } from './note-screen-words-read.js';
 import { createSteps, drawLine, readBack } from './note-screen-words-draw.js';
 import { mk } from './note-screen-menus.js';
@@ -21,8 +33,9 @@ const lineOf = (box, node) => {
   return el;
 };
 
-/** `way` is for words that the user turned by hand. Without it, each line goes by its first letter. */
-export function createWordsBox(doc, words = '', { way = null } = {}) {
+/** `way` is for words that the user turned by hand. Without it, each line goes by its first letter.
+ * `embed` draws what a line stands for (#3459). */
+export function createWordsBox(doc, words = '', { way = null, embed = null } = {}) {
   const box = mk(doc, 'div', 'tk-w');
   box.contentEditable = 'true';
   box.setAttribute('role', 'textbox');
@@ -44,6 +57,12 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
   let put = null;
   let steps = createSteps({ text, start, end });
 
+  const showChosen = () => {
+    const isOn = isOnEmbed(lines, start, end);
+    box.classList.toggle('has-chosen', isOn);
+    for (const { el, line } of drawn) el.classList.toggle('is-chosen', isOn && line.from === start);
+  };
+
   const draw = (isAll = false) => {
     const cursor = start === end ? start : null;
     lines = read(cursor);
@@ -59,6 +78,8 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
     let tail = 0;
     const most = Math.min(next.length, drawn.length) - head;
     while (!isAll && tail < most && next.at(-1 - tail).name === drawn.at(-1 - tail).name) tail += 1;
+    // What is shown in the words is kept, because drawing it again would read all of it again.
+    const places = Map.groupBy(isAll ? drawn.filter(({ place }) => place) : [], ({ place }) => place.dataset.line);
     if (isAll) box.textContent = '';
     else for (const old of drawn.slice(head, drawn.length - tail)) old.el.remove();
     const after = tail > 0 && !isAll ? drawn.at(-tail).el : null;
@@ -66,15 +87,29 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
       const old = i < head ? drawn[i] : i >= next.length - tail ? drawn[i - next.length + drawn.length] : null;
       if (old) {
         const by = one.line.from - old.line.from;
-        return { ...one, el: old.el, pieces: old.pieces.map(({ node, at }) => ({ node, at: at + by })) };
+        return {
+          ...one,
+          el: old.el,
+          place: old.place,
+          pieces: old.pieces.map(({ node, at }) => ({ node, at: at + by })),
+        };
       }
       const pieces = [];
       const el = drawLine(doc, text, one.line, one.its, pieces);
       box.insertBefore(el, after);
-      return { ...one, el, pieces };
+      const src = text.slice(one.line.from, one.line.to);
+      const place = one.line.kind === 'embed' ? (places.get(src)?.pop().place ?? embed?.(src, i)) : null;
+      if (place) {
+        // While words are typed it is one closed thing, which can be chosen and removed.
+        Object.assign(place, { contentEditable: 'false', inert: true });
+        place.dataset.line = src;
+        el.append(place);
+      }
+      return { ...one, el, pieces, place };
     });
     drawn = all;
     box.classList.toggle('is-empty', text === '');
+    showChosen();
   };
 
   /** A place in the words, as a place in the page. Letters that show go before signs, which the cursor can't be in. */
@@ -126,6 +161,7 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
       const next = lines[start >= was ? i + 1 : i - 1] ?? lines[i + 1] ?? lines[i - 1];
       return void choose(start >= was ? next.start : next.to);
     }
+    if (lines[i]?.kind === 'embed') return void choose(start);
     // The address of a link shows while the cursor is in it.
     const before = drawn;
     draw();
@@ -135,6 +171,8 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
     const max = text.length;
     [start, end] = [Math.min(from, max), Math.min(to, max)].map((at) => Math.max(0, at));
     if (start === end) start = end = placeFor(lines, start);
+    const line = lineAt(lines, start);
+    if (start === end && line.kind === 'embed') [start, end] = [line.from, line.to];
     draw();
     const [a, b] = [toPage(start), toPage(end)];
     if (doc.activeElement !== box) return void (put = null);
@@ -200,6 +238,30 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
     memory = turn(memory, sign);
   };
 
+  /** With something shown in the words chosen, a key removes it or writes below it, and never over it. */
+  const takeBeside = (ev, kind) => {
+    if (kind.startsWith('delete')) return void take(remove(text, start, end), kind);
+    if (!kind.startsWith('insert')) return;
+    const next = below(text, end);
+    if (kind === 'insertParagraph' || kind === 'insertLineBreak') return void take(next, kind);
+    const given = ev.dataTransfer?.getData(OWN_TYPE) || ev.dataTransfer?.getData('text/plain') || ev.data || '';
+    take(type(next.text, next.start, next.end, given.replace(/\r\n?/g, '\n')), kind);
+  };
+  /** The arrow keys go past it. A browser would stop on the inside of its line. */
+  const pass = (ev) => {
+    const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[ev.key];
+    if (!by || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    look();
+    if (!isOnEmbed(lines, start, end)) return;
+    ev.preventDefault();
+    let i = lines.indexOf(lineAt(lines, start)) + by;
+    if (lines[i]?.isGap) i += by;
+    if (lines[i]) choose(by < 0 ? lines[i].to : lines[i].start);
+    else if (by > 0) take(below(text, end), 'insertParagraph');
+    show();
+  };
+  box.addEventListener('keydown', pass);
+
   box.addEventListener('beforeinput', (ev) => {
     look();
     const { inputType: kind } = ev;
@@ -210,6 +272,7 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
     if (kind === 'historyUndo') go(-1);
     else if (kind === 'historyRedo') go(1);
     else if (SIGNS[kind]) nextLook(SIGNS[kind]);
+    else if (isOnEmbed(lines, start, end)) takeBeside(ev, kind);
     else if (byKind[kind]) take(byKind[kind](ev), kind);
     else if (/^(?:insert|delete)/.test(kind)) take(byRange(ev), kind);
   });
@@ -273,12 +336,20 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
     look();
     if (start === end || !ev.clipboardData) return;
     ev.preventDefault();
-    ev.clipboardData.setData('text/plain', String(doc.getSelection()));
+    ev.clipboardData.setData('text/plain', String(doc.getSelection()) || text.slice(start, end));
     ev.clipboardData.setData(OWN_TYPE, text.slice(start, end));
     if (ev.type === 'cut' && !isReadOnly) take(remove(text, start, end), 'deleteByCut');
   };
   box.addEventListener('copy', copy);
   box.addEventListener('cut', copy);
+  // A press on something shown in the words chooses all of it. The browser would put the cursor in its line after this.
+  box.addEventListener('mousedown', (ev) => {
+    const on = drawn.find(({ el, place }) => place && el.contains(ev.target));
+    if (!on) return;
+    ev.preventDefault();
+    box.focus({ preventScroll: true });
+    choose(on.line.from, on.line.to);
+  });
   box.addEventListener('pointerdown', (ev) => {
     const at = ev.target.closest?.('.tk-w-tick') && drawn.find(({ el }) => el.contains(ev.target));
     if (!at) return;
@@ -326,6 +397,13 @@ export function createWordsBox(doc, words = '', { way = null } = {}) {
       take({ text: text.slice(0, from) + next + text.slice(to), start: a, end: b }, 'insertText');
       steps.pause();
     },
+    /** Puts something that is shown in the words on a line of its own (#3459). */
+    putLine(from, to, line) {
+      steps.pause();
+      take(placeLine(text, from, to, line), 'insertText');
+      steps.pause();
+    },
+    isOnEmbed: () => (look(), isOnEmbed(lines, start, end)),
     nextLook,
     /** Lays highlights over the words. Smaller ones come first, and show on top. */
     showMarks(next) {

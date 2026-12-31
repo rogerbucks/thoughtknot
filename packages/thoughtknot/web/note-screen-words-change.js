@@ -71,6 +71,8 @@ export function back(text, at) {
   const i = lines.indexOf(line);
   if (i === 0) return done(text, caret);
   const before = lines[i - 1].isGap && i > 1 ? lines[i - 2] : lines[i - 1];
+  // Something shown in the words is chosen first, so that a second press takes it away and not the first.
+  if (before.kind === 'embed') return done(text, before.from, before.to);
   return done(splice(text, before.to, line.from, ''), before.to);
 }
 
@@ -83,7 +85,26 @@ export function forward(text, at) {
   if (letter) return { ...remove(text, letter.from, letter.to) };
   const i = lines.indexOf(line);
   const next = lines[i + 1]?.isGap && lines[i + 2] ? lines[i + 2] : lines[i + 1];
+  if (next?.kind === 'embed') return done(text, next.from, next.to);
   return next ? done(splice(text, line.to, next.start, ''), line.to) : done(text, caret);
+}
+
+/** Whether what is chosen is all of one thing that is shown in the words, and nothing else. */
+export function isOnEmbed(lines, from, to) {
+  const line = lineAt(lines, from);
+  return line.kind === 'embed' && line.from === from && line.to === to;
+}
+
+/** Makes room for words below something that is shown, because typing never writes over it. */
+export const below = (text, to) => done(splice(text, to, to, '\n\n'), to + 2);
+
+/** Puts something in the words on a line of its own, in the place of what is chosen. The cursor goes below it. */
+export function placeLine(text, from, to, line) {
+  const [before, after] = [text.slice(0, from).replace(/[^\S\n]+$/, ''), text.slice(to).replace(/^[^\S\n]+/, '')];
+  const above = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const under = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  const start = `${before}${above}${line}`;
+  return done(`${start}${under}${after}`, start.length + 2);
 }
 
 /** Pairs of signs that the cursor is in, the outer ones first. */

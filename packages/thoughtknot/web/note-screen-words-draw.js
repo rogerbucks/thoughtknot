@@ -94,6 +94,8 @@ export function readBack(box) {
   const lines = [''];
   const walk = (el) => {
     for (const node of el.childNodes) {
+      // What is shown in the words is not part of them. The line it stands for is beside it.
+      if (node.classList?.contains('tk-embed')) continue;
       if (node.nodeType === 3) lines[lines.length - 1] += node.data;
       else if (node.nodeName === 'BR') {
         if (node.nextSibling) lines.push('');

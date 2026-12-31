@@ -690,6 +690,20 @@
   display: none;
 }
 
+/* Something shown in the words is one closed thing while they are typed (#3459). */
+.tk-w-line.is-embed {
+  cursor: default;
+}
+
+.tk-w-line.is-embed.is-chosen > .tk-embed {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.tk-w.has-chosen {
+  caret-color: transparent;
+}
+
 .tk-w-line:is(.is-bullet, .is-step, .is-task) {
   padding-inline-start: calc(1.6em + var(--tk-w-in, 0) * 1.2em);
 }

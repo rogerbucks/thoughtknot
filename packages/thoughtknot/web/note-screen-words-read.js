@@ -2,6 +2,8 @@
 // letters are only signs. It never changes the text, so what the app does not know stays there as it is, and shows.
 // It has to agree with mm-markdown.js, which draws the same words for reading. A test compares the two.
 
+import { readEmbed } from './note-embed-line.js';
+
 const HEADING = /^#{1,4}\s+/;
 const RULE = /^(?:---+|\*\*\*+|___+)\s*$/;
 const FENCE = /^(`{3,}|~{3,})[^\n`~]*$/;
@@ -176,6 +178,10 @@ export function readLines(text, at = null) {
     } else if (isTable || (src.includes('|') && all[i + 1]?.includes('|') && TABLE_LINE.test(all[i + 1]))) {
       isTable = true;
       raw('table');
+    } else if (readEmbed(src)) {
+      // One closed thing: the cursor can be before it or behind it, and never in it (#3459).
+      line.kind = 'embed';
+      line.parts.push({ from, to, looks: [], isSign: true });
     } else if (src) {
       const { signs, at: start, kind } = readStart(src);
       const place = (sign) => ({ ...sign, from: from + sign.from, to: from + sign.to });
