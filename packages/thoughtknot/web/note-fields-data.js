@@ -12,6 +12,7 @@ import {
   isEmptyValue,
   readValue,
   takesFormula,
+  once,
 } from './field-values.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula, shownFormula, storedFormula } from './formula-parse.js';
 import { undoThis } from './note-screen-undo.js';
@@ -201,14 +202,14 @@ function withCents(value, currency) {
   return `${whole}.${part.padEnd(currencyDigits(currency), '0')}`;
 }
 
-export function currencySign(currency) {
+export const currencySign = once((currency) => {
   try {
     const about = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' };
     return new Intl.NumberFormat(undefined, about).formatToParts(1).find((p) => p.type === 'currency').value;
   } catch {
     return currency || '';
   }
-}
+});
 
 export const draftKey = (ctx, node, field) => `${ctx.coreBase()}/${node.id}/${field.id}`;
 const sameValue = (field, a, b) => {

@@ -100,6 +100,7 @@ test('all are set or none, also when one of them can not take the value', async 
   await fx.press('set-go');
   await settle();
   assert.deepEqual([fx.props('gate').End, fx.props('seeds').End], [undefined, undefined]);
+  assert.match(fx.said(), /did not work: "seeds": The end can not be before the start/);
 });
 
 test('dragging to another group sets the field, and to the one without a value clears it', async (t) => {
@@ -184,4 +185,37 @@ test('rows of a table without groups change their order, which ends a sort', asy
   assert.equal(await drop(fx, 'gate', row(fx, 'seeds'), { clientX: 20, clientY: 3 }), 'Move before "seeds"');
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
   assert.match(fx.said(), /no longer sorted/);
+});
+
+test('selected items from other groups keep a tag that the label does not name', async (t) => {
+  const fx = await openTable(t);
+  await fx.api(`${HERE}/nodes`, {
+    method: 'POST',
+    body: { id: 'fence', role: 'element', kind: 'note', title: 'fence', topic: 'garden' },
+  });
+  await fx.api(`${HERE}/placements`, { method: 'POST', body: { parent_id: 'jobs', child_id: 'fence', order_idx: 9 } });
+  for (const [id, tag] of Object.entries({ gate: 'x', seeds: 'z', fence: 'y' })) {
+    await fx.api(`${HERE}/nodes/${id}/tags`, { method: 'POST', body: { tags: [tag] } });
+  }
+  await groupBy(fx, 'tags');
+  await pickBoth(fx);
+  await fx.press('set-close');
+  assert.equal(await drop(fx, 'gate', head(fx, 'y')), 'Add #y, take off #x where it is');
+  assert.deepEqual([fx.props('gate').tags, fx.props('seeds').tags], [['y'], ['y', 'z']]);
+});
+
+test('a formula that is set on several items is named as it was typed', async (t) => {
+  const fx = await openTable(t);
+  const { field } = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Twice', kind: 'number' } });
+  fx.ids.Twice = field.id;
+  await fx.ws.load();
+  await settle();
+  await pickBoth(fx);
+  choose(fx, 'Twice');
+  assert.ok(fx.doc.activeElement !== fx.byKey('set-value'), 'the arrows can go on to the next field');
+  fx.byKey('set-value').value = '=2*[Cost]';
+  await fx.press('set-go');
+  await settle();
+  assert.equal(fx.props('gate').Twice, 841);
+  assert.match(fx.said(), /Set Twice to =2\*\[Cost\] on 2 items\./);
 });

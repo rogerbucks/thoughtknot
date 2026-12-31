@@ -2,6 +2,7 @@
 // it go in another group. Each is one step of Undo.
 
 import { canHaveFields, formulaOf } from './field-values.js';
+import { isFormula } from './formula-parse.js';
 import { makeBox } from './note-fields.js';
 import { draftKey, fieldsFor, inWords, noteOf, readTyped } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -74,7 +75,7 @@ export function fillSetMany(ctx, body, readNodes) {
       const read = readTyped(ctx, field, typed);
       why.textContent = read.why ?? '';
       if (read.why) return;
-      const words = read.value === null ? null : inWords(field, read.value);
+      const words = read.value === null ? null : isFormula(typed.trim()) ? typed.trim() : inWords(field, read.value);
       const say = words === null ? `Cleared ${field.name} on ${how}.` : `Set ${field.name} to ${words} on ${how}.`;
       void screen.run(() => setOnMany(ctx, nodes, field, () => read.value, say));
     };
@@ -94,7 +95,6 @@ export function fillSetMany(ctx, body, readNodes) {
       menuRow(doc, { key: 'set-go', label: `Set on ${how}`, run: set }),
       menuRow(doc, { key: 'set-clear', label: `Clear on ${how}`, run: () => send('') }),
     );
-    box.focus?.();
   };
   const { box, hasAny } = fieldPicker(ctx, nodes, '', draw);
   body.textContent = '';

@@ -64,8 +64,10 @@ function whyNot({ field, part }, group, nodes) {
 function retag(ctx, what, group, isAdded) {
   const { nodes, lane } = what;
   const isGoing = (node) => !isAdded && lane !== '' && extractNodeTags(node).includes(lane);
+  // Of selected items from other groups, no tag goes that the label doesn't name.
+  const where = nodes.every(isGoing) ? '' : ' where it is';
   const add = group.key === '' ? null : group.key;
-  const say = [add && `Add #${add}`, !isAdded && lane !== '' && `${add ? 'take' : 'Take'} off #${lane}`]
+  const say = [add && `Add #${add}`, !isAdded && lane !== '' && `${add ? 'take' : 'Take'} off #${lane}${where}`]
     .filter(Boolean)
     .join(', ');
   // Without a tag to put on or take off, nothing would happen.
