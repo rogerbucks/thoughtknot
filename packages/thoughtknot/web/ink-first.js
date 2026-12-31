@@ -3,7 +3,7 @@
 // size, is read from the two, and is then done to the first version as well.
 
 const middleOf = (points) => [0, 1].map((n) => points.reduce((sum, p) => sum + p[n], 0) / points.length);
-const isAt = ([x, y], [a, b]) => Math.abs(x - a) < 1e-6 && Math.abs(y - b) < 1e-6;
+const isAt = ([x, y], [a, b]) => Math.abs(x - a) < 1e-3 && Math.abs(y - b) < 1e-3;
 
 /** What takes the points `was` to where they are `now`, for any other points. Both have the same number of them. */
 export function placer(was, now) {
@@ -57,12 +57,15 @@ const isPath = (path) =>
   path.every((p) => Array.isArray(p) && p.length > 1 && p.every(Number.isFinite));
 const isLine = (one) => isPath(one?.points) && Number.isFinite(one.width);
 
-/** The first versions in a stored row, by the id of the line. What can't be read is left out. */
-export function readFirsts(row) {
+/** The two versions in a stored row, or nothing when it can't be read. */
+export function readFirst(row) {
   try {
-    const { lines } = typeof row?.deltas_json === 'string' ? JSON.parse(row.deltas_json) : (row?.deltas_json ?? {});
-    return new Map(Object.entries(lines ?? {}).filter(([, one]) => isLine(one?.first) && isLine(one.tidied)));
+    const { first, tidied } = JSON.parse(row.deltas_json);
+    return isLine(first) && isLine(tidied) ? { first, tidied } : null;
   } catch {
-    return new Map();
+    return null;
   }
 }
+
+/** The first versions of the lines of a drawing, by the id of the line, from its rows. */
+export const readFirsts = (rows) => new Map(rows.map((row) => [row.name, readFirst(row)]).filter(([, both]) => both));

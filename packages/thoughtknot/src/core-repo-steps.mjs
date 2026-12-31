@@ -1,6 +1,6 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
-import { DRAWING_OWNER } from './core-repo-ink-first.mjs';
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
@@ -154,11 +154,7 @@ const tidied = (db, rows) =>
   rows.find(
     (r) => r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === DRAWING_OWNER,
   );
-const wentBack = (row) => {
-  if (row?.op !== 'update') return row?.op === 'delete';
-  const many = (raw) => Object.keys(JSON.parse(raw || '{}').lines ?? {}).length;
-  return diffOf(row).some((d) => d.path === '/deltas_json' && many(d.after) < many(d.before));
-};
+const wentBack = (row) => row?.op === 'delete';
 
 const isInk = (db, row) => Boolean(row) && readRow(db, 'nodes', row.record_id)?.kind === 'ink';
 

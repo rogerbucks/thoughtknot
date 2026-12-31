@@ -3,7 +3,12 @@
 
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
-import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
+import {
+  assertMayWriteView,
+  assertNodeExists,
+  assertNonEmptyString,
+  assertValidPlacement,
+} from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
   assertHex64,
@@ -266,11 +271,9 @@ export function createInkStrokeBatch(studioDb, strokes, ctx) {
   }).result;
 }
 
-/** `isWithInk` is for the row that the app itself keeps beside a line, which whoever may draw the line may write. */
-export function createViewOverrideRecord(studioDb, input, ctx, { isWithInk = false } = {}) {
+export function createViewOverrideRecord(studioDb, input, ctx, how = {}) {
   const ownerId = input.owner_id || 'default';
-  if (ownerId === 'default') assertActorAllowed(ctx.actorKind, { privileged: true });
-  if (input.persistence === 'saved' && !isWithInk) assertActorAllowed(ctx.actorKind, { privileged: true });
+  assertMayWriteView(ctx.actorKind, ownerId, { ...how, isSaved: input.persistence === 'saved' });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
     const joined = joinOptions(db, ctx, input, ownerId);

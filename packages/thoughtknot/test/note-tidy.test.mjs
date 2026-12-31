@@ -106,9 +106,21 @@ test('what is kept is by the size that the note has now, and a move with the arr
   await rest();
   const at = `${HERE}/view-overrides?owner_id=app:drawing&target_container_id=${fx.ink.id}`;
   const [row] = (await fx.api(at)).view_overrides;
-  const [{ first, tidied }] = Object.values(JSON.parse(row.deltas_json).lines);
+  const { first, tidied } = JSON.parse(row.deltas_json);
   const ends = ({ points }) => [points[0][0], points.at(-1)[0]].map(Math.round);
   assert.deepEqual(ends(first), ends(tidied));
   assert.deepEqual([(await fx.lines())[0].ref_w, (await fx.lines())[0].rev], [80, 2], 'the move is not saved with it');
   assert.equal(fx.full().isMoved, true);
+});
+
+test('My drawing right after Keep waits for that to be saved', async (t) => {
+  const fx = await open(t);
+  const was = await fx.ys();
+  await fx.tap('neat-straighten');
+  const [keep, back] = [fx.byKey('neat-keep'), fx.byKey('neat-back')];
+  keep.onclick();
+  back.onclick();
+  await rest(200);
+  assert.deepEqual(await fx.ys(), was);
+  assert.doesNotMatch(fx.said(), /changed since/);
 });

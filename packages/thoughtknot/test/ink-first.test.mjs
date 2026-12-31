@@ -22,7 +22,7 @@ async function open(t) {
   };
   const rows = async () =>
     (await fx.api(`${HERE}/view-overrides?owner_id=app:drawing&target_container_id=${ink.id}`)).view_overrides;
-  const firsts = async () => readFirsts((await rows())[0]);
+  const firsts = async () => readFirsts(await rows());
   const now = async (which = 0) => {
     const row = (await lines())[which];
     const kept = (await firsts()).get(row.stroke_id);
@@ -102,8 +102,7 @@ test('a turn, another size and a stretch are done to the first version as well',
   const flat = [[0, 0], [10, 0], [20, 0]]; // prettier-ignore
   near([placer(flat, flat.map(turn))([4, 3])], [turn([4, 3])]);
   assert.deepEqual(placer([[1, 1], [1, 1]], [[4, 4], [4, 4]])([2, 1]), [5, 4]); // prettier-ignore
-  assert.equal(readFirsts({ deltas_json: '{"lines":{"a":{"first":1}}}' }).size, 0);
-  assert.equal(readFirsts({ deltas_json: '{' }).size, 0);
+  assert.equal(readFirsts([{ name: 'a', deltas_json: '{"first":1}' }, { name: 'b', deltas_json: '{' }]).size, 0); // prettier-ignore
 });
 
 test('a line that the pen made neat as it was drawn keeps how it was drawn, in the same step', async (t) => {
@@ -161,7 +160,30 @@ test('a line that is tidied as it is drawn is saved through the assistant door t
   const { ink_node: ink } = await fx.assistant(`${HERE}/ink/annotate`, { method: 'POST', body });
   const at = `${HERE}/view-overrides`;
   const { view_overrides: rows } = await fx.api(`${at}?owner_id=app:drawing&target_container_id=${ink.id}`);
-  assert.equal(readFirsts(rows[0]).size, 1);
+  assert.equal(readFirsts(rows).size, 1);
   const row = { target_container_id: fx.ink.id, owner_id: 'app:drawing', persistence: 'saved', deltas_json: '{}' };
   await assert.rejects(fx.assistant(at, { method: 'POST', body: row }));
+  await assert.rejects(fx.assistant(at, { method: 'POST', body: { ...row, persistence: 'ephemeral' } }));
+  const [{ id, rev }] = rows;
+  const patch = { deltas_json: '{}' };
+  await assert.rejects(fx.assistant(`${at}/${id}`, { method: 'PATCH', body: { expected_rev: rev, patch } }));
+  await assert.rejects(fx.assistant(`${at}/${id}`, { method: 'DELETE' }));
+  assert.equal(readFirsts((await fx.api(`${at}?owner_id=app:drawing&target_container_id=${ink.id}`)).view_overrides).size, 1); // prettier-ignore
+});
+
+test('the change log gets one line for each line that is tidied, and not all of them again', async (t) => {
+  const fx = await open(t);
+  const sizes = [];
+  const path = Array.from({ length: 80 }, (_, i) => [i / 79, 0.1 + Math.sin(i) / 77]);
+  const strokes = [{ ...line(path), first_path: path }];
+  for (let i = 0; i < 12; i++) {
+    await fx.post('/ink/annotate', { target_id: 'gate', ink_node_id: fx.ink.id, strokes });
+    const last = fx.db.db.prepare(
+      "SELECT SUM(LENGTH(diff_json)) AS n FROM revisions WHERE table_name = 'view_overrides'",
+    );
+    sizes.push(last.get().n);
+  }
+  assert.equal((await fx.firsts()).size, 12);
+  assert.ok(sizes[11] < sizes[0] * 12.5, `${sizes[0]} for one, and ${sizes[11]} for twelve`);
+  assert.ok(sizes[0] < 6000, `${sizes[0]} for one line`);
 });

@@ -1,56 +1,52 @@
-// Keeps the first version of each line that is tidied, beside its drawing (#3400). It is in a row of its own, because the
-// properties of a drawing are read by the search, and thousands of numbers would fill that. No database update.
-import { firstNow, pointsOf, readFirsts } from '../web/ink-first.js';
+// Keeps the first version of each line that is tidied, beside its drawing (#3400). Each is in a row of its own: the
+// properties of a drawing are read by the search, and thousands of numbers would fill that, and one row for all lines
+// would go into the change log as a whole each time that one line changes. No database update.
+import { firstNow, pointsOf, readFirst } from '../web/ink-first.js';
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { createViewOverrideRecord } from './core-repo-entities.mjs';
 import { softDeleteViewOverride, updateViewOverride } from './core-repo-crud.mjs';
 
-/** Whose rows these are. Lists leave them out unless they are asked for. */
-export const DRAWING_OWNER = 'app:drawing';
+const WITH_INK = { isWithInk: true };
+/** A thousandth of a pixel is enough, and takes less than half the room. */
+const lineOf = (row) => ({
+  points: pointsOf(row).map((p) => p.map((n) => Math.round(n * 1000) / 1000)),
+  width: row.width,
+});
 
-const lineOf = (row) => ({ points: pointsOf(row), width: row.width });
+/** The row of a line. Its name is the id of the line. */
+const rowOf = (db, drawing, line) =>
+  db
+    .prepare(
+      'SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND name = ? AND deleted_at IS NULL',
+    )
+    .get(drawing, DRAWING_OWNER, line);
 
-/** Everything else that is in the row, such as from a newer app, stays. */
-function othersIn(row) {
-  try {
-    const { lines: _lines, ...others } = JSON.parse(row?.deltas_json || '{}');
-    return others;
-  } catch {
-    return {};
-  }
+function write(joined, drawing, line, both, ctx) {
+  const row = { target_container_id: drawing, owner_id: DRAWING_OWNER, name: line, persistence: 'saved' };
+  const deltas_json = JSON.stringify({ v: 1, ...both });
+  createViewOverrideRecord(joined.studioDb, { ...row, deltas_json }, joined._ctx(ctx), WITH_INK);
 }
 
 /**
- * What was `tidied` keeps its first version, and what was put `back` or `cut` lets go of it: those are `gone`. `was` has the lines as they
- * were before this change, by id.
+ * What was `tidied` keeps its first version, and what was put `back` or `cut` lets go of it: those are `gone`. `was` has
+ * the lines as they were before this change, by id.
  */
 export function keepFirsts(joined, db, drawing, { was, tidied, gone }, ctx) {
-  const row = db
-    .prepare('SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL')
-    .get(drawing, DRAWING_OWNER);
-  if (tidied.length === 0 && (!row || gone.length === 0)) return;
-  const firsts = readFirsts(row);
-  let isSame = tidied.length === 0;
-  for (const id of gone) if (firsts.delete(id)) isSame = false;
+  for (const id of gone) {
+    const row = rowOf(db, drawing, id);
+    if (row) softDeleteViewOverride(joined.studioDb, row.id, ctx, WITH_INK);
+  }
   const read = db.prepare('SELECT * FROM ink_strokes WHERE stroke_id = ?');
   for (const id of tidied) {
     const before = lineOf(was.get(id));
-    const had = firsts.get(id);
+    const row = rowOf(db, drawing, id);
+    const had = readFirst(row);
     const fits = had && had.tidied.points.length === before.points.length;
-    firsts.set(id, { first: fits ? firstNow(had, before) : before, tidied: lineOf(read.get(id)) });
+    const both = { first: fits ? firstNow(had, before) : before, tidied: lineOf(read.get(id)) };
+    if (!row) write(joined, drawing, id, both, ctx);
+    else {
+      const deltas_json = JSON.stringify({ v: 1, ...both });
+      updateViewOverride(joined.studioDb, row.id, row.rev, { deltas_json }, ctx, WITH_INK);
+    }
   }
-  if (isSame) return;
-  const others = othersIn(row);
-  if (row && firsts.size === 0 && Object.keys(others).every((key) => key === 'v')) {
-    softDeleteViewOverride(joined.studioDb, row.id, ctx);
-    return;
-  }
-  const deltas_json = JSON.stringify({ ...others, v: 1, lines: Object.fromEntries(firsts) });
-  if (row) updateViewOverride(joined.studioDb, row.id, row.rev, { deltas_json }, ctx);
-  else
-    createViewOverrideRecord(
-      joined.studioDb,
-      { target_container_id: drawing, owner_id: DRAWING_OWNER, persistence: 'saved', deltas_json },
-      joined._ctx(ctx),
-      { isWithInk: true },
-    );
 }

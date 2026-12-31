@@ -39,6 +39,7 @@ const say = wordsFor('tidy', {
   nothing: 'There is nothing to change here with that.',
 });
 const PANEL = 'neat';
+const AT_ONCE = 1000;
 /** These two make lines the same as each other. */
 const SEVERAL = ['lineUp', 'evenPen'];
 const again = (f) => f.ctx.screen.panels.current() === PANEL && fillTidy(f.ctx);
@@ -95,6 +96,10 @@ async function goBack(f) {
     Object.assign(f, { tidy: null, isMoved: false });
     swap(f, all, []);
   }
+  // What is being saved gets there first, because that is what these lines and their first versions are read from.
+  await flush(f);
+  if (f.ctx.local.ink.isSaving) return;
+  await f.readFirst();
   const back = picked(f).flatMap((line) => {
     const kept = f.firsts.get(line.id);
     return kept ? [{ ...line, ...firstNow(kept, line), first: 'back' }] : [];
@@ -160,10 +165,16 @@ export function fillTidy(ctx) {
 async function readFirst(f) {
   const { ctx } = f;
   const drawing = ctx.local.ink.picked;
-  const of = `owner_id=app:drawing&target_container_id=${encodeURIComponent(drawing)}&limit=1`;
-  const { view_overrides: rows = [] } = await ctx.api(`${ctx.coreBase()}/view-overrides?${of}`).catch(() => ({}));
+  const of = `owner_id=app:drawing&target_container_id=${encodeURIComponent(drawing)}&limit=${AT_ONCE}`;
+  const rows = [];
+  let some;
+  do {
+    const at = `${ctx.coreBase()}/view-overrides?${of}&offset=${rows.length}`;
+    ({ view_overrides: some = [] } = await ctx.api(at).catch(() => ({})));
+    rows.push(...some);
+  } while (some.length === AT_ONCE);
   if (ctx.local.ink.full !== f || ctx.local.ink.picked !== drawing) return;
-  f.firsts = readFirsts(rows[0]);
+  f.firsts = readFirsts(rows);
   if (f.isComparing) draw(f);
   again(f);
 }
@@ -173,7 +184,7 @@ export function bindTidy(f) {
   const { ctx } = f;
   f.firsts = new Map();
   f.ghosts = () => (f.isComparing ? firstsOf(f) : []);
-  f.readFirst = () => void readFirst(f);
+  f.readFirst = () => readFirst(f);
   ctx.screen.fill[PANEL] = () => fillTidy(ctx);
   // What was tried is kept when the panel goes, as every other change is.
   ctx.screen.onClosed = () => {
