@@ -24,6 +24,7 @@ export {
 export { parseMcpCliArgs, resolveMcpScope } from './mcp-scope.mjs';
 import { expandHome } from './mcp-html.mjs';
 import { parseMcpCliArgs } from './mcp-scope.mjs';
+import { isExpected, openPluginLog } from './problem-log.mjs';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 const THIS_DIR = path.dirname(SELF_PATH);
@@ -265,6 +266,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       ? path.join(os.tmpdir(), 'thoughtknot-dev-vault')
       : undefined;
   const handlerOptions = { scope, devMode, hotReload, ...(vaultRoot ? { vaultRoot } : {}) };
+  const problems = openPluginLog({ isExternal: scope.isExternal, devMode, vaultRoot });
+  problems?.watchProcess();
   const onToolsChanged = () => {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }) + '\n');
   };
@@ -278,6 +281,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       hotReload,
     });
   } catch (err) {
+    if (!isExpected(err)) problems?.record('starting', err);
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);
   }
@@ -307,6 +311,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const resp = await dispatch(msg);
       if (resp) process.stdout.write(JSON.stringify(resp) + '\n');
     } catch (err) {
+      if (!isExpected(err)) problems?.record('answering', err);
       const message = err instanceof Error ? err.message : String(err);
       process.stdout.write(
         JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message } }) + '\n',

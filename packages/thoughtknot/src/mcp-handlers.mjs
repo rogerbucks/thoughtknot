@@ -12,6 +12,7 @@ import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { OmlxClient } from './omlx-client.mjs';
+import { createProblemLog } from './problem-log.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -153,6 +154,8 @@ export function createStudioMcpHandler({
   devMode = false,
   hotReload = false,
   releaseDir = null,
+  problems: injectedProblems = null,
+  clipboard = undefined,
 } = {}) {
   const activeScope = scope || resolveMcpScope({ profile: 'trusted' });
   const isExt = activeScope.isExternal;
@@ -178,6 +181,10 @@ export function createStudioMcpHandler({
     releaseDir,
     https: usesHttps(appSettings),
   });
+  // An outside connection to the plugin has no settings folder, so it keeps no log either.
+  const problems =
+    injectedProblems ??
+    (isExt ? null : createProblemLog({ part: 'plugin', configDir: appSettings.configDir, runtime }));
   const vaultExistedBeforeBoot = fs.existsSync(path.resolve(resolvedVaultRoot));
   const getSetupStatus =
     injectedGetSetupStatus ||
@@ -299,6 +306,8 @@ export function createStudioMcpHandler({
     sqlcipherConfigured,
     appSettings,
     fetchImpl,
+    problems,
+    clipboard,
     scope: activeScope,
     auditWriter,
     makeId,
