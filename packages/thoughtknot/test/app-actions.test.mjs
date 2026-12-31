@@ -75,7 +75,7 @@ test('the list runs only what can be done now', async () => {
 test('every action of the note screen has its control, and no two share a key', async (t) => {
   const fx = await open(t);
   await fx.select('diary');
-  // These are there only for a table, for an item in a note with an order, in the Antigravity app, and while the timeline is open.
+  // These are there only for a table, for an item in a note with an order, in the Antigravity app, with reminders, and while the timeline is open.
   const sometimes = new Set([
     'add-note',
     'more-export',
@@ -84,6 +84,7 @@ test('every action of the note screen has its control, and no two share a key', 
     'item-pick',
     'tl-play',
     'tl-add-moment',
+    'note-remind',
   ]);
   const wanted = [...NOTE_ACTIONS, ...ITEM_ACTIONS].flatMap((row) => row[3] ?? []);
   assert.deepEqual(
@@ -129,6 +130,7 @@ test('M asks for the note to move an item to, and Undo brings the item back', as
   assert.ok(!fx.isOpen('item'));
   assert.equal(appActions.forKey(ev('m'))?.id, action.id, 'it can be asked for again');
   assert.equal(appActions.forKey(ev('c'))?.id, 'note.item.check');
+  assert.equal(fx.byKey('item-inside').title, 'Put inside... (M)');
   await appActions.run(action.id);
   await fx.click(fx.byKey('into-allotment'));
   await new Promise((resolve) => setTimeout(resolve, 60));
@@ -136,6 +138,15 @@ test('M asks for the note to move an item to, and Undo brings the item back', as
   await appActions.run('note.undo');
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
+});
+
+test('what is in the menu of the note can still be done after a list in it was closed', async (t) => {
+  const fx = await open(t, 'jobs');
+  await fx.press('more');
+  await fx.click(fx.byKey('note-inside'));
+  assert.ok(!fx.byKey('note-used'));
+  await fx.click(fx.byKey('more-close'));
+  assert.equal(offOf('note.used'), '');
 });
 
 test("an assistant's window is offered nothing that only the user can do", async (t) => {

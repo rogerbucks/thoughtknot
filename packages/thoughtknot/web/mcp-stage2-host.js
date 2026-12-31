@@ -212,7 +212,7 @@
       syncOverlay();
     };
 
-    const openContainer = (containerId) => {
+    const openContainer = (containerId, at = null) => {
       subMode = 'stage2';
       if (els.btnCanvasStage2) els.btnCanvasStage2.classList.add('active');
       if (els.btnCanvasQuick) els.btnCanvasQuick.classList.remove('active');
@@ -227,7 +227,7 @@
         }
       }
       const ws = ensureStage2();
-      if (ws && typeof ws.focusContainer === 'function') void ws.focusContainer(containerId);
+      if (ws && typeof ws.focusContainer === 'function') void ws.focusContainer(containerId, at);
       else if (ws) void ws.load();
       syncOverlay();
     };

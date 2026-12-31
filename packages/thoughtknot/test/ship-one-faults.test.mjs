@@ -336,6 +336,16 @@ test('a search result on another tab, or in a group there, opens that tab', asyn
   await fx.click(found);
   await rest();
   assert.deepEqual([openTitle(fx), isShown('diary')], ['garden', true]);
+  fx.repo.createNode({ id: 'herbs', role: 'container', kind: 'section', title: 'Herbs', topic: 'garden' });
+  fx.repo.createNode({ id: 'mint', role: 'element', kind: 'note', title: 'Spare mint', topic: 'garden' });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'herbs', order_idx: 9 });
+  fx.repo.createPlacement({ parent_id: 'herbs', child_id: 'mint', order_idx: 0 });
+  await fx.ws.load();
+  assert.equal(isShown('mint'), false);
+  const [inGroup] = await search(fx, 'spare mint');
+  await fx.click(inGroup);
+  await rest();
+  assert.deepEqual([openTitle(fx), isShown('mint')], ['garden', true], 'the tab opens, and not the group by itself');
 });
 
 test('a dropped file says that only its name was kept, when it is dropped and on its card', async (t) => {
@@ -392,4 +402,12 @@ test('the text that an older drop said it would read is not promised any more, a
   };
   assert.equal(drawn('Pending local OCR of bed.jpg'), 0);
   assert.equal(drawn('Six rows of kale'), 1);
+  const { filename, mime } = file.content_json;
+  file.content_json = {
+    blocks: [
+      { type: 'image', filename, mime },
+      { type: 'rich_text', text: 'By the shed' },
+    ],
+  };
+  assert.equal(drawn('Pending local OCR of bed.jpg'), 0, 'nor after words were typed on the card');
 });

@@ -1,7 +1,8 @@
 // The user's reminders (#3498), kept in the vault that holds the note. A reminder holds no words of the note. It finds its
 // to-do again each time, so words that were made private or deleted never show in one. Rules: docs/design/reminders.md.
 import crypto from 'node:crypto';
-import { FIRST_SETTINGS, isClock, isZone } from '../web/reminder-times.js';
+import { isZone } from '../web/region.js';
+import { FIRST_SETTINGS, isClock } from '../web/reminder-times.js';
 import { toDoComments } from './core-repo-comments.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { openTexts, toDosIn } from './to-do-checks.mjs';

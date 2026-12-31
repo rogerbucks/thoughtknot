@@ -25,7 +25,7 @@ const BASE_WORK_FIELDS = [
   tags(),
 ];
 
-const LAYOUTS = ['spatial', 'flow', 'columns', 'grid', 'table', 'timeline', 'kanban', 'document'];
+const LAYOUTS = ['spatial', 'flow', 'columns', 'grid', 'table', 'board', 'timeline', 'kanban', 'document'];
 const CONTAINER_FIELDS = [
   sel('default_layout', 'Layout', LAYOUTS, { queryable: true }),
   sel('default_chrome', 'Chrome', ['unbounded', 'whisper', 'boxed'], { queryable: true }),

@@ -13,10 +13,13 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-fields.css',
   'note-table.css',
   'note-embed.css',
+  'note-lanes.css',
   'note-timeline.css',
   'note-theme.css',
   'note-show.css',
+  'note-copy.css',
   'note-ink-full.css',
+  'note-pens.css',
   'app-palette.css',
   'save-sign.css',
   'app-help.css',
@@ -33,6 +36,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'ink-anywhere.js',
   'app-shell-actions.js',
   'page-keeping.js',
+  'language-settings.js',
   'stage2-workspace.js',
 ]);
 

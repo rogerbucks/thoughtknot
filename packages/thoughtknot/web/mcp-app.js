@@ -274,7 +274,23 @@
     closeDrawer({ restoreFocus: false });
   }
 
+  /** Asked for once the app is connected and the user is signed in, which the first snapshot shows. */
+  function askLanguage() {
+    window.__TK_LANGUAGE__?.connect({
+      call: async (change) => {
+        const res = await callTool('thoughtknot_app_language', change);
+        if (res?.isError) throw new Error(res.content?.[0]?.text || 'No answer from ThoughtKnot.');
+        return res?.structuredContent;
+      },
+      redraw: () => {
+        renderAll();
+        stage2Host?.reloadIfActive?.();
+      },
+    });
+  }
+
   function applySnapshot(snap) {
+    askLanguage();
     if (!snap || typeof snap !== 'object') return;
     // The vault answers, so what an earlier window left behind can be read.
     if (forms) setTimeout(() => void forms.load(), 0);
@@ -2290,32 +2306,11 @@
         getActiveZone: () => 'research',
         keeping,
         onSave: async (payload) => {
-          const res = await callTool('thoughtknot_app_save', {
-            collection: 'items',
-            record: payload.itemRecord,
-          }).catch((err) => {
+          const res = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool).catch((err) => {
             // The answer to the first try was lost, and the note was saved by it.
             if (payload.isAgain && /^Stale save/.test(err?.message || '')) return null;
             throw err;
           });
-          if (stage2Host?.coreApi && payload.coreNodePayload) {
-            try {
-              const out = await stage2Host.coreApi('/nodes', {
-                method: 'POST',
-                body: payload.coreNodePayload,
-              });
-              const createdId = out?.node?.id || out?.id;
-              const containerId = payload.itemRecord?.context_container_id;
-              if (createdId && containerId) {
-                await stage2Host.coreApi('/placements', {
-                  method: 'POST',
-                  body: { parent_id: containerId, child_id: createdId },
-                });
-              }
-            } catch (_err) {
-              // Core API unavailable or offline: Tier 2 item record is already saved cleanly.
-            }
-          }
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);
@@ -2372,9 +2367,11 @@
   if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();
   if (el.btnCloseNotesOverlay) el.btnCloseNotesOverlay.onclick = () => stage2Host?.closeNotesOverlay();
   window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
-  // A link from an assistant's window can name the note to open.
-  const linkedNote = new URLSearchParams(window.location?.search || '').get('note');
-  if (linkedNote) window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote));
+  // A link can name the note to open, and the spot in it.
+  const linked = new URLSearchParams(window.location?.search || '');
+  const linkedNote = linked.get('note');
+  if (linkedNote)
+    window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {

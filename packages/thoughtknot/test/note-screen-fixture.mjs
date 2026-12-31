@@ -9,10 +9,13 @@ import { CoreRepository } from '../src/core-repo.mjs';
 import { createResearchKeyProvider } from '../src/key-ring.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
+import { useRegion } from '../web/region.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+// The same on every computer that runs the tests.
+useRegion({}, { languages: ['en-AU'] });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** The storage of a browser, which is still there when the app is opened again. */

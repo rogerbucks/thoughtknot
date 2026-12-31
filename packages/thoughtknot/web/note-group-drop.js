@@ -3,10 +3,10 @@
 
 import { canHaveFields, dayOf, formulaOf } from './field-values.js';
 import { boxOf } from './item-size.js';
-import { hasFormula, rawOf } from './note-fields-data.js';
+import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
-import { groupOf, groupsIn } from './note-options.js';
+import { groupOf, groupedBy, groupsIn, itemsIn, saveOptions } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { extractNodeTags } from './tags-ui.js';
 
@@ -17,6 +17,9 @@ const holder = (el) => el.parentElement?.closest(ITEM) ?? null;
 function headAt(from, under) {
   const head = under.closest('.tk-g-row, .tk-g-head');
   if (head && head.closest(ITEM)?.dataset.nodeId === from) return head;
+  // Anywhere in a lane is in that lane, also where it has no item.
+  const lane = under.closest('.tk-lane');
+  if (lane && lane.closest(ITEM)?.dataset.nodeId === from) return lane.children[0];
   let el = under.closest(ITEM);
   while (el && holder(el)?.dataset.nodeId !== from) el = holder(el);
   if (!el) return null;
@@ -34,7 +37,7 @@ export function laneUnder(ctx, what, under) {
   const head = headAt(what.from, under);
   const group = head && groupsIn(ctx, what.from)?.find((one) => one.key === head.dataset.group);
   if (!group || group.key === what.lane) return null;
-  return { group, box: boxOf(head), isWide: false, isAfter: true, isDeeper: false };
+  return { group, lit: head.closest('.tk-lane'), box: boxOf(head), isWide: false, isAfter: true, isDeeper: false };
 }
 
 /** A date in another month, on the same day where that month has it. One without a date yet starts on the first. */
@@ -82,9 +85,17 @@ function retag(ctx, what, group, isAdded) {
   return { say, run: () => saveMany(ctx, save, `${say}: done on ${counted(nodes.length)}.`) };
 }
 
+/** A board that chose its lanes by itself keeps them when the last value goes, also after it is opened again. */
+async function keepLanes(ctx, { from, nodes }, field) {
+  const isCleared = (node) => nodes.some((one) => one.id === node.id);
+  const isLast = itemsIn(ctx, from).every((node) => isCleared(node) || !rawOf(node, field));
+  if (field.kind === 'choice' && isLast && !groupOf(ctx, from))
+    await saveOptions(ctx, from, () => ({ lanes: field.id }));
+}
+
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */
 export function dropInLane(ctx, what, { group }, isAdded) {
-  const by = groupOf(ctx, what.from);
+  const by = groupedBy(ctx, what.from);
   if (!by) return null;
   const { nodes } = what;
   const why = whyNot(by, group, nodes);
@@ -93,7 +104,12 @@ export function dropInLane(ctx, what, { group }, isAdded) {
   if (field === TAGS) return retag(ctx, what, group, isAdded);
   const how = counted(nodes.length);
   if (group.key === '') {
-    const run = () => setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
+    const run = async () => {
+      // An emptied field stays with its items, as when it is emptied by hand.
+      for (const { id } of nodes) blanksOf(ctx, id).add(field.id);
+      await keepLanes(ctx, what, field);
+      return setOnMany(ctx, nodes, field, () => null, `Cleared ${field.name} on ${how}.`);
+    };
     return { say: `Clear ${field.name}`, run };
   }
   const valueFor = (node) => (field.kind === 'date' ? dateIn(rawOf(node, field), group.value) : group.value);

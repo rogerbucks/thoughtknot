@@ -1907,6 +1907,11 @@
   stroke-dasharray: 6 6;
 }
 
+/* One with a flat tip or a brush is a filled shape, which has no dashes. */
+.tk-live-ink g.is-unsaved {
+  opacity: 0.45;
+}
+
 .tk-kept-ink polyline,
 .tk-live-ink polyline {
   fill: none;
@@ -2060,6 +2065,12 @@
 ::highlight(tk-find-now) {
   background-color: var(--tk-warn);
   color: var(--tk-card);
+  text-decoration: underline 2px;
+}
+
+/* The words that an opened link points to. Underlined too, so that colour is not the only sign. */
+::highlight(tk-spot) {
+  background-color: color-mix(in srgb, var(--tk-brand) 30%, transparent);
   text-decoration: underline 2px;
 }
 

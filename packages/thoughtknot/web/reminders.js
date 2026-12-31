@@ -1,9 +1,9 @@
 // Reminders and quiet time in both apps (#3498): the window that sets them, and the card that shows what is due. Nothing
 // shows until the user turns them on. Rules: docs/design/reminders.md.
 
-import { FIRST_SETTINGS, clockAt, dueNow, instantAt, offeredTimes } from './reminder-times.js';
+import { FIRST_SETTINGS, dueNow, instantAt, offeredTimes } from './reminder-times.js';
 import { icon, mk } from './note-screen-menus.js';
-import { region } from './region.js';
+import { clockAt, region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('reminders', {

@@ -13,6 +13,7 @@ import {
   wordsAround,
 } from './note-screen-highlights.js';
 import { commentButton, commentOnChosen, drawPins } from './note-screen-comments.js';
+import { copyLink, copyWordsLink, linkButton } from './note-link.js';
 import { free, hold } from './note-screen-hold.js';
 import { drawInkOn, inkIn } from './note-screen-ink.js';
 import { inkButtons } from './note-screen-ink-bar.js';
@@ -104,6 +105,7 @@ function pickedButtons(ctx, mark) {
     ...(isDrawn
       ? [barButton(doc, { key: 'hl-size', label: 'Longer or shorter', iconName: 'size', run: size(true) })]
       : []),
+    ...linkButton(ctx, 'hl-link', () => copyLink(ctx, mark.node_id, mark.id)),
     removeButton(ctx, mark),
     closeButton(ctx, 'Unselect'),
   ];
@@ -138,7 +140,8 @@ function chosenButtons(ctx) {
   const props = { key: 'hl-make', label: 'Highlight', text: 'Highlight', iconName: 'highlight' };
   const make = barButton(doc, { ...props, run: () => highlightChosen(ctx) });
   const keys = isMac() ? '⇧⌘H' : 'Ctrl+Shift+H';
-  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), ...say, closeButton(ctx, 'Unselect')];
+  const link = linkButton(ctx, 'hl-link', () => copyWordsLink(ctx), 'Copy link');
+  return [withKeys(make, 'Control+Shift+H Meta+Shift+H', keys), ...say, ...link, closeButton(ctx, 'Unselect')];
 }
 
 /** Where one end of some words is on the screen. */

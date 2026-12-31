@@ -12,11 +12,11 @@ import {
   isEmptyValue,
   readValue,
   takesFormula,
-  once,
 } from './field-values.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula, shownFormula, storedFormula } from './formula-parse.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { region } from './region.js';
 
 export const propsOf = (node) => {
   try {
@@ -210,14 +210,7 @@ function withCents(value, currency) {
   return `${whole}.${part.padEnd(currencyDigits(currency), '0')}`;
 }
 
-export const currencySign = once((currency) => {
-  try {
-    const about = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' };
-    return new Intl.NumberFormat(undefined, about).formatToParts(1).find((p) => p.type === 'currency').value;
-  } catch {
-    return currency || '';
-  }
-});
+export const currencySign = (currency) => region().currencySign(currency);
 
 export const draftKey = (ctx, node, field) => `${ctx.coreBase()}/${node.id}/${field.id}`;
 const sameValue = (field, a, b) => {
@@ -225,14 +218,6 @@ const sameValue = (field, a, b) => {
   const [x, y] = [readValue(field, a), readValue(field, b)];
   return x.fits === y.fits && x.value === y.value;
 };
-
-const shortDay = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
 
 /** What happened to the other dates that go with the one that was set, in words. One that was cleared stays in sight. */
 function movedWords(ctx, id, field, before) {
@@ -407,10 +392,11 @@ export function inWords(field, raw) {
   const { fits, value } = readValue(field, raw);
   const text = shownValue(field, raw);
   if (!text || !fits) return text;
-  if (field.kind === 'money') return `${currencySign(field.settings.currency)}${text}`.replace(/^(.*?)-/, '-$1');
-  if (field.kind === 'percent') return `${text}%`;
-  if (field.kind === 'duration') return `${text} ${text === '1' ? 'day' : 'days'}`;
-  if (field.kind === 'date') return shortDay(value);
+  if (field.kind === 'number') return region().number(text);
+  if (field.kind === 'money') return region().money(text, field.settings.currency);
+  if (field.kind === 'percent') return region().percentOf100(text);
+  if (field.kind === 'duration') return `${region().number(text)} ${text === '1' ? 'day' : 'days'}`;
+  if (field.kind === 'date') return region().day(value);
   if (field.kind === 'yesno') return value ? 'Yes' : 'No';
   if (field.kind === 'choice') return field.choices.find((c) => c.id === value).name;
   return text;

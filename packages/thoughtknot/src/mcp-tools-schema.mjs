@@ -3,6 +3,7 @@ import { APP_URI } from './mcp-html.mjs';
 import { CONTAINER_MCP_TOOLS } from './mcp-container-tools-schema.mjs';
 import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
 import { FEED_MCP_TOOLS } from './feed-mcp-schema.mjs';
+import { LINK_MCP_TOOLS } from './link-mcp.mjs';
 import { PUBLISHER_MCP_TOOLS } from './publisher-mcp.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
@@ -331,11 +332,23 @@ export const THOUGHTKNOT_TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     _meta: { ui: { visibility: ['app'] } },
   },
+  {
+    name: 'thoughtknot_app_language',
+    title: 'Language and Region Settings',
+    description:
+      "App-only: reads or changes the user's own language and format settings, from the app's window. Refused to an assistant.",
+    inputSchema: {
+      type: 'object',
+      properties: { region: { type: 'object' }, ai: { type: 'object' }, device: { type: 'object' } },
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
   ...CONTAINER_MCP_TOOLS,
   ...DATA_MCP_TOOLS,
   ...PUBLISHER_MCP_TOOLS,
   ...WATCHER_MCP_TOOLS,
   ...FEED_MCP_TOOLS,
+  ...LINK_MCP_TOOLS,
   ...WORKBACK_MCP_TOOLS,
 ];
 

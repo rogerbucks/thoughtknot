@@ -14,7 +14,8 @@ import {
   saveSettings,
 } from '../src/reminders.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
-import { FIRST_SETTINGS, clockAt, dueNow, instantAt, offeredTimes, quietUntil } from '../web/reminder-times.js';
+import { FIRST_SETTINGS, dueNow, instantAt, offeredTimes, quietUntil } from '../web/reminder-times.js';
+import { clockAt } from '../web/region.js';
 import { makeVault } from './note-screen-fixture.mjs';
 
 const BNE = 'Australia/Brisbane';

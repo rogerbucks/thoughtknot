@@ -1,18 +1,12 @@
 // When a reminder shows (#3498): times in the user's time zone, and quiet time, which holds reminders back until it ends.
 // The server and both apps use these, so they always agree.
 
+import { clockAt } from './region.js';
+
 const DAY = 24 * 60 * 60 * 1000;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const isClock = (text) => typeof text === 'string' && CLOCK.test(text);
-export const isZone = (name) => {
-  try {
-    return typeof name === 'string' && Boolean(new Intl.DateTimeFormat('en', { timeZone: name }));
-  } catch {
-    return false;
-  }
-};
-
 /** Off until the user turns it on. No zone means the one of the device. */
 export const FIRST_SETTINGS = Object.freeze({
   isOn: false,
@@ -22,27 +16,6 @@ export const FIRST_SETTINGS = Object.freeze({
   zone: null,
   onMac: false,
 });
-
-const formats = new Map();
-function formatOf(zone) {
-  const key = zone || '';
-  if (!formats.has(key)) {
-    const part = '2-digit';
-    const shape = { year: 'numeric', month: part, day: part, hour: part, minute: part, hourCycle: 'h23' };
-    formats.set(key, new Intl.DateTimeFormat('en-CA', { ...shape, ...(zone && { timeZone: zone }) }));
-  }
-  return formats.get(key);
-}
-
-/** The day and the time on the clock there, such as `2027-01-05` and `18:00`. */
-export function clockAt(instant, zone) {
-  const parts = Object.fromEntries(
-    formatOf(zone)
-      .formatToParts(instant)
-      .map(({ type, value }) => [type, value]),
-  );
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
 
 const asUtc = ({ day, time }) => Date.parse(`${day}T${time}:00Z`);
 

@@ -263,9 +263,6 @@
       allowedBlocks.push(blk);
     }
     if (Object.keys(cleanFields).length > 0) allowedBlocks.push({ type: 'data', fields: cleanFields });
-    if (cleanStrokes.length > 0) {
-      allowedBlocks.push({ type: 'ink', coord_unit: 'px', stroke_count: cleanStrokes.length });
-    }
 
     const noteId = id || 'note-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     const ctx = context || {
@@ -287,12 +284,14 @@
       id: noteId,
       topic: ctx.topic || 'workspace-main',
       kind: 'note',
+      // Never a container of its own (#3169).
       role: 'element',
       name: fallbackTitle,
       note: cleanBody,
       tags: cleanTags,
       blocks: allowedBlocks,
       fields: cleanFields,
+      // Kept here only: the vault refuses a drawing among the blocks, and with it the whole note.
       ink_strokes: cleanStrokes,
       context_mode: ctx.mode || 'screen',
       context_lens: ctx.lens || null,
@@ -307,40 +306,8 @@
       rev: 1,
     };
 
-    // Coordinate with #3169: always create as role='element', never promote as root container.
-    const coreNodePayload = {
-      role: 'element',
-      kind: 'note',
-      title: fallbackTitle,
-      topic: ctx.topic || 'workspace-main',
-      persistence: 'saved',
-      content_json: {
-        note: cleanBody,
-        text: cleanBody,
-        blocks: allowedBlocks,
-        fields: cleanFields,
-        ink_strokes: cleanStrokes,
-        context: {
-          mode: ctx.mode || 'screen',
-          lens: ctx.lens || null,
-          target_collection: ctx.targetCollection || null,
-          target_id: ctx.targetId || null,
-          container_id: ctx.containerId || null,
-        },
-      },
-      properties_json: {
-        tags: cleanTags,
-        captured_via: 'floating_note_composer',
-        context_lens: ctx.lens || '',
-        context_target_id: ctx.targetId || '',
-        _legacy_collection: 'items',
-        _legacy_id: noteId,
-      },
-    };
-
     return {
       itemRecord,
-      coreNodePayload,
       blockedCount,
       hasContent,
       tags: cleanTags,
@@ -548,6 +515,31 @@
     };
     wrap.append(bar, svg);
     return { wrap, redraw };
+  }
+
+  /**
+   * Stores a new note once, in the note it was made for or else in its area (#3518).
+   * If that note can't take it, the area does, so that the words are never lost.
+   */
+  async function saveNewNote({ itemRecord }, callTool) {
+    const save = async (place) => {
+      const res = await callTool('thoughtknot_app_save', { collection: 'items', record: itemRecord, ...place });
+      // Beside an assistant, a refusal can come back as an answer. The words then stay in the box.
+      if (res?.isError) throw new Error(res.content?.[0]?.text || 'The note was not saved.');
+      return res;
+    };
+    const parentId = itemRecord.context_container_id;
+    if (!parentId) return save();
+    try {
+      return await save({ parent_id: parentId });
+    } catch (first) {
+      return save().catch((err) => {
+        // The first try was saved, and only its answer was lost.
+        const isSaved = /^Stale save/.test(err?.message || '') && !/^Stale save/.test(first?.message || '');
+        if (isSaved) return null;
+        throw err;
+      });
+    }
   }
 
   function createFloatingNoteComposer({
@@ -960,6 +952,7 @@
     parseTagsInput,
     normalizeDataFields,
     buildMixedMediaNotePayload,
+    saveNewNote,
     filterContextualNotes,
     renderInlineNotesSection,
     createFloatingNoteComposer,

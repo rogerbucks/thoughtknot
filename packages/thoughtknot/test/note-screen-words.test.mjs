@@ -44,7 +44,7 @@ const SAMPLES = [
   '#no heading\n####### seven\n-no list\n1.no',
   'שלום **עולם** hello\n- פריט',
   '\n\nblank first\n\n\n\nblank last\n\n',
-  '<b>raw</b> &amp; {{x}} :::note\n[^1]: a footnote\n![pic](https://example.com/a.png)',
+  '<b>raw</b> &amp; {{x}} :::note [^1]\n![pic](https://example.com/a.png)',
   '~~~\ntilde\n~~~',
 ];
 

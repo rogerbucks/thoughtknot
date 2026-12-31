@@ -28,6 +28,12 @@ const MONEY = Object.freeze({
   ),
 });
 
+/** The regions that the settings offer, which are the ones with a known currency. */
+export const REGIONS = Object.freeze(Object.keys(MONEY).sort());
+export const CURRENCIES = Object.freeze([...new Set(Object.values(MONEY))].sort());
+
+export const timeZones = () => Intl.supportedValuesOf('timeZone');
+
 const RIGHT_TO_LEFT = new Set(['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg']);
 
 function localeOf(tag) {
@@ -41,13 +47,26 @@ function localeOf(tag) {
   }
 }
 
-const isZone = (zone) => {
+export const isZone = (zone) => {
   try {
     return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone }));
   } catch {
     return false;
   }
 };
+
+const clocks = new Map();
+/** The day and the time on the clock in a time zone, for working with: `2027-01-05` and `18:00`. Never shown. */
+export function clockAt(instant, zone) {
+  if (!clocks.has(zone)) {
+    const two = '2-digit';
+    const shape = { year: 'numeric', month: two, day: two, hour: two, minute: two, hourCycle: 'h23' };
+    clocks.set(zone, new Intl.DateTimeFormat('en-CA', { ...shape, ...(zone && { timeZone: zone }) }));
+  }
+  const parts = clocks.get(zone).formatToParts(instant);
+  const get = (type) => parts.find((one) => one.type === type).value;
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+}
 
 /** The saved settings with everything that is not a real choice left out, so an old or damaged file still opens. */
 export function cleanRegion(saved) {
@@ -84,6 +103,8 @@ const instantOf = (at) => {
   return at === null || at === undefined || at === '' || Number.isNaN(date.getTime()) ? null : date;
 };
 
+const decimalsIn = (value) => Math.min(/^-?\d*\.(\d+)$/.exec(String(value))?.[1].length ?? 0, 100);
+
 /** The user's language and formats, with the functions that write them. */
 export function makeRegion(saved = {}, device = deviceNow()) {
   const set = cleanRegion(saved);
@@ -119,19 +140,19 @@ export function makeRegion(saved = {}, device = deviceNow()) {
   /** A number, or its exact digits as text such as `0.335`. All of its digits are shown unless `digits` is given. */
   const number = (value, { digits, ...more } = {}) => {
     if (!Number.isFinite(Number(value)) || String(value).trim() === '') return String(value ?? '');
-    const decimals = /^-?\d*\.(\d+)$/.exec(String(value))?.[1].length ?? 0;
-    const shown = digits ?? Math.min(decimals, 100);
+    const shown = digits ?? decimalsIn(value);
     const least = typeof value === 'string' || digits !== undefined ? shown : 0;
     return written(value, { ...more, minimumFractionDigits: least, maximumFractionDigits: digits ?? 100 });
   };
 
-  /** An amount in its own currency. `whole` leaves out the cents. */
+  /** An amount in its own currency. `whole` leaves out the cents. Exact digits as text are all shown, and no more. */
   const money = (value, currency, { whole = false } = {}) => {
     if (!Number.isFinite(Number(value)) || String(value).trim() === '') return String(value ?? '');
     if (!/^[A-Z]{3}$/.test(currency || '')) return number(value, whole ? { digits: 0 } : {});
-    // Without this, 20 cents owed would read as minus zero dollars.
-    const signDisplay = 'negative';
-    return written(value, { style: 'currency', currency, signDisplay, ...(whole && { maximumFractionDigits: 0 }) });
+    const decimals = whole ? 0 : typeof value === 'string' ? decimalsIn(value) : undefined;
+    const digits = decimals === undefined ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+    // Without `negative`, 20 cents owed would read as minus zero dollars.
+    return written(value, { style: 'currency', currency, signDisplay: 'negative', ...digits });
   };
 
   const inWords = (style) => {
@@ -189,6 +210,7 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     language: spoken.toString(),
     locale: tag,
     region: country,
+    calendar: kept(Intl.DateTimeFormat, {}).resolvedOptions().calendar,
     direction: RIGHT_TO_LEFT.has(spoken.maximize().script) ? 'rtl' : 'ltr',
     firstDay,
     units: set.units ?? unitsOf(country),
@@ -196,6 +218,19 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     timeZone: set.timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone,
     number,
     money,
+    /** Percentages kept as `25.5` and not as a part of one. All of the digits are shown. */
+    percentOf100: (value) => {
+      const decimals = decimalsIn(value);
+      const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+      return written(`${value}e-2`, { style: 'percent', ...digits });
+    },
+    /** The sign that stands beside an amount, such as `$`, or `USD` where that could be another dollar. */
+    currencySign: (currency) =>
+      /^[A-Z]{3}$/.test(currency || '')
+        ? kept(Intl.NumberFormat, { style: 'currency', currency })
+            .formatToParts(1)
+            .find((p) => p.type === 'currency').value
+        : currency || '',
     percent: (value, options) =>
       written(value, {
         style: 'percent',
@@ -217,6 +252,8 @@ export function makeRegion(saved = {}, device = deviceNow()) {
         // 4 January 2027 is a Monday, which is day 1.
         kept(Intl.DateTimeFormat, { weekday: style, timeZone: 'UTC' }).format(Date.UTC(2027, 0, 3 + firstDay + i)),
       ),
+    /** The name of a language, region, currency or calendar, in the language that the words around it are in. */
+    nameOf: (type, code, language = tag) => kept(Intl.DisplayNames, { type }, language).of(code),
     list: (texts, type = 'conjunction') => kept(Intl.ListFormat, { style: 'long', type }).format(texts),
     /** For a list that is read. An order that is stored, or that a test compares, never uses this. */
     compare: (a, b) =>

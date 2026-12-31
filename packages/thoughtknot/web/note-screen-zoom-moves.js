@@ -6,7 +6,7 @@ import { isBehind } from './note-screen-undo.js';
 const { hypot, max, min } = Math;
 /** What is empty: the note itself and the room around its items. */
 const EMPTY =
-  '.tk-note-scroll, .tk-stage2-body, .tk-tree-host, .is-root, .is-root > .tk-container-body, .is-root > .tk-container-body > .tk-slot';
+  '.tk-note-scroll, .tk-stage2-body, .tk-tree-host, .is-root, .is-root > .tk-container-body, .is-root > .tk-container-body > .tk-slot, .is-root > .tk-container-body > .tk-lane, .is-root > .tk-container-body > .tk-lane > .tk-slot';
 const SLIP = 4;
 
 /** One of these for each time the screen is drawn is enough. */

@@ -171,3 +171,20 @@ test('a note inside this one can be opened with Ctrl and Enter, and selected wit
   key('Enter', { ctrlKey: true });
   assert.equal(fx.byKey('title').textContent, 'jobs');
 });
+
+test('the menu of selected items closes also when they have gone meanwhile', async (t) => {
+  for (const isByMenu of [false, true]) {
+    const fx = await open(t);
+    if (isByMenu) {
+      await fx.select('diary');
+      await fx.press('item-pick');
+    } else add(fx, 'diary');
+    await fx.press('pick-move');
+    assert.ok(fx.isOpen('item'));
+    fx.repo.softDeleteNode('diary');
+    await fx.ws.load();
+    assert.deepEqual(fx.ws.inner().local.picked?.ids, isByMenu ? [] : undefined);
+    await fx.click(fx.byKey('item-close'));
+    assert.ok(!fx.isOpen('item'));
+  }
+});

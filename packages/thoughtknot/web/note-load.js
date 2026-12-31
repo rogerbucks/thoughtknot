@@ -1,5 +1,6 @@
 // Reads everything the notes screen holds. The server gives a part of a long list at a time (#3473).
 
+import { givePens } from './ink-pens.js';
 import { readOptions } from './note-options.js';
 import { readComments } from './note-screen-comments.js';
 import { readMarks } from './note-screen-highlights.js';
@@ -47,7 +48,7 @@ export async function readEverything(ctx) {
     edges: edges.rows,
     isCut: { nodes: nodes.isCut, placements: placements.isCut, edges: edges.isCut },
     viewOverrides: views.view_overrides || [],
-    inkStrokes,
+    inkStrokes: givePens(inkStrokes, nodes.rows),
     tags: tags.tags || [],
     fields: fields?.fields || [],
     noteOptions,

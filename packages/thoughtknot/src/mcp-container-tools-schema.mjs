@@ -1,7 +1,16 @@
 // MCP tool schemas and enum constants for Tier 2 container and placement proposals (#3263).
 
 export const CONTAINER_KINDS = Object.freeze(['container', 'topic', 'page', 'note', 'section', 'mission', 'grouping']);
-export const CONTAINER_LAYOUTS = Object.freeze(['flow', 'spatial', 'columns', 'grid', 'tabs', 'table', 'chart']);
+export const CONTAINER_LAYOUTS = Object.freeze([
+  'flow',
+  'spatial',
+  'columns',
+  'grid',
+  'tabs',
+  'table',
+  'chart',
+  'board',
+]);
 export const CONTAINER_CHROME = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
 export const PLACEMENT_MODES = Object.freeze(['upsert', 'replace_ai_only']);

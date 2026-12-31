@@ -22,6 +22,7 @@ import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
@@ -199,6 +200,7 @@ function renderStage(ctx) {
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
+        arriveAtSpot(ctx);
         glide(ctx);
       },
     },
@@ -352,7 +354,11 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
-    focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
+    /** Opens a note, and with `at` goes to that spot in it. */
+    focusContainer(id, at = null) {
+      Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
+      return loadStage(ctx);
+    },
     render: () => renderStage(ctx),
     inner: () => ctx,
     /** For a vault that was just locked: its key must not stay in memory. */

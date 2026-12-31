@@ -110,6 +110,15 @@ registerLayout('grid', {
   },
 });
 
+/** Its lanes are the groups of the note, which are put round the items once those are drawn (`note-lanes.js`). */
+registerLayout('board', {
+  label: 'Board',
+  spatial: false,
+  compute({ placements }) {
+    return { mode: 'board', items: sortByOrder(placements) };
+  },
+});
+
 registerLayout('flow', {
   label: 'Flow',
   spatial: false,
