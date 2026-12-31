@@ -1,11 +1,12 @@
 // One request, or one undo, at work on one data table (#3542). It writes the entry in the change log, keeps count of what
 // changed, and is the only place that changes the rows and columns of a data table.
-import { columnNumber } from './core-repo-dataset-columns.mjs';
+import { areFullColumns, columnNumber } from './core-repo-dataset-columns.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { LIMITS, dataTable, isShown, sizeOf } from './core-data-store.mjs';
-import { ChangeWriter, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
+import { ChangeWriter, Writers, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
+import { readValue } from '../web/field-values.js';
 
 /** What the log calls an entry of a data table. */
 export const DATA = 'datasets';
@@ -14,14 +15,18 @@ export const isDataEntry = (r) => r.table_name === DATA && r.op === 'batch';
 const nameKey = (name) => name.normalize('NFC').trim().toLowerCase();
 
 export class TableWork {
-  /** `ctx` says who, when and which entry. The table must be there, and not in the bin. */
-  constructor(db, ctx, id) {
+  /**
+   * `ctx` says who, when and which entry. The table must be there, and not in the bin. A new one has no store until all
+   * its columns are known, because adding them one by one takes long in a vault with many tables.
+   */
+  constructor(db, ctx, id, { isNew = false } = {}) {
     const data = dataTable(db, id, { rebuildOld: true });
     const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
     if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
-    Object.assign(this, { db, ctx, id, title: node.title, ...data, counts: {}, columnsChanged: false });
+    Object.assign(this, { db, ctx, id, title: node.title, ...data, counts: {}, isNew });
+    Object.assign(this, { changedColumns: new Set(), taken: new Map(), rowsNamed: new Set(), edits: [], twice: false });
     this.isUser = isByUser(ctx.actorKind, ctx.actorId);
-    this.next = { row: Math.max(data.reg.next_row_id, this._lastRow() + 1), col: data.reg.next_col };
+    this.next = { row: Math.max(data.reg.next_row_id, isNew ? 1 : this._lastRow() + 1), col: data.reg.next_col };
     this.size = { rows: data.reg.row_count, bytes: data.reg.size_bytes };
     this.revId = this._log();
     this.writer = new ChangeWriter(db, id, this.revId);
@@ -49,6 +54,7 @@ export class TableWork {
   }
 
   sql(text) {
+    if (this.statements.size > 200) this.statements.clear();
     if (!this.statements.has(text)) this.statements.set(text, this.db.prepare(text));
     return this.statements.get(text);
   }
@@ -92,10 +98,9 @@ export class TableWork {
     this.next.col = number + 1;
     this.columns.push(column);
     this.needRoom({});
-    this.db.exec(`ALTER TABLE ${this.table} ADD COLUMN ${column.col} TEXT`);
+    if (!this.isNew) this.db.exec(`ALTER TABLE ${this.table} ADD COLUMN ${column.col} TEXT`);
     this.statements.clear();
     this.writer.add({ t: 'col', col: column.col, made: true, set: [] });
-    this.columnsChanged = true;
     this.count('columns_added');
     return column;
   }
@@ -109,8 +114,11 @@ export class TableWork {
     for (const [path, , after] of set) setSetting(column, path, after);
     if (set.some(([path]) => path === 'kind')) column.kind_rev += 1;
     this.writer.add({ t: 'col', col: column.col, set });
-    this.columnsChanged = true;
-    this.count(what);
+    this.taken.delete(column.col);
+    if (what !== 'settings') this.count(what);
+    // Several settings of one column are one change of a column.
+    else if (!this.changedColumns.has(column)) this.count(what);
+    this.changedColumns.add(column);
   }
 
   row(row) {
@@ -146,18 +154,70 @@ export class TableWork {
     const range = [from, this.next.row - 1];
     this.size.rows += rows.length;
     this.size.bytes += bytes;
+    for (const [col, taken] of this.taken) {
+      const at = columns.findIndex((c) => c.col === col);
+      if (at >= 0) rows.forEach((row, i) => this._take(taken, this.column(col), row[at] ?? null, from + i));
+    }
     this.writer.add({ t: 'add', rows: [range] });
     this.count('rows_added', rows.length);
     return range;
   }
 
-  setCell(col, row, before, after) {
-    const more = sizeOf(after) - sizeOf(before);
+  /** Changes cells of one row, each as `[col, before, after]`. */
+  setCells(row, cells) {
+    if (cells.length === 0) return;
+    const more = cells.reduce((sum, [, before, after]) => sum + sizeOf(after) - sizeOf(before), 0);
     if (more > 0) this.needRoom({ bytes: more });
-    this.sql(`UPDATE ${this.table} SET ${col} = ?, rev = rev + 1 WHERE row_id = ?`).run(after, row);
+    const set = cells.map(([col]) => `${col} = ?`).join(', ');
+    this.sql(`UPDATE ${this.table} SET ${set}, rev = rev + 1 WHERE row_id = ?`).run(...cells.map((c) => c[2]), row);
     this.size.bytes += more;
-    this.writer.cell(col, row, before, after);
-    this.count('cells');
+    for (const [col, before, after] of cells) {
+      const taken = this.taken.get(col);
+      if (taken) {
+        const key = this.keyOf(this.column(col), before);
+        taken.set(key, (taken.get(key) ?? []).filter((one) => one !== row)); // prettier-ignore
+        this._take(taken, this.column(col), after, row);
+      }
+      this.writer.cell(col, row, before, after);
+    }
+    this.count('cells', cells.length);
+  }
+
+  /** What two values are compared by. 1.50 and 1.5 are the same amount. */
+  keyOf({ kind, settings, choices }, value) {
+    if (value === null) return null;
+    const read = readValue({ kind, settings, choices }, value);
+    return read.empty ? null : `${read.fits ? 'v' : 't'}${read.value}`;
+  }
+
+  _take(taken, column, value, row) {
+    const key = this.keyOf(column, value);
+    if (key === null) return;
+    if (taken.has(key)) taken.get(key).push(row);
+    else taken.set(key, [row]);
+  }
+
+  /** The row that shows and has this value already. The column is read once in a call. */
+  holderOf(column, value, except = null) {
+    if (!this.taken.has(column.col)) {
+      const taken = new Map();
+      const rows = this.db.prepare(`SELECT row_id, ${column.col} FROM ${this.table} WHERE hidden_by IS NULL`).raw();
+      for (const [row, was] of rows.iterate()) this._take(taken, column, was, row);
+      this.taken.set(column.col, taken);
+    }
+    const key = this.keyOf(column, value);
+    return key === null
+      ? null
+      : (this.taken
+          .get(column.col)
+          .get(key)
+          ?.find((row) => row !== except) ?? null);
+  }
+
+  /** Who gave a cell or a setting its value before this call. */
+  writerOf(key, row = null) {
+    this.writers ??= new Writers(this.db, this.id, { before: this.revId, rows: this.rowsNamed });
+    return this.writers.of(key, row);
   }
 
   /**
@@ -184,6 +244,7 @@ export class TableWork {
       }
       set.run(after, from, to, ...args);
     }
+    this.taken.clear();
     if (runs.length > 0) this.writer.add({ t: 'marks', rows: runs });
     this.count(what, changed);
     return changed;
@@ -202,6 +263,7 @@ export class TableWork {
       return false;
     }
     this.writer.flush();
+    if (!areFullColumns(this.columns)) throw new Refusal('schema', 'A setting of a column is not right.');
     this.db
       .prepare(
         `UPDATE datasets SET columns_json = ?, schema_rev = schema_rev + ?, next_row_id = ?, next_col = ?,
@@ -209,10 +271,18 @@ export class TableWork {
       )
       .run(
         JSON.stringify(this.columns),
-        this.columnsChanged ? 1 : 0,
+        this.changedColumns.size > 0 || this.counts.columns_added > 0 ? 1 : 0,
         ...[this.next.row, this.next.col, this.size.rows, this.size.bytes, this.id],
       );
-    const diff = { v: 1, counts: this.counts, ...(request ? { request } : {}) };
+    // One that changed nothing is not a step of Undo.
+    const still = this.changed ? {} : { still: 1 };
+    const diff = {
+      v: 1,
+      counts: this.counts,
+      ...still,
+      ...(this.twice ? { twice: 1 } : {}),
+      ...(request ? { request } : {}),
+    };
     this.db.prepare('UPDATE revisions SET diff_json = ? WHERE rev_id = ?').run(canonicalJson(diff), this.revId);
     return true;
   }

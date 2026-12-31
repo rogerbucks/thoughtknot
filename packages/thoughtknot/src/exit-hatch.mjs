@@ -29,7 +29,7 @@ export const CANONICAL_TABLES = Object.freeze([
   { name: 'node_tags', orderBy: 'node_id ASC, tag ASC' },
   { name: 'datasets', orderBy: 'dataset_id ASC' },
   { name: 'data_changes', orderBy: 'dataset_id ASC, rev_id ASC, part ASC' },
-  { name: 'data_pastes', orderBy: 'dataset_id ASC, paste_id ASC, part ASC' },
+  { name: 'data_pastes', orderBy: 'actor_kind ASC, actor_id ASC, paste_id ASC, part ASC' },
   { name: 'spans', orderBy: 'span_id ASC' },
   { name: 'ink_strokes', orderBy: 'stroke_id ASC' },
   { name: 'baselines', orderBy: 'id ASC' },

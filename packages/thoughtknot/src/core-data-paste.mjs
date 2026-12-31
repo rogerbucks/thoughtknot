@@ -1,11 +1,15 @@
-// Where a large paste waits until all of it is in (#3542). Nothing of it is in the table before that. It is kept in the
-// vault with its table, so it survives a restart and goes when the table does.
-import { checkRows } from './core-data-rows.mjs';
-import { LIMITS, dataTable } from './core-data-store.mjs';
+// Where a large paste waits until all of it is in (#3542). Nothing of it is in a table before that. It is kept in the
+// vault, so it survives a restart, and it can be found again and dropped. A paste for a new table has no table yet, so that
+// making the table and filling it is one step of Undo.
+import { checkRows, readChanges } from './core-data-rows.mjs';
+import { LIMITS } from './core-data-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const ID = /^[\w.:-]{8,100}$/;
 const MAX_PARTS = 1000;
+const MOST_HELD = 2 * LIMITS.bytes;
+/** The row that is left of a paste that is all in. */
+const DONE = 0;
 
 function checkId(id) {
   if (typeof id !== 'string' || !ID.test(id))
@@ -13,56 +17,88 @@ function checkId(id) {
   return id;
 }
 
-const whose = 'dataset_id = ? AND paste_id = ? AND actor_kind = ? AND actor_id = ?';
+const whose = 'actor_kind = ? AND actor_id = ?';
+const isPaste = `${whose} AND paste_id = ?`;
+const keysOf = (ctx, id) => [ctx.actorKind, ctx.actorId, checkId(id)];
 
-/** Keeps one part of a paste. The same part twice counts once. Says which parts are in. */
-export function holdPaste(studioDb, { table, paste, part, rows }, ctx) {
-  checkId(paste);
+function readPart({ part, rows }) {
   if (!Number.isInteger(part) || part < 1 || part > MAX_PARTS) {
     throw new Refusal('schema', `part must be a number from 1 to ${MAX_PARTS}.`);
   }
-  checkRows(rows, LIMITS.shown_columns);
+  // Either new rows as lists of values, or changes to rows as `change_rows` takes them.
+  if (Array.isArray(rows) && rows.length > 0 && rows.every(isPlainObject)) readChanges(rows);
+  else checkRows(rows, LIMITS.columns);
   const json = JSON.stringify(rows);
   if (rows.length === 0 || rows.length > LIMITS.call_rows || Buffer.byteLength(json) > LIMITS.call_bytes) {
     throw new Refusal('precondition', `One part can hold ${LIMITS.call_rows} rows and 2 MB.`);
   }
+  return json;
+}
+
+/** Keeps one part of a paste. The same part twice counts once. Says which parts are in, and whether it is used already. */
+export function holdPaste(studioDb, { paste, part, rows }, ctx) {
+  const json = readPart({ part, rows });
+  const keys = keysOf(ctx, paste);
   return studioDb.writeImmediate((db) => {
-    const data = dataTable(db, table, { rebuildOld: true });
-    const node = data && db.prepare('SELECT deleted_at FROM nodes WHERE id = ?').get(table);
-    if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${String(table)}`);
-    const there = db.prepare('SELECT * FROM data_pastes WHERE dataset_id = ? AND paste_id = ? AND part = ?');
-    const had = there.get(table, paste, part);
-    if (had && (had.rows_json !== json || had.actor_kind !== ctx.actorKind || had.actor_id !== ctx.actorId)) {
+    const there = db.prepare(`SELECT rows_json FROM data_pastes WHERE ${isPaste} AND part = ?`).pluck();
+    if (there.get(...keys, DONE) !== undefined) return { paste, parts: [], done: true };
+    const had = there.get(...keys, part);
+    if (had !== undefined && had !== json) {
       throw new Refusal('conflict', 'This part of the paste was used for something else.');
     }
-    if (!had) {
-      const held = db.prepare(
-        'SELECT COALESCE(SUM(octet_length(rows_json)), 0) AS n FROM data_pastes WHERE dataset_id = ?',
-      );
-      if (held.get(table).n + Buffer.byteLength(json) > 2 * LIMITS.bytes)
-        throw new Refusal('precondition', 'This paste is too large.');
+    if (had === undefined) {
+      const held = db.prepare('SELECT COALESCE(SUM(octet_length(rows_json)), 0) FROM data_pastes').pluck().get();
+      if (held + Buffer.byteLength(json) > MOST_HELD) {
+        throw new Refusal('precondition', 'There is no room for this paste. Drop one that did not finish first.');
+      }
       db.prepare(
-        `INSERT INTO data_pastes (dataset_id, paste_id, part, actor_kind, actor_id, kept_at, rows_json)
+        `INSERT INTO data_pastes (actor_kind, actor_id, paste_id, part, kept_at, row_count, rows_json)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).run(table, paste, part, ctx.actorKind, ctx.actorId, ctx.now, json);
+      ).run(...keys, part, ctx.now, rows.length, json);
     }
-    const parts = db.prepare(`SELECT part FROM data_pastes WHERE ${whose} ORDER BY part`).pluck();
-    return { paste, parts: parts.all(table, paste, ctx.actorKind, ctx.actorId) };
+    const parts = db.prepare(`SELECT part FROM data_pastes WHERE ${isPaste} ORDER BY part`).pluck();
+    return { paste, parts: parts.all(...keys), done: false };
   }).result;
 }
 
+/** The pastes of this caller that are not used yet, so that they can go on with one or drop it. */
+export const listPastes = ({ db }, ctx) =>
+  db
+    .prepare(
+      `SELECT paste_id AS paste, COUNT(*) AS parts, SUM(row_count) AS rows, MAX(kept_at) AS at FROM data_pastes
+       WHERE ${whose} AND part > ${DONE} GROUP BY paste_id ORDER BY at DESC`,
+    )
+    .all(ctx.actorKind, ctx.actorId);
+
+export function dropPaste(studioDb, paste, ctx) {
+  const keys = keysOf(ctx, paste);
+  const drop = (db) => db.prepare(`DELETE FROM data_pastes WHERE ${isPaste} AND part > ${DONE}`).run(...keys).changes;
+  return { paste, dropped: studioDb.writeImmediate(drop).result };
+}
+
 /** The rows of a paste, once all its parts are in. */
-export function takePaste(db, ctx, table, paste) {
+export function takePaste(db, ctx, paste) {
   if (!isPlainObject(paste) || !Number.isInteger(paste.parts) || paste.parts < 1 || paste.parts > MAX_PARTS) {
     throw new Refusal('schema', 'paste must say its id and how many parts it has.');
   }
-  const read = db.prepare(`SELECT part, rows_json FROM data_pastes WHERE ${whose} ORDER BY part`);
-  const held = read.all(table, checkId(paste.id), ctx.actorKind, ctx.actorId);
+  const keys = keysOf(ctx, paste.id);
+  const held = db.prepare(`SELECT part, row_count FROM data_pastes WHERE ${isPaste} ORDER BY part`).all(...keys);
+  if (held[0]?.part === DONE) throw new Refusal('conflict', 'This paste was used already.');
   if (held.length !== paste.parts || held.some((one, i) => one.part !== i + 1)) {
     throw new Refusal('precondition', `The paste is not all in yet: ${held.length} of ${paste.parts} parts.`);
   }
-  return held.flatMap((one) => JSON.parse(one.rows_json));
+  const rows = held.reduce((sum, one) => sum + one.row_count, 0);
+  if (rows > LIMITS.rows) throw new Refusal('precondition', `A table can have ${LIMITS.rows} rows. This has ${rows}.`);
+  const read = db.prepare(`SELECT rows_json FROM data_pastes WHERE ${isPaste} AND part = ?`).pluck();
+  return held.flatMap(({ part }) => JSON.parse(read.get(...keys, part)));
 }
 
-export const dropPaste = (db, ctx, table, id) =>
-  db.prepare(`DELETE FROM data_pastes WHERE ${whose}`).run(table, checkId(id), ctx.actorKind, ctx.actorId).changes;
+/** Clears a paste that was used. What is left says so, and goes with the table. */
+export function usedPaste(db, ctx, id, table) {
+  const keys = keysOf(ctx, id);
+  db.prepare(`DELETE FROM data_pastes WHERE ${isPaste}`).run(...keys);
+  db.prepare(
+    `INSERT INTO data_pastes (actor_kind, actor_id, paste_id, part, dataset_id, kept_at, row_count, rows_json)
+     VALUES (?, ?, ?, ${DONE}, ?, ?, 0, '[]')`,
+  ).run(...keys, table, ctx.now);
+}

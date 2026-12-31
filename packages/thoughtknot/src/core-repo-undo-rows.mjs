@@ -3,7 +3,7 @@
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
-import { askAboutTable, takeBackData } from './core-data-undo.mjs';
+import { askAboutTable, leftGone, takeBackData } from './core-data-undo.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';
@@ -376,5 +376,6 @@ export function takeBackRows(db, ctx, revisions, out) {
   const rest = newest.filter((r) => !goneWith(r) && !moves.includes(r));
   for (const revision of rest) takeBackRow(db, ctx, revision, out);
   if (rest.length > 0 && moves.length === 0) entries.push(ctx.entry);
+  leftGone(revisions, out);
   return entries;
 }

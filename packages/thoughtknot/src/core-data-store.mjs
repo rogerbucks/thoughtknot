@@ -16,6 +16,8 @@ export const LIMITS = Object.freeze({
   tables: 500,
 });
 
+const LAST_ROW = 2 ** 52;
+
 export const sizeOf = (value) => (value === null ? 0 : Buffer.byteLength(value));
 export const isShown = (column) => column.hidden_by === null;
 
@@ -66,6 +68,9 @@ export function countAgain(db, id) {
        WHERE table_name IN ('datasets', ?) AND record_id = ? AND op = 'batch'`,
     )
     .get(reg.table_name, id);
+  // Past this, two row numbers can no longer be told apart.
+  if (now.last > LAST_ROW || (reg.next_row_id ?? 1) > LAST_ROW)
+    throw new Refusal('corrupt', 'A row has too high a number.');
   const nextRow = Math.max(now.last + 1, (Number(was) || 0) + 1, reg.next_row_id ?? 1);
   const nextCol = Math.max(0, ...columns.map(({ col }) => columnNumber(col))) + 1;
   db.prepare(
@@ -73,11 +78,26 @@ export function countAgain(db, id) {
   ).run(now.rows, now.size, nextRow, Math.max(nextCol, reg.next_col ?? 1), id);
 }
 
+/** The columns, with those that the table has and its list leaves out, so that none of their values are lost. */
+function withUnlisted(db, table, columns) {
+  const listed = new Set(['row_id', ...columns.map((c) => c.col)]);
+  const names = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all();
+  const more = names.filter((name) => !listed.has(name)).map((col) => ({ col, header: col, type: 'TEXT' }));
+  return readDatasetColumns({ table_name: table, columns_json: JSON.stringify([...columns, ...more]) });
+}
+
+function freeTable(db, name) {
+  const isTaken = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+  let free = name;
+  for (let n = 2; isTaken.get(free); n += 1) free = `${name}_${n}`;
+  return tableSql(free);
+}
+
 /** Makes a table from before again in the form of now. The caller has the transaction open. */
 function rebuild(db, reg) {
   const table = tableSql(reg.table_name);
-  const columns = readDatasetColumns(reg);
-  const old = tableSql(`ds_old_${table.slice(3, 40)}`);
+  const columns = withUnlisted(db, table, readDatasetColumns(reg));
+  const old = freeTable(db, `ds_old_${table.slice(3, 35)}`);
   db.exec(`ALTER TABLE ${table} RENAME TO ${old}`);
   createStore(db, table, columns);
   const names = ['row_id', ...columns.map(({ col }) => col)];
@@ -86,9 +106,15 @@ function rebuild(db, reg) {
     .prepare(`SELECT ${names.join(', ')} FROM ${old} WHERE row_id > ? ORDER BY row_id LIMIT 1000`)
     .raw()
     .safeIntegers();
+  const odd = [];
   for (let rows = next.all(-(2n ** 63n)); rows.length > 0; rows = next.all(rows.at(-1)[0])) {
-    for (const [row, ...values] of rows) put.run(row, ...values.map(asText));
+    for (const [row, ...values] of rows) {
+      if (row > 0n) put.run(row, ...values.map(asText));
+      else odd.push(values.map(asText));
+    }
   }
+  // Rows are numbered from 1, so the ones below that get a new number after the last.
+  for (const values of odd) put.run(null, ...values);
   db.exec(`DROP TABLE ${old}`);
   const json = JSON.stringify(columns.map(asFullColumn));
   db.prepare('UPDATE datasets SET columns_json = ? WHERE dataset_id = ?').run(json, reg.dataset_id);
@@ -99,8 +125,8 @@ function rebuild(db, reg) {
 export function rebuildOldTables(db) {
   const old = db.prepare('SELECT * FROM datasets WHERE next_row_id IS NULL');
   for (const { dataset_id: id } of old.all()) {
-    db.exec('BEGIN IMMEDIATE');
     try {
+      db.exec('BEGIN IMMEDIATE');
       const reg = old.all().find((one) => one.dataset_id === id);
       if (reg) rebuild(db, reg);
       db.exec('COMMIT');
@@ -151,4 +177,14 @@ export function joinRanges(pairs) {
   return out;
 }
 
-export const isInRanges = (ranges, row) => ranges.some(([from, to]) => row >= from && row <= to);
+/** Whether a row is in ranges that are in order, as `joinRanges` gives them. */
+export function isInRanges(ranges, row) {
+  let [low, high] = [0, ranges.length - 1];
+  while (low <= high) {
+    const at = (low + high) >> 1;
+    if (row < ranges[at][0]) high = at - 1;
+    else if (row > ranges[at][1]) low = at + 1;
+    else return true;
+  }
+  return false;
+}

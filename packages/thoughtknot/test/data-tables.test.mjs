@@ -2,72 +2,15 @@
 // Data tables (#3542): every change is a named request, all of it is saved or none, each one is in the history and can be
 // undone, and two who change the same thing never lose either.
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
-import { rowsAfter } from '../src/core-data-log.mjs';
-import { changeData } from '../src/core-data-requests.mjs';
 import { dataTable } from '../src/core-data-store.mjs';
-import { listChanges, readNext, redoStep, undoStep } from '../src/core-repo-undo.mjs';
+import { listChanges, readNext, undoStep } from '../src/core-repo-undo.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
-import { createResearchKeyProvider } from '../src/key-ring.mjs';
-import { openResearchDb } from '../src/sqlite-engine.mjs';
-
-const MAC = { actorKind: 'human', actorId: 'device-mac' };
-const PHONE = { actorKind: 'human', actorId: 'device-phone' };
-const GROK = { actorKind: 'ai', actorId: 'grok' };
-const SARA = { actorKind: 'ai', actorId: 'sara' };
-
-function start(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-data-'));
-  const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
-  const open = (name = 'research') => openResearchDb({ dbPath: path.join(dir, `${name}.sqlite`), keyProvider });
-  const db = open();
-  t.after(() => {
-    db.close();
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-  const repo = new CoreRepository(db);
-  let n = 0;
-  const fx = { db, repo, dir, open };
-  /** Sends one call, as any caller. The routes keep assistants out; the rules for them are here already. */
-  fx.send = (requests, who = MAC, id = `request-${(n += 1)}`) =>
-    changeData(repo, { request_id: id, requests: [requests].flat() }, repo._ctx(who));
-  fx.one = (request, who, id) => fx.send(request, who, id).answers[0];
-  fx.make = (names = ['Item', 'Cost'], rows = [], who = MAC) => {
-    const columns = names.map((name, i) => ({ as: `c${i}`, name }));
-    const make = { op: 'create_table', as: 't', title: 'Prices', columns };
-    const fill = { op: 'add_rows', table: '$t', columns: names.map((_, i) => `$c${i}`), rows };
-    const { entry, answers } = fx.send(rows.length > 0 ? [make, fill] : make, who);
-    fx.id = answers[0].table;
-    return entry;
-  };
-  fx.read = () => repo.readData(fx.id, { limit: 1000 });
-  fx.rows = () => fx.read().rows.map(({ row, ...values }) => [row, ...Object.values(values)]);
-  fx.names = () => fx.read().columns.map((c) => c.name);
-  fx.col = (id) => {
-    const { kind_rev } = dataTable(db.db, fx.id).columns.find((c) => c.col === id);
-    return { id, kind_rev };
-  };
-  fx.add = (rows, who) =>
-    fx.send({ op: 'add_rows', table: fx.id, columns: fx.read().columns.map(({ id }) => fx.col(id)), rows }, who);
-  fx.set = (row, col, was, to, who) =>
-    fx.send({ op: 'change_rows', table: fx.id, columns: [fx.col(col)], rows: [{ row, set: [to], was: [was] }] }, who);
-  fx.remove = (rows, who, more = {}) => fx.send({ op: 'remove_rows', table: fx.id, rows, ...more }, who);
-  fx.undo = (step, more = {}, who = MAC) => undoStep(db, { step, ...more }, repo._ctx(who));
-  fx.redo = (step, more = {}, who = MAC) => redoStep(db, { step, ...more }, repo._ctx(who));
-  /** The whole table as it is, or as it was after an entry: its rows and what hides them. */
-  fx.whole = (rev = fx.last()) =>
-    JSON.stringify([...rowsAfter(db.db, dataTable(db.db, fx.id), rev)].map((r) => ({ ...r, values: { ...r.values } })));
-  fx.last = () => db.db.prepare('SELECT MAX(rev_id) FROM revisions').pluck().get();
-  fx.entries = () => db.db.prepare("SELECT COUNT(*) FROM revisions WHERE table_name = 'datasets'").pluck().get();
-  return fx;
-}
+import { GROK, MAC, PHONE, SARA, start } from './data-tables-fixture.mjs';
 
 test('a table, its columns and its rows are made in one call, which is one step of Undo', (t) => {
   const fx = start(t);
@@ -380,12 +323,10 @@ test('a large paste shows only when all of it is in, and only for who sent it', 
   const fx = start(t);
   fx.make(['Item', 'Cost']);
   const part = (n) => Array.from({ length: 5000 }, (_, i) => [`${n}-${i}`, `${i}`]);
-  const hold = (n, who = MAC, rows = part(n)) =>
-    fx.repo.holdPaste({ table: fx.id, paste: 'paste-0001', part: n, rows }, who);
+  const hold = (n, who = MAC, rows = part(n)) => fx.repo.holdPaste({ paste: 'paste-0001', part: n, rows }, who);
   hold(1);
   assert.deepEqual(hold(1).parts, [1], 'the same part twice counts once');
   assert.throws(() => hold(1, MAC, [['other']]), { code: 'conflict' });
-  assert.throws(() => hold(1, PHONE), { code: 'conflict' });
   const finish = { op: 'add_rows', table: fx.id, columns: [fx.col('c_1'), fx.col('c_2')], paste: { id: 'paste-0001', parts: 2 } }; // prettier-ignore
   assert.throws(() => fx.send(finish), /1 of 2 parts/);
   assert.equal(fx.rows().length, 0);
@@ -394,7 +335,9 @@ test('a large paste shows only when all of it is in, and only for who sent it', 
   const { entry, answers } = fx.send(finish, MAC, 'finish-it-1');
   assert.deepEqual(answers[0].rows, [[1, 10_000]]);
   assert.equal(fx.send(finish, MAC, 'finish-it-1').repeated, true);
-  assert.equal(fx.db.db.prepare('SELECT COUNT(*) FROM data_pastes').pluck().get(), 0);
+  assert.deepEqual(fx.repo.listPastes(MAC), []);
+  assert.equal(hold(2).done, true, 'a part that comes late is not kept');
+  assert.throws(() => fx.send(finish), /used already/);
   fx.undo(entry);
   assert.equal(fx.rows().length, 0);
 });
@@ -417,7 +360,7 @@ test('an export and an import give back the table, its bin and its history, and 
   fx.db.db.prepare(`UPDATE ${table} SET note_id = 'about' WHERE row_id = 1`).run();
   const removal = fx.remove([2]).entry;
   fx.set(3, 'c_2', '3', '4');
-  fx.repo.holdPaste({ table: fx.id, paste: 'half-of-it', part: 1, rows: [['x']] });
+  fx.repo.holdPaste({ paste: 'half-of-it', part: 1, rows: [['x']] }, MAC);
   const [a, b] = ['a', 'b'].map((name) => path.join(fx.dir, name));
   const first = exportCanonicalBundle(fx.db, a);
   const other = fx.open('other');
@@ -427,7 +370,7 @@ test('an export and an import give back the table, its bin and its history, and 
   const repo = new CoreRepository(other);
   assert.equal(undoStep(other, { step: removal }, repo._ctx(MAC)).status, 'done');
   assert.deepEqual(
-    repo.readData(fx.id).rows.map((r) => [r.c_1, r.c_2]),
+    repo.readData(fx.id, {}, MAC).rows.map((r) => [r.c_1, r.c_2]),
     [['a', ''], ['b', null], ['=1+1', '4']], // prettier-ignore
   );
   // An older app removes notes without knowing of rows, and this must not stop it.
@@ -440,11 +383,13 @@ test('emptying the bin of a table leaves nothing of it', (t) => {
   const fx = start(t);
   fx.make(['Item'], [['Zinnia']]);
   fx.set(1, 'c_1', 'Zinnia', 'Yarrow');
-  fx.repo.holdPaste({ table: fx.id, paste: 'half-of-it', part: 1, rows: [['Xerophyte']] });
+  fx.repo.holdPaste({ paste: 'half-of-it', part: 1, rows: [['Xerophyte']] }, MAC);
   fx.repo.softDeleteNode(fx.id);
   emptyBin(fx.db, { asAt: fx.last(), zoneDir: fx.dir, blobsDir: fx.dir });
   const count = (table) => fx.db.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
-  assert.deepEqual(['datasets', 'data_changes', 'data_pastes'].map(count), [0, 0, 0]);
+  assert.deepEqual(['datasets', 'data_changes', 'data_pastes'].map(count), [0, 0, 1]);
+  assert.equal(fx.repo.dropPaste('half-of-it', MAC).dropped, 1);
+  assert.equal(count('data_pastes'), 0);
   assert.equal(fx.db.db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE tbl_name LIKE 'ds\\_%' ESCAPE '\\'").pluck().get(), 0); // prettier-ignore
 });
 
@@ -461,11 +406,15 @@ test('a table from before is made again when the vault opens, with all its digit
   const again = fx.open();
   t.after(() => again.close());
   const repo = new CoreRepository(again);
-  assert.deepEqual(repo.readData('old').rows, [
+  assert.deepEqual(repo.readData('old', {}, MAC).rows, [
     { row: 3, c_1: '', c_2: '0.1', c_3: '9007199254740993', c_4: 'base64:AP8=' },
     { row: 7, c_1: null, c_2: '1000000000000000000000', c_3: null, c_4: null },
   ]);
-  assert.throws(() => repo.readData('odd'), /Unsafe column/, 'one that is not right keeps nobody out of the vault');
+  assert.throws(
+    () => repo.readData('odd', {}, MAC),
+    /Unsafe column/,
+    'one that is not right keeps nobody out of the vault',
+  );
   const add = { op: 'add_rows', table: 'old', columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['new']] };
-  assert.deepEqual(repo.changeData({ request_id: 'after-that', requests: [add] }).answers[0].rows, [[8, 8]]);
+  assert.deepEqual(repo.changeData({ request_id: 'after-that', requests: [add] }, MAC).answers[0].rows, [[8, 8]]);
 });

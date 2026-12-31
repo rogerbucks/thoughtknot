@@ -37,16 +37,32 @@ export class ChangeWriter {
     this.items.push(item);
   }
 
+  /** The values of one column stay together, also when a request goes row by row. */
   cell(col, row, before, after) {
     this._grow(bytes(before) + bytes(after) + 16);
-    if (this.cells?.col !== col) {
-      this.cells = { t: 'cells', col, rows: [], before: [], after: [] };
-      this.items.push(this.cells);
+    this.cells ??= new Map();
+    if (!this.cells.has(col)) {
+      const item = { t: 'cells', col, rows: [], before: [], after: [] };
+      this.cells.set(col, item);
+      this.items.push(item);
       this.size += 60;
     }
-    this.cells.rows.push(row);
-    this.cells.before.push(before);
-    this.cells.after.push(after);
+    const cells = this.cells.get(col);
+    cells.rows.push(row);
+    cells.before.push(before);
+    cells.after.push(after);
+  }
+
+  /** An answer can be long, so its lists are kept in pieces. */
+  answer(at, answer) {
+    const lists = Object.entries(answer).filter(([, value]) => Array.isArray(value) && value.length > RANGES_AT_ONCE);
+    const short = Object.fromEntries(Object.entries(answer).filter(([key]) => !lists.some(([one]) => one === key)));
+    this.add({ t: 'answer', at, answer: short });
+    for (const [key, list] of lists) {
+      for (let i = 0; i < list.length; i += RANGES_AT_ONCE) {
+        this.add({ t: 'answer', at, answer: { [key]: list.slice(i, i + RANGES_AT_ONCE) } });
+      }
+    }
   }
 
   _grow(by) {
@@ -63,29 +79,43 @@ export class ChangeWriter {
   }
 }
 
-/** What one entry changed, the last first. Reads one part at a time. */
-export function* itemsBack(db, datasetId, revId) {
-  const parts = db
-    .prepare("SELECT part FROM data_changes WHERE dataset_id = ? AND rev_id = ? AND kind = 'change' ORDER BY part DESC")
-    .pluck()
-    .all(datasetId, revId);
-  const read = db
-    .prepare('SELECT changes_json FROM data_changes WHERE dataset_id = ? AND rev_id = ? AND part = ?')
-    .pluck();
-  for (const part of parts) yield* JSON.parse(read.get(datasetId, revId, part)).reverse();
+const prepared = new WeakMap();
+/** Preparing a command again for each entry of a long history takes more time and memory than reading it. */
+function ready(db, sql) {
+  if (!prepared.has(db)) prepared.set(db, new Map());
+  const all = prepared.get(db);
+  if (!all.has(sql)) all.set(sql, db.prepare(sql));
+  return all.get(sql);
 }
 
-/** The entries of a table after a point in the log, the last first, each with who made it. */
-export const entriesAfter = (db, datasetId, revId) =>
-  db
-    .prepare(
-      `SELECT r.rev_id, r.tx_id, r.actor_kind, r.actor_id FROM revisions r
-       WHERE r.table_name = 'datasets' AND r.record_id = ? AND r.op = 'batch' AND r.rev_id > ? ORDER BY r.rev_id DESC`,
-    )
-    .all(datasetId, revId);
+/** What one entry changed, the last first. Reads one part at a time. */
+export function* itemsBack(db, datasetId, revId) {
+  const read = ready(
+    db,
+    `SELECT part, changes_json FROM data_changes
+     WHERE dataset_id = ? AND rev_id = ? AND part < ? AND kind = 'change' ORDER BY part DESC LIMIT 1`,
+  );
+  let found = read.get(datasetId, revId, Number.MAX_SAFE_INTEGER);
+  for (; found; found = read.get(datasetId, revId, found.part)) yield* JSON.parse(found.changes_json).reverse();
+}
 
-/** The last entry of a table. What the caller has read is known by this. */
-export const lastEntry = (db, datasetId) => entriesAfter(db, datasetId, 0)[0]?.rev_id ?? 0;
+/** The entries of a table between two points in the log, the last first, each with who made it. */
+export function* entriesBack(db, datasetId, { after = 0, before = Number.MAX_SAFE_INTEGER } = {}) {
+  const read = ready(
+    db,
+    `SELECT rev_id, tx_id, actor_kind, actor_id FROM revisions
+     WHERE table_name = 'datasets' AND record_id = ? AND op = 'batch' AND rev_id > ? AND rev_id < ?
+     ORDER BY rev_id DESC LIMIT 200`,
+  );
+  let page = read.all(datasetId, after, before);
+  for (; page.length > 0; page = read.all(datasetId, after, page.at(-1).rev_id)) yield* page;
+}
+
+/** The last entry of a table before a point. What the caller has read is known by this. */
+export function lastEntry(db, datasetId, before = undefined) {
+  for (const entry of entriesBack(db, datasetId, { before })) return entry.rev_id;
+  return 0;
+}
 
 /** One setting of a column, by its path: `name`, `kind`, `place`, `hidden_by`, `currency` or `choice/<id>`. */
 export function getSetting(column, path) {
@@ -96,6 +126,8 @@ export function getSetting(column, path) {
   return found ? { name: found.name, place: found.place } : null;
 }
 
+const byPlace = (a, b) => a.place - b.place || (a.id < b.id ? -1 : 1);
+
 export function setSetting(column, path, value) {
   if (path === 'name') column.header = value;
   else if (path === 'currency') {
@@ -104,7 +136,7 @@ export function setSetting(column, path, value) {
   } else if (path.startsWith('choice/')) {
     const id = path.slice(7);
     const rest = column.choices.filter((one) => one.id !== id);
-    column.choices = (value === null ? rest : [...rest, { id, ...value }]).sort((a, b) => a.place - b.place);
+    column.choices = (value === null ? rest : [...rest, { id, ...value }]).sort(byPlace);
   } else if (['kind', 'place', 'hidden_by'].includes(path)) column[path] = value;
 }
 
@@ -114,10 +146,11 @@ export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(
  * How a table was just after an entry, as what differs from now: the rows that came later, what had hidden a row, values
  * by column and row, and all columns.
  */
-export function stateAfter(db, { id, columns: now }, revId) {
+export function stateAfter(db, { id, columns: now }, revId, before = undefined) {
   const columns = new Map(structuredClone(now).map((c) => [c.col, c]));
-  const state = { columns, added: [], marks: new Map(), cells: new Map(), entries: entriesAfter(db, id, revId) };
-  for (const entry of state.entries) {
+  const state = { columns, added: [], marks: new Map(), cells: new Map(), later: 0 };
+  for (const entry of entriesBack(db, id, { after: revId, before })) {
+    state.later += 1;
     for (const item of itemsBack(db, id, entry.rev_id)) {
       if (item.t === 'add') state.added.push(...item.rows);
       else if (item.t === 'marks') state.marks = goBackOverMarks(state.marks, item.rows);
@@ -158,29 +191,63 @@ export function* rowsAfter(db, data, revId) {
   }
 }
 
-/** Who gave each of these cells or settings the value it has. The keys are `row/col`, or `col/path` for a setting. */
-export function lastWriters(db, datasetId, wanted) {
-  const left = new Set(wanted);
-  const found = new Map();
-  const by = (entry, key) => {
-    if (!left.delete(key)) return;
-    found.set(key, { isUser: isByUser(entry.actor_kind, entry.actor_id), id: entry.actor_id, kind: entry.actor_kind });
-  };
-  for (const entry of entriesAfter(db, datasetId, 0)) {
-    if (left.size === 0) break;
-    for (const item of itemsBack(db, datasetId, entry.rev_id)) {
-      if (item.t === 'cells') item.rows.forEach((row) => by(entry, `${row}/${item.col}`));
-      else if (item.t === 'col') item.set.forEach(([path]) => by(entry, `${item.col}/${path}`));
-      else if (item.t === 'add') {
-        const from = [...left].filter((key) => {
-          const row = Number(key.split('/')[0]);
-          return item.rows.some(([a, b]) => row >= a && row <= b);
-        });
-        from.forEach((key) => by(entry, key));
-      }
+/**
+ * Who gave a cell or a setting the value it has. It reads the history back only as far as needed, and once for a whole
+ * call. `rows` are the rows that the call names. Keys are `row/col`, or `col/path` for a setting.
+ */
+export class Writers {
+  constructor(db, datasetId, { before, rows }) {
+    this.known = new Map();
+    // A value that an undo brought back was written by whoever gave it first.
+    this.sought = new Map();
+    this.rows = rows;
+    this.db = db;
+    this.id = datasetId;
+    this.entries = entriesBack(db, datasetId, { before });
+    this.adders = [];
+  }
+
+  of(key, row = null) {
+    // The last rows have the highest numbers, so going back, each one is added below those that are known.
+    const isAdded = () => row !== null && this.adders.length > 0 && row >= this.adders.at(-1).from;
+    while (!this.known.has(key) && !isAdded()) {
+      const { value: entry, done } = this.entries.next();
+      if (done) break;
+      this._read(entry);
+    }
+    return this.known.get(key) ?? (isAdded() ? this._adder(row) : null);
+  }
+
+  _adder(row) {
+    let [low, high] = [0, this.adders.length - 1];
+    while (low < high) {
+      const at = (low + high) >> 1;
+      if (this.adders[at].from <= row) high = at;
+      else low = at + 1;
+    }
+    return this.adders[low].by;
+  }
+
+  _read(entry) {
+    const by = { isUser: isByUser(entry.actor_kind, entry.actor_id), kind: entry.actor_kind, id: entry.actor_id };
+    const isBack = entry.tx_id.startsWith('undo/');
+    const see = (key, value) => {
+      if (this.known.has(key)) return;
+      const text = JSON.stringify(value);
+      if (this.sought.has(key) && this.sought.get(key) !== text) return;
+      if (isBack) this.sought.set(key, text);
+      else this.known.set(key, by);
+    };
+    for (const item of itemsBack(this.db, this.id, entry.rev_id)) {
+      if (item.t === 'cells') {
+        for (let i = item.rows.length - 1; i >= 0; i -= 1) {
+          if (this.rows.has(item.rows[i])) see(`${item.rows[i]}/${item.col}`, item.after[i]);
+        }
+      } else if (item.t === 'col')
+        [...item.set].reverse().forEach(([path, , after]) => see(`${item.col}/${path}`, after));
+      else if (item.t === 'add') for (const [from] of [...item.rows].reverse()) this.adders.push({ from, by });
     }
   }
-  return found;
 }
 
 /** The columns that show, in their order, as a reader gets them. */

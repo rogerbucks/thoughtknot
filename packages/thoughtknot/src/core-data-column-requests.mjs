@@ -1,8 +1,8 @@
 // The requests that change the columns of a data table (#3542). A column is hidden, never dropped. Changing its kind changes
 // no value, so one that doesn't fit is still there.
-import { isShown } from './core-data-store.mjs';
-import { entriesAfter, getSetting, isByUser, isSame, itemsBack, lastWriters } from './core-data-log.mjs';
-import { needAsAt } from './core-data-rows.mjs';
+import { LIMITS, isShown } from './core-data-store.mjs';
+import { entriesBack, getSetting, isByUser, isSame, itemsBack } from './core-data-log.mjs';
+import { needAsAt, whose } from './core-data-rows.mjs';
 import { readChoices } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { FIELD_KINDS, isCurrency } from '../web/field-values.js';
@@ -19,7 +19,7 @@ function readName(raw) {
 }
 
 function readKind(raw) {
-  if (Object.hasOwn(FIELD_KINDS, String(raw))) return raw;
+  if (typeof raw === 'string' && Object.hasOwn(FIELD_KINDS, raw)) return raw;
   throw new Refusal('schema', `kind must be one of ${Object.keys(FIELD_KINDS).join(', ')}.`);
 }
 
@@ -33,10 +33,12 @@ function needCurrency(column) {
 /** A place before the column that is named, or after the last one. */
 function placeBefore(run, work, before, moving = null) {
   const shown = work.columns.filter((c) => isShown(c) && c !== moving).sort((a, b) => a.place - b.place);
-  if (before === undefined || before === null) return (shown.at(-1)?.place ?? 0) + 1;
+  const last = shown.at(-1)?.place ?? 0;
+  if (before === undefined || before === null) return moving && moving.place > last ? moving.place : last + 1;
   const at = shown.indexOf(run.columnOf(work, before));
   if (at < 0) throw new Refusal('schema', 'A column can not go before itself.');
   const low = at > 0 ? shown[at - 1].place : shown[at].place - 1;
+  if (moving && isShown(moving) && moving.place > low && moving.place < shown[at].place) return moving.place;
   const place = (low + shown[at].place) / 2;
   if (place > low && place < shown[at].place) return place;
   // There is no number left in between, so all of them get a new one.
@@ -66,12 +68,12 @@ export function addColumn(run, work, request) {
 export function removeColumn(run, work, { column: ref, as_at: asAt }) {
   needAsAt(work, asAt);
   const column = run.columnOf(work, ref);
-  const isTheirs = (item) => item.col === column.col && ['cells', 'col'].includes(item.t);
+  // Rows that the user added since can have a value in it.
+  const isTheirs = (item) => item.t === 'add' || (item.col === column.col && ['cells', 'col'].includes(item.t));
   const changed =
     !work.isUser &&
-    entriesAfter(work.db, work.id, asAt).some(
-      (entry) =>
-        isByUser(entry.actor_kind, entry.actor_id) && [...itemsBack(work.db, work.id, entry.rev_id)].some(isTheirs),
+    entriesBack(work.db, work.id, { after: asAt }).some(
+      (entry) => isByUser(entry.actor_kind, entry.actor_id) && itemsBack(work.db, work.id, entry.rev_id).some(isTheirs),
     );
   if (!changed) work.setColumn(column, [['hidden_by', work.revId]], 'columns_removed');
   return { column: column.col, removed: !changed };
@@ -81,12 +83,22 @@ export function putBackColumn(run, work, { column: id }) {
   if (!work.isUser) throw new Refusal('forbidden', 'Only the user puts removed things back.');
   const column = work.column(id);
   if (!column) throw new Refusal('not_found', `Column not found: ${String(id)}`);
-  if (isShown(column)) return { column: column.col, put_back: false };
+  if (isShown(column)) return { column: column.col, put_back: false, name: column.header };
+  if (work.columns.filter(isShown).length >= LIMITS.shown_columns) {
+    throw new Refusal('precondition', `A table can show ${LIMITS.shown_columns} columns at most.`);
+  }
   work.setColumn(column, [
     ['name', work.freeName(column.header, column)],
     ['hidden_by', null],
   ], 'columns_back'); // prettier-ignore
-  return { column: column.col, put_back: true };
+  return { column: column.col, put_back: true, name: column.header };
+}
+
+function freeId(column, id) {
+  const ids = new Set(column.choices.map((c) => c.id.toLowerCase()));
+  let free = id;
+  for (let n = 2; ids.has(free.toLowerCase()); n += 1) free = `${id}~${n}`;
+  return free;
 }
 
 /** One thing to change, as a path and what it becomes. */
@@ -102,9 +114,15 @@ function readChange(run, work, column, change) {
   if (what === 'place') return ['place', placeBefore(run, work, to, column)];
   if (what !== 'choice') throw new Refusal('schema', 'what is one of name, kind, currency, place and choice.');
   if (to === null) return [`choice/${String(id)}`, null];
+  const called = (name) => column.choices.find((c) => c.name.toLowerCase() === name.toLowerCase());
   const [choice] = readChoices([{ id: id ?? to, name: to }]);
-  const same = column.choices.find((c) => c.id !== choice.id && c.name.toLowerCase() === choice.name.toLowerCase());
-  if (same) throw new Refusal('conflict', `There is a choice called "${same.name}" already.`);
+  if (id === undefined) {
+    // Two who add the same choice add one. An id can belong to a choice that was renamed, and then a new one is needed.
+    if (called(choice.name)) choice.id = called(choice.name).id;
+    else choice.id = freeId(column, choice.id);
+  }
+  const same = called(choice.name);
+  if (same && same.id !== choice.id) throw new Refusal('conflict', `There is a choice called "${same.name}" already.`);
   const was = column.choices.find((c) => c.id === choice.id);
   if (!was && column.choices.length >= MAX_CHOICES) {
     throw new Refusal('precondition', `A column can have ${MAX_CHOICES} choices.`);
@@ -131,13 +149,12 @@ export function changeColumn(run, work, { column: ref, changes }) {
     if (isSame(now, to)) continue;
     let result = 'done';
     if (!saysNow(path, now, change.was)) {
-      const key = `${column.col}/${path}`;
-      const writer = work.isUser ? lastWriters(work.db, work.id, [key]).get(key) : null;
+      const writer = work.isUser ? work.writerOf(`${column.col}/${path}`) : null;
       result = writer && !writer.isUser ? 'yours' : work.isUser ? 'ask' : 'theirs';
       const wins = result === 'yours';
       const base = change.was ?? null;
       work.clash({ col: column.col, path, stands: wins ? to : now, other: wins ? now : to, base });
-      answer.clashes.push({ column: column.col, what: path, result, now: wins ? to : now });
+      answer.clashes.push({ column: column.col, what: path, result, by: whose(work, writer), now: wins ? to : now });
     }
     if (result === 'ask' || result === 'theirs') continue;
     if (path === 'name' && work.named(to, column)) {

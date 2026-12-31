@@ -2,7 +2,8 @@
 // its number, version, what hid it and its note. Exports from before format 10 have files with commas, which are read too.
 import fs from 'node:fs';
 import { parseCsvRows, readLines } from './bundle-lines.mjs';
-import { asFullColumn, asText, countAgain, createStore, dataTable } from './core-data-store.mjs';
+import { exactNumber } from '../web/field-values.js';
+import { asFullColumn, countAgain, createStore, dataTable } from './core-data-store.mjs';
 import { readDatasetColumns, tableSql } from './core-repo-dataset-columns.mjs';
 import { buildDatasetSchema } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
@@ -57,7 +58,9 @@ function olderColumns(reg) {
 
 function olderValue(raw, type) {
   if (raw === '') return null;
-  return ['INTEGER', 'REAL', 'NUMERIC'].includes(type) && Number.isFinite(Number(raw)) ? asText(Number(raw)) : raw;
+  // Text in a column of numbers stays as it is, also when it looks a little like a number.
+  if (type === 'TEXT' || type === 'BLOB' || !/^-?\d+(?:\.\d+)?(?:e[-+]?\d+)?$/i.test(raw)) return raw;
+  return exactNumber(raw) ?? raw;
 }
 
 function loadOlderRows(db, { table_name: table }, columns, from) {
@@ -80,6 +83,7 @@ export function loadData(db, id, files) {
   const table = tableSql(reg.table_name);
   const from = files.get(table);
   const isOlder = reg.next_row_id === null;
+  if (!from) throw new Refusal('corrupt', `Missing dataset file: datasets/${table}`);
   if (isOlder) {
     const columns = olderColumns(reg);
     createStore(db, table, columns);
@@ -87,10 +91,9 @@ export function loadData(db, id, files) {
       JSON.stringify(columns.map(asFullColumn)),
       id,
     );
-    if (from) loadOlderRows(db, reg, columns, from);
+    loadOlderRows(db, reg, columns, from);
   } else {
     const columns = readDatasetColumns(reg);
-    if (!from) throw new Refusal('corrupt', `Missing dataset file: datasets/${table}.jsonl`);
     createStore(db, table, columns);
     loadRows(db, reg, columns, from);
   }

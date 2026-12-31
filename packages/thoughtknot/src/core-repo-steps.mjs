@@ -127,7 +127,7 @@ function describeRows(db, rows) {
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
-  const data = rows.find(isDataEntry);
+  const [data] = tablesOf(rows);
   const field = find('fields', 'update');
   const line = find('ink_strokes', 'update');
   const known = [
@@ -148,7 +148,7 @@ function describeRows(db, rows) {
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
-    [data, data && dataWords(JSON.parse(data.diff_json))],
+    [data, data && dataWords([data])],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],
@@ -230,8 +230,16 @@ function madeWay(row, last, verb) {
   return isPlace && (verb !== 'Moved' || changed.every((d) => d.before === null));
 }
 
+/** The data tables that an entry changed. One that was made in it is named as what was made. */
+const tablesOf = (rows) => {
+  const made = new Set(rows.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
+  return rows.filter((r) => isDataEntry(r) && !made.has(r.record_id) && saysSomething(r));
+};
+
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
+  const tables = tablesOf(rows);
+  if (tables.length > 1) return { label: dataWords(tables), node: nodeOf(db, tables[0]) };
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const isMain = (r) => r.table_name === row.table_name && r.op === row.op && !madeWay(r, row, verb);
@@ -274,7 +282,9 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%'
+         AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
+       ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];

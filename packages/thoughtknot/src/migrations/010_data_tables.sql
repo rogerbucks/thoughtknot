@@ -23,14 +23,17 @@ CREATE TABLE data_changes (
   PRIMARY KEY (dataset_id, rev_id, part)
 );
 
--- Where a large paste waits until all of it is in.
+-- Where a large paste waits until all of it is in. A paste for a new table has no table yet, and one that is all in keeps
+-- one row, numbered 0, so that a part that is sent again is known.
 CREATE TABLE data_pastes (
-  dataset_id    TEXT NOT NULL REFERENCES datasets(dataset_id) ON DELETE CASCADE,
-  paste_id      TEXT NOT NULL,
-  part          INTEGER NOT NULL,
   actor_kind    TEXT NOT NULL,
   actor_id      TEXT NOT NULL,
+  paste_id      TEXT NOT NULL,
+  part          INTEGER NOT NULL,
+  dataset_id    TEXT REFERENCES datasets(dataset_id) ON DELETE CASCADE,
   kept_at       TEXT NOT NULL,
+  row_count     INTEGER NOT NULL,
   rows_json     TEXT NOT NULL CHECK (json_valid(rows_json)),
-  PRIMARY KEY (dataset_id, paste_id, part)
+  PRIMARY KEY (actor_kind, actor_id, paste_id, part)
 );
+CREATE INDEX idx_data_pastes_table ON data_pastes(dataset_id) WHERE dataset_id IS NOT NULL;
