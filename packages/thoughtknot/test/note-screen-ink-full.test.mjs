@@ -169,6 +169,40 @@ test('a drag moves it, and the eraser takes a part', async (t) => {
   assert.deepEqual([(await fx.lines()).length, fx.isOpen()], [0, false], 'nothing is left to look at');
 });
 
+test('a loop picks a part, and saves nothing until something is done with it', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-split');
+  await rest(20);
+  const full = () => fx.ws.inner().local.ink.full;
+  const loop = async () => {
+    await fx.pull([0, 0], [0, 0]);
+    const paper = fx.find('tk-ink-paper');
+    const path = [[60, -20], [130, -20], [130, 40], [60, 40]].map(([x, y]) => at(x, y)); // prettier-ignore
+    paper.dispatch('pointerdown', { ...path[0], target: paper });
+    for (const one of path.slice(1)) paper.dispatch('pointermove', one);
+    paper.dispatch('pointerup', path.at(-1));
+    await rest();
+  };
+  const others = async () => {
+    const id = full().ctx.local.ink.picked;
+    return id === fx.ink.id ? 0 : (await fx.api(`${HERE}/ink-strokes?ink_node_id=${id}`)).ink_strokes.length;
+  };
+  full().mode = 'split';
+  await loop();
+  assert.equal(full().picks.length, 1);
+  assert.equal((await fx.lines())[0].rev, 1, 'nothing is saved');
+  await fx.key('Escape');
+  assert.deepEqual([full().picks.length, full().lines.length], [0, 1], 'Esc makes the line whole again');
+  full().mode = 'split';
+  await loop();
+  await fx.press('full-off');
+  await rest();
+  assert.deepEqual([(await fx.lines()).length, await others()], [1, 1]);
+  await fx.pressKey('z');
+  await rest();
+  assert.deepEqual([(await fx.lines()).length, await fx.points()], [1, [[[0, 0], [50, 10], [100, 0]]]]); // prettier-ignore
+});
+
 test('it closes when the drawing goes away somewhere else', async (t) => {
   const fx = await open(t);
   await fx.press('ink-full');

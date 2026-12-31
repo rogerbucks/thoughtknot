@@ -50,3 +50,14 @@ export function keepFirsts(joined, db, drawing, { was, tidied, gone }, ctx) {
     }
   }
 }
+
+/** Lines that go to another drawing take their first versions along. */
+export function moveFirsts(joined, db, { from, to, ids }, ctx) {
+  for (const id of ids) {
+    const row = rowOf(db, from, id);
+    const both = readFirst(row);
+    if (!row) continue;
+    softDeleteViewOverride(joined.studioDb, row.id, ctx, WITH_INK);
+    if (both) write(joined, to, id, both, ctx);
+  }
+}

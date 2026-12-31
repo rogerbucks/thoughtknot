@@ -4,7 +4,7 @@
 import { firstNow, readFirsts } from './ink-first.js';
 import { TIDY, tidy } from './ink-tidy.js';
 import { draw, picked } from './note-screen-ink-full-view.js';
-import { commit, flush, swap } from './note-screen-ink-full-work.js';
+import { commit, flush, ready, swap } from './note-screen-ink-full-work.js';
 import { barButton, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { refill, slider } from './note-pens.js';
 import { region } from './region.js';
@@ -15,6 +15,7 @@ const say = wordsFor('tidy', {
   open: 'Tidy: make it neat',
   drawing: 'The whole drawing',
   line: 'One line',
+  lines: 'The lines that are picked',
   smooth: 'Smooth',
   straighten: 'Straighten',
   shape: 'Make a shape',
@@ -66,7 +67,7 @@ const firstsOf = (f) =>
 /** Shows the picked lines with the option that is chosen, and with how much of it. */
 function show(f) {
   const { all, option, amount } = f.tidy;
-  const its = f.only ? all.filter(({ id }) => id === f.only) : all;
+  const its = f.picks.length > 0 ? all.filter(({ id }) => f.picks.includes(id)) : all;
   const was = new Map(its.map((line) => [line.id, line]));
   const now = tidy(option, its, { all, amount }).filter((line) => {
     const { points, width } = was.get(line.id);
@@ -87,7 +88,7 @@ function show(f) {
 
 /** Each option starts from what the last one made. */
 async function choose(f, option) {
-  await flush(f);
+  await ready(f);
   if (f.ctx.local.ink.isSaving) return;
   f.tidy = { option, amount: TIDY[option], all: f.lines, message: say('done') };
   if (!show(f)) {
@@ -124,7 +125,7 @@ export function fillTidy(ctx) {
   const { doc } = ctx;
   const its = picked(f);
   refill(ctx, PANEL, (body) => {
-    body.append(menuHeading(doc, say(f.only ? 'line' : 'drawing')));
+    body.append(menuHeading(doc, say(f.picks.length > 1 ? 'lines' : f.picks.length > 0 ? 'line' : 'drawing')));
     const options = mk(doc, 'div', 'tk-tidy-options');
     for (const option of Object.keys(TIDY)) {
       const isOn = f.tidy?.option === option;
