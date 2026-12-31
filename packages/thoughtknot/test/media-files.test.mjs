@@ -66,6 +66,8 @@ test('a file is what its first bytes say, whatever it is called', () => {
   assert.equal(kind('\xff\xd8\xff\xe0'), 'image/jpeg');
   assert.equal(kind('____ftypM4A ____'), 'audio/mp4');
   assert.equal(kind('____ftypisom____'), 'video/mp4');
+  assert.equal(kind('____ftypisom____', 'audio/mp4'), 'audio/mp4', 'some recorders write a sound like this');
+  assert.equal(kind('____ftypqt  ____', 'audio/mp4'), 'video/quicktime');
   assert.equal(kind('\x1a\x45\xdf\xa3', 'audio/webm;codecs=opus'), 'audio/webm');
   assert.equal(kind('\x1a\x45\xdf\xa3', 'text/html'), 'video/webm');
   assert.equal(kind('\xff\xfb\x90'), 'audio/mpeg');
