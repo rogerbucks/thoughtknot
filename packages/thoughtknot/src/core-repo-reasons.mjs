@@ -17,6 +17,23 @@ function sidesOf({ diff_json: raw }) {
 }
 
 /**
+ * The user can put words of an assistant in a note, from the other version that the review shows (#3521). The entry is
+ * the user's then, and the words are still the assistant's.
+ */
+function rowOfWords(db, row, id) {
+  if (!row.tx_id.startsWith('step/')) return row;
+  const from = db
+    .prepare(
+      `SELECT c.diff_json, c.actor_kind, c.actor_id, c.agent_name FROM revisions r JOIN revisions c ON c.tx_id = r.record_id
+       WHERE r.table_name = 'reviews' AND c.table_name = 'clashes' AND json_extract(r.diff_json, '$.entries[0]') = ?`,
+    )
+    .get(row.tx_id);
+  if (!from) return row;
+  const isOfThis = ([col, key, one]) => col === 'content_json' && key === 'reasons' && (one ?? id) === id;
+  return JSON.parse(from.diff_json).paths.some(isOfThis) ? from : row;
+}
+
+/**
  * The writer of each reason that a note holds now, by its id: who was the first to write exactly this. So one that was
  * taken out and put back is still by who wrote it. One that is older than the change log has no known writer.
  */
@@ -25,7 +42,7 @@ export function writersOfReasons(db, node) {
   const found = new Map();
   if (now.length === 0) return {};
   const rows = db.prepare(
-    `SELECT diff_json, actor_kind, actor_id, agent_name FROM revisions
+    `SELECT tx_id, diff_json, actor_kind, actor_id, agent_name FROM revisions
      WHERE table_name = 'nodes' AND record_id = ? AND diff_json LIKE '%reasons%' ORDER BY rev_id`,
   );
   for (const row of rows.iterate(node.id)) {
@@ -35,7 +52,10 @@ export function writersOfReasons(db, node) {
     for (const [id, one] of now) {
       if (found.has(id)) continue;
       if (isDeepStrictEqual(before[id], one)) found.set(id, NOT_KNOWN);
-      else if (isDeepStrictEqual(after[id], one)) found.set(id, { by: writerOf(row), who: row.agent_name });
+      else if (isDeepStrictEqual(after[id], one)) {
+        const by = rowOfWords(db, row, id);
+        found.set(id, { by: writerOf(by), who: by.agent_name });
+      }
     }
     if (found.size === now.length) break;
   }
