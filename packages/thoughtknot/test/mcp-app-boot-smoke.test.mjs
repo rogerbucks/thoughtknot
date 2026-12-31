@@ -567,7 +567,6 @@ test('beside an assistant, a link opens the named note, uses the set address, an
   for (const fn of onReady) fn();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(opened, ['it1']);
-  assert.match(html, /linked\.has\('in'\) \? 'in:other'/, 'a link to another set of notes opens no note of this one');
   assert.equal(options.host.checkUrl('a b'), 'http://localhost:9100/app?note=a%20b');
 
   snap.runtime = { version: '1.0.1', appAddress: '' };

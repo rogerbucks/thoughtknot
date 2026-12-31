@@ -254,3 +254,35 @@ test('one line can be drawn for the editor, which says whose words they are', as
   assert.match(fx.words(el), /\$420\.50/);
   assert.match(drawEmbed(ctx, line('diary'), { within: 'diary' }).children[0].dataset.k, /embed-link-diary/);
 });
+
+test('a board stands in the words with its lanes, and letting go in another lane changes the original', async (t) => {
+  let stage;
+  const fx = await open(t, [line('jobs', 'board')], {
+    before: async ({ api, repo }) => {
+      const choices = ['To do', 'Done'].map((name) => ({ name }));
+      const body = { name: 'Stage', kind: 'choice', choices };
+      stage = (await api('/api/core/research/fields', { method: 'POST', body })).field;
+      const change = {
+        node_id: 'gate',
+        expected_rev: repo.getNode('gate').rev,
+        set: { [stage.id]: stage.choices[0].id },
+      };
+      await api('/api/core/research/fields/values', { method: 'POST', body: { changes: [change] } });
+    },
+  });
+  const lanes = () => fx.all().filter((el) => el.dataset.lane !== undefined);
+  const seen = () =>
+    lanes().map((el) => [el.attrs['aria-label'], ...el.children.slice(1).map((one) => one.children[0].dataset.nodeId)]);
+  assert.equal(fx.boxes()[0].attrs['aria-label'], 'jobs, shown as a board');
+  assert.deepEqual(seen(), [['To do', 'gate'], ['Done'], ['No Stage', 'seeds']]);
+  const gate = fx
+    .boxes()[0]
+    .querySelectorAll('article')
+    .find((el) => el.dataset.nodeId === 'gate');
+  await fx.point('pointerdown', gate);
+  await fx.point('pointermove', lanes()[1], { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', lanes()[1], { clientX: 40, clientY: 40 });
+  await wait();
+  assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[stage.key], stage.choices[1].id);
+  assert.deepEqual(seen(), [['To do'], ['Done', 'gate'], ['No Stage', 'seeds']]);
+});

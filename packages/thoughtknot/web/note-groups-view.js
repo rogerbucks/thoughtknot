@@ -3,6 +3,7 @@
 import { canHaveFields } from './field-values.js';
 import { isFormula } from './formula-parse.js';
 import { openTotalFormula } from './note-formula-jobs.js';
+import { isShownInWords } from './note-embed-line.js';
 import { fieldsFor, isShort } from './note-fields-data.js';
 import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
 import { makeLanes } from './note-lanes.js';
@@ -65,27 +66,34 @@ export function groupRow(table, noteId, group) {
   return tr;
 }
 
+/** Puts the headings of one note between its items, and on a board makes the lanes. */
+export function headGroups(ctx, id, body, groups) {
+  const { doc } = ctx;
+  const slots = [...body.children].filter((one) => one.classList.contains('tk-slot'));
+  const inside = groups.flatMap((group) => group.nodes);
+  const fields = fieldsFor(ctx, inside.filter(canHaveFields));
+  for (const group of groups) {
+    const head = mk(doc, 'h3', 'tk-g-head');
+    head.dataset.group = group.key;
+    head.append(foldButton(ctx, id, group));
+    const totals = fields.map((field) => [field, totalText(ctx, id, field, group.nodes)]).filter(([, t]) => t?.text);
+    const words = totals.map(([field, { name, text }]) => `${field.name}: ${name.toLowerCase()} ${text}`);
+    if (words.length > 0) head.append(mk(doc, 'span', 'tk-g-totals', words.join(' · ')));
+    body.insertBefore(head, slots[group.from] ?? null);
+  }
+  if (body.classList.contains('layout-body-board')) makeLanes(doc, body);
+}
+
 /** Puts the headings between the items of the layouts that are not a table. */
 export function showGroups(ctx) {
-  const { doc, ui } = ctx;
-  for (const el of ui.treeHost.querySelectorAll?.('[data-node-id]') ?? []) {
+  for (const el of ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? []) {
+    // What is shown in the words has them already.
+    if (isShownInWords(el)) continue;
     const id = el.dataset.nodeId;
     const groups = groupsIn(ctx, id);
     const body = groups && el.querySelector('.tk-container-body');
     if (!body || body.closest('[data-node-id]') !== el || body.classList.contains('layout-body-table')) continue;
-    const slots = [...body.children].filter((one) => one.classList.contains('tk-slot'));
-    const inside = groups.flatMap((group) => group.nodes);
-    const fields = fieldsFor(ctx, inside.filter(canHaveFields));
-    for (const group of groups) {
-      const head = mk(doc, 'h3', 'tk-g-head');
-      head.dataset.group = group.key;
-      head.append(foldButton(ctx, id, group));
-      const totals = fields.map((field) => [field, totalText(ctx, id, field, group.nodes)]).filter(([, t]) => t?.text);
-      const words = totals.map(([field, { name, text }]) => `${field.name}: ${name.toLowerCase()} ${text}`);
-      if (words.length > 0) head.append(mk(doc, 'span', 'tk-g-totals', words.join(' · ')));
-      body.insertBefore(head, slots[group.from] ?? null);
-    }
-    if (body.classList.contains('layout-body-board')) makeLanes(doc, body);
+    headGroups(ctx, id, body, groups);
   }
 }
 

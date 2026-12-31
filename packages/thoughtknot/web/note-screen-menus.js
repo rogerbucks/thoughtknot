@@ -12,6 +12,7 @@ const ICONS = Object.freeze({
   note: 'M6 4h9l3 3v13H6zM9 11h6M9 15h6',
   table: 'M4 5h16v14H4zM4 10h16M10 5v14',
   chart: 'M5 20V10M12 20V4M19 20v-7',
+  board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
   options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',
   add: 'M12 5v14M5 12h14',

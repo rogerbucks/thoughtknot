@@ -2,15 +2,15 @@
 // change made in it changes the original. The line it stands for is in `note-embed-line.js`.
 
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
-import { renderChartLayout } from './container-render-views.js';
+import { renderChartLayout, renderLeafElement } from './container-render-views.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { embedPlace } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { showRules } from './note-colours.js';
-import { showGroups } from './note-groups-view.js';
-import { arrangeNote, columnsOf, leftIn } from './note-options.js';
+import { headGroups, showGroups } from './note-groups-view.js';
+import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { putBack } from './note-screen-remove.js';
@@ -32,6 +32,7 @@ const say = wordsFor('embed', {
   asCard: '{title}, shown in this note',
   asTable: '{title}, shown as a table',
   asChart: '{title}, shown as a chart',
+  asBoard: '{title}, shown as a board',
   held: { one: '{count} item in it', other: '{count} items in it' },
   left: '{left} of {all} shown',
   none: 'Nothing here matches the filter of that note.',
@@ -79,6 +80,29 @@ function drawTable({ ctx, node, places, nodesById, nth }) {
   return [table];
 }
 
+/** The items in lanes, by the field that the note has them in. Letting go in another lane sets it, as in the note itself. */
+function drawBoard({ ctx, node, places, nodesById, callbacks }) {
+  const { doc, local } = ctx;
+  const groups = groupsIn(ctx, node.id) ?? [];
+  const isBare = groups.every((group) => group.nodes.length === 0);
+  if (isBare) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+  const { edges, inkStrokes } = local;
+  const body = mk(doc, 'div', 'tk-container-body layout-body-board');
+  for (const item of getLayout('board').compute({ placements: places }).items) {
+    const slot = mk(doc, 'div', 'tk-slot');
+    const how = { stepInOnDoubleClick: true, placement: item, nodesById, edges, inkStrokes, callbacks };
+    const card = renderLeafElement(doc, nodesById.get(item.child_id), { ...how, activeZone: ctx.getZone() });
+    card.ondblclick = (ev) => {
+      ev.stopPropagation();
+      if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(item.child_id);
+    };
+    slot.append(card);
+    body.append(slot);
+  }
+  headGroups(ctx, node.id, body, groups);
+  return [body];
+}
+
 /** A bar for each item that has a number, from the first column that has any. */
 function drawChart({ ctx, node, places, nodesById, callbacks }) {
   if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
@@ -102,6 +126,7 @@ function drawChart({ ctx, node, places, nodesById, callbacks }) {
 const VIEWS = {
   card: { name: 'asCard', iconName: 'note', draw: drawCard },
   table: { name: 'asTable', iconName: 'table', draw: drawTable },
+  board: { name: 'asBoard', iconName: 'board', draw: drawBoard },
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
 
@@ -137,7 +162,8 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
   if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
   if (before) local.itemsIn.set(node.id, before);
-  else local.itemsIn.delete(node.id);
+  // An item that is dragged asks for its lanes later.
+  else if (as !== 'board') local.itemsIn.delete(node.id);
   box.onclick = (ev) => {
     ev.stopPropagation();
     // One press chooses it, also when it holds others, because its menu is the only way to change how it is shown.
