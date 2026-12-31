@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { assertValidPlacement, assertWithinReach } from './core-constraints.mjs';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { isMarkedPrivate } from './marked-private.mjs';
 import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
 
 function safeJson(raw, fb = {}) {
@@ -48,10 +49,11 @@ export function mayRevive(source, by = null) {
   throw new Refusal('already_exists', 'That id can not be used. Use another one.');
 }
 
-/** What a new place keeps when its item moves up. The app's own id and page number belong to the old place alone. */
-export function propertiesToMove(propertiesJson) {
+/** What a new place keeps when its item moves up. The app's own id and page number belong to the old place alone. A place that says
+ * it is private, on either side of the item that is gone, makes the new one private too. */
+export function propertiesToMove(propertiesJson, holderJson = null) {
   const { _legacy_id: _id, _legacy_collection: _collection, page: _page, at: _at, ...kept } = safeJson(propertiesJson);
-  return canonicalJson(kept);
+  return canonicalJson(isMarkedPrivate(holderJson) ? { ...kept, privacy_tier: 'tier1_private' } : kept);
 }
 
 /** Finds a link or place by its own id or the one the app uses. One that is showing is always chosen over a deleted one. */

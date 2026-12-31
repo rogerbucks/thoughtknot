@@ -13,7 +13,7 @@ import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { CAN_LEAVE_OUT, answerWithout, isAboutTheApp, sayLeftOut, withoutCounts } from './leave-out.mjs';
-import { DATA_TABLES, needsWithoutTables } from './leave-out-views.mjs';
+import { isOnlyForUser, onlyForUser } from './only-for-user.mjs';
 import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { createAppCheck } from './app-check.mjs';
@@ -298,17 +298,17 @@ export function createStudioMcpHandler({
     forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
   };
   const canLeaveOut = store.isSqliteBacked ? CAN_LEAVE_OUT : [];
-  const hasTables = (msg) => {
+  const notForAssistants = (msg) => {
     const db = activeCoordinator?.researchDb;
-    return Boolean(db?.isOpen() && needsWithoutTables(db.db, msg.params?.arguments));
+    return db?.isOpen() ? onlyForUser(db, msg.params?.arguments) : [];
   };
   /** The same call with the tools on a connection that `leaveOut` isn't in. */
   const callWithout = (msg, { leaveOut, givenName, isWindow }) => {
-    // Data tables are only in the database. Records that are kept in another place are read from there as always.
-    const isOnlyTables = leaveOut.every((job) => job === DATA_TABLES);
+    // This looks in the database only. Records that are kept in another place are read from there as always.
+    const isAsAlways = isOnlyForUser(leaveOut);
     const adapterIn = (own) =>
-      isOnlyTables && sqlcipherAdapter !== sqliteMission ? sqlcipherAdapter : isExt ? null : own.missionAdapter;
-    const storeIn = (own) => (isOnlyTables && !store.isSqliteBacked ? store : own);
+      isAsAlways && sqlcipherAdapter !== sqliteMission ? sqlcipherAdapter : isExt ? null : own.missionAdapter;
+    const storeIn = (own) => (isAsAlways && !store.isSqliteBacked ? store : own);
     return answerWithout({
       ...{ msg, leaveOut, studioDb: activeCoordinator.researchDb, vaultRoot: resolvedVaultRoot },
       isReadOnly: activeScope.readOnly,
@@ -340,7 +340,7 @@ export function createStudioMcpHandler({
     const isUser = isSignedIn || isWindow;
     if (isCall) {
       if (!leaveOut.every((job) => canLeaveOut.includes(job))) throw new Refusal('forbidden', 'This is not available.');
-      const without = isUser || !hasTables(msg) ? leaveOut : [...leaveOut, DATA_TABLES];
+      const without = isUser ? leaveOut : [...leaveOut, ...notForAssistants(msg)];
       if (without.length > 0 && (!isWindow || !isAboutTheApp(msg.params.name))) {
         const answer = await callWithout(msg, { leaveOut: without, givenName, isWindow });
         return sayLeftOut(endWith(answer, COVERS), leaveOut);
