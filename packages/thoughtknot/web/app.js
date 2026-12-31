@@ -604,7 +604,7 @@ function renderTopics() {
     btn.textContent = label;
     btn.classList.toggle('active', value === state.researchScope);
     btn.setAttribute('aria-pressed', String(value === state.researchScope));
-    btn.onclick = () => void setResearchScope(value);
+    btn.onclick = () => void chooseArea(value);
     li.appendChild(btn);
     el.topicList.appendChild(li);
   }
@@ -614,6 +614,16 @@ const scopeLabel = () => buildAreaOptions(state.topics).find(([value]) => value 
 
 /** The canvas is one drawing surface, so it shows one area: General while All research is chosen. */
 const onCanvas = (records) => records.filter((r) => inScope(r, state.activeTopic));
+
+/** An area that is pressed in the sidebar shows what is in it, also from inside a note, and when it was chosen already. */
+async function chooseArea(scope) {
+  const isSame = scope === state.researchScope;
+  await setResearchScope(scope);
+  if (!isSame || state.surface !== 'stage2') return;
+  stage2Workspace?.forgetWay();
+  const notes = stage2Workspace?.inner();
+  if (notes?.local.rootNodeId) notes.openNote(notes.local.rootNodeId);
+}
 
 /** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
 async function setResearchScope(scope) {

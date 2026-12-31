@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { keyIn } from '../web/note-way.js';
 import vm from 'node:vm';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
@@ -39,9 +40,19 @@ test('a quote is read from the right when its first letter is', () => {
   assert.equal(wayOf('> 123'), 'ltr');
 });
 
-/** These are places on a drawing or a map, the middle of the screen, or the picture of a tick, and not a side where reading starts. */
-const PLACES =
-  /\.tk-(?:drag-copy|map-lines|note-item\.is-(?:foot|row)|word-ink|live-ink|ink-corner|slash-palette|w-tick)/;
+/**
+ * These are places on a drawing, a map or a line of time, the middle of the screen, an arrow or a tick that is drawn with
+ * borders, or a side that the user chose, and not a side where reading starts.
+ */
+const PLACES = new RegExp(
+  [
+    /\.tk-(?:drag-copy|map-lines|note-item\.is-(?:foot|row)|word-ink|live-ink|ink-corner|slash-palette|w-tick)/,
+    /\.tk-(?:links|ink-now|map-small-in|tl-moment|tl-dot|tl-playhead)|\.tl-(?:grid-)?seg/,
+    /&::after\s*$|\.tk-slot(?::[^{]*)?::after|\.tk-cycle-arrow|data-span='float-/,
+  ]
+    .map((one) => one.source)
+    .join('|'),
+);
 const SIDE = /^(?:(?:margin|padding|border)-)?(?:left|right)(?:-\w+)?$/;
 
 function sidesIn(css) {
@@ -51,7 +62,9 @@ function sidesIn(css) {
     if (PLACES.test(selector)) continue;
     for (const line of body.split(';')) {
       const [name, value = ''] = line.split(':').map((part) => part.trim());
-      const plainValue = value.replace(/\((?:[^()]|\([^()]*\))*\)|!important/g, '').trim();
+      let plainValue = value.replace('!important', '').trim();
+      while (/\([^()]*\)/.test(plainValue)) plainValue = plainValue.replace(/\([^()]*\)/g, '');
+      if (name === 'left' && value === '50%') continue; // the middle is the middle
       const four = /^(?:margin|padding|inset|border-(?:width|style|color))$/.test(name) ? plainValue.split(/\s+/) : [];
       const isUneven = four.length === 4 && four[1] !== four[3];
       if (SIDE.test(name) || isUneven || (/^(?:text-align|float|clear)$/.test(name) && /^(?:left|right)\b/.test(value)))
@@ -61,11 +74,25 @@ function sidesIn(css) {
   return found;
 }
 
-test('the styles of a note use start and end, and not left and right', () => {
+test('every style uses start and end, and not left and right', () => {
   assert.deepEqual(
     sidesIn('.a { margin: 0 1px 0 2px } .b { left: 0 } .c { text-align: right } .d { padding: 1px 2px }'),
     ['.a { margin: 0 1px 0 2px }', '.b { left: 0 }', '.c { text-align: right }'],
   );
-  for (const name of ['mm-markdown.css', 'note-screen.css', 'note-table.css', 'note-fields.css', 'stage2.css'])
+  for (const name of fs.readdirSync(new URL('../web/', import.meta.url)).filter((one) => one.endsWith('.css')))
     assert.deepEqual(sidesIn(read(name)), [], name);
+});
+
+test('the next one is to the left where the page is read from the right, unless a note is read the other way', () => {
+  const page = { dir: 'rtl' };
+  const place = (way) => ({
+    ownerDocument: { documentElement: page },
+    closest: () => (way ? { dataset: { way } } : null),
+  });
+  assert.equal(keyIn('ArrowLeft', place(null)), 'ArrowRight');
+  assert.equal(keyIn('ArrowLeft', place('ltr')), 'ArrowLeft');
+  assert.equal(keyIn('Home', place(null)), 'Home');
+  page.dir = 'ltr';
+  assert.equal(keyIn('ArrowLeft', place(null)), 'ArrowLeft');
+  assert.equal(keyIn('ArrowLeft', place('rtl')), 'ArrowRight');
 });

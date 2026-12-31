@@ -16,7 +16,7 @@ import { ROLES, THEMES, lookName } from '../web/note-theme-values.js';
 import { formulaTyped } from '../web/note-typed.js';
 import { totalOf } from '../web/note-totals.js';
 import { lessAction } from '../web/less-on-screen.js';
-import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
+import { addTranslation, shownDirection, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
 
 const WEB = path.resolve(import.meta.dirname, '..', 'web');
 const on = (language, saved = {}) => makeRegion(saved, { languages: [language] });
@@ -210,6 +210,9 @@ test('where a semicolon stands between values, a formula without one asks for it
   );
   useRegion({}, { languages: ['de-DE'] });
   assert.throws(missing, /A semicolon or a closing bracket is missing before/);
+  addTranslation('da', { 'noteTyped.semicolon': 'Der mangler et semikolon før {sign}.' });
+  useRegion({ language: 'da' }, { languages: ['da-DK'] });
+  assert.throws(missing, /Der mangler et semikolon før 3\./);
 });
 
 test('every theme, role and choice has a name', () => {
@@ -230,6 +233,18 @@ test('a count goes to an assistant as a plain number too, because its text is wr
     properties_json: { name: `n${i}` },
   }));
   assert.deepEqual(totalOf(field, 'count', rows), { text: '1.200', leftOut: 0, size: 1200 });
+});
+
+test('the page starts from the right only where its words do', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const from = (language) => {
+    useRegion({ language });
+    return shownDirection();
+  };
+  assert.deepEqual([from('en-GB'), from('de'), from('ar-XB'), from('en-XA')], ['ltr', 'ltr', 'rtl', 'ltr']);
+  assert.equal(from('he'), 'ltr', 'it has no words yet, so they are in English');
+  addTranslation('he', { 'newTitles.note': 'הערה חדשה' });
+  assert.equal(from('he-IL'), 'rtl');
 });
 
 test('a slash command is typed the same in every language, and says what it does in the language of the user', (t) => {

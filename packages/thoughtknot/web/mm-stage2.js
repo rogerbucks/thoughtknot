@@ -16,7 +16,10 @@
     outcomesCount: '🏁 OUTCOMES ({count})',
     goalsCount: '🎯 GOALS ({count})',
     active: 'active',
-    inspect: 'Inspect {name}',
+    inspectStrategy: 'Inspect strategic goal {name}',
+    inspectOutcome: 'Inspect outcome {name}',
+    inspectGoal: 'Inspect goal {name}',
+    inspectSituation: 'Inspect situation {name}',
     full: '⤢ Full Screen',
     clickBox: 'Click any box to inspect',
     scroll: '⌘/Ctrl + scroll to zoom',
@@ -110,9 +113,27 @@
     head.appendChild(left);
 
     const cols = [
-      { key: 'strategic_goals', heading: 'strategyCount', items: strategicGoals.slice(0, 7), color: 'var(--tk-sys)' },
-      { key: 'outcomes', heading: 'outcomesCount', items: outcomes.slice(0, 7), color: 'var(--tk-ok)' },
-      { key: 'goals', heading: 'goalsCount', items: goals.slice(0, 9), color: 'var(--tk-brand)' },
+      {
+        key: 'strategic_goals',
+        heading: 'strategyCount',
+        inspect: 'inspectStrategy',
+        items: strategicGoals.slice(0, 7),
+        color: 'var(--tk-sys)',
+      },
+      {
+        key: 'outcomes',
+        heading: 'outcomesCount',
+        inspect: 'inspectOutcome',
+        items: outcomes.slice(0, 7),
+        color: 'var(--tk-ok)',
+      },
+      {
+        key: 'goals',
+        heading: 'goalsCount',
+        inspect: 'inspectGoal',
+        items: goals.slice(0, 9),
+        color: 'var(--tk-brand)',
+      },
     ];
     const maxRows = Math.max(1, ...cols.map((c) => c.items.length));
     const h = 64 + maxRows * 56;
@@ -149,7 +170,11 @@
         sub.textContent =
           String(rec.status || rec.lifecycle_status || say('active')) + (rec.owner ? ' · ' + rec.owner : '');
         g.appendChild(sub);
-        makeAct(g, say('inspect', { name: rec.title || rec.name || rec.id }), () => onSelect && onSelect(col.key, rec));
+        makeAct(
+          g,
+          say(col.inspect, { name: rec.title || rec.name || rec.id }),
+          () => onSelect && onSelect(col.key, rec),
+        );
         svg.appendChild(g);
 
         if (ci < 2 && cols[ci + 1].items.length > 0) {
@@ -271,7 +296,7 @@
         'stroke-width': 2,
       });
       dot.style.cursor = 'pointer';
-      makeAct(dot, say('inspect', { name: g.title || g.name || g.id }), (ev) => {
+      makeAct(dot, say('inspectGoal', { name: g.title || g.name || g.id }), (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
@@ -288,7 +313,7 @@
       });
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      makeAct(tx, say('inspect', { name: g.title || g.name || g.id }), (ev) => {
+      makeAct(tx, say('inspectGoal', { name: g.title || g.name || g.id }), (ev) => {
         if (stage2State.inkOnHill) return;
         ev.stopPropagation();
         onSelect && onSelect('goals', g);
@@ -405,7 +430,7 @@
         box.appendChild(mk('div', 'mm-micro', s.short_label || s.id));
         box.appendChild(mk('strong', '', s.title || s.id));
         if (s.summary) box.appendChild(mk('p', 'mm-sub', String(s.summary).slice(0, 120)));
-        makeAct(box, say('inspect', { name: s.title || s.id }), () => onSelect && onSelect('situations', s));
+        makeAct(box, say('inspectSituation', { name: s.title || s.id }), () => onSelect && onSelect('situations', s));
         grid.appendChild(box);
       }
       card.appendChild(grid);

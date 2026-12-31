@@ -26,7 +26,7 @@
 
 .tk-minimap-host {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: 12px;
   z-index: 25;
   border-radius: 8px;
@@ -54,7 +54,7 @@
 /* UXIN B: Quick-Look Popover */
 .tk-quicklook-popover {
   position: fixed;
-  right: 24px;
+  inset-inline-end: 24px;
   bottom: 24px;
   width: min(340px, 88vw);
   z-index: 70;
@@ -76,7 +76,7 @@
 
 .tk-ql-list {
   margin: 0;
-  padding-left: 16px;
+  padding-inline-start: 16px;
   font-size: 12px;
 }
 
@@ -248,7 +248,7 @@
 }
 
 .tk-focus-pill {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 999px;

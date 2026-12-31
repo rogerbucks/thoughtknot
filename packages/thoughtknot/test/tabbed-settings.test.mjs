@@ -325,6 +325,13 @@ test('ARIA tablist semantics, arrow-key navigation, Esc clearing search before c
   assert.equal(ctrl.getState().activeTab, 'appearance');
   rail.dispatch('keydown', { key: 'ArrowLeft' });
   assert.equal(ctrl.getState().activeTab, 'security');
+  // Where the page starts from the right, the next one is to the left.
+  env.doc.documentElement.dir = 'rtl';
+  rail.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.equal(ctrl.getState().activeTab, 'appearance');
+  rail.dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(ctrl.getState().activeTab, 'security');
+  env.doc.documentElement.dir = '';
 
   // '/' and Cmd+K focus search input.
   const search = dialog.querySelector('.tk-settings-search');

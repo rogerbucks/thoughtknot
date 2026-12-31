@@ -17,12 +17,12 @@
 
 @media (min-width: 1100px) {
   .tk-pub-page[data-preset='tufte-doc'] {
-    padding-right: 320px;
+    padding-inline-end: 320px;
   }
   .tk-pub-page[data-preset='tufte-doc'] .tk-pub-margin-notes {
     position: absolute;
     top: 0;
-    right: -300px;
+    inset-inline-end: -300px;
     width: 276px;
     font-size: 12px;
     line-height: 1.45;

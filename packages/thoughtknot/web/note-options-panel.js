@@ -24,6 +24,7 @@ import { fillColours, fillFilter, fillGroup } from './note-rules-panel.js';
 import { CHECKED, NAME, partsOf } from './note-rules.js';
 import { PLACE, directions, isPlaced } from './note-sort.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { keyIn } from './note-way.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteOptionsPanel', {
@@ -101,7 +102,7 @@ export function buildOptions(ctx, body, add) {
     tab.id = `tk-options-tab-${key}`;
     tab.setAttribute('aria-controls', `tk-options-${key}`);
     tab.onkeydown = (ev) => {
-      const by = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[keyIn(ev.key, tab)];
       if (!by) return;
       ev.preventDefault();
       const next = TABS.at((TABS.indexOf(key) + by) % TABS.length);
