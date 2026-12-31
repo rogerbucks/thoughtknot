@@ -12,6 +12,9 @@ const BY_USER = `(${WRITTEN_BY_USER} OR (r.actor_kind = 'human' AND r.source = '
 /** Link citation has doors of its own. An assistant that uses them is logged as one, and a watcher has another name. */
 const CITED_BY_USER = `(${BY_USER} OR (r.actor_kind = 'human'
   AND r.source IN ('reference_cite', 'http_reference_cite')))`;
+/** The form for a new source has doors of its own too. */
+const SAVED_BY_USER = `(${CITED_BY_USER} OR (r.actor_kind = 'human'
+  AND r.source IN ('mcp_reference_capture', 'http_reference_capture')))`;
 /** One that is saved again as it was, or that goes to the Bin and comes back with its note, says nothing new. */
 const NOTHING_NEW = `(r.diff_json = '[]' OR r.actor_kind = 'human' AND (r.op = 'delete' OR r.tx_id LIKE 'putback/%'))`;
 
@@ -37,7 +40,8 @@ export const isDecision = (diff) =>
   partsOf(diff).some(({ path, before, after }) => path === '/content_json' && reviewIn(before) !== reviewIn(after));
 
 /**
- * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'own'` when its source is theirs too, `'decided'` when its note stopped waiting
+ * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'own'` when its source is theirs too, `'linked'` when
+ * they decided about the note after that, `'decided'` when its note stopped waiting
  * since, or null. When the user never decided about the note, it counts from when anything else, such as a rule, trusted
  * it. So a note that was trusted long ago does not bring all of its sources to Review at once. When the user copies notes
  * to another workspace, one step brings a note and then its citations, so those came with it.
@@ -54,7 +58,7 @@ export function seenCitations(db) {
      WHERE r.table_name = 'nodes' AND r.record_id = ? AND r.op IN ('insert', 'update') ORDER BY r.rev_id DESC`,
   );
   const others = db.prepare(
-    `SELECT 1 FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ? AND NOT ${CITED_BY_USER} LIMIT 1`,
+    `SELECT 1 FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ? AND NOT ${SAVED_BY_USER} LIMIT 1`,
   );
   const decided = new Map();
   const readDecision = (noteId) => {
@@ -71,14 +75,20 @@ export function seenCitations(db) {
     }
     return trusted;
   };
+  const decisionOf = (noteId) => {
+    if (!decided.has(noteId)) decided.set(noteId, readDecision(noteId));
+    return decided.get(noteId);
+  };
   return ({ id, kind, from_id: noteId, to_id: sourceId }) => {
     if (kind !== 'cites') return null;
     const { theirs, changes: count, madeAt, cameIn } = history.get(id);
-    if (theirs === null && madeAt !== null) return others.get(sourceId) ? 'made' : 'own';
+    if (theirs === null && madeAt !== null) {
+      if (!others.get(sourceId)) return 'own';
+      return decisionOf(noteId).rev > madeAt ? 'linked' : 'made';
+    }
     // One from an older vault came without a log. It was there before anything that the log tells of.
     if (count === 0) return 'decided';
-    if (!decided.has(noteId)) decided.set(noteId, readDecision(noteId));
-    const { rev, step } = decided.get(noteId);
+    const { rev, step } = decisionOf(noteId);
     const cameWithNote = cameIn !== null && cameIn === step && theirs === madeAt;
     return cameWithNote || rev > (theirs ?? 0) ? 'decided' : null;
   };
