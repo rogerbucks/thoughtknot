@@ -3,6 +3,7 @@
 import { makeTable, renderNewTable, startTable, tablesLike } from './new-table.js';
 import { readEmbed, writeEmbed } from './note-embed-line.js';
 import { addEmbed, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
+import { readEverything } from './note-load.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
 import { tellApartIfNeeded } from './note-screen-used.js';
 import { sortOf } from './whats-listed.js';
@@ -200,6 +201,16 @@ function tablesFirst(ctx, noteId, text, make) {
   return [...had.map((node) => ({ node, title: node.title || say('untitled'), as: 'table' })), fresh];
 }
 
+/** Reads the notes again without drawing them, so that a new table has its row and its columns where it is shown. */
+async function readWith(ctx, table) {
+  const { local } = ctx;
+  const base = ctx.coreBase();
+  const all = await readEverything(ctx).catch(() => null);
+  if (base !== ctx.coreBase()) return;
+  if (all) Object.assign(local, all);
+  if (!local.nodes.some((node) => node.id === table.id)) local.nodes = [...local.nodes, table];
+}
+
 let menus = 0;
 
 /**
@@ -225,8 +236,8 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
     ctx
       .asStep(() => makeTable(ctx, { title, topic: areaOf(ctx, noteId) }))
       .then(
-        ({ table }) => {
-          ctx.local.nodes = [...ctx.local.nodes, table];
+        async ({ table }) => {
+          await readWith(ctx, table);
           insert(writeEmbed({ id: table.id, as: 'table' }));
         },
         (err) => ctx.setStatus(say('notMade', { why: err.message })),

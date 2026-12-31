@@ -1240,7 +1240,6 @@ test('an assistant gets a link to a spot, with codes only, and one answer for wh
   const line = writeEmbed({ id: 'only-private', as: 'table' });
   const note = `Order the timber.\n\n- [ ] Paint the door twice\n\n${line}\n\nPaint the door again.`;
   put(app.store, 'research', 'items', { id: 'timber', kind: 'note', name: 'Shed plan', note });
-  let before = app.research().nodes;
   const link = async (args) => {
     const { result } = await app.call('thoughtknot_link', args);
     return result.isError ? { error: result.content[0].text } : result.structuredContent;
@@ -1253,7 +1252,7 @@ test('an assistant gets a link to a spot, with codes only, and one answer for wh
   const remark = { method: 'POST', path: '/comments', body: { node_id: 'roses', body: 'Which yard?' } };
   const { comment } = (await app.call('thoughtknot_core_request', remark)).result.structuredContent.data;
   assert.ok((await link({ note: 'roses', at: comment.id })).link.endsWith(`?note=roses&at=${comment.id}`));
-  before = app.research().nodes;
+  const before = app.research().nodes;
   assert.match((await link({ note: 'timber', at: new URL(spot).searchParams.get('at') })).link, /at=spot-/);
   assert.match((await link({ note: 'timber', words: 'Paint the door' })).error, /more than once/);
   const answers = [];

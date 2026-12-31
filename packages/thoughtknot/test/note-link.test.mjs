@@ -296,7 +296,8 @@ test('a highlight and a drawing have links of their own, and each is selected wh
 
 test('the link of a comment opens it beside its note, also when it is resolved or an answer to one', async (t) => {
   const { fx, copied, follow, chosen } = await onScreen(t);
-  const add = (more) => fx.api(`${HERE}/comments`, { method: 'POST', body: { node_id: 'gate', body: 'Why?', ...more } });
+  const add = (more) =>
+    fx.api(`${HERE}/comments`, { method: 'POST', body: { node_id: 'gate', body: 'Why?', ...more } });
   const { comment } = await add();
   const { comment: answer } = await add({ body: 'Because.', reply_to: comment.id });
   await fx.ws.load();
