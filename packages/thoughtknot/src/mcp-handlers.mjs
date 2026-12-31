@@ -105,6 +105,18 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
+/** The same line on every answer of a tool, whether or not something was left out, so it never tells that anything was. */
+export const COVERS = 'Covers the items this tool can read.';
+function sayWhatItCovers(answer) {
+  // What is not found may be there and not for this tool, so an error says it too.
+  if (typeof answer?.error?.message === 'string') {
+    return { ...answer, error: { ...answer.error, message: `${answer.error.message} ${COVERS}` } };
+  }
+  const { content } = answer?.result ?? {};
+  if (!Array.isArray(content)) return answer;
+  return { ...answer, result: { ...answer.result, content: [...content, { type: 'text', text: COVERS }] } };
+}
+
 /** Only decides how a link starts, so settings that can't be read must not stop the plugin. */
 function usesHttps(appSettings) {
   try {
@@ -286,9 +298,8 @@ export function createStudioMcpHandler({
   const handleRequest = async (msg) => {
     const answer = await handleMcpRequest(msg, ctx, loadBridgeJs);
     const db = activeCoordinator?.researchDb;
-    return msg?.method === 'tools/call' && db?.isOpen()
-      ? freshAnswers(db.db, hideDeletedFields(db.db, answer))
-      : answer;
+    if (msg?.method !== 'tools/call') return answer;
+    return sayWhatItCovers(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer);
   };
   const close = () => {
     unsubSync?.();

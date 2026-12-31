@@ -1,0 +1,105 @@
+// Setting a field on several items at once (#3346): for the selected ones from their bar, and for a dragged one by letting
+// it go in another group. Each is one step of Undo.
+
+import { canHaveFields, formulaOf } from './field-values.js';
+import { makeBox } from './note-fields.js';
+import { draftKey, fieldsFor, inWords, noteOf, readTyped } from './note-fields-data.js';
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+export const counted = (n) => (n === 1 ? '1 item' : `${n} items`);
+
+/** Saves a change to several items. After a failure the screen shows what is there now, so the next try starts from that. */
+export async function saveMany(ctx, save, message) {
+  const { doc, hostEl } = ctx;
+  try {
+    await save();
+  } finally {
+    await ctx.loadStage();
+  }
+  await ctx.onChecked().catch(() => {});
+  showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
+}
+
+/** Sets a field on these items, all or none. `valueFor` gives the value of each one, and null clears it. */
+export function setOnMany(ctx, nodes, field, valueFor, message) {
+  const save = async () => {
+    const changes = nodes.map(({ id }) => {
+      const now = noteOf(ctx, id);
+      return { node_id: id, expected_rev: now.rev, set: { [field.id]: valueFor(now) } };
+    });
+    await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
+    for (const node of nodes) ctx.local.fieldDrafts.delete(draftKey(ctx, node, field));
+  };
+  return saveMany(ctx, save, message);
+}
+
+function fieldPicker(ctx, nodes, now, pick) {
+  const { doc } = ctx;
+  const own = fieldsFor(ctx, nodes);
+  const rest = ctx.local.fields.filter((f) => !own.includes(f));
+  const all = [...own, ...rest].filter((f) => !formulaOf(f));
+  const box = mk(doc, 'select', 'tk-nm-input');
+  box.dataset.k = 'set-field';
+  box.setAttribute('aria-label', 'Which field');
+  for (const { id, name } of [{ id: '', name: 'Choose a field' }, ...all]) {
+    const option = mk(doc, 'option', '', name);
+    option.value = id;
+    option.selected = id === now;
+    box.append(option);
+  }
+  box.value = now;
+  box.onchange = () => pick(all.find((f) => f.id === box.value) ?? null);
+  return { box, hasAny: all.length > 0 };
+}
+
+/** Fills the panel that sets one field on the selected items. */
+export function fillSetMany(ctx, body, readNodes) {
+  const { doc, screen } = ctx;
+  const nodes = readNodes().filter(canHaveFields);
+  const how = counted(nodes.length);
+  const value = mk(doc, 'div', 'tk-nm-part');
+  const draw = (field) => {
+    value.textContent = '';
+    if (!field) return;
+    const { box } = makeBox(doc, field, '', true);
+    box.className = 'tk-nm-input';
+    box.dataset.k = 'set-value';
+    box.setAttribute('aria-label', field.name);
+    const why = mk(doc, 'p', 'tk-t-why');
+    why.setAttribute('role', 'alert');
+    const send = (typed) => {
+      const read = readTyped(ctx, field, typed);
+      why.textContent = read.why ?? '';
+      if (read.why) return;
+      const words = read.value === null ? null : inWords(field, read.value);
+      const say = words === null ? `Cleared ${field.name} on ${how}.` : `Set ${field.name} to ${words} on ${how}.`;
+      void screen.run(() => setOnMany(ctx, nodes, field, () => read.value, say));
+    };
+    const set = () => {
+      if (box.validity?.badInput) why.textContent = 'That date is not complete.';
+      else if (box.value.trim() === '') why.textContent = 'Fill in a value first, or press Clear.';
+      else send(box.value);
+    };
+    box.onkeydown = (ev) => {
+      if (ev.key !== 'Enter' || ev.isComposing) return;
+      ev.preventDefault();
+      set();
+    };
+    value.append(
+      box,
+      why,
+      menuRow(doc, { key: 'set-go', label: `Set on ${how}`, run: set }),
+      menuRow(doc, { key: 'set-clear', label: `Clear on ${how}`, run: () => send('') }),
+    );
+    box.focus?.();
+  };
+  const { box, hasAny } = fieldPicker(ctx, nodes, '', draw);
+  body.textContent = '';
+  body.append(menuHeading(doc, `Set a field on ${how}`));
+  if (nodes.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', 'These items have no fields.'));
+  else if (!hasAny) body.append(mk(doc, 'p', 'tk-nm-note', 'There are no fields yet. Add one to a note first.'));
+  else body.append(box, value);
+}

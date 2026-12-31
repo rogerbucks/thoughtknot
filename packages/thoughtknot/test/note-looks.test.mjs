@@ -82,7 +82,8 @@ test('a pill and a tick, and a look that no longer goes with the kind is left ou
   await fx.look('Owner', 'pill');
   assert.ok(fx.part('gate', 'Owner', 'tk-t-text').classList.contains('tk-l-pill'));
   await fx.look('checked', 'tick');
-  assert.ok(['✓', '✕'].includes(fx.part('gate', 'checked', 'tk-l-signs')._text));
+  assert.equal(fx.part('gate', 'checked', 'tk-l-signs')._text, '✕');
+  assert.equal(fx.text('gate', 'checked'), 'No', 'a screen reader reads that it is not checked');
   await fx.look('Score', 'dots');
   const { fields } = await fx.api('/api/core/research/fields');
   const { rev } = fields.find((f) => f.id === fx.ids.Score);
@@ -104,7 +105,7 @@ test('a drawn cell is changed as before, and one that does not fit shows why', a
   assert.ok(fx.part('gate', 'Cost', 'tk-l-bar'));
 });
 
-test('a colour rule leaves every bar of the column as long as the others, with the mark in front', async (t) => {
+test('a colour rule and a filter leave the bars of a column as long as they were', async (t) => {
   const fx = await withFields(t);
   await fx.set('gate', { Cost: 300 });
   await fx.set('seeds', { Cost: 290 });
@@ -123,6 +124,13 @@ test('a colour rule leaves every bar of the column as long as the others, with t
     await settle();
   };
   const id = fx.ids.Cost;
+  // Another item with the most is hidden, and the bar that is left is still as long as it was.
+  await fx.set('gate', { Cost: 580 });
+  const filter = { any: false, rules: [{ field: id, op: 'under', value: '300' }] };
+  await save({ v: 1, looks: { [id]: 'bar' }, filter });
+  assert.ok(!fx.cell('gate', 'Cost'));
+  assert.deepEqual(fill(bar('seeds')), ['0%', '50%']);
+  await fx.set('gate', { Cost: 300 });
   const colours = [{ field: id, op: 'over', value: '295', on: 'field', colour: 'red' }];
   for (const look of ['bar', 'both']) {
     for (const [widths, long] of [
@@ -136,4 +144,18 @@ test('a colour rule leaves every bar of the column as long as the others, with t
       assert.deepEqual(kinds, ['tk-r-mark', 'tk-l-bar', 'tk-t-text']);
     }
   }
+});
+
+test('dots are not offered for more choices than can be told apart', async (t) => {
+  const fx = await withFields(t);
+  const choices = Array.from({ length: 11 }, (_, i) => ({ name: `Step ${i}` }));
+  const body = { name: 'Step', kind: 'choice', choices };
+  const { field } = await fx.api('/api/core/research/fields', { method: 'POST', body });
+  fx.ids.Step = field.id;
+  await fx.set('gate', { Step: field.choices[3].id });
+  await fx.click(fx.byKey(`head-jobs|${field.id}`));
+  assert.deepEqual(
+    fx.byKey('col-look').children.map((one) => one.value),
+    ['', 'pill'],
+  );
 });
