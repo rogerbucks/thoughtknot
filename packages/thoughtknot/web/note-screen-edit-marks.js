@@ -129,6 +129,7 @@ export function takeTheirs(ctx, edit, node) {
   const its = (edit.found ?? marksOf(ctx.local, edit.id)).filter((one) => one.place?.part === edit.key);
   // The ones that can't be placed stay for the user to place, so this box has nothing to do with them.
   keepSaved(edit, its);
+  edit.sent = new Map();
   edit.marks = followMarks(text, its.map(markOf));
 }
 
