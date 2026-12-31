@@ -2,7 +2,7 @@
 // changes. A change also keeps every other item where it shows, so that nothing on a map moves by itself later. Each is
 // one step of Undo. Dragging is in `note-screen-map-drag.js`.
 
-import { boxAt, spread, stepTo } from './item-map.js';
+import { boxAt, makeWay, spread, stepTo } from './item-map.js';
 import { spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
@@ -16,7 +16,7 @@ const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
 /** One step in pixels, from the menu and with a key. */
 const STEP = Object.freeze({ menu: 40, key: 10 });
-const { max, round } = Math;
+const { max, min, round } = Math;
 
 export const isMap = (el) =>
   el.classList.contains('layout-spatial') && !el.classList.contains('is-folded') && !el.classList.contains('is-mirror');
@@ -183,17 +183,60 @@ export function mapRows(ctx, body, { target, nodes, places, from }) {
   body.append(menuHeading(doc, 'Move on the map'), seg);
 }
 
+/** The items of a map, those that a drawing holds together as one. */
+function groupsOn(ctx, body) {
+  const slots = slotsOf(body);
+  const groups = [];
+  const done = new Set();
+  for (const slot of slots) {
+    if (done.has(slot)) continue;
+    const { moving, drawings } = movingOn(ctx, body, [idIn(slot)]);
+    for (const one of moving) done.add(one);
+    groups.push({ slots: moving, drawings });
+  }
+  return groups;
+}
+
+/** Where items go when the space between them changes. Those under one drawing stay as they are to each other. */
+function spreadGroups(groups, by) {
+  const all = groups.map(({ slots }) => slots.map(spotOf));
+  const around = all.map((boxes) => ({
+    ...{ l: min(...boxes.map((o) => o.l)), t: min(...boxes.map((o) => o.t)) },
+    ...{ r: max(...boxes.map((o) => o.r)), b: max(...boxes.map((o) => o.b)) },
+  }));
+  const wanted = spread(around, by);
+  const order = groups.map((_, i) => i).sort((a, b) => wanted[a].t - wanted[b].t || wanted[a].l - wanted[b].l);
+  const done = [];
+  const out = [];
+  for (const i of order) {
+    const [dx, dy] = [max(0, wanted[i].l) - around[i].l, max(0, wanted[i].t) - around[i].t];
+    // A drawing can go round an item that it does not hold, and then the two can come together.
+    out[i] = makeWay(
+      all[i].map((o) => ({ l: o.l + dx, t: o.t + dy, r: o.r + dx, b: o.b + dy })),
+      done,
+    );
+    done.push(...out[i]);
+  }
+  return out;
+}
+
 /** Makes the space between all items of a map larger or smaller. The items keep their sizes. */
 export function spaceMap(ctx, note, space) {
   if (!mapFor(ctx, note.id) || space === optionsOf(ctx, note.id).space) return null;
   return ctx.screen.run(async () => {
     const body = await mapNow(ctx, note.id);
-    const slots = slotsOf(body);
-    const boxes = spread(slots.map(spotOf), space / optionsOf(ctx, note.id).space);
-    const own = new Map(slots.map((slot, i) => [keyOf(slot), { x: max(0, boxes[i].l), y: max(0, boxes[i].t) }]));
+    const groups = groupsOn(ctx, body);
+    const boxes = spreadGroups(groups, space / optionsOf(ctx, note.id).space);
+    const own = new Map();
+    const drawings = groups.flatMap((group, i) => {
+      group.slots.forEach((slot, j) => own.set(keyOf(slot), { x: round(boxes[i][j].l), y: round(boxes[i][j].t) }));
+      const was = spotOf(group.slots[0]);
+      const by = [round(boxes[i][0].l) - was.l, round(boxes[i][0].t) - was.t];
+      return group.drawings.map((drawing) => inkBody(ctx, drawing, by));
+    });
     holdPlaces(ctx);
     const options = spaceRow(ctx, note.id, space);
-    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options });
+    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options, drawings });
   });
 }
 

@@ -9,6 +9,7 @@ import {
   isSmall,
   lookOf,
   naturalHeight,
+  placeFor,
   sizePatch,
   slotOf,
   stopTrying,
@@ -113,7 +114,8 @@ export function bindSizer(ctx) {
     // A window that was made larger or smaller since can have another amount of room.
     const it = !ev.button && !drag ? sizable(ctx, local.sizing?.el) : null;
     if (!it) return;
-    const place = placeNow(ctx, it.what.from, it.what.nodes[0].id);
+    // What an area only lists has no place that is stored, and its box still says which item it is.
+    const place = { ...placeFor(slotOf(it.el)), ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
     const { width, height } = boxOf(it.el);
     const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
     b.wasDragged = false;

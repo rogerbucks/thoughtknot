@@ -101,6 +101,11 @@ const isMapMove = (rows) => {
   );
 };
 
+/** The options of a map whose items were spread or brought together. One at its edge stays where it was. */
+const spaced = (rows) =>
+  rows.some((r) => r.table_name === 'placements' && r.op === 'update' && diffOf(r).some((d) => d.path === '/x')) &&
+  rows.find((r) => r.table_name === 'view_overrides');
+
 /** Showing only the title of an item is kept with its size, and has a name of its own. */
 function sizeWords(rows) {
   const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
@@ -136,7 +141,7 @@ function describeRows(db, rows) {
     [has('deleted_at') && field, 'Put back the field'],
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
-    [isMapMove(rows) && rows.find((r) => r.table_name === 'view_overrides'), 'Changed the space between items of'],
+    [spaced(rows), 'Changed the space between items of'],
     [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [isMapMove(rows) && lastPlace(rows), 'Moved'],
     // A line that is cut in two is one that changed and one that is new.

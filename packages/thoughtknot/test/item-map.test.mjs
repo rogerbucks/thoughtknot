@@ -299,6 +299,15 @@ test('a drawing over two items keeps them together, and moves with them, until t
   );
   await undo(fx);
   assert.equal(stored(fx), before);
+  // With more space, those two stay as they are to each other.
+  await fx.press('more');
+  await fx.press('note-space');
+  await fx.press('space-2.5');
+  await rest();
+  assert.equal(whereIs(fx, 'diary')[0] - whereIs(fx, 'jobs')[0], 260);
+  await undo(fx);
+  assert.match(fx.said(), /Undone: Changed the space between items of "/);
+  assert.equal(stored(fx), before);
 });
 
 test('an assistant’s window can’t move anything on a map', async (t) => {
@@ -398,8 +407,6 @@ test('a map with more than 500 items is saved in one go, with its space, or not 
 test('Undo names the item that was moved, also where the others had no place yet', async (t) => {
   const fx = await openRealScreen(t, 'garden', { area: true });
   fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
-  for (const id of ['l1', 'l2'])
-    fx.repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' });
   await fx.ws.load();
   await fx.select('diary');
   await fx.press('item-more');
@@ -407,4 +414,31 @@ test('Undo names the item that was moved, also where the others had no place yet
   await rest(80);
   await undo(fx);
   assert.match(fx.said(), /Undone: Moved "diary"\./);
+});
+
+test('the corner sizes an item on a map, also one that an area only lists, and Escape puts it back', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true });
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  const properties_json = { _legacy_collection: 'items', _legacy_id: 'idea' };
+  fx.repo.createNode({ id: 'idea', role: 'element', kind: 'note', title: 'idea', topic: 'garden', properties_json });
+  await fx.ws.load();
+  await rest(80);
+  const before = stored(fx);
+  await fx.select('idea');
+  const corner = fx.byKey('item-size-corner');
+  const send = (type, x, y) => corner.dispatch(type, { pointerId: 1, button: 0, clientX: x, clientY: y });
+  const pull = () => {
+    send('pointerdown', 100, 100);
+    send('pointermove', 160, 160);
+  };
+  pull();
+  send('pointercancel', 160, 160);
+  await rest();
+  assert.equal(stored(fx), before);
+  pull();
+  send('pointerup', 160, 160);
+  await rest(80);
+  assert.ok(whereIs(fx, 'idea')[2] > 60, fx.said());
+  await undo(fx);
+  assert.match(fx.said(), /Undone: Resized "idea"\./);
 });
