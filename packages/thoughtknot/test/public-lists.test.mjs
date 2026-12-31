@@ -489,7 +489,12 @@ test('The search tool filters, shows what is saved, and saving twice makes one R
   const call = (name, args, ctx = {}) => handleFeedToolCall(1, name, args, { store, ...ctx }).result;
   assert.match(call('thoughtknot_search_lists', {}).content[0].text, /not been downloaded/);
   let started = '';
-  const begun = call('thoughtknot_list_action', { action: 'refresh' }, { startFeedRefresh: (dir) => (started = dir) });
+  const startFeedRefresh = (dir) => (started = dir);
+  const refresh = (isAppWindow) =>
+    call('thoughtknot_list_action', { action: 'refresh' }, { startFeedRefresh, isAppWindow });
+  assert.throws(() => refresh(false), /A person starts/);
+  assert.equal(started, '');
+  const begun = refresh(true);
   assert.equal(started, root);
   assert.deepEqual(
     begun.structuredContent.lists.map((l) => l.status),

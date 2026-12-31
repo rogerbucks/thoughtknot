@@ -269,8 +269,8 @@ function wasEmptied(db, collection, id) {
 }
 
 /** Whether a save from this source leaves a record out, because the user deleted it. `row` is what is stored of it. */
-export function staysOut(db, row, { collection, id, source }) {
-  if (row) return Boolean(row.deleted_at) && !mayRevive(source);
+export function staysOut(db, row, { collection, id, source, by = null }) {
+  if (row) return Boolean(row.deleted_at) && !mayRevive(source, by);
   return runsByItself(source) && wasEmptied(db, collection, id);
 }
 
