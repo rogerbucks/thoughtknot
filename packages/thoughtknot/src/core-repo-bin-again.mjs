@@ -10,6 +10,23 @@ export const lastPutBack = (db, id) =>
     .pluck()
     .get(`${PUT_BACK}${encodeURIComponent(id)}/`, `${PUT_BACK}${encodeURIComponent(id)}0`);
 
+/**
+ * What was inside a note when `deletion` hid it, and is elsewhere now that the note is back. A Put back in between left it
+ * out, because the user had moved it, so Undo has to say that it stays where it is.
+ */
+export const leftOutside = (db, id, deletion) =>
+  db
+    .prepare(
+      `SELECT DISTINCT p.child_id FROM revisions r
+       JOIN placements p ON p.id = r.record_id
+       JOIN nodes n ON n.id = p.child_id AND n.deleted_at IS NULL
+       WHERE r.tx_id = ? AND r.table_name = 'placements' AND r.op = 'delete' AND p.parent_id = ?
+         AND NOT EXISTS (SELECT 1 FROM placements o
+                         WHERE o.parent_id = p.parent_id AND o.child_id = p.child_id AND o.deleted_at IS NULL)`,
+    )
+    .pluck()
+    .all(deletion, id);
+
 /** Finds the places that a Put back hid, and says what each one is now. `entry` is that Put back. */
 export function placesAgain(db, entry) {
   // One that it hid goes before one that was hidden already, which is only noted there.

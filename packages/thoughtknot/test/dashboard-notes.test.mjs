@@ -83,6 +83,9 @@ test('the notes that changed last count what is in them, and are not topics, gro
   const change = (id, minute) => repo.updateNode(id, repo.getNode(id).rev, { title: `${id}, longer` }, at(minute));
 
   make('area', 9, { kind: 'topics' });
+  make('area-by-assistant', 9, { kind: 'topic' });
+  make('mission', 9, { kind: 'mission' });
+  make('kept-mission', 9, { kind: 'missions' });
   make('group', 1, { kind: 'section' });
   make('tool-group', 9, { kind: 'sections' });
   make('long', 1);
@@ -97,7 +100,8 @@ test('the notes that changed last count what is in them, and are not topics, gro
   put('board', 'long');
   const gone = put('words', 'long');
   // The app puts each new note in its topic.
-  for (const id of ['long', 'blank', 'plain']) put(id, 'area');
+  for (const id of ['long', 'blank']) put(id, 'area');
+  put('plain', 'area-by-assistant');
   assert.deepEqual(await read(), ['idea', 'plain', 'blank', 'long']);
   change('sub', 5);
   assert.deepEqual(await read(), ['long', 'idea', 'plain', 'blank']);
@@ -122,4 +126,17 @@ test('the notes that changed last count what is in them, and are not topics, gro
   put('alpha-line', 'alpha');
   change('alpha-line', 10);
   assert.deepEqual((await read()).slice(0, 2), ['alpha', 'long']);
+
+  // A page, a container and a canvas are notes, in the way each is stored, and their lines are not.
+  for (const [id, kind, list] of [
+    ['paper', 'page', 'pages'],
+    ['box', 'container', 'containers'],
+    ['canvas', 'map', undefined],
+  ]) {
+    make(id, 1, { kind, properties_json: { _legacy_collection: list } });
+    make(`${id}-line`, 11, { role: 'element', kind: 'text' });
+    put(`${id}-line`, id);
+    put(id, 'area');
+  }
+  assert.deepEqual((await read()).slice(0, 3).sort(), ['box', 'canvas', 'paper']);
 });
