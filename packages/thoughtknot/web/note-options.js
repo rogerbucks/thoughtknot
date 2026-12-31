@@ -29,6 +29,13 @@ export async function readOptions(ctx) {
   return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER);
 }
 
+/** The options of one note, straight from the server. */
+async function storedRows(ctx, id) {
+  const of = `target_container_id=${encodeURIComponent(id)}&owner_id=${encodeURIComponent(OWNER)}`;
+  const out = await ctx.api(`${ctx.coreBase()}/view-overrides?${of}&limit=1`);
+  return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER && row.target_container_id === id);
+}
+
 const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
@@ -79,8 +86,10 @@ export function optionsOf(ctx, id) {
 /** Changes the settings of a note. An assistant's window can only try them, because the note is the user's. */
 export async function saveOptions(ctx, id, change) {
   const { local } = ctx;
-  const row = rowOf(ctx, id);
   const user = ctx.userApi();
+  // Another window may have saved the first options of this note since, and a very long list is cut.
+  if (user && !rowOf(ctx, id)) local.noteOptions = [...local.noteOptions, ...(await storedRows(ctx, id))];
+  const row = rowOf(ctx, id);
   const patch = change(optionsOf(ctx, id));
   if (!patch) return;
   if (!user || local.nodes.every((n) => n.id !== id)) {
