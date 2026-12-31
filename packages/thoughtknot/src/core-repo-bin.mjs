@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { isGoing, notesOfTable } from './core-data-empty.mjs';
 import { detectPlacementCycle } from './core-constraints.mjs';
 import { drawingsOnlyOn, onItem, onItemFinder } from './core-repo-bin-versions.mjs';
-import { lastPutBack, leftOutside, placesAgain } from './core-repo-bin-again.mjs';
+import { lastPutBack, leftOutside, placesAgain, rowDeletion } from './core-repo-bin-again.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { letGo, toldOf } from './letting-go.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -371,7 +371,11 @@ export function bringBack(db, id, ctx) {
   for (const one of back) showRowsOf(db, ctx, one.id, entry, out);
   for (const note of notesOfTable(db, node, true).reverse()) {
     if (!wentWithRow(lastRevision(db, 'nodes', note.id), note.id)) continue;
-    const more = bringBack(db, note.id, { ...ctx, withRow: true });
+    const more = bringBack(db, note.id, {
+      ...ctx,
+      withRow: true,
+      undoes: ctx.undoes && rowDeletion(db, note.id, ctx.undoes),
+    });
     out.waiting += more.waiting;
     out.stayed.push(...more.stayed);
   }

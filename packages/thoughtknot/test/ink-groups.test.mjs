@@ -22,6 +22,7 @@ test('something is in one group at most, and a group of one is none', () => {
   assert.deepEqual(withMember([NEW], { id: 'b', add: 'c', newId }), [{ ...NEW, of: ['a', 'b', 'c'] }]);
   assert.equal(withMember([NEW], { id: 'c', add: 'a', newId }), null);
   assert.deepEqual(withoutMember([NEW], 'a', new Set()), []);
+  assert.deepEqual(withoutMember([NEW], 'a', new Set(['g'])), [{ ...NEW, of: ['b'], apart: true }], 'its effects go off a'); // prettier-ignore
   assert.deepEqual(withoutMember([{ ...NEW, of: ['a', 'b', 'c'] }], 'a', new Set()), [{ ...NEW, of: ['b', 'c'] }]);
   const [apart] = takenApart([NEW], 'g', new Set(['g']));
   assert.deepEqual(apart, { ...NEW, apart: true }, 'its effects stay');

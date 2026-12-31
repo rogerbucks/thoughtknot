@@ -4,8 +4,9 @@
 // and on a map Alt with any of the arrows.
 
 import { lineAt } from './note-embed-line.js';
+import { isSmall } from './item-size.js';
 import { whatIsAt } from './note-screen-drag.js';
-import { KEYS, mapFor, nudge } from './note-screen-map.js';
+import { KEYS, holdNudge, mapFor, nudge } from './note-screen-map.js';
 import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
@@ -32,6 +33,9 @@ const isHidden = (el) => el.getClientRects?.().length === 0;
 /** What takes the focus for an item. A group is reached by its heading, as it has no frame of its own. */
 const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
 
+/** A map in a note, and an item that shows only its name, has no words to change here. */
+export const isShut = (el) => ['tk-map-preview', 'tk-mini'].some((name) => el.classList.contains(name)) || isSmall(el);
+
 const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(el) && at.line === lineAt(el);
 
 /** Makes the items one stop for Tab, after they are drawn, and puts the focus back on the one that had it. */
@@ -46,7 +50,9 @@ export function arrangeStops(ctx) {
     chosen.find((el) => lineAt(el) === local.selectedLine) ||
     chosen[0] ||
     seen.find((el) => isAt(local.stop, el)) ||
-    seen[0];
+    // What was here is gone, so it is the one in its place.
+    seen[Math.min(local.stopAt?.note === local.activeContainerId ? local.stopAt.index : 0, seen.length - 1)];
+  if (now) local.stopAt = { note: local.activeContainerId, index: seen.indexOf(now) };
   for (const el of all) {
     stopOf(el).tabIndex = el === now ? 0 : -1;
     for (const inner of el.querySelectorAll(INNER)) {
@@ -59,6 +65,14 @@ export function arrangeStops(ctx) {
   const at = doc.activeElement;
   if (at && at !== doc.body && at !== ctx.ui.scroll && ctx.hostEl.contains?.(at)) return;
   stopOf(now).focus({ preventScroll: true });
+}
+
+/** Puts the focus on the item that Tab comes to. In a table that is the cell. */
+export function focusStop(ctx) {
+  const now = itemsIn(ctx).find((el) => stopOf(el).tabIndex === 0);
+  (now ? stopOf(now) : ctx.ui.treeHost.querySelector?.('td[tabindex="0"]') || ctx.ui.scroll)?.focus?.({
+    preventScroll: true,
+  });
 }
 
 /** The nearest item above or below, by where they are on the page. */
@@ -116,8 +130,7 @@ export function bindKeys(ctx) {
     if (ctx.inkController?.getState().drawMode) return true;
     // What has no words to change here, such as a photo or a map, opens. F2 writes the first ones.
     const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
-    const isShut = ['tk-map-preview', 'tk-mini'].some((name) => el.classList.contains(name));
-    if (!isOpen && !isShut && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
+    if (!isOpen && !isShut(el) && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
       void ctx.editWords(id, { el });
     else if (ev.key === 'Enter') ctx.openNote(id);
     return true;
@@ -140,8 +153,8 @@ export function bindKeys(ctx) {
     const at = doc.activeElement;
     const el = ui.treeHost.contains(at) ? at.closest(ITEM) : null;
     const isItem = el && at === stopOf(el) && !at.isContentEditable && !el.classList.contains('is-root');
-    // After a press with the mouse, the item is selected and nothing has the focus.
-    if (!isItem && at && at !== doc.body && at !== ui.scroll) return;
+    // After a press with the mouse, the item is selected and nothing has the focus. Its bar is about the same item.
+    if (!isItem && at && at !== doc.body && at !== ui.scroll && !ui.itemBar.contains(at)) return;
     const from = isItem && !local.picked ? { id: el.dataset.nodeId, holder: holderOf(el), line: lineAt(el) } : null;
     const find = () =>
       from ? itemsIn(ctx).find((one) => isAt(from, one)) : ui.treeHost.querySelector('.is-picked, .is-selected');
@@ -154,7 +167,14 @@ export function bindKeys(ctx) {
     const isOnMap = now && mapFor(ctx, now.from);
     if (!now || !(isSize || way || isOnMap)) return;
     ev.preventDefault();
-    void (isSize ? sizeBy(ctx, what, ev.key) : isOnMap ? nudge(ctx, what, onMap) : moveBy(ctx, what, way));
+    void (isSize
+      ? sizeBy(ctx, what, ev.key)
+      : isOnMap
+        ? (ev.repeat ? holdNudge : nudge)(ctx, what, onMap)
+        : moveBy(ctx, what, way));
+  });
+  on(doc, 'keyup', (ev) => {
+    if (ev.key === 'Alt' || KEYS[ev.key]) void local.holding?.end();
   });
   on(doc, 'focusin', (ev) => {
     const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;

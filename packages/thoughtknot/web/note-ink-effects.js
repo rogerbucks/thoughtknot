@@ -348,7 +348,7 @@ function openFor(root, state, moving) {
 }
 
 /**
- * Puts the effects on the page as they are at a time. `state` is kept from one time to the next. Without `cues` the lines
+ * Puts the effects on the page as they are at a time, or at the time of each clock. `state` is kept from one time to the next. Without `cues` the lines
  * are as they always are, and so are those of the drawing `wholeId`. What is hidden of `faintId` shows faintly, so that
  * it can be found and pressed. Gives the lines that have effects.
  */
@@ -438,7 +438,8 @@ function lookNow(root, state, line, ms) {
 export function lineEnds({ plan }) {
   if (!plan) return [];
   const turns = [...plan.moves.flatMap(({ effects }) => effects), ...new Set([...plan.morphs.values()].flat().flatMap(({ steps }) => steps.map(({ one }) => one)))]; // prettier-ignore
-  const isOnce = ({ repeat = 1, isBack = false, wave = false }) => repeat === 1 && !isBack && !wave;
+  // What is on the time of a group has no end on this one.
+  const isOnce = ({ repeat = 1, isBack = false, wave = false, clock }) => repeat === 1 && !isBack && !wave && !clock;
   return [
     ...[...plan.passes.values()]
       .flat()

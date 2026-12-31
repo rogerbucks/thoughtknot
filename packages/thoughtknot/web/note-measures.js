@@ -97,7 +97,9 @@ export function measuresOf(ctx, id, nodes = nodesIn(ctx, id)) {
   const across = find('across') ?? used.find((field) => field.id !== kept.up) ?? null;
   const up = find('up') ?? used.find((field) => field !== across) ?? null;
   const percents = all.filter(isPercent);
-  const named = percents.find(({ name }) => name.toLowerCase() === say('progress').toLowerCase());
+  // Its name was stored in the language of the day it was made.
+  const names = say.everywhere('progress').flatMap((name) => name?.toLowerCase() ?? []);
+  const named = percents.find(({ name }) => names.includes(name.toLowerCase()));
   return {
     all,
     ...{ across, up },

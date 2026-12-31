@@ -77,10 +77,11 @@ export function wordsFor(screen, words) {
       return typeof value === 'number' ? region().number(value) : String(value);
     });
   };
-  /** The words of a key in every language so far, to know something that was named in another one. */
+  /** The words of a key in every language that is here, English first, to know something that was named in another one. */
   const everywhere = (key) => [
     words[key],
     ...[...held.translations.values()].map((t) => translated(t, `${screen}.${key}`)),
+    ...(held.names?.[`${screen}.${key}`] ?? []),
   ];
   return Object.assign(say, { has, everywhere, keys: Object.keys(words) });
 }
@@ -124,6 +125,9 @@ export function addTranslation(language, translation) {
  * The tests check those files, and not every screen has listed its words when they arrive.
  */
 export const holdWords = (language, words) => void held.translations.set(language, words);
+
+/** Adds the few names that the app stores in every language, such as `{ 'newTitles.note': ['Neue Notiz', …] }`. */
+export const holdNames = (names) => void (held.names = names);
 
 /** The language that most of the screen is in, for the page's `lang`: a language with no words yet shows English. */
 export function shownLanguage() {

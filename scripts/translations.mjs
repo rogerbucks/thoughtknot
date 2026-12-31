@@ -85,7 +85,9 @@ async function main([what, language, from]) {
   const { checkedOn, words } = read(language);
   if (what === 'todo') {
     const todo = [...source].filter(([key]) => !isGood(words, key));
-    return console.log(JSON.stringify(Object.fromEntries(todo), null, 1));
+    // The program ends right after this, so it waits until a slow reader has all of it.
+    const text = `${JSON.stringify(Object.fromEntries(todo), null, 1)}\n`;
+    return new Promise((done) => process.stdout.write(text, () => done()));
   }
   const added = JSON.parse(fs.readFileSync(from, 'utf8'));
   const faults = translationFaults(added);

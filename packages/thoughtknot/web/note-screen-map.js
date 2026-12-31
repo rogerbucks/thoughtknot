@@ -3,7 +3,7 @@
 // one step of Undo. Dragging is in `note-screen-map-drag.js`.
 
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
-import { insetOf, restOf, sizeInColumn, spotOf } from './item-place.js';
+import { insetOf, leftOutOn, restOf, sizeInColumn, spotOf } from './item-place.js';
 import { placeFor, sizePatch } from './item-size.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, behindOn, inkBody, keptTogether } from './note-screen-map-ink.js';
@@ -31,6 +31,8 @@ const say = wordsFor('noteScreenMap', {
 });
 
 const SHOWN_MS = 10_000;
+/** After this long without another one, a key is no longer held down. */
+const HELD_MS = 600;
 const ITEM = '[data-node-id]';
 /** One step in pixels, from the menu and with a key. */
 const STEP = Object.freeze({ menu: 40, key: 10 });
@@ -133,12 +135,13 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
   showUndoToast({ ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) }, message });
 }
 
-/** The items that move when these do: a drawing over several of them keeps those together, and moves along. */
+/** The items that move when these do, because a drawing over several keeps those together, and the boxes of all others. */
 export function movingOn(ctx, body, ids) {
   const slots = slotsOf(body);
   const { slots: held } = keptTogether(ctx, body.parentElement, ids, 'spatial');
   const isMoving = (slot) => held.has(slot) || ids.includes(idIn(slot));
-  return { moving: slots.filter(isMoving), others: slots.filter((slot) => !isMoving(slot)).map(spotOf) };
+  const others = slots.filter((slot) => !isMoving(slot)).map(spotOf);
+  return { moving: slots.filter(isMoving), others: [...others, ...leftOutOn(body)] };
 }
 
 /**
@@ -170,20 +173,33 @@ const WAYS = Object.freeze([
 ]);
 export const KEYS = Object.freeze({ ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right' });
 
-/** Moves items one step. Presses that come quickly are done one after the other. */
-export function nudge(ctx, readWhat, way, by = STEP.key) {
+/** One step further than `far` steps from where items are, in one direction. What is in the way is passed. */
+function stepFrom(moving, others, [dx, dy], by, far) {
+  const [x, y] = [dx * by * far, dy * by * far];
+  const from = moving.map(spotOf).map(({ l, t, r, b }) => ({ l: l + x, t: t + y, r: r + x, b: b + y }));
+  return stepTo(from, others, dx * by, dy * by);
+}
+
+const wayOf = (way) => WAYS.find(([key]) => key === way).slice(1);
+
+/** Moves items one step, after as many at once as `farOf` says from where they are. Less than none is to stay. Presses that come quickly are done one after the other. */
+export function nudge(ctx, readWhat, way, by = STEP.key, farOf = () => 0) {
   const { local } = ctx;
-  const [, dx, dy] = WAYS.find(([key]) => key === way);
   const go = () =>
     ctx.screen.run(async () => {
       await whenDrawn(ctx);
       const what = readWhat();
       if (!what || !mapFor(ctx, what.from)) return;
+      let isThere = false;
       const isDone = await moveOnMap(ctx, what, (moving, others) => {
-        const boxes = stepTo(moving.map(spotOf), others, dx * by, dy * by);
+        const far = farOf(moving);
+        isThere = far < 0;
+        if (isThere) return null;
+        const boxes = stepFrom(moving, others, wayOf(way), by, far);
         if (boxes) holdPlaces(ctx);
         return boxes;
       });
+      if (isThere) return;
       if (!isDone) return void ctx.setStatus?.(say(`noRoom_${way}`));
       const now = mapFor(ctx, what.from);
       const slot = now && slotsOf(now).find((one) => idIn(one) === what.nodes[0].id);
@@ -191,6 +207,48 @@ export function nudge(ctx, readWhat, way, by = STEP.key) {
     });
   local.arranging = (local.arranging ?? Promise.resolve()).then(go);
   return local.arranging;
+}
+
+/**
+ * For a key that is held down: the items go along on the screen, and are saved once, when it is let go. A key that was let
+ * go in another window tells nobody, so it also ends when no more comes.
+ */
+export function holdNudge(ctx, readWhat, way) {
+  const { local } = ctx;
+  const [dx, dy] = wayOf(way);
+  if (local.holding?.way !== way) void local.holding?.end();
+  const held = (local.holding ??= {
+    ...{ way, goal: null, slots: new Set(), timer: null },
+    /** How many steps it is from here to where they show. The save of the first press can have moved them since. */
+    far([slot]) {
+      const { goal } = held;
+      if (!goal) return 0;
+      const { l, t } = spotOf(slot);
+      return round(((goal.l - l) * dx + (goal.t - t) * dy) / STEP.key);
+    },
+    end() {
+      clearTimeout(held.timer);
+      local.holding = null;
+      for (const slot of held.slots) slot.style.translate = '';
+      return held.goal && nudge(ctx, readWhat, way, STEP.key, (moving) => held.far(moving) - 1);
+    },
+  });
+  clearTimeout(held.timer);
+  held.timer = setTimeout(() => void held.end(), HELD_MS);
+  const what = readWhat();
+  const body = what && mapFor(ctx, what.from);
+  if (!body) return;
+  const ids = what.nodes.map((n) => n.id);
+  const { moving, others } = movingOn(ctx, body, ids);
+  const to = moving.length > 0 && stepFrom(moving, others, wayOf(way), STEP.key, held.far(moving));
+  if (!to) return;
+  [held.goal] = to;
+  const by = [to[0].l - spotOf(moving[0]).l, to[0].t - spotOf(moving[0]).t];
+  // The save of the first press can have drawn the canvas again.
+  for (const slot of moving) {
+    held.slots.add(slot);
+    slot.style.translate = by.map((n) => `${n}px`).join(' ');
+  }
 }
 
 /** The rows in the menu of an item on a map, or of several that are selected. */
@@ -223,7 +281,7 @@ export function groupsOn(ctx, body) {
 }
 
 /** Where items go when the space between them changes. Those under one drawing stay as they are to each other. */
-function spreadGroups(groups, by) {
+function spreadGroups(groups, by, away) {
   const all = groups.map(({ slots }) => slots.map(spotOf));
   const around = all.map((boxes) => ({
     ...{ l: min(...boxes.map((o) => o.l)), t: min(...boxes.map((o) => o.t)) },
@@ -231,7 +289,7 @@ function spreadGroups(groups, by) {
   }));
   const wanted = spread(around, by);
   const order = groups.map((_, i) => i).sort((a, b) => wanted[a].t - wanted[b].t || wanted[a].l - wanted[b].l);
-  const done = [];
+  const done = [...away];
   const out = [];
   for (const i of order) {
     const [dx, dy] = [wanted[i].l - around[i].l, wanted[i].t - around[i].t];
@@ -251,7 +309,7 @@ export function spaceMap(ctx, note, space) {
   return ctx.screen.run(async () => {
     const body = await mapNow(ctx, note.id);
     const groups = groupsOn(ctx, body);
-    const boxes = spreadGroups(groups, space / optionsOf(ctx, note.id).space);
+    const boxes = spreadGroups(groups, space / optionsOf(ctx, note.id).space, leftOutOn(body));
     const own = new Map();
     groups.forEach((group, i) => {
       group.slots.forEach((slot, j) => own.set(keyOf(slot), { x: round(boxes[i][j].l), y: round(boxes[i][j].t) }));

@@ -372,7 +372,9 @@ export async function saveField(ctx, id, field, typed, from = null) {
   const { value, why } = readTyped(ctx, field, typed);
   if (why) {
     local.fieldDrafts.set(key, { text: typed, why, from });
-    return void ctx.renderStage();
+    ctx.renderStage();
+    // The focus is in the next cell by now, so the words in this one are not read out.
+    return void ctx.setStatus?.(say('notChanged', { name: field.name, message: why }));
   }
   try {
     await ctx.asStep(async () => {
@@ -398,6 +400,7 @@ export async function saveField(ctx, id, field, typed, from = null) {
     local.fieldDrafts.set(key, { text: typed, from, why: err.message, isClash: err instanceof Clash });
     ctx.renderStage();
     if (err instanceof Clash) askWhich(ctx, id, field, typed, err);
+    else ctx.setStatus?.(say('notChanged', { name: field.name, message: err.message }));
   }
 }
 

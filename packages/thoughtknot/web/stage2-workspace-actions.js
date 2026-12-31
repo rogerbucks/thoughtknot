@@ -110,6 +110,42 @@ function renderGroupingsSection(ctx, groupings, activeGrouping, targetEl = ctx.u
   });
 }
 
+const TYPING_MS = 300;
+
+/** The search over all notes. A letter draws only this again, because what it finds is not part of the open note. */
+function renderSearch(ctx, targetEl, about) {
+  const { doc, local, ui, renderStage } = ctx;
+  const evaluation = evaluateClientSearch({
+    nodes: local.nodes,
+    placements: local.placements,
+    edges: local.edges,
+    params: local.searchParams || { q: local.searchQuery || '' },
+    focusEvaluation: about.scoped.evaluation,
+    groupingMemberIds: about.groupingMemberIds,
+  });
+  renderSearchFilterBar({
+    doc,
+    targetEl,
+    params: evaluation.params,
+    evaluation,
+    activeGrouping: about.activeGrouping,
+    callbacks: {
+      onChangeParams: (next) => {
+        local.searchParams = normalizeSearchParams(next);
+        local.searchQuery = local.searchParams.q;
+        renderSearch(ctx, targetEl, about);
+        clearTimeout(local.searchTimer);
+        // Each tab says how many matches it has, once the typing stops.
+        if (!ui.treeHost?.querySelector?.('.layout-tabs')) return;
+        local.searchTimer = setTimeout(renderStage, TYPING_MS);
+      },
+      isCut: () => Boolean(local.isCut?.nodes),
+      onJumpToNode: (id, holderId) => goTo(ctx, id, holderId),
+      tellApart: (node) => tellApartIfNeeded(local, node) || whereItIs(local, node.id),
+    },
+  });
+}
+
 export function renderFocusSection(ctx) {
   const { doc, ui, local, renderStage } = ctx;
   if (ctx.onAreaChange) {
@@ -143,32 +179,7 @@ export function renderFocusSection(ctx) {
     },
   });
 
-  const searchEval = evaluateClientSearch({
-    nodes: local.nodes,
-    placements: local.placements,
-    edges: local.edges,
-    params: local.searchParams || { q: local.searchQuery || '' },
-    focusEvaluation: scoped.evaluation,
-    groupingMemberIds,
-  });
-  renderSearchFilterBar({
-    doc,
-    targetEl: searchHost,
-    params: searchEval.params,
-    evaluation: searchEval,
-    activeGrouping,
-    callbacks: {
-      onChangeParams: (next) => {
-        local.searchParams = normalizeSearchParams(next);
-        local.searchQuery = local.searchParams.q;
-        renderStage();
-      },
-      isCut: () => Boolean(local.isCut?.nodes),
-      onJumpToNode: (id, holderId) => goTo(ctx, id, holderId),
-      tellApart: (node) => tellApartIfNeeded(local, node) || whereItIs(local, node.id),
-    },
-  });
-
+  renderSearch(ctx, searchHost, { scoped, activeGrouping, groupingMemberIds });
   renderGroupingsSection(ctx, groupings, activeGrouping, groupingsHost);
   return { ...scoped, placementsByParent: arranged(ctx, scoped) };
 }

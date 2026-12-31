@@ -2,7 +2,8 @@
 // A note inside a note with a timeline of its own: in step, again and again, in turn, and with its own play button.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bothLooks, createInner, innerTime, readInner, waysFor } from '../web/note-timeline-inner.js';
+import { createInner, innerTime, readInner, waysFor } from '../web/note-timeline-inner.js';
+import { bothLooks } from '../web/timeline-looks.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';

@@ -56,6 +56,8 @@ export function onDates(ctx, id, data, inner = []) {
   return {
     ...data,
     cues: [],
+    plays: [],
+    clips: [],
     sounds: [],
     moments,
     days: { name: field?.name || along[0]?.name || '', items, first, count, perDay, hasOwn },
