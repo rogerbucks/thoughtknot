@@ -15,7 +15,7 @@ import { itemCount, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMap', {
-  moved: 'Moved {what}{alongWith}.',
+  moved: 'Moved {what}.',
   left: 'Left',
   up: 'Up',
   down: 'Down',
@@ -155,7 +155,7 @@ export async function moveOnMap(ctx, { nodes, from }, toBoxes) {
   const own = new Map(spots.map(([slot, spot]) => [keyOf(slot), spot]));
   const what = nodes.length === 1 ? `"${nodes[0].title || untitled()}"` : itemCount(nodes.length);
   await saveOnMap(ctx, body, own, {
-    message: say('moved', { what, alongWith: alongWith(ids, moving.map(idIn)) }),
+    message: [say('moved', { what }), alongWith(ids, moving.map(idIn))].filter(Boolean).join(' '),
   });
   return true;
 }

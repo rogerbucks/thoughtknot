@@ -191,6 +191,7 @@ const SCRIPT_SLOTS = [
   ['{{MM_FEEDS_JS}}', 'mm-feeds.js'],
   ['{{MM_REFERENCES_JS}}', 'mm-references.js'],
   ['{{MM_WATCHERS_JS}}', 'mm-watchers.js'],
+  ['{{MM_DASHBOARD_MONEY_JS}}', 'mm-dashboard-money.js'],
   ['{{MM_DASHBOARD_JS}}', 'mm-dashboard.js'],
   ['{{MM_WORKBACK_JS}}', 'mm-workback.js'],
   ['{{SETUP_REPAIR_UI_JS}}', 'setup-repair-ui.js'],
@@ -252,12 +253,11 @@ function computeSourcesVersionKey(baseWeb) {
   return `${maxMtime}:${fileCount}:${totalSize}`;
 }
 
-function hashBridgeJs(mcpBridgeJs) {
-  return crypto
+const hashBridgeJs = (mcpBridgeJs) =>
+  crypto
     .createHash('sha256')
     .update(String(mcpBridgeJs || ''))
     .digest('hex');
-}
 
 export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
   const baseWeb = webDir ? path.resolve(webDir) : path.resolve(THIS_DIR, '..', 'web');

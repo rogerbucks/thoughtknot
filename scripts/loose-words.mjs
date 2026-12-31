@@ -21,7 +21,9 @@ export function isWords(text) {
   const words = text.replaceAll(GAP, ' ').replace(/\s+/g, ' ').trim();
   if (!/\p{Ll}/u.test(words) && words !== 'OK') return false;
   // An address, a selector, a style, a piece of code or a name such as CustomEvent.
-  if (/^(?:https?:|data:|\/(?!\s)|\.\/|#|@|--)|[[{};<>]|=>|\w\((?!s\))|\w:\w|\w=\w/.test(words)) return false;
+  if (/^(?:https?:|data:|\/(?!\s)|\.\/|#|@|--)|[[{}]|=>|\w\((?!s\))|\w:\w|\w=\w/.test(words)) return false;
+  // A sentence can have these as well.
+  if (/[;<>]/.test(words) && !/^[^<>]*\p{Lu}\p{Ll}+ [^:=]*\p{Ll} \p{Ll}[^:=]*$|^< \d/u.test(words)) return false;
   if (text.includes(`:${GAP}`)) return false;
   if (/^[A-Z][a-z]+(?:[A-Z][a-z]*)+$|^[\d.\s]*(?:px|em|rem|ms|deg|KB|MB)\b/.test(words)) return false;
   const parts = words.split(' ');
@@ -37,6 +39,20 @@ export function isWords(text) {
   );
   return read.length >= Math.max(1, parts.filter((part) => /[\p{L}\p{N}]/u.test(part)).length / 2);
 }
+
+/** The parts of `'a ' + b + ' c'` in their order, or null for a sum that has no text. */
+function joined(node) {
+  if (node.type !== 'BinaryExpression' || node.operator !== '+') return null;
+  const parts = [...(joined(node.left) ?? [node.left]), ...(joined(node.right) ?? [node.right])];
+  return parts.some((part) => typeof part.value === 'string' || part.type === 'TemplateLiteral') ? parts : null;
+}
+/** The text of joined parts, with a gap for each value. */
+const textOf = (part) =>
+  typeof part.value === 'string'
+    ? part.value
+    : part.type === 'TemplateLiteral'
+      ? part.quasis.map((one) => one.value.cooked).join(GAP)
+      : GAP;
 
 const nameOf = (node) => (node.type === 'MemberExpression' ? nameOf(node.property) : (node.name ?? node.value));
 
@@ -54,6 +70,12 @@ export function looseWords(tree) {
     if (node.type === 'TemplateLiteral') {
       see(node, node.quasis.map((q) => q.value.cooked).join(GAP));
       return void walk(node.expressions);
+    }
+    const parts = joined(node);
+    if (parts) {
+      see(node, parts.map(textOf).join(''));
+      const values = parts.filter((part) => typeof part.value !== 'string');
+      return void walk(values.map((part) => (part.type === 'TemplateLiteral' ? part.expressions : part)));
     }
     if (node.type === 'BinaryExpression' && /^[!=]=/.test(node.operator)) return;
     if (node.type === 'VariableDeclarator' && nameOf(node.init?.callee ?? {}) === 'wordsFor') lists.add(node.id.name);
@@ -78,8 +100,11 @@ export function looseWords(tree) {
       const isKeys = name === 'includes' && object?.type === 'ArrayExpression';
       if (!isKeys && !(name === 'split' && !/\p{Lu}/u.test(object?.value ?? 'A'))) walk(node.callee);
       if (name === 'setAttribute' && !READ_ATTRIBUTES.test(node.arguments[0]?.value)) return;
-      // The words stand after the document, the tag and the class.
-      if (name === 'mk' || name === 'el') return void walk(node.arguments.slice(name === 'mk' ? 3 : 2));
+      // The words stand after the tag and the class, and in newer screens the document is before those.
+      if (name === 'mk' || name === 'el') {
+        const hasDoc = name === 'mk' && nameOf(node.arguments[0] ?? {}) === 'doc';
+        return void walk(node.arguments.slice(hasDoc ? 3 : 2));
+      }
       // The second one is the names of keys, as the browser has them.
       if (name === 'withKeys') return void walk(node.arguments.filter((_, i) => i !== 1));
       if (!NOT_SHOWN.has(name)) return void walk(node.arguments);

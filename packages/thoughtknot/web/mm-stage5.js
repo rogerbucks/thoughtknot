@@ -2,6 +2,45 @@
 // Contracts & People Rollups, and Backup & Exit Resilience Simulator.
 // Strictly data-driven (zero hardcoded personal numbers); zero innerHTML.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmStage5', {
+    spendCashflowTrajectory: '📊 Spend & Cashflow Trajectory',
+    monthOngoingBaseline: '12-month ongoing baseline + one-off commitments (computed from encrypted stores)',
+    summary: 'Summary',
+    moChart: '12-Mo Chart',
+    itemised: 'Itemised',
+    ongoing: 'Ongoing',
+    oneOff: 'One-Off',
+    spendCashflowItems: 'Spend and cashflow items',
+    systemEncryptionExit: '🛡️ System, Encryption & Exit Resilience Simulator',
+    testPostureAgainst: 'Test posture against hardware loss or platform exit',
+    normal: 'Normal',
+    hardwareFails: 'Hardware Fails',
+    leaveHarness: 'Leave Harness',
+    primaryStore: 'Primary Store',
+    sqlcipherAesLive: 'SQLCipher AES-256 Live',
+    localVault: 'Local Vault',
+    encryptedBackups: 'Encrypted Backups',
+    vacuumIntoSnapshots: {
+      one: '{count} VACUUM INTO snapshot (latest: {latest})',
+      other: '{count} VACUUM INTO snapshots (latest: {latest})',
+    },
+    scheduledEveryH: 'Scheduled every 6h',
+    tierIsolation: 'Tier 1 Isolation',
+    physicalOsProcess: 'Physical OS-process air-gap (zero MCP access)',
+    dataRecovery: 'Data Recovery',
+    restoreEncryptedVacuum: 'Restore encrypted VACUUM INTO snapshot from Arq + macOS Keychain backup',
+    dataExposure: 'Data Exposure',
+    zeroPlaintextSqlite: 'Zero plaintext SQLite on disk; AES-256-CBC + HMAC-SHA512 resists offline theft',
+    recoveryTime: 'Recovery Time',
+    minsAnyFresh: '< 15 mins on any fresh Mac with Keychain + SQLCipher',
+    vendorLock: 'Vendor Lock-In',
+    zeroStandardSqlite: 'Zero — standard SQLite/SQLCipher + open JSON/Markdown exports + MPL-2.0 ThoughtKnot UI',
+    dataPortability: 'Data Portability',
+    everyRecordUses: 'Every record uses canonical JSON envelope; works in Local PWA, CLI, or PowerApps',
+    standaloneHtml: 'Standalone HTML',
+    readOnlyHtml: 'Read-only HTML & Print/PDF exports require zero server',
+  });
+
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -32,17 +71,15 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '📊 Spend & Cashflow Trajectory'));
-    left.appendChild(
-      mk('span', 'mm-sub', '12-month ongoing baseline + one-off commitments (computed from encrypted stores)'),
-    );
+    left.appendChild(mk('h2', '', say('spendCashflowTrajectory')));
+    left.appendChild(mk('span', 'mm-sub', say('monthOngoingBaseline')));
     head.appendChild(left);
 
     const strip = mk('div', 'mm-mode-pill');
     for (const [m, lbl] of [
-      ['summary', 'Summary'],
-      ['monthly', '12-Mo Chart'],
-      ['items', 'Itemised'],
+      ['summary', say('summary')],
+      ['monthly', say('moChart')],
+      ['items', say('itemised')],
     ]) {
       const b = mk('button', st5.finMode === m ? 'active' : '', lbl);
       b.type = 'button';
@@ -67,7 +104,7 @@
         ...spendOneOff.map((x) => ['spend_one_off', x]),
       ]) {
         const tr = document.createElement('tr');
-        tr.appendChild(mk('td', '', store === 'spend_ongoing' ? 'Ongoing' : 'One-Off'));
+        tr.appendChild(mk('td', '', store === 'spend_ongoing' ? say('ongoing') : say('oneOff')));
         tr.appendChild(mk('td', '', r.title || r.vendor || r.id));
         tr.appendChild(mk('td', 'mm-mono', fmt(numVal(r, ['monthly_aud', 'amount_aud', 'monthly', 'amount', 'cost']))));
         tr.onclick = () => onSelect && onSelect(store, r);
@@ -77,7 +114,7 @@
       const tScroll = mk('div', 'mm-table-scroll');
       tScroll.tabIndex = 0;
       tScroll.setAttribute('role', 'region');
-      tScroll.setAttribute('aria-label', 'Spend and cashflow items');
+      tScroll.setAttribute('aria-label', say('spendCashflowItems'));
       tScroll.appendChild(tbl);
       card.appendChild(tScroll);
       return card;
@@ -144,15 +181,15 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '🛡️ System, Encryption & Exit Resilience Simulator'));
-    left.appendChild(mk('span', 'mm-sub', 'Test posture against hardware loss or platform exit'));
+    left.appendChild(mk('h2', '', say('systemEncryptionExit')));
+    left.appendChild(mk('span', 'mm-sub', say('testPostureAgainst')));
     head.appendChild(left);
 
     const btns = mk('div', 'mm-icon-group');
     for (const [id, lbl] of [
-      ['normal', 'Normal'],
-      ['hardware_loss', 'Hardware Fails'],
-      ['leave_platform', 'Leave Harness'],
+      ['normal', say('normal')],
+      ['hardware_loss', say('hardwareFails')],
+      ['leave_platform', say('leaveHarness')],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (st5.simScenario === id ? ' active' : ''), lbl);
       b.type = 'button';
@@ -167,29 +204,25 @@
 
     const scenarios = {
       normal: [
-        ['Primary Store', sqlcipherConnected ? 'SQLCipher AES-256 Live' : 'Local Vault', 'ok'],
+        [say('primaryStore'), sqlcipherConnected ? say('sqlcipherAesLive') : say('localVault'), 'ok'],
         [
-          'Encrypted Backups',
+          say('encryptedBackups'),
           backupStatus
-            ? backupStatus.count + ' VACUUM INTO snapshots (latest: ' + (backupStatus.latest || 'ok') + ')'
-            : 'Scheduled every 6h',
+            ? say('vacuumIntoSnapshots', { count: backupStatus.count, latest: backupStatus.latest || 'ok' })
+            : say('scheduledEveryH'),
           'ok',
         ],
-        ['Tier 1 Isolation', 'Physical OS-process air-gap (zero MCP access)', 'ok'],
+        [say('tierIsolation'), say('physicalOsProcess'), 'ok'],
       ],
       hardware_loss: [
-        ['Data Recovery', 'Restore encrypted VACUUM INTO snapshot from Arq + macOS Keychain backup', 'ok'],
-        ['Data Exposure', 'Zero plaintext SQLite on disk; AES-256-CBC + HMAC-SHA512 resists offline theft', 'ok'],
-        ['Recovery Time', '< 15 mins on any fresh Mac with Keychain + SQLCipher', 'brand'],
+        [say('dataRecovery'), say('restoreEncryptedVacuum'), 'ok'],
+        [say('dataExposure'), say('zeroPlaintextSqlite'), 'ok'],
+        [say('recoveryTime'), say('minsAnyFresh'), 'brand'],
       ],
       leave_platform: [
-        [
-          'Vendor Lock-In',
-          'Zero — standard SQLite/SQLCipher + open JSON/Markdown exports + MPL-2.0 ThoughtKnot UI',
-          'ok',
-        ],
-        ['Data Portability', 'Every record uses canonical JSON envelope; works in Local PWA, CLI, or PowerApps', 'ok'],
-        ['Standalone HTML', 'Read-only HTML & Print/PDF exports require zero server', 'brand'],
+        [say('vendorLock'), say('zeroStandardSqlite'), 'ok'],
+        [say('dataPortability'), say('everyRecordUses'), 'ok'],
+        [say('standaloneHtml'), say('readOnlyHtml'), 'brand'],
       ],
     };
 

@@ -12,7 +12,7 @@ import { canTakeItems } from './note-screen-used.js';
 import { wordsFor } from './words.js';
 
 const words = wordsFor('noteScreenMapDrag', {
-  moveHere: 'Move here{alongWith}',
+  moveHere: 'Move here',
 });
 
 const ITEM = '[data-node-id]';
@@ -91,12 +91,15 @@ export function dropOnMap(ctx, what, drag, under) {
   const isSame = note.id === what.from;
   const choice = isSame
     ? {
-        say: words('moveHere', {
-          alongWith: alongWith(
+        say: [
+          words('moveHere'),
+          alongWith(
             what.nodes.map((n) => n.id),
             known.moving.map(idIn),
           ),
-        }),
+        ]
+          .filter(Boolean)
+          .join('. '),
         run: () => moveOnMap(ctx, what, spotsNow),
       }
     : dropOn(ctx, what, note, drag.alt, () => ({

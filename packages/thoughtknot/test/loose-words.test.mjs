@@ -26,6 +26,13 @@ test('words that a person reads or hears are found outside a word list', () => {
   assert.deepEqual(found("const MODES = [{ id: 'list', label: 'As a list' }];"), ['As a list']);
 });
 
+test('a sentence built from pieces is found whole, also in the older screens', () => {
+  assert.deepEqual(found("mk('span', 'mm-badge', count + ' of ' + total + ' left');"), ['… of … left']);
+  assert.deepEqual(found("mk('button', 'mm-icon-btn', isOn ? 'Close' : `Move to ${name}`);"), ['Close', 'Move to …']);
+  assert.deepEqual(found("tell('Zero plaintext on disk; it resists theft');"), ['Zero plaintext on disk; it resists theft']);
+  assert.deepEqual(found("mk('div', 'mm-row tone-' + tone); el.style.width = by + 'px';"), []);
+});
+
 test('words in a list, and names for the computer, are left alone', () => {
   assert.deepEqual(found("const say = wordsFor('table', { add: 'Add a row' }); mk(doc, 'p', '', say('add'));"), []);
   assert.deepEqual(found("const say = wordsFor('steps', {}); say(`${step}Title`);"), []);
