@@ -54,8 +54,8 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
   suggests and the user checks (#3576)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
 - Linked data sources: a table that reads from a spreadsheet, a file or a web feed (#3580)
-- A locked and an unlocked view: private notes stay locked, and research notes can still link to them. It needs a security
-  review before any code (#3581)
+- A locked and an unlocked view: private notes stay locked, and research notes can still link to them. The link is kept only
+  with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
 - Watchers also show public security alerts that mention passwords (#3350)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes it (#3349)
