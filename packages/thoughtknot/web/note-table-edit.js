@@ -51,14 +51,18 @@ export function openCell(table, cell) {
     if (!isSame) void save(ctx, cell, typed, stored);
   };
   box.oninput = () => (edit.text = box.value);
+  // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
+  let isByKey = false;
   box.onchange = () => {
     edit.text = box.value;
-    if (isPick) finish(cell);
+    if (isPick && !isByKey) finish(cell);
   };
+  box.onpointerdown = () => (isByKey = false);
   box.onblur = () => finish();
   for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
   box.onkeydown = (ev) => {
     ev.stopPropagation();
+    isByKey = true;
     if (ev.isComposing || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
     // In a text of several lines, Shift and Enter makes another one.
     if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
@@ -177,21 +181,22 @@ export function pasteCells(table, start, ev) {
   if (!text) return;
   const plan = planPaste(table, start, readCells(text));
   if (plan.count === 0) return void ctx.setStatus(`Nothing was pasted. ${pasteMessage(plan).replace(/^.*?\. ?/, '')}`);
+  let isPart = false;
   return ctx
     .asStep(async () => {
-      const revs = new Map();
+      // The values go first. They are saved all or none, so a refusal leaves the names alone too.
+      const changes = [...plan.values].map(([id, set]) => ({ node_id: id, expected_rev: noteOf(ctx, id).rev, set }));
+      const out =
+        changes.length > 0
+          ? await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } })
+          : { nodes: [] };
+      isPart = true;
+      const revs = new Map(out.nodes.map((node) => [node.id, node.rev]));
       for (const [id, title] of plan.titles) {
-        const { rev } = noteOf(ctx, id);
         const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`;
-        const out = await ctx.api(url, { method: 'PATCH', body: { expected_rev: rev, patch: { title } } });
-        revs.set(id, out.node.rev);
+        const body = { expected_rev: revs.get(id) ?? noteOf(ctx, id).rev, patch: { title } };
+        await ctx.api(url, { method: 'PATCH', body });
       }
-      const changes = [...plan.values].map(([id, set]) => ({
-        node_id: id,
-        expected_rev: revs.get(id) ?? noteOf(ctx, id).rev,
-        set,
-      }));
-      if (changes.length > 0) await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
       for (const [id, set] of plan.values) {
         for (const field of Object.keys(set)) local.fieldDrafts.delete(draftKey(ctx, { id }, { id: field }));
       }
@@ -200,6 +205,7 @@ export function pasteCells(table, start, ev) {
     })
     .catch(async (err) => {
       await ctx.loadStage();
-      ctx.setStatus(`That could not all be pasted. ${err.message}`);
+      const what = isPart ? 'Only some of that was pasted. Undo takes it back.' : 'Nothing was pasted.';
+      ctx.setStatus(`${what} ${err.message}`);
     });
 }

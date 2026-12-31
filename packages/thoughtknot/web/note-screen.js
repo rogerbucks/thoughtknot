@@ -3,6 +3,7 @@
 
 import { attachContainerNav } from './container-nav-bar.js';
 import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
+import { buildOptions, fillOptions } from './note-options-panel.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
@@ -134,12 +135,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     marks: panels.add('marks', 'Highlights'),
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
+    column: panels.add('column', 'Column'),
   };
-  body.options.appendChild(menuHeading(doc, 'Filter'));
-  add('filterHost', 'tk-focus-host', body.options);
-  add('lookHost', 'tk-nm-part', body.options);
-  body.options.appendChild(menuHeading(doc, 'Saved views'));
-  add('overrideHost', 'tk-override-host', body.options);
+  buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
   add('moreTop', 'tk-nm-part', body.more);
@@ -347,7 +345,7 @@ function renderMenu(ctx, screen, view) {
   if (!canHoldItems(view.activeNode)) return;
   ui.phoneMore.append(
     menuRow(doc, { key: 'p-layout', label: 'Layout', hint, run: from('layout') }),
-    menuRow(doc, { key: 'p-options', label: 'Options', hint: 'filter and look', run: from('options') }),
+    menuRow(doc, { key: 'p-options', label: 'Options', hint: 'fields, sort, filter and look', run: from('options') }),
   );
 }
 
@@ -376,10 +374,12 @@ export function renderNoteScreen(ctx, screen, view) {
     const { activeNode, eff } = view;
     const more = { run: screen.run, activeNode, nav: ui.nav, place, placedIn, layoutMode: eff.layout_mode };
     Object.assign(screen.fill, {
+      options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
       more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
+    if (['options', 'column'].includes(screen.panels.current())) screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });

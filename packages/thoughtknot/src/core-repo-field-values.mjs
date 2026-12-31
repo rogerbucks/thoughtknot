@@ -88,7 +88,13 @@ export function setFieldValues(repo, { changes }, rawCtx) {
         throw new Refusal('schema', `"${node.title || id}" is not a note that can have fields.`);
       const values = readSet(set, byId);
       const props = parse(node.properties_json);
-      moveLinked(props, values, byId);
+      try {
+        moveLinked(props, values, byId);
+      } catch (err) {
+        // With several notes at once, it has to say which one.
+        if (changes.length > 1 && err instanceof Refusal) err.message = `"${node.title || id}": ${err.message}`;
+        throw err;
+      }
       for (const [fieldId, value] of values) {
         const field = byId.get(fieldId);
         // The same value typed in another way, such as 5 over "5", is not a change.

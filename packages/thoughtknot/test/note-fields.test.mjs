@@ -437,3 +437,24 @@ test('leaving a value that does not fit keeps the focus on what comes next', asy
   assert.match(fx.why(), /"abc" is not/);
   assert.ok(fx.doc.activeElement === fx.box('Owner'));
 });
+
+test('a text of several lines counts as something on the page', async (t) => {
+  const fx = await open(t);
+  await fx.add('Story', 'text');
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { properties_json: { Story: 'one\ntwo' } });
+  await fx.ws.load();
+  await settle();
+  assert.equal(fx.box('Story').tagName, 'TEXTAREA');
+  assert.ok(!fx.all().some((el) => /Nothing here/.test(el._text)));
+});
+
+test('a press that ends in a menu of the browser holds nothing up', async (t) => {
+  const fx = await open(t);
+  await fx.add('Owner', 'text');
+  for (const type of ['contextmenu', 'keydown']) {
+    await fx.pressKey('', { type: 'pointerdown' });
+    await fx.pressKey('a', { type, ctrlKey: false });
+    await fx.fill('Owner', type);
+    assert.equal(fx.props().Owner, type);
+  }
+});

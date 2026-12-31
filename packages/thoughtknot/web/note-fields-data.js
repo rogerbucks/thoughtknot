@@ -67,7 +67,8 @@ export function watchPresses({ doc, local }) {
       done?.();
     }, 0);
   };
-  for (const type of ['pointerup', 'pointercancel']) on(type, end);
+  // Some menus of the browser itself take the end of a press, and then a key or that menu shows that it is over.
+  for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'keydown']) on(type, end);
 }
 
 /** What stands in the box for a stored value. */

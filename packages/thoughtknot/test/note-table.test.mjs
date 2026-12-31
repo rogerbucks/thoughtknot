@@ -2,69 +2,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readCells } from '../web/note-table-edit.js';
-import { openRealScreen } from './note-screen-fixture.mjs';
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
-
-/** The note "jobs" as a table of two items, with a cost, a date, a choice and an owner. */
-async function open(t, options) {
-  const fx = await openRealScreen(t, 'jobs', options);
-  const ids = {};
-  const make = async (name, kind, more = {}) => {
-    const { field } = await fx.api('/api/core/research/fields', { method: 'POST', body: { name, kind, ...more } });
-    ids[name] = field.id;
-  };
-  await make('Cost', 'money', { settings: { currency: 'AUD' } });
-  await make('Due', 'date');
-  await make('Owner', 'text');
-  const set = { [ids.Cost]: 420.5, [ids.Due]: '2027-02-01', [ids.Owner]: 'Ann' };
-  const { rev } = fx.repo.getNode('gate');
-  await fx.api('/api/core/research/fields/values', {
-    method: 'POST',
-    body: { changes: [{ node_id: 'gate', expected_rev: rev, set }] },
-  });
-  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'table' });
-  await fx.ws.load();
-  await settle();
-  const key = (row, name) => `cell-${row}|${ids[name] ?? name}`;
-  Object.assign(fx, {
-    ids,
-    cell: (row, name) => fx.byKey(key(row, name)),
-    box: (row, name) => fx.byKey(`box-${key(row, name)}`),
-    text: (row, name) => fx.cell(row, name).querySelector('.tk-t-text')._text,
-    props: (id) => JSON.parse(fx.repo.getNode(id).properties_json),
-    key: async (el, name, more = {}) => {
-      const taken = { is: false };
-      const ev = { key: name, target: el, preventDefault: () => (taken.is = true), stopPropagation() {}, ...more };
-      el.onkeydown(ev);
-      await settle();
-      return taken.is;
-    },
-    paste: async (el, text) => {
-      const ev = { target: el, preventDefault() {}, stopPropagation() {}, clipboardData: { getData: () => text } };
-      await el.closest('.tk-table').onpaste(ev);
-      await settle();
-    },
-    isAt: (row, name) => fx.doc.activeElement === fx.cell(row, name),
-  });
-  /** Types over a cell and ends with a key. */
-  fx.type = async (row, name, text, end = 'Enter') => {
-    fx.cell(row, name).focus();
-    await fx.key(fx.cell(row, name), text[0] === ' ' ? 'F2' : text[0]);
-    const box = fx.box(row, name);
-    box.value = text;
-    box.oninput();
-    await fx.key(box, end);
-  };
-  return fx;
-}
+import { openTable as open, settle } from './note-table-fixture.mjs';
 
 test('a table shows its items and the fields they have, in words', async (t) => {
   const fx = await open(t);
   const heads = fx.all().filter((el) => el.tagName === 'TH');
   assert.deepEqual(
-    heads.map((el) => el._text),
-    ['Name', 'Cost', 'Due', 'Owner', 'Checked'],
+    heads.map((el) => el.querySelector('.tk-t-title')?._text ?? ''),
+    ['Name', 'Cost', 'Due', 'Owner', 'Checked', ''],
   );
   assert.equal(fx.text('gate', 'Cost'), '$420.50');
   assert.equal(fx.text('seeds', 'Cost'), '');
@@ -276,4 +221,73 @@ test('a pasted choice goes by the name it has now', async (t) => {
   fx.cell('gate', 'Size').focus();
   await fx.paste(fx.cell('gate', 'Size'), 'small');
   assert.equal(fx.props('gate').Size, 'second');
+});
+
+test('Edit in the bar of a row goes to the cell used last, also after the table was drawn again', async (t) => {
+  const fx = await open(t);
+  fx.cell('seeds', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'ArrowDown');
+  await fx.ws.load();
+  await settle();
+  await fx.press('item-edit');
+  assert.ok(fx.box('seeds', 'Owner'));
+});
+
+test('a paste says whether part of it was saved', async (t) => {
+  const fx = await open(t);
+  const { rev } = fx.repo.getNode('gate');
+  let left = 1;
+  fx.before = (method) => {
+    if (method === 'POST' && left-- > 0) throw new Error('No connection.');
+  };
+  await fx.paste(fx.cell('gate', 'name'), 'Fence\t5');
+  assert.match(fx.said(), /Nothing was pasted\. No connection/);
+  assert.equal(fx.repo.getNode('gate').rev, rev, 'not the name either');
+  fx.before = (method) => {
+    if (method === 'PATCH') throw new Error('No connection.');
+  };
+  await fx.paste(fx.cell('gate', 'name'), 'Fence\t5');
+  assert.match(fx.said(), /Only some of that was pasted\. Undo takes it back\./);
+  assert.equal(fx.props('gate').Cost, 5);
+  assert.equal(fx.repo.getNode('gate').title, 'gate');
+});
+
+test('a choice made with the arrow keys is saved by Enter, not by the first arrow', async (t) => {
+  const fx = await open(t);
+  const body = { name: 'Size', kind: 'choice', choices: ['Small', 'Large'] };
+  const { field } = await fx.api('/api/core/research/fields', { method: 'POST', body });
+  fx.ids.Size = field.id;
+  const [small, large] = field.choices.map((c) => c.id);
+  const changes = [{ node_id: 'gate', expected_rev: fx.repo.getNode('gate').rev, set: { [field.id]: small } }];
+  await fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+  await fx.ws.load();
+  await settle();
+  fx.cell('gate', 'Size').focus();
+  await fx.key(fx.cell('gate', 'Size'), 'Enter');
+  const box = fx.box('gate', 'Size');
+  await fx.key(box, 'ArrowDown');
+  box.value = large;
+  box.onchange();
+  await settle();
+  assert.equal(fx.props('gate').Size, small);
+  await fx.key(box, 'Enter');
+  assert.equal(fx.props('gate').Size, large);
+});
+
+test('a refused date in a paste over several rows names its item', async (t) => {
+  const fx = await open(t);
+  const make = async (name, kind, settings) => {
+    const out = await fx.api('/api/core/research/fields', { method: 'POST', body: { name, kind, settings } });
+    return out.field.id;
+  };
+  const start = await make('Start', 'date');
+  const end = await make('End', 'date');
+  await make('Duration', 'duration', { start, end });
+  const change = (id, last) => ({
+    node_id: id,
+    expected_rev: fx.repo.getNode(id).rev,
+    set: { [start]: '2027-02-10', [end]: last },
+  });
+  const changes = [change('gate', '2027-02-12'), change('seeds', '2027-02-01')];
+  await assert.rejects(fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } }), /seeds/);
 });

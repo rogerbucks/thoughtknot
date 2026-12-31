@@ -4,6 +4,7 @@ import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
 import { nameFields } from './note-fields-data.js';
+import { allInOrder } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
@@ -132,7 +133,7 @@ export function renderFocusSection(ctx) {
   });
 
   renderGroupingsSection(ctx, groupings, activeGrouping, groupingsHost);
-  return scoped;
+  return { ...scoped, placementsByParent: allInOrder(ctx, scoped.placementsByParent, scoped.nodesById) };
 }
 
 export async function applyAutoLayout(ctx, kind) {

@@ -24,6 +24,7 @@ import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { holdField } from './note-fields.js';
+import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen, withDrawings } from './note-screen-ink.js';
@@ -215,7 +216,7 @@ function areaNameOf(ctx) {
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, t, c, tg, f, marks] = await Promise.all([
+    const [n, p, e, v, i, t, c, tg, f, noteOptions, marks] = await Promise.all([
       api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
@@ -225,6 +226,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
       api(`${coreBase()}/fields`),
+      readOptions(ctx),
       readMarks(ctx),
       ctx.readSteps(ctx),
     ]);
@@ -238,6 +240,7 @@ async function loadStage(ctx) {
       timelineCues: c.cues || [],
       tags: tg.tags || [],
       fields: f?.fields || [],
+      noteOptions,
       marks,
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
