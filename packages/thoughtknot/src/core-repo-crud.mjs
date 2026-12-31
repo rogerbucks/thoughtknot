@@ -10,6 +10,7 @@ import {
   computeConfirmDigest,
   computeFieldDiffs,
   nowUtcZ,
+  partAfter,
 } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
@@ -113,7 +114,7 @@ function pickPatch(patch, allowSet, tableName) {
   return out;
 }
 
-export function listPlacements(studioDb, { parentId = null, childId = null, limit = 500 } = {}) {
+export function listPlacements(studioDb, { parentId = null, childId = null, limit = 500, after = null } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 500), 2000);
   const clauses = ['deleted_at IS NULL'];
   const params = [];
@@ -125,9 +126,10 @@ export function listPlacements(studioDb, { parentId = null, childId = null, limi
     clauses.push('child_id = ?');
     params.push(childId);
   }
+  const part = partAfter(after, 'ORDER BY order_idx ASC, id ASC');
   return studioDb.db
-    .prepare(`SELECT * FROM placements WHERE ${clauses.join(' AND ')} ORDER BY order_idx ASC, id ASC LIMIT ?`)
-    .all(...params, cap);
+    .prepare(`SELECT * FROM placements WHERE ${clauses.join(' AND ')}${part.where} ${part.order} LIMIT ?`)
+    .all(...params, ...part.params, cap);
 }
 
 const sizeIn = ({ properties_json: raw }) => {
@@ -176,7 +178,7 @@ export function softDeletePlacement(studioDb, id, rawCtx = {}) {
   }).result;
 }
 
-export function listEdges(studioDb, { fromId = null, toId = null, kind = null, limit = 500 } = {}) {
+export function listEdges(studioDb, { fromId = null, toId = null, kind = null, limit = 500, after = null } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 500), 2000);
   const clauses = ['deleted_at IS NULL'];
   const params = [];
@@ -192,9 +194,10 @@ export function listEdges(studioDb, { fromId = null, toId = null, kind = null, l
     clauses.push('kind = ?');
     params.push(kind);
   }
+  const part = partAfter(after, 'ORDER BY created_at ASC, id ASC');
   return studioDb.db
-    .prepare(`SELECT * FROM edges WHERE ${clauses.join(' AND ')} ORDER BY created_at ASC, id ASC LIMIT ?`)
-    .all(...params, cap);
+    .prepare(`SELECT * FROM edges WHERE ${clauses.join(' AND ')}${part.where} ${part.order} LIMIT ?`)
+    .all(...params, ...part.params, cap);
 }
 
 export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {

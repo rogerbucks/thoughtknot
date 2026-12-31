@@ -88,8 +88,10 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     const fields = ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state'];
     const where = fields.map((f) => ({ field: f, op: '=', value: url.searchParams.get(f) })).filter((w) => w.value);
     const limit = Math.min(Math.max(1, Number(url.searchParams.get('limit') || 200)), 1000);
-    const offset = Math.max(0, Math.trunc(Number(url.searchParams.get('offset'))) || 0);
-    const rows = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000, offset });
+    const rows = repo.queryNodes({ where, limit }, 'guard_v1', {
+      maxLimit: 1000,
+      after: url.searchParams.get('after'),
+    });
     const nodes = url.searchParams.get('fingerprints') === 'true' ? rows.map(withFingerprint) : rows;
     return (void sendJson(res, 200, { count: nodes.length, nodes }), true);
   }
@@ -133,6 +135,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
       parentId: url.searchParams.get('parent_id'),
       childId: url.searchParams.get('child_id'),
       limit: url.searchParams.get('limit'),
+      after: url.searchParams.get('after'),
     });
     return (void sendJson(res, 200, { count: placements.length, placements }), true);
   }
@@ -169,6 +172,7 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
       toId: url.searchParams.get('to_id'),
       kind: url.searchParams.get('kind'),
       limit: url.searchParams.get('limit'),
+      after: url.searchParams.get('after'),
     });
     return (void sendJson(res, 200, { count: edges.length, edges }), true);
   }

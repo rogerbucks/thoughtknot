@@ -7,7 +7,6 @@ import { buildMaps } from './stage2-workspace-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const ASK_ABOVE = 10;
-const MAX_LOADED = 1000;
 const isChecked = (node) => node?.trust_status === 'official';
 const count = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
@@ -18,7 +17,7 @@ function placementsOf(ctx) {
 }
 
 /** Every item inside a note, at any depth, once each. Drawings are part of the item they are on. */
-export function listInside(nodes, placements, noteId) {
+export function listInside(nodes, placements, noteId, isCut = false) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const byParent = Map.groupBy(placements, (p) => p.parent_id);
   const found = new Map();
@@ -30,7 +29,7 @@ export function listInside(nodes, placements, noteId) {
       if (p.deleted_at || p.child_id === noteId || node?.kind === 'ink') continue;
       // A very large vault arrives in part, so an item can be known only by its link.
       if (!node) {
-        if (nodes.length >= MAX_LOADED) missing.add(p.child_id);
+        if (isCut) missing.add(p.child_id);
         continue;
       }
       const placedAt = p.created_at || node.created_at || '';
@@ -47,12 +46,12 @@ export function listInside(nodes, placements, noteId) {
 }
 
 /** What the tick box says. `mixed` is the dash. */
-export function readCheckState(nodes, placements, note) {
-  const { items, missing } = listInside(nodes, placements, note.id);
+export function readCheckState(nodes, placements, note, isCut = false) {
+  const { items, missing } = listInside(nodes, placements, note.id, isCut);
   const done = items.filter((it) => isChecked(it.node)).length;
   const all = items.length + missing;
   // An area's own items have no stored link, so in a very large vault the ones that did not load can't be counted.
-  const unsure = nodes.length >= MAX_LOADED && isMirroredTopicNode(note);
+  const unsure = isCut && isMirroredTopicNode(note);
   const on = isChecked(note);
   const fresh = on ? items.filter((it) => !isChecked(it.node) && it.placedAt > (note.verified_at || '')).length : 0;
   let state = 'mixed';
@@ -200,7 +199,7 @@ async function press(ctx, screen, note, button) {
     const text = 'Only you can check a note, so it is done in ThoughtKnot and not beside an assistant.';
     return open(() => renderElsewhere(doc, body.check, { text, url: ctx.checkUrl(note.id), key: 'check-open' }));
   }
-  const { inside, missing } = readCheckState(local.nodes, placementsOf(ctx), note);
+  const { inside, missing } = readCheckState(local.nodes, placementsOf(ctx), note, local.isCut?.nodes);
   const showing = listShowing(ui.treeHost);
   const unchecked = inside.filter((n) => !isChecked(n));
   const hidden = unchecked.filter((n) => !showing.has(n.id));
@@ -219,7 +218,7 @@ async function press(ctx, screen, note, button) {
 /** The box itself. It says its state in words, by shape and by colour. */
 export function renderCheckBox(ctx, screen, note) {
   const { doc, local } = ctx;
-  const { state, text, fresh } = readCheckState(local.nodes, placementsOf(ctx), note);
+  const { state, text, fresh } = readCheckState(local.nodes, placementsOf(ctx), note, local.isCut?.nodes);
   const b = mk(doc, 'button', `tk-nb tk-nc is-${state}`);
   b.type = 'button';
   b.dataset.k = 'check';

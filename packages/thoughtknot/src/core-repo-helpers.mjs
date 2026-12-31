@@ -218,6 +218,15 @@ function parseGuardQuery(raw) {
 }
 
 /**
+ * The part of a list that comes after a record, in the order of the ids. An empty `after` is the first part, and none is
+ * the list in its own order.
+ */
+export const partAfter = (after, order) =>
+  typeof after === 'string'
+    ? { where: ' AND id > ?', params: [after], order: 'ORDER BY id ASC' }
+    : { where: '', params: [], order };
+
+/**
  * Validates and compiles a safe declarative query (guard_v1 or kv_v1 only).
  * Bans raw SQL, enforces allowlisted fields, mandatory LIMIT <= maxLimit, and implicit privacy/trust filters.
  */

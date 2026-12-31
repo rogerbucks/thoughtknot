@@ -4,6 +4,7 @@
 
 import { fieldWords, isOpenBlock } from './note-words.js';
 import { safeObj } from './note-screen-used.js';
+import { readByParts } from './read-by-parts.js';
 
 const ITEM = 'note.item';
 
@@ -100,20 +101,7 @@ const isNote = (node) => {
   );
 };
 
-const PAGE = 1000;
-const MOST_PAGES = 50;
-
-/** Everything in the vault, a page at a time. `readPage` asks for what comes after `limit` and `offset`. */
-export async function readAll(readPage) {
-  const all = new Map();
-  for (let page = 0; page < MOST_PAGES; page += 1) {
-    const nodes = (await readPage(`limit=${PAGE}&offset=${page * PAGE}`))?.nodes || [];
-    // By id, because one that is saved meanwhile moves to another page.
-    for (const node of nodes) all.set(node.id, node);
-    if (nodes.length < PAGE) break;
-  }
-  return [...all.values()];
-}
+const PART = 1000;
 
 /** Notes by name and by the words in them. They are read once each time the palette opens, and not kept after. */
 export function noteSource({ read, open }) {
@@ -122,7 +110,9 @@ export function noteSource({ read, open }) {
   let turn = 0;
   const load = async () => {
     const mine = turn;
-    const nodes = await readAll(read).catch(() => []);
+    const { rows: nodes } = await readByParts(async (part) => (await read(part))?.nodes, PART).catch(() => ({
+      rows: [],
+    }));
     const found = nodes.filter(isNote).map((node) => ({
       id: `note:${node.id}`,
       title: node.title,
