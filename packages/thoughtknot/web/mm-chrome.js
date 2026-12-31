@@ -1,6 +1,14 @@
 // Stage 1: Mission Map Chrome Controller (6-Slot Theme + 5-Knob Per-Side Typography, UI Zoom, Floating Filter Bar).
 // Zero innerHTML; persists preferences in localStorage; matches Mission Map keyboard shortcuts.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmChrome', {
+    enterValue: 'Enter value',
+    cancel: 'Cancel',
+    pleaseEnterValue: 'Please enter a value.',
+    confirmAction: 'Confirm action',
+    confirm: 'Confirm',
+  });
+
   const DEFAULTS = {
     themeMode: 'auto',
     lightTheme: 'blue-white',
@@ -126,7 +134,7 @@
 
   window.__TK_PROMPT__ = function openPromptDialog(opts) {
     const cfg = typeof opts === 'string' ? { title: opts } : opts || {};
-    const titleText = String(cfg.title || 'Enter value');
+    const titleText = String(cfg.title || say('enterValue'));
     const prevActive = document.activeElement;
     return new Promise((resolve) => {
       const dlg = mk('dialog', 'tk-modal-dialog tk-prompt-dialog');
@@ -158,7 +166,7 @@
       form.appendChild(errEl);
 
       const actions = mk('div', 'tk-prompt-actions');
-      const cancelBtn = mk('button', 'mm-icon-btn', cfg.cancelLabel || 'Cancel');
+      const cancelBtn = mk('button', 'mm-icon-btn', cfg.cancelLabel || say('cancel'));
       cancelBtn.type = 'button';
       const okBtn = mk('button', 'mm-icon-btn active', cfg.confirmLabel || 'OK');
       okBtn.type = 'submit';
@@ -185,7 +193,7 @@
         const val = input.value;
         const trimmed = val.trim();
         let err = '';
-        if (cfg.required && !trimmed) err = cfg.requiredMessage || 'Please enter a value.';
+        if (cfg.required && !trimmed) err = cfg.requiredMessage || say('pleaseEnterValue');
         else if (typeof cfg.validate === 'function') err = cfg.validate(val) || '';
         if (err) {
           errEl.textContent = String(err);
@@ -227,7 +235,7 @@
 
   window.__TK_CONFIRM__ = function openConfirmDialog(opts) {
     const cfg = typeof opts === 'string' ? { message: opts } : opts || {};
-    const titleText = String(cfg.title || 'Confirm action');
+    const titleText = String(cfg.title || say('confirmAction'));
     const prevActive = document.activeElement;
     return new Promise((resolve) => {
       const dlg = mk('dialog', 'tk-modal-dialog tk-prompt-dialog');
@@ -240,12 +248,12 @@
       if (cfg.message) dlg.appendChild(mk('p', 'tk-prompt-msg', cfg.message));
 
       const actions = mk('div', 'tk-prompt-actions');
-      const cancelBtn = mk('button', 'mm-icon-btn', cfg.cancelLabel || 'Cancel');
+      const cancelBtn = mk('button', 'mm-icon-btn', cfg.cancelLabel || say('cancel'));
       cancelBtn.type = 'button';
       const okBtn = mk(
         'button',
         cfg.danger ? 'mm-icon-btn danger' : 'mm-icon-btn active',
-        cfg.confirmLabel || 'Confirm',
+        cfg.confirmLabel || say('confirm'),
       );
       okBtn.type = 'button';
       actions.append(cancelBtn, okBtn);

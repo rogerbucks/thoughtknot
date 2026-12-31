@@ -53,6 +53,7 @@
     reviewableProposalsNever: 'Reviewable Proposals ({count}) — Never Auto-Applied',
     noPendingProposals: 'No pending proposals for this work-back plan.',
     notChecked: 'not checked',
+    today: 'TODAY',
     ownerOptional: 'Owner (optional)',
     owner: 'Owner for {title}',
     dueDate: 'Due date for {title}',
@@ -316,7 +317,9 @@
     // Today / Now anchor column.
     const nowY = Math.round(svgH / 2 - 22);
     svg.appendChild(svgEl('rect', { x: 12, y: nowY, width: 108, height: 44, rx: 10, class: 'wb-node-now' }));
-    svg.appendChild(svgEl('text', { x: 66, y: nowY + 19, 'text-anchor': 'middle', class: 'wb-svg-lbl-bold' }, 'TODAY'));
+    svg.appendChild(
+      svgEl('text', { x: 66, y: nowY + 19, 'text-anchor': 'middle', class: 'wb-svg-lbl-bold' }, say('today')),
+    );
     svg.appendChild(
       svgEl('text', { x: 66, y: nowY + 34, 'text-anchor': 'middle', class: 'wb-svg-lbl-sub' }, plan.today),
     );

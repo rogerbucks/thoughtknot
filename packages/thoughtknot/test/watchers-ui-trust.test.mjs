@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { normaliseWatcherRecord } from '../src/watcher-config.mjs';
+import '../web/words.js';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -41,7 +42,7 @@ function createFakeDom() {
 function loadWatchersUi() {
   const src = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'web', 'mm-watchers.js'), 'utf8');
   const document = createFakeDom();
-  const window = {};
+  const window = { __TK_WORDS__: globalThis.__TK_WORDS__ };
   const sandbox = { window, document, Date, Object, Array, String, Number, Boolean, Math, JSON };
   vm.runInNewContext(src, sandbox, { filename: 'mm-watchers.js' });
   return { api: window.__TK_WATCHERS__, document };
