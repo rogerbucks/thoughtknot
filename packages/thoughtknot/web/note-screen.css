@@ -423,6 +423,63 @@
   }
 }
 
+/* Words that are being changed where they are read (#3374) */
+.tk-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px 0;
+  cursor: auto;
+}
+
+.tk-edit-box {
+  box-sizing: border-box;
+  field-sizing: content;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 2px solid var(--tk-brand);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  /* Smaller words make an iPhone zoom in. */
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+}
+
+/* The border already shows where the cursor is. */
+.tk-note-screen .tk-edit-box:focus-visible {
+  outline: none;
+}
+
+.tk-edit-line {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tk-ink);
+  font-size: 14px;
+}
+
+.tk-edit-theirs {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--tk-brand);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tk-note-screen .is-selected [data-words] {
+  cursor: text;
+}
+
 /* Floating parts */
 .tk-note-floats {
   position: absolute;
@@ -745,6 +802,7 @@
     background: var(--tk-card);
   }
 
+  .tk-note-screen .tk-note-item:not(.is-foot) .tk-nb,
   .tk-note-screen .tk-note-phone .tk-nb {
     flex-direction: column;
     gap: 1px;

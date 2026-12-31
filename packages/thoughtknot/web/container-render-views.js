@@ -260,7 +260,11 @@ export function extractContainerLeadInfo(node) {
   const note = typeof parsed?.note === 'string' ? parsed.note.trim() : '';
   if (!summary && !note) return null;
   const text = summary && note && summary !== note ? `${summary}\n\n${note}` : summary || note;
-  return { label: summary ? 'Summary' : 'Notes', text };
+  const parts = [
+    ['summary', summary],
+    ['note', note === summary ? '' : note],
+  ].filter(([, words]) => words);
+  return { label: summary ? 'Summary' : 'Notes', text, parts };
 }
 
 /** Renders a collapsible, DOM-safe lead body block above a container's placed children. */
@@ -273,7 +277,11 @@ export function renderContainerLeadBody(doc, node, parentEl = null) {
   toggle.onclick = (ev) => ev?.stopPropagation?.();
   details.appendChild(toggle);
   const body = mk(doc, 'div', 'tk-container-lead-body');
-  body.appendChild(renderMarkdownBody(doc, lead.text, 'tk-container-lead-text'));
+  for (const [key, words] of lead.parts) {
+    const part = renderMarkdownBody(doc, words, 'tk-container-lead-text');
+    part.dataset.words = key;
+    body.appendChild(part);
+  }
   details.appendChild(body);
   if (parentEl) parentEl.appendChild(details);
   return details;

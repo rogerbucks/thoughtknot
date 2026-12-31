@@ -173,6 +173,10 @@ export function renderMoreTop(ctx, body, view) {
 
   if (!isAllAreas(activeNode.id)) {
     body.appendChild(menuHeading(doc, 'This note'));
+    if (ctx.canEditWords(activeNode)) {
+      const write = () => run(() => ctx.editWords(activeNode.id));
+      body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
+    }
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {

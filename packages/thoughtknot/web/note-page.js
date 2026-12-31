@@ -78,6 +78,10 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   } else if (!canHoldItems(activeNode)) {
     if (hasOwn) return;
     say('There are no words in this note yet.');
+    if (ctx.canEditWords(activeNode)) {
+      const write = () => void ctx.editWords(activeNode.id);
+      box.appendChild(barButton(doc, { key: 'none-words', label: 'Add words', text: 'Add words', run: write }));
+    }
   } else {
     say(
       hasOwn
@@ -122,8 +126,10 @@ const unsavedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 /** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
 export const renderUnsaved = (ctx) =>
   [...ctx.local.unsaved]
-    .filter(([key, it]) => key === unsavedKey(ctx, it.id))
+    .filter(([key]) => key.startsWith(unsavedKey(ctx, '')))
     .flatMap(([key, it]) => renderOneUnsaved(ctx, key, it));
+
+const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words);
 
 function renderOneUnsaved(ctx, key, unsaved) {
   const { doc, local } = ctx;
@@ -134,7 +140,10 @@ function renderOneUnsaved(ctx, key, unsaved) {
   const again = async () => {
     // Read the note again first, because its version may be what was out of date.
     await ctx.loadStage();
-    await ctx.saveTitle(unsaved.id, unsaved.title);
+    if (!unsaved.edit) return void (await ctx.saveTitle(unsaved.id, unsaved.title));
+    drop();
+    if (local.activeContainerId !== unsaved.id) ctx.openNote(unsaved.id);
+    await ctx.editWords(unsaved.id, { key: unsaved.edit.key, words: unsaved.title, was: unsaved.edit.saved });
   };
   const copy = async () => {
     try {
@@ -144,7 +153,7 @@ function renderOneUnsaved(ctx, key, unsaved) {
       ctx.setStatus(`Copy this by hand: ${unsaved.title}`);
     }
   };
-  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: "${unsaved.title}"`);
+  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: "${short(unsaved.title)}"`);
   words.setAttribute('role', 'alert');
   words.title = unsaved.why;
   return [

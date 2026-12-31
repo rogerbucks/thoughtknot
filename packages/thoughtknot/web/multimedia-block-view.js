@@ -5,6 +5,7 @@
 
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
 import { renderMarkdownBody } from './markdown-body.js';
+import { firstWords, isWordsBlock } from './note-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -81,14 +82,18 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   const content = safeJson(node?.content_json);
   const props = safeJson(node?.properties_json);
   const blocks = [];
+  /** Which part of the note each block of words is, so that it can be changed where it is drawn. */
+  const wordKeys = new Map();
 
   if (Array.isArray(content.blocks) && content.blocks.length > 0) {
-    for (const b of content.blocks) {
+    for (const [i, b] of content.blocks.entries()) {
       if (b && typeof b === 'object' && b.type) blocks.push(b);
+      if (isWordsBlock(b)) wordKeys.set(b, `b${i}`);
     }
   } else {
     const text = content.note || content.text || content.summary || content.body || '';
     if (text) blocks.push({ type: 'rich_text', text });
+    if (text) wordKeys.set(blocks[0], firstWords(node));
     if (content.filename || content.mime) {
       const mime = String(content.mime || '');
       if (mime.startsWith('image/')) {
@@ -157,7 +162,7 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   // Derived OCR / transcript nodes linked via derived_from
   const derivedItems = findDerivedNodesForMedia(node.id, nodesById, edges);
 
-  return { blocks, fields, mapChips, attachedStrokes, derivedItems };
+  return { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems };
 }
 
 function renderMediaBlock(doc, block, { activeZone }) {
@@ -309,7 +314,7 @@ export function renderUnifiedMultimediaBody({
   asPage = false, // The open note: fields come first, and its drawings are already on the page.
   showBlocks = true,
 }) {
-  const { blocks, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
+  const { blocks, wordKeys, fields, mapChips, attachedStrokes, derivedItems } = extractUnifiedBlocks(node, {
     nodesById,
     edges,
     inkStrokes,
@@ -321,6 +326,7 @@ export function renderUnifiedMultimediaBody({
   for (const b of showBlocks ? blocks : []) {
     if (b.type === 'map_chip') continue;
     const rendered = renderMediaBlock(doc, b, { activeZone });
+    if (rendered && wordKeys.has(b)) rendered.dataset.words = wordKeys.get(b);
     if (rendered) container.appendChild(rendered);
   }
 

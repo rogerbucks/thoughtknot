@@ -32,7 +32,8 @@ function matchesSelector(el, sel) {
   if (!el || !sel) return false;
   if (sel.includes(', ')) return sel.split(', ').some((one) => matchesSelector(el, one));
   if (sel.startsWith('.')) return (el.className || '').split(/\s+/).includes(sel.slice(1));
-  if (sel === '[data-node-id]') return Boolean(el.dataset?.nodeId);
+  const [, data] = /^\[data-([a-z-]+)\]$/.exec(sel) || [];
+  if (data) return Boolean(el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())]);
   return el.tagName === sel.toUpperCase();
 }
 
@@ -65,6 +66,24 @@ export function makeFakeDoc() {
       },
       get parentElement() {
         return el.parentNode ?? null;
+      },
+      get isConnected() {
+        return Boolean(el.parentNode);
+      },
+      get firstChild() {
+        return el.children[0] ?? null;
+      },
+      get nextSibling() {
+        const row = el.parentNode?.children ?? [];
+        return row[row.indexOf(el) + 1] ?? null;
+      },
+      insertBefore(child, next) {
+        el.appendChild(child);
+        if (next) {
+          el.children.pop();
+          el.children.splice(el.children.indexOf(next), 0, child);
+        }
+        return child;
       },
       get lastChild() {
         return el.children.length > 0 ? el.children[el.children.length - 1] : null;
