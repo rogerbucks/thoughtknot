@@ -24,7 +24,9 @@ const note = (id, more = {}) => ({ id, title: id, role: 'container', kind: 'note
 test('the Dashboard starts with the five notes that changed last, and opens them', async () => {
   const went = [];
   let ideate = [note('board', { role: 'element', kind: 'items', updated_at: '2027-01-02T00:00:00Z' })];
-  let blank = ['line', 'blank'].map((id) => note(id, { role: 'element', updated_at: '2027-01-03T00:00:00Z' }));
+  let blank = [...Array(15).fill('line'), 'blank'].map((id) =>
+    note(id, { role: 'element', updated_at: '2027-01-03T00:00:00Z' }),
+  );
   let nodes = [note('t', { kind: 'topics' }), note('g', { kind: 'section' }), ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => note(id))]; // prettier-ignore
   const { card } = createDashboardNotes({
     doc: { createElement: makeEl },

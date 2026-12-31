@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { listFields } from '../src/core-repo-fields.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { writingAs } from '../src/who-writes.mjs';
 import { start } from './folder-load-fixture.mjs';
@@ -48,6 +49,9 @@ test('your own note does not wait in Review, and one that anything else wrote or
   // The user's window beside an assistant saves with the assistant's rights, under its own name.
   writingAs({ kind: 'window' }, () => save('window', {}, { source: 'mcp_app' }));
   assert.ok(!waiting().includes('window'));
+  // And in their own browser, where they signed in, as themselves.
+  writingAs({ kind: 'window', isSignedIn: true }, () => save('signed-in', {}, { source: 'mcp_app' }));
+  assert.ok(!waiting().includes('signed-in'));
 
   save('own', { note: 'Other words', is_own_note: true }, { source: 'ai' });
   assert.ok(waiting().includes('own'), 'an assistant changed it');
@@ -58,6 +62,14 @@ test('your own note does not wait in Review, and one that anything else wrote or
     save(key, { properties: { [key]: 'made-up' } });
     assert.ok(waiting().includes(key), `${key}: words that the user took over`);
   }
+
+  // Both apps say which signal the words came from, and that is no field of the user's.
+  for (const file of ['app.js', 'mcp-app.js'])
+    assert.match(
+      fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8'),
+      /copied_from: `feeds\/\$\{sig\.id\}`/,
+    );
+  assert.ok(!listFields(app.srv.coordinator.researchDb.db).some(({ name }) => /copied/.test(name)));
 
   save('back');
   store.delete('research', 'items', 'back');

@@ -25,7 +25,7 @@ export const BY_USER = `(r.actor_kind = 'human' OR ${IN_WINDOW})`;
  * earlier version only brings back what other rows of the log tell of.
  */
 export const WRITTEN_BY_USER = `(${IN_WINDOW} OR (r.actor_kind = 'human'
-  AND (r.op = 'delete' OR r.source IN ('page', 'http_core', 'revision_revert'))))`;
+  AND (r.op = 'delete' OR r.source IN ('page', 'http_core', 'mcp_app', 'revision_revert'))))`;
 export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();
