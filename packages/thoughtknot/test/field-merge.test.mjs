@@ -246,6 +246,8 @@ test('a formula that waited in the Bin while its field was merged names the one 
   assert.equal(props('gate')._formulas.Own.text, `=[${b.id}]+1`);
   assert.equal(props('gate').Own, 6);
   // A note that something else wrote badly doesn't stop any of this.
-  fx.repo.updateNode('seeds', fx.repo.getNode('seeds').rev, { properties_json: { _formulas: { Own: null } } });
+  fx.repo.updateNode('seeds', fx.repo.getNode('seeds').rev, {
+    properties_json: { _formulas: { Own: null, B: { text: 5 } } },
+  });
   await fx.api(`${HERE}/fields/${own.id}`, { method: 'DELETE' });
 });
