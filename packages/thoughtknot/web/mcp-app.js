@@ -305,6 +305,7 @@
     if (!snap || typeof snap !== 'object') return;
     // The vault answers, so what an earlier window left behind can be read.
     if (forms) setTimeout(() => void forms.load(), 0);
+    void keeping?.look.load();
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
     state.activeTopic = SCOPE.saveAreaFor(state.researchScope, state.topics);

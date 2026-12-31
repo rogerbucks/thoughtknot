@@ -721,3 +721,20 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* Stays in view, because the choices it is about are further down. */
+.tk-look-lost {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--tk-warn);
+  border-radius: 10px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+}
+
+.tk-look-lost[hidden] {
+  display: none;
+}
