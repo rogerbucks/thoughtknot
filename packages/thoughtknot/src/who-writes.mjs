@@ -13,6 +13,11 @@ const SIGNED_IN = `${APP_WINDOW}/:signed-in`;
 export const isBySignedIn = (actorId) => `${actorId}/`.startsWith(`${SIGNED_IN}/`);
 /** The same test in SQL, on the change log as `r`. */
 export const BY_SIGNED_IN = `(r.actor_id = '${SIGNED_IN}' OR r.actor_id LIKE '${SIGNED_IN}/%')`;
+/**
+ * What does not wait in Review, on the change log as `r`: the user's own changes, also those made in the window beside an
+ * assistant, as Review has it for notes.
+ */
+export const BY_USER = `(r.actor_kind = 'human' OR COALESCE(r.actor_id, '') = '${APP_WINDOW}' OR COALESCE(r.actor_id, '') LIKE '${APP_WINDOW}/%')`;
 export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();
