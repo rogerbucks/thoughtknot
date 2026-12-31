@@ -91,8 +91,9 @@ export function offerTicks(ctx) {
         on === id && place.part === part ? readLines(readWords(nodeOf(local, id), part)).filter(isAt(box)) : [];
       return line && place.start < line.to && place.end > line.start;
     });
-    li.querySelector('.tk-to-do-kind')?.remove();
-    if (isPlanned) li.append(mk(ctx.doc, 'span', 'tk-to-do-kind', say('planned')));
+    // The style file shows this. As words in the page, it would move the highlights after it.
+    if (isPlanned) li.dataset.now = say('planned');
+    else delete li.dataset.now;
   }
   const { ticked } = local;
   if (!ticked) return;

@@ -1573,7 +1573,18 @@
 
 .tk-to-do-kind {
   flex-shrink: 0;
-  margin-inline-start: auto;
+}
+
+.tk-md-task[data-now] > span {
+  flex: 0 1 auto;
+}
+
+.tk-md-task[data-now]::after {
+  content: attr(data-now);
+  flex-shrink: 0;
+  margin-inline-start: 8px;
+  color: var(--tk-muted);
+  font-size: 13px;
 }
 
 /* A to-do that can be ticked where it is read, and the list of all of them (#3452) */

@@ -242,6 +242,8 @@ function recordStep(local, id, back) {
 export function openNote(ctx, id, back) {
   const { local, ui } = ctx;
   const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
+  // Whatever way the user leaves a note, what they were typing in it is saved and put away.
+  if (id !== local.activeContainerId) void ctx.stopEditing?.();
   recordStep(local, id, back);
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };

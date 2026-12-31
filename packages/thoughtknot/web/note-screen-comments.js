@@ -2,6 +2,7 @@
 // A comment is kept beside the note. Nothing here changes the words of the note.
 
 import { barButton, mk } from './note-screen-menus.js';
+import { readMarks } from './note-screen-highlights.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { hasParts, plainWords } from './note-words.js';
@@ -50,7 +51,13 @@ export function canComment(ctx, node) {
   return (node.privacy_tier === 'tier1_private') === (ctx.getZone() === 'private');
 }
 
-export const readComments = async (ctx) => (await ctx.api(`${ctx.coreBase()}/comments`)).comments ?? [];
+const readComments = async (ctx) => (await ctx.api(`${ctx.coreBase()}/comments`)).comments ?? [];
+
+/** What is kept beside the words of the notes: highlights, drawings, places of comments, and the comments. */
+export async function readBeside(ctx) {
+  const [marks, comments] = await Promise.all([readMarks(ctx), readComments(ctx)]);
+  return { marks, comments };
+}
 
 export const commentsOn = (local, id) => (local.comments ?? []).filter((one) => one.node_id === id && !one.reply_to);
 const openOn = (local, id) => commentsOn(local, id).filter((one) => one.is_open);

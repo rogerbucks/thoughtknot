@@ -101,7 +101,7 @@ test('the buttons and their keys change the text the way typing does', () => {
   const bar = markButtons(doc, box);
   assert.deepEqual(
     bar.children.map((b) => b.getAttribute('aria-label')),
-    ['Bold', 'Italic', 'Heading', 'List', 'Numbered list', 'Link'],
+    ['Bold', 'Italic', 'Heading', 'List', 'To-do', 'Numbered list', 'Link'],
   );
   bar.children[0].onclick();
   assert.deepEqual([box.value, typed, doc.activeElement === box], ['**Soil**', 1, true]);
