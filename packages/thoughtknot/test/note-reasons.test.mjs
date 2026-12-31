@@ -49,7 +49,7 @@ test('the reasons show beside the note, in its order, and what is no reason is l
   await fx.press('why-where-inside');
   assert.equal(fx.side().hidden, true);
   assert.doesNotMatch(fx.words(fx.hostEl), /The guide says so/);
-  await fx.press('why-b');
+  await fx.press('why-diary-b');
   assert.match(fx.words(fx.hostEl), /The guide says so/, 'inside the note it opens under its words');
   await fx.press('why-where-beside');
   assert.equal(fx.side().hidden, false);
@@ -58,13 +58,13 @@ test('the reasons show beside the note, in its order, and what is no reason is l
 test('the user changes a reason, takes one out and adds one, and the words of the note stay', async (t) => {
   const fx = await open(t);
   const { note } = fx.saved();
-  await fx.press('why-change-b');
+  await fx.press('why-change-diary-b');
   fx.byKey('reason-why').value = 'The new guide says so';
   await fx.press('reason-save');
   await until(() => fx.saved().reasons.b.why !== 'The guide says so');
   assert.equal(fx.saved().reasons.b.why, 'The new guide says so');
   assert.equal(fx.saved().reasons.b.ruled_out, 'Each month', 'the rest of it stays');
-  await fx.press('why-remove-a');
+  await fx.press('why-remove-diary-a');
   await until(() => !fx.saved().reasons.a);
   assert.deepEqual(Object.keys(fx.saved().reasons), ['b', 'c', 'd']);
   await fx.press('note-reason');
@@ -80,7 +80,8 @@ test('the user changes a reason, takes one out and adds one, and the words of th
 test("an assistant's window shows them, and has no way to change them", async (t) => {
   const fx = await open(t, { assistant: true });
   assert.match(fx.words(fx.side()), /The guide says so/);
-  for (const key of ['why-change-b', 'why-remove-b', 'why-add', 'note-reason']) assert.equal(fx.byKey(key), undefined);
+  for (const key of ['why-change-diary-b', 'why-remove-diary-b', 'why-add', 'note-reason'])
+    assert.equal(fx.byKey(key), undefined);
 });
 
 test('the review shows what the note says of the words that changed, and not its other reasons', async (t) => {
@@ -100,4 +101,34 @@ test('the review shows what the note says of the words that changed, and not its
   assert.match(fx.panel('review'), /Water.*daily.*It is hot/s);
   assert.doesNotMatch(fx.panel('review'), /No reason was given/);
   assert.doesNotMatch(fx.panel('review'), /It is July/);
+});
+
+test('nothing of a reason goes in the box where words are typed', async (t) => {
+  const fx = await open(t);
+  await fx.press('why-where-inside');
+  assert.ok(fx.byKey('why-diary-b'));
+  await fx.select('diary');
+  await fx.press('item-edit');
+  const box = fx.all().find((el) => el.classList.contains('tk-edit-box'));
+  assert.ok(box, 'the words are open');
+  // A browser shows each line that is typed in an element of its own.
+  const line = fx.doc.createElement('div');
+  line.classList.add('tk-w-line');
+  line.textContent = 'Feed every 6 weeks.';
+  box.append(line);
+  fx.ws.inner().drawMarks();
+  assert.doesNotMatch(fx.words(box), /Why/);
+});
+
+test('two notes with a reason of the same id each open their own', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, {
+    content_json: { reasons: { a: { why: 'All of it is roses' } } },
+  });
+  await fx.ws.load();
+  await wait();
+  await fx.press('why-where-inside');
+  await fx.press('why-diary-a');
+  assert.match(fx.words(fx.hostEl), /You asked for it/);
+  assert.doesNotMatch(fx.words(fx.hostEl), /All of it is roses/);
 });

@@ -1320,10 +1320,37 @@ test('the reasons of a note stay with it, and one that names what an assistant c
   }
   const read = JSON.stringify(await app.call('thoughtknot_get', { collection: 'items', id: 'bulbs' }));
   assert.match(read, /It is cooler then/, 'the others are read as before');
+  const hits = async (query) => (await app.call('thoughtknot_search', { query })).result.structuredContent;
+  assert.doesNotMatch(JSON.stringify(await hits('aardvark')), /bulbs/i, 'a word of it does not find the note');
+  assert.match(JSON.stringify(await hits('cooler')), /bulbs/i, 'a word of another one does');
   const { mine: _mine, ...others } = content().reasons;
   const body = { expected_rev: from(), patch: { content_json: { ...content(), reasons: others } } };
   const left = await app.call('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/bulbs', body });
   assert.match(JSON.stringify(left), /they stay/, 'it can not take that one out either');
+
+  // The user makes one of the assistant's own reasons name that note. The assistant can't write over it, by any way in.
+  const [ownId] = Object.keys(content().reasons);
+  const mixed = { ...again[0], from: '[Plan](tk:note/only-private)' };
+  const next = { ...content(), id: 'bulbs', rev: from() + 1, reasons: { ...content().reasons, [ownId]: mixed } };
+  put(app.store, 'research', 'items', next);
+  const over = { ...content().reasons, [ownId]: { ...again[0], why: 'Never mind' } };
+  const written = await app.call('thoughtknot_core_request', {
+    ...{ method: 'PATCH', path: '/nodes/bulbs' },
+    body: { expected_rev: from(), patch: { content_json: { ...content(), reasons: over } } },
+  });
+  assert.match(JSON.stringify(written), /they stay/);
+  for (const why of ['It rains more', 'It rains less']) {
+    await app.call('thoughtknot_propose_note', { ...args, started_from: from(), reasons: [{ ...again[0], why }] });
+    assert.deepEqual(content().reasons[ownId], mixed);
+    const now = Object.values(content().reasons).filter((one) => one.words === 'Plant in May');
+    assert.deepEqual(now.map((one) => one.why).sort(), ['It is cooler then', why], 'its own goes beside it, once');
+  }
+
+  // A container takes them too.
+  const box = { id: 'beds-3', title: 'Beds', topic: 'garden', kind: 'section', reasons: [{ why: 'You asked for it' }] };
+  await app.call('thoughtknot_propose_container', box);
+  const held = JSON.parse(app.research().nodes.find((n) => n.id === 'beds-3').content_json);
+  assert.deepEqual(Object.values(held.reasons), box.reasons);
 
   for (const bad of ['no', [{ words: 'Plant' }], [{ why: 4 }], [{ why: 'x'.repeat(4001) }]]) {
     const out = await app.call('thoughtknot_propose_note', { ...args, started_from: from(), reasons: bad });

@@ -67,6 +67,9 @@ function keep(ctx, key, value) {
 }
 const kept = (ctx, key) => ctx.local.why.kept.get(key) ?? read(ctx, key);
 
+/** Two notes on one screen can have a reason with the same id. */
+const keyOf = ({ noteId, id }) => `${noteId}-${id}`;
+
 const isWide = ({ hostEl }) => (hostEl.clientWidth ?? LEAST) >= LEAST;
 /** Where the user wants the reasons on this device. */
 const whereOf = (ctx) => (PLACES.includes(kept(ctx, WHERE)) ? kept(ctx, WHERE) : 'beside');
@@ -111,7 +114,7 @@ function drawActs(ctx, { one, node }) {
   if (!canExplain(ctx, node)) return null;
   const acts = mk(doc, 'div', 'tk-why-acts');
   const add = (key, run) =>
-    acts.append(barButton(doc, { key: `why-${key}-${one.id}`, label: say(key), text: say(key), run }));
+    acts.append(barButton(doc, { key: `why-${key}-${keyOf(one)}`, label: say(key), text: say(key), run }));
   add('change', () => writeReason(ctx, node, { one }));
   add('remove', () => void screen.run(() => removeReason(ctx, one)));
   return acts;
@@ -136,7 +139,7 @@ function drawParts(ctx, box, it) {
   if (rest.length === 0 && !acts) return;
   const more = mk(doc, 'details', 'tk-why-more');
   const top = mk(doc, 'summary', '', say('more'));
-  top.dataset.k = `why-more-${one.id}`;
+  top.dataset.k = `why-more-${keyOf(one)}`;
   more.open = first.length === 0;
   more.append(top, ...(rest.length > 0 ? [list(rest)] : []), ...(acts ? [acts] : []));
   box.append(more);
@@ -152,20 +155,20 @@ function drawOne(ctx, it, { isLevel = false } = {}) {
   if (isLevel) {
     const go = mk(doc, 'button', 'tk-why-for', name);
     Object.assign(go, { type: 'button', title: say('show'), dir: 'auto' });
-    go.dataset.k = `why-for-${one.id}`;
-    go.onclick = () => showPart(ctx, one.id);
+    go.dataset.k = `why-for-${keyOf(one)}`;
+    go.onclick = () => showPart(ctx, keyOf(one));
     box.append(go);
   }
   if (it.isGone) box.append(mk(doc, 'p', 'tk-nm-note', say('gone')));
   drawParts(ctx, box, it);
   return box;
 }
-const pairOf = (ctx, id) => ctx.local.why.pairs.find((it) => it.one.id === id);
-function mark(ctx, id) {
+const pairOf = (ctx, key) => ctx.local.why.pairs.find((it) => keyOf(it.one) === key);
+function mark(ctx, key) {
   for (const it of ctx.local.why.pairs) {
-    const isOn = it.one.id === id;
+    const isOn = keyOf(it.one) === key;
     it.box?.classList.toggle('is-now', isOn);
-    if (!isOn && it.el !== pairOf(ctx, id)?.el) it.el.classList.remove('is-why-now');
+    if (!isOn && it.el !== pairOf(ctx, key)?.el) it.el.classList.remove('is-why-now');
     else if (isOn) it.el.classList.add('is-why-now');
   }
 }
@@ -180,11 +183,11 @@ function move(ctx, side, by) {
 const topOf = (el) => el.getBoundingClientRect().top;
 
 /** Goes to the part of the note that a reason is about. */
-function showPart(ctx, id) {
-  const it = pairOf(ctx, id);
+function showPart(ctx, key) {
+  const it = pairOf(ctx, key);
   if (!it) return;
   const { scroll } = ctx.ui;
-  mark(ctx, id);
+  mark(ctx, key);
   const { top, bottom } = it.el.getBoundingClientRect();
   const view = scroll.getBoundingClientRect();
   if (top < view.top || Math.min(bottom, top + 80) > view.bottom) move(ctx, scroll, top - view.top - EDGE);
@@ -192,7 +195,7 @@ function showPart(ctx, id) {
 
 /** Brings the reason of a part level with it. */
 function showReason(ctx, it) {
-  mark(ctx, it.one.id);
+  mark(ctx, keyOf(it.one));
   move(ctx, ctx.ui.reasons, topOf(it.box) - Math.max(topOf(it.el), topOf(ctx.ui.reasons) + EDGE));
 }
 
@@ -205,7 +208,7 @@ function follow(ctx, from, to, [own, others]) {
   if (!isLinked(ctx) || why.pairs.length === 0 || placeNow(ctx) !== 'beside') return;
   const edge = topOf(from) + EDGE;
   const at = why.pairs.findLast((it) => topOf(it[own]) <= edge) ?? why.pairs[0];
-  mark(ctx, at.one.id);
+  mark(ctx, keyOf(at.one));
   move(ctx, to, topOf(at[others]) - Math.max(topOf(at[own]), topOf(to)));
 }
 
@@ -272,9 +275,11 @@ function drawInside(ctx) {
   const { doc, local, screen } = ctx;
   const byPart = Map.groupBy(local.why.pairs, (it) => it.el);
   for (const [el, list] of byPart) {
+    // What is in the box where words are typed is saved as words. It comes back when the typing ends.
+    if (el.closest('.tk-edit')) continue;
     const box = mk(doc, 'div', 'tk-why');
     const [{ one }] = list;
-    const isOpen = () => local.why.open.has(one.id);
+    const isOpen = () => local.why.open.has(keyOf(one));
     const fill = () => {
       for (const old of box.querySelectorAll('.tk-why-one')) old.remove();
       button.setAttribute('aria-expanded', String(isOpen()));
@@ -286,14 +291,14 @@ function drawInside(ctx) {
         screen.body.why.append(...list.map((it) => drawOne(ctx, it, { isLevel: true })));
         return void screen.panels.open('why', button);
       }
-      if (isOpen()) local.why.open.delete(one.id);
-      else local.why.open.add(one.id);
+      if (isOpen()) local.why.open.delete(keyOf(one));
+      else local.why.open.add(keyOf(one));
       fill();
     };
     const isWhole = !one.words && el.classList.contains('is-root');
     const label = say('whyFor', { words: nameOf(ctx, list[0]) });
     const button = barButton(doc, {
-      key: `why-${one.id}`,
+      key: `why-${keyOf(one)}`,
       label,
       text: say(isWhole ? 'whyNote' : 'why'),
       run: press,

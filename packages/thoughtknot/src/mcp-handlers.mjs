@@ -115,14 +115,15 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName 
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
     // The name that the user gave a connection comes before the one that the assistant gives itself.
     const name = givenName || ctx.scope?.clientId || ctx.caller.name;
-    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts };
+    const leaveOut = (value) => hideEmbeds(value, ctx);
+    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts, leaveOut };
     const answer = await writingAs(who, async () =>
       saySaved(
         await dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
         whoWrites(),
       ),
     );
-    return isAppWindow ? answer : tellStyle(hideEmbeds(answer, ctx), ctx.appSettings);
+    return isAppWindow ? answer : tellStyle(leaveOut(answer), ctx.appSettings);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }

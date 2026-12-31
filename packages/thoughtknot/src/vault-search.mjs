@@ -3,6 +3,7 @@ import { gather, keepWanted, oneByOne, picksPieces } from '../web/whats-listed.j
 import { maybePiece, readHolders } from './core-repo-listed.mjs';
 import { plainSnippet, showsPlaces } from './embed-privacy.mjs';
 import { withoutReasons } from './reasons.mjs';
+import { onlyReadable } from './search-readable.mjs';
 import { rowCollection, sanitizeFts } from './sqlite-vault-helpers.mjs';
 
 /** The words around a match. A reason can name what this assistant may not read, so none is quoted here. */
@@ -68,7 +69,7 @@ export function searchVault(
       : []),
   ]);
   const flat = everyMatch || (Boolean(collection) && picksPieces([collection]));
-  const rows = db
+  const matching = db
     .prepare(
       `SELECT n.*, snippet(nodes_fts,1,'[',']','...',14) AS _snippet, bm25(nodes_fts) AS _rank
        FROM nodes_fts JOIN nodes n ON n.rowid=nodes_fts.rowid
@@ -77,6 +78,7 @@ export function searchVault(
        ORDER BY ${maybePiece('n')}, _rank LIMIT ${MAX_MATCHES}`,
     )
     .all(words, ...visible.params, ...wanted.params);
+  const rows = onlyReadable(matching, words);
   // Notes are read first, so that a drawing with many pieces never crowds them out.
   rows.sort((a, b) => a._rank - b._rank);
   const matches = rows.map((node) => ({ node }));

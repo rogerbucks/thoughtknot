@@ -1,7 +1,9 @@
 // The reasons of a note (#3457): why it says what it says, kept inside the note itself. So a reason has the same history,
 // the same baseline and the same privacy as its note, and it can't be left behind when the note goes somewhere.
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { whoWrites } from './who-writes.mjs';
 
 const PARTS = ['words', 'why', 'matters', 'from', 'affects', 'ruled_out'];
 const MOST_LETTERS = 4000;
@@ -48,12 +50,27 @@ function readReason(given) {
   return out;
 }
 
+/** Whether a reason names something that the assistant who is writing can't read. Who can't be asked can't read it. */
+function isKeptFrom(reason) {
+  const text = JSON.stringify(reason ?? null);
+  if (!/tk:/i.test(text)) return false;
+  const { leaveOut } = whoWrites();
+  return !leaveOut || JSON.stringify(leaveOut(reason)) !== text;
+}
+
+/** Where a reason that was sent goes. One that this assistant can't read stays, and the new one goes beside it. */
+function placeFor(reasons, words) {
+  let id = idFor(words);
+  while (Object.hasOwn(reasons, id) && isKeptFrom(reasons[id])) id = idFor(`${id} ${words}`);
+  return id;
+}
+
 /** The part of a note's record that holds its reasons, with those that an assistant sent added. */
 export function withReasons(record, given) {
   if (given === undefined) return {};
   if (!Array.isArray(given)) throw new Refusal('schema', 'reasons must be a list.');
   const reasons = isPlainObject(record?.reasons) ? { ...record.reasons } : {};
-  for (const one of given.map(readReason)) reasons[idFor(one.words ?? '')] = one;
+  for (const one of given.map(readReason)) reasons[placeFor(reasons, one.words ?? '')] = one;
   if (Object.keys(reasons).length > MOST) throw new Refusal('schema', `A note can hold ${MOST} reasons.`);
   return { reasons };
 }
@@ -107,11 +124,14 @@ export function withoutReasons(raw) {
 
 /**
  * The content of a note without the reasons that are still there after a change. Such a reason may name another source
- * than before. An assistant never learns the id of one that it can't read, so it can't write over that one.
+ * than before, unless the assistant can't read it. Then it is only still there when it is the same.
  */
 export function withoutKept(before, after) {
   const [was, now] = [before, after].map(parse);
   if (!isPlainObject(was?.reasons) || !isPlainObject(now?.reasons)) return before;
-  const gone = Object.entries(was.reasons).filter(([id]) => !Object.hasOwn(now.reasons, id));
+  const isSame = (id) => isDeepStrictEqual(was.reasons[id], now.reasons[id]);
+  const gone = Object.entries(was.reasons).filter(
+    ([id, one]) => !Object.hasOwn(now.reasons, id) || (!isSame(id) && isKeptFrom(one)),
+  );
   return { ...was, reasons: Object.fromEntries(gone) };
 }
