@@ -17,10 +17,11 @@ import { createAppCheck } from './app-check.mjs';
 import { createProblemLog } from './problem-log.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
+import { saySaved } from './mcp-say-saved.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { hasExplicitSqlCipherConfig, resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
 import { VaultStore } from './vault-store.mjs';
-import { askingWhy, takeWhy, writingAs } from './who-writes.mjs';
+import { askingWhy, takeStarts, takeWhy, whoWrites, writingAs } from './who-writes.mjs';
 import {
   APP_URI,
   APP_ICONS,
@@ -109,13 +110,17 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
   }
   if (method === 'tools/call') {
     const { window_pass: pass, ...given } = isPlainObject(params.arguments) ? params.arguments : {};
-    const { why, job, rest: args } = takeWhy(given);
+    const { why, job, rest } = takeWhy(given);
+    const { starts, rest: args } = takeStarts(params.name, rest);
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
     // The name that the user gave a connection comes before the one that the assistant gives itself.
     const name = ctx.scope?.clientId || ctx.caller.name;
-    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job };
-    const answer = await writingAs(who, () =>
-      dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
+    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts };
+    const answer = await writingAs(who, async () =>
+      saySaved(
+        await dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
+        whoWrites(),
+      ),
     );
     return isAppWindow ? answer : tellStyle(hideEmbeds(answer, ctx), ctx.appSettings);
   }

@@ -9,6 +9,7 @@ import {
 } from './core-repo-helpers.mjs';
 import { agreeWithRow } from './checked-records.mjs';
 import { validateNodeFields } from './core-constraints.mjs';
+import { atVersion, needNewest, saveFrom, startOf } from './core-repo-several.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -41,7 +42,7 @@ export function rowToRecord(row) {
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
-  return agreeWithRow(nameFromRow(out, row), row);
+  return atVersion(agreeWithRow(nameFromRow(out, row), row), row.rev);
 }
 
 export function rowCollection(row) {
@@ -268,11 +269,7 @@ function buildNodePatch({
   nextExpiresAt,
 }) {
   const patch = {
-    title,
-    topic,
-    lifecycle_status: lifecycle,
-    trust_status: trustStatus,
-    verified_at: verifiedAt,
+    ...{ title, topic, lifecycle_status: lifecycle, trust_status: trustStatus, verified_at: verifiedAt },
     default_layout: meta.default_layout,
     default_chrome: meta.default_chrome,
     nesting_style: meta.nesting_style,
@@ -312,7 +309,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const contentForDb = role === 'lens' ? {} : checked;
   if (role === 'lens') propsObj._lens_meta = buildLensMeta(checked);
   const hasExplicitExpiry = Object.prototype.hasOwnProperty.call(checked, 'expires_at');
-  const nextExpiresAt = hasExplicitExpiry ? (checked.expires_at ?? null) : (existing?.expires_at ?? null);
+  const nextExpiresAt = (hasExplicitExpiry ? checked : existing)?.expires_at ?? null;
 
   if (!existing) {
     if (baseRole === 'container' && role !== 'container') {
@@ -344,6 +341,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   }
 
   if (existing.deleted_at || existing.role !== role) {
+    if (!existing.deleted_at) needNewest(existing, id, existing.id);
     return applyDirectNodeWrite({
       studioDb,
       repo,
@@ -381,5 +379,5 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
     hasExplicitExpiry,
     nextExpiresAt,
   });
-  return repo.updateNode(existing.id, existing.rev, patch, { actorKind, source, confirmDigest: digest });
+  return saveFrom(repo, existing, startOf(id, existing.id), patch, { actorKind, source, confirmDigest: digest });
 }

@@ -24,6 +24,7 @@ import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { dumpVault, fillVault } from './full-vault-fixture.mjs';
+import { readFirst } from './read-first.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -124,7 +125,9 @@ function openApp(t, { fill = () => {} } = {}) {
   });
   const ask = (method, params) => handler.handleRequest({ jsonrpc: '2.0', id: 1, method, params });
   const call = (name, args = {}) => ask('tools/call', { name, arguments: args });
-  return { dir, store, coordinator, ask, call, research: () => dumpVault(coordinator.researchDb.db) };
+  /** A change by an assistant that has just read what it changes. */
+  const change = (name, args) => call(name, readFirst(coordinator.researchDb.db, args));
+  return { dir, store, coordinator, ask, call, change, research: () => dumpVault(coordinator.researchDb.db) };
 }
 
 /**
@@ -480,7 +483,7 @@ test('no tool can check anything, or uncheck something it did not change', async
       assert.deepEqual(checkedRows(app), before, `${name} ${JSON.stringify(args)}`);
     }
   }
-  await app.call('thoughtknot_propose_connector', {
+  await app.change('thoughtknot_propose_connector', {
     id: 'link',
     from: 'items/roses',
     to: 'items/tulips',
@@ -755,7 +758,7 @@ test('an assistant is never told that a change was saved when it was not', async
       ...OFFICIAL,
     });
     const args = { id: `s-${name}`, title: 'S', topic: 'garden', kind: 'section', properties: { [name]: 'Aldi' } };
-    await app.call('thoughtknot_propose_container', args);
+    await app.change('thoughtknot_propose_container', args);
     const row = rowOf(app, `s-${name}`);
     assert.equal(JSON.parse(row.properties_json)[name], 'Aldi');
     assert.equal(row.trust_status, 'not checked');
@@ -763,7 +766,7 @@ test('an assistant is never told that a change was saved when it was not', async
   const change = { collection: 'items', id: 'roses', record: { store: 'Aldi' } };
   assert.equal((await app.call('thoughtknot_propose_record', change)).result.isError, true);
   const batch = { collection: 'items', records: [{ id: 'roses', name: 'Roses' }] };
-  assert.match((await app.call('thoughtknot_propose_record', batch)).result.content[0].text, /trust_status="official"/);
+  assert.match((await app.call('thoughtknot_propose_record', batch)).result.content[0].text, /Read it first/);
 });
 
 test('the older file-based store has no bin, so deleting an item there keeps its last version', async (t) => {
@@ -865,7 +868,7 @@ test('the older versions of a deleted note wait in the bin with it, so none is r
   const app = openApp(t);
   for (const [i, note] of ['old', 'newer', 'newest'].entries()) {
     const record = { id: 'hose', name: 'Hose', topic: 'garden', note, rev: i + 1 };
-    await app.call('thoughtknot_app_save', { collection: 'items', record });
+    await app.change('thoughtknot_app_save', { collection: 'items', record });
   }
   const versions = () => app.store.list('research', 'journal').filter((v) => v.recordId === 'hose');
   const { id: versionId } = versions().find((v) => v.before?.note === 'old');
@@ -873,7 +876,10 @@ test('the older versions of a deleted note wait in the bin with it, so none is r
   assert.equal(versions().length, 0);
   assert.match((await app.call('thoughtknot_app_restore', { versionId })).result.content[0].text, /not found/);
   putBackNode(app.coordinator.researchDb, 'hose');
-  assert.equal((await app.call('thoughtknot_app_restore', { versionId })).result.isError, undefined);
+  assert.equal(
+    (await app.call('thoughtknot_app_restore', { versionId, started_from: rowOf(app, 'hose').rev })).result.isError,
+    undefined,
+  );
   assert.equal(app.store.get('research', 'items', 'hose').note, 'old');
 });
 
@@ -911,14 +917,14 @@ test('a note taken out of its topic stays out when it is saved again, unless a n
   const app = openApp(t);
   const { store } = app;
   const propose = (more = {}) =>
-    app.call('thoughtknot_propose_note', { id: 'mulch', name: 'Mulch', note: 'Bark', topic: 'garden', ...more });
+    app.change('thoughtknot_propose_note', { id: 'mulch', name: 'Mulch', note: 'Bark', topic: 'garden', ...more });
   const places = () => store.list('research', 'placements').filter((p) => String(p.child_id).endsWith('mulch'));
   await propose();
   assert.equal(places().length, 1);
   store.delete('research', 'placements', places()[0].id);
   for (const { result } of [
     await propose({ note: 'Straw' }),
-    await app.call('thoughtknot_app_save', {
+    await app.change('thoughtknot_app_save', {
       collection: 'items',
       record: { ...store.get('research', 'items', 'mulch'), note: 'Leaves', rev: 9 },
     }),
@@ -933,7 +939,7 @@ test('a note taken out of its topic stays out when it is saved again, unless a n
 test('a page can shrink and grow again, and the log names the tool that removed its place', async (t) => {
   const app = openApp(t);
   const publish = (...ids) =>
-    app.call('thoughtknot_propose_page', {
+    app.change('thoughtknot_propose_page', {
       id: 'weekly',
       title: 'Weekly',
       topic: 'garden',
@@ -1010,7 +1016,7 @@ test('older versions of a deleted item are hidden from every tool, and come back
   const app = openApp(t);
   const { store } = app;
   const save = (id, note, rev = 2) =>
-    app.call('thoughtknot_app_save', { collection: 'items', record: { id, topic: 'garden', name: id, note, rev } });
+    app.change('thoughtknot_app_save', { collection: 'items', record: { id, topic: 'garden', name: id, note, rev } });
   await save('tulips', 'Lift the walnut bulbs');
   await save('tulips', 'Leave them in', 3);
   await save('roses-2', 'A second row');
@@ -1212,7 +1218,7 @@ test('an assistant learns only that something is hidden where a text shows a not
   const mine = { name: 'Report', note: 'Mine' };
   const content = { note: 'Mine', summary: 'Mine' };
   for (const [name, args] of [
-    ['thoughtknot_propose_note', { id: 'report', ...mine }],
+    ['thoughtknot_propose_note', { id: 'report', started_from: rev, ...mine }],
     [
       'thoughtknot_core_request',
       {

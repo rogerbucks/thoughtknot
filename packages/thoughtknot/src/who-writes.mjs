@@ -1,6 +1,7 @@
 // Who is making the change that is being saved now (#3457). An assistant's call is wrapped in `writingAs`, and the change
 // log asks `whoWrites`, so that no route in between has to pass the name on, or can forget to.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { revInEtag } from './rev-etag.mjs';
 
 const calls = new AsyncLocalStorage();
 const NOT_NAMED = Object.freeze({ kind: null, name: null, why: null, job: null });
@@ -22,9 +23,25 @@ const line = (value, limit) => {
  * or an inbox that the app reads by itself, or 'copy' for a vault that is
  * filled from a copy of itself.
  */
-export function writingAs({ kind, name, why, job }, fn) {
-  const who = { kind, name: line(name, LIMITS.name), why: line(why, LIMITS.why), job: line(job, LIMITS.job) };
+export function writingAs({ kind, name, why, job, starts = null }, fn) {
+  const who = {
+    kind,
+    starts,
+    clashes: [],
+    merged: new Set(),
+    saved: new Map(),
+    name: line(name, LIMITS.name),
+    why: line(why, LIMITS.why),
+    job: line(job, LIMITS.job),
+  };
   return calls.run(Object.freeze(who), fn);
+}
+
+/** Keeps which version each record has after a change, to tell the assistant, who starts its next change from it. */
+export function noteSaved(id, rev) {
+  const { starts, saved } = whoWrites();
+  // Only under the name that the assistant gave. Another could tell what else there is.
+  if (starts?.has(id) && rev) saved.set(id, rev);
 }
 
 /** A route for the signed-in user. What it saves is theirs, unless a row says that something else made it. */
@@ -37,6 +54,9 @@ export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writ
 export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(), undoes }), fn);
 
 export const whoWrites = () => calls.getStore() ?? NOT_NAMED;
+
+/** Whether what was saved holds changes by others as well, so that it is not what the writer sent. */
+export const isMerged = () => (whoWrites().merged?.size ?? 0) > 0;
 
 /** Two changes are only shown as one when the same writer made them, for the same reason. */
 export const WRITER = ['actor_kind', 'actor_id', 'agent_name', 'why', 'job'];
@@ -66,11 +86,48 @@ export const askingWhy = (tools) =>
   tools.map((tool) => {
     if (!WRITES.test(tool.name)) return tool;
     const { inputSchema } = tool;
-    return { ...tool, inputSchema: { ...inputSchema, properties: { ...inputSchema.properties, ...ASKED } } };
+    const more = BY_ID.test(tool.name) ? { started_from: STARTED_FROM, ...ASKED } : ASKED;
+    return { ...tool, inputSchema: { ...inputSchema, properties: { ...inputSchema.properties, ...more } } };
   });
 
 /** What was filled in, and the arguments without it, which is what the tool itself gets. */
 export function takeWhy(args) {
   const { change_reason: why, change_job: job, ...rest } = args;
   return { why, job, rest };
+}
+
+/** Tools that write a whole record under an id that they are given. It can be there already. */
+const BY_ID = /^thoughtknot_(?:propose_(?:note|record|container|page|connector)|app_save|app_restore)$/;
+export const isById = (tool) => BY_ID.test(tool);
+/** What a tool that reads a record calls its version. A record that comes back with it says where it started. */
+export const SEEN = 'current_version';
+const STARTED_FROM = {
+  type: 'integer',
+  minimum: 1,
+  description:
+    'The current_version of the record when you read it. Needed to change one that exists, so that changes by others since are kept. In records, give each its own.',
+};
+
+const isObject = (one) => typeof one === 'object' && one !== null && !Array.isArray(one);
+const isVersion = (rev) => Number.isInteger(rev) && rev > 0;
+
+/** The version that the change of each record starts from, or null where none was given, and the arguments without. */
+export function takeStarts(tool, args) {
+  if (!isById(tool)) return { starts: null, rest: args };
+  const starts = new Map();
+  // For a tool with one record, the version can be beside it.
+  const all = Array.isArray(args.records) ? null : args.started_from;
+  const take = (one, id = one.id) => {
+    const { started_from: said, [SEEN]: seen, ...rest } = one;
+    const rev = [said, seen, revInEtag(one.etag), all].find(isVersion) ?? null;
+    for (const name of [id, one.id]) if (name !== undefined && name !== null) starts.set(String(name).trim(), rev);
+    return rest;
+  };
+  const records = Array.isArray(args.records)
+    ? { records: args.records.map((one) => (isObject(one) ? take(one) : one)) }
+    : {};
+  const id = args.id ?? args.versionId ?? (isObject(args.record) ? args.record.id : undefined);
+  const own = take(args, id);
+  const record = isObject(args.record) ? { record: take(args.record, id) } : {};
+  return { starts, rest: { ...own, ...record, ...records } };
 }

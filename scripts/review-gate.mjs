@@ -22,6 +22,7 @@ export const RISKY = {
     `${SRC}core-revisions.mjs`,
     `${SRC}who-writes.mjs`,
     `${SRC}baseline*`,
+    `${SRC}merge-changes.mjs`,
     `${SRC}checked-records.mjs`,
     `${SRC}exit-hatch.mjs`,
     `${SRC}embed-privacy.mjs`,

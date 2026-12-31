@@ -5,6 +5,8 @@
 // - Runs server-side in Node; the daemon Bearer token never reaches the browser.
 
 import fs from 'node:fs';
+import { atVersion } from './core-repo-several.mjs';
+import { revInEtag } from './rev-etag.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
@@ -185,7 +187,9 @@ export function resolveConfiguredSqlCipherAdapter({
 
 export function normalizeMissionRecord(r, storeName) {
   const base = isPlainObject(r?.payload) ? r.payload : r;
-  return { ...base, id: r?.itemId || r?.item_id || r?.id || base?.id, etag: r?.etag, store: storeName };
+  const record = { ...base, id: r?.itemId || r?.item_id || r?.id || base?.id, etag: r?.etag, store: storeName };
+  const rev = revInEtag(r?.etag);
+  return rev ? atVersion(record, rev) : record;
 }
 
 export function redactSqlCipherError(err, adapter = null) {

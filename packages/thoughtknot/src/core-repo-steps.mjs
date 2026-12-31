@@ -266,7 +266,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name <> 'clashes' ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];

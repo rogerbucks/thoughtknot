@@ -1,6 +1,7 @@
 // Tier 2 MCP tool definitions and handlers for proposing ordered Publisher Pages (#3255).
 // Enforces Content != Placement != Layout: validates targets without mutating canonical records.
 import crypto from 'node:crypto';
+import { isOthersPlace } from './core-repo-several.mjs';
 import { wasPlaceRemoved } from './placement-auto.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
@@ -128,8 +129,10 @@ function syncPagePlacements(pageId, topic, ordered, ctx) {
   }
 
   const removedPlacementIds = [];
+  const db = ctx.coordinator?.researchDb?.db;
+  const isOthers = (id) => Boolean(db) && isOthersPlace(db, id);
   for (const oldPl of existingPlacements) {
-    if (!keptIds.has(oldPl.id)) {
+    if (!keptIds.has(oldPl.id) && !isOthers(oldPl.id)) {
       ctx.store.delete(ZONE, 'placements', oldPl.id, { actorKind: 'ai' });
       removedPlacementIds.push(oldPl.id);
     }

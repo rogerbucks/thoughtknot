@@ -4,9 +4,11 @@ import { detectPlacementCycle } from './core-constraints.mjs';
 import { applyOfficialDemotion, repeatsCheckedContainer } from './checked-records.mjs';
 import { softDeletePlacement, updatePlacement } from './core-repo-crud.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
+import { isOthersPlace, startOf } from './core-repo-several.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { noteSaved } from './who-writes.mjs';
 
 export const ZONE = 'research';
 export const PRIVACY_TIER = 'tier2_research';
@@ -163,7 +165,7 @@ export function applyPlacementsTx(db, { parentId, entries, mode, now, txId }) {
   if (mode === 'replace_ai_only') {
     for (const old of rows) {
       if (keptIds.has(old.id)) continue;
-      if (!isAiPlacement(old)) {
+      if (!isAiPlacement(old) || isOthersPlace(db, old.id)) {
         protectedIds.push(old.id);
         continue;
       }
@@ -189,7 +191,10 @@ function updateContainerNodeTx(db, existing, spec, layout, contentObj, propsObj,
   applyOfficialDemotion(existing, planned, NODE_SUBSTANTIVE_FIELDS);
   const trustStatus = planned.trust_status ?? existing.trust_status;
   updates.content_json = canonicalJson({ ...contentObj, trust_status: trustStatus, status: trustStatus });
-  const node = rulesIn(db).updateNode(existing.id, existing.rev, updates, byAssistant({ now, txId }));
+  const start = startOf(spec.containerId, existing.id);
+  const by = { ...byAssistant({ now, txId }), isRevStated: start !== undefined };
+  const node = rulesIn(db).updateNode(existing.id, start ?? existing.rev, updates, by);
+  noteSaved(spec.containerId, node.rev);
   return { action: 'update', node };
 }
 
@@ -206,7 +211,9 @@ function insertContainerNodeTx(db, spec, layout, contentObj, propsObj, now, txId
     content_json: canonicalJson(contentObj),
     properties_json: canonicalJson(propsObj),
   };
-  return { action: 'create', node: rulesIn(db).createNode(input, byAssistant({ now, txId })) };
+  const node = rulesIn(db).createNode(input, byAssistant({ now, txId }));
+  noteSaved(spec.containerId, node.rev);
+  return { action: 'create', node };
 }
 
 export function upsertContainerNodeTx(db, existing, spec, now, txId) {

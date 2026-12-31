@@ -235,6 +235,11 @@ export function removeDeletedFields(db, asAt, log) {
       const next = hideKeys(diff, keys);
       if (next !== diff) write.run(next, id);
     }
+    // The other version of a value that two assistants gave names the field in where it is.
+    db.prepare(
+      `DELETE FROM revisions WHERE table_name = 'clashes' AND rev_id < @last AND EXISTS
+         (SELECT 1 FROM json_tree(diff_json, '$.paths') t WHERE t.atom = @key)`,
+    ).run({ last: row.last, key: row.storage_key });
     const copies = db.prepare('SELECT id, payload_json FROM snapshots WHERE COALESCE(as_at_rev_id, 0) < ?');
     for (const { id, payload_json: payload } of copies.all(row.last)) {
       const next = hideInCopy(payload, keys, new Set([row.id]));
