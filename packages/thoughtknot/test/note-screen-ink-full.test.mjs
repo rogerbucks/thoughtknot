@@ -96,6 +96,31 @@ test('exact numbers move, size and turn it, each one step', async (t) => {
   assert.deepEqual([(await fx.points())[0][2], fx.isOpen(), fx.byKey('full-n-width').value], [[105, 0], true, '100']);
 });
 
+test('the angle stays with the whole drawing, and one line of it has none', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.fill('turn', 30);
+  assert.equal(fx.byKey('full-n-turn').value, '30');
+  await fx.key('.');
+  await fx.key('Escape');
+  await rest();
+  await fx.press('ink-full');
+  await rest(20);
+  assert.equal(fx.byKey('full-n-turn').value, '45');
+  await fx.fill('turn', 0);
+  assert.deepEqual((await fx.points())[0].map((p) => p.map((n) => n + 0)), [[0, 0], [50, 10], [100, 0]]); // prettier-ignore
+  await fx.press('full-pen');
+  await fx.pull([10, 20], [60, 20], { shiftKey: true });
+  await fx.press('full-select');
+  await fx.pull([35, 20], [35, 20]);
+  await fx.fill('turn', 90);
+  const node = async () => JSON.parse((await fx.api(`${HERE}/nodes/${fx.ink.id}`)).node.properties_json);
+  const [[ax, ay], [bx, by]] = (await fx.points())[1];
+  assert.deepEqual([Math.abs(ax - bx), by - ay, fx.byKey('full-n-turn').value], [0, 50, '0']);
+  assert.equal((await node()).turn, undefined, 'the drawing itself is as it was');
+});
+
 test('the arrow keys move it by one pixel, and going back saves that', async (t) => {
   const fx = await open(t);
   await fx.press('ink-full');
@@ -230,6 +255,22 @@ test('a part that is deleted leaves the rest alone, and picks nothing', async (t
   await fx.press('full-delete');
   await rest(40);
   assert.deepEqual([ink.picked, fx.isOpen(), (await fx.lines()).length], [null, false, 1]);
+});
+
+test('Undo of a change of a part, and then of the split, goes back to the whole drawing', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-split');
+  await rest(20);
+  await loopRound(fx);
+  await fx.press('full-off');
+  await rest(40);
+  await fx.press('full-blue');
+  await rest(40);
+  await fx.pressKey('z');
+  await rest(40);
+  await fx.pressKey('z');
+  await rest(40);
+  assert.deepEqual([fx.ws.inner().local.ink.picked, fx.isOpen()], [fx.ink.id, true]);
 });
 
 test('the lines of one drawing line up with each other', async (t) => {

@@ -165,6 +165,11 @@ function follow(ctx) {
   ui.markBar.classList.toggle('is-foot', !at);
   if (at) placeBeside(ctx, at, ui.markBar, { isBelow, gap: UNDER });
   else Object.assign(ui.markBar.style, { top: '', left: '', visibility: '' });
+  if (local.ink.picked) {
+    // The handle that turns a drawing is on the side where the bar is not.
+    const [bar, its] = [ui.markBar, ui.inkBox].map((el) => el.getBoundingClientRect?.() ?? {});
+    ui.inkBox.classList.toggle('is-bar-under', bar.top >= its.bottom);
+  }
   const box = hostEl.getBoundingClientRect?.();
   const view = ui.scroll.getBoundingClientRect?.();
   for (const [side, handle] of Object.entries(ui.markEnds)) {

@@ -180,6 +180,20 @@ test('while typing, "/" takes itself out of the words when something is chosen, 
   type('/');
   type('/no such thing');
   assert.equal(slash.isOpen(), false);
+  // A table for text comes after the usual one, and opens as soon as it is in the words (#3456).
+  let opened = null;
+  Object.assign(ctx.local, { editing: { key: 'note' } });
+  Object.assign(ctx, { stopEditing: async () => {}, openTextTable: async (place) => (opened = place) });
+  type('/');
+  type('/table');
+  const offered = fx.keys('slash-');
+  assert.ok(offered.indexOf('slash-new-table') < offered.indexOf('slash-text-table'));
+  type('/text');
+  press('Enter');
+  await wait();
+  assert.match(box.value, /^\| {2}\| {2}\|\n\| --- \| --- \|/);
+  assert.deepEqual(opened, { noteId: 'diary', part: 'note', at: 0, isNew: true });
+  ctx.local.editing = null;
   type('a /', 'insertFromPaste');
   assert.equal(slash.isOpen(), false, 'pasted words open nothing');
   type('/');
