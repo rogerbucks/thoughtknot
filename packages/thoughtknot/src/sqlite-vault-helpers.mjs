@@ -68,13 +68,12 @@ export function mapLegacyEdge(e) {
     label: props.label || e.kind || '',
     why: props.why || '',
     routing_mode: props.routing_mode || 'auto_orthogonal',
-    ...(props.topic !== undefined ? { topic: props.topic } : {}),
-    ...(props.span_id !== undefined ? { span_id: props.span_id } : {}),
-    ...(props.quote !== undefined ? { quote: props.quote } : {}),
+    ...Object.fromEntries(['topic', 'span_id', 'quote'].filter((k) => k in props).map((k) => [k, props[k]])),
     trust_status: e.trust_status || 'not checked',
     status: e.trust_status || 'not checked',
     ...(e.verified_at ? { verifiedAt: e.verified_at } : {}),
     rev: e.rev || 1,
+    ...(e.created_by_kind === 'importer' && e.rev === 1 && props.loaded ? { is_loaded: true } : {}),
     properties: props,
   };
 }

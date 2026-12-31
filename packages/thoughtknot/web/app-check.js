@@ -23,6 +23,7 @@ const say = wordsFor('check', {
   private: 'Your private notes',
   backup: 'Backup of your notes',
   privateBackup: 'Backup of your private notes',
+  space: 'Space for backups',
   watchers: 'Watchers',
   lists: 'Public lists',
   backupJob: 'Automatic backups',
@@ -57,6 +58,14 @@ const MEANINGS = {
     ],
     script: ['There is no new one in the usual folder. A script makes them, so they can be somewhere else.'],
     test: ['This is a test copy, so it needs none.'],
+  },
+  space: {
+    ok: ['A year of backups needs up to {needs}, and {free} is free.'],
+    low: [
+      'Only {free} is free on the disk of your backups. A year of them needs up to {needs}.',
+      'Make room on that disk soon, or a backup will fail.',
+    ],
+    gone: ['The folder of your backups is not there.', 'If it is on another disk, connect that disk.'],
   },
   watchers: {
     ok: [{ one: '{count} is on, and it has not failed.', other: '{count} are on, and none failed the last time.' }],
@@ -133,6 +142,11 @@ const ANYWHERE = {
   'failed-check': ['It could not be tested.', 'Copy the problem report in Settings, and ask for help.'],
 };
 
+const sizeOf = (bytes) => {
+  const [size, unit] = bytes >= 1e9 ? [bytes / 1e9, 'gigabyte'] : [bytes / 1e6, 'megabyte'];
+  return region().number(Math.ceil(size * 10) / 10, { style: 'unit', unit });
+};
+
 const meanings = wordsFor(
   'check-means',
   Object.fromEntries(
@@ -149,11 +163,11 @@ const meanings = wordsFor(
  * The sentences for one line, and null for the next step when there is none. The plain page has no
  * backups, watchers or lists of its own, so from there (`isWhole` is false) the user first goes to the whole app.
  */
-export function wordsOf({ id, why, at, count }, isWhole = true) {
+export function wordsOf({ id, why, at, count, year, free }, isWhole = true) {
   const own = MEANINGS[id]?.[why];
   const key = own ? `${id} ${why}` : `any ${ANYWHERE[why] ? why : 'unknown'}`;
   const answer = own ?? ANYWHERE[why] ?? ANYWHERE.unknown;
-  const values = { count, when: at ? region().moment(at) : '' };
+  const values = { count, when: at ? region().moment(at) : '', needs: sizeOf(year ?? 0), free: sizeOf(free ?? 0) };
   return {
     means: meanings(key, values),
     next: answer[1] ? meanings(`${key} next`, { first: isWhole ? '' : say('first') }) : null,

@@ -109,6 +109,18 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'loadFolder',
+    title: 'Bring in notes and files you already have',
+    also: 'import load upload folder obsidian markdown word excel photos existing move copy',
+    steps: [
+      'Press Load a folder, say where it goes, and choose the folder on your computer.',
+      'Look at the list of what will come in, and press Load. Your own files stay as they are.',
+      'To take it all out again, open Load a folder and press Undo this load.',
+    ],
+    at: [''],
+    run: 'app.load-folder',
+  },
+  {
     id: 'hierarchy',
     title: 'Show what belongs under what',
     also: 'hierarchy tree org chart family outline organisation parent child',

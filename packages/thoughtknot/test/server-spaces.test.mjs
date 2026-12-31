@@ -240,6 +240,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['POST', '/api/core/research/files?topic=workspace-main'],
     ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/vault/recover'],
+    ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['GET', '/api/zones/research/watchers'],
@@ -537,6 +538,7 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   const inPrivate = await p.at('/api/zones/private/references/capture', { method: 'POST', body });
   assert.equal(inPrivate.status, 201, inPrivate.text);
   assert.equal((await p.at('/api/core/private/files/a')).json.code, 'unavailable', 'kept files come in a later step');
+  assert.equal((await p.at('/api/core/private/loads')).json.code, 'unavailable', 'and so does loading a folder');
   assert.ok(fs.readdirSync(path.join(p.files.root, 'private'), { recursive: true }).length > 1);
 
   const files = fs.readdirSync(app.spacesRoot, { recursive: true }).map((file) => path.join(app.spacesRoot, file));
