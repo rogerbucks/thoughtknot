@@ -2,6 +2,7 @@
 // the same vault as what it is on, so it is never less private. It is beside the note and never in it: nothing here
 // changes the words, the version or the check of the note.
 import crypto from 'node:crypto';
+import { commentsOn } from './core-repo-bin-versions.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { placeRecord, quoteOf } from './core-repo-places.mjs';
@@ -76,8 +77,13 @@ export function keepComment(existing, updates, ctx) {
   if (isChanged) throw new Refusal('forbidden', 'Only you can change the words of your own comment.');
 }
 
-export function keepFromBin(row, ctx) {
-  if (row && isTheUsers(row, ctx)) throw new Refusal('forbidden', 'Only you can delete your own comment.');
+/** An assistant can't delete the user's comment, nor its own once the user has replied, because the reply goes along. */
+export function keepFromBin(db, row, ctx) {
+  if (row?.kind !== 'comments') return;
+  if (isTheUsers(row, ctx)) throw new Refusal('forbidden', 'Only you can delete your own comment.');
+  if (commentsOn(db, row).some((reply) => isTheUsers(reply, ctx))) {
+    throw new Refusal('forbidden', 'You replied to this comment, so only you can delete it.');
+  }
 }
 
 /** Adds a comment, or a reply to one. An assistant may too, and it is marked as theirs. */
