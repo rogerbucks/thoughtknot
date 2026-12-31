@@ -16,6 +16,13 @@ export function shutIn({ local }, activeNode, eff) {
   // Other layouts, such as tabs, show one item at a time or have their own way to be brief.
   const isKept = (place) => lookOf(place).mini && SIZED.includes(layoutOf(place.parent_id));
   const kept = new Set(local.placements.filter((p) => !p.deleted_at && isKept(p)).map((p) => p.id));
+  // The arrow says otherwise than what was kept. When that has changed, such as by Undo or another layout, it is over.
+  const was = local.keptSmall ?? kept;
+  for (const path of local.collapsedIds) {
+    const id = placeIdIn(path);
+    if (was.has(id) !== kept.has(id)) local.collapsedIds.delete(path);
+  }
+  local.keptSmall = kept;
   return { has: (path) => local.collapsedIds.has(path) !== kept.has(placeIdIn(path)) };
 }
 

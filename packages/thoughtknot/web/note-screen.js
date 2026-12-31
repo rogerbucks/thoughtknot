@@ -7,7 +7,7 @@ import { buildOptions, fillOptions } from './note-options-panel.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
-import { bindSizer } from './note-screen-size.js';
+import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindWork } from './note-screen-bind.js';

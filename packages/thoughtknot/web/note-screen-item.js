@@ -7,7 +7,7 @@ import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
-import { followSizer, showSizer } from './note-screen-size.js';
+import { followSizer, showSizer } from './note-screen-sizer.js';
 import { markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
 

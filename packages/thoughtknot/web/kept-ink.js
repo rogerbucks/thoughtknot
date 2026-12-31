@@ -38,6 +38,24 @@ function lengthIn(points, { left, right, top, bottom }) {
   return long;
 }
 
+/** The items that a line goes over or round, and for how long it is on each. */
+function under(points, items) {
+  const size = around(points);
+  const isRound = ({ left, right, top, bottom }) => {
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    return x > size.left && x < size.right && y > size.top && y < size.bottom;
+  };
+  return items
+    .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
+    .filter(({ long, isRound: is }) => is || long >= SLIP);
+}
+
+/** The items that a drawing of one or more lines is on. */
+export const onItems = (lines, items) => {
+  const on = new Set(lines.flatMap((points) => under(points, items).map(({ item }) => item)));
+  return items.filter((item) => on.has(item));
+};
+
 /**
  * The one item that a picture is on, or null when it is on the whole note: over two items or more, or on none. `items`
  * have their box in `at`, and what is inside another one comes after it.
@@ -48,13 +66,7 @@ export function pictureItem(points, items) {
     size.left >= left && size.right <= right && size.top >= top && size.bottom <= bottom;
   const inside = items.filter(({ at }) => isIn(at)).at(-1);
   if (inside) return inside;
-  const isRound = ({ left, right, top, bottom }) => {
-    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-    return x > size.left && x < size.right && y > size.top && y < size.bottom;
-  };
-  const on = items
-    .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
-    .filter(({ long, isRound: is }) => is || long >= SLIP);
+  const on = under(points, items);
   // A short one can be on an edge, with less than that on any item.
   if (on.length === 0 && max(size.right - size.left, size.bottom - size.top) < SLIP * 2) return mostlyOn(points, items);
   const outer = on.filter(({ item }) => !on.some((other) => other.item !== item && other.item.el?.contains(item.el)));

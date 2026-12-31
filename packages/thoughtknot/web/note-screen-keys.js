@@ -1,8 +1,10 @@
 // Moving between the items of a note with the keyboard (#3374). The items are one stop for Tab, which goes to the
 // selected one, or else the first. Left and Right go through every item in reading order, and Up and Down to the one
-// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item. Alt with Up or Down moves it.
+// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item. Alt with Up or Down moves it,
+// and on a map Alt with any of the arrows.
 
 import { whatIsAt } from './note-screen-drag.js';
+import { KEYS, mapFor, nudge } from './note-screen-map.js';
 import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
@@ -113,7 +115,8 @@ export function bindKeys(ctx) {
   on(doc, 'keydown', (ev) => {
     const way = { ArrowUp: 'earlier', ArrowDown: 'later' }[ev.key];
     const isSize = ev.shiftKey && ev.key.startsWith('Arrow');
-    if (!(ev.shiftKey ? isSize : way) || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
+    const onMap = KEYS[ev.key];
+    if (!(ev.shiftKey ? isSize : onMap) || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
     if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ctx.screen?.panels.current()) return;
     const at = doc.activeElement;
     const el = ui.treeHost.contains(at) ? at.closest(ITEM) : null;
@@ -129,9 +132,11 @@ export function bindKeys(ctx) {
       const now = find();
       return now && now.tagName !== 'TR' ? whatIsAt(ctx, now) : null;
     };
-    if (!what()) return;
+    const now = what();
+    const isOnMap = now && mapFor(ctx, now.from);
+    if (!now || !(isSize || way || isOnMap)) return;
     ev.preventDefault();
-    void (isSize ? sizeBy(ctx, what, ev.key) : moveBy(ctx, what, way));
+    void (isSize ? sizeBy(ctx, what, ev.key) : isOnMap ? nudge(ctx, what, onMap) : moveBy(ctx, what, way));
   });
   on(doc, 'focusin', (ev) => {
     const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;
