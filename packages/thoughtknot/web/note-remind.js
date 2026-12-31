@@ -31,7 +31,7 @@ export function remindBell(ctx, note, { words, part, at, comment }, done) {
         done: async () => {
           await done();
           // The list was drawn again, with another bell in the same place.
-          ctx.doc.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus();
+          [...ctx.doc.querySelectorAll('.tk-remind-bell')].find((b) => b.dataset.k === key)?.focus();
         },
       }),
   });
