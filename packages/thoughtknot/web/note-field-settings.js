@@ -53,6 +53,7 @@ const say = wordsFor('noteFieldSettings', {
   everyNote: 'for every note',
   workOutFormula: 'Work it out with a formula',
   takeOff: 'Take off {title}',
+  suchAs: 'such as [Cost] * 3',
   takeOffThis: 'Take off this note',
   noteOnly: 'this note only',
   deleteEverywhere: 'Delete everywhere',
@@ -320,7 +321,7 @@ function drawField(ctx, screen, view) {
   } else if (!isWorked && takesFormula(field)) {
     const label = hasFormula(node, field) ? say('changeFormula') : say('workOutFormula');
     const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
-    body.append(menuRow(doc, { key: 'field-formula', label, hint: 'such as [Cost] * 3', run: go }));
+    body.append(menuRow(doc, { key: 'field-formula', label, hint: say('suchAs'), run: go }));
   }
   const off = node.title ? say('takeOff', { title: node.title }) : say('takeOffThis');
   const take = run(() => takeOff(ctx, node, field));

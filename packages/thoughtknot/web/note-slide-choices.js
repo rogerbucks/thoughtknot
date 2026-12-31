@@ -7,6 +7,34 @@ import { menuHeading, menuRow } from './note-screen-menus.js';
 import { placeIn, putInOrder, whenDrawn } from './note-screen-order.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteSlideChoices', {
+  startNewSlide: 'Start a new slide here',
+  slidesFillThemselves: 'Slides fill by themselves here.',
+  newSlideStarts: 'A new slide starts here.',
+  keepItemBefore: 'Keep with the item before',
+  staysItemBefore: 'It stays with the item before.',
+  skipWhenPresenting: 'Skip when presenting',
+  showsSlidesAgain: 'It shows on slides again.',
+  slidesSkip: 'Slides skip it.',
+  skipped: 'skipped',
+  automatic: 'automatic',
+  startsOne: 'starts one',
+  staysHint: 'stays with the item before',
+  slides: 'On slides',
+  slide: 'This slide',
+  splitTwo: 'Split in two',
+  splitTwoSlides: 'Split in two slides.',
+  joinSlideBefore: 'Join with the slide before',
+  joinedSlideBefore: 'Joined with the slide before.',
+  moveEarlier: 'Move earlier',
+  moveLater: 'Move later',
+  skipSlide: 'Skip this slide',
+  slideSkipped: 'Slide skipped.',
+  bringBack: { one: 'Bring back {count} skipped item', other: 'Bring back {count} skipped items' },
+  skippedItemsBack: 'Skipped items are back.',
+});
 
 const SHOWN_MS = 10_000;
 
@@ -53,19 +81,19 @@ function fillItem(ctx, { from, id }) {
     );
   row(
     'start',
-    'Start a new slide here',
+    say('startNewSlide'),
     starts === 1,
     { starts: starts === 1 ? 0 : 1 },
-    starts === 1 ? 'Slides fill by themselves here.' : 'A new slide starts here.',
+    starts === 1 ? say('slidesFillThemselves') : say('newSlideStarts'),
   );
   row(
     'stay',
-    'Keep with the item before',
+    say('keepItemBefore'),
     starts === -1,
     { starts: starts === -1 ? 0 : -1 },
-    starts === -1 ? 'Slides fill by themselves here.' : 'It stays with the item before.',
+    starts === -1 ? say('slidesFillThemselves') : say('staysItemBefore'),
   );
-  row('skip', 'Skip when presenting', skip, { skip: !skip }, skip ? 'It shows on slides again.' : 'Slides skip it.');
+  row('skip', say('skipWhenPresenting'), skip, { skip: !skip }, skip ? say('showsSlidesAgain') : say('slidesSkip'));
 }
 
 /** The row in the menu of an item. */
@@ -74,12 +102,12 @@ export function slideRow(ctx, body, { node, from, button }) {
   const place = placeIn(local, from, node.id);
   if (!place || !ctx.userApi()) return;
   const { starts, skip } = choiceOf(place);
-  const hint = skip ? 'skipped' : { 1: 'starts one', [-1]: 'stays with the item before' }[starts];
+  const hint = skip ? say('skipped') : { 1: say('startsOne'), [-1]: say('staysHint') }[starts];
   const run = () => {
     screen.fill.slides = () => fillItem(ctx, { from, id: node.id });
     screen.panels.open('slides', button());
   };
-  body.append(menuRow(doc, { key: 'item-slides', label: 'On slides', hint: hint ?? 'automatic', run }));
+  body.append(menuRow(doc, { key: 'item-slides', label: say('slides'), hint: hint ?? say('automatic'), run }));
 }
 
 /** The nearest slide before or after this one that is of other items in the same note. */
@@ -123,26 +151,24 @@ export function slideRows(ctx, body) {
   const places = units.map((u) => u.place);
   const row = (key, label, run) =>
     body.append(menuRow(doc, { key: `present-${key}`, label, run: () => screen.run(run) }));
-  body.append(menuHeading(doc, 'This slide'));
+  body.append(menuHeading(doc, say('slide')));
   const parts = slide.isWhole ? [] : slide.units.filter((u) => u.place);
   const half = parts[Math.ceil(slide.units.length / 2)] ?? parts.at(-1);
   if (parts.length > 1)
-    row('split', 'Split in two', () => saveChoice(ctx, [half.place], { starts: 1 }, 'Split in two slides.'));
+    row('split', say('splitTwo'), () => saveChoice(ctx, [half.place], { starts: 1 }, say('splitTwoSlides')));
   const before = show.slides[show.at - 1];
   const canJoin = before && !before.isWhole && !slide.isWhole && before.around === slide.around && slide.page === 0;
   if (canJoin && places.length > 0 && before.units[0].id !== slide.units[0].id)
-    row('join', 'Join with the slide before', () =>
-      saveChoice(ctx, [places[0]], { starts: -1 }, 'Joined with the slide before.'),
-    );
+    row('join', say('joinSlideBefore'), () => saveChoice(ctx, [places[0]], { starts: -1 }, say('joinedSlideBefore')));
   if (canMove(slide)) {
-    if (besides(show, -1)) row('earlier', 'Move earlier', () => moveSlide(ctx, -1));
-    if (besides(show, 1)) row('later', 'Move later', () => moveSlide(ctx, 1));
+    if (besides(show, -1)) row('earlier', say('moveEarlier'), () => moveSlide(ctx, -1));
+    if (besides(show, 1)) row('later', say('moveLater'), () => moveSlide(ctx, 1));
   }
   if (places.length > 0 && !slide.isWhole && show.slides.length > 1)
-    row('skip', 'Skip this slide', () => saveChoice(ctx, places, { skip: true }, 'Slide skipped.'));
+    row('skip', say('skipSlide'), () => saveChoice(ctx, places, { skip: true }, say('slideSkipped')));
   const root = ctx.local.placements.filter((p) => !p.deleted_at && choiceOf(p).skip && show.holders().has(p.parent_id));
   if (root.length > 0) {
-    const words = root.length === 1 ? 'Bring back 1 skipped item' : `Bring back ${root.length} skipped items`;
-    row('unskip', words, () => saveChoice(ctx, root, { skip: false }, 'Skipped items are back.'));
+    const words = say('bringBack', { count: root.length });
+    row('unskip', words, () => saveChoice(ctx, root, { skip: false }, say('skippedItemsBack')));
   }
 }

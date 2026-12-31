@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { usualCurrency } from '../web/note-field-add.js';
-import { makeRegion } from '../web/region.js';
+import { makeRegion, useRegion } from '../web/region.js';
+import { addTranslation } from '../web/words.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -243,6 +244,26 @@ test('a value goes on top of a change to another part of the note, and not over 
   assert.deepEqual(fx.props(), { Plot: 9 });
   assert.equal(fx.box('Plot').value, '5');
   assert.ok(fx.why());
+});
+
+test('a ready-made set makes its fields in the language of the user, and uses the ones made in English', async (t) => {
+  const fx = await open(t);
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const names = async () => (await fx.readFields()).map((f) => f.name).toSorted();
+  await fx.add('owner', 'text');
+  addTranslation('de', { 'noteFieldAdd.owner': 'Wer', 'noteFieldAdd.done': 'Fertig' });
+  useRegion({}, { languages: ['de-DE'] });
+  await fx.press('add-field');
+  assert.match(fx.panel('add-field'), /owner, Progress, Fertig/);
+  await fx.press('set-task');
+  await settle();
+  assert.deepEqual(await names(), ['Fertig', 'Progress', 'owner']);
+  // The made-up language puts square brackets around its words, and the name of a field can hold none.
+  useRegion({}, { languages: ['en-XA'] });
+  await fx.press('add-field');
+  await fx.press('set-money');
+  await settle();
+  assert.equal((await names()).length, 4);
 });
 
 test('a value that was cleared elsewhere while the user types is said to be cleared', async (t) => {

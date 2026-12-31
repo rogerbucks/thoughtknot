@@ -6,20 +6,18 @@ import { takesIn } from './ink-effect.js';
 import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimelineData', {
+  moment: 'Moment',
+  notChanged: 'That was not changed. {message}',
+});
 
 const OWNER = 'app:timeline';
 const VERSION = 1;
-export const UNITS = Object.freeze([
-  ['sec', 'Seconds', 'plays straight through'],
-  ['click', 'Clicks', 'stops at each moment and waits for you'],
-  ['date', 'Real dates', 'shows the note as it stands on any day'],
-]);
-
-/** What plays it while its panel is closed. */
-export const STARTS = Object.freeze([
-  ['bar', 'From the timeline', 'nothing is shown on the note'],
-  ['press', 'On a click', 'a play button stands on the note'],
-]);
+/** What the playhead runs on, and what plays it while its panel is closed. */
+export const UNITS = Object.freeze(['sec', 'click', 'date']);
+export const STARTS = Object.freeze(['bar', 'press']);
 
 const parse = (raw) => {
   try {
@@ -60,11 +58,11 @@ function tidy({ unit, moments, starts, parts }) {
   const list = Array.isArray(moments) ? moments : [];
   return {
     parts: readParts(parts),
-    unit: UNITS.some(([key]) => key === unit) ? unit : 'sec',
-    starts: STARTS.some(([key]) => key === starts) ? starts : 'bar',
+    unit: UNITS.includes(unit) ? unit : 'sec',
+    starts: STARTS.includes(starts) ? starts : 'bar',
     moments: list
       .filter((m) => typeof m?.id === 'string' && isTime(m.at))
-      .map((m) => ({ ...m, name: String(m.name || 'Moment') }))
+      .map((m) => ({ ...m, name: String(m.name || say('moment')) }))
       .sort((a, b) => a.at - b.at),
   };
 }
@@ -206,7 +204,7 @@ export function changeTimeline(ctx, id, change, onFail = null) {
     } catch (err) {
       await ctx.loadStage();
       if (onFail) onFail(err);
-      else ctx.setStatus(`That was not changed. ${err.message}`);
+      else ctx.setStatus(say('notChanged', { message: err.message }));
       return false;
     }
   };

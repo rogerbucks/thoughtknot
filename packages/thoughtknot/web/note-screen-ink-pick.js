@@ -12,6 +12,16 @@ import { anchorsWith, drawLines, frameOf, gone, keepOn, placePicture } from './n
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { boxesOf, unstretch } from './word-ink.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenInkPick', {
+  lineAdded: 'Line added.',
+  wordsDrawingNot: 'The words of this drawing are not on the screen, so the line was not added.',
+  drawingTurned: 'Drawing turned.',
+  drawingMoved: 'Drawing moved.',
+  drawingsDeleted: 'Drawings deleted.',
+  drawingDeleted: 'Drawing deleted.',
+});
 
 const SHOWN_MS = 10_000;
 const AROUND = 8;
@@ -226,7 +236,7 @@ export function saveLines(ctx, lines, message, frame = null) {
  */
 export const addLine = (ctx, line, lines, frame) => {
   const body = upright(frame, () => bodyWith(ctx, line, lines, frame));
-  return body && save(ctx, body, 'Line added.', '/ink/annotate');
+  return body && save(ctx, body, say('lineAdded'), '/ink/annotate');
 };
 
 function bodyWith(ctx, line, lines, frame) {
@@ -241,7 +251,7 @@ function bodyWith(ctx, line, lines, frame) {
   if (isOn) {
     const found = wordsOf(ctx, lines);
     if (!found) {
-      ctx.setStatus('The words of this drawing are not on the screen, so the line was not added.');
+      ctx.setStatus(say('wordsDrawingNot'));
       return null;
     }
     size = { width: row.ref_w || 1, height: row.ref_h || 1 };
@@ -414,7 +424,7 @@ export function settle(ctx) {
   clearTimeout(ink.resting);
   ink.resting = null;
   const isTurn = ink.draft?.some((line) => line.turn !== undefined);
-  return ink.draft ? saveLines(ctx, draftNow(ctx), isTurn ? 'Drawing turned.' : 'Drawing moved.') : null;
+  return ink.draft ? saveLines(ctx, draftNow(ctx), isTurn ? say('drawingTurned') : say('drawingMoved')) : null;
 }
 
 /** Does something with the selected drawing once the last change of it is saved. */
@@ -427,5 +437,5 @@ export async function whenSaved(ctx, run) {
 
 export const remove = (ctx) =>
   whenSaved(ctx, () =>
-    saveEach(ctx, { parts: [] }, ctx.local.ink.also.length > 0 ? 'Drawings deleted.' : 'Drawing deleted.'),
+    saveEach(ctx, { parts: [] }, ctx.local.ink.also.length > 0 ? say('drawingsDeleted') : say('drawingDeleted')),
   );

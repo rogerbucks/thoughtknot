@@ -78,8 +78,10 @@ export function usualCurrency(fields, now = region()) {
 }
 
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
+/** What a field of a set is called when it is made. The name of a field can hold no square brackets. */
+const nameFor = (word) => say(word).replace(/[[\]]/g, '').trim();
 /** The field of a set that is there already, in the user's language or from when the app was in English. */
-const namedAs = (ctx, word) => named(ctx, say(word)) ?? named(ctx, word);
+const namedAs = (ctx, word) => named(ctx, nameFor(word)) ?? named(ctx, word);
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -125,7 +127,7 @@ export async function addSet(ctx, nodeId, set) {
   for (const spec of set.fields) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
     const { word, kind, hasLevels } = spec;
-    const made = { name: say(word), kind, choices: hasLevels ? levels() : [], settings };
+    const made = { name: nameFor(word), kind, choices: hasLevels ? levels() : [], settings };
     ids.push((namedAs(ctx, word) ?? (await makeField(ctx, made))).id);
   }
   if (isDates) await linkDuration(ctx, ids);
@@ -179,7 +181,7 @@ export function renderAddField(ctx, screen, nodeId) {
       const sets = SETS.filter((set) => set.fields.some((f) => !has.has(namedAs(ctx, f.word)?.id)));
       if (sets.length > 0) list.append(menuHeading(doc, say('readyMadeSets')));
       for (const set of sets) {
-        const label = set.fields.map((f) => namedAs(ctx, f.word)?.name ?? say(f.word)).join(', ');
+        const label = set.fields.map((f) => namedAs(ctx, f.word)?.name ?? nameFor(f.word)).join(', ');
         const run = add(() => addSet(ctx, nodeId, set));
         list.append(menuRow(doc, { key: `set-${set.id}`, label, hint: say(set.hint), run }));
       }
