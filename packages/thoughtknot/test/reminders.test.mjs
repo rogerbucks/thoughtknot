@@ -229,12 +229,17 @@ test('a private reminder shows its words only in the private notes, also in a no
   // Pressing Open in the other vault goes there and opens it at once.
   vault = 'research';
   const opened = [];
-  Object.assign(host, { goTo: (to) => (vault = to), openNote: (id) => opened.push([vault, id]) });
+  const goTo = async (to) => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    vault = to;
+  };
+  Object.assign(host, { goTo, openNote: (id) => opened.push([vault, id]) });
   await refresh();
   const all = (el) => [el, ...el.children.flatMap(all)];
   all(doc.body)
     .find((el) => el._text === 'Open')
     .onclick();
+  await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(opened, [['private', 'n']]);
 });
 

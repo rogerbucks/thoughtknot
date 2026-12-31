@@ -12,6 +12,7 @@ import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
+import { allResearch } from '../web/common-words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
 import { createUnsent } from '../web/unsent-files.js';
@@ -592,7 +593,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage);
+  Object.assign(ctx, researchScope, recordPage, { allResearch });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
@@ -610,7 +611,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   };
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
-    seen.workspace = { openSlashPalette() {}, render() {}, hide() {} };
+    seen.workspace = { openSlashPalette() {}, load: async () => {}, async leaveVault() {}, enterVault() {}, hide() {} };
     return seen.workspace;
   };
   ctx.keepState = (state, calls) => {
@@ -670,13 +671,16 @@ test('a late answer for one vault does not show in the other', async () => {
     return { ok: true, status: 200, json: async () => ({ records, privateVault: { initialised: true } }) };
   };
   const language = { connect: async () => {} };
-  const { byId, state, workspace } = await bootWebApp(indexHtml, answer, { language });
+  const { byId, ctx, state, workspace } = await bootWebApp(indexHtml, answer, { language });
   const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
   workspace.load = async () => {};
   Object.assign(state, { zone: 'private', items: [{ id: 'secret' }] });
   byId.get('zone-select').value = 'research';
-  byId.get('zone-select').onchange();
-  assert.equal(state.items.length, 0, 'the lists empty at once');
+  const done = byId.get('zone-select').onchange();
+  assert.ok(ctx.document.body.classList.contains('is-changing-vault'), 'nothing is in sight while it goes');
+  await done;
+  assert.equal(state.items.length, 0, 'the lists are empty');
+  assert.equal(ctx.document.body.classList.contains('is-changing-vault'), false);
   await wait();
   assert.equal(late.length, 1, 'the notes of research are on their way');
   byId.get('zone-select').value = 'private';
@@ -734,6 +738,68 @@ test('leaving Private for Research loads the notes again, and their details do n
   assert.equal(state.selectedReviewRecord, null);
   assert.equal(byId.get('search-input').value, '');
   assert.notEqual(options.inspectorEl.textContent, 'From the notes');
+});
+
+test('each change of vault empties the note screen first, and then loads the notes', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const answer = { records: [], privateVault: { initialised: true, unlocked: true } };
+  const { byId, state, options, workspace } = await bootWebApp(indexHtml, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => answer,
+  }));
+  Object.assign(state, { privateStatus: answer.privateVault, zone: 'research', surface: 'stage2' });
+  const seen = [];
+  workspace.leaveVault = async () => seen.push(`leaves ${options.getZone()}`);
+  workspace.enterVault = () => seen.push(`enters ${options.getZone()}`);
+  workspace.load = async () => seen.push(`loads ${options.getZone()}`);
+  for (const zone of ['private', 'research']) {
+    Object.assign(byId.get('search-input'), { value: 'seeds' });
+    byId.get('zone-select').value = zone;
+    byId.get('zone-select').onchange();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(byId.get('search-input').value, '');
+  }
+  assert.deepEqual(seen, [
+    ...['leaves research', 'enters private', 'loads private'],
+    ...['leaves private', 'enters research', 'loads research'],
+  ]);
+});
+
+test('an Undo that is still going belongs to the vault it began in, and choosing that vault again changes nothing', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const answer = { records: [], privateVault: { initialised: true, unlocked: true } };
+  const respond = async () => ({ ok: true, status: 200, json: async () => answer });
+  const { byId, state, workspace } = await bootWebApp(indexHtml, respond, { language: { connect: async () => {} } });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const choose = (zone) => {
+    byId.get('zone-select').value = zone;
+    return byId.get('zone-select').onchange();
+  };
+  Object.assign(state, { privateStatus: answer.privateVault, zone: 'research' });
+  let finish = null;
+  const entry = { label: 'one', undo: () => new Promise((resolve) => (finish = resolve)) };
+  Object.assign(state, { undoStack: [entry], redoStack: [] });
+  byId.get('btn-undo').onclick();
+  await choose('private');
+  await wait();
+  finish();
+  await wait();
+  assert.equal(state.undoStack.length + state.redoStack.length, 0, 'nothing of it is in the other vault');
+  await choose('research');
+  assert.ok(state.redoStack.length === 1 && state.redoStack[0] === entry);
+
+  // The user thinks better of it while the first vault is still saving.
+  let go = null;
+  workspace.leaveVault = () => new Promise((resolve) => (go = resolve));
+  const redoStack = [];
+  Object.assign(state, { redoStack, selectedId: 'now' });
+  const done = choose('private');
+  byId.get('zone-select').value = 'research';
+  go();
+  await done;
+  await wait();
+  assert.ok(state.zone === 'research' && state.redoStack === redoStack && state.selectedId === 'now');
 });
 
 test('both apps ask for the language settings, each in its own way', async () => {

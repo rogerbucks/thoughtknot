@@ -352,6 +352,8 @@ function finishLate(ctx) {
     local.lateInWords = null;
     showLooks(ctx);
     showSizes(ctx);
+    ctx.timeline?.inner.cameLate();
+    ctx.timeline?.paint();
     ctx.drawItemBar?.();
   });
 }

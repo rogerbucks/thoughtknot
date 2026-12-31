@@ -196,15 +196,17 @@ async function save(ctx, id, change) {
 /**
  * Makes one change after the ones before it, so that each starts from what the last one saved. `change` gets the timeline
  * as it is by then and says what to add, change or take off, or nothing. Resolves to whether something was changed.
+ * `onFail` is for a change that isn't lost when it fails, and gets the reason.
  */
-export function changeTimeline(ctx, id, change) {
+export function changeTimeline(ctx, id, change, onFail = null) {
   const { local } = ctx;
   const run = async () => {
     try {
       return await ctx.asStep(() => save(ctx, id, change));
     } catch (err) {
       await ctx.loadStage();
-      ctx.setStatus(`That was not changed. ${err.message}`);
+      if (onFail) onFail(err);
+      else ctx.setStatus(`That was not changed. ${err.message}`);
       return false;
     }
   };

@@ -138,7 +138,8 @@ function normalizeEntries(rawList, field) {
   });
 }
 
-function parseContainerArgs(args, ctx) {
+/** `kept` is the topic of the container that is there already. It stays unless another is given. */
+function parseContainerArgs(args, ctx, kept) {
   const scope = ctx?.scope || null;
   assertNoOfficial(args, 'AI container proposals');
   const title = typeof args.title === 'string' ? args.title.trim() : '';
@@ -170,10 +171,10 @@ function parseContainerArgs(args, ctx) {
       if (reqTopic && !topicInScope(scope, reqTopic)) throw uniformScopeRefusal();
       topic = containerId;
     } else {
-      topic = resolveProposalTopic(scope, args.topic);
+      topic = resolveProposalTopic(scope, args.topic || kept);
     }
   } else {
-    topic = args.topic ? String(args.topic).trim() : 'workspace-main';
+    topic = String(args.topic || kept || 'workspace-main').trim();
   }
   assertNotPrivate(topic, 'topic');
   const defaultLayout =
@@ -210,10 +211,16 @@ function parseContainerArgs(args, ctx) {
   };
 }
 
+const topicNow = (db, id) =>
+  db
+    .prepare('SELECT topic FROM nodes WHERE id = ? AND deleted_at IS NULL')
+    .pluck()
+    .get(String(id ?? '').trim());
+
 function handleProposeContainer(id, args, ctx) {
   const { studioDb } = requireResearchSqlite(ctx);
   const scope = ctx?.scope || null;
-  const spec = parseContainerArgs(args, ctx);
+  const spec = parseContainerArgs(args, ctx, topicNow(studioDb.db, args.id));
   const now = nowUtcZ();
   const txId = crypto.randomUUID();
   const out = studioDb.writeImmediate((db) => {

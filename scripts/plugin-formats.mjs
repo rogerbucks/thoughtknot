@@ -57,13 +57,26 @@ export function canOpenAfter(older, newer) {
  * the vault after `next`. Returns its commit, or null.
  */
 export function findStepBetween(repo, current, next, from = 'HEAD') {
-  let commits;
+  let changes;
   try {
-    commits = git(repo, ['rev-list', '--first-parent', '--max-count=500', from]).split('\n').filter(Boolean);
+    changes = git(repo, ['rev-list', '--first-parent', from, '--', FOLDER, RUNNER]);
   } catch {
     return null;
   }
-  for (const commit of commits) {
+  // The formats stay the same from one of these changes to the next, so the version just before a change stands for all
+  // of them. The history can then be of any length.
+  const before = changes
+    .split('\n')
+    .filter(Boolean)
+    .map((change) => `${change}^1`);
+  for (const at of [from, ...before]) {
+    let commit;
+    try {
+      commit = git(repo, ['rev-parse', '--verify', '--quiet', `${at}^{commit}`]).trim();
+    } catch {
+      // The first version of all has none before it.
+      return null;
+    }
     const step = formatsAt(repo, commit);
     // Older versions do not know the mark either.
     if (!step.readsMark) return null;

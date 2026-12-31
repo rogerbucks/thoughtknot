@@ -1,6 +1,5 @@
 // Tier 2-only MCP bridge into Stage 2–4 Core HTTP routes (/api/core/research/*).
 // Security invariant: strictly bound to zone = "research"; private/ and path traversal are refused.
-import { APP_WINDOW } from './core-revisions.mjs';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
@@ -10,6 +9,7 @@ import { THOUGHTKNOT_TOOLS } from './mcp-tools-schema.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import { statusForRefusal } from './server-static.mjs';
+import { windowName } from './who-writes.mjs';
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
 /**
@@ -141,7 +141,7 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
     if (!ctx.isAppWindow && !OPEN_TO_ASSISTANTS.has(url.pathname.split('/')[4])) {
       return structuredFailure(id, 404, 'not_found', `Unknown Core API route: ${method} ${url.pathname}`);
     }
-    const req = Object.assign(makeInMemoryReq(method, args.body), { _aiName: ctx.isAppWindow ? APP_WINDOW : 'mcp' });
+    const req = Object.assign(makeInMemoryReq(method, args.body), { _aiName: ctx.isAppWindow ? windowName() : 'mcp' });
     const res = makeInMemoryRes();
     const handled = await handleCoreRoutes({
       req,

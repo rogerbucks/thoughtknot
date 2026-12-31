@@ -1,5 +1,6 @@
 // Shared schema constants, 3-layer metadata helpers, span checks, and save validation.
 // Zero external dependencies; aligned with backbone v1.1 and ThoughtKnot's trust rules.
+import { refuseMark } from './marked-private.mjs';
 import { validateSpanWith } from './schema-spans.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 
@@ -250,6 +251,7 @@ export function checkRecordSave({
     throw new Refusal('schema', `That ${collection} record is too big to save.`);
   }
   for (const [k, v] of Object.entries(record)) checkValue(k, v, '');
+  if (zone === 'research') refuseMark([record], [stored]);
   if (AI_CHANNEL_SOURCES.has(source)) assertAutomationWriteAllowed(stored, record);
 
   if (collection !== 'topics' && RESTORED_COLLECTIONS.includes(collection)) {

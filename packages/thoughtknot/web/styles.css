@@ -115,6 +115,12 @@ button:disabled {
   font-size: 12px;
 }
 
+/* Nothing of the one vault stays in sight while the other one opens. */
+.is-changing-vault .workspace {
+  opacity: 0;
+  visibility: hidden;
+}
+
 .workspace {
   flex: 1;
   display: grid;

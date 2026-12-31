@@ -24,6 +24,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteFieldsData', {
   goesRoundCircle: 'This goes round in a circle, because it needs its own answer.',
   putField: 'Put a field in it, such as [Cost].',
+  notYet: 'It is not saved yet.',
   cleared: '{name} was cleared.',
   now: '{name} is now {value}.',
   changedWhileYou: 'This was changed to "{value}" while you were typing.',
@@ -127,7 +128,8 @@ export function whenReleased({ local }) {
   return local.press ?? new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-export function watchPresses({ doc, local }) {
+export function watchPresses(ctx) {
+  const { doc, local } = ctx;
   let lift = null;
   const on = (type, fn) => doc.addEventListener?.(type, fn, true);
   on('pointerdown', () => {
@@ -143,6 +145,7 @@ export function watchPresses({ doc, local }) {
       done?.();
     }, 0);
   };
+  ctx.endPress = () => lift && end();
   // Some menus of the browser itself take the end of a press, and then a key or that menu shows that it is over.
   for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'keydown']) on(type, end);
 }
@@ -352,9 +355,14 @@ function askWhich(ctx, id, field, typed, { now }) {
 /** Saves what was typed, unless it says the same as what is stored. `from` is what stood there when typing began. */
 export async function saveField(ctx, id, field, typed, from = null) {
   const { local } = ctx;
-  await whenReleased(ctx);
-  const node = noteOf(ctx, id);
+  const base = ctx.coreBase();
   const key = draftKey(ctx, { id }, field);
+  // The user went to the other vault meanwhile. It is saved when this one is opened again.
+  const isLeft = () => base !== ctx.coreBase();
+  const later = () => void local.fieldDrafts.set(key, { text: typed, from, why: say('notYet'), isWaiting: true });
+  await whenReleased(ctx);
+  if (isLeft()) return later();
+  const node = noteOf(ctx, id);
   // Its box is gone as well, so the words get a line of their own.
   if (!node) return void ctx.valueIsLost?.(key, id, { text: typed, from });
   stopAsking(ctx, key);
@@ -383,6 +391,7 @@ export async function saveField(ctx, id, field, typed, from = null) {
       showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message: words.join(' '), onUndo: undoThis(ctx) });
     });
   } catch (err) {
+    if (isLeft()) return later();
     local.fieldDrafts.set(key, { text: typed, from, why: err.message, isClash: err instanceof Clash });
     ctx.renderStage();
     if (err instanceof Clash) askWhich(ctx, id, field, typed, err);
