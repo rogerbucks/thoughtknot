@@ -1,23 +1,35 @@
 ---
-title: 'Animating a drawing and other items: design rules'
-status: design (not built)
-issue: '#3402'
-scope: how drawings, photos, text, video and sound are animated on a note's timeline, and how that is presented
+title: 'Drawings: animate, paint and tidy. Design rules'
+status: approved by Roger on 31 December 2026 (not built)
+issue: '#3402, #3401, #3400'
+scope: how drawings, photos, text, video and sound are animated and presented, and how a drawing is painted and tidied
 ---
 
 # Animating a drawing and other items
 
 A drawing can appear, disappear, change and move in parts, at the times the user picks. Photos, text, video and sound
-share the same timeline, bars, groups and presenting controls. This page holds every rule
-needed to build it as mocked up. It is built under #3402, on the timeline in #3345. Tidying (#3400) and painting (#3401) are separate.
+share the same timeline, bars, groups and presenting controls. A drawing can also be painted, and tidied from rough to
+neat. This page holds every rule needed to build it as mocked up.
+
+**Locked.** Roger approved the mock-up and these rules on 31 December 2026. Build to them. Changing one needs his word, and
+then this page and the code change in the same pull request. The storage plan is a technical choice that can be corrected if
+a test proves it wrong, as long as nothing on screen changes.
+
+| Issue | What it builds                                             | Can start                       |
+| ----- | ---------------------------------------------------------- | ------------------------------- |
+| #3400 | Tidy                                                       | After step 4 of #3337 (#3398)   |
+| #3401 | Paint: background, fill, front to back, colours            | After step 4 of #3337 (#3398)   |
+| #3402 | Animate and present                                        | After step 1 of #3345           |
+| #3408 | Search and lists show the note, not its pieces             | Now                             |
 
 **The rule above all others: an effect never changes the drawing.** Every stroke keeps its id, order, direction and
 points. Take the effects off and the drawing is exactly as it was. The only edits that change ink are drawing, moving
-or resizing it, posing a frame, and deleting.
+or resizing it, tidying it, posing a frame, and deleting.
 
 ## Decisions
 
-"Roger" means he asked for it or ruled on it. "Proposed" means Claude chose it in the mock-up and he has not ruled on it.
+"Roger" means he asked for it or ruled on it. "Approved" means Claude proposed it, it was in the mock-up, and he approved it as
+part of the whole.
 
 | Decision                                                                                                | From     |
 | ------------------------------------------------------------------------------------------------------- | -------- |
@@ -26,34 +38,40 @@ or resizing it, posing a frame, and deleting.
 | Faded travels along the stroke like Rub out, end first. It is not an all-over fade                      | Roger    |
 | Restyle, Move, Morph and the timing options are included as well as Draw on and Rub out                 | Roger    |
 | No **More** button. All settings for the pressed bar are in one place                                   | Roger    |
-| That place is a side panel on a desktop, and under the bar's own row on a phone, where it scrolls       | Proposed |
+| That place is a side panel on a desktop, and under the bar's own row on a phone, where it scrolls       | Approved |
 | Presenting plays by itself or on each press, and either can loop                                        | Roger    |
 | Those settings can be set before starting and changed while presenting                                  | Roger    |
 | A quick **Restart** button goes back to the beginning                                                   | Roger    |
-| Changes made while presenting last for that showing only                                                | Proposed |
+| Changes made while presenting last for that showing only                                                | Approved |
 | Several effects on the same strokes can be one bar                                                      | Roger    |
 | An element can have frames, such as a running man                                                       | Roger    |
-| Frames work as a flip-book: add a frame, change the pose, see the poses before and after faintly        | Proposed |
-| Frames can be filled in between (**Smooth**), off by default                                            | Proposed |
+| Frames work as a flip-book: add a frame, change the pose, see the poses before and after faintly        | Approved |
+| Frames can be filled in between (**Smooth**), off by default                                            | Approved |
 | The mock-up of all of this, with combined bars and frames, on 31 December 2026 | Roger |
-| Joints: bend points on a line and pins between lines, so a dragged hand bends the arm | Proposed, asked for by Roger |
+| Joints: bend points on a line and pins between lines, so a dragged hand bends the arm | Roger |
 | Groups can work on the main timeline or have their own | Roger |
-| A group starts on the main timeline. It gets its own to loop, or to play when pressed | Proposed |
+| A group starts on the main timeline. It gets its own to loop, or to play when pressed | Approved |
 | Speed is set by time, not "poses a second". It can also follow the length of the bar | Roger |
-| **Fits the bar** is where it starts. **Steady** keeps the time of each pose | Proposed |
+| **Fits the bar** is where it starts. **Steady** keeps the time of each pose | Approved |
 | Each bar has its own play, pause and rewind | Roger |
 | Photo, text, video and sound can be part of an animation | Roger |
-| One row an item, the same effects where they make sense, and groups that mix types | Proposed |
+| One row an item, the same effects where they make sense, and groups that mix types | Approved |
 | A row can be renamed | Roger |
-| Rename by double-clicking the name. Enter or Escape saves, and Undo takes it back, as in #3337 | Proposed |
+| Rename by double-clicking the name. Enter or Escape saves, and Undo takes it back, as in #3337 | Approved |
 | The length of the animation can be set | Roger |
-| It ends with the last bar unless a length is set | Proposed |
-| An item can be moved by dragging it. The corner dot and the arrow keys are proposed | Roger |
+| It ends with the last bar unless a length is set | Approved |
+| An item can be moved by dragging it. The corner dot and the arrow keys were approved | Roger |
 | Pressing an item that has its own timeline shows just that timeline. Everything on the page can still be picked | Roger |
 | From there, play the whole drawing or just that item | Roger |
 | A group can have its own timeline and be on the main one at the same time | Roger |
 | An animated group is a titled group (#3366) when it holds only whole items | Roger |
 | Something in only one place is found through its note, not on its own. Groups and pieces of a drawing never are (#3408) | Roger |
+| Notes are always listed. An item in several notes, or in none, is listed itself (#3408) | Approved |
+| A drawing can be painted: backgrounds, filled shapes, and what sits in front | Roger |
+| Backgrounds and fills are aware of dark and light | Roger |
+| Eight paints, each a dark and light pair. A drawing can be locked to dark or light | Approved |
+| Rough ink can be tidied to look professional | Roger |
+| Six ways to tidy, with a slider, Compare, and the first drawing always kept | Approved |
 
 ## Words used
 
@@ -322,11 +340,15 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 - Fades multiply with the volume. Sound is heard only while something plays, never while dragging the playhead or rewinding.
 - **A group can mix types.** A photo and the ink drawn on it can move as one. So groups belong to the note, not to one
   drawing. The rule in #3337 that a photo, a drawing or a video holds nothing still stands: the group holds them.
-- Items sit behind ink until front-to-back order (#3401) is built.
+- Items sit behind ink until front-to-back order is built. See "Painting".
 - Quieter music under speech, captions, and files kept on the device follow #3345. They are not in the mock-up.
 - Still to design: bringing in a live list row by row, and moving a source to a passage.
 
 ## Placing and resizing
+
+- **It uses #3398's move and size, not a second version.** Free placing works in layouts where items sit freely, and in a
+  drawing's own full view. In a layout that sets the places, such as List, dragging an item reorders it as #3398 says.
+- **Every drag has a button.** #3398's Move and Resize buttons do the same for anyone who can't drag.
 
 - **Drag to move.** A photo, text or video moves straight away. Ink must be picked first, because a drag over ink that is not
   picked draws a ring around strokes. Several picked things, or a group, move as one.
@@ -338,6 +360,65 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
   of quick presses is one step of Undo.
 - A new item goes where it covers the least, and is picked, ready to drag. A message says so.
 - Moving a part with frames moves every frame. Magnets and lining up come from #3398 and #3400.
+
+## Painting
+
+**Paint** is offered when ink is picked, and **Background** when nothing is. On a phone both open under the timeline's top bar.
+
+| Paint | Dark      | Light     | Paint | Dark      | Light     |
+| ----- | --------- | --------- | ----- | --------- | --------- |
+| Sky   | `#1c4468` | `#c3e2fb` | Rose  | `#5a2440` | `#fbd5e4` |
+| Grass | `#1b4d31` | `#c4e8c6` | Lilac | `#3b2d66` | `#e2d8fc` |
+| Soil  | `#4f3722` | `#ead2b6` | Grey  | `#334155` | `#dde5f0` |
+| Sunny | `#5f4a14` | `#fde7a8` | Paper | `#0f172a` | `#ffffff` |
+
+- Every pen colour has a contrast of at least 3:1 on every paint in both themes. The lowest measured is 3.2. A test keeps it so.
+- **Background:** None, Plain, or Fade from a top colour to a bottom one. It covers the whole drawing area.
+- **Fill** is for closed shapes, where the gap between the ends is under 12% of the length. For an open one the app says why,
+  and offers Join up. The outline can be hidden once there is a fill.
+- **A fill follows its outline.** It moves, turns, sizes and morphs with it, and dims with it. It appears over the last 40% of
+  Draw on, and is the first thing to go in Rub out. Restyle changes the outline only.
+- **To the front, To the back, Forward, Backward** move what is picked. Forward and Backward go past the next thing it overlaps,
+  so every press can be seen, and a named part is passed as one. If there is nothing to pass, the app says so.
+- New ink goes on top. Front-to-back order is never the order the strokes were drawn in, so effects play the same.
+- Pressing anywhere inside a filled shape picks it, and the one in front wins.
+- **Colours follow** the theme, or are always dark, or always light, for this drawing only.
+- A drawing nobody has painted looks exactly as it does now, in both themes.
+- A background goes behind the words of the note it is on, never over them. A fill is part of the drawing, so it covers words
+  only where the user draws it over them.
+
+## Tidying
+
+**Tidy** is offered when ink is picked, and **Tidy all** when nothing is. It is never automatic, and runs on the device.
+
+| Option       | What it does                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| Smooth       | Evens out the wobble. The ends, or a closed shape's size, stay as they were                                |
+| Straighten   | Finds the corners and draws straight lines between them. Within 14° of level or upright, it becomes so. A stroke with more than eight sides is left alone |
+| Make a shape | Tries a circle or oval, a box and a triangle, and takes the closest. Within 20% of round it becomes a true circle. An open stroke is straightened |
+| Join up      | Closes a small gap in a shape, or takes a loose end to the stroke beside it. Only the last 30% of the stroke bends |
+| Line up      | Two strokes or more: the same height and even gaps, along the way they already run. Much longer strokes, such as a rail, are left alone |
+| Even pen     | The middle thickness of those picked. Colours stay, because they come from one set                          |
+
+- **How much** runs from 0 to 100% and shows at once. At 0 nothing has changed. Straighten and Make a shape start at 90%, the
+  others at 100%.
+- Options can follow one another. Each starts from the last result and is one step of Undo. Moving its slider is part of it.
+- **Compare** draws the first drawing over the tidied one as a thin dashed line. **My drawing** brings it back for what is
+  picked, in the place and size it has now.
+- A stroke keeps its id, start, direction and number of points, so effects, frames and joints still fit.
+- Rubbing out part of a tidied stroke lets go of its first version, because the two no longer match. Undo brings both back.
+- Photos, text, video and sound are left alone. Turning handwriting into typed text is a different job.
+
+### Worked examples for tests
+
+| Given                                                                     | Result                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Any option, at any amount                                                 | Same ids, order and number of points in every stroke         |
+| A wobbly ring 88 wide and 80 high, Make a shape, 100%                     | A circle, as wide as it is high                              |
+| Five posts at uneven gaps with one rail, Line up, 100%                    | The first and last post keep their place, with even gaps. The rail is unchanged |
+| Pens of 3, 5 and 7, Even pen, 100%                                        | All 5                                                        |
+| Three options, a move of 40 right, then My drawing                        | The first drawing exactly, 40 to the right                   |
+| Hills, then the sun drawn on top. The sun, Backward, once                 | Behind both hills, which are one part. Draw order is unchanged |
 
 ## How long it lasts
 
@@ -401,51 +482,74 @@ Each is an item with its own row and icon. It uses the same passes as ink, with 
 
 ## Storing it
 
-Proposed, and to be reviewed before it is built. No new table or column. The storage rules in #3337, section 15, apply.
+Settled on 31 December 2026 against the code on `main` at `edc5ead`. No new table or column, and nothing stored is converted.
+The storage rules in #3337, section 15, apply. The oldest app that can open the vault stays the same.
 
-| What                                              | Where                                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------------------------- |
-| An effect                                         | One `timeline_cues` row. `at_ms` is its start and `duration_ms` is one run        |
-| What it does, its part, its settings and its bar  | One new allowed key, `ink`, in that row's `props_json`, with a version number     |
-| What it follows                                   | The other cue's id and "with" or "after", inside `ink`. `at_ms` holds the result  |
-| Parts, their order of strokes, frames, joints, groups and names | In the note's saved `view_overrides` row (`deltas_json`), as lists of stroke and item ids |
-| How it presents, and a set length | The same `view_overrides` row |
-| A group's own timeline, and a video's or sound's clip | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id |
-| An effect inside a group with its own timeline | An ordinary cue. `at_ms` counts from the start of the group's own timeline, and `ink` names that group |
-| Photos, text, video and sound | The items the note already holds. Nothing about them is copied |
-| Strokes in later frames                           | Ordinary `ink_strokes` rows                                                       |
+| What                                                                 | Where                                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| An effect                                                            | One `timeline_cues` row on the note's track. `at_ms` is its start and `duration_ms` is one run |
+| What it does, its part, its settings and its bar                     | One new allowed key, `ink`, in that row's `props_json`, with a version number              |
+| What it follows                                                      | The other cue's id and "with" or "after", inside `ink`. `at_ms` holds the result           |
+| Parts, their order of strokes, frames, joints, groups, names         | The note's own saved `view_overrides` row with owner `app:timeline`, as lists of ids        |
+| How it presents, a set length, and Moments (#3345)                   | The same row                                                                               |
+| A group's own timeline, and a video's or sound's clip                | The same row: start, rounds, speed, trim, volume and how it plays, by the group's or item's id |
+| An effect inside a group with its own timeline                       | An ordinary cue on the note's track. `ink.clock` names the group, and `at_ms` counts from the start of the group's own timeline |
+| Background, colours to follow, front-to-back order                   | A saved `view_overrides` row for the note, with owner `app:drawing`                        |
+| Fill, hidden outline, and the first version of a tidied stroke       | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id      |
+| Tidied or moved strokes                                              | The stroke's own `ink_strokes` row, through `core-repo-drawings.mjs`                       |
+| Frame 1                                                              | Ordinary strokes in the drawing                                                            |
+| Later frames                                                         | Ordinary strokes in one more ink item, which has **no** `annotates` link                   |
+| Photos, text, video and sound                                        | The items the note already holds. Nothing about them is copied                             |
 
 This replaces the earlier plan in #3345 of one row per stroke with `stroke_progress`. One row per effect is needed because
 an effect shares its time between strokes, so adding a stroke to a part must not mean rewriting many rows.
 
+### What was decided, and why
+
+1. **A row of its own for each owner.** Column settings already use a `view_overrides` row with owner `app:options`. A separate
+   row means that changing a column and changing an effect never clash.
+2. **A group's own timeline is not a track.** All of a note's effects are on the note's one track, and `ink.clock` says whose
+   clock they run on. Moving a group between the two timelines then changes a value instead of deleting and adding rows, and
+   an animation stays part of how this one note looks. A note inside a note is different: it keeps its own track, because it
+   can be opened and played by itself (#3345).
+3. **Groups.** A group of whole items is a titled group (#3366). One with parts of a drawing in it is kept in the
+   `app:timeline` row, because a titled group can't hold part of a drawing. When a group changes from one to the other, its
+   new id replaces the old one in its effects and clip, in the same step of Undo. What it looks like and how it plays
+   doesn't change.
+4. **Later frames in an older app.** An older app draws ink only through its `annotates` link. Without one, later frames
+   don't show there, and frame 1 does. So the vault doesn't need to refuse older apps. Deleting the drawing takes its
+   frames with it, and emptying the bin clears them.
+5. **The first version of a stroke** is not put in the ink item's `properties_json`, because that text is indexed for search and
+   thousands of numbers would fill it.
+6. **Colours.** Strokes keep their hex colour, as now. When a drawing's colours follow the theme, a hex that is one of the
+   app's pen colours is drawn with its dark or light partner. Any other colour, and any drawing without this setting, is
+   drawn as it is stored.
+7. **Older ink.** Each stroke drawn on a note before drawings were joined up is an ink item of its own. Such strokes can be
+   picked together as a part. Sketches in a quick note need ids for their strokes first (#3345).
+8. **A stroke that is deleted.** It leaves its parts, frames, fills and order. Its effects stay while the part has any strokes,
+   and Undo brings it all back. When its middle is rubbed out, the new pieces join the same parts and frames.
+
 ### What the code does today
 
-Checked on `main` at `375e767`, 31 December 2026.
-
-- `web/timeline-engine.js` keeps one `stroke_progress` number for each stroke, and a later cue replaces an earlier one. It
-  can't hold two edges on one stroke. Nothing on screen draws `stroke_progress` yet.
 - `normalizeCuePropsJson` in `src/core-repo-timelines.mjs` refuses any property outside a list of eight, so `ink` must be
-  added there and checked field by field.
+  added there and checked field by field. The player in `web/timeline-engine.js` skips a key it doesn't know.
+- That player keeps one `stroke_progress` number for each stroke, and a later cue replaces an earlier one, so it can't hold
+  two edges on one stroke. Build the new passes beside it, and keep the old properties working.
 - `easing` accepts only five names. Pace therefore belongs inside `ink`.
-- `target_node_id` is required, and a cue is left out while its target is deleted. When a part covers several ink items,
-  the target is the note.
+- `target_node_id` is required, and a cue is left out while its target is deleted. When a part covers several items, the
+  target is the note.
+- A list of cues returns 1,000 unless asked for more, and 5,000 at most. Ask for all of them.
+- Undo, the bin, export and backup already cover all the tables used here.
 
-### Settle before building
+### Prove these first
 
-1. **Later frames in an older app.** An app version that knows nothing of frames would draw every pose on top of the
-   others. Mark the vault with the oldest version that can open it. Thumbnails, exports, search previews and any other
-   place that draws ink must show frame 1 only.
-2. **Older ink.** Each stroke drawn on a note today is an ink item of its own. Older strokes can be picked together as a
-   part. Sketches in a quick note need ids for their strokes first (#3345).
-3. **A stroke that is deleted or changed.** Take it out of its parts and frames. The effects stay while the part has any
-   strokes, and undo brings it all back.
-4. **Groups with parts of a drawing.** A group of whole items is a titled group (#3366), as Roger decided. A titled group
-   can't hold part of a drawing, so a group with one in it is kept with the drawing's parts instead. Settle what happens when
-   a group changes from one to the other, so that its timeline and effects are kept.
-5. **One timeline table row or several.** #3345 gives each note one `timeline_tracks` row and each sound its own. Decide
-   whether a group's own timeline is a track too, before any cue is stored inside one.
-6. **Tidying a drawing (#3400)** must keep stroke ids, order and direction. **Painting (#3401)** must store front-to-back
-   order apart from drawing order. Fill, background and layer changes would then be further effects.
+Each is a test in the first pull request that stores that kind of thing. If one fails, stop and correct this plan.
+
+- [ ] The version before opens a vault with effects, paint, tidied strokes and frames, saves a change to the note, and everything
+      is still there in the new version.
+- [ ] That version shows frame 1 only. So do thumbnails, exports, search previews and AI answers in the new version.
+- [ ] Deleting, undoing, putting back and emptying the bin leave no effect, frame or first version behind, and lose none.
+- [ ] An AI tool gets none of this from a private note, and can change none of it in a research one.
 
 ## Speed
 
@@ -456,13 +560,24 @@ Checked on `main` at `375e767`, 31 December 2026.
 
 ## Build order
 
-Each part needs step 1 of #3345, the timeline itself. Each lands in the Antigravity app and the browser app together.
+Each step lands in the Antigravity app and the browser app together, with its tests, and is useful by itself.
+
+**Tidy and Paint don't need the timeline.** They can be built first, in either order, after #3398.
+
+- Tidy (#3400): Smooth, Straighten and Even pen with the slider, Compare and My drawing. Then Make a shape, Join up and Line up.
+- Paint (#3401): front to back, then fill, then background and colours.
+
+**Animate (#3402)** needs step 1 of #3345, the timeline itself.
 
 1. The engine: passes, timing, parts and storage, with the worked examples as tests. Draw on, Rub out and Restyle.
-2. The editing screen: rows, names, bars, each bar's own controls, length, settings panel, picking, undo.
+2. The editing screen: rows, names, bars, each bar's own controls, length, settings panel, picking, placing, undo.
 3. Presenting: both ways of playing, looping, live settings and Restart.
 4. Move, Morph and the ready-made effects.
 5. Combined bars.
 6. Photos and text: Show, Hide, Dim, Colour, Move and Zoom.
-7. Groups, on the main timeline and then with their own. Video and sound clips use the same code, with the sound rules in #3345.
+7. Groups, on the main timeline and then with their own, with the page live while one is open. Video and sound clips use the
+   same code, with the sound rules in #3345.
 8. Frames and Flip, then joints.
+
+**Not in this version:** changing a fill, a background or the front-to-back order over time, bringing in a live list row by row,
+and moving a source to a passage.
