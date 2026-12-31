@@ -109,9 +109,11 @@ export function bindKeys(ctx) {
     // Its heading is changed where it is.
     if (isGroup(node) && !isOpen) return false;
     if (ctx.inkController?.getState().drawMode) return true;
-    // What has no words to change here, such as a photo, opens. F2 writes the first ones.
+    // What has no words to change here, such as a photo or a map, opens. F2 writes the first ones.
     const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
-    if (!isOpen && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter')) void ctx.editWords(id, { el });
+    const isShut = el.classList.contains('tk-map-preview');
+    if (!isOpen && !isShut && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
+      void ctx.editWords(id, { el });
     else if (ev.key === 'Enter') ctx.openNote(id);
     return true;
   };
