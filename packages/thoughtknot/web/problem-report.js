@@ -7,6 +7,8 @@ import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('problems', {
+  app: 'App',
+  bugErrorFault: 'bug error fault crash broken wrong log support troubleshoot fix',
   title: 'Problems',
   copy: 'Copy problem report',
   copied: 'Problem report copied. Paste it to whoever helps you.',
@@ -164,9 +166,9 @@ export function createProblems({ doc, api = null, callTool = null, setStatus, sc
   const action = {
     id: 'app.problem',
     scope: 'app',
-    group: 'App',
+    group: say('app'),
     label: say('copy'),
-    words: 'bug error fault crash broken wrong log support troubleshoot fix',
+    words: say('bugErrorFault'),
     icon: 'details',
     run: async () => {
       const { message, text } = await copy();

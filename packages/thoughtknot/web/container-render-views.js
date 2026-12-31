@@ -6,6 +6,17 @@ import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-b
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('containerViews', { jump: 'Jump ↑' });
+
+/** The way from a copy of an item to the item itself. */
+export function renderJump(doc, run) {
+  const jump = mk(doc, 'button', 'btn-tiny', say('jump'));
+  jump.type = 'button';
+  jump.onclick = run;
+  return jump;
+}
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);

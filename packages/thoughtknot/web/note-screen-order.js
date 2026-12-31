@@ -9,6 +9,18 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { itemCount, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenOrder', {
+  notSorted: ' The note is no longer sorted.',
+  moved: 'Moved {what} to {at} of {count}{alongWith}.{sorted}',
+  first: 'First',
+  earlier: 'Earlier',
+  later: 'Later',
+  last: 'Last',
+  order: 'Order',
+});
 
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
@@ -150,11 +162,11 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
   await ctx.loadStage();
   await ctx.onChecked().catch(() => {});
   const at = next.indexOf(nodes.length === 1 ? own[0] : next.find((id) => own.includes(id))) + 1;
-  const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
-  const sorted = isSorted ? ' The note is no longer sorted.' : '';
+  const what = nodes.length === 1 ? `"${nodes[0].title || untitled()}"` : itemCount(nodes.length);
+  const sorted = isSorted ? say('notSorted') : '';
   showUndoToast({
     ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
-    message: `Moved ${what} to ${at} of ${next.length}${alongWith(own, ids)}.${sorted}`,
+    message: say('moved', { what, at, count: next.length, alongWith: alongWith(own, ids), sorted }),
   });
 }
 
@@ -207,12 +219,7 @@ export function moveBy(ctx, readWhat, way) {
   return local.arranging;
 }
 
-const WAYS = Object.freeze([
-  ['first', 'First'],
-  ['earlier', 'Earlier'],
-  ['later', 'Later'],
-  ['last', 'Last'],
-]);
+const WAYS = Object.freeze(['first', 'earlier', 'later', 'last']);
 
 /** The rows in the menu of an item, or of several that are selected. */
 export function orderRows(ctx, body, { target, nodes, places, from }) {
@@ -222,11 +229,11 @@ export function orderRows(ctx, body, { target, nodes, places, from }) {
   if (!frame || itemsOf(frame).length < 2 || itemsOf(frame).every((el) => !ids.includes(el.dataset.nodeId))) return;
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Order');
-  for (const [way, label] of WAYS) {
+  seg.setAttribute('aria-label', say('order'));
+  for (const way of WAYS) {
     const isThere = !stepOf(ctx, frame, ids, way);
     const run = () => moveBy(ctx, () => ({ nodes, places, from }), way);
-    seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label, disabled: isThere, run }));
+    seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label: say(way), disabled: isThere, run }));
   }
-  body.append(menuHeading(doc, 'Order'), seg);
+  body.append(menuHeading(doc, say('order')), seg);
 }

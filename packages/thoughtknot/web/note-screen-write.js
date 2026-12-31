@@ -3,11 +3,17 @@
 
 import { mk } from './note-screen-menus.js';
 import { firstWords, plainWords } from './note-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenWrite', {
+  startTyping: 'Start typing',
+  startTypingNote: 'Start typing in this note',
+});
 
 const ITEM = '[data-node-id]';
 const NAME_LENGTH = 80;
-/** Names that the app gave, and not the user. */
-const GIVEN = new Set(['', 'Untitled', 'New Note', 'New Text']);
+/** Names that the app gave, and not the user. They are stored in English whatever the language. */
+const GIVEN = new Set('|Untitled|New Note|New Text'.split('|'));
 
 /** The name that a note gets from its words: the first line that says something. */
 export const nameFrom = (words) => {
@@ -32,10 +38,10 @@ export function offerWriting(ctx, node) {
   if ([...root.querySelectorAll('[data-words]')].some(isOwn)) return false;
   const place = mk(doc, 'div', 'tk-write-here');
   place.dataset.words = firstWords(node);
-  place.dataset.hint = 'Start typing';
+  place.dataset.hint = say('startTyping');
   place.tabIndex = 0;
   place.setAttribute('role', 'button');
-  place.setAttribute('aria-label', 'Start typing in this note');
+  place.setAttribute('aria-label', say('startTypingNote'));
   const start = () => void ctx.editWords(node.id, { el: root });
   place.onkeydown = (ev) => {
     if (ev.key !== 'Enter') return;

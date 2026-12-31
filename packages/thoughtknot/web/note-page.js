@@ -10,9 +10,10 @@ import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { offerWriting } from './note-screen-write.js';
 import { canTakeItems, describeNamesake } from './note-screen-used.js';
-import { ALL_AREAS_LABEL, isAllAreas } from './research-scope.js';
+import { isAllAreas } from './research-scope.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
+import { allResearch } from './common-words.js';
 
 /** Whether a note is one that holds others. A plain note becomes one when the first item is put in it. */
 export const canHoldItems = (node) => node?.role !== 'element';
@@ -219,7 +220,7 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   const { local } = ctx;
   const step = local.steps.at(-1);
   if (step && step.to === local.activeContainerId) {
-    if (isAllAreas(step.from)) return { id: step.from, title: ALL_AREAS_LABEL };
+    if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
     const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
     if (from) return { id: from.id, title: from.title || 'Untitled' };
   }

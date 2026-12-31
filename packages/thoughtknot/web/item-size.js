@@ -4,6 +4,15 @@
 
 import { bodyOf, slotsOf } from './note-lanes.js';
 import { mapSizeOf, placeOnMap, sizeOnMap, spotOf } from './item-place.js';
+import { itemCount } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('itemSize', {
+  shrinkFit: 'Shrink to fit',
+  shrunkShowFull: 'Shrunk to {part}%. Show it full size',
+  hideAgain: 'Hide {many} again',
+  hiddenNarrowScreens: '{many} hidden on narrow screens. Show',
+});
 
 /** A grid has twelve parts across. That makes a quarter, a third, a half and two thirds. */
 export const ACROSS = 12;
@@ -156,8 +165,8 @@ function zoomButton(slot, id, by) {
   b.type = 'button';
   b.className = 'tk-fit-zoom';
   b.dataset.k = `fit-zoom-${id}`;
-  b.textContent = isOpen ? 'Shrink to fit' : `${round(by * 100)}%`;
-  b.setAttribute('aria-label', isOpen ? 'Shrink to fit' : `Shrunk to ${round(by * 100)}%. Show it full size`);
+  b.textContent = isOpen ? say('shrinkFit') : `${round(by * 100)}%`;
+  b.setAttribute('aria-label', isOpen ? say('shrinkFit') : say('shrunkShowFull', { round: round(by * 100) }));
   b.onclick = (ev) => {
     ev.stopPropagation();
     if (isOpen) opened.delete(id);
@@ -210,8 +219,8 @@ function sayLeftOut(body, tier) {
     };
     frame.append(b);
   }
-  const many = slots.length === 1 ? '1 item' : `${slots.length} items`;
-  b.textContent = unhidden.has(nodeId) ? `Hide ${many} again` : `${many} hidden on narrow screens. Show`;
+  const many = itemCount(slots.length);
+  b.textContent = unhidden.has(nodeId) ? say('hideAgain', { many }) : say('hiddenNarrowScreens', { many });
 }
 
 /** Whether an item shows only its title, so that its height says nothing. */

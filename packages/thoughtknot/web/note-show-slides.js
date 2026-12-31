@@ -6,6 +6,7 @@ import { slotOf } from './item-size.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { isGroup } from './note-screen-used.js';
 import { FOOT, TITLE, isPhone, moveTo, placeOf } from './note-show-view.js';
+import { untitled } from './common-words.js';
 
 /** How large words are at least, beside their usual size. A slide that would need less goes on in another one. */
 const readable = (ctx) => (isPhone(ctx) ? 1 : 1.2);
@@ -57,7 +58,7 @@ function readNote(ctx, frame, isTabs = false) {
   const cols = new Set(items.map(({ place }) => place?.col ?? 0));
   const isLanes = modeOf(frame) === 'columns' && cols.size > 1;
   const units = items.map(({ el, node, place }) => ({
-    ...{ id: el.dataset.nodeId, title: node?.title || 'Untitled', place },
+    ...{ id: el.dataset.nodeId, title: node?.title || untitled(), place },
     ...span([slotOf(el) ?? el]),
     heading: headings.get(slotOf(el) ?? el),
     lane: isLanes ? (place?.col ?? 0) : undefined,
@@ -78,7 +79,7 @@ function readNote(ctx, frame, isTabs = false) {
   // A table or a chart has no items of its own on the page, and is one picture.
   const picture = units.length === 0 && body && isSeen(body) && body.children.length > 0 ? [body] : [];
   return {
-    ...{ title: nodeOf(frame)?.title || 'Untitled', mode: modeOf(frame), units },
+    ...{ title: nodeOf(frame)?.title || untitled(), mode: modeOf(frame), units },
     lead: own.length + picture.length > 0 ? { id: `${id} lead`, ...span([...own, ...picture]) } : null,
   };
 }

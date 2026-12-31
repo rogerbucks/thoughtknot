@@ -9,9 +9,25 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { itemCount } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteMany', {
+  whichField: 'Which field',
+  chooseField: 'Choose a field',
+  cleared: 'Cleared {name} on {how}.',
+  isSet: 'Set {name} to {value} on {how}.',
+  dateNotComplete: 'That date is not complete.',
+  fillValueFirst: 'Fill in a value first, or press Clear.',
+  set: 'Set on {how}',
+  clear: 'Clear on {how}',
+  setField: 'Set a field on {how}',
+  theseItemsHave: 'These items have no fields.',
+  thereNoFields: 'There are no fields yet. Add one to a note first.',
+});
 
 const SHOWN_MS = 10_000;
-export const counted = (n) => (n === 1 ? '1 item' : `${n} items`);
+export const counted = itemCount;
 
 /** Saves a change to several items. After a failure the screen shows what is there now, so the next try starts from that. */
 export async function saveMany(ctx, save, message) {
@@ -56,8 +72,8 @@ function fieldPicker(ctx, nodes, now, pick) {
   const all = [...own, ...rest].filter((f) => !formulaOf(f));
   const box = mk(doc, 'select', 'tk-nm-input');
   box.dataset.k = 'set-field';
-  box.setAttribute('aria-label', 'Which field');
-  for (const { id, name } of [{ id: '', name: 'Choose a field' }, ...all]) {
+  box.setAttribute('aria-label', words('whichField'));
+  for (const { id, name } of [{ id: '', name: words('chooseField') }, ...all]) {
     const option = mk(doc, 'option', '', name);
     option.value = id;
     option.selected = id === now;
@@ -89,13 +105,14 @@ export function fillSetMany(ctx, body, readNodes) {
       const read = readTyped(ctx, field, typed);
       why.textContent = read.why ?? '';
       if (read.why) return;
-      const words = read.value === null ? null : isFormula(typed.trim()) ? typed.trim() : inWords(field, read.value);
-      const say = words === null ? `Cleared ${field.name} on ${how}.` : `Set ${field.name} to ${words} on ${how}.`;
+      const value = read.value === null ? null : isFormula(typed.trim()) ? typed.trim() : inWords(field, read.value);
+      const say =
+        value === null ? words('cleared', { name: field.name, how }) : words('isSet', { name: field.name, value, how });
       void screen.run(() => setOnMany(ctx, nodes, field, () => read.value, say));
     };
     const set = () => {
-      if (box.validity?.badInput) why.textContent = 'That date is not complete.';
-      else if (box.value.trim() === '') why.textContent = 'Fill in a value first, or press Clear.';
+      if (box.validity?.badInput) why.textContent = words('dateNotComplete');
+      else if (box.value.trim() === '') why.textContent = words('fillValueFirst');
       else send(box.value);
     };
     box.onkeydown = (ev) => {
@@ -107,14 +124,14 @@ export function fillSetMany(ctx, body, readNodes) {
       box,
       ...(reading ? [reading.line] : []),
       why,
-      menuRow(doc, { key: 'set-go', label: `Set on ${how}`, run: set }),
-      menuRow(doc, { key: 'set-clear', label: `Clear on ${how}`, run: () => send('') }),
+      menuRow(doc, { key: 'set-go', label: words('set', { how }), run: set }),
+      menuRow(doc, { key: 'set-clear', label: words('clear', { how }), run: () => send('') }),
     );
   };
   const { box, hasAny } = fieldPicker(ctx, nodes, '', draw);
   body.textContent = '';
-  body.append(menuHeading(doc, `Set a field on ${how}`));
-  if (nodes.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', 'These items have no fields.'));
-  else if (!hasAny) body.append(mk(doc, 'p', 'tk-nm-note', 'There are no fields yet. Add one to a note first.'));
+  body.append(menuHeading(doc, words('setField', { how })));
+  if (nodes.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', words('theseItemsHave')));
+  else if (!hasAny) body.append(mk(doc, 'p', 'tk-nm-note', words('thereNoFields')));
   else body.append(box, value);
 }

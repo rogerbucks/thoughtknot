@@ -14,6 +14,21 @@ import { followSizer, showSizer } from './note-screen-sizer.js';
 import { markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
 import { styleButtons } from './note-theme-panel.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenItem', {
+  selectedItem: 'Selected item',
+  open: 'Open',
+  enter: '⌘ Enter',
+  editWords: 'Edit the words',
+  edit: 'Edit',
+  enter2: 'Enter',
+  detailsTags: 'Details and tags',
+  details: 'Details',
+  moreItem: 'More for this item',
+  more: 'More',
+  unselect: 'Unselect',
+});
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
 function findShown({ ui, local }, id) {
@@ -85,43 +100,49 @@ export function placeItemBar(ctx, screen) {
   });
   remove.dataset.panel = 'remove';
   ui.itemBar.setAttribute('role', 'toolbar');
-  ui.itemBar.setAttribute('aria-label', node.title || 'Selected item');
+  ui.itemBar.setAttribute('aria-label', node.title || say('selectedItem'));
   ui.itemBar.append(
     withKeys(
-      barButton(doc, { key: 'item-open', label: 'Open', text: 'Open', iconName: 'open', run: () => ctx.openNote(id) }),
+      barButton(doc, {
+        key: 'item-open',
+        label: say('open'),
+        text: say('open'),
+        iconName: 'open',
+        run: () => ctx.openNote(id),
+      }),
       'Control+Enter Meta+Enter',
-      isMac() ? '⌘ Enter' : 'Ctrl+Enter',
+      isMac() ? say('enter') : 'Ctrl+Enter',
     ),
     ...(ctx.canEditWords(node) && !isShut(el)
       ? [
           withKeys(
             barButton(doc, {
               key: 'item-edit',
-              label: 'Edit the words',
-              text: 'Edit',
+              label: say('editWords'),
+              text: say('edit'),
               iconName: 'edit',
               run: () => (el.tagName === 'TR' ? editRow(el) : ctx.editWords(id, { el })),
             }),
-            'Enter',
+            say('enter2'),
           ),
         ]
       : []),
     ...styleButtons(ctx, el),
     barButton(doc, {
       key: 'item-details',
-      label: 'Details and tags',
-      text: 'Details',
+      label: say('detailsTags'),
+      text: say('details'),
       iconName: 'details',
       pressed: Boolean(local.detailsOpen),
       run: () => ctx.setDetails(!local.detailsOpen),
     }),
-    panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
+    panelButton(screen, doc, 'item-more', 'item', { label: say('moreItem'), text: say('more'), iconName: 'more' }),
     // Deleting it here would delete the original, and not the line that shows it.
     ...(choices.canDelete && !inWords ? [remove] : []),
     everythingButton(doc, 'item-everything'),
     barButton(doc, {
       key: 'item-clear',
-      label: 'Unselect',
+      label: say('unselect'),
       iconName: 'close',
       run: () => {
         local.selectedNodeId = null;

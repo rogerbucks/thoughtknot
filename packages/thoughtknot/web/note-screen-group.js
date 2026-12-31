@@ -6,6 +6,14 @@ import { undoThis } from './note-screen-undo.js';
 import { isGroup, isNote } from './note-screen-used.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteScreenGroup', {
+  nowWordsLinks: '"{title}" is now a {to}. Its words, links and check stay.',
+  make: 'Make this a {to}',
+  headingItemsUnder: 'a heading with items under it',
+});
 
 const SHOWN_MS = 10_000;
 const canBeGroup = (node) => !node._virtual && !isMirroredTopicNode(node) && isNote(node);
@@ -21,7 +29,7 @@ async function convert(ctx, node, to) {
   showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: `"${node.title || 'Untitled'}" is now a ${to}. Its words, links and check stay.`,
+    message: words('nowWordsLinks', { title: node.title || untitled(), to }),
     onUndo: undoThis(ctx),
     durationMs: SHOWN_MS,
   });
@@ -34,8 +42,8 @@ export function groupRow(ctx, body, { node, target, run }) {
   body.appendChild(
     menuRow(ctx.doc, {
       key: `${target}-to-${to}`,
-      label: `Make this a ${to}`,
-      hint: to === 'group' ? 'a heading with items under it' : null,
+      label: words('make', { to }),
+      hint: to === 'group' ? words('headingItemsUnder') : null,
       run: () => run(() => convert(ctx, node, to)),
     }),
   );
@@ -60,7 +68,7 @@ export function nameGroup(ctx, node, el, now) {
     ctx.local.editable = { heading, id: node.id, onkeydown: heading.onkeydown };
     editTitle(
       heading,
-      node.title || 'Untitled',
+      node.title || untitled(),
       (next, was = node.title ?? '') => void ctx.saveTitle(node.id, next, was),
     );
   }

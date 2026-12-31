@@ -20,6 +20,16 @@ import {
 } from './note-screen-ink-pick.js';
 import { CONTROL } from './note-screen-pick.js';
 import { isBehind } from './note-screen-undo.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenInkDrag', {
+  drawingResized: 'Drawing resized.',
+  drawingMoved: 'Drawing moved.',
+  partDrawingErased: 'Part of the drawing erased.',
+  drawingArrowKeys:
+    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, Delete deletes it, Enter opens its full view.',
+  dragMakeBigger: 'Drag to make it bigger or smaller',
+});
 
 /** How close to a line a press has to be, in pixels, with a mouse and with a finger. */
 const REACH = { mouse: 6, touch: 12 };
@@ -88,7 +98,7 @@ function bindBox(ctx, box, corner) {
     drag = null;
     ink.isHeld = false;
     if (!ink.draft || !isKept || drawing !== ink.picked) return letGoOfDraft(ctx);
-    void saveLines(ctx, draftNow(ctx), isSize ? 'Drawing resized.' : 'Drawing moved.');
+    void saveLines(ctx, draftNow(ctx), isSize ? say('drawingResized') : say('drawingMoved'));
   };
   box.addEventListener('pointerup', end(true));
   box.addEventListener('pointercancel', end(false));
@@ -140,7 +150,7 @@ function bindRub(ctx) {
     });
     const was = cuts.map(({ line }) => line.points);
     const left = cuts.flatMap(({ line, parts }) => parts ?? [line.points]);
-    void saveRubbed(ctx, { lines, left, was, message: 'Part of the drawing erased.' });
+    void saveRubbed(ctx, { lines, left, was, message: say('partDrawingErased') });
   };
   on('pointerup', end(true));
   on('pointercancel', end(false));
@@ -158,12 +168,9 @@ export function bindPickedInk(ctx) {
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');
-  box.setAttribute(
-    'aria-label',
-    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, Delete deletes it, Enter opens its full view.',
-  );
+  box.setAttribute('aria-label', say('drawingArrowKeys'));
   const corner = mk(doc, 'span', 'tk-ink-corner');
-  corner.title = 'Drag to make it bigger or smaller';
+  corner.title = say('dragMakeBigger');
   box.append(corner);
   ui.stageBody.appendChild(box);
   ui.inkBox = box;

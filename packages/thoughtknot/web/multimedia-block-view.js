@@ -7,6 +7,20 @@ import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-a
 import { renderMarkdownBody } from './markdown-body.js';
 import { ONLY_THE_NAME } from './uxin-capture-and-tabs.js';
 import { firstWords, isOpenBlock } from './note-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('multimediaBlockView', {
+  image: 'Image',
+  audio: 'Audio',
+  video: 'Video',
+  attachment: 'Attachment',
+  tierPrivateHidden: '🔒 Tier 1 private {type} hidden in Tier 2 view',
+  embeddedImage: 'Embedded image',
+  photo: 'a photo',
+  photoMissing: "This photo can't be found: {name}",
+  inkStrokes: { one: '✒ {count} ink stroke', other: '✒ {count} ink strokes' },
+  inkHidden: '✒ {count} ink hidden',
+});
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -101,11 +115,11 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
       const more = { filename, mime, size: Number(content.size) || 0, path: content.path, href: content.href };
       const src = content.src || content.url || '';
       if (mime.startsWith('image/')) {
-        blocks.push({ ...more, type: 'image', src, alt: filename || node.title || 'Image' });
+        blocks.push({ ...more, type: 'image', src, alt: filename || node.title || say('image') });
       } else if (mime.startsWith('audio/')) {
-        blocks.push({ ...more, type: 'audio', src, title: filename || node.title || 'Audio' });
+        blocks.push({ ...more, type: 'audio', src, title: filename || node.title || say('audio') });
       } else if (mime.startsWith('video/')) {
-        blocks.push({ ...more, type: 'video', src, title: filename || node.title || 'Video' });
+        blocks.push({ ...more, type: 'video', src, title: filename || node.title || say('video') });
       } else {
         blocks.push({ ...more, type: 'file', filename: filename || 'attachment', src });
       }
@@ -170,13 +184,13 @@ const isNameOnly = (block) =>
   FILES.has(block.type) && Boolean(block.filename) && ['src', 'url', 'path', 'href'].every((key) => !block[key]);
 
 const fileChip = (doc, { filename, mime, size }) => {
-  const parts = [filename || 'Attachment', mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
+  const parts = [filename || say('attachment'), mime, size && `${Math.max(1, Math.round(size / 1024))} KB`];
   return mk(doc, 'div', 'tk-mm-file-chip', `📎 ${parts.filter(Boolean).join(' · ')}`);
 };
 
 function renderMediaBlock(doc, block, { activeZone }) {
   if (isMediaBlockPrivacyBlocked(block, { activeZone })) {
-    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', `🔒 Tier 1 private ${block.type} hidden in Tier 2 view`);
+    const locked = mk(doc, 'div', 'tk-mm-privacy-lock', say('tierPrivateHidden', { type: block.type }));
     locked.setAttribute('data-privacy-blocked', 'true');
     return locked;
   }
@@ -192,7 +206,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     const fig = mk(doc, 'figure', 'tk-mm-figure');
     const img = mk(doc, 'img', 'tk-mm-image');
     if (isSafeBrowserMediaUrl(block.src)) img.setAttribute('src', block.src || '');
-    img.setAttribute('alt', block.alt || block.caption || 'Embedded image');
+    img.setAttribute('alt', block.alt || block.caption || say('embeddedImage'));
     // Its name still says what was there, and where to look for it.
     img.onerror = () => {
       const name =
@@ -201,9 +215,9 @@ function renderMediaBlock(doc, block, { activeZone }) {
         String(block.src || '')
           .split('/')
           .at(-1) ||
-        'a photo';
+        say('photo');
       img.hidden = true;
-      fig.insertBefore(mk(doc, 'p', 'tk-mm-missing', `This photo can't be found: ${name}`), img);
+      fig.insertBefore(mk(doc, 'p', 'tk-mm-missing', say('photoMissing', { name })), img);
     };
     fig.appendChild(img);
     if (block.caption) fig.appendChild(mk(doc, 'figcaption', 'muted', block.caption));
@@ -268,9 +282,7 @@ function renderDataFieldsGrid(doc, fields) {
 function renderAttachedInkBadge(doc, strokes, { visible = true }) {
   if (!strokes || strokes.length === 0) return null;
   const wrap = mk(doc, 'div', `tk-mm-ink-attached${visible ? '' : ' is-hidden'}`);
-  wrap.appendChild(
-    mk(doc, 'span', 'badge', visible ? `✒ ${strokes.length} ink stroke(s)` : `✒ ${strokes.length} ink hidden`),
-  );
+  wrap.appendChild(mk(doc, 'span', 'badge', say(visible ? 'inkStrokes' : 'inkHidden', { count: strokes.length })));
   if (visible && typeof doc.createElementNS === 'function') {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'tk-mm-ink-preview');

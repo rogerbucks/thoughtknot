@@ -2,6 +2,20 @@
 
 import { optionsOf, setOptions } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenZoomMenu', {
+  now: 'Now {percent}',
+  fitEverything: 'Fit everything',
+  fitWidth: 'Fit to the width',
+  zoomWhatSelected: 'Zoom to what is selected',
+  whenNoteOpens: 'When this note opens on a {kind}',
+  alwaysFitEverything: 'Always fit everything',
+  open: 'Open at {percent}',
+  openZoom: 'Open at this zoom',
+  openInstead: 'Open at {percent} instead',
+  open2: 'Open at 100%',
+});
 
 const CHOICES = Object.freeze([0.5, 0.75, 1, 1.5, 2]);
 export const percent = (by) => `${Math.round(by * 100)}%`;
@@ -37,22 +51,22 @@ export function fillZoom(ctx, screen, zoom) {
   const hasPicked = Boolean(ui.treeHost.querySelector?.('.is-picked, .is-selected'));
   body.textContent = '';
   body.append(
-    menuHeading(doc, `Now ${percent(by)}`),
-    row('fit', 'Fit everything', () => zoom.fit(), { hint: '1', checked: how === 'fit' }),
-    row('wide', 'Fit to the width', () => zoom.fit('wide'), { hint: '2', checked: how === 'wide' }),
-    ...(hasPicked ? [row('item', 'Zoom to what is selected', zoom.item, { hint: '3', checked: how === 'item' })] : []),
+    menuHeading(doc, say('now', { percent: percent(by) })),
+    row('fit', say('fitEverything'), () => zoom.fit(), { hint: '1', checked: how === 'fit' }),
+    row('wide', say('fitWidth'), () => zoom.fit('wide'), { hint: '2', checked: how === 'wide' }),
+    ...(hasPicked ? [row('item', say('zoomWhatSelected'), zoom.item, { hint: '3', checked: how === 'item' })] : []),
     sizes,
   );
   if (activeNode._virtual) return;
   const save = (value) => () => keep(ctx, zoom, activeNode.id, value);
   const isNumber = typeof kept === 'number';
   body.append(
-    menuHeading(doc, `When this note opens on a ${kind}`),
-    row('keep-fit', 'Always fit everything', save('fit'), { checked: kept === 'fit' }),
-    row('keep-now', isNumber ? `Open at ${percent(kept)}` : 'Open at this zoom', save(isNumber ? kept : by), {
+    menuHeading(doc, say('whenNoteOpens', { kind })),
+    row('keep-fit', say('alwaysFitEverything'), save('fit'), { checked: kept === 'fit' }),
+    row('keep-now', isNumber ? say('open', { percent: percent(kept) }) : say('openZoom'), save(isNumber ? kept : by), {
       checked: isNumber,
     }),
-    ...(isNumber && kept !== by ? [row('keep-other', `Open at ${percent(by)} instead`, save(by))] : []),
-    row('keep-none', 'Open at 100%', save(null), { checked: kept === null }),
+    ...(isNumber && kept !== by ? [row('keep-other', say('openInstead', { percent: percent(by) }), save(by))] : []),
+    row('keep-none', say('open2'), save(null), { checked: kept === null }),
   );
 }

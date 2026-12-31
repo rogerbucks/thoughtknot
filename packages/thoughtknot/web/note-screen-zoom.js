@@ -6,6 +6,18 @@ import { attachContainerNav } from './container-nav-bar.js';
 import { clampZoom, computeContainerFitScale, stepZoom } from './container-nav-bar-core.js';
 import { followItem } from './note-screen-item.js';
 import { fillZoom, keptFor, percent, screenKind } from './note-screen-zoom-menu.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenZoom', {
+  zoomNow: 'Zoom, now {percent}',
+  note: 'Note',
+  ctrlScrollPinch: '⌘/Ctrl and scroll, or pinch, to zoom',
+  dragEmptySpace: 'Drag an empty space to move around',
+  zoom: '+ and - zoom, 0 is 100%',
+  fitsEverythingWidth: '1 fits everything, 2 the width, 3 what is selected',
+  escLeavesFull: 'Esc leaves full screen',
+  zoomOptions: 'Zoom options',
+});
 
 /** The layouts that are one picture, which is larger than the screen when it is zoomed in. */
 const PICTURES = new Set(['spatial', 'table', 'chart']);
@@ -137,7 +149,7 @@ export function createZoom(ctx, screen) {
     hostEl.classList?.toggle('is-note-zoomed', by !== 1);
     nav?.setZoom(by);
     const { zoomPct } = nav?.buttons ?? {};
-    zoomPct?.setAttribute('aria-label', `Zoom, now ${percent(by)}`);
+    zoomPct?.setAttribute('aria-label', say('zoomNow', { percent: percent(by) }));
     for (const el of hostEl.querySelectorAll?.('[data-k="more-zoomPct"] .tk-nm-label') ?? [])
       el.textContent = percent(by);
     if (screen.panels.current() === 'zoom') screen.fill.zoom?.();
@@ -163,23 +175,30 @@ export function createZoom(ctx, screen) {
     if (isNew) show();
   };
   nav = attachContainerNav(hostEl, {
-    ...{ doc, placement: 'inline', mountEl: ui.zoomHost, viewportEl: ui.scroll, contentEl: ui.treeHost, label: 'Note' },
+    ...{
+      doc,
+      placement: 'inline',
+      mountEl: ui.zoomHost,
+      viewportEl: ui.scroll,
+      contentEl: ui.treeHost,
+      label: say('note'),
+    },
     onZoomIn: () => jobs.step('in'),
     onZoomOut: () => jobs.step('out'),
     onResetZoom: () => screen.panels.toggle('zoom', nav.buttons.zoomPct),
     onFit: () => jobs.fit(),
     hints: [
-      '⌘/Ctrl and scroll, or pinch, to zoom',
-      'Drag an empty space to move around',
-      '+ and - zoom, 0 is 100%',
-      '1 fits everything, 2 the width, 3 what is selected',
+      say('ctrlScrollPinch'),
+      say('dragEmptySpace'),
+      say('zoom'),
+      say('fitsEverythingWidth'),
       '/ opens the commands',
-      'Esc leaves full screen',
+      say('escLeavesFull'),
     ],
   });
   const { zoomPct } = nav.buttons;
   Object.assign(zoomPct.dataset, { k: 'zoom', panel: 'zoom' });
-  zoomPct.title = 'Zoom options';
+  zoomPct.title = say('zoomOptions');
   zoomPct.setAttribute('aria-haspopup', 'dialog');
   show();
 

@@ -8,6 +8,27 @@ import { CONTROL, ITEM } from './note-screen-pick.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
 import { plainWords, readWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteScreenHighlights', {
+  highlightChanged: 'Highlight changed.',
+  highlighted: 'Highlighted.',
+  wordsChangedSomewhere:
+    'The words changed somewhere else, so some of these lost their place. Press one to put it back.',
+  toPlace: 'to place',
+  toPlaceIn: 'to place in "{title}"',
+  drawingToPlace: 'drawing to place',
+  drawingToPlaceIn: 'drawing to place in "{title}"',
+  highlightsDrawings: 'Highlights and drawings',
+  highlights: 'Highlights',
+  someToPlace: '{count}, {lost} to place',
+  marksToPlace: { one: '{count} highlight to place', other: '{count} highlights to place' },
+  drawingsToPlace: { one: '{count} drawing to place', other: '{count} drawings to place' },
+  bothToPlace: '{marks} and {drawings} to place',
+  marks: { one: '{count} highlight', other: '{count} highlights' },
+  drawings: { one: '{count} drawing', other: '{count} drawings' },
+});
 
 const SHOWN_MS = 10_000;
 /** How long the selection has to stay the same before the bar comes. */
@@ -60,7 +81,7 @@ export function saveMarks(ctx, nodeId, make, message) {
 }
 
 /** Puts a highlight on other words of the same part, or of another one. `to` gets its place and the words around it. */
-export function moveMark(ctx, id, to, message = 'Highlight changed.') {
+export function moveMark(ctx, id, to, message = words('highlightChanged')) {
   const { local } = ctx;
   const { node_id: nodeId } = markBy(local, id);
   const make = (marks) => {
@@ -119,7 +140,7 @@ export async function highlightChosen(ctx) {
   Object.assign(hl, { chosen: null, picked: old ? old.id : add[0].id });
   doc.getSelection?.()?.removeAllRanges();
   if (old) return void ctx.drawMarks();
-  await saveMarks(ctx, nodeId, () => ({ add }), 'Highlighted.');
+  await saveMarks(ctx, nodeId, () => ({ add }), words('highlighted'));
 }
 
 export function pickMark(ctx, id) {
@@ -189,13 +210,16 @@ function openMarks(ctx, node, anchor) {
   body.textContent = '';
   const all = listed(ctx, node).sort((a, b) => Boolean(a.place) - Boolean(b.place));
   if (all.some((mark) => !mark.place)) {
-    const why = 'The words changed somewhere else, so some of these lost their place. Press one to put it back.';
+    const why = words('wordsChangedSomewhere');
     body.appendChild(mk(doc, 'p', 'tk-nm-note', why));
   }
-  const placeName = ({ node_id: id }) => (id === node.id ? '' : ` in "${nodeOf(local, id)?.title || 'Untitled'}"`);
+  const toPlace = ({ node_id: id, drawing }) => {
+    if (id === node.id) return words(drawing ? 'drawingToPlace' : 'toPlace');
+    return words(drawing ? 'drawingToPlaceIn' : 'toPlaceIn', { title: nodeOf(local, id)?.title || untitled() });
+  };
   for (const mark of all) {
     const label = plainWords(mark.words);
-    const hint = mark.place ? mark.color : `${mark.drawing ? 'drawing ' : ''}to place${placeName(mark)}`;
+    const hint = mark.place ? mark.color : toPlace(mark);
     body.appendChild(menuRow(doc, { key: `mark-${mark.id}`, label, hint, run: () => goToMark(ctx, mark) }));
   }
   ctx.drawings?.rows(body, node);
@@ -210,8 +234,8 @@ export function marksRow(ctx, body, node, key) {
   const drawings = ctx.drawings?.in(node).length ?? 0;
   if (all.length + drawings === 0) return;
   const lost = lostIn(ctx, node).length;
-  const label = drawings > 0 || all.some((mark) => mark.drawing) ? 'Highlights and drawings' : 'Highlights';
-  const hint = lost > 0 ? `${all.length + drawings}, ${lost} to place` : String(all.length + drawings);
+  const label = drawings > 0 || all.some((mark) => mark.drawing) ? words('highlightsDrawings') : words('highlights');
+  const hint = lost > 0 ? words('someToPlace', { count: all.length + drawings, lost }) : String(all.length + drawings);
   const run = () => openMarks(ctx, node, ctx.screen.moreButton());
   body.appendChild(menuRow(ctx.doc, { key, label, hint, run }));
 }
@@ -221,8 +245,16 @@ export function lostMarks(ctx, node) {
   const lost = lostIn(ctx, node);
   if (lost.length === 0) return [];
   const drawings = lost.filter((mark) => mark.drawing).length;
-  const say = (n, one) => (n > 0 ? [`${n} ${n === 1 ? one : `${one}s`}`] : []);
-  const text = `${[...say(lost.length - drawings, 'highlight'), ...say(drawings, 'drawing')].join(' and ')} to place`;
+  const marks = lost.length - drawings;
+  const text =
+    marks > 0 && drawings > 0
+      ? words('bothToPlace', {
+          marks: words('marks', { count: marks }),
+          drawings: words('drawings', { count: drawings }),
+        })
+      : drawings > 0
+        ? words('drawingsToPlace', { count: drawings })
+        : words('marksToPlace', { count: marks });
   return [barButton(ctx.doc, { key: 'marks-lost', label: text, text, run: (el) => openMarks(ctx, node, el) })];
 }
 

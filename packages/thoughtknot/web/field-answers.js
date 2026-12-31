@@ -6,8 +6,18 @@ import { Fraction } from './exact-fractions.js';
 import { Mistake, NOT_A, canHaveFields, isNumberKind, formulaOf, isEmptyValue } from './field-values.js';
 import { FormulaError, checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { fail, runSteps, toRaw, toWork } from './formula-run.js';
+import { wordsFor } from './words.js';
 
-const LOOP = 'This goes round in a circle, because it needs its own answer.';
+const say = wordsFor('fieldAnswers', {
+  goesRoundCircle: 'This goes round in a circle, because it needs its own answer.',
+  fieldFormulaNo: 'A field in this formula is no longer there.',
+  notAllItems: 'Not all the items inside could be read, so they are not added up.',
+  inside: { one: '{name} {why} on {count} item inside.', other: '{name} {why} on {count} items inside.' },
+  tooBigWork: 'This is too big to work out.',
+  formulaNotOne: 'This formula is not one.',
+  thatIsOn: { one: '{why} That is on {count} row.', other: '{why} That is on {count} rows.' },
+});
+
 /** The open book of each field. */
 const books = new WeakMap();
 
@@ -33,7 +43,7 @@ export function openBook({ fields, readProps, insideOf }) {
 
 const cellIn = (book, node, field) => cellOf(book.propsOf(node), field);
 
-const find = (book, id) => book.byId.get(id) ?? fail('A field in this formula is no longer there.');
+const find = (book, id) => book.byId.get(id) ?? fail(say('fieldFormulaNo'));
 
 /** Many rows can have the same formula. */
 function stepsOf(book, stored) {
@@ -75,7 +85,7 @@ function work(book, node, field, stored) {
   const read = (one, id) => readExact(book, one, find(book, id));
   const inside = (id) => {
     const field = find(book, id);
-    const nodes = book.insideOf(node) ?? fail('Not all the items inside could be read, so they are not added up.');
+    const nodes = book.insideOf(node) ?? fail(say('notAllItems'));
     let wrong = 0;
     const values = [];
     for (const one of nodes.filter(canHaveFields)) {
@@ -87,7 +97,13 @@ function work(book, node, field, stored) {
       }
     }
     if (wrong > 0)
-      fail(`${field.name} ${NOT_A[field.kind] ?? NOT_A.text} on ${wrong} ${wrong === 1 ? 'item' : 'items'} inside.`);
+      fail(
+        say('inside', {
+          name: field.name,
+          why: NOT_A[field.kind] ?? NOT_A.text,
+          count: wrong,
+        }),
+      );
     return values;
   };
   const value = runSteps(stepsOf(book, stored), { own: (id) => read(node, id), inside });
@@ -103,7 +119,7 @@ function tried(fn) {
     if (err instanceof Mistake) return err;
     if (err instanceof FormulaError) return new Mistake(err.message);
     // Either a number with too many digits, or too many formulas that wait for each other.
-    if (err instanceof RangeError) return new Mistake('This is too big to work out.');
+    if (err instanceof RangeError) return new Mistake(say('tooBigWork'));
     throw err;
   }
 }
@@ -114,10 +130,10 @@ function answer(book, node, field) {
   const cell = cellIn(book, node, field);
   const stored = everywhere ?? cell.formula;
   if (stored === null) return cell.value;
-  if (!isFormula(stored)) return new Mistake('This formula is not one.');
+  if (!isFormula(stored)) return new Mistake(say('formulaNotOne'));
   const key = `${node.id}|${field.id}`;
   if (book.answers.has(key)) return book.answers.get(key);
-  if (book.running.has(key)) return new Mistake(LOOP, { isLoop: true });
+  if (book.running.has(key)) return new Mistake(say('goesRoundCircle'), { isLoop: true });
   book.running.add(key);
   const out = tried(() => (everywhere && !isOn(book, node, field) ? null : work(book, node, field, stored)));
   book.running.delete(key);
@@ -153,7 +169,7 @@ export function totalOver(fields, nodes, as, stored) {
       if (one instanceof Mistake) [wrong, why] = [wrong + 1, one.why];
       else out.push(one);
     }
-    if (wrong > 0) fail(`${why} That is on ${wrong} ${wrong === 1 ? 'row' : 'rows'}.`);
+    if (wrong > 0) fail(say('thatIsOn', { why, count: wrong }));
     return out;
   };
   return tried(() => {

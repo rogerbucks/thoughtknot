@@ -1,22 +1,30 @@
 // The row of results under the search box: one for each note, with the piece inside it that matched (#3408).
 
 import { mk } from './note-screen-menus.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('searchHits', {
+  more: ' and {more} more',
+  notes: 'in {count} notes: {named}',
+  foundInside: ' · Found inside: {named}',
+});
 
 const MOST_SHOWN = 8;
 const MOST_NAMED = 3;
 /** A titled group is stored as a "section", which is not a word the screen uses. */
 const kindOf = (node) => (node.kind === 'section' ? 'group' : node.kind);
-const titleOf = (node) => node.title || 'Untitled';
+const titleOf = (node) => node.title || untitled();
 const named = (nodes) => {
   const more = nodes.length - MOST_NAMED;
-  return nodes.slice(0, MOST_NAMED).map(titleOf).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  return nodes.slice(0, MOST_NAMED).map(titleOf).join(', ') + (more > 0 ? say('more', { more }) : '');
 };
 
 /** One result in words: what it is, where it is, and which piece has the match when its own words don't. */
 function hitText({ node, places = [], foundInside = [], onlyInside = false }, callbacks) {
-  const shared = places.length > 1 ? `in ${places.length} notes: ${named(places)}` : '';
+  const shared = places.length > 1 ? say('notes', { count: places.length, named: named(places) }) : '';
   const where = shared || callbacks.tellApart?.(node);
-  const found = onlyInside ? ` · Found inside: ${named(foundInside.map((m) => m.node))}` : '';
+  const found = onlyInside ? say('foundInside', { named: named(foundInside.map((m) => m.node)) }) : '';
   return `${node.title || node.id} (${[kindOf(node), where].filter(Boolean).join(', ')})${found}`;
 }
 

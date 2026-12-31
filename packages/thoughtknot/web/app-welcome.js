@@ -11,6 +11,7 @@ const EACH = 1200;
 const NEWEST = 'limit=50';
 
 const say = wordsFor('welcome', {
+  didNotWork: 'That did not work: {message}',
   name: 'Welcome',
   step: 'Step {at} of {count}',
   helloTitle: 'Welcome to ThoughtKnot',
@@ -127,7 +128,7 @@ export function createWelcome({ doc, list, prefs, readNotes, isNote, openNote, o
       const why = await what();
       if (typeof why === 'string' && why) setStatus(why);
     } catch (err) {
-      setStatus(`That did not work: ${err.message}`);
+      setStatus(say('didNotWork', { message: err.message }));
     }
   };
 

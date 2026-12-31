@@ -6,6 +6,14 @@ import { placeFor } from './item-size.js';
 import { onItems } from './kept-ink.js';
 import { frameOf, picturesOf } from './note-screen-pictures.js';
 import { linesOf } from './word-ink.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenMapInk', {
+  alongWith: {
+    one: ', with the item under the same drawing',
+    other: ', with the {count} items under the same drawing',
+  },
+});
 
 /** The points of a line that is stored as a part of what it was drawn on, in pixels. */
 const pointsOf = ({ points, size }) => points.map(([x, y]) => [x * size.width, y * size.height]);
@@ -58,7 +66,7 @@ export const blocksOn = (ctx, frame) =>
 /** Says which other items go along, because a drawing goes over all of them. */
 export function alongWith(ids, moving) {
   const extra = new Set(moving.filter((id) => !ids.includes(id))).size;
-  return extra > 0 ? `, with ${extra === 1 ? 'the item' : `the ${extra} items`} under the same drawing` : '';
+  return extra > 0 ? say('alongWith', { count: extra }) : '';
 }
 
 /** What to save to move a drawing by so many pixels. */

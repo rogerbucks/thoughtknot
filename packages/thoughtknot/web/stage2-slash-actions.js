@@ -3,8 +3,9 @@
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
-import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
+import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { allResearch } from './common-words.js';
 
 function starterContent(kind) {
   if (kind === 'media')
@@ -205,7 +206,7 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
     id: ALL_AREAS,
     role: 'container',
     kind: 'all_areas',
-    title: ALL_AREAS_LABEL,
+    title: allResearch(),
     default_layout: 'flow',
     _virtual: true,
   });

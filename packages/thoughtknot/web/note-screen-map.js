@@ -11,6 +11,24 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { itemCount, untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenMap', {
+  moved: 'Moved {what}{alongWith}.',
+  left: 'Left',
+  up: 'Up',
+  down: 'Down',
+  right: 'Right',
+  noRoom_left: 'There is no room to move it left.',
+  noRoom_up: 'There is no room to move it up.',
+  noRoom_down: 'There is no room to move it down.',
+  noRoom_right: 'There is no room to move it right.',
+  moveMap: 'Move on the map',
+  changedSpaceBetween: 'Changed the space between the items.',
+  magnets: 'Magnets',
+  lineItemsUp: 'line items up',
+});
 
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
@@ -122,26 +140,26 @@ export async function moveOnMap(ctx, { nodes, from }, toBoxes) {
   const own = new Map(spots.map(([slot, spot]) => [keyOf(slot), spot]));
   const was = spotOf(moving[0]);
   const by = [round(boxes[0].l) - was.l, round(boxes[0].t) - was.t];
-  const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
+  const what = nodes.length === 1 ? `"${nodes[0].title || untitled()}"` : itemCount(nodes.length);
   await saveOnMap(ctx, body, own, {
-    message: `Moved ${what}${alongWith(ids, moving.map(idIn))}.`,
+    message: say('moved', { what, alongWith: alongWith(ids, moving.map(idIn)) }),
     drawings: drawings.map((drawing) => inkBody(ctx, drawing, by)),
   });
   return true;
 }
 
 const WAYS = Object.freeze([
-  ['left', 'Left', -1, 0],
-  ['up', 'Up', 0, -1],
-  ['down', 'Down', 0, 1],
-  ['right', 'Right', 1, 0],
+  ['left', -1, 0],
+  ['up', 0, -1],
+  ['down', 0, 1],
+  ['right', 1, 0],
 ]);
 export const KEYS = Object.freeze({ ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right' });
 
 /** Moves items one step. Presses that come quickly are done one after the other. */
 export function nudge(ctx, readWhat, way, by = STEP.key) {
   const { local } = ctx;
-  const [, , dx, dy] = WAYS.find(([key]) => key === way);
+  const [, dx, dy] = WAYS.find(([key]) => key === way);
   const go = () =>
     ctx.screen.run(async () => {
       await whenDrawn(ctx);
@@ -152,7 +170,7 @@ export function nudge(ctx, readWhat, way, by = STEP.key) {
         if (boxes) holdPlaces(ctx);
         return boxes;
       });
-      if (!isDone) return void ctx.setStatus?.(`There is no room to move it ${way}.`);
+      if (!isDone) return void ctx.setStatus?.(say(`noRoom_${way}`));
       const now = mapFor(ctx, what.from);
       const slot = now && slotsOf(now).find((one) => idIn(one) === what.nodes[0].id);
       slot?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -168,12 +186,12 @@ export function mapRows(ctx, body, { target, nodes, places, from }) {
   if (!map || !slotsOf(map).some((slot) => nodes.some((n) => n.id === idIn(slot)))) return;
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Move on the map');
-  for (const [way, label] of WAYS) {
+  seg.setAttribute('aria-label', say('moveMap'));
+  for (const [way] of WAYS) {
     const run = () => nudge(ctx, () => ({ nodes, places, from }), way, STEP.menu);
-    seg.appendChild(menuRow(doc, { key: `${target}-map-${way}`, label, run }));
+    seg.appendChild(menuRow(doc, { key: `${target}-map-${way}`, label: say(way), run }));
   }
-  body.append(menuHeading(doc, 'Move on the map'), seg);
+  body.append(menuHeading(doc, say('moveMap')), seg);
 }
 
 /** The items of a map, those that a drawing holds together as one. */
@@ -229,7 +247,7 @@ export function spaceMap(ctx, note, space) {
     });
     holdPlaces(ctx);
     const options = spaceRow(ctx, note.id, space);
-    await saveOnMap(ctx, body, own, { message: 'Changed the space between the items.', options, drawings });
+    await saveOnMap(ctx, body, own, { message: say('changedSpaceBetween'), options, drawings });
   });
 }
 
@@ -238,7 +256,7 @@ export function magnetRow(ctx, body, { note, key }) {
   if (!mapFor(ctx, note.id) || !ctx.userApi()) return;
   const { magnets } = optionsOf(ctx, note.id);
   const run = () => setOptions(ctx, note.id, () => ({ magnets: !magnets }));
-  body.append(menuRow(ctx.doc, { key, label: 'Magnets', hint: 'line items up', checked: magnets, run }));
+  body.append(menuRow(ctx.doc, { key, label: say('magnets'), hint: say('lineItemsUp'), checked: magnets, run }));
 }
 
 /** Where an item of `w` by `h` is, when its top left corner is at a place on the screen. */

@@ -4,6 +4,20 @@
 import { mk } from './note-screen-menus.js';
 import { effectsIn, endOf, lengthOf } from './note-timeline-data.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimelineRows', {
+  dragMove: '{name}, {clock}. Drag to move it',
+  moment: 'Moment {name}, at {clock}',
+  playhead: 'Playhead',
+  moments: 'Moments',
+  to: '{title}: {name}, {from} to {to}',
+  dragMove2: '{name}. Drag to move it',
+  at: '{title} at {clock}: {look}',
+  dragMove3: '{words}. Drag to move it',
+  nothingHappensYet: 'Nothing happens yet.',
+});
 
 const LEAST = 10_000;
 const STEPS = [500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000];
@@ -142,8 +156,8 @@ function renderMoment(ctx, tl, moment, span) {
   b.type = 'button';
   b.dataset.k = `tl-m-${moment.id}`;
   b.dataset.at = String(moment.at);
-  b.title = `${moment.name}, ${clock(moment.at)}. Drag to move it`;
-  b.setAttribute('aria-label', `Moment ${moment.name}, at ${clock(moment.at)}`);
+  b.title = say('dragMove', { name: moment.name, clock: clock(moment.at) });
+  b.setAttribute('aria-label', say('moment', { name: moment.name, clock: clock(moment.at) }));
   b.setAttribute('aria-pressed', String(tl.picked?.id === moment.id));
   b.style.left = percent(moment.at, span);
   movable(ctx, tl, b, {
@@ -196,7 +210,7 @@ function renderRuler(ctx, tl, span) {
   ruler.tabIndex = 0;
   for (const [name, value] of [
     ['role', 'slider'],
-    ['aria-label', 'Playhead'],
+    ['aria-label', say('playhead')],
     ['aria-valuemin', 0],
     ['aria-valuemax', span / 1000],
   ])
@@ -211,7 +225,7 @@ function renderRuler(ctx, tl, span) {
   // Over the ruler and not in it: what is in a slider is only decoration to a screen reader.
   const moments = mk(doc, 'div', 'tk-tl-moments');
   moments.setAttribute('role', 'group');
-  moments.setAttribute('aria-label', 'Moments');
+  moments.setAttribute('aria-label', say('moments'));
   for (const moment of tl.data.moments) moments.append(renderMoment(ctx, tl, moment, span));
   Object.assign(tl, { ruler, moments });
   const both = mk(doc, 'div', 'tk-tl-over');
@@ -239,9 +253,9 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   bar.dataset.effect = effect.name;
   const name = nameOfEffect(effect);
   bar.append(mk(doc, 'span', '', name));
-  bar.setAttribute('aria-label', `${title}: ${name}, ${clock(effect.at)} to ${clock(effect.end)}`);
+  bar.setAttribute('aria-label', say('to', { title, name, from: clock(effect.at), to: clock(effect.end) }));
   bar.setAttribute('aria-pressed', String(effect.cues.some((c) => c.id === tl.picked?.id)));
-  bar.title = `${name}. Drag to move it`;
+  bar.title = say('dragMove2', { name });
   Object.assign(bar.style, { left: percent(effect.at, span), width: percent(effect.end - effect.at, span) });
   bar.style.top = `${lane * LANE + 3}px`;
   const dots = effect.cues.map((cue) => renderDot(ctx, tl, { effect, cue, lane, span, title }));
@@ -272,10 +286,10 @@ function renderDot(ctx, tl, { effect, cue, lane, span, title }) {
   const dot = mk(doc, 'button', 'tk-tl-dot');
   dot.type = 'button';
   dot.dataset.k = `tl-c-${cue.id}`;
-  const words = `${title} at ${clock(endOf(cue))}: ${describeLook(cue.props)}`;
+  const words = say('at', { title, clock: clock(endOf(cue)), look: describeLook(cue.props) });
   dot.setAttribute('aria-label', words);
   dot.setAttribute('aria-pressed', String(tl.picked?.id === cue.id));
-  dot.title = `${words}. Drag to move it`;
+  dot.title = say('dragMove3', { words });
   dot.style.left = percent(endOf(cue), span);
   dot.style.top = `${lane * LANE + LANE / 2}px`;
   movable(ctx, tl, dot, {
@@ -296,7 +310,7 @@ function targetsOf(ctx, effects) {
 
 function renderItem(ctx, tl, { id, effects, span }) {
   const { doc, local } = ctx;
-  const title = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
+  const title = local.nodes.find((n) => n.id === id)?.title || untitled();
   const row = mk(doc, 'div', `tk-tl-item${local.selectedNodeId === id ? ' is-on' : ''}`);
   const name = mk(doc, 'button', 'tk-tl-name', title);
   name.type = 'button';
@@ -324,7 +338,7 @@ export function renderRows(ctx, tl) {
     for (const id of targetsOf(ctx, effects)) {
       box.append(renderItem(ctx, tl, { id, effects: effects.filter((e) => e.target === id), span }));
     }
-    if (effects.length === 0) box.append(mk(doc, 'p', 'tk-tl-hint', 'Nothing happens yet.'));
+    if (effects.length === 0) box.append(mk(doc, 'p', 'tk-tl-hint', say('nothingHappensYet')));
   }
   const rail = mk(doc, 'div', 'tk-tl-rail');
   tl.head = mk(doc, 'div', 'tk-tl-playhead');
