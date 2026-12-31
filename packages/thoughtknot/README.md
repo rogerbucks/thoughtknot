@@ -18,6 +18,7 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   changes. The `fields` table says what each key is called and how its values are read, so renaming a field or changing
   its kind writes no note. The values of a deleted field are taken off the notes and kept
   with the field (`src/core-repo-fields-kept.mjs`), and go for good when the bin is emptied.
+  They are filled in under a note's title (`web/note-fields.js`), and pressing a field's name opens its settings.
 - **Canonical content model (`Content != Placement != Layout`):** separates reusable **Elements** (`role="element"`
   for notes, items, and media), **Containers-with-Layouts** (`role="container"` for topics, pages, sections, missions,
   groupings, and promoted notes with `default_layout`, `default_chrome`, and `nesting_style`), and **Lenses**

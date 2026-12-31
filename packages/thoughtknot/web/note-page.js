@@ -4,6 +4,7 @@
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { canTakeItems, describeNamesake } from './note-screen-used.js';
@@ -49,12 +50,21 @@ export function renderNotePage(doc, node, frame, view) {
   if (tags.length > 0) {
     page.appendChild(renderTagChips({ doc, tags, readOnly: true, onClickTag: callbacks.onFilterByTag }));
   }
+  const fields = frame.classList?.contains('is-root') && !node._virtual && callbacks.renderFields?.(node);
+  if (fields) page.appendChild(fields);
   if (node.kind === 'external_ref') {
     page.appendChild(renderExternalRefCard({ doc, node, callbacks }));
   } else if (!node._virtual) {
     // With no blocks, the words here would be the summary a second time.
     const showBlocks = blocksOf(node).length > 0 || !summaryOf(node);
-    const body = renderUnifiedMultimediaBody({ ...view, doc, node, asPage: true, showBlocks });
+    const body = renderUnifiedMultimediaBody({
+      ...view,
+      doc,
+      node,
+      asPage: true,
+      showBlocks,
+      hasFieldRow: Boolean(fields),
+    });
     if (body.children.length > 0) page.appendChild(body);
   }
   if (page.children.length > 0) frame.appendChild(page);
@@ -65,7 +75,10 @@ export function renderNotePage(doc, node, frame, view) {
 export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilter }) {
   const { doc, ui } = ctx;
   if (!isEmpty) return;
-  const hasOwn = ['.tk-note-page', '.tk-container-lead'].some((cls) => ui.treeHost.querySelector?.(cls));
+  // The row of fields is always there, so by itself it is not something to read.
+  const page = ui.treeHost.querySelector?.('.tk-note-page');
+  const isMore = (el) => !el.classList.contains('tk-fields') || el.querySelector('input, select');
+  const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const say = (text) => box.appendChild(mk(doc, 'p', '', text));
   if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
@@ -225,6 +238,7 @@ export function openNote(ctx, id, back) {
 /** Puts the page back where it was, once it has been drawn. The keyboard carries on from the item that was opened. */
 export function arrive(ctx) {
   const { local, ui } = ctx;
+  returnToField(ctx);
   if (local.returnTop === null) return;
   ui.scroll.scrollTop = local.returnTop;
   local.returnTop = null;

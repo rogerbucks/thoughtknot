@@ -131,6 +131,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     pick: panels.add('pick', 'Changed since'),
     used: panels.add('used', 'Where it is used'),
     marks: panels.add('marks', 'Highlights'),
+    'add-field': panels.add('add-field', 'Add a field'),
+    field: panels.add('field', 'Field'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);

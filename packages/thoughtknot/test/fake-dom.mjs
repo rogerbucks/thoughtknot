@@ -38,8 +38,11 @@ function matchesSelector(el, sel) {
       .split('.')
       .every((name) => names.includes(name));
   }
-  const [, data] = /^\[data-([a-z-]+)\]$/.exec(sel) || [];
-  if (data) return Boolean(el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())]);
+  const [, data, wanted] = /^\[data-([a-z-]+)(?:="([^"]*)")?\]$/.exec(sel) || [];
+  if (data) {
+    const value = el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())];
+    return wanted === undefined ? Boolean(value) : value === wanted;
+  }
   return el.tagName === sel.toUpperCase();
 }
 
@@ -68,7 +71,14 @@ export function makeFakeDoc() {
       },
       set textContent(v) {
         el._text = String(v ?? '');
-        if (v === '') el.children = [];
+        if (v !== '') return;
+        // Chrome counts being taken away as losing the focus.
+        const at = doc.activeElement;
+        if (at && at !== el && el.contains(at)) {
+          doc.activeElement = null;
+          at.onblur?.();
+        }
+        el.children = [];
       },
       get parentElement() {
         return el.parentNode ?? null;

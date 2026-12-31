@@ -3,6 +3,8 @@
 import { findDerivedNodesForMedia } from './altitude-and-media-ui.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { computeAutoLayout } from './layout-registry.js';
+import { nameFields } from './note-fields-data.js';
+import { renderFieldRow } from './note-fields.js';
 import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
 import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBar } from './research-groupings-ui.js';
@@ -310,6 +312,8 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     await loadStage();
   };
   return {
+    renderFields: (node) => renderFieldRow(ctx, node),
+    nameFields: (node, values, how) => nameFields(ctx, node, values, how),
     onSelect: (id) => selectAndInspect(id, { open: false }),
     onOpen: (id) => {
       if (!ctx.inkController?.getState().drawMode) ctx.openNote(id);

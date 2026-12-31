@@ -342,7 +342,7 @@ test('container lead body renders summary/note prose above placed children acros
   }
 });
 
-test('anti-inception guards (embedded map modes, ancestor_cycle, dag_diamond, 8ms BFS) remain intact', () => {
+test('anti-inception guards (embedded map modes, ancestor_cycle, dag_diamond, 8ms BFS) remain intact', async () => {
   const mapNode = { id: 'map-1', role: 'container', kind: 'map', default_layout: 'spatial' };
   assert.equal(
     resolveEmbeddedMapMode({
@@ -412,7 +412,12 @@ test('anti-inception guards (embedded map modes, ancestor_cycle, dag_diamond, 8m
     ],
     ['branch-b', [{ id: 'p-shared-b', parent_id: 'branch-b', child_id: 'shared', order_idx: 0 }]],
   ]);
-  const renderer = renderContainerTree({ doc, targetEl: target, rootNodeId: 'root', nodesById, placementsByParent });
+  // On a busy machine the tree is drawn in several steps, so wait for the last one.
+  let renderer;
+  await new Promise((onDone) => {
+    const tree = { doc, targetEl: target, rootNodeId: 'root', nodesById, placementsByParent };
+    renderer = renderContainerTree({ ...tree, callbacks: { onDone } });
+  });
   assert.ok(renderer instanceof ProgressiveRenderer);
   assert.equal(renderer.chunkBudgetMs, 8);
   assert.ok(target.querySelector('.tk-cycle-chip'), 'ancestor_cycle must render mirror chip');
