@@ -274,7 +274,7 @@ export class CoreRepository {
     if (expectedRev !== null && (!Number.isInteger(expectedRev) || expectedRev < 1)) {
       throw new Refusal('precondition', 'expectedRev must be a positive integer.');
     }
-    keepFromBin(this.getNode(id), ctx);
+    keepFromBin(this.studioDb.db, this.getNode(id), ctx);
     return deleteNode(this.studioDb, id, ctx, expectedRev);
   }
 
