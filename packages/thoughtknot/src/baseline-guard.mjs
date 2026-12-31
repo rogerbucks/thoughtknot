@@ -75,21 +75,29 @@ const LAST_TICK = (id) =>
   `(SELECT MAX(b.ticked_rev_id) FROM baselines b WHERE b.node_id = ${id} AND b.ended_at IS NULL)`;
 const isWaiting = (id) => `EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT(id)} AND b.waiting_since IS NOT NULL)`;
 
-const hasStrokes = (id) =>
-  `EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT(id)} AND b.waiting_since IS NOT NULL AND b.strokes_json IS NOT NULL)`;
+/**
+ * Whether what is kept is still what the user stood behind. An item is held for each note that it is in. Once the user has
+ * ticked one of those again, they have seen the item as it is now, so its next change needs a version of its own.
+ */
+const isFresh = (id) => `(b.kind = 'user' OR b.as_at_rev_id >= COALESCE((SELECT MAX(u.ticked_rev_id)
+  FROM placements t JOIN baselines u ON u.node_id = t.parent_id AND u.kind = 'user' AND u.ended_at IS NULL
+  WHERE t.child_id = ${id} AND t.deleted_at IS NULL), 0))`;
+const isHeld = (id, more = '') =>
+  `EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT(id)} AND b.waiting_since IS NOT NULL AND ${isFresh(id)}${more})`;
+const hasStrokes = (id) => isHeld(id, ' AND b.strokes_json IS NOT NULL');
 
 /** Before the change: keeps the note as it is now, unless a version of it is waiting already. */
 const keep = (id) => `
   UPDATE baselines SET waiting_since = tk_now() WHERE node_id = ${id} AND is_current = 1 AND waiting_since IS NULL
     AND json_extract(node_json, '$.rev') = (SELECT n.rev FROM nodes n WHERE n.id = ${id})
     AND items_json = ${itemsOf(id)};
-  UPDATE baselines SET is_current = 0 WHERE node_id = ${id} AND is_current = 1 AND waiting_since IS NULL;
+  UPDATE baselines SET is_current = 0 WHERE node_id = ${id} AND is_current = 1 AND NOT ${isHeld(id)};
   INSERT INTO baselines (id, node_id, set_at, kind, as_at_rev_id, ticked_rev_id, node_json, items_json, waiting_since)
     SELECT 'base-' || tk_id(), n.id, MAX(COALESCE(n.updated_at, tk_now()), COALESCE(n.verified_at, '')),
       CASE WHEN n.trust_status = 'official' OR EXISTS (SELECT 1 FROM baselines b WHERE b.node_id = n.id
         AND b.kind = 'user' AND b.ended_at IS NULL) THEN 'user' ELSE 'hold' END,
       ${LAST_ENTRY}, ${LAST_TICK(id)}, ${object(NODE_COLS, 'n')}, ${itemsOf(id)}, tk_now()
-    FROM nodes n WHERE n.id = ${id} AND n.deleted_at IS NULL AND NOT ${isWaiting(id)};`;
+    FROM nodes n WHERE n.id = ${id} AND n.deleted_at IS NULL AND NOT ${isHeld(id)};`;
 
 /** Nothing waits any more when the note says again what it said, as after an undo. */
 const SETTLE = [
@@ -98,6 +106,10 @@ const SETTLE = [
      AND items_json = ${itemsOf('@id')} AND (strokes_json IS NULL OR strokes_json = ${strokesOf('@id')})
      AND tk_same(node_json, (SELECT ${object(NODE_COLS, 'n')} FROM nodes n WHERE n.id = @id))`,
   `DELETE FROM baselines WHERE node_id = @id AND kind = 'hold' AND is_current = 1 AND waiting_since IS NULL`,
+  // An older one can still be what another note shows.
+  `UPDATE baselines SET is_current = 1 WHERE rowid = (SELECT b.rowid FROM baselines b WHERE b.node_id = @id
+       AND b.kind = 'hold' ORDER BY b.as_at_rev_id DESC, b.rowid DESC LIMIT 1)
+     AND NOT EXISTS (SELECT 1 FROM baselines b WHERE ${CURRENT('@id')})`,
 ];
 /** After a change to a note with something waiting. All rows of one change are looked at together, when it is saved. */
 const touch = (id) => `SELECT tk_touch(${id});`;
@@ -117,12 +129,15 @@ function nodeTriggers() {
       keep('OLD.id'),
     ),
     trigger('node_settle', `AFTER UPDATE ON main.nodes`, `(${changed}) AND ${isWaiting('NEW.id')}`, touch('NEW.id')),
-    // The user's tick. An undo that brings an old tick back to the same words has nothing to add.
+    // The user's tick. Undoing a change brings back the tick from before it, and accepts nothing else that waits.
     trigger(
       'node_set',
       `AFTER UPDATE OF trust_status ON main.nodes`,
-      `${isNewTick} AND NOT tk_others(NEW.updated_by_kind) AND NEW.deleted_at IS NULL`,
-      `UPDATE baselines SET is_current = 0 WHERE node_id = NEW.id AND is_current = 1;
+      `${isNewTick} AND NOT tk_others(NEW.updated_by_kind) AND NEW.deleted_at IS NULL AND NOT (tk_undoes() AND EXISTS
+         (SELECT 1 FROM baselines b WHERE ${CURRENT('NEW.id')} AND b.kind = 'user'
+           AND json_extract(b.node_json, '$.verified_at') = NEW.verified_at))`,
+      `DELETE FROM baselines WHERE node_id = NEW.id AND kind = 'hold';
+       UPDATE baselines SET is_current = 0 WHERE node_id = NEW.id AND is_current = 1;
        INSERT INTO baselines (id, node_id, set_at, kind, as_at_rev_id, ticked_rev_id, node_json, items_json)
          VALUES ('base-' || tk_id(), NEW.id, COALESCE(NEW.verified_at, tk_now()), 'user', ${LAST_ENTRY}, ${LAST_ENTRY},
            ${object(NODE_COLS, 'NEW')}, ${itemsOf('NEW.id')});`,
@@ -134,7 +149,7 @@ function nodeTriggers() {
       `OLD.trust_status = 'official' AND NEW.trust_status IS NOT 'official'
          AND NOT tk_others(NEW.updated_by_kind) AND NOT tk_undoes() AND ${says}`,
       `UPDATE baselines SET is_current = 0, ended_at = tk_now() WHERE node_id = NEW.id AND ended_at IS NULL;
-       DELETE FROM baselines WHERE kind = 'hold' AND is_current = 1 AND NOT ${isInTicked('baselines.node_id')}
+       DELETE FROM baselines WHERE kind = 'hold' AND NOT ${isInTicked('baselines.node_id')}
          AND node_id IN (SELECT child_id FROM placements WHERE parent_id = NEW.id AND deleted_at IS NULL);`,
     ),
     // Undoing a tick is not taking it off: what the user stood behind before it is what they stand behind again.

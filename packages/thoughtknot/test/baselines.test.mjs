@@ -9,11 +9,13 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { windowPass } from '../src/app-window.mjs';
 import { guardBaselines } from '../src/baseline-guard.mjs';
 import { freezePlace, showPlaces } from '../src/baseline-places.mjs';
+import { emptyBin } from '../src/core-repo-bin-empty.mjs';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { deleteNode, putBackNode } from '../src/core-repo-bin.mjs';
 import { checkItems, uncheckItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
-import { createField } from '../src/core-repo-fields.mjs';
+import { createField, deleteField } from '../src/core-repo-fields.mjs';
 import { canonicalJson } from '../src/core-repo-helpers.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
@@ -157,6 +159,73 @@ test('an undo of the change leaves nothing waiting', async (t) => {
   assert.equal(v.show('roses').is_waiting, false);
   v.type('roses', 'My roses');
   assert.equal(v.says('roses'), 'My roses');
+});
+
+test('an undo of one change does not accept another that waits', async (t) => {
+  const v = openVault(t);
+  for (const id of ['roses', 'extra']) v.add(id);
+  v.tick('roses');
+  await v.tool('thoughtknot_propose_placements', { parent_id: 'roses', placements: [{ child_id: 'extra' }] });
+  await v.change('roses', { title: 'Red roses' });
+  user(() => undoStep(v.db, { step: lastStep(v.db) }, ME));
+  assert.deepEqual([v.repo.getNode('roses').title, v.repo.getNode('roses').trust_status], ['roses', 'official']);
+  assert.deepEqual([v.says('roses'), v.show('roses').is_waiting], ['roses', true]);
+});
+
+test('an item is held again after the note that it is in was ticked again', async (t) => {
+  const v = openVault(t);
+  for (const id of ['plan', 'other', 'tulips']) v.add(id);
+  for (const id of ['plan', 'other']) v.put(id, 'tulips');
+  v.tick('plan');
+  v.tick('other');
+  const all = () => ['plan', 'other'].map((id) => [v.says(id), v.show(id).is_waiting]);
+  await v.change('tulips', { title: 'Seen' });
+  await v.change('plan', { title: 'Plan' });
+  v.tick('plan');
+  assert.deepEqual(all(), [
+    ['Plan, Seen', false],
+    ['other, tulips', true],
+  ]);
+  await v.change('tulips', { title: 'Not seen' });
+  await v.change('tulips', { title: 'Not seen either' });
+  assert.deepEqual(all(), [
+    ['Plan, Seen', true],
+    ['other, tulips', true],
+  ]);
+  await v.change('tulips', { title: 'Seen' });
+  assert.deepEqual(all()[0], ['Plan, Seen', false]);
+  await v.change('tulips', { title: 'tulips' });
+  assert.deepEqual(all(), [
+    ['Plan, Seen', true],
+    ['other, tulips', true],
+  ]);
+  await v.change('other', { title: 'Other' });
+  v.tick('other');
+  assert.deepEqual(all()[1], ['Other, tulips', false]);
+});
+
+test('what a deleted field said is in no place, no new frozen copy, and gone with it for good', async (t) => {
+  const v = openVault(t);
+  v.add('roses');
+  const cost = user(() => createField(v.db, { name: 'Cost', kind: 'number' }, ME));
+  const sum = user(() => createField(v.db, { name: 'Double', kind: 'number', settings: { formula: '=[Cost]*2' } }, ME));
+  const changes = [{ node_id: 'roses', expected_rev: 1, set: { [cost.id]: 4321 } }];
+  user(() => setFieldValues(v.repo, { changes }, ME));
+  v.tick('roses');
+  const freeze = () => user(() => freezePlace(v.db, 'roses', ME)).kept;
+  const before = freeze();
+  await v.change('roses', { title: 'Red roses' });
+  const kept = () => JSON.stringify(v.db.db.prepare('SELECT node_json FROM baselines').all());
+  const copies = () => v.db.db.prepare('SELECT payload_json FROM snapshots WHERE id = ?').pluck();
+  assert.match(kept(), /4321/);
+  assert.match(copies().get(before), /8642/, 'the answer is kept beside the notes');
+  user(() => deleteField(v.db, sum.id, ME));
+  user(() => deleteField(v.db, cost.id, ME));
+  assert.equal(v.says('roses'), 'roses');
+  assert.doesNotMatch(JSON.stringify(v.show('roses')), /4321|8642/);
+  assert.doesNotMatch(copies().get(freeze()), /4321|8642/);
+  user(() => emptyBin(v.db, { asAt: listBin(v.db).as_at, zoneDir: os.tmpdir(), blobsDir: os.tmpdir() }));
+  assert.doesNotMatch(kept() + copies().get(before), /4321|8642/);
 });
 
 test('taking the tick off lets places show the latest words, and an assistant cannot do it', async (t) => {
@@ -399,7 +468,7 @@ test('an assistant can not see or freeze what places show, and never learns what
   const body = { places: [{ note: 'roses' }], note: 'roses' };
   for (const at of ['/places/show', '/places/freeze']) {
     const { structuredContent: out } = await v.ask('POST', at, body);
-    assert.deepEqual([out.ok, out.code], [false, 'forbidden'], at);
+    assert.deepEqual([out.ok, out.code], [false, 'not_found'], at);
     assert.equal((await v.ask('POST', at, body, { window_pass: v.pass() })).structuredContent.ok, true, at);
   }
 });

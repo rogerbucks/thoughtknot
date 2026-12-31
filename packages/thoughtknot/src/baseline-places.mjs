@@ -6,6 +6,7 @@ import { listFields } from './core-repo-fields.mjs';
 import { answersOn, withAnswers } from './core-repo-formulas.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
+import { endedKeys, hideInNote } from './field-privacy.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { answerFor } from '../web/field-answers.js';
 import { FORMULAS } from '../web/field-cells.js';
@@ -16,8 +17,22 @@ const parse = (text) => JSON.parse(text || '{}');
 
 const hasFormulas = (node) => String(node.properties_json).includes(FORMULAS);
 
-const currentOf = (db, id) =>
-  db.prepare('SELECT * FROM baselines WHERE node_id = ? AND is_current = 1').get(id) ?? null;
+/**
+ * What is kept of this note for a place, when anything is. An item is held at what it said when the user ticked the note
+ * that it is in here. One that changed before that tick was seen as it is now.
+ */
+function keptOf(db, id, root) {
+  const base = db.prepare("SELECT * FROM baselines WHERE node_id = ? AND is_current = 1 AND kind = 'user'").get(id);
+  if (base || !root?.isTicked) return base ?? null;
+  const held = `SELECT * FROM baselines WHERE node_id = ? AND kind = 'hold' AND waiting_since IS NOT NULL
+    AND as_at_rev_id >= ? ORDER BY as_at_rev_id, rowid LIMIT 1`;
+  return db.prepare(held).get(id, root.tickedRev ?? 0) ?? null;
+}
+/** The note as it was kept, without the values of fields that the user deleted since. */
+function noteIn(db, base) {
+  const ended = endedKeys(db).filter((one) => one.until > base.as_at_rev_id);
+  return parse(hideInNote(base.node_json, new Set(ended.map((one) => one.key))));
+}
 const rowOf = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ?').get(id) ?? null;
 const placesIn = (db, id) =>
   db.prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx, id').all(id);
@@ -48,13 +63,11 @@ const sameItems = (a, b) =>
 function versionOf(db, id, root = null) {
   const live = rowOf(db, id);
   if (!live) return null;
-  const base = currentOf(db, id);
-  // An item that was changed before this note was ticked was seen as it is now.
-  const counts = base && (base.kind === 'user' || (root?.isTicked && base.as_at_rev_id >= (root.tickedRev ?? 0)));
-  const kept = counts && base.waiting_since ? parse(base.node_json) : null;
+  const base = keptOf(db, id, root);
+  const kept = base?.waiting_since ? noteIn(db, base) : null;
   if (kept ? isGone(db, live) : live.deleted_at) return null;
   if (!kept) {
-    return { node: live, places: placesIn(db, id), setAt: counts ? base.set_at : null, ...tickOf(live, base) };
+    return { node: live, places: placesIn(db, id), setAt: base?.set_at ?? null, ...tickOf(live, base) };
   }
   const strokes = base.strokes_json ? JSON.parse(base.strokes_json) : null;
   const places = JSON.parse(base.items_json).map((one) => ({ ...one, parent_id: id }));

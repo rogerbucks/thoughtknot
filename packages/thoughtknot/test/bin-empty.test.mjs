@@ -17,6 +17,8 @@ import { ResearchBlobStore } from '../src/blob-store.mjs';
 import { logRevision } from '../src/core-revisions.mjs';
 import { captureReference } from '../src/references.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
+import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
+import { writingAs } from '../src/who-writes.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { listStoredFiles, readStoredFile, storeAssetFile } from '../src/stored-files.mjs';
 
@@ -163,6 +165,21 @@ test('a file stays while anything else uses it: a note, an item still in the bin
   assert.deepEqual(files.map(fx.isKept), [true, true, true, true]);
   fx.empty();
   assert.deepEqual(files.map(fx.isKept), [true, true, true, false]);
+});
+
+test('a file stays while only the version that the user stands behind has it, and goes with the note', (t) => {
+  const fx = start(t);
+  const rel = fx.file('rose');
+  for (const id of ['roses', 'beds']) fx.note(id, { representations: { original: rel } });
+  const { id, fingerprint } = withFingerprint(fx.repo.getNode('roses'));
+  writingAs({ kind: 'owner' }, () => checkItems(fx.db, { noteId: 'roses', items: [{ id, fingerprint }] }));
+  fx.repo.updateNode('roses', 2, { representations: {} }, { actorKind: 'ai' });
+  fx.repo.softDeleteNode('beds');
+  fx.empty();
+  assert.equal(fx.isKept(rel), true);
+  fx.repo.softDeleteNode('roses');
+  fx.empty();
+  assert.equal(fx.isKept(rel), false);
 });
 
 test('media that a frozen copy may need stays and is said to, and goes once no frozen copy is left', (t) => {
