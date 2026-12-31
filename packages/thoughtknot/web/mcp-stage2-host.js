@@ -140,11 +140,6 @@
       const res = await callTool('thoughtknot_app_snapshot', {});
       if (res?.structuredContent) onSnapshot?.(res.structuredContent);
     };
-    /** The list that a note was opened from shows what was changed in it. */
-    const leaveNotes = () => {
-      closeNotesOverlay();
-      void readAgain().catch(() => {});
-    };
 
     const ensureStage2 = () => {
       if (stage2Ws) return stage2Ws;
@@ -172,7 +167,7 @@
           },
           // The rest of the app keeps its own copies, and would save an older one over a new check.
           onChecked: readAgain,
-          onClose: () => leaveNotes(),
+          onClose: () => closeNotesOverlay(),
           onNewNote,
           onToggleDetails: (open) => {
             if (els.stage2Side) els.stage2Side.hidden = !open;
@@ -180,7 +175,7 @@
           menu: () => [
             ...(menuFor?.(stage2Ws?.getActiveContainerId()) ?? []),
             { label: 'Quick Ideate', wide: true, run: () => setSubMode('quick') },
-            { label: 'Close all notes', run: leaveNotes },
+            { label: 'Close all notes', run: () => closeNotesOverlay() },
           ],
         },
       });
@@ -227,7 +222,7 @@
     const openContainer = (containerId, at = null) => {
       // A note that is opened from another screen goes back to it.
       const title = isOverlayOpen() ? null : getFrom?.();
-      const from = title ? { title, run: leaveNotes } : null;
+      const from = title ? { title, run: () => closeNotesOverlay() } : null;
       showSubMode('stage2');
       showOverlay();
       void ensureStage2()?.focusContainer(containerId, at, from);
@@ -343,6 +338,9 @@
           savedScrollPos = null;
         }
         syncOverlay();
+        // Whichever way the notes were left, the screen under them shows what was changed.
+        stage2Ws?.forgetWay?.();
+        if (stage2Ws) void readAgain().catch(() => {});
       });
     }
 

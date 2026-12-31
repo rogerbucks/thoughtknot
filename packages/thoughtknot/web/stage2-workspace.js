@@ -360,6 +360,8 @@ export function createStage2Workspace({
       Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
       return loadStage(ctx);
     },
+    /** The notes were left, so the next time they open there is no screen to go back to. */
+    forgetWay: () => void (local.cameFrom = null),
     render: () => renderStage(ctx),
     inner: () => ctx,
     /** For a vault that was just locked: its key must not stay in memory. */

@@ -1178,11 +1178,7 @@ function renderInspector() {
       collection: col,
       rec,
       state,
-      onNavigate: (_targetStore, targetRec) => {
-        if (!targetRec || !targetRec.id) return;
-        state.selectedId = targetRec.id;
-        renderAll();
-      },
+      onNavigate: (targetStore, targetRec) => void openRecord(targetStore, targetRec),
     });
     if (ctxCard) el.inspectorBody.appendChild(ctxCard);
   }
@@ -1569,11 +1565,12 @@ el.canvasWrap.addEventListener('click', (ev) => {
 
 // Keyboard shortcuts: Cmd/Ctrl+Z (Undo), Cmd/Ctrl+Shift+Z (Redo), Delete/Backspace (delete selected).
 bindCanvasKeys(window, {
-  isShown: () => !el.canvasWrap.hidden,
+  // The page of a record covers the canvas, and what is selected under it must not be deleted.
+  isShown: () => !el.canvasWrap.hidden && !state.isRecordPage,
   tool: () => state.tool,
   hasSelection: () => Boolean(state.selectedId),
-  undo: runUndo,
-  redo: runRedo,
+  undo: () => (state.isRecordPage ? null : runUndo()),
+  redo: () => (state.isRecordPage ? null : runRedo()),
   select: () => {
     setTool('select');
     setStatus('Returned to Select mode.');
@@ -1886,6 +1883,8 @@ el.searchInput.addEventListener('input', async () => {
         const rec = (state[collection] ?? []).find((one) => one.id === id) ?? { ...hit, id };
         // A line or a drawing is shown where it is, on the whiteboard.
         if (collection !== 'relations' && collection !== 'boardels') return void openRecord(collection, rec);
+        state.surface = 'canvas';
+        syncPublisherView();
         state.selectedId = id;
         renderAll();
       };
@@ -2503,6 +2502,8 @@ function renderResearchLens() {
 }
 
 function syncPublisherView({ skipStage2Load = false } = {}) {
+  // Another screen was chosen, so the record that lay over the last one goes.
+  closeRecordPage();
   if (!el.publisherWrap) return;
   const isPub = state.surface === 'publisher';
   const isStage2 = state.surface === 'stage2';
@@ -2715,6 +2716,7 @@ document.getElementById('btn-close-details')?.addEventListener('click', () => st
 
 if (el.btnViewStage2) {
   el.btnViewStage2.onclick = () => {
+    stage2Workspace?.forgetWay?.();
     state.surface = 'stage2';
     syncPublisherView();
     setStatus('Showing your notes.');

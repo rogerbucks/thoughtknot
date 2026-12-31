@@ -612,12 +612,14 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
     seen.workspace = { openSlashPalette() {}, render() {}, hide() {} };
     return seen.workspace;
   };
-  ctx.keepState = (state) => {
-    seen.state = state;
+  ctx.keepState = (state, calls) => {
+    Object.assign(seen, { state, calls });
   };
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
-  const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state);\n})()`, { filename: 'web-app-boot.js' });
+  const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields });\n})()`, {
+    filename: 'web-app-boot.js',
+  });
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.fetch = respond;
@@ -872,4 +874,74 @@ test('the panel of a record saves only what the user changed, says when it was r
   button(byId.get('lensStage'), '+ Asset').click();
   await save();
   assert.deepEqual([saves.length, saves[1]?.collection, sign()], [2, 'assets', 'saved'], 'at the first press');
+});
+
+test('browser app: a note pressed in Research opens in the note screen, and Back returns there (#3675)', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const answer = async (url) => ({
+    ...{ ok: true, status: 200 },
+    json: async () => (/\/nodes\/f1$/.test(url) ? { node: { id: 'f1' } } : { records: [] }),
+  });
+  const { byId, state, calls, workspace } = await bootWebApp(indexHtml, answer);
+  const opened = [];
+  Object.assign(workspace, { focusContainer: (...args) => opened.push(args), load: async () => {}, forgetWay() {} });
+  const research = byId.get('research-wrap');
+  Object.assign(byId.get('btn-view-research'), { textContent: 'Research' }).click();
+  research.scrollTo = ({ top }) => (research.wentTo = top);
+  research.scrollTop = 320;
+  await calls.openRecord('items', { id: 'f1', name: 'Clay soil' });
+  const [[id, , from]] = opened;
+  assert.deepEqual([id, state.surface, from.title], ['f1', 'stage2', 'Research']);
+  assert.equal(Boolean(state.isRecordPage), false);
+  from.run();
+  assert.deepEqual([state.surface, research.wentTo], ['research', 320]);
+
+  await calls.openRecord('questions', { id: 'q1', question: 'Which tomato?' });
+  assert.deepEqual([opened.length, state.isRecordPage, byId.get('btn-record-back').hidden], [1, true, false]);
+  assert.match(byId.get('inspector-title').textContent, /Which tomato/);
+  byId.get('btn-record-back').click();
+  assert.deepEqual([state.surface, state.isRecordPage], ['research', false]);
+  calls.showFields('questions', { id: 'q1', question: 'Which tomato?' });
+  byId.get('btn-view-review').click();
+  assert.deepEqual([state.surface, state.isRecordPage], ['review', false], 'another screen closes the page');
+});
+
+test('Antigravity app: a finding opens in the note screen and a question as a page, and neither at the side (#3675)', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const snap = makeFixtureSnapshot();
+  const topic = snap.topics[0].id;
+  Object.assign(snap, {
+    items: [{ id: 'f1', topic, name: 'Clay soil', trust_status: 'not checked', rev: 1 }],
+    questions: [{ id: 'q1', topic, question: 'Which tomato?', rev: 1 }],
+  });
+  const { win, byId, ctx, flushRaf } = createFakeBrowserContext(html, {
+    bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: structuredClone(snap) }) },
+  });
+  for (const [i, script] of extractInlineScripts(html).entries()) {
+    new vm.Script(script, { filename: `mcp-app-front-${i}.js` }).runInContext(ctx);
+  }
+  const opened = [];
+  win.__TK_STAGE2_WORKSPACE__ = {
+    createStage2Workspace: () => ({
+      api: async () => ({ node: { id: 'f1' } }),
+      load: async () => {},
+      focusContainer: (...args) => opened.push(args),
+    }),
+  };
+  win.__tkStudioUpdate(structuredClone(snap));
+  flushRaf();
+  byId.get('lensResearch').click();
+  const all = (el) => [el, ...(el.children ?? []).flatMap(all)];
+  const press = (label) =>
+    all(byId.get('lensStage'))
+      .find((el) => el.getAttribute?.('aria-label') === label)
+      .click();
+  press('Inspect finding Clay soil');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual([opened[0][0], opened[0][2].title, byId.get('drawer').hidden], ['f1', 'Research', true]);
+  press('Inspect question Which tomato?');
+  assert.equal(byId.get('drawer').hidden, false);
+  assert.match(byId.get('insHead').textContent, /Which tomato/);
+  byId.get('lensDashboard').click();
+  assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
 });

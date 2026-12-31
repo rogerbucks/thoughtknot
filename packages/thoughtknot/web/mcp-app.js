@@ -1889,6 +1889,8 @@
     // Another one was pressed meanwhile.
     if (nth !== opening) return;
     if (!isInNotes) return openForm(collection, rec);
+    // It can be pressed on the page of another record, which must not stay under it.
+    closeDrawer({ restoreFocus: false });
     stage2Host.openContainer(rec.id);
   }
 
