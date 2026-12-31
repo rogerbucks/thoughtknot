@@ -2,14 +2,13 @@
 // other assistants (space-router.mjs). Without a list the plugin works as before, on the one folder with notes.
 // It opens a workspace only for reading and saving notes: it never makes one, updates its format or writes the list.
 import fs from 'node:fs';
-import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
 import { isWindowPass } from './app-window.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
 import { settingsForNew, toolsForNew } from './server-spaces.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
-import { CODE_KEY } from './space-files.mjs';
+import { CODE_KEY, realPlace } from './space-files.mjs';
 import { appPlaces, readPluginSecret, requireAppKey } from './space-keys.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, listPath, rootOf } from './space-list.mjs';
@@ -19,14 +18,6 @@ import { StudioSqliteCoordinator, resolveOptionalResearchKeyProvider } from './s
 
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
 const LOOK_EVERY_MS = 1000;
-
-const realPath = (dir) => {
-  try {
-    return fs.realpathSync(dir);
-  } catch {
-    return path.resolve(dir);
-  }
-};
 
 /** The workspaces that the plugin has open, and the door to them. */
 class PluginDoor {
@@ -62,10 +53,10 @@ class PluginDoor {
   find(list, secret) {
     const one = findConnection(list, secret);
     if (!one || !this.named) return one;
-    const named = realPath(this.named);
+    const named = realPlace(this.named);
     const isNamed = (code) => {
       const entry = list.spaces.find((space) => space.code === code);
-      return Boolean(entry) && realPath(rootOf(entry, this.app.spacesRoot)) === named;
+      return Boolean(entry) && realPlace(rootOf(entry, this.app.spacesRoot)) === named;
     };
     return { ...one, spaces: one.spaces.filter(isNamed) };
   }
@@ -208,6 +199,12 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
   let door = null;
   let plain = null;
   let hello = null;
+  let running = 0;
+  const closePlain = () => {
+    if (running > 0) return;
+    plain?.close();
+    plain = null;
+  };
   /** Asked for each message, because the web app can make the list while the plugin runs. It never goes back. */
   const current = () => {
     if (door) return door;
@@ -217,18 +214,37 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
       // Notes that were in a list need it. Without it nobody knows who may read them.
       if (!db?.isOpen() || !db.meta()[CODE_KEY]) return plain;
     }
-    plain?.close();
-    plain = null;
+    clearInterval(timer);
     door = new PluginDoor(app, options);
     door.hello = hello;
+    closePlain();
+    // It may have been given more than the first workspace before the plugin noticed the list.
+    if (hello) options.onToolsChanged?.();
     return door;
   };
+  // An assistant that is waiting for the user sends nothing, and still has to hear that its tools changed.
+  const timer = setInterval(() => {
+    if (fs.existsSync(listPath(app.configDir))) current();
+  }, options.lookEveryMs ?? LOOK_EVERY_MS);
+  timer.unref();
   current();
   return {
-    handleRequest(msg) {
+    async handleRequest(msg) {
       if (msg?.method === 'initialize') hello = msg;
-      return current().handleRequest(msg);
+      const now = current();
+      if (now === door) return door.handleRequest(msg);
+      running += 1;
+      try {
+        return await now.handleRequest(msg);
+      } finally {
+        running -= 1;
+        if (door) closePlain();
+      }
     },
-    close: () => (door ?? plain)?.close(),
+    close() {
+      clearInterval(timer);
+      door?.close();
+      plain?.close();
+    },
   };
 }

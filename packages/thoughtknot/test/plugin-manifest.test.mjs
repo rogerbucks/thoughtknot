@@ -40,6 +40,10 @@ test('plugins/thoughtknot/mcp_config.json points MCP server "thoughtknot" to an 
     `Expected args to include ${EXPECTED_ENTRY_ARG}, got ${JSON.stringify(entry.args)}`,
   );
   assert.ok(
+    entry.args.some((arg) => arg.endsWith('exec node "$1" --plugin')),
+    'without --plugin it does not show its secret',
+  );
+  assert.ok(
     !entry.args.some((arg) => /studio/i.test(String(arg))),
     `Legacy "studio" path found in mcp_config.json args: ${JSON.stringify(entry.args)}`,
   );

@@ -25,8 +25,12 @@ export function runCli(releaseDir, args, env) {
   }
 }
 
-function copyAndCheck(releaseDir, vault, setDir, env) {
-  const made = runCli(releaseDir, ['--once', '--vault', vault, '--backup-dir', setDir], env);
+function copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces) {
+  const made = runCli(releaseDir, ['--once', '--vault', vault, '--backup-dir', setDir], {
+    ...env,
+    // This copy can be deleted again, so the app must not take it for the last good one.
+    THOUGHTKNOT_BACKUP_SET: '1',
+  });
   if (!made.results) throw new Error(made.summary);
   const snapshots = [];
   for (const [name, result] of Object.entries(made.results)) {
@@ -35,16 +39,27 @@ function copyAndCheck(releaseDir, vault, setDir, env) {
     if (result?.snapshot) snapshots.push(path.join(setDir, result.snapshot));
   }
   if (!made.ok) throw new Error(made.summary);
+  // The other workspaces (#3553). They are in the same set, and each was opened after it was copied.
+  for (const { code, ok, reason, snapshots: copies } of made.spaces ?? []) {
+    if (ok) snapshots.push(...copies);
+    else if (!code) throw new Error(`the list of workspaces has a problem. ${reason}`);
+    else if (!withoutSpaces.includes(code)) {
+      throw new Error(
+        `workspace ${code} has a problem. ${reason} To go on without it, add --without-workspace ${code}.`,
+      );
+    }
+  }
   if (!snapshots.length) throw new Error(`there is no database in ${vault}.`);
   for (const snapshot of snapshots) {
     const checked = runCli(releaseDir, ['verify', '--from', snapshot], env);
     if (!checked.ok || !checked.verified) throw new Error(`the copy did not pass its check. ${checked.summary}`);
   }
+  const inSpaces = (what) => (made.spaces ?? []).reduce((sum, one) => sum + (one[what] || 0), 0);
   return {
     vault,
     snapshots,
-    missingFiles: made.results.research?.missingStoredFiles?.length || 0,
-    unsealedFiles: made.results.private?.unsealedFilesSkipped || 0,
+    missingFiles: (made.results.research?.missingStoredFiles?.length || 0) + inSpaces('missingFiles'),
+    unsealedFiles: (made.results.private?.unsealedFilesSkipped || 0) + inSpaces('unsealedFiles'),
   };
 }
 
@@ -59,14 +74,17 @@ function pruneSets(backupDir) {
  * was copied and checked. `vaultRoot` is the vault the web service names; without one it uses the default, so this does
  * too, whatever the Terminal's own settings say. Returns null when the default vault does not exist yet.
  */
-export function backupVault(releaseDir, { vaultRoot = '', backupDir = BACKUP_DIR, env = process.env } = {}) {
+export function backupVault(
+  releaseDir,
+  { vaultRoot = '', backupDir = BACKUP_DIR, env = process.env, withoutSpaces = [] } = {},
+) {
   const vault = (vaultRoot || '~/.thoughtknot/vault').replace(/^~(?=\/|$)/, () => os.homedir());
   if (!vaultRoot && !fs.existsSync(vault)) return null;
   const setDir = path.join(backupDir, `release-${new Date().toISOString().replace(/[-:.]/g, '')}`);
   try {
     if (!fs.existsSync(vault)) throw new Error(`there is no vault at ${vault}.`);
     fs.mkdirSync(setDir, { recursive: true, mode: 0o700 });
-    const saved = copyAndCheck(releaseDir, vault, setDir, env);
+    const saved = copyAndCheck(releaseDir, vault, setDir, env, withoutSpaces);
     pruneSets(backupDir);
     return saved;
   } catch (err) {
