@@ -100,6 +100,12 @@ const say = wordsFor('layouts', {
   fishbone: 'Cause and effect',
   fishboneHint: 'what leads to it',
   fishboneWords: 'fishbone ishikawa root cause why problem reasons',
+  mind: 'Mind map',
+  mindHint: 'ideas from a middle',
+  mindWords: 'brainstorm ideas spider branches mindmap bubble',
+  network: 'Network',
+  networkHint: 'how all of it links',
+  networkWords: 'graph connections relations relationships web links',
   overlap: 'Overlap',
   overlapHint: 'what tags have in common',
   overlapWords: 'venn diagram circles common both shared tags',
@@ -110,7 +116,7 @@ const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'main', 'gallery', 'tabs'],
   read: ['document', 'fold', 'flashcards'],
   plan: ['board', 'checklist', 'steps', 'cycle', 'calendar', 'schedule'],
-  think: ['spatial', 'hierarchy', 'boxes', 'matrix', 'pyramid', 'fishbone', 'overlap'],
+  think: ['spatial', 'mind', 'network', 'hierarchy', 'boxes', 'matrix', 'pyramid', 'fishbone', 'overlap'],
   numbers: ['table', 'pivot', 'chart'],
 });
 
@@ -139,6 +145,8 @@ const PICTURES = Object.freeze({
     '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',
   schedule: '2,4,24,7,14,14,20,7,24,24,26,7,40,34,20,7',
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
+  mind: '23,17,18,11,2,4,14,8,2,18,14,8,2,32,14,8,48,10,14,8,48,26,14,8,16,22,7,2,41,22,7,2',
+  network: '40,2,18,8,46,18,16,8,40,34,18,8,6,2,18,8,2,18,16,8,6,34,18,8,24,5,16,2,18,21,28,2,24,37,16,2',
   hierarchy: '23,2,18,9,2,18,16,8,24,18,16,8,46,18,16,8,13,34,14,8,37,34,14,8,31,11,2,7',
   table: '2,2,60,7,2,12,18,6,23,12,39,6,2,21,18,6,23,21,39,6,2,30,18,6,23,30,39,6',
   pivot:
@@ -208,6 +216,7 @@ export function suggest(ctx, nodes) {
     dated > 2 && fields.some(({ kind }) => kind === 'duration') && ['schedule', say('lasting')],
     links.length > 2 && ['spatial', say('links')],
     links.length > 2 && ['hierarchy', say('links')],
+    links.length > 2 && ['mind', say('links')],
   ];
   return found.filter(Boolean).slice(0, MOST);
 }
