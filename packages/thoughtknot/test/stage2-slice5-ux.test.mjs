@@ -269,7 +269,7 @@ test('UXIN C (Drop-to-Capture + Undo Toast), UXIN E (Tear-Off Tabs), Altitude Ba
     files: [{ name: 'receipt.png', type: 'image/png', size: 1024 }],
   });
   assert.equal(items.length, 1);
-  assert.equal(items[0].needsDerived, true);
+  assert.equal(items[0].kind, 'media');
 
   const plan = buildCapturePlan({
     containerId: 'c-1',
@@ -279,9 +279,7 @@ test('UXIN C (Drop-to-Capture + Undo Toast), UXIN E (Tear-Off Tabs), Altitude Ba
   });
   assert.equal(plan[0].nodePayload.topic, 'finance');
   assert.equal(plan[0].nodePayload.context_id, 'ctx-q4');
-  assert.equal(plan[0].derivedPayload, null, 'the file is not kept, so nothing is said to be read from it');
-  const [kept] = buildCapturePlan({ containerId: 'c-1', items: [{ ...items[0], content_json: { src: 'kept.png' } }] });
-  assert.equal(kept.derivedPayload.extractor, 'local_ocr');
+  assert.equal(plan[0].file.name, 'receipt.png', 'the file itself comes along');
 
   const doc = createMockDoc();
   const root = doc.createElement('div');

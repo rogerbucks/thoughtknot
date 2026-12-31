@@ -1,7 +1,7 @@
 ---
 title: 'Screen standard: design, text size and accessibility'
 status: in force from Ship 2, set by Roger on 31 December 2026
-issue: '#3475'
+issue: '#3475, #3595'
 scope: every screen, button, menu and message in the Antigravity app and the browser app
 ---
 
@@ -32,12 +32,14 @@ is a setting, **Settings › Appearance › Accessibility view**, which is off f
 
 ## 2. Text size
 
-- The user picks 100% to 200% in Settings. It changes words only. UI Zoom changes everything.
-- Write sizes in a style sheet as plain `px`. The app multiplies them by the chosen size when it sends the styles.
+- The base look is 90% (#3595). The user picks 80% to 200% in Settings. It changes words only. UI Zoom changes everything.
+- Write sizes in a style sheet as plain `px`, at 100%. The app multiplies them by the chosen size when it sends the styles.
+- Nothing gets smaller than 11 px, or than its own size if that is less. On a phone or tablet, a 16 px field stays 16 px.
+- Accessibility view starts at 100%.
 - A size set from a script needs it by hand: `calc(12px * var(--tk-text-scale, 1))`.
 - A box with words in it has no fixed height. Use `min-height`, and let words wrap. Never cut them off.
 - Try each screen at 200%, at 390 px and 1440 px wide.
-- Words on a map, or drawn in a chart, do not grow. Give them a zoom, or the same facts in a table.
+- Words on a map, or drawn in a chart, keep their size. Give them a zoom, or the same facts in a table.
 
 ## 2a. Less on screen
 
@@ -67,6 +69,14 @@ Agreed with Roger on 31 December 2026.
 Until Ship 10 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
 the old ones alone before then. A new screen says Topic, never Area.
 
+## 2d. Corners
+
+- The base look is slightly rounded, for a calm, professional screen. The user picks Square, Slightly rounded or Round in Settings.
+- Write a corner in a style sheet as plain `px`, at Round. The app changes it to the user's choice when it sends the styles.
+- `999px` is a pill, for a small label. It is a pill only when the user picks Round. For a true circle, such as a floating
+  button, write `50%`.
+- A corner set from a script needs it by hand: `calc(10px * var(--tk-corner, 1))`. A test refuses a fixed one.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
@@ -74,9 +84,9 @@ Use these before you make a new one. Older screens move over when they are next 
 | Part     | Use                                                                                          |
 | -------- | -------------------------------------------------------------------------------------------- |
 | Colours  | Only the `--tk-…` names in `web/mission-theme.css`. A new meaning gets a new name there       |
-| Text     | 12 px small, 14 px normal, 18 px heading. A field to type in is 16 px on a phone             |
+| Text     | 12 px small, 14 px normal, 18 px heading. The base look shows 90% of that. A field is 16 px on a phone |
 | Space    | 4, 8, 12, 16 or 24 px                                                                        |
-| Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows                                   |
+| Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows. The base look shows 60% of that   |
 | Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
 | Menus    | A real menu. Never a `<select>` that runs a command                                          |
 | Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |

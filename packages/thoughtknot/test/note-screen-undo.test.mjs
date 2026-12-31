@@ -175,7 +175,7 @@ test('what is dropped on the open note, or on one inside it, is one change with 
     frame.dispatch('drop', { dataTransfer });
     await new Promise((resolve) => setTimeout(resolve, 40));
     assert.equal(all(), before + 1);
-    assert.match(fx.said(), /Captured 1 item/);
+    assert.match(fx.said(), /Added "Compost needs turning"/);
     await fx.click(fx.toastButton('Undo'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(all(), before, 'nothing is left behind');
