@@ -141,11 +141,20 @@ function inWords({ shownIn, linked }) {
   return words.join(', ');
 }
 
+/** Brings an item of a note in sight that its tabs, its filter or a folded group hides, until another one is chosen. */
+export function reveal({ local }, holder, id) {
+  local.activeTabByContainer.set(holder, id);
+  const { fits, groups } = local.itemsIn.get(holder) ?? {};
+  const isFolded = groups?.some((group) => group.isFolded && group.nodes.some((node) => node.id === id));
+  if (isFolded || (fits && !fits.has(id))) local.newItems.add(id);
+}
+
 /** Opens the note that holds an item, with the item selected. One that is in no note opens by itself. */
 function goTo(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const { local } = ctx;
   if (!holder) return void ctx.openNote(id);
   if (holder.id !== local.activeContainerId) ctx.openNote(holder.id);
+  reveal(ctx, holder.id, id);
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
 }

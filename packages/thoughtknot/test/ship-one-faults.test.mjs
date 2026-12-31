@@ -7,6 +7,7 @@ import { listPlacements } from '../src/core-repo-crud.mjs';
 import { buildMaps } from '../web/stage2-scope.js';
 import { buildScopedMaps } from '../web/stage2-slash-actions.js';
 import { notLoaded } from '../web/note-screen-subline.js';
+import { reveal } from '../web/note-screen-used.js';
 import { ALL_AREAS } from '../web/research-scope.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -79,7 +80,7 @@ test('a map inside a note is an item with a name, and opens without opening the 
     childNode: { id: 'beds', title: 'Beds' },
     placement: {},
     count: 2,
-    callbacks: { onOpen: (id) => did.push(`open ${id}`), onSelect: (id) => did.push(`select ${id}`) },
+    callbacks: { onOpen: (id) => did.push(`open ${id}`), onPick: (id) => did.push(`select ${id}`) },
   });
   assert.deepEqual([box.dataset.nodeId, box.tabIndex, box.attrs['aria-label']], ['beds', 0, 'Beds']);
   let stopped = 0;
@@ -209,4 +210,57 @@ test('the note says when some of its items could not be loaded', () => {
   assert.equal(say({ placements: [place('jobs')] }), undefined);
   assert.equal(say({ isCut: { nodes: false } }), undefined);
   assert.match(say({ placements: [] }, { ...note, _virtual: true }), /^Some items can’t be shown/);
+});
+
+test('one press on a map inside a note selects it, and Enter opens it', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const beds = { id: 'beds', role: 'container', kind: 'note', title: 'Beds', topic: 'garden' };
+  fx.repo.createNode({ ...beds, default_layout: 'spatial' });
+  fx.repo.createPlacement({ id: 'garden>beds', parent_id: 'garden', child_id: 'beds', order_idx: 90 });
+  await fx.ws.load();
+  const box = () => fx.all().find((el) => el.dataset.nodeId === 'beds' && el.className.includes('tk-map-preview'));
+  box().onclick({ target: box(), stopPropagation() {} });
+  await rest();
+  assert.equal(openTitle(fx), 'garden', 'the note around it stays open');
+  assert.ok(fx.byKey('item-open'));
+  assert.equal(fx.byKey('item-edit'), undefined, 'its words would not show here');
+});
+
+test('a title that is changed again after a failed save is saved, and not called changed elsewhere', async (t) => {
+  let isDown = true;
+  const fx = await openRealScreen(t, 'garden');
+  fx.before = (method) => {
+    if (method !== 'PATCH' || !isDown) return;
+    isDown = false;
+    throw new Error('No connection.');
+  };
+  const title = fx.byKey('title');
+  for (const name of ['First', 'Second']) {
+    title.textContent = name;
+    title.oninput();
+    title.onblur();
+  }
+  await rest(120);
+  assert.equal(fx.repo.getNode('garden').title, 'Second');
+  assert.doesNotMatch(fx.words(fx.hostEl), /Not saved/);
+});
+
+test('an item that a filter, a tab or a folded group hides shows when it is looked for', () => {
+  const fits = new Set(['kale']);
+  const groups = [{ isFolded: true, nodes: [{ id: 'leek' }] }];
+  const local = {
+    activeTabByContainer: new Map(),
+    newItems: new Set(),
+    itemsIn: new Map([
+      ['garden', { fits, groups }],
+      ['shed', { fits: new Set(['leek']), groups }],
+    ]),
+  };
+  reveal({ local }, 'garden', 'kale');
+  assert.deepEqual([...local.newItems], [], 'it shows already');
+  reveal({ local }, 'garden', 'mint');
+  reveal({ local }, 'shed', 'leek');
+  reveal({ local }, 'house', 'cat');
+  assert.deepEqual([...local.newItems], ['mint', 'leek']);
+  assert.equal(local.activeTabByContainer.get('house'), 'cat');
 });
