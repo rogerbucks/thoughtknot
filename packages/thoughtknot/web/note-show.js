@@ -89,8 +89,8 @@ function createShow(ctx) {
       return false;
     }
     player.seek(now.from);
-    Object.assign(player, { stops: [], until: now.to });
-    player.play();
+    // What takes its turn where the stop before ended had it there.
+    ctx.timeline.playTo(now.to, [], { isAfterTurn: now.from > 0 });
     return true;
   };
 
@@ -105,7 +105,7 @@ function createShow(ctx) {
   };
   /** A press while something still moves shows how it ends. The next press goes on. */
   show.step = (way) => {
-    if (player.playing && way > 0) {
+    if (ctx.timeline.isRunning() && way > 0) {
       const { to } = stop();
       ctx.timeline.skipTo(to);
       return void goOn();
@@ -115,7 +115,7 @@ function createShow(ctx) {
     if (next < 0 || next > stopsOf(ctx).length) return;
     show.go(next, { isPlayed: way > 0 });
   };
-  show.resume = () => show.isOn() && !player.playing && goOn();
+  show.resume = () => show.isOn() && !ctx.timeline.isRunning() && goOn();
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
     // A sound can still run on while the playhead waits.
@@ -123,8 +123,7 @@ function createShow(ctx) {
     if (isPaused) wait(0, null);
     // Something that was halfway plays to its end.
     else if (show.how === 'moments' && stop() && player.currentTimeMs < stop().to - 1) {
-      player.until = stop().to;
-      player.play();
+      ctx.timeline.playTo(stop().to);
     } else {
       if (show.how === 'moments') ctx.timeline.sounds.resume(player.currentTimeMs);
       goOn();
@@ -139,7 +138,7 @@ function createShow(ctx) {
     if (!show.isOn()) return fillPresent(ctx);
     if (isOther) return begin();
     show.draw();
-    return player.playing ? undefined : goOn();
+    return ctx.timeline.isRunning() ? undefined : goOn();
   };
 
   /** Tabs show one at a time, so for slides all of them are put on the page. */
@@ -229,7 +228,7 @@ function createShow(ctx) {
     show.at = Math.min(show.at, stopsOf(ctx).length);
     settle(true);
     // The pen was taken up or put down.
-    if (show.isInked !== isDrawing(ctx) && !player.playing) goOn();
+    if (show.isInked !== isDrawing(ctx) && !ctx.timeline.isRunning()) goOn();
     show.isInked = isDrawing(ctx);
   };
   /** The notes on the page: the open one, and those inside it. */

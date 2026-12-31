@@ -1,0 +1,149 @@
+// Requirements: #3345, #3588
+// A note inside a note with a timeline of its own: in step, again and again, in turn, and with its own play button.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bothLooks, createInner, innerTime, waysFor } from '../web/note-timeline-inner.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const HERE = '/api/core/research';
+const until = async (isSo) => {
+  for (let i = 0; i < 600 && !isSo(); i += 1) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(isSo());
+};
+const isSeen = (fx, key) => {
+  const el = fx.byKey(key);
+  return Boolean(el && !el.hidden);
+};
+const post = (fx, at, body) => fx.api(`${HERE}/${at}`, { method: 'POST', body });
+
+/** The garden, with a note "Beds" in it that has an item and a timeline of 400 ms. */
+async function start(t, { starts = 'bar', isOuter = true } = {}) {
+  const fx = await openRealScreen(t, 'garden');
+  await post(fx, 'nodes', { id: 'beds', role: 'container', kind: 'note', title: 'Beds', topic: 'garden' });
+  await post(fx, 'nodes', { id: 'peas', role: 'element', kind: 'note', title: 'Peas', topic: 'garden' });
+  await post(fx, 'placements', { parent_id: 'garden', child_id: 'beds', order_idx: 90 });
+  await post(fx, 'placements', { parent_id: 'beds', child_id: 'peas', order_idx: 0 });
+  const effect = (track, target, at, long) => ({
+    track_id: track,
+    target_node_id: target,
+    at_ms: at,
+    duration_ms: long,
+    props_json: { opacity: 0.5 },
+  });
+  await post(fx, 'timelines', { id: 'track-beds', container_id: 'beds', name: 'Timeline' });
+  const create = [effect('track-beds', 'peas', 0, 400)];
+  if (isOuter) {
+    await post(fx, 'timelines', { id: 'track-garden', container_id: 'garden', name: 'Timeline' });
+    create.push(effect('track-garden', 'diary', 0, 200));
+  }
+  await post(fx, 'timeline-cues/change', { create });
+  const deltas_json = { v: 1, unit: 'sec', starts };
+  const own = { owner_id: 'app:timeline', persistence: 'saved', deltas_json };
+  await post(fx, 'view-overrides', { target_container_id: 'beds', ...own });
+  await fx.ws.load();
+  const tl = () => fx.ws.inner().timeline;
+  const look = (id) => [...tl().shown.keys()].find((el) => el.dataset.nodeId === id);
+  return { ...fx, tl, look };
+}
+
+test('looks add up, and the time inside follows how it runs', () => {
+  const sum = bothLooks({ opacity: 0.5, dx: 4, fill: 'red' }, { opacity: 0.5, dx: 2, fill: 'blue', visible: false });
+  assert.deepEqual([sum.opacity, sum.dx, sum.fill, sum.visible], [0.25, 6, 'red', false]);
+  const one = { at: 100, long: 400 };
+  const at = (how) => [0, 300, 900].map((ms) => innerTime({ ...one, how }, ms));
+  assert.deepEqual(at('follow'), [0, 200, 400]);
+  assert.deepEqual(at('loop'), [0, 200, 0]);
+  assert.deepEqual(at('turn'), [0, 400, 400]);
+  const ways = (unit) => waysFor({ unit: 'sec' }, unit).map(([how]) => how);
+  assert.deepEqual(ways('click'), ['turn', 'press'], 'two clocks can not keep in step');
+  assert.equal(ways('sec').length, 4);
+});
+
+test('a note inside shows its play button only when its timeline plays on a click', async (t) => {
+  const none = await start(t, { isOuter: false });
+  assert.equal(isSeen(none, 'tl-press-beds'), false);
+
+  const fx = await start(t, { isOuter: false, starts: 'press' });
+  assert.equal(isSeen(fx, 'tl-press-beds'), true);
+  assert.equal(fx.byKey('tl-press-beds').getAttribute('aria-label'), 'Play Beds');
+  await fx.press('tl-press-beds');
+  assert.equal(isSeen(fx, 'tl-press-beds-hold'), true);
+  assert.ok(fx.look('peas'), 'it plays in the note around it');
+  await fx.press('tl-press-beds-hold');
+  assert.equal(fx.byKey('tl-press-beds').getAttribute('aria-label'), 'Play on');
+  await fx.press('tl-press-beds-stop');
+  assert.equal(fx.look('peas'), undefined);
+  await fx.press('tl-press-beds');
+  await until(() => !fx.tl().inner.isOn());
+  assert.equal(fx.look('peas'), undefined, 'at the end it is itself again');
+});
+
+test('in step it runs with the timeline around it, and the choice is kept there', async (t) => {
+  const fx = await start(t);
+  const { tl } = fx;
+  assert.deepEqual(
+    tl().data.inner.map(({ id, how, at }) => [id, how, at]),
+    [['beds', 'follow', 0]],
+  );
+  assert.equal(isSeen(fx, 'tl-press-beds'), false);
+  await fx.press('tl-open');
+  fx.ws.inner().selectItem('beds');
+  tl().jump(200);
+  assert.ok(fx.look('peas'));
+  await fx.press('tl-inner-here');
+  await until(() => tl().data.inner[0].at === 200);
+  assert.equal(tl().data.inner[0].long, 400);
+  await fx.press('tl-inner-press');
+  await until(() => tl().data.inner[0].how === 'press');
+  assert.equal(isSeen(fx, 'tl-press-beds'), true);
+  assert.equal(tl().data.inner[0].at, 200, 'and the rest of the choice stays');
+});
+
+test('taking a turn, the timeline around it waits and then goes on', async (t) => {
+  const fx = await start(t);
+  const { tl } = fx;
+  await fx.press('tl-open');
+  fx.ws.inner().selectItem('beds');
+  tl().jump(100);
+  await fx.press('tl-inner-turn');
+  await until(() => tl().data.inner[0].how === 'turn');
+  await fx.press('tl-inner-here');
+  await until(() => tl().data.inner[0].at > 0);
+  tl().jump(0);
+  tl().play();
+  await until(() => tl().inner.turn === 'beds');
+  const { player } = tl();
+  assert.deepEqual([player.playing, tl().isRunning()], [false, true]);
+  const at = player.currentTimeMs;
+  tl().toggle();
+  assert.deepEqual([tl().isRunning(), tl().inner.turn], [false, 'beds'], 'Pause is for the one that has its turn');
+  tl().toggle();
+  await until(() => tl().inner.turn === null);
+  assert.ok(player.playing || player.currentTimeMs > at);
+  await until(() => !tl().isRunning());
+  assert.equal(Math.round(player.currentTimeMs), 200);
+  tl().jump(0);
+  tl().play();
+  await until(() => tl().inner.turn === 'beds');
+  tl().jump(0);
+  assert.deepEqual([tl().inner.turn, tl().isRunning()], [null, false], 'moving the playhead ends the turn');
+});
+
+test('a turn that ends while its last sound still runs waits for that sound', async () => {
+  let heard = ['bell'];
+  let isOver = false;
+  const sounds = { playing: () => heard, hush: () => (heard = []), follow() {}, prime() {}, hold() {}, show() {} };
+  const ctx = { ui: { treeHost: {} }, local: { timelines: [], triedTimelines: new Map() } };
+  const tl = { player: {}, paint() {}, redraw() {}, isCalm: () => false, afterTurn: () => (isOver = true) };
+  const inner = createInner(ctx, tl, ({ player }) => Object.assign(sounds, { player }));
+  const data = { unit: 'click', moments: [], cues: [{ at_ms: 0, duration_ms: 100 }], sounds: [] };
+  inner.show([{ id: 'beds', how: 'turn', at: 0, long: 100, title: 'Beds', data }]);
+  assert.equal(inner.takeTurn(0), true);
+  sounds.player.seek(100);
+  sounds.player.pause();
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual([isOver, inner.isPlaying()], [false, true]);
+  heard = [];
+  await until(() => isOver);
+  assert.equal(inner.turn, null);
+});

@@ -10,6 +10,7 @@ const VERSION = 1;
 export const UNITS = Object.freeze([
   ['sec', 'Seconds', 'plays straight through'],
   ['click', 'Clicks', 'stops at each moment and waits for you'],
+  ['date', 'Real dates', 'shows the note as it stands on any day'],
 ]);
 
 /** What plays it while its panel is closed. */
@@ -233,10 +234,14 @@ export const endOf = (cue) => cue.at_ms + cue.duration_ms;
 const BEGINS = 100;
 
 /** When a timeline ends: with its last effect, moment or sound. */
-export const lengthOf = ({ cues, moments, sounds = [], unit }) =>
-  Math.max(
+export function lengthOf({ cues, moments, sounds = [], inner = [], unit, days }) {
+  if (days) return days.count * days.perDay;
+  return Math.max(
     0,
     ...cues.map(endOf),
     ...moments.map((m) => m.at),
+    // A note inside it that keeps in step has to be able to end too.
+    ...inner.filter((one) => one.how !== 'press').map((one) => one.at + (one.how === 'follow' ? one.long : 0)),
     ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? BEGINS : heardFor(one))),
   );
+}

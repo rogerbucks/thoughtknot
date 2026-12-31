@@ -1,0 +1,268 @@
+// Timelines inside timelines (#3345, #3588): a note in the open note can have a timeline of its own. It keeps in step with
+// the one of the open note, repeats, takes a turn while that one waits, or has a play button of its own. How each runs is
+// kept with the timeline of the open note, by the id of the note inside.
+
+import { barButton, mk } from './note-screen-menus.js';
+import { dayAt, dayLooks, onDates } from './note-timeline-dates.js';
+import { lengthOf, timelineOf } from './note-timeline-data.js';
+import { STAYS_MS, drawPress } from './note-timeline-press.js';
+import { TimelinePlayer, evaluateTimelineAt } from './timeline-engine.js';
+
+export const INNER = Object.freeze([
+  ['follow', 'In step', 'runs with this timeline'],
+  ['loop', 'Repeat', 'again and again, with this timeline'],
+  ['turn', 'Take a turn', 'this timeline waits until it ends'],
+  ['press', 'On a click', 'it has a play button of its own'],
+]);
+const ITEM = '[data-node-id]';
+const NEAR = 20;
+const LISTEN_MS = 200;
+
+/** The notes on the page that have a timeline, each with its place. The same note can be there twice. */
+const placesOf = ({ ui, local }) => {
+  const owners = new Set(local.timelines.map((track) => track.container_id));
+  for (const key of local.triedTimelines.keys()) owners.add(key.split('/').at(-1));
+  const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])];
+  return all.filter((el) => !el.classList.contains('is-root') && owners.has(el.dataset.nodeId));
+};
+
+/** The ways that a note inside can run. Two clocks that differ can't keep in step, and nothing waits on a day. */
+export function waysFor(outer, unit) {
+  const others = outer.unit === 'date' ? ['press'] : ['turn', 'press'];
+  const isSame = outer.unit === unit;
+  return INNER.filter(([how]) => others.includes(how) || (isSame && (unit !== 'date' || how === 'follow')));
+}
+
+/** What runs inside the open note, and how. `outer` is the timeline of the open note, if it has one. */
+export function readInner(ctx, outer) {
+  const kept = outer?.deltas.inner ?? {};
+  return [...new Set(placesOf(ctx).map((el) => el.dataset.nodeId))].flatMap((id) => {
+    const data = onDates(ctx, id, timelineOf(ctx, id));
+    const long = data ? lengthOf(data) : 0;
+    if (long <= 0) return [];
+    const { how, at } = kept[id] ?? {};
+    const own = data.starts === 'press' ? 'press' : 'follow';
+    const ways = outer ? waysFor(outer, data.unit).map(([key]) => key) : [];
+    const chosen = [how, own, 'press'].find((one) => ways.includes(one));
+    // Without a timeline around it, or in one that runs on dates, only one that was made for a click has its own button.
+    const hasButton = own === 'press' || how === 'press';
+    if (outer ? outer.days && chosen === 'press' && !hasButton : own !== 'press') return [];
+    const title = ctx.local.nodes.find((n) => n.id === id)?.title || 'Untitled';
+    return [{ id, title, data, long, how: outer ? chosen : 'press', at: Number.isFinite(at) && at >= 0 ? at : 0 }];
+  });
+}
+
+/** Saves how a note inside runs. What a newer app keeps about it stays. */
+export const setInner = (tl, id, patch, message = null) =>
+  tl.change(
+    (now) => now && { set: { inner: { ...now.deltas.inner, [id]: { ...now.deltas.inner?.[id], ...patch } } } },
+    message,
+  );
+
+/** Where the timeline of a note inside is, while the one around it is at `ms`. */
+export function innerTime({ how, at, long }, ms) {
+  const by = Math.max(0, ms - at);
+  if (how === 'loop') return by % long;
+  if (how === 'turn') return ms > at + 1 ? long : 0;
+  return Math.min(by, long);
+}
+
+/** Two looks of one item as one: fades, sizes and moves add up, and for colour the first one wins. */
+export function bothLooks(a, b) {
+  if (!a || !b) return a ?? b;
+  const out = { ...b, ...a };
+  const add = (key, none, sum) => {
+    if (key in a || key in b) out[key] = sum(a[key] ?? none, b[key] ?? none);
+  };
+  for (const key of ['dx', 'dy']) add(key, 0, (x, y) => x + y);
+  for (const key of ['opacity', 'scale']) add(key, 1, (x, y) => Number((x * y).toFixed(4)));
+  for (const key of ['highlight', 'spot']) add(key, 0, (x, y) => Math.max(Number(x), Number(y)));
+  add('visible', true, (x, y) => x !== false && y !== false);
+  return out;
+}
+
+/** What plays the timelines inside. There is one for each note screen. */
+export function createInner(ctx, tl, makeSounds) {
+  const runs = new Map();
+  let all = [];
+
+  function runOf(id) {
+    if (runs.has(id)) return runs.get(id);
+    const player = new TimelinePlayer();
+    const run = { player, isOn: false, goesBack: null, isTurn: false, data: null };
+    run.sounds = makeSounds({ player, halt: () => hold(id), isOnClicks: () => run.data?.unit === 'click' });
+    let wasPlaying = false;
+    player.subscribe(() => {
+      // One timeline is heard at a time, and the one of the open note goes first.
+      const isFirst = player.playing && !tl.player.playing;
+      if (run.isOn) run.sounds.follow({ playing: isFirst, ms: player.currentTimeMs, speed: player.speed });
+      tl.paint();
+      if (wasPlaying === player.playing) return;
+      wasPlaying = player.playing;
+      if (!player.playing && run.isTurn && isOver(id)) return whenQuiet(run, () => run.isTurn && endTurn(id));
+      drawButtons();
+      if (run.isTurn) tl.redraw();
+    });
+    runs.set(id, run);
+    return run;
+  }
+  const isHeard = (run) => run.sounds.playing().length > 0;
+  /** On clicks a sound runs on after the end. What comes next waits until it is over. */
+  function whenQuiet(run, then, first = 0) {
+    clearTimeout(run.goesBack);
+    if (!first && !isHeard(run)) return then();
+    run.goesBack = setTimeout(() => whenQuiet(run, then), first || LISTEN_MS);
+  }
+  const isOver = (id) => runs.get(id).player.currentTimeMs >= lengthOf(runs.get(id).data) - 1;
+
+  function play(id) {
+    const run = runOf(id);
+    const { player, data } = run;
+    clearTimeout(run.goesBack);
+    if (isOver(id)) {
+      run.sounds.hush();
+      player.seek(0);
+    }
+    run.isOn = true;
+    player.stops = data.unit === 'click' && !run.isTurn ? data.moments.map((m) => m.at) : [];
+    player.isCalm = tl.isCalm();
+    run.sounds.prime();
+    player.play();
+  }
+  function hold(id) {
+    const { player, sounds } = runOf(id);
+    clearTimeout(runOf(id).goesBack);
+    sounds.hold(player.currentTimeMs);
+    player.pause();
+  }
+  /** The note inside looks as it always does again. */
+  function end(id) {
+    const run = runs.get(id);
+    if (!run?.isOn) return;
+    clearTimeout(run.goesBack);
+    Object.assign(run, { isOn: false, isTurn: false });
+    run.sounds.hush();
+    if (run.player.playing) run.player.pause();
+    run.player.seek(0);
+  }
+  function endTurn(id) {
+    end(id);
+    inner.turn = null;
+    drawButtons();
+    tl.afterTurn();
+  }
+
+  /** The play buttons, on every note inside that has one of its own. */
+  function drawButtons() {
+    for (const el of placesOf(ctx)) {
+      const id = el.dataset.nodeId;
+      const one = all.find((each) => each.id === id && each.how === 'press');
+      const box = [...(el.children ?? [])].find((child) => child.classList?.contains('tk-tl-press'));
+      if (!one) {
+        box?.remove();
+        continue;
+      }
+      const host = box ?? el.appendChild(mk(ctx.doc, 'div', 'tk-tl-press is-inner'));
+      const run = runOf(id);
+      const isPlaying = run.player.playing;
+      const isDone = run.isOn && !isPlaying && isOver(id);
+      drawPress(ctx, host, {
+        key: `tl-press-${id}`,
+        name: one.title,
+        isPlaying,
+        isPart: run.isOn && !isPlaying && !isDone,
+        canStop: run.isOn && !isPlaying && (!isDone || isHeard(run)),
+        press: () => (run.player.playing ? hold(id) : play(id)),
+        stop: () => (end(id), drawButtons()),
+      });
+      clearTimeout(run.goesBack);
+      if (isDone) whenQuiet(run, () => (end(id), drawButtons()), STAYS_MS);
+    }
+  }
+
+  const inner = {
+    /** The note inside that has its turn, while the timeline around it waits. */
+    turn: null,
+    /** Brings everything up to date with the page. */
+    show(list) {
+      all = list;
+      for (const [id, run] of runs) {
+        const one = all.find((each) => each.id === id);
+        if (!one || (run.isOn && !run.isTurn && one.how !== 'press')) end(id);
+        if (!one) runs.delete(id);
+      }
+      for (const { id, data, long } of all) {
+        const run = runOf(id);
+        run.data = data;
+        Object.assign(run.player, { cues: data.cues, lengthMs: long });
+        run.sounds.show(data);
+      }
+      drawButtons();
+    },
+    /** The times where the timeline around has to wait. */
+    turns: () => all.filter((one) => one.how === 'turn').map((one) => one.at),
+    /** Starts the turn of what waits at this time. Says whether there is one. */
+    takeTurn(ms) {
+      const one = all.find(({ how, at }) => how === 'turn' && Math.abs(at - ms) < NEAR);
+      if (!one) return false;
+      inner.turn = one.id;
+      Object.assign(runOf(one.id), { isTurn: true });
+      play(one.id);
+      return true;
+    },
+    /** Pauses the turn, or lets it go on. */
+    toggleTurn: () => (inner.isPlaying() ? hold(inner.turn) : play(inner.turn)),
+    isPlaying() {
+      const run = inner.turn && runs.get(inner.turn);
+      return Boolean(run && (run.player.playing || isHeard(run)));
+    },
+    dropTurn() {
+      const { turn } = inner;
+      inner.turn = null;
+      if (turn) end(turn);
+    },
+    /** Stops everything that has its own button. */
+    stop() {
+      inner.dropTurn();
+      for (const id of runs.keys()) end(id);
+    },
+    /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */
+    looks(overrides, ms) {
+      const sum = new Map(overrides ?? []);
+      for (const one of all) {
+        const run = runs.get(one.id);
+        if (!run?.isOn && (ms === null || one.how === 'press')) continue;
+        const at = run?.isOn ? run.player.currentTimeMs : innerTime(one, ms);
+        const isCalm = tl.isCalm();
+        const { days, cues } = one.data;
+        const own = days
+          ? dayLooks(days, ms !== null && one.how === 'follow' ? dayAt(tl.data.days, ms) : dayAt(days, at))
+          : evaluateTimelineAt(cues, at, { isCalm }).overrides;
+        for (const [key, look] of own) sum.set(key, bothLooks(sum.get(key), look));
+      }
+      return sum;
+    },
+    isOn: () => [...runs.values()].some((run) => run.isOn),
+  };
+  return inner;
+}
+
+/** In the strip, for a chosen note that has a timeline: how it runs inside this one, and from when. */
+export function renderInnerChoice({ doc }, tl, item) {
+  const one = tl.data.inner?.find((each) => each.id === item.id);
+  if (!one) return [];
+  const part = mk(doc, 'div', 'tk-tl-part');
+  const list = mk(doc, 'div', 'tk-tl-choices');
+  list.append(mk(doc, 'span', 'tk-tl-label', 'Its own timeline'));
+  for (const [how, label, hint] of waysFor(tl.data, one.data.unit)) {
+    const run = () => void setInner(tl, one.id, { how }, `Its timeline: ${label}.`);
+    const words = { key: `tl-inner-${how}`, label: `${label}: ${hint}`, text: label, cls: 'tk-tl-fx' };
+    list.append(barButton(doc, { ...words, pressed: one.how === how, run }));
+  }
+  if (one.how !== 'press') {
+    const run = () => void setInner(tl, one.id, { at: Math.round(tl.now()) }, 'It begins at the playhead now.');
+    list.append(barButton(doc, { key: 'tl-inner-here', label: 'Begin at the playhead', text: 'Begin here', run }));
+  }
+  part.append(list);
+  return [part];
+}

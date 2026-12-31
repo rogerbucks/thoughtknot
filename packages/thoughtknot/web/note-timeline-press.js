@@ -5,13 +5,46 @@ import { barButton } from './note-screen-menus.js';
 import { lengthOf } from './note-timeline-data.js';
 
 /** How long the last look stays before the note is itself again. */
-const STAYS_MS = 1500;
+export const STAYS_MS = 1500;
 
 const isAtEnd = (tl) => tl.now() >= lengthOf(tl.data) - 1;
 
 /** Whether the button belongs on the note as it is now. */
 const isWanted = ({ local, show, timeline: tl }) =>
   Boolean(tl.data?.starts === 'press' && !local.timelineOpen && !show?.isOn() && lengthOf(tl.data) > 0);
+
+/** Nothing that happens on the button is about what is under it. */
+function keepToItself(host) {
+  for (const type of ['pointerdown', 'dblclick', 'keydown', 'contextmenu'])
+    host.addEventListener(type, (ev) => ev.stopPropagation());
+}
+
+/**
+ * Play, Pause and Stop on a note. The same buttons stay, so that they keep the focus and a second click finds them.
+ * `isPart` says that it was stopped on the way, and then it can go on or be left.
+ */
+export function drawPress({ doc }, host, { key, name, isPlaying, isPart, canStop = isPart, press, stop: leave }) {
+  if (!host.firstChild) {
+    keepToItself(host);
+    host.append(
+      barButton(doc, { key, label: 'Play', iconName: 'play', cls: 'tk-tl-press-play', run: () => host.press() }),
+      barButton(doc, { key: `${key}-hold`, label: `Pause ${name}`, iconName: 'pause', run: () => host.press() }),
+      barButton(doc, { key: `${key}-stop`, label: `Stop ${name}`, text: 'Stop', run: () => host.leave() }),
+    );
+  }
+  Object.assign(host, { press, leave });
+  const [play, hold, stop] = host.children;
+  const had = [play, hold, stop].includes(doc.activeElement);
+  host.classList.toggle('is-playing', isPlaying);
+  const now = isPlaying ? hold : play;
+  now.hidden = false;
+  // The focus goes over before the one that has it is hidden, or it would be lost.
+  if (had && doc.activeElement !== now && (doc.activeElement !== stop || !canStop)) now.focus?.();
+  (isPlaying ? play : hold).hidden = true;
+  stop.hidden = !canStop;
+  play.title = isPart ? 'Play on' : `Play ${name}`;
+  play.setAttribute('aria-label', play.title);
+}
 
 /** Forgets a play on the note, so that nothing of it stays on the items. Resolves to whether there was one. */
 export function endPress(ctx) {
@@ -35,48 +68,39 @@ function press(ctx) {
   tl.toggle();
 }
 
-/** Draws the button, or takes it away. Called each time the panel would be drawn. */
-export function showPress(ctx, { stays = STAYS_MS } = {}) {
-  const { doc, ui, timeline: tl } = ctx;
-  if (!isWanted(ctx)) endPress(ctx);
-  const host = ui.pressHost;
-  const isPlaying = tl.player.playing;
-  host.hidden = !isWanted(ctx);
-  // The same button stays, so that it keeps the focus and a second click finds it.
-  if (!host.hidden && !host.firstChild) {
-    const play = barButton(doc, { key: 'tl-press', label: 'Play', iconName: 'play', run: () => press(ctx) });
-    const hold = barButton(doc, { key: 'tl-press-hold', label: 'Pause', iconName: 'pause', run: () => press(ctx) });
-    const stop = barButton(doc, { key: 'tl-press-stop', label: 'Stop', text: 'Stop', run: () => leave(ctx) });
-    host.append(play, hold, stop);
-  }
-  if (host.hidden) return;
-  const [play, hold, stop] = host.children;
-  const had = [play, hold, stop].includes(doc.activeElement);
-  const isPart = Boolean(tl.isPressed && !isPlaying && !isAtEnd(tl));
-  // On clicks a sound runs on after the end, and it can be stopped until it is over.
-  const isHeard = () => tl.isPressed && tl.sounds.playing().length > 0;
-  const canStop = isPart || (!isPlaying && isHeard());
-  host.classList.toggle('is-playing', isPlaying);
-  const now = isPlaying ? hold : play;
-  now.hidden = false;
-  // The focus goes over before the one that has it is hidden, or it would be lost.
-  if (had && doc.activeElement !== now && (doc.activeElement !== stop || !canStop)) now.focus?.();
-  (isPlaying ? play : hold).hidden = true;
-  stop.hidden = !canStop;
-  const label = isPart ? 'Play on' : `Play ${tl.data.track.name || 'Timeline'}`;
-  play.setAttribute('aria-label', label);
-  play.title = label;
-  clearTimeout(tl.goesBack);
-  if (tl.isPressed && !isPlaying && isAtEnd(tl)) {
-    const end = () => (isHeard() ? (tl.goesBack = setTimeout(end, stays)) : leave(ctx));
-    tl.goesBack = setTimeout(end, stays);
-  }
-}
-
 function leave(ctx) {
   if (!endPress(ctx)) return;
   ctx.timeline.paint();
   showPress(ctx);
+}
+
+/** Draws the button of the open note, or takes it away. Called each time the panel would be drawn. */
+export function showPress(ctx) {
+  const { ui, timeline: tl } = ctx;
+  if (!isWanted(ctx)) endPress(ctx);
+  const host = ui.pressHost;
+  host.hidden = !isWanted(ctx);
+  if (host.hidden) return;
+  const isPlaying = tl.isRunning();
+  const isPart = Boolean(tl.isPressed && !isPlaying && !isAtEnd(tl));
+  // On clicks a sound runs on after the end, and it can be stopped until it is over.
+  const isHeard = () => tl.isPressed && tl.sounds.playing().length > 0;
+  const canStop = isPart || (!isPlaying && isHeard());
+  const name = tl.data.track.name || 'Timeline';
+  drawPress(ctx, host, {
+    key: 'tl-press',
+    name,
+    isPlaying,
+    isPart,
+    canStop,
+    press: () => press(ctx),
+    stop: () => leave(ctx),
+  });
+  clearTimeout(tl.goesBack);
+  if (tl.isPressed && !isPlaying && isAtEnd(tl)) {
+    const end = () => (isHeard() ? (tl.goesBack = setTimeout(end, STAYS_MS)) : leave(ctx));
+    tl.goesBack = setTimeout(end, STAYS_MS);
+  }
 }
 
 /** Keeps the round buttons above the panel. */

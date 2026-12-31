@@ -102,7 +102,7 @@ test('its words are shown while it plays, and all of it stops with the timeline 
 });
 
 test('the sound stops when another screen takes its place, and pauses with a presentation that waits', async (t) => {
-  const { ctx, node, elements, tl } = await withTimeline(t);
+  const { fx, ctx, node, elements, tl } = await withTimeline(t);
   await addSound(ctx, tl, node, 'music');
   const heard = () => elements.filter((el) => el.isOn).length;
   tl.play();
@@ -114,6 +114,18 @@ test('the sound stops when another screen takes its place, and pauses with a pre
   ctx.hostEl.getClientRects = () => [1];
 
   await tl.change(() => ({ set: { unit: 'click', moments: [{ id: 'a', at: 0, name: 'Start' }] } }));
+  // The panel has a way to pause it too, and Play goes on with it.
+  tl.jump(0);
+  tl.play();
+  tl.player.pause();
+  assert.equal(heard(), 1);
+  await fx.press('tl-quiet');
+  assert.deepEqual([heard(), Boolean(fx.byKey('tl-quiet'))], [0, false]);
+  tl.play();
+  tl.player.pause();
+  assert.equal(heard(), 1);
+  tl.sounds.hush();
+  await until(() => !fx.byKey('tl-quiet'));
   ctx.show.start('moments');
   t.after(() => ctx.show.stop());
   tl.jump(0);
@@ -148,6 +160,16 @@ test('the panel keeps the keyboard where it was, and says when a device sets the
   };
   ctx.screen.fill.sounds();
   await until(() => fx.byKey('tl-sound-volume').disabled);
+});
+
+test('a sound that takes a while to open is not put on the timeline of another note', async (t) => {
+  const { ctx, node, sounds, tl } = await withTimeline(t);
+  const adding = addSound(ctx, tl, node, 'music');
+  const { noteId } = tl;
+  tl.noteId = 'diary';
+  await adding;
+  tl.noteId = noteId;
+  assert.equal(sounds().length, 0);
 });
 
 test('a file that this browser can’t play stays in the note, and is not put on the timeline', async (t) => {
@@ -234,6 +256,13 @@ test('a voice is recorded into the note where it was started, and a refused micr
   await asked;
   assert.deepEqual([tl.recording, tracks[0].isStopped], [null, true]);
   await fx.press('tl-open');
+  tracks[0].isStopped = false;
+  Recorder.prototype.start = () => {
+    throw new Error('busy');
+  };
+  await recordVoice(mine, tl, () => {});
+  assert.deepEqual([tl.recording, tracks[0].isStopped], [null, true], 'the microphone goes off when it fails');
+  assert.match(said.at(-1), /did not start. busy/);
   refuse = 'NotAllowedError';
   await recordVoice(mine, tl, () => {});
   assert.match(said.at(-1), /microphone is not allowed/);
