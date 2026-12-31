@@ -23,6 +23,10 @@ const say = wordsFor('unsent-files', {
   sure: 'Yes, throw it away',
   lock: 'Locking Private. What is on its way is stored first.',
   signOut: 'Signing out. What is on its way is stored first.',
+  lockFailed: 'Private is still open. {why}',
+  signOutFailed: 'You are still signed in. {why}',
+  noAnswer: 'ThoughtKnot did not answer.',
+  showNotes: 'Show my notes',
 });
 
 /** Two presses closer together than this are one, for a finger that taps twice. */
@@ -270,9 +274,11 @@ export function createUnsent() {
     },
     /**
      * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives
-     * what takes the cover off. What is under it is hidden in web/save-sign.css.
+     * what takes the cover off, whose `failed` is for when it did not work. What is under it is hidden in
+     * web/save-sign.css.
      */
     cover(doc, why) {
+      const from = doc.activeElement;
       const el = mk(doc, 'div', 'tk-closing', say(why));
       el.setAttribute('role', 'status');
       // First out of sight, and shown again only when nothing covers it any more.
@@ -280,12 +286,47 @@ export function createUnsent() {
       doc.body.dataset.tkCovered = '';
       doc.body.append(el);
       tellPrivate();
-      return () => {
+      const uncover = () => {
         covers.delete(el);
         el.remove();
         if (covers.size === 0) delete doc.body.dataset.tkCovered;
         tellPrivate();
       };
+      /** The notes stay covered, and the user chooses: `again` does it once more. */
+      const failed = (err, again) => {
+        const button = (label, look, run) => {
+          const one = mk(doc, 'button', `tk-less-btn${look}`, label);
+          return Object.assign(one, { type: 'button', onclick: run });
+        };
+        const words = say(`${why}Failed`, { why: err?.status ? err.message : say('noAnswer') });
+        const retry = button(say('again'), ' is-main', () => {
+          // Covered again before this one goes.
+          void again();
+          uncover();
+        });
+        const show = button(say('showNotes'), '', () => {
+          uncover();
+          if (from?.isConnected) from.focus?.();
+        });
+        const box = mk(doc, 'div', 'tk-closing-ask');
+        const row = mk(doc, 'div', 'tk-closing-row');
+        row.append(retry, show);
+        box.append(mk(doc, 'p', '', words), row);
+        el.setAttribute('role', 'alertdialog');
+        el.setAttribute('aria-label', words);
+        // The keys of the screen under it do nothing here.
+        el.addEventListener('keydown', (ev) => ev.stopPropagation());
+        el.textContent = '';
+        el.append(box);
+        retry.focus?.();
+      };
+      return Object.assign(uncover, { failed });
+    },
+    /** The page is emptied, with every cover on it, and what comes next has to be seen. */
+    uncoverAll(doc) {
+      for (const el of covers) el.remove();
+      covers.clear();
+      delete doc.body.dataset.tkCovered;
     },
     /** Resolves when nothing is left. Recordings are ended first. */
     async allOver() {
