@@ -16,6 +16,7 @@ import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField, deleteField } from '../src/core-repo-fields.mjs';
 import { canonicalJson } from '../src/core-repo-helpers.mjs';
+import { listHistory } from '../src/core-repo-history.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
@@ -514,7 +515,8 @@ test('a frozen place stays, says when there is something newer, and updates only
   for (const id of ['plan', 'roses']) v.add(id);
   v.put('plan', 'roses');
   v.tick('plan', 'roses');
-  const freeze = () => user(() => freezePlace(v.db, { note: 'plan' }, ME)).kept;
+  // Each request to the server is a step of its own.
+  const freeze = () => user(() => freezePlace(v.db, { note: 'plan' }, { ...ME, txId: crypto.randomUUID() })).kept;
   const first = freeze();
   assert.equal(v.show('plan', first).is_newer, false);
   await v.change('roses', { title: 'Its roses' });
@@ -611,4 +613,49 @@ test('what changed since a place was frozen: what matters with its reason, a cou
     [['roses', 'removed']],
   );
   assert.throws(() => changesSince(v.db, { note: 'plan', kept: 'other' }), /is gone/);
+});
+
+test('what only looks different can still be updated or left, and the newest writer is named', async (t) => {
+  const v = openVault(t);
+  for (const id of ['roses', 'plan', 'later']) v.add(id);
+  v.put('plan', 'roses');
+  // Each request to the server is a step of its own.
+  const freeze = () => user(() => freezePlace(v.db, { note: 'plan' }, { ...ME, txId: crypto.randomUUID() })).kept;
+  const read = (kept) => changesSince(v.db, { note: 'plan', kept });
+  const move = (patch) =>
+    user(() => {
+      const { rev } = v.db.db.prepare("SELECT rev FROM placements WHERE id = 'p-plan-roses'").get();
+      return updatePlacement(v.db, 'p-plan-roses', rev, patch, { ...ME, txId: `move-${rev}` });
+    });
+  const draw = (id) => user(() => v.repo.createInkStrokes([{ ...stroke(id), ink_node_id: 'roses' }]));
+
+  let kept = freeze();
+  move({ col_span: 2 });
+  assert.deepEqual([v.show('plan', kept).is_newer, read(kept).count, read(kept).rest], [true, 0, 1], 'a size');
+  kept = freeze();
+  const { seen } = read(kept);
+  draw('s1');
+  assert.deepEqual([v.show('plan', kept).is_newer, read(kept).count, read(kept).rest], [true, 0, 1], 'a drawing');
+  assert.throws(() => user(() => stayOn(v.db, { note: 'plan', kept, seen }, ME)), /changed again/);
+
+  kept = freeze();
+  const ai = { kind: 'assistant', name: 'Sara', why: 'They are red' };
+  writingAs(ai, () =>
+    v.repo.updateNode('roses', v.repo.getNode('roses').rev, { title: 'Red' }, { ...ME, actorKind: 'ai' }),
+  );
+  assert.deepEqual([read(kept).changes[0].by, read(kept).changes[0].why], ['assistant', 'They are red']);
+  v.type('roses', 'White');
+  assert.deepEqual([read(kept).changes[0].by, read(kept).changes[0].why], ['me', null], 'the words are the user’s now');
+  v.put('plan', 'later', 1);
+  assert.deepEqual(
+    read(kept).changes.map((one) => [one.id, one.state, one.by]),
+    [
+      ['roses', 'changed', 'me'],
+      ['later', 'added', 'me'],
+    ],
+  );
+
+  move({ frozen_snapshot_id: kept });
+  const { changes } = listHistory(v.db, {});
+  assert.equal(changes[0].label, 'Changed the version shown of "White"', 'and the history can still be read');
 });

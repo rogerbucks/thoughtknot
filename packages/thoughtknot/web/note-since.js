@@ -11,8 +11,8 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('since', {
   added: 'Added: {title}',
-
   changed: { one: '{count} change since {when}', other: '{count} changes since {when}' },
+  cut: 'Only the first {shown} are shown here. The update holds them all.',
   failed: 'The changes could not be read: {why}',
   loading: 'Looking for what changed.',
   more: 'Show all {count}',
@@ -95,6 +95,9 @@ function draw(ctx, line, found, isAll = false) {
   body.append(head, ...changes.slice(0, isAll ? undefined : FIRST).map((one) => drawOne(ctx, one)));
   if (!isAll && changes.length > FIRST) {
     body.append(button(doc, 'more', say('more', { count: changes.length }), () => draw(ctx, line, found, true)));
+  }
+  if (count > changes.length && (isAll || changes.length <= FIRST)) {
+    body.append(mk(doc, 'p', 'tk-nm-note', say('cut', { shown: changes.length })));
   }
   if (count > 0 && rest > 0) body.append(mk(doc, 'p', 'tk-nm-note', say('rest', { count: rest })));
   body.append(...drawWaiting(ctx, waiting));

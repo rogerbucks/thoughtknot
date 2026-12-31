@@ -1,7 +1,19 @@
 // What changed in a note since a place was frozen on a dated copy of it (#3457): each change that matters, how many others
 // there are, and what still waits for the user. Then the user updates the place, or stays, which is remembered.
 import crypto from 'node:crypto';
-import { STAY, copyOf, drawn, frozen, isGone, placesIn, rowOf, seenOf } from './baseline-places.mjs';
+import {
+  STAY,
+  copyOf,
+  drawn,
+  frozen,
+  isGone,
+  looksTheSame,
+  placesIn,
+  rowOf,
+  saysTheSame,
+  seenOf,
+  withStrokes,
+} from './baseline-places.mjs';
 import { asWords, partsBetween, partsOfRows } from './core-repo-change-words.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
@@ -23,17 +35,28 @@ function compare(was, now) {
   return { said, rest: parts.length - said.length };
 }
 
-/** Who last changed what a note says since then, and why. One that gives a reason comes first. A tick says nothing. */
-function whyOf(db, id, { since, asAt }) {
-  const rows = db
+/** The newest change since the copy that did this, and who made it and why. A tick says nothing. */
+function whyOf(db, { table, id, rev = 0, asAt = null }, fits) {
+  const row = db
     .prepare(
-      `SELECT * FROM revisions WHERE table_name = 'nodes' AND record_id = @id AND recorded_at >= @since
-         AND (@asAt IS NULL OR rev_id <= @asAt) ORDER BY why IS NULL, rev_id DESC LIMIT ${MOST}`,
+      `SELECT * FROM revisions WHERE table_name = @table AND record_id = @id AND record_rev > @rev
+         AND (@asAt IS NULL OR rev_id <= @asAt) ORDER BY rev_id DESC LIMIT ${MOST}`,
     )
-    .all({ id, since, asAt: asAt ?? null });
-  const row = rows.find((one) => partsOfRows(db, [one]).parts.some(isSaid));
-  if (!row) return {};
-  return { by: writerOf(row), who: row.agent_name, why: row.why, at: row.recorded_at };
+    .all({ table, id, rev, asAt })
+    .find(fits);
+  return row ? { by: writerOf(row), who: row.agent_name, why: row.why, at: row.recorded_at } : null;
+}
+
+/** Who changed what an item says, put it in, or took it out. */
+function madeBy(db, state, { node, place, asAt }, was) {
+  const isOp = (op) => (row) => row.op === op;
+  const ofPlace = { table: 'placements', id: place?.id ?? '' };
+  if (state === 'added') return whyOf(db, ofPlace, isOp('insert'));
+  if (state === 'removed') {
+    return whyOf(db, ofPlace, isOp('delete')) ?? whyOf(db, { table: 'nodes', id: node.id }, isOp('delete'));
+  }
+  const given = { table: 'nodes', id: node.id, rev: was.node.rev, asAt };
+  return whyOf(db, given, (row) => partsOfRows(db, [row]).parts.some(isSaid));
 }
 
 /** The answers of formulas that no note holds, where they came out different. */
@@ -50,10 +73,10 @@ function between(db, copy, newest) {
   const [then, now] = [copy, newest].map((one) => new Map([one, ...one.items].map((it) => [it.node.id, it])));
   const changes = [];
   let rest = 0;
-  const add = (it, state, parts) => {
-    const { node, asAt } = it;
+  const add = (it, state, parts, was = null) => {
+    const { node } = it;
     const known = state === 'removed' ? {} : { reasons: reasonsIn(node.content_json) };
-    const made = whyOf(db, node.id, { since: copy.frozenAt, asAt });
+    const made = madeBy(db, state, it, was);
     changes.push({ id: node.id, title: nameOf(node), state, parts, ...known, ...made });
   };
   for (const [id, it] of now) {
@@ -64,10 +87,12 @@ function between(db, copy, newest) {
     }
     const found = compare(was.node, it.node);
     const said = [...found.said, ...answersBetween(db, id, copy, newest)];
-    if (said.length > 0) add(it, 'changed', said);
-    rest += found.rest;
+    if (said.length > 0) add(it, 'changed', said, was);
+    rest += found.rest + (looksTheSame(was, it) ? 0 : 1);
   }
   for (const [id, it] of then) if (!now.has(id)) add(it, 'removed', []);
+  // Something that has no words of its own. The place still asks, so the choice has to be here.
+  if (changes.length + rest === 0 && !saysTheSame(copy, newest)) rest = 1;
   return { changes, rest };
 }
 
@@ -92,7 +117,8 @@ function waitingIn(db, newest) {
 function readBoth(db, { note, kept }) {
   if (!isSafeId(note) || !isSafeId(kept)) throw new Refusal('schema', 'A note and its dated copy are required.');
   const copy = frozen(db, note, kept);
-  const newest = drawn(db, note);
+  const live = drawn(db, note);
+  const newest = live && withStrokes(db, live);
   if (!copy || !newest || isGone(db, rowOf(db, note))) throw new Refusal('not_found', 'That dated copy is gone.');
   return { copy, newest };
 }
@@ -105,7 +131,7 @@ export function changesSince(studioDb, given) {
     return {
       ...{
         frozen_at: copy.frozenAt,
-        seen: seenOf(newest),
+        seen: seenOf(db, newest),
         count: changes.length,
         changes: changes.slice(0, MOST),
         rest,

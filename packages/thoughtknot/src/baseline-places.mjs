@@ -156,26 +156,33 @@ export function frozen(db, noteId, copyId) {
   return { node, items, strokes: strokes[noteId] ?? null, answers, frozenAt: copy.recorded_at };
 }
 
-function saysTheSame(a, b) {
+const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
+const linesOf = (one) => canonicalJson((one.strokes ?? []).map(look));
+/** Whether two versions of an item stand in the same place, with the same drawing on them. */
+export const looksTheSame = (a, b) =>
+  linesOf(a) === linesOf(b) && (!a.place || !b.place || sameItems([a.place], [b.place]));
+
+export function saysTheSame(a, b) {
   const placesOf = (one) => one.items.map((item) => item.place);
   if (!sameNote(a.node, b.node, true) || !sameItems(placesOf(a), placesOf(b))) return false;
   if (!a.items.every((one, i) => sameNote(one.node, b.items[i].node, true))) return false;
   if (canonicalJson(a.answers) !== canonicalJson(b.answers)) return false;
-  const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
-  const lines = (one) => canonicalJson((one.strokes ?? []).map(look));
-  return lines(a) === lines(b) && a.items.every((one, i) => lines(one) === lines(b.items[i]));
+  return linesOf(a) === linesOf(b) && a.items.every((one, i) => linesOf(one) === linesOf(b.items[i]));
 }
 
 /** The strokes of a drawing are read apart from it, so they are only here when they differ from the ones that are. */
-const withStrokes = (db, shown) => ({
+export const withStrokes = (db, shown) => ({
   ...shown,
   strokes: shown.strokes ?? strokesOf(db, shown.node.id),
   items: shown.items.map((one) => ({ ...one, strokes: one.strokes ?? strokesOf(db, one.node.id) })),
 });
 
 /** Changes with anything that a place could show, so that a choice covers only what was on the screen. */
-export const seenOf = (shown) =>
-  sha256Canonical([shown, ...shown.items].map(({ node, place }) => [node.id, node.rev, place?.rev ?? null]));
+export function seenOf(db, shown) {
+  const all = withStrokes(db, shown);
+  const one = (it) => [it.node.id, it.node.rev, it.node.properties_json, it.place?.rev ?? null, linesOf(it)];
+  return sha256Canonical([[all, ...all.items].map(one), all.answers]);
+}
 
 /** Whether the user chose to stay on this copy, and nothing in the note changed since then. */
 function isStaying(db, { note, kept, newest }) {
@@ -256,7 +263,7 @@ export function copyOf(db, { note: noteId, seen }, ctx) {
   if (!isSafeId(noteId)) throw new Refusal('schema', 'A note is required.');
   const newest = drawn(db, noteId);
   if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
-  if (seen && seen !== seenOf(newest)) throw new Refusal('precondition', 'It changed again. Look at it once more.');
+  if (seen && seen !== seenOf(db, newest)) throw new Refusal('precondition', 'It changed again. Look at it once more.');
   const all = withStrokes(db, newest);
   const lines = [all, ...all.items].filter((one) => one.strokes.length > 0);
   const payload = {
