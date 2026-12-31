@@ -127,14 +127,6 @@ test('the scripts of the Antigravity app get the same formats and words', () => 
 const STILL_TO_CHANGE = new Set([
   'field-values.js', // signs of a currency, for reading what was typed (#3468)
   'drawn-words.js', // splits words, and shows none
-  'note-fields-data.js',
-  'note-groups.js',
-  'note-options.js',
-  'note-rules.js',
-  'note-screen-bin.js',
-  'note-screen-undo.js',
-  'note-screen-used.js',
-  'passkey-client.js',
 ]);
 
 test('no other file writes dates or numbers by itself', () => {

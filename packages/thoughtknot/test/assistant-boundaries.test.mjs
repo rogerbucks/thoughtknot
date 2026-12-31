@@ -132,6 +132,7 @@ function openApp(t, { fill = () => {} } = {}) {
  * A tool missing from this list fails the test, so a new tool needs its own calls here.
  */
 const CALLS = {
+  thoughtknot_app_language: [{}, { ai: { on: true } }, { region: { language: PRIVATE_WORD } }],
   open_thoughtknot: [{}, { topic: 'garden' }, { topic: PRIVATE_WORD }],
   thoughtknot_search: [{ query: 'roses' }, { query: PRIVATE_WORD }, { query: 'prune', collection: 'items' }, {}],
   thoughtknot_list: [

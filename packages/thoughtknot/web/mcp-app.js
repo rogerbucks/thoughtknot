@@ -247,7 +247,23 @@
     closeDrawer({ restoreFocus: false });
   }
 
+  /** Asked for once the app is connected and the user is signed in, which the first snapshot shows. */
+  function askLanguage() {
+    window.__TK_LANGUAGE__?.connect({
+      call: async (change) => {
+        const res = await callTool('thoughtknot_app_language', change);
+        if (res?.isError) throw new Error(res.content?.[0]?.text || 'No answer from ThoughtKnot.');
+        return res?.structuredContent;
+      },
+      redraw: () => {
+        renderAll();
+        stage2Host?.reloadIfActive?.();
+      },
+    });
+  }
+
   function applySnapshot(snap) {
+    askLanguage();
     if (!snap || typeof snap !== 'object') return;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
@@ -2197,28 +2213,7 @@
         getAvailableTopics: () => state.topics,
         getActiveZone: () => 'research',
         onSave: async (payload) => {
-          const res = await callTool('thoughtknot_app_save', {
-            collection: 'items',
-            record: payload.itemRecord,
-          });
-          if (stage2Host?.coreApi && payload.coreNodePayload) {
-            try {
-              const out = await stage2Host.coreApi('/nodes', {
-                method: 'POST',
-                body: payload.coreNodePayload,
-              });
-              const createdId = out?.node?.id || out?.id;
-              const containerId = payload.itemRecord?.context_container_id;
-              if (createdId && containerId) {
-                await stage2Host.coreApi('/placements', {
-                  method: 'POST',
-                  body: { parent_id: containerId, child_id: createdId },
-                });
-              }
-            } catch (_err) {
-              // Core API unavailable or offline: Tier 2 item record is already saved cleanly.
-            }
-          }
+          const res = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);

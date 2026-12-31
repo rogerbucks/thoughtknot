@@ -35,6 +35,7 @@ import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
+import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -76,6 +77,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
   add('findBar', 'tk-find');
+  add('penBar', 'tk-pen-bar').setAttribute('role', 'toolbar');
+  ui.penBar.setAttribute('aria-label', 'Pens');
   add('phoneBar', 'tk-note-phone').setAttribute('role', 'toolbar');
   ui.phoneBar.setAttribute('aria-label', 'Tools');
 
@@ -92,6 +95,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const onChange = (key, closed) => {
     if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
     hintNoteKeys(ctx);
+    ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
@@ -118,6 +122,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     space: panels.add('space', 'Spacing'),
     style: panels.add('style', 'Style'),
     theme: panels.add('theme', 'Theme'),
+    pen: panels.add('pen', 'Pen'),
+    ink: panels.add('ink', 'Style of the line'),
     zoom: panels.add('zoom', 'Zoom'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
@@ -127,6 +133,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     timeline: panels.add('timeline', 'Timeline settings'),
     present: panels.add('present', 'Present'),
     slides: panels.add('slides', 'On slides'),
+    copy: panels.add('copy', 'Print or save a copy'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -136,9 +143,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('groupingsHost', 'tk-focus-host', body.more);
   add('hostMenu', 'tk-nm-part tk-only-wide', body.more);
 
-  /** Closes the open panel, then does the job. A failure is shown in words. */
-  const run = async (fn) => {
-    panels.close();
+  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
+  const run = async (fn, { stays = false } = {}) => {
+    if (!stays) panels.close();
     try {
       await ctx.asStep(fn);
     } catch (err) {
@@ -176,6 +183,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindTimeline(ctx);
   createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
+  bindPens(ctx, screen);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
@@ -272,13 +280,14 @@ function renderFloats(ctx, screen) {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
     pressed: drawing,
-    run: () => ctx.toggleDraw(),
+    run: () => ctx.toggleDraw(undefined, { picks: true }),
   };
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
     findButton(ctx, screen, { key: 'search', cls: 'tk-nb-round' }),
   );
+  drawPenBar(ctx);
   ui.phoneBar.textContent = '';
   ui.phoneBar.append(
     ...(screen.host.menu

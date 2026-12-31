@@ -2,8 +2,9 @@
 // field by its id. One that is not filled in yet does nothing.
 
 import { compareNumbers } from './exact-decimals.js';
-import { dateOf, dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
+import { region } from './region.js';
 
 export const NAME = Object.freeze({ id: 'name', name: 'Name', kind: 'text' });
 export const CHECKED = Object.freeze({ id: 'checked', name: 'Checked', kind: 'yesno', isFixed: true });
@@ -16,12 +17,6 @@ export const PARTS = Object.freeze({
     ['number', 'Number in it'],
   ],
 });
-
-export const MONTHS = Object.freeze(
-  Array.from({ length: 12 }, (_, i) =>
-    new Date(Date.UTC(2027, i, 1)).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' }),
-  ),
-);
 
 const NOTHING = Object.freeze({ rank: 2 });
 
@@ -205,12 +200,7 @@ export function shadesOf({ field, part }, nodes) {
   return (node) => (most === least ? 1 : (Number(keyFor(node, field, part).value) - least) / (most - least));
 }
 
-const shortDate = (text) => {
-  const day = dayOf(text);
-  if (day === null) return text;
-  const about = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
-  return new Date(`${dateOf(day)}T00:00:00Z`).toLocaleDateString(undefined, about);
-};
+const shortDate = (text) => region().day(text);
 
 /** A rule as a person would say it, such as `Cost is over 200`. */
 export function ruleWords(rule) {
@@ -219,7 +209,7 @@ export function ruleWords(rule) {
   const say = (text) => {
     if (!text) return '…';
     if (kind === 'choice') return field.choices.find((c) => c.id === text)?.name ?? '…';
-    if (kind === 'month') return MONTHS[Number(text) - 1] ?? '…';
+    if (kind === 'month') return region().months()[Number(text) - 1] ?? '…';
     return kind === 'date' ? shortDate(text) : text;
   };
   const about = part ? ` (${PARTS[field.kind].find(([one]) => one === part)[1].toLowerCase()})` : '';

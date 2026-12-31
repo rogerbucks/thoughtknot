@@ -38,7 +38,7 @@ function blocksOf(node) {
 }
 
 /** The summary that folds away above the items, unless the note's blocks already hold the same words. */
-function summaryOf(node) {
+export function summaryOf(node) {
   const lead = canHoldItems(node) ? extractContainerLeadInfo(node) : null;
   const inBlocks = lead && blocksOf(node).some((b) => String(b?.text || '').includes(lead.text));
   return inBlocks ? null : lead;

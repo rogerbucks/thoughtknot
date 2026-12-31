@@ -2,6 +2,7 @@
 
 import { embedRows } from './note-embed-menu.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
+import { copyRow } from './note-copy.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
 import { slideRow } from './note-slide-choices.js';
@@ -211,6 +212,7 @@ export function renderMoreTop(ctx, body, view) {
         }),
       );
     }
+    copyRow(ctx, body);
     if (ctx.userApi() && view.layoutMode === 'table' && local.shownTable?.note.id === activeNode.id) {
       const open = () => openExport(ctx, ctx.screen.moreButton());
       const label = 'Save the table as a file';

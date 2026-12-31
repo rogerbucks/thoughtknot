@@ -27,6 +27,18 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal |
 | **Pencil draws, finger scrolls**, and **Lock a finished drawing** | Claude's proposals. Roger answered "Go with all" to a longer list |
 
+## What is built
+
+| Built | Not yet |
+|---|---|
+| Width, colour, strength, line, tip, texture and ends | Under the words, and As I draw |
+| Saved pens, kept on each device | Pens shared by devices, or chosen by a theme |
+| Style for a selected drawing, or for one line in the full view | Double-click opens the panel too. For now it opens the full view, and Style is one press |
+| The newest drawing is selected when the user presses Stop | Selected when the pen lifts, joining near lines, Keep apart, and locking |
+| Styles for items and roles, and the format painter for those | Styles by word, the painter from ink to text, and fills with patterns or pictures |
+
+Keys 1 to 9 choose a pen while drawing.
+
 ## A line
 
 | Setting | Choices |
@@ -42,12 +54,12 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | As I draw | Free, Smooth, Shapes or Straight. Starts on Free |
 
 - **A named colour follows the theme. A mixed colour stays the same in dark and light.** A warning shows when it would be
-  hard to see in one of them.
+  hard to see on the note as it shows now.
 - **Restyling changes only the setting that was touched.** It never changes a line's points, id or order.
 
 ## Saved pens
 
-- It starts with Everyday pen, Highlighter, Chalk, Arrow, Dashed plan line and Paint brush. The user can save more.
+- It starts with Everyday pen, Highlighter, Chalk, Arrow, Dashed line and Paint brush. The user can save more.
 - Changing the pen in use does not change the saved one until **Save**.
 - **Make it like one of my pens** gives a picked line the look of a saved pen.
 

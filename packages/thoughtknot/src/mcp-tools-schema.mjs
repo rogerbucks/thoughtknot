@@ -331,6 +331,17 @@ export const THOUGHTKNOT_TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     _meta: { ui: { visibility: ['app'] } },
   },
+  {
+    name: 'thoughtknot_app_language',
+    title: 'Language and Region Settings',
+    description:
+      "App-only: reads or changes the user's own language and format settings, from the app's window. Refused to an assistant.",
+    inputSchema: {
+      type: 'object',
+      properties: { region: { type: 'object' }, ai: { type: 'object' }, device: { type: 'object' } },
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
   ...CONTAINER_MCP_TOOLS,
   ...DATA_MCP_TOOLS,
   ...PUBLISHER_MCP_TOOLS,

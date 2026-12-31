@@ -41,8 +41,8 @@ test('a column with a formula is made from its name, takes the money of its fiel
   const field = await fieldNamed(fx, 'Double');
   assert.deepEqual([field.kind, field.settings], ['money', { currency: 'AUD', formula: `=[${fx.ids.Cost}]*3` }]);
   fx.ids.Double = field.id;
-  assert.deepEqual([fx.text('gate', 'Double'), fx.text('seeds', 'Double')], ['$1261.50', '$1.01']);
-  assert.equal(fx.byKey(`total-jobs|${field.id}`).children[1]._text, '$1262.51', 'a total adds the rounded rows');
+  assert.deepEqual([fx.text('gate', 'Double'), fx.text('seeds', 'Double')], ['$1,261.50', '$1.01']);
+  assert.equal(fx.byKey(`total-jobs|${field.id}`).children[1]._text, '$1,262.51', 'a total adds the rounded rows');
   assert.deepEqual(dump(fx).slice(0, 2), before);
   await fx.pressKey('z');
   await settle();

@@ -302,19 +302,21 @@ test('ARIA tablist semantics, arrow-key navigation, Esc clearing search before c
   const tabs = dialog.querySelectorAll('[role="tab"]');
   const panels = dialog.querySelectorAll('[role="tabpanel"]');
   assert.equal(rail.getAttribute('role'), 'tablist');
-  assert.equal(tabs.length, 5);
-  assert.equal(panels.length, 5);
+  assert.equal(tabs.length, 6);
+  assert.equal(panels.length, 6);
   assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
   assert.equal(panels[0].hidden, false);
   assert.equal(panels[1].hidden, true);
   assert.equal(tabs[0].getAttribute('aria-controls'), panels[0].id);
   assert.equal(panels[0].getAttribute('aria-labelledby'), tabs[0].id);
 
-  // ArrowRight -> General, End -> Security, Home -> Appearance, ArrowLeft wraps to Security.
+  // ArrowRight -> Language, then General. End -> Security, Home -> Appearance, ArrowLeft wraps to Security.
   rail.dispatch('keydown', { key: 'ArrowRight' });
-  assert.equal(ctrl.getState().activeTab, 'general');
+  assert.equal(ctrl.getState().activeTab, 'language');
   assert.equal(tabs[1].getAttribute('aria-selected'), 'true');
   assert.equal(panels[1].hidden, false);
+  rail.dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(ctrl.getState().activeTab, 'general');
   rail.dispatch('keydown', { key: 'End' });
   assert.equal(ctrl.getState().activeTab, 'security');
   rail.dispatch('keydown', { key: 'Home' });
