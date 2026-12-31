@@ -20,7 +20,8 @@ import { showIdeaLayouts } from './note-idea-layouts.js';
 import { showLinkLayouts } from './note-links.js';
 import { showReadLayouts } from './note-read-layouts.js';
 import { headGroups, showGroups } from './note-groups-view.js';
-import { arrangeNote, columnsOf, groupsIn, leftIn, optionsOf } from './note-options.js';
+import { measuresOf } from './note-measures.js';
+import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
@@ -186,10 +187,10 @@ function drawChart({ ctx, node, places, nodesById, callbacks }) {
         ? [{ nodeId: one.id, label: nameOf(one), value: Number(value), text: inWords(field, raw) }]
         : [];
     });
-  const { size } = optionsOf(ctx, node.id).measures;
+  const { size } = measuresOf(ctx, node.id, nodes);
   const has = columnsOf(ctx, node, nodes).filter((one) => isNumberKind(one.kind) && numbersOf(one).length > 0);
   // The one that the note's own chart goes by.
-  const field = has.find(({ id }) => id === size) ?? has[0];
+  const field = has.find(({ id }) => id === size?.id) ?? has[0];
   if (!field) return [note(ctx, say('noNumbers'))];
   const points = numbersOf(field);
   const maxVal = Math.max(...points.map(({ value }) => Math.abs(value))) || 1;

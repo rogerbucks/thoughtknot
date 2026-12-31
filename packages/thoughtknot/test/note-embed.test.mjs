@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isShownInWords, writeEmbed } from '../web/note-embed-line.js';
 import { drawEmbed } from '../web/note-embed.js';
+import { laneRows } from '../web/note-lane-rows.js';
 import { whatIsAt } from '../web/note-screen-drag.js';
 import { elOf } from '../web/note-screen-size.js';
 import { itemsOfNote } from '../web/note-show-view.js';
@@ -290,6 +291,14 @@ test('a board stands in the words with its lanes, and letting go in another lane
   await wait();
   assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[stage.key], stage.choices[1].id);
   assert.deepEqual(seen(), [['To do'], ['Done', 'gate'], ['No Stage', 'seeds']]);
+  const ctx = fx.ws.inner();
+  const body = fx.doc.createElement('div');
+  const el = lanes()[1].querySelectorAll('article')[0];
+  const node = ctx.local.nodes.find(({ id }) => id === 'gate');
+  laneRows(ctx, body, { el, node, from: 'jobs', run: (fn) => fn() });
+  await fx.click(body.querySelectorAll('button')[0]);
+  await wait();
+  assert.deepEqual(seen(), [['To do', 'gate'], ['Done'], ['No Stage', 'seeds']], 'the menu does the same');
 });
 
 test('a board in the words changes nothing about the other places where that note or its own note is drawn', async (t) => {

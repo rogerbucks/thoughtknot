@@ -2,7 +2,7 @@
 // of Undo. A box is kept in the options of the note, and a cell of a matrix is the two fields of the item.
 
 import { canHaveFields, formulaOf } from './field-values.js';
-import { makeKnownField } from './note-field-add.js';
+import { madeAs, makeKnownField } from './note-field-add.js';
 import { hasFormula } from './note-fields-data.js';
 import { counted, saveMany, setAllOnMany } from './note-many.js';
 import { optionsOf, saveOptions } from './note-options.js';
@@ -52,7 +52,7 @@ export function whyNotSides(nodes, sides) {
 }
 
 /** What the field of a side is made as. */
-const wordOf = ({ word, name }) => (word ? word[0].toUpperCase() + word.slice(1) : name);
+const wordOf = ({ word, name }) => (word ? madeAs(word) : name);
 
 /** Sets one or two sides of a matrix, each to one of its choices by number, or to nothing. The first makes the field. */
 async function setSides(ctx, { nodes, from }, { kind, x, y }, wanted, message) {

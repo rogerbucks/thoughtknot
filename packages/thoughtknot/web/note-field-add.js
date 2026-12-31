@@ -1,6 +1,6 @@
 // The panel that adds a field to a note: find one, make a new one, or take a ready-made set (#3346).
 
-import { isCurrency } from './field-values.js';
+import { isCurrency, isKnownAs } from './field-values.js';
 import { kindInside, kindName, kindNames } from './field-words.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
@@ -80,8 +80,9 @@ export function usualCurrency(fields, now = region()) {
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
 /** What a field of a set is called when it is made. The name of a field can hold no square brackets. */
 const nameFor = (word) => say(word).replace(/[[\]]/g, '').trim();
-/** The field of a set that is there already, in the user's language or from when the app was in English. */
-const namedAs = (ctx, word) => named(ctx, nameFor(word)) ?? named(ctx, word);
+/** The field of a set that is there already: by its name in the user's language or in English, or by what it was made as. */
+const namedAs = (ctx, word) =>
+  named(ctx, nameFor(word)) ?? named(ctx, word) ?? ctx.local.fields.find((f) => isKnownAs(f, word));
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -96,7 +97,7 @@ export async function makeField(ctx, { name, kind, choices = [], settings = {} }
  * made with the English word and then gets its name. The user can give it any other one, and the language can change.
  */
 export async function makeKnownField(ctx, word, { name, ...more }) {
-  const isTaken = ctx.local.fields.some((f) => f.name.toLowerCase() === word.toLowerCase());
+  const isTaken = ctx.local.fields.some((f) => isKnownAs(f, word) || f.name.toLowerCase() === word.toLowerCase());
   if (isTaken || name === word) return makeField(ctx, { name, ...more });
   const made = await makeField(ctx, { name: word, ...more });
   const url = `${ctx.coreBase()}/fields/${encodeURIComponent(made.id)}`;
@@ -104,6 +105,9 @@ export async function makeKnownField(ctx, word, { name, ...more }) {
   ctx.local.fields = ctx.local.fields.map((f) => (f.id === made.id ? field : f));
   return field;
 }
+
+/** What the field of a set or of a matrix is made as. */
+export const madeAs = (word) => word[0].toUpperCase() + word.slice(1);
 
 /** Shows these fields on the note, ready to be filled in, starting with the first. */
 async function show(ctx, nodeId, ids) {
@@ -142,7 +146,7 @@ export async function addSet(ctx, nodeId, set) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
     const { word, kind, hasLevels } = spec;
     const made = { name: nameFor(word), kind, choices: hasLevels ? levels() : [], settings };
-    ids.push((namedAs(ctx, word) ?? (await makeField(ctx, made))).id);
+    ids.push((namedAs(ctx, word) ?? (await makeKnownField(ctx, madeAs(word), made))).id);
   }
   if (isDates) await linkDuration(ctx, ids);
   return show(ctx, nodeId, ids);

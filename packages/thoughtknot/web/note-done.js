@@ -15,10 +15,10 @@ const say = wordsFor('note-done', {
 // eslint-disable-next-line thoughtknot/words-in-a-list
 const MADE_AS = 'Done';
 const isNamed = ({ name }) => ['done', say('name').toLowerCase()].includes(name.toLowerCase());
-/** The one that was made as Done stays it, also when the user gives it another name. */
+/** The one with that name. With none, it is the one that was made as Done, whatever the user calls it now. */
 function fieldNow({ local }) {
   const all = local.fields.filter(({ kind }) => kind === 'yesno');
-  return all.find((field) => isKnownAs(field, MADE_AS)) ?? all.find(isNamed) ?? null;
+  return all.find(isNamed) ?? all.find((field) => isKnownAs(field, MADE_AS)) ?? null;
 }
 
 /** Whether an item can be ticked off at all. A drawing on the note can't. */

@@ -140,8 +140,8 @@ export const sidesFor = (fields) => fields.filter((f) => f.kind === 'choice' && 
 function sideNamed(fields, word) {
   const name = say(word);
   const found = fields.filter((f) => [name.toLowerCase(), word].includes(f.name.toLowerCase()));
-  // The one that was made for this side stays it, also when the user gives it another name.
-  const field = sidesFor(fields).find((f) => isKnownAs(f, word)) ?? sidesFor(found)[0] ?? null;
+  // With none of that name, it is the one that was made for this side, whatever the user calls it now.
+  const field = sidesFor(found)[0] ?? sidesFor(fields).find((f) => isKnownAs(f, word)) ?? null;
   const isLevel = (choice, level) => [say(level).toLowerCase(), level].includes(choice.name.trim().toLowerCase());
   // A field of the user's can go from High to Low, and a side always goes up.
   const isDown = Boolean(field) && isLevel(field.choices[0], 'high') && !isLevel(field.choices.at(-1), 'high');

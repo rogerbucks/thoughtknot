@@ -131,6 +131,11 @@ test('ticks stay when Done gets another name, and when it is made in another lan
   await fx.ws.load();
   assert.equal(ctx.local.fields[0].name, 'Bought');
   assert.equal(isDone(ctx, gate()), true);
+  const own = await fx.api('/api/core/research/fields', { method: 'POST', body: { name: 'Done', kind: 'yesno' } });
+  await fx.ws.load();
+  assert.equal(isDone(ctx, gate()), false, 'one that is called Done goes first');
+  await setDone(ctx, gate(), true);
+  assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[own.field.key], true);
   const made = await makeKnownField(ctx, 'Impact', { name: 'Auswirkung', kind: 'choice', choices: ['a', 'b'] });
   assert.deepEqual([made.key, made.name], ['Impact', 'Auswirkung']);
 });
