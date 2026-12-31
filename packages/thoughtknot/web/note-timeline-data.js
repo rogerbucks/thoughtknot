@@ -11,6 +11,12 @@ export const UNITS = Object.freeze([
   ['click', 'Clicks', 'stops at each moment and waits for you'],
 ]);
 
+/** What plays it while its panel is closed. */
+export const STARTS = Object.freeze([
+  ['bar', 'From the timeline', 'nothing is shown on the note'],
+  ['press', 'On a click', 'a play button stands on the note'],
+]);
+
 const parse = (raw) => {
   try {
     return (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};
@@ -46,10 +52,11 @@ export async function fetchTimelines({ api, coreBase }) {
 const isTime = (n) => Number.isFinite(n) && n >= 0;
 
 /** What is stored beside the note, without anything that can't be read. */
-function tidy({ unit, moments }) {
+function tidy({ unit, moments, starts }) {
   const list = Array.isArray(moments) ? moments : [];
   return {
     unit: UNITS.some(([key]) => key === unit) ? unit : 'sec',
+    starts: STARTS.some(([key]) => key === starts) ? starts : 'bar',
     moments: list
       .filter((m) => typeof m?.id === 'string' && isTime(m.at))
       .map((m) => ({ ...m, name: String(m.name || 'Moment') }))
