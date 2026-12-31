@@ -94,6 +94,7 @@ function createTimeline(ctx) {
   tl.timeWords = (ms) => timeWords(tl.data, ms);
   tl.chosenItem = () => chosenItem(ctx);
   tl.redraw = () => drawPanel(ctx);
+  tl.saveGone = () => saveGone(ctx, tl);
   tl.openPanel = (isOpen) => openTimeline(ctx, isOpen);
   tl.sounds = bindSounds(ctx, tl);
   tl.isCalm = () => isCalm(ctx);
@@ -281,7 +282,7 @@ function drawPanel(ctx) {
     host.append(panel);
     moveHeads(ctx, tl);
   });
-  saveGone(ctx, tl);
+  tl.saveGone();
   // After the focus is back, because that scrolls too.
   scrolls.forEach((at, i) => {
     const el = host.querySelector?.(at);
