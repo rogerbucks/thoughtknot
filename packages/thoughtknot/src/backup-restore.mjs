@@ -8,6 +8,7 @@ import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
 import { CODE_KEY } from './space-files.mjs';
+import { PLACE_LOCK } from './space-locks.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 import { copyFileAtomic, finishRestore, swapFilesIn } from './swap-files.mjs';
@@ -228,7 +229,7 @@ export function restoreVaultBackup(
   finishRestore(absTarget);
 
   if (fs.existsSync(absTarget) && !overwrite) {
-    const existingEntries = fs.readdirSync(absTarget);
+    const existingEntries = fs.readdirSync(absTarget).filter((name) => !name.startsWith(PLACE_LOCK));
     if (existingEntries.length > 0) {
       throw new Refusal(
         'conflict',
