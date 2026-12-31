@@ -3,7 +3,12 @@
 
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
-import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
+import {
+  assertNodeExists,
+  assertNonEmptyString,
+  assertCanHoldView,
+  assertValidPlacement,
+} from './core-constraints.mjs';
 import {
   DATASET_TABLE_RE,
   assertHex64,
@@ -130,7 +135,7 @@ export function createPlacementRecord(studioDb, input, ctx) {
     rev: 1,
   };
   return studioDb.writeImmediate((db) => {
-    assertValidPlacement(db, row.parent_id, row.child_id);
+    assertValidPlacement(db, row.parent_id, row.child_id, { actorKind: ctx.actorKind, place: row });
     db.prepare(
       `INSERT INTO placements (
         id, parent_id, child_id, x, y, w, h, col, order_idx, col_span, row_span,
@@ -307,7 +312,7 @@ export function createViewOverrideRecord(studioDb, input, ctx) {
   if (input.persistence === 'saved') assertActorAllowed(ctx.actorKind, { privileged: true });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
-    assertNodeExists(db, input.target_container_id, 'target_container_id');
+    assertCanHoldView(db, input.target_container_id, ownerId);
     db.prepare(
       `INSERT INTO view_overrides (
         id, target_container_id, owner_id, name, layout_mode, chrome, nesting_style, deltas_json,
