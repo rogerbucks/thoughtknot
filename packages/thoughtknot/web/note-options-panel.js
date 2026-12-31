@@ -19,6 +19,7 @@ import {
   sortBy,
   sortOf,
 } from './note-options.js';
+import { openFieldPanel } from './note-field-settings.js';
 import { fillColours, fillFilter, fillGroup } from './note-rules-panel.js';
 import { CHECKED, NAME, partsOf } from './note-rules.js';
 import { PLACE, directions, isPlaced } from './note-sort.js';
@@ -60,6 +61,8 @@ const say = wordsFor('noteOptionsPanel', {
   automatic: 'Automatic',
   show: 'Show as',
   column: 'Column',
+  rename: 'Rename',
+  renameHint: 'or change its kind',
   moveLeft: 'Move left',
   moveRight: 'Move right',
   hideColumn: 'Hide this column',
@@ -317,6 +320,13 @@ export function openColumn(ctx, { note, nodes, col, button, widthNow }) {
   const fill = () => {
     body.textContent = '';
     body.append(menuHeading(doc, col.name));
+    if (!col.isFixed && col !== NAME) {
+      const rename = () => {
+        openFieldPanel(ctx, screen, { column: { noteId: note.id, nodes }, fieldId: col.id, button });
+        screen.body.field.querySelector?.('[data-k="field-name"]')?.select?.();
+      };
+      body.append(menuRow(doc, { key: 'col-rename', label: say('rename'), hint: say('renameHint'), run: rename }));
+    }
     const rule = sortOf(ctx, note.id).find((one) => one.field.id === col.id);
     for (const [i, label] of directions(col, rule?.part).entries()) {
       const checked = Boolean(rule) && rule.down === (i === 1);
