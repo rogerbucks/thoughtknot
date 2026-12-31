@@ -10,8 +10,8 @@ import {
   computeConfirmDigest,
   computeFieldDiffs,
   nowUtcZ,
-  partAfter,
 } from './core-repo-helpers.mjs';
+import { partAfter } from './core-repo-parts.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';

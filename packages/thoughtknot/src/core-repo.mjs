@@ -30,9 +30,9 @@ import {
   insertDatasetRows,
   nowUtcZ,
   sha256Canonical,
-  partAfter,
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
+import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
 import { validateMediaBlocks } from './core-repo-multimedia-ink.mjs';
 import { compactRevisions, listRevisions, logRevision, purgeRecord } from './core-revisions.mjs';

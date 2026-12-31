@@ -88,10 +88,8 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     const fields = ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state'];
     const where = fields.map((f) => ({ field: f, op: '=', value: url.searchParams.get(f) })).filter((w) => w.value);
     const limit = Math.min(Math.max(1, Number(url.searchParams.get('limit') || 200)), 1000);
-    const rows = repo.queryNodes({ where, limit }, 'guard_v1', {
-      maxLimit: 1000,
-      after: url.searchParams.get('after'),
-    });
+    const after = url.searchParams.get('after');
+    const rows = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000, after });
     const nodes = url.searchParams.get('fingerprints') === 'true' ? rows.map(withFingerprint) : rows;
     return (void sendJson(res, 200, { count: nodes.length, nodes }), true);
   }
