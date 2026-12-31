@@ -19,6 +19,7 @@ const VIEWS = Object.freeze({
   calendar: ['calendar', 'showCalendar'],
   schedule: ['schedule', 'showSchedule'],
   hierarchy: ['hierarchy', 'showHierarchy'],
+  map: ['map', 'showMap'],
   chart: ['chart', 'showChart'],
 });
 const DATED = new Set(['calendar', 'schedule']);
@@ -30,17 +31,20 @@ const say = wordsFor('embedMenu', {
   calendar: 'as a calendar',
   schedule: 'as a schedule',
   hierarchy: 'as a hierarchy',
+  map: 'as a map',
   chart: 'as a chart',
+  drawing: 'a drawing',
   showCard: 'Show as a card',
   showTable: 'Show as a table',
   showBoard: 'Show as a board',
   showCalendar: 'Show as a calendar',
   showSchedule: 'Show as a schedule',
   showHierarchy: 'Show as a hierarchy',
+  showMap: 'Show as a map',
   showChart: 'Show as a chart',
   takeOut: 'Take out of the words',
   original: 'the original stays',
-  find: 'Find by name, or type table, board or calendar',
+  find: 'Find by name, or type table, calendar or drawing',
   findName: 'Find something to show here',
   end: 'It goes after the last words. Press it there to show it another way.',
   none: 'Nothing by that name.',
@@ -52,6 +56,8 @@ const say = wordsFor('embedMenu', {
   list: 'Add here',
   untitled: 'Untitled',
 });
+
+const wayOf = (node, as) => say(node.kind === 'ink' ? 'drawing' : as);
 
 /** The notes that hold items, and those that hold two with a link between them. */
 function holdersIn({ placements, edges }) {
@@ -75,7 +81,8 @@ function holdersIn({ placements, edges }) {
  */
 function viewsOf({ local }, node, { holders, linked }, now = null) {
   if (!holders.has(node.id)) return ['card'];
-  const usual = !['card', 'chart'].includes(node.default_layout) && VIEWS[node.default_layout] ? node.default_layout : 'card'; // prettier-ignore
+  const layout = node.default_layout === 'spatial' ? 'map' : node.default_layout;
+  const usual = layout !== 'chart' && Object.hasOwn(VIEWS, layout ?? '') ? layout : 'card';
   const hasDates = local.fields.some(({ kind }) => kind === 'date');
   const fits = (as) => (DATED.has(as) ? hasDates : as !== 'hierarchy' || linked.has(node.id));
   return [usual, ...Object.keys(VIEWS).filter((as) => as !== usual && (as === now || fits(as)))];
@@ -89,15 +96,22 @@ export function placesToShow(ctx, noteId, query = '') {
   const { local } = ctx;
   const held = holdersIn(local);
   const wanted = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // There can be very many drawings, so they are listed when they are asked for.
+  const wantsInk = wanted.some((word) => word.length > 2 && say('drawing').toLowerCase().includes(word));
   const can = local.nodes.filter(
-    (n) => !n.deleted_at && n.id !== noteId && !['grouping', 'ink'].includes(n.kind) && sortOf(n) !== 'part',
+    (n) =>
+      !n.deleted_at &&
+      n.id !== noteId &&
+      n.kind !== 'grouping' &&
+      (n.kind !== 'ink' || wantsInk) &&
+      sortOf(n) !== 'part',
   );
   const found = can.flatMap((node) => {
     const title = node.title || say('untitled');
     const name = title.toLowerCase();
     const views = viewsOf(ctx, node, held);
     const fits = views.filter((as) =>
-      wanted.every((word) => name.includes(word) || say(as).toLowerCase().includes(word)),
+      wanted.every((word) => name.includes(word) || wayOf(node, as).toLowerCase().includes(word)),
     );
     const isNamed = wanted.some((word) => name.startsWith(word));
     return (wanted.length > 0 ? fits : views.slice(0, 1))
@@ -115,7 +129,8 @@ function readable(id, as) {
   return Boolean(readEmbed(`[x](tk:note/${id}?as=${as})`));
 }
 
-const hintOf = ({ local }, { node, as }) => [say(as), tellApartIfNeeded(local, node)].filter(Boolean).join(', ');
+const hintOf = ({ local }, { node, as }) =>
+  [wayOf(node, as), tellApartIfNeeded(local, node)].filter(Boolean).join(', ');
 
 /** A table for the words of a note is in the same area, and is no item of the note. */
 const areaOf = ({ local }, noteId) => local.nodes.find((n) => n.id === noteId)?.topic;
@@ -277,7 +292,10 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
       row.id = `${id}-${i}`;
       row.setAttribute('role', 'option');
       row.dataset.k = one.key ?? `slash-${one.node.id}-${one.as}`;
-      row.append(icon(doc, one.iconName ?? VIEWS[one.as][0]), mk(doc, 'span', 'tk-place-name', one.label ?? one.title));
+      row.append(
+        icon(doc, one.iconName ?? (one.node.kind === 'ink' ? 'pen' : VIEWS[one.as][0])),
+        mk(doc, 'span', 'tk-place-name', one.label ?? one.title),
+      );
       const hint = one.node ? hintOf(ctx, one) : one.hint;
       if (hint) row.append(mk(doc, 'span', 'tk-place-hint', hint));
       row.onclick = () => pick(one);

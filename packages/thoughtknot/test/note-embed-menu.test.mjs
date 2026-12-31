@@ -119,7 +119,7 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
   const views = () => placesToShow(fx.ws.inner(), 'diary', 'jobs').map(({ as }) => as);
-  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'chart']);
+  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'map', 'chart']);
   await fx.api('/api/core/research/edges', {
     method: 'POST',
     body: { from_id: 'gate', to_id: 'seeds', kind: 'related' },
@@ -128,7 +128,11 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.ok(views().includes('hierarchy'), 'where two of its items are linked');
   const { local } = fx.ws.inner();
   local.fields = local.fields.filter(({ kind }) => kind !== 'date');
-  assert.deepEqual(views(), ['table', 'card', 'board', 'hierarchy', 'chart'], 'without dates there is no calendar');
+  assert.deepEqual(
+    views(),
+    ['table', 'card', 'board', 'hierarchy', 'map', 'chart'],
+    'without dates there is no calendar',
+  );
 });
 
 test('a "/" opens the list at the start of a word, and not in an address, code or a table', () => {
