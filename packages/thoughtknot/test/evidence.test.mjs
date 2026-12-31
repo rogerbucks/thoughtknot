@@ -1,5 +1,7 @@
 // The evidence of a note (#3457): the app looks for the exact words in the saved source, and works out how sure that is.
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
+import net from 'node:net';
 import test from 'node:test';
 import { evidenceIn } from '../src/evidence.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
@@ -85,4 +87,31 @@ test('a reason says what was found of its source, and the weakest one says how s
   assert.match(said(drawEvidence(doc, found[0])), /is-high ✓ Confirmed\. .*Rose guide/);
   assert.match(said(drawConfidence(doc, found)), /is-medium ~ Confidence: medium\. 1 of 2 confirmed/);
   assert.deepEqual([drawEvidence(doc, undefined), drawConfidence(doc, [undefined])], [[], []], 'not known yet');
+});
+
+test('looking up a source never leaves the vault that the note is in', async (t) => {
+  const { v, explain, read } = garden(t);
+  const calls = [];
+  const note = (name) => () => {
+    calls.push(name);
+    throw new Error('No network here');
+  };
+  t.mock.method(globalThis, 'fetch', note('fetch'));
+  t.mock.method(net.Socket.prototype, 'connect', note('connect'));
+  t.mock.method(dns, 'lookup', note('lookup'));
+  const places = ['https://example.com/a', 'http://localhost:8787/api', 'http://192.168.1.1/', 'file:///etc/hosts'];
+  // A note of the private vault has an id too, and is not in this one.
+  const links = [...places, 'tk:note/private-one', 'tk:note/../../private/one'].map((to) => `[It](${to})`);
+  await explain([
+    ...links.map((from) => ({ why: 'x', from, quote: 'Roses like the sun' })),
+    { why: 'x', from: links.join(' ') },
+  ]);
+  const states = read().map(([state]) => state);
+  assert.equal(states.length, links.length + 1);
+  assert.ok(
+    states.every((state) => ['outside', 'gone', 'none'].includes(state)),
+    states.join(', '),
+  );
+  assert.equal(listReview(v.db).count, 0);
+  assert.deepEqual(calls, []);
 });
