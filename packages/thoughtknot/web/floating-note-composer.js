@@ -519,7 +519,7 @@
 
   /**
    * Stores a new note once, in the note it was made for or else in its area (#3518).
-   * If that note can't take it, the area does, so that the words are never lost.
+   * If that note can't take it, the area does, so that the words are never lost, and `isInArea` says so.
    */
   async function saveNewNote({ itemRecord }, callTool) {
     const save = async (place) => {
@@ -529,11 +529,11 @@
       return res;
     };
     const parentId = itemRecord.context_container_id;
-    if (!parentId) return save();
+    if (!parentId) return { res: await save(), isInArea: false };
     try {
-      return await save({ parent_id: parentId });
+      return { res: await save({ parent_id: parentId }), isInArea: false };
     } catch (_err) {
-      return save();
+      return { res: await save(), isInArea: true };
     }
   }
 
