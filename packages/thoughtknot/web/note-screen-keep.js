@@ -3,6 +3,7 @@
 
 import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
+import { restoreRows } from './note-new-row.js';
 import { noteOf, saveField, typedWords } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
 import { restoreTyped } from './note-timeline-typed.js';
@@ -110,6 +111,8 @@ async function bringBack(ctx, base) {
       });
     } else if (data.kind === 'timeline') {
       restoreTyped(ctx, base, data, say('waiting'));
+    } else if (data.kind === 'rows') {
+      restoreRows(ctx, base, data);
     } else if (data.kind === 'field' && !local.fieldDrafts.has(data.key)) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(
