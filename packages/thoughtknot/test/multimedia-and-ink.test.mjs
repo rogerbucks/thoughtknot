@@ -144,11 +144,31 @@ test('#3120 HTTP: unified multi-media blocks & fields on Note/Comment/Data enfor
     assert.equal(parsed.blocks.length, 4);
     assert.equal(parsed.fields.severity, 'high');
 
+    // The history says who and when by itself: what a page sends about that is not used.
+    const said = { now: '2020-01-01T00:00:00.000Z', actor_id: 'someone-else', source: 'elsewhere' };
+    // Replacing the blocks without saying which version they come from could lose a newer change.
+    const replaced = { method: 'POST', body: { blocks: [], ...said }, ...auth };
+    assert.equal((await reqJson(srv.baseUrl, '/api/core/research/nodes/note-mm-1/blocks', replaced)).status, 428);
+    const added = { append_blocks: [{ type: 'rich_text', text: 'One more' }], ...said };
+    const more = await reqJson(srv.baseUrl, '/api/core/research/nodes/note-mm-1/blocks', {
+      method: 'POST',
+      body: added,
+      ...auth,
+    });
+    assert.equal(more.status, 200);
+    assert.equal(JSON.parse(more.data.node.content_json).blocks.length, 5);
+    assert.ok(more.data.node.updated_at > '2026');
+    const log = await reqJson(srv.baseUrl, '/api/core/research/revisions?table_name=nodes&record_id=note-mm-1', auth);
+    for (const row of log.data.revisions) {
+      assert.deepEqual([row.source, row.actor_id.startsWith('human')], ['http_core', true]);
+      assert.ok(row.recorded_at > '2026');
+    }
+
     // Tier 1 private media block must be refused in Tier 2 research node
     const blocked = await reqJson(srv.baseUrl, '/api/core/research/nodes/note-mm-1/blocks', {
       method: 'POST',
       body: {
-        expected_rev: updated.data.node.rev,
+        expected_rev: more.data.node.rev,
         append_blocks: [{ type: 'image', src: '/private/passport.png', privacy_tier: 'tier1_private' }],
       },
       ...auth,
