@@ -75,7 +75,8 @@ answer that an assistant gets, and before what the local AI is asked. Settings s
 
 - It holds the language and formats only: no name, no address and no note content. The language can hint at a country.
 - A calendar with other years is named beside its date, so 1405 or 2569 is not taken for an ordinary year.
-- If the device moves, opening Settings updates the note, so what is shown is always what is sent.
+- Automatic parts of the note follow the device that Settings was last opened on. Only opening Settings or changing one
+  updates it, so what is shown is what is sent, and opening the app on a phone changes nothing.
 - The time zone says more about where someone is, so it has its own switch, also off.
 - An outside research connection never gets the note.
 

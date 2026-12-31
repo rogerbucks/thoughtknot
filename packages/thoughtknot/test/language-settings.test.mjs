@@ -156,13 +156,16 @@ test('the screen saves each change at once, and puts it back when that fails', a
   const asked = [];
   let fail = false;
   let redrawn = 0;
+  let refuse = false;
   const configDir = configIn(t);
   const call = async (change) => {
     asked.push(change);
+    if (refuse) return undefined;
     if (fail) throw new Error('offline');
     return languageSettings(configDir, change);
   };
   await settings.connect({ call, redraw: () => redrawn++ });
+  assert.deepEqual(asked, [{}], 'opening the app says nothing about the device');
   assert.equal(by('tk-language-dateOrder').disabled, false);
   assert.ok(says('Nothing is sent'));
   assert.equal(by('tk-language-ai-zone').disabled, true);
@@ -186,6 +189,14 @@ test('the screen saves each change at once, and puts it back when that fails', a
   assert.deepEqual(JSON.parse(kept.get('tk-studio:region')), { language: 'de' });
 
   fail = false;
+
+  refuse = true;
+  told = '';
+  await pick('tk-language-dateOrder', 'ymd');
+  assert.match(told, /That was not saved/, 'an answer with no settings in it is a failure too');
+  assert.deepEqual(region().set, { language: 'de' });
+  assert.equal(by('tk-language-dateOrder').value, '');
+  refuse = false;
   by('tk-language-ai').checked = true;
   by('tk-language-ai').onchange();
   await new Promise((resolve) => setTimeout(resolve, 5));

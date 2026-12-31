@@ -101,32 +101,43 @@ const thisDevice = () => {
   return { language: own.language, timeZone: own.timeZone };
 };
 
-/** Reads what the computer has, which the other app may have changed. */
-async function load() {
-  loading ??= (async () => {
-    const asked = latest;
-    const first = !isLoaded;
-    try {
-      const answer = await queue.then(() => link.call({ device: thisDevice() }));
-      if (!answer?.region || asked !== latest) return;
-      confirmed = answer;
-      isLoaded = true;
-      const isNew = JSON.stringify(answer) !== JSON.stringify(now);
-      use(answer);
-      if (first || isNew) draw();
-    } catch {
-      // Still what this browser remembers. The settings screen offers to try again.
-    } finally {
-      loading = null;
-    }
-  })();
-  await loading;
+/** An answer with no settings in it is a refusal: the Antigravity app may hand one over without throwing. */
+function ask(change) {
+  const answer = queue.then(async () => {
+    const next = await link.call(change);
+    if (!next?.region || !next.ai) throw new Error('The language settings did not answer.');
+    return next;
+  });
+  queue = answer.catch(() => {});
+  return answer;
 }
+
+/** Reads what the computer has, which the other app may have changed. */
+async function load(change = {}) {
+  const asked = latest;
+  const first = !isLoaded;
+  try {
+    const answer = await ask(change);
+    if (asked !== latest) return;
+    confirmed = answer;
+    isLoaded = true;
+    const isNew = JSON.stringify(answer) !== JSON.stringify(now);
+    use(answer);
+    if (first || isNew) draw();
+  } catch {
+    // Still what this browser remembers. The settings screen offers to try again.
+  }
+}
+
+/** Reads this device into the settings as well. Only Settings does, so opening the app on a phone moves nothing. */
+const loadHere = () => load({ device: thisDevice() });
 
 /** Asks for the settings once the user is signed in. Safe to call again. */
 export async function connect(to) {
   link = to;
-  if (!isLoaded) await load();
+  if (isLoaded) return;
+  loading ??= load().finally(() => (loading = null));
+  await loading;
 }
 
 /** Saves only what the user changed. `region` has null for a setting that goes back to automatic. */
@@ -135,10 +146,8 @@ async function save(change) {
   const set = Object.entries({ ...now.region, ...change.region }).filter(([, value]) => value !== null);
   use({ ...now, region: Object.fromEntries(set), ai: { ...now.ai, ...change.ai } });
   draw();
-  const sent = queue.then(() => link.call({ ...change, device: thisDevice() }));
-  queue = sent.catch(() => {});
   try {
-    confirmed = await sent;
+    confirmed = await ask({ ...change, device: thisDevice() });
     if (mine === latest) finish('saved');
   } catch {
     if (mine === latest) finish('failed');
@@ -314,7 +323,7 @@ function draw(message = '') {
     const retry = el('button', 'tk-settings-btn', say('retry'));
     retry.type = 'button';
     retry.disabled = !link;
-    retry.onclick = () => void load();
+    retry.onclick = () => void loadHere();
     top.push(el('p', 'tk-settings-hint', say('unreached')), retry);
   }
   host.replaceChildren(...top, formatsCard(at), sampleCard(at), aiCard());
@@ -330,7 +339,7 @@ function draw(message = '') {
 export function renderSettings(host, { doc, tagSearchable, tell, drawn }) {
   place = { host, doc, tagSearchable, tell, drawn };
   draw();
-  if (link) void load();
+  if (link) void loadHere();
 }
 
 useRegion(remembered());

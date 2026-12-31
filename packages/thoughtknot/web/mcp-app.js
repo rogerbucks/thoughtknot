@@ -250,7 +250,11 @@
   /** Asked for once the app is connected and the user is signed in, which the first snapshot shows. */
   function askLanguage() {
     window.__TK_LANGUAGE__?.connect({
-      call: async (change) => (await callTool('thoughtknot_app_language', change)).structuredContent,
+      call: async (change) => {
+        const res = await callTool('thoughtknot_app_language', change);
+        if (res?.isError) throw new Error(res.content?.[0]?.text || 'No answer from ThoughtKnot.');
+        return res?.structuredContent;
+      },
       redraw: () => {
         renderAll();
         stage2Host?.reloadIfActive?.();
