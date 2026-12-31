@@ -160,6 +160,29 @@ test('a name that was changed somewhere else meanwhile is not written over until
   await until(() => nameIn(again) === 'Mine' && sign(again) === 'Saved', 'now it is saved');
 });
 
+test('typing on without a connection does not count as having read what was changed somewhere else', async (t) => {
+  const fx = await withMoment(t);
+  fx.before = down;
+  type(fx, 'tl-moment-name', 'Mine').onchange();
+  await until(() => /Not saved: "Mine"/.test(shown(fx)), 'it waits');
+  const [line] = [...fx.ws.inner().local.unsaved.values()];
+  renameElsewhere(fx, 'Theirs');
+  fx.before = null;
+  await until(() => /to "Theirs"/.test(shown(fx)), 'it says so');
+  fx.before = down;
+  type(fx, 'tl-moment-name', 'Mine, longer').onchange();
+  await until(() => /Not saved: "Mine, longer"/.test(shown(fx)), 'the newest words wait');
+  fx.before = null;
+  await until(() => sign(fx) !== 'Offline', 'there is a connection again');
+  await wait(100);
+  assert.match(shown(fx), /to "Theirs"/, 'and it still asks');
+  assert.equal(nameIn(fx), 'Theirs');
+  // Let go of while the ones before it are being saved: there is nothing left to try.
+  line.drop();
+  assert.equal(await line.again(), false);
+  assert.equal(nameIn(fx), 'Theirs');
+});
+
 test('typing on while the words before are being saved is not taken for a change somewhere else', async (t) => {
   const fx = await withMoment(t);
   type(fx, 'tl-moment-name', 'Pri').onchange();
