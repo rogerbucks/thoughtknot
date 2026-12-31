@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveField } from '../web/note-fields-data.js';
+import { capture } from '../web/note-files.js';
 import { isPainting, togglePainter } from '../web/note-theme-painter.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -159,4 +160,24 @@ test('a line about unsaved words does not stay, and Undo for the one vault does 
     [],
   );
   assert.equal(fx.repo.getNode('jobs').title, 'Tasks');
+});
+
+test('something added just before the change that fails is told without its name', async (t) => {
+  const fx = await open(t);
+  let answer = null;
+  fx.before = (method, at) =>
+    method !== 'GET' && at.includes('/nodes') ? new Promise((_, fail) => (answer = fail)) : null;
+  const plan = [
+    {
+      nodePayload: { id: 'bulbs', role: 'element', kind: 'note', title: 'Tulip bulbs', topic: 'garden' },
+      placementPayload: { parent_id: 'garden', order_idx: 9 },
+    },
+  ];
+  const adding = capture(fx.ws.inner(), plan);
+  await pause();
+  await goTo(fx, 'private', { maxMs: 40 });
+  answer(new Error('The disk is full.'));
+  await adding;
+  assert.doesNotMatch(fx.words(fx.hostEl), /Tulip bulbs/);
+  assert.match(fx.ws.inner().ui.status?.textContent ?? fx.words(fx.hostEl), /added to your other notes was not saved/);
 });

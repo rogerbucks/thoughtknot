@@ -765,6 +765,42 @@ test('each change of vault empties the note screen first, and then loads the not
   ]);
 });
 
+test('an Undo that is still going belongs to the vault it began in, and choosing that vault again changes nothing', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const answer = { records: [], privateVault: { initialised: true, unlocked: true } };
+  const respond = async () => ({ ok: true, status: 200, json: async () => answer });
+  const { byId, state, workspace } = await bootWebApp(indexHtml, respond, { language: { connect: async () => {} } });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const choose = (zone) => {
+    byId.get('zone-select').value = zone;
+    return byId.get('zone-select').onchange();
+  };
+  Object.assign(state, { privateStatus: answer.privateVault, zone: 'research' });
+  let finish = null;
+  const entry = { label: 'one', undo: () => new Promise((resolve) => (finish = resolve)) };
+  Object.assign(state, { undoStack: [entry], redoStack: [] });
+  byId.get('btn-undo').onclick();
+  await choose('private');
+  await wait();
+  finish();
+  await wait();
+  assert.equal(state.undoStack.length + state.redoStack.length, 0, 'nothing of it is in the other vault');
+  await choose('research');
+  assert.ok(state.redoStack.length === 1 && state.redoStack[0] === entry);
+
+  // The user thinks better of it while the first vault is still saving.
+  let go = null;
+  workspace.leaveVault = () => new Promise((resolve) => (go = resolve));
+  const redoStack = [];
+  Object.assign(state, { redoStack, selectedId: 'now' });
+  const done = choose('private');
+  byId.get('zone-select').value = 'research';
+  go();
+  await done;
+  await wait();
+  assert.ok(state.zone === 'research' && state.redoStack === redoStack && state.selectedId === 'now');
+});
+
 test('both apps ask for the language settings, each in its own way', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const asked = [];

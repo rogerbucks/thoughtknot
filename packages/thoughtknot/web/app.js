@@ -1713,7 +1713,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
 };
 
 /** Shows the notes of the vault that is chosen by now, in place of those of the other one. */
-function showZone(nextZone) {
+function showZone(nextZone, { isStill = false } = {}) {
   const prevZone = state.zone;
   if (prevZone !== nextZone && (prevZone !== 'private' || state.privateStatus.unlocked)) {
     saveZoneSnapshot(prevZone);
@@ -1730,7 +1730,7 @@ function showZone(nextZone) {
     state.selectedId = null;
     state.undoStack = [];
     state.redoStack = [];
-  } else {
+  } else if (!isStill) {
     restoreZoneSnapshot(nextZone);
   }
   updateHistoryButtons();
@@ -1760,8 +1760,8 @@ async function changeZone() {
     await stage2Workspace?.leaveVault();
     await changes.allSent();
   } finally {
-    // Another one can have been chosen since.
-    showZone(el.zoneSelect.value);
+    // Another one can have been chosen since, also the one that is still open.
+    showZone(el.zoneSelect.value, { isStill: el.zoneSelect.value === state.zone });
     document.body.classList.remove('is-changing-vault');
   }
 }
