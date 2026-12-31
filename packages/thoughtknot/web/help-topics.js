@@ -355,7 +355,7 @@ export const HELP_TOPICS = Object.freeze([
     also: 'how we got here reason source evidence companion side by side explain where from',
     steps: [
       'Open the note. The reasons are beside it, and on a phone you press Why? under the words.',
-      'Press a line to see its reason, or press a reason to see its line.',
+      'Press a line to see its reason, or press a reason to see its line. Confirmed means that its exact words are in a source that you checked.',
       'To add one, press More, then Add a reason. More also has where to show them, or to turn them off.',
     ],
     at: ['notes'],

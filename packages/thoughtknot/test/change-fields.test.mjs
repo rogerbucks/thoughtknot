@@ -55,6 +55,8 @@ test('values show under the name of their field and the way the user writes them
   assert.match(text, /Removed: A\$1 End of change. Added: A\$2 End/);
   assert.match(text, /To do.*Done/);
   assert.doesNotMatch(text, /c1|c2|field-/);
+  user(() => changeField(v.db, cost.id, cost.rev, { settings: { currency: 'USD' } }, step('usd')));
+  assert.match(words(partsOf(v, 'two')), /A\$1 End.*A\$2 End/, 'an old amount keeps the currency of then');
 });
 
 test('a rule on one note shows as it was typed, then its result, or that the result is the same', (t) => {

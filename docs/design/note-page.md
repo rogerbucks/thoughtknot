@@ -161,7 +161,8 @@ This is a rule, not a proposal.
 
 ### One list of things to do _(Proposed)_
 
-- **Still to do** is a view over every note. It stores nothing of its own.
+- **Still to do** is a view over every note. It stores nothing of its own. It lists the to-dos in the words and the
+  comments to act on, and says that the items of a Checklist are not in it.
 - _Now_, _Issues_ and _Plans_ stay as they are, for planned work with a due date or priority. **Plan this** makes a Now
   record from a to-do and links the two. From then on the record holds whether it is done, and the box in the note shows
   that. So one thing is never open in one place and done in another.

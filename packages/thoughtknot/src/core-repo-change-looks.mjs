@@ -24,7 +24,7 @@ function before(row, changes) {
 }
 
 /** A row as it was after a change. Later changes are taken off it again. */
-function rowAt(db, table, id, revId) {
+export function rowAt(db, table, id, revId) {
   const later = db.prepare(
     'SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ? ORDER BY rev_id',
   );
@@ -125,17 +125,19 @@ function placementLooks(db, rows) {
   for (const [noteId, list] of Map.groupBy(changed, (one) => one.now.parent_id)) {
     const title = titleOf(db, noteId);
     const items = itemsAt(db, noteId, rows.at(-1).rev_id);
-    const placed = list.filter((one) => differs(one, ['x', 'y', 'w', 'h']) && (isPlaced(one.was) || isPlaced(one.now)));
+    const mode = rowAt(db, 'nodes', noteId, rows.at(-1).rev_id)?.default_layout;
+    // Items keep their place on the canvas in every other layout, where only their size shows.
+    const onCanvas = mode === 'spatial' ? ['x', 'y', 'w', 'h'] : ['x', 'y'];
+    const placed = list.filter((one) => differs(one, onCanvas) && (isPlaced(one.was) || isPlaced(one.now)));
     if (placed.length > 0) parts.push(placesPart(db, items, placed, title));
     const sized = list.filter((one) => !placed.includes(one) && differs(one, ['w', 'h']));
     for (const one of sized) {
       parts.push(part('Size', { title: titleOf(db, one.now.child_id), was: sizeOf(one.was), now: sizeOf(one.now) }));
     }
     // On a canvas the order only says what lies on top.
-    const isPlain = (one) => !isPlaced(one);
-    const mode = rowAt(db, 'nodes', noteId, rows.at(-1).rev_id)?.default_layout;
-    const then = itemsBefore(items, versions, noteId).filter(isPlain);
-    parts.push(...orderParts(db, { mode, items: items.filter(isPlain), then, title }));
+    if (mode !== 'spatial') {
+      parts.push(...orderParts(db, { mode, items, then: itemsBefore(items, versions, noteId), title }));
+    }
     // A column is only seen in columns.
     const isSeen = (key) => key !== 'col' || mode === 'columns';
     for (const one of list)

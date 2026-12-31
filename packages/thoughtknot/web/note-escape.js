@@ -9,6 +9,8 @@ import { openTimeline } from './note-timeline.js';
 /** What is left once menus, selected items and boxes to type in have had their turn. */
 function endInnermost(ctx) {
   const { ink } = ctx.local;
+  // A line that went wrong goes first, and the pen stays for the next one.
+  if (ctx.inkController?.dropStroke()) return true;
   if (isDrawing(ctx) || ink.isRubbing || ink.isAdding) return (stopDrawing(ctx), true);
   if (!ctx.local.timelineOpen || !ctx.timeline?.data) return false;
   void openTimeline(ctx, false);

@@ -131,7 +131,14 @@ export async function openRealScreen(
   };
   const doc = makeFakeDoc();
   const heard = {};
-  doc.addEventListener = (type, fn) => void (heard[type] ??= []).push(fn);
+  // As in a browser: who asks to hear of it on the way in hears of it first.
+  const first = new WeakSet();
+  doc.addEventListener = (type, fn, how) => {
+    const all = (heard[type] ??= []);
+    if (how !== true && !how?.capture) return void all.push(fn);
+    first.add(fn);
+    all.splice(all.filter((one) => first.has(one)).length, 0, fn);
+  };
   const hostEl = doc.createElement('div');
   hostEl.getClientRects = () => [{}];
   const inspectorEl = doc.createElement('div');
