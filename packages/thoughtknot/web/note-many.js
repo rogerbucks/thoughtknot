@@ -28,13 +28,16 @@ export async function saveMany(ctx, save, message) {
 export function setAllOnMany(ctx, nodes, setFor, message) {
   const save = async () => {
     const touched = [];
-    const changes = nodes.map(({ id }) => {
+    // One that has nothing to change since is left out, and the others go on.
+    const changes = nodes.flatMap(({ id }) => {
       const now = noteOf(ctx, id);
       const pairs = setFor(now);
+      if (pairs.length === 0) return [];
       touched.push(...pairs.map(([field]) => draftKey(ctx, now, field)));
       const set = Object.fromEntries(pairs.map(([field, value]) => [field.id, value]));
       return { node_id: id, expected_rev: now.rev, set };
     });
+    if (changes.length === 0) return;
     await ctx.api(`${ctx.coreBase()}/fields/values`, { method: 'POST', body: { changes } });
     for (const key of touched) ctx.local.fieldDrafts.delete(key);
   };

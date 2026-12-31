@@ -7,31 +7,16 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { refreshDueFeeds } from './feed-refresh.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
+import { noteJobFailure, openJobLog } from './job-problems.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { VaultStore } from './vault-store.mjs';
-import { WATCHER_TEMPLATES, computeNextRunIso, isWatcherDue } from './watcher-config.mjs';
+import { WATCHER_TEMPLATES, isWatcherDue } from './watcher-config.mjs';
 import { listWatchers, runWatcher, saveWatcher } from './watcher-engine.mjs';
-
-/** Marks a watcher as failed without re-checking its settings, because bad settings may be why it failed. */
-function recordWatcherFailure(store, { zone, watcher, nowIso, msg }) {
-  const schedule = isPlainObject(watcher.schedule) ? watcher.schedule : {};
-  const record = {
-    ...watcher,
-    schedule: { ...schedule, last_run_at: nowIso, next_run_at: computeNextRunIso(nowIso, schedule) },
-    last_status: 'error',
-    last_summary: { watcher_id: watcher.id, status: 'error', run_at: nowIso, error: msg.slice(0, 400) },
-    rev: (Number(watcher.rev) || 0) + 1,
-  };
-  try {
-    store.save({ zone, collection: 'recipes', id: watcher.id, record, source: 'watcher_run' });
-  } catch (err) {
-    console.error(`[watcher-daemon] could not record the failure of "${watcher.id}": ${err?.message || err}`);
-  }
-}
+import { recordWatcherFailure } from './watcher-failure.mjs';
 
 export async function runDueWatchers(
   store,
@@ -44,6 +29,7 @@ export async function runDueWatchers(
     omlxClient = null,
     settingsStore = null,
     extraAssets = [],
+    problems = null,
   } = {},
 ) {
   tierForZone(zone);
@@ -71,7 +57,7 @@ export async function runDueWatchers(
     } catch (err) {
       errors += 1;
       const msg = err instanceof Error ? err.message : String(err);
-      recordWatcherFailure(store, { zone, watcher: w, nowIso, msg });
+      recordWatcherFailure(store, { zone, watcher: w, nowIso, err, problems });
       results.push({ watcher_id: w.id, status: 'error', error: msg });
     }
   }
@@ -98,6 +84,7 @@ export function startWatcherScheduler({
   alertAfterFailures = 3,
   unrefTimer = false,
   logger = console,
+  problems = null,
 }) {
   let busy = false;
   let stopped = false;
@@ -114,13 +101,14 @@ export function startWatcherScheduler({
         `[watcher-daemon] ALERT: watcher scheduler failed ${consecutiveFailures} consecutive times (last: ${lastError}).`,
       );
     }
+    problems?.record('running the watchers', err);
     if (typeof onError === 'function') onError(err, { consecutiveFailures, lastError });
   };
   const tick = async () => {
     if (busy || stopped) return null;
     busy = true;
     try {
-      const out = await runDueWatchers(store, { zone, fetchImpl, omlxClient, settingsStore });
+      const out = await runDueWatchers(store, { zone, fetchImpl, omlxClient, settingsStore, problems });
       consecutiveFailures = 0;
       lastError = null;
       lastRunAt = out?.run_at || new Date().toISOString();
@@ -193,7 +181,17 @@ export function buildLaunchdPlist({
   ].join('\n');
 }
 
-export async function handleWatcherRoutes({ req, res, method, pathname, store, omlx, appSettings, fetchImpl }) {
+export async function handleWatcherRoutes({
+  req,
+  res,
+  method,
+  pathname,
+  store,
+  omlx,
+  appSettings,
+  fetchImpl,
+  problems,
+}) {
   const listMatch = /^\/api\/zones\/(research|private)\/watchers$/.exec(pathname);
   if (method === 'GET' && listMatch) {
     const zone = listMatch[1];
@@ -209,6 +207,7 @@ export async function handleWatcherRoutes({ req, res, method, pathname, store, o
       omlxClient: omlx,
       settingsStore: appSettings,
       fetchImpl: fetchImpl || globalThis.fetch,
+      problems,
     });
     sendJson(res, 200, out);
     return true;
@@ -292,10 +291,12 @@ export async function runWatcherCli(argv) {
   }
   const settingsStore = new AppSettingsStore({ configDir: opts.configDir });
   const cfg = settingsStore.getSettings();
+  const problems = openJobLog('watchers', opts.configDir);
   const vaultRoot = opts.vault || cfg.resolvedVaultRoot || resolveDefaultVaultRoot();
   try {
     assertCliSetupReady({ vaultRoot, configDir: settingsStore.configDir });
   } catch (err) {
+    if (opts.once) problems.record('running the watchers', err);
     console.error(err.message);
     return 2;
   }
@@ -317,7 +318,8 @@ export async function runWatcherCli(argv) {
       pollMs: opts.pollSeconds * 1000,
       omlxClient: omlx,
       settingsStore,
-      onTick: () => refreshDueFeeds(store).catch((err) => console.error(`[lists] ${err.message}`)),
+      problems,
+      onTick: () => refreshDueFeeds(store, { problems }).catch((err) => console.error(`[lists] ${err.message}`)),
     });
     await sched.tick();
     const stop = () => {
@@ -338,9 +340,10 @@ export async function runWatcherCli(argv) {
       force: opts.force,
       omlxClient: omlx,
       settingsStore,
+      problems,
     });
     // One watcher run by hand should not also start a large download.
-    if (!opts.watcherId) out.lists = await refreshDueFeeds(store);
+    if (!opts.watcherId) out.lists = await refreshDueFeeds(store, { problems });
   } finally {
     coordinator?.close();
   }
@@ -368,6 +371,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (code) process.exit(code);
     })
     .catch((err) => {
+      noteJobFailure('watchers', 'running the watchers', err);
       const msg = err instanceof Error ? err.message : String(err);
       console.error(msg);
       printReport({
