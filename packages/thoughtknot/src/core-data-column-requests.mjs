@@ -1,7 +1,7 @@
 // The requests that change the columns of a data table (#3542). A column is hidden, never dropped. Changing its kind changes
 // no value, so one that doesn't fit is still there.
 import { choiceFor, choiceNamed, firstChoices, liveChoices } from './core-data-choices.mjs';
-import { settleLinks, targetId } from './core-data-links.mjs';
+import { needNames, settleLinks, targetId } from './core-data-links.mjs';
 import { LIMITS, isEmptied, isShown, namingColumn } from './core-data-store.mjs';
 import { entriesBack, getSetting, isByUser, isSame, itemsBack } from './core-data-log.mjs';
 import { needAsAt, whose } from './core-data-rows.mjs';
@@ -190,6 +190,7 @@ function setKind(run, work, column, to, table) {
 function setNaming(work, column) {
   for (const c of work.columns) if (c !== column && c.settings.names) work.setColumn(c, [['names', null]], null);
   work.setColumn(column, [['names', true]]);
+  needNames(work, column);
 }
 
 export function changeColumn(run, work, { column: ref, changes }) {

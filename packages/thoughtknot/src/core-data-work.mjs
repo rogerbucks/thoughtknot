@@ -46,6 +46,7 @@ export class TableWork {
       twice: false,
     });
     this.names = namesFor(db, ctx);
+    if (!isNew) this.names.live.set(id, this.columns);
     this.isUser = isByUser(ctx.actorKind, ctx.actorId);
     this.next = { row: Math.max(data.reg.next_row_id, isNew ? 1 : this._lastRow() + 1), col: data.reg.next_col };
     this.size = { rows: data.reg.row_count, bytes: data.reg.size_bytes };
@@ -275,8 +276,9 @@ export class TableWork {
   }
 
   /** What is stored for a value: the id of a choice, the row that a link goes to, or the value as it was typed. */
-  stored(column, value) {
-    if (column.kind === 'link' || isRef(value)) return this.names.stored(column, value);
+  stored(column, value, row = null) {
+    const at = row === null ? null : { table: this.id, row, col: column.col };
+    if (column.kind === 'link' || isRef(value)) return this.names.stored(column, value, at);
     if (column.kind !== 'choice') return value;
     if (!this.readers.has(column.col)) this.readers.set(column.col, choiceReader(column));
     return this.readers.get(column.col)(value);

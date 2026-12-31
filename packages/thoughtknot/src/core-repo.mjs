@@ -7,7 +7,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import { isByUser } from './core-data-log.mjs';
 import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
-import { readLinks } from './core-data-links.mjs';
+import { readLinks } from './core-data-links-read.mjs';
 import { readData } from './core-data-read.mjs';
 import { notesThatGo, rowOfNote } from './core-data-notes.mjs';
 import { changeData, orBusy } from './core-data-requests.mjs';

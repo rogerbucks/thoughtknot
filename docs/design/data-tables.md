@@ -397,24 +397,36 @@ Each screen comes to the browser and the Antigravity app together.
 
 ### How step 4 is built
 
-- `src/core-data-links.mjs` has the rules. A link column keeps the table that it points to in its settings, and a cell keeps
+- `src/core-data-links.mjs` has the rules, and `src/core-data-links-read.mjs` answers what the screen asks. A link column keeps the table that it points to in its settings, and a cell keeps
   `tk-row:<table>:<row number>`. Readers get those with a list of the names, so a renamed row changes no cell.
 - In a request the table that is pointed to is `to_table`, because `table` is the one that changes. The column that names the
   rows is the first that shows, until the user picks another one.
 - Words that name exactly one row become a link, whether they are typed, pasted or there before. Words that name no row, or
   more than one, stay as they are and are marked.
-- A change to or from a link is logged for each cell, and Undo converts the cells that were filled since.
+- A change to or from a link is logged for each cell, and Undo converts the cells that were filled since. Rows in the Bin
+  change along, so they are right when they come back.
+- No row gets its name from itself. Where a link would do that, in the column that names the rows, the words stay.
+- Undo never puts a link to a row that was removed for good in the place of words. It asks before a row or table goes that
+  cells point to since.
 - `web/data-table-pick.js` is the box to pick a row in. A row that it adds to the other table is in the same step as
   the link, so one Undo takes back both. When two rows have the same name, none is chosen until the user does.
+- Typing in a cell that has a link is looking for another row. Without a pick the link stays, unless the words name exactly
+  one row. Escape leaves it as it was.
+- When rows come, go or get another name, the other tables on the screen that link to them are read again.
 - The panel of a row lists the rows that point to it. The app says how many do before it removes a row or a table.
 - `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
   read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
+- The options of a note can name a table, such as where its line goes. An assistant gets them without it
+  (`src/leave-out-options.mjs`).
 - No update of the vault. An index for each link column is made when the column is.
 - Known and small:
-  - A row that is in the Bin while its column becomes a link comes back with its words, marked, and not linked.
   - Names and their parents pasted together in a table that points to itself are not matched to each other. Doing the parents
     after the names does it.
   - The number of cells on a line is from when the note was opened.
+  - When the first column goes or moves, another one names the rows. If that is a link in a circle, the rows show their number.
+  - Undo of a change from links to words also links words that got a row of that name since.
+  - Redo of one call that makes a table and links to it misses a word that was typed in between.
+  - A row with the same name as another says what tells it apart in the list and in the panel, not in the cell.
 
 ### Notes for the build
 

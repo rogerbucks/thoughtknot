@@ -3,6 +3,7 @@
 import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { isRef } from '../web/row-links.js';
 
 /** `at` says which value it is, such as `Row 3, value 2`. */
 export function checkValue(value, at) {
@@ -31,7 +32,14 @@ export function addRows(run, work, { columns, rows, unique }) {
   const list = checkRows(rows, cols.length).map((row) => row.map((value, i) => work.stored(cols[i], value)));
   if (unique === undefined || unique === null) {
     const range = work.addRows(cols, list);
-    return { rows: range ? [range] : [], already: [] };
+    return {
+      rows: range ? [range] : [],
+      already: [],
+      ...noRow(
+        cols,
+        list.flatMap((row) => [...row.entries()]),
+      ),
+    };
   }
   const only = run.columnOf(work, unique);
   const at = cols.indexOf(only);
@@ -51,6 +59,12 @@ export function addRows(run, work, { columns, rows, unique }) {
   const range = work.addRows(cols, fresh);
   return { rows: range ? [range] : [], already };
 }
+
+/** How many words in columns of links are no name of a row, for the caller to say. */
+const noRow = (cols, cells) => {
+  const count = cells.filter(([i, value]) => cols[i].kind === 'link' && value !== null && !isRef(value)).length;
+  return count > 0 ? { no_row: count } : {};
+};
 
 /** The rows that the user changed after the caller read the table. */
 function changedByUser(work, asAt) {
@@ -154,8 +168,8 @@ export function changeRows(run, work, { columns, rows, unique }) {
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
   const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
   // All of them before the first is saved, so that a table that links to itself is read once.
-  const stored = changes.map(({ set, was }) =>
-    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value))),
+  const stored = changes.map(({ row, set, was }) =>
+    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value, row))),
   );
   for (const [at, { row, set: typed, was }] of changes.entries()) {
     const there = work.row(row);
@@ -187,7 +201,8 @@ export function changeRows(run, work, { columns, rows, unique }) {
     answer.changed += cells.length;
   }
   work.edited(new Set(changes.map((one) => one.row)), new Set(cols.map((c) => c.col)));
-  return answer;
+  const typed = changes.flatMap(({ set, was }, at) => [...stored[at].entries()].filter(([i]) => set[i] !== was[i]));
+  return { ...answer, ...noRow(cols, typed) };
 }
 
 /** The columns that a request names. Each says which version of its kind the caller read. */

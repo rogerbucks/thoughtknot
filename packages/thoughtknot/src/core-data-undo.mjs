@@ -8,6 +8,7 @@ import { askAboutLater, isBy, some } from './core-data-undo-asks.mjs';
 import { PARTS, cellsOf, readEntry, rowsOf, settingWords } from './core-data-undo-entry.mjs';
 import { takeBackNotes } from './core-data-notes.mjs';
 import { without } from './core-data-rows.mjs';
+import { isRef } from '../web/row-links.js';
 import { TableWork, isDataEntry, nameKey } from './core-data-work.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
@@ -38,7 +39,10 @@ class TakingBack {
     for (const [col, change] of entry.columns) this.column(work.column(col), change);
     const marks = [...entry.marks].filter(([row]) => !isInRanges(entry.added, row));
     this.marks(marks.filter(([, [before]]) => before === null));
+    // The names are worked out once. A table that links to itself would be read again for each row.
+    work.names.hold(true);
     for (const rows of batches) for (const [row, cells] of rows) this.row(row, cells);
+    work.names.hold(false);
     this.marks(marks.filter(([, [before]]) => before !== null));
     this.hideAdded();
     for (const col of entry.goneColumns) this.hideColumn(work.column(col), entry.columns.get(col));
@@ -48,9 +52,9 @@ class TakingBack {
   /** What was filled in since, while a column was a link or was none, is made to fit the kind that it has again. */
   settle() {
     const { work, entry } = this;
-    for (const [col, { set }] of entry.columns) {
+    for (const col of entry.columns.keys()) {
       const column = work.column(col);
-      if (!['kind', 'table'].some((path) => set.has(path)) || !column || !isShown(column)) continue;
+      if (!this.isConverted(col) || !column || !isShown(column)) continue;
       // Such a cell can have changed in this step already, so undoing this one has to look at each cell as a whole.
       if (settleLinks(work, column).size > 0) work.twice = true;
     }
@@ -98,9 +102,18 @@ class TakingBack {
     }
     for (const { before, after, ranges } of groups.values()) {
       const joined = joinRanges(ranges);
-      const done = this.work.mark(joined, after, before, before === null ? 'rows_back' : 'rows_removed');
+      const done =
+        before === null ? this.work.mark(joined, after, null, 'rows_back') : this.hide(joined, after, before);
       this.left += this.leftOf(joined, done);
     }
+  }
+
+  /** Hides rows, and keeps which, because others can point to them. */
+  hide(ranges, was, mark) {
+    const { work, out } = this;
+    const done = work.mark(ranges, was, mark, 'rows_removed');
+    if (done > 0) out.hidden?.push({ id: work.id, title: work.title, rows: ranges });
+    return done;
   }
 
   hideAdded() {
@@ -109,7 +122,12 @@ class TakingBack {
     const isGone = (row) => (entry.marks.get(row)?.[1] ?? null) !== null;
     const own = [...entry.marks.keys()].filter((row) => isInRanges(entry.added, row) && isGone(row));
     const goes = without(entry.added, own.sort((a, b) => a - b)); // prettier-ignore
-    this.left += this.leftOf(goes, work.mark(goes, null, work.revId, 'rows_removed'));
+    this.left += this.leftOf(goes, this.hide(goes, null, work.revId));
+  }
+
+  isConverted(col) {
+    const set = this.entry.columns.get(col)?.set;
+    return Boolean(set?.has('kind') || set?.has('table'));
   }
 
   /** Puts the cells of one row back, each as `[col, before, after]`. The row is read and written once. */
@@ -123,19 +141,28 @@ class TakingBack {
     // It was in the Bin before the call and after it, and was changed in between.
     const [was = null, mark = null] = entry.marks.get(number) ?? [];
     const wasShown = was !== null && mark !== null && row?.hidden_by === mark;
-    if (!row || (row.hidden_by !== null && !wasShown)) {
+    const isHidden = row && row.hidden_by !== null && !wasShown;
+    // A row that is in the Bin changed with its column, and goes back with it.
+    const sets = isHidden ? there.filter(([col]) => this.isConverted(col)) : there;
+    if (!row || sets.length === 0) {
       this.left += cells.length;
       return;
     }
-    this.left += cells.length - there.length;
+    this.left += cells.length - sets.length;
     const set = [];
-    for (const [col, was, after] of there) {
+    for (const [col, was, after] of sets) {
       const now = row[col];
       const column = work.column(col);
       // The column can have become a link since, or it was one then.
-      const before = work.names.fitted(column, was);
+      const at = { table: work.id, row: number, col };
+      const before = work.names.fitted(column, was, at);
       if (now === before) continue;
-      if (!work.names.isSame(column, now, after)) {
+      // A link to a row that was removed for good says less than what is there.
+      if (now !== null && isRef(before) && work.names.about(before).state === 'gone') {
+        this.left += 1;
+        continue;
+      }
+      if (now !== after && !work.names.isSame(column, now, work.names.fitted(column, after, at))) {
         // Its row or column goes, with what was put in it since. The user was asked about that already.
         if (entry.goneColumns.has(col) || isInRanges(entry.goneRows, number)) continue;
         const words = { was: work.names.words(column, before), now: work.names.words(column, now) };
@@ -214,6 +241,12 @@ class TakingBack {
       this.differs.push({ key: `${column.col}/${path}`, path: part, ...words });
     }
     if (path === 'names' && value) {
+      // Another column was picked since, and that one stays.
+      const named = work.columns.find((c) => c.settings.names);
+      if (named && !entry.columns.get(named.col)?.set.get('names')?.[1]) {
+        this.left += 1;
+        return;
+      }
       for (const c of work.columns) if (c !== column && c.settings.names) work.setColumn(c, [['names', null]], null);
     }
     work.setColumn(column, [[path, value]]);

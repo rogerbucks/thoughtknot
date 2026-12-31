@@ -17,6 +17,7 @@ import {
   stacksOf,
 } from './core-repo-steps.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
+import { askAboutLinks } from './core-data-undo-asks.mjs';
 import { askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
 import { isByAppWindow, logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -206,8 +207,9 @@ function run(db, ctx, { step, kind, entries, pick, seen }) {
     mark(db, ctx, step, 'skip', []);
     return { status: 'kept', label };
   }
-  const out = { clashes: [], waiting: 0, stayed: 0, unchecked: 0 };
+  const out = { clashes: [], hidden: [], waiting: 0, stayed: 0, unchecked: 0 };
   const written = [...entries].reverse().flatMap((entry) => tryEntry(db, ctx, entry, out));
+  askAboutLinks(db, out);
   if (out.clashes.length > 0) {
     const choice = asChoice(out.clashes);
     if (pick !== 'earlier' || seen !== choice.seen) throw new Stop({ ...choice, step, label });

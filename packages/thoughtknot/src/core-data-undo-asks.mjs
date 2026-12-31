@@ -2,6 +2,7 @@
 // filled in, and what was put in a table that would go to the Bin.
 import crypto from 'node:crypto';
 import { entriesBack, isSame, stateAfter } from './core-data-log.mjs';
+import { usersOf } from './core-data-links-read.mjs';
 import { notesSince } from './core-data-notes.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
@@ -94,6 +95,16 @@ function changedSince(db, { table, columns }, state, goes, see = () => {}) {
     }
   }
   return count;
+}
+
+/** Once all of a step is taken back: which cells still point to rows and tables that went with it. */
+export function askAboutLinks(db, out) {
+  for (const { id, title, rows } of out.hidden) {
+    if (!dataTable(db, id)) continue;
+    const { used } = usersOf(db, { table: id, rows }, true);
+    const count = used.reduce((sum, one) => sum + one.count, 0);
+    if (count > 0) askSince(out, { id, title }, `links/${count}`, some(count, 'cell that points to it', 'cells that point to it')); // prettier-ignore
+  }
 }
 
 /** Asks before rows and columns go that hold something from later. */

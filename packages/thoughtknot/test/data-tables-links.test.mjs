@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { usersOf, findRows, linksBetween, matchRows, tablesToLink } from '../src/core-data-links.mjs';
+import { usersOf, findRows, linksBetween, matchRows, tablesToLink } from '../src/core-data-links-read.mjs';
 import { dataOfStep } from '../src/core-data-history.mjs';
 import { dataTable } from '../src/core-data-store.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
@@ -255,7 +255,7 @@ test('another column can name the rows, and Undo takes that back', (t) => {
   assert.deepEqual(fx.said(), ['Acme', 'Bolt']);
 });
 
-test('links can go in a circle, also where a link names the rows', (t) => {
+test('links can go in a circle, but no row gets its name from itself', (t) => {
   const fx = linked(t);
   fx.send({ op: 'add_column', table: fx.suppliers, name: 'Best', kind: 'link', to_table: fx.suppliers });
   const col = () => fx.at(fx.suppliers, () => fx.col('c_3'));
@@ -268,13 +268,118 @@ test('links can go in a circle, also where a link names the rows', (t) => {
     });
   fill(1, 2);
   fill(2, 1);
-  fx.at(fx.suppliers, () => fx.change('c_3', { what: 'names', to: true }));
+  assert.throws(
+    () => fx.at(fx.suppliers, () => fx.change('c_3', { what: 'names', to: true })),
+    /get its name from itself/,
+  );
+  assert.deepEqual(fx.said(), ['Acme', 'Bolt']);
+  // The first column names the rows when the user picked none, and any column can become the first.
+  fx.at(fx.suppliers, () => fx.change('c_3', { what: 'place', to: 'c_1' }));
   assert.deepEqual(
     fx.said(),
     ['gone', 'gone'].map(() => 'gone'),
     'no name, and no endless loop',
   );
   assert.equal(fx.read().links[fx.ref(1)].state, undefined);
+});
+
+test('words stay where a link would take the name of the row away', (t) => {
+  const fx = linked(t);
+  const words = (id, col) => fx.at(id, () => fx.read().rows.map((row) => row[col]));
+  const own = { table: fx.suppliers, column: 'c_1', to: fx.suppliers };
+  assert.deepEqual({ ...matchRows(fx.db.db, own), first_none: 0 }, { match: 0, none: 3, unclear: 0, first_none: 0, first_unclear: null }); // prettier-ignore
+  fx.at(fx.suppliers, () => fx.change('c_1', { what: 'kind', to: 'link', to_table: fx.suppliers, was: 'text' }));
+  assert.deepEqual(words(fx.suppliers, 'c_1'), ['Acme', 'Bolt', 'Cord']);
+  fx.at(fx.suppliers, () => fx.change('c_1', { what: 'kind', to: 'text', was: 'link' }));
+
+  // The prices are called what their supplier is called, so the suppliers can't be called what their price is.
+  fx.change('c_2', { what: 'names', to: true });
+  fx.at(fx.suppliers, () => fx.change('c_1', { what: 'kind', to: 'link', to_table: fx.prices, was: 'text' }));
+  assert.deepEqual(words(fx.suppliers, 'c_1'), ['Acme', 'Bolt', 'Cord']);
+  assert.deepEqual(fx.said(), ['Acme', 'Bolt']);
+});
+
+test('a choice becomes the row with its name', (t) => {
+  const fx = linked(t, [['Hose', 'Acme'], ['Pump', 'Zed']], { kind: 'choice', to_table: undefined, choices: ['Acme', 'Zed'] }); // prettier-ignore
+  const { match, none } = matchRows(fx.db.db, { table: fx.id, column: 'c_2', to: fx.suppliers });
+  assert.deepEqual([match, none], [1, 1]);
+  const { entry } = fx.change('c_2', { what: 'kind', to: 'link', to_table: fx.suppliers, was: 'choice' });
+  assert.equal(fx.read().rows[0].c_2, fx.ref(1));
+  assert.equal(fx.said()[1], 'Zed');
+  fx.undo(entry);
+  assert.deepEqual(fx.read().rows.map((row) => fx.col('c_2') && row.c_2.startsWith('choice-')), [true, true]); // prettier-ignore
+});
+
+test('a row in the Bin changes with its column', (t) => {
+  const fx = linked(t);
+  fx.send({ op: 'remove_rows', table: fx.id, rows: [1] });
+  const { entry } = fx.change('c_2', { what: 'kind', to: 'text', was: 'link' });
+  const back = () => fx.send({ op: 'put_back_rows', table: fx.id, rows: [1] });
+  back();
+  assert.equal(fx.read().rows[0].c_2, 'Acme');
+  fx.send({ op: 'remove_rows', table: fx.id, rows: [1] });
+  fx.undo(entry);
+  back();
+  assert.equal(fx.read().rows[0].c_2, fx.ref(1));
+});
+
+test('Undo puts no link to a row that was removed for good in the place of words', (t) => {
+  const fx = linked(t);
+  const { entry } = fx.change('c_2', { what: 'kind', to: 'text', was: 'link' });
+  fx.send({ op: 'remove_rows', table: fx.suppliers, rows: [1] });
+  emptyBin(fx.db, { asAt: listBin(fx.db).as_at, zoneDir: path.dirname(fx.db.dbPath), blobsDir: '/none' }, MAC);
+  fx.undo(entry);
+  assert.deepEqual(fx.said(), ['Acme', 'Bolt']);
+});
+
+test('Undo of an earlier pick of the naming column leaves a newer one', (t) => {
+  const fx = linked(t);
+  const pick = (col) => fx.at(fx.suppliers, () => fx.change(col, { what: 'names', to: true })).entry;
+  pick('c_2');
+  const second = pick('c_1');
+  fx.at(fx.suppliers, () => fx.send({ op: 'add_column', table: fx.suppliers, name: 'Phone' }));
+  pick('c_3');
+  fx.undo(second);
+  assert.equal(
+    fx.at(fx.suppliers, () => fx.read().columns.find((c) => c.names).id),
+    'c_3',
+  );
+});
+
+test('Undo of adding a row asks when cells point to it, and not when they came with it', (t) => {
+  const fx = linked(t);
+  const ids = (id) => fx.at(id, () => fx.read().columns.map((c) => ({ id: c.id, kind_rev: c.kind_rev })));
+  const [name] = ids(fx.suppliers);
+  const { entry } = fx.send({ op: 'add_rows', table: fx.suppliers, columns: [name], rows: [['Dune']] });
+  const add = { op: 'add_rows', table: fx.id, columns: ids(fx.id), rows: [['Rake', 'Dune']] };
+  const both = fx.send([
+    { op: 'add_rows', table: fx.suppliers, columns: [name], rows: [['Elm']] },
+    { ...add, rows: [['Saw', 'Elm']] },
+  ]);
+  assert.equal(fx.undo(both.entry).status, 'done');
+  fx.send(add);
+  const asked = fx.undo(entry);
+  assert.equal(asked.status, 'changed');
+  assert.match(asked.parts[0].now, /1 cell that points to it/);
+});
+
+test('text that looks like a link is text, unless its column has links', (t) => {
+  const fx = linked(t);
+  const { columns } = fx.read();
+  fx.send({ op: 'change_rows', table: fx.id, columns: [{ id: 'c_1', kind_rev: columns[0].kind_rev }], rows: [{ row: 1, set: ['tk-row:abc:1'], was: ['Hose'] }] }); // prettier-ignore
+  assert.equal(fx.read().links['tk-row:abc:1'].no_table, true);
+  assert.equal(fx.repo.readData(fx.id, { words: 'abc' }, MAC).rows.length, 1);
+});
+
+test('the history says which table a link went to, and which column names the rows', (t) => {
+  const fx = linked(t);
+  const { entry } = fx.change('c_2', { what: 'kind', to: 'link', to_table: fx.prices, was: 'link' });
+  const table = ({ tables: [{ settings }] }) => settings.map(({ what, was, now }) => [what, was, now]);
+  assert.equal(table(dataOfStep(fx.db, entry))[0][0], 'table');
+  assert.equal(table(dataOfStep(fx.db, entry))[0][2], 'Costs');
+  assert.deepEqual(table(dataOfStep(fx.db, fx.change('c_2', { what: 'names', to: true }).entry)), [
+    ['names', null, true],
+  ]);
 });
 
 test('what points to a row is counted before it goes, and a row that goes with it is not', (t) => {

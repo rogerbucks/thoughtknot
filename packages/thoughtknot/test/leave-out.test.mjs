@@ -510,3 +510,19 @@ test('a vault from before data tables still answers', (t) => {
   db.exec('CREATE TABLE datasets (dataset_id TEXT); CREATE TABLE nodes (id TEXT, kind TEXT)');
   assert.equal(needsWithoutTables(db, {}), false);
 });
+
+test('the options of a note, and their history, do not name what is left out', async (t) => {
+  const { repo, connect } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const links = { past: { 'lease|plain': [[1, 2]], 'plain|page': [[3, 4]] }, unwanted: ['lease', 'plain'] };
+  const { id } = repo.createViewOverride(
+    { target_container_id: 'page', owner_id: 'app:options', deltas_json: { links, layout: 'grid' } },
+    HUMAN,
+  );
+  const db = connect(t, hideBehindViews, true);
+  const read = (sql) => db.prepare(sql).pluck().all(id);
+  const [seen] = read('SELECT deltas_json FROM view_overrides WHERE id = ?').map(JSON.parse);
+  assert.deepEqual(seen, { links: { past: { 'plain|page': [[3, 4]] }, unwanted: ['plain'] }, layout: 'grid' });
+  assert.deepEqual(read('SELECT diff_json FROM revisions WHERE record_id = ?'), []);
+  assert.equal(read('SELECT diff_json FROM main.revisions WHERE record_id = ?').length, 1);
+});

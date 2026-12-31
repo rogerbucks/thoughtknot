@@ -4,6 +4,7 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
+import { listKept, listOptions, optionColumns } from './leave-out-options.mjs';
 import { guardUntold } from './letting-go.mjs';
 import {
   DATA_KINDS,
@@ -91,7 +92,7 @@ export const ROWS = Object.freeze({
       AND NOT EXISTS (SELECT 1 FROM main.revisions o
         WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
   ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}
-    AND CAST(rev_id AS TEXT) NOT IN (SELECT id FROM temp.left_out_revisions)`,
+    AND CAST(rev_id AS TEXT) NOT IN (SELECT id FROM temp.left_out_revisions UNION ALL SELECT id FROM temp.left_out_told)`,
 });
 
 const holdsOne = (column) =>
@@ -130,34 +131,6 @@ function addWhatBelongs(db, types) {
   } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
 }
 
-/** What a draft or a reminder says that it is about: the parts of its name, and the ids in it. Not the words typed. */
-function whatItIsOn(key, value) {
-  const parts = key.replace(/~[a-z0-9]+$/, '').split('/');
-  const names = parts.flatMap((_, from) =>
-    parts.slice(from).map((_one, i) => parts.slice(from, from + i + 1).join('/')),
-  );
-  return [...names, value?.data?.id, value?.data?.node?.id, value?.node_id];
-}
-
-/**
- * Typing that is not saved yet, and reminders, wait beside the settings of the vault. One about a record that is left out
- * goes with it. `is_its_own` is 0 for one that only has a total in it, which may be changed.
- */
-function listKept(db, types) {
-  const rows = db
-    .prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'")
-    .all();
-  if (rows.length === 0) return;
-  const refs = readRefs(db, { isByRow: true });
-  const add = db.prepare('INSERT INTO temp.left_out_kept VALUES (?, ?)');
-  for (const { key, value } of rows) {
-    const isTheirs =
-      types.some((type) => key.includes(`/record/${type}/`)) ||
-      whatItIsOn(key, JSON.parse(value)).some((one) => refs.has(one));
-    if (isTheirs || value.includes(FORMULAS)) add.run(key, Number(isTheirs));
-  }
-}
-
 const LISTS = Object.freeze({
   left_out: ['id'],
   left_out_refs: ['ref'],
@@ -167,6 +140,8 @@ const LISTS = Object.freeze({
   left_out_copies: ['id'],
   left_out_fields: ['id'],
   left_out_kept: ['key', 'is_its_own'],
+  left_out_options: ['id', 'deltas_json'],
+  left_out_told: ['id'],
 });
 /** The lists of the last calls, for each open vault. Making them reads every frozen copy, so a call takes them from here. */
 const madeFor = new WeakMap();
@@ -215,7 +190,9 @@ function makeLists(db, jobs) {
     addTypes(types);
     addWhatBelongs(db, types);
   }
-  listKept(db, types);
+  const refs = readRefs(db, { isByRow: true });
+  listKept(db, types, refs);
+  listOptions(db, refs);
   db.exec(
     `INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
   );
@@ -224,8 +201,8 @@ function makeLists(db, jobs) {
       WHERE ${holdsOne('node_json')} OR ${holdsOne('items_json')} OR ${hasTotal('node_json')}`);
   }
   if (!hasTable(db, 'fields')) return;
-  const has = (rows) => `EXISTS (SELECT 1 FROM main.nodes n, json_each(n.properties_json) p
-    WHERE n.id ${rows} (${OUT}) AND p.key = f.storage_key)`;
+  const has = (rows) =>
+    `EXISTS (SELECT 1 FROM main.nodes n, json_each(n.properties_json) p WHERE n.id ${rows} (${OUT}) AND p.key = f.storage_key)`;
   db.exec(
     `INSERT INTO temp.left_out_fields SELECT f.id FROM main.fields f WHERE ${has('IN')} AND NOT ${has('NOT IN')}`,
   );
@@ -256,7 +233,9 @@ export function hideBehindViews(db, jobs, { from = null, isWindow = false } = {}
       : isWindow && name === 'data_pastes'
         ? '1'
         : known;
-    db.exec(`CREATE TEMP VIEW "${name}" AS SELECT rowid AS rowid, * FROM main."${name}" WHERE ${rows}`);
+    db.exec(
+      `CREATE TEMP VIEW "${name}" AS SELECT rowid AS rowid, ${name === 'view_overrides' ? optionColumns(db) : '*'} FROM main."${name}" WHERE ${rows}`,
+    );
   }
   workOutTotals(db);
 }

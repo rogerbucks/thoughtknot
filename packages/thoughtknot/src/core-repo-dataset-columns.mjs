@@ -35,6 +35,7 @@ export const areFullColumns = (columns) =>
       Number.isInteger(c.kind_rev) &&
       Number.isFinite(c.place) &&
       isPlainObject(c.settings) &&
+      (c.kind !== 'link' || typeof c.settings.table === 'string') &&
       Array.isArray(c.choices) &&
       c.choices.every((one) => isPlainObject(one) && typeof one.id === 'string' && typeof one.name === 'string') &&
       (c.hidden_by === null || Number.isSafeInteger(c.hidden_by)),

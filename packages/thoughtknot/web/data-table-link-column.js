@@ -68,10 +68,12 @@ export async function askMatch(ctx, model, body, { field, to, go, back }) {
   }
   if (!body.isConnected) return;
   body.textContent = '';
-  body.append(
-    ...lines.map((text) => mk(doc, 'p', 'tk-nm-note', text)),
-    menuRow(doc, { key: 'data-link-go', label: say('go'), run: go }),
-    menuRow(doc, { key: 'data-link-back', label: say('back'), run: back }),
-  );
+  const goes = menuRow(doc, { key: 'data-link-go', label: say('go'), run: go });
+  // The focus goes to the button, so it is what tells a screen reader what is above it.
+  goes.setAttribute('aria-describedby', 'tk-dt-match');
+  const said = mk(doc, 'div', '');
+  said.id = 'tk-dt-match';
+  said.append(...lines.map((text) => mk(doc, 'p', 'tk-nm-note', text)));
+  body.append(said, goes, menuRow(doc, { key: 'data-link-back', label: say('back'), run: back }));
   body.querySelector('button')?.focus();
 }

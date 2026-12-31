@@ -41,6 +41,10 @@ const say = wordsFor('dataBin', {
   kindOf: 'Kind of {column}',
   currencyOf: 'Currency of {column}',
   choiceOf: 'Choice of {column}',
+  tableOf: 'Table that {column} points to',
+  namesOf: '{column} names the rows',
+  yes: 'Yes',
+  no: 'No',
   moreCells: { one: 'And {count} more cell.', other: 'And {count} more cells.' },
   moreTables: { one: 'And {count} more table.', other: 'And {count} more tables.' },
   reading: 'Getting what changed.',
@@ -102,7 +106,16 @@ export const linksLost = (count) => say('linked', { count });
 export const saidAfterEmptying = ({ tables_kept: kept = 0, emptying = false }) =>
   [kept > 0 && say('kept', { count: kept }), emptying && say('going')].filter(Boolean);
 
-const WHAT = { name: 'nameOf', kind: 'kindOf', currency: 'currencyOf', choice: 'choiceOf' };
+const WHAT = {
+  name: 'nameOf',
+  kind: 'kindOf',
+  currency: 'currencyOf',
+  choice: 'choiceOf',
+  table: 'tableOf',
+  names: 'namesOf',
+};
+const settingIn = (what, one) =>
+  what === 'names' ? say(one ? 'yes' : 'no') : what === 'kind' ? (DATA_KINDS[one] ?? one ?? '') : (one ?? '');
 
 function drawTable(doc, { title, columns, first, cells, settings, counts, links }, isOne) {
   const out = isOne ? [] : [mk(doc, 'h3', 'tk-nm-head', title || untitled())];
@@ -111,7 +124,7 @@ function drawTable(doc, { title, columns, first, cells, settings, counts, links 
   const inWords = (field, value) => readCell(field, value).text;
   for (const { column, what, was, now } of settings) {
     const name = fields.get(column)?.name ?? '';
-    const shown = [was, now].map((one) => (what === 'kind' ? (DATA_KINDS[one] ?? one) : one) ?? '');
+    const shown = [was, now].map((one) => settingIn(what, one));
     out.push(mk(doc, 'h3', 'tk-nm-head', say(WHAT[what], { column: name })), drawTracked(doc, ...shown));
   }
   for (const { row, name, column, was, now } of cells) {

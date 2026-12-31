@@ -10,13 +10,14 @@ import { isOffline } from './save-state.js';
 import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { isRef, linkWords } from './row-links.js';
+import { isLinkIn, isRef, linkWords } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
-  noRow: 'This is not the name of one row in {table}.',
+  noRow: 'No row in {table} has this name, or more than one has it. Press Enter in the cell to pick one.',
+  added: 'Added {name} to {table}.',
   notSaved: 'Not saved. {why}',
   clash:
     'It says "{now}" since, changed on another device. Press Enter in the cell to use yours, or Delete to let yours go.',
@@ -34,6 +35,23 @@ const WAIT_MS = 400;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isBusy = (err) => err?.status === 503 || /^busy/i.test(err?.message ?? '');
 
+/** Reads other tables again that are on the screen, when rows came or went or got another name. */
+function othersToo(ctx, requests) {
+  const ids = new Set(requests.map(({ table }) => table));
+  const all = [...(ctx.local.dataTables?.values() ?? [])].filter((one) => one.fields && !one.isLeft);
+  const isOnlyCells = ({ op, table, columns = [] }) => {
+    const naming = all.find(({ id }) => id === table)?.fields.find((field) => field.names);
+    return op === 'change_rows' && naming && !columns.some(({ id }) => id === naming.id);
+  };
+  const own = requests.at(-1).table;
+  const isRenamed = !requests.every(isOnlyCells);
+  for (const one of all) {
+    const isLinked = one.fields.some(({ link }) => link && ids.has(link.table));
+    // The table itself is read again by whoever changed it, unless it links to its own rows.
+    if ((one.id !== own && ids.has(one.id)) || (isRenamed && isLinked)) reload(ctx, one);
+  }
+}
+
 /** Sends requests as one step. A server that was busy gets the same ones again, which is safe. */
 export async function send(ctx, base, requests, id = ctx.newStep()) {
   for (let n = 1; ; n += 1) {
@@ -41,6 +59,7 @@ export async function send(ctx, base, requests, id = ctx.newStep()) {
       const out = await ctx.api(`${base}/data/change`, { method: 'POST', body: { request_id: id, requests } });
       // The notes of rows show the values too, so they read them again when they are opened.
       for (const known of ctx.local.rowsOfNotes?.values() ?? []) known.shown = null;
+      othersToo(ctx, requests);
       // Another column can be another line on a map.
       if (requests.some(({ op }) => op.includes('column'))) void readTableLinks(ctx, { again: true });
       return out;
@@ -110,7 +129,7 @@ export function toStore(field, typed) {
 /** What a cell shows, and why when that doesn't fit its column. */
 export function readCell(field, raw) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
-  if (isRef(raw)) return { text: linkWords(field.links, raw) };
+  if (isLinkIn(field, raw)) return { text: linkWords(field.links, raw) };
   if (field.kind === 'link') return { text: raw, why: say('noRow', { table: field.link.title || untitled() }) };
   const { fits } = readValue(field, raw);
   return fits
@@ -120,7 +139,11 @@ export function readCell(field, raw) {
 
 /** What stands in the box when a cell is changed. */
 export const inBox = (field, raw) =>
-  raw === null || raw === undefined ? '' : isRef(raw) ? (field.links?.get(raw)?.name ?? '') : boxValue(field, raw);
+  raw === null || raw === undefined
+    ? ''
+    : isLinkIn(field, raw)
+      ? (field.links.get(raw)?.name ?? '')
+      : boxValue(field, raw);
 export const isPick = ({ kind }) => kind === 'choice' || kind === 'yesno';
 export const isNumber = ({ kind }) => isNumberKind(kind);
 
@@ -216,7 +239,8 @@ export async function saveCell(ctx, model, cell) {
   try {
     const columns = [nameColumn(field)];
     const request = { op: 'change_rows', table: model.id, columns, rows: [{ row, set: [value], was: [was] }] };
-    const { answers } = await ctx.asStep(() => send(ctx, model.base, [...before, request], id)).finally(answered);
+    const out = await ctx.asStep(() => send(ctx, model.base, [...before, request], id)).finally(answered);
+    const { answers } = out;
     const { clashes = [], removed = [], missing = [], links } = answers.at(-1);
     takeLinks(model, links);
     if (removed.length + missing.length > 0) {
@@ -225,6 +249,8 @@ export async function saveCell(ctx, model, cell) {
       return void reload(ctx, model);
     }
     ctx.saving?.saved(sign);
+    if (before.length > 0)
+      sayDone(ctx, say('added', { name: value, table: field.link.title || untitled() }), undoable(out));
     const [clash] = clashes;
     if (clash?.result === 'ask') {
       const now = clash.now ?? null;

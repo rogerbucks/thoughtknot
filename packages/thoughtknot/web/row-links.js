@@ -20,6 +20,9 @@ export function readRef(value) {
   return found && Number.isSafeInteger(row) ? { table: found[1], row } : null;
 }
 export const isRef = (value) => readRef(value) !== null;
+/** Whether a cell is a link. Outside a column of links, text that only looks like one is what the user typed. */
+export const isLinkIn = ({ kind, links }, value) =>
+  isRef(value) && (kind === 'link' || (Boolean(links) && !links.get(value)?.no_table));
 
 /** What such a cell says. `links` is what the server sent along: the name of each row, and whether it is in the Bin. */
 export function linkWords(links, value) {

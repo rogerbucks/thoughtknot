@@ -19,7 +19,7 @@ import {
   toStore,
 } from './data-table-save.js';
 import { readerOf } from './data-table-kinds.js';
-import { fromPick, linkBox } from './data-table-pick.js';
+import { fromPick, linkBox, stays } from './data-table-pick.js';
 import { asText, withoutMark } from './table-text.js';
 import { isRef } from './row-links.js';
 import { wordsFor } from './words.js';
@@ -101,7 +101,7 @@ export function openBox(view, td, { i, row, field }) {
   const reading = pick || isPick(field) || field.kind === 'text' ? null : readingLine(doc, field, box);
   if (reading) td.append(reading.line);
   let isDone = false;
-  const finish = (next = null, { again = false } = {}) => {
+  const finish = (next = null, { again = false, isEscape = false } = {}) => {
     if (isDone) return;
     isDone = true;
     box.onblur = null;
@@ -118,6 +118,13 @@ export function openBox(view, td, { i, row, field }) {
     if (next) view.go(...next);
     const letGo = () => ctx.saving?.saved(signKey(model, row.row, field));
     if (isKept) return void (draft || letGo());
+    // Typing in a link is looking for a row, so Escape leaves all as it was.
+    const isBack = isEscape && isRef(raw) && !pick?.picked;
+    const use = ({ value, name }) => {
+      model.links.set(value, { name });
+      if (value !== raw) void saveCell(ctx, model, { row: row.row, field, was: edit.was.raw ?? null, value });
+    };
+    if (pick && (isBack || stays(ctx, field, raw, pick, use))) return void (draft || letGo());
     if (out.unsure) ctx.setStatus(out.unsure);
     const { raw: was } = edit.was;
     if (out.value === (was ?? null)) {
@@ -160,7 +167,7 @@ export function openBox(view, td, { i, row, field }) {
     if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
     ev.preventDefault();
     // Escape saves too, so typing is never lost.
-    finish(nextOf(ev), { again: ev.key === 'Enter' });
+    finish(nextOf(ev), { again: ev.key === 'Enter', isEscape: ev.key === 'Escape' });
   };
 }
 
@@ -305,7 +312,9 @@ export async function pasteOver(view, ev) {
     const clashed = answers.reduce((sum, one) => sum + (one.clashes?.filter((c) => c.result === 'ask').length ?? 0), 0);
     const words = [say('pasted', { count: plan.cells - clashed - gone.length })];
     if (plan.more.length > 0) words.push(say('added', { count: plan.more.length }));
-    if (plan.misfits > 0) words.push(say('misfits', { count: plan.misfits }));
+    // Only the server knows which words are the name of a row.
+    const misfits = answers.reduce((sum, one) => sum + (one.no_row ?? 0), plan.misfits);
+    if (misfits > 0) words.push(say('misfits', { count: misfits }));
     if (plan.outside > 0) words.push(say('outside', { count: plan.outside }));
     if (plan.below > 0) words.push(say('below', { count: plan.below }));
     if (clashed > 0) words.push(say('clashed', { count: clashed }));

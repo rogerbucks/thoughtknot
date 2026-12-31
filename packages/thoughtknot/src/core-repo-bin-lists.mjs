@@ -1,5 +1,6 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
-import { RowNames, linksToBin } from './core-data-links.mjs';
+import { RowNames } from './core-data-links.mjs';
+import { linksToBin } from './core-data-links-read.mjs';
 import { goneUpTo, isEmptying, isGoing, liveTables } from './core-data-empty.mjs';
 import { isEmptied, isShown, namingColumn } from './core-data-store.mjs';
 import { heldByRows } from './core-data-notes.mjs';

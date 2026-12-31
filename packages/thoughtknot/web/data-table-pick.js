@@ -20,6 +20,7 @@ const say = wordsFor('dataPick', {
   found: { one: '{count} row', other: '{count} rows' },
   hidden: 'That row is there, but the filter or the search of its table hides it.',
   gone: 'That row is not in its table now.',
+  kept: 'No one row in {table} is called "{typed}", so the cell still says {name}.',
 });
 
 const SOON_MS = 120;
@@ -134,10 +135,6 @@ export function linkBox(ctx, field, raw, { onPick }) {
   const show = (words, { rows, count, exact, name_column: first }) => {
     options = [];
     list.textContent = '';
-    if (isLinked && box.value === start && field.links?.get(raw)?.state !== 'gone') {
-      const { row } = readRef(raw);
-      line(say('open', { name: start }), '', { go: () => void goToRow(ctx, table, row) });
-    }
     for (const { row, ref, name: called, also } of rows) {
       const text = called ?? say('noName', { n: row });
       const hint = also.map((one) => say('about', one)).join(', ');
@@ -150,6 +147,11 @@ export function linkBox(ctx, field, raw, { onPick }) {
       const { id: col, kind_rev } = first;
       const before = [{ op: 'add_rows', table, columns: [{ id: col, kind_rev }], rows: [[words]], unique: col }];
       line(say('add', { name: words, table: name }), '', { picked: { add: true, name: words, before } });
+    }
+    // Last, so that the arrow keys come to the rows first.
+    if (isLinked && box.value === start && !field.links?.get(raw)?.state) {
+      const { row } = readRef(raw);
+      line(say('open', { name: start }), '', { go: () => void goToRow(ctx, table, row) });
     }
     list.hidden = false;
     if (list.isConnected && !list.matches?.(':popover-open')) list.showPopover?.();
@@ -211,6 +213,37 @@ export function linkBox(ctx, field, raw, { onPick }) {
     return true;
   };
   return own;
+}
+
+/**
+ * Typing in a cell that has a link is looking for another row. When the user leaves without picking one, the link stays,
+ * unless the words are the name of exactly one row. True when that is how this ends, and then `use` gets that row.
+ */
+export function stays(ctx, field, raw, { box, picked, stored }, use) {
+  const typed = box.value.trim();
+  if (!isRef(raw) || picked || !typed || box.value === stored) return false;
+  const { table, title } = field.link;
+  const keep = () => ctx.setStatus(say('kept', { typed, name: stored, table: title || untitled() }));
+  askLinks(ctx, 'rows', { table, words: typed, limit: 1 }).then(
+    ({ exact, rows: [one] }) => (exact === 1 ? use({ value: one.ref, name: one.name }) : keep()),
+    keep,
+  );
+  return true;
+}
+
+/** What tells a row apart from the others with its name, or nothing when there are none. */
+export async function apart(ctx, field, raw) {
+  const about = field.links.get(raw);
+  if (!about?.name || about.state) return '';
+  const { table } = readRef(raw);
+  about.apart ??= askLinks(ctx, 'rows', { table, words: about.name, limit: 50 }).then(
+    ({ exact, rows }) => {
+      const also = exact > 1 ? (rows.find(({ ref }) => ref === raw)?.also ?? []) : [];
+      return also.map((one) => say('about', one)).join(', ');
+    },
+    () => '',
+  );
+  return about.apart;
 }
 
 /** What to save for a box of a link. */

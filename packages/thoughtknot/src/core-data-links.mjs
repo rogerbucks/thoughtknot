@@ -1,27 +1,34 @@
 // Links from one data table to another (#3542). A column of the kind `link` names its table, and each cell holds the table and
 // the number of a row, so it never points into another table. What it says is the name of that row now.
 import { asWords as choiceWords, asRead as choiceRead } from './core-data-choices.mjs';
-import { goneUpTo, isGoing, liveTables, readable } from './core-data-empty.mjs';
-import { asRanges, isInRanges, isShown, namingColumn } from './core-data-store.mjs';
+import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
+import { namingColumn } from './core-data-store.mjs';
 import { Refusal } from './schema.mjs';
 import { isRef, readRef, refTo } from '../web/row-links.js';
 
 /** Two names that only differ in capitals are the same name. */
-const nameKey = (name) => name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const nameKey = (name) => name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The name of a row can be a link itself, and links can go in a circle. */
 const MOST_STEPS = 5;
-const HINTS = 2;
+const ROUND = 'This column names the rows, and a row can not get its name from itself.';
 
 export const isLinkTo = (column, table) => column.kind === 'link' && column.settings.table === table;
 
 /** What the rows of other tables are called, read once for a request. `changed` says that one of them was written to. */
 export class RowNames {
   constructor(db) {
-    Object.assign(this, { db, tables: new Map(), rows: new Map(), lists: new Map() });
+    // `live` has the columns of the tables that this request is at work on, which are saved at its end.
+    Object.assign(this, { db, tables: new Map(), rows: new Map(), lists: new Map(), live: new Map(), isHeld: false });
+  }
+
+  /** While many rows are changed one by one, the names stay as they were before the first of them. */
+  hold(isHeld) {
+    this.isHeld = isHeld;
+    if (!isHeld) for (const map of [this.tables, this.rows, this.lists]) map.clear();
   }
 
   changed(table, cols = null) {
-    if (!this.tables.has(table)) return;
+    if (this.isHeld || !this.tables.has(table)) return;
     if (cols && !cols.includes(this.tables.get(table)?.first?.col)) return;
     for (const map of [this.tables, this.rows, this.lists]) map.clear();
   }
@@ -30,9 +37,10 @@ export class RowNames {
     if (!this.tables.has(id)) {
       const node = this.db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
       const data = node && !isGoing(this.db, id) ? readable(this.db, id) : null;
-      const first = data && namingColumn(data.columns);
+      const columns = this.live.get(id) ?? data?.columns;
+      const first = data && namingColumn(columns);
       const read = data && `SELECT hidden_by, ${first?.col ?? 'NULL'} AS name FROM ${data.table} WHERE row_id = ?`;
-      const found = data && { ...data, first, title: node.title, isInBin: node.deleted_at !== null };
+      const found = data && { ...data, columns, first, title: node.title, isInBin: node.deleted_at !== null };
       this.tables.set(id, found && { ...found, read: this.db.prepare(read), upTo: goneUpTo(this.db, id) });
     }
     return this.tables.get(id);
@@ -57,15 +65,21 @@ export class RowNames {
     return this.rows.get(ref);
   }
 
+  /** Whether a value points to a row. Outside a column of links, text that only looks like it is what the user typed. */
+  isLink(column, value) {
+    const ref = readRef(value);
+    return ref !== null && (column.kind === 'link' || this.table(ref.table) !== null);
+  }
+
   nameIn(column, value, step) {
     if (value === null || !column) return null;
-    if (isRef(value)) return this.about(value, step).name ?? null;
+    if (this.isLink(column, value)) return this.about(value, step).name ?? null;
     return choiceWords(column, value).replace(/\s+/g, ' ').trim() || null;
   }
 
   /** A value in words, for a message, a file or a comparison. */
   words(column, value) {
-    if (!isRef(value)) return choiceWords(column, value);
+    if (!this.isLink(column, value)) return choiceWords(column, value);
     const { name, state } = this.about(value);
     if (state === 'gone') return 'A row that was removed for good';
     return name ?? `Row ${readRef(value).row}`;
@@ -107,35 +121,60 @@ export class RowNames {
   }
 
   /**
-   * What a value becomes in this column: words that name one row of its table become a link, and a link to anything else
-   * becomes words. What has no such row stays as it is, and shows as a value that doesn't fit.
+   * Whether the name of a row would come back to that row itself, if this cell of it had this link. Then no row on the way
+   * has a name any more. `at` is the cell, as `{ table, row, col }`.
    */
-  fitted(column, value) {
+  isRound(value, at) {
+    if (!at || this.table(at.table)?.first?.col !== at.col) return false;
+    const seen = new Set();
+    for (let ref = readRef(value); ref;) {
+      const key = refTo(ref.table, ref.row);
+      if ((ref.table === at.table && ref.row === at.row) || seen.has(key)) return true;
+      seen.add(key);
+      const data = this.table(ref.table);
+      ref = data?.first?.kind === 'link' ? readRef(data.read.get(ref.row)?.name ?? null) : null;
+    }
+    return false;
+  }
+
+  /**
+   * What a value becomes in this column: words that name one row of its table become a link, and a link to anything else
+   * becomes words. What has no such row stays as it is, and shows as a value that doesn't fit. So do the words of a cell
+   * `at` which its own row gets its name from by way of that link.
+   */
+  fitted(column, value, at = null) {
     if (value === null) return null;
     const ref = readRef(value);
     if (column.kind !== 'link') return ref ? (this.about(value).name ?? value) : value;
     const { table } = column.settings;
     if (ref?.table === table) return value;
-    const name = ref ? this.about(value).name : value;
+    const name = ref ? this.about(value).name : choiceWords(column, value);
     if (!name) return value;
     const rows = this.named(table, name);
-    return rows.length === 1 ? refTo(table, rows[0]) : name;
+    const to = rows.length === 1 ? refTo(table, rows[0]) : null;
+    return to && !this.isRound(to, at) ? to : ref ? name : value;
   }
 
   /** What to store for a value that a caller sent. A link has to go to a row that is there. */
-  stored(column, value) {
+  stored(column, value, at = null) {
     if (value !== null && column.kind === 'link' && readRef(value)?.table === column.settings.table) {
       if (this.about(value).state === 'gone')
         throw new Refusal('not_found', 'The row that this points to is not there.');
+      if (this.isRound(value, at)) throw new Refusal('precondition', ROUND);
     }
-    return this.fitted(column, value);
+    return this.fitted(column, value, at);
   }
 }
 
 /** The names of all links among these values, for a reader. */
 export function linksIn(names, values) {
   const out = {};
-  for (const value of values) if (isRef(value)) out[value] ??= names.about(value);
+  for (const value of values) {
+    if (!isRef(value) || out[value]) continue;
+    // Without a table it may only look like a link, which the kind of its column tells.
+    const isLost = names.table(readRef(value).table) === null;
+    out[value] = isLost ? { state: 'gone', no_table: true } : names.about(value);
+  }
   return Object.keys(out).length > 0 ? { links: out } : {};
 }
 
@@ -160,20 +199,33 @@ export function targetId(run, raw) {
   return id;
 }
 
+/** Before a column of links names the rows: no row may get its name from itself. */
+export function needNames(work, column) {
+  if (column.kind !== 'link') return;
+  const { col } = column;
+  const all = work.db.prepare(`SELECT row_id, ${col} FROM ${work.table} WHERE ${col} IS NOT NULL`).raw();
+  for (const [row, value] of all.iterate())
+    if (work.names.isRound(value, { table: work.id, row, col })) throw new Refusal('precondition', ROUND);
+}
+
 /**
- * Makes the cells of a column fit its kind, after that has changed: words become links, or links become words. Each is
- * logged, so the step can be taken back. `check` gets how much changes, before anything does.
+ * Makes the cells of a column fit its kind, after that has changed: words become links, or links become words. Rows in
+ * the Bin do too, so that they are right when they come back. Each cell is logged, so the step can be taken back. `check`
+ * gets how much changes, before anything does.
  */
 export function settleLinks(work, column, check = () => {}) {
   const { col } = column;
   const all = work.db
-    .prepare(`SELECT row_id, ${col} FROM ${work.table} WHERE hidden_by IS NULL AND ${col} IS NOT NULL`)
+    .prepare(
+      `SELECT row_id, ${col} FROM ${work.table} WHERE (hidden_by IS NULL OR hidden_by > ?) AND ${col} IS NOT NULL`,
+    )
     .raw();
+  const isNaming = work.names.table(work.id)?.first?.col === col;
   const known = new Map();
   const cells = [];
   let bytes = 0;
-  for (const [row, now] of all.iterate()) {
-    if (!known.has(now)) known.set(now, work.names.fitted(column, now));
+  for (const [row, now] of all.iterate(work.gone)) {
+    if (isNaming || !known.has(now)) known.set(now, work.names.fitted(column, now, { table: work.id, row, col }));
     const to = known.get(now);
     if (to === now) continue;
     cells.push([row, now, to]);
@@ -182,162 +234,4 @@ export function settleLinks(work, column, check = () => {}) {
   check(cells.length, bytes);
   for (const [row, now, to] of cells) work.setCells(row, [[col, now, to]]);
   return new Set(cells.map(([row]) => row));
-}
-
-const need = (names, id) => {
-  const data = names.table(id);
-  if (data && !data.isInBin) return data;
-  throw new Refusal('not_found', 'That table is not there.');
-};
-
-/** What tells a row apart from another one with the same name: what it says in its next columns. */
-function hintOf(names, { columns, first, table }, row) {
-  const others = columns.filter((c) => isShown(c) && c !== first).sort((a, b) => a.place - b.place).slice(0, 12); // prettier-ignore
-  if (others.length === 0) return [];
-  const values = names.db.prepare(`SELECT ${others.map((c) => c.col).join(', ')} FROM ${table} WHERE row_id = ?`);
-  const there = values.get(row);
-  const filled = others.filter((c) => there[c.col] !== null).slice(0, HINTS);
-  return filled.map((c) => ({ column: c.header, value: names.words(c, there[c.col]).slice(0, 80) }));
-}
-
-/** Rows of a table to pick from, by their name. Those that start with the words come first. */
-export function findRows(db, { table, words = '', limit = 20 }) {
-  if (typeof words !== 'string' || words.length > 10_000) throw new Refusal('schema', 'words must be text.');
-  const names = new RowNames(db);
-  const data = need(names, table);
-  const wanted = nameKey(words);
-  const most = Math.min(50, Math.max(1, Number(limit) || 20));
-  const rank = (key) => (key === wanted ? 0 : key.startsWith(wanted) ? 1 : 2);
-  const found = [...names.list(table)].filter(([key]) => key.includes(wanted));
-  if (wanted) found.sort(([a], [b]) => rank(a) - rank(b) || a.length - b.length);
-  const rows = [];
-  for (const [, list] of found) for (const row of list) if (rows.length < most) rows.push(row);
-  const count = found.reduce((sum, [, list]) => sum + list.length, 0);
-  const about = (row) => ({ row, ref: refTo(table, row), name: names.about(refTo(table, row)).name, also: hintOf(names, data, row) }); // prettier-ignore
-  const { first } = data;
-  const column = first && { id: first.col, kind_rev: first.kind_rev, kind: first.kind };
-  return { table, title: data.title, name_column: column, count, exact: names.named(table, words).length, rows: rows.map(about) }; // prettier-ignore
-}
-
-/** What would happen if a column pointed to this table: how many cells name one row, none, or more than one. */
-export function matchRows(db, { table, column: col, to }) {
-  const names = new RowNames(db);
-  const data = need(names, table);
-  need(names, to);
-  const column = data.columns.find((c) => c.col === col && isShown(c));
-  if (!column) throw new Refusal('not_found', 'That column is not there.');
-  const all = db.prepare(
-    `SELECT ${col} AS value, COUNT(*) AS n FROM ${data.table} WHERE hidden_by IS NULL AND ${col} IS NOT NULL GROUP BY 1`,
-  );
-  const out = { match: 0, none: 0, unclear: 0, first_none: null, first_unclear: null };
-  for (const { value, n } of all.iterate()) {
-    const name = names.words(column, value);
-    const rows = names.named(to, name).length;
-    const what = rows === 1 ? 'match' : rows === 0 ? 'none' : 'unclear';
-    out[what] += n;
-    if (what !== 'match') out[`first_${what}`] ??= name.slice(0, 80);
-  }
-  return out;
-}
-
-/** The columns of tables that are not in the Bin which point to this table. */
-function* pointing(db, table) {
-  for (const data of liveTables(db)) {
-    if (isGoing(db, data.id)) continue;
-    for (const column of data.columns) if (isShown(column) && isLinkTo(column, table)) yield { ...data, column };
-  }
-}
-
-/** How many cells point to rows that are in the Bin. Once that is emptied, they can only say that the row is gone. */
-export function linksToBin(db) {
-  const names = new RowNames(db);
-  let count = 0;
-  for (const { id, table, columns } of liveTables(db)) {
-    if (isGoing(db, id)) continue;
-    for (const { col } of columns.filter((c) => isShown(c) && c.kind === 'link')) {
-      const read = `SELECT ${col} AS value, COUNT(*) AS n FROM ${table} WHERE hidden_by IS NULL AND ${col} IS NOT NULL GROUP BY 1`;
-      for (const { value, n } of db.prepare(read).iterate())
-        if (isRef(value) && names.about(value).state === 'bin') count += n;
-    }
-  }
-  return count;
-}
-
-const FEW = 5000;
-const NAMED = 5;
-
-/**
- * What points to rows of a table, or to any of them: for each column how many cells do, with the first few by name. Rows
- * that would go along with them are left out when `isGoingToo` says so.
- */
-export function usersOf(db, { table, rows = null }) {
-  const names = new RowNames(db);
-  need(names, table);
-  const ranges = rows === null ? null : asRanges(rows);
-  const size = ranges?.reduce((sum, [from, to]) => sum + to - from + 1, 0) ?? Infinity;
-  const refs = [];
-  if (size <= FEW)
-    for (const [from, to] of ranges) for (let row = from; row <= to; row += 1) refs.push(refTo(table, row));
-  const used = [];
-  for (const { id, table: name, column } of pointing(db, table)) {
-    const { col } = column;
-    const isOwn = id === table;
-    // A row that goes too is not left with an empty place.
-    if (isOwn && ranges === null) continue;
-    const where = size <= FEW ? `${col} IN (SELECT value FROM json_each(?))` : `${col} IS NOT NULL`;
-    const read = db.prepare(`SELECT row_id AS row, ${col} AS value FROM ${name} WHERE hidden_by IS NULL AND ${where}`);
-    let count = 0;
-    const first = [];
-    for (const { row, value } of read.iterate(...(size <= FEW ? [JSON.stringify(refs)] : []))) {
-      const ref = readRef(value);
-      if (ref?.table !== table || (ranges && !isInRanges(ranges, ref.row))) continue;
-      if (isOwn && isInRanges(ranges, row)) continue;
-      count += 1;
-      if (first.length < NAMED) first.push(row);
-    }
-    if (count === 0) continue;
-    const of = names.table(id);
-    const about = first.map((row) => ({ row, name: names.about(refTo(id, row)).name ?? null }));
-    used.push({ table: id, title: of.title, column: col, name: column.header, count, rows: about });
-  }
-  return { used };
-}
-
-/** The links between these tables, for a map: one for each column that points to one of them, with how many cells do. */
-export function linksBetween(db, { tables }) {
-  if (!Array.isArray(tables) || tables.length > 500 || !tables.every((id) => typeof id === 'string')) {
-    throw new Refusal('schema', 'tables must be a list of tables.');
-  }
-  const wanted = new Set(tables);
-  const links = [];
-  for (const { id, table, columns } of liveTables(db)) {
-    if (!wanted.has(id)) continue;
-    for (const column of columns) {
-      const to = column.settings.table;
-      if (!isShown(column) || column.kind !== 'link' || !wanted.has(to)) continue;
-      const count = db
-        .prepare(`SELECT COUNT(*) FROM ${table} WHERE hidden_by IS NULL AND ${column.col} GLOB 'tk-row:*'`)
-        .pluck()
-        .get();
-      links.push({ from: id, to, column: column.col, name: column.header, count });
-    }
-  }
-  return { links };
-}
-
-/** The tables that a link can go to, by name. */
-export function tablesToLink(db) {
-  const all = db.prepare(
-    `SELECT id, title, row_count AS rows FROM datasets JOIN nodes ON id = dataset_id
-     WHERE deleted_at IS NULL AND next_row_id IS NOT NULL ORDER BY title COLLATE NOCASE, id`,
-  );
-  return { tables: all.all().filter(({ id }) => !isGoing(db, id) && isRef(refTo(id, 1))) };
-}
-
-/** Reads what the user asked about links, all of it from one moment. */
-export function readLinks(studioDb, { what, ...asked }) {
-  const read = { rows: findRows, match: matchRows, uses: usersOf, between: linksBetween, tables: tablesToLink };
-  if (!Object.hasOwn(read, String(what)))
-    throw new Refusal('schema', `what is one of ${Object.keys(read).join(', ')}.`);
-  return studioDb.db.transaction(() => read[what](studioDb.db, asked)).deferred();
 }

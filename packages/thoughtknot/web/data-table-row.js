@@ -8,7 +8,7 @@ import { LONGEST } from './data-table-edit.js';
 import { change, draftOf, inBox, isPick, readCell, saveCell, toStore } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
-import { askLinks, fromPick, goToRow, linkBox, nameOfLink } from './data-table-pick.js';
+import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, stays } from './data-table-pick.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { readRef } from './row-links.js';
@@ -118,7 +118,7 @@ function valueLine(view, row, field) {
   const raw = draft ? draft.value : row[field.id];
   const { text, why } = readCell(field, raw);
   const to = readRef(raw);
-  const isThere = to && field.links.get(raw)?.state !== 'gone';
+  const isThere = to && field.kind === 'link' && !field.links.get(raw)?.state;
   const open = isThere && openLink(ctx, to, nameOfLink(field, raw), `${row.row}-${field.id}`);
   if (view.isFixed) line.append(mk(doc, 'p', 'tk-nm-note', text || '–'));
   else {
@@ -134,12 +134,15 @@ function valueLine(view, row, field) {
       box.dataset.typed = '';
       pick?.close();
       if (box.value === stored && !pick?.picked) return;
-      const out = pick ? fromPick(pick) : toStore(field, box.value);
-      if (out.name) model.links.set(out.value, { name: out.name });
-      if (out.unsure) ctx.setStatus(out.unsure);
-      const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
-      if (out.value !== was)
-        void saveCell(ctx, model, { row: row.row, field, was, value: out.value, before: out.before });
+      const use = (out) => {
+        if (out.name) model.links.set(out.value, { name: out.name });
+        if (out.unsure) ctx.setStatus(out.unsure);
+        const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+        if (out.value !== was)
+          void saveCell(ctx, model, { row: row.row, field, was, value: out.value, before: out.before });
+      };
+      if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
+      else use(pick ? fromPick(pick) : toStore(field, box.value));
     };
     box.oninput = () => {
       box.dataset.typed = '1';
@@ -147,14 +150,29 @@ function valueLine(view, row, field) {
     };
     if (pick) {
       box.onclick = () => pick.open();
-      box.onkeydown = (ev) => void (ev.isComposing || pick.key(ev, null));
+      box.onkeydown = (ev) => {
+        if (ev.isComposing || pick.key(ev, null) || ev.key !== 'Escape' || pick.list.hidden) return;
+        // The first Escape closes the list and leaves the link as it was. The next one closes the panel.
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (to) box.value = stored;
+        box.dataset.typed = box.value === stored ? '' : '1';
+        pick.close();
+      };
     }
     if (isPick(field)) box.onchange = save;
     // Once the focus is where it goes, so that drawing the panel again can keep it there.
     box.onblur = () => setTimeout(save);
     line.append(box, ...(pick ? [pick.list, pick.told] : []));
   }
-  if (open) line.append(open);
+  if (open) {
+    const hint = mk(doc, 'p', 'tk-nm-note');
+    line.append(open);
+    void apart(ctx, field, raw).then((text) => {
+      hint.textContent = text;
+      if (text) open.after(hint);
+    });
+  }
   if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
   return line;
 }

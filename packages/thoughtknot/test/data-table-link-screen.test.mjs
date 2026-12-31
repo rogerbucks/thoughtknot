@@ -1,4 +1,5 @@
 // Links between data tables on the note screen (#3542): picking a row, adding one, following a link, and the lines of a map.
+import { saveCell } from '../web/data-table-save.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readTableLinks } from '../web/data-table-map.js';
@@ -59,7 +60,7 @@ test('a link shows the name of its row, and words that name no single row are ma
   await fx.link();
   assert.deepEqual(fx.column('Firm'), ['Acme', 'Bolt', 'Nobody']);
   assert.equal(fx.cell(0, 'Firm').getAttribute('aria-invalid'), null);
-  assert.match(fx.cell(1, 'Firm').title, /not the name of one row in Firms/);
+  assert.match(fx.cell(1, 'Firm').title, /No row in Firms has this name, or more than one/);
 });
 
 test('typing finds the rows, two with one name say what tells them apart, and Enter takes the first', async (t) => {
@@ -98,9 +99,40 @@ test('leaving the cell with a name that was typed links it, and words that are n
   await settle();
   assert.equal(fx.text(2, 'Firm'), 'Acme');
   box = await edit(fx, 2);
-  assert.equal(options(fx)[0], 'Open Acme');
+  assert.equal(options(fx).at(-1), 'Open Acme');
   await fx.key(box, 'Escape');
   assert.equal(fx.text(2, 'Firm'), 'Acme');
+});
+
+test('looking for another row and leaving keeps the link, also with Escape', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const ref = `tk-row:${fx.firms}:1`;
+  let box = await edit(fx, 0, 'bol');
+  await fx.key(box, 'Escape');
+  await settle();
+  assert.deepEqual([fx.text(0, 'Firm'), (await fx.read()).at(0).c_2], ['Acme', ref]);
+  for (const typed of ['bol', 'Bolt', 'nothing like it']) {
+    box = await edit(fx, 0, typed);
+    box.onblur();
+    await settle();
+    assert.deepEqual([fx.text(0, 'Firm'), (await fx.read()).at(0).c_2], ['Acme', ref], typed);
+  }
+});
+
+test('a row with another name shows it in the other tables on the screen', async (t) => {
+  const fx = await openLinked(t, { isInNote: true });
+  await fx.link();
+  await settle();
+  const ctx = fx.ws.inner();
+  const model = [...ctx.local.dataTables.values()].find(({ id }) => id === fx.firms);
+  assert.ok(model, 'both tables are on the screen');
+  const field = model.fields.find(({ names }) => names);
+  await saveCell(ctx, model, { row: 1, field, was: 'Acme', value: 'Acme Farm' });
+  await wait(60);
+  await settle();
+  const other = [...ctx.local.dataTables.values()].find(({ id }) => id === fx.id);
+  assert.equal(other.links.get(`tk-row:${fx.firms}:1`).name, 'Acme Farm');
 });
 
 test('the panel of a row says what points to it, and leads there', async (t) => {

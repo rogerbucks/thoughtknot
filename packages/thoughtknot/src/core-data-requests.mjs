@@ -144,6 +144,7 @@ class Run {
     const made = columns.map((column) => addColumn(this, work, column).column);
     createStore(this.db, table, work.columns);
     work.isNew = false;
+    work.names.live.set(id, work.columns);
     return { table: id, columns: made };
   }
 
