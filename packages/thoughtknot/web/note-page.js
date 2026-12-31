@@ -284,13 +284,14 @@ export async function saveTitle(ctx, id, title, from = null) {
       const now = local.nodes.find((n) => n.id === id);
       if (!now) throw new Error(GONE);
       if (now.title === title) return void (local.unsaved.delete(key) && ctx.renderStage());
-      if ((now.title ?? '') !== was && local.ownWrites.get(key) !== now.title)
+      const own = local.ownWrites.get(key);
+      if ((now.title ?? '') !== was && !(own?.title === now.title && own.was === was))
         throw new Error(`It was changed to "${now.title}" meanwhile.`);
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: { expected_rev: now.rev, patch: { title } },
       });
-      local.ownWrites.set(key, title);
+      local.ownWrites.set(key, { was, title });
       local.unsaved.delete(key);
       await ctx.loadStage();
       const other = describeNamesake(ctx, id, title);

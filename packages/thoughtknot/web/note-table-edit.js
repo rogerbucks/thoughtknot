@@ -10,6 +10,7 @@ import {
   rawOf,
   readTyped,
   saveField,
+  startTyping,
   stopAsking,
   textOf,
   whenReleased,
@@ -41,7 +42,10 @@ export function openCell(table, cell) {
   const stored = box.value;
   box.value = edit.text ?? draft?.text ?? stored;
   // Until something is typed, the box follows what is stored. From then on, it is known what stood there.
-  if (edit.text === null || !edit.from) edit.from = { text: value, box: stored };
+  if (edit.text === null || !edit.from) {
+    edit.from = { text: value, box: stored };
+    if (!isName(col)) startTyping(ctx, draftKey(ctx, node, col));
+  }
   const shown = box.value;
   box.classList.add('tk-t-box');
   box.setAttribute('aria-label', `${col.name}, ${node.title || 'Untitled'}`);

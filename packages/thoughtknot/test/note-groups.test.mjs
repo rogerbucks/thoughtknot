@@ -210,6 +210,14 @@ test('rows stand under headings that fold, and the totals still count what is fo
   assert.equal(rows(fx).length, 3);
 });
 
+test('the group of a row that was just changed can be folded', async (t) => {
+  const fx = await openTable(t);
+  await groupBy(fx, fx.ids.Owner);
+  await fx.type('gate', 'Cost', '5', 'Escape');
+  await press(fx, 'group-jobs|ann');
+  assert.deepEqual(rows(fx), ['seeds']);
+});
+
 test('an item with two tags has two rows, each its own place, and is counted once', async (t) => {
   const fx = await openTable(t);
   const props = { ...fx.props('gate'), tags: ['x', 'y'] };

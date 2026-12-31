@@ -15,6 +15,7 @@ import {
   rawOf,
   saveField,
   shownValue,
+  startTyping,
   stopAsking,
   textOf,
   waitingFormula,
@@ -80,6 +81,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
   const from = textOf(ctx, node, field);
   const { fieldDrafts } = ctx.local;
   const key = draftKey(ctx, node, field);
+  if (!fieldDrafts.has(key)) startTyping(ctx, key);
   let isTyped = false;
   const commit = ({ again = false } = {}) => {
     isTyped = false;

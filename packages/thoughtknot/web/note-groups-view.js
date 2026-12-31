@@ -34,8 +34,11 @@ function foldButton(ctx, noteId, group) {
     if (group.isFolded) local.foldedGroups.delete(group.id);
     else {
       local.foldedGroups.add(group.id);
-      // A new item keeps its group open only until the user folds it.
-      for (const { id } of group.nodes) local.newItems.delete(id);
+      // A new or changed item keeps its group open only until the user folds it.
+      for (const { id } of group.nodes) {
+        local.newItems.delete(id);
+        if (local.changedRow === id) local.changedRow = null;
+      }
     }
     ctx.renderStage();
   };

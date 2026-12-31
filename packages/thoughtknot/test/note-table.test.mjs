@@ -349,6 +349,65 @@ test('typing over a value that has changed since asks which one to keep', async 
   assert.deepEqual([fx.props('gate').Owner, fx.text('gate', 'Owner')], ['Ed', 'Ed']);
 });
 
+test('a choice that was changed somewhere else is asked about by its name', async (t) => {
+  const fx = await open(t);
+  const body = { name: 'Size', kind: 'choice', choices: ['Small', 'Large', 'Huge'] };
+  const { field } = await fx.api('/api/core/research/fields', { method: 'POST', body });
+  const [small, large, huge] = field.choices.map((c) => c.id);
+  fx.ids.Size = field.id;
+  await changeElsewhere(fx, { [field.id]: small });
+  const choices = field.choices.map((c) => ({ ...c, name: `${c.name}!` }));
+  const url = `/api/core/research/fields/${encodeURIComponent(field.id)}`;
+  await fx.api(url, { method: 'PATCH', body: { expected_rev: field.rev, patch: { choices } } });
+  await fx.ws.load();
+  await settle();
+  await fx.key(fx.cell('gate', 'Size'), 'F2');
+  const box = fx.box('gate', 'Size');
+  box.value = large;
+  box.oninput?.();
+  await changeElsewhere(fx, { [field.id]: huge });
+  await fx.key(fx.box('gate', 'Size'), 'Escape');
+  assert.equal(fx.text('gate', 'Size'), 'Large!');
+  assert.match(fx.cell('gate', 'Size').querySelector('.tk-t-why')._text, /changed to "Huge!"/);
+  assert.ok(toastButton(fx, 'Use "Large!"') && toastButton(fx, 'Keep "Huge!"'));
+});
+
+test("a change that came in with a save of this window is still someone else's", async (t) => {
+  const fx = await open(t);
+  const press = (el, key) => el.onkeydown({ key, target: el, preventDefault() {}, stopPropagation() {} });
+  // The window has not seen this yet, so its save is refused once and sent again.
+  const { rev } = fx.repo.getNode('gate');
+  const changes = [{ node_id: 'gate', expected_rev: rev, set: { [fx.ids.Owner]: 'Theirs' } }];
+  await fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+  const type = (name, text) => {
+    press(fx.cell('gate', name), 'F2');
+    const box = fx.box('gate', name);
+    box.value = text;
+    box.oninput();
+  };
+  type('Cost', '7');
+  press(fx.box('gate', 'Cost'), 'Escape');
+  type('Owner', 'Mine');
+  for (let i = 0; i < 4; i += 1) await settle();
+  await fx.key(fx.box('gate', 'Owner'), 'Escape');
+  assert.deepEqual([fx.props('gate').Cost, fx.props('gate').Owner], [7, 'Theirs']);
+  assert.ok(toastButton(fx, 'Keep "Theirs"'));
+});
+
+test('what this window wrote before typing began is not taken for its own when it is set again', async (t) => {
+  const fx = await open(t);
+  await fx.type('gate', 'Owner', 'Bo', 'Escape');
+  await changeElsewhere(fx, { [fx.ids.Owner]: 'Cy' });
+  await fx.key(fx.cell('gate', 'Owner'), 'F2');
+  const box = fx.box('gate', 'Owner');
+  box.value = 'Di';
+  box.oninput();
+  await changeElsewhere(fx, { [fx.ids.Owner]: 'Bo' });
+  await fx.key(fx.box('gate', 'Owner'), 'Escape');
+  assert.equal(fx.props('gate').Owner, 'Bo');
+  assert.ok(toastButton(fx, 'Keep "Bo"'));
+});
+
 test('typing on before the last save is done is not taken for a change somewhere else', async (t) => {
   const fx = await open(t);
   const press = (el, key) => el.onkeydown({ key, target: el, preventDefault() {}, stopPropagation() {} });

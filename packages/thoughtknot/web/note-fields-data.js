@@ -259,33 +259,16 @@ function movedWords(ctx, id, field, before) {
 
 /** The value was changed somewhere else while the user was typing, so the user says which one to keep. */
 class Clash extends Error {
-  constructor(now) {
-    super(`This was changed to "${now || 'nothing'}" while you were typing.`);
+  constructor(field, now) {
+    super(`This was changed to "${typedWords(field, now) || 'nothing'}" while you were typing.`);
     this.now = now;
   }
 }
 
-/** Sets one value. If only something else in the note changed since, it goes on top of that. */
-async function setValue(ctx, id, field, value) {
-  const was = storedOf(noteOf(ctx, id), field);
-  const send = () =>
-    ctx.api(`${ctx.coreBase()}/fields/values`, {
-      method: 'POST',
-      body: { changes: [{ node_id: id, expected_rev: noteOf(ctx, id).rev, set: { [field.id]: value } }] },
-    });
-  const { rev } = noteOf(ctx, id);
-  try {
-    return await send();
-  } catch (err) {
-    await ctx.loadStage();
-    const now = noteOf(ctx, id);
-    if (!now || now.rev === rev) throw err;
-    if (!sameValue(field, storedOf(now, field), was)) throw new Clash(textOf(ctx, now, field));
-    return send();
-  }
-}
-
-/** Remembers what this window wrote itself, linked dates included, so that it is never taken for someone else's change. */
+/**
+ * Remembers what this window wrote itself, linked dates included, so that it is never taken for someone else's change.
+ * `before` is the note that it was written on.
+ */
 function noteOwn(ctx, id, before, { nodes }) {
   const after = nodes.find((n) => n.id === id);
   for (const field of ctx.local.fields) {
@@ -293,6 +276,33 @@ function noteOwn(ctx, id, before, { nodes }) {
     if (now !== textOf(ctx, before, field)) ctx.local.ownWrites.set(draftKey(ctx, before, field), now);
   }
 }
+
+/** Sets one value. If only something else in the note changed since, it goes on top of that. */
+async function setValue(ctx, id, field, value) {
+  const was = storedOf(noteOf(ctx, id), field);
+  const send = async () => {
+    const before = noteOf(ctx, id);
+    const out = await ctx.api(`${ctx.coreBase()}/fields/values`, {
+      method: 'POST',
+      body: { changes: [{ node_id: id, expected_rev: before.rev, set: { [field.id]: value } }] },
+    });
+    noteOwn(ctx, id, before, out);
+    return out;
+  };
+  const { rev } = noteOf(ctx, id);
+  try {
+    return await send();
+  } catch (err) {
+    await ctx.loadStage();
+    const now = noteOf(ctx, id);
+    if (!now || now.rev === rev) throw err;
+    if (!sameValue(field, storedOf(now, field), was)) throw new Clash(field, textOf(ctx, now, field));
+    return send();
+  }
+}
+
+/** Typing starts from what stands there now, so only what this window writes after this is its own. */
+export const startTyping = ({ local }, key) => void local.ownWrites.delete(key);
 
 /** Takes the question about this value away, once it is answered in another way. */
 export function stopAsking({ local }, key) {
@@ -309,7 +319,10 @@ function askWhich(ctx, id, field, typed, { now }) {
     ctx.local.fieldDrafts.delete(key);
     run();
   };
-  const short = (text) => (text.length > 24 ? `${text.slice(0, 23)}…` : text || 'nothing');
+  const short = (raw) => {
+    const text = typedWords(field, raw);
+    return text.length > 24 ? `${text.slice(0, 23)}…` : text || 'nothing';
+  };
   const toast = showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
@@ -343,8 +356,8 @@ export async function saveField(ctx, id, field, typed, from = null) {
       if (!sameValue(field, storedIn(before, field), value)) {
         const note = noteOf(ctx, id);
         const now = textOf(ctx, note, field);
-        if (from !== null && from !== now && local.ownWrites.get(key) !== now) throw new Clash(now);
-        noteOwn(ctx, id, note, await setValue(ctx, id, field, value));
+        if (from !== null && from !== now && local.ownWrites.get(key) !== now) throw new Clash(field, now);
+        await setValue(ctx, id, field, value);
         if (value === null) blanksOf(ctx, id).add(field.id);
         else blanksOf(ctx, id).delete(field.id);
       }
@@ -402,6 +415,9 @@ export function inWords(field, raw) {
   if (field.kind === 'choice') return field.choices.find((c) => c.id === value).name;
   return text;
 }
+
+/** What was typed, or picked: a list holds the id of a choice, and its name is what the user picked. */
+export const typedWords = (field, text) => (['choice', 'yesno'].includes(field.kind) ? inWords(field, text) : text);
 
 /** What an item shows of its properties, by the names of the fields. Without the ones in the row under the title. */
 export function nameFields(ctx, node, values, { hasFieldRow = false } = {}) {
