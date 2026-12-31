@@ -29,7 +29,9 @@ function stopsOf(ctx) {
   const { show, timeline } = ctx;
   if (show.how === 'slides') return show.slides.slice(1);
   if (show.how === 'tour') return itemsOfNote(ctx).map((el) => ({ id: el.dataset.nodeId }));
-  const { moments } = timeline.data;
+  const { moments, days } = timeline.data;
+  // On dates it goes to the day itself, and rests there.
+  if (days) return moments.map((m, i) => ({ id: m.see, name: m.name, from: moments[i - 1]?.at ?? m.at, to: m.at }));
   return moments.map((m, i) => ({
     id: m.see ?? null,
     name: m.name,

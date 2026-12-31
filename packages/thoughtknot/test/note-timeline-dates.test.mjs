@@ -102,3 +102,30 @@ test('without a date it says how to get one', async (t) => {
   assert.equal(allDays(fx.tl().data.days), 'Nothing in this note has a date yet.');
   assert.equal(onDates({}, 'a', null), null);
 });
+
+test('presenting rests on each day on which something starts', async (t) => {
+  const fx = await start(t);
+  await fx.choose('date');
+  const { show } = fx.ws.inner();
+  t.after(() => show.stop());
+  show.start('moments');
+  show.step(1);
+  assert.deepEqual(
+    [fx.look('diary'), fx.look('jobs')],
+    [
+      [1, 1],
+      [0.25, 0],
+    ],
+  );
+  show.step(1);
+  assert.equal(fx.tl().isRunning(), true, 'the days in between go by');
+  // Waiting for the day itself, and not for the one before it.
+  await until(() => !fx.tl().isRunning());
+  assert.deepEqual(
+    [fx.look('diary'), fx.look('jobs')],
+    [
+      [1, 0],
+      [1, 1],
+    ],
+  );
+});

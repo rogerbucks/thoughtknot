@@ -134,7 +134,15 @@ test('taking a turn, the timeline around it waits and then goes on', async (t) =
 test('a turn that ends while its last sound still runs waits for that sound', async () => {
   let heard = ['bell'];
   let isOver = false;
-  const sounds = { playing: () => heard, hush: () => (heard = []), follow() {}, prime() {}, hold() {}, show() {} };
+  const sounds = {
+    playing: () => heard,
+    hush: () => (heard = []),
+    follow() {},
+    prime() {},
+    hold: () => (heard = []),
+    resume: () => (heard = ['bell']),
+    show() {},
+  };
   const ctx = { ui: { treeHost: {} }, local: { timelines: [], triedTimelines: new Map() } };
   const tl = { player: {}, paint() {}, redraw() {}, isCalm: () => false, afterTurn: () => (isOver = true) };
   const inner = createInner(ctx, tl, ({ player }) => Object.assign(sounds, { player }));
@@ -145,6 +153,10 @@ test('a turn that ends while its last sound still runs waits for that sound', as
   sounds.player.pause();
   await new Promise((r) => setTimeout(r, 250));
   assert.deepEqual([isOver, inner.isPlaying()], [false, true]);
+  inner.toggleTurn();
+  assert.deepEqual([isOver, inner.isPlaying()], [false, false], 'Pause holds the sound');
+  inner.toggleTurn();
+  assert.deepEqual([sounds.player.currentTimeMs, inner.isPlaying()], [100, true], 'and Play goes on with it');
   heard = [];
   await until(() => isOver);
   assert.equal(inner.turn, null);

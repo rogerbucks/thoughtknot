@@ -138,6 +138,12 @@ export function createInner(ctx, tl, makeSounds) {
     const run = runOf(id);
     const { player, data } = run;
     clearTimeout(run.goesBack);
+    if (run.isTail) {
+      // Only its sound was still running on.
+      run.isTail = false;
+      run.sounds.resume(player.currentTimeMs);
+      return void (run.isTurn ? whenQuiet(run, () => run.isTurn && endTurn(id)) : drawButtons());
+    }
     if (isOver(id)) {
       run.sounds.hush();
       player.seek(0);
@@ -149,8 +155,10 @@ export function createInner(ctx, tl, makeSounds) {
     player.play();
   }
   function hold(id) {
-    const { player, sounds } = runOf(id);
-    clearTimeout(runOf(id).goesBack);
+    const run = runOf(id);
+    const { player, sounds } = run;
+    run.isTail = run.isTail || (!player.playing && isOver(id) && isHeard(run));
+    clearTimeout(run.goesBack);
     sounds.hold(player.currentTimeMs);
     player.pause();
   }
@@ -159,7 +167,7 @@ export function createInner(ctx, tl, makeSounds) {
     const run = runs.get(id);
     if (!run?.isOn) return;
     clearTimeout(run.goesBack);
-    Object.assign(run, { isOn: false, isTurn: false });
+    Object.assign(run, { isOn: false, isTurn: false, isTail: false });
     run.sounds.hush();
     if (run.player.playing) run.player.pause();
     run.player.seek(0);
@@ -247,7 +255,10 @@ export function createInner(ctx, tl, makeSounds) {
     /** The playhead was moved, so what comes after it takes its turn again. */
     forgetTurns: () => turned.clear(),
     /** Pauses the turn, or lets it go on. */
-    toggleTurn: () => (inner.isPlaying() ? hold(inner.turn) : play(inner.turn)),
+    toggleTurn() {
+      (inner.isPlaying() ? hold : play)(inner.turn);
+      tl.redraw();
+    },
     isPlaying() {
       const run = inner.turn && runs.get(inner.turn);
       return Boolean(run && (run.player.playing || isHeard(run)));
