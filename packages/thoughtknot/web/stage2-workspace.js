@@ -29,6 +29,7 @@ import { showSizes } from './note-screen-space.js';
 import { showGroups } from './note-groups-view.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
+import { readComments } from './note-screen-comments.js';
 import { readMarks } from './note-screen-highlights.js';
 import { glide } from './note-screen-glide.js';
 import {
@@ -234,7 +235,7 @@ function areaNameOf(ctx) {
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, tg, f, noteOptions, marks, timelines] = await Promise.all([
+    const [n, p, e, v, i, tg, f, noteOptions, marks, comments, timelines] = await Promise.all([
       api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
@@ -244,6 +245,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/fields`),
       readOptions(ctx),
       readMarks(ctx),
+      readComments(ctx),
       readTimelines(ctx),
       ctx.readSteps(ctx),
     ]);
@@ -258,6 +260,7 @@ async function loadStage(ctx) {
       fields: f?.fields || [],
       noteOptions,
       marks,
+      comments,
       ...timelines,
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');

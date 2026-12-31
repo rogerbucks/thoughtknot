@@ -1416,6 +1416,166 @@
   }
 }
 
+/* The words that a comment is on, its pin, and the panel (#3453) */
+.tk-hl[data-color='comment'],
+.tk-w-mark[data-color='comment'] {
+  border-bottom: 2px dashed var(--tk-brand);
+  background: color-mix(in srgb, var(--tk-brand) 12%, var(--tk-card));
+}
+
+.tk-note-screen .tk-nb.tk-pin {
+  flex-shrink: 0;
+  gap: 4px;
+  min-width: 44px;
+  color: var(--tk-brand);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tk-element-head > .tk-pin,
+.tk-container-head > .tk-pin {
+  margin-block: -8px;
+  margin-inline-start: auto;
+}
+
+.tk-pin.is-loose {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.tk-nm-comments {
+  width: min(400px, calc(100% - 16px));
+}
+
+.tk-remarks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-remarks-one {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--tk-border);
+}
+
+.tk-remark {
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.tk-remark + .tk-remark,
+.tk-remark + .tk-say {
+  margin-inline-start: 16px;
+  border-inline-start: 2px solid var(--tk-border);
+}
+
+.tk-remark-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--tk-ink);
+  font-size: 14px;
+}
+
+.tk-remark-by > span,
+.tk-to-do-kind {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.tk-remark-quote {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 0;
+  border-inline-start: 3px solid var(--tk-brand);
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  unicode-bidi: plaintext;
+  cursor: pointer;
+}
+
+.tk-remark-quote.is-gone {
+  border-color: var(--tk-muted);
+  color: var(--tk-muted);
+  cursor: default;
+}
+
+.tk-remark-words {
+  margin: 6px 0;
+  color: var(--tk-ink);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.is-settled .tk-remark-words {
+  color: var(--tk-muted);
+}
+
+.tk-remark-to-do {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--tk-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tk-nm .tk-remark-to-do > input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+}
+
+.tk-remark-do,
+.tk-say-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.tk-remark-do {
+  margin-inline-start: -10px;
+}
+
+.tk-say {
+  padding: 8px;
+}
+
+.tk-say-on {
+  margin: 0 4px;
+  color: var(--tk-ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-note-screen .tk-say .tk-nm-input {
+  field-sizing: content;
+  min-height: 64px;
+  max-height: 240px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.tk-say-row > .tk-nb:last-child {
+  margin-inline-start: auto;
+}
+
+.tk-to-do-kind {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
 /* A to-do that can be ticked where it is read, and the list of all of them (#3452) */
 .tk-md-check.is-open,
 .tk-to-do-row .tk-md-check {

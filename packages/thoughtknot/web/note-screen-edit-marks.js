@@ -2,7 +2,8 @@
 // the words lies behind that one, which shows nothing but the highlights.
 
 import { followMarks, moveThrough } from './moving-marks.js';
-import { allMarksOf, readMarks } from './note-screen-highlights.js';
+import { smallCommentButton } from './note-screen-comments.js';
+import { allMarksOf, isOpenComment, readMarks } from './note-screen-highlights.js';
 import { drawInkOn } from './note-screen-ink.js';
 import { keepPieces } from './markdown-body.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
@@ -13,9 +14,10 @@ const MAX_WORDS = 20_000;
 const TOO_LONG = 'A highlight can be on 20,000 letters at most.';
 const placeName = (place) => (place ? `${place.part}:${place.start}-${place.end}` : '');
 /** A drawing on words moves with them as a highlight does, but only the highlight button leaves it alone. */
-const markOf = ({ id, color, place, drawing, box }) => ({
+const markOf = ({ id, color, place, drawing, comment, box }) => ({
   ...{ id, color, start: place.start, end: place.end },
   ...(drawing ? { drawing, box } : {}),
+  ...(comment ? { comment } : {}),
 });
 
 /** What the server has of the highlights in these words: which version of each, and where. */
@@ -83,7 +85,7 @@ export function startMarks(ctx, edit, tried = null) {
 export function paintMarks(ctx, edit) {
   const { doc, back, box, marks } = edit;
   const text = box.value;
-  const all = marks.list().filter((one) => !one.drawing);
+  const all = marks.list().filter((one) => !one.drawing && isOpenComment(ctx.local, one));
   all.sort((a, b) => a.end - a.start - (b.end - b.start));
   const edges = [...new Set([0, text.length, ...all.flatMap((one) => [one.start, one.end])])].sort((a, b) => a - b);
   back.textContent = '';
@@ -129,11 +131,12 @@ export function marksToSave(edit, words) {
   edit.refused = fits.length < now.length ? TOO_LONG : '';
   const add = [];
   const change = [];
-  for (const { id, start, end, color, drawing } of fits) {
+  for (const { id, start, end, color, drawing, comment } of fits) {
     const one = { id, part, start, end, words: words.slice(start, end) };
     const was = kept.get(id);
-    // Its lines went with it, so a drawing that was removed comes back with Undo of the note, and not here.
-    if (!was && drawing) continue;
+    // Its lines went with it, so a drawing that was removed comes back with Undo of the note, and not here. The same
+    // goes for the place of a comment.
+    if (!was && (drawing || comment)) continue;
     if (!was) add.push({ ...one, color });
     else if (words !== saved || was.at !== placeName(one)) change.push({ ...one, seen: was.seen });
   }
@@ -207,5 +210,21 @@ export function bindBoxMarks(ctx, edit, onChange) {
     edit.marks.type(box.value, box.selectionEnd, ev?.inputType, ev?.chosen ?? chosen, signs);
     chosen = null;
   };
-  return { more: [button], onSigns: (next) => (signs = next) };
+  /** The words are saved first, because a comment is on words that are in the note. */
+  const comment = async () => {
+    const { selectionStart: start, selectionEnd: end, value } = box;
+    const words = value.slice(start, end).trim();
+    const from = start + value.slice(start, end).indexOf(words);
+    const { id, key: part } = edit;
+    await ctx.stopEditing();
+    const isThere =
+      readWords(
+        ctx.local.nodes.find((n) => n.id === id),
+        part,
+      ).slice(from, from + words.length) === words;
+    const places = words && isThere ? [{ part, start: from, end: from + words.length, words }] : null;
+    ctx.openComments(id, { places, isToggled: false });
+  };
+  const remark = smallCommentButton(ctx, () => void comment());
+  return { more: [button, remark], onSigns: (next) => (signs = next) };
 }

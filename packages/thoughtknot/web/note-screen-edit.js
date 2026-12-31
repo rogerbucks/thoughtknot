@@ -366,6 +366,7 @@ function wordsBefore(doc, drawn, { clientX: x, clientY: y }) {
 export function bindEditing(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   ctx.editWords = (id, how) => startEditing(ctx, id, how);
+  ctx.stopEditing = () => stopEditing(ctx);
   ctx.canEditWords = (node) => canEditWords(ctx, node);
   ctx.hasOwnWords = (node) => hasOwnWords(ctx, node);
   let waiting = null;

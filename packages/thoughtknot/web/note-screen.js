@@ -11,6 +11,7 @@ import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { createFind, findButton } from './note-screen-find.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
+import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox } from './note-screen-check.js';
@@ -101,6 +102,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     changes: panels.add('changes', 'Recent changes'),
     pick: panels.add('pick', 'Changed since'),
     used: panels.add('used', 'Where it is used'),
+    comments: panels.add('comments', 'Comments'),
     marks: panels.add('marks', 'Highlights and drawings'),
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
@@ -215,6 +217,8 @@ function renderTopBar(ctx, screen, view) {
   }
   where.append(ui.breadcrumbHost, renderTitle(ctx, view));
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
+  const pin = commentPin(ctx, view.activeNode.id);
+  if (pin) where.append(pin);
   const right = mk(doc, 'div', 'tk-note-tools');
   const holds = canHoldItems(view.activeNode);
   const forItems = [

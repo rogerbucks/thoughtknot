@@ -7,6 +7,22 @@ import { ITEM } from './note-screen-pick.js';
 import { tick } from './note-screen-words-change.js';
 import { readLines, seenIn } from './note-screen-words-read.js';
 import { readWords, withWords } from './note-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('to-do', {
+  again: 'To do again.',
+  changed: 'The words of the note have changed since.',
+  comment: 'comment',
+  done: 'Done.',
+  failed: 'The list could not be opened: {why}',
+  first: 'The first {count}, from the notes changed last.',
+  how: 'To add one, start a line in a note with [] and a space.',
+  loading: 'Getting the list.',
+  none: 'Nothing is waiting.',
+  open: { one: '{count} thing to do.', other: '{count} things to do.' },
+  show: 'Open {title}',
+  untitled: 'Untitled',
+});
 
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 
@@ -23,8 +39,7 @@ export function tickToDo(ctx, { id, part, at, words = null, isDone }) {
     const node = nodeOf(ctx.local, id);
     const text = readWords(node, part);
     const found = toDoAt(text, at);
-    if (!found || (words !== null && found.words !== words))
-      throw new Error('The words of the note have changed since.');
+    if (!found || (words !== null && found.words !== words)) throw new Error(say('changed'));
     if (found.line.isDone === isDone) return null;
     const next = tick(text, found.line.from);
     // Every letter stays where it is, so highlights do too. What is kept of the words around them is made new.
@@ -41,7 +56,7 @@ export function tickToDo(ctx, { id, part, at, words = null, isDone }) {
     isSent = true;
     return { content_json: withWords(node, part, next), change };
   };
-  return saveMarks(ctx, id, make, isDone ? 'Done.' : 'To do again.').then(() => {
+  return saveMarks(ctx, id, make, say(isDone ? 'done' : 'again')).then(() => {
     // Nothing was sent, so the box goes back to what the note says.
     if (!isSent) return ctx.renderStage();
     return ctx.onChecked?.().catch(() => {});
@@ -101,14 +116,18 @@ function rowOf(ctx, screen, note, one) {
   const label = mk(doc, 'label', 'tk-to-do-words');
   const box = mk(doc, 'input', 'tk-md-check');
   box.type = 'checkbox';
-  box.dataset.k = `to-do-${note.id}-${one.part}-${one.at}`;
-  box.disabled = !ctx.canEditWords(nodeOf(local, note.id));
+  box.dataset.k = `to-do-${note.id}-${one.comment ?? `${one.part}-${one.at}`}`;
+  box.disabled = !one.comment && !ctx.canEditWords(nodeOf(local, note.id));
   box.onchange = async () => {
     box.disabled = true;
-    await tickToDo(ctx, { id: note.id, ...one, isDone: true });
+    if (one.comment) await ctx.settleComment(one.comment);
+    else await tickToDo(ctx, { id: note.id, ...one, isDone: true });
     await openToDos(ctx, screen);
   };
-  label.append(box, mk(doc, 'span', '', one.words));
+  const words = mk(doc, 'span', '', one.words);
+  words.setAttribute('dir', 'auto');
+  label.append(box, words);
+  if (one.comment) label.append(mk(doc, 'span', 'tk-to-do-kind', say('comment')));
   row.append(label);
   return row;
 }
@@ -117,33 +136,35 @@ function rowOf(ctx, screen, note, one) {
 export async function openToDos(ctx, screen) {
   const { doc } = ctx;
   const body = screen.body['to-do'];
+  const note = (text) => mk(doc, 'p', 'tk-nm-note', text);
   if (screen.panels.current() !== 'to-do') {
     body.textContent = '';
-    body.append(mk(doc, 'p', 'tk-nm-note', 'Getting the list.'));
+    body.append(note(say('loading')));
     screen.panels.open('to-do', screen.moreButton());
   }
   const parts = [];
   try {
     const { notes, is_cut: isCut } = await ctx.api(`${ctx.coreBase()}/to-dos`);
-    const count = notes.reduce((n, note) => n + note.to_dos.length, 0);
-    const intro =
-      count > 0 ? `${count} open in ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}.` : 'All done.';
-    parts.push(mk(doc, 'p', 'tk-nm-note', isCut ? `The first ${count}, from the notes changed last.` : intro));
-    for (const note of notes) {
-      const title = note.title || 'Untitled';
-      const open = () => screen.run(() => ctx.openNote(note.id));
-      const head = barButton(doc, { key: `to-do-open-${note.id}`, label: `Open ${title}`, text: title, run: open });
+    const count = notes.reduce((n, one) => n + one.to_dos.length, 0);
+    parts.push(note(count === 0 ? say('none') : say(isCut ? 'first' : 'open', { count })));
+    for (const one of notes) {
+      const title = one.title || say('untitled');
+      const open = () => screen.run(() => ctx.openNote(one.id));
+      const head = barButton(doc, {
+        key: `to-do-open-${one.id}`,
+        label: say('show', { title }),
+        text: title,
+        run: open,
+      });
       head.classList.add('tk-to-do-note');
       const list = mk(doc, 'ul', 'tk-to-do-list');
       list.setAttribute('aria-label', title);
-      list.append(...note.to_dos.map((one) => rowOf(ctx, screen, note, one)));
+      list.append(...one.to_dos.map((it) => rowOf(ctx, screen, one, it)));
       parts.push(head, list);
     }
-    if (count === 0) {
-      parts.push(mk(doc, 'p', 'tk-nm-note', 'To add one, start a line in a note with [] and a space.'));
-    }
+    if (count === 0) parts.push(note(say('how')));
   } catch (err) {
-    parts.push(mk(doc, 'p', 'tk-nm-note', `The list could not be opened: ${err.message}`));
+    parts.push(note(say('failed', { why: err.message })));
   }
   body.textContent = '';
   body.append(...parts);

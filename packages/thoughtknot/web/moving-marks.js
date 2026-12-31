@@ -5,6 +5,8 @@
 const MAX_DIFFERENT = 2000;
 /** How many changes can be undone to exactly what was. The first text always can. */
 const MAX_STATES = 1000;
+/** A drawing and a comment move with the words too, but the highlight button leaves them alone. */
+const isKept = (one) => Boolean(one.drawing || one.comment);
 const isBlank = (text) => !text.trim();
 const isCut = (text, at) => at > 0 && /[\uD800-\uDBFF]/.test(text[at - 1]) && /[\uDC00-\uDFFF]/.test(text[at] ?? '');
 
@@ -269,7 +271,7 @@ export function followMarks(startText, startMarks) {
     /** Whether all of these words are highlighted. */
     isOn(start, end) {
       let at = start;
-      const all = marks.filter((one) => !one.drawing).sort((a, b) => a.start - b.start);
+      const all = marks.filter((one) => !isKept(one)).sort((a, b) => a.start - b.start);
       for (const one of all) if (one.start <= at) at = Math.max(at, one.end);
       return end > start && at >= end;
     },
@@ -277,7 +279,7 @@ export function followMarks(startText, startMarks) {
     clear(start, end, newId) {
       steps.push(marks);
       const next = marks.flatMap((one) => {
-        if (one.drawing || one.start >= end || one.end <= start) return [one];
+        if (isKept(one) || one.start >= end || one.end <= start) return [one];
         const left = { ...one, end: start };
         const right = { ...one, start: end };
         const parts = [left, right].filter((it) => it.end > it.start && !isBlank(text.slice(it.start, it.end)));
@@ -323,7 +325,7 @@ export function followMarks(startText, startMarks) {
     },
     isCleared: (id) => cleared.has(id),
     /** How many went with their words. The ones that the user took off are not counted. */
-    lost: () => countLost((one) => !one.drawing),
+    lost: () => countLost((one) => !isKept(one)),
     lostDrawings: () => countLost((one) => one.drawing),
   };
 }

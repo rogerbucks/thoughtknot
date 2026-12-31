@@ -2,6 +2,7 @@
 // because each of these hears of a press before the next one does.
 
 import { watchPresses } from './note-fields-data.js';
+import { bindComments } from './note-screen-comments.js';
 import { bindDragging } from './note-screen-drag.js';
 import { bindEditing } from './note-screen-edit.js';
 import { bindHighlights } from './note-screen-highlight-bar.js';
@@ -16,6 +17,7 @@ export function bindWork(ctx) {
   bindDragging(ctx);
   // Before editing, because a press on a highlight is for the highlight.
   bindPickedInk(ctx);
+  bindComments(ctx);
   bindHighlights(ctx);
   bindEditing(ctx);
   bindToDos(ctx);

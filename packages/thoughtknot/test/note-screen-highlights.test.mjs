@@ -93,7 +93,7 @@ test('selected words are highlighted, recoloured and cleared, each with Undo', a
   const fx = await open(t);
   assert.deepEqual(buttons(fx), []);
   await select(fx, 'the soil');
-  assert.deepEqual(buttons(fx), ['hl-make', 'hl-close']);
+  assert.deepEqual(buttons(fx), ['hl-make', 'comment-words', 'hl-close']);
   await fx.press('hl-make');
   assert.deepEqual(shown(fx), ['yellow the soil']);
   assert.match(fx.said(), /Highlighted\./);
@@ -237,5 +237,5 @@ test('an assistant sees highlights, and has no way to change them', async (t) =>
   assert.deepEqual(shown(fx), ['blue soil']);
   await select(fx, 'new bed');
   await pressMark(fx, drawn(fx)[0]);
-  assert.deepEqual([buttons(fx), fx.byKey('note-marks')], [[], undefined]);
+  assert.deepEqual([buttons(fx), fx.byKey('note-marks')], [['comment-words', 'hl-close'], undefined]);
 });
