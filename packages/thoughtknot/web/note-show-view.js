@@ -25,16 +25,22 @@ export const itemsOfNote = ({ ui }) =>
       el.getClientRects?.().length !== 0,
   );
 
-/** Where something is in the note, whatever size the note is shown at. */
-export function placeOf({ ui }, el) {
+/** Where these are in the note, whatever size the note is shown at. */
+export function placesOf({ ui }, els) {
   const { stageBody } = ui;
   // Without the moves of a timeline, because this is about where the item belongs.
   stageBody.classList.add('is-measured');
-  const [all, box] = [stageBody.getBoundingClientRect(), el.getBoundingClientRect()];
+  const all = stageBody.getBoundingClientRect();
+  const boxes = els.map((el) => el.getBoundingClientRect());
   stageBody.classList.remove('is-measured');
   const by = all.width / (stageBody.offsetWidth || 1) || 1;
-  return { x: (box.left - all.left) / by, y: (box.top - all.top) / by, w: box.width / by, h: box.height / by };
+  return boxes.map((box) => ({
+    ...{ x: (box.left - all.left) / by, y: (box.top - all.top) / by },
+    ...{ w: box.width / by, h: box.height / by },
+  }));
 }
+
+export const placeOf = (ctx, el) => placesOf(ctx, [el])[0];
 
 /**
  * The size and place that shows `box` in the middle of `room`. An item that is much taller than the screen is as wide as
