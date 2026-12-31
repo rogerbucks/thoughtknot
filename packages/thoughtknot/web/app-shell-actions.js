@@ -2,11 +2,14 @@
 // Each action presses the button that is there already, so it does the same and is there only when its button is.
 
 import { appActions, isPress } from './app-actions.js';
+import { createHelp, helpWords } from './app-help.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
+import { createWelcome } from './app-welcome.js';
+import { lessAction, startLess } from './less-on-screen.js';
 import { icon } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { actionSource, hereSource, noteSource } from './palette-sources.js';
+import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
 
 /** id, what it is, other words for it, its button in either app, and more. */
 export const SHELL_ACTIONS = Object.freeze([
@@ -80,6 +83,29 @@ export const SHELL_ACTIONS = Object.freeze([
     { group: 'App', keys: ['mod+,'], icon: 'options' },
   ],
 ]);
+
+/** The help, the welcome and Less on screen (#3496, #3499). `isReady` says when the notes can be read. */
+function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOverNotes = () => false, isReady }) {
+  const prefs = () => globalThis.window.__TK_UI_PREFS__;
+  const common = { doc, list, setStatus, openNote, isOverNotes, openPalette: () => palette.open() };
+  const welcome = createWelcome({ ...common, prefs, readNotes, isNote: (one) => isNote(one) && one.kind !== 'topics' });
+  const placeNow = () =>
+    isOverNotes()
+      ? 'notes'
+      : doc.querySelector('.mm-tab.active, #btnReview.active, [id^="btn-view-"].active')?.id || '';
+  const help = createHelp({ ...common, placeNow, showWelcome: () => welcome.show() });
+  if (globalThis.window) globalThis.window.__TK_HELP__ = help;
+  const button = doc.getElementById('btnHelp');
+  if (button) button.onclick = () => help.open();
+  if (globalThis.window?.__TK_UI_PREFS__) startLess(common);
+  // Asking before the user is signed in would open the sign-in window a second time.
+  const offer = () => {
+    if (!isReady()) return void setTimeout(offer, 1000);
+    welcome.offer().catch(() => {});
+  };
+  if (isReady && prefs()) offer();
+  return { help, welcome };
+}
 
 /** Starts the palette. `host` gives how to read and open notes, and how to leave the notes that lie over a screen. */
 export function startShell(host, list = appActions) {
@@ -181,7 +207,18 @@ export function startShell(host, list = appActions) {
     icon: 'options',
     run: () => shortcuts.openSheet(),
   };
-  list.set('shell', [...own, area, find, theme, keysAction]);
+  let help = null;
+  const helpAction = {
+    id: 'app.help',
+    scope: 'app',
+    group: 'App',
+    label: helpWords().title,
+    words: 'how to guide learn support question tour welcome',
+    keys: ['g h'],
+    icon: 'details',
+    run: () => help.open(),
+  };
+  list.set('shell', [...own, area, find, theme, lessAction(), keysAction, helpAction]);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {
@@ -198,7 +235,13 @@ export function startShell(host, list = appActions) {
   } catch {}
   const palette = usePalette(createPalette({ doc, setStatus, canOpen, storage, firstGroup }));
   palette.addSource(actionSource(list));
-  palette.addSource(noteSource({ read: readNotes, open: openNote }));
+  const guide = startGuide({ ...host, setStatus, list, palette });
+  help = guide.help;
+  const openFound = (id) => {
+    guide.welcome.found();
+    return openNote(id);
+  };
+  palette.addSource(noteSource({ read: readNotes, open: openFound }));
   palette.addSource(
     hereSource({
       nameOf: () => (isOverNotes() ? 'in this note' : 'on this screen'),

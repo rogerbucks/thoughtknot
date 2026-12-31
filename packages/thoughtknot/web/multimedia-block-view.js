@@ -222,13 +222,7 @@ function renderMediaBlock(doc, block, { activeZone }) {
     return fileChip(doc, block);
   }
   if (block.type === 'data') {
-    const rawData =
-      (block.fields && typeof block.fields === 'object' && !Array.isArray(block.fields) && block.fields) ||
-      (block.data && typeof block.data === 'object' && !Array.isArray(block.data) && block.data) ||
-      Object.fromEntries(
-        Object.entries(block).filter(([k, v]) => !DATA_META_KEYS.has(k) && v !== undefined && v !== null),
-      );
-    const grid = renderDataFieldsGrid(doc, rawData);
+    const grid = renderDataFieldsGrid(doc, dataOf(block));
     if (!grid && block.text === undefined) return null;
     const wrap = mk(doc, 'div', 'tk-mm-data-block');
     if (block.title || block.label) wrap.appendChild(mk(doc, 'div', 'tk-mm-data-title', block.title || block.label));
@@ -239,7 +233,15 @@ function renderMediaBlock(doc, block, { activeZone }) {
   return null;
 }
 
-function formatDataValue(val) {
+/** The names and values that a block of data shows. */
+export function dataOf(block) {
+  const isGiven = (part) => part && typeof part === 'object' && !Array.isArray(part);
+  if (isGiven(block.fields)) return block.fields;
+  if (isGiven(block.data)) return block.data;
+  return Object.fromEntries(Object.entries(block).filter(([k, v]) => !DATA_META_KEYS.has(k) && (v ?? null) !== null));
+}
+
+export function formatDataValue(val) {
   if (val !== null && typeof val === 'object') {
     try {
       return JSON.stringify(val);
@@ -360,7 +362,9 @@ export function renderUnifiedMultimediaBody({
 
   // Without the file nothing was read from it, though an older drop wrote that it would be.
   const isWaiting = ({ node: one }) => String(safeJson(one.content_json).text).startsWith('Pending local ');
-  const hasNone = blocks.length > 0 && blocks.every(isNameOnly) && derivedItems.every(isWaiting);
+  // Words that were typed on the card do not bring the file back.
+  const files = blocks.filter(({ type }) => FILES.has(type));
+  const hasNone = files.length > 0 && files.every(isNameOnly) && derivedItems.every(isWaiting);
   if (!hasNone && (node.kind === 'media' || derivedItems.length > 0)) {
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }

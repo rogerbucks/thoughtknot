@@ -28,10 +28,14 @@ function boxFor(ctx, els) {
 }
 
 /** The heading that an item is under, where a field groups the items. */
-function headingsIn(body) {
+export function headingsIn(body) {
   const found = new Map();
   let now;
-  for (const one of body?.children ?? []) {
+  // On a board they are in lanes.
+  const all = [...(body?.children ?? [])].flatMap((one) =>
+    one.dataset?.lane === undefined ? [one] : [...one.children],
+  );
+  for (const one of all) {
     if (one.classList.contains('tk-g-head')) now = one.querySelector?.('.tk-g-name')?.textContent;
     else found.set(one, now);
   }
@@ -116,6 +120,8 @@ export function readSlides(ctx, { isTabs = false } = {}) {
   if (note.mode !== 'spatial') widen(note);
   const slides = planSlides(note, { most, edges: local.edges.filter((e) => !e.deleted_at && e.kind !== 'annotates') });
   const all = unitsIn(note);
+  // With everything left out there is still a slide with the title, or all of it would show.
+  if (slides.length === 0) return [{ title: note.title, units: [], all, page: 0, pages: 1 }];
   return slides.flatMap((slide) => {
     // A map is made to fit, but a long table goes on.
     const isPicture = slide.isWhole && Boolean(slide.units[0].place);
@@ -149,6 +155,7 @@ export function showSlide(ctx, slide, { isCalm = false } = {}) {
   const focus = slide.focus?.flatMap((u) => u.els) ?? null;
   for (const u of focus ? slide.units : []) u.els.forEach((el) => el.classList.toggle(DIM, !focus.includes(el)));
   hostEl.classList.toggle('is-show-page', slide.pages > 1);
+  if (boxes.length === 0) return;
   const box = boxFor(ctx, focus ?? boxes);
   moveTo(ctx, box, { page: slide.pages > 1 ? slide.page : null, both: BOTH, least: readable(ctx) });
   if (!isCalm) ui.stageBody.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });

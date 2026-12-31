@@ -2,6 +2,7 @@
 import { assertNothingHidden } from './embed-privacy.mjs';
 import { handleConnectionTestTool } from './connection-test.mjs';
 import { handleFeedToolCall } from './feed-mcp.mjs';
+import { handleLinkToolCall } from './link-mcp.mjs';
 import { runIntake } from './intake.mjs';
 import { draftMissionFromResearch, saveMissionDraft } from './mission-generator.mjs';
 import { PresetRegistry } from './presets.mjs';
@@ -29,6 +30,7 @@ import {
 } from './mcp-scope.mjs';
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
+import { handleLanguageTool } from './language-settings.mjs';
 import { handleChangeFastmailKeyTool } from './secret-prompt.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
 import { handleWorkbackToolCall } from './workback-mcp.mjs';
@@ -331,8 +333,10 @@ const TOOL_HANDLERS = [
   handleReferenceTools,
   handleConnectionTestTool,
   handleChangeFastmailKeyTool,
+  handleLanguageTool,
   handleWatcherToolCall,
   handleFeedToolCall,
+  handleLinkToolCall,
   handleWorkbackToolCall,
   handleAppWriteTools,
 ];

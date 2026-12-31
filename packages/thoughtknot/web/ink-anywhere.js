@@ -1,7 +1,10 @@
 // Ink Anywhere: ink_strokes + annotates (anchor_space: 'element' | 'container') with visibility toggles (#3115 Slice 4).
 // Cleanly preserves container-anchored ink when switching to non-spatial layouts (never deletes or corrupts strokes).
 
-const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart']);
+import { addLineTo } from './ink-line.js';
+import { readPen } from './ink-style.js';
+
+const NON_SPATIAL_LAYOUTS = new Set(['columns', 'grid', 'flow', 'tabs', 'table', 'chart', 'board']);
 
 /** Computes tight bounding box { min_x, min_y, max_x, max_y } for an array of [x, y] or { x, y } points. */
 export function computeStrokeBounds(points = []) {
@@ -123,6 +126,7 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
   svgEl.setAttribute('viewBox', '0 0 1 1');
   svgEl.setAttribute('preserveAspectRatio', 'none');
   svgEl.textContent = '';
+  const { width: wide, height: high } = svgEl.getBoundingClientRect?.() ?? {};
   for (const { stroke } of visibleStrokes) {
     let pts;
     try {
@@ -131,20 +135,20 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
       pts = [];
     }
     if (!Array.isArray(pts) || pts.length < 2) continue;
-    const poly = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-    poly.setAttribute(
-      'points',
-      pts.map((pt) => (Array.isArray(pt) ? `${pt[0]},${pt[1]}` : `${pt.x},${pt.y}`)).join(' '),
-    );
+    const poly = addLineTo(svgEl, {
+      doc,
+      points: pts.map((pt) => (Array.isArray(pt) ? `${pt[0]},${pt[1]}` : `${pt.x},${pt.y}`)).join(' '),
+      color: stroke.color || '#facc15',
+      width: stroke.width || 2.5,
+      pen: stroke.pen,
+      stretch: [wide || 1, high || 1],
+    });
     poly.setAttribute('fill', 'none');
-    poly.setAttribute('stroke', stroke.color || '#facc15');
-    poly.setAttribute('stroke-width', String(stroke.width || 2.5));
     poly.setAttribute('stroke-linecap', 'round');
     poly.setAttribute('stroke-linejoin', 'round');
     poly.setAttribute('vector-effect', 'non-scaling-stroke');
     poly.setAttribute('data-drawing', stroke.ink_node_id);
     poly.setAttribute('data-line', stroke.stroke_id);
-    svgEl.appendChild(poly);
   }
 }
 
@@ -185,6 +189,7 @@ export function buildObjectAttachedInkPayload({
   size = null, // How big the target is without zoom, when a line may also go over its edge.
   color = '#facc15',
   width = 2.5,
+  pen = null,
   page = null,
 }) {
   if (!targetId) throw new Error('targetId is required to build object-attached Ink payload.');
@@ -204,6 +209,7 @@ export function buildObjectAttachedInkPayload({
         path_json: normPts,
         color,
         width: Math.max(0.5, Number(width) || 2.5),
+        ...(Object.keys(readPen(pen)).length > 0 ? { pen: readPen(pen) } : {}),
       },
     ],
   };
@@ -301,6 +307,7 @@ export function createGlobalInkController({
     drawMode: false,
     color: '#facc15',
     width: 2.5,
+    pen: {},
     activeSurface: 'ideate',
     activeTarget: null,
     draftPoints: [],
@@ -317,7 +324,8 @@ export function createGlobalInkController({
       onStateChange?.(this.getState());
       return state.drawMode;
     },
-    setPen({ color, width } = {}) {
+    setPen({ color, width, pen } = {}) {
+      if (pen) state.pen = readPen(pen);
       if (color) state.color = String(color);
       if (width) state.width = Math.max(0.5, Number(width) || 2.5);
       onStateChange?.(this.getState());
@@ -343,8 +351,8 @@ export function createGlobalInkController({
       }
       const { target, ...more } = placeStroke?.(state.draftPoints) || {};
       const { targetId, anchorSpace, rect, size } = target || state.activeTarget;
-      const { color, width, draftPoints: points } = state;
-      const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, size, color, width });
+      const { color, width, pen, draftPoints: points } = state;
+      const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, size, color, width, pen });
       Object.assign(payload, more);
       state.activeTarget = null;
       state.draftPoints = [];

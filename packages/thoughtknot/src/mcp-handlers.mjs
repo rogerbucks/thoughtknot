@@ -11,6 +11,7 @@ import { isWindowPass, withWindowPass } from './app-window.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
+import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -114,7 +115,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
     const answer = await writingAs(who, () =>
       dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
     );
-    return isAppWindow ? answer : hideEmbeds(answer, ctx);
+    return isAppWindow ? answer : tellStyle(hideEmbeds(answer, ctx), ctx.appSettings);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
@@ -303,6 +304,7 @@ export function createStudioMcpHandler({
     sqlcipherAdapter,
     sqlcipherConfigured,
     appSettings,
+    appAddress: runtime.appAddress,
     fetchImpl,
     scope: activeScope,
     auditWriter,

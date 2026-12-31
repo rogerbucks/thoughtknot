@@ -52,6 +52,7 @@ test('what people type finds what they mean first', async (t) => {
     ['open', 'note.item.open'],
     ['draw', 'note.draw'],
     ['columns', 'note.layout layout-columns'],
+    ['move to another note', 'note.item.move'],
     ['look boxes', 'note.look boxed'],
     ['add photo', 'note.insert media'],
     ['sort by name', 'note.sort-by name'],

@@ -4,6 +4,7 @@
 import { findBy } from './list-index.js';
 import { embedIdsIn, isShownInWords } from './note-embed-line.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 
 /** Links that the app draws for itself. They are not something the user linked. */
 const NOT_LINKS = new Set(['annotates', 'at_altitude']);
@@ -61,6 +62,17 @@ export const holdersOf = (local, id) =>
     .map((one) => findBy(local.nodes, 'id', one)[0])
     .filter(Boolean);
 
+/** The note that an item is shown in. A group is a part of a note, so it is the one around the group. */
+export function noteAround(local, id, holder = holdersOf(local, id)[0]) {
+  const seen = new Set();
+  let at = holder;
+  while (isGroup(at) && !seen.has(at.id)) {
+    seen.add(at.id);
+    at = holdersOf(local, at.id)[0] ?? at;
+  }
+  return at;
+}
+
 /** Says where an item is, so two with the same name can be told apart. */
 export function whereItIs(local, id) {
   const [holder] = holdersOf(local, id);
@@ -98,9 +110,7 @@ function firstWords(node) {
 }
 
 function dayOf(node) {
-  const day = new Date(node.created_at || node.updated_at || '');
-  if (Number.isNaN(day.getTime())) return '';
-  return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return region().dayOfInstant(node.created_at || node.updated_at);
 }
 
 /** Where an item is, and what else sets it apart when another with its name is there too. */
@@ -187,11 +197,12 @@ export function reveal({ local }, holder, id) {
 }
 
 /** Opens the note that holds an item, with the item selected. One that is in no note opens by itself. */
-function goTo(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
+export function goToItem(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const { local } = ctx;
   if (!holder) return void ctx.openNote(id);
-  if (holder.id !== local.activeContainerId) ctx.openNote(holder.id);
-  reveal(ctx, holder.id, id);
+  const note = noteAround(local, id, holder);
+  if (note.id !== local.activeContainerId) ctx.openNote(note.id);
+  reveal(ctx, note.id, id);
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
 }
@@ -230,7 +241,7 @@ export function openUsed(ctx, node, anchor) {
         title: titleOf(holder),
         hint,
         here,
-        run: () => goTo(ctx, node.id, holder),
+        run: () => goToItem(ctx, node.id, holder),
       });
     }),
   );
@@ -251,7 +262,7 @@ export function openUsed(ctx, node, anchor) {
         hint: [String(link.kind || 'related').replaceAll('_', ' '), whereItIs(local, link.node.id)]
           .filter(Boolean)
           .join(', '),
-        run: () => goTo(ctx, link.node.id),
+        run: () => goToItem(ctx, link.node.id),
       }),
     );
   section('Links to', linkLines(linksTo, 'to'));
@@ -313,6 +324,6 @@ export function describeNamesake(ctx, id, title) {
   const what = rest.length > 0 ? `${rest.length + 1} other items are` : 'Another item is';
   return {
     message: `${what} called "${title}"${rest.length === 0 && where ? `, ${where}` : ''}. Both names can stay.`,
-    more: [{ label: 'Show', run: () => goTo(ctx, other.id) }],
+    more: [{ label: 'Show', run: () => goToItem(ctx, other.id) }],
   };
 }

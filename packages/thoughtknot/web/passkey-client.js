@@ -283,7 +283,7 @@
   function formatPasskeyDate(ts) {
     if (!ts) return 'Never';
     try {
-      return new Date(ts).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      return window.__TK_REGION__.region().dayOfInstant(ts) || 'Unknown';
     } catch {
       return 'Unknown';
     }

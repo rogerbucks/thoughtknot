@@ -1,0 +1,154 @@
+/* Help and the welcome (#3496). The window itself looks like the palette, in app-palette.css. */
+.tk-help {
+  position: fixed;
+}
+
+.tk-help .tk-palette-close {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  inset-inline-end: 8px;
+}
+
+.tk-help .tk-palette-head {
+  padding-inline-end: 60px;
+}
+
+.tk-help .tk-palette-head[hidden] {
+  display: none;
+}
+
+.tk-help-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 8px 16px 16px;
+  overflow: auto;
+}
+
+.tk-help-body .tk-palette-group {
+  padding-inline: 0;
+}
+
+.tk-help-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-help-row span {
+  flex: 1;
+}
+
+.tk-help-row:hover {
+  background: var(--tk-well);
+}
+
+.tk-help-row .tk-i {
+  color: var(--tk-muted);
+}
+
+.tk-help-title {
+  margin: 8px 52px 12px 0;
+  font-size: 18px;
+}
+
+.tk-help-title:focus {
+  outline: none;
+}
+
+.tk-help-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-inline-start: 1.6em;
+}
+
+.tk-help-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* The welcome: a card that stays while the user does each step. */
+.tk-welcome {
+  position: fixed;
+  z-index: 1100;
+  inset: auto 0 max(24px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  margin-inline: auto;
+  padding: 16px;
+  border: 2px solid var(--tk-brand);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 16px 48px rgba(15, 23, 42, 0.35);
+}
+
+.tk-welcome-step {
+  margin: 0;
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-welcome h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.tk-welcome h2:focus {
+  outline: none;
+}
+
+/* It floats, so words beside it always make room. */
+.tk-welcome-close {
+  float: inline-end;
+  margin: -12px -12px 0 8px;
+}
+
+.tk-welcome p {
+  margin: 0;
+}
+
+.tk-welcome .tk-help-do {
+  margin-top: 12px;
+}
+
+/* In a window to write or search in, it is a part of that window, so it never lies over what is asked for. */
+dialog:not(#notesOverlayDialog) > .tk-welcome {
+  position: static;
+  flex: none;
+  width: auto;
+  margin: 8px;
+  padding: 12px;
+  box-shadow: none;
+}
+
+/* The user is doing it, so the buttons would only be in the way. */
+dialog:not(#notesOverlayDialog) > .tk-welcome .tk-help-do,
+html:has(.tk-nm:not([hidden])) .tk-welcome:not(.is-end) .tk-help-do {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  /* The sheets and the tools of a phone are at the bottom. */
+  :not(dialog:not(#notesOverlayDialog)) > .tk-welcome {
+    inset: calc(58px + env(safe-area-inset-top)) 0 auto;
+    padding: 12px;
+  }
+}

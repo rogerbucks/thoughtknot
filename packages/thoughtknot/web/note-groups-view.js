@@ -5,6 +5,7 @@ import { isFormula } from './formula-parse.js';
 import { openTotalFormula } from './note-formula-jobs.js';
 import { fieldsFor, isShort } from './note-fields-data.js';
 import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
+import { makeLanes } from './note-lanes.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { totalKind, totalOf, totalsFor } from './note-totals.js';
 
@@ -84,6 +85,7 @@ export function showGroups(ctx) {
       if (words.length > 0) head.append(mk(doc, 'span', 'tk-g-totals', words.join(' · ')));
       body.insertBefore(head, slots[group.from] ?? null);
     }
+    if (body.classList.contains('layout-body-board')) makeLanes(doc, body);
   }
 }
 

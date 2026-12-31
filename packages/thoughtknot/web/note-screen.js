@@ -1,8 +1,10 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
+import { helpWords } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
+import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
@@ -31,6 +33,7 @@ import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
+import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -72,6 +75,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
   add('findBar', 'tk-find');
+  add('penBar', 'tk-pen-bar').setAttribute('role', 'toolbar');
+  ui.penBar.setAttribute('aria-label', 'Pens');
   add('phoneBar', 'tk-note-phone').setAttribute('role', 'toolbar');
   ui.phoneBar.setAttribute('aria-label', 'Tools');
 
@@ -84,7 +89,12 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
 
   // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
   const screen = { run: null, host, lastView: null, fill: {} };
-  const onChange = (key) => screen.fill[key]?.();
+  // These two also when they close, because the actions of the app press the rows in them.
+  const onChange = (key, closed) => {
+    if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
+    hintNoteKeys(ctx);
+    ctx.show?.resume();
+  };
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
@@ -108,6 +118,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     space: panels.add('space', 'Spacing'),
     style: panels.add('style', 'Style'),
     theme: panels.add('theme', 'Theme'),
+    pen: panels.add('pen', 'Pen'),
+    ink: panels.add('ink', 'Style of the line'),
     zoom: panels.add('zoom', 'Zoom'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
@@ -117,6 +129,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     timeline: panels.add('timeline', 'Timeline settings'),
     present: panels.add('present', 'Present'),
     slides: panels.add('slides', 'On slides'),
+    copy: panels.add('copy', 'Print or save a copy'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
@@ -126,9 +139,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('groupingsHost', 'tk-focus-host', body.more);
   add('hostMenu', 'tk-nm-part tk-only-wide', body.more);
 
-  /** Closes the open panel, then does the job. A failure is shown in words. */
-  const run = async (fn) => {
-    panels.close();
+  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
+  const run = async (fn, { stays = false } = {}) => {
+    if (!stays) panels.close();
     try {
       await ctx.asStep(fn);
     } catch (err) {
@@ -165,6 +178,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindTimeline(ctx);
   createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
+  bindPens(ctx, screen);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
@@ -231,6 +245,7 @@ function renderTopBar(ctx, screen, view) {
   right.append(
     ...(holds ? forItems : []),
     panelButton(screen, doc, 'more', 'more', { label: 'More', iconName: 'more' }),
+    everythingButton(doc, 'everything'),
     ...(screen.canHoldHere()
       ? [panelButton(screen, doc, 'add', 'add', { label: 'Add', text: 'Add', iconName: 'add', cls: 'is-main' })]
       : []),
@@ -258,13 +273,14 @@ function renderFloats(ctx, screen) {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
     pressed: drawing,
-    run: () => ctx.toggleDraw(),
+    run: () => ctx.toggleDraw(undefined, { picks: true }),
   };
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
     findButton(ctx, screen, { key: 'search', cls: 'tk-nb-round' }),
   );
+  drawPenBar(ctx);
   ui.phoneBar.textContent = '';
   ui.phoneBar.append(
     ...(screen.host.menu
@@ -282,12 +298,19 @@ function renderFloats(ctx, screen) {
       run: () => openPalette() || screen.find.toggle(),
     }),
     panelButton(screen, doc, 'p-more', 'more', { label: 'Tools', text: 'Tools', iconName: 'tools' }),
+    everythingButton(doc, 'p-everything'),
   );
 }
 
+/** Help lies over the notes, so it is in their own menu too. */
+const helpItem = () => {
+  const help = globalThis.window?.__TK_HELP__;
+  return help ? [{ label: helpWords().title, wide: true, run: () => help.open() }] : [];
+};
+
 function renderMenu(ctx, screen, view) {
   const { doc, ui } = ctx;
-  const items = screen.host.menu?.() || [];
+  const items = [...(screen.host.menu?.() || []), ...helpItem()];
   const fill = (target, prefix, list) => {
     for (const [i, it] of list.entries()) {
       target.appendChild(
@@ -341,11 +364,13 @@ export function renderNoteScreen(ctx, screen, view) {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
-    renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
+    const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
+    drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
     const { activeNode, eff } = view;
     const more = { run: screen.run, activeNode, nav: ui.nav, place, placedIn, layoutMode: eff.layout_mode };
     Object.assign(screen.fill, {
+      layout: drawLayouts,
       options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
       more: () =>

@@ -5,6 +5,7 @@
 
   const TABS = Object.freeze([
     { id: 'appearance', label: 'Appearance', icon: '🎨' },
+    { id: 'language', label: 'Language & Region', icon: '🌐' },
     { id: 'general', label: 'General & Workspace', icon: '⚙' },
     { id: 'vault', label: 'Vault, Backup & Sync', icon: '🗄' },
     { id: 'connectors', label: 'Connectors & Endpoints', icon: '🔌' },
@@ -354,6 +355,28 @@
       });
       hostEl.append(access.text, access.access);
     }
+    const less = window.__TK_LESS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
+    if (less) {
+      tagSearchable(less, {
+        tabId: 'appearance',
+        section: 'Accessibility',
+        label: 'Less on screen',
+        hint: 'One next step and one part of a screen at a time',
+        keywords: 'focus calm quiet simple busy adhd overwhelmed declutter',
+      });
+      hostEl.append(less);
+    }
+    const help = window.__TK_HELP__?.settingsCard();
+    if (help) {
+      tagSearchable(help, {
+        tabId: 'appearance',
+        section: 'Help',
+        label: 'Help and welcome',
+        hint: 'Open help, or show the welcome again',
+        keywords: 'how to guide tour tutorial learn start support',
+      });
+      hostEl.append(help);
+    }
 
     const pairsCard = mk(doc, 'div', 'tk-settings-card');
     pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Quick Theme Pairs'));
@@ -697,6 +720,17 @@
       appearanceHost.appendChild(existingNodes.displaySection);
     }
     tabPanels.get('appearance').appendChild(appearanceHost);
+
+    const languageHost = mk(doc, 'div', 'tk-settings-panel tk-language');
+    tabPanels.get('language').append(languageHost);
+    const renderLanguage = () => {
+      window.__TK_LANGUAGE__?.renderSettings(languageHost, {
+        doc,
+        tagSearchable,
+        tell: setFootStatus,
+        drawn: () => searchInput.value.trim() && applySearch(),
+      });
+    };
 
     const generalHost = mk(doc, 'div', 'tk-settings-panel');
     tabPanels.get('general').append(generalHost, buildShortcutsCard(doc));
@@ -1584,6 +1618,7 @@
       if (tab && tabPanels.has(tab)) selectTab(tab);
       updateOrientation();
       renderAppearance();
+      renderLanguage();
       if (!dialog.open) dialog.showModal();
       void loadHostSettings();
       if (searchInput.value.trim()) applySearch();
@@ -1690,6 +1725,7 @@
 
     // Initial render for non-host tabs so test DOM assertions see complete structure immediately
     renderAppearance();
+    renderLanguage();
     if (!hostApi) {
       renderReadOnlyHostTabs();
     }

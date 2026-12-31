@@ -23,6 +23,21 @@ name the version → data safety + privacy reviews → 🟠 TEST → other eight
 
 Start every request to Roger with 🟠 TEST or 🟢 PROD, and say which vault it writes to.
 
+## The daily pace
+
+Roger decided on 31 December 2026 that features keep shipping, and that the work is designed for that pace. There is no
+week of fixes only.
+
+- **The ship leaves on time.** A late feature goes into the next ship. It never delays this one.
+- **Unfinished work stays switched off.** What is merged but not ready can't be seen or reached, and changes nothing stored.
+- **Serious faults go first,** before new features.
+- **There is always a way back.** One command goes back one version. If a ship changes the vault's format, the install
+  first adds a version that can still open the vault, so going back lands on that one, which may not be the version you
+  had. If there is no such version, the install stops. Every install also makes a backup first.
+- **From Ship 8, checks run by themselves:** Mac and Safari (#3535), speed (#3538), and a health check after each install (#3536).
+
+TEST can move every day. PROD moves only on Roger's OK, with a version that has passed.
+
 ## The ten reviewers
 
 Each one works alone, tries to break the ship, and reads only public code and made-up notes. Never the real vault.

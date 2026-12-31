@@ -22,6 +22,7 @@ import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
+import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
@@ -197,6 +198,7 @@ function renderStage(ctx) {
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
+        arriveAtSpot(ctx);
         glide(ctx);
       },
     },
@@ -221,18 +223,20 @@ function areaNameOf(ctx) {
 
 async function loadStage(ctx) {
   const { local, setStatus } = ctx;
+  const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+  const base = ctx.coreBase();
+  // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
+  const isLate = () => turn < ctx.shown || base !== ctx.coreBase();
   try {
-    const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
-    const base = ctx.coreBase();
     const all = await readEverything(ctx);
-    // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
-    if (turn < ctx.shown || base !== ctx.coreBase()) return;
+    if (isLate()) return;
     ctx.shown = turn;
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
     sayIfNotOpen(ctx);
   } catch (err) {
+    if (isLate()) return;
     if (isStage2UnavailableError(err)) {
       local.renderer?.cancel();
       setStage2ChromeHidden(ctx.ui, true);
@@ -339,7 +343,11 @@ export function createStage2Workspace({
   renderEmptyScreen(ctx);
   return {
     load: () => loadStage(ctx),
-    focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
+    /** Opens a note, and with `at` goes to that spot in it. */
+    focusContainer(id, at = null) {
+      Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
+      return loadStage(ctx);
+    },
     render: () => renderStage(ctx),
     inner: () => ctx,
     /** A long note is drawn in several steps. */
