@@ -16,6 +16,7 @@ import { tryAlone } from '../src/space-locks.mjs';
 import { createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
+const ACCESS_CODE = crypto.randomUUID();
 
 /** Starts the web app on a free port and signs in. */
 async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-wall-')) } = {}) {
@@ -29,7 +30,7 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
     vaultRoot: path.join(home, 'vault'),
     configDir,
     researchKeyHex: KEY,
-    accessSecret: 'made-up-code',
+    accessSecret: ACCESS_CODE,
     dbPollMs: 0,
     spaces: isOn ? app : null,
   });
@@ -65,7 +66,7 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
     }
     return { status: res.status, text, json, headers: res.headers };
   };
-  const signedIn = await ask('/api/auth/login', { method: 'POST', body: { secret: 'made-up-code' } });
+  const signedIn = await ask('/api/auth/login', { method: 'POST', body: { secret: ACCESS_CODE } });
   cookie = signedIn.headers.get('set-cookie').split(';')[0];
   /** One workspace as its page sees it: its address and its own token. */
   const page = async (code) => {
