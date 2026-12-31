@@ -163,7 +163,7 @@
 
 .tk-ink-numbers input {
   box-sizing: border-box;
-  width: 76px;
+  width: calc(76px * var(--tk-text-scale, 1));
   min-height: 44px;
   padding: 0 8px;
   border: 1px solid var(--tk-border);
