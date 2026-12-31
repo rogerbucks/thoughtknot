@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { useRegion } from '../web/region.js';
 import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../web');
@@ -388,4 +389,20 @@ test('mm-note-context is wired into both /app and / with dark/auto CSS and mcp-h
   const assembled = buildMcpAppHtml({ mcpBridgeJs: '' });
   assert.equal(assembled.includes('{{MM_NOTE_CONTEXT_JS}}'), false);
   assert.ok(assembled.includes('window.__TK_NOTE_CONTEXT__'));
+});
+
+test('a topic is known in every language, and not by its English name', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  useRegion({}, { languages: ['en-XA'] });
+  const { api } = loadContextSandbox();
+  const state = { goals: [{ id: 'g-1', title: 'Ship it' }], topics: [{ id: 't-main', name: 'Garden' }] };
+  const { biggerPicture } = api.computeNoteContext('items', { id: 'i-1', goal_id: 'g-1', topic: 't-main' }, state);
+  assert.deepEqual(
+    Array.from(biggerPicture, ({ title, isTopic }) => [title, isTopic]),
+    [
+      ['Ship it', false],
+      ['Garden', true],
+    ],
+  );
+  assert.notEqual(biggerPicture[1].roleLabel, 'Topic');
 });
