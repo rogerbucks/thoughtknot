@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { writingAs } from '../src/who-writes.mjs';
+import { freezePlace } from '../src/baseline-places.mjs';
+import { changesSince } from '../src/place-changes.mjs';
+import { ME, openVault, user } from './baseline-vault.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const ai = { actorKind: 'ai', actorId: 'mcp' };
@@ -161,6 +164,17 @@ test('a reason says who wrote it, from the change log and not from the reason', 
   assert.equal((await ask()).hers.by, 'me');
   fx.db.db.exec("DELETE FROM revisions WHERE table_name = 'nodes'");
   assert.equal((await ask()).mine.by, 'unknown');
+});
+
+test('what changed since a dated copy also says who wrote a reason', async (t) => {
+  const v = openVault(t);
+  v.add('plan');
+  v.tick('plan');
+  const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
+  await v.change('plan', { content_json: { kind: 'note', name: 'plan', note: 'Dig', reasons: { a: { why: 'So' } } } });
+  v.tick('plan');
+  const { changes } = changesSince(v.db, { note: 'plan', kept });
+  assert.deepEqual(changes[0].writers, { a: { by: 'assistant', who: null } });
 });
 
 test('two notes with a reason of the same id each open their own', async (t) => {

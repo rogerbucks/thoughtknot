@@ -58,9 +58,9 @@ export function sameNote(a, b, withAnswers = false) {
  * known of who is writing, it counts as someone else, which at worst keeps a version that was not needed.
  */
 function isByOthers(kind) {
-  const who = whoWrites().kind;
+  const { kind: who, isOwnLoad } = whoWrites();
   if (who === 'copy' || who === 'window') return 0;
-  return who === 'owner' && kind !== 'ai' && kind !== 'importer' ? 0 : 1;
+  return who === 'owner' && kind !== 'ai' && (kind !== 'importer' || isOwnLoad) ? 0 : 1;
 }
 
 const LAST_ENTRY = '(SELECT COALESCE(MAX(rev_id), 0) FROM revisions)';

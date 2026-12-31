@@ -4,7 +4,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
+import { partsBetween } from '../src/core-repo-change-words.mjs';
+import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
+import { updatePlacement } from '../src/core-repo-crud.mjs';
+import { createTimelineCue, createTimelineTrack } from '../src/core-repo-timelines.mjs';
+import { idFor } from '../src/folder-load-items.mjs';
 import { MOST_AT_ONCE } from '../src/folder-load.mjs';
+import { putDraft } from '../src/kept-drafts.mjs';
+import { writingAs } from '../src/who-writes.mjs';
+import { typedOn } from '../web/typed-on.js';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { PASS, sha, start } from './folder-load-fixture.mjs';
 
@@ -177,6 +185,89 @@ test('a folder that was worked on stays too, and nothing rewrites where an item 
   assert.ok(repo.getNode(done.root), 'the note that holds them stays');
   await app.send('/loads/undo', { load: check.load, all: true });
   assert.deepEqual(await nodesIn(app), []);
+});
+
+test('undo leaves what was moved, coloured, put on a timeline, linked to or typed in', async (t) => {
+  const app = await start(t);
+  const names = [
+    'Alone',
+    'Moved',
+    'Coloured',
+    'Timed',
+    'Heard',
+    'Shown',
+    'Typed',
+    'Drafted',
+    'Edited',
+    'Linked',
+    'Came',
+  ];
+  const { check } = await load(app, 'Work', Object.fromEntries(names.map((name) => [`${name}.md`, name])));
+  const repo = app.coordinator.researchRepo;
+  const { db } = repo.studioDb;
+  const id = Object.fromEntries(check.files.map((f) => [f.path.slice(0, -3), f.id]));
+  const me = { actorKind: 'human', actorId: 'human' };
+  const place = (child) => db.prepare('SELECT * FROM placements WHERE child_id = ?').get(child);
+  updatePlacement(repo.studioDb, place(id.Moved).id, 1, { x: 40, y: 60 }, me);
+  updatePlacement(repo.studioDb, place(id.Coloured).id, 1, { properties_json: { style: { fill: 'pink' } } }, me);
+  const other = { role: 'container', kind: 'note', topic: 'garden' };
+  const words = `[Shown here: card](tk:note/${id.Shown}?as=card)`;
+  repo.createNode(
+    { ...other, id: 'mine', title: 'Mine', content_json: { blocks: [{ type: 'rich_text', text: words }] } },
+    me,
+  );
+  const track = createTimelineTrack(repo.studioDb, { container_id: 'mine', name: 'Timeline' }, me);
+  createTimelineCue(repo.studioDb, { track_id: track.id, target_node_id: id.Timed, props_json: { opacity: 1 } }, me);
+  createTimelineTrack(repo.studioDb, { container_id: 'mine', name: 'Song', audio_node_id: id.Heard }, me);
+  putDraft(db, `title/${id.Drafted}~abc`, { kind: 'title', id: id.Drafted, title: 'Half' });
+  const text = `[a](tk:note/${id.Linked}) [b](tk:note/${id.Came})`;
+  repo.updateNode(id.Edited, 1, { content_json: { blocks: [{ type: 'rich_text', text }] } }, me);
+  // A link that was in the folder has an entry of its own, and that alone keeps nothing.
+  db.prepare(
+    "INSERT INTO edges (id, from_id, to_id, kind, created_at, created_by_kind, deleted_at) SELECT ?, ?, ?, 'relates_to', created_at, 'importer', updated_at FROM nodes WHERE id = ?",
+  ).run(idFor('edge', check.load, id.Edited, id.Came), id.Edited, id.Came, id.Came);
+  const key = `/api/core/research/${id.Typed}/field-1`;
+  const typed = typedOn([{ id: `field/${key}`, data: { key, value: { text: `see ${id.Alone}` } } }]);
+  assert.deepEqual(typed, [id.Typed]);
+
+  const undone = await app.send('/loads/undo', { load: check.load, typed });
+  const kept = undone.kept.map((one) => one.title).sort();
+  assert.deepEqual(kept, names.filter((one) => !['Alone', 'Came'].includes(one)).sort());
+  assert.equal(undone.removed, 2);
+  assert.equal((await app.send('/loads/undo', { load: check.load, all: true })).removed, 9);
+});
+
+test('loading into a note that is ticked is the user’s own change, so nothing waits in Review', async (t) => {
+  const app = await start(t);
+  const { done } = await load(app, 'Garden', { 'Plan.md': 'One' });
+  const repo = app.coordinator.researchRepo;
+  const { id, fingerprint } = withFingerprint(repo.getNode(done.root));
+  const ticked = writingAs({ kind: 'owner' }, () =>
+    checkItems(repo.studioDb, { noteId: id, items: [{ id, fingerprint }] }),
+  );
+  assert.deepEqual(ticked.changed, []);
+  const again = await load(app, 'Garden', { 'Plan.md': 'One', 'More.md': 'Two' });
+  assert.equal((await app.read('/review')).count, 0);
+  await app.send('/loads/undo', { load: again.check.load });
+  assert.equal((await app.read('/review')).count, 0);
+
+  // Someone else's change still waits, and shows nothing of the files on the user's disk.
+  const node = repo.getNode(id);
+  const patch = { title: 'Theirs' };
+  writingAs({ kind: 'assistant' }, () => repo.updateNode(id, node.rev, patch, { actorKind: 'ai', actorId: 'made-up' }));
+  await load(app, 'Garden', { 'Plan.md': 'One', 'Third.md': 'Three' });
+  const review = await app.read('/review');
+  assert.equal(review.count, 1);
+  assert.doesNotMatch(JSON.stringify(review), /load-|Third\.md|sha256/);
+  const [was, now] = [
+    { loaded: { path: 'a' }, amount: 1 },
+    { loaded: { path: 'b' }, amount: 2 },
+  ];
+  const parts = partsBetween(repo.studioDb.db, { properties_json: was }, { properties_json: now });
+  assert.deepEqual(
+    parts.map((one) => one.name),
+    ['amount'],
+  );
 });
 
 test('a load of 5,000 notes that stops in the middle is finished later, with nothing lost or doubled', async (t) => {

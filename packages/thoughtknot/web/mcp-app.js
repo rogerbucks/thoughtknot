@@ -1129,6 +1129,23 @@
     root.appendChild(stack);
   }
 
+  let areNotesRead = false;
+  let isReadingNotes = false;
+  /** The notes are read when the first one opens, or when a screen lists them. Says whether that is still going on. */
+  function readNotesFirst() {
+    if (areNotesRead || !stage2Host?.loadNotes) return false;
+    if (stage2Host.getCachedNodes().length > 0) return !(areNotesRead = true);
+    if (isReadingNotes) return true;
+    isReadingNotes = true;
+    void Promise.resolve(stage2Host.loadNotes())
+      .catch(() => {})
+      .then(() => {
+        areNotesRead = true;
+        if (state.lens === 'research') renderAll();
+      });
+    return true;
+  }
+
   function renderResearchLens(root) {
     const stack = mk('div');
     stack.style.display = 'flex';
@@ -1137,6 +1154,7 @@
 
     const ctrUi = window.__TK_CONTAINERS_UI__;
     if (ctrUi && typeof ctrUi.collectTopicContainers === 'function') {
+      const isReading = readNotesFirst();
       const mergedPlacements = [...state.placements, ...(stage2Host?.getCachedPlacements?.() || [])];
       const topicContainers = ctrUi.collectTopicContainers({
         activeTopic: SCOPE.isAllAreas(state.researchScope) ? '' : state.researchScope,
@@ -1150,6 +1168,7 @@
       stack.appendChild(
         ctrUi.renderContainersAndNarrativesSection({
           doc: document,
+          loading: isReading ? 'Loading your notes…' : null,
           containers: topicContainers,
           areaName: scopeLabel(),
           areaNameOf: SCOPE.isAllAreas(state.researchScope)

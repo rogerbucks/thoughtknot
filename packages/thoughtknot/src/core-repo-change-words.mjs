@@ -82,11 +82,20 @@ function eachOnce(found) {
   return [...kept.values()];
 }
 
+/** Which files a loaded folder came from, which only the app reads. */
+const withoutOrigin = (props) => {
+  if (!isPlainObject(props)) return props;
+  const { loaded: _loaded, loads: _loads, ...rest } = props;
+  return rest;
+};
+
 /** The parts of two versions of a note that differ. A title is stored in several places, and is one part. */
 export function partsBetween(db, was, now) {
   const found = [];
   for (const column of Object.keys(COLUMNS)) {
-    const [a, b] = [was?.[column], now?.[column]].map((one) => (column.endsWith('_json') ? parse(one || '{}') : one));
+    const read = (one) => (column.endsWith('_json') ? parse(one || '{}') : one);
+    const own = (one) => (column === 'properties_json' ? withoutOrigin(read(one)) : read(one));
+    const [a, b] = [was?.[column], now?.[column]].map(own);
     if (column === 'properties_json' && areFields(a ?? undefined, b ?? undefined)) {
       found.push(...fieldParts(db, a ?? undefined, b ?? undefined));
       continue;
