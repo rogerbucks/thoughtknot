@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { usualCurrency } from '../web/note-field-add.js';
+import { makeRegion } from '../web/region.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -263,10 +264,13 @@ test('half a word that is saved after the value changed elsewhere asks which one
 });
 
 test('money starts in the currency in use, or else the one of the place', () => {
-  assert.equal(usualCurrency([], ['en-AU', 'en']), 'AUD');
-  assert.equal(usualCurrency([], ['de-DE']), 'EUR');
-  assert.equal(usualCurrency([], ['en']), 'USD');
-  assert.equal(usualCurrency([{ kind: 'money', settings: { currency: 'NZD' } }], ['en-AU']), 'NZD');
+  assert.equal(usualCurrency([], makeRegion({}, { languages: ['en-AU', 'en'] })), 'AUD');
+  assert.equal(usualCurrency([], makeRegion({}, { languages: ['de-DE'] })), 'EUR');
+  assert.equal(usualCurrency([], makeRegion({}, { languages: ['en'] })), 'USD');
+  assert.equal(
+    usualCurrency([{ kind: 'money', settings: { currency: 'NZD' } }], makeRegion({}, { languages: ['en-AU'] })),
+    'NZD',
+  );
 });
 
 test('a card shows its fields by name and in words, and the open note shows them once', async (t) => {

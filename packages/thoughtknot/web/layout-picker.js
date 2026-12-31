@@ -1,0 +1,200 @@
+// Choosing a layout (#3488): search by other names, such as kanban, by kind, and first the ones that suit what is in the
+// note. A layout is one line in this list, and shows in the picker once it can be drawn.
+
+import { fieldsFor } from './note-fields-data.js';
+import { canHaveFields, formulaOf } from './field-values.js';
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { extractNodeTags } from './tags-ui.js';
+import { wordsFor } from './words.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const say = wordsFor('layouts', {
+  find: 'Find a layout, like kanban or budget',
+  name: 'Find a layout',
+  all: 'All',
+  kinds: 'Kinds of layout',
+  suits: 'Suits what is in here',
+  none: 'No layout matches. Try another word, such as tasks, dates or money.',
+  amounts: 'amounts',
+  links: 'links',
+  todo: 'things to do',
+  by: 'by {name}',
+  arrange: 'Arrange',
+  plan: 'Plan',
+  think: 'Think',
+  numbers: 'Numbers',
+  flow: 'List',
+  flowHint: 'one under the other',
+  flowWords: 'rows stack flow',
+  columns: 'Columns',
+  columnsHint: 'side by side',
+  columnsWords: 'magazine newspaper masonry',
+  grid: 'Grid',
+  gridHint: 'cards in rows',
+  gridWords: 'cards tiles',
+  tabs: 'Tabs',
+  tabsHint: 'one at a time',
+  tabsWords: 'pages sections',
+  board: 'Board',
+  boardHint: 'lanes by a field or tag',
+  boardWords: 'kanban lanes trello status stage swimlanes tasks',
+  spatial: 'Map',
+  spatialHint: 'place them anywhere',
+  spatialWords: 'whiteboard links free spatial',
+  table: 'Table',
+  tableHint: 'fields as columns',
+  tableWords: 'spreadsheet excel rows columns database budget money',
+  chart: 'Chart',
+  chartHint: 'bars',
+  chartWords: 'bar graph budget money',
+});
+
+/** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
+const KINDS = Object.freeze({
+  arrange: ['flow', 'columns', 'grid', 'tabs'],
+  plan: ['board'],
+  think: ['spatial'],
+  numbers: ['table', 'chart'],
+});
+
+/** The picture of each as boxes: x, y, width and height of one after the other. */
+const PICTURES = Object.freeze({
+  flow: '2,3,60,8,2,14,60,8,2,25,60,8,2,36,60,6',
+  columns: '2,2,18,24,2,29,18,13,23,2,18,14,23,19,18,23,44,2,18,30,44,35,18,7',
+  grid: '2,2,38,18,43,2,19,18,2,23,19,19,24,23,38,19',
+  tabs: '2,2,16,7,21,2,16,7,40,2,16,7,2,12,60,30',
+  board: '2,2,18,5,2,10,18,10,2,23,18,10,23,2,18,5,23,10,18,10,44,2,18,5,44,10,18,10,44,23,18,10',
+  spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
+  table: '2,2,60,7,2,12,18,6,23,12,39,6,2,21,18,6,23,21,39,6,2,30,18,6,23,30,39,6',
+  chart: '2,4,44,8,2,17,28,8,2,30,56,8',
+});
+
+const ALL = Object.values(KINDS).flat();
+/** A layout from a newer app shows as a list. */
+export const layoutName = (mode) => say(ALL.includes(mode) ? mode : 'flow');
+
+function picture(doc, id) {
+  const boxes = PICTURES[id].split(',');
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'tk-lay-pic');
+  svg.setAttribute('viewBox', '0 0 64 44');
+  svg.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < boxes.length; i += 4) {
+    const rect = doc.createElementNS(SVG_NS, 'rect');
+    for (const [n, name] of ['x', 'y', 'width', 'height'].entries()) rect.setAttribute(name, boxes[i + n]);
+    rect.setAttribute('rx', '2');
+    svg.append(rect);
+  }
+  return svg;
+}
+
+const fits = (id, query) => {
+  const held = `${say(id)} ${say(`${id}Hint`)} ${say(`${id}Words`)}`.toLowerCase();
+  return query.split(/\s+/).every((word) => held.includes(word));
+};
+
+const AMOUNTS = new Set(['money', 'number']);
+const MOST = 4;
+
+/** The layouts that suit these items, each with the reason in a word or two. */
+export function suggest(ctx, nodes) {
+  const own = nodes.filter(canHaveFields);
+  const fields = fieldsFor(ctx, own);
+  const ids = new Set(nodes.map((node) => node.id));
+  const links = ctx.local.edges.filter((e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id));
+  const stage = fields.find((field) => field.kind === 'choice' && !formulaOf(field));
+  const todo = nodes.filter((node) => extractNodeTags(node).some((tag) => /^to-?do$/i.test(tag)));
+  const found = [
+    stage && ['board', say('by', { name: stage.name })],
+    !stage && todo.length > 1 && ['board', say('todo')],
+    ...(own.length > 2 && fields.some(({ kind }) => AMOUNTS.has(kind))
+      ? [
+          ['table', say('amounts')],
+          ['chart', say('amounts')],
+        ]
+      : []),
+    links.length > 2 && ['spatial', say('links')],
+  ];
+  return found.filter(Boolean).slice(0, MOST);
+}
+
+/** Builds the top of the picker once, so that the search box keeps its words while the note is drawn again. */
+function build(ctx, body) {
+  const { doc } = ctx;
+  const find = mk(doc, 'input', 'tk-nm-input tk-lay-find');
+  Object.assign(find, { type: 'search', placeholder: say('find'), autocomplete: 'off' });
+  find.dataset.k = 'find-layout';
+  find.setAttribute('aria-label', say('name'));
+  // On a phone the keyboard would cover the layouts.
+  if (!doc.defaultView?.matchMedia?.('(pointer: coarse)').matches) find.dataset.first = '1';
+  const kinds = mk(doc, 'div', 'tk-lay-kinds');
+  kinds.setAttribute('role', 'group');
+  kinds.setAttribute('aria-label', say('kinds'));
+  const list = mk(doc, 'div', 'tk-lay-list');
+  const after = mk(doc, 'div', 'tk-nm-part');
+  body.append(find, kinds, list, after);
+  return { find, kinds, list, after, kind: null, first: null, draw: null };
+}
+
+const pickers = new WeakMap();
+
+/**
+ * Fills the picker, and returns the place under it for what else belongs to the layout. `nodes` are the items of the
+ * open note, and `choose` shows a layout.
+ */
+export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
+  const { doc } = ctx;
+  if (!pickers.has(body)) pickers.set(body, build(ctx, body));
+  const picker = pickers.get(body);
+  // It opens with every layout in it again.
+  if (body.parentElement?.hidden) Object.assign(picker, { kind: null }).find.value = '';
+  const tiles = (all, key, whyOf = () => null) => {
+    const box = mk(doc, 'div', 'tk-lay');
+    for (const id of all) {
+      const run = () => choose(id);
+      const hint = whyOf(id) ?? say(`${id}Hint`);
+      const tile = menuRow(doc, { key: `${key}-${id}`, label: say(id), hint, checked: mode === id, run });
+      tile.classList.add('tk-lay-one');
+      tile.append(picture(doc, id));
+      picker.first ??= run;
+      box.append(tile);
+    }
+    return box;
+  };
+  picker.draw = () => {
+    const query = picker.find.value.trim().toLowerCase();
+    picker.first = null;
+    picker.kinds.textContent = '';
+    for (const kind of [null, ...Object.keys(KINDS)]) {
+      const run = () => {
+        picker.kind = kind;
+        picker.draw();
+        [...picker.kinds.children].find((one) => one.dataset.k === `kind-${kind ?? 'all'}`)?.focus?.();
+      };
+      const checked = picker.kind === kind;
+      picker.kinds.append(menuRow(doc, { key: `kind-${kind ?? 'all'}`, label: say(kind ?? 'all'), checked, run }));
+    }
+    picker.list.textContent = '';
+    const suits = query || picker.kind ? [] : suggest(ctx, nodes);
+    if (suits.length > 0) {
+      const why = new Map(suits);
+      picker.list.append(
+        menuHeading(doc, say('suits')),
+        tiles([...why.keys()], 'suits', (id) => why.get(id)),
+      );
+    }
+    for (const [kind, all] of Object.entries(KINDS)) {
+      const left = all.filter((one) => (!picker.kind || picker.kind === kind) && (!query || fits(one, query)));
+      if (left.length > 0) picker.list.append(menuHeading(doc, say(kind)), tiles(left, 'layout'));
+    }
+    if (!picker.first) picker.list.append(mk(doc, 'p', 'tk-nm-note', say('none')));
+  };
+  picker.find.oninput = picker.draw;
+  picker.find.onkeydown = (ev) => {
+    if (ev.key !== 'Enter' || ev.isComposing || !picker.find.value.trim()) return;
+    ev.preventDefault();
+    picker.first?.();
+  };
+  picker.draw();
+  return picker.after;
+}

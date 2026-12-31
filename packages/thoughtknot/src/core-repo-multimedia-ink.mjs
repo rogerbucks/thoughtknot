@@ -4,6 +4,8 @@
 import crypto from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { containsPrivatePathSegment, isSafeMediaUrl } from './core-security.mjs';
+import { withPens } from '../web/ink-pens.js';
+import { isPen } from '../web/ink-style.js';
 import { saveMarks } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -204,6 +206,22 @@ export function readKept(kept) {
   return { as, w, ...Object.fromEntries(said) };
 }
 
+/** Keeps the pens that some lines of a drawing have from now on, by the id of the line. Null is the plain pen. */
+export function keepPens(repo, db, drawing, pens, ctx) {
+  if (Object.keys(pens).length === 0) return;
+  if (!Object.values(pens).every((pen) => pen === null || isPen(pen))) {
+    throw new Refusal('schema', 'pen must say how the line looks, with choices that the app has.');
+  }
+  const node = repo.getNode(drawing);
+  const ids = db
+    .prepare('SELECT stroke_id AS id FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL')
+    .all(drawing)
+    .map(({ id }) => id);
+  const was = safeJson(node.properties_json);
+  const now = withPens(was, ids, pens);
+  if (!isDeepStrictEqual(was, now)) repo.updateNode(drawing, node.rev, { properties_json: now }, ctx);
+}
+
 /** A picture is drawn in the measure of what it is on, so a line can only be added to it there. */
 function assertSameTarget(db, inkNode, targetId) {
   if (!safeJson(inkNode.properties_json).kept) return;
@@ -279,6 +297,9 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     // Lines that are added to a drawing come after the ones it has, also after those that Undo can bring back.
     const { last } = db.prepare('SELECT MAX(seq) AS last FROM ink_strokes WHERE ink_node_id = ?').get(inkNode.id);
     const strokeIds = txRepo.createInkStrokes(normalizeInkStrokes(inkNode.id, rawStrokes, last ?? 0), txCtx);
+    // Those without one say so, because the drawing they are added to can have a pen of its own.
+    const pens = Object.fromEntries(strokeIds.map((id, i) => [id, rawStrokes[i].pen ?? null]));
+    keepPens(txRepo, db, inkNode.id, pens, txCtx);
     // The words it is drawn on, when it is a ring, a line under them or a line through them.
     const on = input.on ? putOnWords(txRepo, target, inkNode.id, input.on, txCtx) : {};
     return { ink_node: inkNode, edge, stroke_ids: strokeIds, ...on };

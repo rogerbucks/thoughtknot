@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
-import { MONTHS, NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
+import { NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
+import { region } from '../web/region.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const field = (id, kind, more = {}) => ({ id, key: id, name: id, kind, choices: [], settings: {}, ...more });
@@ -89,7 +90,10 @@ test('a rule is said in plain words', () => {
   assert.equal(ruleWords({ field: cost, part: null, op: 'over', value: '200' }), 'cost is over 200');
   assert.equal(ruleWords({ field: cost, part: null, op: 'between', value: '1', to: '' }), 'cost is between 1 and …');
   assert.equal(ruleWords({ field: size, part: null, op: 'is', value: 'h' }), 'size is High');
-  assert.equal(ruleWords({ field: day, part: 'month', op: 'is', value: '2' }), `day (month) is ${MONTHS[1]}`);
+  assert.equal(
+    ruleWords({ field: day, part: 'month', op: 'is', value: '2' }),
+    `day (month) is ${region().months()[1]}`,
+  );
 });
 
 const rows = (fx) =>

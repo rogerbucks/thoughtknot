@@ -1,6 +1,7 @@
 // Shows the look of a timeline at a time, on the items as they are on the page (#3345). Everything is in properties of its
 // own that a stylesheet reads, so the note keeps its own look and gets it back when they are taken away.
 
+import { copyLine, removeLine, setPoints } from './ink-line.js';
 import { boxElOf } from './item-size.js';
 import { TINTS } from './note-timeline-fx.js';
 
@@ -94,18 +95,14 @@ function drawInk(el, part) {
     const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
     line.classList.toggle('is-tl-undrawn', own < 1);
     if (own === 0 || own === 1) {
-      parts.get(line)?.remove();
+      if (parts.has(line)) removeLine(parts.get(line));
       parts.delete(line);
       continue;
     }
     if (!parts.has(line)) {
-      const copy = line.cloneNode();
-      for (const name of ['data-drawing', 'data-line']) copy.removeAttribute(name);
-      copy.setAttribute('class', PART);
-      line.after(copy);
-      parts.set(line, copy);
+      parts.set(line, copyLine(line, PART));
     }
-    parts.get(line).setAttribute('points', startOf(line.getAttribute('points'), own));
+    setPoints(parts.get(line), startOf(line.getAttribute('points'), own));
   }
 }
 

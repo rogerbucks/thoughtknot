@@ -14,12 +14,14 @@ import {
   directions,
   filterOf,
   groupOf,
+  groupedBy,
   leftIn,
   setGroup,
   sortOf,
 } from './note-options.js';
-import { CHECKED, MONTHS, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
+import { CHECKED, NAME, PARTS, kindOf, needs, opsFor, ruleWords, testOf } from './note-rules.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 
 function picker(doc, { key, label, value, options, save }) {
   const pick = mk(doc, 'select', 'tk-o-pick');
@@ -76,7 +78,10 @@ function valuePart(ctx, rule, { key, name, label, put }) {
   const save = (next) => put({ [name]: next });
   const options = {
     choice: () => rule.field.choices.map((c) => [c.id, c.name]),
-    month: () => MONTHS.map((month, i) => [String(i + 1), month]),
+    month: () =>
+      region()
+        .months()
+        .map((month, i) => [String(i + 1), month]),
   }[kind]?.();
   if (!options) return valueBox(ctx, { key, draft: `${rule.id}|${name}`, kind, label, value, save });
   return picker(ctx.doc, { key, label, value, options: [['', 'Choose'], ...options], save });
@@ -268,7 +273,7 @@ export function fillGroup(ctx, note, layout) {
   box.textContent = '';
   const now = groupOf(ctx, note.id);
   if (!GROUPED_LAYOUTS.includes(layout)) {
-    box.append(mk(doc, 'p', 'tk-nm-note', 'Headings show in Table, Flow and Grid.'));
+    box.append(mk(doc, 'p', 'tk-nm-note', 'Groups show in Table, List, Grid and Board.'));
   }
   const parts = now ? partsFor(now.field) : [];
   if (parts.length > 0) {
@@ -284,7 +289,7 @@ export function fillGroup(ctx, note, layout) {
   box.append(
     menuRow(doc, {
       key: 'group-none',
-      label: 'No groups',
+      label: layout === 'board' ? 'Automatic' : 'No groups',
       checked: !now,
       run: () => void setGroup(ctx, note.id, null),
     }),
@@ -330,11 +335,14 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const run = () => void clearFilterOf(ctx, id);
     chips.push(chip(ctx, { tab: 'filter', label: 'Filter', text, clear: { label: 'Clear the filters', run } }));
   }
-  const group = groupOf(ctx, id);
+  const group = groupedBy(ctx, id);
   if (group && GROUPED_LAYOUTS.includes(eff.layout_mode)) {
-    const text = `Grouped by ${group.field.name}`;
+    const isBoard = eff.layout_mode === 'board';
+    const text = `${isBoard ? 'Lanes' : 'Grouped'} by ${group.field.name}`;
     const run = () => void setGroup(ctx, id, null);
-    chips.push(chip(ctx, { tab: 'group', label: 'Groups', text, clear: { label: 'Stop grouping', run } }));
+    // A board always has lanes.
+    const clear = isBoard ? null : { label: 'Stop grouping', run };
+    chips.push(chip(ctx, { tab: 'group', label: isBoard ? 'Lanes' : 'Groups', text, clear }));
   }
   const colours = coloursOf(ctx, id).filter((rule) => testOf(rule, []) && COLOURS[rule.colour]);
   if (colours.length > 0) {

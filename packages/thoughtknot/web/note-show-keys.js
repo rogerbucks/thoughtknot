@@ -1,6 +1,6 @@
 // The keys, presses and swipes of a presentation (#3337, section 12).
 
-import { isBehind } from './note-screen-undo.js';
+import { isBehind, readUndoKey } from './note-screen-undo.js';
 
 /** An item of the note, but not the note itself. */
 const ITEM = '[data-node-id]:not(.is-root)';
@@ -35,7 +35,9 @@ export function bindShow(ctx) {
       if (!isHere() || screen.panels.current()) return;
       // A button at the foot is pressed as anywhere else.
       const isButton = ui.showBar.contains?.(doc.activeElement) && [' ', 'Enter'].includes(ev.key);
-      if (ev.key === 'Tab' || isButton) return;
+      // So is Undo, and its key works as in the note.
+      const isUndo = doc.activeElement?.closest?.('.tk-undo-toast') && [' ', 'Enter'].includes(ev.key);
+      if (ev.key === 'Tab' || isButton || isUndo || readUndoKey(ev)) return;
       ev.stopImmediatePropagation();
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const way = WAYS[ev.key];

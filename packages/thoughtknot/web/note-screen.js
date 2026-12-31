@@ -27,6 +27,7 @@ import {
   mk,
   panelButton,
 } from './note-screen-menus.js';
+import { PANELS } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -35,6 +36,7 @@ import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
+import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -76,6 +78,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
   add('findBar', 'tk-find');
+  add('penBar', 'tk-pen-bar').setAttribute('role', 'toolbar');
+  ui.penBar.setAttribute('aria-label', 'Pens');
   add('phoneBar', 'tk-note-phone').setAttribute('role', 'toolbar');
   ui.phoneBar.setAttribute('aria-label', 'Tools');
 
@@ -92,42 +96,10 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const onChange = (key, closed) => {
     if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
     hintNoteKeys(ctx);
+    ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
-  const body = {
-    layout: panels.add('layout', 'Layout'),
-    options: panels.add('options', 'Options'),
-    more: panels.add('more', 'More'),
-    add: panels.add('add', 'Add'),
-    search: panels.add('search', 'Search all notes'),
-    item: panels.add('item', 'This item'),
-    menu: panels.add('menu', 'Menu'),
-    check: panels.add('check', 'Check'),
-    remove: panels.add('remove', 'Delete'),
-    bin: panels.add('bin', 'Bin'),
-    loose: panels.add('loose', 'Not in any note'),
-    'to-do': panels.add('to-do', 'Still to do'),
-    changes: panels.add('changes', 'Recent changes'),
-    pick: panels.add('pick', 'Changed since'),
-    used: panels.add('used', 'Where it is used'),
-    comments: panels.add('comments', 'Comments'),
-    marks: panels.add('marks', 'Highlights and drawings'),
-    'add-field': panels.add('add-field', 'Add a field'),
-    field: panels.add('field', 'Field'),
-    size: panels.add('size', 'Size'),
-    space: panels.add('space', 'Spacing'),
-    style: panels.add('style', 'Style'),
-    theme: panels.add('theme', 'Theme'),
-    zoom: panels.add('zoom', 'Zoom'),
-    column: panels.add('column', 'Column'),
-    total: panels.add('total', 'Total'),
-    set: panels.add('set', 'Set a field'),
-    formula: panels.add('formula', 'Formula'),
-    export: panels.add('export', 'Save the table'),
-    timeline: panels.add('timeline', 'Timeline settings'),
-    present: panels.add('present', 'Present'),
-    slides: panels.add('slides', 'On slides'),
-  };
+  const body = Object.fromEntries(Object.entries(PANELS).map(([key, title]) => [key, panels.add(key, title)]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
@@ -136,9 +108,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('groupingsHost', 'tk-focus-host', body.more);
   add('hostMenu', 'tk-nm-part tk-only-wide', body.more);
 
-  /** Closes the open panel, then does the job. A failure is shown in words. */
-  const run = async (fn) => {
-    panels.close();
+  /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
+  const run = async (fn, { stays = false } = {}) => {
+    if (!stays) panels.close();
     try {
       await ctx.asStep(fn);
     } catch (err) {
@@ -176,6 +148,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindTimeline(ctx);
   createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
+  bindPens(ctx, screen);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
@@ -272,13 +245,14 @@ function renderFloats(ctx, screen) {
     label: drawing ? 'Stop drawing' : 'Draw',
     iconName: 'pen',
     pressed: drawing,
-    run: () => ctx.toggleDraw(),
+    run: () => ctx.toggleDraw(undefined, { picks: true }),
   };
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
     findButton(ctx, screen, { key: 'search', cls: 'tk-nb-round' }),
   );
+  drawPenBar(ctx);
   ui.phoneBar.textContent = '';
   ui.phoneBar.append(
     ...(screen.host.menu
@@ -362,11 +336,13 @@ export function renderNoteScreen(ctx, screen, view) {
     renderTopBar(ctx, screen, view);
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
-    renderLayoutPanel(ctx, screen.body.layout, { eff: view.eff, run: screen.run });
+    const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
+    drawLayouts();
     renderLookSection(ctx, ui.lookHost, { eff: view.eff });
     const { activeNode, eff } = view;
     const more = { run: screen.run, activeNode, nav: ui.nav, place, placedIn, layoutMode: eff.layout_mode };
     Object.assign(screen.fill, {
+      layout: drawLayouts,
       options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
       more: () =>

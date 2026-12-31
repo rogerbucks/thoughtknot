@@ -5,6 +5,7 @@ import { barButton, mk, renderElsewhere } from './note-screen-menus.js';
 import { putBack } from './note-screen-remove.js';
 import { isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { region } from './region.js';
 
 const LISTS = Object.freeze({
   bin: {
@@ -19,10 +20,7 @@ const LISTS = Object.freeze({
   },
 });
 
-const day = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-};
+const day = (iso) => region().dayOfInstant(iso);
 
 /** Says where a deleted item was and when it went, so two with one name can be told apart. */
 export function describeDeleted(item) {
