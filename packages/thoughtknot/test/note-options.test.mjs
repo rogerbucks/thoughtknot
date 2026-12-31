@@ -44,6 +44,20 @@ test('a column is moved, hidden and brought back, and the settings stay beside t
   assert.deepEqual(heads(fx), ['Name', 'Cost', 'Owner', 'Checked']);
 });
 
+test('options that another window saved first are changed, and not hidden or refused', async (t) => {
+  const fx = await openTable(t);
+  const deltas = { v: 1, zoom: { wide: 2 }, widths: { [fx.ids.Due]: 300 } };
+  const input = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved', deltas_json: deltas };
+  await fx.api('/api/core/research/view-overrides', { method: 'POST', body: input });
+  await fx.click(head(fx, 'Cost'));
+  await press(fx, 'col-sort-0');
+  const [row, ...more] = stored(fx);
+  assert.equal(more.length, 0);
+  const now = JSON.parse(row.deltas_json);
+  assert.deepEqual([now.zoom, now.widths], [deltas.zoom, deltas.widths]);
+  assert.equal(now.sort[0].field, fx.ids.Cost);
+});
+
 test('renaming a field breaks neither its column nor its sort', async (t) => {
   const fx = await openTable(t);
   await fx.click(head(fx, 'Cost'));

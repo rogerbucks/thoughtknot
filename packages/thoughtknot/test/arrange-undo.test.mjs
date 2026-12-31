@@ -66,6 +66,13 @@ const ALSO = Object.freeze({
   // Moving around a zoomed note is scrolling, which the keys and the scrollbars do.
   'note-screen-zoom-moves.js': ["pressKey('+'", "'zoom-200'"],
   'note-column.js': ["'col-wider'"],
+  // The playhead, a moment, an effect and a dot.
+  'note-timeline-rows.js': [
+    "byKey('tl-ruler'), 'ArrowRight'",
+    "'tl-moment-later'",
+    "keyOf(fx, 'tl-e-'), 'ArrowRight'",
+    "dots.at(-1), 'ArrowRight'",
+  ],
   'note-screen-highlight-bar.js': ["press('hl-end1')"],
   'note-screen-ink-drag.js': ["pressKey('ArrowRight'"],
   'note-screen-ink-full-work.js': ["fx.key('ArrowRight')"],

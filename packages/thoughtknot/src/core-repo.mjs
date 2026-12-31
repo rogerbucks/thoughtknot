@@ -169,8 +169,8 @@ export class CoreRepository {
   queryNodes(query, grammar, opts = {}) {
     const compiled = validateDeclarativeQuery(query, grammar, { ...opts, privacyTier: this.privacyTier });
     return this.studioDb.db
-      .prepare(`SELECT * FROM nodes WHERE ${compiled.whereSql} ${compiled.orderSql} LIMIT ?`)
-      .all(...compiled.params, compiled.limit);
+      .prepare(`SELECT * FROM nodes WHERE ${compiled.whereSql} ${compiled.orderSql} LIMIT ? OFFSET ?`)
+      .all(...compiled.params, compiled.limit, opts.offset || 0);
   }
 
   updateNode(id, expectedRev, patch, rawCtx = {}) {

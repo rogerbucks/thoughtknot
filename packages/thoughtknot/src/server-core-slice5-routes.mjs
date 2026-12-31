@@ -37,6 +37,7 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
     const timelines = listTimelineTracks(studioDb, {
       containerId: url.searchParams.get('container_id'),
       limit: url.searchParams.get('limit'),
+      offset: url.searchParams.get('offset'),
     }).map((track) => ({ ...track, waiting: waiting.get(track.id) ?? 0 }));
     return (void sendJson(res, 200, { count: timelines.length, timelines }), true);
   }
@@ -76,6 +77,7 @@ async function handleTimelineRoutes({ req, res, method, rest, url, studioDb, act
       trackId: url.searchParams.get('track_id'),
       targetNodeId: url.searchParams.get('target_node_id'),
       limit: url.searchParams.get('limit'),
+      offset: url.searchParams.get('offset'),
     });
     return (void sendJson(res, 200, { count: cues.length, cues }), true);
   }

@@ -1,0 +1,532 @@
+/* The timeline of a note (#3345): the panel at its foot, and how items look while the playhead moves. */
+
+/* An item with a look of its own at this time. Every value is set on each, so none comes from the item around it. */
+.tk-note-screen [data-tl] {
+  opacity: var(--tl-opacity);
+  translate: var(--tl-move);
+  scale: var(--tl-size);
+  box-shadow: 0 0 0 calc(var(--tl-light) * 4px) var(--tk-warn);
+}
+
+.tk-note-screen [data-tl='amber'] {
+  --tl-tint: #f59e0b;
+}
+
+.tk-note-screen [data-tl='green'] {
+  --tl-tint: #22c55e;
+}
+
+.tk-note-screen [data-tl='blue'] {
+  --tl-tint: #38bdf8;
+}
+
+.tk-note-screen [data-tl='red'] {
+  --tl-tint: #ef4444;
+}
+
+.tk-note-screen [data-tl]:not([data-tl='none']) {
+  background: color-mix(in srgb, var(--tl-tint) 30%, var(--tk-card));
+}
+
+/* A card on a map has its outline in the same shadow, and lets the colour of its place show. */
+.tk-note-screen .layout-body-spatial > .tk-slot[data-tl]:has(> .tk-element) {
+  box-shadow:
+    inset 0 0 0 1px var(--tk-border),
+    0 0 0 calc(var(--tl-light) * 4px) var(--tk-warn);
+}
+
+.tk-note-screen .tk-slot[data-tl]:not([data-tl='none']) > [data-node-id] {
+  background: transparent;
+}
+
+.tk-note-screen polyline.is-tl-undrawn {
+  visibility: hidden;
+}
+
+/* The panel */
+.tk-timeline-host {
+  flex: none;
+  position: relative;
+  z-index: 32;
+  max-height: 46%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-timeline-host[hidden] {
+  display: none;
+}
+
+.tk-note-floats,
+.tk-note-zoom,
+.tk-note-item.is-foot {
+  margin-bottom: var(--tk-foot, 0);
+}
+
+.tk-tl {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tk-tl-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+}
+
+.tk-tl-head .is-main {
+  border-radius: 50%;
+}
+
+.tk-tl-time {
+  min-width: 74px;
+  text-align: center;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-tl-gap {
+  flex: 1;
+}
+
+.tk-tl-hint,
+.tk-tl-label {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-tl-label {
+  white-space: nowrap;
+}
+
+/* The strip for editing */
+.tk-tl-edit {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 14px 10px;
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-tl-part,
+.tk-tl-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tk-tl-ask {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-tl-steps3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.tk-tl-steps3 li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  counter-increment: step;
+}
+
+.tk-tl-steps3 li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.tk-note-screen .tk-tl-fx {
+  border: 1px solid var(--tk-border);
+  background: var(--tk-well);
+}
+
+.tk-note-screen .tk-tl-fx:hover {
+  border-color: var(--tk-brand);
+}
+
+.tk-tl-select,
+.tk-tl-input {
+  min-height: 44px;
+  max-width: 220px;
+  padding: 0 10px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: inherit;
+  font: inherit;
+}
+
+.tk-tl-chip {
+  display: inline-flex;
+  border: 1px solid var(--tk-border);
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.tk-note-screen .tk-tl-chip .tk-nb {
+  border-radius: 0;
+}
+
+.tk-tl-chip .tk-i {
+  width: 14px;
+  height: 14px;
+}
+
+.tk-tl-tint {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.tk-tl-tint[data-tint='amber'] {
+  background: #f59e0b;
+}
+
+.tk-tl-tint[data-tint='green'] {
+  background: #22c55e;
+}
+
+.tk-tl-tint[data-tint='blue'] {
+  background: #38bdf8;
+}
+
+.tk-tl-tint[data-tint='red'] {
+  background: #ef4444;
+}
+
+/* The ruler and the rows */
+.tk-tl-rows {
+  --tl-names: 28px;
+
+  position: relative;
+  min-height: 0;
+  padding: 0 28px 8px 0;
+  overflow: hidden auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.has-details .tk-tl-rows {
+  --tl-names: 190px;
+}
+
+.tk-tl-row-top,
+.tk-tl-item {
+  display: grid;
+  grid-template-columns: var(--tl-names) 1fr;
+}
+
+.tk-tl-row-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--tk-card);
+}
+
+.tk-tl-ruler {
+  position: relative;
+  height: 72px;
+  border-bottom: 1px solid var(--tk-border);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tk-tl-over {
+  position: relative;
+}
+
+/* Only the moments themselves are in the way of the ruler. */
+.tk-tl-moments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tk-tl-moments > * {
+  pointer-events: auto;
+}
+
+.tk-tl-tick {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(-50%);
+  color: var(--tk-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-tl-moment {
+  position: absolute;
+  top: 2px;
+  z-index: 3;
+  min-height: 44px;
+  max-width: 130px;
+  padding: 0 9px;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid var(--tk-brand);
+  border-radius: 0 8px 8px 0;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.tk-tl-moment.is-now {
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+}
+
+.tk-tl-moment[aria-pressed='true'] {
+  text-decoration: underline;
+}
+
+.tk-tl-name {
+  display: block;
+  min-height: 34px;
+  padding: 0 10px 0 18px;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-tl-row-top .tk-tl-name {
+  padding: 0;
+}
+
+.is-on > .tk-tl-name {
+  color: var(--tk-brand);
+  font-weight: 650;
+}
+
+.tk-tl-line {
+  position: relative;
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-tl-effect {
+  position: absolute;
+  height: 28px;
+  min-width: 24px;
+  padding: 0 14px;
+  border: 1px solid var(--tk-brand);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tk-brand) 22%, var(--tk-card));
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tk-tl-effect[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--tk-brand);
+}
+
+.tk-tl-dot {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  /* On the lower edge of the bar, so that its name can be read. */
+  margin: 6px 0 0 -7px;
+  padding: 0;
+  border: 2px solid var(--tk-card);
+  border-radius: 4px;
+  background: var(--tk-brand);
+  rotate: 45deg;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tk-tl-dot::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.tk-tl-dot[aria-pressed='true'] {
+  background: var(--tk-warn);
+}
+
+.is-moving {
+  z-index: 4;
+  cursor: grabbing;
+}
+
+.tk-tl-rows > .tk-tl-hint {
+  margin: 10px 18px;
+}
+
+.tk-tl-rail {
+  position: absolute;
+  top: 0;
+  right: 28px;
+  bottom: 0;
+  left: var(--tl-names);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.tk-tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--tk-ink);
+}
+
+.tk-tl-playhead::before {
+  content: '';
+  position: absolute;
+  top: 46px;
+  left: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--tk-ink);
+  rotate: -45deg;
+}
+
+/* Closed */
+.tk-tl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tk-tl-bar:hover {
+  background: var(--tk-well);
+}
+
+.tk-note-screen .tk-tl-bar:focus-visible {
+  outline-offset: -3px;
+}
+
+.tk-tl-open {
+  margin-left: auto;
+  color: var(--tk-brand);
+  font-weight: 650;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-timeline-host {
+    max-height: 48%;
+  }
+
+  .tk-tl-head {
+    gap: 0;
+    padding: 4px 6px;
+  }
+
+  .tk-tl-wide,
+  .tk-tl-head .tk-nb-text {
+    display: none;
+  }
+
+  .tk-tl-edit {
+    padding: 2px 10px 6px;
+  }
+
+  .tk-tl-edit,
+  .tk-tl-part {
+    max-width: 100%;
+  }
+
+  .tk-tl-part,
+  .tk-tl-choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tk-tl-part > *,
+  .tk-tl-choices > * {
+    flex: none;
+  }
+
+  .tk-tl-part:has(.tk-tl-ask) {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .tk-tl-part > .tk-tl-choices {
+    max-width: 100%;
+  }
+
+  .tk-tl-part:has(.tk-tl-steps3) {
+    flex-wrap: wrap;
+  }
+
+  .tk-tl-steps3 {
+    flex: 0 1 auto;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  /* There is room for every other time. The first is one of them. */
+  .tk-tl-tick:nth-child(even) {
+    display: none;
+  }
+
+  .has-details .tk-tl-rows {
+    --tl-names: 96px;
+  }
+
+  .tk-tl-name {
+    padding-left: 10px;
+  }
+
+  .tk-tl-moment {
+    max-width: 74px;
+    padding: 0 6px;
+  }
+}

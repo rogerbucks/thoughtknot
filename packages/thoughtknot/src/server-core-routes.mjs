@@ -88,7 +88,8 @@ async function handleNodeRoutes({ req, res, method, rest, url, repo }) {
     const fields = ['topic', 'role', 'kind', 'context_id', 'lifecycle_status', 'persistence', 'bin_state'];
     const where = fields.map((f) => ({ field: f, op: '=', value: url.searchParams.get(f) })).filter((w) => w.value);
     const limit = Math.min(Math.max(1, Number(url.searchParams.get('limit') || 200)), 1000);
-    const rows = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000 });
+    const offset = Math.max(0, Math.trunc(Number(url.searchParams.get('offset'))) || 0);
+    const rows = repo.queryNodes({ where, limit }, 'guard_v1', { maxLimit: 1000, offset });
     const nodes = url.searchParams.get('fingerprints') === 'true' ? rows.map(withFingerprint) : rows;
     return (void sendJson(res, 200, { count: nodes.length, nodes }), true);
   }
@@ -200,11 +201,9 @@ async function handleEntityCrud({ req, res, method, rest, url, studioDb, repo })
 
 async function handleOverrideRoutes({ req, res, method, rest, url, studioDb, repo }) {
   if (rest === '/view-overrides' && method === 'GET') {
-    const view_overrides = listViewOverrides(studioDb, {
-      targetContainerId: url.searchParams.get('target_container_id'),
-      ownerId: url.searchParams.get('owner_id'),
-      limit: url.searchParams.get('limit'),
-    });
+    const asked = Object.fromEntries(url.searchParams);
+    const { target_container_id: targetContainerId, owner_id: ownerId, limit, offset } = asked;
+    const view_overrides = listViewOverrides(studioDb, { targetContainerId, ownerId, limit, offset });
     return (void sendJson(res, 200, { count: view_overrides.length, view_overrides }), true);
   }
   if (rest === '/view-overrides' && method === 'POST') {

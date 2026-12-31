@@ -1,5 +1,4 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
-// Integrates Layouts, Chrome/Overrides, Inspector, Slash, Ink, Timelines, UXIN A/B/C/E, Altitude & Derived Media.
 
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
@@ -21,7 +20,7 @@ import {
 import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
-import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { holdField } from './note-fields.js';
 import { showRules } from './note-colours.js';
@@ -45,12 +44,12 @@ import {
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
+import { afterChoosing, afterItems, readTimelines, showTimeline } from './note-timeline.js';
 import {
   buildMaps,
   handleDropCapture,
   makeTreeCallbacks,
   renderFocusSection,
-  renderTimelineSection,
   runSlash,
 } from './stage2-workspace-actions.js';
 import {
@@ -174,7 +173,7 @@ function renderStage(ctx) {
     onClearFilter: () => clearFilter(ctx),
     onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
   });
-  if (!activeNode._virtual) renderTimelineSection(ctx, activeNode, nodesById);
+  showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -207,6 +206,7 @@ function renderStage(ctx) {
         showGroups(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
+        afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
         glide(ctx);
@@ -234,18 +234,17 @@ function areaNameOf(ctx) {
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, t, c, tg, f, noteOptions, marks] = await Promise.all([
+    const [n, p, e, v, i, tg, f, noteOptions, marks, timelines] = await Promise.all([
       api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
       api(`${coreBase()}/view-overrides?limit=200`),
       readInk(ctx),
-      api(`${coreBase()}/timelines?limit=200`),
-      api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
       api(`${coreBase()}/fields`),
       readOptions(ctx),
       readMarks(ctx),
+      readTimelines(ctx),
       ctx.readSteps(ctx),
     ]);
     Object.assign(local, {
@@ -255,12 +254,11 @@ async function loadStage(ctx) {
       edges: await withInkLinks(ctx, e.edges || [], 1000),
       viewOverrides: v.view_overrides || [],
       inkStrokes: i,
-      timelines: t.timelines || [],
-      timelineCues: c.cues || [],
       tags: tg.tags || [],
       fields: f?.fields || [],
       noteOptions,
       marks,
+      ...timelines,
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
@@ -319,6 +317,7 @@ export function createStage2Workspace({
     renderInspector: (nodesById, activeNode) => {
       renderInspectorPanel(ctx, nodesById, activeNode);
       placeItemBar(ctx, ctx.screen);
+      afterChoosing(ctx);
     },
     openNote: (id, { back = false } = {}) => openNote(ctx, id, back),
     backTo: () => backTo(ctx),
@@ -372,10 +371,10 @@ export function createStage2Workspace({
     load: () => loadStage(ctx),
     focusContainer: (id) => ((local.pendingFocusContainerId = id ? String(id) : null), loadStage(ctx)),
     render: () => renderStage(ctx),
+    timeline: () => ctx.timeline,
     /** A long note is drawn in several steps. */
     isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),
-    openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],

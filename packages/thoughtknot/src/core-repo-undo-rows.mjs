@@ -4,7 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
-import { refreshAnswers } from './core-repo-formulas.mjs';
+import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
@@ -44,7 +44,6 @@ const BY_THE_APP = new Set(['rev', 'updated_at', 'updated_by_kind', 'verified_at
 
 export const readRow = (db, table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].pk} = ?`).get(id) || null;
-const isLive = (db, id) => readRow(db, 'nodes', id)?.deleted_at === null;
 const nameOf = (db, id) => (readRow(db, 'nodes', id)?.title ?? readRow(db, 'fields', id)?.name) || 'Untitled';
 
 export const diffOf = (revision) => {
@@ -97,7 +96,7 @@ function hide(db, ctx, table, row, diff = null) {
 }
 
 function needEnds(db, table, row) {
-  const gone = TABLES[table].ends.find((end) => !isLive(db, row[end]));
+  const gone = TABLES[table].ends.find((end) => readRow(db, 'nodes', row[end])?.deleted_at !== null);
   if (gone) throw new CannotUndo(`"${nameOf(db, row[gone])}" is no longer there.`);
 }
 
@@ -189,7 +188,7 @@ function checkBefore(db, ctx, revision, row, diff) {
 }
 
 const holdsItems = (db, id) =>
-  Boolean(db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1').get(id));
+  db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL').get(id);
 
 /** Whether a change was made to a checked record and kept its check, as adding a tag does. Then so does undoing it. */
 const leftCheckAlone = (db, revision, row, diff) =>
@@ -207,14 +206,15 @@ function takeBackFields(db, ctx, revision, row, out) {
     const field = d.path.slice(1);
     if (PATH.includes(field) || BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;
     const change = { before: d.before, after: d.after, now: row[field] };
-    const value = mergeField(field, change, clashes, { check: check.trust_status !== undefined, table });
+    const merged = mergeField(field, change, clashes, { check: check.trust_status !== undefined, table });
+    const value = table === 'nodes' ? workedOut(db, row, field, merged) : merged;
     if (value !== row[field]) patch[field] = value ?? null;
   }
   if (clashes.length > 0) refuseOthers(db, ctx, table, revision.record_id, revision.rev_id);
   const node = row[TABLES[table].node];
   out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title: nameOf(db, node) })));
-  const restores = diff.some((d) => d.path === '/trust_status' && d.before === 'official');
-  if (restores && check.trust_status === undefined && row.trust_status !== 'official') out.unchecked += 1;
+  const wasChecked = diff.find((d) => d.path === '/trust_status')?.before === 'official';
+  if (wasChecked && check.trust_status === undefined && row.trust_status !== 'official') out.unchecked += 1;
   Object.assign(patch, check);
   if (table === 'nodes' && patch.role === 'element' && holdsItems(db, row.id)) {
     delete patch.role;

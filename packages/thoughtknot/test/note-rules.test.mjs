@@ -194,6 +194,50 @@ test('a new row stays in sight until it is left, although the filter would hide 
   assert.deepEqual(rows(fx), ['gate']);
 });
 
+test('a filter goes for rows that were just made too, and a total leaves out the one being filled in', async (t) => {
+  const fx = await openTable(t);
+  const addRow = async (name, cost) => {
+    const before = rows(fx);
+    await press(fx, 'new-row');
+    const id = rows(fx).find((one) => !before.includes(one));
+    const box = fx.byKey(`box-cell-${id}|name`);
+    box.value = name;
+    box.oninput();
+    await fx.key(box, 'Escape');
+    await fx.type(id, 'Cost', cost, 'Escape');
+    return id;
+  };
+  const [, dear, cheap] = [await addRow('A', '5'), await addRow('B', '60'), await addRow('C', '25')];
+  await press(fx, 'options');
+  await press(fx, 'options-filter');
+  await press(fx, 'filter-add');
+  await type(fx, 'filter-0-value', '30');
+  assert.deepEqual(rows(fx), ['gate', dear]);
+  const sum = () => fx.byKey(`total-jobs|${fx.ids.Cost}`).querySelector('b')._text;
+  assert.equal(sum(), '$480.50');
+  // A row that is made while the filter is on stays, and is not in the count or the total until it fits.
+  const next = await addRow('D', '7');
+  assert.deepEqual(rows(fx), ['gate', dear, next]);
+  assert.ok(fx.all().some((el) => el._text === '2 of 6 rows'));
+  assert.equal(sum(), '$480.50');
+  const last = await addRow('E', '8');
+  assert.deepEqual(rows(fx), ['gate', dear, last]);
+  assert.ok(!rows(fx).includes(cheap));
+});
+
+test('a changed row stays while the user goes on in it, although the filter would hide it', async (t) => {
+  const fx = await openFiltered(t);
+  await fx.type('gate', 'Cost', '5', 'Tab');
+  assert.equal(fx.props('gate').Cost, 5);
+  assert.deepEqual(rows(fx), ['gate']);
+  assert.ok(fx.isAt('gate', 'Due'), 'the next cell is still there to type in');
+  await fx.type('gate', 'Owner', 'Bo', 'Escape');
+  assert.equal(fx.props('gate').Owner, 'Bo');
+  await fx.ws.focusContainer('garden');
+  await fx.ws.focusContainer('jobs');
+  assert.deepEqual(rows(fx), [], 'after that it goes');
+});
+
 test('a filter goes by the id of a field, and a field that changed kind asks again', async (t) => {
   const fx = await openFiltered(t);
   const change = async (patch) => {

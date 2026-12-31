@@ -355,12 +355,13 @@ export function runStatus(opts) {
   const ctx = opts.ctx || (managesServices(opts) ? launchdContext() : null);
   const services = ctx ? inspectServices(ctx) : [];
   let vault = '';
+  let vaultUnclear = '';
   try {
     if (ctx) vault = serviceVault(ctx) || path.join(os.homedir(), '.thoughtknot', 'vault');
   } catch (err) {
-    vault = `unclear (${err.message})`;
+    vaultUnclear = err.message;
   }
-  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath, services, vault };
+  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath, services, vault, vaultUnclear };
 }
 
 function runList(opts) {
@@ -462,7 +463,12 @@ export function formatSummary(r) {
   }
   if (r.action === 'rollback') return `Rolled back to ${r.releaseId}. Daily plugin: ${r.dailyPluginPath}`;
   if (r.action === 'list') return `Found ${r.releases.length} installed release(s) in ${r.releasesDir}.`;
-  return `current=${r.current?.id || 'none'}, previous=${r.previous?.id || 'none'} (${r.dailyPluginPath}).${r.vault ? ` PROD writes to the vault ${r.vault}.` : ''}`;
+  const vault = r.vaultUnclear
+    ? ` Which vault PROD writes to is unclear: ${r.vaultUnclear}`
+    : r.vault
+      ? ` PROD writes to the vault ${r.vault}.`
+      : '';
+  return `current=${r.current?.id || 'none'}, previous=${r.previous?.id || 'none'} (${r.dailyPluginPath}).${vault}`;
 }
 
 function printReport(status, exitCode, summary, next) {
