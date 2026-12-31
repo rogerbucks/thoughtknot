@@ -231,6 +231,20 @@ test('nothing can be typed or added while files are sent, and closing the box lo
   assert.equal(box.part('#fnBodyInput').disabled, false);
 });
 
+test('a note that could not be saved after the box was closed says so, and is still in the box', async () => {
+  let fail;
+  const said = [];
+  const onSave = () => new Promise((_resolve, reject) => (fail = reject));
+  const box = openBox({ onSave, fileCheck: () => whyNot, onStatus: (words) => said.push(words) });
+  await box.choose([photo()]);
+  const saving = box.save();
+  box.dialogEl.close();
+  fail(new Error('The vault is locked.'));
+  await saving;
+  assert.match(said.at(-1), /Could not save note: The vault is locked\. It is still in the New Note box/);
+  assert.equal(box.part('#fnAttachmentsList').children.length, 1);
+});
+
 test("the New Note box in an assistant's window says that a file can't be added there", async () => {
   const box = openBox({ onSave: () => assert.fail('nothing was added') });
   await box.choose([file('Quote.pdf', 'application/pdf', '%PDF-1.7')]);

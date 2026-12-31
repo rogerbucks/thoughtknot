@@ -1,8 +1,13 @@
 // proves: storage_contract
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+import { runIntake } from '../src/intake.mjs';
 import { OmlxClient, assertEgressAllowed, isLocalOrTailscaleUrl } from '../src/omlx-client.mjs';
 import { routeConnector } from '../src/router.mjs';
+import { VaultStore } from '../src/vault-store.mjs';
 
 test('orthogonal router routes cleanly around an obstacle box in between nodes', () => {
   const fromRect = { x: 0, y: 100, w: 120, h: 60 };
@@ -72,7 +77,7 @@ test('oMLX egress guard blocks remote hosts on any tier, sets redirect=error, ha
   });
   const ocr = await client.ocrDrawing({
     imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
-    privacyTier: 'tier1_private',
+    privacyTier: 'tier2_research',
   });
   assert.equal(seenInit.redirect, 'error');
   assert.equal(seenInit.headers.authorization, 'Bearer local-test-key');
@@ -95,4 +100,34 @@ test('oMLX egress guard blocks remote hosts on any tier, sets redirect=error, ha
     () => unauthClient.listModels(),
     (err) => err.code === 'ai_auth',
   );
+});
+
+test('private notes and private pictures are sent to no model, also not one on this Mac', async (t) => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'ok' } }] }) };
+  };
+  for (const baseUrl of ['http://127.0.0.1:8000/v1', 'https://my-mac.example.ts.net/v1']) {
+    const client = new OmlxClient({ baseUrl, defaultModel: 'm', fetchImpl });
+    const messages = [{ role: 'user', content: 'x' }];
+    for (const privacyTier of ['tier1_private', undefined, '', null, 'other']) {
+      await assert.rejects(client.chat({ messages, privacyTier }), { code: 'ai_private' });
+    }
+    await assert.rejects(
+      client.ocrDrawing({ imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=', privacyTier: 'tier1_private' }),
+      { code: 'ai_private' },
+    );
+    assert.equal(calls, 0);
+    assert.equal((await client.chat({ messages, privacyTier: 'tier2_research' })).text, 'ok');
+    calls = 0;
+  }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-no-private-ai-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new VaultStore(dir);
+  store.keyRing.init('no-private-to-a-model-14');
+  const omlxClient = new OmlxClient({ baseUrl: 'http://127.0.0.1:8000/v1', visionModel: 'm', fetchImpl });
+  await assert.rejects(runIntake(store, { zone: 'private', ocrMode: 'omlx', omlxClient }), { code: 'ai_private' });
+  assert.equal(calls, 0);
 });

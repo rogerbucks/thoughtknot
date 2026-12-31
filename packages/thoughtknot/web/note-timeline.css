@@ -427,6 +427,47 @@
 }
 
 /* Closed */
+/* The play button on the note, for a timeline that plays on a click */
+.tk-tl-press {
+  position: absolute;
+  top: 45%;
+  inset-inline: 0;
+  z-index: 31;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.tk-tl-press[hidden],
+.tk-tl-press [hidden] {
+  display: none;
+}
+
+.tk-tl-press.is-playing {
+  top: auto;
+  bottom: calc(var(--tk-foot, 0px) + var(--tl-under, 0px) + 16px);
+}
+
+.tk-note-screen .tk-tl-press .tk-nb {
+  min-width: 48px;
+  min-height: 48px;
+  justify-content: center;
+  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 55%, var(--tk-border));
+  border-radius: 999px;
+  background: var(--tk-card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
+  pointer-events: auto;
+}
+
+.tk-note-screen .tk-tl-press [data-k='tl-press'] {
+  min-width: 72px;
+  min-height: 72px;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+}
+
 .tk-tl-bar {
   display: flex;
   align-items: center;
@@ -529,4 +570,32 @@
     max-width: 74px;
     padding: 0 6px;
   }
+}
+
+/* With large text, or names beside the buttons, the top goes on to a next line and the whole panel scrolls. */
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl {
+  overflow: hidden auto;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl-head {
+  flex-wrap: wrap;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl :is(.tk-tl-head > button, .tk-nm-seg > .tk-nm-row) {
+  flex: none;
+  width: auto;
+}
+
+html[data-tk-access] .tk-tl-head > .is-main {
+  padding-inline: 14px;
+  border-radius: 22px;
+}
+
+html:is([data-tk-big-text], [data-tk-access]) .tk-tl-rows {
+  flex: none;
+  overflow: visible;
+}
+
+html[data-tk-access] .tk-tl-head .tk-nb-text {
+  display: inline;
 }

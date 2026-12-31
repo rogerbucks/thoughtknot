@@ -15,6 +15,7 @@ import { canHaveFeedFile } from './feed-file.mjs';
 import { restoreReference, wasTidiedAway } from './feed-references.mjs';
 import { pickKevItems } from './watcher-kev.mjs';
 import { assessItemApplicability } from './watcher-triage.mjs';
+import { readingIn } from './who-writes.mjs';
 import { computeWorkingExpiryIso } from './working-trust.mjs';
 
 export { assessItemApplicability };
@@ -246,7 +247,10 @@ export function saveWatcher(store, { zone = 'research', watcher, source = 'watch
   return saved.record;
 }
 
-export async function runWatcher(
+/** What a watcher brings in is not something that the user typed, also when they start it themselves. */
+export const runWatcher = (store, opts) => readingIn(() => readFeed(store, opts));
+
+async function readFeed(
   store,
   {
     zone = 'research',
