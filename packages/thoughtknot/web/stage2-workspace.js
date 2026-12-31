@@ -1,5 +1,4 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
-
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
@@ -53,6 +52,7 @@ import {
   renderViewOverrideBar,
   resolveEffectiveView,
 } from './view-overrides.js';
+import { say } from './stage2-workspace-words.js';
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
   if (!ctx.inspectorEl || ctx.screen.host.isPanelTaken?.()) return;
@@ -85,7 +85,7 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
 
 /** The bars with no note in them, for an empty vault and until the first notes arrive. */
 function renderEmptyScreen(ctx) {
-  const activeNode = { id: ALL_AREAS, title: 'Notes', _virtual: true };
+  const activeNode = { id: ALL_AREAS, title: say('notes'), _virtual: true };
   renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
 }
 
@@ -99,7 +99,7 @@ function renderStage(ctx) {
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
     renderEmptyScreen(ctx);
-    return showNoNote(ctx, mk(doc, 'p', 'muted', 'No notes here yet.'));
+    return showNoNote(ctx, mk(doc, 'p', 'muted', say('none')));
   }
   const trail = computeBreadcrumbTrail(
     local.rootNodeId,
@@ -119,10 +119,10 @@ function renderStage(ctx) {
       onReset: () => ctx.setOverride(null),
       onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
       onSaveMyView: async (payload) => {
-        if (activeNode._virtual) return void setStatus('Open a topic or a note first to save a view of it.');
+        if (activeNode._virtual) return void setStatus(say('openFirst'));
         await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
         await loadStage(ctx);
-        setStatus(`Saved the view "${payload.name}".`);
+        setStatus(say('savedView', { name: payload.name }));
       },
       onUpdateDefault: (patch) => saveDefaultView(ctx, activeNode, patch),
     },
@@ -212,7 +212,7 @@ async function saveDefaultView(ctx, node, patch) {
   });
   ctx.local.activeOverride = null;
   await loadStage(ctx);
-  ctx.setStatus(`"${node.title || 'This note'}" now opens this way.`);
+  ctx.setStatus(say('opensThisWay', { name: node.title || say('thisNote') }));
 }
 
 function areaNameOf(ctx) {
@@ -251,7 +251,7 @@ async function loadStage(ctx) {
         onBackToIdeate: ctx.onBackToIdeate,
       });
     } else if (local.nodes.length === 0) return sayNotOpened(ctx, err, () => void loadStage(ctx));
-    setStatus(`Your notes could not be opened: ${err.message}`);
+    setStatus(say('notOpened', { reason: err.message }));
   }
 }
 

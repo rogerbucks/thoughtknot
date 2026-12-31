@@ -687,8 +687,10 @@
         activeAuthDialogPromise = null;
         dlg.returnValue = '';
         if (dlg.open) dlg.close();
-        if (ok) resolve(val);
-        else reject(val);
+        if (!ok) return void reject(val);
+        resolve(val);
+        // Whoever asked for it goes on first. Then every button that says whether the user is signed in can catch up.
+        setTimeout(() => window.dispatchEvent?.(new Event('tk-signed-in')), 0);
       };
       const showErr = (msg) => {
         errBox.textContent = msg || '';

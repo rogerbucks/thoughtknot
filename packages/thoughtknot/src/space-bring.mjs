@@ -59,9 +59,11 @@ function bringOne(app, code, dir, oldKey) {
         const list = requireSpaceList(app);
         if (list.spaces.some((one) => one.code === code)) throw new Refusal('conflict', 'it is here already');
         const about = readSpaceFile(made);
-        const name = freeName(list, appKey, openSpaceName(appKey, code, wrapAgain(made, code, oldKey, appKey)));
+        const sealed = wrapAgain(made, code, oldKey, appKey);
+        // One with only private notes has its name in those, and it is not known here.
+        const name = sealed && sealSpaceName(appKey, code, freeName(list, appKey, openSpaceName(appKey, code, sealed)));
         const holds = SPACE_HOLDS.filter((held) => about.holds.includes(held));
-        const entry = newSpaceEntry(list, { code, name: sealSpaceName(appKey, code, name), holds });
+        const entry = newSpaceEntry(list, { code, name, holds });
         entry.format = forgetList(made, code, appKey);
         if (about.state === 'archived') entry.state = 'archived';
         writeSpaceFile(made, entry);

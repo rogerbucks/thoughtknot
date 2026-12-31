@@ -32,6 +32,7 @@ const isAlmost = (words, typed) => typed.length > 3 && words.some((word) => isNe
 const startsAlmost = (words, typed) =>
   typed.length > 3 && words.some((word) => isNear(word.slice(0, typed.length), typed));
 
+/* eslint-disable thoughtknot/words-in-a-list -- these names are for whoever reads the code, and are never shown */
 /** `typed` has the text and its words. `about` has the words of the title, all words, and the first letters. */
 export const MATCHERS = [
   { name: 'the whole name', score: (typed, about) => Number(about.title.join(' ') === typed.text) },
@@ -67,6 +68,8 @@ export const SIGNALS = [
   { name: "can't be done now", weight: -0.3, of: (result) => Number(Boolean(result.off)) },
   { name: 'only one of a list', weight: -0.04, of: (result) => Number(result.choice !== undefined) },
 ];
+
+/* eslint-enable thoughtknot/words-in-a-list */
 
 const readAbout = (result) => {
   const title = wordsOf(result.title);

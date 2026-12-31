@@ -1,12 +1,29 @@
 // Altitude Bands UI/resolver, Inline Derived Media Drawer, and One-Way Tier 1->Tier 2 external_ref Card (#3115 Slice 5).
 // Zero-dependency ES module.
 
-export const DEFAULT_ALTITUDE_BANDS = Object.freeze([
-  { level: 1, label: 'Strategy', scale: 'default' },
-  { level: 2, label: 'Area', scale: 'default' },
-  { level: 3, label: 'Detail', scale: 'default' },
-  { level: 4, label: 'Raw', scale: 'default' },
-]);
+import { wordsFor } from './words.js';
+
+const say = wordsFor('altitudeAndMedia', {
+  strategy: 'Strategy',
+  area: 'Area',
+  detail: 'Detail',
+  raw: 'Raw',
+  level: 'Level {level}',
+  badge: 'L{level} · {name}',
+  chosen: 'Explicit altitude band ({scale})',
+  fromDepth: 'Computed from root depth ({depth})',
+  derived: 'Derived OCR / Transcript ({count})',
+  noDerived: 'No derived OCR, transcript, or extraction nodes yet.',
+  notChecked: 'not checked',
+  isChecked: 'checked',
+  seconds: '{count}s',
+  tiers: 'Tier 1 → {tier}',
+  stub: 'Stub target: {target} · hash: {hash}',
+  unset: 'unset',
+});
+
+/** The levels from the top down, by the key of the name of each. */
+const LEVELS = ['strategy', 'area', 'detail', 'raw'];
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -73,19 +90,19 @@ export function resolveAltitudeForNode({
       source: 'explicit_band',
       band_id: band.id,
       level: Number(props.level ?? 1),
-      label: band.title || `Level ${props.level ?? 1}`,
+      label: band.title || say('level', { level: props.level ?? 1 }),
       scale: props.scale || 'default',
     };
   }
   const depth = rootNodeId ? (depthsUnder(rootNodeId, placements).get(nodeId) ?? 0) : 0;
-  const band = DEFAULT_ALTITUDE_BANDS[Math.min(3, depth)] || DEFAULT_ALTITUDE_BANDS[3];
+  const at = Math.min(LEVELS.length - 1, depth);
   return {
     source: 'depth_fallback',
     band_id: null,
     depth,
-    level: band.level,
-    label: band.label,
-    scale: band.scale,
+    level: at + 1,
+    label: say(LEVELS[at]),
+    scale: 'default',
   };
 }
 
@@ -96,12 +113,12 @@ export function renderAltitudeBadge(doc, altitude) {
     doc,
     'span',
     `tk-altitude-pill ${altitude.source === 'explicit_band' ? 'is-explicit' : 'is-fallback'}`,
-    `L${altitude.level} · ${altitude.label}`,
+    say('badge', { level: altitude.level, name: altitude.label }),
   );
   pill.title =
     altitude.source === 'explicit_band'
-      ? `Explicit altitude band (${altitude.scale})`
-      : `Computed from root depth (${altitude.depth ?? 0})`;
+      ? say('chosen', { scale: altitude.scale })
+      : say('fromDepth', { depth: altitude.depth ?? 0 });
   return pill;
 }
 
@@ -125,13 +142,16 @@ export function findDerivedNodesForMedia(mediaNodeId, nodesById = new Map(), edg
   return out.sort((a, b) => (Number(a.timestamp_ms) || 0) - (Number(b.timestamp_ms) || 0));
 }
 
+const checkedWord = (status) =>
+  !status || status === 'not checked' ? say('notChecked') : status === 'official' ? say('isChecked') : status;
+
 /** Renders an inline Derived Media Drawer under a media node displaying derived_from nodes. */
 export function renderDerivedMediaDrawer({ doc = globalThis.document, mediaNode, derivedItems = [], callbacks = {} }) {
   const details = mk(doc, 'details', 'tk-derived-drawer');
-  const summary = mk(doc, 'summary', 'tk-derived-summary', `Derived OCR / Transcript (${derivedItems.length})`);
+  const summary = mk(doc, 'summary', 'tk-derived-summary', say('derived', { count: derivedItems.length }));
   details.appendChild(summary);
   if (derivedItems.length === 0) {
-    details.appendChild(mk(doc, 'p', 'muted', 'No derived OCR, transcript, or extraction nodes yet.'));
+    details.appendChild(mk(doc, 'p', 'muted', say('noDerived')));
     return details;
   }
   const list = mk(doc, 'ul', 'tk-derived-list');
@@ -139,10 +159,10 @@ export function renderDerivedMediaDrawer({ doc = globalThis.document, mediaNode,
     const li = mk(doc, 'li', 'tk-derived-item');
     const head = mk(doc, 'div', 'tk-derived-item-head');
     head.appendChild(mk(doc, 'strong', '', item.node.title || item.node.id));
-    head.appendChild(mk(doc, 'span', 'badge', item.node.trust_status || 'not checked'));
+    head.appendChild(mk(doc, 'span', 'badge', checkedWord(item.node.trust_status)));
     head.appendChild(mk(doc, 'span', 'muted', item.extractor));
     if (item.timestamp_ms !== null && item.timestamp_ms !== undefined) {
-      const tsBtn = mk(doc, 'button', 'btn-tiny', `${Math.floor(item.timestamp_ms / 1000)}s`);
+      const tsBtn = mk(doc, 'button', 'btn-tiny', say('seconds', { count: Math.floor(item.timestamp_ms / 1000) }));
       tsBtn.type = 'button';
       tsBtn.onclick = (ev) => {
         ev.stopPropagation();
@@ -185,14 +205,14 @@ export function renderExternalRefCard({ doc = globalThis.document, node, callbac
 
   const head = mk(doc, 'div', 'tk-ext-ref-head');
   head.appendChild(mk(doc, 'span', 'tk-ext-ref-title', `↗ ${node.title || ref.target_node_id || node.id}`));
-  head.appendChild(mk(doc, 'span', 'badge', `Tier 1 → ${ref.target_tier}`));
+  head.appendChild(mk(doc, 'span', 'badge', say('tiers', { tier: ref.target_tier })));
   card.appendChild(head);
   card.appendChild(
     mk(
       doc,
       'p',
       'muted',
-      `Stub target: ${ref.target_node_id || 'unset'} · hash: ${ref.snapshot_hash ? ref.snapshot_hash.slice(0, 12) : '—'}`,
+      say('stub', { target: ref.target_node_id || say('unset'), hash: ref.snapshot_hash?.slice(0, 12) || '—' }),
     ),
   );
   card.onclick = (ev) => {

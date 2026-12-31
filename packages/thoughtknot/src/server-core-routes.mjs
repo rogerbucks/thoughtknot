@@ -376,6 +376,7 @@ export async function handleCoreRoutes(ctx) {
     /^[a-z0-9-]{8,64}$/i.test(url.searchParams.get(key) || '') ? url.searchParams.get(key) : null;
   const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
   Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
+  if (m[1] === 'private' && method !== 'GET') store?.keyRing?.requireKey(); // A change keeps Private open. Reading does not.
   // In a workspace, `sess` is a copy with a token of its own.
   const about = { coordinator, sessions, sess: ctx.signIn ?? ctx.sess };
   const vault = { store, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev, ...about };

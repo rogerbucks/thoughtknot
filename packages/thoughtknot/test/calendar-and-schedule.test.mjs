@@ -88,6 +88,25 @@ test('letting go on a day sets the date, on the tray clears it, and Undo puts it
   assert.deepEqual(fx.inDay(on(12)), ['gate', 'seeds'], 'two on one day');
 });
 
+test('the menu of an item moves it by a day or a week, and one without a date has no such rows', async (t) => {
+  const fx = await openDated(t, 'calendar');
+  const rows = () => fx.all().filter((el) => /^item-day-/.test(el.dataset.k ?? ''));
+  await fx.select('gate');
+  await fx.press('item-more');
+  assert.equal(rows().length, 4);
+  await fx.press('item-day-7');
+  await rest();
+  assert.equal(fx.valueOf('gate'), on(17));
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(fx.valueOf('gate'), on(10));
+  await fx.set('gate', { Start: null });
+  await fx.draw();
+  await fx.select('gate');
+  await fx.press('item-more');
+  assert.equal(rows().length, 0);
+});
+
 test('the other months are a press away, and an empty one says where the next thing is', async (t) => {
   const fx = await openDated(t, 'calendar');
   await fx.press('month-after');

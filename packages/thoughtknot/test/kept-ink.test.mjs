@@ -2,7 +2,7 @@
 // Arrows, sketches and big rings, and the shape that what they are on keeps for them (#3382).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxRound, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
+import { boxRound, fitKept, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
 import { bindInkSurfacePointers, createGlobalInkController } from '../web/ink-anywhere.js';
 import { hiddenInk, looseLinks, readInk, saveInk, waitsForPen } from '../web/note-screen-ink.js';
 import { picturesOf } from '../web/note-screen-pictures.js';
@@ -178,6 +178,60 @@ test('a drawing that is wider than the screen is not cut off below the words', a
   assert.ok(slot.classList.contains('is-wide'));
   // The lowest point is at 400, and what is this wide shows at its smallest size.
   assert.ok(parseFloat(said['--tk-ink-foot']) >= 400 * 0.5, JSON.stringify(said));
+});
+
+test('while it is presented, a note that keeps its width fits the page whole, and then reads as it did', async (t) => {
+  const fx = await open(t, 'jobs');
+  const pageOf = () => fx.all().find((el) => el.classList.contains('is-root'));
+  const kept = { as: 'page', w: 1400, layout: 'flow', sized: true };
+  await drawOn(fx, { target_id: 'jobs', anchor_space: 'container', kept });
+  const slot = pageOf().parentElement;
+  let room = 1400;
+  Object.defineProperty(slot, 'clientWidth', { configurable: true, get: () => room });
+  await fx.ws.load();
+  t.after(() => fx.ws.inner().show.stop());
+  /** How far the right edge of the note, and so of its last column, is over the edge of the page. */
+  const over = () => Math.round(1400 * Number(pageOf().style.zoom) - room);
+  assert.equal(over(), 0);
+  for (const how of ['slides', 'tour']) {
+    for (const wide of [960, 370]) {
+      room = wide;
+      await fx.ws.load();
+      const before = over();
+      assert.ok(before > 0, 'to read, its words stay large enough and it scrolls');
+      await fx.press('present');
+      await fx.press(`present-${how}`);
+      assert.deepEqual([over(), slot.classList.contains('is-wide')], [0, false], `${how} at ${wide}`);
+      fx.ws.inner().show.stop();
+      assert.deepEqual([over(), slot.classList.contains('is-wide')], [before, true]);
+    }
+  }
+});
+
+test('while it is presented, an item with a drawing fits its place whole, and one on another slide waits', async (t) => {
+  const fx = await open(t, 'jobs');
+  await drawOn(fx, { target_id: 'gate', kept: CARD });
+  await fx.ws.load();
+  t.after(() => fx.ws.inner().show.stop());
+  const gate = () => fx.all().find((el) => el.dataset?.nodeId === 'gate');
+  const zoom = () => Number(gate().style.zoom);
+  const size = (room) =>
+    Object.defineProperty(gate().parentElement, 'clientWidth', { configurable: true, value: room });
+  size(100);
+  fitKept(fx.ws.inner().ui.treeHost);
+  const before = zoom();
+  assert.ok(before > 0.25);
+  await fx.press('present');
+  await fx.press('present-tour');
+  size(100);
+  fitKept(fx.ws.inner().ui.treeHost);
+  assert.equal(zoom(), 0.25);
+  size(0);
+  fitKept(fx.ws.inner().ui.treeHost);
+  assert.equal(zoom(), 0.25, 'without room it is left as it was');
+  size(100);
+  fx.ws.inner().show.stop();
+  assert.equal(zoom(), before);
 });
 
 test('an item can be let change shape, and Undo keeps it again', async (t) => {
