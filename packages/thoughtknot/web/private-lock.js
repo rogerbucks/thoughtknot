@@ -86,11 +86,17 @@ function showWords(doc, words) {
   box.setAttribute('aria-label', 'Words that are not saved');
   const done = make('button', 'Done');
   Object.assign(done, { type: 'button', className: 'btn-primary', onclick: () => dialog.close() });
+  const foot = make('div');
+  foot.className = 'dialog-actions';
+  foot.append(done);
+  // The box is as wide as the dialog, and the button as high as a finger needs.
+  box.style.width = '100%';
+  done.style.minHeight = '44px';
   dialog.append(
     make('h3', 'Your private notes are closed'),
     make('p', 'These words from Research could not be saved. Copy what you still need.'),
     box,
-    done,
+    foot,
   );
   doc.body.append(dialog);
   dialog.showModal();

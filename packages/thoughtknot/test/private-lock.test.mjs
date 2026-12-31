@@ -13,7 +13,7 @@ import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from '../we
 
 /** Just enough of a page: elements with children, listeners and dialogs. */
 function makeEl(tag) {
-  const el = { tag, children: [], attributes: {}, isConnected: true, heard: {} };
+  const el = { tag, children: [], attributes: {}, style: {}, isConnected: true, heard: {} };
   el.append = (...all) => {
     for (const one of all) Object.assign(one, { remove: () => el.children.splice(el.children.indexOf(one), 1) });
     el.children.push(...all);
@@ -87,7 +87,7 @@ test('words from Research that could not be saved are shown before the page star
   const [dialog] = view.document.body.children;
   assert.equal(dialog.open, true);
   assert.equal(dialog.children.find(({ tag }) => tag === 'textarea').value, 'Water the beans\n\nOrder seeds');
-  dialog.children.find(({ tag }) => tag === 'button').onclick();
+  dialog.children.at(-1).children[0].onclick();
   await rest();
   assert.equal(view.reloads, 1);
 });
