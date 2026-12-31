@@ -38,6 +38,13 @@ function jobOf(id, { sess, zone, repo }) {
   return job;
 }
 
+/** Each copy holds whole files in memory, so there is one at a time, also from two browsers. */
+function assertNoneRuns() {
+  if ([...jobs.values()].some((job) => job.state === 'running')) {
+    throw new Refusal('conflict', 'A copy is being made already. Wait until it is done.');
+  }
+}
+
 /** That the notes are open only shows that someone opened them earlier, so a private copy asks for the passphrase again. */
 async function start(ctx) {
   const { req, sess, zone, repo, store } = ctx;
@@ -46,9 +53,7 @@ async function start(ctx) {
   if (!isOpenTo({ sess, zone, repo }, ctx)) throw new Refusal('locked', STOPPED);
   tidy(Date.now());
   for (const [id, job] of jobs) if (job.sess === sess && job.state === 'waiting') jobs.delete(id);
-  if ([...jobs.values()].some((job) => job.state === 'running')) {
-    throw new Refusal('conflict', 'A copy is being made already. Wait until it is done.');
-  }
+  assertNoneRuns();
   const id = crypto.randomBytes(24).toString('hex');
   jobs.set(id, { sess, zone, repo, state: 'waiting', at: Date.now(), done: 0, of: 0 });
   return id;
@@ -165,6 +170,13 @@ export async function handleCoreExportRoutes(ctx) {
     return (void sendJson(res, 200, { state, at: done, of, counts, missing, why }), true);
   }
   if (job.state !== 'waiting') throw new Refusal('conflict', 'This copy was fetched already. Start it again.');
+  try {
+    assertNoneRuns();
+  } catch (err) {
+    // The browser fetches it by itself, so the window hears why only when it asks how the copy goes.
+    Object.assign(job, { state: 'failed', at: Date.now(), why: err.message });
+    throw err;
+  }
   await send(job, ctx);
   return true;
 }

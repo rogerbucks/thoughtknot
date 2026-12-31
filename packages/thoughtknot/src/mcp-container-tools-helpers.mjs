@@ -7,6 +7,7 @@ import { canonicalJson } from './core-repo-helpers.mjs';
 import { isOthersPlace, startOf } from './core-repo-several.mjs';
 import { CoreRepository } from './core-repo.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
+import { withReasons } from './reasons.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { noteSaved } from './who-writes.mjs';
 
@@ -233,6 +234,7 @@ export function upsertContainerNodeTx(db, existing, spec, now, txId) {
     topic: spec.topic,
     summary: spec.summary !== undefined ? spec.summary : prevContent.summary || '',
     note: spec.note !== undefined ? spec.note : prevContent.note || '',
+    ...withReasons(prevContent, spec.reasons),
     default_layout: layout,
     default_chrome: spec.defaultChrome ?? existing?.default_chrome ?? null,
     nesting_style: spec.nestingStyle ?? existing?.nesting_style ?? null,

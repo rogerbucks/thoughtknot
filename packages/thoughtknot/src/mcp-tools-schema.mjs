@@ -5,6 +5,7 @@ import { DATA_MCP_TOOLS } from './mcp-data-tools-schema.mjs';
 import { FEED_MCP_TOOLS } from './feed-mcp-schema.mjs';
 import { LINK_MCP_TOOLS } from './link-mcp.mjs';
 import { PUBLISHER_MCP_TOOLS } from './publisher-mcp.mjs';
+import { REASONS_SCHEMA } from './reasons.mjs';
 import { deriveCollectionLists } from './type-registry.mjs';
 import { WATCHER_MCP_TOOLS } from './watcher-mcp.mjs';
 import { WORKBACK_MCP_TOOLS } from './workback-mcp.mjs';
@@ -96,6 +97,7 @@ export const THOUGHTKNOT_TOOLS = [
         goal_ids: { type: 'array', items: { type: 'string' } },
         properties: { type: 'object' },
         spans: { type: 'array', items: { type: 'object' } },
+        reasons: REASONS_SCHEMA,
         parent_id: { type: 'string' },
         order_idx: { type: 'number' },
         x: { type: 'number' },

@@ -24,6 +24,16 @@ const COLUMNS = {
 };
 const NAMES = { note: 'Words', text: 'Words', body: 'Words', title: 'Title', name: 'Title', blocks: 'Words' };
 
+/** The parts of a reason, by the names that they have beside the note. */
+const REASONS = {
+  words: 'Reason for',
+  why: 'Why it says this',
+  matters: 'Does it matter',
+  from: 'Where it came from',
+  affects: 'What else it affects',
+  ruled_out: 'What was ruled out',
+};
+
 const parse = (raw) => {
   try {
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -76,8 +86,13 @@ function partOf(column, { path, was, now }) {
   const [key] = path;
   const isLook = path.some((one) => LOOKS.test(one)) || column === 'default_layout';
   const field = path.at(-1);
-  const isWords = column === 'content_json' && NAMES[key];
-  const name = isLook ? 'Look' : isWords ? NAMES[key] : path.includes('formula') ? 'Formula' : field;
+  const named = () => {
+    if (column === 'content_json' && key === 'reasons') return REASONS[field] ?? 'Reason';
+    if (isLook) return 'Look';
+    if (column === 'content_json' && NAMES[key]) return NAMES[key];
+    return path.includes('formula') ? 'Formula' : field;
+  };
+  const name = named();
   const words = trimmed(asWords(was), asWords(now));
   // The same words with something else in them, such as a tick or a size.
   if (words.was === words.now && !isLook) return { name: 'Details', was: '', now: '', isLook: false };

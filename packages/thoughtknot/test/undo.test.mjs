@@ -719,3 +719,85 @@ test('a line that was rubbed out and brought back is part of its drawing, and on
   assert.equal((await fx.mac.go('undo')).status, 'done');
   assert.equal(listInkStrokes(fx.db).length, 0);
 });
+
+/** Two windows on the settings of one note. The first one zooms, which makes the row that holds all the settings. */
+async function zoomFirst(t, owner_id = 'app:options') {
+  const fx = start(t);
+  const rows = () => fx.db.db.prepare('SELECT * FROM view_overrides WHERE deleted_at IS NULL').all();
+  const options = () => rows().map((row) => JSON.parse(row.deltas_json));
+  const make = (who, set) =>
+    who.post('/view-overrides', {
+      ...{ target_container_id: 'jobs', owner_id, persistence: 'saved' },
+      deltas_json: { v: 1, ...set },
+    });
+  const change = (who, set) => {
+    const [row] = rows();
+    const deltas_json = { ...JSON.parse(row.deltas_json), ...set };
+    return who.patch(`/view-overrides/${row.id}`, row.rev, { deltas_json });
+  };
+  await make(fx.mac, { zoom: { wide: 2 } });
+  return { fx, options, make, change };
+}
+const byName = [{ field: 'name' }];
+
+test('undo of the first setting of a note leaves what another window set since (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t);
+  await change(fx.phone, { sort: byName, zoom: { wide: 2, phone: 1 } });
+  for (let i = 0; i < 2; i += 1) {
+    assert.equal((await fx.mac.go('undo')).status, 'done');
+    assert.deepEqual(options(), [{ v: 1, sort: byName, zoom: { phone: 1 } }]);
+    assert.equal((await fx.mac.go('redo')).status, 'done');
+    assert.deepEqual(options(), [{ v: 1, sort: byName, zoom: { phone: 1, wide: 2 } }]);
+  }
+});
+
+test('undo of a first setting that was changed since asks which one to keep (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t);
+  await change(fx.phone, { zoom: { wide: 3 } });
+  const asked = await fx.mac.go('undo');
+  assert.deepEqual([asked.status, asked.parts.length, asked.parts[0].now], ['changed', 1, '3']);
+  assert.deepEqual(options(), [{ v: 1, zoom: { wide: 3 } }]);
+  assert.equal((await fx.mac.go('undo', { pick: 'earlier', seen: asked.seen })).status, 'done');
+  assert.ok(options().every((one) => one.zoom === undefined));
+});
+
+test('a first setting that was undone and done again still leaves the others (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t);
+  await fx.mac.go('undo');
+  assert.deepEqual(options(), []);
+  await fx.mac.go('redo');
+  await change(fx.phone, { sort: byName });
+  await fx.mac.go('undo');
+  assert.deepEqual(options(), [{ v: 1, sort: byName }]);
+  await fx.phone.go('undo');
+  assert.deepEqual(options(), [{ v: 1 }]);
+});
+
+for (const owner of ['app:options', 'app:timeline']) {
+  test(`redo of a first setting joins what another window set since, ${owner} (#3464)`, async (t) => {
+    const { fx, options, make } = await zoomFirst(t, owner);
+    await fx.mac.go('undo');
+    await make(fx.phone, { sort: byName, zoom: { wide: 3 } });
+    // The setting made last stays, and there is nothing else to bring back.
+    assert.equal((await fx.mac.go('redo')).status, 'stuck');
+    assert.deepEqual(options(), [{ v: 1, sort: byName, zoom: { wide: 3 } }]);
+
+    const other = await zoomFirst(t, owner);
+    await other.fx.mac.go('undo');
+    await other.make(other.fx.phone, { sort: byName, zoom: { phone: 1 } });
+    assert.equal((await other.fx.mac.go('redo')).status, 'done');
+    assert.deepEqual(other.options(), [{ v: 1, sort: byName, zoom: { phone: 1, wide: 2 } }]);
+    await other.fx.mac.go('undo');
+    assert.deepEqual(other.options(), [{ v: 1, sort: byName, zoom: { phone: 1 } }]);
+  });
+}
+
+test('settings that were taken off go again with redo, also what was set in between (#3464)', async (t) => {
+  const { fx, options, change } = await zoomFirst(t, 'app:timeline');
+  const [{ id }] = fx.db.db.prepare('SELECT id FROM view_overrides').all();
+  await fx.mac.del(`/view-overrides/${id}`);
+  await fx.mac.go('undo');
+  await change(fx.phone, { starts: 'press' });
+  await fx.mac.go('redo');
+  assert.deepEqual(options(), []);
+});

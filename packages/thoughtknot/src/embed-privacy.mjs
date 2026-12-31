@@ -1,6 +1,7 @@
 // What an assistant sees of a thing that is shown inside a note's text (#3459). The line in the text names the original.
 // When the assistant can't read that one, it is told only that something is hidden: no title, no kind, and no id.
 import { lookupNodeMeta, nodeRefInScope } from './mcp-scope-helpers.mjs';
+import { leaveOutHidden, reasonsLost, withoutReasons } from './reasons.mjs';
 import { Refusal } from './schema.mjs';
 
 export const HIDDEN = '[Something is hidden here](tk:hidden)';
@@ -28,7 +29,7 @@ export function hideEmbeds(answer, { scope, store }) {
     .replace(LINK, (all, target) => (canRead(target) ? all : HIDDEN))
     .replace(CUT, HIDDEN)
     .replace(BARE, (all, target) => (canRead(target) ? all : 'tk:hidden'));
-  return next === text ? answer : JSON.parse(next);
+  return next === text ? answer : leaveOutHidden(JSON.parse(next));
 }
 
 /** Text that was read with something hidden in it can't be saved back, because that would take the place out. */
@@ -50,8 +51,10 @@ const placesIn = (value) => {
 export function assertPlacesKept(diffs) {
   for (const { path, before, after } of diffs) {
     if (path !== '/content_json') continue;
-    const left = new Set(placesIn(after));
-    if (placesIn(before).every((place) => left.has(place))) continue;
+    // A reason that names the same note does not stand in for the place in the words.
+    const left = new Set(placesIn(withoutReasons(after)));
+    const isKept = placesIn(withoutReasons(before)).every((place) => left.has(place));
+    if (isKept && placesIn(reasonsLost(before, after)).length === 0) continue;
     throw new Refusal('forbidden', `This note shows other things inside its text, and they stay. ${INSTEAD}`);
   }
 }

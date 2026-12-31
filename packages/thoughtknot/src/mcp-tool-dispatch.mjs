@@ -10,6 +10,7 @@ import { draftMissionFromResearch, saveMissionDraft } from './mission-generator.
 import { PresetRegistry } from './presets.mjs';
 import { handlePublisherToolCall } from './publisher-mcp.mjs';
 import { composePage } from './publisher.mjs';
+import { withReasons } from './reasons.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readLiveOrLocalGet, readLiveOrLocalList } from './sqlcipher-adapter.mjs';
 import { handleAppWriteTools } from './mcp-app-write-dispatch.mjs';
@@ -205,6 +206,7 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic, scope 
       ? { ...(existing?.properties || {}), ...args.properties }
       : existing?.properties || {},
     spans: Array.isArray(args.spans) ? args.spans : existing?.spans || [],
+    ...withReasons(existing, args.reasons),
     ...(typeof args.x === 'number' ? { x: args.x } : {}),
     ...(typeof args.y === 'number' ? { y: args.y } : {}),
   };
