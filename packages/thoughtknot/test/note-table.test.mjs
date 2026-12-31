@@ -612,7 +612,7 @@ test('a number or a date that was still being typed waits for the user when the 
   const fx = await open(t);
   const { local } = fx.ws.inner();
   const at = (name) => `/api/core/research/gate/${fx.ids[name]}`;
-  local.fieldDrafts.set(at('Cost'), { text: '7', from: '420.5' });
+  local.fieldDrafts.set(at('Cost'), { text: '7', from: '420.50' });
   local.fieldDrafts.set(at('Due'), { text: '1/3/20', from: '2027-02-01' });
   await settle();
   fx.ws.inner().kept.forget('research');
@@ -641,4 +641,69 @@ test('words typed for a note that goes while the app is open can still be copied
   await fx.key(box, 'Escape');
   assert.ok(fx.all().some((el) => /^Not saved: "Elsa"/.test(el._text)));
   assert.deepEqual([saving.state(), fx.storage.kept.size], ['failed', 1]);
+});
+
+test('a number that was changed elsewhere is not replaced by one that was still being typed', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Cost}`, { text: '7', from: '420.50' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const { rev } = fx.repo.getNode('gate');
+  const changes = [{ node_id: 'gate', expected_rev: rev, set: { [fx.ids.Cost]: 500 } }];
+  await fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  const there = next.ws.inner();
+  for (let i = 0; i < 50 && there.saving.state() !== 'failed'; i += 1) await settle();
+  await settle();
+  const enter = async () => {
+    await fx.key(next.byKey(`cell-gate|${fx.ids.Cost}`), 'F2');
+    await fx.key(next.byKey(`box-cell-gate|${fx.ids.Cost}`), 'Enter');
+  };
+  await enter();
+  assert.equal(fx.props('gate').Cost, 500);
+  assert.match([...there.local.fieldDrafts.values()][0].why, /changed to "500"/);
+  await enter();
+  assert.equal(fx.props('gate').Cost, 7, 'the user saw it, and chose');
+});
+
+test('half a date stays as it was typed in the row under a title too, and does not clear the date', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Due}`, { text: '1/3/20', from: '2027-02-01' });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'gate', { from: fx });
+  for (let i = 0; i < 50 && next.ws.inner().saving.state() !== 'failed'; i += 1) await settle();
+  await settle();
+  const box = next.byKey(`value-${fx.ids.Due}`);
+  assert.deepEqual([box.type, box.value], ['text', '1/3/20']);
+  box.onblur();
+  await settle();
+  assert.equal(fx.props('gate').Due, '2027-02-01');
+});
+
+test('a cell that is typed in again while it is being saved keeps the newer words', async (t) => {
+  const fx = await open(t);
+  const { saving } = fx.ws.inner();
+  const go = [];
+  const typeIn = async (text) => {
+    fx.cell('gate', 'Owner').focus();
+    await fx.key(fx.cell('gate', 'Owner'), text[0]);
+    const box = fx.box('gate', 'Owner');
+    box.value = text;
+    box.oninput();
+    await fx.key(box, 'Escape');
+  };
+  fx.before = (method) => (method === 'POST' ? new Promise((resolve) => go.push(resolve)) : null);
+  await typeIn('Ben');
+  await typeIn('Cleo');
+  assert.equal(go.length, 1);
+  go.shift()();
+  for (let i = 0; i < 50 && go.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(fx.storage.kept.size, 1, 'the second is still kept');
+  assert.notEqual(saving.state(), 'saved');
+  go.shift()();
+  await settle();
+  assert.deepEqual([fx.props('gate').Owner, saving.state(), fx.storage.kept.size], ['Cleo', 'saved', 0]);
 });

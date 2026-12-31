@@ -199,7 +199,7 @@ async function saveWaiting(ctx, base) {
     if (!isWaiting(draft)) continue;
     if (draft.wasOpen && EXACT.includes(field.kind)) {
       const why = say('unfinished', { words: draft.text, field: field.name });
-      local.fieldDrafts.set(key, { text: draft.text, from: draft.from, why, isClash: true });
+      local.fieldDrafts.set(key, { text: draft.text, from: draft.from, why, isClash: true, isUnfinished: true });
       tried += 1;
       continue;
     }

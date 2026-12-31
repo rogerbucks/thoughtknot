@@ -196,7 +196,9 @@ function renderOne(ctx, node, field) {
   const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
   const fits = readValue(field, raw).fits;
   const { wrap, name } = frameOf(ctx, node, field);
-  const made = makeBox(doc, field, saved, fits);
+  // A date box takes only whole dates, and shows anything else as empty. So that stays text.
+  const isRaw = field.kind === 'date' && Boolean(draft?.text) && !/^\d{4,}-\d\d-\d\d$/.test(draft.text);
+  const made = makeBox(doc, field, saved, fits && !isRaw);
   const { box } = made;
   if (!made.isPick) made.reading = readingLine(doc, field, box);
   box.dataset.k = `value-${field.id}`;

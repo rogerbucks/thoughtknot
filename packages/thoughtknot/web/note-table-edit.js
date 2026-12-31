@@ -27,6 +27,10 @@ export const keyOf = ({ node, col, copy = 0 }) => `cell-${node.id}|${col.id}${co
 const isName = (col) => col.id === 'name';
 const canChange = ({ node, col }) => !col.isFixed && !formulaOf(col) && (isName(col) || canHaveFields(node));
 
+/** Which visit to a cell has the words that are kept for it. An earlier visit can still be saving. */
+const visits = new WeakMap();
+const visitsOf = (local) => visits.get(local) ?? visits.set(local, new Map()).get(local);
+
 /** The box in a cell. What is typed is kept beside it, so it is still there after the note is drawn again. */
 export function openCell(table, cell) {
   const { ctx } = table;
@@ -56,16 +60,19 @@ export function openCell(table, cell) {
   td.append(box);
   const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
   const own = isName(col) ? null : draftKey(ctx, node, col);
+  // For what was typed before the app closed, it counts what stood there at that time.
+  const from = (draft?.isUnfinished && draft.from) || edit.from.text;
   /** Kept from the first letter on, in case the app closes before the cell is left. */
   const keep = (text = box.value) => {
     edit.isKept = true;
-    if (own) ctx.cellIsTyped(own, { text, from: edit.from.text, isHalf: isHalfDate(box) });
+    visitsOf(local).set(edit.key, edit);
+    if (own) ctx.cellIsTyped(own, { text, from, isHalf: isHalfDate(box) });
     else if (!text.trim()) ctx.titleIsLeft(node.id);
-    else ctx.titleIsTyped(node.id, edit.from.text, text);
+    else ctx.titleIsTyped(node.id, from, text.trim());
   };
   const letGo = () => {
-    // The user may be in the same cell again by the time that it is saved.
-    if (!edit.isKept || (local.cellEdit?.key === edit.key && local.cellEdit.isKept)) return;
+    // The user may have typed in the same cell again by the time that it is saved.
+    if (!edit.isKept || visitsOf(local).get(edit.key) !== edit) return;
     if (own) ctx.cellIsLeft(own);
     else ctx.titleIsLeft(node.id);
   };
@@ -91,7 +98,7 @@ export function openCell(table, cell) {
     if (!own && [stored, ''].includes(typed.trim())) letGo();
     else if (edit.isKept) keep(typed);
     // A name says by itself how it went.
-    void save(ctx, cell, typed, stored, edit.from.text).finally(() => own && letGo());
+    void save(ctx, cell, typed, stored, from).finally(() => own && letGo());
   };
   if (!isName(col) && takesFormula(col)) {
     const leave = () => {
