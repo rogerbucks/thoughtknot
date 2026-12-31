@@ -166,7 +166,7 @@ export function normalizePointsToBounds(points = [], rect = { left: 0, top: 0, w
   return points.map((pt) => {
     const x = Array.isArray(pt) ? Number(pt[0]) : Number(pt.x);
     const y = Array.isArray(pt) ? Number(pt[1]) : Number(pt.y);
-    return [Number(clamp01((x - left) / w).toFixed(4)), Number(clamp01((y - top) / h).toFixed(4))];
+    return [Number(clamp01((x - left) / w).toFixed(6)), Number(clamp01((y - top) / h).toFixed(6))];
   });
 }
 
@@ -266,7 +266,7 @@ export function renderWorkspaceInk({ doc, ui, local, activeNode, eff, childPlace
 }
 
 /** Cross-cutting Global Ink Review controller (#3121). */
-export function createGlobalInkController({ onCommitStroke = null, onStateChange = null } = {}) {
+export function createGlobalInkController({ onCommitStroke = null, onStateChange = null, placeOnWords = null } = {}) {
   const state = {
     drawMode: false,
     color: '#facc15',
@@ -308,14 +308,11 @@ export function createGlobalInkController({ onCommitStroke = null, onStateChange
         state.draftPoints = [];
         return null;
       }
-      const payload = buildObjectAttachedInkPayload({
-        targetId: state.activeTarget.targetId,
-        anchorSpace: state.activeTarget.anchorSpace,
-        points: state.draftPoints,
-        rect: state.activeTarget.rect,
-        color: state.color,
-        width: state.width,
-      });
+      const { target, on } = placeOnWords?.(state.draftPoints) || {};
+      const { targetId, anchorSpace, rect } = target || state.activeTarget;
+      const { color, width, draftPoints: points } = state;
+      const payload = buildObjectAttachedInkPayload({ targetId, anchorSpace, points, rect, color, width });
+      if (on) payload.on = on;
       state.activeTarget = null;
       state.draftPoints = [];
       onCommitStroke?.(payload);

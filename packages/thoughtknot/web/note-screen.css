@@ -1287,3 +1287,30 @@
   gap: 0;
   text-align: left;
 }
+
+/* Rings and underlines lie over their words, and are drawn again when the words move (#3382). */
+.has-word-ink,
+.tk-edit-back {
+  position: relative;
+}
+
+.tk-word-ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tk-word-ink polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The drawings come last in the words, so the last words are the ones before them. */
+.tk-md > :has(+ .tk-word-ink) {
+  margin-bottom: 0;
+}

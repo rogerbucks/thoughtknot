@@ -391,3 +391,72 @@ test('a highlight that the server refuses does not stop the words from being sav
   assert.match(fx.said(), /A highlight was not saved\. A highlight can be on 20,000 letters at most\./);
   assert.ok(!fx.all().some((el) => /^Not saved/.test(el._text)));
 });
+
+/** A ring on a word. Its lines are drawn by the browser, so here it is about what is kept. */
+const ringOn = async (fx, words) => {
+  const start = note(fx).indexOf(words);
+  const strokes = [
+    {
+      path_json: [
+        [0, 0],
+        [1, 1],
+      ],
+      color: '#111111',
+      width: 2,
+    },
+  ];
+  const on = { id: 'ring-00001', part: 'note', start, end: start + words.length, words, box: [0.1, 0.1, 0.2, 0.1] };
+  await fx.api(`${CORE}/ink/annotate`, { method: 'POST', body: { target_id: 'diary', strokes, on } });
+  await fx.ws.load();
+};
+const rings = async (fx) =>
+  (await fx.api(`${CORE}/marks`)).drawings.map(({ place, words }) => (place ? words : `${words}?`));
+const openWithRing = async (t) => {
+  const fx = await openRealScreen(t);
+  fx.repo.updateNode('diary', 1, { content_json: { note: TEXT } });
+  await add(fx, 'bed');
+  await ringOn(fx, 'soil');
+  await fx.select('diary');
+  return fx;
+};
+
+test('a ring moves with its words in the same save as a highlight, and is not one', async (t) => {
+  const fx = await openWithRing(t);
+  await fx.press('item-edit');
+  assert.deepEqual(behind(fx), ['pink bed']);
+  over(fx, 'Turn', 'Now dig');
+  over(fx, 'soil', 'soft soil');
+  chooseIn(fx, 'soft soil');
+  await fx.click(fx.byKey('mark-highlight'));
+  await done(fx);
+  assert.deepEqual([await rings(fx), (await stored(fx)).sort()], [['soft soil'], ['pink bed', 'yellow soft soil']]);
+});
+
+test('a ring goes with its words, is counted apart, and Undo brings both back', async (t) => {
+  const fx = await openWithRing(t);
+  await fx.press('item-edit');
+  over(fx, 'soil ', '', 'deleteContentBackward');
+  await done(fx);
+  assert.deepEqual(await rings(fx), []);
+  assert.match(fx.said(), /1 drawing went with the words you deleted/);
+  assert.doesNotMatch(fx.said(), /highlight/);
+  await fx.click(fx.toastButton('Undo'));
+  assert.deepEqual([await rings(fx), note(fx)], [['soil'], TEXT]);
+});
+
+test('a ring whose words changed elsewhere waits to be placed, and can be placed or removed', async (t) => {
+  const fx = await openWithRing(t);
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Dig a new bed.' } });
+  await fx.ws.load();
+  assert.equal(fx.byKey('marks-lost').getAttribute('aria-label'), '1 drawing to place', 'also where the item is shown');
+  await fx.press('item-open');
+  assert.equal(fx.byKey('marks-lost').getAttribute('aria-label'), '1 highlight and 1 drawing to place');
+  await fx.press('marks-lost');
+  await fx.press('mark-ring-00001');
+  await fx.press('hl-remove');
+  await wait();
+  assert.match(fx.said(), /Drawing removed/);
+  assert.deepEqual([await rings(fx), fx.byKey('marks-lost').getAttribute('aria-label')], [[], '1 highlight to place']);
+  await fx.click(fx.toastButton('Undo'));
+  assert.deepEqual(await rings(fx), ['soil?']);
+});

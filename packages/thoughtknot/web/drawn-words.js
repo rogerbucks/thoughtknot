@@ -39,15 +39,16 @@ export function placeOfSpot(el, node, offset) {
   return piece ? piece.at + offset : null;
 }
 
-/** Every word that is drawn, in order. A language without spaces has words too. */
-export function wordsIn(el, text) {
+/** Every word that is drawn, in order, or those in a part of the text. A language without spaces has words too. */
+export function wordsIn(el, whole, from = 0, to = whole.length) {
+  const text = whole.slice(from, to);
   const found = globalThis.Intl?.Segmenter
     ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].filter((one) => one.isWordLike)
     : [...text.matchAll(WORD)].map((one) => ({ index: one.index, segment: one[0] }));
   const pieces = piecesOf(el);
   let n = 0;
   return found
-    .map(({ index, segment }) => ({ start: index, end: index + segment.length }))
+    .map(({ index, segment }) => ({ start: from + index, end: from + index + segment.length }))
     .filter(({ start, end }) => {
       while (n < pieces.length && pieces[n].at + lengthOf(pieces[n]) <= start) n += 1;
       return n < pieces.length && pieces[n].at < end;

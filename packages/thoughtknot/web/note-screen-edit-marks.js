@@ -2,7 +2,9 @@
 // browser's own. A copy of the words lies behind it, which shows nothing but the highlights.
 
 import { followMarks, moveThrough } from './moving-marks.js';
-import { marksOf, readMarks } from './note-screen-highlights.js';
+import { allMarksOf, readMarks } from './note-screen-highlights.js';
+import { drawInkOn } from './note-screen-ink.js';
+import { keepPieces } from './markdown-body.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { readWords } from './note-words.js';
 
@@ -10,7 +12,11 @@ import { readWords } from './note-words.js';
 const MAX_WORDS = 20_000;
 const TOO_LONG = 'A highlight can be on 20,000 letters at most.';
 const placeName = (place) => (place ? `${place.part}:${place.start}-${place.end}` : '');
-const markOf = ({ id, color, place }) => ({ id, color, start: place.start, end: place.end });
+/** A drawing on words moves with them as a highlight does, but only the highlight button leaves it alone. */
+const markOf = ({ id, color, place, drawing, box }) => ({
+  ...{ id, color, start: place.start, end: place.end },
+  ...(drawing ? { drawing, box } : {}),
+});
 
 /** What the server has of the highlights in these words: which version of each, and where. */
 function keepSaved(edit, marks) {
@@ -54,12 +60,12 @@ export function takeMarks(ctx, edit, all, text) {
   if (ctx.coreBase() === edit.base) {
     ctx.local.marks = [...(ctx.local.marks ?? []).filter((one) => one.node_id !== edit.id), ...all];
   }
-  paintMarks(edit);
+  paintMarks(ctx, edit);
 }
 
 /** Starts to follow the highlights of the part that is being changed. `tried` is an earlier try, to carry on from. */
 export function startMarks(ctx, edit, tried = null) {
-  const all = marksOf(ctx.local, edit.id);
+  const all = allMarksOf(ctx.local, edit.id);
   Object.assign(edit, { sent: tried?.sent ?? new Map(), removed: tried?.removed ?? new Set(), refused: '' });
   if (tried) {
     Object.assign(edit, { marks: tried.marks, kept: tried.kept });
@@ -74,22 +80,31 @@ export function startMarks(ctx, edit, tried = null) {
 }
 
 /** Draws the highlights behind the words. */
-export function paintMarks(edit) {
+export function paintMarks(ctx, edit) {
   const { doc, back, box, marks } = edit;
   const text = box.value;
-  const all = [...marks.list()].sort((a, b) => a.end - a.start - (b.end - b.start));
+  const all = marks.list().filter((one) => !one.drawing);
+  all.sort((a, b) => a.end - a.start - (b.end - b.start));
   const edges = [...new Set([0, text.length, ...all.flatMap((one) => [one.start, one.end])])].sort((a, b) => a - b);
   back.textContent = '';
+  const pieces = [];
   for (const [i, end] of edges.slice(1).entries()) {
     const start = edges[i];
     const top = all.find((one) => one.start <= start && one.end >= end);
     const piece = mk(doc, top ? 'mark' : 'span', top ? 'tk-hl-back' : '', text.slice(start, end));
     if (top) piece.dataset.color = top.color;
     back.append(piece);
+    pieces.push({ node: piece.firstChild, at: start });
   }
   // A last line with nothing on it is a line in the box too.
   back.append(mk(doc, 'span', '', '\u200b'));
   back.scrollTop = box.scrollTop;
+  keepPieces(back, pieces);
+  drawInkOn(
+    ctx,
+    back,
+    marks.list().filter((one) => one.drawing),
+  );
   edit.syncButton?.();
 }
 
@@ -104,9 +119,11 @@ export function marksToSave(edit, words) {
   edit.refused = fits.length < now.length ? TOO_LONG : '';
   const add = [];
   const change = [];
-  for (const { id, start, end, color } of fits) {
+  for (const { id, start, end, color, drawing } of fits) {
     const one = { id, part, start, end, words: words.slice(start, end) };
     const was = kept.get(id);
+    // Its lines went with it, so a drawing that was removed comes back with Undo of the note, and not here.
+    if (!was && drawing) continue;
     if (!was) add.push({ ...one, color });
     else if (words !== saved || was.at !== placeName(one)) change.push({ ...one, seen: was.seen });
   }
@@ -126,7 +143,7 @@ export const readAgain = async (ctx, edit) =>
 /** The words of another screen were chosen, so its highlights are too. */
 export function takeTheirs(ctx, edit, node) {
   const text = readWords(node, edit.key);
-  const its = (edit.found ?? marksOf(ctx.local, edit.id)).filter((one) => one.place?.part === edit.key);
+  const its = (edit.found ?? allMarksOf(ctx.local, edit.id)).filter((one) => one.place?.part === edit.key);
   // The ones that can't be placed stay for the user to place, so this box has nothing to do with them.
   keepSaved(edit, its);
   edit.sent = new Map();
