@@ -101,7 +101,8 @@ test('a list that is missing or damaged, or another folder, is never taken for a
     good.replace('"restores": 0', '"restores": "0"'),
     good.replace('spaces-v1', 'spaces-v2'),
     good.replace(client.code, '../../../etc'),
-    good.replace('"connections": []', '"connections": ["mine"]'),
+    good.replace('"level": "trusted"', '"level": "all"'),
+    good.replace(/"number": \d+/, '"number": "1"'),
     good.replace(/"seal": "../, '"seal": "0'),
   ];
   for (const text of bad) {
@@ -142,7 +143,10 @@ test('a new workspace has its own key, and no file or list shows its name', (t) 
   );
   assert.notEqual(client.colour, first.colour);
   assert.notEqual(client.symbol, first.symbol);
-  assert.deepEqual(client.connections, [], 'no assistant has it');
+  assert.ok(
+    readSpaceList(app).connections.every((one) => !one.spaces.includes(client.code)),
+    'no assistant has it',
+  );
 });
 
 test('two workspaces can not have the same name, and a name has to be one', (t) => {
@@ -396,7 +400,10 @@ test('the list can be made again from the folders, without access for assistants
   assert.equal(byCode.get(client.code).state, 'archived');
   assert.equal(byCode.get(lost.code).state, 'repair');
   assert.deepEqual(byCode.get(lost.code).holds, ['research', 'private']);
-  assert.ok(list.spaces.every((s) => s.connections.length === 0));
+  assert.deepEqual(
+    list.connections.map((one) => [one.kind, one.isOn]),
+    [['open', false]],
+  );
   assert.equal(readSpaceNames(list, keyStore.find()).get(client.code), 'Client A');
   assert.equal(fs.readdirSync(configDir).filter((f) => f.startsWith('spaces.damaged-')).length, 1);
 });

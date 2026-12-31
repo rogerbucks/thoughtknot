@@ -3,7 +3,7 @@
 // them back. The user took them away, so this is not a change to what was checked, and a note keeps its check.
 import { FORMULAS } from '../web/field-cells.js';
 import { APP_KINDS } from '../web/field-values.js';
-import { deletedFields, endedKeys, hideInCopy, hideKeys } from './field-privacy.mjs';
+import { deletedFields, endedKeys, hideInCopy, hideInNote, hideKeys } from './field-privacy.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
@@ -84,6 +84,7 @@ export function save(db, node, { props, content, trust = null }) {
     properties_json: canonicalJson(props),
     content_json: content ? canonicalJson(content) : node.content_json,
     ...trust,
+    updated_by_kind: 'human',
   };
   const cols = Object.keys(next);
   db.prepare(`UPDATE nodes SET ${cols.map((c) => `${c} = @${c}`).join(', ')}, rev = rev + 1 WHERE id = @id`).run({
@@ -236,10 +237,15 @@ export function removeDeletedFields(db, asAt, log) {
     }
     const copies = db.prepare('SELECT id, payload_json FROM snapshots WHERE COALESCE(as_at_rev_id, 0) < ?');
     for (const { id, payload_json: payload } of copies.all(row.last)) {
-      const next = hideInCopy(payload, keys);
+      const next = hideInCopy(payload, keys, new Set([row.id]));
       if (next === payload) continue;
       const hash = sha256Canonical(JSON.parse(next));
       db.prepare('UPDATE snapshots SET payload_json = ?, basis_hash = ? WHERE id = ?').run(next, hash, id);
+    }
+    const kept = db.prepare('SELECT id, node_json FROM baselines WHERE as_at_rev_id < ?');
+    for (const { id, node_json: note } of kept.all(row.last)) {
+      const next = hideInNote(note, keys);
+      if (next !== note) db.prepare('UPDATE baselines SET node_json = ? WHERE id = ?').run(next, id);
     }
   }
   for (const row of gone) {

@@ -110,11 +110,13 @@ function monthBar(doc, { month, today, items }, { onMonth }) {
   const bar = mk(doc, 'div', 'tk-cal-bar');
   const to = (key, text, label, by) => button(doc, { key, text, label, run: () => onMonth?.(by) });
   const title = `${region().months()[at - 1]} ${region().number(year, { useGrouping: false })}`;
-  bar.append(
-    mk(doc, 'h4', 'tk-cal-title', title),
+  // The two stay side by side where the name takes the whole row.
+  const steps = mk(doc, 'span', 'tk-cal-steps');
+  steps.append(
     to('month-before', '‹', say('before'), monthAfter(month, -1)),
     to('month-after', '›', say('after'), monthAfter(month, 1)),
   );
+  bar.append(mk(doc, 'h4', 'tk-cal-title', title), steps);
   if (month !== monthOf(today)) bar.append(to('month-today', say('today'), say('toToday'), monthOf(today)));
   const days = items.map(({ start }) => start).filter((day) => day !== null);
   if (days.length > 0 && !days.some((day) => monthOf(day) === month)) {

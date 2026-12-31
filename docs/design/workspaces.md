@@ -44,7 +44,7 @@ workspace. The screen never says L1, L2 or vault for a workspace. The words on s
 | Is | A separate set of files | A view inside one workspace |
 | Use it for | Things that must never mix | Subjects that often link |
 | Search, links, tables, embeds | Stop at the wall | Cross freely |
-| Assistants | Given one by one | See all of the workspace they were given |
+| Assistants | Given one by one | See what [their level and kinds of work](ai-levels.md) allow in the workspace they were given |
 
 **In one workspace only:** notes, tables, fields, tags, themes, files, history, the Bin, comments, watchers, reminders, mail and
 alert connections, recent searches, typing that isn't saved yet, and which assistants may use it.
@@ -171,8 +171,7 @@ Today one key in the Keychain opens the research database. Every new workspace g
 - **The list is sealed with a key made from the app key.** A list that was changed by hand, access included, opens the repair
   screen and gives nobody a workspace.
 - **An older copy of the list is refused.** The list has a number that only goes up, and each workspace's database keeps the
-  last one it saw. A lower number opens the repair screen, so putting back an old settings folder can't give access again. This
-  comes with step 3.
+  last one it saw. A lower number opens the repair screen, so putting back an old settings folder can't give access again.
 - **A missing list is not a first start.** A mark in the first workspace's database says that a list was made. If the mark is
   there and the list isn't, or it is damaged, the repair screen opens and no assistant gets anything.
 - The list can be made again from the file in each folder, which has the code and state. That gives no assistant access.
@@ -204,6 +203,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
   secure, trusted and untrusted AI apart. The security work defines the levels and what each may do. A connection without a
   level counts as untrusted. The user has to give the workspace **and** the workspace has to accept the level. Both are checked in the router,
   and both are in the sealed list. No level ever reaches private notes through a tool (rule 6).
+- **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
+  untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
   before a change is saved.
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and

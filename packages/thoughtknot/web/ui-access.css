@@ -82,7 +82,7 @@ html[data-tk-big-text] :is(select, input, button) {
 
 html[data-tk-big-text] :is(.mm-dash-link, .tk-settings-tab-label, .tk-settings-btn) {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 html[data-tk-big-text] .tk-note-where {

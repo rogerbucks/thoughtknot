@@ -65,8 +65,9 @@ function linkOf(local, drawing, from) {
 export function save(ctx, body, message, at = '/ink/change') {
   const { doc, hostEl, local } = ctx;
   const { ink } = local;
-  // Only Undo of a split brings its drawing back. After any other change, a part that is gone was deleted.
-  Object.assign(ink, { isSaving: true, cameFrom: null });
+  ink.isSaving = true;
+  // Undo of a split goes back to the drawing it was split from. A part that is deleted does not.
+  if ([body].flat().some(({ lines }) => lines?.every(({ parts }) => parts?.length === 0))) ink.cameFrom = null;
   // Several things about a line can be set one after the other.
   const stays = ['ink', 'neat', 'align'].includes(ctx.screen.panels?.current());
   const done = ctx.screen.run(
@@ -187,13 +188,18 @@ export function bodyFor(ctx, lines, frame = null) {
   // It keeps its thickness on the screen where things show smaller.
   const scale = rect.width / size.width;
   const wide = (line) => Math.min(200, (line.width * line.scale) / scale);
-  const pathOf = (line) => normalizePointsToBounds(line.points, rect, false);
+  // It is drawn in whole pixels, and is as high as part of one. A drawing would go up a little with every change.
+  const high = size.height * scale;
+  const { left, top, width } = rect;
+  const at = { left, top, width, height: Math.abs(rect.height - high) < scale ? high : rect.height };
+  const pathOf = (line) => normalizePointsToBounds(line.points, at, false);
   const changed = lines.map((line) => ({
     ...{ id: line.id, rev: line.rev, path: pathOf(line), width: wide(line), ref_w: size.width, ref_h: size.height },
     ...(line.first ? { first: line.first } : {}),
     ...(line.was ? { first_path: pathOf(line.was), first_width: wide(line.was) } : {}),
   }));
-  return { drawing: lines[0].drawing, lines: changed, place: found.place };
+  const { drawing, turn } = lines[0];
+  return { drawing, lines: changed, place: { ...found.place, ...(turn === undefined ? {} : { turn }) } };
 }
 
 /** Saves lines where they are now, of one drawing or of several. */
@@ -301,8 +307,16 @@ export function draftNow({ local: { ink }, ui }) {
   return moved(ink.draft, left - ink.draftAt[0], top - ink.draftAt[1]);
 }
 
-function placeBox({ ui }, lines) {
-  const { left, top, right, bottom } = boxOf(lines);
+/** A box that is turned by some degrees, round a place in it. */
+export const turnedBox = (by, x, y) => ({
+  transform: by ? `rotate(${by}deg)` : '',
+  transformOrigin: by ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : '',
+});
+
+function placeBox({ ui, local }, lines) {
+  // While it turns, the box turns along.
+  const { at: whole, by = 0, middle = [0, 0] } = local.ink.turning ?? {};
+  const { left, top, right, bottom } = whole ?? boxOf(lines);
   const at = ui.stageBody.getBoundingClientRect();
   const px = (n) => `${n.toFixed(1)}px`;
   Object.assign(ui.inkBox.style, {
@@ -310,6 +324,7 @@ function placeBox({ ui }, lines) {
     top: px(top - at.top - AROUND),
     width: px(right - left + AROUND * 2),
     height: px(bottom - top + AROUND * 2),
+    ...turnedBox(by, middle[0] - left + AROUND, middle[1] - top + AROUND),
   });
 }
 
@@ -387,7 +402,8 @@ export function settle(ctx) {
   const { ink } = ctx.local;
   clearTimeout(ink.resting);
   ink.resting = null;
-  return ink.draft ? saveLines(ctx, draftNow(ctx), 'Drawing moved.') : null;
+  const isTurn = ink.draft?.some((line) => line.turn !== undefined);
+  return ink.draft ? saveLines(ctx, draftNow(ctx), isTurn ? 'Drawing turned.' : 'Drawing moved.') : null;
 }
 
 /** Does something with the selected drawing once the last change of it is saved. */

@@ -73,9 +73,9 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, placement, coun
   const head = mk(doc, 'div', 'tk-element-head');
   head.append(mk(doc, 'div', 'tk-element-title', name));
   const held = `${count} ${count === 1 ? 'item' : 'items'}`;
-  const words = isFrozen ? 'A map, kept as it was.' : count > 0 ? `A map with ${held}.` : 'An empty map.';
+  const words = isFrozen ? 'A canvas, kept as it was.' : count > 0 ? `A canvas with ${held}.` : 'An empty canvas.';
   const foot = mk(doc, 'div', 'tk-map-preview-foot');
-  foot.append(button('btn-tiny', 'Open the map', open));
+  foot.append(button('btn-tiny', 'Open the canvas', open));
   if (!isFrozen && callbacks.onFreezeSnapshot) {
     const freeze = () => callbacks.onFreezeSnapshot({ rootNodeId: id, placement });
     foot.append(button('btn-tiny', 'Keep it as it is now', freeze));

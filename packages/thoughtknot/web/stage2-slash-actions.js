@@ -291,6 +291,15 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     if (kind === 'section') placementBody.col_span = 4;
     await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
   }
+  // A new canvas is read in the order that its items are in on it, until the user chooses another order (#3528).
+  if (kind === 'map' && ctx.userApi?.()) {
+    const options = { target_container_id: createdId, owner_id: 'app:options', persistence: 'saved' };
+    const sort = [{ field: 'place', part: null, down: false }];
+    await ctx.userApi()(`${coreBase()}/view-overrides`, {
+      method: 'POST',
+      body: { ...options, deltas_json: { v: 1, sort } },
+    });
+  }
   // A long note can end below the screen.
   // Only the last one stays in sight whatever a filter says.
   local.newItems?.clear();

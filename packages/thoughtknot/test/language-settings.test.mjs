@@ -120,13 +120,19 @@ test('the local AI is told in its one system message', async (t) => {
 
   let sent = null;
   const omlx = { chat: async ({ messages }) => ((sent = messages), { text: '' }) };
-  const req = (async function* () {
-    yield Buffer.from(JSON.stringify({ messages: asked }));
-  })();
-  Object.assign(req, { headers: { 'content-type': 'application/json' }, method: 'POST' });
   const res = { writeHead: () => res, setHeader() {}, end() {} };
   const url = new URL('http://127.0.0.1/api/ai/chat');
-  await handleAiRoutes({ req, res, method: 'POST', pathname: url.pathname, url, omlx, appSettings });
+  const ask = (body) => {
+    const req = (async function* () {
+      yield Buffer.from(JSON.stringify(body));
+    })();
+    Object.assign(req, { headers: { 'content-type': 'application/json' }, method: 'POST' });
+    return handleAiRoutes({ req, res, method: 'POST', pathname: url.pathname, url, omlx, appSettings });
+  };
+  // Which vault the words are from has to be said, so private ones can't pass as research by leaving it out.
+  await assert.rejects(ask({ messages: asked }), /Unknown vault zone/);
+  assert.equal(sent, null);
+  await ask({ messages: asked, zone: 'research' });
   assert.equal(sent.length, 2);
   assert.match(sent[0].content, /Australian English/);
 });

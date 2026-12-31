@@ -44,11 +44,23 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'layout',
     title: 'Change how notes are laid out',
-    also: 'layout view grid list map table columns chart arrange look note notes',
+    also: 'layout view grid list canvas map table columns chart arrange look note notes',
     steps: [
       'Open a note that holds other notes.',
-      'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
+      'Press Layout, the button that says List, Grid or Canvas. On a phone, press Tools first.',
       'Choose one. The note keeps it, and Undo goes back to the one before.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'canvas',
+    title: 'Put things anywhere on a canvas',
+    also: 'canvas map whiteboard infinite endless free place reading order see all zoom mindmap',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Canvas.',
+      'Drag items anywhere. It has no edges. To see all of it, press Fit.',
+      'To see or change the order it is read in, press Layout and look under Reading order.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -128,6 +140,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'text-table',
+    title: 'Join cells in a table of text',
+    also: 'merge merged cells split table rows columns words note notes',
+    steps: [
+      'While you type in a note, type / and choose Table for text.',
+      'To change it later, press the table. It opens in a window.',
+      'Press a cell, then Join across or Join down. Split takes it back.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
@@ -170,11 +193,11 @@ export const HELP_TOPICS = Object.freeze([
   },
   {
     id: 'bigger',
-    title: 'Change the size of words, and the corners',
-    also: 'bigger smaller round square corner look design text size font large zoom read see eyes accessibility contrast note notes',
+    title: 'Change how the app looks',
+    also: 'bigger smaller round square corner look design theme icon emoji lettering text size font large zoom read see eyes accessibility contrast note notes',
     steps: [
       'Open Settings, then Appearance.',
-      'Choose a Text size, and how round the Corners are.',
+      'Choose the Text size, Corners, Lettering and Icons.',
       'Accessibility view, below it, has stronger colours and bigger buttons.',
     ],
     run: 'app.settings',

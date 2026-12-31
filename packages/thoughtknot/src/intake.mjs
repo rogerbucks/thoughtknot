@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OmlxClient } from './omlx-client.mjs';
+import { OmlxClient, assertNotPrivate } from './omlx-client.mjs';
 import { extractDocumentRepresentation } from './references.mjs';
 import { Refusal, isSafeId, tierForZone } from './schema.mjs';
 import {
@@ -24,6 +24,7 @@ import {
   quarantineFile,
   readPrivateQuarantine,
 } from './intake-spans.mjs';
+import { readingIn } from './who-writes.mjs';
 import { holdStoredFiles, readProposals, storeAssetFile, writeProposalsFile } from './stored-files.mjs';
 import {
   DEFAULT_COLLECTION,
@@ -275,7 +276,9 @@ export async function runIntake(store, opts = {}) {
   const zone = opts.zone ?? 'research';
   tierForZone(zone);
   if (zone === 'private') store.keyRing.requireKey();
-  return withIntakeLock(`${path.resolve(store.vaultRoot)}:${zone}`, () => runIntakeUnlocked(store, { ...opts, zone }));
+  return withIntakeLock(`${path.resolve(store.vaultRoot)}:${zone}`, () =>
+    readingIn(() => runIntakeUnlocked(store, { ...opts, zone })),
+  );
 }
 
 async function runIntakeUnlocked(
@@ -295,6 +298,7 @@ async function runIntakeUnlocked(
   if (zone === 'private') store.keyRing.requireKey();
   if (!OCR_MODES.has(ocrMode))
     throw new Refusal('schema', `Unknown ocrMode "${String(ocrMode)}". Use none, mock, or omlx.`);
+  if (ocrMode === 'omlx') assertNotPrivate(privacyTier);
   if (!INTAKE_COLLECTIONS.has(collection))
     throw new Refusal(
       'schema',

@@ -44,9 +44,7 @@ export function alignOnMap(ctx, from, ids, how) {
     const order = its.map((_, i) => i).sort((a, b) => around(boxes[a])[side] - around(boxes[b])[side]);
     const drawings = [];
     for (const i of order) {
-      const [dx, dy] = by[i];
-      const { l, t } = around(boxes[i]);
-      const [x, y] = [max(dx, -l), max(dy, -t)];
+      const [x, y] = by[i];
       const wanted = boxes[i].map((o) => ({ l: o.l + x, t: o.t + y, r: o.r + x, b: o.b + y }));
       const now = (isRow ? makeWayAcross : makeWay)(wanted, done);
       done.push(...now);

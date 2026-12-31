@@ -2,7 +2,7 @@
 // Regression tests for Stage 2 root topic container selection (#3169):
 // Main Studio (mirrored topics node) is preferred over newer Ideate notes,
 // Ideate notes render inside .tk-container-body with visible body text across
-// Flow / Columns / 2D Grid / Map (Spatial), and slash inserts work alongside them.
+// Flow / Columns / 2D Grid / Canvas, and slash inserts work alongside them.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

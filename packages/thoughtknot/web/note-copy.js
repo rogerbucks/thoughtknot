@@ -30,7 +30,7 @@ function notOnPage(ctx, kind) {
   const isMap = has('.layout-body-spatial > .tk-slot');
   return [
     HOW_SEEN,
-    isMap && 'the end of long words in the boxes of a map',
+    isMap && 'the end of long words in the boxes of a canvas',
     ctx.ui.inkSvg?.children?.length > 0 && 'drawings on the page as a whole, which are not on an item',
     has('video, audio, iframe') && 'sound and video',
     kind === 'picture' && 'links that can be pressed, and words that can be copied',

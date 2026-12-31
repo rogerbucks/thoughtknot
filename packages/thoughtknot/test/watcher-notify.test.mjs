@@ -260,6 +260,18 @@ test('dispatchWatcherNotifications sends Fastmail JMAP self-alert and strictly r
   assert.equal(privRes.channels.email.skipped, 'private_zone_refused');
   assert.equal(privRes.errors.length, 1);
   assert.equal(privJmap.calls.length, 0);
+
+  // macOS keeps the text of a notification, so it doesn't say what was found in private.
+  const shown = [];
+  const onMac = await dispatchWatcherNotifications({
+    zone: 'private',
+    watcher: { ...watcher, name: 'Marked watcher', notifications: { min_priority: 'high', macos_notify: true } },
+    assessed: assessed.map((row) => ({ ...row, item: { ...row.item, title: 'Marked words' } })),
+    platform: 'darwin',
+    execFileImpl: (cmd, args) => shown.push(...args),
+  });
+  assert.equal(onMac.channels.macos.sent, true);
+  assert.doesNotMatch(shown.join(' '), /Marked/);
 });
 
 test('runWatcher captures notification errors gracefully without aborting watcher run', async () => {

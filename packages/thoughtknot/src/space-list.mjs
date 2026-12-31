@@ -4,7 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { AI_LEVELS, areConnections, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
 import {
+  LIST_SEEN_KEY,
   assertSpaceCode,
   isRealFolder,
   isSpaceCode,
@@ -45,7 +47,7 @@ function isGoodEntry(entry) {
     entry.holds.length > 0 &&
     entry.holds.every((held) => SPACE_HOLDS.includes(held)) &&
     Number.isInteger(entry.restores) &&
-    Array.isArray(entry.connections)
+    areLevels(entry.levels)
   );
 }
 
@@ -54,6 +56,9 @@ function isGoodList(list) {
     isPlainObject(list) &&
     list.format === LIST_FORMAT &&
     typeof list.appKeyId === 'string' &&
+    Number.isSafeInteger(list.number) &&
+    list.number > 0 &&
+    areConnections(list.connections) &&
     Array.isArray(list.spaces) &&
     list.spaces.every(isGoodEntry) &&
     new Set(list.spaces.map((s) => s.code)).size === list.spaces.length &&
@@ -102,36 +107,63 @@ export function rootOf(entry, spacesRoot) {
   return entry.first ? entry.root : spaceRoot(spacesRoot, entry.code);
 }
 
-/** Call it inside withListLock. The list before this change is kept beside it. */
-function saveList(app, unsealed) {
+/** The number of the newest list that a database was opened with. */
+export const listSeenBy = (db) => Number(db.meta()[LIST_SEEN_KEY] ?? 0);
+
+/**
+ * Refuses a list that is older than one that this database has seen, such as from an old copy of the settings folder. It
+ * could give an assistant back what the user took away. Only the web app `mayNote` a newer number.
+ */
+export function checkListNumber(list, db, { mayNote }) {
+  const seen = listSeenBy(db);
+  if (list.number < seen) throw needsRepair('list', 'This list of workspaces is an older copy.');
+  if (list.number === seen || !mayNote) return;
+  db.writeImmediate((raw) =>
+    raw
+      .prepare(
+        'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      )
+      .run(LIST_SEEN_KEY, String(list.number)),
+  );
+}
+
+/**
+ * Call it inside withListLock. The list before this change is kept beside it. The number only goes up. It starts from the
+ * clock, so a list that is made again is newer than all before it, also when they can't be read.
+ */
+function saveList(app, { number: before = 0, ...unsealed }) {
   const { configDir } = app;
-  const list = { ...unsealed, seal: sealFor(app, unsealed) };
+  const numbered = { ...unsealed, number: Math.max(before + 1, Date.now()) };
+  const list = { ...numbered, seal: sealFor(app, numbered) };
   if (!isGoodList(list)) throw new Refusal('schema', 'This list of workspaces is not complete, so it was not saved.');
   fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-  const before = readSpaceList(app);
-  if (before) writeJsonSafely(lastGoodPath(configDir), before);
+  const last = readSpaceList(app);
+  if (last) writeJsonSafely(lastGoodPath(configDir), last);
   writeJsonSafely(listPath(configDir), list);
   return list;
 }
 
-/** Makes the first list. Call it inside withListLock. */
-export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null }) {
+/** Makes the first list, or makes it again. Then no assistant has anything, not even as before. Inside withListLock. */
+export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null, seen = 0 }) {
   if (readSpaceList(app)) throw new Refusal('already_exists', 'There is already a list of workspaces.');
-  return saveList(app, { format: LIST_FORMAT, appKeyId, rebuiltAt, spaces });
+  const connections = [openConnection(spaces.find((s) => s.first).code, { isOn: rebuiltAt === null })];
+  return saveList(app, { format: LIST_FORMAT, number: seen, appKeyId, rebuiltAt, connections, spaces });
 }
 
 /** Puts a damaged list aside, never deletes it. A good one stays, and is refused. Call it inside withListLock. */
-export function setAsideDamagedList(app, { newAppKey = false } = {}) {
+export function setAsideDamagedList(app, { newAppKey = false, seen = 0 } = {}) {
   const { configDir } = app;
+  const setAside = () => fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${Date.now()}.json`));
   let good;
   try {
     good = readSpaceList(app);
   } catch (err) {
     // With another app key the list may well be good, so that needs the user's word.
     if (err?.code !== 'needs_repair' || (err.part === 'app-key' && !newAppKey)) throw err;
-    fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${Date.now()}.json`));
+    setAside();
     return;
   }
+  if (good && good.number < seen) return void setAside();
   if (good) throw new Refusal('already_exists', 'There is already a list of workspaces.');
 }
 
@@ -139,6 +171,11 @@ export function setAsideDamagedList(app, { newAppKey = false } = {}) {
 export function addToSpaceList(app, entry) {
   const list = requireSpaceList(app);
   return saveList(app, { ...list, spaces: [...list.spaces, entry] });
+}
+
+/** Changes who may use what. `change` is one of the functions in space-access.mjs. Only for the signed-in user. */
+export function changeAccess(app, change) {
+  return withListLock(app.configDir, () => saveList(app, change(requireSpaceList(app))));
 }
 
 /** Picks the first colour and symbol that the latest ones don't have, so two beside each other never look the same. */
@@ -160,7 +197,8 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
     restores: 0,
     lastBackupAt: null,
     dueAt: null,
-    connections: [],
+    // The first one takes who it took before. A new one takes no outside assistant until the user says so.
+    levels: first ? [...AI_LEVELS] : AI_LEVELS.filter((level) => level !== 'untrusted'),
   };
 }
 
@@ -172,7 +210,11 @@ export function changeSpaceState(app, code, { from, to }) {
     if (entry.state !== from) throw new Refusal('conflict', 'This workspace was just changed. Look at it again.');
     if (!NEXT_STATES[from].includes(to)) throw new Refusal('schema', `A workspace can't go from ${from} to ${to}.`);
     const changed = { ...entry, state: to };
-    saveList(app, { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) });
+    let next = { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) };
+    // One that shows no secret must not come back with the notes when they are taken out of the archive.
+    const open = entry.first && to === 'archived' && list.connections.find((one) => one.kind === 'open');
+    if (open) next = withConnectionOn(next, open.id, false);
+    saveList(app, next);
     const root = rootOf(entry, app.spacesRoot);
     if (!entry.first && isRealFolder(root)) writeSpaceFile(root, changed);
     return changed;
