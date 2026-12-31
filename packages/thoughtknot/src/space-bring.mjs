@@ -69,9 +69,18 @@ function bringOne(app, code, dir, oldKey) {
         writeSpaceFile(made, entry);
         const root = spaceRoot(app.spacesRoot, code);
         if (fs.existsSync(root)) throw new Refusal('conflict', 'a folder with its code is here already');
+        // Until it is in the list it counts as half made, so after a stop the next start clears it. The backup stays.
+        fs.writeFileSync(spacePaths(made).beingMade, '', { mode: 0o600, flush: true });
         fs.renameSync(made, root);
-        syncFolder(app.spacesRoot);
-        addToSpaceList(app, entry);
+        try {
+          syncFolder(app.spacesRoot);
+          addToSpaceList(app, entry);
+        } catch (err) {
+          const isListed = requireSpaceList(app).spaces.some((one) => one.code === code);
+          if (!isListed) fs.rmSync(root, { recursive: true, force: true });
+          throw err;
+        }
+        fs.rmSync(spacePaths(root).beingMade, { force: true });
         return { code, ok: true, hasPrivate: Boolean(hidden), createdFrom: path.basename(research) };
       }),
     );

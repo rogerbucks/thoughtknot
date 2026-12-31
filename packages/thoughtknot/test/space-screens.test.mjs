@@ -109,6 +109,17 @@ test('a backup is picked from a list and put back while the workspace is open', 
   assert.deepEqual(await notes(), empty);
 });
 
+test('a backup from before "after I check" does not turn that off again', async (t) => {
+  const { app, vaultRoot, ask, signIn } = await start(t);
+  await signIn();
+  const at = `${ROUTE}/${(await ask(ROUTE, { name: 'Garden', kind: 'personal' })).json.code}`;
+  backUpSpaces(app, { firstRoot: vaultRoot, backupRoot: path.join(vaultRoot, 'backups') });
+  await ask(`${at}/workflow`, { workflow: 'check' });
+  const { research } = (await ask(`${at}/backups`)).json;
+  assert.equal((await ask(`${at}/restore`, { research: research[0].id })).status, 200);
+  assert.equal((await ask(`${at}/workflow`)).json.workflow, 'check');
+});
+
 test('while workspaces are switched off, the screen hears so and can change nothing', async (t) => {
   const { ask, signIn } = await start(t, { isOn: false });
   await signIn();
@@ -125,8 +136,21 @@ test('a workspace for a client starts with "after I check", and only the signed-
   const own = (await ask(ROUTE, { name: 'Garden', kind: 'personal' })).json.code;
   assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['straight', 'check', 'straight']);
   assert.equal((await ask(`${ROUTE}/${first}/workflow`, { workflow: 'check' })).status, 200);
-  assert.equal((await ask(`${ROUTE}/${client}/workflow`, { workflow: 'straight' })).status, 200);
+  const straight = (more) => ask(`${ROUTE}/${client}/workflow`, { workflow: 'straight', ...more });
+  assert.deepEqual((await straight({ isQuestion: true })).json, { again: null, isNeeded: true });
+  assert.equal((await straight()).json.code, 'ask_again', 'it lets more by unseen');
+  assert.equal((await straight({ proof: { secret: ACCESS_CODE } })).status, 200);
   assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['check', 'straight', 'straight']);
+  // History puts a setting back without asking who it is, so it can make this one stricter and not less strict.
+  const putBack = async (code) => {
+    const at = `/s/${code}/api/core/research/history`;
+    const { csrf } = (await ask(`/s/${code}/api/status`)).json;
+    const [{ step }] = (await ask(at)).json.changes;
+    return ask(`${at}/setting`, { step }, csrf);
+  };
+  assert.equal((await putBack(first)).json.code, 'precondition');
+  assert.equal((await putBack(client)).status, 200);
+  assert.deepEqual([await flow(first), await flow(client)], ['check', 'check']);
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'formal' })).json.code, 'schema');
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'check' }, 'wrong')).json.code, 'auth');
   assert.equal((await ask(`/s/${own}${ROUTE}/${own}/workflow`)).status, 404, 'not from inside a workspace');

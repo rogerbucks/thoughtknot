@@ -146,7 +146,9 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
     if (!ui) build();
     if (ui.dialog.open) return;
     const written = (keys) => nameKeys(keys)[0].join(' ');
-    topics = readTopics({ search: written('mod+k'), undo: written('mod+z') });
+    const all = readTopics({ search: written('mod+k'), undo: written('mod+z') });
+    // One about something that is not in this app now would only confuse.
+    topics = all.filter(({ needs }) => !needs || list.can(needs));
     [topic, isAll, place, opener] = [null, false, placeNow(), doc.activeElement];
     ui.input.value = '';
     ui.dialog.showModal();

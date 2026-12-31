@@ -45,6 +45,9 @@ export function holdSpace(configDir, code) {
   return release;
 }
 
+/** The same, but null when something has it alone just now. */
+export const tryHold = (configDir, code) => take(fileOf(configDir, assertSpaceCode(code)), { alone: false });
+
 /** Returns the function that lets go, or null when something still holds the workspace. */
 export function tryAlone(configDir, code) {
   return take(fileOf(configDir, assertSpaceCode(code)), { alone: true });

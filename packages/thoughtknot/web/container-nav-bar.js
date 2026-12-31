@@ -38,24 +38,24 @@ const percent = (value) => region().percentOf100(String(value));
 
 let _navSeq = 0;
 
-function makeBtn(doc, cls, text, label, title) {
+function makeBtn(doc, cls, text) {
   const b = mk(doc, 'button', cls, text);
   b.type = 'button';
-  if (label) b.setAttribute('aria-label', label);
-  if (title) b.title = title;
   return b;
 }
 
 export function createContainerNavBar({
   doc = globalThis.document,
-  label = say('container'),
+  label,
+  legend = [],
+  hints,
+  /** Gives the label, the legend and the hints again, in the language of that moment. For a bar that stays. */
+  words = () => ({ label, legend, hints }),
   orientation = 'horizontal',
   placement = 'floating',
   quiet = false,
   initialZoom = 1,
   isFullscreen = false,
-  legend = [],
-  hints = defaultNavHints(),
   metaText = '',
   onZoomIn,
   onZoomOut,
@@ -73,33 +73,25 @@ export function createContainerNavBar({
 
   const bar = mk(doc, 'div', `tk-cnav-bar is-${placement}${vertical ? ' is-vertical' : ''}${quiet ? ' is-quiet' : ''}`);
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', say('navigation', { label }));
   bar.setAttribute('focusgroup', vertical ? 'toolbar wrap block' : 'toolbar wrap');
   if (vertical) bar.setAttribute('aria-orientation', 'vertical');
   for (const evName of ['click', 'dblclick', 'pointerdown']) bar.addEventListener?.(evName, stopEv);
 
   const zoomGroup = mk(doc, 'div', 'tk-cnav-group');
   zoomGroup.setAttribute('role', 'group');
-  zoomGroup.setAttribute('aria-label', say('zoom'));
-  const bOut = makeBtn(doc, 'tk-cnav-btn tk-cnav-out', '−', say('zoomOut'), say('zoomOut'));
-  const bPct = makeBtn(doc, 'tk-cnav-btn tk-cnav-pct', '', '', say('reset', { whole: percent(100) }));
-  const bIn = makeBtn(doc, 'tk-cnav-btn tk-cnav-in', '+', say('zoomIn'), say('zoomIn'));
+  const bOut = makeBtn(doc, 'tk-cnav-btn tk-cnav-out', '−');
+  const bPct = makeBtn(doc, 'tk-cnav-btn tk-cnav-pct', '');
+  const bIn = makeBtn(doc, 'tk-cnav-btn tk-cnav-in', '+');
   zoomGroup.append(bOut, bPct, bIn);
 
   const sep = mk(doc, 'span', 'tk-cnav-sep');
   sep.setAttribute('role', 'separator');
   sep.setAttribute('aria-orientation', vertical ? 'horizontal' : 'vertical');
 
-  const bFit = makeBtn(doc, 'tk-cnav-btn tk-cnav-fit', say('fit'), say('fitContent'), say('fitTo'));
-  const bFs = makeBtn(
-    doc,
-    'tk-cnav-btn tk-cnav-fs',
-    fsActive ? '⤡' : '⤢',
-    say('full'),
-    say(fsActive ? 'leaveFull' : 'full'),
-  );
+  const bFit = makeBtn(doc, 'tk-cnav-btn tk-cnav-fit', '');
+  const bFs = makeBtn(doc, 'tk-cnav-btn tk-cnav-fs', fsActive ? '⤡' : '⤢');
   bFs.setAttribute('aria-pressed', fsActive ? 'true' : 'false');
-  const bInfo = makeBtn(doc, 'tk-cnav-btn tk-cnav-info', 'i', say('keyHelp'), say('keyHelpShort'));
+  const bInfo = makeBtn(doc, 'tk-cnav-btn tk-cnav-info', 'i');
   bInfo.setAttribute('aria-expanded', 'false');
   bInfo.setAttribute('popovertarget', popId);
 
@@ -120,7 +112,13 @@ export function createContainerNavBar({
     }
     onKeyToggle?.(keyOpen);
   };
-  const pop = buildKeyPopover(doc, { popId, label, metaText, legend, hints, onClose: () => setKeyOpen(false) });
+  const keyPopover = () => {
+    const now = { ...words() };
+    now.label ??= say('container');
+    now.hints ??= defaultNavHints();
+    return buildKeyPopover(doc, { popId, metaText, ...now, onClose: () => setKeyOpen(false) });
+  };
+  const pop = keyPopover();
   if (!nativePop) pop.dataset.fallbackOpen = 'false';
 
   const onPopToggle = (ev) => {
@@ -158,8 +156,9 @@ export function createContainerNavBar({
     if (!nativePop) setKeyOpen(!keyOpen);
   });
 
+  let pct = 100;
   const setZoom = (ratioOrPct, isPercent = false) => {
-    const pct = Math.max(1, Math.round(isPercent ? Number(ratioOrPct) || 100 : (Number(ratioOrPct) || 1) * 100));
+    pct = Math.max(1, Math.round(isPercent ? Number(ratioOrPct) || 100 : (Number(ratioOrPct) || 1) * 100));
     bPct.textContent = percent(pct);
     bPct.setAttribute('aria-label', say('zoomIs', { zoom: percent(pct), whole: percent(100) }));
     bar.classList?.toggle('is-zoomed', pct !== 100);
@@ -177,8 +176,40 @@ export function createContainerNavBar({
     if (fit !== undefined) bFit.setAttribute('aria-disabled', fit ? 'true' : 'false');
   };
 
+  let named = null;
+  /** Names every part again when the language or the region has changed. Returns whether it did. */
+  const rename = () => {
+    if (named === region()) return false;
+    const isFirst = named === null;
+    named = region();
+    bar.setAttribute('aria-label', say('navigation', { label: words().label ?? say('container') }));
+    zoomGroup.setAttribute('aria-label', say('zoom'));
+    const reset = say('reset', { whole: percent(100) });
+    const names = [
+      [bOut, say('zoomOut'), say('zoomOut')],
+      [bIn, say('zoomIn'), say('zoomIn')],
+      [bPct, reset, reset],
+      [bFit, say('fitContent'), say('fitTo')],
+      [bFs, say('full'), say('full')],
+      [bInfo, say('keyHelp'), say('keyHelpShort')],
+    ];
+    for (const [button, name, title] of names) {
+      button.setAttribute('aria-label', name);
+      button.title = title;
+    }
+    bFit.textContent = say('fit');
+    setZoom(pct, true);
+    setFullscreen(fsActive);
+    if (isFirst) return true;
+    const fresh = keyPopover();
+    pop.setAttribute('aria-label', fresh.getAttribute('aria-label'));
+    pop.textContent = '';
+    pop.append(...fresh.children);
+    return true;
+  };
+
   setZoom(initialZoom);
-  setFullscreen(fsActive);
+  rename();
   const cleanupRoving = wireRovingTabindex(bar, buttons);
 
   const destroy = () => {
@@ -201,6 +232,7 @@ export function createContainerNavBar({
     setFullscreen,
     setKeyOpen,
     setDisabled,
+    rename,
     destroy,
   };
 }
@@ -249,7 +281,10 @@ export function attachContainerNav(containerEl, options = {}) {
       dialogEl = testDlg;
       dialogEl.className = 'tk-cnav-fs-dialog';
       dialogEl.setAttribute('closedby', 'any');
-      dialogEl.setAttribute('aria-label', say('fullOf', { label: options.label || say('container') }));
+      dialogEl.setAttribute(
+        'aria-label',
+        say('fullOf', { label: options.words?.().label || options.label || say('container') }),
+      );
       const body = mk(doc, 'div', 'tk-cnav-fs-body');
       dialogEl.appendChild(body);
       placeholder = mk(doc, 'div', 'tk-cnav-fs-placeholder');

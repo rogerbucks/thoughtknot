@@ -19,9 +19,10 @@ import {
   runAlone,
   settleSpaceStates,
 } from '../src/space-list.mjs';
+import { clearHalfMadeSpaces } from '../src/space-half-made.mjs';
 import { holdSpace, tryAlone, waitUntilAlone } from '../src/space-locks.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
-import { adoptFirstSpace, clearHalfMadeSpaces, createSpace, openSpace, readSpaceNames } from '../src/spaces.mjs';
+import { adoptFirstSpace, createSpace, openSpace, readSpaceNames } from '../src/spaces.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
 
 const FIRST_KEY = crypto.randomBytes(32).toString('hex');
@@ -302,6 +303,27 @@ test('clearing never touches a folder without the mark, or one that is in the li
   assert.deepEqual(clearHalfMadeSpaces(app), []);
   assert.ok(fs.existsSync(unknown) && fs.existsSync(clientFiles.research));
   assert.equal(fs.existsSync(clientFiles.beingMade), false, 'a finished one loses the mark');
+});
+
+test('one folder that can not be put right does not keep the others shut', (t) => {
+  const { app, client, clientFiles } = twoSpaces(t);
+  const other = createSpace({ ...app, name: 'Client B', kind: 'client' });
+  const left = spaceRoot(app.spacesRoot, newSpaceCode());
+  fs.mkdirSync(left);
+  fs.writeFileSync(spacePaths(left).beingMade, '');
+  // Folders where the app has files, so neither can be taken away or saved over.
+  fs.mkdirSync(clientFiles.beingMade);
+  const heard = [];
+  const onFault = (err) => heard.push(err.code);
+  assert.deepEqual(clearHalfMadeSpaces(app, { onFault }), [path.basename(left)]);
+  assert.equal(heard.length, 1);
+
+  for (const { code } of [client, other]) changeSpaceState(app, code, { from: 'ready', to: 'updating' });
+  fs.rmSync(clientFiles.about);
+  fs.mkdirSync(clientFiles.about);
+  assert.deepEqual(settleSpaceStates(app, { onFault }), [other.code]);
+  assert.equal(heard.length, 2);
+  openSpace({ ...app, code: other.code }).close();
 });
 
 test('only a workspace that is ready opens, and a wrong code gives one answer', (t) => {

@@ -79,8 +79,8 @@ const say = wordsFor('embed', {
   frozen: 'Frozen, {when}',
   since: 'What changed?',
   sinceIt: 'What changed in "{title}" since {when}',
-  waiting: 'This is the version you checked on {when}. Changes to it wait for you in the note itself.',
-  waitingInside: 'This has the versions you checked. Newer changes wait for you in the notes themselves.',
+  waiting: 'This is how it was on {when}. Later changes wait for you in the note itself.',
+  waitingInside: 'This is how it was before newer changes. They wait for you in the notes themselves.',
   unseen: 'An assistant made this note. It shows here after you check it, in Review.',
   noCopy: 'The dated copy that was shown here is gone. Its menu can show the note as it is now.',
 });

@@ -19,6 +19,8 @@ const say = wordsFor('noteScreenZoom', {
   slash: '/ opens the commands',
   escLeavesFull: 'Esc leaves full screen',
   zoomOptions: 'Zoom options',
+  seeAll: 'See all of it',
+  fitAll: 'Fit everything',
 });
 
 /** The layouts that are one picture, which is larger than the screen when it is zoomed in. */
@@ -173,8 +175,9 @@ export function createZoom(ctx, screen) {
   const start = ({ activeNode, eff }) => {
     mode = eff.layout_mode;
     const fit = nav?.buttons.fit;
+    if (nav?.rename()) nameZoom();
     for (const name of fit ? ['aria-label', 'title'] : [])
-      fit.setAttribute(name, mode === 'spatial' ? 'See all of it' : 'Fit everything');
+      fit.setAttribute(name, say(mode === 'spatial' ? 'seeAll' : 'fitAll'));
     const next = [ctx.coreBase(), activeNode.id, screenKind(ctx), mode].join('/');
     const isNew = next !== key;
     key = next;
@@ -184,6 +187,11 @@ export function createZoom(ctx, screen) {
     }
     if (isNew) show();
   };
+  /** The size opens a menu here, so its name is not the one that the bar gives it. */
+  const nameZoom = () => {
+    nav.buttons.zoomPct.title = say('zoomOptions');
+    show();
+  };
   nav = attachContainerNav(hostEl, {
     ...{
       doc,
@@ -191,26 +199,27 @@ export function createZoom(ctx, screen) {
       mountEl: ui.zoomHost,
       viewportEl: ui.scroll,
       contentEl: ui.treeHost,
-      label: say('note'),
     },
     onZoomIn: () => jobs.step('in'),
     onZoomOut: () => jobs.step('out'),
     onResetZoom: () => screen.panels.toggle('zoom', nav.buttons.zoomPct),
     onFit: () => jobs.fit(),
-    hints: [
-      say('ctrlScrollPinch'),
-      say('dragEmptySpace'),
-      say('zoom'),
-      say('fitsEverythingWidth'),
-      say('slash'),
-      say('escLeavesFull'),
-    ],
+    words: () => ({
+      label: say('note'),
+      hints: [
+        say('ctrlScrollPinch'),
+        say('dragEmptySpace'),
+        say('zoom'),
+        say('fitsEverythingWidth'),
+        say('slash'),
+        say('escLeavesFull'),
+      ],
+    }),
   });
   const { zoomPct } = nav.buttons;
   Object.assign(zoomPct.dataset, { k: 'zoom', panel: 'zoom' });
-  zoomPct.title = say('zoomOptions');
   zoomPct.setAttribute('aria-haspopup', 'dialog');
-  show();
+  nameZoom();
 
   if (globalThis.ResizeObserver) {
     new ResizeObserver(() => {

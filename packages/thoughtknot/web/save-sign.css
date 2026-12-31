@@ -180,7 +180,9 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   outline-offset: 2px;
 }
 
-/* Locking Private and signing out can wait for a file. Nothing under it can be read or reached meanwhile. */
+/* Locking Private and signing out can wait for a file. Nothing under it can be read or reached meanwhile. The page says
+   that it is covered (web/unsent-files.js). With body:has() the browser would work out the styles of the whole page again at
+   each change of a text, anywhere. */
 .tk-closing {
   position: fixed;
   inset: 0;
@@ -193,7 +195,7 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   text-align: center;
 }
 
-body:has(> .tk-closing) > :not(.tk-closing, .tk-unsent),
-body:has(> .tk-closing) > :not(.tk-closing, .tk-unsent) * {
+body[data-tk-covered] > :not(.tk-closing, .tk-unsent),
+body[data-tk-covered] > :not(.tk-closing, .tk-unsent) * {
   visibility: hidden !important;
 }

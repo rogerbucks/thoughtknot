@@ -524,10 +524,53 @@
         return res?.structuredContent;
       },
       redraw: () => {
+        showHostBar();
+        showSettingsLines();
+        nameConnectionRows();
+        syncConnectionRows(state.appSettingsStatus);
+        canvasNav?.rename();
         renderAll();
         stage2Host?.reloadIfActive?.();
       },
     });
+  }
+
+  /** Made once, so these get their words again when the language changes. */
+  let canvasNav = null;
+  let showHostBar = () => {};
+
+  /** What the settings say about the workspace and the connections, from what was last read. */
+  function showSettingsLines() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+    const vaultConn = state.sqlcipherConnected
+      ? say('vaultLive')
+      : sqlcipherOffline
+        ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
+        : say('vaultLocal');
+    const vaultLine = state.backupStatus ? withSnapshots(vaultConn, state.backupStatus) : vaultConn;
+    if (el.settingsVaultMeta) {
+      el.settingsVaultMeta.textContent = vaultLine;
+    }
+    if (el.settingsAppMeta && state.appSettingsStatus) {
+      const as = state.appSettingsStatus;
+      const fm = as.fastmailConfigured
+        ? say('isConfigured', { service: FASTMAIL })
+        : say('isNotSet', { service: FASTMAIL });
+      const ox = as.omlxConfigured ? say('omlxKeySet') : say('omlxLocal');
+      const parts = [ox, fm];
+      if (as.sqlcipherUrl || as.sqlcipherConfigured) {
+        parts.push(
+          as.sqlcipherConfigured
+            ? say('isConfigured', { service: 'SQLCipher' })
+            : say('isNotSet', { service: 'SQLCipher' }),
+        );
+      }
+      parts.push(say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX }));
+      el.settingsAppMeta.textContent = parts.join(' · ');
+    }
+    if (el.btnBackup) {
+      el.btnBackup.title = vaultLine;
+    }
   }
 
   function applySnapshot(snap) {
@@ -617,37 +660,9 @@
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
-    const vaultConn = state.sqlcipherConnected
-      ? say('vaultLive')
-      : sqlcipherOffline
-        ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
-        : say('vaultLocal');
-    const vaultLine = state.backupStatus ? withSnapshots(vaultConn, state.backupStatus) : vaultConn;
-    if (el.settingsVaultMeta) {
-      el.settingsVaultMeta.textContent = vaultLine;
-    }
-    if (el.settingsAppMeta && snap.appSettingsStatus) {
-      const as = snap.appSettingsStatus;
-      const fm = as.fastmailConfigured
-        ? say('isConfigured', { service: FASTMAIL })
-        : say('isNotSet', { service: FASTMAIL });
-      const ox = as.omlxConfigured ? say('omlxKeySet') : say('omlxLocal');
-      const parts = [ox, fm];
-      if (as.sqlcipherUrl || as.sqlcipherConfigured) {
-        parts.push(
-          as.sqlcipherConfigured
-            ? say('isConfigured', { service: 'SQLCipher' })
-            : say('isNotSet', { service: 'SQLCipher' }),
-        );
-      }
-      parts.push(say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX }));
-      el.settingsAppMeta.textContent = parts.join(' · ');
-    }
+    showSettingsLines();
     syncConnectionRows(snap.appSettingsStatus);
     if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
-    if (el.btnBackup) {
-      el.btnBackup.title = vaultLine;
-    }
 
     const { reviewSummary, openReviewCount } = readReviewCount();
     if (el.btnReview) {
@@ -3389,6 +3404,16 @@
   ];
   const connRows = new Map();
 
+  function nameConnectionRows() {
+    for (const { def, testBtn, cancelBtn, progress } of connRows.values()) {
+      testBtn.textContent = say('test');
+      testBtn.setAttribute('aria-label', say('testOne', { label: def.label }));
+      cancelBtn.textContent = say('cancel');
+      cancelBtn.setAttribute('aria-label', say('cancelOne', { label: def.label }));
+      progress.setAttribute('aria-label', say('testingOne', { label: def.label }));
+    }
+  }
+
   function ensureConnectionRows() {
     if (!el.settingsConnList || connRows.size > 0) return;
     for (const def of CONN_DEFS) {
@@ -3400,20 +3425,17 @@
       const badge = mk('span', 'mm-sub conn-test-badge', say('savedSettings'));
       meta.append(name, badge);
       const actions = mk('div', 'conn-test-actions');
-      const testBtn = mk('button', 'tp-chip conn-test-btn', say('test'));
+      const testBtn = mk('button', 'tp-chip conn-test-btn');
       testBtn.type = 'button';
-      testBtn.setAttribute('aria-label', say('testOne', { label: def.label }));
-      const cancelBtn = mk('button', 'tp-chip conn-test-btn', say('cancel'));
+      const cancelBtn = mk('button', 'tp-chip conn-test-btn');
       cancelBtn.type = 'button';
       cancelBtn.hidden = true;
-      cancelBtn.setAttribute('aria-label', say('cancelOne', { label: def.label }));
       actions.append(testBtn, cancelBtn);
       head.append(meta, actions);
 
       const progRow = mk('div', 'conn-test-prog-row');
       progRow.hidden = true;
       const progress = mk('progress', 'conn-test-progress');
-      progress.setAttribute('aria-label', say('testingOne', { label: def.label }));
       const elapsed = mk('span', 'mm-sub conn-test-elapsed', '');
       progRow.append(progress, elapsed);
 
@@ -3425,7 +3447,19 @@
       row.append(head, progRow, statusEl);
       el.settingsConnList.appendChild(row);
 
-      const entry = { def, row, badge, testBtn, cancelBtn, progRow, elapsed, statusEl, activeCtrl: null, waitSec: 30 };
+      const entry = {
+        def,
+        row,
+        badge,
+        testBtn,
+        cancelBtn,
+        progress,
+        progRow,
+        elapsed,
+        statusEl,
+        activeCtrl: null,
+        waitSec: 30,
+      };
       connRows.set(def.key, entry);
 
       cancelBtn.onclick = (ev) => {
@@ -3490,6 +3524,7 @@
         }
       };
     }
+    nameConnectionRows();
   }
 
   function syncConnectionRows(as) {
@@ -3614,6 +3649,7 @@
         el.hostConfirmsBtn.textContent = say('confirms', { number: n });
       }
     };
+    showHostBar = renderHostBar;
     const refreshHostStatus = async () => {
       try {
         const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
@@ -4026,8 +4062,7 @@
   };
 
   if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
-    window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
-      label: say('canvas'),
+    canvasNav = window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
       contentEl: el.nodes,
       onZoomChange: (z) => {
         const val = z === 1 ? '' : `scale(${z})`;
@@ -4039,14 +4074,17 @@
           }
         }
       },
-      legend: [
-        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
-        { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
-        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: say('legendConnect') },
-        { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
-        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: say('legendLasso') },
-      ],
-      hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+      words: () => ({
+        label: say('canvas'),
+        legend: [
+          { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+          { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+          { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: say('legendConnect') },
+          { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
+          { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: say('legendLasso') },
+        ],
+        hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+      }),
     });
   }
 
