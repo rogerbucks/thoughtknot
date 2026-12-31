@@ -17,6 +17,15 @@ const sayName = wordsFor('timelineEffects', {
   draw: 'Draw on',
   rub: 'Rub out',
   restyle: 'Restyle',
+  move: 'Move',
+  morph: 'Change shape',
+  stay: 'Show for a while',
+  travel: 'Travel through',
+  pulse: 'Pulse',
+  wiggle: 'Wiggle',
+  light: 'Highlight ink',
+  pop: 'Pop in',
+  fly: 'Fly away',
 });
 /** The message after one was added. */
 const sayDone = wordsFor('timelineEffectsDone', {
@@ -30,6 +39,15 @@ const sayDone = wordsFor('timelineEffectsDone', {
   draw: '"{title}" has its ink drawn at {time}.',
   rub: '"{title}" has its ink rubbed out at {time}.',
   restyle: '"{title}" has its ink restyled at {time}.',
+  move: '"{title}" has its ink moved at {time}.',
+  morph: '"{title}" has its ink change shape at {time}.',
+  stay: '"{title}" has its ink drawn at {time}, and rubbed out after a while.',
+  travel: 'Ink travels through "{title}" at {time}.',
+  pulse: '"{title}" pulses at {time}.',
+  wiggle: '"{title}" wiggles at {time}.',
+  light: '"{title}" has its ink highlighted at {time}.',
+  pop: '"{title}" pops in at {time}.',
+  fly: '"{title}" flies away at {time}.',
 });
 export const effectName = (name) => sayName(name);
 export const effectDone = (name, values) => sayDone(name, values);
@@ -65,6 +83,8 @@ const sayLook = wordsFor('timelineLooks', {
   notDrawn: 'ink not drawn',
   rubbed: 'ink rubbed out',
   restyled: 'ink restyled',
+  inkMoved: 'ink moved',
+  reshaped: 'shape changed',
   newer: 'changed by a newer version',
   amber: 'amber',
   green: 'green',
@@ -79,6 +99,8 @@ const LARGEST = 3; // As far as A+ goes.
 /** Long enough to see each line of a drawing go by. */
 const timeFor = (lines) => Math.max(800, Math.min(2500, 500 + 250 * lines));
 const larger = (scale) => Math.max(scale, Math.min(LARGEST, Number((scale + 0.12).toFixed(2))));
+
+const inkMove = (how) => ({ ink: { v: 1, kind: 'move', ...how } });
 
 /**
  * Every effect, with its rows as [start, length, look]. A row without a length says how the item is before the effect.
@@ -126,6 +148,62 @@ export const EFFECTS = Object.freeze({
     needsInk: true,
     rows: () => [[0, 1200, { ink: { v: 1, kind: 'style', color: 'pink', width: 2 } }]],
   },
+  move: {
+    needsInk: true,
+    rows: () => [[0, 1200, inkMove({ dx: 120 })]],
+  },
+  morph: {
+    needsInk: true,
+    rows: () => [[0, 1400, { ink: { v: 1, kind: 'morph', shape: 'circle' } }]],
+  },
+  // Made of the ones above, and each part can be changed.
+  stay: {
+    needsInk: true,
+    isReady: true,
+    rows: (_now, lines) => [
+      [0, timeFor(lines), { ink: { v: 1, kind: 'on' } }],
+      [timeFor(lines) + 2000, timeFor(lines), { ink: { v: 1, kind: 'off' } }],
+    ],
+  },
+  travel: {
+    needsInk: true,
+    isReady: true,
+    rows: (_now, lines) => [
+      [0, timeFor(lines), { ink: { v: 1, kind: 'on' } }],
+      [Math.round(timeFor(lines) * 0.4), timeFor(lines), { ink: { v: 1, kind: 'off', from: 'start', order: 'drawn' } }],
+    ],
+  },
+  pulse: {
+    needsInk: true,
+    isReady: true,
+    rows: () => [[0, 400, inkMove({ size: 1.25, back: true, repeat: 3 })]],
+  },
+  wiggle: {
+    needsInk: true,
+    isReady: true,
+    rows: () => [[0, 600, inkMove({ turn: 10, wave: true, repeat: 3, pace: 'steady' })]],
+  },
+  light: {
+    needsInk: true,
+    isReady: true,
+    rows: () => [[0, 600, { ink: { v: 1, kind: 'style', color: 'yellow', width: 2, back: true } }]],
+  },
+  pop: {
+    needsInk: true,
+    isReady: true,
+    rows: () => [
+      [0, 100, { ink: { v: 1, kind: 'on', edge: 'even', order: 'once' } }],
+      [0, 900, inkMove({ grow: true, pace: 'springy' })],
+    ],
+  },
+  fly: {
+    needsInk: true,
+    isReady: true,
+    rows: () => [
+      [400, 1000, { ink: { v: 1, kind: 'off', edge: 'even', order: 'once' } }],
+      [0, 1400, inkMove({ dx: 160, dy: -70, turn: 20 })],
+    ],
+  },
 });
 
 /** How an item looks at a time. */
@@ -162,7 +240,7 @@ export function makeLook({ track, cues }, target, at, look) {
 }
 
 const placeWord = (_n, { dx, dy }) => (dx || dy ? 'moved' : 'inPlace');
-const INK_SAYS = Object.freeze({ on: 'drawn', off: 'rubbed', style: 'restyled' });
+const INK_SAYS = Object.freeze({ on: 'drawn', off: 'rubbed', style: 'restyled', move: 'inkMoved', morph: 'reshaped' });
 /** For each part of a look, the key of the word for it. */
 const SAYS = Object.freeze({
   opacity: (n) => (n <= 0 ? 'hidden' : n < 1 ? 'dimmed' : 'shown'),

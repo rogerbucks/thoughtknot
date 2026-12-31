@@ -46,4 +46,13 @@ test('your own drawing does not wait in Review, and one that an assistant made o
   for (const actorId of ['app-window', 'app-window/:signed-in', 'app-window/mac']) {
     assert.ok(!waiting().includes(draw({ ...AI, actorId }).id), actorId);
   }
+  // A line of an assistant's stays its own in a drawing that the user made of it.
+  const { changeDrawing } = await import('../src/core-repo-drawings.mjs');
+  const mixed = draw(YOU);
+  draw(AI, { ink_node_id: mixed.from_id });
+  const lines = repo.studioDb.db.prepare('SELECT stroke_id AS id, rev FROM ink_strokes WHERE ink_node_id = ? ORDER BY seq').all(mixed.from_id); // prettier-ignore
+  const place = { from: beds, target_id: beds, anchor_space: 'element', on: null, kept: null };
+  const { drawing } = changeDrawing(repo, { drawing: mixed.from_id, split: true, lines: lines.slice(1), place }, YOU);
+  const split = app.srv.store.list('research', 'relations').find((one) => one.from === drawing);
+  assert.ok(waiting().includes(split.id));
 });

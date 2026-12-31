@@ -574,7 +574,7 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 
 The engine (`web/ink-passes.js`), and Draw on, Rub out and Restyle for all the ink of an item, or for a whole drawing
 (`web/ink-effect.js`, `web/note-ink-effects.js`). Each has its own settings in the timeline. Parts, picking single
-strokes and My order came after that. Combined bars, following another effect and presenting come next.
+strokes and My order came after that. Combined bars come next.
 
 - With the timeline open, a press on a line of the chosen drawing picks it, and more presses add lines. The numbered
   buttons in the panel do the same. New effects go on those lines. Pressing an effect picks its lines again.
@@ -582,6 +582,26 @@ strokes and My order came after that. Combined bars, following another effect an
   the same order are one part. **As you picked them** is My order: the order of that list.
 - The new pieces of a line that was cut join its parts. When lines go to another drawing, the effects on them go along, and
   one with lines in both drawings is on both. Parts have no names yet, and are all in one drawing.
+- **Starts** is At a time, With another effect or After another one: `follows` in `ink`, with the other cue's `id` and `how`
+  (`web/ink-follow.js`). Any effect on the timeline can be followed, and all of it counts. The times are worked out
+  when a change is saved, so everything that goes along is one step of Undo. A copy follows nothing.
+- **Move** is `kind: 'move'` with `dx`, `dy`, `size` and `turn`, `wave` for Wiggle and `grow` for from nothing
+  (`web/ink-moves.js`). Slides are in the pixels that the ink was drawn in. While its effect is open, the box on the page
+  shows where it goes (`web/note-ink-move-box.js`). The arrow keys, plus, minus, comma and full stop do what a drag does.
+  Ink that moves goes over the edge of its item, unless that item scrolls.
+  A way is stored as `path`: up to 60 places, counted from its start. It is drawn with one drag, or taken from another line
+  of the drawing. `faces` turns the ink along it. A slide beside it still counts (`web/note-ink-way.js`).
+- **Morph** is called **Change shape** on the screen (`kind: 'morph'`, `web/ink-morphs.js`). `shape` is a ready shape, or
+  `lines`, and then `to` names the part with the lines and `here` keeps the ink in its place. Those lines have to be in the
+  same drawing. If they are not there any more, nothing happens.
+- The ready-made **Highlight** is called **Highlight ink**, because items have a Highlight too.
+- **Ready-made** holds the seven effects in the table above. Each is one effect with one name, and its parts are chosen
+  under it, so any of them can be changed.
+- Presenting by effects is the way **Effects** in the Present panel (`web/note-show-effects.js`). It is there when the
+  timeline has effects, and needs no moments. A press shows **A line**, **An effect** or **Everything**. The choices are
+  kept as `present: { by, auto, loop, speed }` in the note's `app:timeline` row, and those made while presenting last for
+  that showing. A press during play ends that step at once. Where the whole note is too small to read, such as a wide canvas on a
+  phone, it goes to the item that the effect is on, and dims nothing. The longer wait of Loop is not built.
 - An effect without a part is about every stroke of its target: all ink on that item, or one drawing.
 - An effect that isn't understood in full does nothing and says so. So a newer version can add to `ink`, and an older app
   never plays a part's effect on the whole drawing.

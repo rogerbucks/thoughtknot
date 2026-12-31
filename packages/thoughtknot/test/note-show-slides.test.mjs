@@ -486,6 +486,10 @@ test('the pen works while presenting, and Escape puts it down before it ends the
   await fx.press('present-slides');
   await fx.press('show-pen');
   assert.deepEqual([isDrawing(), ctx.show.isOn()], [true, true]);
+  ctx.inkController.beginStroke({ targetEl: ctx.ui.scroll, fallbackContainerId: 'garden', x: 5, y: 5 });
+  ctx.inkController.appendPoint(60, 60);
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.deepEqual([ctx.inkController.endStroke(), isDrawing()], [null, true], 'the line goes first');
   await fx.pressKey('Escape', { ctrlKey: false });
   assert.deepEqual([isDrawing(), ctx.show.isOn()], [false, true]);
   await fx.press('show-pen');

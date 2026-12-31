@@ -1,23 +1,44 @@
 // An effect on ink as it is stored (#3402): `ink` in the look of a change on a timeline. The rules are in
 // docs/design/ink-effects.md. Only what was chosen is stored, and the rest is as the design rules start it.
 
-import { STARTS_AS, lastsFor } from './ink-passes.js';
+import { isFollow } from './ink-follow.js';
+import { GOES, STARTS_AS, lastsFor } from './ink-passes.js';
 import { PEN } from './ink-style.js';
 
 const VERSION = 1;
 
 /** The names are with what shows them. */
 export const INK_EFFECT = Object.freeze({
-  kind: ['on', 'off', 'style'],
+  kind: ['on', 'off', 'style', 'move', 'morph'],
+  // Into one of these, or into other lines of the drawing.
+  shape: ['circle', 'square', 'star', 'heart', 'tick', 'lines'],
   edge: ['sharp', 'faded', 'even'],
   from: ['start', 'middle', 'end'],
   order: ['drawn', 'last', 'once', 'mine'],
-  pace: ['steady', 'smooth'],
+  pace: ['steady', 'smooth', 'springy'],
   color: PEN.tone,
 });
-const NUMBERS = Object.freeze({ amount: [0.1, 1], pause: [0, 1000], width: [0.5, 5], strength: [0.1, 1] });
+const NUMBERS = Object.freeze({
+  ...{ amount: [0.1, 1], pause: [0, 1000], width: [0.5, 5], strength: [0.1, 1] },
+  // How far a move goes, in the pixels that the drawing was drawn in, to what size, and how far round in degrees.
+  ...{ dx: [-5000, 5000], dy: [-5000, 5000], size: [0.1, 4], turn: [-720, 720] },
+});
+export const MOVE_LIMITS = NUMBERS;
 const MOST_RUNS = 20;
+/** `wave` rocks to both sides, `grow` starts from nothing, and `faces` turns ink along its `path`. */
+const ONLY_MOVE = ['dx', 'dy', 'size', 'turn', 'wave', 'grow', 'path', 'faces'];
+/** A way that was drawn: places from its start, in the pixels of the drawing. */
+export const MOST_PLACES = 60;
+const isWay = (path) =>
+  Array.isArray(path) &&
+  path.length > 1 &&
+  path.length <= MOST_PLACES &&
+  path.every((at) => Array.isArray(at) && at.length === 2 && at.every((n) => Math.abs(n) <= NUMBERS.dx[1]));
 const ONLY_STYLE = ['color', 'width', 'strength'];
+/** `to` names the part with those lines, and with `here` they come to where the ink is. */
+const ONLY_MORPH = ['shape', 'to', 'here'];
+/** What is about an edge that goes along the ink. One that takes the ink somewhere has none. */
+const ONLY_EDGE = [...ONLY_STYLE, 'edge', 'from', 'amount'];
 
 /**
  * Whether all of it can be read. One from a newer app may have more in it, and then it does nothing here, because part of
@@ -29,10 +50,15 @@ export function isInkEffect(raw) {
   if (v !== VERSION || !INK_EFFECT.kind.includes(kind)) return false;
   return Object.entries(more).every(([key, value]) => {
     if (ONLY_STYLE.includes(key) && kind !== 'style') return false;
+    if (ONLY_MOVE.includes(key) && kind !== 'move') return false;
+    if (ONLY_MORPH.includes(key) && kind !== 'morph') return false;
+    if (GOES.includes(kind) ? ONLY_EDGE.includes(key) : value === 'springy') return false;
     if (Object.hasOwn(INK_EFFECT, key)) return INK_EFFECT[key].includes(value);
-    if (key === 'part') return typeof value === 'string' && value.length > 0 && value.length <= 100;
+    if (key === 'part' || key === 'to') return typeof value === 'string' && value.length > 0 && value.length <= 100;
+    if (key === 'path') return isWay(value);
+    if (key === 'follows') return isFollow(value);
     if (key === 'repeat') return Number.isInteger(value) && value >= 1 && value <= MOST_RUNS;
-    if (key === 'back') return typeof value === 'boolean';
+    if (['back', 'wave', 'grow', 'here', 'faces'].includes(key)) return typeof value === 'boolean';
     const [least, most] = Object.hasOwn(NUMBERS, key) ? NUMBERS[key] : [1, 0];
     return typeof value === 'number' && value >= least && value <= most;
   });
@@ -42,7 +68,8 @@ export function isInkEffect(raw) {
 export function readInkEffect(raw) {
   if (!isInkEffect(raw)) return null;
   const { v: _v, back = false, ...own } = raw;
-  return { amount: 1, repeat: 1, pause: 0, ...STARTS_AS[own.kind], ...own, isBack: back };
+  const more = own.kind === 'move' ? { dx: 0, dy: 0, size: 1, turn: 0 } : own.kind === 'morph' ? {} : { amount: 1 };
+  return { ...more, repeat: 1, pause: 0, ...STARTS_AS[own.kind], ...own, isBack: back };
 }
 
 /** How long a change on a timeline takes in all. `duration_ms` is one run. */

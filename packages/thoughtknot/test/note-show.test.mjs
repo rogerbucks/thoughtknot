@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { effectStops } from '../web/note-show-effects.js';
 import { fitIn } from '../web/note-show-view.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -81,6 +82,38 @@ test('Moments shows the whole note, then plays from one moment to the next, by k
   assert.equal(fx.ws.inner().show.isOn(), false);
   assert.equal(fx.hostEl.classList.contains('is-show'), false);
   assert.equal(fx.all().filter((el) => el.classList.contains('is-show-dim')).length, 0);
+});
+
+test('Effects needs no moments: a press plays the next one, and how it goes on is kept', async (t) => {
+  const fx = await withMoments(t);
+  const create = [[2000, 500], [2300, 700], [4000, 1000]].map(([at_ms, duration_ms]) => ({ track_id: 'tour', target_node_id: 'jobs', at_ms, duration_ms, props_json: { opacity: 0.5 } })); // prettier-ignore
+  await fx.api(`${HERE}/timeline-cues/change`, { method: 'POST', body: { create } });
+  await fx.ws.load();
+  const { show, timeline: tl } = fx.ws.inner();
+  assert.deepEqual(effectStops(tl.data, 'effect').map(({ to }) => to), [1800, 3000, 5000]); // prettier-ignore
+  assert.deepEqual(effectStops(tl.data, 'effect').map(({ near }) => near), ['diary', 'jobs', 'jobs']); // prettier-ignore
+  assert.deepEqual(effectStops(tl.data, 'all'), [{ id: null, near: null, from: 0, to: 5000 }]);
+  await fx.press('present');
+  await fx.press('present-speed-2');
+  await fx.press('present-loop');
+  await until(() => !show.isKeeping && tl.data.deltas.present?.loop);
+  assert.deepEqual(tl.data.deltas.present, { by: 'effect', auto: false, loop: true, speed: 2 });
+  await fx.press('present-effects');
+  assert.deepEqual([fx.at(), fx.player.speed], ['1 of 4', 2]);
+  await fx.key('ArrowRight');
+  await fx.key('ArrowRight');
+  assert.deepEqual([fx.at(), fx.player.currentTimeMs, fx.player.playing], ['2 of 4', 1800, false]);
+  await fx.key('ArrowRight');
+  await fx.key('ArrowRight');
+  assert.equal(fx.player.currentTimeMs, 3000);
+  // A change while presenting keeps the place, and is only for this time.
+  await fx.press('show-set');
+  await fx.press('present-shows-all');
+  assert.deepEqual([fx.at(), fx.player.currentTimeMs], ['1 of 2', 3000]);
+  await fx.press('present-shows-effect');
+  assert.equal(fx.at(), '3 of 4');
+  show.stop();
+  assert.deepEqual([fx.player.speed, tl.data.deltas.present.by], [1, 'effect']);
 });
 
 test('Tour goes to each item and dims the others, and a press never opens or selects one', async (t) => {

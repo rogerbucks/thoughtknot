@@ -67,6 +67,9 @@ const say = wordsFor('noteTimelineEdit', {
   everyEffectTaken: 'Every effect of "{title}" taken off.',
   takeOffEvery: 'Take off every effect of this item',
   clearAll: 'Clear all',
+  ready: 'Ready-made',
+  readyLong: 'Show ready-made effects for ink',
+  madeOf: 'What this effect is made of',
 });
 
 const NUDGE = 100;
@@ -337,6 +340,19 @@ function renderCue(ctx, tl, effect, cue) {
   );
 }
 
+/** What an effect is made of, to choose which one to change. */
+function partsOf({ doc }, tl, effect) {
+  const seg = mk(doc, 'div', 'tk-nm-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', say('madeOf'));
+  for (const [i, cue] of effect.cues.entries()) {
+    const label = describeLook(cue.props);
+    const run = () => tl.pick({ kind: 'cue', id: cue.id });
+    seg.append(menuRow(doc, { key: `tl-of-${i}`, label, checked: cue.id === tl.picked?.id, run }));
+  }
+  return seg;
+}
+
 const withoutName = ({ fx: _fx, ...look }) => look;
 
 function renderItem(ctx, tl, item) {
@@ -346,12 +362,21 @@ function renderItem(ctx, tl, item) {
   ask.className = 'tk-tl-ask';
   const buttons = mk(doc, 'div', 'tk-tl-choices');
   const hasInk = countLines(ctx, item.id) > 0;
-  for (const [name, { needsInk }] of Object.entries(EFFECTS)) {
-    if (needsInk ? !hasInk : item.isInk) continue;
+  const ready = mk(doc, 'div', 'tk-tl-choices');
+  for (const [name, effect] of Object.entries(EFFECTS)) {
+    if (effect.needsInk ? !hasInk : item.isInk) continue;
     const run = () => void addEffect(ctx, tl, item, name);
-    buttons.append(
+    (effect.isReady ? ready : buttons).append(
       barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),
     );
+  }
+  if (hasInk) {
+    const run = () => {
+      tl.isReady = !tl.isReady;
+      tl.redraw();
+    };
+    const words = { label: say('readyLong'), text: say('ready') };
+    buttons.append(barButton(doc, { key: 'tl-ready', ...words, pressed: Boolean(tl.isReady), run }));
   }
   const fine = () => {
     tl.isFine = !tl.isFine;
@@ -362,7 +387,13 @@ function renderItem(ctx, tl, item) {
   const tune = { key: 'tl-fine', label, text: say('fineTune'), iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk) buttons.append(barButton(doc, tune));
   const lines = item.isInk && renderLines(ctx, item.id);
-  const parts = [row(doc, ask, buttons), ...(lines ? [row(doc, lines)] : []), ...renderInnerChoice(ctx, tl, item)];
+  const more = hasInk && tl.isReady ? [row(doc, ready)] : [];
+  const parts = [
+    row(doc, ask, buttons),
+    ...more,
+    ...(lines ? [row(doc, lines)] : []),
+    ...renderInnerChoice(ctx, tl, item),
+  ];
   if (tl.isFine && !item.isInk) parts.push(renderFine(ctx, tl, item));
   if (own.length > 0) {
     const chips = mk(doc, 'div', 'tk-tl-choices');
@@ -381,6 +412,7 @@ function renderItem(ctx, tl, item) {
   }
   for (const effect of own) {
     const cue = effect.cues.find((c) => c.id === tl.picked?.id);
+    if (cue && effect.cues.length > 1 && cue.props.ink) parts.push(row(doc, partsOf(ctx, tl, effect)));
     if (cue) parts.push(renderCue(ctx, tl, effect, cue));
     if (cue?.props.ink) parts.push(renderInkEffect(ctx, tl, cue));
   }
