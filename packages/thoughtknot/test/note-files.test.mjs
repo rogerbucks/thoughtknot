@@ -57,6 +57,14 @@ test('an assistant window adds no file, and says where it can be done', async (t
   assert.equal(fileUrl(ctx, { id: 'a', representations: '{"original":"media/x"}' }), null);
 });
 
+test('the address of a file names the workspace of the page', (t) => {
+  globalThis.__TK_SPACE__ = { at: (url) => `/s/abcdefghijkl${url}` };
+  t.after(() => delete globalThis.__TK_SPACE__);
+  const ctx = { coreBase: () => '/api/core/research', userApi: () => () => {} };
+  const node = { id: 'a', representations: '{"original":"media/x"}' };
+  assert.equal(fileUrl(ctx, node), '/s/abcdefghijkl/api/core/research/files/a');
+});
+
 test('a file is shown as what it is, and one that can carry a script is only saved', () => {
   const doc = makeFakeDoc();
   const draw = (mime, more = {}) => {

@@ -159,6 +159,24 @@ test('the corner is dragged to another width and height, and Escape puts it back
   assert.match(fx.said(), /three quarters of the width and is now 260 high/);
 });
 
+test('in a note that is read from the right, the corner is pulled to the left to make an item wider', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  fx.all().find((el) => el.classList.contains('is-root')).dataset.way = 'rtl';
+  delete itemOf(fx, 'diary').dataset.way;
+  const corner = fx.byKey('item-size-corner');
+  const slot = itemOf(fx, 'diary').parentElement;
+  slot.getBoundingClientRect = () => ({ left: 595, top: 0, width: 595, height: 100, right: 1190, bottom: 100 });
+  Object.assign(slot, { offsetWidth: 595 });
+  itemOf(fx, 'diary').getBoundingClientRect = slot.getBoundingClientRect;
+  const at = (clientX) => ({ clientX, clientY: 100, pointerId: 1, button: 0 });
+  corner.dispatch('pointerdown', at(595));
+  corner.dispatch('pointermove', at(290));
+  corner.dispatch('pointerup', at(290));
+  await rest();
+  assert.equal(lookIn(placeOf(fx, 'diary')).across, 9);
+});
+
 test('Alt, Shift and the arrows size the selected item, and in a list only its height', async (t) => {
   const fx = await open(t);
   await fx.select('diary');

@@ -162,6 +162,7 @@ export function createStudioMcpHandler({
   hotReload = false,
   releaseDir = null,
   problems: injectedProblems = null,
+  pageBase = '',
   clipboard = undefined,
 } = {}) {
   const activeScope = scope || resolveMcpScope({ profile: 'trusted' });
@@ -188,6 +189,8 @@ export function createStudioMcpHandler({
     releaseDir,
     https: usesHttps(appSettings),
   });
+  // Links from a workspace that is not the first one have its code in the address (#3553).
+  if (pageBase && runtime.appAddress) runtime.appAddress += pageBase;
   // An outside connection to the plugin has no settings folder, so it keeps no log either.
   const problems =
     injectedProblems ??

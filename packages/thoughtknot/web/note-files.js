@@ -26,7 +26,9 @@ const parse = (text) => {
 export function fileUrl(ctx, node) {
   const { original } = parse(node?.representations);
   if (typeof original !== 'string' || !original || !ctx.userApi()) return null;
-  return `${ctx.coreBase()}/files/${encodeURIComponent(node.id)}`;
+  const url = `${ctx.coreBase()}/files/${encodeURIComponent(node.id)}`;
+  // The browser asks for it by itself, so the workspace has to be in the address already.
+  return globalThis.__TK_SPACE__?.at(url) ?? url;
 }
 
 /** Why a file can't be kept, or null. */

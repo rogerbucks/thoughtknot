@@ -175,6 +175,10 @@ test('a line that is tidied as it is drawn is saved through the assistant door t
   const [{ id, rev }] = rows;
   const patch = { deltas_json: '{}' };
   await assert.rejects(fx.assistant(`${at}/${id}`, { method: 'PATCH', body: { expected_rev: rev, patch } }));
+  // Nor by changing the line itself, which only the user can do.
+  const [{ stroke_id: its, rev: version }] = (await fx.api(`${HERE}/ink-strokes?ink_node_id=${ink.id}`)).ink_strokes;
+  const change = { drawing: ink.id, lines: [{ id: its, rev: version, path: NEAT, first: 'back' }] };
+  await assert.rejects(fx.assistant(`${HERE}/ink/change`, { method: 'POST', body: change }));
   await assert.rejects(fx.assistant(`${at}/${id}`, { method: 'DELETE' }));
   assert.equal(readFirsts((await fx.api(`${at}?owner_id=app:drawing&target_container_id=${ink.id}`)).view_overrides).size, 1); // prettier-ignore
 });

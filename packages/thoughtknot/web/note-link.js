@@ -1,5 +1,5 @@
 // Links to an exact spot in a note (#3506): copying one, and going to the spot when one is opened. A link holds codes
-// and no words. An item, a drawing or a highlight has a code already. Words get one when a link to them is made.
+// and no words. An item, a drawing, a highlight or a comment has a code already. Words get one when a link to them is made.
 
 import { spotAt } from './drawn-words.js';
 import { itemsWithin } from './note-screen-find.js';
@@ -23,7 +23,7 @@ export const canLink = (ctx) => ctx.coreBase() === '/api/core/research' && Boole
 export function addressOf(ctx, noteId, at = null) {
   const { origin } = ctx.userApi() ? (globalThis.location ?? {}) : {};
   const note = /^https?:/.test(origin ?? '')
-    ? `${origin}/app?note=${encodeURIComponent(noteId)}`
+    ? `${origin}${globalThis.__TK_SPACE__?.page('/app') ?? '/app'}?note=${encodeURIComponent(noteId)}`
     : ctx.checkUrl(noteId);
   return note && at && at !== noteId ? `${note}&at=${encodeURIComponent(at)}` : note;
 }
@@ -58,11 +58,16 @@ export async function copyWordsLink(ctx) {
 export const linkButton = (ctx, key, run, text = null) =>
   canLink(ctx) ? [barButton(ctx.doc, { key, label: 'Copy link', iconName: 'link', text, run })] : [];
 
+/** The note that a link to something in it names: the open one, or the item itself where none is open. */
+export function holderOf(ctx, id) {
+  const { activeContainerId: open } = ctx.local;
+  return nodeOf(ctx, open) ? open : id;
+}
+
 /** The row for it in the menu of a note or an item. */
 export function linkRow(ctx, body, { node, key, run }) {
   if (node._virtual || !canLink(ctx)) return;
-  const { activeContainerId: open } = ctx.local;
-  const holder = nodeOf(ctx, open) ? open : node.id;
+  const holder = holderOf(ctx, node.id);
   const label = key === 'note-link' ? 'Copy link to this note' : 'Copy link to this item';
   body.appendChild(menuRow(ctx.doc, { key, label, run: () => run(() => copyLink(ctx, holder, node.id)) }));
 }
@@ -150,8 +155,10 @@ export function arriveAtSpot(ctx) {
   if (!at || local.cannotOpen) return void light(ctx);
   const node = nodeOf(ctx, at);
   if (node && at === local.activeContainerId) return;
+  const comment = local.comments?.find((one) => one.id === at);
   // Not in the middle of drawing, because going there draws the note again.
   void Promise.resolve().then(() => {
+    if (comment) return void goToComment(ctx, comment);
     if (node?.kind === 'ink') return void goToDrawing(ctx, at);
     if (node) return void goToIn(ctx, at);
     const mark = markBy(local, at);
@@ -163,4 +170,9 @@ export function arriveAtSpot(ctx) {
 async function goToDrawing(ctx, id) {
   await pickInk(ctx, id);
   ctx.ui.inkBox?.scrollIntoView?.({ block: 'center' });
+}
+
+function goToComment(ctx, comment) {
+  if (comment.node_id !== ctx.local.activeContainerId) goToIn(ctx, comment.node_id);
+  ctx.showComment(comment);
 }
