@@ -265,9 +265,9 @@ const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
 /** Sizes are for the layouts that put items one after the other, and for a map. */
 export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'board', 'boxes', 'main', 'spatial']);
 /** These start with only the title of each item, and the arrow opens one. */
-export const FOLDED = Object.freeze(['fold', 'checklist', 'matrix', 'pyramid']);
+export const FOLDED = Object.freeze(['fold', 'checklist', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap']);
 /** These set the size of every item, and put them in another way where there is less room. */
-const ROOMY = ['steps', 'matrix', 'pyramid'];
+const ROOMY = ['steps', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap'];
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**

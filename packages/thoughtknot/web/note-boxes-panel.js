@@ -1,7 +1,16 @@
 // What can be chosen for Named boxes, Matrix and Pyramid (#3637): which boxes there are, in the panel of the layout, and
 // which one an item is in, in the menu of the item. That does the same as a drag.
 
-import { BOX_SETS, MATRICES, MOST_BOXES, boxesIn, matrixOf, nameOfSet, sidesFor } from './note-box-sets.js';
+import {
+  BOX_SETS,
+  MATRICES,
+  MOST_BOXES,
+  MOST_CAUSES,
+  boxesIn,
+  matrixOf,
+  nameOfSet,
+  sidesFor,
+} from './note-box-sets.js';
 import { dropInBox, setSide, whyNotSides } from './note-boxes.js';
 import { groupedBy, optionsOf, setOptions } from './note-options.js';
 import { barButton, focusKey, menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -10,6 +19,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('note-boxes-panel', {
   which: 'Which boxes',
   own: 'Your boxes',
+  causes: 'Groups of causes',
   name: 'Name of box {no}',
   remove: 'Delete the box {name}',
   add: 'Add a box',
@@ -36,15 +46,17 @@ function chooseSet(boxes, set) {
 }
 
 /** A new id that no box of this note has or had, so that nothing is in it yet. */
-function freshId({ own, in: its }) {
-  const used = new Set([...own.map(({ id }) => id), ...Object.values(its.own ?? {})]);
-  let no = own.length + 1;
+function freshId(boxes, set) {
+  const now = boxesIn(boxes, set);
+  const used = new Set([...now.map(({ id }) => id), ...Object.values(boxes.in[set] ?? {})]);
+  let no = now.length + 1;
   while (used.has(`box-${no}`)) no += 1;
   return `box-${no}`;
 }
 
-function ownRow(ctx, noteId, { id, name }, i) {
+function ownRow(ctx, noteId, set, { id, name }, i) {
   const { doc } = ctx;
+  const change = (to) => void setBoxes(ctx, noteId, (boxes) => ({ [set]: to(boxesIn(boxes, set)) }));
   const row = mk(doc, 'div', 'tk-box-name');
   const input = mk(doc, 'input', 'tk-nm-input');
   Object.assign(input, { type: 'text', value: name });
@@ -54,14 +66,12 @@ function ownRow(ctx, noteId, { id, name }, i) {
     const next = input.value.trim();
     // A box without a name could not be told from the others.
     if (!next) return void (input.value = name);
-    void setBoxes(ctx, noteId, ({ own }) => ({
-      own: own.map((box) => (box.id === id ? { ...box, name: next } : box)),
-    }));
+    change((all) => all.map((box) => (box.id === id ? { ...box, name: next } : box)));
   };
   input.onkeydown = (ev) => {
     if (ev.key === 'Enter' && !ev.isComposing) input.blur();
   };
-  const run = () => void setBoxes(ctx, noteId, ({ own }) => ({ own: own.filter((box) => box.id !== id) }));
+  const run = () => change((all) => all.filter((box) => box.id !== id));
   row.append(input, barButton(doc, { key: `box-off-${id}`, label: say('remove', { name }), iconName: 'close', run }));
   return row;
 }
@@ -75,12 +85,25 @@ export function boxRows(ctx, body, note) {
     const run = () => void setBoxes(ctx, note.id, (now) => chooseSet(now, set));
     body.append(menuRow(doc, { key: `boxes-${set}`, label: nameOfSet(set), checked: boxes.set === set, run }));
   }
-  if (boxes.set !== 'own') return;
-  body.append(menuHeading(doc, say('own')), ...boxes.own.map((box, i) => ownRow(ctx, note.id, box, i)));
-  if (boxes.own.length >= MOST_BOXES) return;
+  if (boxes.set === 'own') nameRows(ctx, body, note, 'own', MOST_BOXES);
+}
+
+/** The groups of causes, to rename, add and delete. */
+export const causeRows = (ctx, body, note) => nameRows(ctx, body, note, 'causes', MOST_CAUSES);
+
+function nameRows(ctx, body, note, set, most) {
+  const { doc } = ctx;
+  const now = boxesIn(optionsOf(ctx, note.id).boxes, set);
+  const title = say(set === 'own' ? 'own' : 'causes');
+  body.append(menuHeading(doc, title), ...now.map((box, i) => ownRow(ctx, note.id, set, box, i)));
+  if (now.length >= most) return;
   const run = async () => {
-    const id = freshId(optionsOf(ctx, note.id).boxes);
-    await setBoxes(ctx, note.id, ({ own }) => ({ own: [...own, { id, name: say('fresh') }] }));
+    let id = null;
+    await setBoxes(ctx, note.id, (boxes) => {
+      // Two quick presses are done one after the other, and each has an id of its own.
+      id = freshId(boxes, set);
+      return { [set]: [...boxesIn(boxes, set), { id, name: say('fresh') }].slice(0, most) };
+    });
     const input = ctx.hostEl.querySelector?.(`[data-k="box-name-${id}"]`);
     input?.focus();
     input?.select?.();
@@ -156,11 +179,17 @@ export function placeRows(ctx, body, { target, nodes, from }) {
   if (!by?.layout) return;
   const keys = new Set(nodes.map((node) => by.placesOf(node)[0]?.key ?? ''));
   const now = keys.size === 1 ? [...keys][0] : null;
-  if (by.layout === 'boxes') {
-    const choices = [...by.every.map(({ key, name }) => [key, name]), ['', say('none')]];
+  if (by.layout !== 'matrix') {
+    const choices = [...by.every.map(({ key, name }) => [key, name]), ['', by.none]];
     const pick = (id) =>
       dropInBox(ctx, { nodes, from }, by, by.every.find(({ key }) => key === id) ?? { key: '' }).run();
-    return void choiceSeg(ctx, body, { key: `${target}-box`, title: say('box'), choices, now, pick });
+    return void choiceSeg(ctx, body, {
+      key: `${target}-box`,
+      title: by.set ? say('box') : by.field.name,
+      choices,
+      now,
+      pick,
+    });
   }
   const { x, y } = by;
   const why = whyNotSides(nodes, [x, y]);
@@ -174,7 +203,7 @@ export function placeRows(ctx, body, { target, nodes, from }) {
       title: side.name,
       choices: [...side.choices.map(({ name }, i) => [i, name]), ['', say('none')]],
       now: at === -1 ? '' : at,
-      pick: (i) => setSide(ctx, nodes, side, i === '' ? null : i),
+      pick: (i) => setSide(ctx, { nodes, from }, by, side, i === '' ? null : i),
     });
   }
 }

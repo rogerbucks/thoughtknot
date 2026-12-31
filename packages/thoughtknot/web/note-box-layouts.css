@@ -131,6 +131,11 @@
   }
 }
 
+/* On a narrow screen an empty box is only its name, so that less has to be scrolled. */
+:is(.layout-body-boxes, .layout-body-fishbone, .layout-body-overlap)[data-room='narrow'] > .tk-lane.is-empty {
+  min-height: 0;
+}
+
 /* What is in no box stands beside each other, because there can be much of it. */
 :is(.layout-body-boxes, .layout-body-matrix)[data-room]:not([data-room='narrow']) > .tk-lane.is-rest {
   display: grid;

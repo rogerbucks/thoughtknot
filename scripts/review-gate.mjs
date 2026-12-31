@@ -128,6 +128,9 @@ export const RISKY = {
     // Puts items in boxes, and sets the two fields of a matrix.
     `${WEB}note-boxes.js`,
     `${WEB}note-box-sets.js`,
+    // Sets tags on the items that are moved.
+    `${WEB}note-overlap.js`,
+    `${WEB}note-overlap-tags.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],

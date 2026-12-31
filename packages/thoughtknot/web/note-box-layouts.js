@@ -15,11 +15,12 @@ const say = wordsFor('note-box-layouts', {
 const itemsOf = (body) => slotsOf(body).filter((el) => el.classList?.contains('tk-slot'));
 const headOf = (slot) => slot.querySelector('.tk-container-head, .tk-element-head, .tk-ext-ref-head');
 
-function dressSteps(ctx, body) {
+/** Puts its number on each item. */
+export function numberItems(doc, body) {
   const { number } = region();
   for (const [i, slot] of itemsOf(body).entries()) {
     const head = headOf(slot);
-    head?.insertBefore(mk(ctx.doc, 'span', 'tk-step-no', number(i + 1)), head.firstChild);
+    head?.insertBefore(mk(doc, 'span', 'tk-step-no', number(i + 1)), head.firstChild);
   }
 }
 
@@ -77,7 +78,12 @@ function dressMatrix(ctx, body, id) {
   body.parentElement.insertBefore(mk(doc, 'p', 'tk-read-bar', say('sides', { x: x.name, y: y.name })), body);
 }
 
-const DRESS = Object.freeze({ steps: dressSteps, pyramid: dressPyramid, boxes: dressBoxes, matrix: dressMatrix });
+const DRESS = Object.freeze({
+  steps: ({ doc }, body) => numberItems(doc, body),
+  pyramid: dressPyramid,
+  boxes: dressBoxes,
+  matrix: dressMatrix,
+});
 
 /** Adds what belongs to these layouts, in every note on the screen that shows as one. */
 export function showBoxLayouts(ctx) {
