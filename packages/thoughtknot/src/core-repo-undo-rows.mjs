@@ -209,7 +209,7 @@ function takeBackFields(db, ctx, revision, row, out) {
     const field = d.path.slice(1);
     if (BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;
     const change = { before: d.before, after: d.after, now: row[field] };
-    const value = mergeField(field, change, clashes, { check: check.trust_status !== undefined });
+    const value = mergeField(field, change, clashes, { check: check.trust_status !== undefined, table });
     if (value !== row[field]) patch[field] = value ?? null;
   }
   if (clashes.length > 0) refuseOthers(db, ctx, table, revision.record_id, revision.rev_id);

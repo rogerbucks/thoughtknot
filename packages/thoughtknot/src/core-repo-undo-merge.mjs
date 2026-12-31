@@ -41,6 +41,20 @@ function mergeValue({ before, after, now }, path, out) {
   return before;
 }
 
+/**
+ * What a highlight should say once a change to it is undone. Its place is taken whole from one version, because its
+ * ends and its words only mean something together. If it was moved since, it stays there. Nothing is asked: where its
+ * words are now is worked out when it is read.
+ */
+function mergeMark({ before, after, now }) {
+  const [was, then, current] = [before, after, now].map(parse);
+  if (!was?.mark || !then?.mark || !current?.mark) return same(then ?? after, current ?? now) ? before : now;
+  const placeOf = ({ mark: { color: _color, ...mark }, ...lines }) => ({ ...lines, mark });
+  const place = same(placeOf(current), placeOf(then)) ? was : current;
+  const { color } = same(current.mark.color, then.mark.color) ? was.mark : current.mark;
+  return canonicalJson({ ...place, mark: { ...place.mark, color } });
+}
+
 /** The parts of a field that differ between two times, by name, leaving out what only follows the row. */
 export function changedParts(field, then, now) {
   if (!field.endsWith('_json')) return same(then, now) ? [] : [{ path: field, now }];
@@ -64,7 +78,8 @@ const newer = (record, now) => (Number.isInteger(now?.rev) ? { ...record, rev: n
  * What a field should say once a change to it is undone. Parts that have changed since are added to `out`, and hold
  * the earlier version. With `check`, the copy of the check inside a record goes back as well.
  */
-export function mergeField(field, { before, after, now }, out, { check = false } = {}) {
+export function mergeField(field, { before, after, now }, out, { check = false, table = null } = {}) {
+  if (table === 'spans' && field === 'locator_json') return mergeMark({ before, after, now });
   if (!field.endsWith('_json')) return mergeValue({ before, after, now }, [field], out);
   const [was, then, current] = [before, after, now].map(parse);
   if (!was || !then || !current) return mergeValue({ before, after, now }, [field], out);

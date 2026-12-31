@@ -23,10 +23,7 @@ import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
-import { handleCoreGroupRoutes } from './server-core-group-routes.mjs';
-import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
-import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
+import { MORE_ROUTES } from './server-core-more-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -365,10 +362,7 @@ const ROUTE_HANDLERS = [
   handleOverrideRoutes,
   handleInkAndSnapshotRoutes,
   handleSurfaceRoutes,
-  handleCoreRevisionRoutes,
-  handleCoreStepRoutes,
-  handleCoreGroupRoutes,
-  handleCoreSlice5Routes,
+  ...MORE_ROUTES,
 ];
 
 export async function handleCoreRoutes({ req, res, method, pathname, url, coordinator }) {
