@@ -36,7 +36,7 @@
   color: var(--tk-muted);
   font-size: 14px;
   font-weight: 400;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 
@@ -62,7 +62,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -89,16 +89,16 @@
 .tk-t-edge {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   width: 10px;
   height: 100%;
-  border-right: 2px solid transparent;
+  border-inline-end: 2px solid transparent;
   cursor: col-resize;
   touch-action: none;
 }
 
 .tk-t-edge:is(:hover, :active) {
-  border-right-color: var(--tk-brand);
+  border-inline-end-color: var(--tk-brand);
 }
 
 /* A finger would take hold of an edge when it means to scroll. The panel of the column sets the width there. */
@@ -125,7 +125,7 @@
 }
 
 .tk-t .is-number {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -245,7 +245,7 @@
 }
 
 .tk-o-line > .tk-nb {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .tk-o-line + .tk-o-line {
@@ -320,7 +320,7 @@ span.tk-r-tint {
 }
 
 .tk-r-mark {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   color: var(--rule-ink);
   font-size: 12px;
 }
@@ -362,7 +362,7 @@ span.tk-r-tint {
   display: inline-block;
   box-sizing: border-box;
   height: 10px;
-  margin-right: 8px;
+  margin-inline-end: 8px;
   border: 1px solid var(--tk-muted);
   border-radius: 5px;
   background: var(--tk-well);
@@ -371,7 +371,7 @@ span.tk-r-tint {
 }
 
 .tk-l-bar:has(+ .is-unseen) {
-  margin-right: 0;
+  margin-inline-end: 0;
 }
 
 .tk-l-bar > span {
@@ -386,7 +386,7 @@ span.tk-r-tint {
 }
 
 .tk-l-signs {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   letter-spacing: 2px;
   white-space: nowrap;
 }
@@ -437,7 +437,7 @@ span.tk-r-tint {
 }
 
 .tk-l-signs:has(+ .is-unseen) {
-  margin-right: 0;
+  margin-inline-end: 0;
 }
 
 /* Groups and totals */
@@ -463,14 +463,15 @@ span.tk-r-tint {
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 12px 0 8px;
+  padding-block: 0;
+  padding-inline: 8px 12px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--tk-ink);
   font: inherit;
   font-size: 15px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -540,5 +541,5 @@ span.tk-r-tint {
 
 .tk-x-left {
   margin: 0 8px 8px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }

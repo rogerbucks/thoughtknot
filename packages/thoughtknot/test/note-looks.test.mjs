@@ -33,7 +33,7 @@ async function withFields(t) {
   fx.isUnseen = (row, name) => fx.part(row, name, 'tk-t-text').classList.contains('is-unseen');
   return fx;
 }
-const fill = (bar) => [bar.children[0].style.left, bar.children[0].style.width];
+const fill = (bar) => [bar.children[0].style.insetInlineStart, bar.children[0].style.width];
 
 test('bars of one column share a scale, and one below zero starts at zero and goes the other way', async (t) => {
   const fx = await withFields(t);

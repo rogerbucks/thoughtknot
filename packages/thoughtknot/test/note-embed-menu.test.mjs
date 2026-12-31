@@ -5,6 +5,7 @@ import test from 'node:test';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { openPlaceMenu, placesToShow } from '../web/note-embed-menu.js';
 import { withLine } from '../web/note-embed-put.js';
+import { createSlash, slashIn } from '../web/note-screen-slash.js';
 import { openTable } from './note-table-fixture.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -117,7 +118,80 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.filter(({ node }) => node.id === 'jobs').length, 1);
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
-  assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 4);
+  const views = () => placesToShow(fx.ws.inner(), 'diary', 'jobs').map(({ as }) => as);
+  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'chart']);
+  await fx.api('/api/core/research/edges', {
+    method: 'POST',
+    body: { from_id: 'gate', to_id: 'seeds', kind: 'related' },
+  });
+  await fx.ws.load();
+  assert.ok(views().includes('hierarchy'), 'where two of its items are linked');
+  const { local } = fx.ws.inner();
+  local.fields = local.fields.filter(({ kind }) => kind !== 'date');
+  assert.deepEqual(views(), ['table', 'card', 'board', 'hierarchy', 'chart'], 'without dates there is no calendar');
+});
+
+test('a "/" opens the list at the start of a word, and not in an address, code or a table', () => {
+  const at = (before, after = '') => slashIn(before + after, before.length);
+  assert.deepEqual(at('One.\n/'), { from: 5, query: '' });
+  assert.deepEqual(at('- [ ] see /job ch', ' after'), { from: 10, query: 'job ch' });
+  for (const words of ['and/', 'https://', 'a / b\n', 'yes / ', 'yes / no', '```\n/', '| a |\n| --- |\n| /'])
+    assert.equal(at(words), null, words);
+});
+
+test('while typing, "/" takes itself out of the words when something is chosen, and stays when not', async (t) => {
+  const fx = await open(t, 'Words.');
+  const ctx = { ...fx.ws.inner(), doc: Object.assign(fx.doc, { getSelection: () => null }) };
+  const box = fx.doc.createElement('div');
+  const heard = {};
+  Object.assign(box, {
+    getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 20 }),
+    addEventListener: (type, fn) => (heard[type] = fn),
+    put(from, to, words, start, end) {
+      box.value = box.value.slice(0, from) + words + box.value.slice(to);
+      Object.assign(box, { selectionStart: start, selectionEnd: end });
+    },
+    putLine: (from, to, words) => box.put(from, to, words, from, from),
+    setSelectionRange: (start, end) => Object.assign(box, { selectionStart: start, selectionEnd: end }),
+  });
+  const slash = createSlash(ctx, box, 'diary');
+  const type = (value, inputType = 'insertText') => {
+    Object.assign(box, { value, selectionStart: value.length, selectionEnd: value.length });
+    slash.typed({ inputType });
+  };
+  const press = (key) => {
+    const ev = { key, kept: false, preventDefault() {}, stopPropagation() {} };
+    heard.keydown(Object.assign(ev, { stopImmediatePropagation: () => (ev.kept = true) }));
+    return ev.kept;
+  };
+  type('Call /');
+  type('Call /to-d');
+  assert.equal(press('Enter'), true, 'Enter is for the list');
+  assert.equal(box.value, '- [ ] Call ');
+  assert.equal(press('Enter'), false, 'and then for the words again');
+  type('/');
+  type('/jobs table');
+  press('Enter');
+  assert.equal(box.value, line('jobs', 'table'));
+  type('/');
+  type('/no such thing');
+  assert.equal(slash.isOpen(), false);
+  type('a /', 'insertFromPaste');
+  assert.equal(slash.isOpen(), false, 'pasted words open nothing');
+  type('/');
+  press('Escape');
+  type('/to');
+  assert.equal(slash.isOpen(), false, 'once closed it stays closed for this one');
+  type('/');
+  type('/table');
+  press('Enter');
+  type('/table and more');
+  await wait(200);
+  assert.match(box.value, /^\[[^\]]+\]\(tk:note\/[^)]+\?as=table\) and more$/, 'what is typed while it is saved stays');
+  assert.equal(box.selectionEnd, box.value.length);
+  type('/');
+  slash.close();
+  assert.equal(slash.isOpen(), false);
 });
 
 test('a new table from "Show in the words" stands in the words, and one Undo takes out both', async (t) => {

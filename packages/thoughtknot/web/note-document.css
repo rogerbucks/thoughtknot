@@ -11,7 +11,7 @@
 }
 
 .layout-body-document,
-.is-root.layout-document .is-group > .layout-body-flow {
+.is-root.layout-document .is-group > :is(.layout-body-flow, .layout-body-grid, .layout-body-columns) {
   display: flex;
   flex-direction: column;
   gap: calc(16px * var(--tk-space, 1));
@@ -19,7 +19,7 @@
 
 /* An item without a look of its own is only its words. Its place is kept, so that it does not shift when it is chosen. */
 .layout-document
-  :is(.layout-body-document, .is-group > .layout-body-flow)
+  :is(.layout-body-document, .is-group > :is(.layout-body-flow, .layout-body-grid, .layout-body-columns))
   > .tk-slot
   > .tk-element:not([data-look-box-fill], [data-look-box-edge='strong'], .tk-r-tint) {
   padding-inline: 0;
@@ -28,7 +28,10 @@
   box-shadow: none;
 }
 
-.layout-document :is(.layout-body-document, .is-group > .layout-body-flow) > .tk-slot > .tk-element {
+.layout-document
+  :is(.layout-body-document, .is-group > :is(.layout-body-flow, .layout-body-grid, .layout-body-columns))
+  > .tk-slot
+  > .tk-element {
   & > .tk-element-head > .tk-element-title {
     font-size: calc(16px * var(--look-head-size, 1) * var(--tk-text-scale, 1));
   }

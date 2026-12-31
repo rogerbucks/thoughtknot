@@ -2,6 +2,7 @@
 // A note as one page (#3528).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setGroup } from '../web/note-options.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const rest = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -126,4 +127,14 @@ test('the contents list is kept open or shut only by a press on it', async (t) =
   list.open = !list.open;
   list.ontoggle();
   assert.deepEqual(kept, [['tk.document.contents', list.open ? 'open' : 'shut']]);
+});
+
+test('the headings of a field are in the list as well, with what is under them one deeper', async (t) => {
+  const fx = await openReport(t);
+  await fx.press('layout');
+  await fx.press('document-numbers');
+  await setGroup(fx.ws.inner(), 'report', { field: { id: 'checked' } });
+  await rest(100);
+  assert.deepEqual(fx.contents(), ['1 Not checked', '1.1 soil', '1.1.1 tests', '1.2 water']);
+  assert.deepEqual(fx.numbers(), ['1', '1.1', '1.1.1', '1.2']);
 });
