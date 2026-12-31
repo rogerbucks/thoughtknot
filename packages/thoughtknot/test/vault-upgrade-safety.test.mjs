@@ -14,7 +14,9 @@ import { applyMigrations, openEncryptedSqlite, openPrivateDb, openResearchDb } f
 import { createVaultBackup, restoreVaultBackup } from '../src/vault-backup.mjs';
 import {
   addFieldRows,
+  SHEET_NOW,
   addBaselines,
+  addDataTables,
   addWhoAndWhy,
   contentTables,
   dumpVault,
@@ -86,6 +88,7 @@ test('the made-up vault has a row in every table and a value in every column of 
   addFieldRows(handle.db);
   addWhoAndWhy(handle.db);
   addBaselines(handle.db);
+  addDataTables(handle.db);
   const dump = dumpVault(handle.db);
   for (const table of contentTables(handle.db)) {
     assert.ok(dump[table].length > 0, `Add a row for the table ${table} to full-vault-fixture.mjs`);
@@ -104,7 +107,7 @@ test('updating from the first format keeps every value of every row, in both vau
     handle.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('integrity-check')");
     assert.deepEqual(handle.db.pragma('foreign_key_check'), []);
     handle.close();
-    assertSameContent(v.before, after);
+    assertSameContent(v.before, after, SHEET_NOW);
     for (const key of ['vault_id', 'privacy_tier', 'change_seq']) {
       assert.equal(metaOf(after, key), metaOf(v.before, key));
     }
@@ -194,7 +197,7 @@ test('an update cut off at any step leaves the vault exactly as it was, and the 
     }
     assert.ok(stops >= 8, `only ${stops} steps were tried`);
     const handle = v.open();
-    assertSameContent(v.before, dumpVault(handle.db));
+    assertSameContent(v.before, dumpVault(handle.db), SHEET_NOW);
     handle.close();
   }
 });
@@ -216,7 +219,7 @@ test('a stop between the two vaults leaves each one whole, and the private one w
   assert.deepEqual(dumpVaultFile(research.dbPath, research.keyHex), researchAfter);
 
   const opened = priv.open();
-  assertSameContent(priv.before, dumpVault(opened.db));
+  assertSameContent(priv.before, dumpVault(opened.db), SHEET_NOW);
   opened.close();
 });
 

@@ -113,7 +113,7 @@ const READ = {
   text: (raw) => (typeof raw === 'object' ? null : String(raw)),
   number: exactNumber,
   money: (raw, { settings }) => amountOf(raw, settings?.currency),
-  percent: (raw) => exactNumber(typeof raw === 'string' ? raw.trim().replace(/\s*%$/, '') : raw),
+  percent: (raw) => exactNumber(typeof raw === 'string' ? raw.trim().replace(/%$/, '') : raw),
   yesno: (raw) => {
     if (typeof raw === 'boolean') return raw;
     const word = String(raw).trim().toLowerCase();
@@ -130,7 +130,7 @@ const READ = {
   },
   date: (raw) => (dayOf(raw) === null ? null : raw.trim()),
   duration: (raw) => {
-    const days = exactNumber(typeof raw === 'string' ? raw.trim().replace(/\s*days?$/i, '') : raw);
+    const days = exactNumber(typeof raw === 'string' ? raw.trim().replace(/days?$/i, '') : raw);
     return days !== null && /^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= MAX_DAYS ? days : null;
   },
 };

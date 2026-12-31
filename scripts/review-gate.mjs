@@ -19,12 +19,14 @@ export const RISKY = {
     `${SRC}vault-store.mjs`,
     `${SRC}sqlite-vault-*`,
     `${SRC}core-repo*`,
+    `${SRC}core-data*`,
     `${SRC}core-revisions.mjs`,
     `${SRC}who-writes.mjs`,
     `${SRC}baseline*`,
     `${SRC}merge-changes.mjs`,
     `${SRC}checked-records.mjs`,
     `${SRC}exit-hatch.mjs`,
+    `${SRC}bundle-lines.mjs`,
     `${SRC}embed-privacy.mjs`,
     `${SRC}field-privacy.mjs`,
     `${WEB}field-*`,
@@ -113,6 +115,7 @@ export const RISKY = {
     `${WEB}kept-typing.js`,
     `${WEB}kept-form.js`,
     `${WEB}vault-typing.js`,
+    `${WEB}own-typing.js`,
     `${WEB}page-keeping.js`,
     // Which layout the note opens in, kept as soon as it is picked.
     `${WEB}note-layout-keep.js`,
@@ -129,6 +132,9 @@ export const RISKY = {
     // Puts items in boxes, and sets the two fields of a matrix.
     `${WEB}note-boxes.js`,
     `${WEB}note-box-sets.js`,
+    // Sets tags on the items that are moved.
+    `${WEB}note-overlap.js`,
+    `${WEB}note-overlap-tags.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],

@@ -102,6 +102,30 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'causes',
+    title: 'Find what causes a problem',
+    also: 'cause and effect fishbone ishikawa root cause why reasons problem',
+    steps: [
+      'Name a note after the problem, add the causes to it, press Layout and choose Cause and effect.',
+      'Drag each cause into a group, or choose the group in the menu of the item.',
+      'Below the layouts, you can rename, add and delete the groups.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'overlap',
+    title: 'See what tags have in common',
+    also: 'overlap venn diagram circles both common shared tags',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Overlap.',
+      'Below the layouts, choose two or three tags.',
+      'Drag an item to where the shapes overlap to give it both tags.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'canvas',
     title: 'Put things anywhere on a canvas',
     also: 'canvas map whiteboard infinite endless free place reading order see all zoom mindmap',

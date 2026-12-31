@@ -800,3 +800,75 @@ test('web/app.js boot path executes cleanly against web/index.html IDs with zero
   const statusText = byId.get('status-strip').textContent;
   assert.match(statusText, /Sign in/i, `Expected sign-in status after unauthenticated boot, got "${statusText}"`);
 });
+
+test('the panel of a record saves only what the user changed, says when it was refused, and saves a new one at once', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const snap = makeFixtureSnapshot();
+  const goal = {
+    id: 'g-1',
+    topic: snap.topics[0].id,
+    title: 'Ship',
+    status: 'active',
+    trust_status: 'working',
+    rev: 1,
+  };
+  Object.assign(snap, { goals: [goal] });
+  const noFinance = { assets: [], contracts: [], spend_ongoing: [], spend_one_off: [] };
+  Object.assign(snap, noFinance);
+  snap.missionStores = { ...snap.missionStores, goals: [goal], ...noFinance };
+  const saves = [];
+  let refusal = null;
+  const { win, byId, ctx, flushRaf } = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async (name, args) => {
+        if (name === 'thoughtknot_app_save') {
+          if (refusal) return { isError: true, content: [{ type: 'text', text: refusal }] };
+          saves.push(structuredClone(args));
+        }
+        return { structuredContent: structuredClone(snap) };
+      },
+    },
+  });
+  for (const [i, script] of extractInlineScripts(html).entries()) {
+    new vm.Script(script, { filename: `mcp-app-wire-${i}.js` }).runInContext(ctx);
+  }
+  win.__tkStudioUpdate(structuredClone(snap));
+  flushRaf();
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 20));
+  await rest();
+  const all = (el) => [el, ...(el.children ?? []).flatMap(all)];
+  const find = (from, is) => all(from).find(is);
+  const button = (from, words) => find(from, (el) => el.tagName === 'BUTTON' && collectText(el).includes(words));
+  const sign = () => find(byId.get('saveSignSlot'), (el) => el.dataset?.k === 'save-sign').dataset.state;
+  const panel = byId.get('insBody');
+  const box = (key) => find(panel, (el) => el.dataset?.fieldKey === key);
+  const type = (key, value) => {
+    box(key).value = value;
+    box(key).dispatchEvent({ type: 'input' });
+  };
+  const save = async () => {
+    button(panel, 'Save to SQLCipher').click();
+    await rest();
+  };
+  byId.get('lensMission').click();
+  find(byId.get('lensStage'), (el) => el.getAttribute?.('aria-label') === 'Inspect goals Ship').click();
+  type('title', 'Ship it');
+  assert.equal(sign(), 'waiting');
+
+  // Another window changed something else meanwhile. That stays, and only the title is saved.
+  Object.assign(goal, { status: 'done', rev: 5 });
+  refusal = 'The vault is locked.';
+  await save();
+  assert.deepEqual([sign(), saves.length, box('title').value], ['failed', 0, 'Ship it']);
+  refusal = null;
+  await save();
+  const [{ collection, record }] = saves;
+  assert.deepEqual([collection, record.title, record.status, record.rev], ['goals', 'Ship it', 'done', 6]);
+  assert.equal(sign(), 'saved');
+
+  byId.get('lensFinance').click();
+  await rest();
+  button(byId.get('lensStage'), '+ Asset').click();
+  await save();
+  assert.deepEqual([saves.length, saves[1]?.collection, sign()], [2, 'assets', 'saved'], 'at the first press');
+});

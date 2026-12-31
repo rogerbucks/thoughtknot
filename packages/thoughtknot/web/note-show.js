@@ -29,7 +29,9 @@ function stopsOf(ctx) {
   const { show, timeline } = ctx;
   if (show.how === 'slides') return show.slides.slice(1);
   if (show.how === 'tour') return itemsOfNote(ctx).map((el) => ({ id: el.dataset.nodeId }));
-  const { moments } = timeline.data;
+  const { moments, days } = timeline.data;
+  // On dates it goes to the day itself, and rests there.
+  if (days) return moments.map((m, i) => ({ id: m.see, name: m.name, from: moments[i - 1]?.at ?? m.at, to: m.at }));
   return moments.map((m, i) => ({
     id: m.see ?? null,
     name: m.name,
@@ -83,14 +85,17 @@ function createShow(ctx) {
   const playTo = (now, isPlayed) => {
     ctx.timeline.halt();
     if (show.how !== 'moments') return false;
-    if (!now || !isPlayed || isCalm(ctx) || now.to <= now.from) {
+    const { inner } = ctx.timeline;
+    if (!isPlayed || show.at === 0) inner.forgetTurns();
+    const isStill = now && now.to <= now.from && !inner.isDue(now.to);
+    if (!now || !isPlayed || isCalm(ctx) || isStill) {
       player.seek(now?.to ?? 0);
+      if (now) inner.passTurns(now.to);
       if (now && isPlayed) ctx.timeline.sounds.reach(now.from, now.to);
       return false;
     }
     player.seek(now.from);
-    Object.assign(player, { stops: [], until: now.to });
-    player.play();
+    ctx.timeline.playTo(now.to);
     return true;
   };
 
@@ -105,7 +110,7 @@ function createShow(ctx) {
   };
   /** A press while something still moves shows how it ends. The next press goes on. */
   show.step = (way) => {
-    if (player.playing && way > 0) {
+    if (ctx.timeline.isRunning() && way > 0) {
       const { to } = stop();
       ctx.timeline.skipTo(to);
       return void goOn();
@@ -115,16 +120,18 @@ function createShow(ctx) {
     if (next < 0 || next > stopsOf(ctx).length) return;
     show.go(next, { isPlayed: way > 0 });
   };
-  show.resume = () => show.isOn() && !player.playing && goOn();
+  show.resume = () => show.isOn() && !ctx.timeline.isRunning() && goOn();
+  const isDue = () => ctx.timeline.inner.isDue(player.currentTimeMs);
   show.pause = (isPaused) => {
     show.isPaused = isPaused;
     // A sound can still run on while the playhead waits.
-    if (isPaused) ctx.timeline.halt();
+    if (isPaused) ctx.timeline.rest();
     if (isPaused) wait(0, null);
+    // A note inside goes on with its turn.
+    else if (ctx.timeline.inner.turn) ctx.timeline.inner.toggleTurn();
     // Something that was halfway plays to its end.
-    else if (show.how === 'moments' && stop() && player.currentTimeMs < stop().to - 1) {
-      player.until = stop().to;
-      player.play();
+    else if (show.how === 'moments' && stop() && (player.currentTimeMs < stop().to - 1 || isDue())) {
+      ctx.timeline.playTo(stop().to);
     } else {
       if (show.how === 'moments') ctx.timeline.sounds.resume(player.currentTimeMs);
       goOn();
@@ -139,7 +146,7 @@ function createShow(ctx) {
     if (!show.isOn()) return fillPresent(ctx);
     if (isOther) return begin();
     show.draw();
-    return player.playing ? undefined : goOn();
+    return ctx.timeline.isRunning() ? undefined : goOn();
   };
 
   /** Tabs show one at a time, so for slides all of them are put on the page. */
@@ -205,6 +212,7 @@ function createShow(ctx) {
     if (show.isFull) void doc.exitFullscreen?.().catch(() => {});
     show.isFull = false;
     unfold();
+    ctx.timeline.inner.forgetTurns();
     player.seek(show.wasAt);
     ctx.timeline.redraw();
     [ui.scroll.scrollLeft, ui.scroll.scrollTop] = show.was;
@@ -229,7 +237,7 @@ function createShow(ctx) {
     show.at = Math.min(show.at, stopsOf(ctx).length);
     settle(true);
     // The pen was taken up or put down.
-    if (show.isInked !== isDrawing(ctx) && !player.playing) goOn();
+    if (show.isInked !== isDrawing(ctx) && !ctx.timeline.isRunning()) goOn();
     show.isInked = isDrawing(ctx);
   };
   /** The notes on the page: the open one, and those inside it. */

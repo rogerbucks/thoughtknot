@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
+import { readData } from '../src/core-data-requests.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { rehearseDbFile } from '../src/db-rehearsal.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from '../src/ephemeral-surfaces.mjs';
@@ -139,18 +140,29 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
       { id: 'snap-1', rootNodeId: root.id, payload: { b: 2, a: 1 }, blobIds: [blobMeta.blobId] },
       { now: DAY0 },
     );
-    repoA.createDataset(
+    const points = [
+      { as: 'place', name: 'Place' },
+      { as: 'elev', name: 'Elev', kind: 'number' },
+    ];
+    const made = repoA.changeData(
       {
-        datasetId: root.id,
-        tableName: 'ds_geo_points',
-        columns: [
-          { header: 'Place', type: 'TEXT' },
-          { header: 'Elev', type: 'INTEGER' },
+        request_id: 'geo-points',
+        requests: [
+          { op: 'create_table', as: 't', title: 'Points', columns: points },
+          {
+            op: 'add_rows',
+            table: '$t',
+            columns: ['$place', '$elev'],
+            rows: [
+              ['Peak, "North"\n', '1420'],
+              ['', null],
+            ],
+          },
         ],
       },
-      { now: DAY0 },
+      { now: DAY0, actorKind: 'human', actorId: 'test' },
     );
-    repoA.insertDatasetRows({ datasetId: root.id, rows: [{ Place: 'Peak, "North"', Elev: 1420 }] }, { now: DAY0 });
+    const table = dbA.db.prepare('SELECT table_name FROM datasets').pluck().get();
 
     const bundleADir = path.join(dir, 'bundle-a');
     const bundleBDir = path.join(dir, 'bundle-b');
@@ -166,18 +178,47 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
 
     // Verify FTS5 works on dbB after import and dataset rows survived intact.
     assert.equal(dbB.db.prepare("SELECT count(*) AS n FROM nodes_fts WHERE nodes_fts MATCH 'Island'").get().n, 1);
-    assert.equal(dbB.db.prepare('SELECT c_1, c_2 FROM ds_geo_points WHERE row_id = 1').get().c_1, 'Peak, "North"');
+    const read = dbB.db.prepare(`SELECT c_1, c_2 FROM ${table} ORDER BY row_id`).raw().all();
+    assert.deepEqual(read, [
+      ['Peak, "North"\n', '1420'],
+      ['', null],
+    ]);
+    assert.deepEqual(readData(dbB, made.answers[0].table).rows.length, 2);
 
     // A bundle from before the list of fields has no file for it.
     const at = path.join(bundleBDir, 'manifest.json');
     const { bundle_sha256: _sum, ...older } = JSON.parse(fs.readFileSync(at, 'utf8'));
     older.schema_version = '6';
-    delete older.table_hashes.fields;
-    delete older.row_counts.fields;
-    fs.rmSync(path.join(bundleBDir, 'tables', 'fields.jsonl'));
+    const later = ['fields', 'data_changes', 'data_pastes'];
+    for (const name of later) {
+      delete older.table_hashes[name];
+      delete older.row_counts[name];
+      fs.rmSync(path.join(bundleBDir, 'tables', `${name}.jsonl`));
+    }
+    // Then a data table was a file with commas, and its columns said less.
+    const sum = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    const list = path.join(bundleBDir, 'tables', 'datasets.jsonl');
+    const { dataset_id, table_name, created_at } = JSON.parse(fs.readFileSync(list, 'utf8'));
+    const columns_json = JSON.stringify([
+      { col: 'c_1', header: 'Place', type: 'TEXT' },
+      { col: 'c_2', header: 'Elev', type: 'REAL' },
+    ]);
+    fs.writeFileSync(list, JSON.stringify({ dataset_id, table_name, columns_json, schema_rev: 1, created_at }));
+    const csv = path.join(bundleBDir, 'datasets', `${table}.csv`);
+    fs.rmSync(path.join(bundleBDir, 'datasets', `${table}.jsonl`));
+    fs.writeFileSync(csv, 'row_id,c_1,c_2\n4,"Peak, ""North""",0.1\n9,,1e21\n');
+    older.table_hashes.datasets = sum(list);
+    older.dataset_hashes[table] = sum(csv);
     fs.writeFileSync(at, JSON.stringify({ ...older, bundle_sha256: sha256Canonical(older) }));
     importCanonicalBundle(bundleBDir, dbB, { blobStore: blobsB });
-    assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 2);
+    assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 3);
+
+    const old = readData(dbB, made.answers[0].table);
+    assert.deepEqual(old.rows, [
+      { row: 4, c_1: 'Peak, "North"', c_2: '0.1' },
+      { row: 9, c_1: null, c_2: '1000000000000000000000' },
+    ]);
+    assert.deepEqual(old.columns.map((c) => [c.name, c.kind]), [['Place', 'text'], ['Elev', 'number']]); // prettier-ignore
 
     // A column name becomes part of a statement, so an unknown one is refused, also when the sums are right.
     const refused = (table, change, message) => {
@@ -191,11 +232,11 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
       const signed = { ...sums, bundle_sha256: sha256Canonical(sums) };
       fs.writeFileSync(path.join(bad, 'manifest.json'), JSON.stringify(signed));
       assert.throws(() => importCanonicalBundle(bad, dbB, { blobStore: blobsB }), message);
-      assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 2);
+      assert.equal(dbB.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 3);
     };
     refused('nodes', (row) => ({ ...row, 'title) --': 1 }), /Unexpected column "title\) --"/);
     const columns = [{ col: 'c_1, c_2', header: 'Place', type: 'TEXT' }];
-    refused('datasets', (row) => ({ ...row, columns_json: JSON.stringify(columns) }), /Unexpected column name/);
+    refused('datasets', (row) => ({ ...row, columns_json: JSON.stringify(columns) }), /Unsafe column/);
 
     // Tampered table file is rejected fail-closed.
     fs.appendFileSync(path.join(bundleADir, 'tables', 'nodes.jsonl'), '\n');

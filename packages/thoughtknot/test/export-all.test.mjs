@@ -10,6 +10,8 @@ import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
 import { createNames, linkTo, safeName } from '../src/export-names.mjs';
 import { maySay } from '../src/export-private.mjs';
+import { dataTables } from '../src/export-lists.mjs';
+import { start as openData } from './data-tables-fixture.mjs';
 import { PASS, sha, start } from './folder-load-fixture.mjs';
 
 const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from('made-up picture')]);
@@ -406,6 +408,26 @@ test('only the session that asked for a copy gets it, and never an assistant', a
   assert.equal((await app.ask(at, { method: 'HEAD' })).ok, false);
   const both = await Promise.all([app.ask(at), app.ask(at)]);
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], 'the ticket still works for the user, once');
+});
+
+test('a data table comes out as it is read: in its order, with the names of choices, without what was removed', (t) => {
+  const fx = openData(t);
+  const { answers } = fx.send({
+    op: 'create_table',
+    title: 'Prices',
+    columns: [
+      { as: 'item', name: 'Item' },
+      { as: 'size', name: 'Size', kind: 'choice', choices: ['Small', 'Large'], before: '$item' },
+    ],
+  });
+  fx.id = answers[0].table;
+  fx.add([
+    ['Large', '=Spade'],
+    ['Small', 'Rake'],
+  ]);
+  fx.remove([2]);
+  const [one] = dataTables(fx.db.db, new Map([[fx.id, {}]]));
+  assert.deepEqual([one.title, one.make().trim()], ['Prices', "Size,Item\r\nLarge,'=Spade"]);
 });
 
 test('no name leads out of the folder, and thousands of the same name are quick', async (t) => {

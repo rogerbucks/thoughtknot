@@ -7,7 +7,7 @@ import { barButton, keepFocus, menuHeading, menuRow, mk } from './note-screen-me
 import { newId, withSound, withoutSound } from './note-timeline-data.js';
 import { clock } from './note-timeline-fx.js';
 import { createSounds, heardFor } from './note-timeline-sound.js';
-import { addFiles, lasts, recordVoice } from './note-timeline-sound-add.js';
+import { addFiles, lasts, lengthOfFile, placeOf, recordVoice } from './note-timeline-sound-add.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -82,30 +82,12 @@ function checkLoudness(ctx, tl) {
   }, LOOK_MS);
 }
 
-/** How long a file is, in milliseconds, or null when it can't be played here. */
-export function lengthOfFile(doc, url) {
-  const el = doc.createElement('audio');
-  return new Promise((resolve) => {
-    const done = (value) => {
-      el.removeAttribute('src');
-      el.load?.();
-      resolve(value);
-    };
-    el.preload = 'metadata';
-    el.onerror = () => done(null);
-    el.ondurationchange = () => {
-      // A recording doesn't say how long it is until its end was looked for.
-      if (el.duration === Infinity) el.currentTime = 1e7;
-      else if (el.duration > 0) done(Math.round(el.duration * 1000));
-    };
-    el.src = url;
-  });
-}
-
 /** Puts an item on the timeline, from the playhead on. */
 export async function addSound(ctx, tl, node, kind = null) {
   const at = Math.round(tl.now());
+  const place = placeOf(ctx, tl);
   const long = await lengthOfFile(ctx.doc, fileUrl(ctx, node));
+  if (!place.isOpen()) return;
   const name = node.title || 'Untitled';
   if (long === null) return void ctx.setStatus(say('unread', { name }));
   const track = { id: newId('track'), name, audio_node_id: node.id, duration_ms: long };
@@ -292,13 +274,18 @@ function drawSounds(ctx, tl) {
   }
 }
 
-/** The parts of the timeline that are about sound. */
-export function bindSounds(ctx, tl) {
+/** What is heard: the sounds of the timeline itself, or without any those of the first note inside that keeps in step. */
+export function heardIn(data) {
+  if (!data) return [];
+  if (data.sounds.length > 0) return data.sounds;
+  const one = data.inner?.find(({ how, data: its }) => how === 'follow' && its.sounds.length > 0);
+  return one ? one.data.sounds.map((sound) => ({ ...sound, at: sound.at + one.at })) : [];
+}
+
+/** Plays the sounds of one timeline: that of the open note, or of a note inside it. */
+export function soundsFor(ctx, { player, halt, isOnClicks, onQuiet = () => {} }) {
   const { doc, hostEl, ui } = ctx;
-  const words = mk(doc, 'p', 'tk-tl-words');
-  words.hidden = true;
-  words.dir = 'auto';
-  hostEl.appendChild(words);
+  let words = null;
   const kept = new Map();
   /** A video plays where it is in the note, and a sound from an element of its own. */
   function elementOf({ id, nodeId }) {
@@ -320,8 +307,12 @@ export function bindSounds(ctx, tl) {
   const sounds = createSounds({
     elementOf,
     // Between two moments of a presentation the playhead waits too, and a sound runs on.
-    isOnClicks: () => tl.data?.unit === 'click' || Boolean(ctx.show?.isOn()),
+    isOnClicks: () => isOnClicks() || Boolean(ctx.show?.isOn()),
     onWords(said) {
+      if (!words) {
+        words = hostEl.appendChild(mk(doc, 'p', 'tk-tl-words'));
+        words.dir = 'auto';
+      }
       words.textContent = said ?? '';
       words.hidden = !said;
     },
@@ -329,13 +320,15 @@ export function bindSounds(ctx, tl) {
   });
   /** Nothing is heard where nothing on the screen can stop it. */
   let timer = null;
+  const isGoing = () => player.playing || sounds.playing().length > 0;
   const watch = () => {
-    if (timer !== null || !(tl.player.playing || sounds.playing().length > 0)) return;
+    if (timer !== null || !isGoing()) return;
     timer = setInterval(() => {
-      if (isAway(hostEl)) tl.halt();
-      if (tl.player.playing || sounds.playing().length > 0) return;
+      if (isAway(hostEl)) halt();
+      if (isGoing()) return;
       clearInterval(timer);
       timer = null;
+      onQuiet();
     }, LOOK_MS);
   };
   return {
@@ -354,7 +347,7 @@ export function bindSounds(ctx, tl) {
     },
     /** Brings the sounds up to date with the note. */
     show(data) {
-      const all = data?.sounds ?? [];
+      const all = heardIn(data);
       for (const [id, { el }] of kept) {
         if (all.some((one) => one.id === id)) continue;
         kept.delete(id);
@@ -362,6 +355,23 @@ export function bindSounds(ctx, tl) {
         el.removeAttribute('src');
       }
       sounds.set(all);
+    },
+  };
+}
+
+/** The sounds of the timeline of the open note, with their panel. */
+export function bindSounds(ctx, tl) {
+  const sounds = soundsFor(ctx, {
+    player: tl.player,
+    halt: () => tl.halt(),
+    isOnClicks: () => tl.data?.unit === 'click',
+    // The button that stops it goes with it.
+    onQuiet: () => ctx.hostEl.querySelector?.('[data-k="tl-quiet"]') && tl.redraw(),
+  });
+  return {
+    ...sounds,
+    show(data) {
+      sounds.show(data);
       ctx.screen.fill.sounds = () => fillSounds(ctx, tl);
       if (ctx.screen.panels.current() === 'sounds') fillSounds(ctx, tl);
     },

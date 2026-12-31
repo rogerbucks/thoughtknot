@@ -68,12 +68,13 @@ const ALSO = Object.freeze({
   'note-column.js': ["'col-wider'"],
   'note-screen-lines.js': ["'line-down'", "'line-automatic'"],
   // The playhead, a moment, an effect and a dot.
-  'note-timeline-rows.js': [
+  'note-timeline-drag.js': [
     "byKey('tl-ruler'), 'ArrowRight'",
     "'tl-moment-later'",
     "keyOf(fx, 'tl-e-'), 'ArrowRight'",
     "dots.at(-1), 'ArrowRight'",
   ],
+  'note-timeline-fine.js': ["press('tl-move-right')"],
   'note-screen-highlight-bar.js': ["press('hl-end1')"],
   'note-screen-ink-drag.js': ["pressKey('ArrowRight'"],
   'note-ink-join.js': ["press('ink-near')"],

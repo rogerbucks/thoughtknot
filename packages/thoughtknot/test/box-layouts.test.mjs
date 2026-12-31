@@ -290,13 +290,13 @@ test('which matrix a note has goes by its fields until one is chosen, and odd op
   assert.equal(kindFor({ kind: 'fields' }, 'One'), 'risk', 'one field is not enough');
   const { x, y } = matrixOf({ matrix: readMatrix({ kind: 'fields', x: 'Two', y: 'Two' }) }, ['One', 'Two'].map(choice));
   assert.deepEqual([x.name, y.name], ['Two', 'One']);
-  assert.deepEqual(readBoxes('x'), { set: 'swot', own: [], in: {} });
+  assert.deepEqual(readBoxes('x'), { set: 'swot', own: [], causes: null, in: {} });
   const odd = readBoxes({
     set: 'no',
     own: [{ id: 1 }, null, { id: 'a', name: 'A' }],
     in: { swot: { a: 3, b: 'for' } },
   });
-  assert.deepEqual(odd, { set: 'swot', own: [{ id: 'a', name: 'A' }], in: { swot: { b: 'for' } } });
+  assert.deepEqual(odd, { set: 'swot', own: [{ id: 'a', name: 'A' }], causes: null, in: { swot: { b: 'for' } } });
   const many = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, name: 'x' }));
   assert.equal(readBoxes({ own: many }).own.length, MOST_BOXES);
 });
@@ -313,7 +313,55 @@ test('what an area only lists can go in a box too', async (t) => {
 test('an assistant sees the boxes, and can not press anything in them', async (t) => {
   const fx = await openIn(t, 'boxes', { assistant: true });
   assert.equal(fx.lanes().length, 5);
-  assert.equal(fx.inBoxes()[''].length, 5);
+  await fx.drag('peas', 'strengths');
+  assert.equal(fx.inBoxes()[''].length, 5, 'a drag moves nothing');
+  await fx.select('peas');
+  if (fx.byKey('item-more')) await fx.press('item-more');
+  assert.equal(
+    fx.all().some((el) => el.dataset.k?.startsWith('item-box-')),
+    false,
+  );
+});
+
+test('a matrix stays the same one once an item is placed, also when other fields are made', async (t) => {
+  const fx = await openIn(t, 'matrix');
+  const cost = await fx.field('Cost');
+  const size = await fx.field('Size');
+  await fx.reload();
+  await fx.drag('peas', '2|2');
+  assert.deepEqual(fx.options().matrix, { kind: 'fields', x: cost.id, y: size.id });
+  await fx.field('Area');
+  await fx.field('Effort');
+  await fx.field('Value');
+  await fx.reload();
+  assert.deepEqual(fx.inBoxes()['2|2'], ['peas']);
+  await fx.undo();
+  assert.equal(fx.inBoxes()['2|2'], undefined);
+});
+
+test('a field that goes from High to Low still makes the risk go up', async (t) => {
+  const fx = await openIn(t, 'matrix');
+  const down = LEVELS.toReversed();
+  const likelihood = await fx.field('Likelihood', down);
+  await fx.field('Impact', down);
+  await fx.reload();
+  assert.match(fx.lane('2|2').getAttribute('aria-label'), /^High\. Impact: High, Likelihood: High$/);
+  await fx.drag('peas', '2|0');
+  assert.deepEqual(fx.inBoxes()['2|0'], ['peas']);
+  const { choices, key } = likelihood;
+  assert.equal(JSON.parse(fx.repo.getNode('peas').properties_json)[key], choices[0].id);
+});
+
+test('two quick presses on Add a box make two boxes', async (t) => {
+  const fx = await openIn(t, 'boxes');
+  await fx.pick('boxes-own');
+  const add = fx.byKey('boxes-add');
+  add.onclick({ stopPropagation() {}, target: add });
+  add.onclick({ stopPropagation() {}, target: add });
+  await rest(150);
+  const { own } = fx.options().boxes;
+  assert.equal(own.length, 6);
+  assert.equal(new Set(own.map(({ id }) => id)).size, 6);
 });
 
 test('the line above the items says which boxes show, and opens the layouts', async (t) => {

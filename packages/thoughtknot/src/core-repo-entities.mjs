@@ -2,7 +2,6 @@
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
 import crypto from 'node:crypto';
-import { readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
 import {
   assertMayWriteView,
@@ -328,17 +327,4 @@ export function setNodeGoalsRecord(studioDb, nodeId, goalIds) {
       .all(nodeId)
       .map((r) => r.goal_id);
   }).result;
-}
-
-export function queryDatasetRowsRecord(studioDb, { datasetId, limit = 100, offset = 0 }) {
-  const reg = studioDb.db.prepare('SELECT * FROM datasets WHERE dataset_id = ?').get(datasetId);
-  if (!reg) throw new Refusal('not_found', `Dataset not found: ${datasetId}`);
-  const cap = Math.min(Math.max(1, Number(limit) || 100), 1000);
-  const off = Math.max(0, Number(offset) || 0);
-  const cols = readDatasetColumns(reg);
-  const colNames = ['row_id', ...cols.map((c) => c.col)];
-  const rows = studioDb.db
-    .prepare(`SELECT ${colNames.join(', ')} FROM ${reg.table_name} ORDER BY row_id ASC LIMIT ? OFFSET ?`)
-    .all(cap, off);
-  return { dataset_id: datasetId, table_name: reg.table_name, columns: cols, rows };
 }

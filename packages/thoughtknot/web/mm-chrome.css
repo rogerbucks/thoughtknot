@@ -3579,6 +3579,34 @@ html[data-theme='dark'] .tk-ctx-chip.is-expiry {
   min-height: 44px;
 }
 
+.mm-rv-disagreements {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+}
+
+.mm-rv-disagreements h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.mm-rv-disagreement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.mm-rv-disagreement .mm-rv-conflict-link {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .mm-rv-toolbar {
   display: flex;
   flex-wrap: wrap;

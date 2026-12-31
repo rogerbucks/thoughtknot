@@ -2,6 +2,7 @@
 // box an item is in, for this note only. In a matrix two fields of the item say it.
 
 import { canHaveFields } from './field-values.js';
+import { overlapBy, overlapText, readOverlap } from './note-overlap-tags.js';
 import { keyFor } from './note-rules.js';
 import { wordsFor } from './words.js';
 
@@ -27,6 +28,13 @@ const say = wordsFor('note-box-sets', {
   customers: 'Customers',
   costs: 'Costs',
   income: 'Income',
+  causes: 'Causes',
+  people: 'People',
+  tools: 'Tools',
+  place: 'Place',
+  materials: 'Materials',
+  money: 'Money',
+  time: 'Time',
   plan: 'Now, next, later',
   now: 'Now',
   next: 'Next',
@@ -73,6 +81,8 @@ export const BOX_SETS = Object.freeze([...Object.keys(SETS), 'own']);
 export const MATRICES = Object.freeze(['risk', 'priority', 'fields']);
 /** So many boxes of their own at most, so that each still has room. */
 export const MOST_BOXES = 24;
+export const MOST_CAUSES = 12;
+const CAUSES = ['people', 'tools', 'place', 'materials', 'money', 'time'];
 
 const isText = (one) => typeof one === 'string' && one !== '';
 const isObject = (one) => Boolean(one) && typeof one === 'object' && !Array.isArray(one);
@@ -80,13 +90,16 @@ const textsOf = (raw) => Object.fromEntries(Object.entries(isObject(raw) ? raw :
 
 /** What a note keeps about its boxes, without what makes no sense. Each set has its own places. */
 export function readBoxes(raw) {
-  const own = Array.isArray(raw?.own) ? raw.own : [];
+  const named = (list, most) =>
+    (Array.isArray(list) ? list : [])
+      .filter((box) => isText(box?.id) && typeof box.name === 'string')
+      .slice(0, most)
+      .map(({ id, name }) => ({ id, name }));
   return {
     set: BOX_SETS.includes(raw?.set) ? raw.set : 'swot',
-    own: own
-      .filter((box) => isText(box?.id) && typeof box.name === 'string')
-      .slice(0, MOST_BOXES)
-      .map(({ id, name }) => ({ id, name })),
+    own: named(raw?.own, MOST_BOXES),
+    // Null while these are the usual ones.
+    causes: Array.isArray(raw?.causes) ? named(raw.causes, MOST_CAUSES) : null,
     in: Object.fromEntries(Object.entries(isObject(raw?.in) ? raw.in : {}).map(([set, its]) => [set, textsOf(its)])),
   };
 }
@@ -98,15 +111,17 @@ export const readMatrix = (raw) => ({
 });
 
 /** The boxes of a set, in order. */
-export const boxesIn = ({ own }, set) => (set === 'own' ? own : SETS[set].map((id) => ({ id, name: say(id) })));
+export function boxesIn({ own, causes }, set) {
+  if (set === 'own') return own;
+  return (set === 'causes' && causes) || (SETS[set] ?? CAUSES).map((id) => ({ id, name: say(id) }));
+}
 
-function boxesBy({ boxes }) {
-  const { set } = boxes;
+function boxesBy(layout, boxes, set) {
   const all = boxesIn(boxes, set).map(({ id, name }, at) => ({ key: id, name, at }));
   const byKey = new Map(all.map((box) => [box.key, box]));
   const its = boxes.in[set] ?? {};
   return {
-    layout: 'boxes',
+    ...{ layout, set },
     field: { id: `boxes:${set}`, name: say(set) },
     part: null,
     every: all,
@@ -125,7 +140,11 @@ function sideNamed(fields, word) {
   const name = say(word);
   const found = fields.filter((f) => [name.toLowerCase(), word].includes(f.name.toLowerCase()));
   const field = sidesFor(found)[0] ?? null;
-  const choices = field?.choices ?? LEVELS.map((level) => ({ id: level, name: say(level) }));
+  const isLevel = (choice, level) => [say(level).toLowerCase(), level].includes(choice.name.trim().toLowerCase());
+  // A field of the user's can go from High to Low, and a side always goes up.
+  const isDown = Boolean(field) && isLevel(field.choices[0], 'high') && !isLevel(field.choices.at(-1), 'high');
+  const own = isDown ? field.choices.toReversed() : field?.choices;
+  const choices = own ?? LEVELS.map((level) => ({ id: level, name: say(level) }));
   return { name: field?.name ?? name, field, choices, taken: field ? null : (found[0] ?? null) };
 }
 const sideOf = (field) => ({ name: field.name, field, choices: field.choices, taken: null });
@@ -173,9 +192,9 @@ function matrixBy(options, fields) {
   cells.sort((a, b) => weight(b) - weight(a) || b.cell[1] - a.cell[1]);
   const all = cells.map((cell, at) => ({ ...cell, at }));
   const byKey = new Map(all.map((cell) => [cell.key, cell]));
-  const nth = (node, { field }) => {
+  const nth = (node, { field, choices }) => {
     const { rank, value } = field ? keyFor(node, field) : { rank: 2 };
-    return rank === 0 ? value : -1;
+    return rank === 0 ? choices.indexOf(field.choices[value]) : -1;
   };
   const sidesOf = (node) => (canHaveFields(node) ? [nth(node, x), nth(node, y)] : [-1, -1]);
   return {
@@ -190,13 +209,25 @@ function matrixBy(options, fields) {
 }
 
 /** What the chip above the items says. */
-export const boxesText = ({ layout, field, x, y }) =>
-  layout === 'boxes'
-    ? { label: say('boxes'), text: say('isBoxes', { name: field.name }) }
-    : { label: say('matrix'), text: say('isMatrix', { x: x.name, y: y.name }) };
+export function boxesText(by) {
+  const { layout, field, x, y } = by;
+  if (layout === 'overlap') return overlapText(by);
+  if (layout === 'matrix') return { label: say('matrix'), text: say('isMatrix', { x: x.name, y: y.name }) };
+  return { label: say('boxes'), text: layout === 'boxes' ? say('isBoxes', { name: field.name }) : field.name };
+}
+
+/** What these layouts keep in the options of a note. */
+export const readOwnBoxes = (raw) => ({
+  boxes: readBoxes(raw.boxes),
+  matrix: readMatrix(raw.matrix),
+  isFunnel: raw.isFunnel === true,
+  overlap: readOverlap(raw.overlap),
+});
 
 /** The groups that a layout has by itself, or null. */
-export function ownGroups(layout, options, fields) {
-  if (layout === 'boxes') return boxesBy(options);
+export function ownGroups(layout, options, fields, nodes) {
+  if (layout === 'boxes') return boxesBy(layout, options.boxes, options.boxes.set);
+  if (layout === 'fishbone') return boxesBy(layout, options.boxes, 'causes');
+  if (layout === 'overlap') return overlapBy(options, nodes);
   return layout === 'matrix' ? matrixBy(options, fields) : null;
 }

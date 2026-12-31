@@ -5,6 +5,7 @@ import { partsOf as shapesOf } from '../web/ink-style.js';
 import { penOf } from '../web/ink-pens.js';
 import { pointsOf } from '../web/ink-first.js';
 import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
+import { asWords } from './core-data-choices.mjs';
 import { listComments } from './core-repo-comments.mjs';
 import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { listMarks } from './core-repo-marks.mjs';
@@ -146,9 +147,12 @@ export function dataTables(db, byId) {
   return open.map((reg) => ({
     title: reg.title,
     make: () => {
-      const columns = readDatasetColumns(reg).filter((c) => (c.hidden_by ?? null) === null);
+      const columns = readDatasetColumns(reg)
+        .filter((c) => (c.hidden_by ?? null) === null)
+        .map((c) => ({ ...c, choices: c.choices ?? [] }))
+        .sort((x, y) => (x.place ?? 0) - (y.place ?? 0));
       if (!DATASET_TABLE_RE.test(reg.table_name)) return null;
-      // A row that was taken out stays in the table with a mark, from format 10.
+      // A row that was taken out stays in the table with a mark. A table in the form from before has none.
       const has = db.prepare('SELECT name FROM pragma_table_info(?)').all(reg.table_name);
       const only = has.some((c) => c.name === 'hidden_by') ? 'WHERE hidden_by IS NULL' : '';
       const names = ['row_id', ...columns.map((c) => c.col)].join(', ');
@@ -156,7 +160,7 @@ export function dataTables(db, byId) {
       return csvText([
         columns.map((c) => cell(c.header ?? c.col)),
         ...rows.map(([, ...values]) =>
-          values.map((v) => cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : v)),
+          values.map((v, i) => cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : asWords(columns[i], v))),
         ),
       ]);
     },

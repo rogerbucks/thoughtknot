@@ -2,6 +2,8 @@
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
+import { dataWords, didSomething } from './core-data-undo.mjs';
+import { isDataEntry } from './core-data-work.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
 import {
   STAMPS,
@@ -37,12 +39,16 @@ export const rowsOfEntry = (db, entry) =>
     .all(entry);
 
 const isKnown = (r) =>
-  TABLES[r.table_name] &&
-  (r.op === 'insert' ||
-    (r.op === 'batch' && r.table_name === 'ink_strokes') ||
-    (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/'))));
+  isDataEntry(r) ||
+  (TABLES[r.table_name] &&
+    (r.op === 'insert' ||
+      (r.op === 'batch' && r.table_name === 'ink_strokes') ||
+      (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/')))));
 
-const saysSomething = (r) => r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
+const saysSomething = (r) => {
+  if (isDataEntry(r)) return didSomething(JSON.parse(r.diff_json));
+  return r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
+};
 
 /**
  * Whether there is something to take back, and Undo knows how to take back every row. Some older ways of saving kept
@@ -135,6 +141,7 @@ function describeRows(db, rows) {
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
+  const [data] = tablesOf(rows);
   const field = find('fields', 'update');
   const line = find('ink_strokes', 'update');
   const known = [
@@ -155,6 +162,7 @@ function describeRows(db, rows) {
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
+    [data, data && dataWords([data])],
     [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
     [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],
@@ -236,16 +244,26 @@ function madeWay(row, last, verb) {
   return isPlace && (verb !== 'Moved' || changed.every((d) => d.before === null));
 }
 
+/** The data tables that an entry changed. One that was made in it is named as what was made. */
+const tablesOf = (rows) => {
+  const made = new Set(rows.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));
+  return rows.filter((r) => isDataEntry(r) && !made.has(r.record_id) && saysSomething(r));
+};
+
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
   if (rows[0]?.table_name === 'exports') return { label: 'Saved a copy of everything', node: null };
+  const tables = tablesOf(rows);
+  if (tables.length > 1) return { label: dataWords(tables), node: nodeOf(db, tables[0]) };
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const isMain = (r) => r.table_name === row.table_name && r.op === row.op && !madeWay(r, row, verb);
   const main = new Set(rows.filter(isMain).map((r) => r.record_id));
   // How many made room for it is not worth saying.
   const isOne =
-    ['ink_strokes', 'spans', 'timeline_cues'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
+    isDataEntry(row) ||
+    ['ink_strokes', 'spans', 'timeline_cues'].includes(row.table_name) ||
+    (verb === 'Moved' && isOrder(rows));
   const others = row.op && !isOne && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
@@ -284,7 +302,9 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports') ORDER BY rev_id ASC`,
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports')
+         AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
+       ORDER BY rev_id ASC`,
     )
     .all(Math.max(from, rows.at(-1)?.rev_id ?? 0));
   const all = [...rows, ...added];

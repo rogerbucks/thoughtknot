@@ -12,6 +12,7 @@ import {
   fieldsOn,
   hasFormula,
   inWords,
+  isHalfDate,
   rawOf,
   saveField,
   boxValue,
@@ -99,7 +100,8 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate, reading }
   };
   box.oninput = () => {
     // The note can be drawn again with a newer value, so what stood here when typing began is kept.
-    fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from });
+    const isHalf = isHalfDate(box);
+    fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from, ...(isHalf && { isHalf }) });
     box.removeAttribute('aria-invalid');
     fit?.();
     reading?.show();
@@ -194,7 +196,9 @@ function renderOne(ctx, node, field) {
   const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
   const fits = readValue(field, raw).fits;
   const { wrap, name } = frameOf(ctx, node, field);
-  const made = makeBox(doc, field, saved, fits);
+  // A date box takes only whole dates, and shows anything else as empty. So that stays text.
+  const isRaw = field.kind === 'date' && Boolean(draft?.text) && !/^\d{4,}-\d\d-\d\d$/.test(draft.text);
+  const made = makeBox(doc, field, saved, fits && !isRaw);
   const { box } = made;
   if (!made.isPick) made.reading = readingLine(doc, field, box);
   box.dataset.k = `value-${field.id}`;

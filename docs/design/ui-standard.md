@@ -79,8 +79,9 @@ the old ones alone before then. A new screen says Topic, never Area.
 
 ## 2e. Lettering and icons
 
-- The base look uses the lettering of the device. The user can pick Arbux in Settings. Never name a font in a style: use
-  `var(--font)` or `var(--mono)`.
+- The base look uses Arbux (Roger, 31 Dec 2026). The user can pick the lettering of the device in Settings. Never name a font
+  in a style: use `var(--font)` or `var(--mono)`.
+- The browser loads Arbux from the app itself (`web/fonts.css`), and its security rule allows no other place.
 - The base look has plain icons, which are lines in the colour of the words. A new part uses `icon()` from
   `web/note-screen-menus.js`.
 - An emoji at the start of an older button, heading or label is drawn as a plain icon by `web/plain-signs.js`. The user can
@@ -122,6 +123,8 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 - A window with no storage, such as the app in Antigravity, keeps typing in the research vault (`src/kept-drafts.mjs`). No
   assistant can read it there. If the connection drops first, the sign says to keep the window open.
 - Two windows never share kept typing (`web/own-typing.js`). What a closed window left goes to one other window.
+- A number or a date that was still being typed when the app closed comes back, and waits for Enter. Half of it is another
+  value.
 - If the note changed elsewhere, both versions are kept and the user picks.
 - A screen reader hears of trouble and of its end, not of every save.
 

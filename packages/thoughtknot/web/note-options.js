@@ -6,7 +6,7 @@ import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { readLinks } from './canvas-links.js';
-import { ownGroups, readBoxes, readMatrix } from './note-box-sets.js';
+import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
 import { readRoles, readTheme } from './note-theme-values.js';
 import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
@@ -91,9 +91,7 @@ function tidy(raw) {
     pivot: tidyPivot(pivot),
     links: readLinks(raw.links),
     known: readKnown(raw.known),
-    boxes: readBoxes(raw.boxes),
-    matrix: readMatrix(raw.matrix),
-    isFunnel: raw.isFunnel === true,
+    ...readOwnBoxes(raw),
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
@@ -336,7 +334,8 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const isBoard = layout === 'board';
   const hasDone = layout === 'checklist';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
-  const fixed = ownGroups(layout, optionsOf(ctx, id), ctx.local.fields);
+  const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
+  const fixed = ownGroups(layout, optionsOf(ctx, id), ctx.local.fields, nodes);
   const isPlain = sort.length + filter.rules.length + colours.length === 0 && !group;
   if (isPlain && !isBoard && !hasDone && !fixed) return places;
   const own = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
@@ -345,7 +344,6 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
   // Moving an item goes by the order without what is done put last, because that is not stored.
   const order = (hasDone ? asStored(own) : sorted).map((p) => p.child_id);
-  const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
   const chosen = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;

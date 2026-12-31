@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { guardBaselines, settleBaselines } from './baseline-guard.mjs';
+import { rebuildOldTables } from './core-data-store.mjs';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
 import { checkBeforeSave } from './space-recheck.mjs';
@@ -139,6 +140,16 @@ export class StudioSqliteDb {
   get subkeys() {
     if (this._closed) throw new Refusal('locked', 'Database handle is closed.');
     return this._subkeys;
+  }
+
+  /** Another connection to the same research database, with the keys of this one. The caller closes it. */
+  openAnother({ readonly }) {
+    if (this.privacyTier !== 'tier2_research') throw new Refusal('privacy', 'Private notes have one connection.');
+    const { dbKeyHex, blobKey } = this.subkeys;
+    const db = openEncryptedSqlite(this.dbPath, dbKeyHex, { readonly });
+    if (!readonly) guardBaselines(db);
+    const subkeys = { dbKeyHex, blobKey, zeroize() {} };
+    return new StudioSqliteDb({ db, dbPath: this.dbPath, privacyTier: this.privacyTier, subkeys });
   }
 
   isOpen() {
@@ -283,6 +294,7 @@ export function openResearchDb({
     assertKnownSchemaVersion(db);
     if (!readonly) {
       applyMigrations(db, { privacyTier: 'tier2_research', vaultId });
+      rebuildOldTables(db);
       guardBaselines(db);
     }
     return new StudioSqliteDb({ db, dbPath: absPath, privacyTier: 'tier2_research', subkeys });
@@ -308,6 +320,7 @@ export function openPrivateDb({ dbPath, keyRing, ownerRole = 'server', vaultId =
     const db = openEncryptedSqlite(dbPath, subkeys.dbKeyHex, { isPrivate: true });
     assertKnownSchemaVersion(db);
     applyMigrations(db, { privacyTier: 'tier1_private', vaultId });
+    rebuildOldTables(db);
     guardBaselines(db);
     return new StudioSqliteDb({ db, dbPath, privacyTier: 'tier1_private', subkeys });
   } catch (err) {
