@@ -63,6 +63,17 @@ test('an effect of several rows is saved whole or not at all, and is one step of
   assert.equal((await cuesOf(fx)).length, 2);
 });
 
+test('a change to an effect keeps its name in the log once the effect is off', async (t) => {
+  const fx = await withTimeline(t);
+  const [first, second] = (await post(fx, '/timeline-cues/change', { create: appear(4000) })).cues;
+  const later = [first, second].map(({ id }) => ({ id, expected_rev: 1, patch: { at_ms: 5000 } }));
+  await post(fx, '/timeline-cues/change', { update: later });
+  const gone = [first, second].map(({ id }) => ({ id, expected_rev: 2 }));
+  await post(fx, '/timeline-cues/change', { delete: gone });
+  const { changes } = await fx.api(`${HERE}/steps/changes`);
+  assert.equal(changes.filter((c) => c.label === 'Changed the timeline of "garden"').length, 3);
+});
+
 test('the log says when a timeline was added, taken off, or its moments changed', async (t) => {
   const fx = await withTimeline(t);
   const label = async () => (await fx.api(`${HERE}/steps`)).undo.label;
@@ -119,6 +130,17 @@ test('an item that appears is hidden until then, and one that is dimmed first is
     [0, 4000, 4500, 5000, 9000].map((ms) => at(show, ms).opacity),
     [0, 0, 0.5, 1, 1],
   );
+  // The server's ids are random, so the row that hides it can have either one.
+  for (const ids of [
+    ['cue-a', 'cue-b'],
+    ['cue-b', 'cue-a'],
+  ]) {
+    const named = show.map((cue, i) => ({ ...cue, id: ids[i] }));
+    assert.deepEqual(
+      [0, 4000, 4500, 9000].map((ms) => at(named, ms).opacity),
+      [0, 0, 0.5, 1],
+    );
+  }
   const dim = row(1000, 1000, effect('b', 'dim', { opacity: 0.25 }));
   assert.equal(at([dim, ...show], 0).opacity, undefined);
   assert.equal(at([dim, ...show], 3000).opacity, 0.25);
@@ -154,7 +176,29 @@ test('the player stops at each moment, at the end of one effect, and at the leng
   player.play();
   player.tick(1000);
   assert.deepEqual([player.playing, player.currentTimeMs], [true, 3500]);
+  // It stops at the end of one effect only once, and not again when it is played from the start.
+  player.until = 3800;
+  player.tick(1000);
+  player.seek(3700);
+  player.play();
+  player.tick(200);
+  assert.deepEqual([player.playing, player.currentTimeMs], [true, 3900]);
   player.stops = [];
   player.tick(9000);
   assert.deepEqual([player.playing, player.currentTimeMs], [false, 6000]);
+});
+
+test('the player stops where it should with a sound on, and the sound stops there too', () => {
+  const audioEl = { paused: true, currentTime: 0 };
+  Object.assign(audioEl, {
+    play: async () => void (audioEl.paused = false),
+    pause: () => void (audioEl.paused = true),
+  });
+  const player = new TimelinePlayer({ audioEl, schedule: () => 0, cancelSchedule() {} });
+  player.lengthMs = 6000;
+  player.stops = [2000];
+  player.play();
+  audioEl.currentTime = 2.016;
+  player.tick(16);
+  assert.deepEqual([player.playing, player.currentTimeMs, audioEl.paused, audioEl.currentTime], [false, 2000, true, 2]);
 });

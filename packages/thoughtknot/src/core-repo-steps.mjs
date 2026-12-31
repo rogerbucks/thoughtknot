@@ -164,6 +164,15 @@ function describeRows(db, rows) {
   return [row.table_name === 'view_overrides' ? 'Changed a view of' : 'Changed', row];
 }
 
+/** A row that is gone, from the entry that took it off. An entry that only changed it has the changed fields alone. */
+function wasRow(db, row) {
+  const taken = db.prepare(
+    "SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND op = 'delete' ORDER BY rev_id DESC LIMIT 1",
+  );
+  const whole = row.op === 'update' ? taken.get(row.table_name, row.record_id) : row;
+  return whole && (diffOf(whole)?.[0]?.before || JSON.parse(whole.diff_json));
+}
+
 /** The note that a row belongs to. A drawing is named after what it is drawn on. */
 function nodeOf(db, row) {
   if (row.table_name === 'nodes') return drawnOn(db, readRow(db, 'nodes', row.record_id));
@@ -173,11 +182,10 @@ function nodeOf(db, row) {
     const field = readRow(db, 'fields', row.record_id);
     return field && { ...field, title: field.name };
   }
-  // An effect that is gone is in the entry that took it off, or that made it.
-  const kept = readRow(db, row.table_name, row.record_id) || diffOf(row)?.[0]?.before || JSON.parse(row.diff_json);
+  const kept = readRow(db, row.table_name, row.record_id) || wasRow(db, row);
   // An effect is on an item, and the change is named after the note that has the timeline.
   if (row.table_name === 'timeline_cues') {
-    return readRow(db, 'nodes', readRow(db, 'timeline_tracks', kept.track_id)?.container_id);
+    return readRow(db, 'nodes', readRow(db, 'timeline_tracks', kept?.track_id)?.container_id);
   }
   return drawnOn(db, readRow(db, 'nodes', kept?.[TABLES[row.table_name].node]));
 }

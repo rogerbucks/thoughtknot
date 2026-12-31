@@ -88,6 +88,9 @@ export function listTimelineSteps(cues = []) {
   return [...byStep.values()].sort((a, b) => a.step_idx - b.step_idx);
 }
 
+/** Whether a cue sets something at once, with no time to change in. */
+const isSet = (cue) => !(Number(cue.duration_ms) > 0);
+
 const blankFor = (cue) => ({
   target_node_id: cue.target_node_id,
   target_stroke_id: cue.target_stroke_id ?? null,
@@ -121,6 +124,8 @@ export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null, isCa
     (a, b) =>
       (Number(a.at_ms) || 0) - (Number(b.at_ms) || 0) ||
       (a.step_idx ?? -1) - (b.step_idx ?? -1) ||
+      // How an item starts out comes before what it changes to, whatever their ids are.
+      Number(isSet(b)) - Number(isSet(a)) ||
       String(a.id || '').localeCompare(String(b.id || '')),
   );
   const overrides = new Map();
@@ -335,18 +340,19 @@ export class TimelinePlayer {
   tick(dtMs) {
     if (!this.playing) return;
     this.activeStepIdx = null;
-    if (this.audioEl && !this.audioEl.paused && Number.isFinite(this.audioEl.currentTime)) {
-      this.currentTimeMs = Math.round(this.audioEl.currentTime * 1000);
-    } else {
-      const from = this.currentTimeMs;
-      const to = Math.min(this.durationMs, from + dtMs * this.speed);
-      const ends = [...this.stops, this.until ?? Infinity].filter((at) => at > from && at <= to);
-      this.currentTimeMs = Math.min(to, ...ends);
-      if (ends.length > 0) this.playing = false;
-    }
-    if (this.durationMs > 0 && this.currentTimeMs >= this.durationMs) {
+    const from = this.currentTimeMs;
+    const hasSound = this.audioEl && !this.audioEl.paused && Number.isFinite(this.audioEl.currentTime);
+    const to = hasSound
+      ? Math.round(this.audioEl.currentTime * 1000)
+      : Math.min(this.durationMs, from + dtMs * this.speed);
+    const ends = [...this.stops, this.until ?? Infinity].filter((at) => at > from && at <= to);
+    this.currentTimeMs = Math.min(to, ...ends);
+    if (ends.length > 0 || (this.durationMs > 0 && this.currentTimeMs >= this.durationMs)) {
       this.playing = false;
+      this.until = null;
       this.audioEl?.pause?.();
+      // The sound can be a little past the stop by now, and it goes on from where this stopped.
+      if (hasSound && ends.length > 0) this.audioEl.currentTime = this.currentTimeMs / 1000;
     }
     this._emit();
   }
