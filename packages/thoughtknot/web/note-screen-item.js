@@ -9,7 +9,7 @@ import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-scr
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
-import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
+import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
 import { litPicked } from './note-links.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
 import { markUsed } from './note-screen-used.js';
@@ -95,7 +95,7 @@ export function placeItemBar(ctx, screen) {
     key: 'item-bar-delete',
     label: word,
     text: word,
-    iconName: word === 'Delete' ? 'bin' : 'group',
+    iconName: ungroups(local, node) ? 'group' : 'bin',
     menu: choices.notes > 1,
     run: (button) => pressDelete(ctx, screen, { node, place, from: holder, button }),
   });
