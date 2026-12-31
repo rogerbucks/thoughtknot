@@ -260,6 +260,60 @@ test('a change to a note that the user ticked still keeps the version that was t
   assert.ok(kept.waiting_since);
 });
 
+test('an id that another record has too, or is given to one, brings nothing of the finance record back', async (t) => {
+  const { dir, handler, repo, call } = start(t);
+  const record = { id: 'acme', name: 'Quokka deal', topic: 'garden', amount: 7391 };
+  const save = (collection, record) => call('thoughtknot_app_save', { collection, record }, {});
+  await save('contracts', record);
+  await save('contracts', { ...record, amount: 7392, rev: 1 });
+  await save('contracts', { ...record, id: 'only-one' });
+  const read = async () => {
+    const lists = [['thoughtknot_list', { collection: 'journal', limit: 200 }]];
+    lists.push(['thoughtknot_core_request', { path: '/nodes?limit=200' }]);
+    for (const [name, args] of lists) assert.doesNotMatch((await call(name, args)).text, /Quokka|739[12]/);
+  };
+  assert.match((await call('thoughtknot_list', { collection: 'journal', limit: 200 }, {})).text, /Quokka/);
+  const history = { id: 'old-one', collection: 'contracts', recordId: 'long-gone', before: { name: 'Quokka' } };
+  handler.store.save({ zone: 'research', collection: 'journal', id: 'old-one', record: history, source: 'mcp_app' });
+  await read();
+  await save('items', { id: 'acme', name: 'Acme', topic: 'garden' });
+  await read();
+  const post = (body) => call('thoughtknot_core_request', { method: 'POST', path: '/nodes', body });
+  const base = { role: 'element', kind: 'note', title: 'Mine', topic: 'garden' };
+  for (const ref of ['only-one', 'lease']) {
+    await post({ ...base, id: `mine-${ref}`, properties_json: { _legacy_id: ref } });
+    assert.ok(repo.getNode(`mine-${ref}`), 'it can be made');
+  }
+  await read();
+  const title = await call('thoughtknot_core_request', {
+    ...{ method: 'PATCH', path: '/nodes/lease', body: { expected_rev: 1, patch: { title: 'Mine' } } },
+  });
+  assert.match(title.text, /"ok":false/);
+
+  // The other one with that id is still the AI's to read and to change.
+  const window_pass = windowPass(path.join(dir, 'config'));
+  const again = { collection: 'items', record: { id: 'acme', name: 'Acme two', topic: 'garden', rev: 1 }, window_pass };
+  const saved = await call('thoughtknot_app_save', again);
+  assert.equal(saved.result.isError, undefined, saved.text);
+  assert.match((await call('thoughtknot_get', { collection: 'items', id: 'acme' })).text, /Acme two/);
+});
+
+test('an AI without Finance can tie nothing to a finance record, or change a field that only those have', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  const field = createField(researchDb, { name: 'Pay', kind: 'number' }, {});
+  setFieldValues(repo, { changes: [{ node_id: 'lease', expected_rev: 1, set: { [field.id]: 5 } }] }, {});
+  const send = async (method, at, body) => (await call('thoughtknot_core_request', { method, path: at, body })).text;
+  const note = { id: 'tied', role: 'element', kind: 'comments', title: 'Hi', topic: 'garden' };
+  const refused = [
+    await send('POST', '/nodes', { ...note, content_json: { itemId: 'lease', body: 'Hi' } }),
+    await send('PATCH', `/fields/${field.id}`, { expected_rev: field.rev, patch: { name: 'Mine' } }),
+    await send('DELETE', `/fields/${field.id}`),
+  ];
+  for (const text of refused) assert.match(text, /"ok":false/);
+  assert.equal(repo.getNode('tied'), null);
+  assert.match(await send('POST', '/nodes', { ...note, content_json: { itemId: 'plain', body: 'Hi' } }), /"ok":true/);
+});
+
 test('it also works for an assistant from outside, with its own limits', async (t) => {
   const scope = resolveMcpScope({ profile: 'external-research', topics: ['garden'], clientId: 'Grok' });
   const { call } = start(t, { scope });

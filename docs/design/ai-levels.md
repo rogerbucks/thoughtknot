@@ -95,8 +95,10 @@ ask or no. The strictest of these counts:
   AI.
 - **A total in a note** that counts a finance record is worked out again without it. Older versions and frozen copies with a
   formula in them are left out, and a search doesn't find that note by its words.
-- **What it can still tell:** that an id is taken, when it tries to use that id for a new note, an id that an ordinary note names in
-  its own words, and gaps in the numbers of the history. Taking such an id out of the note would lose it at the next save.
+- **What it can still tell:** that an id or the name of a field is taken, when it tries to use it for something new, an id that an
+  ordinary note names in its own words, and gaps in the numbers of the history. Taking such an id out of the note would lose it at
+  the next save.
+- **Two records with the same id,** one of them finance: comments and history that name only the id are left out for both.
 - _(Not built)_ The Finance mark on a topic. Until then only the four types count, so nothing says "finance topic" yet.
 - A watcher may still match on the name and maker of an asset, and never says its value.
 - An AI can't see or change the mark.

@@ -175,7 +175,7 @@ export async function answerWithout({
   const read = () => withView(async (tools) => withoutCounts(finish(tools.db, await call(tools, { isReading: true }))));
   if (action === 'read') return read();
   return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
-    const refs = readRefs(tools.db);
+    const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
     // The tool itself then says that it isn't there, in its own words.
     if ([...idsIn(args)].some((name) => refs.has(name))) return read();
     const fromView = new Set();

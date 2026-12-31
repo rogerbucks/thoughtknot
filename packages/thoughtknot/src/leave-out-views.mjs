@@ -21,6 +21,9 @@ const isOfType = (n, types) =>
 /** Records that are about another one, and hold its words or its id. They go with it. */
 const ABOUT_ANOTHER = 'comments journal placements relations copies captures highlights reviews provenance feedback outputs'.split(' '); // prettier-ignore
 
+/** Where one of those says what it is about. The history of a note holds the note's words, so it isn't checked this way. */
+const SAYS_WHAT_IT_IS_ON = 'itemId item_id recordId node_id from to parent_id child_id target_id targetId'.split(' ');
+
 /** A total that was kept beside a formula, in an older version, can have been worked out from what is left out. */
 const hasTotal = (column) => `instr(${column}, '${FORMULAS}') > 0`;
 
@@ -71,12 +74,14 @@ const holdsOne = (column) =>
 const isOfTheIndex = (name) => name.startsWith('nodes_fts') || name.startsWith('sqlite_');
 
 /** Adds what belongs to the records that are left out, until nothing new is found. */
-function addWhatBelongs(db) {
+function addWhatBelongs(db, types) {
   const add = [
     // Comments, versions and links of the kind that is a record: by the id or the name of the other one, anywhere in it.
+    // The history also says its type, which is all there is once the record itself is gone.
     `INSERT OR IGNORE INTO temp.left_out SELECT n.id FROM main.nodes n
      WHERE LOWER(n.kind) IN (${quoted(ABOUT_ANOTHER)}) AND n.id NOT IN (${OUT})
-       AND (${hasTotal('n.content_json')} OR ${holdsOne('n.content_json')})`,
+       AND (${hasTotal('n.content_json')} OR ${holdsOne('n.content_json')}
+         OR LOWER(json_extract(n.content_json, '$.collection')) IN (${quoted(types)}))`,
     // What is only in a record that is left out, or drawn only on one.
     `INSERT OR IGNORE INTO temp.left_out SELECT p.child_id FROM main.placements p WHERE p.parent_id IN (${OUT})
        AND NOT EXISTS (SELECT 1 FROM main.placements o
@@ -93,14 +98,8 @@ function addWhatBelongs(db) {
        json_extract(n.properties_json, '$._legacy_collection') || '/' || json_extract(n.properties_json, '$._legacy_id')))
      WHERE n.id IN (${OUT}) AND value IS NOT NULL`,
   );
-  // An id that another record has too says nothing about which one is meant.
-  const shared = db.prepare(
-    `DELETE FROM temp.left_out_refs WHERE ref IN (SELECT id FROM main.nodes WHERE id NOT IN (${OUT})
-       UNION SELECT json_extract(properties_json, '$._legacy_id') FROM main.nodes WHERE id NOT IN (${OUT}))`,
-  );
   do {
     names.run();
-    shared.run();
   } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
 }
 
@@ -113,7 +112,7 @@ function listLeftOut(db, types) {
     CREATE TEMP TABLE left_out_copies (id TEXT PRIMARY KEY) WITHOUT ROWID;
     CREATE TEMP TABLE left_out_fields (id TEXT PRIMARY KEY) WITHOUT ROWID;
     INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
-  addWhatBelongs(db);
+  addWhatBelongs(db, types);
   db.exec(
     `INSERT INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
   );
@@ -191,6 +190,17 @@ export function guardChanges(db, jobs) {
   refuse('add', 'INSERT', 'nodes', isOfType('NEW', types));
   refuse('change', 'UPDATE', 'nodes', `${isOut('OLD.id')} OR ${isOfType('NEW', types)}`);
   refuse('remove', 'DELETE', 'nodes', isOut('OLD.id'));
+  // A comment or a link that is a record says in its words what it is on.
+  const isOnOne = `LOWER(NEW.kind) IN (${quoted(ABOUT_ANOTHER.filter((kind) => kind !== 'journal'))})
+    AND EXISTS (SELECT 1 FROM json_each(NEW.content_json) j WHERE j.key IN (${quoted(SAYS_WHAT_IT_IS_ON)})
+      AND j.atom IN (SELECT ref FROM temp.left_out_refs))`;
+  refuse('tie', 'INSERT', 'nodes', isOnOne);
+  refuse('tie_later', 'UPDATE OF kind, content_json', 'nodes', isOnOne);
+  if (hasTable(db, 'fields')) {
+    const isOwnField = 'OLD.id IN (SELECT id FROM temp.left_out_fields)';
+    refuse('change', 'UPDATE', 'fields', isOwnField);
+    refuse('remove', 'DELETE', 'fields', isOwnField);
+  }
   const owners = {
     edges: ['from_id', 'to_id'],
     placements: ['parent_id', 'child_id'],
@@ -216,8 +226,23 @@ export function guardChanges(db, jobs) {
   }
 }
 
-/** The ids and names by which a record that is left out could be told, and the titles. */
-export const readRefs = (db) => new Set(db.prepare('SELECT ref FROM temp.left_out_refs').pluck().all());
+/**
+ * The ids and names by which a record that is left out could be told. Another record can have the same id in its own list,
+ * and then it isn't clear which one is meant. What hangs on either is left out, but the other one can be changed. The id of
+ * a row is only its own, so with `isByRow` it always counts.
+ */
+export const readRefs = (db, { isByRow }) =>
+  new Set(
+    db
+      .prepare(
+        `SELECT ref FROM temp.left_out_refs WHERE ref NOT IN (SELECT id FROM main.nodes WHERE id NOT IN (${OUT})
+           UNION SELECT json_extract(properties_json, '$._legacy_id') FROM main.nodes
+             WHERE id NOT IN (${OUT}) AND json_extract(properties_json, '$._legacy_id') IS NOT NULL)
+         ${isByRow ? `UNION ${OUT}` : ''}`,
+      )
+      .pluck()
+      .all(),
+  );
 export const readTitles = (db) =>
   db.prepare(`SELECT DISTINCT title FROM main.nodes WHERE id IN (${OUT}) AND title <> ''`).pluck().all();
 
