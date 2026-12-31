@@ -381,13 +381,14 @@ test('an assistant reads what a formula gives now, and not what it gave when the
   repo.createPlacement({ id: 'shed>roof', parent_id: 'shed', child_id: 'roof', order_idx: 0 });
   const set = (id, values) =>
     setFieldValues(repo, { changes: [{ node_id: id, expected_rev: repo.getNode(id).rev, set: values }] }, {});
-  set('roof', { [hours]: 111 });
+  // With a point in the middle, because an id or a time can hold the same three digits.
+  set('roof', { [hours]: 111.25 });
   set('shed', { [total]: '=SUM(inside [Hours])' });
-  set('roof', { [hours]: 222 });
-  assert.match(repo.getNode('shed').properties_json, /111/);
+  set('roof', { [hours]: 222.25 });
+  assert.match(repo.getNode('shed').properties_json, /111\.25/);
   const { result } = await app.call('thoughtknot_core_request', { path: '/nodes/shed' });
-  assert.match(JSON.stringify(result), /222/);
-  assert.doesNotMatch(JSON.stringify(result), /111/);
+  assert.match(JSON.stringify(result), /222\.25/);
+  assert.doesNotMatch(JSON.stringify(result), /111\.25/);
 });
 
 /** Every checked row, and the rows that exist at all, so nothing can be checked, unchecked or removed unseen. */
