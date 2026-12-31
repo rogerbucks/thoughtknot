@@ -17,7 +17,15 @@ export const BY_SIGNED_IN = `(r.actor_id = '${SIGNED_IN}' OR r.actor_id LIKE '${
  * What does not wait in Review, on the change log as `r`: the user's own changes, also those made in the window beside an
  * assistant, as Review has it for notes.
  */
-export const BY_USER = `(r.actor_kind = 'human' OR COALESCE(r.actor_id, '') = '${APP_WINDOW}' OR COALESCE(r.actor_id, '') LIKE '${APP_WINDOW}/%')`;
+const IN_WINDOW = `(COALESCE(r.actor_id, '') = '${APP_WINDOW}' OR COALESCE(r.actor_id, '') LIKE '${APP_WINDOW}/%')`;
+export const BY_USER = `(r.actor_kind = 'human' OR ${IN_WINDOW})`;
+/**
+ * A change that the user wrote, on the change log as `r`. A job that the app runs by itself is logged as the user's too, so
+ * outside their window only the doors of the user's own screens count. To delete is to write nothing, and to go back to an
+ * earlier version only brings back what other rows of the log tell of.
+ */
+export const WRITTEN_BY_USER = `(${IN_WINDOW} OR (r.actor_kind = 'human'
+  AND (r.op = 'delete' OR r.source IN ('page', 'http_core', 'revision_revert'))))`;
 export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();

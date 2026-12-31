@@ -1285,6 +1285,7 @@
         if (!rec || !isNeedsCheck(rec)) continue;
         // The user had written the links of a loaded folder already (#3589), and drew what they drew.
         if (col === 'relations' && (foldedEdgeIds.has(rec.id) || rec.is_loaded || rec.is_own_drawing)) continue;
+        if (col === 'items' && rec.is_own_note) continue;
         if (col === 'sources' && foldedSourceIds.has(rec.id)) continue;
         const parentKey = `${col}/${rec.id}`;
         const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;

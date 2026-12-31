@@ -11,6 +11,7 @@ import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { atVersion, needNewest, savedAs } from './core-repo-several.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
+import { OWN_NOTE, asOwn, unsaid } from './own-notes.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
@@ -164,13 +165,13 @@ export class SqliteVaultStore {
     }
     const rows = studioDb.db
       .prepare(
-        `SELECT * FROM nodes WHERE deleted_at IS NULL
+        `SELECT *${collection === 'items' ? OWN_NOTE : ''} FROM nodes WHERE deleted_at IS NULL
          AND (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
          ORDER BY id ASC`,
       )
       .all(collection, collection);
     for (const row of rows) {
-      const rec = rowToRecord(row);
+      const rec = asOwn(row, rowToRecord(row));
       if (!seen.has(rec.id)) out.push(rec);
     }
     return filter?.field ? out.filter((rec) => rec[filter.field] === filter.value) : out;
@@ -196,7 +197,8 @@ export class SqliteVaultStore {
     return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source, by });
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false, by = null }) {
+  save({ zone, collection, id, record: sent, source = 'page', confirmedByHost = false, by = null }) {
+    const record = unsaid(sent);
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
     try {

@@ -1,0 +1,73 @@
+// Requirements: #3753
+// A note that the user writes in Ideate is theirs, so it does not wait in Review. One that anything else wrote does.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { compactRevisions } from '../src/core-revisions.mjs';
+import { writingAs } from '../src/who-writes.mjs';
+import { start } from './folder-load-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
+
+test('your own note does not wait in Review, and one that anything else wrote or changed does', async (t) => {
+  const app = await start(t);
+  const { store } = app.srv;
+  const page = { window: { ...PAGE_WORDS } };
+  vm.runInNewContext(fs.readFileSync(new URL('../web/mm-review-inbox.js', import.meta.url), 'utf8'), page);
+  const listed = () => store.list('research', 'items');
+  const waiting = () =>
+    Array.from(
+      page.window.__TK_REVIEW_INBOX__.computeInboxSummary({ items: listed() }).needsCheck,
+      ({ rec }) => rec.id,
+    );
+  const save = (id, more = {}, how = {}) =>
+    store.save({
+      zone: 'research',
+      collection: 'items',
+      id,
+      record: { id, topic: 'garden', name: id, ...more },
+      ...how,
+    });
+
+  save('own');
+  save('own', { note: 'More words' });
+  assert.deepEqual(waiting(), []);
+  // What the page read comes back to be saved. The sign is not kept with it.
+  save(
+    'own',
+    listed().find((one) => one.id === 'own'),
+  );
+  assert.equal('is_own_note' in store.get('research', 'items', 'own'), false);
+  assert.deepEqual(waiting(), []);
+
+  save('theirs', { is_own_note: true }, { source: 'ai' });
+  save('job', { is_own_note: true }, { source: 'fastmail_intake' });
+  save('by-ai', {}, { by: 'ai' });
+  assert.deepEqual(waiting().sort(), ['by-ai', 'job', 'theirs'], 'saying that it is the user’s does not help');
+
+  // The user's window beside an assistant saves with the assistant's rights, under its own name.
+  writingAs({ kind: 'window' }, () => save('window', {}, { source: 'mcp_app' }));
+  assert.ok(!waiting().includes('window'));
+
+  save('own', { note: 'Other words', is_own_note: true }, { source: 'ai' });
+  assert.ok(waiting().includes('own'), 'an assistant changed it');
+  save('own', { note: 'My words again' });
+  assert.ok(waiting().includes('own'), 'and part of it can still be the assistant’s');
+
+  for (const key of ['ocr_model', 'copied_from', 'promoted_from_relation']) {
+    save(key, { properties: { [key]: 'made-up' } });
+    assert.ok(waiting().includes(key), `${key}: words that the user took over`);
+  }
+
+  save('back');
+  store.delete('research', 'items', 'back');
+  save('back');
+  assert.ok(!waiting().includes('back'), 'the user took it away and put it back');
+
+  // A job's change stays in the log when old changes are folded together.
+  save('mixed', { note: 'one' });
+  save('mixed', { note: 'two' }, { source: 'fastmail_intake' });
+  save('mixed', { note: 'three' });
+  compactRevisions(app.srv.coordinator.researchDb, { olderThanIso: '2999-01-01T00:00:00.000Z', keepNewest: 0 });
+  assert.ok(waiting().includes('mixed'));
+});
