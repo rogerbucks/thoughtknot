@@ -168,7 +168,7 @@ test('the screen saves each change at once, and puts it back when that fails', a
   };
   let hasWords = false;
   await settings.connect({ call, redraw: () => redrawn++ });
-  assert.deepEqual(asked, [{}], 'opening the app says nothing about the device');
+  assert.deepEqual(asked, [{}, { words: 'en' }], 'opening the app says nothing about the device');
   assert.equal(by('tk-language-dateOrder').disabled, false);
   assert.ok(says('Nothing is sent'));
   assert.equal(by('tk-language-ai-zone').disabled, true);
