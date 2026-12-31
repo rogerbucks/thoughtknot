@@ -180,6 +180,34 @@ test('a drawing that is wider than the screen is not cut off below the words', a
   assert.ok(parseFloat(said['--tk-ink-foot']) >= 400 * 0.5, JSON.stringify(said));
 });
 
+test('while it is presented, a note that keeps its width fits the page whole, and then reads as it did', async (t) => {
+  const fx = await open(t, 'jobs');
+  const pageOf = () => fx.all().find((el) => el.classList.contains('is-root'));
+  const kept = { as: 'page', w: 1400, layout: 'flow', sized: true };
+  await drawOn(fx, { target_id: 'jobs', anchor_space: 'container', kept });
+  const slot = pageOf().parentElement;
+  let room = 1400;
+  Object.defineProperty(slot, 'clientWidth', { configurable: true, get: () => room });
+  await fx.ws.load();
+  t.after(() => fx.ws.inner().show.stop());
+  /** How far the right edge of the note, and so of its last column, is over the edge of the page. */
+  const over = () => Math.round(1400 * Number(pageOf().style.zoom) - room);
+  assert.equal(over(), 0);
+  for (const how of ['slides', 'tour']) {
+    for (const wide of [960, 370]) {
+      room = wide;
+      await fx.ws.load();
+      const before = over();
+      assert.ok(before > 0, 'to read, its words stay large enough and it scrolls');
+      await fx.press('present');
+      await fx.press(`present-${how}`);
+      assert.deepEqual([over(), slot.classList.contains('is-wide')], [0, false], `${how} at ${wide}`);
+      fx.ws.inner().show.stop();
+      assert.deepEqual([over(), slot.classList.contains('is-wide')], [before, true]);
+    }
+  }
+});
+
 test('an item can be let change shape, and Undo keeps it again', async (t) => {
   const fx = await open(t, 'jobs');
   const { ink_node: ink } = await drawOn(fx, { target_id: 'gate', kept: CARD });
