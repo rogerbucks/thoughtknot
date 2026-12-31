@@ -12,6 +12,7 @@ import {
   fieldsOn,
   hasFormula,
   inWords,
+  isHalfDate,
   rawOf,
   saveField,
   boxValue,
@@ -99,7 +100,8 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate, reading }
   };
   box.oninput = () => {
     // The note can be drawn again with a newer value, so what stood here when typing began is kept.
-    fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from });
+    const isHalf = isHalfDate(box);
+    fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from, ...(isHalf && { isHalf }) });
     box.removeAttribute('aria-invalid');
     fit?.();
     reading?.show();

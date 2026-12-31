@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveTitle } from '../web/note-page.js';
+import { isHalfDate } from '../web/note-fields-data.js';
 import { readCells } from '../web/note-table-edit.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 import { openTable as open, settle } from './note-table-fixture.mjs';
@@ -547,5 +548,62 @@ test('a value whose note is gone can be copied or let go, and does not wait for 
   assert.equal(next.ws.inner().saving.state(), 'failed');
   await next.click(next.all().find((el) => el.dataset.k?.startsWith('unsaved-drop-')));
   await settle();
+  assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
+});
+
+test('a date that is only partly typed is never kept, so it can not clear the stored one later', async (t) => {
+  const fx = await open(t);
+  const { local, saving } = fx.ws.inner();
+  fx.cell('gate', 'Due').focus();
+  await fx.key(fx.cell('gate', 'Due'), 'F2');
+  const box = fx.box('gate', 'Due');
+  assert.equal(box.type, 'date');
+  const now = async (value, badInput) => {
+    Object.assign(box, { value, validity: { badInput } });
+    box.oninput();
+    await settle();
+    return fx.storage.kept.size;
+  };
+  assert.equal(await now('2027-03-01', false), 1);
+  assert.equal(await now('', true), 0, 'one part was cleared');
+  assert.equal(await now('0002-03-01', false), 0, 'the year is half typed');
+  await now('', true);
+  await fx.key(box, 'Escape');
+  assert.deepEqual([fx.props('gate').Due, saving.state(), fx.storage.kept.size], ['2027-02-01', 'saved', 0]);
+
+  // The row of fields under a title does the same.
+  local.fieldDrafts.set(`/api/core/research/gate/${fx.ids.Due}`, { text: '', from: '2027-02-01', isHalf: true });
+  await settle();
+  assert.equal(fx.storage.kept.size, 0);
+  assert.ok(isHalfDate({ type: 'date', value: '', validity: { badInput: true } }));
+  assert.ok(!isHalfDate({ type: 'date', value: '', validity: { badInput: false } }), 'cleared on purpose');
+  assert.ok(!isHalfDate({ type: 'text', value: '07', validity: {} }));
+});
+
+test('a value of a note in the Bin says so in words, and is saved once the note is back', async (t) => {
+  const fx = await open(t);
+  const { field } = await fx.api('/api/core/research/fields', {
+    method: 'POST',
+    body: { name: 'State', kind: 'choice', choices: [{ name: 'Rusty' }] },
+  });
+  const [{ id: rusty }] = field.choices;
+  const bin = (when) => fx.db.db.prepare("UPDATE nodes SET deleted_at = ? WHERE id = 'gate'").run(when);
+  bin(new Date().toISOString());
+  const { local } = fx.ws.inner();
+  local.fieldDrafts.set(`/api/core/research/gate/${field.id}`, { text: rusty });
+  await settle();
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  const line = () => next.all().find((el) => /^Not saved: "Rusty"/.test(el._text));
+  for (let i = 0; i < 50 && !line(); i += 1) await settle();
+  assert.ok(line());
+  const again = () => next.click(next.all().find((el) => el.dataset.k?.startsWith('unsaved-again-')));
+  await again();
+  await settle();
+  assert.ok(line(), 'it is still in the Bin');
+  bin(null);
+  await again();
+  for (let i = 0; i < 50 && line(); i += 1) await settle();
+  assert.equal(fx.props('gate')[field.key], rusty);
   assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
 });

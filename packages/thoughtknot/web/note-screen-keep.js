@@ -3,7 +3,7 @@
 
 import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
-import { noteOf, saveField } from './note-fields-data.js';
+import { noteOf, saveField, typedWords } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
@@ -13,6 +13,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('keeping', {
   elsewhere: 'The same words were also changed somewhere else.',
   gone: 'That note is no longer here. Copy the words if you still need them.',
+  fieldGone: 'That field is no longer here. Copy the words if you still need them.',
   notYet: 'Not saved yet. {why}',
   waiting: 'Waiting to be saved.',
   caughtUp: { one: 'What you typed earlier is saved now.', other: '{count} changes you typed earlier are saved now.' },
@@ -49,7 +50,9 @@ class KeptDrafts extends Map {
     super.set(key, value);
     if (!this.ctx) return this;
     const id = `${this.kind}/${key}`;
-    void this.ctx.keep(zoneIn(key), id, { kind: this.kind, key, value });
+    // Half a date would clear or change the stored one, so that much is only in its box.
+    if (value.isHalf) void this.ctx.unkeep(zoneIn(key), id);
+    else void this.ctx.keep(zoneIn(key), id, { kind: this.kind, key, value });
     this.ofBox?.(id, value);
     return this;
   }
@@ -138,23 +141,29 @@ async function saveWords(ctx, key, one) {
 }
 
 /** The note or the field of a value is gone, so its box is too. It gets a line of its own, to copy or to let go. */
-function showLost(ctx, key, id, text) {
+function showLost(ctx, key, id, draft) {
+  const { local, saving } = ctx;
   const name = `field/${key}`;
+  const fieldNow = () => local.fields.find((f) => f.id === key.split('/').at(-1));
+  const why = () => say(noteOf(ctx, id) ? 'fieldGone' : 'gone');
+  const field = fieldNow();
   const drop = () => {
     ctx.unkeep(zoneIn(key), name);
-    ctx.saving.saved(name);
+    saving.saved(name);
   };
-  ctx.local.fieldDrafts.take(key);
-  const again = async () => ctx.setStatus(say('gone'));
-  ctx.local.unsaved.set(key, {
-    id,
-    step: key.split('/').slice(-2).join('-'),
-    title: text,
-    why: say('gone'),
-    again,
-    drop,
-  });
-  ctx.saving.refused(name, say('gone'));
+  /** The note can have come out of the Bin since. */
+  const again = async () => {
+    await ctx.loadStage();
+    if (!fieldNow() || !noteOf(ctx, id)) return ctx.setStatus(why());
+    local.unsaved.delete(key);
+    local.fieldDrafts.restore(key, draft);
+    saving.typed(name);
+    await saveField(ctx, id, fieldNow(), draft.text, draft.from ?? null);
+  };
+  local.fieldDrafts.take(key);
+  const title = field ? typedWords(field, draft.text) : draft.text;
+  local.unsaved.set(key, { id, step: key.split('/').slice(-2).join('-'), title, why: why(), again, drop });
+  saving.refused(name, why());
 }
 
 /** Saves what is waiting in this vault, one after the other. Something that is refused stays, for the user to decide. */
@@ -179,7 +188,7 @@ async function saveWaiting(ctx, base) {
     const id = key.slice(base.length + 1, at);
     const field = local.fields.find((f) => f.id === key.slice(at + 1));
     if (!field || !noteOf(ctx, id)) {
-      showLost(ctx, key, id, draft.text);
+      showLost(ctx, key, id, draft);
       tried += 1;
       continue;
     }
@@ -236,7 +245,8 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
   /** A cell of a table that is still open. It becomes a draft as any other when it is left and can't be saved. */
   ctx.cellIsTyped = (key, value) => {
     saving.typed(`field/${key}`);
-    void ctx.keep(zoneIn(key), `field/${key}`, { kind: 'field', key, value });
+    if (value.isHalf) void ctx.unkeep(zoneIn(key), `field/${key}`);
+    else void ctx.keep(zoneIn(key), `field/${key}`, { kind: 'field', key, value });
   };
   ctx.cellIsLeft = (key) => {
     const draft = local.fieldDrafts.get(key);

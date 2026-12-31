@@ -6,6 +6,7 @@ import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
   draftKey,
   hasFormula,
+  isHalfDate,
   noteOf,
   rawOf,
   readTyped,
@@ -58,7 +59,7 @@ export function openCell(table, cell) {
   /** Kept from the first letter on, in case the app closes before the cell is left. */
   const keep = (text = box.value) => {
     edit.isKept = true;
-    if (own) ctx.cellIsTyped(own, { text, from: edit.from.text });
+    if (own) ctx.cellIsTyped(own, { text, from: edit.from.text, isHalf: isHalfDate(box) });
     else if (!text.trim()) ctx.titleIsLeft(node.id);
     else ctx.titleIsTyped(node.id, edit.from.text, text);
   };

@@ -412,6 +412,12 @@ export function inWords(field, raw) {
 }
 
 /** What was typed, or picked: a list holds the id of a choice, and its name is what the user picked. */
+/**
+ * A date that is only partly typed. The browser says it is empty, or gives a year such as 0002, so it must not be saved
+ * later as if the user meant it.
+ */
+export const isHalfDate = (box) => box.type === 'date' && Boolean(box.validity?.badInput || box.value.startsWith('0'));
+
 export const typedWords = (field, text) => (['choice', 'yesno'].includes(field.kind) ? inWords(field, text) : text);
 
 /** What an item shows of its properties, by the names of the fields. Without the ones in the row under the title. */
