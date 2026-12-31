@@ -183,20 +183,43 @@ export function runInstall(opts) {
   if (!current || !fs.existsSync(current)) return installOne(opts);
   const [now, next] = [formatsIn(current), formatsIn(sourceDir)];
   if (canOpenAfter(now, next)) return installOne(opts);
+  if (opts.tag) refuseTakenId(opts.releasesDir, validateReleaseId(opts.tag));
   const commit = findStepBetween(sourceDir, now, next);
   if (!commit) {
     throw new Error(
-      `This release changes the vault to format ${next.latest}, and there is no version to go back to that could open it. Nothing was installed.`,
+      `This release changes the vault to format ${next.latest}, and there is no version to go back to that could open it. Nothing was installed. Check that you are on an up-to-date main.`,
     );
   }
   const stepDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thoughtknot-step-'));
   try {
     exportCommit(sourceDir, commit, stepDir);
-    const step = installOne({ ...opts, sourceDir: stepDir, commit, tag: '', copyNodeModules: false });
-    return { ...installOne(opts), step: { releaseId: step.releaseId, vaultMove: step.vaultMove } };
+    // The vault moves once, with the new release.
+    const stepOpts = { ...opts, sourceDir: stepDir, commit, tag: '', copyNodeModules: false, keepVault: true };
+    const { releaseId, settled } = installOne(stepOpts);
+    try {
+      return { ...installOne(opts), step: { releaseId, settled } };
+    } catch (err) {
+      const before = settled ? `${settled} ` : '';
+      err.message = `${before}To keep a way back, ${releaseId} was installed first. Then: ${err.message}`;
+      throw err;
+    }
   } finally {
     fs.rmSync(stepDir, { recursive: true, force: true });
   }
+}
+
+function refuseTakenId(releasesDir, releaseId) {
+  const dir = path.join(path.resolve(releasesDir), 'releases', releaseId);
+  if (fs.existsSync(dir)) throw new Error(`Release "${releaseId}" already exists. Choose a new --tag.`);
+  return dir;
+}
+
+const formatsFile = (releasesDir) => path.join(releasesDir, 'vault-formats.json');
+
+/** The newest formats any installed release may have given the vault, including one that failed and was removed. */
+function vaultFormats(releasesDir, dir) {
+  const [here, seen] = [formatsIn(dir), readJsonOpt(formatsFile(releasesDir))];
+  return seen?.latest > here.latest && Array.isArray(seen.migrations) ? seen : here;
 }
 
 function installOne(opts) {
@@ -216,8 +239,7 @@ function installOne(opts) {
     .replace(/[-:]/g, '')
     .replace(/\.\d+Z$/, 'Z');
   const releaseId = validateReleaseId(opts.tag || `${version}-${stamp}-${commit}`);
-  const finalDir = path.join(poolDir, releaseId);
-  if (fs.existsSync(finalDir)) throw new Error(`Release "${releaseId}" already exists. Choose a new --tag.`);
+  const finalDir = refuseTakenId(releasesDir, releaseId);
 
   fs.mkdirSync(poolDir, { recursive: true });
   const stagingDir = path.join(poolDir, `.staging-${releaseId}-${process.pid}`);
@@ -235,6 +257,8 @@ function installOne(opts) {
     fs.renameSync(stagingDir, finalDir);
     unused = finalDir;
     writeReleasePluginConfig(finalDir);
+    // Before the new release starts, because starting it is what updates the vault.
+    fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(vaultFormats(releasesDir, finalDir)) + '\n', 'utf8');
     // Services first: if they cannot run this release, `current` stays on the old one.
     const { services, backup, settled } = switchServices(opts, finalDir, finalDir);
     unused = null;
@@ -258,7 +282,8 @@ function installOne(opts) {
 }
 
 function moveVaultIfNeeded(opts, releaseDir, settled) {
-  if (opts.moveServices || opts.noRestart || opts.noBackup || (!opts.ctx && !managesServices(opts))) return null;
+  if (opts.keepVault || opts.moveServices || opts.noRestart || opts.noBackup || (!opts.ctx && !managesServices(opts)))
+    return null;
   const { ctx = launchdContext(), backupDir, home, env } = opts;
   try {
     return moveScratchVault(releaseDir, ctx, { backupDir, home, env });
@@ -275,9 +300,10 @@ export function runRollback(opts) {
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
   const newer = currTarget && fs.existsSync(currTarget) ? currTarget : prevTarget;
-  if (!canOpenAfter(formatsIn(prevTarget), formatsIn(newer))) {
+  if (opts.vaultRestored) fs.rmSync(formatsFile(releasesDir), { force: true });
+  else if (!canOpenAfter(formatsIn(prevTarget), vaultFormats(releasesDir, newer))) {
     throw new Error(
-      `${path.basename(prevTarget)} cannot open the vault since ${path.basename(newer)} updated it, so nothing was changed. To go back, first restore the backup from before that update.`,
+      `${path.basename(prevTarget)} cannot open the vault since a newer release updated it, so nothing was changed. To go back, first restore the backup from before that update, then run: node scripts/plugin-release.mjs rollback --vault-restored`,
     );
   }
   const { services, backup, settled } = switchServices(opts, prevTarget, newer);
@@ -324,6 +350,7 @@ function parseCliArgs(argv) {
     skipNpmInstall: false,
     noRestart: false,
     noBackup: false,
+    vaultRestored: false,
     json: false,
     quiet: false,
   };
@@ -334,6 +361,7 @@ function parseCliArgs(argv) {
     else if (arg === '--skip-npm-install') opts.skipNpmInstall = true;
     else if (arg === '--no-restart') opts.noRestart = true;
     else if (arg === '--no-backup') opts.noBackup = true;
+    else if (arg === '--vault-restored') opts.vaultRestored = true;
     else if (arg === '--json') opts.json = true;
     else if (arg === '--quiet') opts.quiet = true;
     else if (Object.prototype.hasOwnProperty.call(flags, arg)) {
@@ -360,7 +388,7 @@ function formatBackup(r) {
 
 export function formatVaultMove({ settled, vaultMove, step }) {
   const between = step
-    ? ` To keep a way back, ${step.releaseId} was installed first.${step.vaultMove?.moved ? formatMove(step.vaultMove) : ''}`
+    ? `${step.settled ? ` ${step.settled}` : ''} To keep a way back, ${step.releaseId} was installed first.`
     : '';
   return between + (settled ? ` ${settled}` : '') + formatMove(vaultMove);
 }

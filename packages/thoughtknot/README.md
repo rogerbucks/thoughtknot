@@ -174,7 +174,8 @@ hot-reload state.
   `--no-restart` the web service keeps running, so lock the private vault first or the backup refuses.
   If an update changes the vault's format and the current release could not open it afterwards, install first puts in the
   newest version of `main` that can (`scripts/plugin-formats.mjs`), so going back one version still works. If there is
-  none, nothing is installed. Rollback also refuses when the earlier release could not open the vault.
+  none, nothing is installed. Rollback also refuses when the earlier release could not open the vault. After restoring an
+  older backup of the vault, go back with `node scripts/plugin-release.mjs rollback --vault-restored`.
   If the live vault is inside `~/.gemini/antigravity/scratch/`, install then moves it to `~/.thoughtknot/vault`
   (`scripts/plugin-vault-move.mjs`), because that folder is for temporary work. It stops the jobs, restores a new checked
   backup, compares every file, and points the jobs, the launch script and `thoughtknot.json` at the new folder. Quit

@@ -35,15 +35,24 @@ function history(t, versions) {
   }
   const releasesDir = path.join(tmp, 'pool');
   const moves = [];
-  const install = (name, tag = name) => {
+  const install = (name, tag = name, fail = '') => {
     git('checkout', '-q', commits[name]);
     const opts = { sourceDir: repo, releasesDir, tag, skipNpmInstall: true };
-    return runInstall({ ...opts, moveServices: (dir) => (moves.push(which(dir)), { services: [], backup: null }) });
+    const moveServices = (dir) => {
+      moves.push(which(dir));
+      if (which(dir) === fail) throw new Error('A job would not start.');
+      return { services: [], backup: null };
+    };
+    return runInstall({ ...opts, moveServices });
   };
   const which = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'packages/thoughtknot/package.json'), 'utf8')).name;
   const link = (name) => which(fs.realpathSync(path.join(releasesDir, name)));
-  const rollback = () =>
-    runRollback({ releasesDir, moveServices: (dir) => (moves.push(which(dir)), { services: [], backup: null }) });
+  const rollback = (extra) =>
+    runRollback({
+      ...extra,
+      releasesDir,
+      moveServices: (dir) => (moves.push(which(dir)), { services: [], backup: null }),
+    });
   return { install, rollback, link, moves, releasesDir };
 }
 
@@ -87,8 +96,27 @@ test('an update with no way back is refused, and so is going back to a release t
   fs.writeFileSync(path.join(release, SRC, 'migrations', '002_more.sql'), CHANGES['002_more.sql']);
   fs.renameSync(path.join(h.releasesDir, 'current'), path.join(h.releasesDir, 'previous'));
   fs.symlinkSync(release, path.join(h.releasesDir, 'current'));
-  assert.throws(h.rollback, /cannot open the vault since changed updated it, so nothing was changed/);
+  assert.throws(h.rollback, /cannot open the vault since a newer release updated it, so nothing was changed/);
   assert.deepEqual(h.moves, ['careful']);
+  h.rollback({ vaultRestored: true });
+  assert.equal(h.link('current'), 'careful');
+});
+
+test('when the new release fails after the version in between, going further back is refused', (t) => {
+  const h = history(t, {
+    old: { files: FIRST, knowsMark: false },
+    between: {},
+    updated: { files: ADDS },
+  });
+  h.install('old');
+  assert.throws(() => h.install('updated', 'old'), /already exists/);
+  assert.deepEqual(h.moves, ['old']);
+  assert.throws(() => h.install('updated', 'updated', 'updated'), /way back, .* was installed first\. Then: A job/);
+  assert.deepEqual([h.link('current'), h.link('previous')], ['between', 'old']);
+  assert.throws(h.rollback, /old cannot open the vault/);
+  h.install('updated');
+  h.rollback();
+  assert.equal(h.link('current'), 'between');
 });
 
 test('the real app is read correctly', () => {
