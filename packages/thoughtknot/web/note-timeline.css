@@ -43,6 +43,63 @@
   visibility: hidden;
 }
 
+/* Words that come or go one by one, by how much of them shows, and words that get another colour. */
+::highlight(tk-tl-w0) {
+  color: transparent;
+}
+
+::highlight(tk-tl-w1) {
+  color: color-mix(in srgb, currentcolor 12.5%, transparent);
+}
+
+::highlight(tk-tl-w2) {
+  color: color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+::highlight(tk-tl-w3) {
+  color: color-mix(in srgb, currentcolor 37.5%, transparent);
+}
+
+::highlight(tk-tl-w4) {
+  color: color-mix(in srgb, currentcolor 50%, transparent);
+}
+
+::highlight(tk-tl-w5) {
+  color: color-mix(in srgb, currentcolor 62.5%, transparent);
+}
+
+::highlight(tk-tl-w6) {
+  color: color-mix(in srgb, currentcolor 75%, transparent);
+}
+
+::highlight(tk-tl-w7) {
+  color: color-mix(in srgb, currentcolor 87.5%, transparent);
+}
+
+::highlight(tk-tl-ink) {
+  color: var(--tk-ink);
+}
+
+::highlight(tk-tl-pink) {
+  color: var(--look-pink);
+}
+
+::highlight(tk-tl-yellow) {
+  color: var(--look-yellow);
+}
+
+::highlight(tk-tl-green) {
+  color: var(--look-green);
+}
+
+::highlight(tk-tl-blue) {
+  color: var(--look-blue);
+}
+
+::highlight(tk-tl-violet) {
+  color: var(--look-violet);
+}
+
 /* Where a Move takes ink to, and the way it goes. The box of the drawing itself waits meanwhile. */
 .has-tl-goal .tk-ink-box:not(.tk-tl-goal) {
   visibility: hidden;

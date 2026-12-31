@@ -6,6 +6,7 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('playChange', {
   gone: 'This movement could not be played. Open the note to see its timeline.',
+  onDates: 'This timeline runs on dates now, so one movement in it cannot be played.',
   play: 'Play it',
   playNamed: 'Play it: {title}',
 });
@@ -27,6 +28,7 @@ async function ready(ctx, note) {
 async function play(ctx, { play: { note, see }, now }) {
   const { hostEl, screen, timeline: tl } = ctx;
   if (!(await ready(ctx, note))) return void ctx.setStatus(say('gone'));
+  if (tl.data.days) return void ctx.setStatus(say('onDates'));
   if (hostEl.clientWidth <= NARROW) screen.panels.close();
   // With the timeline closed, the note looks as it always does and nothing would move.
   if (!ctx.local.timelineOpen) tl.openPanel(true);

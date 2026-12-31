@@ -1,6 +1,7 @@
 // Settings › Language & Region: how dates, numbers and money are shown, and whether AI is told (#3467, #3469). A change
 // is saved at once, on this computer, and both apps share it. Rules: docs/design/language-and-region.md.
 import { CURRENCIES, REGIONS, REGION_CHOICES, makeRegion, region, timeZones, useRegion } from './region.js';
+import { fillPage } from './page-text.js';
 import { shownDirection, shownLanguage, wordsFor } from './words.js';
 
 const say = wordsFor('language', {
@@ -90,6 +91,7 @@ function markLanguage() {
   if (!document.documentElement) return;
   document.documentElement.lang = shownLanguage();
   document.documentElement.dir = shownDirection();
+  fillPage(document);
 }
 
 function use(next) {

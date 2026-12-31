@@ -14,10 +14,17 @@ const say = wordsFor('note-sketch-edit', {
 });
 const PLAIN = '#1d4ed8';
 
-const hexOf = (color) => {
-  const parts = /^rgba?\((\d+), (\d+), (\d+)/.exec(color ?? '');
-  return parts ? `#${parts.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}` : PLAIN; // prettier-ignore
-};
+/** A colour of the page as it is kept with ink. A mixed one comes as `color(srgb …)`, with parts from 0 to 1. */
+export function hexOf(color) {
+  const [, kind, ...parts] = /^(rgba?\(|color\(srgb )([\d.e-]+)[ ,]+([\d.e-]+)[ ,]+([\d.e-]+)/.exec(color ?? '') ?? [];
+  if (!kind) return PLAIN;
+  const by = kind.startsWith('color') ? 255 : 1;
+  const two = (n) =>
+    Math.round(Math.min(255, Math.max(0, n * by)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${parts.map((n) => two(Number(n))).join('')}`;
+}
 
 /** The lines of a sketch as they are on the screen. */
 function linesOf(svg) {
@@ -37,7 +44,7 @@ function linesOf(svg) {
 const drawingsOf = ({ local }, id) =>
   local.edges.filter((e) => e.kind === 'annotates' && e.to_id === id && !e.deleted_at).map((e) => e.from_id);
 
-async function change(ctx, root, svg) {
+async function change(ctx, root, svg, button) {
   const { local, doc } = ctx;
   const { nodeId: id } = root.dataset;
   const node = local.nodes.find((one) => one.id === id);
@@ -53,7 +60,10 @@ async function change(ctx, root, svg) {
     buildObjectAttachedInkPayload({ ...its, points, color: hexOf(style?.stroke), width }),
   );
   const strokes = each.flatMap((one) => one.strokes).map((line, i) => ({ ...line, seq: i + 1 }));
-  const room = Math.max(1, Math.round(svg.getBoundingClientRect().height / zoom));
+  // The button goes too, so its row is part of the room.
+  const last = button.getBoundingClientRect();
+  const high = last.top + last.height - svg.getBoundingClientRect().top;
+  const room = Math.max(1, Math.round(high / zoom));
   const before = new Set(drawingsOf(ctx, id));
   await save(
     ctx,
@@ -70,8 +80,12 @@ export function offerSketch(ctx) {
   const root = frameOf(ctx.ui);
   const svg = root?.querySelector?.('.tk-mm-sketch');
   if (!svg || svg.closest('[data-node-id]') !== root || !ctx.userApi()) return;
-  const run = () => void change(ctx, root, svg);
-  svg.after(
-    barButton(ctx.doc, { key: 'sketch-edit', label: say('editLong'), text: say('edit'), iconName: 'pen', run }),
-  );
+  const button = barButton(ctx.doc, {
+    key: 'sketch-edit',
+    label: say('editLong'),
+    text: say('edit'),
+    iconName: 'pen',
+    run: () => void change(ctx, root, svg, button),
+  });
+  svg.after(button);
 }
