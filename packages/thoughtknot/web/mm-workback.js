@@ -650,8 +650,10 @@
         };
         btn.onkeydown = (ev) => {
           let nextIdx = -1;
-          if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % tabs().length;
-          else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs().length) % tabs().length;
+          const [on, back] = ['ArrowRight', 'ArrowLeft'];
+          const isRtl = document.documentElement?.dir === 'rtl';
+          if (ev.key === (isRtl ? back : on)) nextIdx = (idx + 1) % tabs().length;
+          else if (ev.key === (isRtl ? on : back)) nextIdx = (idx - 1 + tabs().length) % tabs().length;
           else if (ev.key === 'Home') nextIdx = 0;
           else if (ev.key === 'End') nextIdx = tabs().length - 1;
           if (nextIdx >= 0) {

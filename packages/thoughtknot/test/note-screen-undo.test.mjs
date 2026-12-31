@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { createDoors, readUndoKey } from '../web/note-screen-undo.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const HERE = '/api/core/research';
 const rename = async (fx, id, title) => {
@@ -209,7 +210,7 @@ test('a drawing on another screen of the Antigravity app goes through the same d
   const doc = makeFakeDoc();
   doc.createElementNS = (_ns, tag) => doc.createElement(tag);
   const api = async (url, opts) => void saved.push([url, opts.method]);
-  const window = { __TK_STAGE2_WORKSPACE__: { createStage2Workspace: () => ({ api }) } };
+  const window = { ...PAGE_WORDS, __TK_STAGE2_WORKSPACE__: { createStage2Workspace: () => ({ api }) } };
   const code = fs.readFileSync(new URL('../web/mcp-stage2-host.js', import.meta.url), 'utf8');
   vm.runInNewContext(code, { window, globalThis: { document: doc } });
   const host = window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({

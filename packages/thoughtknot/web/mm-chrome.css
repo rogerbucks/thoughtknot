@@ -239,7 +239,7 @@ pre,
 .skip-link {
   position: fixed;
   top: 8px;
-  left: 8px;
+  inset-inline-start: 8px;
   z-index: 300;
   padding: 8px 14px;
   border-radius: 8px;
@@ -413,7 +413,7 @@ textarea {
 .theme-popover {
   position: fixed;
   top: 62px;
-  right: 20px;
+  inset-inline-end: 20px;
   z-index: 140;
   width: min(360px, calc(100vw - 24px));
   max-height: calc(100dvh - 80px);
@@ -565,7 +565,7 @@ textarea {
 .floating-action-stack {
   position: fixed;
   bottom: 18px;
-  right: 20px;
+  inset-inline-end: 20px;
   z-index: 90;
   display: flex;
   flex-direction: column;
@@ -624,7 +624,8 @@ textarea {
   align-items: center;
   gap: 6px;
   max-width: calc(100vw - 24px);
-  padding: 6px 8px 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px 8px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--tk-card) 93%, transparent);
   backdrop-filter: blur(10px);
@@ -693,7 +694,7 @@ mark.mm-search-hit.is-active {
   font-family: var(--mm-mono);
   font-size: 10px;
   vertical-align: super;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   color: var(--tk-brand);
   cursor: pointer;
   border-bottom: 1px dotted var(--tk-brand);
@@ -1103,14 +1104,14 @@ dialog.tl-fs-dialog::backdrop {
 .atlas-matrix td {
   padding: 7px 8px;
   border-bottom: 1px solid var(--mm-border);
-  border-right: 1px solid var(--mm-border);
+  border-inline-end: 1px solid var(--mm-border);
   text-align: center;
 }
 .atlas-matrix th:first-child,
 .atlas-matrix td:first-child {
-  text-align: left;
+  text-align: start;
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   background: var(--mm-card);
   z-index: 1;
   min-width: 230px;
@@ -1212,7 +1213,7 @@ dialog.tl-fs-dialog::backdrop {
 .map-toolbar {
   position: absolute;
   top: 10px;
-  right: 10px;
+  inset-inline-end: 10px;
   z-index: 6;
   display: inline-flex;
   flex-direction: column;
@@ -1324,14 +1325,14 @@ dialog.tl-fs-dialog::backdrop {
 .proof-drawer-shell {
   position: fixed;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 1045;
   width: min(var(--proof-drawer-w, 520px), 94vw);
   min-width: min(360px, 94vw);
   max-width: 94vw;
   background: var(--mm-card);
-  border-left: 1.5px solid color-mix(in srgb, var(--mm-brand) 45%, var(--mm-border));
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--mm-brand) 45%, var(--mm-border));
   box-shadow: -10px 0 34px rgba(10, 14, 24, 0.24);
   display: flex;
   flex-direction: column;
@@ -1340,7 +1341,7 @@ dialog.tl-fs-dialog::backdrop {
 .proof-resize-handle {
   position: absolute;
   top: 0;
-  left: -5px;
+  inset-inline-start: -5px;
   bottom: 0;
   width: 10px;
   cursor: col-resize;
@@ -1439,7 +1440,7 @@ dialog.proof-full-dialog::backdrop {
   gap: 14px;
 }
 .proof-full-pane + .proof-full-pane {
-  border-left: 1px solid var(--mm-border);
+  border-inline-start: 1px solid var(--mm-border);
   background: color-mix(in srgb, var(--mm-well) 36%, var(--mm-card));
 }
 .proof-crumbs {
@@ -1491,7 +1492,7 @@ dialog.proof-full-dialog::backdrop {
   font-size: 11.5px;
   background: color-mix(in srgb, var(--mm-brand) 7%, var(--mm-card));
   border: 1px solid var(--mm-border);
-  border-left: 3px solid var(--mm-brand);
+  border-inline-start: 3px solid var(--mm-brand);
   border-radius: 8px;
   padding: 9px 11px;
   line-height: 1.5;
@@ -1554,10 +1555,10 @@ dialog.proof-full-dialog::backdrop {
   color: var(--mm-muted);
   background: color-mix(in srgb, var(--mm-well) 45%, var(--mm-card));
   border-bottom: 1px solid var(--mm-border);
-  text-align: left;
+  text-align: start;
 }
 .proof-sheet thead th.col-calc {
-  text-align: right;
+  text-align: end;
   width: 42%;
 }
 .proof-sheet tbody td {
@@ -1571,8 +1572,11 @@ dialog.proof-full-dialog::backdrop {
   font-size: 11.5px;
 }
 .proof-sheet tbody tr.is-child td:first-child {
-  padding-left: calc(10px + min(var(--indent-lvl, 1), 5) * 14px);
+  padding-inline-start: calc(10px + min(var(--indent-lvl, 1), 5) * 14px);
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--mm-brand) 38%, transparent);
+}
+.proof-sheet tbody tr.is-child td:first-child:dir(rtl) {
+  box-shadow: inset -3px 0 0 color-mix(in srgb, var(--mm-brand) 38%, transparent);
 }
 .proof-sheet tbody tr.is-subtotal td {
   background: color-mix(in srgb, var(--mm-well) 65%, var(--mm-card));
@@ -1610,7 +1614,7 @@ dialog.proof-full-dialog::backdrop {
 .proof-drill-chip {
   display: inline-flex;
   align-items: center;
-  margin-left: 5px;
+  margin-inline-start: 5px;
   padding: 0 5px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--mm-brand) 45%, var(--mm-border));
@@ -1663,7 +1667,7 @@ dialog.proof-full-dialog::backdrop {
   background: var(--mm-well);
   color: var(--mm-ink);
   font-size: 12px;
-  text-align: left;
+  text-align: start;
 }
 button.proof-row-btn.is-drill {
   cursor: pointer;
@@ -1818,7 +1822,7 @@ button.proof-row-btn.is-selected {
   border: 0;
   background: transparent;
   padding: 0;
-  text-align: left;
+  text-align: start;
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1928,7 +1932,7 @@ button.proof-row-btn.is-selected {
   align-items: flex-start;
   gap: 4px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   background: var(--tk-card);
   border: 1px solid var(--tk-border);
   border-radius: 8px;
@@ -2129,7 +2133,7 @@ button.proof-row-btn.is-selected {
   font-size: 11.5px;
   color: var(--tk-ink);
   background: var(--tk-card);
-  border-left: 3px solid var(--tk-warn);
+  border-inline-start: 3px solid var(--tk-warn);
   border-radius: 6px;
   padding: 5px 8px;
 }
@@ -2418,7 +2422,7 @@ button.proof-row-btn.is-selected {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  text-align: left;
+  text-align: start;
   font: inherit;
   color: var(--tk-ink);
   background: var(--tk-well);
@@ -2821,7 +2825,7 @@ dialog::backdrop {
 }
 
 .tk-fn-hint {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .tk-notes-overlay-dialog {
@@ -2911,7 +2915,7 @@ dialog::backdrop {
 }
 
 .tk-inline-note-chip {
-  text-align: left;
+  text-align: start;
   background: var(--tk-well);
   border: 1px solid var(--tk-border);
   border-radius: 10px;
@@ -3141,7 +3145,7 @@ dialog::backdrop {
 }
 
 .wb-step-btn {
-  text-align: left;
+  text-align: start;
   background: var(--tk-card);
   border: 1px solid var(--tk-border);
   border-radius: 8px;
@@ -3456,7 +3460,7 @@ dialog::backdrop {
 .tk-note-ctx-why {
   font-size: 11.5px;
   color: var(--tk-muted);
-  padding-left: 14px;
+  padding-inline-start: 14px;
   overflow-wrap: anywhere;
 }
 
@@ -3475,7 +3479,7 @@ dialog::backdrop {
   background: var(--tk-card);
   border: 1px solid var(--tk-border);
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
 
 .tk-note-ctx-chip.is-link,
@@ -3991,7 +3995,7 @@ html[data-theme='dark'] .mm-rv-snooze-options {
   display: inline-flex;
   align-items: center;
   cursor: pointer;
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 
 .mm-rv-select-cb {
@@ -4039,7 +4043,7 @@ html[data-theme='dark'] .mm-rv-snooze-options {
 }
 
 .mm-rv-batch-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex-wrap: wrap;
 }
 
@@ -4101,13 +4105,13 @@ html[data-theme='dark'] .mm-rv-snooze-options {
 
 @container mm-shell (max-width: 640px) {
   .mm-rv-batch-actions {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 
 @media (max-width: 640px) {
   .mm-rv-batch-actions {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 

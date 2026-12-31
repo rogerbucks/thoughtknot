@@ -311,7 +311,7 @@
 }
 
 .review-wrap .mm-rv-batch-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .review-wrap .mm-rv-batch-notice {
@@ -354,7 +354,7 @@
 
 @media (max-width: 640px) {
   .review-wrap .mm-rv-batch-actions {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 

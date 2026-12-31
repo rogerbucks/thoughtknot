@@ -59,7 +59,8 @@
 }
 
 .tk-help-title {
-  margin: 8px 52px 12px 0;
+  margin-block: 8px 12px;
+  margin-inline: 0 52px;
   font-size: 18px;
 }
 
@@ -118,7 +119,8 @@
 /* It floats, so words beside it always make room. */
 .tk-welcome-close {
   float: inline-end;
-  margin: -12px -12px 0 8px;
+  margin-block: -12px 0;
+  margin-inline: 8px -12px;
 }
 
 .tk-welcome p {

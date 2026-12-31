@@ -2,16 +2,28 @@
 // Wires bundled Stage 2–4 UI into the MCP App & /app shell over the Tier 2-only thoughtknot_core_request tool.
 // Zero innerHTML; graceful boardels fallback when SQLite3MC Core returns 503/unavailable.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('drawOver', {
+    count: { one: '{count} saved ink note', other: '{count} saved ink notes' },
+    drawing: 'Drawing Ink Review — Esc to finish',
+    hide: '👁 Hide Ink',
+    show: '👁 Show Ink',
+    quick: 'Quick Ideate',
+    close: 'Close all notes',
+    saved: 'Your drawing is saved.',
+    noPrivate: 'Private Tier 1 Core API is forbidden inside MCP ThoughtKnot.',
+    failed: 'Core request failed.',
+    notSaved: 'Ink save failed: {reason}',
+  });
+
   const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const refusal = (message, status, code) => Object.assign(new Error(message), { status, code });
 
   function createMcpCoreApi(callTool) {
     return async function mcpCoreApi(url, { method = 'GET', body } = {}) {
       const raw = String(url || '');
       if (raw.startsWith('/api/core/private') || raw.includes('/private/')) {
-        const err = new Error('Private Tier 1 Core API is forbidden inside MCP ThoughtKnot.');
-        err.status = 403;
-        err.code = 'forbidden';
-        throw err;
+        throw refusal(say('noPrivate'), 403, 'forbidden');
       }
       const corePath = raw.replace(/^\/api\/core\/research/, '') || '/';
       const res = await callTool('thoughtknot_core_request', {
@@ -21,10 +33,7 @@
       });
       const sc = res?.structuredContent;
       if (!sc || sc.ok === false) {
-        const err = new Error(sc?.error || 'Core request failed.');
-        err.status = sc?.status || 500;
-        err.code = sc?.code || 'error';
-        throw err;
+        throw refusal(sc?.error || say('failed'), sc?.status || 500, sc?.code || 'error');
       }
       return sc.data;
     };
@@ -54,12 +63,9 @@
       const d = strokePointsToPath(pts);
       if (!d) return;
       const p = doc.createElementNS(SVG_NS, 'path');
-      p.setAttribute('d', d);
-      p.setAttribute('fill', 'none');
-      p.setAttribute('stroke', color);
-      p.setAttribute('stroke-width', '2.5');
-      p.setAttribute('stroke-linecap', 'round');
-      p.setAttribute('stroke-linejoin', 'round');
+      const round = { 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      const look = { d, fill: 'none', stroke: color, 'stroke-width': '2.5', ...round };
+      for (const [name, value] of Object.entries(look)) p.setAttribute(name, value);
       if (dash) p.setAttribute('stroke-dasharray', dash);
       svgEl.appendChild(p);
     };
@@ -117,10 +123,9 @@
       });
       if (els.globalInkBar) els.globalInkBar.hidden = !inkActive && count === 0;
       if (els.globalInkStatus) {
-        const saved = `${count} saved ink note${count === 1 ? '' : 's'}`;
-        els.globalInkStatus.textContent = inkActive ? 'Drawing Ink Review — Esc to finish' : saved;
+        els.globalInkStatus.textContent = say(inkActive ? 'drawing' : 'count', { count });
       }
-      if (els.btnGlobalInkVis) els.btnGlobalInkVis.textContent = inkVisible ? '👁 Hide Ink' : '👁 Show Ink';
+      if (els.btnGlobalInkVis) els.btnGlobalInkVis.textContent = say(inkVisible ? 'hide' : 'show');
       if (els.globalInkOverlay) {
         els.globalInkOverlay.hidden = onStage2 || (!inkActive && (!inkVisible || count === 0));
         els.globalInkOverlay.classList.toggle('drawing', inkActive && !onStage2);
@@ -166,8 +171,8 @@
           },
           menu: () => [
             ...(menuFor?.(stage2Ws?.getActiveContainerId()) ?? []),
-            { label: 'Quick Ideate', wide: true, run: () => setSubMode('quick') },
-            { label: 'Close all notes', run: () => closeNotesOverlay() },
+            { label: say('quick'), wide: true, run: () => setSubMode('quick') },
+            { label: say('close'), run: () => closeNotesOverlay() },
           ],
         },
       });
@@ -256,13 +261,12 @@
       const save = ensureStage2()?.api || coreApi;
       try {
         await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
-        setStatus(`Saved object-attached Ink on ${lens}.`);
+        setStatus(say('saved'));
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
         return;
       } catch (err) {
         if (err?.status !== 503 && err?.code !== 'unavailable') {
-          setStatus(`Ink save failed: ${err?.message || err}`);
-          return;
+          return void setStatus(say('notSaved', { reason: err?.message || err }));
         }
       }
       // Graceful fallback when SQLite3MC Core key is not configured: save to Tier 2 boardels.
@@ -272,7 +276,7 @@
         record: { id, topic: getTopic ? getTopic() : 'workspace-main', kind: 'ink', target_screen: lens, pts, rev: 1 },
       });
       if (onSnapshot && res?.structuredContent) onSnapshot(res.structuredContent);
-      setStatus(`Saved Ink annotation on ${lens}.`);
+      setStatus(say('saved'));
     };
 
     function endStroke() {
@@ -288,18 +292,16 @@
     if (els.btnCanvasQuick) els.btnCanvasQuick.onclick = () => setSubMode('quick');
     if (els.btnGlobalInk) els.btnGlobalInk.onclick = () => toggleGlobalInk();
     if (els.btnGlobalInkDone) els.btnGlobalInkDone.onclick = () => toggleGlobalInk(false);
-    if (els.btnGlobalInkVis) {
+    if (els.btnGlobalInkVis)
       els.btnGlobalInkVis.onclick = () => {
         inkVisible = !inkVisible;
         syncOverlay();
       };
-    }
 
     if (els.globalInkOverlay) {
       const toOverlayPoint = (ev) => {
         const r = els.globalInkOverlay.getBoundingClientRect();
-        const cw = Number(els.globalInkOverlay.clientWidth) || 0;
-        const ch = Number(els.globalInkOverlay.clientHeight) || 0;
+        const { clientWidth: cw = 0, clientHeight: ch = 0 } = els.globalInkOverlay;
         const rawZoom = window.__TK_UI_PREFS__?.getPrefs?.().uiZoom || 1;
         const zoom = Number.isFinite(Number(rawZoom)) && Number(rawZoom) > 0 ? Number(rawZoom) : 1;
         const scaleX = r.width && cw ? cw / r.width : 1 / zoom;
@@ -319,9 +321,7 @@
         activeStroke.push(toOverlayPoint(ev));
         syncOverlay();
       });
-      els.globalInkOverlay.addEventListener('pointerup', () => {
-        if (endStroke()) syncOverlay();
-      });
+      els.globalInkOverlay.addEventListener('pointerup', () => endStroke() && syncOverlay());
       els.globalInkOverlay.addEventListener('pointercancel', () => {
         activeStroke = null;
         syncOverlay();

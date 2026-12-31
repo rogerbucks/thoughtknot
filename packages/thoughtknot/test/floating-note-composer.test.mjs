@@ -421,6 +421,7 @@ test('Notes overlay dialog preserves scroll position on open/close and guards st
   const overlayDialog = doc.createElement('dialog');
   let scrollCalls = [];
   const win = {
+    ...PAGE_WORDS,
     scrollX: 0,
     scrollY: 420,
     scrollTo(x, y) {
