@@ -272,7 +272,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     await api(`${coreBase()}/placements`, { method: 'POST', body: placementBody });
   }
   // A long note can end below the screen.
-  Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
+  Object.assign(local, { selectedNodeId: createdId, newItem: createdId, bringIntoView: createdId });
   if (kind === 'section') local.nameNext = createdId;
   await loadStage();
   setStatus(`Added "${nodeTitle}".`);

@@ -1,7 +1,8 @@
 // Columns, widths and sort of a note (#3346), pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NAME, inOrder, moved } from '../web/note-options.js';
+import { inOrder, moved } from '../web/note-options.js';
+import { NAME } from '../web/note-rules.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const heads = (fx) =>
@@ -158,7 +159,7 @@ test('what a newer app keeps in the settings stays, and what can not be read is 
 /** The titles in the order that these rules ask for. */
 function ordered(fields, items, sort) {
   const rows = [{ id: 'o', target_container_id: 'n', deltas_json: { sort } }];
-  const ctx = { coreBase: () => '', local: { fields, noteOptions: rows, triedOptions: new Map() } };
+  const ctx = { coreBase: () => '', local: { fields, noteOptions: rows, triedOptions: new Map(), itemsIn: new Map() } };
   const nodes = items.map(([title, props = {}], i) => ({ id: `i${i}`, title, properties_json: props }));
   const places = nodes.map((n, i) => ({ id: `p${i}`, child_id: n.id, order_idx: i }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -213,4 +214,39 @@ test('a list item moves by one and not past the ends', () => {
   assert.deepEqual(moved(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b']);
   assert.deepEqual(moved(['a', 'b'], 'a', -1), ['a', 'b']);
   assert.deepEqual(moved(['a', 'b'], 'x', 1), ['a', 'b']);
+});
+
+test('turning one sort off from its heading leaves the others', async (t) => {
+  const fx = await openTable(t);
+  await press(fx, 'options');
+  await press(fx, 'options-sort');
+  await press(fx, `sort-by-${fx.ids.Due}`);
+  await press(fx, `sort-by-${fx.ids.Cost}`);
+  await fx.click(head(fx, 'Cost'));
+  await press(fx, 'col-sort-0');
+  const { sort } = JSON.parse(stored(fx)[0].deltas_json);
+  assert.deepEqual(
+    sort.map((one) => one.field),
+    [fx.ids.Due],
+  );
+});
+
+test('a sort also orders tabs, and leaves the highest number where it was', () => {
+  const rows = [{ id: 'o', target_container_id: 'n', deltas_json: { sort: [{ field: 'name' }] } }];
+  const ctx = { coreBase: () => '', local: { fields: [], noteOptions: rows, triedOptions: new Map() } };
+  const byId = new Map(['c', 'a', 'b'].map((title) => [title, { id: title, title }]));
+  const places = [
+    { id: '1', child_id: 'c', order_idx: 0, tab_order: 7 },
+    { id: '2', child_id: 'a', order_idx: 1, tab_order: null },
+    { id: '3', child_id: 'b', order_idx: 2, tab_order: 3 },
+  ];
+  const out = inOrder(ctx, 'n', places, byId);
+  assert.deepEqual(
+    out.map((p) => [p.child_id, p.tab_order ?? p.order_idx]),
+    [
+      ['a', 5],
+      ['b', 6],
+      ['c', 7],
+    ],
+  );
 });

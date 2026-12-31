@@ -5,9 +5,6 @@ import { FIELD_KINDS, canHaveFields } from './field-values.js';
 import { makeField } from './note-field-add.js';
 import { fieldsFor } from './note-fields-data.js';
 import {
-  CHECKED,
-  NAME,
-  PARTS,
   WIDTH,
   changeColumns,
   changeSort,
@@ -20,12 +17,15 @@ import {
   sortBy,
   sortOf,
 } from './note-options.js';
+import { fillColours, fillFilter } from './note-rules-panel.js';
+import { CHECKED, NAME, PARTS } from './note-rules.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
 const TABS = Object.freeze([
   ['fields', 'Fields'],
   ['sort', 'Sort'],
   ['filter', 'Filter'],
+  ['colours', 'Colours'],
   ['look', 'Look'],
 ]);
 
@@ -75,6 +75,8 @@ export function buildOptions(ctx, body, add) {
     parts[key].setAttribute('role', 'tabpanel');
     parts[key].setAttribute('aria-labelledby', tab.id);
   }
+  add('rulesPart', 'tk-nm-part', parts.filter);
+  parts.filter.append(menuHeading(doc, 'By area, kind or tag, for now'));
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
   parts.look.append(menuHeading(doc, 'Saved views'));
@@ -229,6 +231,8 @@ function fillSort(ctx, note, { eff }) {
 export function fillOptions(ctx, view) {
   fillFields(ctx, view.activeNode, view.eff.layout_mode === 'table');
   fillSort(ctx, view.activeNode, view);
+  fillFilter(ctx, view.activeNode);
+  fillColours(ctx, view.activeNode, view.eff.layout_mode === 'table');
 }
 
 function widthRow(ctx, note, col, widthNow) {
@@ -263,10 +267,7 @@ export function openColumn(ctx, { note, nodes, col, button, widthNow }) {
     const rule = sortOf(ctx, note.id).find((one) => one.field.id === col.id);
     for (const [i, label] of directions(col, rule?.part).entries()) {
       const checked = Boolean(rule) && rule.down === (i === 1);
-      const run = () => {
-        const next = checked ? null : { field: col, part: rule?.part ?? null, down: i === 1 };
-        void sortBy(ctx, note.id, next);
-      };
+      const run = () => void sortBy(ctx, note.id, col, i === 1);
       body.append(menuRow(doc, { key: `col-sort-${i}`, label, checked, run }));
     }
     body.append(menuHeading(doc, 'Width'), widthRow(ctx, note, col, widthNow));

@@ -1,0 +1,277 @@
+// The filter and the colours of a note (#3346): what each rule means, and pressed in the real screen.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { dateOf, dayOf } from '../web/field-values.js';
+import { MONTHS, NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
+import { openTable, settle } from './note-table-fixture.mjs';
+
+const field = (id, kind, more = {}) => ({ id, key: id, name: id, kind, choices: [], settings: {}, ...more });
+const cost = field('cost', 'money', { settings: { currency: 'AUD' } });
+const day = field('day', 'date');
+const owner = field('owner', 'text');
+const size = field('size', 'choice', {
+  choices: [
+    { id: 'l', name: 'Low' },
+    { id: 'm', name: 'Medium' },
+    { id: 'h', name: 'High' },
+  ],
+});
+/** The titles of the items that a rule holds for, or null while the rule is not filled in. */
+function fits(rule, items) {
+  const nodes = items.map(([title, props = {}, more = {}]) => ({ title, properties_json: props, ...more }));
+  const it = testOf({ part: null, ...rule }, nodes);
+  return it && nodes.filter(it).map((n) => n.title);
+}
+
+test('numbers are compared exactly, and what does not fit matches nothing', () => {
+  const items = [
+    ['a', { cost: '9007199254740993.02' }],
+    ['b', { cost: '9007199254740993.01' }],
+    ['c', { cost: 5 }],
+    ['d', { cost: 'lots' }],
+    ['e'],
+  ];
+  const ask = (op, value, to) => fits({ field: cost, op, value, to }, items);
+  assert.deepEqual(ask('over', '9007199254740993.01'), ['a']);
+  assert.deepEqual(ask('least', '$9,007,199,254,740,993.01'), ['a', 'b']);
+  assert.deepEqual(ask('under', '6'), ['c']);
+  assert.deepEqual(ask('between', '10', '1'), ['c'], 'either end first');
+  assert.deepEqual(ask('filled'), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(ask('empty'), ['e']);
+  for (const value of ['', 'abc', undefined]) assert.equal(ask('over', value), null);
+  assert.equal(ask('between', '1', ''), null);
+});
+
+test('words are matched in any case, by all or part of them', () => {
+  const items = [['a', { owner: 'Ann Lee' }], ['b', { owner: 'joann' }], ['c'], ['d', { owner: 'Bed-12 x' }]];
+  const ask = (op, value, part = null) => fits({ field: owner, op, value, part }, items);
+  assert.deepEqual(ask('has', 'ANN'), ['a', 'b']);
+  assert.deepEqual(ask('starts', 'ann'), ['a']);
+  assert.deepEqual(ask('is', 'joann'), ['b']);
+  assert.deepEqual(ask('hasnot', 'ann'), ['c', 'd']);
+  assert.deepEqual(ask('is', 'ann', 'word'), ['a']);
+  assert.deepEqual(ask('over', '11', 'number'), ['d'], 'the line in Bed-12 is not a minus');
+  assert.deepEqual(fits({ field: NAME, op: 'is', value: 'c' }, items), ['c']);
+});
+
+test('dates, choices and yes or no each have their own questions', () => {
+  const now = new Date();
+  const today = dayOf(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10));
+  const items = [-1, 0, 7, 8].map((n) => [String(n), { day: dateOf(today + n) }]);
+  assert.deepEqual(fits({ field: day, op: 'week' }, items), ['0', '7']);
+  assert.deepEqual(fits({ field: day, op: 'over', value: dateOf(today) }, items), ['7', '8']);
+  const months = [['a', { day: '2026-05-01' }], ['b', { day: '2027-06-01' }], ['c']];
+  assert.deepEqual(fits({ field: day, part: 'month', op: 'is', value: '5' }, months), ['a']);
+  assert.equal(fits({ field: day, part: 'month', op: 'is', value: '13' }, months), null);
+  const sized = [['a', { size: 'l' }], ['b', { size: 'h' }], ['c']];
+  assert.deepEqual(fits({ field: size, op: 'least', value: 'm' }, sized), ['b']);
+  assert.deepEqual(fits({ field: size, op: 'isnot', value: 'h' }, sized), ['a', 'c']);
+  const checked = [['a', {}, { trust_status: 'official' }], ['b']];
+  assert.deepEqual(fits({ field: CHECKED, op: 'yes' }, checked), ['a']);
+  assert.deepEqual(fits({ field: CHECKED, op: 'no' }, checked), ['b']);
+});
+
+test('some colour rules look at all of the items', () => {
+  const items = [1, 2, 3, 4, 10].map((n) => [`n${n}`, { cost: n, owner: n < 3 ? 'Ann' : `o${n}` }]);
+  const ask = (op, of = cost) => fits({ field: of, op }, items);
+  assert.deepEqual(ask('top'), ['n3', 'n4', 'n10']);
+  assert.deepEqual(ask('low'), ['n1', 'n2', 'n3']);
+  assert.deepEqual(ask('above'), ['n10']);
+  assert.deepEqual(ask('twice', owner), ['n1', 'n2']);
+  const nodes = items.map(([title, props]) => ({ title, properties_json: props }));
+  const shade = shadesOf({ field: cost, part: null }, nodes);
+  assert.deepEqual([shade(nodes[0]), shade(nodes[4])], [0, 1]);
+  assert.ok(!opsFor(cost, null).some(([op]) => op === 'top'), 'a filter does not offer these');
+});
+
+test('a rule is said in plain words', () => {
+  assert.equal(ruleWords({ field: cost, part: null, op: 'over', value: '200' }), 'cost is over 200');
+  assert.equal(ruleWords({ field: cost, part: null, op: 'between', value: '1', to: '' }), 'cost is between 1 and …');
+  assert.equal(ruleWords({ field: size, part: null, op: 'is', value: 'h' }), 'size is High');
+  assert.equal(ruleWords({ field: day, part: 'month', op: 'is', value: '2' }), `day (month) is ${MONTHS[1]}`);
+});
+
+const rows = (fx) =>
+  fx
+    .all()
+    .filter((el) => el.tagName === 'TR' && el.dataset.nodeId)
+    .map((el) => el.dataset.nodeId);
+const press = async (fx, key) => {
+  await fx.press(key);
+  await settle();
+};
+const pick = async (fx, key, value) => {
+  const box = fx.byKey(key);
+  box.value = value;
+  box.onchange();
+  await settle();
+};
+const type = async (fx, key, text) => {
+  const box = fx.byKey(key);
+  box.focus();
+  box.value = text;
+  box.oninput();
+  box.onkeydown({ key: 'Enter', preventDefault() {} });
+  await settle();
+};
+const saved = (fx) =>
+  JSON.parse(
+    fx.db.db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:options'").get().deltas_json,
+  );
+
+/** The table with a filter that only lets through a cost over 100. */
+async function openFiltered(t) {
+  const fx = await openTable(t);
+  await press(fx, 'options');
+  await press(fx, 'options-filter');
+  await press(fx, 'filter-add');
+  assert.equal(fx.byKey('filter-0-field').value, fx.ids.Cost, 'it starts with a field in use');
+  assert.deepEqual(rows(fx), ['gate', 'seeds'], 'a rule without a value does nothing');
+  await type(fx, 'filter-0-value', '100');
+  return fx;
+}
+
+test('a filter hides items, says so above them, and is cleared with its cross', async (t) => {
+  const fx = await openFiltered(t);
+  assert.deepEqual(rows(fx), ['gate']);
+  assert.match(fx.byKey('chip-filter').querySelector('.tk-nb-text')._text, /Cost is over 100 · 1 of 2/);
+  assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds'], 'no item is changed');
+  await type(fx, 'filter-0-value', '1000');
+  assert.deepEqual(rows(fx), []);
+  await press(fx, 'none-clear-own');
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+  assert.ok(!fx.byKey('chip-filter'));
+  await fx.pressKey('z');
+  await settle();
+  assert.deepEqual(rows(fx), [], 'Undo brings the filter back');
+  await press(fx, 'chip-filter-off');
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+});
+
+test('several filters go together by all or by any', async (t) => {
+  const fx = await openFiltered(t);
+  await press(fx, 'filter-add');
+  await pick(fx, 'filter-1-field', 'name');
+  await type(fx, 'filter-1-value', 'seed');
+  assert.deepEqual(rows(fx), []);
+  await press(fx, 'filter-any');
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+  await press(fx, 'filter-0-off');
+  assert.deepEqual(rows(fx), ['seeds']);
+});
+
+test('a value that does not fit is kept with the reason, and hides nothing', async (t) => {
+  const fx = await openFiltered(t);
+  await type(fx, 'filter-0-value', 'lots');
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+  assert.equal(fx.byKey('filter-0-value').value, 'lots');
+  assert.match(fx.panel('options'), /"lots" is not an amount/);
+});
+
+test('half a value survives the panel being drawn again', async (t) => {
+  const fx = await openFiltered(t);
+  const box = fx.byKey('filter-0-value');
+  box.value = '25';
+  box.oninput();
+  await fx.ws.load();
+  await settle();
+  assert.equal(fx.byKey('filter-0-value').value, '25');
+  assert.equal(saved(fx).filter.rules[0].value, '100');
+});
+
+test('a new row stays in sight until it is left, although the filter would hide it', async (t) => {
+  const fx = await openFiltered(t);
+  await press(fx, 'new-row');
+  const made = rows(fx).find((id) => id !== 'gate');
+  assert.ok(made);
+  await fx.ws.load();
+  await settle();
+  assert.ok(rows(fx).includes(made));
+  await fx.key(fx.byKey(`box-cell-${made}|name`), 'Escape');
+  await fx.click(fx.cell('gate', 'name'));
+  await settle();
+  assert.deepEqual(rows(fx), ['gate']);
+});
+
+test('a filter goes by the id of a field, and a field that changed kind asks again', async (t) => {
+  const fx = await openFiltered(t);
+  const change = async (patch) => {
+    const { fields } = await fx.api('/api/core/research/fields');
+    const { rev } = fields.find((f) => f.id === fx.ids.Cost);
+    const url = `/api/core/research/fields/${encodeURIComponent(fx.ids.Cost)}`;
+    await fx.api(url, { method: 'PATCH', body: { expected_rev: rev, patch } });
+    await fx.ws.load();
+    await settle();
+  };
+  await change({ name: 'Price' });
+  assert.deepEqual(rows(fx), ['gate']);
+  await change({ kind: 'text' });
+  assert.deepEqual(rows(fx), ['gate', 'seeds']);
+  assert.equal(fx.byKey('filter-0-op').value, 'has');
+});
+
+test('a colour rule colours the field, the row or the words, always with its mark', async (t) => {
+  const fx = await openTable(t);
+  await press(fx, 'options');
+  await press(fx, 'options-colours');
+  await press(fx, 'colour-add');
+  await type(fx, 'colour-0-value', '100');
+  const cell = () => fx.cell('gate', 'Cost');
+  assert.equal(cell().dataset.rule, 'red');
+  assert.equal(cell().querySelector('.tk-r-mark').getAttribute('aria-label'), 'Red: Cost is over 100');
+  assert.ok(!fx.cell('seeds', 'Cost').querySelector('.tk-r-mark'));
+  await press(fx, 'colour-0-green');
+  await pick(fx, 'colour-0-on', 'row');
+  assert.equal(cell().closest('tr').dataset.rule, 'green');
+  assert.ok(fx.cell('gate', 'name').querySelector('.tk-r-mark'));
+  await pick(fx, 'colour-0-field', 'name');
+  await type(fx, 'colour-0-value', 'at');
+  await pick(fx, 'colour-0-on', 'words');
+  const name = fx.cell('gate', 'name').querySelector('.tk-t-text');
+  assert.deepEqual(
+    name.children.map((el) => [el._text, el.dataset.rule]),
+    [
+      ['g', undefined],
+      ['at', 'green'],
+      ['e', undefined],
+    ],
+  );
+  assert.ok(fx.byKey('chip-colours'));
+});
+
+test('on cards the colours show too, and a note inside says that its own filter is on', async (t) => {
+  const fx = await openFiltered(t);
+  await press(fx, 'options-colours');
+  await press(fx, 'colour-add');
+  await type(fx, 'colour-0-value', '100');
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'flow' });
+  await fx.ws.load();
+  await settle();
+  const card = () => fx.all().find((el) => el.dataset.nodeId === 'gate');
+  assert.ok(card().querySelector('.tk-r-mark'));
+  await fx.ws.focusContainer('garden');
+  await settle();
+  assert.ok(fx.all().some((el) => el._text === 'Filtered: 1 of 2'));
+  assert.ok(!fx.all().some((el) => el.dataset.nodeId === 'seeds'));
+  assert.ok(!fx.byKey('chip-filter'), 'the note above has no filter of its own');
+});
+
+test('a map keeps its items where they were put, whatever the sort', async (t) => {
+  const fx = await openTable(t);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  await settle();
+  const slots = () =>
+    fx
+      .all()
+      .filter((el) => el.classList.contains('tk-slot'))
+      .map((el) => [el.children[0].dataset.nodeId, el.style.left, el.style.top]);
+  const before = slots();
+  assert.equal(before.length, 2);
+  await press(fx, 'options');
+  await press(fx, 'options-sort');
+  await press(fx, 'sort-by-name');
+  await press(fx, 'sort-way-0');
+  assert.deepEqual(slots(), before);
+  assert.ok(!fx.byKey('chip-sort'));
+});

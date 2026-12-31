@@ -2,15 +2,14 @@
 // for everyone who opens it, and it is kept beside the note, so changing it takes no check off. Fields go by their id, so
 // renaming one changes nothing here.
 
-import { dayOf, isEmptyValue, isNumberKind, readValue } from './field-values.js';
-import { fieldsFor, rawOf } from './note-fields-data.js';
+import { isNumberKind } from './field-values.js';
+import { fieldsFor, whenReleased } from './note-fields-data.js';
+import { CHECKED, NAME, PARTS, compareNumbers, keyFor, opsFor, testOf } from './note-rules.js';
+import { resolveEffectiveView } from './view-overrides.js';
 
 const OWNER = 'app:options';
 const VERSION = 1;
 export const WIDTH = Object.freeze({ least: 64, most: 800, usual: 160, step: 40 });
-
-export const NAME = Object.freeze({ id: 'name', name: 'Name', kind: 'text' });
-export const CHECKED = Object.freeze({ id: 'checked', name: 'Checked', kind: 'yesno', isFixed: true });
 
 const parse = (raw) => {
   try {
@@ -29,12 +28,15 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, sort }) {
+function tidy({ columns, widths, sort, filter, colours }) {
+  const rules = (list) => (Array.isArray(list) ? list.filter((one) => isId(one?.field)) : []);
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
   return {
     columns: Array.isArray(columns) ? columns.filter(isId) : null,
     widths: Object.fromEntries(wide.map(([id, w]) => [id, Math.min(WIDTH.most, Math.max(WIDTH.least, w))])),
-    sort: Array.isArray(sort) ? sort.filter((one) => isId(one?.field)) : [],
+    sort: rules(sort),
+    filter: { any: filter?.any === true, rules: rules(filter?.rules) },
+    colours: rules(colours),
   };
 }
 
@@ -91,15 +93,6 @@ export function columnsOf(ctx, note, nodes) {
   return [...new Set(columns)].map((id) => byId.get(id)).filter(Boolean);
 }
 
-/** The parts of a value to sort by, besides all of it. */
-export const PARTS = Object.freeze({
-  date: [['month', 'Month']],
-  text: [
-    ['word', 'First word'],
-    ['number', 'Number in it'],
-  ],
-});
-
 /** What the two directions are called for a field, the usual one first. */
 export function directions(field, part = null) {
   if (part === 'number' || isNumberKind(field.kind) || field.kind === 'choice') return ['Low to high', 'High to low'];
@@ -109,39 +102,7 @@ export function directions(field, part = null) {
   return ['A to Z', 'Z to A'];
 }
 
-/** Exact, also for amounts that a plain number can't hold. */
-function compareNumbers(a, b) {
-  const rough = Number(a) - Number(b);
-  if (rough !== 0) return rough;
-  if (a === b) return 0;
-  const digits = (x) => (x.split('.')[1] ?? '').length;
-  const scale = Math.max(digits(a), digits(b));
-  const whole = (x) => BigInt(x.replace('.', '') + '0'.repeat(scale - digits(x)));
-  const [x, y] = [whole(a), whole(b)];
-  return x < y ? -1 : Number(x > y);
-}
-
 const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const NOTHING = Object.freeze({ rank: 2 });
-
-/** What a note is sorted by. Something that doesn't fit its field comes after what does, and nothing comes last. */
-function keyFor(node, field, part) {
-  if (field === CHECKED) return { rank: 0, value: node.trust_status === 'official' ? 0 : 1 };
-  const raw = field === NAME ? node.title : rawOf(node, field);
-  if (isEmptyValue(raw)) return NOTHING;
-  const { fits, value } = readValue(field, raw);
-  if (!fits) return { rank: 1, value, isText: true };
-  if (field.kind === 'date') return { rank: 0, value: part === 'month' ? Number(value.slice(5, 7)) : dayOf(value) };
-  if (field.kind === 'yesno') return { rank: 0, value: value ? 0 : 1 };
-  if (field.kind === 'choice') return { rank: 0, value: field.choices.findIndex((c) => c.id === value) };
-  if (isNumberKind(field.kind)) return { rank: 0, value, isExact: true };
-  if (part === 'number') {
-    const found = /-?\d+(?:\.\d+)?/.exec(value.replace(/(\d),(?=\d{3}\b)/g, '$1'));
-    return found ? { rank: 0, value: found[0], isExact: true } : { rank: 1, value, isText: true };
-  }
-  return { rank: 0, value: part === 'word' ? value.trim().split(/\s+/)[0] : value, isText: true };
-}
-
 function compareKeys(a, b, isDown) {
   if (a.rank !== b.rank || a.rank === 2) return a.rank - b.rank;
   let by = a.value - b.value;
@@ -150,53 +111,137 @@ function compareKeys(a, b, isDown) {
   return isDown ? -by : by;
 }
 
-/** The rules of a note whose field is still there. */
-export function sortOf(ctx, id) {
+/** The rules of one list whose field is still there, with that field in place of its id. */
+function withFields(ctx, rules) {
   const byId = new Map([NAME, CHECKED, ...ctx.local.fields].map((f) => [f.id, f]));
-  return optionsOf(ctx, id)
-    .sort.map((rule) => ({ ...rule, field: byId.get(rule.field) }))
+  return rules
+    .map((rule) => ({ ...rule, field: byId.get(rule.field) }))
     .filter((rule) => rule.field)
     .map((rule) => {
       const has = (PARTS[rule.field.kind] ?? []).some(([part]) => part === rule.part);
-      return { field: rule.field, part: has ? rule.part : null, down: rule.down === true };
+      return { ...rule, part: has ? rule.part : null };
     });
 }
 
-/** The places in a note, in the order it asks for. The stored order is not touched, so turning the sort off brings it back. */
+export const sortOf = (ctx, id) =>
+  withFields(ctx, optionsOf(ctx, id).sort).map(({ field, part, down }) => ({ field, part, down: down === true }));
+
+const known = (rules, forColour) =>
+  rules.map((rule) => {
+    const ops = opsFor(rule.field, rule.part, { forColour });
+    // A field can have changed kind since, and then this can't be asked of it any more.
+    return ops.some(([op]) => op === rule.op) ? rule : { ...rule, op: ops[0][0], value: '', to: '' };
+  });
+
+export function filterOf(ctx, id) {
+  const { any, rules } = optionsOf(ctx, id).filter;
+  return { any, rules: known(withFields(ctx, rules), false) };
+}
+
+export const coloursOf = (ctx, id) => known(withFields(ctx, optionsOf(ctx, id).colours), true);
+
+/** An item that was just made stays in sight until the user leaves it, also when a filter would hide it. */
+const isNew = ({ local }, id) =>
+  local.newItem === id && (local.selectedNodeId === id || Boolean(local.cellEdit?.key.startsWith(`cell-${id}|`)));
+
+/** Once another item is chosen, a new one goes where the filter and the sort put it. */
+export async function leaveNew(ctx, chosen) {
+  const { local } = ctx;
+  if (!local.newItem || local.newItem === chosen) return;
+  local.newItem = null;
+  const { sort, filter } = optionsOf(ctx, local.activeContainerId);
+  if (sort.length === 0 && filter.rules.length === 0) return;
+  await whenReleased(ctx);
+  ctx.renderStage();
+}
+
+/** The items that a note's own filter lets through, or null when it has none that is filled in. */
+export function matching(ctx, id, nodes) {
+  const { any, rules } = filterOf(ctx, id);
+  const tests = rules.map((rule) => testOf(rule, nodes)).filter(Boolean);
+  if (tests.length === 0) return null;
+  const fits = (node) => (any ? tests.some((test) => test(node)) : tests.every((test) => test(node)));
+  return new Set(nodes.filter(fits).map((node) => node.id));
+}
+
+/**
+ * The places in a note, in the order it asks for. The stored order is not touched, so turning the sort off brings it back.
+ * The last place keeps the highest number there is, because a tab that is added goes on from that.
+ */
 export function inOrder(ctx, id, places, nodesById) {
   const rules = sortOf(ctx, id);
   if (rules.length === 0) return places;
   const own = [...places].sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
   const keyed = own.map((place) => {
     const node = nodesById.get(place.child_id);
-    return { place, keys: rules.map(({ field, part }) => (node ? keyFor(node, field, part) : NOTHING)) };
+    const keys = rules.map(({ field, part }) => (node ? keyFor(node, field, part) : { rank: 2 }));
+    return { place, keys, isNew: isNew(ctx, place.child_id) };
   });
   keyed.sort((a, b) => {
+    if (a.isNew !== b.isNew) return a.isNew - b.isNew;
     for (const [i, { down }] of rules.entries()) {
       const by = compareKeys(a.keys[i], b.keys[i], down);
       if (by !== 0) return by;
     }
     return 0;
   });
-  return keyed.map(({ place }, i) => ({ ...place, order_idx: i }));
+  const most = Math.max(...own.map((p) => p.tab_order ?? p.order_idx ?? 0));
+  return keyed.map(({ place }, i) => {
+    const at = most - own.length + 1 + i;
+    return { ...place, order_idx: at, tab_order: (place.tab_order ?? null) === null ? null : at };
+  });
 }
 
-/** The same for every note that is sorted. */
-export function allInOrder(ctx, placementsByParent, nodesById) {
-  const sorted = [...placementsByParent.keys()].filter((id) => optionsOf(ctx, id).sort.length > 0);
-  if (sorted.length === 0) return placementsByParent;
+/** Every note from this one down. The notes above it are only used to find the way back, so nothing is left out there. */
+function insideOf(id, placementsByParent) {
+  const found = new Set([id]);
+  for (const one of found) for (const p of placementsByParent.get(one) ?? []) found.add(p.child_id);
+  return found;
+}
+
+/** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
+export function arranged(ctx, { placementsByParent, nodesById }) {
+  const { local } = ctx;
+  local.itemsIn = new Map();
+  if (local.noteOptions.length === 0 && local.triedOptions.size === 0) return placementsByParent;
   const next = new Map(placementsByParent);
-  for (const id of sorted) next.set(id, inOrder(ctx, id, next.get(id), nodesById));
+  for (const id of insideOf(local.activeContainerId, placementsByParent)) {
+    const places = placementsByParent.get(id);
+    if (!places) continue;
+    const { sort, filter, colours } = optionsOf(ctx, id);
+    const isOpen = id === local.activeContainerId;
+    const isMap = () =>
+      resolveEffectiveView(nodesById.get(id), isOpen ? local.activeOverride : null).layout_mode === 'spatial';
+    const ordered = sort.length > 0 && !isMap() ? inOrder(ctx, id, places, nodesById) : places;
+    const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
+    const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
+    if (fits || colours.length > 0) local.itemsIn.set(id, { nodes, left: fits?.size });
+    next.set(id, fits ? ordered.filter((p) => fits.has(p.child_id) || isNew(ctx, p.child_id)) : ordered);
+  }
   return next;
 }
 
-const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id ?? field, part, down }));
+/** The items of a note before its own filter, for the rules that compare them. */
+export const itemsIn = ({ local }, id) => local.itemsIn.get(id)?.nodes ?? [];
 
-/** Sorts by one field alone, or by nothing when `rule` is null. */
-export const sortBy = (ctx, id, rule) => setOptions(ctx, id, () => ({ sort: rule ? only([rule]) : [] }));
+/** How many of the items of a note its own filter leaves, or null while it has none. */
+export function leftIn({ local }, id) {
+  const { left, nodes } = local.itemsIn.get(id) ?? {};
+  return left === undefined ? null : { left, all: nodes.length };
+}
+
+const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id, part, down }));
 
 /** Changes the list of rules. What is no longer there goes at the same time. */
 export const changeSort = (ctx, id, change) => setOptions(ctx, id, () => ({ sort: only(change(sortOf(ctx, id))) }));
+
+/** From a heading. A field that is sorted by already is turned round or let go, and any other takes over. */
+export const sortBy = (ctx, id, field, down) =>
+  changeSort(ctx, id, (rules) => {
+    const now = rules.find((rule) => rule.field.id === field.id);
+    if (!now) return [{ field, part: null, down }];
+    return now.down === down ? rules.filter((rule) => rule !== now) : rules.with(rules.indexOf(now), { ...now, down });
+  });
 
 /** Changes which columns there are and their order. The first change settles the ones that are there now. */
 export const changeColumns = (ctx, note, nodes, change) =>
@@ -215,3 +260,17 @@ export function moved(list, id, by) {
   if (at < 0 || to < 0 || to >= list.length) return list;
   return list.with(at, list[to]).with(to, id);
 }
+
+/** What is stored of a rule. */
+const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
+
+export const changeFilter = (ctx, id, change) =>
+  setOptions(ctx, id, () => {
+    const { any, rules } = change(filterOf(ctx, id));
+    return { filter: { any, rules: rules.map(bare) } };
+  });
+
+export const clearFilterOf = (ctx, id) => changeFilter(ctx, id, () => ({ any: false, rules: [] }));
+
+export const changeColours = (ctx, id, change) =>
+  setOptions(ctx, id, () => ({ colours: change(coloursOf(ctx, id)).map(bare) }));

@@ -1,6 +1,7 @@
 // The top of an open note: its tags, fields and words, and one plain line when there is nothing to show (#3357).
 // Every note uses it, whether or not it holds others.
 
+import { clearFilterOf, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
@@ -81,7 +82,14 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const say = (text) => box.appendChild(mk(doc, 'p', '', text));
-  if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
+  const own = leftIn(ctx, activeNode.id);
+  if (own?.all > 0) {
+    say('Nothing here matches the filter of this note.');
+    const run = () => void clearFilterOf(ctx, activeNode.id);
+    box.appendChild(
+      barButton(doc, { key: 'none-clear-own', label: 'Clear the filter', text: 'Clear the filter', run }),
+    );
+  } else if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
     say('Nothing here matches.');
     if (shown.canClear !== false) {
       box.appendChild(

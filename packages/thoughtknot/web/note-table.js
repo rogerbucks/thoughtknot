@@ -2,9 +2,11 @@
 // one stop for Tab. Enter or an arrow goes in, Tab and the arrows go from cell to cell, and Escape comes back out.
 
 import { NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
 import { draftKey, inWords, rawOf } from './note-fields-data.js';
-import { CHECKED, NAME, columnsOf } from './note-options.js';
+import { columnsOf } from './note-options.js';
+import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
 
@@ -39,7 +41,9 @@ function fillCell(table, cell) {
   td.removeAttribute('aria-invalid');
   const { text, why } = readCell(ctx, node, col);
   if (!isFixed && local.cellEdit?.key === keyOf(cell)) return void openCell(table, cell);
-  td.append(mk(doc, 'span', 'tk-t-text', text));
+  const words = mk(doc, 'span', 'tk-t-text', text);
+  td.append(words);
+  if (cell.hits.length > 0) colourCell(doc, cell, words);
   if (!why) return;
   td.setAttribute('aria-invalid', 'true');
   td.append(mk(doc, 'span', 'tk-t-why', why));
@@ -137,11 +141,13 @@ function drawRow(table, node) {
   const { doc } = ctx;
   const tr = mk(doc, 'tr');
   tr.dataset.nodeId = node.id;
+  const hits = table.hitsOf?.(node) ?? [];
+  colourRow(tr, hits);
   const cells = cols.map((col) => {
     const isNumber = isNumberKind(col.kind);
     const looks = { 'is-number': isNumber, 'is-name': col === NAME, 'is-short': isNumber || col.kind === 'date' };
     const td = mk(doc, 'td', ['tk-t-cell', ...Object.keys(looks).filter((one) => looks[one])].join(' '));
-    const cell = { td, node, col };
+    const cell = { td, node, col, hits, isFirst: col === NAME };
     sizeCell(td, table.widths[col.id]);
     td.tabIndex = -1;
     td.setAttribute('role', 'gridcell');
@@ -179,6 +185,7 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
   const cols = [NAME, ...columnsOf(ctx, note, own)];
   const wrap = mk(doc, 'div', 'tk-table');
   const table = { ctx, wrap, cols, rows: [], isFixed: readOnly, widths: widthsOf(ctx, note) };
+  table.hitsOf = hitsFor(ctx, note.id);
   table.fill = (cell) => fillCell(table, cell);
   table.choose = (cell) => choose(table, cell);
   table.next = (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how);
