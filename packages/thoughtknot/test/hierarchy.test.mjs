@@ -145,3 +145,54 @@ test('it can go another way, and be arranged from the links again', async (t) =>
   assert.deepEqual(fx.tree(), FIRST);
   assert.ok(fx.all().some((el) => el.className === 'tk-tree is-outline'));
 });
+
+test('an item that is selected with one under it keeps that under it', async (t) => {
+  const fx = await openTree(t);
+  const host = fx.item('ana').closest('.tk-tree-host');
+  for (const id of ['cy', 'dee']) host.dispatch('click', { target: fx.item(id), shiftKey: true });
+  assert.equal(await fx.drag('cy', fx.item('eve')), 'Put under eve');
+  assert.deepEqual(fx.tree(), [
+    ['ana', ['ben']],
+    ['eve', [['cy', ['dee']]]],
+  ]);
+});
+
+test('the menu puts an item before or after the one beside it, as a drag does', async (t) => {
+  const fx = await openTree(t);
+  await fx.select('cy');
+  await fx.press('item-more');
+  assert.equal(fx.byKey('item-tree-later'), undefined, 'it is the last there');
+  await fx.press('item-tree-earlier');
+  await rest(80);
+  assert.deepEqual(fx.tree(), [['ana', [['cy', ['dee']], 'ben']], 'eve']);
+});
+
+test('what an area lists without a place has its links, and can be moved and ordered', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true });
+  for (const id of ['oak', 'ash', 'elm'])
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden', properties_json: { _legacy_collection: 'items', _legacy_id: id } }); // prettier-ignore
+  fx.repo.createEdge({ from_id: 'oak', to_id: 'ash', kind: 'links_to' });
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'hierarchy' });
+  await fx.ws.load();
+  await rest();
+  const lines = () => fx.all().filter((el) => el.classList.contains('tk-tree-line')).map((el) => fx.all(el).find((one) => one.dataset.nodeId).dataset.nodeId); // prettier-ignore
+  const tree = () => fx.ws.inner().local.noteOptions.map((row) => JSON.parse(row.deltas_json).tree?.under);
+  assert.ok(lines().indexOf('ash') === lines().indexOf('oak') + 1, `the link counts: ${lines()}`);
+  await fx.select('elm');
+  await fx.press('item-more');
+  await fx.press('item-tree-under');
+  await fx.press('under-ash');
+  await rest(80);
+  assert.equal(tree()[0].elm, 'ash');
+  assert.ok(lines().indexOf('elm') === lines().indexOf('ash') + 1);
+  await fx.select('elm');
+  await fx.press('item-more');
+  await fx.press('item-tree-top');
+  await rest(80);
+  await fx.select('elm');
+  await fx.press('item-more');
+  const was = lines();
+  await fx.press('item-tree-earlier');
+  await rest(80);
+  assert.ok(lines().indexOf('elm') < was.indexOf('elm'), `${was} became ${lines()}`);
+});

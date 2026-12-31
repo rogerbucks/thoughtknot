@@ -274,6 +274,20 @@ test('an item that has lost its date since stays without, and the others still g
   assert.deepEqual([fx.valueOf('gate'), fx.valueOf('seeds')], [on(11), null]);
 });
 
+test('a sort by a field that is gone does not keep a schedule from going by its dates', async (t) => {
+  const fx = await openDated(t, 'schedule');
+  await fx.set('seeds', { Start: on(3) });
+  const options = { target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved' };
+  const deltas_json = { v: 1, sort: [{ field: 'gone', part: null, down: false }] };
+  await fx.api(`${CORE}/view-overrides`, { method: 'POST', body: { ...options, deltas_json } });
+  await fx.draw();
+  const bars = fx.all().filter((el) => el.classList.contains('tk-mini') && el.closest('.tk-sch-time'));
+  assert.deepEqual(
+    bars.map((el) => el.dataset.nodeId),
+    ['seeds', 'gate'],
+  );
+});
+
 test('it goes by a date that can be changed, before one that a formula works out', async (t) => {
   const fx = await openDated(t, 'calendar');
   const settings = { formula: `=[${fx.fields.Start.id}]+5` };

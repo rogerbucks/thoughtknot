@@ -3,7 +3,7 @@
 
 import { boxOf } from './item-size.js';
 import { WAYS, renderTreeLayout } from './layout-tree.js';
-import { optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
+import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -26,6 +26,8 @@ const say = wordsFor('note-tree', {
   add: 'Add a note under this',
   addBeside: 'Add a note beside this',
   toTop: 'Move to the top',
+  earlier: 'Earlier',
+  later: 'Later',
   find: 'Find by name',
   title: 'Put {name} under',
   none: 'There is nothing else to put it under.',
@@ -46,6 +48,16 @@ const placesIn = ({ local }, id) =>
     .filter((p) => p.parent_id === id && live(p))
     .sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0) || (a.id < b.id ? -1 : 1));
 
+/**
+ * The items of a note, in their order: those that have a place in it, and after them those that an area lists without one.
+ * What a filter leaves out is there too.
+ */
+function idsIn(ctx, id) {
+  const drawn = ctx.local.treeItems.get(id) ?? [];
+  const all = [...drawn, ...itemsIn(ctx, id).map((node) => node.id)];
+  return [...new Set([...placesIn(ctx, id).map((p) => p.child_id), ...all])];
+}
+
 /** The links between these items, as `[above, under]`. */
 function linksOn({ local }, ids) {
   return local.edges
@@ -65,7 +77,7 @@ function isIn(up, id, top) {
 
 /** What each item is under, and the links. Nothing is ever under itself, also not by going round. */
 export function treeOf(ctx, id) {
-  const ids = new Set(placesIn(ctx, id).map((p) => p.child_id));
+  const ids = new Set(idsIn(ctx, id));
   const links = linksOn(ctx, ids);
   const kept = optionsOf(ctx, id).tree.under;
   const up = new Map();
@@ -117,6 +129,10 @@ export function renderTree(ctx, note, { items: places }, nodesById) {
   const sought = local.lookFor.get(note.id);
   local.lookFor.delete(note.id);
   if (sought) openTo(ctx, note.id, sought);
+  local.treeItems.set(
+    note.id,
+    places.map((p) => p.child_id),
+  );
   const branches = branchesOf(ctx, note, places, nodesById);
   const isDrawing = () => ctx.inkController?.getState().drawMode;
   const callbacks = {
@@ -146,14 +162,24 @@ function withUnder(ctx, id, moved, above) {
 /** Puts items under another one or at the top, and beside a given one there. Their branches come along. */
 async function putUnder(ctx, from, nodes, { above, after, before }, what) {
   const { doc, hostEl, local } = ctx;
-  const ids = nodes.map((n) => n.id);
+  const { up } = treeOf(ctx, from);
+  const all = nodes.map((n) => n.id);
+  // What is under another one that moves goes along with that, and stays under it.
+  const ids = all.filter((id) => !all.some((other) => other !== id && isIn(up, id, other)));
   const change = withUnder(ctx, from, ids, above);
   const by = after ?? before;
   if (by) {
-    const places = placesIn(ctx, from).filter((p) => ids.includes(p.child_id));
+    const kept = new Map(placesIn(ctx, from).map((p) => [p.child_id, p]));
+    const to = (id) => (kept.has(id) ? { id: kept.get(id).id } : { item: id });
+    const shown = idsIn(ctx, from);
+    const until = shown.slice(0, Math.max(...[by, ...ids].map((id) => shown.indexOf(id))) + 1);
+    const places = ids.flatMap((id) => kept.get(id) ?? []);
     const body = {
-      ...{ in: from, items: [], last: ids[0], places: places.map(({ id, rev }) => ({ id, rev })) },
-      [after ? 'after' : 'before']: { id: placesIn(ctx, from).find((p) => p.child_id === by)?.id },
+      ...{ in: from, last: ids[0], places: places.map(({ id, rev }) => ({ id, rev })) },
+      items: ids.filter((id) => !kept.has(id)),
+      [after ? 'after' : 'before']: to(by),
+      // What an area only lists has no place yet, and gets the one that it shows in.
+      ...(until.every((id) => kept.has(id)) ? {} : { order: until.map(to) }),
     };
     await ctx.userApi()(`${ctx.coreBase()}/groups/order`, { method: 'POST', body });
     await ctx.loadStage();
@@ -212,8 +238,8 @@ function chooseAbove(ctx, body, from, node, run) {
   Object.assign(input, { type: 'search', placeholder: say('find') });
   input.setAttribute('aria-label', say('find'));
   const list = mk(doc, 'div', 'tk-nm-list');
-  const can = placesIn(ctx, from)
-    .map((p) => ctx.local.nodes.find((n) => n.id === p.child_id))
+  const can = idsIn(ctx, from)
+    .map((id) => ctx.local.nodes.find((n) => n.id === id))
     .filter((n) => n && !isIn(up, n.id, node.id) && up.get(node.id) !== n.id);
   const draw = () => {
     list.textContent = '';
@@ -252,6 +278,19 @@ export function treeRows(ctx, body, { el, node, from, run, create }) {
     row('add', say('add'), add(node.id));
     row('beside', say('addBeside'), add(up.get(node.id) ?? null));
   }
+  // What a drop beside another one does.
+  const beside = idsIn(ctx, from).filter((id) => (up.get(id) ?? null) === (up.get(node.id) ?? null));
+  const at = beside.indexOf(node.id);
+  const step = (key, by, way) => {
+    const next = ctx.local.nodes.find((n) => n.id === by);
+    if (!next || sortOf(ctx, from).length > 0) return;
+    const what = `${nameOf(node)}: ${say(way, { name: nameOf(next) })}`;
+    row(key, say(key), () =>
+      run(() => putUnder(ctx, from, [node], { above: up.get(node.id) ?? null, [way]: by }, what)),
+    );
+  };
+  step('earlier', beside[at - 1], 'before');
+  step('later', beside[at + 1], 'after');
   row('under', say('choose'), () => chooseAbove(ctx, body, from, node, run));
   const what = `${nameOf(node)}: ${say('top')}`;
   if (up.has(node.id)) row('top', say('toTop'), () => run(() => putUnder(ctx, from, [node], { above: null }, what)));
