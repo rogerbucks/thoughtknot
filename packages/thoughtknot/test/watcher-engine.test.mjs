@@ -200,3 +200,72 @@ test('assessItemApplicability enforces onlyExploited and scores asset vs keyword
   assert.equal(assetHit.priority, 'critical');
   assert.deepEqual(assetHit.matched_assets, ['Tailscale VPN']);
 });
+
+test('A public alert that mentions "password reset" is saved; other feeds and the user\'s own words are still checked', async () => {
+  const { dir, store } = makeTempVault();
+  try {
+    const run = async (id, { template = 'cyber-cisa-kev', payload, source, settingsStore = null }) => {
+      const watcher = createWatcherFromTemplate(template, {
+        id,
+        enabled: true,
+        applicability: { use_assets: false, keywords: ['macos'], min_severity: 'low' },
+        ...(source ? { source } : {}),
+      });
+      saveWatcher(store, { zone: 'research', watcher });
+      return runWatcher(store, {
+        watcherId: id,
+        settingsStore,
+        nowIso: '2026-12-29T04:00:00.000Z',
+        fetchImpl: async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(payload) }),
+      });
+    };
+    const kev = (cveID) =>
+      JSON.stringify({
+        vulnerabilities: [
+          {
+            cveID,
+            vendorProject: 'Apple',
+            product: 'macOS',
+            vulnerabilityName: 'macOS flaw in the password reset page',
+            dateAdded: '2026-12-28',
+            shortDescription: 'An attacker can read a private key or another secret.',
+          },
+        ],
+      });
+    const rss = (guid) =>
+      `<rss><channel><item><title>macOS password reset ${guid}</title><guid>${guid}</guid><description>macOS secret</description></item></channel></rss>`;
+
+    const open = await run('watch-public', { payload: kev('CVE-2026-6001') });
+    assert.equal(open.skipped_tier1, 0);
+    assert.equal(open.captured_sources, 1);
+    assert.match(store.list('research', 'sources')[0].title, /password reset/);
+    const acsc = await run('watch-acsc', { template: 'cyber-acsc', payload: rss('a-1') });
+    assert.equal(acsc.captured_sources, 1);
+
+    const settingsStore = { getSettings: () => ({ tier1Markers: ['password reset'] }) };
+    const own = await run('watch-own-words', { payload: kev('CVE-2026-6002'), settingsStore });
+    assert.deepEqual([own.captured_sources, own.skipped_tier1], [0, 1]);
+
+    const url = 'https://feeds.bbci.co.uk/me.xml';
+    const other = await run('watch-other', {
+      template: 'custom-https-feed',
+      payload: rss('b-1'),
+      source: { adapter: 'rss', url, allowed_hosts: ['feeds.bbci.co.uk'], max_items: 5 },
+    });
+    assert.deepEqual([other.captured_sources, other.skipped_tier1], [0, 1]);
+    // A government address that may forward to another site isn't only that government's text.
+    const mixed = await run('watch-mixed', {
+      template: 'cyber-acsc',
+      payload: rss('c-1'),
+      source: {
+        adapter: 'rss',
+        url: 'https://www.cyber.gov.au/rss.xml',
+        allowed_hosts: ['www.cyber.gov.au', 'feeds.bbci.co.uk'],
+        max_items: 5,
+      },
+    });
+    assert.deepEqual([mixed.captured_sources, mixed.skipped_tier1], [0, 1]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

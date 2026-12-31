@@ -8,7 +8,7 @@ import { withStyleNote } from './language-settings.mjs';
 import { captureReference } from './references.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
 import { publishWatcherArtefact } from './watcher-artefact.mjs';
-import { computeNextRunIso, normaliseWatcherRecord } from './watcher-config.mjs';
+import { computeNextRunIso, isPublicAlertFeed, normaliseWatcherRecord } from './watcher-config.mjs';
 import { dispatchWatcherNotifications } from './watcher-notify.mjs';
 import { extractCveIds, fetchFeedSafely, inspectUntrustedItem, parseFeedPayload } from './watcher-safety.mjs';
 import { canHaveFeedFile } from './feed-file.mjs';
@@ -267,7 +267,8 @@ export async function runWatcher(
     throw new Refusal('not_found', `Watcher recipes/${String(watcherId)} not found.`);
   }
   const customMarkers = settingsStore ? settingsStore.getSettings().tier1Markers || [] : [];
-  const tier1Markers = [...DEFAULT_TIER1_MARKERS, ...customMarkers];
+  // The user's own words still count for a public feed.
+  const tier1Markers = isPublicAlertFeed(stored.source) ? customMarkers : [...DEFAULT_TIER1_MARKERS, ...customMarkers];
 
   const storeAssets = stored.applicability?.use_assets ? [...store.list(zone, 'assets'), ...extraAssets] : [];
   const assess = (item) =>

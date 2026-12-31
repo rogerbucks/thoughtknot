@@ -263,6 +263,18 @@ function assertFeedUrlOrThrow(id, adapter, url, allowedHosts) {
   return assertSafeFeedUrl(url, allowedHosts);
 }
 
+const PUBLIC_ALERT_HOSTS = new Set(WATCHER_TEMPLATES.flatMap((t) => t.source.allowed_hosts));
+
+/**
+ * True for a feed that can only come from the government alert sites in the templates. What they publish is public, so
+ * words such as "password reset" don't mark private data there. Mail and any other feed can hold private text.
+ */
+export function isPublicAlertFeed(source) {
+  if (source.adapter === 'fastmail' || !source.url) return false;
+  const hosts = [new URL(source.url).hostname, ...source.allowed_hosts].map((h) => String(h).toLowerCase());
+  return hosts.every((h) => PUBLIC_ALERT_HOSTS.has(h));
+}
+
 export function normaliseWatcherRecord(input = {}, existing = null) {
   if (!isPlainObject(input)) throw new Refusal('schema', 'Watcher payload must be an object.');
   const id = String(input.id || existing?.id || '').trim();
