@@ -205,7 +205,7 @@ function pointLinks(body, from, find) {
         return all.replaceAll('[', '(').replaceAll(']', ')');
       };
       if ((wikiShow || mdShow) && isAlone(words, at, at + all.length)) {
-        const isName = !own || [nameOf(file.path), titleOf(file.path)].includes(own);
+        const isName = !own || [nameOf(file.path), nameOf(file.path).replace(/\.[^.]+$/, '')].includes(own);
         const caption = isName ? part : say(own);
         return `[Shown here: card](tk:note/${file.id}?as=card)${caption ? `\n${caption}` : ''}`;
       }
