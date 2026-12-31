@@ -12,7 +12,8 @@ import { isWindowPass, withWindowPass } from './app-window.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
-import { CAN_LEAVE_OUT, answerWithout, isAboutTheApp, sayLeftOut } from './leave-out.mjs';
+import { CAN_LEAVE_OUT, answerWithout, isAboutTheApp, sayLeftOut, withoutCounts } from './leave-out.mjs';
+import { DATA_TABLES, needsWithoutTables } from './leave-out-views.mjs';
 import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { createAppCheck } from './app-check.mjs';
@@ -297,20 +298,29 @@ export function createStudioMcpHandler({
     forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
   };
   const canLeaveOut = store.isSqliteBacked ? CAN_LEAVE_OUT : [];
+  const hasTables = (msg) => {
+    const db = activeCoordinator?.researchDb;
+    return Boolean(db?.isOpen() && needsWithoutTables(db.db, msg.params?.arguments));
+  };
   /** The same call with the tools on a connection that `leaveOut` isn't in. */
-  const callWithout = (msg, { leaveOut, givenName, isWindow }) =>
-    answerWithout({
+  const callWithout = (msg, { leaveOut, givenName, isWindow }) => {
+    // Data tables are only in the database. Records that are kept in another place are read from there as always.
+    const isOnlyTables = leaveOut.every((job) => job === DATA_TABLES);
+    const adapterIn = (own) =>
+      isOnlyTables && sqlcipherAdapter !== sqliteMission ? sqlcipherAdapter : isExt ? null : own.missionAdapter;
+    const storeIn = (own) => (isOnlyTables && !store.isSqliteBacked ? store : own);
+    return answerWithout({
       ...{ msg, leaveOut, studioDb: activeCoordinator.researchDb, vaultRoot: resolvedVaultRoot },
       isReadOnly: activeScope.readOnly,
       isWindow,
       call: async ({ store, coordinator }, { isReading, withView, again = msg }) => {
         const actingFor = (tools, isReading) =>
-          actingOn(isWindow ? tools.store : storeForAssistant(tools.store), {
-            adapter: isExt ? null : tools.coordinator.missionAdapter,
+          actingOn(isWindow ? tools.store : storeForAssistant(storeIn(tools.store)), {
+            adapter: adapterIn(tools.coordinator),
             isReading,
             leaveOut,
           });
-        const own = { ...base, leaveOut, coordinator, sqlcipherAdapter: isExt ? null : coordinator.missionAdapter };
+        const own = { ...base, leaveOut, coordinator, sqlcipherAdapter: adapterIn(coordinator) };
         const forAssistant = { ...own, ...actingFor({ store, coordinator }, isReading) };
         // Some changes are answered with everything that is there now.
         if (withView)
@@ -319,23 +329,29 @@ export function createStudioMcpHandler({
       },
       finish: (db, answer) => freshAnswers(db, hideDeletedFields(activeCoordinator.researchDb.db, answer)),
     });
+  };
   /**
    * `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. `leaveOut` names the kinds of work
    * that the AI may not see anything of (#3584). The app's own window beside that AI keeps its tools, without them too.
    */
   const handleRequest = async (msg, { isSignedIn = false, givenName = null, leaveOut = [] } = {}) => {
-    if (leaveOut.length > 0 && msg?.method === 'tools/call') {
+    const isCall = msg?.method === 'tools/call';
+    const isWindow = isCall && !isExt && isWindowPass(appSettings.configDir, msg.params?.arguments?.window_pass);
+    const isUser = isSignedIn || isWindow;
+    if (isCall) {
       if (!leaveOut.every((job) => canLeaveOut.includes(job))) throw new Refusal('forbidden', 'This is not available.');
-      const isWindow = !isExt && isWindowPass(appSettings.configDir, msg.params?.arguments?.window_pass);
-      if (!isWindow || !isAboutTheApp(msg.params.name)) {
-        const answer = await callWithout(msg, { leaveOut, givenName, isWindow });
+      const without = isUser || !hasTables(msg) ? leaveOut : [...leaveOut, DATA_TABLES];
+      if (without.length > 0 && (!isWindow || !isAboutTheApp(msg.params.name))) {
+        const answer = await callWithout(msg, { leaveOut: without, givenName, isWindow });
         return sayLeftOut(endWith(answer, COVERS), leaveOut);
       }
     }
     const answer = await handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName });
+    if (!isCall) return answer;
     const db = activeCoordinator?.researchDb;
-    if (msg?.method !== 'tools/call') return answer;
-    return endWith(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer, COVERS);
+    const fresh = db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer;
+    // What an assistant gets looks the same whether or not there are data tables.
+    return endWith(isUser ? fresh : withoutCounts(fresh), COVERS);
   };
   const close = () => {
     unsubSync?.();

@@ -25,8 +25,10 @@ function readEntry(db, id, revId) {
   const marks = new Map();
   const columns = new Map();
   const added = [];
+  let gone = 0;
   for (const item of itemsBack(db, id, revId)) {
     if (item.t === 'add') added.push(...item.rows);
+    if (item.t === 'gone') gone += item.cells;
     if (item.t === 'marks') {
       for (const [from, to, before, after] of item.rows) {
         for (let row = from; row <= to; row += 1) foldIn(marks, row, before, after);
@@ -47,6 +49,8 @@ function readEntry(db, id, revId) {
   return {
     marks,
     columns,
+    /** How many of its cells were removed for good since. */
+    gone,
     added: joinRanges(added),
     // What goes when this is taken back: the rows and columns that it added or put back.
     goneRows: joinRanges([...added, ...goes.map(([row]) => [row, row])]),
@@ -63,14 +67,24 @@ function settingWords(path, value, isNow) {
   return value ?? 'None';
 }
 
+/** Whether a call showed a column that was in the Bin, and removed it again. */
+function wasBoth({ made, set }, column) {
+  const [before, after] = set.get('hidden_by') ?? [null, null];
+  return !made && before !== null && after !== null && column?.hidden_by === after;
+}
+
 class TakingBack {
   constructor(work, entry, out) {
-    Object.assign(this, { work, entry, out, differs: [], left: 0 });
+    Object.assign(this, { work, entry, out, differs: [], left: entry.gone });
   }
 
   /** What comes back is shown first, and what goes is hidden last, so that each value is set where it can be seen. */
   run(batches) {
     const { work, entry } = this;
+    // Columns that were in the Bin before the call and after it, and were changed in between.
+    this.wereShown = new Set(
+      [...entry.columns].filter(([col, one]) => wasBoth(one, work.column(col))).map(([col]) => col),
+    );
     this.names = this.namesAfter();
     for (const [col, change] of entry.columns) this.column(work.column(col), change);
     const marks = [...entry.marks].filter(([row]) => !isInRanges(entry.added, row));
@@ -102,6 +116,10 @@ class TakingBack {
   comesBack(column) {
     const [before, after] = this.entry.columns.get(column.col)?.set.get('hidden_by') ?? [];
     return before === null && Boolean(after) && column.hidden_by === after;
+  }
+
+  canSet(column) {
+    return Boolean(column) && (isShown(column) || this.wereShown.has(column.col));
   }
 
   leftOf(ranges, done) {
@@ -138,10 +156,13 @@ class TakingBack {
     const { work, entry } = this;
     if (isInRanges(entry.added, number)) return;
     const cells = changed.filter(([col, before, after]) => before !== after && !entry.columns.get(col)?.made);
-    const there = cells.filter(([col]) => isShown(work.column(col) ?? { hidden_by: 0 }));
+    const there = cells.filter(([col]) => this.canSet(work.column(col)));
     const cols = there.map(([col]) => col);
     const row = cols.length > 0 ? work.cellsOf(number, cols) : null;
-    if (!row || row.hidden_by !== null) {
+    // It was in the Bin before the call and after it, and was changed in between.
+    const [was = null, mark = null] = entry.marks.get(number) ?? [];
+    const wasShown = was !== null && mark !== null && row?.hidden_by === mark;
+    if (!row || (row.hidden_by !== null && !wasShown)) {
       this.left += cells.length;
       return;
     }
@@ -179,7 +200,7 @@ class TakingBack {
       // It was put back and removed again, so it goes back to what had removed it first.
       else work.setColumn(column, [['hidden_by', before]]);
     }
-    if (!isShown(column)) {
+    if (!this.canSet(column)) {
       if (!entry.goneColumns.has(column.col) && before === after) this.left += 1;
       return;
     }
@@ -210,7 +231,7 @@ class TakingBack {
     const { work, entry } = this;
     const now = structuredClone(getSetting(column, path));
     const goes = entry.goneColumns.has(column.col);
-    const value = path === 'name' && !goes ? this.names.get(column.col) : before;
+    const value = path === 'name' && !goes ? (this.names.get(column.col) ?? before) : before;
     if (isSame(now, value)) return;
     if (!isSame(now, after)) {
       if (goes) return;
@@ -313,7 +334,8 @@ export function takeBackData(db, ctx, revision, out) {
   const { twice = false } = JSON.parse(revision.diff_json);
   taking.run(rowsOf(cellsOf(db, id, revId, twice)));
   taking.report(ctx);
-  if (!work.finish() && taking.left > 0) out.why = 'What it changed is in the Bin, or was changed again since.';
+  if (!work.finish() && taking.left > 0)
+    out.why = 'What it changed is in the Bin, was removed for good, or was changed again since.';
 }
 
 /** Tables that were removed for good are gone from the log too, so an entry says how many it was about. */

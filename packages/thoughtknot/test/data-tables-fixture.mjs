@@ -27,7 +27,7 @@ export function start(t) {
   });
   const repo = new CoreRepository(db);
   let n = 0;
-  const fx = { db, repo, dir, open };
+  const fx = { db, repo, dir, open, keyProvider };
   /** Sends one call, as any caller. The routes keep assistants out; the rules for them are here already. */
   fx.send = (requests, who = MAC, id = `request-${(n += 1)}`) =>
     changeData(repo, { request_id: id, requests: [requests].flat() }, repo._ctx(who));
