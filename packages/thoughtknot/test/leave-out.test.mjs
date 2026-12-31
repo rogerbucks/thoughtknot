@@ -15,7 +15,8 @@ import { logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { addReminder, listReminders } from '../src/reminders.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
-import { ROWS, guardChanges, hideBehindViews, needsWithoutTables } from '../src/leave-out-views.mjs';
+import { ROWS, guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
+import { needsWithoutTables } from '../src/only-for-user.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { resolveMcpScope } from '../src/mcp-scope.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
@@ -456,6 +457,23 @@ test('it also works for an assistant from outside, with its own limits', async (
   const { call } = start(t, { scope });
   assert.doesNotMatch((await call('thoughtknot_search', { query: 'Quokka' })).text, /lease/);
   assert.match((await call('thoughtknot_search', { query: 'Words' })).text, /plain/);
+});
+
+test('a note that is marked private is only for the user, until the user takes the mark off', async (t) => {
+  const outside = resolveMcpScope({ profile: 'external-research', topics: ['garden'], clientId: 'Grok' });
+  for (const options of [{}, { scope: outside }]) {
+    const { call, repo, researchDb } = start(t, options);
+    repo.createNode({ id: 'diary', role: 'element', kind: 'items', title: 'Numbat', topic: 'garden' });
+    const save = (text) =>
+      researchDb.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'diary'").run(JSON.stringify(text));
+    const find = async (opts) => /diary/.test((await call('thoughtknot_search', { query: 'Numbat' }, opts)).text);
+    assert.equal(await find({}), true);
+    save({ text: 'x', privacy_tier: 'tier1_private' });
+    for (const opts of [{}, LEFT]) assert.equal(await find(opts), false);
+    assert.equal(await find({ isSignedIn: true }), true);
+    save({ text: 'x' });
+    assert.equal(await find({}), true);
+  }
 });
 
 test('a vault from before data tables still answers', (t) => {

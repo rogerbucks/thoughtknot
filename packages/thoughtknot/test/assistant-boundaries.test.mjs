@@ -561,7 +561,10 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   return { kept, binned };
 }
 
-test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
+/**
+ * Every tool, in a vault with what `fillMore` adds and in one without. `hidden` reads those rows, which stay as they are.
+ */
+async function answersTheSame(t, { fillMore, hidden, words }) {
   const clock = repeatable(t);
   // The numbers of the history go up, and the file gets bigger, with everything that anyone does.
   const plain = (answer) =>
@@ -576,7 +579,7 @@ test('every tool answers an assistant as if there were no data tables, and chang
     db.exec(
       "DELETE FROM datasets; DELETE FROM revisions WHERE record_id = 'sheet'; DELETE FROM nodes WHERE id = 'sheet'",
     );
-    for (const id of ['holder', 'linked']) {
+    for (const id of ['holder', 'linked', 'kid']) {
       coordinator.researchRepo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
       coordinator.researchRepo.createPlacement({ id: `in-${id}-all`, parent_id: 'everything', child_id: id }, USER);
     }
@@ -596,6 +599,9 @@ test('every tool answers an assistant as if there were no data tables, and chang
       ...READS.thoughtknot_propose_placements,
       { parent_id: 'everything', placements: [{ child_id: kept }] },
       { parent_id: kept, placements: [{ child_id: 'plain' }] },
+      // These are in there already through a marked place.
+      { parent_id: 'everything', placements: [{ child_id: 'plain' }], mode: 'replace_ai_only' },
+      { parent_id: 'kid', placements: [{ child_id: 'plain', x: 5 }] },
     ],
     thoughtknot_core_request: [
       ...READS.thoughtknot_core_request,
@@ -610,6 +616,13 @@ test('every tool answers an assistant as if there were no data tables, and chang
         { method: 'POST', path: '/revisions/revert', body: { record_id: id, target_rev_id: 1 } },
       ]),
       ...['holder', 'linked'].map((id) => ({ method: 'DELETE', path: `/nodes/${id}` })),
+      ...['placements/own-place', 'placements/ai-place', 'edges/own-mark', 'placements/in-everything'].flatMap(
+        (one) => [
+          { method: 'PATCH', path: `/${one}`, body: { expected_rev: 1, patch: { properties_json: '{}' } } },
+          { method: 'PATCH', path: `/${one}`, body: { expected_rev: 7, patch: { x: 5 } } },
+          { method: 'DELETE', path: `/${one}` },
+        ],
+      ),
       '/revisions?table_name=datasets',
       '/data',
       `/data/${kept}`,
@@ -624,16 +637,11 @@ test('every tool answers an assistant as if there were no data tables, and chang
     ].map((one) => (typeof one === 'string' ? { path: one } : one)),
   });
   clock.restart();
-  const full = openApp(t, { fill: fill((...app) => (ids = fillTables(...app))) });
-  const tables = () => {
-    const { nodes, datasets, data_changes: changes, data_pastes: pastes } = full.research();
-    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
-  };
-  const before = tables();
-  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
+  const full = openApp(t, { fill: fill((...app) => (ids = fillMore(...app))) });
+  const before = hidden(full);
   const calls = callsFor(ids);
   const answers = await everyAnswer(full, clock, { calls });
-  assert.deepEqual(tables(), before, 'a tool changed a data table');
+  assert.deepEqual(hidden(full), before, 'a tool changed what it may not see');
   clock.restart();
   const without = openApp(t, { fill: fill(() => {}) });
   const expected = await everyAnswer(without, clock, { calls });
@@ -641,9 +649,131 @@ test('every tool answers an assistant as if there were no data tables, and chang
   answers.forEach(({ label, args, answer }, i) => {
     const difference = firstDifference(plain(answer), plain(expected[i].answer));
     if (difference) failures.push(`${label}${difference}`);
-    if (!/wombat|7391/.test(JSON.stringify(args)) && /wombat|7391/.test(answer)) failures.push(`${label} tells`);
+    if (!words.test(JSON.stringify(args)) && words.test(answer)) failures.push(`${label} tells`);
   });
   assert.equal(failures.join('\n\n'), '');
+  return { full, ids, before };
+}
+
+test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
+  const hidden = (app) => {
+    const { nodes, datasets, data_changes: changes, data_pastes: pastes } = app.research();
+    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
+  };
+  const { before } = await answersTheSame(t, { fillMore: fillTables, hidden, words: /wombat|7391/ });
+  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
+});
+
+const MARK = { privacy_tier: 'tier1_private' };
+/** Notes, a link and a place that an older version let in with a private mark, and what can hang on those. */
+function fillMarked(store, { researchDb, researchRepo: repo }) {
+  const { db } = researchDb;
+  const mark = (table, id, column, value) =>
+    assert.equal(db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(value, id).changes, 1);
+  const make = (id, title = `Diary ${TABLE_WORD} ${id}`) =>
+    repo.createNode(
+      { id, role: 'container', kind: 'items', title, topic: 'garden', content_json: { text: title } },
+      USER,
+    );
+  const [kept, binned] = ['diary', 'old-diary'];
+  for (const id of [kept, binned, 'third', 'fourth', 'fifth']) make(id);
+  repo.createPlacement({ id: 'in-everything', parent_id: 'everything', child_id: kept }, USER);
+  repo.createPlacement({ id: 'in-holder', parent_id: 'holder', child_id: kept }, USER);
+  repo.createEdge({ id: 'to-diary', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
+  repo.createEdge({ id: 'from-linked', from_id: 'linked', to_id: kept, kind: 'related' }, USER);
+  addComment(repo, { node_id: kept, body: `Ask about ${TABLE_WORD}` }, USER);
+  repo.createEdge({ id: 'own-mark', from_id: 'plain', to_id: 'kid', kind: 'supports' }, USER);
+  repo.createEdge({ id: 'gone-mark', from_id: 'linked', to_id: 'plain', kind: 'supports' }, USER);
+  repo.createPlacement({ id: 'own-place', parent_id: 'everything', child_id: 'plain' }, USER);
+  // One that is only in a marked note goes with it, and an ordinary note can have a link to that one, or a marked comment.
+  make('sub-diary');
+  repo.createPlacement({ id: 'in-diary', parent_id: kept, child_id: 'sub-diary' }, USER);
+  repo.createEdge({ id: 'to-sub', from_id: 'linked', to_id: 'sub-diary', kind: 'related' }, USER);
+  const { id: said } = addComment(repo, { node_id: 'linked', body: TABLE_WORD }, USER);
+  mark('nodes', said, 'content_json', JSON.stringify({ ...JSON.parse(repo.getNode(said).content_json), ...MARK }));
+  const frozen = { nodes: [{ ...repo.getNode('plain'), content_json: JSON.stringify({ text: TABLE_WORD, ...MARK }) }] };
+  repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode(kept)] } });
+  repo.createSnapshot({ id: 'frozen-too', rootNodeId: 'everything', payload: frozen });
+  repo.softDeleteNode(binned, USER);
+  mark('nodes', kept, 'content_json', JSON.stringify({ text: TABLE_WORD, ...MARK }));
+  mark('nodes', binned, 'properties_json', JSON.stringify({ Code: TABLE_WORD, ...MARK }));
+  mark('nodes', 'third', 'content_json', JSON.stringify({ blocks: [{ text: TABLE_WORD, privacy_tier: ' Private ' }] }));
+  mark('nodes', 'fourth', 'content_json', JSON.stringify({ properties: { privacy_tier: 'TIER1' } }));
+  mark('nodes', 'fifth', 'content_json', '{"privacy\\u005ftier":"\\u0070rivate"}');
+  const own = JSON.stringify({ label: TABLE_WORD, ...MARK });
+  for (const id of ['own-mark', 'gone-mark']) mark('edges', id, 'properties_json', own);
+  // One that an assistant made, which a tool would use again.
+  repo.createPlacement({ id: 'ai-place', parent_id: 'kid', child_id: 'plain' }, USER);
+  mark('placements', 'ai-place', 'properties_json', JSON.stringify({ source: 'ai', label: TABLE_WORD, ...MARK }));
+  mark('placements', 'own-place', 'properties_json', own);
+  return { kept, binned };
+}
+
+test('every tool answers an assistant as if nothing were marked private, and changes none of it', async (t) => {
+  // Not those that go with a note that a tool deletes.
+  const isKept = ({ id }) => /^(?:.*diary|third|fourth|fifth|own-mark|own-place|ai-place|in-everything)$/.test(id);
+  const hidden = (app) => {
+    const { nodes, edges, placements } = app.research();
+    return [nodes, edges, placements].map((rows) => rows.filter(isKept));
+  };
+  const { full, ids, before } = await answersTheSame(t, { fillMore: fillMarked, hidden, words: /wombat/ });
+  // The user still has all of it, also in the app's own window.
+  assert.equal(full.coordinator.researchRepo.getNode(ids.kept).title, `Diary ${TABLE_WORD} ${ids.kept}`);
+  assert.deepEqual(
+    before.map((rows) => rows.length),
+    [6, 2, 4],
+  );
+});
+
+test('an assistant that deletes a note is not told of what moves out of it through a marked place', async (t) => {
+  const { call, coordinator } = openApp(t);
+  const { researchDb, researchRepo: repo } = coordinator;
+  for (const id of ['top', 'mid', 'kid', 'open-kid'])
+    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
+  for (const [id, parent_id, child_id] of [
+    ['a', 'top', 'mid'],
+    ['b', 'mid', 'kid'],
+    ['c', 'mid', 'open-kid'],
+  ])
+    // prettier-ignore
+    repo.createPlacement({ id, parent_id, child_id }, USER);
+  researchDb.db.prepare("UPDATE placements SET properties_json = ? WHERE id = 'b'").run(JSON.stringify(MARK));
+  const ask = async (args) => (await call('thoughtknot_core_request', args)).result.structuredContent.data;
+  const out = await ask({ method: 'DELETE', path: '/nodes/mid' });
+  assert.deepEqual([out.moved, out.inside], [[{ parent_id: 'top', child_id: 'open-kid' }], ['open-kid']]);
+  assert.doesNotMatch(JSON.stringify(await ask({ path: '/placements?parent_id=top' })), /"kid"/);
+  const inTop = researchDb.db
+    .prepare("SELECT child_id FROM placements WHERE parent_id = 'top' AND deleted_at IS NULL ORDER BY child_id")
+    .pluck();
+  assert.deepEqual(inTop.all(), ['kid', 'open-kid'], 'for the user both moved up');
+
+  // The note itself can be in another through a marked place too.
+  for (const id of ['inner', 'last'])
+    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
+  repo.createPlacement({ id: 'd', parent_id: 'open-kid', child_id: 'inner', properties_json: {} }, USER);
+  researchDb.db.prepare("UPDATE placements SET properties_json = ? WHERE id = 'd'").run(JSON.stringify(MARK));
+  repo.createPlacement({ id: 'e', parent_id: 'inner', child_id: 'last' }, USER);
+  const next = await ask({ method: 'DELETE', path: '/nodes/inner' });
+  assert.deepEqual([next.moved, next.inside], [[], ['last']]);
+  const shown = await ask({ path: '/placements?parent_id=open-kid' });
+  assert.doesNotMatch(JSON.stringify(shown), /"last"/);
+});
+
+test('a group of notes counts no member that is in it through a marked place', async (t) => {
+  const { call, coordinator } = openApp(t);
+  const { researchDb, researchRepo: repo } = coordinator;
+  for (const id of ['one', 'two', 'three'])
+    repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' }, USER);
+  const ask = async (args) => (await call('thoughtknot_core_request', args)).result;
+  const made = await ask({ method: 'POST', path: '/groupings', body: { title: 'Set', member_ids: ['one', 'two'] } });
+  const { id } = made.structuredContent.data.grouping;
+  researchDb.db.prepare("UPDATE placements SET properties_json = ? WHERE child_id = 'two'").run(JSON.stringify(MARK));
+  const members = `/groupings/${id}/members`;
+  const added = await ask({ method: 'POST', path: members, body: { member_ids: ['three'] } });
+  assert.deepEqual(added.structuredContent.data.member_ids, ['one', 'three']);
+  assert.match(JSON.stringify(await ask({ method: 'DELETE', path: `${members}/two` })), /not in grouping/);
+  const removed = await ask({ method: 'DELETE', path: `${members}/one` });
+  assert.deepEqual(removed.structuredContent.data.member_ids, ['three']);
 });
 
 test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {

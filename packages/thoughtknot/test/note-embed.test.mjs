@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isShownInWords, writeEmbed } from '../web/note-embed-line.js';
 import { drawEmbed } from '../web/note-embed.js';
+import { laneRows } from '../web/note-lane-rows.js';
 import { whatIsAt } from '../web/note-screen-drag.js';
 import { elOf } from '../web/note-screen-size.js';
 import { itemsOfNote } from '../web/note-show-view.js';
@@ -83,6 +84,23 @@ test("the view belongs to the place, and the original's own filter goes for it t
   assert.doesNotMatch(chart, /seeds/, 'an item with no number has no bar');
   assert.match(table, /1 of 2 shown/);
   assert.doesNotMatch(table, /seeds/);
+});
+
+test('a chart in the words goes by the number that was chosen for the note itself', async (t) => {
+  let field;
+  const fx = await open(t, [line('jobs', 'chart')], {
+    before: async ({ api, repo }) => {
+      const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+      field = (await post('fields', { name: 'Hours', kind: 'number' })).field;
+      const change = { node_id: 'gate', expected_rev: repo.getNode('gate').rev, set: { [field.id]: '7' } };
+      await post('fields/values', { changes: [change] });
+      const deltas = { v: 1, measures: { size: field.id } };
+      await post('view-overrides', {
+        ...{ target_container_id: 'jobs', owner_id: 'app:options', persistence: 'saved', deltas_json: deltas },
+      });
+    },
+  });
+  assert.match(fx.words(fx.boxes()[0]), /Hours.*gate.*7/);
 });
 
 test('a note that would show itself is one line that opens it', async (t) => {
@@ -290,6 +308,14 @@ test('a board stands in the words with its lanes, and letting go in another lane
   await wait();
   assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[stage.key], stage.choices[1].id);
   assert.deepEqual(seen(), [['To do'], ['Done', 'gate'], ['No Stage', 'seeds']]);
+  const ctx = fx.ws.inner();
+  const body = fx.doc.createElement('div');
+  const el = lanes()[1].querySelectorAll('article')[0];
+  const node = ctx.local.nodes.find(({ id }) => id === 'gate');
+  laneRows(ctx, body, { el, node, from: 'jobs', run: (fn) => fn() });
+  await fx.click(body.querySelectorAll('button')[0]);
+  await wait();
+  assert.deepEqual(seen(), [['To do', 'gate'], ['Done'], ['No Stage', 'seeds']], 'the menu does the same');
 });
 
 test('a board in the words changes nothing about the other places where that note or its own note is drawn', async (t) => {

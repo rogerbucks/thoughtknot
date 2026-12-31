@@ -4,18 +4,30 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
-import {
-  DATA_TABLES,
-  NOT_THERE,
-  guardChanges,
-  hideBehindViews,
-  isTextOf,
-  readRefs,
-  readTitles,
-} from './leave-out-views.mjs';
+import { NOT_THERE, guardChanges, hideBehindViews, readRefs } from './leave-out-views.mjs';
+import { isOnlyForUser } from './only-for-user.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+
+/** The titles of what is left out. `isTable` is for one that only data tables have. */
+const readTitles = (db) =>
+  db
+    .prepare(
+      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
+       WHERE id IN (SELECT id FROM temp.left_out) AND title <> '' GROUP BY title`,
+    )
+    .all();
+
+/** Whether a text is in a record that this connection can see. */
+const isTextOf = (db, text) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM nodes WHERE instr(title, @text) OR instr(content_json, @inJson) OR instr(properties_json, @inJson) LIMIT 1`,
+      )
+      .get({ text, inJson: JSON.stringify(text).slice(1, -1) }),
+  );
 
 /** What can be left out so far. */
 export const CAN_LEAVE_OUT = Object.freeze(['finance']);
@@ -125,8 +137,7 @@ function actionOf(tool, args, { leaveOut, isWindow }) {
   // The window draws what is there by type, and gets it without what is left out.
   const isByType = isWindow && tool === CORE;
   if (kind) return !isByType && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
-  // Without only the data tables, a tool that isn't listed answers as it always does.
-  if (!isWindow) return leaveOut.every((job) => job === DATA_TABLES) ? 'change' : null;
+  if (!isWindow) return isOnlyForUser(leaveOut) ? 'change' : null;
   // Routes that only the window uses, such as files.
   if (tool === CORE) return String(args.method || 'GET').toUpperCase() === 'GET' ? 'read' : 'change';
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
@@ -188,7 +199,7 @@ export async function answerWithout({
 }) {
   const args = msg.params?.arguments ?? {};
   const action = actionOf(msg.params?.name, args, { leaveOut, isWindow });
-  if (!action || !leaveOut.every((job) => job === DATA_TABLES || CAN_LEAVE_OUT.includes(job)))
+  if (!action || !leaveOut.every((job) => isOnlyForUser([job]) || CAN_LEAVE_OUT.includes(job)))
     return answerOf(msg, NOT_NOW, true);
   const at = { studioDb, vaultRoot };
   const view = (own) => {

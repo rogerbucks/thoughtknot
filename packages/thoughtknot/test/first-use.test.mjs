@@ -22,6 +22,8 @@ test('what a new person types finds the right help first', () => {
   for (const [query, wanted] of [
     ['make a note', 'write'],
     ['lost my note', 'find'],
+    ['rename column', 'column'],
+    ['how do I rename a column', 'column'],
     ['trash', 'bin'],
     ['delete', 'bin'],
     ['restore', 'bin'],

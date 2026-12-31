@@ -169,7 +169,7 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
         col_span: place.col_span,
         row_span: place.row_span,
         frozen_snapshot_id: place.frozen_snapshot_id,
-        properties_json: propertiesToMove(place.properties_json),
+        properties_json: propertiesToMove(place.properties_json, holder.properties_json),
         // Whoever put it inside still owns its place, so a tool that tidies its own places leaves the user's alone.
         created_by_kind: place.created_by_kind,
       };
@@ -179,14 +179,14 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
       } else insert.run(row);
       const { deleted_at: _live, ...saved } = db.prepare('SELECT * FROM placements WHERE id = ?').get(row.id);
       log(db, ctx, PLACES, saved, { entry, op: 'insert', diff: saved });
-      moved.push({ parent_id: row.parent_id, child_id: row.child_id });
+      moved.push({ parent_id: row.parent_id, child_id: row.child_id, from: place.id, of: holder.id });
     });
   }
   return moved;
 }
 
 /** Hides a live note with everything that goes with it, inside an open transaction. */
-export const hideNode = (db, node, ctx) => letGo(db, () => hideWithAll(db, node, ctx));
+export const hideNode = (db, node, ctx) => letGo(db, node.id, () => hideWithAll(db, node, ctx));
 
 function hideWithAll(db, node, ctx) {
   const entry = newEntry(DELETED, node.id);
@@ -208,13 +208,17 @@ function hideWithAll(db, node, ctx) {
     for (const version of [...versionsOf(db, gone), ...commentsOn(db, gone)]) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry, id: node.id }), ['child_id']);
+  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry, id: node.id }), [
+    'child_id',
+    'from',
+    'of',
+  ]);
   return {
     id: node.id,
     deleted_at: ctx.now,
     entry,
     cascaded,
-    moved,
+    moved: moved.map(({ from: _from, of: _of, ...one }) => one),
     inside: toldOf(db, inside, ['child_id']).map((p) => p.child_id),
   };
 }

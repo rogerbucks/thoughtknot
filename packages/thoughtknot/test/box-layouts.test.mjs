@@ -258,6 +258,17 @@ test('the first item in a matrix makes its two fields, and one Undo takes it out
   assert.ok(fx.inBoxes()[''].includes('beans'));
 });
 
+test('a side of a matrix stays the same field when it gets another name', async (t) => {
+  const fx = await openIn(t, 'matrix');
+  await fx.drag('peas', '2|1');
+  const { id, rev } = fx.fields().find(({ name }) => name === 'Impact');
+  await fx.api(`${CORE}/fields/${id}`, { method: 'PATCH', body: { expected_rev: rev, patch: { name: 'Harm' } } });
+  await fx.reload();
+  assert.deepEqual(fx.inBoxes()['2|1'], ['peas']);
+  await fx.menu('beans', 'item-side1-0');
+  assert.equal(fx.fields().length, 2, 'and no other one is made');
+});
+
 test('a matrix of the user goes by two of their fields, and they can change places', async (t) => {
   const fx = await openIn(t, 'matrix');
   const cost = await fx.field('Cost', [{ name: 'Cheap' }, { name: 'Dear' }]);

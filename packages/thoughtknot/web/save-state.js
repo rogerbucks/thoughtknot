@@ -121,6 +121,11 @@ export function createSaveState({ ping = null, later = setTimeout, cancel = clea
       refused.delete(key);
       tell();
     },
+    /** It is not on its way any more, and was not saved. Whoever sent it says why. */
+    gone(key) {
+      stopWaiting(key);
+      tell();
+    },
     refused(key, why) {
       stopWaiting(key);
       refused.set(key, why);
