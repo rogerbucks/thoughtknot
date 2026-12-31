@@ -96,6 +96,9 @@ export function pickRootNodeId(nodes = [], preferredTopic = '') {
   return fallback?.id || null;
 }
 
+export const CANNOT_OPEN =
+  "That note can't be opened yet: the notes screen only holds the newest 1,000 records. It is safe.";
+
 /** Syncs local Stage 2 root/active container when preferredTopic changes or a container focus is queued. */
 export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   const topic = String(preferredTopic || '').trim();
@@ -112,6 +115,7 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
     const targetId = local.pendingFocusContainerId;
     local.pendingFocusContainerId = null;
     const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
+    local.cannotOpen = !target;
     if (target) {
       local.activeContainerId = target.id;
       local.activeOverride = null;

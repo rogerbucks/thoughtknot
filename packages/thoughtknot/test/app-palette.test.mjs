@@ -9,7 +9,10 @@ import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
 import { actionSource, noteSource, readAll, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { CANNOT_OPEN, syncRootForTopicAndFocus } from '../web/stage2-slash-actions.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
+
+const makeDoc = () => Object.assign(makeFakeDoc(), { documentElement: { dataset: {} } });
 
 /** The real list, with a note open in the real screen and the buttons of the Antigravity app around it. */
 async function everything(t) {
@@ -21,7 +24,7 @@ async function everything(t) {
       { hidden: false, classList: { contains: () => false }, getAttribute: () => 'set' },
     ]),
   );
-  const doc = Object.assign(makeFakeDoc(), { getElementById: (id) => buttons.get(id) || null });
+  const doc = Object.assign(makeDoc(), { getElementById: (id) => buttons.get(id) || null });
   startShell({ doc, setStatus() {}, readNotes: async () => ({ nodes: [] }), openNote() {}, isOverNotes: () => true });
   return { find: (query) => actionSource(appActions).find(query), fx };
 }
@@ -152,6 +155,12 @@ test('notes are found by the words in them, but not in a part that is marked pri
   };
   const note = (id, more = {}) => ({ id, kind: 'note', title: id, content_json: content, ...more });
   assert.equal(searchWords(note('house')), 'the boiler is noisy');
+  assert.equal(
+    searchWords(note('copy', { content_json: { ...content, note: 'the safe code' } })),
+    'the boiler is noisy',
+    'nor in the older field that holds a copy of it',
+  );
+  assert.equal(searchWords(note('older', { content_json: { note: 'just this' } })), 'just this');
   let reads = 0;
   const source = noteSource({
     read: async () => {
@@ -184,7 +193,7 @@ test('notes are found by the words in them, but not in a part that is marked pri
 });
 
 test('it stays shut over another window, and keys are named for the keyboard', () => {
-  const palette = createPalette({ doc: makeFakeDoc(), canOpen: () => false });
+  const palette = createPalette({ doc: makeDoc(), canOpen: () => false });
   palette.addSource(actionSource(createActionList()));
   assert.equal(palette.open(), false);
   assert.deepEqual(nameKeys('mod+shift+z', true), [['⌘', '⇧', 'Z']]);
@@ -196,7 +205,7 @@ test('it stays shut over another window, and keys are named for the keyboard', (
 function keyboard({ letters = null, canOpen = () => true } = {}) {
   const heard = { true: [], false: [] };
   const done = [];
-  const doc = makeFakeDoc();
+  const doc = makeDoc();
   doc.querySelectorAll = () => [];
   doc.body = doc.createElement('body');
   doc.defaultView = { addEventListener: (_type, fn, first = false) => heard[first].push(fn) };
@@ -278,11 +287,12 @@ test('the list of keys leaves out what this window can never do, and a button na
 });
 
 /** The shell on a page with these windows open, and what a key does there. The first in `ids` is the first in the page. */
-function shell(ids, { letters = null } = {}) {
+function shell(ids, { letters = null, over = null } = {}) {
   const heard = { true: [], false: [] };
-  const doc = makeFakeDoc();
+  const doc = makeDoc();
   doc.body = doc.createElement('body');
   doc.getElementById = () => null;
+  doc.querySelector = (query) => (query === over ? {} : null);
   const { createElement } = doc;
   doc.createElement = (tag) => Object.assign(createElement.call(doc, tag), { showModal() {}, focus() {} });
   doc.querySelectorAll = (query) => (query.startsWith('dialog[open]') ? ids.map((id) => ({ id })) : []);
@@ -300,7 +310,7 @@ function shell(ids, { letters = null } = {}) {
     for (const fn of [...heard.true, ...heard.false]) if (!ev.defaultPrevented) fn(ev);
     return ev.defaultPrevented;
   };
-  return { isTaken, done };
+  return { isTaken, done, root: doc.documentElement };
 }
 
 test('no key reaches the notes under another window, wherever that window is in the page', () => {
@@ -322,6 +332,7 @@ test('no key reaches the notes under another window, wherever that window is in 
 test('/ is off with the one-letter keys', () => {
   assert.equal(shell([], { letters: 'off' }).isTaken('/'), false);
   assert.ok(shell([]).isTaken('/'));
+  assert.ok(shell([]).isTaken('/', { shiftKey: true }), 'some keyboards need Shift for it');
 });
 
 test('every note is read, past the most that one request gives', async () => {
@@ -343,4 +354,75 @@ test('the server gives the notes after an offset', async (t) => {
   assert.ok(all.length > 4);
   assert.deepEqual([...(await ids('limit=3')), ...(await ids('limit=1000&offset=3'))], all);
   assert.deepEqual(await ids('limit=1000&offset=-1'), all);
+});
+
+test('an open panel and the full view of a drawing keep the keys', () => {
+  for (const over of ['.tk-nm:not([hidden])', '.tk-ink-full']) {
+    const { isTaken, done } = shell(['notesOverlayDialog'], { over });
+    for (const key of ['Backspace', '?', 'g']) assert.equal(isTaken(key), false, `${key} with ${over}`);
+    assert.deepEqual(done, []);
+  }
+});
+
+test('with one-letter keys off, a letter still reaches what has the focus', () => {
+  const heard = [];
+  const doc = makeDoc();
+  doc.querySelectorAll = () => [];
+  doc.defaultView = { addEventListener: (_type, fn) => heard.push(fn) };
+  const storage = { getItem: () => 'off', setItem() {} };
+  startShortcuts({ doc, list: createActionList(), palette: { isOpen: () => false }, canOpen: () => true, storage });
+  const ev = {
+    key: 'a',
+    target: { tagName: 'TD' },
+    preventDefault: assert.fail,
+    stopImmediatePropagation: assert.fail,
+  };
+  for (const fn of heard) fn(ev);
+  assert.equal(doc.documentElement.dataset.letterKeys, 'off', 'the review inbox looks here');
+});
+
+test('notes that come late go below, so the row about to be chosen stays', async () => {
+  const doc = makeDoc();
+  doc.body = doc.createElement('body');
+  const { createElement } = doc;
+  const made = [];
+  doc.createElement = (tag) => {
+    const el = Object.assign(createElement.call(doc, tag), {
+      focus() {},
+      removeAttribute() {},
+      showModal() {
+        this.open = true;
+      },
+    });
+    made.push(el);
+    return el;
+  };
+  const palette = createPalette({ doc });
+  const at = (name) => made.find((el) => String(el.className).includes(name));
+  let arrive;
+  const one = (id, more) => ({ id, title: id, group: 'G', run() {}, ...more });
+  palette.addSource({ id: 'a', find: () => [one('garden tools')] });
+  palette.addSource({ id: 'b', find: (query) => (query ? new Promise((resolve) => (arrive = resolve)) : []) });
+  palette.addSource({ id: 'c', find: (query) => (query ? [one('look here', { isLast: true })] : []) });
+  palette.open();
+  const input = at('tk-palette-input');
+  const names = () =>
+    at('tk-palette-list')
+      .children.filter((el) => el.className.includes('row'))
+      .map((el) => el.children[1].textContent);
+  input.value = 'garden';
+  input.oninput();
+  assert.deepEqual(names(), ['garden tools']);
+  arrive([one('garden')]);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(names(), ['garden tools', 'garden', 'look here']);
+});
+
+test('a note that is not among those loaded says so', () => {
+  const local = { nodes: [{ id: 'a', role: 'container', kind: 'note' }], placements: [], rootNodeId: 'a' };
+  syncRootForTopicAndFocus(Object.assign(local, { pendingFocusContainerId: 'old' }));
+  assert.equal(local.cannotOpen, true);
+  syncRootForTopicAndFocus(Object.assign(local, { pendingFocusContainerId: 'a' }));
+  assert.equal(local.cannotOpen, false);
+  assert.match(CANNOT_OPEN, /newest 1,000/);
 });

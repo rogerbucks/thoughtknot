@@ -180,7 +180,8 @@ export function startShell(host, list = appActions) {
   const canOpen = () => {
     // Each of them, because the page doesn't say which one was opened last.
     const others = [...(doc.querySelectorAll?.('dialog[open]:not(.tk-palette)') || [])];
-    return others.every((one) => one.id === 'notesOverlayDialog');
+    // The full view of a drawing has keys of its own too.
+    return others.every((one) => one.id === 'notesOverlayDialog') && !doc.querySelector?.('.tk-ink-full');
   };
   // On a phone the screens have no buttons in reach, so they are what it is opened for most.
   const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? 'Go to' : null);
@@ -210,7 +211,7 @@ export function startShell(host, list = appActions) {
     (ev) => {
       const at = ev.target;
       const isTyping = /INPUT|TEXTAREA|SELECT/.test(at?.tagName || '') || at?.isContentEditable;
-      const isSlash = !isTyping && shortcuts.areLettersOn() && !ev.shiftKey && isPress(ev, '/');
+      const isSlash = !isTyping && shortcuts.areLettersOn() && isPress(ev, '/');
       const isIts = isPress(ev, 'mod+k') || isSlash;
       if (palette.isOpen() || ev.isComposing || !isIts || !palette.open()) return;
       ev.preventDefault();

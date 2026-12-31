@@ -79,13 +79,13 @@ const MOST_WORDS = 4000;
 /** The words of a note that may be searched. A block that is marked private is left out. */
 export function searchWords(node) {
   const content = safeObj(node.content_json);
-  const key = fieldWords(node);
-  const blocks = Array.isArray(content.blocks) ? content.blocks : [];
-  const words = [key && content[key], ...blocks.filter((block) => isOpenBlock(node, block)).map((block) => block.text)];
-  return words
-    .filter((text) => typeof text === 'string')
-    .join(' ')
-    .slice(0, MOST_WORDS);
+  const blocks = (Array.isArray(content.blocks) ? content.blocks : []).filter(
+    (block) => typeof block?.text === 'string',
+  );
+  const open = blocks.filter((block) => isOpenBlock(node, block));
+  // The older field can hold a copy of a block, so it is left out too when any of them is private.
+  const key = open.length === blocks.length ? fieldWords(node) : null;
+  return [key ? content[key] : '', ...open.map((block) => block.text)].join(' ').trim().slice(0, MOST_WORDS);
 }
 
 /** Notes and areas, and not the goals, bills and other records that are kept beside them. */
@@ -114,24 +114,39 @@ export async function readAll(readPage) {
   return [...all.values()];
 }
 
-/** Notes by name and by the words in them. They are read once each time the palette opens, and never kept. */
+/** Notes by name and by the words in them. They are read once each time the palette opens, and not kept after. */
 export function noteSource({ read, open }) {
+  let notes = null;
   let reading = null;
+  let turn = 0;
+  const load = async () => {
+    const mine = turn;
+    const nodes = await readAll(read).catch(() => []);
+    const found = nodes.filter(isNote).map((node) => ({
+      id: `note:${node.id}`,
+      title: node.title,
+      words: searchWords(node),
+      group: 'Notes',
+      icon: 'open',
+      run: () => open(node.id),
+    }));
+    if (mine === turn) notes = found;
+    return found;
+  };
   return {
     id: 'notes',
-    onClose: () => (reading = null),
-    async find(query) {
-      if (query.trim().length < 2) return [];
-      reading ??= readAll(read).catch(() => []);
-      const nodes = await reading;
-      return nodes.filter(isNote).map((node) => ({
-        id: `note:${node.id}`,
-        title: node.title,
-        words: searchWords(node),
-        group: 'Notes',
-        icon: 'open',
-        run: () => open(node.id),
-      }));
+    onClose() {
+      turn += 1;
+      notes = null;
+      reading = null;
+    },
+    find(query) {
+      const typed = query.trim();
+      if (!typed) return [];
+      // From the first letter, so that they are mostly there by the second.
+      reading ??= load();
+      if (typed.length < 2) return [];
+      return notes ?? reading;
     },
   };
 }

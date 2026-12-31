@@ -423,6 +423,12 @@ test('Review Inbox v2 Slice 5: keyboard shortcuts, editable focus guard, and 6-s
   assert.equal(api.getFocusedKey(), null, 'shortcut must ignore activeElement input');
   doc.activeElement = null;
 
+  const root = doc.documentElement;
+  doc.documentElement = { dataset: { letterKeys: 'off' } };
+  fire('j');
+  assert.equal(api.getFocusedKey(), null, 'letters do nothing while one-letter shortcuts are off');
+  doc.documentElement = root;
+
   // j / k navigate focus ring
   fire('j');
   assert.equal(api.getFocusedKey(), 'needs_check:items:k-1');
