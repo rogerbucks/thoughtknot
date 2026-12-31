@@ -1243,7 +1243,8 @@
       if (!foldedEdgesByParent[fromKey]) foldedEdgesByParent[fromKey] = [];
       foldedEdgesByParent[fromKey].push(rel);
       // A source that the user only linked to can still be one that they never looked at.
-      const isSeen = parents.get(fromKey) || seen === 'decided' || seen === 'own';
+      const isSeen =
+        parents.get(fromKey) || seen === 'decided' || seen === 'own' || (seen === 'linked' && !ownNotes.has(fromKey));
       if (isSeen && toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
     }
     return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount, citationTitle };

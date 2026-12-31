@@ -182,3 +182,22 @@ test('the same citation again says nothing new', async (t) => {
   citeReference(store, { ...sent, quote: 'Prune in July' });
   assert.equal(waiting().length, 2, 'other words are new');
 });
+
+test('a source that the user linked to a note before they accepted it was counted there', async (t) => {
+  const { save, waiting, byAi } = await open(t);
+  save('sources', 'found', { title: 'Found by an assistant' }, byAi);
+  save('relations', 'mine', { from: 'items/note', to: 'sources/found', kind: 'cites' });
+  assert.deepEqual(waiting(), ['note']);
+  save('items', 'note', DECISIONS.accepted);
+  assert.deepEqual(waiting(), []);
+});
+
+test('a source from the form of the user is theirs, and one that an assistant captured is not', async (t) => {
+  const { save, waiting } = await open(t);
+  save('items', 'note', DECISIONS.accepted);
+  for (const [id, how] of Object.entries({ form: {}, helper: { by: 'ai' } })) {
+    save('sources', id, { title: id }, { source: 'mcp_reference_capture', ...how });
+    save('relations', `to-${id}`, { from: 'items/note', to: `sources/${id}`, kind: 'cites' });
+  }
+  assert.deepEqual(waiting(), ['helper']);
+});
