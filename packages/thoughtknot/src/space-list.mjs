@@ -121,14 +121,15 @@ export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null }) {
 }
 
 /** Puts a damaged list aside, never deletes it. A good one stays, and is refused. Call it inside withListLock. */
-export function setAsideDamagedList(app, stamp = Date.now()) {
+export function setAsideDamagedList(app, { newAppKey = false } = {}) {
   const { configDir } = app;
   let good;
   try {
     good = readSpaceList(app);
   } catch (err) {
-    if (err?.code !== 'needs_repair') throw err;
-    fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${stamp}.json`));
+    // With another app key the list may well be good, so that needs the user's word.
+    if (err?.code !== 'needs_repair' || (err.part === 'app-key' && !newAppKey)) throw err;
+    fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${Date.now()}.json`));
     return;
   }
   if (good) throw new Refusal('already_exists', 'There is already a list of workspaces.');
