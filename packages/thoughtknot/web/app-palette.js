@@ -33,18 +33,29 @@ export function drawKeys(doc, keys) {
 
 /** What was used, lately and often. A browser that keeps nothing only loses this order. */
 export function createMemory(storage) {
-  let kept = { recent: [], counts: {} };
-  // The notes that were opened belong to one workspace.
-  const keptAs = globalThis.__TK_SPACE__?.key(KEPT_AS) ?? KEPT_AS;
-  try {
-    const read = JSON.parse(storage?.getItem(keptAs) || '{}');
-    const isId = (id) => typeof id === 'string';
-    const counts = Object.entries(read.counts || {}).filter(([, n]) => Number.isFinite(n));
-    kept = { recent: (Array.isArray(read.recent) ? read.recent : []).filter(isId), counts: Object.fromEntries(counts) };
-  } catch {}
+  let kept = null;
+  // The notes that were opened belong to one workspace. The first one also has what was kept before there were more.
+  const space = globalThis.__TK_SPACE__;
+  const keptAs = space?.key(KEPT_AS) ?? KEPT_AS;
+  const load = () => {
+    kept = { recent: [], counts: {} };
+    try {
+      const text = storage?.getItem(keptAs) || (space?.isFirst() && storage?.getItem(KEPT_AS)) || '{}';
+      const read = JSON.parse(text);
+      const isId = (id) => typeof id === 'string';
+      const counts = Object.entries(read.counts || {}).filter(([, n]) => Number.isFinite(n));
+      kept = {
+        recent: (Array.isArray(read.recent) ? read.recent : []).filter(isId),
+        counts: Object.fromEntries(counts),
+      };
+    } catch {}
+    return kept;
+  };
   return {
-    read: () => kept,
+    // Not before it is needed: by then the page knows whether this is the first workspace.
+    read: () => kept ?? load(),
     add(id) {
+      if (!kept) load();
       const recent = [id, ...kept.recent.filter((one) => one !== id)].slice(0, REMEMBERED);
       kept = { recent, counts: { ...kept.counts, [id]: (kept.counts[id] || 0) + 1 } };
       try {

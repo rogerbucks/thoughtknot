@@ -3,6 +3,7 @@
 import { boxOf, growth, lineAt, moved, rubMore, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
+import { drawingMagnets } from './note-align.js';
 import { bindLoop, joinPicked, pickAlso } from './note-ink-join.js';
 import { openToSplit } from './note-ink-split.js';
 import { openFull } from './note-screen-ink-full.js';
@@ -81,6 +82,7 @@ function bindBox(ctx, box, corner) {
     box.focus({ preventScroll: true });
     const at = { x: ev.clientX, y: ev.clientY, lines: pickedLines(ctx) };
     drag = { pen: ev.pointerId, ...at, drawing: ink.picked, isSize: corner.contains(ev.target) };
+    drag.magnets = drag.isSize ? null : drawingMagnets(ctx);
     ink.isHeld = true;
     box.setPointerCapture?.(ev.pointerId);
   });
@@ -88,11 +90,17 @@ function bindBox(ctx, box, corner) {
     if (!drag || drag.pen !== ev.pointerId || drag.drawing !== ink.picked) return;
     const [dx, dy] = [ev.clientX - drag.x, ev.clientY - drag.y];
     if (!ink.draft && Math.hypot(dx, dy) < 4) return;
-    show(ctx, drag.isSize ? sized(drag.lines, growth(boxOf(drag.lines), dx, dy)) : moved(drag.lines, dx, dy));
+    show(
+      ctx,
+      drag.isSize
+        ? sized(drag.lines, growth(boxOf(drag.lines), dx, dy))
+        : moved(drag.lines, ...drag.magnets.pull(dx, dy, ev)),
+    );
   });
   const end = (isKept) => (ev) => {
     if (!drag || drag.pen !== ev.pointerId) return;
-    const { isSize, drawing } = drag;
+    const { isSize, drawing, magnets } = drag;
+    magnets?.stop();
     drag = null;
     ink.isHeld = false;
     if (!ink.draft || !isKept || drawing !== ink.picked) return letGoOfDraft(ctx);
@@ -178,6 +186,7 @@ export function bindPickedInk(ctx) {
   ctx.drawings = {
     rows: (body, node) => inkRows(ctx, body, node),
     in: (node) => drawingsIn(ctx, node),
+    any: () => linesOn(ctx).length > 0,
     letGo: () => letGoOfInk(ctx),
     again: () => drawnAgain(ctx),
   };
@@ -237,6 +246,8 @@ export function bindPickedInk(ctx) {
     'keydown',
     (ev) => {
       const isElsewhere = !hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ev.defaultPrevented;
+      // Escape closes the panel that is open over it first.
+      if (local.ink.full && ev.key === 'Escape' && ctx.screen?.panels.current()) return;
       if (local.ink.full) return void (isElsewhere || local.ink.full.onKey(ev));
       if (!isForMoving(ev)) settleFirst();
       const at = doc.activeElement;

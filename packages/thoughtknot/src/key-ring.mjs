@@ -205,7 +205,7 @@ export function createResearchKeyProvider({ kind = null, ...opts } = {}) {
     kind ||
     (opts.keyHex || (opts.env || process.env)[opts.envVar || 'THOUGHTKNOT_RESEARCH_KEY']
       ? 'env'
-      : process.platform === 'darwin'
+      : process.platform === 'darwin' && (opts.env || process.env).THOUGHTKNOT_DISABLE_KEYCHAIN !== '1'
         ? 'macos-keychain'
         : 'env');
   if (chosen === 'env' || chosen === 'test-key') return new EnvKeyProvider(opts);

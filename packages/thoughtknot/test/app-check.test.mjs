@@ -181,12 +181,32 @@ test('a job that is off, failed or for another vault needs the user', async (t) 
   fs.mkdirSync(privateDir, { recursive: true });
   fs.writeFileSync(path.join(privateDir, 'n1.sealed.json'), '{}');
   assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, vaultRoot }), ['no-key', 'failed']);
+  fs.writeFileSync(path.join(vaultRoot, 'private.sqlite'), '');
+  assert.equal((await answersOf(makeCheck())).privateBackup, 'no-key');
+  fs.rmSync(path.join(vaultRoot, 'private.sqlite'));
   fs.rmSync(path.join(privateDir, 'n1.sealed.json'));
   // A job that starts a script doesn't show its vault or where it saves, so neither it nor a missing backup is a fault.
   assert.deepEqual(await jobsNow({ isOn: true, vaultRoot: '' }), ['script', 'script']);
   assert.equal((await answersOf(makeCheck())).backup, 'script');
   Object.assign(jobs, { web: { isOn: true, isRunning: false } });
   assert.equal((await answersOf(makeCheck({ part: 'plugin' }))).web, 'off');
+});
+
+test('a line that breaks says so, and the others still answer', async (t) => {
+  const { makeCheck, store, jobs, vaultRoot } = await openApp(t);
+  addWatcher(store);
+  const broken = (word) =>
+    Object.defineProperty({ isOn: true, vaultRoot }, word, {
+      get() {
+        throw new Error(WORD);
+      },
+    });
+  Object.assign(jobs, { backup: broken('hasFailed'), watchers: broken('hasFailed'), web: broken('isRunning') });
+  const { checks } = await makeCheck({ part: 'plugin' })();
+  const whyOf = (id) => checks.find((check) => check.id === id)?.why;
+  assert.deepEqual(['backupJob', 'watchersJob', 'web'].map(whyOf), Array(3).fill('failed-check'));
+  assert.equal(checks.find(({ id }) => id === 'notes').state, 'ok');
+  assert.doesNotMatch(JSON.stringify(checks), new RegExp(WORD));
 });
 
 test('a watcher that fails is counted, and is in the problem log without its words', async (t) => {

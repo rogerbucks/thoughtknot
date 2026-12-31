@@ -711,6 +711,34 @@ test('both apps ask for the language settings, each in its own way', async () =>
   assert.ok(tools.includes('thoughtknot_app_language'));
 });
 
+test('a workspace without private notes offers no Private button, in both apps', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  for (const isOff of [true, false]) {
+    const status = { records: [], region: {}, privateVault: { initialised: false, unlocked: false, isOff } };
+    const answer = async () => ({ ok: true, status: 200, json: async () => status });
+    const { byId } = await bootWebApp(indexHtml, answer, { first: answer, language: { connect: async () => {} } });
+    assert.equal(byId.get('btn-vault-lock').hidden, isOff);
+    byId.get('zone-select').value = 'private';
+    byId.get('zone-select').onchange();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const says = byId.get('status-strip').textContent;
+    assert.match(says, isOff ? /has no private notes/ : /not initialised yet/);
+
+    const pane = createFakeBrowserContext(html, {
+      bridgeGlobals: {
+        __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
+        __tkHostApi: async () => status,
+      },
+    });
+    extractInlineScripts(html).forEach((src, i) =>
+      new vm.Script(src, { filename: `mcp-app-private-${i}.js` }).runInContext(pane.ctx),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(pane.byId.get('hostVaultBtn').hidden, isOff);
+  }
+});
+
 test('web/app.js boot path executes cleanly against web/index.html IDs with zero uncaught errors', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const { byId } = await bootWebApp(indexHtml, async () => signedOut);

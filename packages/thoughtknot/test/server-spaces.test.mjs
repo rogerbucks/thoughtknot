@@ -10,15 +10,18 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
-import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE } from '../src/server-spaces.mjs';
+import { Refusal } from '../src/schema.mjs';
+import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE, settingsForNew } from '../src/server-spaces.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
+import { spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
 import { createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const SRC = path.join(WEB, '..', 'src');
 const ACCESS_CODE = crypto.randomUUID();
 
 /** Starts the web app on a free port and signs in. */
@@ -226,9 +229,9 @@ test('live updates reach only windows on the same workspace', async (t) => {
   assert.equal(inA.text.includes('in-first'), false);
 });
 
-test('a new workspace has no private notes, mail, files or backups yet, and says so', async (t) => {
+test('what a new workspace has no part for yet is refused, and it says so', async (t) => {
   const { app, page } = await start(t);
-  const code = createSpace({ ...app, name: 'Mine', kind: 'personal' }).code;
+  const code = createSpace({ ...app, name: 'Mine', kind: 'client' }).code;
   const mine = await page(code);
   for (const [method, url] of [
     ['GET', '/api/core/private/nodes'],
@@ -239,7 +242,6 @@ test('a new workspace has no private notes, mail, files or backups yet, and says
     ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
-    ['POST', '/api/zones/research/references/capture'],
     ['GET', '/api/zones/research/watchers'],
     ['GET', '/api/sqlcipher/capabilities'],
   ]) {
@@ -304,10 +306,12 @@ test('an address from before opens the first workspace, and links from a new one
   for (const [from, to] of [
     ['/app?note=abc&at=def', `/s/${first}/app?note=abc&at=def`],
     ['/', `/s/${first}/`],
+    ['/app/', `/s/${first}/app`],
+    ['/index.html?x=1', `/s/${first}/?x=1`],
   ]) {
     const res = await ask(from);
     assert.deepEqual([res.status, res.headers.get('location')], [302, to]);
-    assert.equal((await ask(to)).status, 200);
+    assert.equal((await ask(to)).status, 200, to);
   }
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
   assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false });
@@ -380,6 +384,11 @@ test("a new workspace doesn't see the mail settings of the first one", async (t)
   const snapshot = async (here) => (await here.tool('thoughtknot_app_snapshot')).text;
   assert.match(await snapshot(await page(first)), /Mango mail/);
   assert.doesNotMatch(await snapshot(a), /Mango mail|me@example|api\.fastmail/);
+
+  const seen = settingsForNew(appSettings);
+  assert.throws(() => seen.updateSettings({ fastmailMailbox: 'x' }), { code: 'unavailable' });
+  assert.throws(() => seen.applyUpdate({ settings: {} }), { code: 'unavailable' });
+  assert.equal(appSettings.getSettings().fastmailMailbox, 'Mango mail');
 });
 
 test('a problem at the start that passes does not need a new start of the app', async (t) => {
@@ -394,4 +403,164 @@ test('a problem at the start that passes does not need a new start of the app', 
   spaces.look();
   assert.equal((await ask(notes)).status, 200);
   assert.equal(tryAlone(before.app.configDir, before.first), null, 'it is held now');
+});
+
+test('a broken list is not read again for each request, and a passing fault is', async (t) => {
+  const { app, spaces } = await start(t);
+  let asked = 0;
+  let answer = () => null;
+  spaces.app = { ...app, keyStore: { find: () => ((asked += 1), answer()) } };
+  const tryList = (code) => {
+    spaces._seen = spaces._seen?.err ? spaces._seen : null;
+    assert.throws(() => spaces.list(), { code });
+  };
+  tryList('needs_repair');
+  tryList('needs_repair');
+  assert.equal(asked, 1, 'a missing app key is remembered');
+  spaces._seen.at = 0;
+  answer = () => {
+    throw new Refusal('unavailable', 'The Keychain is locked.');
+  };
+  tryList('unavailable');
+  tryList('unavailable');
+  assert.equal(asked, 3, 'it was asked again after a while, and each time while the Keychain is locked');
+  answer = () => app.keyStore.find();
+  assert.equal(spaces.list().spaces.length, 1);
+});
+
+const PASSPHRASE = crypto.randomUUID();
+
+/** A workspace with private notes, unlocked, with one note in them. */
+async function withPrivate({ app, page }, name, word) {
+  const { code } = createSpace({ ...app, name, kind: 'personal' });
+  const here = await page(code);
+  const unlock = (passphrase = PASSPHRASE) =>
+    here.at('/api/host/vault/unlock', { method: 'POST', body: { passphrase } });
+  const read = () => here.at('/api/core/private/nodes');
+  const made = await here.at('/api/host/vault/init', { method: 'POST', body: { passphrase: PASSPHRASE } });
+  assert.equal(made.status, 200, made.text);
+  const body = { role: 'element', kind: 'note', topic: 'workspace-main', title: word };
+  assert.equal((await here.at('/api/core/private/nodes', { method: 'POST', body })).status, 201);
+  return { ...here, unlock, read, files: spacePaths(path.join(app.spacesRoot, code)) };
+}
+
+test('private notes are open in one workspace at a time, and a wrong passphrase locks nothing', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  assert.equal((await a.read()).status, 403, 'making the second locked the first');
+  assert.match((await b.read()).text, /mangobravo/);
+
+  assert.notEqual((await a.unlock('not the right words at all')).status, 200);
+  assert.equal((await b.read()).status, 200);
+  assert.equal((await a.unlock()).status, 200);
+  assert.match((await a.read()).text, /mangoalpha/);
+  assert.equal((await b.read()).status, 403);
+
+  const own = await on.page(on.first);
+  const init = { method: 'POST', body: { passphrase: PASSPHRASE } };
+  assert.equal((await own.at('/api/host/vault/init', init)).status, 200);
+  assert.equal((await a.read()).status, 403, 'the first workspace counts too');
+
+  await a.unlock();
+  assert.equal((await own.at('/api/core/private/nodes')).status, 403);
+  on.spaces.closeAfterMs = 0;
+  on.spaces.look();
+  assert.deepEqual([...on.spaces.open.keys()], [a.code], 'unlocked notes keep it open');
+  await on.ask('/api/auth/logout', { method: 'POST' });
+  on.spaces.look();
+  assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
+});
+
+test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  await a.unlock();
+  const lock = (here) => here.at('/api/host/vault/lock', { method: 'POST' });
+  await lock(a);
+  const key = (here) => path.join(here.files.root, 'private', '.vault-key.json');
+  const isShut = async (here) => {
+    const res = await here.unlock();
+    assert.deepEqual([res.status, res.json.code], [503, 'needs_repair']);
+    assert.equal((await here.read()).status, 403);
+  };
+  fs.copyFileSync(a.files.private, b.files.private);
+  fs.copyFileSync(key(a), key(b));
+  await isShut(b);
+  fs.rmSync(a.files.private);
+  await isShut(a);
+  assert.equal(fs.existsSync(a.files.private), false);
+});
+
+test('files in a new workspace are encrypted, and no tool answers with words of another', async (t) => {
+  const { app, page } = await start(t);
+  const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
+  const b = await page(createSpace({ ...app, name: 'Client B', kind: 'client' }).code);
+  const { id } = (await a.write('Secret mangoalpha')).json.node;
+  const body = { title: 'Page mangoalpha', url: 'https://example.com/mangoalpha', text: 'Words mangoalpha' };
+  const kept = await a.at('/api/zones/research/references/capture', { method: 'POST', body });
+  assert.equal(kept.status, 201, kept.text);
+
+  const p = await withPrivate({ app, page }, 'Mine', 'mangoalpha');
+  const inPrivate = await p.at('/api/zones/private/references/capture', { method: 'POST', body });
+  assert.equal(inPrivate.status, 201, inPrivate.text);
+  assert.equal((await p.at('/api/core/private/files/a')).json.code, 'unavailable', 'kept files come in a later step');
+  assert.equal((await p.at('/api/core/private/loads')).json.code, 'unavailable', 'and so does loading a folder');
+  assert.ok(fs.readdirSync(path.join(p.files.root, 'private'), { recursive: true }).length > 1);
+
+  const files = fs.readdirSync(app.spacesRoot, { recursive: true }).map((file) => path.join(app.spacesRoot, file));
+  assert.ok(
+    files.some((file) => file.endsWith('.sealed.json')),
+    'the text of the page is a file',
+  );
+  for (const file of files.filter((one) => fs.statSync(one).isFile())) {
+    assert.equal(fs.readFileSync(file).includes('mangoalpha'), false, file);
+  }
+  const args = { id, note: id, query: 'mango', collection: 'items', where: [], path: `/api/core/research/nodes/${id}` };
+  for (const name of NEW_SPACE_TOOLS) {
+    const { text } = await b.tool(name, args);
+    assert.doesNotMatch(text, /mangoalpha/, name);
+  }
+});
+
+/** Every address of the core API, read from the code, so that a new one is in the test by itself. */
+function coreRoutes(id) {
+  const files = fs.readdirSync(SRC).filter((name) => /^server-core.*-routes\.mjs$/.test(name));
+  const code = files.map((name) => fs.readFileSync(path.join(SRC, name), 'utf8')).join('\n');
+  // Every text that looks like an address, whichever way the code compares it.
+  const plain = [...code.matchAll(/['"`](\/[a-z][a-z/-]*)['"`]/g)]
+    .map((m) => m[1])
+    .filter((one) => !one.startsWith('/api/'));
+  const withId = [...code.matchAll(/\/\^(\\\/[a-z].*?)\$\/\.?/g)]
+    .map((m) => m[1].replaceAll('\\/', '/'))
+    .filter((route) => !route.startsWith('/api/'))
+    .flatMap((route) => {
+      const [, base, ends] = /^(.*?)(?:\(((?:\/[a-z-]+\|?)+)\)\?)?$/.exec(route);
+      return ['', ...(ends ? ends.split('|') : [])].map((end) => base.replace(/\(\[.*?\](?:\+|\{.*?\})\)/g, id) + end);
+    });
+  const all = [...new Set([...plain, ...withId])];
+  for (const route of all) assert.match(route, /^\/[\w/-]+$/, `the test can't read this address: ${route}`);
+  return all;
+}
+
+test('no address of the core API answers with words of another workspace, or changes it', async (t) => {
+  const { app, page, first } = await start(t);
+  const a = await page(first);
+  const b = await page(createSpace({ ...app, name: 'Client B', kind: 'client' }).code);
+  const { node } = (await a.write('Secret mangoalpha')).json;
+  const { id } = node;
+  const before = (await a.at(`/api/core/research/nodes/${id}`)).text;
+  const routes = coreRoutes(id);
+  assert.ok(routes.length > 40, `only ${routes.length} addresses found`);
+  const body = { id, node_id: id, target_id: id, src_id: id, dst_id: id, ids: [id], q: 'mango', query: 'mango' };
+  Object.assign(body, { table: 'nodes', expected_rev: node.rev, title: 'Changed by B' });
+  for (const route of routes) {
+    for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+      const url = `/api/core/research${route}${method === 'GET' ? `?id=${id}&q=mango&node_id=${id}` : ''}`;
+      const res = await b.at(url, method === 'GET' ? {} : { method, body });
+      assert.doesNotMatch(res.text, /mangoalpha/, `${method} ${route}`);
+    }
+  }
+  assert.equal((await a.at(`/api/core/research/nodes/${id}`)).text, before);
 });

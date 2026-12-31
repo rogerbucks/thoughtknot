@@ -32,12 +32,12 @@ async function open(t, options) {
     find('tk-stage2-body').dispatch('click', { ...ON, ...more });
     await rest();
   };
-  const drag = async (el, dx, dy) => {
+  const drag = async (el, dx, dy, more = {}) => {
     // Only this item is where the line is.
     const gate = fx.all().find((one) => one.dataset.nodeId === 'gate');
     gate.getBoundingClientRect = () => ({ left: 10, top: 20, right: 110, bottom: 70, width: 100, height: 50 });
     el.dispatch('pointerdown', { ...ON, target: el });
-    const end = { ...ON, clientX: ON.clientX + dx, clientY: ON.clientY + dy };
+    const end = { ...ON, ...more, clientX: ON.clientX + dx, clientY: ON.clientY + dy };
     el.dispatch('pointermove', end);
     el.dispatch('pointerup', end);
     await rest();
@@ -76,13 +76,47 @@ test('an assistant’s window can’t select what the user drew', async (t) => {
 test('a drag moves it, once in Undo, and it stays selected', async (t) => {
   const fx = await open(t);
   await fx.clickOn();
-  await fx.drag(fx.box(), 5, 8);
+  await fx.drag(fx.box(), 5, 8, { ctrlKey: true });
   const was = [[[0, 0], [50, 0], [100, 0]]]; // prettier-ignore
   const now = [[[5, 8], [55, 8], [105, 8]]]; // prettier-ignore
   assert.deepEqual([await fx.points(), isPicked(fx)], [now, true]);
   assert.match(fx.said(), /Drawing moved/);
   await fx.pressKey('z');
   assert.deepEqual(await fx.points(), was);
+});
+
+test('magnets pull a dragged drawing to the middle of the page, unless they are off for the note', async (t) => {
+  const fx = await open(t);
+  await fx.clickOn();
+  await fx.drag(fx.box(), 5, 30);
+  assert.deepEqual((await fx.points())[0][0], [0, 30], 'it is as wide as the page');
+  assert.equal(fx.find('tk-map-lines'), undefined, 'the line goes when it is let go');
+  await fx.press('more');
+  await fx.press('note-magnets');
+  await rest(60);
+  await fx.clickOn({ clientY: 50 });
+  await fx.drag(fx.box(), 5, -20);
+  assert.deepEqual((await fx.points())[0][0], [5, 10]);
+});
+
+test('Line up works on several drawings, and says when there is nothing to do', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.drag(fx.box(), 12, 0, { ctrlKey: true });
+  await fx.clickOn({ clientX: 60, clientY: 51, shiftKey: true });
+  assert.equal(fx.picks().also.length, 1);
+  await fx.press('ink-align');
+  assert.match(fx.panel('align'), /Line up with each other.*three or more/s);
+  await fx.press('align-left');
+  await rest(60);
+  assert.deepEqual((await fx.points())[0][0], [0, 0]);
+  await fx.press('align-left');
+  await rest(60);
+  assert.deepEqual((await fx.points())[0][0], [0, 0]);
+  await fx.pressKey('Escape', { ctrlKey: false });
+  await fx.pressKey('z');
+  await rest(60);
+  assert.deepEqual((await fx.points())[0][0], [12, 0], 'it was one step');
 });
 
 test('a press that hardly moves saves nothing', async (t) => {
@@ -120,6 +154,17 @@ test('Shift and a press pick another drawing, Join makes them one, and Undo take
   await fx.pressKey('z');
   await rest(60);
   assert.deepEqual(await fx.counts(), [1, 1]);
+});
+
+test('the drawing that was made first takes the others in, wherever it is', async (t) => {
+  const fx = await openTwo(t);
+  await fx.clickOn();
+  await fx.clickOn({ clientY: 51, shiftKey: true });
+  // The one that is higher up is the newer one.
+  fx.ws.inner().local.nodes.find((node) => node.id === fx.ink.id).created_at = '2999-01-01T00:00:00.000Z';
+  await fx.press('ink-join');
+  await rest(60);
+  assert.deepEqual(await fx.counts(), [0, 2]);
 });
 
 test('the keyboard picks the nearest drawing too', async (t) => {
