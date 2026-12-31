@@ -8,7 +8,7 @@ import { renderSmallMap } from './layout-map-small.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
-import { embedPlace, keepLanesOf } from './note-embed-line.js';
+import { embedPlace, isFixed as isInFixed, keepLanesOf } from './note-embed-line.js';
 import { isLive, placeShows, screenOf } from './note-embed-places.js';
 import { freezePlace, lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
@@ -266,6 +266,8 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   if (isFixed) {
     // The items are the older ones too, so none can be chosen, moved or changed here.
     for (const one of box.querySelectorAll('[data-node-id]')) delete one.dataset.nodeId;
+    // Its words are not those of the note now: without this no tick, highlight, comment or link is about a place in them.
+    for (const one of box.querySelectorAll('[data-words]')) delete one.dataset.words;
     box.querySelector('[data-k="dates-add"]')?.remove();
     const since = got.baseline_at ? say('waiting', { when: dayOf(got.baseline_at) }) : say('waitingInside');
     if (got.is_waiting) box.append(note(ctx, since));
@@ -356,7 +358,9 @@ function fill(run, el, nth) {
   run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
   const { nodesById } = run;
   const show = (node, got = null) => {
-    if (around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST) return put(el, drawLink(ctx, node));
+    // An older version doesn't have what was shown inside it then, so that is a line that opens it.
+    const isLine = isInFixed(el) || around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST;
+    if (isLine) return put(el, drawLink(ctx, node));
     run.count += 1;
     put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got }));
     for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
@@ -386,7 +390,7 @@ function fill(run, el, nth) {
   // An assistant's window has the notes as they are, and never what the user stands behind.
   if (!ctx.userApi()) return kept ? put(el, note(ctx, say('missing'))) : asItIs();
   // A note that shows itself is a line that opens it, whatever it would show.
-  if (around(el, within).has(id)) return asItIs();
+  if (isInFixed(el) || around(el, within).has(id)) return asItIs();
   return when(placeShows(ctx, { id, kept }), (got) => {
     if (got.why) return failed(got.why);
     if (got.state === 'gone') return kept && nodesById.has(id) ? put(el, drawNoCopy(ctx, nodesById.get(id))) : asItIs();

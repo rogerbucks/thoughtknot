@@ -53,7 +53,13 @@ export function placeShows(ctx, place) {
   return local.placesAsked.then(() => places.get(key));
 }
 
-/** What is known now of a place that is on the screen, for a copy of the note. */
+/** Reads places that are not on the screen, for a copy of the note. A failure is for the one who asked. */
+export async function learnPlaces(ctx, places) {
+  const got = await read(ctx, places);
+  for (const [key, one] of got) ctx.local.places.set(key, one);
+}
+
+/** What is known now of a place that is shown somewhere, for a copy of the note. */
 export const placeNow = ({ local }, place) => local.places?.get(keyOf(place)) ?? null;
 
 /** Whether what it shows is the note as it is now, so that it can be changed right there. */

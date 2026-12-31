@@ -8,7 +8,7 @@ import { writingAs } from '../src/who-writes.mjs';
 import { embedIdsIn, readEmbed, writeEmbed } from '../web/note-embed-line.js';
 import { addEmbed } from '../web/note-embed-put.js';
 import { whatIsAt } from '../web/note-screen-drag.js';
-import { noteAsMarkdown } from '../web/note-markdown.js';
+import { noteAsMarkdown, wholeAsMarkdown } from '../web/note-markdown.js';
 import { openTable } from './note-table-fixture.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -24,6 +24,9 @@ async function open(t, note, { before = null, ...options } = {}) {
   fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });
   const { repo } = fx;
   repo.updateNode('diary', repo.getNode('diary').rev, { content_json: { note } });
+  /** A change by the user, or by an assistant. */
+  fx.change = (id, patch, by = fx.api) =>
+    by(`${NODES}/${id}`, { method: 'PATCH', body: { expected_rev: repo.getNode(id).rev, patch } });
   await before?.(fx);
   fx.reload = async () => (await fx.ws.load(), await wait());
   await fx.ws.load();
@@ -37,9 +40,6 @@ async function open(t, note, { before = null, ...options } = {}) {
     await wait();
     await fx.press('item-more');
   };
-  /** A change by the user, or by an assistant. */
-  fx.change = (id, patch, by = fx.api) =>
-    by(`${NODES}/${id}`, { method: 'PATCH', body: { expected_rev: repo.getNode(id).rev, patch } });
   return fx;
 }
 
@@ -127,4 +127,42 @@ test("an assistant's window has no dated copies, and an assistant is told only t
   const { text } = hideEmbeds({ text: `A ${kept} B` }, { scope: null, store });
   assert.equal(text, 'A [Something is hidden here](tk:hidden) B');
   assert.deepEqual(embedIdsIn({ note: kept }), ['gate'], 'the note still counts as used here');
+});
+
+test('a to-do, a highlight and a place inside an older version are not those of the note now', async (t) => {
+  const words = (inner) => `- [ ] Paint\n\nDry for a day.\n\n${line('seeds')}${inner}`;
+  const fx = await open(t, 'Words.', {
+    before: async (fx) => {
+      await fx.change('gate', { content_json: { note: words('') } });
+      const { kept } = await fx.api('/api/core/research/places/freeze', { method: 'POST', body: { note: 'gate' } });
+      await fx.change('diary', { content_json: { note: writeEmbed({ id: 'gate', as: 'card', kept }) } });
+      await fx.change('gate', { content_json: { note: `- [ ] Sand\n${words('\n\nMore.')}` } });
+      await fx.change('seeds', { title: 'New seeds', content_json: { note: 'Sown later.' } });
+    },
+  });
+  const box = fx.box();
+  assert.ok(box.classList.contains('is-fixed'));
+  const [tick] = box.querySelectorAll('.tk-md-check');
+  assert.equal(tick.disabled, true, 'a tick here would be one in other words');
+  assert.equal(box.querySelectorAll('[data-words]').length, 0, 'so no highlight or comment is put on them either');
+  assert.equal(box.querySelectorAll('.tk-embed-box').length, 0);
+  assert.ok(fx.byKey('embed-link-seeds'), 'what is shown inside it is a line that opens it');
+  assert.doesNotMatch(fx.words(box), /Sown later/);
+  const { text } = noteAsMarkdown(fx.ws.inner(), fx.repo.getNode('diary'), 'flow');
+  assert.match(text, /Paint/);
+  assert.doesNotMatch(text, /Sand|Sown later/, 'a copy says the same');
+});
+
+test('a copy of the note asks for places that are not on the screen', async (t) => {
+  const fx = await open(t, 'Words.', {
+    before: async (fx) => {
+      const { kept } = await fx.api('/api/core/research/places/freeze', { method: 'POST', body: { note: 'gate' } });
+      await fx.change('seeds', { content_json: { note: writeEmbed({ id: 'gate', as: 'card', kept }) } });
+      await fx.change('gate', { title: 'New gate' });
+    },
+  });
+  const ctx = fx.ws.inner();
+  const { text, left } = await wholeAsMarkdown(ctx, fx.repo.getNode('seeds'), 'flow');
+  assert.match(text, /> \*\*gate\*\*/);
+  assert.equal(left.gone, 0);
 });
