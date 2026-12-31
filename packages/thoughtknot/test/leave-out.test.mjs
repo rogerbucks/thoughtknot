@@ -13,6 +13,7 @@ import { createField } from '../src/core-repo-fields.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
+import { addReminder, listReminders } from '../src/reminders.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
 import { ROWS, guardChanges, hideBehindViews, needsWithoutTables } from '../src/leave-out-views.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
@@ -301,6 +302,42 @@ test('typing that waits for a finance record is left out, and other typing is ke
     before,
   );
   assert.equal(db.prepare("SELECT count(*) FROM vault_meta WHERE key LIKE '%~w0'").pluck().get(), 0);
+});
+
+test('the window can set a reminder beside one on a finance record', async (t) => {
+  const { dir, researchDb, call } = start(t);
+  const window_pass = windowPass(path.join(dir, 'config'));
+  const due = Date.now() + 60 * 60 * 1000;
+  addReminder(researchDb, { kind: 'note', node_id: 'lease', due });
+  const post = async (path, body) => {
+    const { result, text } = await call('thoughtknot_core_request', { method: 'POST', path, body, window_pass });
+    assert.doesNotMatch(text, /Quokka|"lease"/);
+    return { ...result.structuredContent, text };
+  };
+  const set = await post('/reminders', { add: { kind: 'note', node_id: 'plain', due } });
+  assert.equal(set.ok, true, set.text);
+  assert.deepEqual(
+    set.data.reminders.map((one) => one.node_id),
+    ['plain'],
+  );
+  assert.equal(listReminders(researchDb).length, 2);
+});
+
+test('an assistant can write and look for everyday words that are also the name of a finance type', async (t) => {
+  const { repo, call } = start(t);
+  const ask = async (name, args) => (await call(name, args)).text;
+  const body = { expected_rev: repo.getNode('plain').rev, patch: { title: 'Sign the contracts' } };
+  await ask('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/plain', body });
+  assert.equal(repo.getNode('plain').title, 'Sign the contracts');
+  assert.match(await ask('thoughtknot_core_request', { path: '/search?q=contracts' }), /Sign the/);
+  for (const [name, args] of [
+    ['thoughtknot_core_request', { path: '/nodes?kind=contracts' }],
+    ['thoughtknot_core_query', { query: { kind: 'contracts' } }],
+  ])
+    assert.doesNotMatch(await ask(name, args), /Quokka|lease/);
+  const made = { id: 'mine', role: 'element', kind: 'contracts', title: 'Mine', topic: 'garden' };
+  assert.match(await ask('thoughtknot_core_request', { method: 'POST', path: '/nodes', body: made }), /"isError":true/);
+  assert.equal(repo.getNode('mine'), null);
 });
 
 test('a total that is only old keeps no note out of a search, unless finance is or was in it', async (t) => {

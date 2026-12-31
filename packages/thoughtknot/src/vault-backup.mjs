@@ -10,7 +10,9 @@ import { countVault } from './backup-counts.mjs';
 import {
   copyFileAtomic,
   copyTreeImmutable,
+  findMissingBlobs,
   queryReferencedBlobShas,
+  readBlobRefs,
   restoreVaultBackup,
   sha256File,
   verifyVaultBackup,
@@ -174,6 +176,7 @@ export function createVaultBackup({
   let referencedBlobSha256 = [];
   let lockedCiphertextBackup = false;
   let storedFileRefs = null;
+  let missingBlobs = [];
   let counts = null;
 
   if (studioDb && studioDb.isOpen()) {
@@ -185,6 +188,7 @@ export function createVaultBackup({
     if (before && canonicalJson(countVault(studioDb)) === canonicalJson(before)) counts = before;
     referencedBlobSha256 = queryReferencedBlobShas(studioDb);
     storedFileRefs = queryStoredFileRefs(studioDb);
+    missingBlobs = findMissingBlobs(readBlobRefs(studioDb), blobFiles, isPrivate);
   } else {
     assertCleanLockedDb(srcDbPath);
     lockedCiphertextBackup = true;
@@ -221,7 +225,7 @@ export function createVaultBackup({
     stored_files: storedFiles,
     ...(counts ? { counts } : {}),
     ...(spaceNote ? { space: spaceNote } : {}),
-    ...(missingStoredFiles ? { missing_stored_files: missingStoredFiles } : {}),
+    ...(missingStoredFiles ? { missing_stored_files: [...missingStoredFiles, ...missingBlobs] } : {}),
     ...(unsealedSkipped ? { unsealed_files_skipped: unsealedSkipped } : {}),
     ...(vaultKeyFile ? { vault_key_file: vaultKeyFile, vault_key_sha256: vaultKeySha256 } : {}),
   };
@@ -231,6 +235,31 @@ export function createVaultBackup({
   };
   fs.writeFileSync(path.join(absSnap, 'backup-manifest.json'), `${canonicalJson(manifest)}\n`, { mode: fileMode });
   return { snapshotDir: absSnap, manifest };
+}
+
+const filesUnder = (dir) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { withFileTypes: true, recursive: true })
+        .filter((one) => one.isFile())
+        .map((one) => path.relative(dir, path.join(one.parentPath, one.name)).split(path.sep).join('/'))
+    : [];
+
+/** Whether a backup has every file that is there now, and no other. One can go, come back or be sealed on its own. */
+export function hasSameFiles(vaultRoot, manifest) {
+  const isPrivate = manifest.privacy_tier === 'tier1_private';
+  const zone = isPrivate ? 'private' : 'research';
+  const all = listStoredFiles(path.join(vaultRoot, zone));
+  const sealed = all.filter((rel) => rel.endsWith(SEALED_SUFFIX));
+  const plain = all.filter((rel) => !rel.endsWith(SEALED_SUFFIX));
+  const stored = isPrivate ? sealed : [...sealed, ...plain.map((rel) => `${rel}${SEALED_SUFFIX}`)];
+  const isSame = (now, then) =>
+    canonicalJson([...new Set(now)].sort()) === canonicalJson(Object.keys(then || {}).sort());
+  return (
+    isSame(stored, manifest.stored_files) &&
+    isSame(filesUnder(path.join(vaultRoot, 'blobs', zone)), manifest.blob_files) &&
+    (isPrivate ? plain.length : 0) === (manifest.unsealed_files_skipped || 0)
+  );
 }
 
 /** Lists verified backup snapshots under backupRoot, newest first. */

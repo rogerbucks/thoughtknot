@@ -16,11 +16,23 @@ import {
   stopTrying,
   trySizes,
 } from './item-size.js';
+import { onScreen, turnOfBox, turnedAround } from './item-turn.js';
 import { free, hold } from './note-screen-hold.js';
 import { drawLines } from './note-screen-map-drag.js';
 import { mapSizeAt } from './note-screen-map-size.js';
 import { mk } from './note-screen-menus.js';
-import { CHOICES, gapOf, openSizes, placeNow, saveSize, scaleOf, sizable, sizeRow } from './note-screen-size.js';
+import { bindTurner, followTurner, showTurner } from './note-turn-map.js';
+import {
+  CHOICES,
+  gapOf,
+  openSizes,
+  placeNow,
+  saveSize,
+  scaleOf,
+  sizable,
+  sizeRow,
+  sizeShown,
+} from './note-screen-size.js';
 
 /** How close to the height of the contents a drag goes back to fitting them, and how far a press may slip. */
 const NEAR = 10;
@@ -30,9 +42,11 @@ const SLIP = 5;
 export function showSizer(ctx, el) {
   const { ui } = ctx;
   if (!ui.sizer) return;
-  const it = sizable(ctx, el);
+  // In a note that is turned, a drag would go another way than the pointer.
+  const it = turnedAround(slotOf(el)?.parentElement) ? null : sizable(ctx, el);
   ui.sizer.hidden = !it;
   ctx.local.sizing = it;
+  showTurner(ctx, it);
   if (!it) return;
   const name = it.what.nodes[0].title || 'Untitled';
   ui.sizer.setAttribute('aria-label', `Size of ${name}. Drag the corner, or press to choose`);
@@ -47,18 +61,29 @@ function endsLeft(el) {
   return isFromRight(note) && !note.classList.contains('layout-spatial');
 }
 
+/** Where the corner to drag is. On an item that is turned it is somewhere else than at the end of the box round it. */
+function cornerOf(el) {
+  const slot = slotOf(el);
+  if (!turnOfBox(slot)) return boxOf(el);
+  const [right, bottom] = onScreen(slot, [slot.offsetWidth / 2, slot.offsetHeight / 2]);
+  return { left: right, right, bottom };
+}
+
 /** Keeps the corner on its item while the note is scrolled. */
 export function followSizer(ctx) {
+  followTurner(ctx);
   const { ui, hostEl, local } = ctx;
   if (!ui.sizer || ui.sizer.hidden || !local.sizing) return;
-  const at = boxOf(local.sizing.el);
+  const at = cornerOf(local.sizing.el);
   const view = ui.scroll.getBoundingClientRect();
   const host = hostEl.getBoundingClientRect();
   const isOut = at.bottom < view.top + 8 || at.bottom > view.bottom + 8;
   ui.sizer.style.visibility = isOut ? 'hidden' : '';
   // All of it stays on the screen, or a phone would scroll sideways.
   const isLeft = endsLeft(local.sizing.el);
-  const x = isLeft ? Math.max(at.left - host.left - 20, 0) : Math.min(at.right - host.left - 24, host.width - 44);
+  const x = isLeft
+    ? Math.max(at.left - host.left - 20, 0)
+    : Math.max(0, Math.min(at.right - host.left - 24, host.width - 44));
   ui.sizer.classList.toggle('is-left', isLeft);
   ui.sizer.style.left = `${Math.round(x)}px`;
   ui.sizer.style.top = `${Math.round(at.bottom - host.top - 24)}px`;
@@ -100,10 +125,11 @@ export function bindSizer(ctx) {
   // For the menu of several items, which this module needs itself.
   ctx.sizeRow = (...given) => sizeRow(ctx, ...given);
   hostEl.appendChild(b);
+  bindTurner(ctx);
   let drag = null;
   const show = (change) => {
     const { it, place } = drag;
-    trySizes([[slotOf(it.el), { ...place, ...sizePatch(place, change, it.tier === 'narrow') }]]);
+    trySizes([[slotOf(it.el), { ...place, ...sizePatch(place, change, it.tier === 'narrow') }, change.by]]);
     followSizer(ctx);
   };
   const end = () => {
@@ -135,7 +161,7 @@ export function bindSizer(ctx) {
     // An item can be in the note twice, and then the one that is held is the one to change.
     const place = own?.rev ? own : { ...own, ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
     hold(ctx);
-    const { width, height } = boxOf(it.el);
+    const { width, height } = sizeShown(it.el);
     const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
     b.wasDragged = false;
     drag = { id: ev.pointerId, it, place, look: lookOf(place), from, change: {} };

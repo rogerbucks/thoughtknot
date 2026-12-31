@@ -8,6 +8,7 @@ import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
 import { CODE_KEY } from './space-files.mjs';
+import { PLACE_LOCK } from './space-locks.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 import { copyFileAtomic, finishRestore, swapFilesIn } from './swap-files.mjs';
@@ -67,10 +68,30 @@ export function queryReferencedBlobShas(studioDb) {
 /** `missing` is every file a record needs and the backup lacks; `lost` leaves out those already gone at backup time. */
 function findMissingStoredFiles(handle, manifest) {
   const held = manifest.stored_files || {};
-  const missing = queryStoredFileRefs(handle).filter((rel) => !held[rel] && !held[`${rel}${SEALED_SUFFIX}`]);
+  const missing = [
+    ...queryStoredFileRefs(handle).filter((rel) => !held[rel] && !held[`${rel}${SEALED_SUFFIX}`]),
+    ...findMissingBlobs(readBlobRefs(handle), manifest.blob_files, manifest.privacy_tier === 'tier1_private'),
+  ];
   const known = new Set(manifest.missing_stored_files || []);
   return { missing, lost: missing.filter((rel) => !known.has(rel)) };
 }
+
+/** The attachments that a record needs and `blobFiles` lacks, named like a missing file. */
+export function findMissingBlobs(rows, blobFiles, isPrivate) {
+  const names = Object.keys(blobFiles || {});
+  return rows
+    .filter(({ blob_id: id, sha256: sha }) =>
+      isPrivate ? !names.includes(`${id}.enc`) : !names.some((name) => name.startsWith(`${sha.slice(0, 2)}/${sha}.`)),
+    )
+    .map(({ blob_id: id, sha256: sha }) =>
+      isPrivate ? `blobs/private/${id}` : `blobs/research/${sha.slice(0, 2)}/${sha}`,
+    );
+}
+
+export const readBlobRefs = (handle) =>
+  handle.db
+    .prepare('SELECT DISTINCT b.blob_id, b.sha256 FROM blobs b INNER JOIN node_blobs nb ON nb.blob_id = b.blob_id')
+    .all();
 
 function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMissingFiles }) {
   const isPrivate = manifest.privacy_tier === 'tier1_private';
@@ -102,23 +123,17 @@ function deepVerifySnapshotDb(absSnap, manifest, { keyProvider, keyRing, allowMi
         throw new Refusal('corrupt', 'Backup manifest referenced_blob_sha256 does not match DB node_blobs.');
       }
     }
-    const rows = handle.db
-      .prepare('SELECT DISTINCT b.blob_id, b.sha256 FROM blobs b INNER JOIN node_blobs nb ON nb.blob_id = b.blob_id')
-      .all();
-    const blobKeys = Object.keys(manifest.blob_files || {});
-    for (const r of rows) {
-      const expectedMatch = isPrivate
-        ? blobKeys.includes(`${r.blob_id}.enc`)
-        : blobKeys.some((k) => k.startsWith(`${r.sha256.slice(0, 2)}/${r.sha256}.`));
-      if (!expectedMatch) {
-        throw new Refusal('corrupt', `Referenced blob ${r.blob_id} is missing from backup blobs/.`);
-      }
-    }
     const { missing, lost } = findMissingStoredFiles(handle, manifest);
     if (lost.length > 0 && !allowMissingFiles) {
       throw new Refusal('corrupt', `Backup is missing ${lost.length} file(s) that records depend on.`);
     }
-    return { integrityOk: true, fkViolations: 0, referencedBlobCount: rows.length, missingStoredFiles: missing };
+    return {
+      code: code ?? null,
+      integrityOk: true,
+      fkViolations: 0,
+      referencedBlobCount: readBlobRefs(handle).length,
+      missingStoredFiles: missing,
+    };
   } finally {
     try {
       handle?.close();
@@ -206,11 +221,12 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
 export function restoreVaultBackup(
   snapshotDir,
   targetVaultRoot,
-  { overwrite = false, keyProvider = null, keyRing = null, onKept } = {},
+  { overwrite = false, keyProvider = null, keyRing = null, onKept, check } = {},
 ) {
   // One lost original must not block getting the records back, so restore reports missing files instead of refusing.
   const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing, allowMissingFiles: true });
   const { manifest } = verification;
+  check?.(verification);
   const isPrivate = manifest.privacy_tier === 'tier1_private';
   const dirMode = isPrivate ? 0o700 : 0o755;
   const fileMode = isPrivate ? 0o600 : 0o644;
@@ -221,7 +237,7 @@ export function restoreVaultBackup(
   finishRestore(absTarget);
 
   if (fs.existsSync(absTarget) && !overwrite) {
-    const existingEntries = fs.readdirSync(absTarget);
+    const existingEntries = fs.readdirSync(absTarget).filter((name) => !name.startsWith(PLACE_LOCK));
     if (existingEntries.length > 0) {
       throw new Refusal(
         'conflict',
@@ -239,7 +255,11 @@ export function restoreVaultBackup(
 
   const storedFiles = Object.keys(manifest.stored_files || {});
   const keyFile = manifest.vault_key_file || '';
+  // The research notes of a workspace don't open without these. The private notes have a key of their own.
+  const isNeeded = (rel) => !isPrivate || !fs.existsSync(path.join(absTarget, rel));
+  const about = Object.keys(manifest.space?.files ?? {}).filter(isNeeded);
   const files = [
+    ...about.map((rel) => ({ from: path.join(absSnap, rel), rel })),
     ...storedFiles.map((rel) => ({ from: path.join(absSnap, tierSubdir, rel), rel: path.join(tierSubdir, rel) })),
     ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
     { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },

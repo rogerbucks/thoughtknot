@@ -28,6 +28,8 @@
     risks2: '⚠ Risks',
     all: 'All',
     lastSave: 'Last Save',
+    toc: 'TOC:',
+    rawJson: '{ } Raw JSON',
     semanticDiff: 'Semantic Diff',
   });
 
@@ -139,7 +141,7 @@
     // Auto-generated TOC strip
     const toc = mk('div', 'mm-icon-group');
     toc.style.marginBottom = st6.compareMode ? '12px' : '0';
-    toc.appendChild(mk('span', 'mm-micro', 'TOC:'));
+    toc.appendChild(mk('span', 'mm-micro', say('toc')));
     for (const [lbl, cnt] of [
       [say('goals'), goals.length],
       [say('outcomes'), outcomes.length],
@@ -255,7 +257,7 @@
     const rawBtn = mk(
       'button',
       'mm-icon-btn' + (st6.historyRawJson ? ' active' : ''),
-      st6.historyRawJson ? say('semanticDiff') : '{ } Raw JSON',
+      st6.historyRawJson ? say('semanticDiff') : say('rawJson'),
     );
     rawBtn.type = 'button';
     rawBtn.onclick = () => {

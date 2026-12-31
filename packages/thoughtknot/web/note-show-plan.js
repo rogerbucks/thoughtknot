@@ -24,6 +24,7 @@ const FLOWS = new Set([
   'cycle',
   'fishbone',
   'overlap',
+  'bydate',
 ]);
 
 const parse = (raw) => {

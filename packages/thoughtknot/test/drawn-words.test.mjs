@@ -9,6 +9,7 @@ import { renderContainerLeadBody } from '../web/container-render-views.js';
 import { piecesOf, renderMarkdownBody } from '../web/markdown-body.js';
 import { plainWords, readWords } from '../web/note-words.js';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const TEXT = [
   '## The **bed**  ##',
@@ -47,7 +48,7 @@ function draw(t, text) {
     return node;
   };
   const was = globalThis.window;
-  globalThis.window = {};
+  globalThis.window = { ...PAGE_WORDS };
   t.after(() => (globalThis.window = was));
   const code = fs.readFileSync(new URL('../web/mm-markdown.js', import.meta.url), 'utf8');
   vm.runInNewContext(code, { window: globalThis.window, document: doc, URL });

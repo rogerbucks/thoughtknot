@@ -367,7 +367,8 @@ const ROUTE_HANDLERS = [
   ...MORE_ROUTES,
 ];
 
-export async function handleCoreRoutes({ req, res, method, pathname, url, coordinator, store, space = null }) {
+export async function handleCoreRoutes(ctx) {
+  const { req, res, method, pathname, url, coordinator, store, sessions, space = null } = ctx;
   const m = /^\/api\/core\/(research|private)(\/.*)$/.exec(pathname);
   if (!m) return false;
   const { studioDb, repo } = resolveZoneCore(coordinator, m[1]);
@@ -376,7 +377,9 @@ export async function handleCoreRoutes({ req, res, method, pathname, url, coordi
   const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
   Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
   const isFirstSpace = space?.isFirst ?? true;
-  const vault = { store, isFirstSpace, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev };
+  // In a workspace, `sess` is a copy with a token of its own.
+  const about = { coordinator, sessions, sess: ctx.signIn ?? ctx.sess };
+  const vault = { store, isFirstSpace, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev, ...about };
   for (const fn of ROUTE_HANDLERS) if (await fn({ req, res, method, rest: m[2], url, ...vault })) return true;
   return false;
 }

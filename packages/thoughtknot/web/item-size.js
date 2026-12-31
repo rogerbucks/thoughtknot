@@ -3,7 +3,8 @@
 // size in another note. What an older version of the app knows, `col_span`, is kept as close to it as it can be.
 
 import { bodyOf, slotsOf } from './note-lanes.js';
-import { goOnInColumn, mapSizeOf, placeOnMap, sizeOnMap, spotOf, standIn } from './item-place.js';
+import { goOnInColumn, mapSizeOf, placeOnMap, restOf, sizeOnMap, spotOf, standIn } from './item-place.js';
+import { angleIn, flipIn, turnBox } from './item-turn.js';
 import { itemCount } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -30,6 +31,7 @@ const { max, min, round } = Math;
 const looks = new WeakMap();
 const fitted = new WeakMap();
 const rooms = new WeakMap();
+const scaled = new WeakSet();
 const opened = new Set();
 const scrolled = new Map();
 const unhidden = new Set();
@@ -40,6 +42,9 @@ const within = (h) => min(HEIGHT.most, max(HEIGHT.least, round(h)));
 const heightOf = (h, isRow = true) => (isHeight(h) ? within(h) : isRow && h === 'row' ? 'row' : null);
 const nearest = (across) => max(1, round(across / PER_SPAN));
 const overOf = (over) => (['scroll', 'zoom'].includes(over) ? over : null);
+/** How large everything in an item shows on a canvas, from a quarter to eight times. */
+export const SCALE = Object.freeze({ least: 0.25, most: 8 });
+const scaleIn = (n) => (Number.isFinite(n) && n >= SCALE.least && n <= SCALE.most ? n : 1);
 const partsOf = (n) => (Number.isInteger(n) && n >= 1 && n <= ACROSS ? n : null);
 
 const parse = (raw) => {
@@ -53,7 +58,8 @@ const parse = (raw) => {
 /** The size of a place, without anything that can't be read. `across` is null for one that keeps its older size. */
 export function lookOf(place) {
   const { look } = parse(place?.properties_json);
-  const { across, height, over, narrow, mini, fit } = look && typeof look === 'object' ? look : {};
+  const { across, height, over, narrow, mini, fit, turn, flip, scale, grows } =
+    look && typeof look === 'object' ? look : {};
   const span = max(1, Number(place?.col_span) || 1);
   // Something that knows quarters only, such as an older app, can have changed the width since.
   const isIts = partsOf(across) && (place.col_span === undefined || nearest(across) === span);
@@ -63,6 +69,10 @@ export function lookOf(place) {
     over: overOf(over),
     mini: mini === true,
     fit: fit === true,
+    turn: angleIn(turn),
+    flip: flipIn(flip),
+    scale: scaleIn(scale),
+    grows: typeof grows === 'boolean' ? grows : null,
     narrow: {
       across: partsOf(narrow?.across),
       height: heightOf(narrow?.height, false),
@@ -76,19 +86,21 @@ export function lookOf(place) {
 export function sizePatch(place, change, isNarrow) {
   const props = parse(place.properties_json);
   const was = props.look && typeof props.look === 'object' ? props.look : {};
-  // Showing only the title goes for every width, and so do the sizes on a map.
-  const { mini, fit, w, h, ...size } = change;
+  // Showing only the title goes for every width, and so do the sizes on a map and which way it stands. `by` is where it
+  // goes with that, which is kept beside the size.
+  const { mini, fit, w, h, turn, flip, scale, grows, by: _by, ...size } = change;
+  const own = { mini, fit, turn: turn || null, flip, scale: scale === 1 ? null : scale, grows };
+  const always = Object.entries(own).filter(([key]) => key in change);
   const next = {
     ...was,
     ...(isNarrow ? { narrow: { ...was.narrow, ...size } } : size),
-    ...('mini' in change ? { mini } : {}),
-    ...('fit' in change ? { fit } : {}),
+    ...Object.fromEntries(always),
   };
   const clean = (one) => Object.fromEntries(Object.entries(one).filter(([, value]) => value !== null));
   if (next.narrow) next.narrow = clean(next.narrow);
   if (next.narrow && Object.keys(next.narrow).length === 0) delete next.narrow;
   const patch = { ...('w' in change ? { w } : {}), ...('h' in change ? { h } : {}) };
-  if (Object.keys(size).length > 0 || 'mini' in change || 'fit' in change) {
+  if (Object.keys(size).length > 0 || always.length > 0) {
     patch.properties_json = { ...props, look: clean(next) };
   }
   // The app before this one has quarters only, and shows the nearest.
@@ -141,11 +153,18 @@ export function shrinks(el, look, tier) {
   return over ? over === 'zoom' : isPicture;
 }
 
+/** Shows what is inside `by` times as large as it is there, which on a canvas can be scaled as well. */
+function zoomTo(slot, item, by = 1) {
+  const { look } = looks.get(slot) ?? {};
+  const zoom = by * (look && isMapBody(slot.parentElement) ? look.scale : 1);
+  item.style.zoom = zoom === 1 ? '' : String(zoom);
+}
+
 /** Makes what is inside as large as fits, but no larger than it is. */
 function shrink(slot, item, room) {
   let [low, high] = [LEAST, 1];
   const fits = (zoom) => {
-    item.style.zoom = String(zoom);
+    zoomTo(slot, item, zoom);
     return slot.scrollHeight <= room + 1 && slot.scrollWidth <= slot.clientWidth + 1;
   };
   if (!fits(1)) {
@@ -190,7 +209,7 @@ function fill(slot) {
   const key = () => `${slot.clientWidth} ${slot.clientHeight} ${item.offsetHeight} ${item.offsetWidth}`;
   if (fitted.get(slot) === key()) return;
   slot.querySelector('.tk-fit-zoom')?.remove();
-  item.style.zoom = '';
+  zoomTo(slot, item);
   const isTooBig = slot.scrollHeight > slot.clientHeight + 1 || slot.scrollWidth > slot.clientWidth + 1;
   if (isTooBig && opened.has(kept.id)) zoomButton(slot, kept.id, 1);
   else if (isTooBig) zoomButton(slot, kept.id, shrink(slot, item, slot.clientHeight));
@@ -233,10 +252,18 @@ function apply(slot, tier, mode) {
   const isGrid = mode === 'grid';
   const isMap = mode === 'spatial';
   if (isMap) standIn(place, slot.parentElement);
+  // Turning is for a canvas, and everything else shows it upright.
+  turnBox(slot, isMap ? look.turn : 0);
   // One that shows only its title is as high as that.
   const isShut = isSmall(itemOf(slot), slot);
   const height = isShut || isMap ? null : heightIn(look, tier);
-  const px = isMap ? sizeOnMap(slot, mapSizeOf(place, look), isShut) : isHeight(height) ? height : null;
+  const item = itemOf(slot);
+  if (isMap && item && (look.scale !== 1 || scaled.delete(item))) {
+    if (!slot.classList.contains('holds-shape')) zoomTo(slot, item);
+    fitted.delete(slot);
+    if (look.scale !== 1) scaled.add(item);
+  }
+  const px = isMap ? sizeOnMap(slot, mapSizeOf(place, look), isShut, look.scale) : isHeight(height) ? height : null;
   const set = (name, value) => slot.style.setProperty?.(name, value);
   if (isGrid) {
     set('--tk-across', String(acrossIn(look, tier)));
@@ -249,16 +276,24 @@ function apply(slot, tier, mode) {
   // It can have been shrunk to fit a height that it no longer has.
   if (!fitted.delete(slot)) return;
   slot.querySelector('.tk-fit-zoom')?.remove();
-  const item = itemOf(slot);
-  if (item && !slot.classList.contains('holds-shape')) item.style.zoom = '';
+  if (item && !slot.classList.contains('holds-shape')) zoomTo(slot, item);
 }
 
 /** The place of the item that a box is for. */
 export const placeFor = (slot) => looks.get(slot)?.place ?? null;
 
-/** Keeps the size with the box that an item is in, before what is in it is drawn. */
+/** Mirrors the photo of an item, or not. `el` is its box, or a copy of the item that is in no box. */
+export function wearFlip(el, look) {
+  for (const way of ['x', 'y']) el.classList.toggle(`is-flip-${way}`, Boolean(look?.flip?.includes(way)));
+}
+/** The same for a copy of an item, which is shown without its box. */
+export const flipAs = (copy, item) => wearFlip(copy, looks.get(slotOf(item))?.look);
+
+/** Keeps the size with the box that an item is in, before what is in it is drawn. A photo is mirrored in every layout. */
 export function sizeSlot(slot, place) {
-  looks.set(slot, { look: lookOf(place), place, id: place.id });
+  const look = lookOf(place);
+  looks.set(slot, { look, place, id: place.id });
+  wearFlip(slot, look);
 }
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
@@ -267,7 +302,7 @@ export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'boar
 /** These start with only the title of each item, and the arrow opens one. */
 export const FOLDED = Object.freeze(['fold', 'checklist', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap']);
 /** These set the size of every item, and put them in another way where there is less room. */
-const ROOMY = ['steps', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap'];
+const ROOMY = ['steps', 'matrix', 'pyramid', 'cycle', 'fishbone', 'overlap', 'bydate'];
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**
@@ -303,12 +338,16 @@ function sizeItems(body, tier) {
 
 /**
  * Shows items of one note in sizes that are not saved, while the user is still choosing. On a map they stay where they
- * show, which can be lower than where they are kept.
+ * show, which can be lower than where they are kept, or go as far from there as the third of each says.
  */
 export function trySizes(list) {
   const body = bodyOf(list[0]?.[0]);
   if (!body) return;
-  const at = list.map(([slot]) => (isMapBody(body) ? spotOf(slot) : null));
+  const at = list.map(([slot, , by]) => {
+    if (!isMapBody(body)) return null;
+    const { l, t } = by ? restOf(slot) : spotOf(slot);
+    return { l: l + (by?.[0] ?? 0), t: t + (by?.[1] ?? 0) };
+  });
   list.forEach(([slot, place], i) => {
     const next = at[i] ? { ...place, x: at[i].l, y: at[i].t } : place;
     goOnInColumn(placeFor(slot), next);

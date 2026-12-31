@@ -2,6 +2,84 @@
 // Master Tasks (Owner/Source filters + Quick Add-Now), and Layered Dependency Graph SVG (upstream/downstream trace).
 // Zero innerHTML; reuses Mission Map's exact CSS tokens.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmStage3', {
+    adaptivePlanTimeline: '📅 Adaptive Plan Timeline (Baseline vs. Current)',
+    firmedDatesSolid: 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit',
+    span: '− Span',
+    span2: '+ Span',
+    noScheduleMilestones: 'No schedule milestones in this workspace yet.',
+    masterTasksActions: '⚡ Master Tasks & Actions',
+    now: 'Now',
+    issue: 'Issue',
+    blockedGoal: 'Blocked Goal',
+    allOwners: 'All Owners',
+    addAction: '+ Add Action',
+    newActionItem: 'New Action Item',
+    actionItemTitle: 'Action item title',
+    addAction2: 'Add Action',
+    noMatchingOpen: 'No matching open tasks for this filter. Click "+ Add Action" to log one.',
+    source: 'Source',
+    actionBlocker: 'Action / Blocker',
+    owner: 'Owner',
+    status: 'Status',
+    unassigned: 'Unassigned',
+    masterTasksActions2: 'Master tasks and actions',
+    outcome: 'Outcome',
+    goal: 'Goal',
+    action: 'Action',
+    untitled: 'Untitled',
+    feedsInto: 'feeds into',
+    needs: 'needs',
+    unlocksIt: 'unlocks',
+    required: 'required by',
+    dependency: 'Dependency',
+    prerequisite: 'Prerequisite',
+    unlock: 'Unlock',
+    dependencyGraph: '🔗 Dependency Graph',
+    nodesLinks: '{nodes} nodes · {links} links',
+    clickNodeTrace:
+      'Click a node to trace multi-hop upstream prerequisites (amber) and downstream unlocks (green). Double-click to edit.',
+    all: 'All ({count})',
+    linked: 'Linked ({count})',
+    risk: 'At Risk ({count})',
+    clearTrace: '✕ Clear Trace',
+    upstreamPrerequisite: 'Upstream Prerequisite',
+    selectedNode: 'Selected Node',
+    downstreamUnlock: 'Downstream Unlock',
+    blockedRisk: 'Blocked / At Risk',
+    noDependencyNodes: 'No dependency nodes yet. Add outcomes or goals to map dependencies.',
+    outcomes: 'Outcomes ({count})',
+    goals: 'Goals ({count})',
+    actions: 'Actions ({count})',
+    issues: 'Issues ({count})',
+    dependencys: 'Dependencies ({count})',
+    prerequisites: 'Prerequisites ({count})',
+    unlocks: 'Unlocks ({count})',
+    upstreamRoots: 'Upstream / Roots ({count})',
+    downstreamUnlocks: 'Downstream / Unlocks ({count})',
+    stage: 'Stage {number} ({count})',
+    dependencyGraphNodes: 'Dependency graph with {nodes} nodes and {links} links',
+    upstreamDownstream: '{kind}: {title}. {inCount} upstream, {outCount} downstream.',
+    withStatus: '{kind}: {title}, status {status}. {inCount} upstream, {outCount} downstream.',
+    type: 'Type: {kind}',
+    withThisStatus: 'Status: {status}',
+    linksUpstreamPrerequisite: 'Links: {inCount} upstream prerequisite(s), {outCount} downstream unlock(s)',
+    clickTraceChain: 'Click to trace chain · Double-click to edit',
+    dependencyGraph2: 'Dependency Graph',
+    clickNodeTrace2: 'Click a node to trace chain',
+    doubleClickNode: 'Double-click node to edit',
+    ctrlScrollZoom: '⌘/Ctrl + scroll to zoom',
+    fullScreenEsc: '⤢ Full screen · Esc to exit',
+    noDependencyLinks:
+      'No dependency links connect these nodes yet. Add relations between outcomes and goals to trace upstream/downstream impact.',
+    withOwner: 'Owner: {owner}',
+    openDetails: 'Open Details →',
+    clear: '✕ Clear',
+    none: 'None',
+    upstreamPrerequisites: '← Upstream Prerequisites',
+    downstreamUnlocks2: 'Downstream Unlocks →',
+  });
+
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -32,15 +110,13 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '📅 Adaptive Plan Timeline (Baseline vs. Current)'));
-    left.appendChild(
-      mk('span', 'mm-sub', 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit'),
-    );
+    left.appendChild(mk('h2', '', say('adaptivePlanTimeline')));
+    left.appendChild(mk('span', 'mm-sub', say('firmedDatesSolid')));
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
-    const zOut = mk('button', 'mm-icon-btn', '− Span');
-    const zIn = mk('button', 'mm-icon-btn', '+ Span');
+    const zOut = mk('button', 'mm-icon-btn', say('span'));
+    const zIn = mk('button', 'mm-icon-btn', say('span2'));
     zOut.onclick = () => {
       st3.ganttZoom = Math.max(0.5, st3.ganttZoom - 0.25);
       if (window.__TK_RERENDER__) window.__TK_RERENDER__();
@@ -55,7 +131,7 @@
     card.appendChild(head);
 
     if (schedule.length === 0) {
-      card.appendChild(mk('p', 'mm-sub', 'No schedule milestones in this workspace yet.'));
+      card.appendChild(mk('p', 'mm-sub', say('noScheduleMilestones')));
       return card;
     }
 
@@ -138,22 +214,22 @@
   function renderMasterTasksCard({ nowItems = [], issues = [], goals = [], onSelect, onAddNow }) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
-    head.appendChild(mk('h2', '', '⚡ Master Tasks & Actions'));
+    head.appendChild(mk('h2', '', say('masterTasksActions')));
 
     const unifiedAll = [
-      ...nowItems.map((r) => ({ store: 'now', source: 'Now', rec: r })),
+      ...nowItems.map((r) => ({ store: 'now', source: say('now'), rec: r })),
       ...issues
         .filter((i) => String(i.status || 'open').toLowerCase() !== 'closed')
-        .map((r) => ({ store: 'issues', source: 'Issue', rec: r })),
+        .map((r) => ({ store: 'issues', source: say('issue'), rec: r })),
       ...goals
         .filter((g) => String(g.status || '').toLowerCase() === 'blocked')
-        .map((r) => ({ store: 'goals', source: 'Blocked Goal', rec: r })),
+        .map((r) => ({ store: 'goals', source: say('blockedGoal'), rec: r })),
     ];
     const ownerNames = Array.from(
       new Set(unifiedAll.map((x) => String(x.rec.owner || '').trim()).filter(Boolean)),
     ).sort();
     const ctrls = mk('div', 'mm-icon-group');
-    for (const [own, lbl] of [['all', 'All Owners'], ...ownerNames.map((o) => [o, o])]) {
+    for (const [own, lbl] of [['all', say('allOwners')], ...ownerNames.map((o) => [o, o])]) {
       const b = mk('button', 'mm-icon-btn' + (st3.taskOwner === own ? ' active' : ''), lbl);
       b.type = 'button';
       b.onclick = () => {
@@ -162,14 +238,14 @@
       };
       ctrls.appendChild(b);
     }
-    const addBtn = mk('button', 'mm-icon-btn active', '+ Add Action');
+    const addBtn = mk('button', 'mm-icon-btn active', say('addAction'));
     addBtn.type = 'button';
     addBtn.onclick = async () => {
       if (!window.__TK_PROMPT__) return;
       const title = await window.__TK_PROMPT__({
-        title: 'New Action Item',
-        placeholder: 'Action item title',
-        confirmLabel: 'Add Action',
+        title: say('newActionItem'),
+        placeholder: say('actionItemTitle'),
+        confirmLabel: say('addAction2'),
         required: true,
       });
       if (title && title.trim() && onAddNow) onAddNow(title.trim());
@@ -183,13 +259,13 @@
     );
 
     if (unified.length === 0) {
-      card.appendChild(mk('p', 'mm-sub', 'No matching open tasks for this filter. Click "+ Add Action" to log one.'));
+      card.appendChild(mk('p', 'mm-sub', say('noMatchingOpen')));
       return card;
     }
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Source', 'Action / Blocker', 'Owner', 'Status']) hr.appendChild(mk('th', '', h));
+    for (const h of [say('source'), say('actionBlocker'), say('owner'), say('status')]) hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
     const tbody = document.createElement('tbody');
@@ -200,7 +276,7 @@
       const c2 = document.createElement('td');
       c2.appendChild(mk('strong', '', item.rec.title || item.rec.name || item.rec.id));
       const c3 = document.createElement('td');
-      c3.appendChild(mk('span', 'mm-badge', item.rec.owner || 'Unassigned'));
+      c3.appendChild(mk('span', 'mm-badge', item.rec.owner || say('unassigned')));
       const c4 = document.createElement('td');
       c4.appendChild(mk('span', 'mm-badge warn', item.rec.status || 'open'));
       tr.appendChild(c1);
@@ -214,7 +290,7 @@
     const tScroll = mk('div', 'mm-table-scroll');
     tScroll.tabIndex = 0;
     tScroll.setAttribute('role', 'region');
-    tScroll.setAttribute('aria-label', 'Master tasks and actions');
+    tScroll.setAttribute('aria-label', say('masterTasksActions2'));
     tScroll.appendChild(tbl);
     card.appendChild(tScroll);
     return card;
@@ -241,7 +317,7 @@
       .trim()
       .split(/\s+/)
       .filter(Boolean);
-    if (!words.length) return ['Untitled'];
+    if (!words.length) return [say('untitled')];
     const lines = [];
     let cur = '';
     for (const w of words) {
@@ -340,7 +416,7 @@
       const clean = normDepId(raw);
       return clean || `${store}-${++autoNodeSeq}`;
     };
-    const addNode = (store, kindLabel, rec, baseCol) => {
+    const addNode = (store, kind, rec, baseCol) => {
       if (!rec || typeof rec !== 'object') return '';
       const id = resolveRecId(store, rec);
       if (!id) return '';
@@ -348,7 +424,8 @@
       nodeMap.set(id, {
         id,
         store,
-        kindLabel,
+        kind,
+        kindLabel: say(kind),
         baseCol,
         rec,
         title: String(rec.title || rec.name || rec.label || rec.short_title || id),
@@ -372,17 +449,17 @@
           ? derived.workstreams
           : [];
 
-    for (const o of effectiveOutcomes) addNode('outcomes', 'Outcome', o, 0);
-    for (const g of effectiveGoals) addNode('goals', 'Goal', g, 1);
+    for (const o of effectiveOutcomes) addNode('outcomes', 'outcome', o, 0);
+    for (const g of effectiveGoals) addNode('goals', 'goal', g, 1);
 
     const extraIndex = new Map();
     for (const n of Array.isArray(nowItems) ? nowItems : []) {
       if (n && typeof n === 'object')
-        extraIndex.set(resolveRecId('now', n), { store: 'now', kindLabel: 'Action', rec: n, baseCol: 2 });
+        extraIndex.set(resolveRecId('now', n), { store: 'now', kind: 'action', rec: n, baseCol: 2 });
     }
     for (const is of Array.isArray(issues) ? issues : []) {
       if (is && typeof is === 'object')
-        extraIndex.set(resolveRecId('issues', is), { store: 'issues', kindLabel: 'Issue', rec: is, baseCol: 2 });
+        extraIndex.set(resolveRecId('issues', is), { store: 'issues', kind: 'issue', rec: is, baseCol: 2 });
     }
 
     // Collect edges from explicit relations + record feeds_into / depends_on + derived.lenses.dependencies
@@ -394,11 +471,11 @@
       if (!from || !to || from === to) return;
       if (!nodeMap.has(from) && extraIndex.has(from)) {
         const ex = extraIndex.get(from);
-        addNode(ex.store, ex.kindLabel, ex.rec, ex.baseCol);
+        addNode(ex.store, ex.kind, ex.rec, ex.baseCol);
       }
       if (!nodeMap.has(to) && extraIndex.has(to)) {
         const ex = extraIndex.get(to);
-        addNode(ex.store, ex.kindLabel, ex.rec, ex.baseCol);
+        addNode(ex.store, ex.kind, ex.rec, ex.baseCol);
       }
       if (!nodeMap.has(from) || !nodeMap.has(to)) return;
       const key = `${from}=>${to}`;
@@ -412,9 +489,9 @@
     }
     for (const n of Array.from(nodeMap.values())) {
       const feeds = Array.isArray(n.rec.feeds_into) ? n.rec.feeds_into : n.rec.feeds_into ? [n.rec.feeds_into] : [];
-      for (const target of feeds) pushEdge(n.id, target, 'feeds into');
+      for (const target of feeds) pushEdge(n.id, target, say('feedsInto'));
       const depsOn = Array.isArray(n.rec.depends_on) ? n.rec.depends_on : n.rec.depends_on ? [n.rec.depends_on] : [];
-      for (const req of depsOn) pushEdge(req, n.id, 'required by');
+      for (const req of depsOn) pushEdge(req, n.id, say('required'));
     }
     // Synthesize derived program dependency links (and materialize dependency nodes when needed)
     const derivedDeps =
@@ -450,7 +527,7 @@
         if (!dId && depLabel) {
           dId = addNode(
             'dependencies',
-            'Dependency',
+            'dependency',
             { id: d.id || depLabel, title: depLabel, status: d.status || '', owner: d.owner || '' },
             1,
           );
@@ -458,12 +535,12 @@
         }
         if (dId) {
           for (const req of needs) {
-            const rId = resolveRef(req, 'Prerequisite', 0);
-            if (rId) pushEdge(rId, dId, 'needs');
+            const rId = resolveRef(req, 'prerequisite', 0);
+            if (rId) pushEdge(rId, dId, say('needs'));
           }
           for (const ulk of unlocks) {
-            const uId = resolveRef(ulk, 'Unlock', 2);
-            if (uId) pushEdge(dId, uId, 'unlocks');
+            const uId = resolveRef(ulk, 'unlock', 2);
+            if (uId) pushEdge(dId, uId, say('unlocksIt'));
           }
         }
       }
@@ -481,25 +558,19 @@
     const head = mk('div', 'mm-section-head dep-head');
     const headLeft = mk('div', 'dep-head-title');
     const titleRow = mk('div', 'dep-title-row');
-    titleRow.appendChild(mk('h2', '', '🔗 Dependency Graph'));
-    titleRow.appendChild(mk('span', 'mm-badge', `${allNodes.length} nodes · ${rawEdges.length} links`));
+    titleRow.appendChild(mk('h2', '', say('dependencyGraph')));
+    titleRow.appendChild(mk('span', 'mm-badge', say('nodesLinks', { nodes: allNodes.length, links: rawEdges.length })));
     headLeft.appendChild(titleRow);
-    headLeft.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Click a node to trace multi-hop upstream prerequisites (amber) and downstream unlocks (green). Double-click to edit.',
-      ),
-    );
+    headLeft.appendChild(mk('span', 'mm-sub', say('clickNodeTrace')));
     head.appendChild(headLeft);
 
     const ctrls = mk('div', 'mm-icon-group dep-controls');
     const filters = [
-      ['all', `All (${allNodes.length})`],
+      ['all', say('all', { count: allNodes.length })],
       ...(connectedIds.size > 0 && connectedIds.size < allNodes.length
-        ? [['connected', `Linked (${connectedIds.size})`]]
+        ? [['connected', say('linked', { count: connectedIds.size })]]
         : []),
-      ...(blockedCount > 0 ? [['blocked', `At Risk (${blockedCount})`]] : []),
+      ...(blockedCount > 0 ? [['blocked', say('risk', { count: blockedCount })]] : []),
     ];
     if (st3.depFilter === 'connected' && connectedIds.size === 0) st3.depFilter = 'all';
     if (st3.depFilter === 'blocked' && blockedCount === 0) st3.depFilter = 'all';
@@ -513,7 +584,7 @@
       ctrls.appendChild(btn);
     }
     if (st3.selectedDepId && nodeMap.has(st3.selectedDepId)) {
-      const clr = mk('button', 'mm-icon-btn', '✕ Clear Trace');
+      const clr = mk('button', 'mm-icon-btn', say('clearTrace'));
       clr.type = 'button';
       clr.onclick = () => {
         st3.selectedDepId = null;
@@ -532,14 +603,14 @@
       item.appendChild(mk('span', '', text));
       legend.appendChild(item);
     };
-    addLegend('is-up', 'Upstream Prerequisite');
-    addLegend('is-sel', 'Selected Node');
-    addLegend('is-dn', 'Downstream Unlock');
-    addLegend('is-risk', 'Blocked / At Risk');
+    addLegend('is-up', say('upstreamPrerequisite'));
+    addLegend('is-sel', say('selectedNode'));
+    addLegend('is-dn', say('downstreamUnlock'));
+    addLegend('is-risk', say('blockedRisk'));
     card.appendChild(legend);
 
     if (allNodes.length === 0) {
-      card.appendChild(mk('p', 'mm-sub', 'No dependency nodes yet. Add outcomes or goals to map dependencies.'));
+      card.appendChild(mk('p', 'mm-sub', say('noDependencyNodes')));
       return card;
     }
 
@@ -681,14 +752,13 @@
     const svgH = headerH + bodyH + padBot;
 
     const colHeaderLabel = (col, ci) => {
-      const kinds = new Set(col.map((n) => n.kindLabel));
+      const kinds = new Set(col.map((n) => n.kind));
       if (kinds.size === 1) {
-        const k = col[0].kindLabel;
-        return `${k}s (${col.length})`;
+        return say(`${col[0].kind}s`, { count: col.length });
       }
-      if (ci === 0) return `Upstream / Roots (${col.length})`;
-      if (ci === colCount - 1) return `Downstream / Unlocks (${col.length})`;
-      return `Stage ${ci + 1} (${col.length})`;
+      if (ci === 0) return say('upstreamRoots', { count: col.length });
+      if (ci === colCount - 1) return say('downstreamUnlocks', { count: col.length });
+      return say('stage', { number: ci + 1, count: col.length });
     };
 
     // Position nodes (vertically centered per column when sparse) & assign varied muted categorical colours
@@ -729,7 +799,7 @@
       class: 'dep-svg',
       viewBox: `0 0 ${svgW} ${svgH}`,
       role: 'img',
-      'aria-label': `Dependency graph with ${visibleNodes.length} nodes and ${edges.length} links`,
+      'aria-label': say('dependencyGraphNodes', { nodes: visibleNodes.length, links: edges.length }),
     });
     svg.style.minWidth = `${Math.min(svgW, 720)}px`;
 
@@ -891,7 +961,13 @@
         tabindex: '0',
         role: 'button',
         'aria-pressed': isSel ? 'true' : 'false',
-        'aria-label': `${n.kindLabel}: ${n.title}${n.status ? `, status ${n.status}` : ''}. ${inCount} upstream, ${outCount} downstream.`,
+        'aria-label': say(n.status ? 'withStatus' : 'upstreamDownstream', {
+          kind: n.kindLabel,
+          title: n.title,
+          inCount,
+          outCount,
+          status: n.status,
+        }),
       });
 
       const catCol = nodeCatColor(n.id);
@@ -998,9 +1074,15 @@
       const tip = svgEl('title');
       tip.textContent = [
         n.title,
-        `Type: ${n.kindLabel}${n.status ? ` · Status: ${n.status}` : ''}${n.owner ? ` · Owner: ${n.owner}` : ''}`,
-        `Links: ${inCount} upstream prerequisite(s), ${outCount} downstream unlock(s)`,
-        'Click to trace chain · Double-click to edit',
+        [
+          say('type', { kind: n.kindLabel }),
+          n.status && say('withThisStatus', { status: n.status }),
+          n.owner && say('withOwner', { owner: n.owner }),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        say('linksUpstreamPrerequisite', { inCount, outCount }),
+        say('clickTraceChain'),
       ].join('\n');
       g.appendChild(tip);
 
@@ -1061,33 +1143,22 @@
     const cnav = window.__TK_CONTAINER_NAV__;
     if (cnav && typeof cnav.attachContainerNav === 'function') {
       cnav.attachContainerNav(wrap, {
-        label: 'Dependency Graph',
+        label: say('dependencyGraph2'),
         contentEl: svg,
         fullscreenEl: wrap,
         legend: [
-          { kind: 'dot', color: '#f59e0b', label: 'Upstream Prerequisite' },
-          { kind: 'dot', color: 'var(--tk-brand)', label: 'Selected Node' },
-          { kind: 'dot', color: '#10b981', label: 'Downstream Unlock' },
-          { kind: 'dot', color: '#e11d48', label: 'Blocked / At Risk' },
+          { kind: 'dot', color: '#f59e0b', label: say('upstreamPrerequisite') },
+          { kind: 'dot', color: 'var(--tk-brand)', label: say('selectedNode') },
+          { kind: 'dot', color: '#10b981', label: say('downstreamUnlock') },
+          { kind: 'dot', color: '#e11d48', label: say('blockedRisk') },
         ],
-        hints: [
-          'Click a node to trace chain',
-          'Double-click node to edit',
-          '⌘/Ctrl + scroll to zoom',
-          '⤢ Full screen · Esc to exit',
-        ],
+        hints: [say('clickNodeTrace2'), say('doubleClickNode'), say('ctrlScrollZoom'), say('fullScreenEsc')],
       });
     }
     card.appendChild(wrap);
 
     if (edges.length === 0) {
-      card.appendChild(
-        mk(
-          'p',
-          'mm-sub dep-empty-hint',
-          'No dependency links connect these nodes yet. Add relations between outcomes and goals to trace upstream/downstream impact.',
-        ),
-      );
+      card.appendChild(mk('p', 'mm-sub dep-empty-hint', say('noDependencyLinks')));
     }
 
     // 5. Selection Trace Inspector Bar (only when a node is selected)
@@ -1101,17 +1172,17 @@
       topLeft.appendChild(mk('strong', '', selNode.title));
       if (selNode.status)
         topLeft.appendChild(mk('span', `mm-badge ${selNode.tone === 'brand' ? '' : selNode.tone}`, selNode.status));
-      if (selNode.owner) topLeft.appendChild(mk('span', 'mm-sub', `Owner: ${selNode.owner}`));
+      if (selNode.owner) topLeft.appendChild(mk('span', 'mm-sub', say('withOwner', { owner: selNode.owner })));
       top.appendChild(topLeft);
 
       const topBtns = mk('div', 'mm-icon-group');
       if (onSelect) {
-        const openBtn = mk('button', 'mm-icon-btn active', 'Open Details →');
+        const openBtn = mk('button', 'mm-icon-btn active', say('openDetails'));
         openBtn.type = 'button';
         openBtn.onclick = () => onSelect(selNode.store, selNode.rec);
         topBtns.appendChild(openBtn);
       }
-      const closeBtn = mk('button', 'mm-icon-btn', '✕ Clear');
+      const closeBtn = mk('button', 'mm-icon-btn', say('clear'));
       closeBtn.type = 'button';
       closeBtn.onclick = () => {
         st3.selectedDepId = null;
@@ -1127,7 +1198,7 @@
         box.appendChild(mk('div', `dep-insp-label ${cls}`, `${heading} (${ids.size})`));
         const list = mk('div', 'dep-chip-list');
         if (ids.size === 0) {
-          list.appendChild(mk('span', 'mm-sub', 'None'));
+          list.appendChild(mk('span', 'mm-sub', say('none')));
         } else {
           for (const id of ids) {
             const target = nodeMap.get(id);
@@ -1145,8 +1216,8 @@
         return box;
       };
 
-      grid.appendChild(mkChainBox('← Upstream Prerequisites', 'is-up', trace.upstream));
-      grid.appendChild(mkChainBox('Downstream Unlocks →', 'is-dn', trace.downstream));
+      grid.appendChild(mkChainBox(say('upstreamPrerequisites'), 'is-up', trace.upstream));
+      grid.appendChild(mkChainBox(say('downstreamUnlocks2'), 'is-dn', trace.downstream));
       insp.appendChild(grid);
       card.appendChild(insp);
     }

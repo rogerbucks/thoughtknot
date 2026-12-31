@@ -1,7 +1,7 @@
 // Working out what a record said before one change, while keeping what anyone else has changed since (#3359).
 // Fields are compared one by one, and a field that holds JSON is compared key by key.
 import { FORMULAS } from '../web/field-cells.js';
-import { canonicalJson } from './core-repo-helpers.mjs';
+import { applyFieldDiffs, canonicalJson } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
 
 /** Version numbers, times and copies of the check in a record's own first level. They follow the row, so they agree. */
@@ -9,7 +9,7 @@ const FOLLOWS = new Set(['rev', 'trust_status', 'verifiedAt', 'verified_at', 'up
 
 const same = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
-const parse = (raw) => {
+export const parse = (raw) => {
   try {
     const value = JSON.parse(raw);
     return isPlainObject(value) ? value : null;
@@ -40,7 +40,7 @@ function bare(field, record) {
 }
 
 /** `keep` returns the user's pick for a part that has changed since: true to use the earlier version. */
-function mergeObject(change, path, out) {
+export function mergeObject(change, path, out) {
   const { before, after, now } = change;
   const next = { ...now };
   const isRecord = path.length === 1 || (path.length === 2 && path[1] === '_lens_meta');
@@ -113,6 +113,26 @@ export function mergeField(field, { before, after, now }, out, { check = false, 
     next = { ...next, _lens_meta: newer(list, current._lens_meta) };
   }
   return canonicalJson(next);
+}
+
+/** What an entry changed, field by field, or null when it holds a whole record. */
+export const diffOf = (revision) => {
+  const diff = JSON.parse(revision.diff_json);
+  return Array.isArray(diff) ? diff : null;
+};
+
+/** What a record said just after this entry, or null when a later way of saving kept only part of what was there. */
+export function stateAfter(db, revision, row) {
+  const later = db
+    .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ? ORDER BY rev_id DESC')
+    .all(revision.table_name, revision.record_id, revision.rev_id);
+  let then = row;
+  for (const one of later) {
+    const diff = diffOf(one);
+    if (!diff) return null;
+    then = applyFieldDiffs(then, diff, { reverse: true });
+  }
+  return then;
 }
 
 /** The tags of a note are also kept in a list of their own, for search. */

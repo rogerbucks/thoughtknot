@@ -1,6 +1,93 @@
 // ThoughtKnot Watchers & Scheduled Analysis UI (Flow 1D + 2A).
 // Zero innerHTML; plain-language cards, 1-click cyber/feed templates, Run Now, and direct links to sources/ & artefacts.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmWatchers', {
+    eGCyber: 'e.g. Cyber Alerts (CISA KEV)',
+    rssFeedHttps: 'RSS Feed (HTTPS)',
+    atomFeedHttps: 'Atom Feed (HTTPS)',
+    jsonFeedHttps: 'JSON Feed (HTTPS)',
+    fastmailMailboxJmap: 'Fastmail Mailbox (JMAP)',
+    securityFastmailOnly: 'Security (Fastmail only)',
+    hourly: 'Hourly',
+    everyHours: 'Every 6 hours',
+    daily: 'Daily',
+    weekly: 'Weekly',
+    deterministicScriptOnly: 'Deterministic Script Only',
+    scriptLocalOmlx: 'Script + Local oMLX Summary',
+    criticalOnly: 'Critical only',
+    macosNodeTailscale: 'macos, node, tailscale, chrome, openssl',
+    matchAgainstThoughtknot: 'Match against ThoughtKnot Assets',
+    enableScheduledRuns: 'Enable scheduled runs',
+    notCheckedReview: 'Not Checked (Review Inbox)',
+    workingTrustedAuto: 'Working · Trusted (Auto-Fade)',
+    alertsExampleCom: 'alerts@example.com (optional)',
+    macosNotification: 'macOS Notification',
+    saveWatcher: 'Save Watcher',
+    cancel: 'Cancel',
+    watcherId: 'Watcher ID',
+    name: 'Name',
+    sourceAdapter: 'Source Adapter',
+    httpsFeedUrl: 'HTTPS Feed URL',
+    allowedHostsSsrf: 'Allowed Hosts (SSRF guard)',
+    fastmailMailbox: 'Fastmail Mailbox',
+    scheduleCadence: 'Schedule Cadence',
+    analysisMode: 'Analysis Mode',
+    minPriorityReport: 'Min Priority to Report',
+    stackKeywordsComma: 'Stack Keywords (comma-separated)',
+    alertThreshold: 'Alert Threshold',
+    fastmailAlertEmail: 'Fastmail Alert Email',
+    captureTrustLevel: 'Capture Trust Level',
+    workingAutoFade: 'Working Auto-Fade (days)',
+    savedWatcher: 'Saved watcher "{name}".',
+    allowedHosts: 'Allowed Hosts',
+    stackKeywords: 'Stack Keywords',
+    stackAssets: 'Stack assets',
+    enabled: 'Enabled',
+    newWatcher: 'New watcher',
+    saveWatcherFailed: 'Save watcher failed: {why}',
+    watchersScheduledAnalysis: '📡 Watchers & Scheduled Analysis',
+    safeCaptureInto:
+      'Safe capture into immutable sources/ → Clean-Room injection gate → Asset applicability triage → Cited Analysis Artefact (all not checked).',
+    newWatcher2: '+ New Watcher',
+    runAllDue: '▶ Run All Due',
+    runningDueWatchers: 'Running due watchers…',
+    completedDueWatcher: 'Completed due watcher sweep.',
+    runDueWatchers: 'Run due watchers failed: {why}',
+    enabledWatchers: 'Enabled Watchers',
+    capturedAdvisoriesSources: 'Captured Advisories (sources/)',
+    analysisArtefacts: 'Analysis Artefacts',
+    raisedRisksNot: 'Raised Risks (not checked)',
+    quickStarterTemplates: 'Quick starter templates:',
+    noWatchersConfigured:
+      'No watchers configured yet. Pick a starter template above (new watchers start disabled so you can review hosts and keywords before enabling).',
+    disabled: 'Disabled',
+    workingD: 'Working · {days}d',
+    alerts: 'Alerts: {ways} @ {priority}+',
+    alertsOff: 'Alerts: off',
+    mailbox: 'Mailbox: {name}',
+    security: 'Security',
+    noUrl: '(no URL)',
+    mode: 'Mode: {mode}',
+    lastRun: 'Last run: {when}',
+    neverRun: 'Never run',
+    lastError: 'Last error: {error}',
+    lastSweepNew:
+      'Last sweep: {sources} new source(s), {applicable} applicable, {quarantined} quarantined, {risks} risk(s).',
+    running: 'Running…',
+    runNow: '▶ Run Now',
+    watcherRunFinished: 'Watcher run finished.',
+    watcherRunFailed: 'Watcher run failed: {why}',
+    pause: '⏸ Pause',
+    enable: '✓ Enable',
+    paused: 'Paused {name}.',
+    nowEnabled: 'Enabled {name}.',
+    toggleFailed: 'Toggle failed: {why}',
+    edit: '✎ Edit',
+    openArtefact: '📄 Open Artefact',
+    recentAnalysisArtefacts: '📄 Recent Analysis Artefacts (items/ · linked to sources/)',
+    applicableSourceS: '{applicable} applicable · {sources} source(s) · {trust}',
+  });
+
   const uiState = {
     showForm: false,
     editingId: null,
@@ -108,16 +195,16 @@
 
     const nameInp = mk('input');
     nameInp.value = now.name;
-    nameInp.placeholder = 'e.g. Cyber Alerts (CISA KEV)';
+    nameInp.placeholder = say('eGCyber');
     nameInp.required = true;
 
     const adapterSel = mk('select');
     for (const [val, lbl] of [
       ['cisa_kev', 'CISA KEV (JSON)'],
-      ['rss', 'RSS Feed (HTTPS)'],
-      ['atom', 'Atom Feed (HTTPS)'],
-      ['json_feed', 'JSON Feed (HTTPS)'],
-      ['fastmail', 'Fastmail Mailbox (JMAP)'],
+      ['rss', say('rssFeedHttps')],
+      ['atom', say('atomFeedHttps')],
+      ['json_feed', say('jsonFeedHttps')],
+      ['fastmail', say('fastmailMailboxJmap')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -135,14 +222,14 @@
 
     const mailboxInp = mk('input');
     mailboxInp.value = now.mailbox;
-    mailboxInp.placeholder = 'Security (Fastmail only)';
+    mailboxInp.placeholder = say('securityFastmailOnly');
 
     const cadenceSel = mk('select');
     for (const [val, lbl] of [
-      ['hourly', 'Hourly'],
-      ['6h', 'Every 6 hours'],
-      ['daily', 'Daily'],
-      ['weekly', 'Weekly'],
+      ['hourly', say('hourly')],
+      ['6h', say('everyHours')],
+      ['daily', say('daily')],
+      ['weekly', say('weekly')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -152,8 +239,8 @@
 
     const modeSel = mk('select');
     for (const [val, lbl] of [
-      ['deterministic', 'Deterministic Script Only'],
-      ['omlx', 'Script + Local oMLX Summary'],
+      ['deterministic', say('deterministicScriptOnly')],
+      ['omlx', say('scriptLocalOmlx')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -166,7 +253,7 @@
       ['low', 'Low+'],
       ['medium', 'Medium+'],
       ['high', 'High+'],
-      ['critical', 'Critical only'],
+      ['critical', say('criticalOnly')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -176,27 +263,27 @@
 
     const keywordsInp = mk('input');
     keywordsInp.value = now.keywords;
-    keywordsInp.placeholder = 'macos, node, tailscale, chrome, openssl';
+    keywordsInp.placeholder = say('macosNodeTailscale');
 
     const assetsChk = mk('input');
     assetsChk.type = 'checkbox';
     assetsChk.checked = now.assets;
     const assetsLbl = mk('label');
     assetsLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    assetsLbl.append(assetsChk, mk('span', '', 'Match against ThoughtKnot Assets'));
+    assetsLbl.append(assetsChk, mk('span', '', say('matchAgainstThoughtknot')));
 
     const enabledChk = mk('input');
     enabledChk.type = 'checkbox';
     enabledChk.checked = now.enabled;
     const enabledLbl = mk('label');
     enabledLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    enabledLbl.append(enabledChk, mk('span', '', 'Enable scheduled runs'));
+    enabledLbl.append(enabledChk, mk('span', '', say('enableScheduledRuns')));
 
     const trustLevelSel = mk('select');
     const initialTrust = now.trust;
     for (const [val, lbl] of [
-      ['not checked', 'Not Checked (Review Inbox)'],
-      ['working', 'Working · Trusted (Auto-Fade)'],
+      ['not checked', say('notCheckedReview')],
+      ['working', say('workingTrustedAuto')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -222,7 +309,7 @@
       ['low', 'Low+'],
       ['medium', 'Medium+'],
       ['high', 'High+'],
-      ['critical', 'Critical only'],
+      ['critical', say('criticalOnly')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -233,20 +320,20 @@
     const alertEmailInp = mk('input');
     alertEmailInp.type = 'email';
     alertEmailInp.value = now.email;
-    alertEmailInp.placeholder = 'alerts@example.com (optional)';
+    alertEmailInp.placeholder = say('alertsExampleCom');
 
     const macosChk = mk('input');
     macosChk.type = 'checkbox';
     macosChk.checked = now.macos;
     const macosLbl = mk('label');
     macosLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
-    macosLbl.append(macosChk, mk('span', '', 'macOS Notification'));
+    macosLbl.append(macosChk, mk('span', '', say('macosNotification')));
 
     const actions = mk('div', 'mm-icon-group');
     actions.style.gridColumn = '1 / -1';
-    const saveBtn = mk('button', 'mm-icon-btn active', 'Save Watcher');
+    const saveBtn = mk('button', 'mm-icon-btn active', say('saveWatcher'));
     saveBtn.type = 'submit';
-    const cancelBtn = mk('button', 'mm-icon-btn', 'Cancel');
+    const cancelBtn = mk('button', 'mm-icon-btn', say('cancel'));
     cancelBtn.type = 'button';
     let forgetForm = () => {};
     cancelBtn.onclick = () => {
@@ -259,20 +346,20 @@
     actions.append(saveBtn, cancelBtn);
 
     form.append(
-      buildLabeledField('Watcher ID', idInp),
-      buildLabeledField('Name', nameInp),
-      buildLabeledField('Source Adapter', adapterSel),
-      buildLabeledField('HTTPS Feed URL', urlInp),
-      buildLabeledField('Allowed Hosts (SSRF guard)', hostsInp),
-      buildLabeledField('Fastmail Mailbox', mailboxInp),
-      buildLabeledField('Schedule Cadence', cadenceSel),
-      buildLabeledField('Analysis Mode', modeSel),
-      buildLabeledField('Min Priority to Report', minSevSel),
-      buildLabeledField('Stack Keywords (comma-separated)', keywordsInp),
-      buildLabeledField('Alert Threshold', alertMinSel),
-      buildLabeledField('Fastmail Alert Email', alertEmailInp),
-      buildLabeledField('Capture Trust Level', trustLevelSel),
-      buildLabeledField('Working Auto-Fade (days)', ttlInp),
+      buildLabeledField(say('watcherId'), idInp),
+      buildLabeledField(say('name'), nameInp),
+      buildLabeledField(say('sourceAdapter'), adapterSel),
+      buildLabeledField(say('httpsFeedUrl'), urlInp),
+      buildLabeledField(say('allowedHostsSsrf'), hostsInp),
+      buildLabeledField(say('fastmailMailbox'), mailboxInp),
+      buildLabeledField(say('scheduleCadence'), cadenceSel),
+      buildLabeledField(say('analysisMode'), modeSel),
+      buildLabeledField(say('minPriorityReport'), minSevSel),
+      buildLabeledField(say('stackKeywordsComma'), keywordsInp),
+      buildLabeledField(say('alertThreshold'), alertMinSel),
+      buildLabeledField(say('fastmailAlertEmail'), alertEmailInp),
+      buildLabeledField(say('captureTrustLevel'), trustLevelSel),
+      buildLabeledField(say('workingAutoFade'), ttlInp),
       assetsLbl,
       macosLbl,
       enabledLbl,
@@ -332,30 +419,30 @@
         uiState.draft = null;
       }
       await onSnapshot();
-      setStatus('Saved watcher "' + watcher.name + '".');
+      setStatus(say('savedWatcher', { name: watcher.name }));
     };
     const controls = [
-      ['id', 'Watcher ID', idInp],
-      ['name', 'Name', nameInp],
-      ['adapter', 'Source Adapter', adapterSel],
-      ['url', 'HTTPS Feed URL', urlInp],
-      ['hosts', 'Allowed Hosts', hostsInp],
-      ['mailbox', 'Fastmail Mailbox', mailboxInp],
-      ['cadence', 'Schedule Cadence', cadenceSel],
-      ['mode', 'Analysis Mode', modeSel],
-      ['min_severity', 'Min Priority to Report', minSevSel],
-      ['keywords', 'Stack Keywords', keywordsInp],
-      ['alert_min', 'Alert Threshold', alertMinSel],
-      ['email', 'Fastmail Alert Email', alertEmailInp],
-      ['trust', 'Capture Trust Level', trustLevelSel],
-      ['ttl', 'Working Auto-Fade (days)', ttlInp],
-      ['assets', 'Stack assets', assetsChk],
-      ['macos', 'macOS Notification', macosChk],
-      ['enabled', 'Enabled', enabledChk],
+      ['id', say('watcherId'), idInp],
+      ['name', say('name'), nameInp],
+      ['adapter', say('sourceAdapter'), adapterSel],
+      ['url', say('httpsFeedUrl'), urlInp],
+      ['hosts', say('allowedHosts'), hostsInp],
+      ['mailbox', say('fastmailMailbox'), mailboxInp],
+      ['cadence', say('scheduleCadence'), cadenceSel],
+      ['mode', say('analysisMode'), modeSel],
+      ['min_severity', say('minPriorityReport'), minSevSel],
+      ['keywords', say('stackKeywords'), keywordsInp],
+      ['alert_min', say('alertThreshold'), alertMinSel],
+      ['email', say('fastmailAlertEmail'), alertEmailInp],
+      ['trust', say('captureTrustLevel'), trustLevelSel],
+      ['ttl', say('workingAutoFade'), ttlInp],
+      ['assets', say('stackAssets'), assetsChk],
+      ['macos', say('macosNotification'), macosChk],
+      ['enabled', say('enabled'), enabledChk],
     ];
     const kept = window.__TK_FORMS__?.open({
       name: `watcher/${uiState.editingId || 'new'}`,
-      title: d.name || 'New watcher',
+      title: d.name || say('newWatcher'),
       host: form,
       fields: controls.map(([key, label, control]) => ({ key, label, control })),
       isNew: !uiState.editingId,
@@ -374,7 +461,7 @@
       try {
         await (kept ? kept.save() : saveWatcher());
       } catch (err) {
-        setStatus('Save watcher failed: ' + (err?.message || err));
+        setStatus(say('saveWatcherFailed', { why: err?.message || err }));
       }
     };
     return form;
@@ -409,18 +496,12 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const titleBox = mk('div');
-    titleBox.appendChild(mk('h2', '', '📡 Watchers & Scheduled Analysis'));
-    titleBox.appendChild(
-      mk(
-        'p',
-        'mm-sub',
-        'Safe capture into immutable sources/ → Clean-Room injection gate → Asset applicability triage → Cited Analysis Artefact (all not checked).',
-      ),
-    );
+    titleBox.appendChild(mk('h2', '', say('watchersScheduledAnalysis')));
+    titleBox.appendChild(mk('p', 'mm-sub', say('safeCaptureInto')));
     head.appendChild(titleBox);
 
     const headBtns = mk('div', 'mm-icon-group');
-    const btnNew = mk('button', 'mm-icon-btn active', '+ New Watcher');
+    const btnNew = mk('button', 'mm-icon-btn active', say('newWatcher2'));
     btnNew.type = 'button';
     btnNew.onclick = () => {
       uiState.editingId = null;
@@ -428,16 +509,16 @@
       uiState.showForm = true;
       onRerender();
     };
-    const btnRunDue = mk('button', 'mm-icon-btn', '▶ Run All Due');
+    const btnRunDue = mk('button', 'mm-icon-btn', say('runAllDue'));
     btnRunDue.type = 'button';
     btnRunDue.onclick = async () => {
       try {
-        setStatus('Running due watchers…');
+        setStatus(say('runningDueWatchers'));
         await callTool('thoughtknot_run_watcher', {});
         await onSnapshot();
-        setStatus('Completed due watcher sweep.');
+        setStatus(say('completedDueWatcher'));
       } catch (err) {
-        setStatus('Run due watchers failed: ' + (err?.message || err));
+        setStatus(say('runDueWatchers', { why: err?.message || err }));
       }
     };
     headBtns.append(btnNew, btnRunDue);
@@ -453,10 +534,10 @@
     const kpis = mk('div', 'mm-wells');
     kpis.style.marginBottom = '14px';
     for (const [lbl, val, clickFn] of [
-      ['Enabled Watchers', watchers.filter((w) => w.enabled).length + ' / ' + watchers.length, null],
-      ['Captured Advisories (sources/)', String(watcherSources.length), onOpenReferences],
-      ['Analysis Artefacts', String(artefacts.length), onOpenPublisher],
-      ['Raised Risks (not checked)', String(watcherRisks.length), null],
+      [say('enabledWatchers'), watchers.filter((w) => w.enabled).length + ' / ' + watchers.length, null],
+      [say('capturedAdvisoriesSources'), String(watcherSources.length), onOpenReferences],
+      [say('analysisArtefacts'), String(artefacts.length), onOpenPublisher],
+      [say('raisedRisksNot'), String(watcherRisks.length), null],
     ]) {
       const well = mk('div', 'mm-well');
       well.appendChild(mk('div', 'mm-micro', lbl));
@@ -469,7 +550,7 @@
     if (templates.length > 0) {
       const tplRow = mk('div', 'mm-icon-group');
       tplRow.style.marginBottom = '12px';
-      tplRow.appendChild(mk('span', 'mm-sub', 'Quick starter templates:'));
+      tplRow.appendChild(mk('span', 'mm-sub', say('quickStarterTemplates')));
       for (const tpl of templates) {
         const tb = mk('button', 'mm-icon-btn', '+ ' + tpl.name.replace(/^Cyber Alerts · |^Fastmail Mailbox · /, ''));
         tb.type = 'button';
@@ -506,13 +587,7 @@
     }
 
     if (watchers.length === 0) {
-      card.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          'No watchers configured yet. Pick a starter template above (new watchers start disabled so you can review hosts and keywords before enabling).',
-        ),
-      );
+      card.appendChild(mk('p', 'mm-sub', say('noWatchersConfigured')));
     } else {
       for (const w of watchers) {
         const row = mk('div', 'tk-pub-card');
@@ -520,9 +595,11 @@
         const rh = mk('div', 'tk-pub-block-head');
         rh.appendChild(mk('strong', '', w.name || w.id));
         const badges = mk('div', 'mm-icon-group');
-        badges.appendChild(mk('span', 'mm-badge ' + (w.enabled ? 'ok' : 'warn'), w.enabled ? 'Enabled' : 'Disabled'));
+        badges.appendChild(
+          mk('span', 'mm-badge ' + (w.enabled ? 'ok' : 'warn'), w.enabled ? say('enabled') : say('disabled')),
+        );
         if (w.trust_level === 'working') {
-          badges.appendChild(mk('span', 'mm-badge ok', `Working · ${w.working_ttl_days || 30}d`));
+          badges.appendChild(mk('span', 'mm-badge ok', say('workingD', { days: w.working_ttl_days || 30 })));
         }
         badges.appendChild(
           mk(
@@ -536,41 +613,47 @@
         if (w.notifications?.macos_notify) alertChannels.push('macOS');
         if (w.notifications?.email_to) alertChannels.push(w.notifications.email_to);
         const alertLabel = alertChannels.length
-          ? 'Alerts: ' + alertChannels.join(' + ') + ' @ ' + (w.notifications?.min_priority || 'high') + '+'
-          : 'Alerts: off';
+          ? say('alerts', { ways: alertChannels.join(' + '), priority: w.notifications?.min_priority || 'high' })
+          : say('alertsOff');
         badges.appendChild(mk('span', 'mm-badge ' + (alertChannels.length ? 'brand' : 'warn'), alertLabel));
         rh.appendChild(badges);
         row.appendChild(rh);
 
         const targetDesc =
           w.source?.adapter === 'fastmail'
-            ? 'Mailbox: ' + (w.source.mailbox || 'Security')
-            : w.source?.url || '(no URL)';
+            ? say('mailbox', { name: w.source.mailbox || say('security') })
+            : w.source?.url || say('noUrl');
         row.appendChild(
           mk(
             'p',
             'mm-sub',
-            targetDesc +
-              ' · Mode: ' +
-              (w.analysis?.mode || 'deterministic') +
-              (w.schedule?.last_run_at
-                ? ' · Last run: ' + String(w.schedule.last_run_at).slice(0, 16).replace('T', ' ')
-                : ' · Never run'),
+            [
+              targetDesc,
+              say('mode', { mode: w.analysis?.mode || 'deterministic' }),
+              w.schedule?.last_run_at
+                ? say('lastRun', { when: String(w.schedule.last_run_at).slice(0, 16).replace('T', ' ') })
+                : say('neverRun'),
+            ].join(' · '),
           ),
         );
 
         if (w.last_summary) {
           const ls = w.last_summary;
           const summaryMsg = ls.error
-            ? 'Last error: ' + ls.error
-            : `Last sweep: ${ls.captured_sources || 0} new source(s), ${ls.applicable || 0} applicable, ${ls.quarantined || 0} quarantined, ${(ls.risks_created || []).length} risk(s).`;
+            ? say('lastError', { error: ls.error })
+            : say('lastSweepNew', {
+                sources: ls.captured_sources || 0,
+                applicable: ls.applicable || 0,
+                quarantined: ls.quarantined || 0,
+                risks: (ls.risks_created || []).length,
+              });
           row.appendChild(mk('p', 'tk-pub-prose', summaryMsg));
         }
 
         const actions = mk('div', 'mm-icon-group');
         actions.style.marginTop = '6px';
 
-        const runBtn = mk('button', 'mm-icon-btn active', uiState.runningId === w.id ? 'Running…' : '▶ Run Now');
+        const runBtn = mk('button', 'mm-icon-btn active', uiState.runningId === w.id ? say('running') : say('runNow'));
         runBtn.type = 'button';
         runBtn.disabled = uiState.runningId === w.id;
         runBtn.onclick = async () => {
@@ -579,28 +662,28 @@
           try {
             const res = await callTool('thoughtknot_run_watcher', { watcherId: w.id });
             await onSnapshot();
-            setStatus(res?.content?.[0]?.text || 'Watcher run finished.');
+            setStatus(res?.content?.[0]?.text || say('watcherRunFinished'));
           } catch (err) {
-            setStatus('Watcher run failed: ' + (err?.message || err));
+            setStatus(say('watcherRunFailed', { why: err?.message || err }));
           } finally {
             uiState.runningId = null;
             onRerender();
           }
         };
 
-        const toggleBtn = mk('button', 'mm-icon-btn', w.enabled ? '⏸ Pause' : '✓ Enable');
+        const toggleBtn = mk('button', 'mm-icon-btn', w.enabled ? say('pause') : say('enable'));
         toggleBtn.type = 'button';
         toggleBtn.onclick = async () => {
           try {
             await callTool('thoughtknot_save_watcher', { watcher: Object.assign({}, w, { enabled: !w.enabled }) });
             await onSnapshot();
-            setStatus((w.enabled ? 'Paused ' : 'Enabled ') + w.name + '.');
+            setStatus(say(w.enabled ? 'paused' : 'nowEnabled', { name: w.name }));
           } catch (err) {
-            setStatus('Toggle failed: ' + (err?.message || err));
+            setStatus(say('toggleFailed', { why: err?.message || err }));
           }
         };
 
-        const editBtn = mk('button', 'mm-icon-btn', '✎ Edit');
+        const editBtn = mk('button', 'mm-icon-btn', say('edit'));
         editBtn.type = 'button';
         editBtn.onclick = () => {
           uiState.editingId = w.id;
@@ -614,7 +697,7 @@
         const latestArtId = w.last_summary?.artefact_id;
         const latestArt = latestArtId ? items.find((it) => it && it.id === latestArtId) : null;
         if (latestArt && onSelect) {
-          const artBtn = mk('button', 'mm-icon-btn', '📄 Open Artefact');
+          const artBtn = mk('button', 'mm-icon-btn', say('openArtefact'));
           artBtn.type = 'button';
           artBtn.onclick = () => onSelect('items', latestArt);
           actions.appendChild(artBtn);
@@ -626,7 +709,7 @@
     }
 
     if (artefacts.length > 0) {
-      const ah = mk('h3', 'mm-sub', '📄 Recent Analysis Artefacts (items/ · linked to sources/)');
+      const ah = mk('h3', 'mm-sub', say('recentAnalysisArtefacts'));
       ah.style.margin = '14px 0 6px';
       card.appendChild(ah);
       for (const art of artefacts.slice(0, 8)) {
@@ -640,7 +723,11 @@
           mk(
             'span',
             'mm-badge brand',
-            `${meta.applicable_count || 0} applicable · ${(meta.source_ids || []).length} source(s) · ${art.trust_status || 'not checked'}`,
+            say('applicableSourceS', {
+              applicable: meta.applicable_count || 0,
+              sources: (meta.source_ids || []).length,
+              trust: art.trust_status || 'not checked',
+            }),
           ),
         );
         aRow.appendChild(rh);

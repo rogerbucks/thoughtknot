@@ -118,14 +118,15 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName 
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
     // The name that the user gave a connection comes before the one that the assistant gives itself.
     const name = givenName || ctx.scope?.clientId || ctx.caller.name;
-    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts };
+    const leaveOut = (value) => hideEmbeds(value, ctx);
+    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts, leaveOut };
     const answer = await writingAs(who, async () =>
       saySaved(
         await dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),
         whoWrites(),
       ),
     );
-    return isAppWindow ? answer : tellStyle(hideEmbeds(answer, ctx), ctx.appSettings);
+    return isAppWindow ? answer : tellStyle(leaveOut(answer), ctx.appSettings);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
@@ -311,7 +312,7 @@ export function createStudioMcpHandler({
       ...{ msg, leaveOut, studioDb: activeCoordinator.researchDb, vaultRoot: resolvedVaultRoot },
       isReadOnly: activeScope.readOnly,
       isWindow,
-      call: async ({ store, coordinator }, { isReading, withView }) => {
+      call: async ({ store, coordinator }, { isReading, withView, again = msg }) => {
         const actingFor = (tools, isReading) =>
           actingOn(isWindow ? tools.store : storeForAssistant(storeIn(tools.store)), {
             adapter: adapterIn(tools.coordinator),
@@ -323,7 +324,7 @@ export function createStudioMcpHandler({
         // Some changes are answered with everything that is there now.
         if (withView)
           forAssistant.collectSnapshot = (topic) => withView((t) => actingFor(t, true).collectSnapshot(topic));
-        return handleMcpRequest(msg, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
+        return handleMcpRequest(again, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
       },
       finish: (db, answer) => freshAnswers(db, hideDeletedFields(activeCoordinator.researchDb.db, answer)),
     });

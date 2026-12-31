@@ -114,6 +114,53 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'compare',
+    title: 'Compare a few things side by side',
+    also: 'side by side compare versus options choose decide difference',
+    steps: [
+      'Open a note that holds the things to compare, press Layout and choose Side by side.',
+      'Below the layouts, choose the two to four that you want to see.',
+      'Press a value to change it. The rows that differ are marked.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'amounts',
+    title: 'Turn numbers into a picture',
+    also: 'scatter blocks by size treemap dashboard totals plot graph chart numbers amounts kpi',
+    steps: [
+      'Give the items in a note a number field, such as a cost.',
+      'Press Layout and choose Dashboard, Scatter or Blocks by size.',
+      'Below the layouts, choose which number it goes by.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'hill',
+    title: 'Show how far each job is',
+    also: 'hill progress status percent how far shape up',
+    steps: [
+      'Open a note that holds your jobs, press Layout and choose Hill.',
+      'Drag a job along the hill. Up the hill is working it out, and down is making it happen.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'links',
+    title: 'See how things link together',
+    also: 'mind map network graph connections relations links brainstorm ideas loop centre middle',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Mind map or Network.',
+      'Drag an item onto another one to link the two, or choose Link to in its menu.',
+      'In a mind map, choose Put in the middle in the menu of an item to see what links to it and from it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'overlap',
     title: 'See what tags have in common',
     also: 'overlap venn diagram circles both common shared tags',
@@ -205,6 +252,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.load-folder',
   },
   {
+    id: 'exportAll',
+    title: 'Save a copy of everything',
+    also: 'export download take out archive zip markdown csv leave move files my notes note',
+    steps: [
+      'Open Save a copy of everything, and choose Research or Private.',
+      'Look at what will be in it, and save it. The copy is not protected, so keep it somewhere safe.',
+      'Your browser puts one ZIP file in your downloads. Open it, and begin with Read me first.',
+    ],
+    at: [''],
+    run: 'app.export-all',
+  },
+  {
     id: 'hierarchy',
     title: 'Show what belongs under what',
     also: 'hierarchy tree org chart family outline organisation parent child',
@@ -276,6 +335,18 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: ['notes'],
     run: 'note.review',
+  },
+  {
+    id: 'reasons',
+    title: 'See why a note says what it says',
+    also: 'how we got here reason source evidence companion side by side explain where from',
+    steps: [
+      'Open the note. The reasons are beside it, and on a phone you press Why? under the words.',
+      'Press a line to see its reason, or press a reason to see its line.',
+      'To add one, press More, then Add a reason. More also has where to show them, or to turn them off.',
+    ],
+    at: ['notes'],
+    run: 'note.reason',
   },
   {
     id: 'bin',

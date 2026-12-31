@@ -41,8 +41,33 @@ const plain = (sent) => {
     return sent;
   }
 };
-/** Whether finance is asked for by name, anywhere in what was sent. */
-const namesFinance = (...sent) => FINANCE_NAME.test(JSON.stringify(sent.map(plain)));
+/** Where a request says a type, and a query that is one text, such as `kind:contracts`. */
+const TYPE_KEY = /(?:^|[._])(?:kinds?|types?|collections?|mission_store)$/i;
+const IN_QUERY = new RegExp(
+  `\\b(?:kinds?|types?|collections?)\\b["'\\s]*(?::|=|\\bin\\b)[^:=]*${FINANCE_NAME.source}`,
+  'i',
+);
+
+const saysType = (value, isType = false) => {
+  const one = plain(value);
+  if (one && typeof one === 'object') {
+    if (Array.isArray(one)) return one.some((each) => saysType(each, isType));
+    // Part of a query: `{ field: 'kind', op: '=', value: 'contracts' }`.
+    if (typeof one.field === 'string' && TYPE_KEY.test(one.field) && saysType(one.value, true)) return true;
+    return Object.entries(one).some(
+      ([key, each]) =>
+        saysType(each, isType || TYPE_KEY.test(key)) ||
+        (key === 'query' && typeof plain(each) === 'string' && IN_QUERY.test(plain(each))),
+    );
+  }
+  return isType && FINANCE_NAME.test(String(one));
+};
+
+/**
+ * Whether a type of finance is asked for by name. In the words of a note, or in a search for words, "contracts" is only a
+ * word. A finance record that is met all the same is left out, because `mayMeet` then still has finance in it.
+ */
+const namesFinance = (sent) => (saysType(sent) ? ['finance'] : []);
 
 /** `mayMeet` is what can come along without being asked for. See `kindOfWork`. */
 const answer = (action, jobs, mayMeet = ['finance']) => ({
@@ -87,7 +112,8 @@ function routeOf({ method = 'GET', path: sent, body }) {
   // Written in another way, a route could look like one that isn't there. The first word is all that is read here.
   const [, clean, route, rest = ''] = /^(\/([a-z-]+)(?:\/[^?#]*)?)([?#].*)?$/s.exec(String(sent)) ?? [];
   if (!has(ROUTE_CHANGES, route) || /%|\.\./.test(clean)) return null;
-  const finance = namesFinance(clean, [...new URLSearchParams(rest)], body) ? ['finance'] : [];
+  // The same name can be in an address twice, so each is looked at.
+  const finance = namesFinance([...[...new URLSearchParams(rest)].map(([key, each]) => ({ [key]: each })), body]);
   const verb = String(method).toUpperCase();
   const isReading = verb === 'GET' || (verb === 'POST' && READING_POSTS.includes(clean));
   return isReading ? read('research', ...finance) : change(ROUTE_CHANGES[route], ...finance);
@@ -98,7 +124,7 @@ const TOOLS = Object.freeze({
   thoughtknot_search: byType((...more) => read('research', ...more), 'collection', true),
   thoughtknot_list: byType((...more) => read('research', ...more), 'collection'),
   thoughtknot_get: byType((...more) => read('research', ...more), 'collection'),
-  thoughtknot_core_query: ({ query }) => read('research', ...(namesFinance(query) ? ['finance'] : [])),
+  thoughtknot_core_query: ({ query }) => read('research', ...namesFinance({ query })),
   thoughtknot_get_derived: sumsOf,
   thoughtknot_list_types: () => read('research'),
   thoughtknot_search_lists: () => read('research'),

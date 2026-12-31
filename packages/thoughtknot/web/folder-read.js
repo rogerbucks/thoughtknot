@@ -53,15 +53,32 @@ function valuesOf(front, names, isSpaced) {
   return values.map(unquote).filter(Boolean);
 }
 
+/** The title that a note has at its top, which its file could not be called or is not called. */
+function titleIn(front) {
+  const own = /^title[ \t]*:[ \t]*(\S.*)$/im.exec(front)?.[1].trim() ?? '';
+  if (/^[|>&*!{[#]/.test(own)) return '';
+  // What comes after a # is a remark and not a part of the title. In single quotes, two of them stand for one.
+  const [, double, single] = /^(?:("(?:[^"\\]|\\.)*")|'((?:[^']|'')*)')\s*(?:#.*)?$/.exec(own) ?? [];
+  if (single !== undefined) return single.replaceAll("''", "'");
+  try {
+    if (double) return JSON.parse(double);
+  } catch {
+    return unquote(double);
+  }
+  return own.replace(/\s#.*$/, '').trimEnd();
+}
+
 /** The block at the top of a note that says what it is about, and the words after it. */
 export function splitTop(text) {
   const found = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
   // Two lines across the page can also be just that.
   const isAbout = found?.[1].split('\n').every((line) => /^(?:[^\s:#-][^:]*:(?:\s|$)|[\s#-]|$)/.test(line));
-  if (!isAbout || !/^[^\s:#-][^:\n]*:/m.test(found[1])) return { front: '', body: text, tags: [], aliases: [] };
+  if (!isAbout || !/^[^\s:#-][^:\n]*:/m.test(found[1]))
+    return { front: '', title: '', body: text, tags: [], aliases: [] };
   const front = found[1];
   return {
     front,
+    title: titleIn(front),
     body: text.slice(found[0].length).replace(/^\n+/, ''),
     tags: valuesOf(front, ['tags', 'tag'], true),
     aliases: valuesOf(front, ['aliases', 'alias'], false),
@@ -216,13 +233,19 @@ function pointLinks(body, from, find) {
 
 /** A note from the words of a file. What stood at its top is kept at the end, so nothing is left out. */
 export function noteFrom(path, words, find) {
-  const { front, body, tags } = splitTop(words);
+  const { front, title, body, tags } = splitTop(words);
   const raw = [...tags, ...tagsIn(body)];
   const { text, links, lost } = pointLinks(body, path, find);
+  // What the note has in places of its own is not kept a second time in its words.
+  const hashes = (words) => words.split('#').length;
+  // A line with a remark after the title stays, or the remark would be lost.
+  const others = title
+    ? front.replace(/^title[ \t]*:.*(?:\n|$)/im, (line) => (hashes(line) > hashes(title) ? line : '')).trimEnd()
+    : front;
   const isAllTags =
-    /^tags?[ \t]*:(?:[ \t]*[^\s][^\n]*|[ \t]*(?:\n[ \t]*-[ \t]+[^\n]+)+)\s*$/i.test(front) && tags.every(asTag);
-  const fence = front.includes('```') ? '~~~~' : '```';
+    /^tags?[ \t]*:(?:[ \t]*[^\s][^\n]*|[ \t]*(?:\n[ \t]*-[ \t]+[^\n]+)+)\s*$/i.test(others) && tags.every(asTag);
+  const fence = others.includes('```') ? '~~~~' : '```';
   const kept =
-    front.trim() && !isAllTags ? `${text ? `${text.trimEnd()}\n\n` : ''}${fence}yaml\n${front}\n${fence}` : text;
-  return { title: titleOf(path), text: kept, tags: [...new Set(raw.map(asTag).filter(Boolean))], links, lost };
+    others.trim() && !isAllTags ? `${text ? `${text.trimEnd()}\n\n` : ''}${fence}yaml\n${others}\n${fence}` : text;
+  return { title: title || titleOf(path), text: kept, tags: [...new Set(raw.map(asTag).filter(Boolean))], links, lost };
 }

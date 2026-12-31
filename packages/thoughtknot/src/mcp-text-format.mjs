@@ -1,5 +1,7 @@
-// Pure zero-dependency helpers that format bounded readable text blocks for MCP read tools.
+// Helpers that format bounded readable text blocks for MCP read tools.
 // Keeps structuredContent unchanged while ensuring text-only MCP hosts still see records.
+
+import { whoWrites } from './who-writes.mjs';
 
 export const MAX_TEXT_BYTES = 12 * 1024;
 const DEFAULT_SNIPPET_CHARS = 120;
@@ -77,8 +79,10 @@ function appendBoundedBody(header, body, unit = 'bytes') {
 
 function appendBoundedJson(header, value) {
   let json;
+  // What an assistant can't read goes first: once the text is cut, it may no longer show that it names something hidden.
+  const { leaveOut = null } = whoWrites();
   try {
-    json = JSON.stringify(value) ?? 'null';
+    json = JSON.stringify(leaveOut ? leaveOut(value) : value) ?? 'null';
   } catch {
     json = String(value);
   }

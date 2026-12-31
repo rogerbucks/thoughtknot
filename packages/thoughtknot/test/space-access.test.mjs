@@ -69,7 +69,7 @@ test('at the update, an assistant without a secret has the first workspace and n
 
   changeSpaceState(app, first, { from: 'ready', to: 'archived' });
   changeSpaceState(app, first, { from: 'archived', to: 'ready' });
-  assert.equal(has(null), null, 'it is off after the first one was archived');
+  assert.deepEqual(has(null), [], 'no assistant comes back with the notes');
 });
 
 test('a connection is known by its secret, has only what it was given, and loses it at once', (t) => {
@@ -159,8 +159,7 @@ test('an older copy of the list is refused, so access that was taken back stays 
   assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'needs_repair', part: 'list' });
 
   // Here the first one was put back too, so only the other workspace knows.
-  assert.throws(() => rebuildSpaceList({ ...app, vaultRoot, db }), { code: 'already_exists' });
-  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db, isOlder: true });
+  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db });
   assert.ok(again.number > newest);
   assert.equal(has(secret), null);
   assert.equal(has(null), null);

@@ -12,6 +12,8 @@ import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
+import { reasonRow } from './note-reasons.js';
+import { whereRow } from './note-reasons-view.js';
 import { commentsRow } from './note-screen-comments.js';
 import { groupRow } from './note-screen-group.js';
 import { linkRow } from './note-link.js';
@@ -34,6 +36,9 @@ import { canvasRows } from './note-screen-canvas.js';
 import { boxRows, causeRows, funnelRows, matrixRows } from './note-boxes-panel.js';
 import { overlapRows } from './note-overlap.js';
 import { documentRows } from './note-document.js';
+import { compareRows } from './note-compare.js';
+import { hillRows, isMeasured, measureRows } from './note-measures.js';
+import { isLinked, linkRows, linkWays } from './note-links.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { linesSwitch } from './note-screen-line-panel.js';
@@ -54,6 +59,9 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
+  if (isMeasured(eff.layout_mode)) measureRows(ctx, more, activeNode, eff.layout_mode);
+  if (eff.layout_mode === 'compare') compareRows(ctx, more, activeNode);
+  if (isLinked(eff.layout_mode)) linkWays(ctx, more, activeNode, eff.layout_mode);
   if (eff.layout_mode === 'boxes') boxRows(ctx, more, activeNode);
   if (eff.layout_mode === 'matrix') matrixRows(ctx, more, activeNode);
   if (eff.layout_mode === 'pyramid') funnelRows(ctx, more, activeNode);
@@ -159,6 +167,7 @@ export function renderMoreTop(ctx, body, view) {
   reviewRow(ctx, body);
   historyRow(ctx, body, { key: 'more-history' });
   toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
+  whereRow(ctx, body);
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);
     const hint = ctx.timeline?.data ? null : 'change how items look over time';
@@ -209,6 +218,7 @@ export function renderMoreTop(ctx, body, view) {
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     wayRows(ctx, body, { note: activeNode, key: 'note-way' });
     allMiniRows(ctx, body, { note: activeNode, run });
+    reasonRow(ctx, body, { node: activeNode, key: 'note-reason' });
     const remarks = commentsRow(ctx, activeNode, 'note-comments');
     if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');
@@ -286,6 +296,7 @@ export function renderItemPanel(
     const hint = 'then press others';
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
+  reasonRow(ctx, body, { node, key: 'item-reason' });
   const remarks = commentsRow(ctx, node, 'item-comments');
   if (remarks) body.appendChild(menuRow(doc, remarks));
   marksRow(ctx, body, node, 'item-marks');
@@ -297,6 +308,8 @@ export function renderItemPanel(
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {
     const el = ctx.ui.treeHost.querySelector?.('.is-selected');
+    hillRows(ctx, body, { el, node, from: inNote, run });
+    linkRows(ctx, body, { el, node, from: inNote, run });
     treeRows(ctx, body, { el, node, from: inNote, run, create: createThing });
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });

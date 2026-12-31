@@ -5,6 +5,8 @@
 import { canHaveFields, formulaOf } from './field-values.js';
 import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
+import { readPictures } from './link-graph.js';
+import { byDay, pickDates } from './date-fields.js';
 import { readLinks } from './canvas-links.js';
 import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
@@ -50,22 +52,13 @@ const tidyZoom = (zoom) =>
     Object.entries(zoom).filter(([, by]) => by === 'fit' || (Number.isFinite(by) && by >= 0.05 && by <= 3)),
   );
 
-/** How a hierarchy stands: which way it goes, and what is under what where the user chose that. */
-const tidyTree = (tree) => ({
-  way: ['down', 'across', 'outline'].includes(tree?.way) ? tree.way : 'down',
-  under: Object.fromEntries(
-    Object.entries(tree?.under ?? {}).filter(([, above]) => above === null || typeof above === 'string'),
-  ),
-});
-
 /** The fields of a pivot, each as text: down, across, what is added up, and how. */
 const tidyPivot = (pivot) =>
   Object.fromEntries(['down', 'across', 'of', 'how'].map((key) => [key, isId(pivot?.[key]) ? pivot[key] : null]));
 
 /** What is stored, without anything that can't be read. */
 function tidy(raw) {
-  const { columns, widths, looks, sort, filter, colours, totals, group, dates, tree, pivot, space, magnets, zoom } =
-    raw;
+  const { columns, widths, looks, sort, filter, colours, totals, group, dates, pivot, space, magnets, zoom } = raw;
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -87,11 +80,11 @@ function tidy(raw) {
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
     lanes: isId(raw.lanes) ? raw.lanes : null,
     dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
-    tree: tidyTree(tree),
     pivot: tidyPivot(pivot),
     links: readLinks(raw.links),
     known: readKnown(raw.known),
     ...readOwnBoxes(raw),
+    ...readPictures(raw),
     hasNumbers: raw.hasNumbers === true,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
@@ -335,10 +328,12 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const hasDone = layout === 'checklist';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
-  const fixed = ownGroups(layout, optionsOf(ctx, id), ctx.local.fields, nodes);
+  const days = layout === 'bydate' ? pickDates(ctx, optionsOf(ctx, id).dates, nodes).start : null;
+  const fixed = days ? { field: days, part: null } : ownGroups(layout, optionsOf(ctx, id), ctx.local.fields, nodes);
   const isPlain = sort.length + filter.rules.length + colours.length === 0 && !group;
   if (isPlain && !isBoard && !hasDone && !fixed) return places;
-  const own = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  const isByRule = sort.length > 0 && !(days && sort[0].field !== days.id);
+  const own = isByRule ? inOrder(ctx, id, places, nodesById) : days ? byDay(places, nodesById, days) : places;
   const sorted = hasDone ? doneLast(ctx, own, nodesById) : own;
   // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
   const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
@@ -348,7 +343,7 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
   const chosen = GROUPED_LAYOUTS.includes(layout) ? groupOf(ctx, id) : null;
   const by = fixed ?? chosen ?? (isBoard ? usualLanes(ctx, id, nodes) : null);
-  const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard || Boolean(fixed));
+  const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard || Boolean(fixed && !days));
   ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by, order });
   return grouped?.places ?? left;
 }

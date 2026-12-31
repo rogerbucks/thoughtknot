@@ -24,11 +24,11 @@ export const SPACE_ROUTE =
 
 /** What works in a new workspace so far. Private notes, files, watchers and backup follow in later steps. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads)(?:\/|$))|zones\/research\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads|exports)(?:\/|$))|zones\/research\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
+  /^\/api\/(?:core\/private\/(?!(?:files|loads|exports)(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(
@@ -251,7 +251,7 @@ export class SpaceBundles {
       bundle = null;
     }
     if (!bundle) {
-      const space = openSpace({ ...this.app, code, mayUpdate: true });
+      const space = openSpace({ ...this.app, code, mayUpdate: true, mayNote: true });
       try {
         bundle = makeBundle(space, this.shared);
       } catch (err) {
@@ -351,6 +351,7 @@ export async function routeInSpace(ctx, space, route) {
       ...parts,
       spaces: null,
       space: { isFirst },
+      signIn: ctx.sess,
       sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) },
     });
   });

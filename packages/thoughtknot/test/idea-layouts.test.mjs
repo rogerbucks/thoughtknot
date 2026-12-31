@@ -188,6 +188,7 @@ test('causes go in groups that can be renamed and deleted, apart from the places
   assert.deepEqual(fx.inBoxes().money, ['beans']);
   await fx.pick('boxes-add');
   assert.equal(fx.options().boxes.causes.length, 7);
+  assert.equal(fx.options().boxes.causes.at(-1).name, 'New group');
   assert.equal(fx.options().boxes.set, 'swot');
 });
 
@@ -226,6 +227,15 @@ test('two or three tags are chosen, also one that no item has yet', async (t) =>
   assert.equal(fx.has('tk-shape').length, 2);
   await fx.undo();
   assert.deepEqual(fx.options().overlap, ['may']);
+  const again = fx.byKey('overlap:other');
+  again.value = 'café';
+  again.onkeydown({ key: 'Enter', preventDefault() {} });
+  assert.match(fx.panel('layout'), /A tag has only the letters a to z/);
+  // Two presses before the first is saved both count.
+  fx.byKey('overlap-cost').onclick({ stopPropagation() {} });
+  fx.byKey('overlap-advice').onclick({ stopPropagation() {} });
+  await rest(150);
+  assert.deepEqual(fx.options().overlap, ['may', 'cost', 'advice']);
 });
 
 test('a note without tags says what to do', async (t) => {

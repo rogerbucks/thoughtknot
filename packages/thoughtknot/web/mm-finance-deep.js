@@ -5,6 +5,62 @@
 //   3. 12-Month Observed Spend Themes, Bank Sources & Searchable Paginated 1,330-Transaction Explorer (spend_12m)
 // Zero innerHTML; zero hardcoded personal figures; 100% driven from snap.derived.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmFinanceDeep', {
+    cashWaterfallLiquidity: '🌊 Cash Waterfall & Liquidity Stages',
+    liquidToday: 'Liquid Today',
+    reservePool: 'Reserve Pool',
+    postMilestoneReserve: 'Post-Milestone Reserve',
+    secondaryReserve: 'Secondary Reserve',
+    stage: 'Stage',
+    delta: 'Delta',
+    runningBalance: 'Running Balance',
+    notes: 'Notes',
+    cashWaterfallStages: 'Cash waterfall stages',
+    budgetLinesVariance: '📋 Budget Lines, Variance Tasks & Assumptions',
+    ongoing: 'Ongoing ({count})',
+    oneOff: 'One-Off ({count})',
+    varianceTasks: 'Variance Tasks ({count})',
+    assumptionsLog: 'Assumptions & Log ({count})',
+    line: 'Line',
+    cadence: 'Cadence',
+    budget: 'Budget',
+    forecast: 'Forecast',
+    variance: 'Variance',
+    status: 'Status',
+    note: 'Note',
+    budgetLines: 'Budget lines',
+    actionVarianceTask: 'Action / Variance Task',
+    owner: 'Owner',
+    varianceTasks2: 'Variance tasks',
+    modelAssumptions: 'Model Assumptions',
+    ongoing2: '{percent}% ongoing',
+    oneOffShare: '{percent}% one-off',
+    modelAssumptions2: 'Model assumptions',
+    planChangeLog: 'Plan Change Log',
+    planChangeLog2: 'Plan change log',
+    monthObservedSpend: '🧾 12-Month Observed Spend ({total} Transactions)',
+    total: 'Total {amount}',
+    allSources: 'All Sources ({count})',
+    outflow: '{from} → {to} · Outflow {amount}',
+    spendThemeClick: 'Spend Theme (click to filter)',
+    txns: 'Txns',
+    mObserved: '12m Observed',
+    monthlyAvg: 'Monthly Avg',
+    spendThemes: 'Spend themes',
+    searchTransactionsMerchant: 'Search {count} transactions (merchant, theme, date)…',
+    matchingPage: '{count} matching · Page {page}/{pages}',
+    clear: 'Clear',
+    prev: '◀ Prev',
+    next: 'Next ▶',
+    observedSpendTransactions: 'Observed spend transactions',
+    date: 'Date',
+    source: 'Source',
+    description: 'Description',
+    theme: 'Theme',
+    type: 'Type',
+    amount: 'Amount',
+  });
+
   const fdState = {
     planTab: 'ongoing', // 'ongoing' | 'one_off' | 'variance' | 'assumptions'
     txnTheme: 'all',
@@ -51,16 +107,16 @@
     const cur = sp.currency || 'AUD';
     const card = mk('section', 'mm-card');
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
-    card.appendChild(mk('h2', '', '🌊 Cash Waterfall & Liquidity Stages'));
+    card.appendChild(mk('h2', '', say('cashWaterfallLiquidity')));
 
     const wells = mk('div', 'mm-wells');
     const secCur = wf.secondary_currency || cur;
     const topKpis = [
-      ['Liquid Today', fmtMoney(wf.liquid_today_aud, cur), 'var(--mm-brand)', 'kpi-cash-floor'],
-      ['Reserve Pool', fmtMoney(wf.reserve_pool, cur), 'var(--mm-ok)', 'kpi-net-equity'],
-      ['Post-Milestone Reserve', fmtMoney(wf.post_milestone_reserve, cur), 'var(--mm-ok)', 'kpi-cash-floor'],
+      [say('liquidToday'), fmtMoney(wf.liquid_today_aud, cur), 'var(--mm-brand)', 'kpi-cash-floor'],
+      [say('reservePool'), fmtMoney(wf.reserve_pool, cur), 'var(--mm-ok)', 'kpi-net-equity'],
+      [say('postMilestoneReserve'), fmtMoney(wf.post_milestone_reserve, cur), 'var(--mm-ok)', 'kpi-cash-floor'],
       [
-        'Secondary Reserve',
+        say('secondaryReserve'),
         wf.secondary_reserve != null ? fmtMoney(wf.secondary_reserve, secCur) : '—',
         'var(--mm-brand)',
         'kpi-cash-floor',
@@ -83,7 +139,8 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Stage', 'Delta', 'Running Balance', 'Notes']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('stage'), say('delta'), say('runningBalance'), say('notes')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -110,7 +167,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Cash waterfall stages'));
+      card.appendChild(wrapScroll(tbl, say('cashWaterfallStages')));
     }
     return card;
   }
@@ -130,14 +187,14 @@
     card.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
-    head.appendChild(mk('h2', '', '📋 Budget Lines, Variance Tasks & Assumptions'));
+    head.appendChild(mk('h2', '', say('budgetLinesVariance')));
 
     const tabs = mk('div', 'mm-icon-group');
     for (const [key, lbl] of [
-      ['ongoing', `Ongoing (${ongoing.length})`],
-      ['one_off', `One-Off (${oneOff.length})`],
-      ['variance', `Variance Tasks (${vTasks.length})`],
-      ['assumptions', `Assumptions & Log (${assump.length + chLog.length})`],
+      ['ongoing', say('ongoing', { count: ongoing.length })],
+      ['one_off', say('oneOff', { count: oneOff.length })],
+      ['variance', say('varianceTasks', { count: vTasks.length })],
+      ['assumptions', say('assumptionsLog', { count: assump.length + chLog.length })],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (fdState.planTab === key ? ' active' : ''), lbl);
       b.type = 'button';
@@ -155,7 +212,15 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Line', 'Cadence', 'Budget', 'Forecast', 'Variance', 'Status', 'Note'])
+      for (const h of [
+        say('line'),
+        say('cadence'),
+        say('budget'),
+        say('forecast'),
+        say('variance'),
+        say('status'),
+        say('note'),
+      ])
         hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
@@ -180,12 +245,13 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Budget lines'));
+      card.appendChild(wrapScroll(tbl, say('budgetLines')));
     } else if (fdState.planTab === 'variance') {
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Line', 'Action / Variance Task', 'Variance', 'Owner']) hr.appendChild(mk('th', '', h));
+      for (const h of [say('line'), say('actionVarianceTask'), say('variance'), say('owner')])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -200,10 +266,10 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      card.appendChild(wrapScroll(tbl, 'Variance tasks'));
+      card.appendChild(wrapScroll(tbl, say('varianceTasks2')));
     } else {
       if (assump.length) {
-        card.appendChild(mk('strong', '', 'Model Assumptions'));
+        card.appendChild(mk('strong', '', say('modelAssumptions')));
         const atbl = mk('table', 'mm-table');
         const atb = document.createElement('tbody');
         for (const a of assump) {
@@ -211,8 +277,8 @@
             a.value !== undefined
               ? String(a.value)
               : [
-                  a.ongoing_factor != null ? `${Math.round(a.ongoing_factor * 100)}% ongoing` : '',
-                  a.one_off_factor != null ? `${Math.round(a.one_off_factor * 100)}% one-off` : '',
+                  a.ongoing_factor != null ? say('ongoing2', { percent: Math.round(a.ongoing_factor * 100) }) : '',
+                  a.one_off_factor != null ? say('oneOffShare', { percent: Math.round(a.one_off_factor * 100) }) : '',
                 ]
                   .filter(Boolean)
                   .join(' · ');
@@ -225,10 +291,10 @@
           atb.appendChild(tr);
         }
         atbl.appendChild(atb);
-        card.appendChild(wrapScroll(atbl, 'Model assumptions'));
+        card.appendChild(wrapScroll(atbl, say('modelAssumptions2')));
       }
       if (chLog.length) {
-        card.appendChild(mk('strong', '', 'Plan Change Log'));
+        card.appendChild(mk('strong', '', say('planChangeLog')));
         const ctbl = mk('table', 'mm-table');
         const ctb = document.createElement('tbody');
         for (const c of chLog) {
@@ -242,7 +308,7 @@
           ctb.appendChild(tr);
         }
         ctbl.appendChild(ctb);
-        card.appendChild(wrapScroll(ctbl, 'Plan change log'));
+        card.appendChild(wrapScroll(ctbl, say('planChangeLog2')));
       }
     }
     return card;
@@ -261,9 +327,9 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     head.appendChild(
-      mk('h2', '', `🧾 12-Month Observed Spend (${window.__TK_REGION__.region().number(txns.length)} Transactions)`),
+      mk('h2', '', say('monthObservedSpend', { total: window.__TK_REGION__.region().number(txns.length) })),
     );
-    head.appendChild(mk('span', 'mm-badge brand mm-mono', `Total ${fmtMoney(s12.total_observed, cur)}`));
+    head.appendChild(mk('span', 'mm-badge brand mm-mono', say('total', { amount: fmtMoney(s12.total_observed, cur) })));
     card.appendChild(head);
 
     // Sources Strip
@@ -272,7 +338,7 @@
       const bAll = mk(
         'button',
         'mm-icon-btn' + (fdState.txnSource === 'all' ? ' active' : ''),
-        `All Sources (${sources.length})`,
+        say('allSources', { count: sources.length }),
       );
       bAll.type = 'button';
       bAll.onclick = () => {
@@ -288,7 +354,11 @@
           `${src.source} (${src.txns})`,
         );
         b.type = 'button';
-        b.title = `${src.date_min || ''} → ${src.date_max || ''} · Outflow ${fmtMoney(src.outflow, cur)}`;
+        b.title = say('outflow', {
+          from: src.date_min || '',
+          to: src.date_max || '',
+          amount: fmtMoney(src.outflow, cur),
+        });
         b.onclick = () => {
           fdState.txnSource = src.source;
           fdState.txnPage = 0;
@@ -304,7 +374,7 @@
       const ttbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Spend Theme (click to filter)', 'Txns', '12m Observed', 'Monthly Avg', 'Note'])
+      for (const h of [say('spendThemeClick'), say('txns'), say('mObserved'), say('monthlyAvg'), say('note')])
         hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       ttbl.appendChild(thead);
@@ -328,7 +398,7 @@
         tbody.appendChild(tr);
       }
       ttbl.appendChild(tbody);
-      card.appendChild(wrapScroll(ttbl, 'Spend themes'));
+      card.appendChild(wrapScroll(ttbl, say('spendThemes')));
     }
 
     // Searchable & Paginated Transactions Explorer
@@ -348,7 +418,7 @@
     const inp = document.createElement('input');
     inp.type = 'search';
     inp.dataset.tkSearchId = 'finance-txns';
-    inp.placeholder = `Search ${txns.length} transactions (merchant, theme, date)…`;
+    inp.placeholder = say('searchTransactionsMerchant', { count: txns.length });
     inp.value = fdState.txnQuery;
     inp.style.minWidth = '260px';
     inp.oninput = () => {
@@ -359,9 +429,11 @@
     searchBar.appendChild(inp);
 
     const pager = mk('div', 'mm-icon-group');
-    pager.appendChild(mk('span', 'mm-sub mm-mono', `${filtered.length} matching · Page ${page + 1}/${totalPages}`));
+    pager.appendChild(
+      mk('span', 'mm-sub mm-mono', say('matchingPage', { count: filtered.length, page: page + 1, pages: totalPages })),
+    );
     if (fdState.txnTheme !== 'all' || fdState.txnSource !== 'all' || fdState.txnQuery) {
-      const clr = mk('button', 'mm-icon-btn', 'Clear');
+      const clr = mk('button', 'mm-icon-btn', say('clear'));
       clr.type = 'button';
       clr.onclick = () => {
         fdState.txnTheme = 'all';
@@ -372,14 +444,14 @@
       };
       pager.appendChild(clr);
     }
-    const prev = mk('button', 'mm-icon-btn', '◀ Prev');
+    const prev = mk('button', 'mm-icon-btn', say('prev'));
     prev.type = 'button';
     prev.disabled = page <= 0;
     prev.onclick = () => {
       fdState.txnPage = Math.max(0, page - 1);
       onRerender();
     };
-    const next = mk('button', 'mm-icon-btn', 'Next ▶');
+    const next = mk('button', 'mm-icon-btn', say('next'));
     next.type = 'button';
     next.disabled = page >= totalPages - 1;
     next.onclick = () => {
@@ -393,13 +465,14 @@
     const wrap = mk('div', 'mm-table-scroll');
     wrap.tabIndex = 0;
     wrap.setAttribute('role', 'region');
-    wrap.setAttribute('aria-label', 'Observed spend transactions');
+    wrap.setAttribute('aria-label', say('observedSpendTransactions'));
     wrap.style.cssText =
       'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Date', 'Source', 'Description', 'Theme', 'Type', 'Amount']) hr.appendChild(mk('th', '', h));
+    for (const h of [say('date'), say('source'), say('description'), say('theme'), say('type'), say('amount')])
+      hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
     const tbody = document.createElement('tbody');

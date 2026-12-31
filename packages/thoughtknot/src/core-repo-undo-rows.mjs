@@ -2,7 +2,7 @@
 // differs now is reported, and the caller decides which version stays.
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
-import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
+import { computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { isGoing } from './core-data-empty.mjs';
 import { askAboutTable } from './core-data-undo-asks.mjs';
 import { leftGone, takeBackData } from './core-data-undo.mjs';
@@ -12,8 +12,9 @@ import { commentsOn } from './core-repo-bin-versions.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, addedAs, givenTo, isSpot, linesFirst } from './core-repo-undo-ink.mjs';
-import { needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
-import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
+import { needsNoLaterMove, needsOnePlace, refuseOthers, takeBackPath } from './core-repo-undo-ink.mjs';
+import { changedParts, diffOf, mergeField, stateAfter, syncTags } from './core-repo-undo-merge.mjs';
+import { hasSettings, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
@@ -52,10 +53,7 @@ export const readRow = (db, table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].pk} = ?`).get(id) || null;
 const nameOf = (db, id) => (readRow(db, 'nodes', id)?.title ?? readRow(db, 'fields', id)?.name) || 'Untitled';
 
-export const diffOf = (revision) => {
-  const diff = JSON.parse(revision.diff_json);
-  return Array.isArray(diff) ? diff : null;
-};
+export { diffOf };
 
 function log(db, ctx, table, row, { op, diff, ...more }) {
   logRevision(db, {
@@ -118,6 +116,14 @@ function show(db, ctx, table, row, entry) {
   needEnds(db, table, row);
   if (table === 'nodes' && isGoing(db, row.id)) throw new CannotUndo('It was removed for good.');
   if (table === 'spans') needsOnePlace(db, row);
+  const both = hasSettings(row) && withOther(db, row);
+  if (both) {
+    if (ctx.actorKind !== 'human') throw new CannotUndo('Someone else has changed it since.');
+    return void (
+      both.deltas_json !== both.other.deltas_json &&
+      write(db, ctx, table, both.other, { deltas_json: both.deltas_json })
+    );
+  }
   if (table === 'edges' && row.kind === 'annotates') needsNoLaterMove(db, row, entry, ctx.entry);
   if (table === 'placements') {
     // An item that was in the note twice gets back both places. One that was put there since is enough by itself, but
@@ -148,32 +154,6 @@ function returnEffect(db, ctx, row) {
     next,
   );
   log(db, ctx, 'timeline_cues', next, { op: 'insert', entryKind: 'snapshot', diff: next });
-}
-
-/** Stops an assistant from taking back what someone else has changed since. */
-function refuseOthers(db, ctx, table, id, after) {
-  if (ctx.actorKind === 'human') return;
-  const byOthers = db.prepare(
-    `SELECT 1 FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ?
-      AND NOT (actor_kind = ? AND actor_id IS ?) LIMIT 1`,
-  );
-  if (byOthers.get(table, id, after, ctx.actorKind, ctx.actorId)) {
-    throw new CannotUndo('Someone else has changed it since.');
-  }
-}
-
-/** What a record said just after this entry, or null when a later way of saving kept only part of what was there. */
-function stateAfter(db, revision, row) {
-  const later = db
-    .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? AND rev_id > ? ORDER BY rev_id DESC')
-    .all(revision.table_name, revision.record_id, revision.rev_id);
-  let then = row;
-  for (const one of later) {
-    const diff = diffOf(one);
-    if (!diff) return null;
-    then = applyFieldDiffs(then, diff, { reverse: true });
-  }
-  return then;
 }
 
 /** Whether a record says just what it said when this entry was made. Changes that were taken back do not count. */
@@ -254,6 +234,22 @@ function takeBackFields(db, ctx, revision, row, out) {
   });
 }
 
+/**
+ * The first setting of a note makes the row that holds all its settings. Settings made since stay, so then only the
+ * first ones go and the row is kept (#3464). Returns false when nothing else is in the row.
+ */
+function takeBackFirst(db, ctx, revision, row, out) {
+  const id = revision.record_id;
+  const clashes = [];
+  const kept = withoutFirst(stateAfter(db, revision, row)?.deltas_json, row.deltas_json, clashes);
+  if (kept === null) return false;
+  refuseOthers(db, ctx, 'view_overrides', id, revision.rev_id);
+  const node = row.target_container_id;
+  out.clashes.push(...clashes.map((c) => ({ ...c, table: 'view_overrides', id, node, title: nameOf(db, node) })));
+  if (kept !== row.deltas_json) write(db, ctx, 'view_overrides', row, { deltas_json: kept });
+  return true;
+}
+
 function takeBackRow(db, ctx, revision, out) {
   const { table_name: table, record_id: id, op } = revision;
   if (isDataEntry(revision)) return takeBackData(db, ctx, revision, out);
@@ -277,6 +273,8 @@ function takeBackRow(db, ctx, revision, out) {
   const mark = diff?.find((d) => d.path === '/deleted_at');
   if (op === 'insert' || mark?.after === null) {
     if (row.deleted_at) return;
+    // Redo hides a row again that was deleted. Only Undo comes to one that a first setting made.
+    if (ctx.kind === 'undo' && hasSettings(row) && takeBackFirst(db, ctx, revision, row, out)) return;
     if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row, out.binned);
     refuseOthers(db, ctx, table, id, revision.rev_id);
     hide(db, ctx, table, row, diff);

@@ -6,6 +6,7 @@ import { showInk } from './note-ink-effects.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { dayAt, dayLooks, onDates } from './note-timeline-dates.js';
 import { lengthOf, timelineOf } from './note-timeline-data.js';
+import { drawingsOn } from './note-timeline-ink.js';
 import { STAYS_MS, drawPress } from './note-timeline-press.js';
 import { TimelinePlayer, evaluateTimelineAt } from './timeline-engine.js';
 import { wordsFor } from './words.js';
@@ -49,6 +50,15 @@ export function waysFor(outer, unit) {
   return WAYS.filter((how) => others.includes(how) || (isSame && (unit !== 'date' || how === 'follow')));
 }
 
+/** The changes of look that are for what is in the note now. An item that was moved out of it is no longer its own. */
+function cuesInside(ctx, id, cues) {
+  const within = new Set([id]);
+  for (const el of placesOf(ctx).filter((one) => one.dataset.nodeId === id))
+    for (const one of el.querySelectorAll?.(ITEM) ?? []) within.add(one.dataset.nodeId);
+  for (const drawing of drawingsOn(ctx, within)) within.add(drawing);
+  return cues.filter((cue) => within.has(cue.target_node_id));
+}
+
 /** What runs inside the open note, and how. `outer` is the timeline of the open note, if it has one. */
 export function readInner(ctx, outer) {
   const kept = outer?.deltas.inner ?? {};
@@ -67,7 +77,8 @@ export function readInner(ctx, outer) {
     const isQuiet = Boolean(outer?.days) && chosen === 'press' && !hasButton;
     const title = ctx.local.nodes.find((n) => n.id === id)?.title || say('untitled');
     const from = Number.isFinite(at) && at >= 0 ? at : 0;
-    return [{ id, title, data, long, how: outer ? chosen : 'press', at: from, isQuiet }];
+    const cues = cuesInside(ctx, id, data.cues);
+    return [{ id, title, data, cues, long, how: outer ? chosen : 'press', at: from, isQuiet }];
   });
 }
 
@@ -296,7 +307,7 @@ export function createInner(ctx, tl, makeSounds) {
     showInk(isShown, ms, how) {
       return all.flatMap((one) => {
         const at = isShown ? timeOf(one, ms) : null;
-        const cues = at === null ? null : one.data.cues;
+        const cues = at === null ? null : one.cues;
         return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, ms: at ?? 0 })];
       });
     },
@@ -307,7 +318,8 @@ export function createInner(ctx, tl, makeSounds) {
         const at = timeOf(one, ms);
         if (at === null) continue;
         const isCalm = tl.isCalm();
-        const { days, cues } = one.data;
+        const { cues, data } = one;
+        const { days } = data;
         const own = days
           ? dayLooks(days, ms !== null && one.how === 'follow' ? dayAt(tl.data.days, ms) : dayAt(days, at))
           : evaluateTimelineAt(cues, at, { isCalm }).overrides;

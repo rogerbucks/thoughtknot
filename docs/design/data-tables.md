@@ -342,6 +342,7 @@ From the reviewers, for the step that each belongs to.
 - Step 3: a choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
 - Step 3: the Bin's screen shows the rows and columns that the route already lists, and says when emptying is still going on
   or when a table was left for the next time. History opens the cells of an entry.
+- Step 3: "Save a copy of everything" writes each data table as a file of its own.
 - Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.

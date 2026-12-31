@@ -240,7 +240,7 @@ function act(studioDb, kind, { step, pick = null, seen = null }, rawCtx) {
   if (pick !== null && !['earlier', 'now'].includes(pick))
     throw new Refusal('schema', 'pick is not one of the choices.');
   const { actorKind, actorId, source } = rawCtx;
-  const ctx = { actorKind, actorId, source, now: nowUtcZ(), entry: `undo/${crypto.randomUUID()}` };
+  const ctx = { kind, actorKind, actorId, source, now: nowUtcZ(), entry: `undo/${crypto.randomUUID()}` };
   try {
     return studioDb.writeImmediate((db) => {
       if (!isUser(ctx) && !stacksOf(db, ctx)[kind].some((one) => one.step === step && mayUse(ctx, one.entries))) {

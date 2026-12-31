@@ -13,7 +13,11 @@
   const BASE_CORNERS = 'slight';
   // Each has a mark on the page while it is not the base look. The styles for it are in web/mission-theme.css.
   const LETTERS = Object.freeze({ arbux: { label: 'Arbux' }, system: { label: 'Device' } });
-  const SIGNS = Object.freeze({ plain: { label: 'Plain' }, colour: { label: 'Colour emoji' } });
+  const SIGNS = Object.freeze({
+    menus: { label: 'Emoji in menus' },
+    plain: { label: 'Plain' },
+    colour: { label: 'Emoji everywhere' },
+  });
   const NORMAL = 16; // What a browser calls a normal text size, in px.
   const NORMAL_IOS = 17; // What an iPhone or iPad calls one.
   const root = document.documentElement;
@@ -50,7 +54,7 @@
   const oneOf = (all, id, base) => (Object.hasOwn(all, id) ? id : base);
   const chosenCorners = (prefs) => oneOf(CORNERS, prefs.corners, BASE_CORNERS);
   const chosenLetters = (prefs) => oneOf(LETTERS, prefs.letters, 'arbux');
-  const chosenSigns = (prefs) => oneOf(SIGNS, prefs.signs, 'plain');
+  const chosenSigns = (prefs) => oneOf(SIGNS, prefs.signs, 'menus');
 
   /** Shows a picture and no words. A handle to drag, or a colour to pick, shows neither, and has no room for a name. */
   const showsOnlyPicture = (b) =>
@@ -99,6 +103,7 @@
     root.style.setProperty('--tk-corner', String(corner));
     root.style.setProperty('--tk-pill', pill);
     toggle('data-tk-device-letters', chosenLetters(prefs) === 'system');
+    toggle('data-tk-plain-signs', chosenSigns(prefs) === 'plain');
     toggle('data-tk-colour-signs', chosenSigns(prefs) === 'colour');
     root.style.setProperty('--tk-text-scale', String(Math.round(scale * 100) / 100));
     toggle('data-tk-big-text', scale >= 1.3);
@@ -191,7 +196,7 @@
       signs: card(
         'Icons',
         choices(SIGNS, 'signs', chosenSigns(prefs)),
-        'Plain icons are lines in the colour of the words. Emoji in your notes stay as you wrote them.',
+        'Emoji help you tell the menus apart. Plain icons are lines in the colour of the words. Emoji in your notes stay as you wrote them.',
       ),
       text: card(
         'Text size',

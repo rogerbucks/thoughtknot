@@ -270,6 +270,7 @@ function draw(ctx, done) {
   offerTicks(ctx);
   showWays(ctx);
   drawPins(ctx);
+  ctx.drawReasons();
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
   for (const el of ui.treeHost.querySelectorAll?.('.tk-hl.is-on') || []) el.classList.remove('is-on');
   const usable = (mark) => mark && ctx.canEditWords(local.nodes.find((n) => n.id === mark.node_id)) && mark;

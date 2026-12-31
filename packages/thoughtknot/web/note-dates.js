@@ -1,14 +1,18 @@
 // The dates of the items of a note, for a calendar and a schedule (#3488): which fields they come from, what month
 // shows, and what letting go on a day does.
 
+import { canEnd, dayIn, isLength, pickDates } from './date-fields.js';
 import { canHaveFields, dateOf, dayOf, formulaOf, readValue } from './field-values.js';
 import { boxOf } from './item-size.js';
-import { monthFor, monthOf, renderCalendarLayout, renderScheduleLayout } from './layout-dates.js';
+import { monthFor, monthOf, noField, renderCalendarLayout, renderScheduleLayout } from './layout-dates.js';
+import { isShownInWords } from './note-embed-line.js';
+import { ownBody } from './note-lanes.js';
+import { idIn } from './note-screen-map.js';
 import { makeField } from './note-field-add.js';
-import { fieldsFor, hasFormula, rawOf } from './note-fields-data.js';
+import { hasFormula, rawOf } from './note-fields-data.js';
 import { counted, setAllOnMany } from './note-many.js';
 import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
-import { menuHeading, menuRow } from './note-screen-menus.js';
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -35,44 +39,11 @@ const say = wordsFor('note-dates', {
 });
 
 export const isDated = (mode) => mode === 'calendar' || mode === 'schedule';
+/** By date is a list under months, so it is not drawn as a whole, and its date is chosen in the same place. */
+export const goesByDates = (mode) => isDated(mode) || mode === 'bydate';
 const today = () => dayOf(region().today());
-const isLength = ({ kind }) => kind === 'duration';
-const canEnd = ({ kind }) => kind === 'date' || kind === 'duration';
-
-/** The dates that a duration links: start, end and how long. */
-const linksOf = (fields) =>
-  fields.flatMap((length) => {
-    if (!isLength(length)) return [];
-    const [start, end] = [length.settings?.start, length.settings?.end].map((id) => fields.find((f) => f.id === id));
-    return start?.kind === 'date' && end?.kind === 'date' ? [{ start, end, length }] : [];
-  });
-
-const dayIn = (node, field) => (field && canHaveFields(node) ? dayOf(rawOf(node, field)) : null);
-
-/**
- * The fields that say when: `start`, and `end` for a schedule, which is a date or how many days it takes. Without a
- * choice it is the date that most of the items have, or the start that belongs to it. `start` is null where there is none.
- */
-export function datesOf(ctx, id, nodes) {
-  const { fields } = ctx.local;
-  const kept = optionsOf(ctx, id).dates;
-  const dates = fields.filter((f) => f.kind === 'date');
-  const links = linksOf(fields);
-  const usual = () => {
-    const own = nodes.filter(canHaveFields);
-    const count = (field) => own.filter((node) => dayIn(node, field) !== null).length;
-    const used = fieldsFor(ctx, own).filter((f) => f.kind === 'date');
-    used.sort((a, b) => count(b) - count(a));
-    // One that a formula works out can't be changed by dragging, so it is only taken where there is no other.
-    const isTyped = (f) => !formulaOf(f);
-    const first = used.find(isTyped) ?? used[0] ?? dates.find(isTyped) ?? dates[0];
-    return links.find((link) => link.end === first)?.start ?? first ?? null;
-  };
-  const start = dates.find((f) => f.id === kept.start) ?? usual();
-  const link = links.find((one) => one.start === start) ?? null;
-  const own = fields.find((f) => f.id === kept.end && canEnd(f) && f !== start);
-  return { start, end: own ?? link?.end ?? null, link };
-}
+/** The dates that a note goes by. */
+export const datesOf = (ctx, id, nodes) => pickDates(ctx, optionsOf(ctx, id).dates, nodes);
 
 /** What is no number of days is kept as it is, and counts as one. */
 const lengthOf = ({ fits, value }) => (fits && value !== null ? Number(value) : 1);
@@ -119,6 +90,37 @@ function freeName(fields) {
   return name;
 }
 
+/** Makes a date for a note to go by. One step of Undo, so that a field that was not meant goes with one press. */
+const addDate = (ctx, id) =>
+  ctx.screen.run(async () => {
+    const field = await makeField(ctx, { name: freeName(ctx.local.fields), kind: 'date' });
+    await saveOptions(ctx, id, () => ({ dates: { start: field.id, end: null } }));
+  });
+
+/** Says the day beside each item of the notes that go By date, or that they have no date to go by. */
+export function showDays(ctx) {
+  const { doc, local, ui } = ctx;
+  for (const frame of ui.treeHost.querySelectorAll?.('.layout-bydate') ?? []) {
+    const body = ownBody(frame);
+    if (!body || isShownInWords(frame) || frame.classList.contains('is-folded')) continue;
+    const { nodeId: id } = frame.dataset;
+    const { start } = datesOf(ctx, id, nodesIn(ctx, id));
+    if (!start) {
+      frame.insertBefore(noField(doc, { onAddField: ctx.userApi() ? () => addDate(ctx, id) : null }), body);
+      continue;
+    }
+    for (const slot of body.children) {
+      const node = slot.classList.contains('tk-slot') && local.nodes.find((one) => one.id === idIn(slot));
+      const day = node ? dayIn(node, start) : null;
+      if (day === null) continue;
+      const said = mk(doc, 'time', 'tk-day-said', region().day(dateOf(day)));
+      said.dateTime = dateOf(day);
+      slot.classList.add('has-day');
+      slot.insertBefore(said, slot.firstChild);
+    }
+  }
+}
+
 /** Draws the items of a note by their dates. */
 export function renderDates(ctx, note, { mode, items: places }, nodesById) {
   const { doc, local } = ctx;
@@ -133,12 +135,6 @@ export function renderDates(ctx, note, { mode, items: places }, nodesById) {
     months.set(keyOf(ctx, note.id), month);
     ctx.renderStage();
   };
-  // One step of Undo, so that a field that was not meant goes with one press.
-  const add = () =>
-    ctx.screen.run(async () => {
-      const field = await makeField(ctx, { name: freeName(local.fields), kind: 'date' });
-      await saveOptions(ctx, note.id, () => ({ dates: { start: field.id, end: null } }));
-    });
   const callbacks = {
     onPick: (id) => {
       if (!ctx.inkController?.getState().drawMode) ctx.selectItem(id);
@@ -147,7 +143,7 @@ export function renderDates(ctx, note, { mode, items: places }, nodesById) {
       if (!ctx.inkController?.getState().drawMode) ctx.openNote(id);
     },
     onMonth: show,
-    onAddField: add,
+    onAddField: () => addDate(ctx, note.id),
   };
   const data = { items, today: today(), has: dates.start !== null };
   if (mode === 'schedule') {

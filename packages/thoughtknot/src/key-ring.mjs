@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { quoteSecurityInteractiveArg, validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
-import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
+import { PrivateKeyRing, deriveKeyAsync, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
 import { Refusal } from './schema.mjs';
 
 const KEY_BYTES = 32;
@@ -123,6 +123,24 @@ export function rotatePrivatePassphrase(privateRoot, { currentPassphrase, recove
     if (masterKey) masterKey.fill(0);
   }
 }
+
+/** Asks for the passphrase again while the notes are open. A wrong one counts as it does when they are opened. */
+export const checkPassphrase = (ring, passphrase) =>
+  ring._serializeAsync(async () => {
+    ring._checkBackoff();
+    if (!ring.isUnlocked()) throw new Refusal('locked', 'Private notes are locked.');
+    const meta = JSON.parse(fs.readFileSync(ring.metaPath, 'utf8'));
+    const passKey = await deriveKeyAsync(passphrase, Buffer.from(meta.salt, 'base64'), meta.params || SCRYPT_PARAMS);
+    try {
+      unsealBuffer(meta.wrappedMaster, passKey, '_vault', 'master').fill(0);
+    } catch {
+      ring._recordFailure();
+      throw new Refusal('auth', 'Incorrect passphrase.');
+    } finally {
+      passKey.fill(0);
+    }
+    ring._failures = 0;
+  });
 
 /** Key provider for CI and automated tests: reads a 64-hex key from an environment variable or explicit testKey. */
 export class EnvKeyProvider {

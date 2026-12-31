@@ -14,11 +14,11 @@ import { Refusal } from '../src/schema.mjs';
 import { NEW_SPACE_TOOLS, NOT_IN_NEW_SPACES, SPACE_ROUTE, settingsForNew } from '../src/server-spaces.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
-import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
-import { spacePaths } from '../src/space-files.mjs';
+import { changeSpaceState, listPath, requireSpaceList, runAlone } from '../src/space-list.mjs';
+import { LIST_SEEN_KEY, spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
 import { withLevelsOf } from '../src/space-access.mjs';
-import { changeAccess, createSpace } from '../src/spaces.mjs';
+import { changeAccess, createSpace, openSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -230,6 +230,17 @@ test('live updates reach only windows on the same workspace', async (t) => {
   assert.equal(inA.text.includes('in-first'), false);
 });
 
+test('a copy of everything works at the address of the first workspace', async (t) => {
+  const { ask, page, first } = await start(t);
+  const own = await page(first);
+  const { status, json } = await own.at('/api/core/research/exports/start', { method: 'POST', body: {} });
+  assert.equal(status, 201);
+  const at = `/api/core/research/exports/${json.id}`;
+  const copy = await ask(`/s/${first}${at}`);
+  assert.deepEqual([copy.status, copy.headers.get('content-type')], [200, 'application/zip']);
+  assert.equal((await own.at(`${at}/state`)).json.state, 'done');
+});
+
 test('what a new workspace has no part for yet is refused, and it says so', async (t) => {
   const { app, page } = await start(t);
   const code = createSpace({ ...app, name: 'Mine', kind: 'client' }).code;
@@ -242,6 +253,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/vault/recover'],
     ['POST', '/api/core/research/loads/check'],
+    ['POST', '/api/core/research/exports/start'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['GET', '/api/zones/research/watchers'],
@@ -316,6 +328,21 @@ test('a list from an older copy of the settings is refused while the app runs', 
     const res = await ask(`/s/${here}/api/core/research/nodes`);
     assert.deepEqual([res.status, res.json.code], [503, 'needs_repair']);
   }
+});
+
+test('one that could not be told about a newer list learns it when the browser opens it', async (t) => {
+  const { app, page } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  const seenIn = (change) => {
+    const space = openSpace({ ...app, code });
+    if (change) space.db.writeImmediate(change);
+    const seen = Number(space.db.meta()[LIST_SEEN_KEY]);
+    space.close();
+    return seen;
+  };
+  seenIn((raw) => raw.prepare('UPDATE vault_meta SET value = ? WHERE key = ?').run('1', LIST_SEEN_KEY));
+  await (await page(code)).at('/api/core/research/nodes');
+  assert.equal(seenIn(), requireSpaceList(app).number);
 });
 
 test('an address from before opens the first workspace, and links from a new one name it', async (t) => {

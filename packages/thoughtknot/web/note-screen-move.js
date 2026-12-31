@@ -203,6 +203,7 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
     placeRows(ctx, body, { target, ...shown });
     mapRows(ctx, body, { target, ...shown });
     alignMapRows(ctx, body, { target, ...shown });
+    ctx.turnRows?.(body, { target, ...shown });
     lineRow(ctx, body, { target, ...shown });
   }
   const row = (key, label, hint, go) =>

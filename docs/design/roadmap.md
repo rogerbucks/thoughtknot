@@ -40,7 +40,7 @@ Mon 11 Jan  12  Website
 | 5 | Review and History (#3457): the review, a disagreement that marks both notes (#3573), one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time (#3509). When two assistants change the same words, the user picks (#3521). Private notes open with only the recovery key, when the key file is lost (#3568) |
 | 6 | The rest of placing things in the text (#3459), split, join, align and magnets for drawings, and tidy maps (#3337), size, turn and flip (#3455), Tidy (#3400). Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
 | 7 | Right-to-left menus (#3471), the first languages: Arabic, German, Japanese and Chinese, each checked by a fluent person (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
-| 8 | Reliability: checks on a Mac and in Safari's engine (#3535), taking everything out as ordinary files (#3590), speed limits (#3538) |
+| 8 | Reliability: checks on a Mac and in Safari's engine (#3535), [saving a copy of everything](export-everything.md) as ordinary files (#3590), speed limits (#3538) |
 | 9 | Data (#3542, [design](data-tables.md)): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
 | 10 | Workspaces (#3553, [design](workspaces.md)): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places). The user sets how far each AI is trusted, for each kind of work (#3584) |
 | 11 | Research steps (#3573, [design](research-steps.md)): question, hypothesis, evidence, finding and thesis, with likelihood, confidence and rationale. Evidence that contradicts a note marks it Challenged and comes back to the user. A switch for each workspace |
@@ -63,6 +63,8 @@ Estimates. Each step needs its ship in 🟢 PROD on Roger's OK, and a practice r
 
 No dates yet. Features keep shipping after Ship 12, at the same pace.
 
+- Split view: two notes side by side, only when the user asks. Then tabs and up to four panes. Full docking is an idea to
+  decide on after those (#3674)
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
@@ -73,7 +75,8 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
   first (#3584)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 7 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
-- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes it (#3349)
+- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
+  it. The other `/app` screens follow, so that the browser has one front door, the main page (#3349)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)

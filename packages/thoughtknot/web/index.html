@@ -28,6 +28,8 @@
     <link rel="stylesheet" href="/note-read-layouts.css" />
     <link rel="stylesheet" href="/note-box-layouts.css" />
     <link rel="stylesheet" href="/note-idea-layouts.css" />
+    <link rel="stylesheet" href="/layout-links.css" />
+    <link rel="stylesheet" href="/layout-measures.css" />
     <link rel="stylesheet" href="/note-lines.css" />
     <link rel="stylesheet" href="/note-timeline.css" />
     <link rel="stylesheet" href="/note-theme.css" />
@@ -59,7 +61,7 @@
         <span class="mm-badge" id="app-version-badge" hidden></span>
         <span id="save-sign-slot"></span>
       </div>
-      <div class="host-controls">
+      <div class="host-controls" data-tk-menu>
         <label class="sr-only" for="zone-select">Vault zone</label>
         <select id="zone-select" aria-label="Vault zone">
           <option value="research">Research (Tier 2 · SQLCipher 4)</option>
@@ -71,14 +73,18 @@
           class="btn-secondary tk-palette-open"
           title="Search or do anything"
           aria-label="Search or do anything"
-        ></button>
+        >
+          🔍 Search
+        </button>
         <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search vault" />
-        <button id="btnHelp" type="button" class="btn-secondary" title="Help" aria-label="Help">?</button>
-        <button id="btn-vault-lock" type="button" class="btn-secondary">Private Locked</button>
-        <button id="btn-settings" type="button" class="btn-secondary" title="Settings (⌘, / Ctrl+,)">⚙ Settings</button>
-        <a id="link-unified-app" href="/app" class="btn-secondary">Open ThoughtKnot</a>
-        <button id="btn-confirms" type="button" class="btn-warn" hidden>Confirm (0)</button>
-        <button id="btn-auth" type="button" class="btn-secondary">Sign In</button>
+        <button id="btnHelp" type="button" class="btn-secondary" title="Help" aria-label="Help">❓ Help</button>
+        <button id="btn-vault-lock" type="button" class="btn-secondary">🔒 Private Locked</button>
+        <button id="btn-settings" type="button" class="btn-secondary" title="Settings (⌘, / Ctrl+,)">
+          ⚙️ Settings
+        </button>
+        <a id="link-unified-app" href="/app" class="btn-secondary">🏠 Open ThoughtKnot</a>
+        <button id="btn-confirms" type="button" class="btn-warn" hidden>✅ Confirm (0)</button>
+        <button id="btn-auth" type="button" class="btn-secondary">🔑 Sign In</button>
       </div>
     </header>
 
@@ -100,14 +106,14 @@
       </aside>
 
       <section class="stage" aria-label="Visual whiteboard">
-        <div class="canvas-toolbar" role="toolbar" aria-label="Canvas tools">
-          <button id="btn-view-canvas" type="button" class="tool active">Ideate</button>
-          <button id="btn-view-publisher" type="button" class="tool">Publisher Page</button>
-          <button id="btn-view-stage2" type="button" class="tool">Notes</button>
-          <button id="btn-view-research" type="button" class="tool">Research</button>
-          <button id="btn-view-review" type="button" class="tool">Review (0)</button>
+        <div class="canvas-toolbar" data-tk-menu role="toolbar" aria-label="Canvas tools">
+          <button id="btn-view-canvas" type="button" class="tool active">💡 Ideate</button>
+          <button id="btn-view-publisher" type="button" class="tool">📰 Publisher Page</button>
+          <button id="btn-view-stage2" type="button" class="tool">📝 Notes</button>
+          <button id="btn-view-research" type="button" class="tool">🔬 Research</button>
+          <button id="btn-view-review" type="button" class="tool">💬 Review (0)</button>
           <label class="inline-label">
-            Preset
+            🎛️ Preset
             <select id="preset-select" aria-label="Publisher preset">
               <option value="tufte-doc">Tufte Doc</option>
               <option value="magazine-brief">Magazine Brief</option>
@@ -115,26 +121,26 @@
               <option value="freeform-canvas">Freeform Canvas</option>
             </select>
           </label>
-          <button id="tool-select" type="button" class="tool active">Select</button>
-          <button id="tool-note" type="button" class="tool">+ Note</button>
-          <button id="tool-connect" type="button" class="tool">Connect (From → To)</button>
+          <button id="tool-select" type="button" class="tool active">👆 Select</button>
+          <button id="tool-note" type="button" class="tool">➕ Note</button>
+          <button id="tool-connect" type="button" class="tool">🔗 Connect (From → To)</button>
           <button id="tool-ink" type="button" class="tool" data-global-ink-tool="true" aria-pressed="false">
-            Ink Review
+            🖍️ Ink Review
           </button>
-          <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)">Undo</button>
-          <button id="btn-redo" type="button" class="tool" disabled title="Redo (Cmd/Ctrl+Shift+Z)">Redo</button>
-          <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden>Delete Selected</button>
+          <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)">↩️ Undo</button>
+          <button id="btn-redo" type="button" class="tool" disabled title="Redo (Cmd/Ctrl+Shift+Z)">↪️ Redo</button>
+          <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden>🗑️ Delete Selected</button>
           <label class="inline-label">
-            Route
+            🔀 Route
             <select id="route-mode">
               <option value="auto_orthogonal">Orthogonal</option>
               <option value="auto_curved">Curved</option>
               <option value="manual">Manual</option>
             </select>
           </label>
-          <button id="btn-ocr-ink" type="button" class="tool">OCR Ink (oMLX)</button>
-          <button id="btn-print-pdf" type="button" class="tool">Print / PDF</button>
-          <button id="btn-rebuild" type="button" class="tool">Rebuild Index</button>
+          <button id="btn-ocr-ink" type="button" class="tool">🔤 OCR Ink (oMLX)</button>
+          <button id="btn-print-pdf" type="button" class="tool">🖨️ Print / PDF</button>
+          <button id="btn-rebuild" type="button" class="tool">🔄 Rebuild Index</button>
         </div>
 
         <div id="canvas-wrap" class="canvas-wrap" tabindex="0">
@@ -252,10 +258,12 @@
     <script src="/setup-repair-ui.js"></script>
     <script src="/passkey-client.js"></script>
     <script src="/settings-dialog.js"></script>
-    <script src="/mm-markdown.js"></script>
-    <script src="/mm-note-context.js"></script>
-    <script src="/mm-review-scoring.js"></script>
-    <script src="/mm-review-inbox.js"></script>
+    <!-- These use the word lists, so words.js runs first. With `defer` they run in this order, before app.js. -->
+    <script type="module" src="/words.js"></script>
+    <script defer src="/mm-markdown.js"></script>
+    <script defer src="/mm-note-context.js"></script>
+    <script defer src="/mm-review-scoring.js"></script>
+    <script defer src="/mm-review-inbox.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

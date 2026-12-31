@@ -280,11 +280,9 @@
 
     if (stage2State.inkOnHill) {
       const toSvg = (ev) => {
-        const r = svg.getBoundingClientRect();
-        return [
-          Math.round(((ev.clientX - r.left) / r.width) * 860),
-          Math.round(((ev.clientY - r.top) / r.height) * 196),
-        ];
+        // On a wide screen there is room beside the hill, because it keeps its proportions.
+        const { a, d, e, f } = svg.getScreenCTM();
+        return [Math.round((ev.clientX - e) / a), Math.round((ev.clientY - f) / d)];
       };
       svg.onpointerdown = (ev) => {
         ev.preventDefault();

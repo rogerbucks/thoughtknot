@@ -122,9 +122,9 @@ export const isAboutTheApp = (tool) => ABOUT_THE_APP.includes(tool);
 /** What a call does, or null for one that is refused. */
 function actionOf(tool, args, { leaveOut, isWindow }) {
   const kind = kindOfWork(tool, args);
-  // In the window, a word such as "contracts" can be in any note that the user is writing. The database knows the type.
-  const isByWord = isWindow && tool === CORE;
-  if (kind) return !isByWord && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
+  // The window draws what is there by type, and gets it without what is left out.
+  const isByType = isWindow && tool === CORE;
+  if (kind) return !isByType && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
   // Without only the data tables, a tool that isn't listed answers as it always does.
   if (!isWindow) return leaveOut.every((job) => job === DATA_TABLES) ? 'change' : null;
   // Routes that only the window uses, such as files.
@@ -164,9 +164,10 @@ function checked(answer, { refs, titles, db, said, fromView }) {
 }
 
 /**
- * `call(tools)` runs the message with the store and coordinator that it is given. For a change it also gets `withView`, to
- * read what else the answer says. The answer to a change never says more than that it is done when it tells something of
- * what is left out. `finish` gets each answer last. `isWindow` is for the app's own window, which has more tools.
+ * `call(tools)` runs the message with the store and coordinator that it is given, or runs `again` in its place. For a
+ * change it also gets `withView`, to read what else the answer says. The answer to a change never says more than that it is
+ * done when it tells something of what is left out. `finish` gets each answer last. `isWindow` is for the app's own window,
+ * which has more tools.
  */
 export async function answerWithout({
   msg,
@@ -205,6 +206,11 @@ export async function answerWithout({
       const answer = await call(tools, { isReading: false, withView: readMore });
       const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
       const isError = Boolean(answer?.error || answer?.result?.isError);
+      // A change of one reminder is answered with all of them, so they are read again as they are here.
+      if (msg.params.name === CORE && args.path === '/reminders' && answer?.result?.structuredContent?.ok) {
+        const again = { ...msg, params: { ...msg.params, arguments: { ...args, method: 'GET', body: undefined } } };
+        return withView(async (own) => withoutCounts(finish(own.db, await call(own, { isReading: true, again }))));
+      }
       return withView(({ db }) => {
         const next = checked(answer, { ...about, db });
         return next
