@@ -230,6 +230,8 @@ test('presenting runs a turn at a later moment once, also when it is the last on
   show.pause(false);
   assert.equal(tl().isRunning(), true);
   assert.equal(await oneTurn(tl), 500);
+  show.stop();
+  assert.equal(tl().inner.isDue(500), true, 'after presenting it can have its turn again');
 });
 
 test('with a play button on the note, a turn plays, can wait, and is not lost when the note is drawn again', async (t) => {

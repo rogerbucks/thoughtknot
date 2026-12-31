@@ -212,6 +212,7 @@ function createShow(ctx) {
     if (show.isFull) void doc.exitFullscreen?.().catch(() => {});
     show.isFull = false;
     unfold();
+    ctx.timeline.inner.forgetTurns();
     player.seek(show.wasAt);
     ctx.timeline.redraw();
     [ui.scroll.scrollLeft, ui.scroll.scrollTop] = show.was;
