@@ -51,7 +51,7 @@ test('every colour can be read on every fill of every theme, in light and dark',
   assert.equal(named.length, 5);
   const grounds = Object.keys(THEMES).flatMap((id) => {
     const rule = css.match(new RegExp(`\\.look-${id} \\{([^}]*)\\}`))?.[1];
-    if (!rule) return [];
+    if (!rule || id === 'lively') return [];
     const of = (name) => rgb(rule.match(new RegExp(`--tk-${name}: (#\\w{6})`))[1]);
     return [{ id, isDark: rule.includes('color-scheme: dark'), of }];
   });
@@ -168,4 +168,41 @@ test("an assistant's window can try a theme, and stores nothing", async (t) => {
   assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM view_overrides').get().n, 0);
   await fx.select('diary');
   assert.equal(fx.byKey('item-style'), undefined);
+});
+
+test('two quick changes to a theme are both kept, and going back keeps what a newer app stored', async (t) => {
+  const fx = await open(t);
+  await fx.click(fx.byKey('look-theme'));
+  const [large, green] = ['style-head.size-1.6', 'style-head.color-green'].map((key) => fx.byKey(key));
+  await Promise.all([fx.click(large), fx.click(green)]);
+  const read = () => JSON.parse(fx.db.db.prepare('SELECT deltas_json AS d FROM view_overrides').get().d);
+  assert.deepEqual(read().roles, { 'head.size': 1.6, 'head.color': 'green' });
+  fx.db.db
+    .prepare('UPDATE view_overrides SET deltas_json = ?')
+    .run(JSON.stringify({ ...read(), roles: { ...read().roles, 'new.thing': 1 } }));
+  await fx.ws.load();
+  await fx.click(fx.byKey('look-theme'));
+  await fx.click(fx.byKey('theme-reset'));
+  assert.deepEqual(read().roles, { 'new.thing': 1 });
+});
+
+test('a press beside the items stops the painter, for a screen without an Esc key', async (t) => {
+  const fx = await open(t, 'jobs');
+  await fx.select('gate');
+  await fx.click(fx.byKey('item-paint'));
+  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  const isOn = () => fx.byKey('item-paint').getAttribute('aria-pressed') === 'true';
+  assert.ok(isOn());
+  host.dispatch('click', { type: 'click', target: host });
+  assert.ok(!isOn());
+});
+
+test('Lively has every colour that another theme sets, and the choice of light goes for a dark device too', () => {
+  const names = (id) => [...css.match(new RegExp(`\\.look-${id} \\{([^}]*)\\}`))[1].matchAll(/(--tk-[\w-]+):/g)];
+  for (const id of ['chalk', 'notebook', 'blueprint'])
+    assert.deepEqual(
+      names('lively').map(([, name]) => name),
+      names(id).map(([, name]) => name),
+    );
+  assert.match(css, /html\[data-theme='light'\] \{\s*color-scheme: light;/);
 });

@@ -11,7 +11,8 @@ name the version → data safety + privacy reviews → 🟠 TEST → other eight
 
 1. **Name the version.** Add it to `ships.json` in a pull request: `"1": { "commit": "<full id on main>" }`.
 2. **Data safety, and Privacy and security, review it first.** Fix every serious fault before TEST.
-3. **🟠 TEST.** Roger tries it with sample notes: `npm run try -- ship-1`. Never offer PROD first.
+3. **🟠 TEST.** Roger tries it with sample notes: `npm run try -- ship-1`. Add `--plugin` to try it in the
+   Antigravity app too, with the daily plugin turned off. Never offer PROD first.
 4. **The other eight reviewers run while Roger tries it.** Building the next ship does not wait.
 5. **Fix every serious fault, and check each fix again.** New ideas go to a later ship.
 6. **Give Roger one page** with a pass or fail from each reviewer. When all ten pass, set `"reviewed"` in `ships.json` to
@@ -33,11 +34,15 @@ Each one works alone, tries to break the ship, and reads only public code and ma
 | During TEST | Solution | Does it fit together, and leave room for what is next? |
 | During TEST | Software | Is the code correct and easy to maintain? |
 | During TEST | UX | Can each job be done in few steps? |
-| During TEST | Design | Is it clear and consistent, in light and dark? |
+| During TEST | Design | Is it clear and consistent, in light and dark, and does it follow the screen standard? |
 | During TEST | State machine | Can any order of clicks, undo or saves break it? |
-| During TEST | Access and devices | Does it work by keyboard, touch, phone and Safari? |
+| During TEST | Access and devices | Does it work by keyboard, touch, phone and Safari, at 200% text, and with Accessibility view on? |
 | During TEST | Speed | Is it quick with thousands of notes? |
 | During TEST | First-time user | Can someone new use it without help? |
+
+From Ship 2, Design and Access and devices check new and changed screens against the
+[screen standard](../design/ui-standard.md). WCAG 2.2 AA is measured with Accessibility view on. With it off, only the
+"Always on" list counts. Older screens that miss the shared parts are listed, and do not hold up a ship.
 
 A security fault stays out of public issues and pull requests until it is fixed.
 
