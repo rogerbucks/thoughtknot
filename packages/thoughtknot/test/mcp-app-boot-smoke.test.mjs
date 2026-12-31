@@ -589,6 +589,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   const seen = {};
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope);
+  ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};

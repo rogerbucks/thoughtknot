@@ -43,7 +43,7 @@ function isDue(state, feed, nowMs) {
   return nowMs - okAt >= feed.everyMs && nowMs - triedAt >= retryMs;
 }
 
-async function refreshOne(db, feed, { fetchImpl, now }) {
+async function refreshOne(db, feed, { fetchImpl, now, problems }) {
   if (!holdFeed(db, feed.source, { nowMs: now() })) return { source: feed.source, status: 'busy' };
   const startedIso = new Date(now()).toISOString();
   setFeedState(db, feed.source, { status: 'running', progress: 'Starting', error: '', last_try_at: startedIso });
@@ -60,6 +60,7 @@ async function refreshOne(db, feed, { fetchImpl, now }) {
     return { source: feed.source, status: 'ok', counts };
   } catch (err) {
     if (isFeedFileDamaged(err)) throw err;
+    problems?.record('updating a public list', err);
     const error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
     setFeedState(db, feed.source, { status: 'error', progress: '', error });
     return { source: feed.source, status: 'error', error };
@@ -69,12 +70,16 @@ async function refreshOne(db, feed, { fetchImpl, now }) {
 }
 
 /** Refreshes each list that is turned on and due. One list that fails does not stop the others. */
-export async function refreshDueFeeds(store, { fetchImpl = globalThis.fetch, now = Date.now, feeds = FEEDS } = {}) {
+export async function refreshDueFeeds(
+  store,
+  { fetchImpl = globalThis.fetch, now = Date.now, feeds = FEEDS, problems = null } = {},
+) {
   const results = await withFeedFile(store, async (db) => {
     const done = [];
     if (!db || db.readonly) return done;
     for (const feed of feeds) {
-      if (isDue(getFeedState(db, feed.source), feed, now())) done.push(await refreshOne(db, feed, { fetchImpl, now }));
+      if (isDue(getFeedState(db, feed.source), feed, now()))
+        done.push(await refreshOne(db, feed, { fetchImpl, now, problems }));
     }
     return done;
   });

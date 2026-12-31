@@ -1,5 +1,5 @@
-// Changing the words of a note where they are read (#3374). The words are typed in an ordinary text box that takes the
-// place of the drawn ones. They are saved while the user types, and all of it is one step of Undo.
+// Changing the words of a note where they are read (#3374). The words are typed in a box that takes the place of the
+// drawn ones, and look there as they will when they are read (#3451). They are saved while the user types, and all of it is one step of Undo.
 
 import { placeOfSpot } from './drawn-words.js';
 import { piecesOf } from './markdown-body.js';
@@ -17,7 +17,9 @@ import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
+import { canShowLooks, createWordsBox } from './note-screen-words-box.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
+import { renamed } from './note-screen-write.js';
 import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -81,7 +83,7 @@ function askWhich(ctx, edit, theirs) {
 
 /** Sends the words, and where the highlights in them are now, in one go. */
 async function send(ctx, edit, words, changes) {
-  const door = ctx.inOwnStep(edit.step);
+  const { door } = edit;
   const patch = words === edit.saved ? {} : { content_json: withWords(edit.node, edit.key, words) };
   const { rev } = edit.node;
   const at = `${edit.base}/nodes/${encodeURIComponent(edit.id)}`;
@@ -138,6 +140,7 @@ async function write(ctx, edit, tries = 2, why = '') {
 
 /** Fallback for browsers where the box does not grow with its words by itself. */
 function fit({ box }) {
+  if (box.showMarks) return;
   if (globalThis.CSS?.supports?.('field-sizing', 'content')) return;
   box.style.height = 'auto';
   box.style.height = `${box.scrollHeight}px`;
@@ -172,6 +175,7 @@ export async function stopEditing(ctx) {
   if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
+  if (!why && edit.changed) await rename(edit).catch(() => {});
   // The stage waits while a box is open, so this one makes place for its words by itself.
   if (edit.frame.isConnected) {
     const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
@@ -196,6 +200,17 @@ export async function stopEditing(ctx) {
       .join(' '),
     onUndo: undoThis(ctx, { entry: `step/${edit.step}` }),
     durationMs: SHOWN_MS,
+  });
+}
+
+/** The first words of a note are its name, until the user gives it another. It is one step of Undo with the words. */
+async function rename(edit) {
+  const { node, door } = edit;
+  const title = renamed(node, edit.first, edit.saved);
+  if (!title || edit.key !== firstWords(node)) return;
+  await door(`${edit.base}/nodes/${encodeURIComponent(edit.id)}`, {
+    method: 'PATCH',
+    body: { expected_rev: node.rev, patch: { title } },
   });
 }
 
@@ -256,7 +271,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
-  const box = mk(doc, 'textarea', 'tk-edit-box');
+  const box = canShowLooks(doc) ? createWordsBox(doc) : mk(doc, 'textarea');
+  box.classList.add('tk-edit-box');
   box.value = words ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
   box.placeholder = 'Add words';
@@ -278,9 +294,11 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     line,
     node,
     saved: stored,
+    first: tried?.first ?? stored,
     base: ctx.coreBase(),
     step: ctx.newStep(),
   };
+  edit.door = ctx.inOwnStep(edit.step);
   Object.assign(edit, { wasChecked: node.trust_status === 'official', changed: false, last: Promise.resolve() });
   // One at a time, so that each save starts from what the one before it wrote.
   edit.save = () => (edit.last = edit.last.catch(() => {}).then(() => write(ctx, edit)));
@@ -371,6 +389,7 @@ function cursorAt(words, { from, line, before }) {
 export function bindEditing(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   ctx.editWords = (id, how) => startEditing(ctx, id, how);
+  ctx.stopEditing = () => stopEditing(ctx);
   ctx.canEditWords = (node) => canEditWords(ctx, node);
   ctx.hasOwnWords = (node) => hasOwnWords(ctx, node);
   let waiting = null;

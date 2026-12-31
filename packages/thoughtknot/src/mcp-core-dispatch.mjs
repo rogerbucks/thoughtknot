@@ -14,7 +14,8 @@ import { statusForRefusal } from './server-static.mjs';
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
 /**
  * The routes that an assistant can reach, by their first word. A new route stays closed to assistants until it is added
- * here, so add it only once it is safe for one to call. The user's own window in the Antigravity app reaches the others too.
+ * here, so add it only once it is safe for one to call. This is about the first word only: a new action under an open one,
+ * such as `/nodes/ID/…`, is open at once and needs its own check. The user's own window in the Antigravity app reaches the others too.
  */
 export const OPEN_TO_ASSISTANTS = new Set(
   (

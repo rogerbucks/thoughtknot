@@ -2,7 +2,7 @@
 // every place it added when the contents moved up, so putting back can follow it. Nothing here removes a row.
 import crypto from 'node:crypto';
 import { detectPlacementCycle } from './core-constraints.mjs';
-import { versionsOf } from './core-repo-bin-versions.mjs';
+import { commentsOn, versionsOf } from './core-repo-bin-versions.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
@@ -201,7 +201,7 @@ export function hideNode(db, node, ctx) {
       for (const row of rows) hide(db, ctx, part, row, entry);
       cascaded[part.table] += rows.length;
     }
-    for (const version of versionsOf(db, gone)) hide(db, ctx, NODES, version, entry);
+    for (const version of [...versionsOf(db, gone), ...commentsOn(db, gone)]) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
   const moved = moveContentsUp(db, ctx, { holders, inside, entry, id: node.id });

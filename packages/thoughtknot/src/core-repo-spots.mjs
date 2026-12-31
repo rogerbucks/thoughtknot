@@ -152,7 +152,7 @@ export function makeSpot(repo, { node_id: nodeId, part, start, end, words, id },
     if (ctx.actorKind !== 'human' && isOnShown(parts.get(String(part)) ?? '', Number(start), Number(end))) {
       throw new Refusal('conflict', 'These words are no longer in the note.');
     }
-    const { ink, ...lines } = JSON.parse(placeIn(parts, { part, start, end, words }, LINKED));
+    const { ink, ...lines } = JSON.parse(placeIn(parts, { part, start, end, words }, { drawing: LINKED }));
     const { drawing: _, ...spot } = ink;
     const old = db
       .prepare(`${LIVE} AND s.node_id = ?`)

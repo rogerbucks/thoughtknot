@@ -23,6 +23,9 @@ const TOKEN_ID_RE = /^tok-[0-9a-f]{8}$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const MAX_RATE_BUCKETS = 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How often the time of last use is written. */
+const LAST_USED_EVERY_MS = 60 * 1000;
+const REVOKE_CHECK_MS = 50;
 
 /** Computes the lowercase hex SHA-256 digest of a raw Bearer token. */
 export function hashExternalToken(rawToken) {
@@ -308,13 +311,15 @@ export class ExternalMcpTokenStore {
       }
     }
     if (!matched) return null;
+    const scopeConfig = JSON.stringify(matched.scopeConfig);
     let scope;
     try {
       scope = buildScopeFromConfig(matched.scopeConfig);
     } catch {
       return null;
     }
-    if (updateLastUsed) {
+    // Not on every call: each write replaces the whole file, and could undo one that another program makes just then.
+    if (updateLastUsed && now - Date.parse(matched.lastUsedAt ?? 0) > LAST_USED_EVERY_MS) {
       matched.lastUsedAt = new Date(now).toISOString();
       try {
         this._persist();
@@ -322,7 +327,15 @@ export class ExternalMcpTokenStore {
         /* Best-effort lastUsedAt persistence. */
       }
     }
-    return { record: toPublicTokenRecord(matched), scope, tokenHash: matched.tokenHash };
+    return { record: toPublicTokenRecord(matched), scope, tokenHash: matched.tokenHash, scopeConfig };
+  }
+
+  /** Whether a token that was let in is still good, with the same limits. */
+  isGood({ record, tokenHash, scopeConfig }, now = Date.now()) {
+    this._loadIfChanged();
+    const rec = this._records.find((r) => r.id === record.id && r.tokenHash === tokenHash);
+    if (!rec || rec.revokedAt || (rec.expiresAt && Date.parse(rec.expiresAt) <= now)) return false;
+    return JSON.stringify(rec.scopeConfig) === scopeConfig;
   }
 
   listTokens() {
@@ -338,6 +351,15 @@ export class ExternalMcpTokenStore {
     if (!rec.revokedAt) {
       rec.revokedAt = new Date(now).toISOString();
       this._persist();
+      // The server can have written its own copy at that moment, so look again and repeat it if it was lost.
+      for (let tries = 0; tries < 3; tries += 1) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, REVOKE_CHECK_MS);
+        this._loadIfChanged();
+        const still = this._records.find((r) => r.id === rec.id);
+        if (!still || still.revokedAt) break;
+        still.revokedAt = rec.revokedAt;
+        this._persist();
+      }
     }
     return toPublicTokenRecord(rec);
   }
