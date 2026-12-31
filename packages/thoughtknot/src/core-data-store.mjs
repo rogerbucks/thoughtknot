@@ -22,6 +22,12 @@ const LAST_ROW = 2 ** 52;
 
 export const sizeOf = (value) => (value === null ? 0 : Buffer.byteLength(value));
 export const isShown = (column) => column.hidden_by === null;
+/** A column that was removed for good. Only its number is left, because a number is never used again. */
+export const isEmptied = (column) => column.hidden_by === 0;
+
+/** The Bin asks every table what is in it, and the rows that show are most of them. */
+export const binIndex = (name) =>
+  `CREATE INDEX IF NOT EXISTS idx_${name}_bin ON ${name}(hidden_by) WHERE hidden_by IS NOT NULL`;
 
 /** Makes the table for the rows. Its columns come from `readDatasetColumns`, so each name is one of ours. */
 export function createStore(db, table, columns) {
@@ -31,6 +37,7 @@ export function createStore(db, table, columns) {
     row_id INTEGER PRIMARY KEY, rev INTEGER NOT NULL DEFAULT 1, hidden_by INTEGER,
     note_id TEXT REFERENCES nodes(id) ON DELETE SET NULL${cells});
     CREATE INDEX idx_${name}_shown ON ${name}(row_id) WHERE hidden_by IS NULL;
+    ${binIndex(name)};
     CREATE INDEX idx_${name}_note ON ${name}(note_id) WHERE note_id IS NOT NULL;`);
 }
 

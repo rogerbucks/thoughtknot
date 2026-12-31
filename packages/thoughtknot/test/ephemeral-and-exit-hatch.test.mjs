@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { PrivateBlobStore, ResearchBlobStore } from '../src/blob-store.mjs';
-import { readData } from '../src/core-data-requests.mjs';
+import { readData } from '../src/core-data-read.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { rehearseDbFile } from '../src/db-rehearsal.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from '../src/ephemeral-surfaces.mjs';

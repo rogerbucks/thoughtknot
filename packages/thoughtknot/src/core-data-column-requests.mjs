@@ -1,7 +1,7 @@
 // The requests that change the columns of a data table (#3542). A column is hidden, never dropped. Changing its kind changes
 // no value, so one that doesn't fit is still there.
 import { choiceFor, choiceNamed, firstChoices, liveChoices } from './core-data-choices.mjs';
-import { LIMITS, isShown } from './core-data-store.mjs';
+import { LIMITS, isEmptied, isShown } from './core-data-store.mjs';
 import { entriesBack, getSetting, isByUser, isSame, itemsBack } from './core-data-log.mjs';
 import { needAsAt, whose } from './core-data-rows.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -84,7 +84,7 @@ export function removeColumn(run, work, { column: ref, as_at: asAt }) {
 export function putBackColumn(run, work, { column: id }) {
   if (!work.isUser) throw new Refusal('forbidden', 'Only the user puts removed things back.');
   const column = work.column(id);
-  if (!column) throw new Refusal('not_found', 'Column not found.');
+  if (!column || isEmptied(column)) throw new Refusal('not_found', 'That column was removed for good.');
   if (isShown(column)) return { column: column.col, put_back: false, name: column.header };
   if (work.columns.filter(isShown).length >= LIMITS.shown_columns) {
     throw new Refusal('precondition', `A table can show ${LIMITS.shown_columns} columns at most.`);

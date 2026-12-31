@@ -38,6 +38,7 @@ function door({ canLeaveOut = ['finance'] } = {}) {
     nameOf: ({ code }) => NAMES[code],
     run: async ({ code }, fn) => {
       if (world.shut === code) throw new Refusal('needs_repair', 'It is damaged.');
+      const wait = () => world.meanwhile?.();
       return fn({
         canLeaveOut,
         async handleRequest(msg, how) {
@@ -45,6 +46,7 @@ function door({ canLeaveOut = ['finance'] } = {}) {
             return { jsonrpc: '2.0', id: msg.id, result: { tools: structuredClone(THOUGHTKNOT_TOOLS) } };
           }
           world.ran.push({ code, params: msg.params, how });
+          await wait();
           return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: `from ${code}` }] } };
         },
       });
@@ -320,4 +322,38 @@ test('an assistant is not told what is wrong with the list', async () => {
     assert.doesNotMatch(JSON.stringify(answer), /Client A/);
   }
   assert.equal(await world.send('tools/call', {}, secret).then((one) => one.result.isError), true);
+});
+
+test('what was read is not given to one that lost its access meanwhile, and a shut workspace has no name', async () => {
+  const world = door();
+  const { id, secret } = world.connect({}, A, B);
+  const get = () => world.call(secret, 'thoughtknot_get_in', { in: A, collection: 'items', id: 'one' });
+  assert.match((await get()).text, new RegExp(A));
+  const before = world.list;
+  for (const change of [
+    (list) => withSpaceTaken(list, id, A),
+    (list) => withLevel(list, id, 'untrusted'),
+    (list) => ({ ...list, connections: [] }),
+  ]) {
+    world.list = before;
+    world.meanwhile = () => (world.list = change(world.list));
+    const answer = await get();
+    assert.equal(answer.isError, true);
+    assert.doesNotMatch(answer.text, new RegExp(A));
+  }
+  world.meanwhile = null;
+  world.list = before;
+  world.shut = A;
+  const { text } = await world.call(secret, 'thoughtknot_workspaces');
+  assert.equal(text, `Client B: ${B}`);
+});
+
+test('finance that was allowed at the start and not at the end is not given', async () => {
+  const world = door();
+  const { id, secret } = world.connect({}, FIRST);
+  world.list = withJobs(world.list, id, { finance: 'yes' });
+  const search = () => world.call(secret, 'thoughtknot_search', { query: 'rent' });
+  assert.equal((await search()).isError, false);
+  world.meanwhile = () => (world.list = withJobs(world.list, id, {}));
+  assert.equal((await search()).isError, true);
 });

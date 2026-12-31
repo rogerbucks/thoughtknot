@@ -1,7 +1,7 @@
 // What Undo asks before it takes something along that came later in a data table (#3542): rows and columns that others
 // filled in, and what was put in a table that would go to the Bin.
 import crypto from 'node:crypto';
-import { entriesBack, isSame, lastEntry, stateAfter } from './core-data-log.mjs';
+import { entriesBack, isSame, stateAfter } from './core-data-log.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
@@ -24,6 +24,16 @@ const askSince = (out, node, stamp, words) =>
     ...{ table: 'nodes', id: `${node.id}@${stamp}`, node: node.id, title: node.title },
   });
 
+/** The last entry that changed something. One that only says that a value was not used is no reason to ask again. */
+function lastChange(db, id, after) {
+  const changed = ({ counts = {} }) => Object.keys(counts).some((what) => !['clashes', 'left_out'].includes(what));
+  for (const entry of entriesBack(db, id, { after })) {
+    const diff = db.prepare('SELECT diff_json FROM revisions WHERE rev_id = ?').pluck().get(entry.rev_id);
+    if (changed(JSON.parse(diff))) return entry.rev_id;
+  }
+  return after;
+}
+
 /** Before a table that was added goes to the bin: what was put in it since. */
 export function askAboutTable(db, ctx, node, revisions, out) {
   const data = dataTable(db, node.id);
@@ -43,7 +53,7 @@ export function askAboutTable(db, ctx, node, revisions, out) {
   const settings = shown.filter((c) => state.columns.has(c.col) && isChanged(c, state)).length;
   const words = [...some(rows, 'row'), ...some(columns, 'column'), ...some(cells, 'cell')];
   words.push(...some(settings, 'changed column'));
-  if (words.length > 0) askSince(out, node, lastEntry(db, node.id), words);
+  if (words.length > 0) askSince(out, node, lastChange(db, node.id, revId), words);
 }
 
 /** Whether a setting of a column is different now, other than where the column is. */

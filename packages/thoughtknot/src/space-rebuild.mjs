@@ -35,6 +35,9 @@ function lookInto(root, about, appKey) {
     masterKey = readSpaceKey(root, about.code, appKey);
     db = openResearchDb({ dbPath: spacePaths(root).research, masterKey, readonly: true });
     if (db.meta()[CODE_KEY] !== about.code) return { state: 'repair', seen: 0 };
+    // After a crash, or a fault that was seen before, that the notes open is not enough.
+    const isSure = ['ready', 'archived'].includes(about.state);
+    if (!isSure && db.db.pragma('integrity_check', { simple: true }) !== 'ok') return { state: 'repair', seen: 0 };
     return { state: stateOf(about), seen: listSeenBy(db), format: Number(db.meta().schema_version) };
   } catch {
     return { state: 'repair', seen: 0 };
@@ -44,7 +47,7 @@ function lookInto(root, about, appKey) {
   }
 }
 
-/** One that a crash left while it was updated or restored is whole too, because its notes open. */
+/** One that a crash left while it was updated or restored is ready too, once its notes were found whole. */
 function stateOf(about) {
   return about.state === 'archived' ? 'archived' : 'ready';
 }

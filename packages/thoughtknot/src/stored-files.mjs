@@ -203,3 +203,10 @@ export function sealPlainResearchFiles(store, { apply = false } = {}) {
   }
   return { applied: apply, count: plain.length, files: plain };
 }
+
+/** Where the files of a vault are. */
+export function foldersOf(studioDb) {
+  const vaultRoot = path.dirname(path.resolve(studioDb.db.name));
+  const zone = studioDb.privacyTier === 'tier1_private' ? 'private' : 'research';
+  return { zoneDir: path.join(vaultRoot, zone), blobsDir: path.join(vaultRoot, 'blobs', zone) };
+}

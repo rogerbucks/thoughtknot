@@ -3,7 +3,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { dropOldPastes } from './core-data-paste.mjs';
+import { carryOnEmptying, clearLog, finishEmptying, startEmptying, wiping } from './core-data-clean.mjs';
+import { isEmptying, isLastWhole, largeOf, markGoing } from './core-data-empty.mjs';
 import { itemsInBin } from './core-repo-bin-lists.mjs';
 import { namesOf, versionFinder } from './core-repo-bin-versions.mjs';
 import { EMPTIED, inEntry, isEntryOf, lastRevision } from './core-repo-bin.mjs';
@@ -13,7 +14,7 @@ import { logRevision, purgeNodes } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { mayRevive, runsByItself } from './sqlite-vault-links.mjs';
-import { SEALED_SUFFIX, isStoredFileRel } from './stored-files.mjs';
+import { SEALED_SUFFIX, foldersOf, isStoredFileRel } from './stored-files.mjs';
 
 /** Files still to remove. Kept with the vault, so that a removal which was cut short is finished the next time. */
 const TO_REMOVE = 'bin_files_to_remove';
@@ -291,64 +292,94 @@ export function staysOut(db, row, { collection, id, source, by = null }) {
   return runsByItself(source) && wasEmptied(db, collection, id);
 }
 
-/** Clears the database's own journal, which still holds what was removed. If another program is reading, it clears later. */
-function clearLog(db) {
-  const wait = db.pragma('busy_timeout', { simple: true });
-  db.pragma('busy_timeout = 250');
-  try {
-    db.pragma('wal_checkpoint(TRUNCATE)');
-  } finally {
-    db.pragma(`busy_timeout = ${Number(wait)}`);
+/** Removes items for good, with everything on them. It is one transaction. Each of `whole` is marked, and goes later. */
+function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
+  const shown = shownFrozen(db);
+  const going = items.filter(({ node }) => !shown.has(node.id));
+  // A large data table is emptied a little at a time first, and its note goes when it is empty.
+  const whole = isRest ? [] : largeOf(db, going.map(({ node }) => node.id)); // prettier-ignore
+  const nodes = goesWith(db, going.filter(({ node }) => !whole.includes(node.id))); // prettier-ignore
+  const media = db.prepare('SELECT blob_id FROM node_blobs WHERE node_id = ?');
+  const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
+  const files = filesNamedBy(db, nodes);
+  if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
+  const parts = isRest ? {} : markGoing(db, { asAt, whole }, log);
+  const fields = isRest ? 0 : removeDeletedFields(db, asAt, log);
+  if (nodes.length + fields > 0 && (!isRest || isLastWhole(db))) {
+    // The search index keeps words of removed rows until its parts are merged.
+    db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
   }
+  const blobs = dropUnusedBlobs(db, new Set([...blobIds, ...waiting(db, MEDIA_HELD)]), blobsDir);
+  keepWaiting(db, [...waiting(db), ...files, ...blobs.files]);
+  keepWaiting(db, blobs.held, MEDIA_HELD);
+  const found = Object.entries({ fields, ...parts }).filter(([, count]) => count > 0);
+  return {
+    removed: going.length,
+    kept: items.length - going.length,
+    media_kept: blobs.held.filter((id) => blobIds.has(id)).length,
+    ...Object.fromEntries(found),
+  };
 }
 
+const logOf = (actorId, source = 'host') => ({
+  txId: `${EMPTIED}${crypto.randomUUID()}`,
+  recordedAt: nowUtcZ(),
+  source,
+  actorKind: 'human',
+  actorId,
+});
+
+/** The note of a large data table, once nothing is left in the table. */
+const removeTable =
+  (studioDb, dirs) =>
+  ({ id, up_to: asAt, by }) => {
+    wiping(studioDb, () =>
+      studioDb.writeImmediate((db) => {
+        const items = itemsInBin(db, { isAll: true }).filter(({ node }) => node.id === id);
+        removeItems(db, items, { asAt, ...dirs, isRest: true }, logOf(by));
+      }),
+    );
+    removeWaitingFiles(studioDb, dirs);
+  };
+
 /**
- * Empties the bin of everything that was in it at `asAt`, which comes from the list the user was shown.
- * An item stays if a place that is still on show is held to a frozen copy of it.
+ * The connection that clears what is marked. A call that goes without something, such as an assistant's, has one of its own
+ * where that can't be touched, and which closes when the call ends. What the user removed goes in any case.
+ */
+const clearerOf = (studioDb) => {
+  const { openedFrom: main } = studioDb;
+  return main?.isOpen() && !main.db.readonly ? main : studioDb;
+};
+const clear = (how, studioDb, dirs = foldersOf(studioDb)) => {
+  const own = clearerOf(studioDb);
+  how(own, removeTable(own, dirs));
+};
+
+/** Goes on with what an emptying of the Bin marked and didn't finish, such as after a restart. */
+export const goOnEmptying = (studioDb, dirs) => clear(carryOnEmptying, studioDb, dirs);
+/** Finishes it now. A backup or an export must not hold what the user removed for good. */
+export const endEmptying = (studioDb, dirs) => clear(finishEmptying, studioDb, dirs);
+
+/**
+ * Empties the bin of everything that was in it at `asAt`, which comes from the list the user was shown. An item stays if a
+ * place that is still on show is held to a frozen copy of it. What takes long, from data tables, is marked here and goes
+ * in the background. `emptying` says so.
  */
 export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
   assertActorAllowed(rawCtx.actorKind || 'human', { privileged: true });
   if (!Number.isInteger(asAt) || asAt < 0) throw new Refusal('schema', 'as_at is required.');
-  const log = {
-    txId: `${EMPTIED}${crypto.randomUUID()}`,
-    recordedAt: nowUtcZ(),
-    source: rawCtx.source || 'host',
-    actorKind: 'human',
-    actorId: rawCtx.actorId || 'human',
-  };
-  const secure = studioDb.db.pragma('secure_delete', { simple: true });
-  studioDb.db.pragma('secure_delete = ON');
-  let out;
-  try {
-    out = studioDb.writeImmediate((db) => {
+  const log = logOf(rawCtx.actorId || 'human', rawCtx.source);
+  const dirs = { zoneDir, blobsDir };
+  const out = wiping(studioDb, () => {
+    const { result } = studioDb.writeImmediate((db) => {
       const items = itemsInBin(db).filter(({ last }) => (last?.rev_id ?? 0) <= asAt);
-      const shown = shownFrozen(db);
-      const going = items.filter(({ node }) => !shown.has(node.id));
-      const nodes = goesWith(db, going);
-      const media = db.prepare('SELECT blob_id FROM node_blobs WHERE node_id = ?');
-      const blobIds = new Set(nodes.flatMap((n) => media.all(n.id).map((r) => r.blob_id)));
-      const files = filesNamedBy(db, nodes);
-      if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => removeNodes(db, nodes, log));
-      dropOldPastes(db, log.recordedAt);
-      const fields = removeDeletedFields(db, asAt, log);
-      if (nodes.length + fields > 0) {
-        // The search index keeps words of removed rows until its parts are merged.
-        db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
-      }
-      const blobs = dropUnusedBlobs(db, new Set([...blobIds, ...waiting(db, MEDIA_HELD)]), blobsDir);
-      keepWaiting(db, [...waiting(db), ...files, ...blobs.files]);
-      keepWaiting(db, blobs.held, MEDIA_HELD);
-      const media_kept = blobs.held.filter((id) => blobIds.has(id)).length;
-      return {
-        removed: going.length,
-        kept: items.length - going.length,
-        media_kept,
-        ...(fields > 0 ? { fields } : {}),
-      };
-    }).result;
-    clearLog(studioDb.db);
-  } finally {
-    studioDb.db.pragma(`secure_delete = ${Number(secure)}`);
-  }
-  return { ...out, files_left: removeWaitingFiles(studioDb, { zoneDir, blobsDir }) };
+      return removeItems(db, items, { asAt, blobsDir }, log);
+    });
+    clearLog(clearerOf(studioDb).db);
+    return result;
+  });
+  clear(startEmptying, studioDb, dirs);
+  goOnEmptying(studioDb, dirs);
+  const emptying = isEmptying(studioDb.db) ? { emptying: true } : {};
+  return { ...out, ...emptying, files_left: removeWaitingFiles(studioDb, dirs) };
 }

@@ -44,7 +44,12 @@ import {
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
 import { markOfToken } from './space-access.mjs';
-import { SpaceBundles, broadcasterTo, csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
+import { csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
+import { broadcasterTo } from './space-bundle.mjs';
+import { ClosedSpaces, SpaceBundles } from './space-bundles.mjs';
+import { SPACES_ON } from './space-files.mjs';
+import { appPlaces } from './space-keys.mjs';
+import { hasListOrTraces } from './space-traces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
@@ -201,7 +206,7 @@ export function createStudioServer({
   startWatchers = false,
   watcherPollMs = 60_000,
   fetchImpl = globalThis.fetch,
-  spaces: spacesAt = null,
+  spaces: spacesAt = SPACES_ON ? appPlaces() : null,
 } = {}) {
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
@@ -272,9 +277,11 @@ export function createStudioServer({
     fetchImpl,
   };
   // Workspaces need the encrypted database. They stay off in the app until step 9 of docs/design/workspaces.md.
-  if (spacesAt && coordinator.researchDb) {
+  if (spacesAt && !coordinator.researchDb && hasListOrTraces({ ...spacesAt, configDir: appSettings.configDir })) {
+    deps.spaces = new ClosedSpaces();
+  } else if (spacesAt && coordinator.researchDb) {
     const app = { ...spacesAt, configDir: appSettings.configDir, tokensBefore: () => tokensBefore(externalTokens) };
-    const first = { vaultRoot: resolvedVaultRoot, store, coordinator };
+    const first = { vaultRoot: resolvedVaultRoot, store, coordinator, sseClients };
     deps.spaces = new SpaceBundles({
       app,
       first,
@@ -356,10 +363,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const accessSecret = process.env.THOUGHTKNOT_SESSION_SECRET || undefined;
   // First, so that a start that fails is noted too.
   createProblemLog({ configDir: resolveConfigDir(), runtime: serverRuntime() }).watchProcess();
-  const { server, store, coordinator, protocol } = createStudioServer({ vaultRoot, accessSecret });
+  const { server, store, coordinator, spaces, protocol } = createStudioServer({ vaultRoot, accessSecret });
 
-  const stopFeeds = keepFeedsFresh(store);
-  server.on('close', keepReminding(coordinator));
+  const stopFeeds = keepFeedsFresh(store, { isOn: () => spaces?.isFirstOn() ?? true });
+  server.on('close', keepReminding(coordinator, { spaces }));
   const shutdown = () => {
     stopFeeds();
     store.lockPrivate();

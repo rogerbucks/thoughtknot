@@ -263,7 +263,7 @@ test('loading into a note that is ticked is the user’s own change, so nothing 
     { loaded: { path: 'a' }, amount: 1 },
     { loaded: { path: 'b' }, amount: 2 },
   ];
-  const parts = partsBetween({ properties_json: was }, { properties_json: now });
+  const parts = partsBetween(repo.studioDb.db, { properties_json: was }, { properties_json: now });
   assert.deepEqual(
     parts.map((one) => one.name),
     ['amount'],

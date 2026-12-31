@@ -2,6 +2,7 @@
 // take back any other change by name. An assistant's window is offered only what that window did, and no assistant can
 // take back a change by the user.
 import crypto from 'node:crypto';
+import { isGoing } from './core-data-empty.mjs';
 import { DELETED, PUT_BACK, hideNode, isEntryOf, lastRevision, showNode } from './core-repo-bin.mjs';
 import { nowUtcZ, sha256Canonical } from './core-repo-helpers.mjs';
 import {
@@ -132,7 +133,7 @@ function takeBackEntry(db, ctx, entry, out) {
   if (entry.startsWith(DELETED)) {
     const id = noteOf(entry);
     const node = readRow(db, 'nodes', id);
-    if (!node) throw new CannotUndo('It was removed for good.');
+    if (!node || isGoing(db, id)) throw new CannotUndo('It was removed for good.');
     if (node.deleted_at === null) throw new CannotUndo('It is already back.');
     const last = lastRevision(db, 'nodes', id);
     if (last?.tx_id !== entry && !(isEntryOf(last, id) && isFromUndo(db, last.tx_id))) {

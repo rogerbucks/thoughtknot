@@ -202,7 +202,7 @@ export function drawKnown(ctx, one) {
 function drawChange(ctx, state, one) {
   const { doc } = ctx;
   if (one.kind === 'clash') return drawClash(ctx, state, one);
-  const acts = mk(doc, 'div', 'tk-rev-acts');
+  const acts = mk(doc, 'div', 'tk-rev-acts tk-since-acts');
   acts.append(button(doc, 'keep', say('keep'), () => void keep(ctx, state, [one]), 'is-main'));
   if (one.can_undo) acts.append(button(doc, 'undo', say('no'), () => void takeBack(ctx, state, one)));
   const also = one.others?.length > 0 ? [mk(doc, 'p', 'tk-nm-note', say('also', { count: one.others.length }))] : [];

@@ -130,6 +130,8 @@ export function makeRegion(saved = {}, device = deviceNow()) {
 
   // Making a formatter is slow, and a table asks for the same one in every cell.
   const made = new Map();
+  // Sorting asks for this one millions of times.
+  let collator = null;
   const kept = (Kind, options, name = tag) => {
     const key = `${Kind.name}|${name}|${JSON.stringify(options)}`;
     if (!made.has(key)) made.set(key, new Kind(name, options));
@@ -324,8 +326,10 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     nameOf: (type, code, language = tag) => kept(Intl.DisplayNames, { type }, language).of(code),
     list: (texts, type = 'conjunction') => kept(Intl.ListFormat, { style: 'long', type }).format(texts),
     /** For a list that is read. An order that is stored, or that a test compares, never uses this. */
-    compare: (a, b) =>
-      kept(Intl.Collator, { numeric: true, sensitivity: 'base' }).compare(String(a ?? ''), String(b ?? '')),
+    compare: (a, b) => {
+      collator ??= new Intl.Collator(tag, { numeric: true, sensitivity: 'base' });
+      return collator.compare(String(a ?? ''), String(b ?? ''));
+    },
   });
 }
 
@@ -337,5 +341,16 @@ export const region = () => (held.now ??= makeRegion());
 
 /** Sets what the user chose. Returns the region that is now in use. */
 export const useRegion = (saved, device) => (held.now = makeRegion(saved, device));
+
+/** Runs something for a user whose settings came with their request, and then goes back. It must not wait for anything. */
+export function inRegion(saved, fn) {
+  const was = held.now;
+  held.now = makeRegion(saved);
+  try {
+    return fn();
+  } finally {
+    held.now = was;
+  }
+}
 
 held.region ??= region;
