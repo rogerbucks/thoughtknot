@@ -567,6 +567,22 @@ function connectEvents() {
 
 unsent.lookFirst(refreshStatus);
 
+/** The words of the top bar that say how things are. They are written again when the language changes. */
+function showBar() {
+  el.btnAuth.textContent = state.authenticated ? say('signOut') : say('signIn');
+  const isPrivate = state.zone === 'private';
+  el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
+  el.zoneBadge.classList.toggle('private', isPrivate);
+  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
+  el.btnVaultLock.textContent = state.privateStatus.unlocked
+    ? say('lockPrivate')
+    : state.privateStatus.initialised || state.privateStatus.keyMissing
+      ? say('openPrivate')
+      : say('setUpPrivate');
+  el.btnConfirms.hidden = state.pendingConfirms.length === 0;
+  el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
+}
+
 async function refreshStatus() {
   const st = await api('/api/status').catch((err) => {
     // The window with the workspaces can still help, and it needs to know that somebody is signed in.
@@ -584,11 +600,7 @@ async function refreshStatus() {
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
-  el.btnAuth.textContent = say('signOut');
-
-  const isPrivate = state.zone === 'private';
-  el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
-  el.zoneBadge.classList.toggle('private', isPrivate);
+  showBar();
   if (el.appVersionBadge && st.runtime && st.runtime.version) {
     const rt = st.runtime;
     const isTest = rt.mode === 'test';
@@ -603,18 +615,13 @@ async function refreshStatus() {
     el.appVersionBadge.title = tip.join(' · ');
     el.appVersionBadge.hidden = false;
   }
-  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
-  el.btnVaultLock.textContent = state.privateStatus.unlocked
-    ? say('lockPrivate')
-    : state.privateStatus.initialised || state.privateStatus.keyMissing
-      ? say('openPrivate')
-      : say('setUpPrivate');
-
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
-  el.btnConfirms.hidden = state.pendingConfirms.length === 0;
-  el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
+  showBar();
 }
+
+/** The zoom bar of the whiteboard. It is made once. */
+let whiteboardNav = null;
 
 /** The user's language and formats are asked for once they are signed in. */
 function askLanguage() {
@@ -622,6 +629,9 @@ function askLanguage() {
   void window.__TK_LANGUAGE__.connect({
     call: (body) => api('/api/host/language', { method: 'POST', body }),
     redraw: () => {
+      showBar();
+      updateHistoryButtons();
+      whiteboardNav?.rename();
       renderAll();
       if (state.surface === 'stage2') stage2Workspace?.load();
     },
@@ -3172,8 +3182,7 @@ startShell({
 });
 
 if (el.canvasWrap) {
-  attachContainerNav(el.canvasWrap, {
-    label: say('whiteboard'),
+  whiteboardNav = attachContainerNav(el.canvasWrap, {
     contentEl: el.nodeLayer,
     onZoomChange: (z) => {
       const val = z === 1 ? '' : `scale(${z})`;
@@ -3185,13 +3194,16 @@ if (el.canvasWrap) {
         }
       }
     },
-    legend: [
-      { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
-      { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
-      { kind: 'badge', symbol: '→', color: '#94a3b8', label: say('legendConnect') },
-      { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
-    ],
-    hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+    words: () => ({
+      label: say('whiteboard'),
+      legend: [
+        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+        { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+        { kind: 'badge', symbol: '→', color: '#94a3b8', label: say('legendConnect') },
+        { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
+      ],
+      hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+    }),
   });
 }
 
