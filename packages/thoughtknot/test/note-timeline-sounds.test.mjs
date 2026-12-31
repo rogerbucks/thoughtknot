@@ -221,6 +221,7 @@ test('a file that this browser can’t play stays in the note, and is not put on
 
 test('a voice is recorded into the note where it was started, and a refused microphone is said in words', async (t) => {
   const { fx, ctx, tl } = await withTimeline(t);
+  t.after(() => tl.recording?.cancel());
   const said = [];
   const tracks = [{ stop: () => (tracks[0].isStopped = true) }];
   let options = null;
@@ -268,6 +269,11 @@ test('a voice is recorded into the note where it was started, and a refused micr
   bin().onclick({ detail: 2 });
   assert.ok(tl.recording, 'one press by accident loses nothing');
   assert.equal(bin().getAttribute('aria-label'), 'Yes, throw it away');
+  // The panel has the same button, and it asks as well.
+  await fx.press('tl-sounds');
+  assert.match(fx.byKey('tl-sound-cancel').children[0]._text, /Yes, throw it away/);
+  fx.byKey('tl-sound-cancel').onclick({ detail: 1 });
+  assert.ok(tl.recording);
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
   bin().onclick({ detail: 1 });
   t.mock.timers.reset();

@@ -39,6 +39,9 @@ export const voiceName = (date) => say('name', { when: region().moment(date) }).
 /** What the button says while it records. */
 export const lasts = (recording) => say('recording', { time: clock(recording.lasts()) });
 
+/** What the button says that throws the recording away. It asks first. */
+export const dropWords = ({ asked }) => (asked.isSure ? sureWords() : say('cancel'));
+
 /** The open note, for as long as a sound takes to get ready. The user can be anywhere by then, also in other notes. */
 export function placeOf(ctx, tl) {
   const base = ctx.coreBase();
@@ -83,39 +86,24 @@ function showBar({ doc, hostEl }, tl) {
     text: lasts(recording),
     run: recording.keep,
   });
-  /** It is nowhere else, so one press by accident doesn't lose it. */
-  const asked = { isSure: 0 };
   let drop = null;
   const drawDrop = () => {
     const hadFocus = drop && doc.activeElement === drop;
     const next = barButton(doc, {
       key: 'tl-recording-drop',
-      label: asked.isSure ? sureWords() : say('cancel'),
-      ...(asked.isSure ? { text: sureWords() } : { iconName: 'bin' }),
+      label: dropWords(recording),
+      ...(recording.asked.isSure ? { text: dropWords(recording) } : { iconName: 'bin' }),
     });
-    next.onclick = (ev) => {
-      const means = pressToThrow(asked, ev);
-      if (means === 'throw') recording.cancel();
-      if (means === 'ask') drawDrop();
-    };
+    next.onclick = recording.drop;
     oncePerPress(next);
-    if (drop) drop.replaceWith(next);
+    drop?.replaceWith(next);
     drop = next;
     if (hadFocus) next.focus();
-    return next;
   };
-  bar.append(mk(doc, 'span', 'tk-tl-recording-dot'), keep, drawDrop());
+  drawDrop();
+  bar.append(mk(doc, 'span', 'tk-tl-recording-dot'), keep, drop);
   hostEl.append(bar);
-  return {
-    remove: () => bar.remove(),
-    said: keep.querySelector?.('.tk-nb-text'),
-    /** The user didn't mean it, and goes on. */
-    calm() {
-      if (!asked.isSure || Date.now() - asked.isSure < ASKS_MS) return;
-      asked.isSure = 0;
-      drawDrop();
-    },
-  };
+  return { remove: () => bar.remove(), said: keep.querySelector?.('.tk-nb-text'), drawDrop };
 }
 
 /** Records from the microphone until the user stops it. `tl.recording` is there for as long as it runs. */
@@ -166,7 +154,11 @@ export async function recordVoice(ctx, tl, add) {
     const isMuch = Date.now() - from > MOST_MS || size > MOST_BYTES;
     // The microphone is never on where nothing on the screen says so.
     if (isMuch || isAway(ctx.hostEl)) return tl.recording.keep();
-    bar.calm();
+    // The user didn't mean it, and goes on.
+    if (asked.isSure && Date.now() - asked.isSure > ASKS_MS) {
+      asked.isSure = 0;
+      drawAsked();
+    }
     const b = ctx.screen.body.sounds.querySelector?.('[data-k="tl-sound-record"] .tk-nm-label');
     for (const el of [b, bar.said]) if (el) el.textContent = lasts(tl.recording);
   }, 1000);
@@ -196,7 +188,18 @@ export async function recordVoice(ctx, tl, add) {
     isKept = keep;
     recorder.stop();
   };
-  tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false) };
+  /** It is nowhere else, so one press by accident doesn't lose it. */
+  const asked = { isSure: 0 };
+  const drawAsked = () => {
+    bar.drawDrop();
+    redraw();
+  };
+  const drop = (ev) => {
+    const means = pressToThrow(asked, ev);
+    if (means === 'throw') end(false);
+    if (means === 'ask') drawAsked();
+  };
+  tl.recording = { lasts: () => Date.now() - from, keep: () => end(true), cancel: () => end(false), asked, drop };
   isDone = unsent.begin(ctx.doc, { stop: tl.recording.keep, isPrivate });
   const bar = showBar(ctx, tl);
   redraw();
