@@ -6,6 +6,7 @@
 import { isShownInWords } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
+import { dayGrabbed } from './note-dates.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { free, hold } from './note-screen-hold.js';
@@ -141,7 +142,7 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    const lane = laneUnder(ctx, drag.what, under);
+    const lane = laneUnder(ctx, drag.what, under, drag.x);
     const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
     drag.refused = lane && at && !at.run ? at.say : null;
@@ -239,6 +240,7 @@ export function bindDragging(ctx) {
     const what = whatIsAt(ctx, el);
     if (!what) return;
     what.lane = laneOf(what.from, el);
+    what.day = dayGrabbed(what.from, el, ev.clientX);
     // The browser's own way of dragging would take over.
     el.draggable = false;
     press = { what, el, isTouch, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };

@@ -111,7 +111,7 @@ export function bindKeys(ctx) {
     if (ctx.inkController?.getState().drawMode) return true;
     // What has no words to change here, such as a photo or a map, opens. F2 writes the first ones.
     const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
-    const isShut = el.classList.contains('tk-map-preview');
+    const isShut = ['tk-map-preview', 'tk-mini'].some((name) => el.classList.contains(name));
     if (!isOpen && !isShut && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
       void ctx.editWords(id, { el });
     else if (ev.key === 'Enter') ctx.openNote(id);

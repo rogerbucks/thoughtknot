@@ -26,6 +26,9 @@ function findShown({ ui, local }, id) {
   return pressed || near.find((x) => lineAt(x) === line) || near[0] || all[0] || null;
 }
 
+/** A map in a note, and an item in a layout that shows only names, has no words to change here. */
+const isShut = ({ classList }) => classList.contains('tk-map-preview') || classList.contains('tk-mini');
+
 /** In a table the bar stands at the foot, because beside a row it would lie on top of the next one. */
 function placeBar(ctx, el) {
   const isRow = el.tagName === 'TR';
@@ -89,7 +92,7 @@ export function placeItemBar(ctx, screen) {
       'Control+Enter Meta+Enter',
       isMac() ? '⌘ Enter' : 'Ctrl+Enter',
     ),
-    ...(ctx.canEditWords(node) && !el.classList.contains('tk-map-preview')
+    ...(ctx.canEditWords(node) && !isShut(el)
       ? [
           withKeys(
             barButton(doc, {

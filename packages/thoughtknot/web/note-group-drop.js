@@ -3,6 +3,7 @@
 
 import { canHaveFields, dayOf, formulaOf } from './field-values.js';
 import { boxOf } from './item-size.js';
+import { dayUnder, dropOnDay } from './note-dates.js';
 import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
@@ -32,7 +33,9 @@ function headAt(from, under) {
 export const laneOf = (from, el) => headAt(from, el)?.dataset.group ?? null;
 
 /** The group under the pointer, when it is another one than the item came from. */
-export function laneUnder(ctx, what, under) {
+export function laneUnder(ctx, what, under, x) {
+  const day = dayUnder(what, under, x);
+  if (day) return day;
   if (!under || what.lane === null || !ctx.ui.treeHost.contains(under)) return null;
   const head = headAt(what.from, under);
   const group = head && groupsIn(ctx, what.from)?.find((one) => one.key === head.dataset.group);
@@ -92,7 +95,9 @@ async function keepLanes(ctx, id, field) {
 }
 
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */
-export function dropInLane(ctx, what, { group }, isAdded) {
+export function dropInLane(ctx, what, lane, isAdded) {
+  const { group } = lane;
+  if (!group) return dropOnDay(ctx, what, lane);
   const by = groupedBy(ctx, what.from);
   if (!by) return null;
   const { nodes } = what;

@@ -49,7 +49,7 @@ const tidyZoom = (zoom) =>
 
 /** What is stored, without anything that can't be read. */
 function tidy(raw) {
-  const { columns, widths, looks, sort, filter, colours, totals, group, space, magnets, zoom } = raw;
+  const { columns, widths, looks, sort, filter, colours, totals, group, dates, space, magnets, zoom } = raw;
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -69,6 +69,7 @@ function tidy(raw) {
     allRoles: raw.roles && typeof raw.roles === 'object' ? raw.roles : {},
     zoom: zoom && typeof zoom === 'object' ? tidyZoom(zoom) : {},
     lanes: isId(raw.lanes) ? raw.lanes : null,
+    dates: { start: isId(dates?.start) ? dates.start : null, end: isId(dates?.end) ? dates.end : null },
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }
