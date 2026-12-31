@@ -88,7 +88,6 @@ export function createPalette({
   let rows = [];
   let at = 0;
   let turn = 0;
-  let isTyped = false;
 
   const isOpen = () => Boolean(ui?.dialog.open);
   const close = () => isOpen() && ui.dialog.close();
@@ -134,7 +133,6 @@ export function createPalette({
     said.setAttribute('role', 'status');
     dialog.append(head, list, said, foot);
     input.oninput = () => {
-      isTyped = false;
       void fill();
     };
     // Nothing of a note stays behind, in case the vault is locked next.
@@ -209,16 +207,25 @@ export function createPalette({
     const now = asked.filter((one) => !isLater(one)).flat();
     const order = (all) =>
       query.trim() ? cut(search.rank(all, query, context)) : arrange(all, context, firstGroup?.());
-    rows = order(now);
+    const all = order(now);
+    const isWaiting = asked.some(isLater);
+    const last = isWaiting ? all.filter((one) => one.isLast) : [];
+    const shown = all.filter((one) => !last.includes(one));
+    rows = shown;
     draw();
+    if (isWaiting && rows.length === 0) ui.said.textContent = 'Looking in your notes…';
     for (const later of asked.filter(isLater)) {
       const more = await later.catch(() => []);
-      if (mine !== turn || !isOpen() || more.length === 0) continue;
-      const kept = rows[at];
-      const found = cut(search.rank([...rows, ...more], query, context));
-      rows = isTyped && kept ? [...rows, ...found.filter((one) => !rows.includes(one))] : found;
+      if (mine !== turn || !isOpen()) continue;
+      const found = search.rank(more, query, context);
+      if (found.length === 0) continue;
+      rows = [...rows, ...found.slice(0, SHOWN)];
       draw();
     }
+    // What always comes last waits for them, so that it is never moved.
+    if (!isWaiting || mine !== turn || !isOpen()) return;
+    rows = [...rows, ...last];
+    draw();
   };
 
   const enter = (next) => {
@@ -229,7 +236,6 @@ export function createPalette({
     ui.input.value = '';
     ui.input.placeholder = step ? 'Choose or type' : 'Search or do anything';
     ui.input.focus();
-    isTyped = false;
     return fill();
   };
   function stepOut() {
@@ -260,7 +266,6 @@ export function createPalette({
     const by = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
     if (by && rows.length > 0) {
       take();
-      isTyped = true;
       point((at + by + rows.length) % rows.length);
     } else if (ev.key === 'Enter' && ev.target === ui.input) {
       take();

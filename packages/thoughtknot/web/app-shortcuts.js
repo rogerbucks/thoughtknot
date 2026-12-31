@@ -51,11 +51,18 @@ export function hintKeys(button, keys) {
   }
 }
 
+/** Whether one of these can be seen. One in a screen that was left is still in the page. */
+export const isOnShow = (doc, selector) =>
+  [...(doc.querySelectorAll?.(selector) || [])].some((el) => el.getClientRects?.().length > 0);
+
 export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage = null, hasReview = false }) {
   let areLettersOn = true;
   try {
     areLettersOn = storage?.getItem(KEPT_AS) !== 'off';
   } catch {}
+  // The review inbox reads letters itself, and looks here.
+  const tellOthers = () => void (doc.documentElement.dataset.letterKeys = areLettersOn ? 'on' : 'off');
+  tellOthers();
   let waiting = null;
   let helper = null;
   let sheet = null;
@@ -89,6 +96,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
 
   const setLetters = (on) => {
     areLettersOn = on;
+    tellOthers();
     try {
       storage?.setItem(KEPT_AS, on ? 'on' : 'off');
     } catch {}
@@ -179,19 +187,12 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
     },
     true,
   );
-  // Some screens read letters themselves. When those are off, none of them hears one.
-  target.addEventListener?.(
-    'keydown',
-    (ev) => {
-      const isPlain = !ev.ctrlKey && !ev.metaKey && !ev.altKey && /^\p{L}$/u.test(ev.key);
-      if (!areLettersOn && isPlain && !isTyping(ev.target)) ev.stopImmediatePropagation();
-    },
-    true,
-  );
   // Last of all, so that a screen that uses a key itself has it.
   target.addEventListener?.('keydown', (ev) => {
     if (ev.defaultPrevented || ev.isComposing || ev.repeat || isTyping(ev.target) || !canOpen()) return;
     if (sheet?.dialog.open || palette.isOpen()) return;
+    // An open panel of the note screen has the keys until it closes.
+    if (isOnShow(doc, '.tk-nm:not([hidden])')) return;
     const isPlain = !ev.ctrlKey && !ev.metaKey && !ev.altKey;
     if (isPlain && areLettersOn) {
       if (ev.key === '?') return void (ev.preventDefault(), openSheet());
