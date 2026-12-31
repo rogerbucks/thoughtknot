@@ -36,6 +36,8 @@ export function buildLaunchdPlist({
     '  </array>',
     `  <key>StartInterval</key><integer>${secs}</integer>`,
     '  <key>RunAtLoad</key><false/>',
+    // The log is for this user only.
+    '  <key>Umask</key><integer>63</integer>',
     `  <key>StandardOutPath</key><string>${escapeXml(logPath)}</string>`,
     `  <key>StandardErrorPath</key><string>${escapeXml(logPath)}</string>`,
     '</dict>',

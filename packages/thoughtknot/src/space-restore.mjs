@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { keyInside, readBackupNotes, spaceBackupDir, wasOpened } from './space-backup.mjs';
 import { restoreVaultBackup, verifyVaultBackup } from './backup-restore.mjs';
+import { IN_USE, takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
-import { tryAlone, tryPlaceAlone } from './space-locks.mjs';
+import { tryAlone } from './space-locks.mjs';
 import { mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
 import { tellSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
@@ -184,18 +185,16 @@ export function guardPlace(app, target) {
     const found = list?.spaces.find((one) => one.first);
     if (found && realPlace(found.root) === to) first = found;
   }
-  // Every program that has notes open holds their folder, also without a list of workspaces.
-  const hasNotes = ['research', 'private'].some((half) => fs.existsSync(spacePaths(to)[half]));
-  const releases = [];
-  const isFree = (release) => Boolean(release && releases.push(release));
-  const release = () => releases.splice(0).forEach((letGo) => letGo());
-  if ((hasNotes && !isFree(tryPlaceAlone(to))) || (first && !isFree(tryAlone(app.configDir, first.code)))) {
-    release();
-    throw new Refusal(
-      'unavailable',
-      'ThoughtKnot still uses these notes. Close the app and Antigravity, then try again.',
-    );
+  const letGo = takeForRestore(to);
+  const letGoOfFirst = first ? tryAlone(app.configDir, first.code) : () => {};
+  if (!letGoOfFirst) {
+    letGo();
+    throw new Refusal('unavailable', IN_USE);
   }
+  const release = () => {
+    letGoOfFirst();
+    letGo();
+  };
   return {
     release,
     check({ manifest, deep }) {

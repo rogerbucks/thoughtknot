@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { createNotices } from './reminder-notices.mjs';
 import { Refusal } from './schema.mjs';
-import { spacePaths } from './space-files.mjs';
+import { CODE_KEY, needsRepair, spacePaths } from './space-files.mjs';
 import { listFor, rootOf } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
 import { settingsOfSpace } from './space-settings.mjs';
@@ -47,6 +47,12 @@ export function placeOfJob(app, firstRoot) {
       const entry = first();
       return entry ? holdSpace(app.configDir, entry.code) : () => {};
     },
+    /** Notes that were in a list need it. Without it nobody knows whether they are archived. */
+    check(db) {
+      if (db?.isOpen() && db.meta()[CODE_KEY] && !first()) {
+        throw needsRepair('list', 'The list of workspaces is missing.');
+      }
+    },
     async inOthers(options, run) {
       const list = listFor(app, firstRoot);
       return list ? runInOthers(app, list, options, run) : [];
@@ -73,12 +79,17 @@ async function runInOthers(app, list, { appSettings, problems = null }, run) {
         ran: 0,
         errors: skipped ? 0 : 1,
         total: 0,
-        ...(skipped ? { skipped } : { error: err.message }),
+        // It goes to a log file, so it says no more than the app would.
+        ...(skipped ? { skipped } : { error: err instanceof Refusal ? err.message : 'It stopped with a fault.' }),
       });
     }
   }
   return results;
 }
+
+/** Opening one takes a moment, and the web app does nothing else meanwhile. */
+const MOST_OPENED = 5;
+const TRY_AGAIN_MS = 5 * 60 * 1000;
 
 const markOf = (file) => {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
@@ -90,7 +101,8 @@ const markOf = (file) => {
  * open now. A closed one is only opened again when its notes changed or its next reminder is due.
  */
 export class SpaceReminders {
-  constructor(app, { openParts, options = {} }) {
+  constructor(app, { openParts, problems = null, options = {} }) {
+    this.problems = problems;
     this.app = app;
     this.openParts = openParts;
     this.options = { ...options, hidesWords: true };
@@ -102,7 +114,7 @@ export class SpaceReminders {
     if (!one) {
       // It stays when the workspace closes, because the times of its private reminders are only known from an unlock.
       const databases = { researchDb: null, privateDb: null };
-      one = { databases, check: createNotices(databases, this.options), mark: '', nextAt: 0 };
+      one = { databases, check: createNotices(databases, this.options), mark: '', nextAt: 0, notBefore: 0 };
       this.seen.set(code, one);
     }
     return one;
@@ -119,6 +131,7 @@ export class SpaceReminders {
   }
 
   check(list, now = Date.now()) {
+    let opened = 0;
     for (const entry of list.spaces) {
       const { code } = entry;
       if (entry.first || entry.state !== 'ready') continue;
@@ -129,9 +142,11 @@ export class SpaceReminders {
           this._run(one, parts.coordinator, now);
           continue;
         }
+        if (now < one.notBefore || opened >= MOST_OPENED) continue;
         const { research } = spacePaths(rootOf(entry, this.app.spacesRoot));
         const mark = `${markOf(research)} ${markOf(`${research}-wal`)}`;
         if (one.mark === mark && now < one.nextAt) continue;
+        opened += 1;
         const space = openSpace({ ...this.app, code });
         try {
           this._run(one, { researchDb: space.db }, now);
@@ -140,8 +155,9 @@ export class SpaceReminders {
         }
         one.mark = `${markOf(research)} ${markOf(`${research}-wal`)}`;
       } catch (err) {
-        // Busy, not updated yet or up for repair. The screen says so, and the next look tries again.
-        if (!(err instanceof Refusal)) throw err;
+        // Busy, not updated yet or up for repair: the screen says so. Whatever it is, the others still get their turn.
+        one.notBefore = now + TRY_AGAIN_MS;
+        if (!(err instanceof Refusal)) this.problems?.record('looking for reminders in a workspace', err);
       }
     }
   }

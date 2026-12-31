@@ -58,8 +58,10 @@ export function whatGoingBackChanges(targetDir, newerDir, options = {}) {
   }
   const notes = readList(configDir, 'space-backups.json') ?? {};
   const [older, newer] = [formatsIn(targetDir), formatsIn(newerDir)];
-  const isTooNew = ({ code }) => {
-    const migrations = newer.migrations.filter(({ version }) => version <= (notes[code]?.format ?? 0));
+  const isTooNew = ({ code, format = 0 }) => {
+    // One that never said its format can have the newest one.
+    const own = Math.max(format, notes[code]?.format ?? 0) || Infinity;
+    const migrations = newer.migrations.filter(({ version }) => version <= own);
     return !canOpenAfter(older, { ...newer, migrations });
   };
   const tooNew = others.filter(isTooNew).map(({ code }) => code);
@@ -83,7 +85,7 @@ export function sayGoingBack(changes) {
       `${hidden} other workspace(s) stay as they are, but this version doesn't show them or back them up. They are back with the next update.`,
     );
   }
-  if (tooNew.length) words.push(`This version is too old to open the workspace(s) ${tooNew.join(', ')}.`);
+  if (tooNew.length) words.push(`This version can be too old to open the workspace(s) ${tooNew.join(', ')}.`);
   if (mustAsk.length) words.push(`These can read your first workspace again: ${mustAsk.join('; ')}.`);
   if (hidden || mustAsk.length) words.push('Start a new chat in each assistant that is open.');
   return ` ${words.join(' ')}`;

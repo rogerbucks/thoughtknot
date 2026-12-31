@@ -178,7 +178,12 @@ test('the watcher job runs what is due in each workspace, and one that fails sto
   letGo();
   changeSpaceState(app, first, { from: 'ready', to: 'archived' });
   assert.equal(place.isFirstOn(), false);
-  assert.deepEqual(await placeOfJob(app, path.join(vaultRoot, 'other')).inOthers({ appSettings }, run), []);
+  const elsewhere = placeOfJob(app, path.join(vaultRoot, 'other'));
+  await assert.rejects(
+    elsewhere.inOthers({ appSettings }, run),
+    { part: 'place' },
+    'nobody is left out without a word',
+  );
 });
 
 test('the job itself runs them, and leaves an archived first workspace alone', (t) => {
@@ -198,19 +203,47 @@ test('the job itself runs them, and leaves an archived first workspace alone', (
   assert.deepEqual([later.exitCode, later.lists, later.others.length], [0, undefined, 2]);
 });
 
-test('a notice from another workspace says no word of it', async (t) => {
+/** Just enough of a mail server to take one mail. */
+function answerOfMail(body) {
+  const account = 'u1';
+  const mail = 'urn:ietf:params:jmap:mail';
+  if (!body) return { apiUrl: 'https://api.fastmail.com/jmap/api/', primaryAccounts: { [mail]: account } };
+  const answers = {
+    'Mailbox/get': { list: [{ id: 'd', role: 'drafts' }] },
+    'Identity/get': { list: [{ id: 'i', email: 'desk@example.com' }] },
+    'Email/set': { created: { alertEmail: { id: 'e' } } },
+    'EmailSubmission/set': { created: { alertSub: { id: 's' } } },
+  };
+  return { methodResponses: JSON.parse(body).methodCalls.map(([name, , id]) => [name, answers[name], id]) };
+}
+
+test('a notice or a mail from another workspace says no word of it', async (t) => {
   const { app, a, appSettings } = threeSpaces(t);
   const said = [];
+  const settingsStore = settingsOfSpace(appSettings, app, a);
+  settingsStore.updateSettings({ watcherAllowedEmails: ['desk@example.com'] });
+  settingsStore.setSecret('fastmailToken', 'token-of-client-a');
+  const mailed = [];
   await dispatchWatcherNotifications({
-    watcher: { name: 'Mango deal', notifications: { macos_notify: true, min_priority: 'low' } },
+    watcher: {
+      name: 'Mango deal',
+      notifications: { macos_notify: true, min_priority: 'low', email_to: 'desk@example.com' },
+    },
     assessed: [{ applicable: true, priority: 'high', item: { title: 'Mango advisory' } }],
-    settingsStore: settingsOfSpace(appSettings, app, a),
+    settingsStore,
+    fetchImpl: async (_url, { body } = {}) => {
+      mailed.push(String(body ?? ''));
+      const text = JSON.stringify(answerOfMail(body));
+      return { ok: true, status: 200, json: async () => JSON.parse(text), text: async () => text };
+    },
     execFileImpl: (_file, args) => said.push(args.join(' ')),
     platform: 'darwin',
   });
   assert.equal(said.length, 1);
   assert.doesNotMatch(said[0], /Mango/);
   assert.match(said[0], /A watcher found something/);
+  assert.match(mailed.at(-1), /A watcher found something/);
+  assert.doesNotMatch(mailed.join(), /Mango/);
 });
 
 test('reminders work in every workspace that is not archived, also while it is closed', (t) => {
@@ -251,4 +284,35 @@ test('reminders work in every workspace that is not archived, also while it is c
   changeSpaceState(app, a, { from: 'ready', to: 'archived' });
   look(NOW + 3 * HOUR);
   assert.equal(sent.length, 2);
+});
+
+test('a fault in one workspace, also in the first, stops nobody else', (t) => {
+  const { app, env, vaultRoot, a, b } = threeSpaces(t);
+  for (const code of [a, b]) {
+    inStore(app, code, (_store, db) => {
+      saveSettings(db.db, { isOn: true, onMac: true, isQuiet: false });
+      const about = { role: 'element', kind: 'note', title: 'x', topic: 'workspace-main' };
+      const { id } = new CoreRepository(db).createNode(about);
+      addReminder(db, { kind: 'note', node_id: id, due: Date.now() + 60_000 });
+    });
+  }
+  const noted = [];
+  let sent = 0;
+  const reminders = new SpaceReminders(app, {
+    openParts: (code) => {
+      if (code === a) throw new TypeError('broken');
+      return null;
+    },
+    problems: { record: (doing) => noted.push(doing) },
+    options: { send: () => (sent += 1), platform: 'darwin' },
+  });
+  reminders.check(requireSpaceList(app), Date.now() + 120_000);
+  assert.deepEqual([sent, noted.length], [1, 1]);
+
+  addWatcher(app, a, 'mail', { source: { adapter: 'fastmail', url: '', allowed_hosts: [], mailbox: 'Alerts' } });
+  fs.writeFileSync(path.join(vaultRoot, 'research.sqlite'), 'not a database');
+  const args = [JOB, '--once', '--vault', vaultRoot, '--config-dir', app.configDir, '--json'];
+  const done = spawnSync(process.execPath, args, { env: { ...process.env, ...env }, encoding: 'utf8' });
+  assert.equal(done.status, 1);
+  assert.equal(resultOf(app, a, 'mail').status, 'error', 'it had its turn');
 });

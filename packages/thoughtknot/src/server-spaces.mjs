@@ -210,7 +210,7 @@ export class SpaceBundles {
     this.closeAfterMs = closeAfterMs;
     this.open = new Map();
     this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));
-    this.reminders = new SpaceReminders(this.app, { openParts: (code) => this.open.get(code)?.parts });
+    this.reminders = new SpaceReminders(this.app, { openParts: (code) => this.open.get(code)?.parts, problems: shared.problems });
     this._tryStart();
     this._timer = setInterval(() => this.look(), lookEveryMs);
     this._timer.unref();

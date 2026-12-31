@@ -10,17 +10,20 @@ import { foldersWithBackups } from '../src/backup-folders.mjs';
 import { pruneTierSnapshots } from '../src/backup-plan.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
-import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
+import { EnvKeyProvider, PrivateKeyRing, deriveSubkeys } from '../src/key-ring.mjs';
 import { backUpSpaces, checkPrivateCopy, spaceBackupDir, wasOpened } from '../src/space-backup.mjs';
 import { CODE_KEY, LIST_SEEN_KEY, spacePaths, spaceRoot } from '../src/space-files.mjs';
 import { appPlaces, readSpaceKey } from '../src/space-keys.mjs';
-import { changeSpaceState, findSpace, listPath, requireSpaceList } from '../src/space-list.mjs';
+import { withNewConnection, withSpaceGiven } from '../src/space-access.mjs';
+import { archiveSpace, checkSpace, reopenSpace, updateSpace } from '../src/space-care.mjs';
+import { changeSpaceState, findSpace, listPath, requireSpaceList, settleSpaceStates } from '../src/space-list.mjs';
 import { holdSpace } from '../src/space-locks.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
 import { listSpaceBackups, restoreSpace } from '../src/space-restore.mjs';
 import { listSetAside } from '../src/space-swap.mjs';
-import { adoptFirstSpace, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
-import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
+import { adoptFirstSpace, changeAccess, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
+import { getLatestSchemaVersion, openEncryptedSqlite, openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
+import { applyMigrations, listMigrations } from '../src/sqlite-migrations.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'src', 'backup-cli.mjs');
 
@@ -238,7 +241,7 @@ test('the command line never puts a backup over another workspace', (t) => {
   refused(restore(ofFirst, spaceRoot(app.spacesRoot, b)), /folder of a workspace/);
   refused(restore(ofA, spaceRoot(app.spacesRoot, a)), /folder of a workspace/);
   const release = holdSpace(app.configDir, requireSpaceList(app).spaces[0].code);
-  refused(restore(ofFirst, vaultRoot), /still uses/);
+  refused(restore(ofFirst, vaultRoot), /still has these notes open/);
   release();
   assert.deepEqual(read(b), ['ibis']);
 
@@ -276,4 +279,113 @@ test('an export does not say which workspace it is from, and an import keeps the
   assert.equal(to.db.meta()[CODE_KEY], b);
   to.close();
   assert.deepEqual(read(b), ['heron']);
+});
+
+test('a restore that a crash stopped is mended, and the newest private notes are not lost', async (t) => {
+  const { app, a, rootA, read, write, withPrivate, entryOf } = backedUp(t);
+  withPrivate((hidden) => addNote(hidden, 'wren'));
+  write(a, 'crane');
+  const [{ id }] = listSpaceBackups(app, a).research;
+  // As after a stop between the two folders.
+  const stopHalfWay = () => {
+    const aside = path.join(app.spacesRoot, '.set-aside');
+    fs.mkdirSync(path.join(app.spacesRoot, `.restoring-${a}`));
+    fs.mkdirSync(aside, { recursive: true });
+    changeSpaceState(app, a, { from: entryOf(a).state, to: 'restoring' });
+    fs.renameSync(rootA, path.join(aside, `${a}-9999`));
+  };
+  stopHalfWay();
+  assert.deepEqual(settleSpaceStates(app), [a]);
+  assert.equal(entryOf(a).state, 'ready');
+  assert.deepEqual(
+    [read(a), withPrivate(birds)],
+    [
+      ['crane', 'heron'],
+      ['owl', 'wren'],
+    ],
+  );
+
+  fs.rmSync(path.join(app.spacesRoot, `.restoring-${a}`), { recursive: true });
+  stopHalfWay();
+  changeSpaceState(app, a, { from: 'restoring', to: 'repair' });
+  await restoreSpace(app, a, { research: id });
+  assert.deepEqual([read(a), withPrivate(birds)], [['heron'], ['owl', 'wren']]);
+});
+
+test('one that is up for repair and is whole is ready after a check, and a damaged one is not', async (t) => {
+  const { app, a, rootA, read, entryOf } = backedUp(t);
+  changeSpaceState(app, a, { from: 'ready', to: 'repair' });
+  await checkSpace(app, a);
+  assert.deepEqual([entryOf(a).state, read(a)], ['ready', ['heron']]);
+  changeSpaceState(app, a, { from: 'ready', to: 'repair' });
+  fs.writeFileSync(spacePaths(rootA).research, 'nothing');
+  await assert.rejects(checkSpace(app, a), { code: 'needs_repair' });
+  assert.equal(entryOf(a).state, 'repair');
+});
+
+test('a list that is made again names every workspace that some file still knows', async (t) => {
+  const { app, vaultRoot, openFirst, a, b, rootA, entryOf } = backedUp(t);
+  const before = requireSpaceList(app).number;
+  fs.rmSync(rootA, { recursive: true });
+  fs.rmSync(listPath(app.configDir));
+  const db = openFirst();
+  // The first notes came from a backup from before there were workspaces, so only the traces say that there were.
+  db.writeImmediate((raw) => raw.prepare('DELETE FROM vault_meta WHERE key IN (?, ?)').run(CODE_KEY, LIST_SEEN_KEY));
+  assert.throws(() => adoptFirstSpace({ ...app, vaultRoot, db }), { part: 'list' });
+  const { list } = rebuildSpaceList({ ...app, vaultRoot, db });
+  db.close();
+  assert.ok(list.number > before);
+  assert.deepEqual([entryOf(a).state, entryOf(b).state], ['repair', 'ready']);
+  await restoreSpace(app, a, { research: listSpaceBackups(app, a).research[0].id });
+  assert.equal(entryOf(a).state, 'ready');
+
+  const real = `${app.spacesRoot}-real`;
+  fs.renameSync(app.spacesRoot, real);
+  fs.symlinkSync(real, app.spacesRoot);
+  assert.throws(() => createSpace({ ...app, name: 'C', kind: 'client' }), { part: 'place' });
+});
+
+test('archiving takes every assistant away, and needs a backup first', (t) => {
+  const { app, a, rootA, backupRoot, entryOf, write } = backedUp(t);
+  const { list, connection } = withNewConnection(requireSpaceList(app), {
+    kind: 'plugin',
+    name: 'Antigravity',
+    level: 'trusted',
+  });
+  changeAccess(app, () => withSpaceGiven(list, connection.id, a));
+  const older = fs.readFileSync(listPath(app.configDir));
+  write(a, 'crane');
+  const { key } = spacePaths(rootA);
+  fs.renameSync(key, `${key}.away`);
+  assert.throws(() => archiveSpace(app, a, { backupRoot }));
+  assert.equal(entryOf(a).state, 'ready');
+  fs.renameSync(`${key}.away`, key);
+  archiveSpace(app, a, { backupRoot });
+  reopenSpace(app, a);
+  assert.equal(
+    requireSpaceList(app).connections.some((one) => one.spaces.includes(a)),
+    false,
+  );
+  // It knows that there was a newer list.
+  fs.writeFileSync(listPath(app.configDir), older);
+  assert.throws(() => openSpace({ ...app, code: a }), { part: 'list' });
+});
+
+test('only an update opens an older format, and it needs the workspace alone', async (t) => {
+  const { app, a, rootA, entryOf } = backedUp(t);
+  const { research: dbPath } = spacePaths(rootA);
+  for (const end of ['', '-wal', '-shm']) fs.rmSync(dbPath + end, { force: true });
+  const older = openEncryptedSqlite(dbPath, deriveSubkeys(masterKeyOf(app, a), 'tier2_research').dbKeyHex);
+  applyMigrations(older, { privacyTier: 'tier2_research', migrations: listMigrations().slice(0, -1) });
+  older.prepare('INSERT INTO vault_meta (key, value) VALUES (?, ?)').run(CODE_KEY, a);
+  older.close();
+
+  assert.throws(() => openSpace({ ...app, code: a, mayNote: true }), { code: 'precondition' });
+  const release = holdSpace(app.configDir, a);
+  await assert.rejects(updateSpace(app, a, { waitMs: 100 }), /still using/);
+  assert.equal(entryOf(a).state, 'ready');
+  release();
+  await updateSpace(app, a);
+  openSpace({ ...app, code: a }).close();
+  assert.deepEqual([entryOf(a).state, entryOf(a).format], ['ready', getLatestSchemaVersion()]);
 });

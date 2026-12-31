@@ -7,6 +7,8 @@ import { sendMacOsNotification } from './watcher-notify.mjs';
 
 const CHECK_MS = 30_000;
 
+const sayIfFailed = (err) => err && console.error(`[reminders] ${err.code || err.name}`);
+
 const wordsOf = ({ kind, words, title }) => words || (kind === 'review' ? 'Go through your review inbox.' : title);
 
 /** One notice for all that are due, so the end of quiet time is one sound. A private one adds nothing but its number. */
@@ -43,7 +45,7 @@ export function createNotices(
     markTold(researchDb, open);
     if (privateDb) markTold(privateDb, hidden);
     for (const { id, due } of hidden) isTold.add(`${id} ${due}`);
-    send({ ...notice, execFileImpl: (file, args) => execFile(file, args, { timeout: 10_000 }, () => {}), platform });
+    send({ ...notice, execFileImpl: (file, args) => execFile(file, args, { timeout: 10_000 }, sayIfFailed), platform });
     return notice;
   };
   check.nextAt = (now = Date.now()) => {
@@ -59,13 +61,16 @@ export function createNotices(
 /** `spaces` is what the server has open of the workspaces, or null while there are none (#3553). */
 export function keepReminding(coordinator, { everyMs = CHECK_MS, spaces = null } = {}) {
   const check = createNotices(coordinator);
-  const timer = setInterval(() => {
+  const run = (look) => {
     try {
-      if (spaces?.isFirstOn() ?? true) check();
-      spaces?.remind();
+      look();
     } catch (err) {
-      console.error(`[reminders] ${err.code || err.name}`);
+      sayIfFailed(err);
     }
+  };
+  const timer = setInterval(() => {
+    run(() => (spaces?.isFirstOn() ?? true) && check());
+    run(() => spaces?.remind());
   }, everyMs);
   timer.unref();
   return () => clearInterval(timer);

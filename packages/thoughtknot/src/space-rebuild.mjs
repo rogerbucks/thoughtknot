@@ -74,10 +74,8 @@ const entryOf = (spaces, { state, format, ...about }, { restores }) => ({
  * `db` is the research database that the web app has open in `vaultRoot`. Returns the list, and the folders that need a
  * look because they are not a workspace, or are a second copy of one. One that is known but has no folder is in the list for
  * repair, so that it can come back from a backup. `newAppKey` is for a user whose app key is lost and
- * who has no recovery key at hand: the first workspace works again, and the others wait for that recovery key. `isOlder` is for
- * a list that another workspace refused as an older copy, which the first one can't see after both were put back.
- */
-export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, isOlder = false, ...app }) {
+ * who has no recovery key at hand: the first workspace works again, and the others wait for that recovery key. */
+export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
   const { spacesRoot, keyStore } = app;
   return withListLock(app.configDir, () => {
     const appKey = newAppKey ? findOrMakeAppKey(keyStore) : keyStore.find();
@@ -115,7 +113,7 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, isOlder = f
         };
         spaces.push(entryOf(spaces, about, traces));
       }
-      setAsideDamagedList(app, { newAppKey, isOlder, seen });
+      setAsideDamagedList(app, { newAppKey, seen });
       const rebuiltAt = new Date().toISOString();
       const list = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt, seen });
       checkListNumber(list, db, { mayNote: true });

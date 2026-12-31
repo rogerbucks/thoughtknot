@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // Standalone Watchers CLI, overlap-safe background scheduler, HTTP route handler, and macOS LaunchAgent generator.
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
@@ -17,6 +16,7 @@ import { appPlaces } from './space-keys.mjs';
 import { WATCHER_TEMPLATES, isWatcherDue } from './watcher-config.mjs';
 import { listWatchers, runWatcher, saveWatcher } from './watcher-engine.mjs';
 import { recordWatcherFailure } from './watcher-failure.mjs';
+import { parseWatcherCliArgs, printReport } from './watcher-args.mjs';
 import { buildLaunchdPlist } from './watcher-launchd.mjs';
 
 export { buildLaunchdPlist };
@@ -83,6 +83,7 @@ export function startWatcherScheduler({
   settingsStore = null,
   fetchImpl = globalThis.fetch,
   onTick = null,
+  onEnd = null,
   onError = null,
   alertAfterFailures = 3,
   unrefTimer = false,
@@ -123,6 +124,7 @@ export function startWatcherScheduler({
       recordFailure(err);
       return null;
     } finally {
+      await onEnd?.().catch((err) => problems?.record('running the watchers', err));
       busy = false;
     }
   };
@@ -206,53 +208,13 @@ export async function handleWatcherRoutes({
   return false;
 }
 
-function parseWatcherCliArgs(argv) {
-  const opts = {
-    configDir: path.join(os.homedir(), '.config', 'thoughtknot'),
-    vault: '',
-    zone: 'research',
-    watcherId: null,
-    once: false,
-    daemon: false,
-    force: false,
-    pollSeconds: 60,
-    launchdPlist: false,
-    intervalSeconds: 300,
-    json: false,
-    quiet: false,
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--config-dir') opts.configDir = argv[++i];
-    else if (a === '--vault') opts.vault = argv[++i];
-    else if (a === '--zone') opts.zone = argv[++i];
-    else if (a === '--watcher') opts.watcherId = argv[++i];
-    else if (a === '--once') opts.once = true;
-    else if (a === '--daemon') opts.daemon = true;
-    else if (a === '--force') opts.force = true;
-    else if (a === '--poll-seconds') opts.pollSeconds = Number(argv[++i]);
-    else if (a === '--launchd-plist') opts.launchdPlist = true;
-    else if (a === '--interval-seconds') opts.intervalSeconds = Number(argv[++i]);
-    else if (a === '--json') opts.json = true;
-    else if (a === '--quiet') opts.quiet = true;
-    else if (a === '--help' || a === '-h') opts.help = true;
-    else throw new Refusal('schema', `Unknown option: ${a}`);
-  }
-  return opts;
-}
-
-function printReport({ status, exitCode, summary, nextSteps }) {
-  console.log('\n=== SCRIPT REPORT ===');
-  console.log(`Status: ${status} (exit ${exitCode})`);
-  console.log(`Summary: ${summary}`);
-  console.log(`Consider next (for Sara): ${nextSteps}`);
-}
-
 const sayOthers = (others = []) => {
   if (!others.length) return '';
   const failed = others.filter((one) => one.errors).map(({ code }) => code);
   const ran = others.reduce((sum, one) => sum + one.ran, 0);
-  return ` Ran ${ran} in ${others.length} other workspace(s).${failed.length ? ` With errors: ${failed.join(', ')}.` : ''}`;
+  const waiting = others.filter((one) => one.skipped).length;
+  const skipped = waiting ? ` ${waiting} of them had to be left out.` : '';
+  return ` Ran ${ran} in ${others.length} other workspace(s).${skipped}${failed.length ? ` With errors: ${failed.join(', ')}.` : ''}`;
 };
 
 /** The other workspaces, each with its own watchers and mail settings (#3553). */
@@ -264,15 +226,18 @@ const runOthers = (place, { force = false } = {}, { settingsStore, problems, oml
 async function runAsDaemon(opts, vaultRoot, place, given) {
   const { store, coordinator } = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
   const { problems } = given;
+  place.check(coordinator?.researchDb);
   const sched = startWatcherScheduler({
     ...given,
     store,
     pollMs: opts.pollSeconds * 1000,
     isOn: place.isFirstOn,
-    onTick: () => {
-      refreshDueFeeds(store, { problems }).catch((err) => console.error(`[lists] ${err.message}`));
-      if (opts.zone === 'research')
-        runOthers(place, {}, given).catch((err) => console.error(`[watchers] ${err.message}`));
+    onTick: (out) => {
+      if (out) refreshDueFeeds(store, { problems }).catch((err) => console.error(`[lists] ${err.message}`));
+    },
+    // Also when the first one failed. The next look waits until these are done.
+    onEnd: async () => {
+      if (opts.zone === 'research') await runOthers(place, {}, given);
     },
   });
   await sched.tick();
@@ -287,24 +252,37 @@ async function runAsDaemon(opts, vaultRoot, place, given) {
   return 0;
 }
 
-async function runOnce(opts, vaultRoot, place, given) {
-  let out = { zone: opts.zone, total_watchers: 0, ran: 0, errors: 0, results: [] };
-  if (place.isFirstOn()) {
-    const release = place.hold();
-    let coordinator = null;
-    try {
-      const opened = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
-      coordinator = opened.coordinator;
-      out = await runDueWatchers(opened.store, { ...given, watcherId: opts.watcherId, force: opts.force });
-      // One watcher run by hand should not also start a large download.
-      if (!opts.watcherId) out.lists = await refreshDueFeeds(opened.store, { problems: given.problems });
-    } finally {
-      coordinator?.close();
-      release();
-    }
+async function runFirst(opts, vaultRoot, place, given) {
+  const release = place.hold();
+  let coordinator = null;
+  try {
+    // Asked again now that it is held.
+    if (!place.isFirstOn()) return null;
+    const opened = openCommandStore({ vaultRoot, zone: opts.zone, ownerRole: 'watcher' });
+    coordinator = opened.coordinator;
+    place.check(coordinator?.researchDb);
+    const out = await runDueWatchers(opened.store, { ...given, watcherId: opts.watcherId, force: opts.force });
+    // One watcher run by hand should not also start a large download.
+    if (!opts.watcherId) out.lists = await refreshDueFeeds(opened.store, { problems: given.problems });
+    return out;
+  } finally {
+    coordinator?.close();
+    release();
   }
-  if (opts.watcherId || opts.zone !== 'research') return out;
-  const others = await runOthers(place, opts, given);
+}
+
+async function runOnce(opts, vaultRoot, place, given) {
+  let failure = null;
+  let first = null;
+  try {
+    first = place.isFirstOn() ? await runFirst(opts, vaultRoot, place, given) : null;
+  } catch (err) {
+    failure = err;
+  }
+  const out = first ?? { zone: opts.zone, total_watchers: 0, ran: 0, errors: 0, results: [] };
+  // What is wrong in the first one stops nobody else.
+  const others = opts.watcherId || opts.zone !== 'research' ? [] : await runOthers(place, opts, given);
+  if (failure) throw failure;
   if (!others.length) return out;
   return { ...out, errors: out.errors + others.reduce((sum, one) => sum + one.errors, 0), others };
 }

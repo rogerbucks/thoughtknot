@@ -5,7 +5,7 @@ import path from 'node:path';
 import { resolveConfigDir } from './mcp-html.mjs';
 import { readBackupNotes, spaceBackupDir } from './space-backup.mjs';
 import { isSpaceCode } from './space-files.mjs';
-import { listSetAside } from './space-restore.mjs';
+import { listSetAside } from './space-swap.mjs';
 
 const list = (dir) => {
   try {
