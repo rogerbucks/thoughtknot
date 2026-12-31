@@ -232,7 +232,11 @@ export function renderMoreTop(ctx, body, view) {
   body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
 }
 
-export function renderItemPanel(ctx, body, { node, placement, place = placement, from = null, pick = null, eff, run }) {
+export function renderItemPanel(
+  ctx,
+  body,
+  { node, placement, place = placement, from = null, pick = null, eff, run, inWords = false },
+) {
   const { doc } = ctx;
   body.textContent = '';
   // A note that holds others has its own tick box once it is open.
@@ -242,8 +246,10 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
       menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),
     );
   }
-  sizeRow(ctx, body, 'item');
-  miniRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), key: 'item', run });
+  if (!inWords) {
+    sizeRow(ctx, body, 'item');
+    miniRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), key: 'item', run });
+  }
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
   magnetRow(ctx, body, { note: node, key: 'item-magnets' });
@@ -267,8 +273,11 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   const inNote = place?.parent_id || ctx.local.activeContainerId;
-  moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
-  groupRow(ctx, body, { node, target: 'item', run });
+  if (!inWords) {
+    moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
+    groupRow(ctx, body, { node, target: 'item', run });
+  }
   historyRows(ctx, body, { node, target: 'item', run });
-  removeRows(ctx, body, { node, place, from, target: 'item', run });
+  // It is a line of the words, so moving or deleting it here would do that to the original.
+  if (!inWords) removeRows(ctx, body, { node, place, from, target: 'item', run });
 }

@@ -395,6 +395,8 @@ export function bindEditing(ctx) {
     clearTimeout(waiting);
     const drawn = ev.target.closest?.('[data-words]');
     if (!drawn || ev.target.closest(CONTROL) || ev.shiftKey || ev.ctrlKey || ev.metaKey || local.picked) return;
+    // Something shown inside the words is not a part of them.
+    if (ev.target.closest('.tk-embed') !== drawn.closest('.tk-embed')) return;
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;

@@ -1,6 +1,7 @@
 // What a presentation does to the page (#3337, section 12): it moves the note so that one item, or all of it, fills the
 // screen, and dims the rest. The note itself is not changed, and gets its place back at the end.
 
+import { isShownInWords } from './note-embed-line.js';
 import { boxElOf, slotOf } from './item-size.js';
 import { othersOf } from './note-timeline-look.js';
 
@@ -19,6 +20,7 @@ export const itemsOfNote = ({ ui }) =>
   [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])].filter(
     (el) =>
       !el.classList.contains('is-root') &&
+      !isShownInWords(el) &&
       el.parentElement?.closest(ITEM)?.classList.contains('is-root') &&
       el.getClientRects?.().length !== 0,
   );

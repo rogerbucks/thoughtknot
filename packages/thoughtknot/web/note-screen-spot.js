@@ -1,5 +1,6 @@
 // Where a dragged item would go between others (#3398): which note, beside which of its items, and on which side of it.
 
+import { isShownInWords } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { isGroup } from './note-screen-used.js';
 import { isInOrder, itemsOf, putInOrder, spotFor, wouldMove } from './note-screen-order.js';
@@ -69,7 +70,9 @@ export function spotUnder(ctx, what, at, under) {
   const isSame = note.id === what.from;
   const spot = { [isAfter ? 'after' : 'before']: el.dataset.nodeId };
   if (isSame && !wouldMove(ctx, frame, ids, spot)) return null;
-  const own = [...ui.treeHost.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === what.from);
+  const own = [...ui.treeHost.querySelectorAll(ITEM)].find(
+    (one) => one.dataset.nodeId === what.from && !isShownInWords(one),
+  );
   // Going into a note takes a moment's hold. Changing the order, a group, and going out do not.
   const isDeeper = !isSame && !isGroup(note) && !(own && frame.contains(own));
   return { frame, note, el, box, isWide, isAfter, isSame, isDeeper, spot };
