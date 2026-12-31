@@ -120,14 +120,29 @@ function moved(all, cues, { clock, at, rate }) {
 const targetOf = (cue) => parseCueProps(cue.props_json).ink?.group ?? cue.target_node_id;
 const isOn = (clock, ids) => (cue) => clockOf(cue) === clock && (!ids || ids.includes(targetOf(cue)));
 
-/** The changes that take what is in a group onto its own time, at the same moments. `from` is when that begins. */
+/** Two lists of changes as one, with one change for each effect. */
+function together(all, more) {
+  const out = new Map(all.map((one) => [one.id, one]));
+  for (const one of more) out.set(one.id, { ...one, patch: { ...one.patch, ...out.get(one.id)?.patch } });
+  return [...out.values()];
+}
+
+/**
+ * The changes that take what is in a group onto its own time, at the same moments. `from` is when that begins. Something
+ * that begins before the group did makes the group begin then, and what was in it already comes that much later.
+ */
 export function goInside({ all, groups }, id, ids = groups.get(id).of) {
   const group = groups.get(id);
   const own = ownOf(group);
   const cues = all.filter(isOn(null, ids));
-  const from = own && own.how !== 'press' ? own.at : min(...cues.map((cue) => cue.at_ms));
+  const first = min(...cues.map((cue) => cue.at_ms));
+  const hasPlace = own && own.how !== 'press';
+  const from = hasPlace ? min(own.at, first) : first;
   const rate = own?.rate ?? 1;
-  return { from, update: moved(all, cues, { clock: id, rate, at: (ms) => (ms - from) * rate }) };
+  const later = hasPlace ? round((own.at - from) * rate) : 0;
+  const inside = later > 0 ? all.filter((cue) => clockOf(cue) === id) : [];
+  const shift = inside.map((cue) => ({ id: cue.id, expected_rev: cue.rev, patch: { at_ms: cue.at_ms + later } }));
+  return { from, update: together(moved(all, cues, { clock: id, rate, at: (ms) => (ms - from) * rate }), shift) };
 }
 
 /** The changes that take it back to the timeline of the note. It plays once there. `now` is for one that waits for a click. */

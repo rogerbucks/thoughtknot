@@ -83,8 +83,12 @@ function renderMembers(ctx, tl, { id, group }) {
           }
           const groups = withMember(deltas.groups, { id, add: one.id, newId });
           const isInside = groups && own && ownOf(own);
-          const after = isInside && { ...now, groups: readGroups(groups) };
-          return groups && { set: { groups }, ...(after && { cues: { update: goInside(after, own.id, [one.id]).update } }) }; // prettier-ignore
+          if (!isInside) return groups && { set: { groups } };
+          const { from, update } = goInside({ ...now, groups: readGroups(groups) }, own.id, [one.id]);
+          // It begins with what is first in it now.
+          const isEarlier = ownOf(own).how !== 'press' && from < ownOf(own).at;
+          const begun = (each) => (each.id === own.id ? { ...each, own: { ...each.own, at: from } } : each);
+          return { set: { groups: isEarlier ? groups.map(begun) : groups }, cues: { update } };
         },
         isIn ? null : say('done'),
       );

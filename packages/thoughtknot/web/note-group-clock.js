@@ -6,7 +6,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { LANE, movable, percent } from './note-timeline-drag.js';
 import { clock } from './note-timeline-fx.js';
 import { nameOf } from './note-timeline-inner.js';
-import { choose } from './note-timeline-ink.js';
+import { choose, memberHere } from './note-timeline-ink.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('group-clock', {
@@ -85,7 +85,7 @@ function openIt(ctx, tl, group) {
   const { local } = ctx;
   const now = local.selectedNodeId ?? local.ink.picked;
   tl.picked = null;
-  void choose(ctx, group.of.includes(now) ? now : group.of[0]);
+  void choose(ctx, group.of.includes(now) ? now : memberHere(ctx, group.of));
 }
 
 function list(doc, { key, options, value, words, change }) {

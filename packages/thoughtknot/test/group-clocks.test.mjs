@@ -7,6 +7,8 @@ import { isInkEffect } from '../web/ink-effect.js';
 import { readGroups } from '../web/ink-groups.js';
 import { moveAt, planMoves } from '../web/ink-moves.js';
 import { planPasses, showingAt } from '../web/ink-passes.js';
+import { onPicked } from '../web/note-ink-parts.js';
+import { choose, memberHere } from '../web/note-timeline-ink.js';
 import { effectStops } from '../web/note-show-effects.js';
 import { lengthOf } from '../web/note-timeline-data.js';
 import { looksOn } from '../web/timeline-looks.js';
@@ -146,7 +148,11 @@ test('in the panel a group gets its own timeline, opens, plays, and goes back', 
   assert.deepEqual([tl.isAll, tl.reached >= 3300], [false, true]);
   assert.equal(Math.round(tl.now()), Math.round((tl.reached - 2000) % 1300));
 
-  ctx.doc.dispatch?.('keydown', { key: 'Escape' });
+  ctx.selectItem(null);
+  assert.equal(await fx.pressKey('Escape', { ctrlKey: false, target: fx.hostEl }), true);
+  assert.deepEqual([tl.open, ctx.local.timelineOpen], [null, true], 'Escape goes back to the note first');
+  ctx.selectItem('well');
+  assert.equal(tl.open, id);
   await fx.press('tl-main');
   assert.deepEqual([tl.open, tl.chosenItem().id], [null, id]);
   assert.ok(tl.now() >= 3300, 'at the time that was reached');
@@ -171,7 +177,44 @@ test('in the panel a group gets its own timeline, opens, plays, and goes back', 
   ctx.selectItem(null);
   tl.show(id);
   assert.deepEqual([tl.open, tl.data.cues.length], [id, 2], 'it opens for "Play it" in the review too');
+  // The first thing in it leaves the note. The group still opens, with what is left.
+  tl.toMain();
+  ctx.selectItem(null);
+  fx.db.db.prepare("UPDATE placements SET deleted_at = '2027-01-01T00:00:00Z' WHERE child_id = 'diary'").run();
+  await fx.ws.load();
+  assert.equal(memberHere(ctx, ['diary', 'well']), 'well');
+  choose(ctx, id);
+  assert.equal(tl.chosenItem().id, id);
+  await fx.press('tl-own-open');
+  assert.equal(tl.open, id);
   await fx.press('tl-close');
   await rest();
   assert.equal(tl.open, null);
+  // The button on the note itself plays it with the panel closed, and then a group that waits has its own there too.
+  await tl.change((now) => ({ set: { groups: now.deltas.groups.map((one) => ({ ...one, own: { how: 'press', at: 0 } })) } })); // prettier-ignore
+  await rest();
+  tl.marks.place();
+  assert.equal(fx.byKey(`tl-mark-${id}`), undefined);
+  tl.isPressed = true;
+  tl.marks.place();
+  assert.ok(fx.byKey(`tl-mark-${id}`));
+  tl.isPressed = false;
+  tl.marks.place();
+});
+
+test('what begins before the group makes the group begin then, and every moment stays', () => {
+  const inside = [cue('one', 'a', 0, 1000, { kind: 'on', clock: 'g' }), cue('two', 'b', 0, 0, null, { opacity: 0 })];
+  const group = { id: 'g', of: ['a', 'b'], own: { how: 'follow', at: 2000, rate: 2 } };
+  const { from, update } = goInside(dataOf(group, ...inside), 'g', ['b']);
+  assert.equal(from, 0);
+  assert.deepEqual(Object.fromEntries(update.map(({ id, patch }) => [id, patch.at_ms])), { one: 4000, two: 0 });
+  const waits = goInside(dataOf({ ...group, own: { how: 'press', at: 2000 } }, ...inside), 'g', ['b']);
+  assert.deepEqual(waits.update.map(({ id }) => id), ['two'], 'one that waits for a click has no place to keep'); // prettier-ignore
+});
+
+test('lines that an effect on another timeline is about are kept when new ones are picked', () => {
+  const parts = [{ id: 'p', lines: ['x', 'y'] }];
+  const data = { ...dataOf(LOOP, cue('own', 'a', 0, 1000, { kind: 'on', part: 'p', clock: 'g' })), deltas: { parts } };
+  const { set } = onPicked(data, [cue('new', 'a', 0, 500, { kind: 'off' })], ['x']);
+  assert.deepEqual(set.parts.map(({ lines }) => lines), [['x', 'y'], ['x']]); // prettier-ignore
 });

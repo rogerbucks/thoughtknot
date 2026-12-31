@@ -126,7 +126,11 @@ function createMarks(ctx, tl) {
   const { doc, ui } = ctx;
   const runs = new Map();
   const waiting = () =>
-    (ctx.show?.isOn() ? ['moments', 'effects'].includes(ctx.show.how) : ctx.local.timelineOpen && !tl.open)
+    (
+      ctx.show?.isOn()
+        ? ['moments', 'effects'].includes(ctx.show.how)
+        : (ctx.local.timelineOpen || tl.isPressed) && !tl.open
+    )
       ? (tl.main?.clips ?? []).filter((one) => one.how === 'press' && one.long > 0)
       : [];
   function end(id) {
