@@ -305,3 +305,42 @@ test('a board in the words changes nothing about the other places where that not
   assert.ok(of('diary').querySelectorAll('.tk-lane').length > 0, 'the open board has its lanes');
   assert.equal(of('jobs').querySelectorAll('.tk-g-head').length, 0, 'the same note as an item has no headings');
 });
+
+test('a board in the words has the sizes and the colours of its note, whatever the open note has', async (t) => {
+  for (const isBoard of [false, true]) {
+    let field;
+    const colours = () => [{ field: field.id, op: 'top', value: '1', colour: 'green' }];
+    const fx = await open(t, [line('jobs', 'board')], {
+      before: async ({ api, repo }) => {
+        const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+        field = (await post('fields', { name: 'Hours', kind: 'number' })).field;
+        const changes = ['gate', 'seeds'].map((id, i) => ({
+          node_id: id,
+          expected_rev: repo.getNode(id).rev,
+          set: { [field.id]: String(9 - i) },
+        }));
+        await post('fields/values', { changes });
+        await post('view-overrides', {
+          target_container_id: 'jobs',
+          owner_id: 'app:options',
+          persistence: 'saved',
+          deltas_json: { v: 1, colours: colours() },
+        });
+        const { placements } = await api('/api/core/research/placements');
+        const place = placements.find((one) => one.child_id === 'gate' && one.parent_id === 'jobs');
+        const patch = { properties_json: { look: { narrow: { height: 120 } } } };
+        await post('groups/size', { in: 'jobs', places: [{ id: place.id, rev: place.rev, patch }], items: [] });
+        if (!isBoard) return;
+        await post('placements', { parent_id: 'diary', child_id: 'jobs' });
+        repo.updateNode('diary', repo.getNode('diary').rev, { default_layout: 'board' });
+      },
+    });
+    const cards = fx.boxes()[0].querySelectorAll('article');
+    const marks = cards.map((el) => [
+      el.dataset.nodeId,
+      fx.all(el).filter((one) => one.classList.contains('tk-r-mark')).length,
+      el.parentElement.classList.contains('has-height'),
+    ]);
+    assert.deepEqual(marks, [['gate', 1, true], ['seeds', 1, false]]); // prettier-ignore
+  }
+});

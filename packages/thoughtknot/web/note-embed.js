@@ -3,12 +3,13 @@
 
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { renderChartLayout, renderLeafElement } from './container-render-views.js';
+import { sizeSlot } from './item-size.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { embedPlace, keepLanesOf } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
-import { showRules } from './note-colours.js';
+import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
@@ -87,15 +88,20 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
   const isBare = groups.every((group) => group.nodes.length === 0);
   if (isBare) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
   const { edges, inkStrokes } = local;
+  // The colours go on now, because only while this is drawn is it known which items the rules are about.
+  const hitsOf = hitsFor(ctx, node.id);
   const body = mk(doc, 'div', 'tk-container-body layout-body-board');
   for (const item of getLayout('board').compute({ placements: places }).items) {
     const slot = mk(doc, 'div', 'tk-slot');
+    sizeSlot(slot, item);
+    const child = nodesById.get(item.child_id);
     const how = { stepInOnDoubleClick: true, placement: item, nodesById, edges, inkStrokes, callbacks };
-    const card = renderLeafElement(doc, nodesById.get(item.child_id), { ...how, activeZone: ctx.getZone() });
+    const card = renderLeafElement(doc, child, { ...how, activeZone: ctx.getZone() });
     card.ondblclick = (ev) => {
       ev.stopPropagation();
       if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(item.child_id);
     };
+    colourItem(doc, card, hitsOf?.(child) ?? []);
     slot.append(card);
     body.append(slot);
   }
