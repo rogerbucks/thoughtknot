@@ -285,6 +285,54 @@ test('the ruler has room after the end, and a drag holds on to moments and effec
   assert.ok(spanOf({ cues: [], moments: [{ at: 60_000 }] }) >= 69_000);
 });
 
+test('a moment made right after the timeline is opened again asks for its name, and stands beside the slider', async (t) => {
+  const fx = await withTimeline(t);
+  await fx.select('diary');
+  await fx.press('tl-close');
+  await fx.select('seeds');
+  await fx.press('tl-open');
+  goTo(fx, 3);
+  await fx.press('tl-add-moment');
+  await until(() => fx.byKey('tl-moment-name'));
+  assert.ok(fx.byKey('tl-moment-name'));
+  const inSlider = fx.all().filter((el) => el.dataset.k?.startsWith('tl-m-') && el.parentElement?.dataset?.k);
+  assert.equal(inSlider.length, 0);
+});
+
+test('a card on a map gets its look where its box is drawn, and so does one with a height of its own', () => {
+  const classes = (...names) => ({ contains: (name) => names.includes(name), toggle() {} });
+  const make = (props) => {
+    const el = { dataset: {}, set: {}, querySelectorAll: () => [], ...props };
+    el.style = { setProperty: (name, value) => (el.set[name] = value) };
+    el.setAttribute = (name, value) => (el.set[name] = value);
+    el.removeAttribute = (name) => delete el.set[name];
+    return el;
+  };
+  const place = (id, body, ...names) => {
+    const slot = make({ classList: classes('tk-slot', ...names), parentElement: { classList: classes(body) } });
+    const el = make({ dataset: { nodeId: id }, classList: classes('tk-element'), parentElement: slot });
+    return { slot, el };
+  };
+  const [map, high, plain] = [
+    place('map', 'layout-body-spatial'),
+    place('high', 'layout-body-grid', 'has-height'),
+    place('plain', 'layout-body-grid'),
+  ];
+  const root = { querySelectorAll: () => [map.el, high.el, plain.el] };
+  const looks = new Map(['map', 'high', 'plain'].map((id) => [id, { target_node_id: id, opacity: 0.5, fill: 'red' }]));
+  const shown = new Map();
+  showLooks(root, looks, shown);
+  const tints = () => [map, high, plain].map(({ slot, el }) => [slot.set['data-tl'], el.set['data-tl']]);
+  assert.deepEqual(tints(), [
+    ['red', undefined],
+    ['red', undefined],
+    [undefined, 'red'],
+  ]);
+  assert.deepEqual([map.slot.set['--tl-opacity'], plain.el.set['--tl-opacity']], ['0.5', '0.5']);
+  showLooks(root, null, shown);
+  assert.deepEqual(tints().flat().filter(Boolean), []);
+});
+
 test('ink is drawn one line after the other, and is whole again when the timeline is closed', () => {
   const makeLine = () => {
     const set = {};
@@ -304,7 +352,7 @@ test('ink is drawn one line after the other, and is whole again when the timelin
   item.querySelectorAll = () => lines;
   for (const line of lines) line.closest = () => item;
   const root = { querySelectorAll: () => [item] };
-  const shown = new Set();
+  const shown = new Map();
   const drawn = (stroke_progress) => new Map([['node:a', { target_node_id: 'a', stroke_progress }]]);
   showLooks(root, drawn(0.75), shown);
   assert.deepEqual([...lines[0].classes, ...lines[1].classes], ['is-tl-drawn']);

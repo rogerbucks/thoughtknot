@@ -53,7 +53,7 @@ function createTimeline(ctx) {
     picked: null,
     isFine: false,
     isDetails: false,
-    shown: new Set(),
+    shown: new Map(),
     seen: null,
     isHeld: false,
   };
@@ -291,7 +291,7 @@ export function openTimeline(ctx, isOpen) {
   const { local, timeline: tl } = ctx;
   tl.halt();
   local.timelineOpen = isOpen;
-  tl.picked = null;
+  Object.assign(tl, { picked: null, chosen: local.selectedNodeId });
   if (isOpen && !tl.data) {
     const add = { id: newId('track'), name: 'Timeline' };
     const moments = [{ id: newId('m'), at: 0, name: 'Start' }];

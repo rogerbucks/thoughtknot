@@ -1,6 +1,7 @@
 // Shows the look of a timeline at a time, on the items as they are on the page (#3345). Everything is in properties of its
 // own that a stylesheet reads, so the note keeps its own look and gets it back when they are taken away.
 
+import { boxElOf } from './item-size.js';
 import { TINTS } from './note-timeline-fx.js';
 
 const ITEM = '[data-node-id]';
@@ -70,20 +71,24 @@ function drawInk(el, part) {
 
 const VARS = Object.freeze({ opacity: '--tl-opacity', move: '--tl-move', size: '--tl-size', light: '--tl-light' });
 
-/** Puts the looks on the page. `shown` holds the items that had one, so that the others lose theirs. */
+/**
+ * Puts the looks on the page. `shown` holds the items that had one, each with what draws its box, so that the others lose
+ * theirs. A card on a map, or one with a height of its own, has its box drawn by the place it is in.
+ */
 export function showLooks(root, overrides, shown) {
   const looks = overrides ? looksOf(root, overrides) : new Map();
-  for (const el of shown) {
-    if (looks.has(el)) continue;
+  for (const [el, box] of shown) {
+    if (looks.has(el) && boxElOf(el) === box) continue;
     shown.delete(el);
-    delete el.dataset.tl;
-    el.removeAttribute?.('data-tl');
+    if (box.dataset) delete box.dataset.tl;
+    box.removeAttribute?.('data-tl');
     drawInk(el, null);
   }
   for (const [el, look] of looks) {
-    shown.add(el);
-    el.setAttribute('data-tl', look.tint);
-    for (const [key, name] of Object.entries(VARS)) el.style.setProperty?.(name, String(look[key]));
+    const box = boxElOf(el);
+    shown.set(el, box);
+    box.setAttribute('data-tl', look.tint);
+    for (const [key, name] of Object.entries(VARS)) box.style.setProperty?.(name, String(look[key]));
     drawInk(el, look.ink);
   }
 }

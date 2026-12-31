@@ -28,6 +28,17 @@
   background: color-mix(in srgb, var(--tl-tint) 30%, var(--tk-card));
 }
 
+/* A card on a map has its outline in the same shadow, and lets the colour of its place show. */
+.tk-note-screen .layout-body-spatial > .tk-slot[data-tl]:has(> .tk-element) {
+  box-shadow:
+    inset 0 0 0 1px var(--tk-border),
+    0 0 0 calc(var(--tl-light) * 4px) var(--tk-warn);
+}
+
+.tk-note-screen .tk-slot[data-tl]:not([data-tl='none']) > [data-node-id] {
+  background: transparent;
+}
+
 .tk-note-screen polyline.is-tl-drawn {
   stroke-dasharray: 1 1.2;
   stroke-dashoffset: var(--tl-left);
@@ -244,6 +255,21 @@
   border-bottom: 1px solid var(--tk-border);
   cursor: ew-resize;
   touch-action: none;
+}
+
+.tk-tl-over {
+  position: relative;
+}
+
+/* Only the moments themselves are in the way of the ruler. */
+.tk-tl-moments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tk-tl-moments > * {
+  pointer-events: auto;
 }
 
 .tk-tl-tick {

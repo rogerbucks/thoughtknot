@@ -207,10 +207,16 @@ function renderRuler(ctx, tl, span) {
     tick.style.left = percent(at, span);
     ruler.append(tick);
   }
-  for (const moment of tl.data.moments) ruler.append(renderMoment(ctx, tl, moment, span));
   bindRuler(tl, ruler, span);
-  tl.ruler = ruler;
-  row.append(mk(doc, 'span', 'tk-tl-name'), ruler);
+  // Over the ruler and not in it: what is in a slider is only decoration to a screen reader.
+  const moments = mk(doc, 'div', 'tk-tl-moments');
+  moments.setAttribute('role', 'group');
+  moments.setAttribute('aria-label', 'Moments');
+  for (const moment of tl.data.moments) moments.append(renderMoment(ctx, tl, moment, span));
+  Object.assign(tl, { ruler, moments });
+  const both = mk(doc, 'div', 'tk-tl-over');
+  both.append(ruler, moments);
+  row.append(mk(doc, 'span', 'tk-tl-name'), both);
   return row;
 }
 
@@ -339,7 +345,7 @@ export function moveHeads(ctx, tl) {
   const time = ctx.ui.timelineHost.querySelector?.('.tk-tl-time');
   if (time) time.textContent = words;
   const reached = tl.data.moments.findLast((m) => m.at <= ms + 20);
-  for (const b of tl.ruler.querySelectorAll?.('.tk-tl-moment') ?? []) {
+  for (const b of tl.moments.querySelectorAll?.('.tk-tl-moment') ?? []) {
     b.classList.toggle('is-now', b.dataset.k === `tl-m-${reached?.id}`);
   }
 }
