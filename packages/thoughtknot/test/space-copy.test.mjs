@@ -9,6 +9,7 @@ import test from 'node:test';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
+import { bringIn } from '../src/core-repo-bring-in.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
@@ -384,4 +385,27 @@ test('an assistant of the other workspace can not tell that a note is a copy', a
   const said = JSON.stringify(answers);
   assert.match(said, /Main/);
   for (const hidden of [first, stays.id, 'copied/']) assert.equal(said.includes(hidden), false, hidden);
+});
+
+test('rows come in only for the user, for the right vault, and never over a note that is there', async (t) => {
+  const { first, inside } = await start(t);
+  const { main } = await inside(first, fill);
+  await inside(first, ({ db }) => {
+    const row = db.prepare('SELECT * FROM nodes WHERE id = ?').get(main.id);
+    const none = ['snapshots', 'placements', 'edges', 'node_tags', 'node_goals', 'spans', 'ink_strokes'];
+    const rest = [...none, 'timeline_tracks', 'timeline_cues', 'view_overrides'].map((table) => [table, []]);
+    const bring = (more, kind = 'copy') =>
+      writingAs({ kind }, () => {
+        const nodes = [{ ...row, id: 'note-new', ...more }];
+        const log = { tier: row.privacy_tier, actorKind: 'human', actorId: 'human' };
+        db.transaction(() => bringIn(db, { ...Object.fromEntries(rest), nodes }, log))();
+      });
+    assert.throws(() => bring({}, 'assistant'), { code: 'forbidden' });
+    assert.throws(() => bring({ privacy_tier: 'other' }), { code: 'schema' });
+    assert.throws(() => bring({ 'id) --': 1 }), { code: 'schema' });
+    assert.throws(() => bring({ id: main.id }), /UNIQUE/);
+    assert.equal(db.prepare("SELECT COUNT(*) FROM nodes WHERE id = 'note-new'").pluck().get(), 0);
+    bring({});
+    assert.equal(db.prepare("SELECT COUNT(*) FROM revisions WHERE record_id = 'note-new'").pluck().get(), 1);
+  });
 });

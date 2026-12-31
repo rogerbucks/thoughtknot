@@ -2,9 +2,9 @@
 // only place that has two workspaces open together, and only for the signed-in user of the browser. At every moment the notes
 // are in at least one of the two: the copy is read back first, and only then the original can go in the Bin.
 import crypto from 'node:crypto';
-import { computeConfirmDigest, nowUtcZ } from './core-repo-helpers.mjs';
 import { hideNode, showNode } from './core-repo-bin.mjs';
-import { logRevision } from './core-revisions.mjs';
+import { bringIn } from './core-repo-bring-in.mjs';
+import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
 import { bringFields, fieldsUsed } from './space-copy-fields.mjs';
 import { copyFiles } from './space-copy-files.mjs';
@@ -15,21 +15,6 @@ import { findSpace } from './space-list.mjs';
 import { writingAs } from './who-writes.mjs';
 
 const USER = Object.freeze({ actorKind: 'human', actorId: 'human', source: 'host' });
-/** In this order each row finds the rows that it names. */
-const TABLES = Object.freeze({
-  nodes: 'id',
-  snapshots: 'id',
-  placements: 'id',
-  edges: 'id',
-  node_tags: null,
-  node_goals: null,
-  spans: 'span_id',
-  ink_strokes: 'stroke_id',
-  timeline_tracks: 'id',
-  timeline_cues: 'id',
-  view_overrides: 'id',
-});
-
 /** One side of a copy: the notes of one zone in one workspace. */
 function sideOf(parts, code, zone) {
   const { store, coordinator } = parts;
@@ -110,40 +95,6 @@ export function lookAtCopy(spaces, code, what) {
 export const topicsThere = (spaces, code, zone) =>
   spaces.run(code, (parts) => topicsIn(sideOf(parts, code, zone).raw), { mayUpdate: true });
 
-function insertRow(db, table, row, log) {
-  const cols = Object.keys(row);
-  db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map((col) => `@${col}`).join(', ')})`).run(row);
-  const pk = TABLES[table];
-  if (!pk) return;
-  const isTicked = row.trust_status === 'official';
-  logRevision(db, {
-    ...log,
-    tableName: table,
-    recordId: row[pk],
-    recordRev: row.rev ?? 1,
-    entryKind: 'snapshot',
-    op: 'insert',
-    diff: row,
-    pinnedReason: isTicked ? 'official' : table === 'snapshots' ? 'frozen' : null,
-    trustStatus: row.trust_status ?? null,
-    confirmDigest: isTicked ? computeConfirmDigest(row) : null,
-    verifiedAt: row.verified_at ?? null,
-  });
-}
-
-/** Reads every row back. A difference stops all of it. */
-function compare(raw, rows) {
-  for (const [table, pk] of Object.entries(TABLES)) {
-    for (const row of rows[table]) {
-      const keys = pk ? [pk] : Object.keys(row).filter((key) => key !== 'created_at');
-      const sql = `SELECT * FROM ${table} WHERE ${keys.map((key) => `${key} = ?`).join(' AND ')}`;
-      const back = raw.prepare(sql).get(...keys.map((key) => row[key]));
-      const isSame = back && Object.entries(row).every(([key, value]) => (back[key] ?? null) === (value ?? null));
-      if (!isSame) throw new Refusal('internal', 'The copy is not the same as the original, so it was not kept.');
-    }
-  }
-}
-
 function topicFor(to, topic) {
   const id = topic === undefined || topic === null ? GENERAL : String(topic);
   if (id !== GENERAL && !topicNode(to.raw, id)) throw new Refusal('not_found', 'That topic is no longer there.');
@@ -164,8 +115,7 @@ function writeCopy(from, to, found, { copyId, files, topicTo }) {
       isOurs: (id) => Boolean(known.get(id)),
     });
     const log = { ...USER, recordedAt: now, txId: crypto.randomUUID() };
-    for (const table of Object.keys(TABLES)) for (const row of rows[table]) insertRow(db, table, row, log);
-    compare(db, rows);
+    bringIn(db, rows, { ...log, tier: tierForZone(to.zone) });
     const nodes = rows.nodes.map(({ id }) => id);
     const result = {
       ...{ copyId, notes: nodes.length, files: files.files.size, missingFiles: files.missing.length },
