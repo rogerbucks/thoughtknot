@@ -37,7 +37,7 @@ export async function readEverything(ctx) {
       api(`${coreBase()}/fields`),
       readOptions(ctx),
       readMarks(ctx),
-      readComments(ctx),
+      readComments(from),
       readTimelines(from),
       ctx.readSteps(ctx),
     ]);

@@ -3,6 +3,7 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
+import { isShownInWords } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
@@ -26,6 +27,8 @@ const HINT = 'Drag between items, or hold over a note';
 /** What is dragged when this item is: all the selected ones if it is one of them, and otherwise the item alone. */
 export function whatIsAt(ctx, el) {
   const { local } = ctx;
+  // Its place is a line of the words, which moves with them.
+  if (isShownInWords(el)) return null;
   const from = holderOf(el);
   const id = el.dataset.nodeId;
   const { picked } = local;
@@ -187,7 +190,7 @@ export function bindDragging(ctx) {
     hostEl.classList.add('is-dragging');
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
-      (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
+      (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
     );
     for (const one of lifted) one.classList.add('is-lifted');
     drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };

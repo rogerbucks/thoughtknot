@@ -2,6 +2,7 @@
 // label and two items may have the same one.
 
 import { findBy } from './list-index.js';
+import { embedIdsIn, isShownInWords } from './note-embed-line.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 
 /** Links that the app draws for itself. They are not something the user linked. */
@@ -116,7 +117,20 @@ export function tellApart(local, node) {
 export const tellApartIfNeeded = (local, node) =>
   namesakes(local, node.title, node.id).length > 0 ? tellApart(local, node) : '';
 
-/** The notes an item is shown in, and its links in both directions. */
+const placed = new WeakMap();
+/** The notes that show an item in their words. Read once for each time that the notes are read. */
+function placedIn({ nodes }, id) {
+  if (!placed.has(nodes)) {
+    const by = new Map();
+    for (const node of nodes.filter(isItem)) {
+      for (const one of embedIdsIn(node.content_json)) if (one !== node.id) by.set(one, [...(by.get(one) ?? []), node]);
+    }
+    placed.set(nodes, by);
+  }
+  return placed.get(nodes).get(id) ?? [];
+}
+
+/** The notes an item is shown in, as an item or in their words, and its links in both directions. */
 export function usesOf(local, id) {
   const item = (one) => {
     const [node] = findBy(local.nodes, 'id', one);
@@ -131,12 +145,15 @@ export function usesOf(local, id) {
   const linksTo = links('from_id', 'to_id');
   const linkedFrom = links('to_id', 'from_id');
   const linked = linksTo.length + linkedFrom.length;
-  return { shownIn, linksTo, linkedFrom, linked, count: Math.max(0, shownIn.length - 1) + linked };
+  const inText = placedIn(local, id);
+  const count = Math.max(0, shownIn.length - 1) + inText.length + linked;
+  return { shownIn, inText, linksTo, linkedFrom, linked, count };
 }
 
-function inWords({ shownIn, linked }) {
+function inWords({ shownIn, inText, linked }) {
   const words = [];
   if (shownIn.length > 1) words.push(`shown in ${counted(shownIn.length, 'note')}`);
+  if (inText.length > 0) words.push(`in the words of ${counted(inText.length, 'note')}`);
   if (linked > 0) words.push(counted(linked, 'link'));
   return words.join(', ');
 }
@@ -196,7 +213,7 @@ function lineFor(ctx, { key, title, hint, here = false, run }) {
 export function openUsed(ctx, node, anchor) {
   const { doc, local, screen } = ctx;
   const body = screen.body.used;
-  const { shownIn, linksTo, linkedFrom, linked } = usesOf(local, node.id);
+  const { shownIn, inText, linksTo, linkedFrom, linked } = usesOf(local, node.id);
   body.textContent = '';
   body.append(mk(doc, 'p', 'tk-nm-note', `"${titleOf(node)}"`));
   const section = (heading, lines) => {
@@ -215,6 +232,15 @@ export function openUsed(ctx, node, anchor) {
         here,
         run: () => goTo(ctx, node.id, holder),
       });
+    }),
+  );
+  section(
+    `In the words of ${counted(inText.length, 'note')}`,
+    inText.map((holder) => {
+      const here = holder.id === local.activeContainerId;
+      const hint = here ? 'You are here' : (whereItIs(local, holder.id) ?? '');
+      const run = () => ctx.openNote(holder.id);
+      return lineFor(ctx, { key: `used-text-${holder.id}`, title: titleOf(holder), hint, here, run });
     }),
   );
   const linkLines = (links, way) =>
@@ -252,7 +278,7 @@ export function markUsed(ctx) {
     const id = el.dataset.nodeId;
     const head = [...(el.children || [])].find((c) => /tk-(?:element|container)-head/.test(c.className || ''));
     const node = head && id !== local.activeContainerId ? findBy(local.nodes, 'id', id)[0] : null;
-    if (!isItem(node)) continue;
+    if (!isItem(node) || isShownInWords(el)) continue;
     const uses = usesOf(local, id);
     if (uses.count === 0) continue;
     const button = barButton(doc, {

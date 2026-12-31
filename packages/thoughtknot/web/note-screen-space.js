@@ -1,5 +1,6 @@
 // How much room there is between the items of a note (#3398). It is one of the note's own options.
 
+import { isShownInWords } from './note-embed-line.js';
 import { holdBlocks } from './item-place.js';
 import { SIZED, keepSizes } from './item-size.js';
 import { followItems } from './kept-ink.js';
@@ -63,7 +64,7 @@ function fillSpace(ctx, body, note) {
 export function spaceRow(ctx, body, { note, key, button }) {
   const { screen, doc, ui } = ctx;
   const frame = [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].find(
-    (el) => el.dataset.nodeId === note.id,
+    (el) => el.dataset.nodeId === note.id && !isShownInWords(el),
   );
   if (!frame || !SIZED.some((mode) => frame.classList.contains(`layout-${mode}`))) return;
   // On a map the places of the items change, and those are for the user to change.

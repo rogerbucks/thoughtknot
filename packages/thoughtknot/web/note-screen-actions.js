@@ -22,6 +22,13 @@ const OPTIONS = Object.freeze({ in: ['options', 'p-options'], panel: 'options' }
 export const NOTE_ACTIONS = Object.freeze([
   ['new', 'New note in this note', 'create write', 'add-note'],
   ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
+  [
+    'place',
+    'Show a note in the words',
+    'embed insert table chart note view',
+    'add-place',
+    { in: ['add', 'p-add'], panel: 'add' },
+  ],
   ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen'], { keys: ['d'] }],
   // On a phone the other search button opens the palette, so it is not pressed from there. Its key is with `app.find`.
   ['search', 'Search in this note', 'find words match', 'search'],

@@ -1,0 +1,121 @@
+// Requirements: container_layouts, storage_contract
+// Placing something in the words of a note, showing it another way and taking it out, on the real screen (#3459).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { writeEmbed } from '../web/note-embed-line.js';
+import { openPlaceMenu, placesToShow } from '../web/note-embed-menu.js';
+import { withLine } from '../web/note-embed-put.js';
+import { openTable } from './note-table-fixture.mjs';
+
+const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+const line = (id, as = 'card') => writeEmbed({ id, as });
+
+async function open(t, note, options) {
+  const was = globalThis.window;
+  t.after(() => (globalThis.window = was));
+  globalThis.window = {};
+  await import(`../web/mm-markdown.js?menu=${Math.random()}`);
+  const fx = await openTable(t, options);
+  fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note } });
+  await fx.ws.load();
+  await fx.ws.focusContainer('diary');
+  await wait();
+  fx.stored = () => JSON.parse(fx.repo.getNode('diary').content_json).note;
+  fx.boxes = () => fx.all().filter((el) => el.classList.contains('tk-embed-box'));
+  fx.press = async (key) => (await fx.click(fx.byKey(key)), wait());
+  fx.keys = (start) =>
+    fx
+      .all()
+      .map((el) => el.dataset.k ?? '')
+      .filter((k) => k.startsWith(start));
+  fx.choose = async (el) => {
+    fx.pressOn(el);
+    await wait();
+    await fx.press('item-more');
+  };
+  return fx;
+}
+
+test('Add shows a note after the last words, in the view that was typed, and Undo takes it out', async (t) => {
+  const fx = await open(t, 'Words.\n');
+  await fx.press('add');
+  await fx.press('add-place');
+  assert.ok(!fx.keys('place-').includes('place-diary-card'), 'not the note itself');
+  const find = fx.byKey('place-find');
+  find.value = 'job chart';
+  find.oninput();
+  assert.deepEqual(
+    fx.keys('place-').filter((k) => k !== 'place-find'),
+    ['place-jobs-chart'],
+  );
+  await fx.press('place-jobs-chart');
+  assert.equal(fx.stored(), `Words.\n\n${line('jobs', 'chart')}`);
+  assert.equal(fx.boxes()[0].dataset.nodeId, 'jobs');
+  assert.equal(fx.repo.listPlacements?.({ parent_id: 'diary' })?.length ?? 0, 0, 'it is no item of the note');
+  await fx.pressKey('z');
+  await wait(200);
+  assert.equal(fx.stored(), 'Words.\n');
+});
+
+test('its menu shows it another way, and takes out the line that was pressed and nothing else', async (t) => {
+  const fx = await open(t, ['One.', line('jobs', 'table'), 'Two.', line('jobs', 'table'), 'Three.'].join('\n\n'));
+  await fx.choose(fx.boxes()[1]);
+  assert.equal(fx.byKey('item-archive'), undefined, 'that would put the original away');
+  assert.match(fx.panel('item'), /in the words of 1 note/);
+  await fx.press('embed-as-chart');
+  const both = ['One.', line('jobs', 'table'), 'Two.', line('jobs', 'chart'), 'Three.'];
+  assert.equal(fx.stored(), both.join('\n\n'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press('embed-out');
+  assert.equal(fx.stored(), both.toSpliced(1, 1).join('\n\n'));
+  assert.ok(fx.repo.getNode('jobs'), 'the original stays');
+});
+
+test("a line that was changed somewhere else is left alone, and so are an assistant's rights", async (t) => {
+  const at = 6;
+  const words = `One.\n\n${line('jobs', 'table')}\n\nTwo.`;
+  const it = { at, id: 'jobs', as: 'table' };
+  assert.equal(withLine(words, it, line('jobs')), `One.\n\n${line('jobs')}\n\nTwo.`);
+  assert.equal(withLine(words, it, null), 'One.\n\nTwo.');
+  assert.equal(withLine(line('jobs', 'table'), { ...it, at: 0 }, null), '');
+  assert.equal(withLine(`More. ${words}`, it, null), null);
+  assert.equal(withLine(words, { ...it, as: 'chart' }, null), null);
+  const fx = await open(t, words, { assistant: true });
+  assert.equal(fx.byKey('add-place'), undefined);
+  assert.equal(fx.ws.inner().canEditWords(fx.repo.getNode('diary')), false);
+});
+
+test('the "/" list: arrows and Enter choose, Escape closes, and the words keep the focus', async (t) => {
+  const fx = await open(t, 'Words.');
+  const ctx = fx.ws.inner();
+  const box = fx.doc.createElement('textarea');
+  const got = [];
+  const rows = [{ key: 'todo', label: 'To-do', iconName: 'check', run: () => got.push('todo') }];
+  const menu = () => openPlaceMenu({ ctx, box, noteId: 'diary', rows, insert: (text) => got.push(text) });
+  const press = (one, key) => one.press({ key, preventDefault() {}, stopPropagation() {} });
+  const first = menu();
+  assert.equal(fx.keys('todo').length, 1, "the editor's own rows come first");
+  assert.equal(first.update('jobs table'), true);
+  press(first, 'ArrowDown');
+  press(first, 'Enter');
+  assert.deepEqual(got, [line('jobs', 'table')]);
+  assert.equal(first.isOpen(), false);
+  const second = menu();
+  press(second, 'Enter');
+  assert.deepEqual(got.slice(1), ['todo']);
+  const third = menu();
+  assert.equal(press(third, 'x'), false, 'a letter goes on into the words');
+  assert.equal(press(third, 'Escape'), true);
+  assert.equal(box.attrs['aria-activedescendant'], undefined);
+  assert.equal(menu().update('no such thing'), false);
+});
+
+test('each note is listed once until something is typed, in its usual view', async (t) => {
+  const fx = await open(t, 'Words.');
+  const all = placesToShow(fx.ws.inner(), 'diary');
+  assert.equal(all.filter(({ node }) => node.id === 'jobs').length, 1);
+  assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
+  assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
+  assert.equal(placesToShow(fx.ws.inner(), 'diary', 'jobs').length, 3);
+});
