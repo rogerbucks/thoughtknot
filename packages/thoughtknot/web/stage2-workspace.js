@@ -225,9 +225,10 @@ async function loadStage(ctx) {
   const { local, setStatus } = ctx;
   try {
     const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
+    const base = ctx.coreBase();
     const all = await readEverything(ctx);
-    // One that was asked for later has shown newer notes already.
-    if (turn < ctx.shown) return;
+    // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
+    if (turn < ctx.shown || base !== ctx.coreBase()) return;
     ctx.shown = turn;
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');

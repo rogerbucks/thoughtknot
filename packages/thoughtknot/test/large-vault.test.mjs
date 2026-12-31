@@ -127,3 +127,23 @@ test('the depth of an item is that of its nearest place, however many items ther
   const depthOf = (nodeId) => resolveAltitudeForNode({ nodeId, rootNodeId: 'r', placements }).depth;
   assert.deepEqual(['r', 'a', 'b', 'c', 'last', 'nowhere'].map(depthOf), [0, 1, 2, 1, 2, 0]);
 });
+
+test('going to the other vault while the parts are read never mixes the two', async (t) => {
+  const fx = await openRealScreen(t);
+  fill(fx, 1500);
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  const before = fx.ws.getNodes();
+  const asked = [];
+  ctx.api = async (url, options) => {
+    asked.push(url);
+    const answer = await api(url, options);
+    if (url.includes('/nodes?')) fx.zone = 'private';
+    return answer;
+  };
+  await fx.ws.load();
+  const parts = asked.filter((url) => url.includes('/nodes?'));
+  assert.ok(parts.length > 2);
+  assert.ok(parts.every((url) => url.startsWith(HERE)));
+  assert.equal(fx.ws.getNodes(), before, 'and what came too late is not shown');
+});
