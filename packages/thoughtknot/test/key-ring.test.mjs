@@ -138,6 +138,14 @@ test('a missing key file is said, and never replaced by a new one while there ar
   assert.throws(() => ring.init('another passphrase'), isSaid);
   await assert.rejects(ring.initAsync('another passphrase'), isSaid);
   assert.equal(ring.isInitialised(), false);
+  assert.match(ring.status().keyMissing, isSaid.message);
+  // An older vault keeps each private note in a file of its own.
+  fs.rmSync(path.join(root, 'private.sqlite'));
+  assert.equal(ring.status().keyMissing, null);
+  fs.mkdirSync(path.join(root, 'private', 'items'));
+  fs.writeFileSync(path.join(root, 'private', 'items', 'one.sealed.json'), '{}');
+  assert.throws(() => ring.init('another passphrase'), isSaid);
   fs.writeFileSync(ring.metaPath, kept);
+  assert.equal(ring.status().keyMissing, null);
   assert.equal(ring.unlockWithRecoveryKey(recoveryKey).unlocked, true);
 });
