@@ -5,7 +5,8 @@ import { isSkipped, pagesOf, planSlides } from './note-show-plan.js';
 import { slotOf } from './item-size.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { isGroup } from './note-screen-used.js';
-import { FOOT, TITLE, isPhone, moveTo, placeOf } from './note-show-view.js';
+import { isDrawing } from './note-show-keys.js';
+import { FOOT, TITLE, isPhone, moveTo, placesOf } from './note-show-view.js';
 import { untitled } from './common-words.js';
 
 /** How large words are at least, beside their usual size. A slide that would need less goes on in another one. */
@@ -22,11 +23,12 @@ const LEAD = ['tk-note-page', 'tk-container-lead'];
 const modeOf = (frame) => /(?:^|\s)layout-([\w-]+)/.exec(frame.className)?.[1] ?? 'flow';
 const isSeen = (el) => el.getClientRects?.().length !== 0;
 
-function boxFor(ctx, els) {
-  const all = els.map((el) => placeOf(ctx, el));
+function around(all) {
   const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
   return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
 }
+
+const boxFor = (ctx, els) => around(placesOf(ctx, els));
 
 /** The heading that an item is under, where a field groups the items. */
 export function headingsIn(body) {
@@ -134,6 +136,36 @@ export function readSlides(ctx, { isTabs = false } = {}) {
   });
 }
 
+const isOut = (unit) => isSkipped(unit) || Boolean(unit.around && isOut(unit.around));
+
+/**
+ * The lines that were drawn on what a slide shows whole: on an item, or on a note with every item of it on the slide. They
+ * can be beside the items, or below them. On a slide with a part of a note, a drawing on that note is not for that part.
+ */
+function linesOn(ctx, slide, boxes) {
+  if (slide.pages > 1 || slide.focus) return [];
+  const isShown = (el) => boxes.some((one) => one === el || one.contains?.(el));
+  const leaves = slide.all.filter((u) => u.frame && !(u.note?.units.length > 0) && !isOut(u));
+  const isWhole = (owner) =>
+    boxes.some((one) => owner.contains(one)) &&
+    leaves.every((u) => !owner.contains(u.frame) || u.els.every((el) => isShown(el)));
+  return [...(ctx.ui.treeHost.querySelectorAll?.('.tk-kept-ink') ?? [])]
+    .filter((svg) => isSeen(svg) && (isShown(svg.parentElement) || isWhole(svg.parentElement)))
+    .flatMap((svg) => [...svg.children]);
+}
+
+/** Where those lines are. Nothing moves away under the pen: what is drawn now counts once the pen is put down. */
+function inkOn(ctx, slide, boxes) {
+  const { show } = ctx;
+  // A map has the same items on every slide, and shows another part of them.
+  const idsOf = (units) => units?.map((u) => u.id).join();
+  const key = JSON.stringify([slide.page, idsOf(slide.units), idsOf(slide.focus)]);
+  if (isDrawing(ctx) && show.slideInk?.key === key) return show.slideInk.places;
+  const places = placesOf(ctx, linesOn(ctx, slide, boxes).filter(isSeen));
+  show.slideInk = { key, places };
+  return places;
+}
+
 /** Shows one slide: its items, as large as fits, with the rest of the note out of the way. */
 export function showSlide(ctx, slide, { isCalm = false } = {}) {
   const { ui, hostEl } = ctx;
@@ -157,7 +189,7 @@ export function showSlide(ctx, slide, { isCalm = false } = {}) {
   for (const u of focus ? slide.units : []) u.els.forEach((el) => el.classList.toggle(DIM, !focus.includes(el)));
   hostEl.classList.toggle('is-show-page', slide.pages > 1);
   if (boxes.length === 0) return;
-  const box = boxFor(ctx, focus ?? boxes);
+  const box = around([...placesOf(ctx, focus ?? boxes), ...inkOn(ctx, slide, boxes)]);
   moveTo(ctx, box, { page: slide.pages > 1 ? slide.page : null, both: BOTH, least: readable(ctx) });
   if (!isCalm) ui.stageBody.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
 }

@@ -219,3 +219,35 @@ test('words for a sound that is gone stay, to copy or to let go', async (t) => {
   await until(() => /no longer on the timeline/.test(shown(fx)), 'it says why');
   assert.deepEqual(fx.ws.unsavedIn(`${HERE}/`), ['Good morning']);
 });
+
+test('Escape closes the timeline while a name or the words of a sound are typed, and they are saved', async (t) => {
+  const fx = await withMoment(t);
+  type(fx, 'tl-moment-name', 'Prices');
+  // The box goes with the panel, and no browser has to say that it was left.
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.ws.inner().local.timelineOpen, false);
+  await until(() => nameIn(fx) === 'Prices' && sign(fx) === 'Saved', 'the name is saved');
+  await until(() => fx.storage.kept.size === 0, 'and nothing waits');
+
+  const other = await withSpeech(t);
+  type(other, 'tl-sound-words', 'Good morning');
+  // The panel of the timeline is drawn again meanwhile, and these words are still being typed.
+  other.ws.inner().timeline.redraw();
+  await wait(50);
+  assert.notEqual(wordsIn(other), 'Good morning');
+  await other.pressKey('Escape', { ctrlKey: false });
+  assert.equal(other.isOpen('sounds'), false);
+  await until(() => wordsIn(other) === 'Good morning' && sign(other) === 'Saved', 'the words are saved');
+});
+
+test('a name that is typed while the panel is drawn again waits until its box is left', async (t) => {
+  const fx = await withMoment(t);
+  const before = nameIn(fx);
+  type(fx, 'tl-moment-name', 'Pri');
+  fx.ws.inner().timeline.redraw();
+  await wait(50);
+  assert.deepEqual([fx.byKey('tl-moment-name').value, nameIn(fx)], ['Pri', before]);
+  // Nothing more is typed in the new box, and it goes too.
+  await fx.pressKey('Escape', { ctrlKey: false });
+  await until(() => nameIn(fx) === 'Pri' && sign(fx) === 'Saved', 'it is saved');
+});

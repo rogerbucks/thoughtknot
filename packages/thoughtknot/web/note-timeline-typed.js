@@ -129,16 +129,41 @@ async function saveTyped(ctx, one) {
   return false;
 }
 
+/** The boxes that were typed in and not left yet, each under what it is for. */
+const openBoxes = new WeakMap();
+const boxesOf = (tl) => openBoxes.get(tl) ?? openBoxes.set(tl, new Map()).get(tl);
+
+/** Whether the box is still there to type in. A panel that closes stays on the page, out of sight. */
+function isThere({ hostEl }, box) {
+  if (![...hostEl.querySelectorAll(`[data-k="${box.dataset.k}"]`)].includes(box)) return false;
+  for (let el = box; el && el !== hostEl; el = el.parentElement) if (el.hidden) return false;
+  return true;
+}
+
+/**
+ * Saves what was typed in a box that is gone, as when Escape closes the timeline. Not every browser says that such a box
+ * was left. Runs after the panel is drawn, because the same box is often back by then, with the words in it.
+ */
+export function saveGone(ctx, tl) {
+  for (const [key, { box, done }] of [...boxesOf(tl)]) {
+    if (isThere(ctx, box)) continue;
+    boxesOf(tl).delete(key);
+    void done();
+  }
+}
+
 /** Keeps what is typed in this box, and saves it when the box is left. `saved` is what the timeline has now. */
 export function bindTyping(ctx, tl, box, { what, id, saved }) {
   const one = { base: ctx.coreBase(), note: tl.noteId, what, id };
   let known = saved;
   let sent = null;
   box.value = draftOf(ctx, one)?.words ?? saved;
-  box.oninput = () => typing(ctx, one, box.value, known);
+  const boxes = boxesOf(tl);
   const done = async () => {
     // The panel can be drawn again while the user types, and what was typed by then goes on in the new box.
-    if (tl.isDrawing || box.value === sent) return;
+    if (tl.isDrawing) return;
+    if (boxes.get(keyOf(one))?.box === box) boxes.delete(keyOf(one));
+    if (box.value === sent) return;
     if (box.value === known && sent === null) return void (draftOf(ctx, one) && letGo(ctx, one));
     const words = box.value;
     sent = words;
@@ -146,6 +171,12 @@ export function bindTyping(ctx, tl, box, { what, id, saved }) {
     tl.halt();
     if (await saveTyped(ctx, one)) known = KINDS[what].clean(words);
   };
+  box.oninput = () => {
+    boxes.set(keyOf(one), { box, done });
+    typing(ctx, one, box.value, known);
+  };
+  // The user is still typing, in this box from now on.
+  if (boxes.has(keyOf(one))) boxes.set(keyOf(one), { box, done });
   box.onchange = done;
   box.onblur = done;
 }

@@ -1,6 +1,7 @@
 // Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
 // Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
 
+import { findBy } from './list-index.js';
 import { isShownInWords } from './note-embed-line.js';
 import { fillSetMany } from './note-many.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
@@ -16,7 +17,7 @@ export const CONTROL = 'a, button, summary, select, input, textarea, audio, vide
 export const holderOf = (el) => el.parentElement?.closest?.(ITEM)?.dataset.nodeId;
 
 export const placeOf = (local, holder, id) =>
-  local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
+  findBy(local.placements, 'child_id', id).find((p) => !p.deleted_at && p.parent_id === holder);
 
 /** Only the user can group, so an assistant's window has nothing to select several items for. */
 export const canPick = (ctx) => Boolean(ctx.userApi()) && !ctx.inkController?.getState().drawMode;
