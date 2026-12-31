@@ -10,12 +10,14 @@ import { canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { embedPlace, keepLanesOf } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
+import { renderDates } from './note-dates.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { putBack } from './note-screen-remove.js';
 import { renderNoteTable } from './note-table.js';
+import { renderTree } from './note-tree.js';
 import { makeTreeCallbacks } from './stage2-workspace-actions.js';
 import { wordsFor } from './words.js';
 
@@ -34,6 +36,9 @@ const say = wordsFor('embed', {
   asTable: '{title}, shown as a table',
   asChart: '{title}, shown as a chart',
   asBoard: '{title}, shown as a board',
+  asCalendar: '{title}, shown as a calendar',
+  asSchedule: '{title}, shown as a schedule',
+  asHierarchy: '{title}, shown as a hierarchy',
   held: { one: '{count} item in it', other: '{count} items in it' },
   left: '{left} of {all} shown',
   none: 'Nothing here matches the filter of that note.',
@@ -88,8 +93,6 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
   const isBare = groups.every((group) => group.nodes.length === 0);
   if (isBare) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
   const { edges, inkStrokes } = local;
-  // The colours go on now, because only while this is drawn is it known which items the rules are about.
-  const hitsOf = hitsFor(ctx, node.id);
   const body = mk(doc, 'div', 'tk-container-body layout-body-board');
   for (const item of getLayout('board').compute({ placements: places }).items) {
     const slot = mk(doc, 'div', 'tk-slot');
@@ -101,13 +104,22 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
       ev.stopPropagation();
       if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(item.child_id);
     };
-    colourItem(doc, card, hitsOf?.(child) ?? []);
     slot.append(card);
     body.append(slot);
   }
   headGroups(ctx, node.id, body, groups);
   return [body];
 }
+
+/** The items by their dates, or by what is under what, as in the note itself. A change made there is one in the original. */
+const drawWhole =
+  (as, render) =>
+  ({ ctx, node, places, nodesById }) => {
+    if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+    const body = mk(ctx.doc, 'div', `tk-container-body layout-body-${as}`);
+    body.append(render(ctx, node, getLayout(as).compute({ placements: places, nodesById }), nodesById));
+    return [body];
+  };
 
 /** A bar for each item that has a number, from the first column that has any. */
 function drawChart({ ctx, node, places, nodesById, callbacks }) {
@@ -133,6 +145,9 @@ const VIEWS = {
   card: { name: 'asCard', iconName: 'note', draw: drawCard },
   table: { name: 'asTable', iconName: 'table', draw: drawTable },
   board: { name: 'asBoard', iconName: 'board', draw: drawBoard },
+  calendar: { name: 'asCalendar', iconName: 'calendar', draw: drawWhole('calendar', renderDates) },
+  schedule: { name: 'asSchedule', iconName: 'schedule', draw: drawWhole('schedule', renderDates) },
+  hierarchy: { name: 'asHierarchy', iconName: 'hierarchy', draw: drawWhole('hierarchy', renderTree) },
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
 
@@ -145,6 +160,17 @@ function drawHead(ctx, node, { iconName, left }) {
   if (left && left.left < left.all) head.append(mk(doc, 'span', 'tk-embed-left', say('left', left)));
   head.append(barButton(doc, { ...open, run: () => ctx.openNote(node.id) }));
   return head;
+}
+
+/** Colours the items by the rules of their note. Only while they are drawn is it known which items those are about. */
+function colour(ctx, node, box, nodesById) {
+  const hitsOf = hitsFor(ctx, node.id);
+  if (!hitsOf) return;
+  for (const el of box.querySelectorAll(ITEM)) {
+    const isOwn = el.tagName !== 'TR' && el.parentElement.closest(ITEM) === box;
+    const item = isOwn && nodesById.get(el.dataset.nodeId);
+    if (item) colourItem(ctx.doc, el, hitsOf(item));
+  }
 }
 
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
@@ -167,6 +193,7 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
   box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
   if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
+  colour(ctx, node, box, nodesById);
   // An item that is dragged asks for its lanes later.
   if (as === 'board') keepLanesOf(box, local.itemsIn.get(node.id));
   if (before) local.itemsIn.set(node.id, before);

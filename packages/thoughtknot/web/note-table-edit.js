@@ -15,7 +15,7 @@ import {
   textOf,
   whenReleased,
 } from './note-fields-data.js';
-import { howRead, readingLine } from './note-typed.js';
+import { howRead, readLocal, readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -185,10 +185,22 @@ function readPasted(col, text) {
   return (col.kind === 'choice' && col.choices.find((c) => c.name.toLowerCase() === name)?.id) || text;
 }
 
+/** The first date in a copied column that can only be the other way round, such as 5/13/2027 where the day comes first. */
+const otherWay = (table, start, copied, x) =>
+  copied
+    .map((line) => line[x] ?? '')
+    .find((text, y) => {
+      const col = table.next(start, x, y)?.col;
+      return col?.kind === 'date' && readLocal(col, text).isOtherWay;
+    });
+
 /** Sorts what was copied into what to save, and how many cells can't take their value. */
 function planPaste(table, start, copied) {
   const plan = { titles: [], values: new Map(), count: 0, refused: 0, repeated: 0, outside: 0, unsure: '' };
   const done = new Set();
+  const others = Array.from({ length: Math.max(...copied.map((line) => line.length)) }, (_, x) =>
+    otherWay(table, start, copied, x),
+  );
   for (const [y, line] of copied.entries()) {
     for (const [x, text] of line.entries()) {
       const cell = table.next(start, x, y);
@@ -205,8 +217,12 @@ function planPaste(table, start, copied) {
         done.add(one);
         const value = readPasted(cell.col, text);
         const read = readTyped(table.ctx, cell.col, value);
+        const local = readLocal(cell.col, value);
         if (read.why) plan.refused += 1;
-        else {
+        else if (others[x] && local.isUnsure && !local.isOtherWay) {
+          plan.refused += 1;
+          plan.mixed ||= `“${others[x].trim()}” is not in your date order, so dates such as “${value.trim()}” were left out.`;
+        } else {
           const set = plan.values.get(cell.node.id) ?? {};
           set[cell.col.id] = read.value;
           plan.values.set(cell.node.id, set);
@@ -216,6 +232,7 @@ function planPaste(table, start, copied) {
       }
     }
   }
+  plan.unsure = plan.mixed || plan.unsure;
   plan.count += plan.titles.length;
   return plan;
 }

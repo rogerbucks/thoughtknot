@@ -40,6 +40,13 @@ test('assertSafeFeedUrl blocks HTTP, private/loopback IPs, embedded credentials,
   assert.equal(isPrivateOrLoopbackHost('workstation.tail123.ts.net'), true);
   assert.equal(isPrivateOrLoopbackHost('192.168.1.10'), true);
   assert.equal(isPrivateOrLoopbackHost('www.cyber.gov.au'), false);
+  // A name that starts like a private number address is still a name.
+  for (const name of ['feeds.bbci.co.uk', 'fdic.gov', 'fcc.gov', 'ff.example.org']) {
+    assert.equal(isPrivateOrLoopbackHost(name), false, name);
+  }
+  for (const address of ['fc00::1', 'fd12:3456::1', '[fe80::1]', 'fec0::1', 'ff02::1', '::1', '::']) {
+    assert.equal(isPrivateOrLoopbackHost(address), true, address);
+  }
 });
 
 test('parseFeedPayload parses CISA KEV JSON, RSS, and Atom while stripping HTML and refusing XML XXE', () => {

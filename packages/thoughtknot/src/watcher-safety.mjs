@@ -53,6 +53,8 @@ export function isPrivateOrLoopbackHost(hostname) {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return true;
   }
+  // Only a number address has a colon. Without this check, a name such as feeds.example.org would count as one.
+  if (!host.includes(':')) return isPrivateIpv4(host) || host.endsWith('.ts.net');
   if (
     host === '::1' ||
     host === '::' ||
@@ -70,8 +72,6 @@ export function isPrivateOrLoopbackHost(hostname) {
   ) {
     return true;
   }
-  if (isPrivateIpv4(host)) return true;
-  if (host.endsWith('.ts.net')) return true;
   return false;
 }
 

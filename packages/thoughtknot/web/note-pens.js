@@ -2,6 +2,7 @@
 // the same for the next line and for a drawing that is selected.
 
 import { addLineTo, penOn } from './ink-line.js';
+import { WAYS } from './ink-tidy.js';
 import { PEN, STRENGTH, colourOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
 import { changeEach, linesOn, pickInk, pickedLines, rowOf, save, whenSaved } from './note-screen-ink-pick.js';
@@ -36,6 +37,15 @@ const say = wordsFor('pens', {
   'end-none': 'None',
   'end-end': 'Arrow',
   'end-both': 'Both',
+  way: 'As I draw',
+  'way-free': 'Free',
+  'way-smooth': 'Smooth',
+  'way-shapes': 'Shapes',
+  'way-straight': 'Straight',
+  'about-free': 'Lines stay just as you draw them.',
+  'about-smooth': 'Takes the wobble out of each line.',
+  'about-shapes': 'Makes a clear circle, box, triangle or line neat. Writing stays as it is.',
+  'about-straight': 'Every line is a straight one.',
   themed: 'Colour that goes with the theme',
   'tone-ink': 'Ink',
   'tone-pink': 'Pink',
@@ -194,7 +204,7 @@ function colourRow(ctx, { now, set }) {
 }
 
 /** A slider. It shows its value while it is moved, and changes the line when it is let go. */
-function slider(doc, { key, label, least, most, value, shown, isMixed, run }) {
+export function slider(doc, { key, label, least, most, value, shown, isMixed, live, run }) {
   const row = mk(doc, 'label', 'tk-pen-slide');
   const input = mk(doc, 'input', '');
   Object.assign(input, { type: 'range', min: String(least), max: String(most), step: '1', value: String(value) });
@@ -210,7 +220,10 @@ function slider(doc, { key, label, least, most, value, shown, isMixed, run }) {
     out.textContent = say('mixed');
     input.setAttribute('aria-valuetext', out.textContent);
   }
-  input.oninput = tell;
+  input.oninput = () => {
+    tell();
+    live?.(Number(input.value));
+  };
   input.onchange = () => run(Number(input.value));
   row.append(mk(doc, 'span', 'tk-pen-name', label), input, out);
   return row;
@@ -255,7 +268,7 @@ function lookRows(ctx, { now, set }) {
   return rows;
 }
 
-function refill(ctx, panel, fill) {
+export function refill(ctx, panel, fill) {
   const { doc, screen } = ctx;
   const body = screen.body[panel];
   keepFocus(doc, body, () => {
@@ -277,6 +290,18 @@ function storageOf() {
 /** The pen in use is the one that the next line is drawn with. */
 function takeUp(ctx) {
   ctx.inkController.setPen(penFrom(ctx).now());
+}
+
+/** What the pen does to each line as it is drawn. How it was drawn is kept, so Tidy can bring that back. */
+function wayRow({ doc }, now, set) {
+  const el = mk(doc, 'div', 'tk-nm-seg tk-look-set');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', say('way'));
+  for (const way of WAYS) {
+    const run = () => set({ way });
+    el.append(menuRow(doc, { key: `pen-way-${way}`, label: say(`way-${way}`), checked: now.way === way, run }));
+  }
+  return [menuHeading(doc, say('way')), el, mk(doc, 'p', 'tk-nm-note', say(`about-${now.way}`))];
 }
 
 function fillPen(ctx) {
@@ -315,7 +340,7 @@ function fillPen(ctx) {
         ...(pens.all().length > 1 ? [act('delete', () => pens.remove(), { iconName: 'bin' })] : []),
       );
     }
-    body.append(top, foot, ...lookRows(ctx, { now: commonLook([pens.now()]), set }));
+    body.append(top, foot, ...lookRows(ctx, { now: commonLook([pens.now()]), set }), ...wayRow(ctx, pens.now(), set));
   });
 }
 
@@ -356,22 +381,14 @@ export function drawPenBar(ctx) {
   });
 }
 
-/** Changes how the selected drawing looks. In the full view it can be one line of it. */
+/** Changes only this of how the selected drawing looks. In the full view it can be one line of it. */
 async function restyle(ctx, change) {
   const { full } = ctx.local.ink;
-  const its = (all) =>
-    all.map((line) => ({
-      ...line,
-      ...change,
-      pen: change.pen ? { ...penOf(ctx, line.id), ...change.pen } : undefined,
-    }));
-  if (full) return void (await full.restyle(its, say('changed')));
+  if (full) return void (await full.restyle(change, say('changed')));
   await whenSaved(ctx, () =>
-    save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines: its(changeEach(ctx, {})) }, say('changed')),
+    save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines: changeEach(ctx, change) }, say('changed')),
   );
 }
-
-const penOf = (ctx, id) => rowOf(ctx.local, id)?.pen ?? {};
 
 function fillInk(ctx) {
   const { doc, local, screen } = ctx;
@@ -403,6 +420,7 @@ function fillInk(ctx) {
       menuRow(doc, { key: 'ink-take', label: say('take'), hint: say('takeHint'), run: draw }),
     );
   });
+  local.ink.full?.makeRoom(screen.body.ink);
 }
 
 /** Every choice of the plain pen, so that what another pen has is taken off. */
@@ -418,12 +436,20 @@ export const inkStyleButton = (ctx, key) =>
 /** Shows the look again when the drawing was changed or let go of. */
 export const inkStyleAgain = (ctx) => ctx.screen?.panels.current() === 'ink' && !ctx.local.ink.isSaving && fillInk(ctx);
 
+/** A look that was worked out for a page of another size is drawn again once the size rests. */
+function lookAgain(ctx) {
+  if (!ctx.ui.inkSvg?.querySelector?.('.tk-ink-look')) return;
+  clearTimeout(ctx.resized);
+  ctx.resized = setTimeout(() => ctx.renderStage(), 200);
+}
+
 /** The pens of the note screen, and what happens when the user stops drawing. */
 export function bindPens(ctx, screen) {
   const { doc, local, hostEl } = ctx;
   screen.fill.pen = () => fillPen(ctx);
   screen.fill.ink = () => fillInk(ctx);
   ctx.inkStyleAgain = () => inkStyleAgain(ctx);
+  ctx.lookAgain = () => lookAgain(ctx);
   const { toggleDraw } = ctx;
   // Only Stop selects what was drawn. A search or a presentation ends the drawing too, and takes the keys.
   ctx.toggleDraw = (isOn, { picks = false } = {}) => {

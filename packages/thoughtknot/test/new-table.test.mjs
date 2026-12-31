@@ -60,7 +60,7 @@ test('the kind of a copied column follows from its cells, and nothing is lost wh
   assert.deepEqual(kind('yes', 'No').kind, 'yesno');
   assert.deepEqual(kind('12', 'about 12'), { kind: 'text', values: ['12', 'about 12'] });
   assert.deepEqual(kind('04001', '0412').kind, 'text', 'a phone number keeps its first 0');
-  for (const code of ['+61 400', '+614', '12E4', '3e2', '01.50', '007'])
+  for (const code of ['01 02 03', '+61 400', '+614', '12E4', '3e2', '01.50', '007'])
     assert.deepEqual(kind(code, '5'), { kind: 'text', values: [code, '5'] }, 'a code stays as it is');
   assert.deepEqual(kind('5/13/2026').kind, 'text', 'there is no month 13');
   assert.deepEqual(kind('30/02/2026').kind, 'text');
@@ -265,6 +265,12 @@ test('"/table" makes one for the words, offers one like it first, and the words 
   await wait();
   const [table] = titled(fx, 'Suppliers');
   assert.deepEqual(got, [`[Shown here: table](tk:note/${table.id}?as=table)`]);
+  const shown = drawEmbed(ctx, got[0], { within: 'diary' });
+  assert.equal(
+    shown.querySelectorAll('.tk-t-cell').filter((td) => td.dataset.k.includes('|name')).length,
+    1,
+    'its row',
+  );
   assert.equal(table.topic, fx.repo.getNode('diary').topic);
   assert.equal(inside(fx, 'diary').length, 0, 'it is no item of the note');
 });

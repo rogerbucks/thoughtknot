@@ -5,6 +5,7 @@ import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { INK_COLORS, colorOf, inkDots } from './note-screen-ink-dots.js';
 import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
+import { tidyFirst } from './note-tidy.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
   changeEach,
@@ -23,10 +24,7 @@ const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 const recolor = (ctx, name) =>
   whenSaved(ctx, () => {
-    const lines = changeEach(ctx, {}).map((line) => ({
-      ...line,
-      ...inColour(INK_COLORS[name], rowOf(ctx.local, line.id)?.pen),
-    }));
+    const lines = changeEach(ctx, inColour(INK_COLORS[name]));
     return save(ctx, { drawing: ctx.local.ink.picked, whole: true, lines }, `The drawing is ${name} now.`);
   });
 
@@ -46,6 +44,7 @@ export function inkButtons(ctx) {
   return [
     ...dots,
     inkStyleButton(ctx, 'ink-style'),
+    tidyFirst(ctx, openFull),
     barButton(doc, { key: 'ink-rub', label: 'Erase part of it', iconName: 'rub', run: rub }),
     barButton(doc, { key: 'ink-full', label: 'Full view', iconName: 'open', run: () => void openFull(ctx) }),
     ...linkButton(ctx, 'ink-link', () => copyLink(ctx, local.activeContainerId, ink.picked)),
