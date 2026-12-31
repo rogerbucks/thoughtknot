@@ -20,20 +20,23 @@ const WRITTEN_BY_CODE = new Set(
 );
 const TITLE_BY_CODE = new Set(['btnReview']);
 const EMPTY = new Set(['input', 'img', 'br', 'meta', 'link']);
+const SIGNS = { '&amp;': '&', '&quot;': '"', '&#39;': "'" };
 const plain = (text) =>
-  text.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replace(/\s+/g, ' ').trim();
+  text
+    .replace(/&(?:amp|quot|#39);/g, (sign) => SIGNS[sign])
+    .replace(/\s+/g, ' ')
+    .trim();
+/** A page in its parts: a comment, a whole script or style, a tag, or text. */
+const PARTS = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>|<[^>]+>|[^<]+/g;
 const attr = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 
 /** Each piece of text a person can see or hear on a page, with the key that its mark names. */
 function pieces(file) {
   const html = read(file);
-  const body = html
-    .slice(html.indexOf('<body'))
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
   const open = [];
   const found = [];
-  for (const part of body.split(/(<[^>]+>)/)) {
+  for (const [part, whole] of html.slice(html.indexOf('<body')).matchAll(PARTS)) {
+    if (whole || part.startsWith('<!--')) continue;
     if (part.startsWith('</')) open.pop();
     else if (part.startsWith('<')) {
       const id = attr(part, 'id');
