@@ -1,0 +1,183 @@
+// The order of the items in a note (#3398): earlier, later, first and last, from the menu, with Alt and the up or down
+// key, and by letting go of a drag between two items. A note that is sorted stops being sorted and keeps the order that
+// was on the screen. Each is one step of Undo.
+
+import { sortOf, sortedBy } from './note-options.js';
+import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { holdPlaces } from './note-screen-glide.js';
+import { undoThis } from './note-screen-undo.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+
+const SHOWN_MS = 10_000;
+const ITEM = '[data-node-id]';
+/** The layouts that show their items one after the other. */
+const IN_ORDER = ['flow', 'grid', 'columns'];
+
+const placeIn = (local, holder, id) =>
+  local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
+
+/** Whether this is a note on the screen that shows its items in their order. */
+export const isInOrder = (el) =>
+  IN_ORDER.some((mode) => el.classList.contains(`layout-${mode}`)) &&
+  !el.classList.contains('is-folded') &&
+  !el.classList.contains('is-mirror');
+
+/** The elements of the items that a note on the screen shows, without what is inside those. */
+export const itemsOf = (el) =>
+  [...el.querySelectorAll(ITEM)].filter(
+    (one) => one.parentElement.closest(ITEM) === el && one.getClientRects?.().length !== 0,
+  );
+
+/** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
+const frameOf = ({ ui, local }, id) =>
+  (local.nodes.some((n) => n.id === id) &&
+    [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].find((el) => el.dataset.nodeId === id && isInOrder(el))) ||
+  null;
+
+/** The order that items would have, or null when they are there already. */
+function orderWith(shown, moved, { after = null, before = null }) {
+  const own = shown.filter((id) => moved.includes(id));
+  const rest = shown.filter((id) => !moved.includes(id));
+  const at = rest.indexOf(after ?? before) + (after ? 1 : 0);
+  if (own.length === 0 || !rest.includes(after ?? before)) return null;
+  const next = rest.toSpliced(at, 0, ...own);
+  return next.every((id, i) => id === shown[i]) ? null : next;
+}
+
+/** Whether letting go there would change anything. */
+export const wouldMove = (frame, moved, spot) =>
+  Boolean(
+    orderWith(
+      itemsOf(frame).map((el) => el.dataset.nodeId),
+      moved,
+      spot,
+    ),
+  );
+
+/**
+ * Says to the server where in a note something goes. What an area lists by itself has no place yet, and gets one when
+ * something is put after it.
+ */
+export function spotFor(ctx, frame, { after = null, before = null }, moved = []) {
+  const { local } = ctx;
+  const { nodeId: holder } = frame.dataset;
+  const to = (id) => {
+    const place = placeIn(local, holder, id);
+    return place ? { id: place.id } : { item: id };
+  };
+  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const last = Math.max(...[after ?? before, ...moved].map((id) => shown.indexOf(id)));
+  const isSorted = sortOf(ctx, holder).length > 0;
+  const isLoose = shown.slice(0, last + 1).some((id) => !placeIn(local, holder, id));
+  const order = isSorted ? shown : isLoose ? shown.slice(0, last + 1) : null;
+  return {
+    ...(after ? { after: to(after) } : { before: to(before) }),
+    ...(order ? { order: order.map(to) } : {}),
+    columns: frame.classList.contains('layout-columns'),
+  };
+}
+
+/** Changes the order of items in the note they are in. */
+export async function putInOrder(ctx, { nodes, places, from }, frame, spot) {
+  const { doc, hostEl } = ctx;
+  const ids = nodes.map((n) => n.id);
+  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const next = orderWith(shown, ids, spot);
+  if (!next) return;
+  const placed = new Set(places.map((p) => p.child_id));
+  const body = {
+    in: from,
+    places: places.map(({ id, rev }) => ({ id, rev })),
+    items: ids.filter((id) => !placed.has(id)),
+    ...spotFor(ctx, frame, spot, ids),
+  };
+  const isSorted = sortOf(ctx, from).length > 0;
+  if (isSorted) body.sorted = sortedBy(ctx, from);
+  holdPlaces(ctx);
+  try {
+    await ctx.userApi()(`${ctx.coreBase()}/groups/order`, { method: 'POST', body });
+  } catch (err) {
+    // What is on the screen may be out of date, so the next try starts from what is there now.
+    await ctx.loadStage();
+    throw err;
+  }
+  await ctx.loadStage();
+  await ctx.onChecked().catch(() => {});
+  const at = next.indexOf(nodes.length === 1 ? ids[0] : next.find((id) => ids.includes(id))) + 1;
+  const what = nodes.length === 1 ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
+  const sorted = isSorted ? ' The note is no longer sorted.' : '';
+  showUndoToast({
+    ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) },
+    message: `Moved ${what} to ${at} of ${next.length}.${sorted}`,
+  });
+}
+
+/** Where `way` takes the items: `first`, `earlier`, `later` or `last`. Null when they are there. */
+function spotOf(frame, moved, way) {
+  const shown = itemsOf(frame).map((el) => el.dataset.nodeId);
+  const rest = shown.filter((id) => !moved.includes(id));
+  const at = shown.findIndex((id) => moved.includes(id));
+  const end = shown.findLastIndex((id) => moved.includes(id));
+  if (at < 0 || rest.length === 0) return null;
+  const spot = {
+    first: { before: rest[0] },
+    earlier: { before: shown[at - 1] ?? rest[0] },
+    later: { after: shown[end + 1] ?? rest.at(-1) },
+    last: { after: rest.at(-1) },
+  }[way];
+  return orderWith(shown, moved, spot) ? spot : null;
+}
+
+/** A long note is drawn in several steps. A press waits until its items are there. */
+async function whenDrawn({ local }) {
+  for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
+}
+
+/** Moves items one step, or all the way. Presses that come quickly are done one after the other. */
+export function moveBy(ctx, readWhat, way) {
+  const { local } = ctx;
+  const go = () =>
+    ctx.screen.run(async () => {
+      await whenDrawn(ctx);
+      const what = readWhat();
+      const frame = what && frameOf(ctx, what.from);
+      const spot =
+        frame &&
+        spotOf(
+          frame,
+          what.nodes.map((n) => n.id),
+          way,
+        );
+      if (!spot) return;
+      await putInOrder(ctx, what, frame, spot);
+      const now = frameOf(ctx, what.from);
+      const el = now && itemsOf(now).find((one) => one.dataset.nodeId === what.nodes[0].id);
+      el?.scrollIntoView?.({ block: 'nearest' });
+    });
+  local.arranging = (local.arranging ?? Promise.resolve()).then(go);
+  return local.arranging;
+}
+
+const WAYS = Object.freeze([
+  ['first', 'First'],
+  ['earlier', 'Earlier'],
+  ['later', 'Later'],
+  ['last', 'Last'],
+]);
+
+/** The rows in the menu of an item, or of several that are selected. */
+export function orderRows(ctx, body, { target, nodes, places, from }) {
+  const { doc } = ctx;
+  const frame = frameOf(ctx, from);
+  const ids = nodes.map((n) => n.id);
+  if (!frame || itemsOf(frame).length < 2 || itemsOf(frame).every((el) => !ids.includes(el.dataset.nodeId))) return;
+  const seg = mk(doc, 'div', 'tk-nm-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'Order');
+  for (const [way, label] of WAYS) {
+    const isThere = !spotOf(frame, ids, way);
+    const run = () => moveBy(ctx, () => ({ nodes, places, from }), way);
+    seg.appendChild(menuRow(doc, { key: `${target}-order-${way}`, label, disabled: isThere, run }));
+  }
+  body.append(menuHeading(doc, 'Order'), seg);
+}

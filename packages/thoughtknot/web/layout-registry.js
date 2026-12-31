@@ -24,10 +24,11 @@ export function listLayouts() {
   return [...REGISTRY.values()].map(({ mode, label, spatial }) => ({ mode, label, spatial }));
 }
 
+/** Two with the same number go by their ids, compared as the server does (`asShown` in core-repo-groups.mjs). */
+const byId = (a, b) => (String(a.id) < String(b.id) ? -1 : 1);
+
 function sortByOrder(placements) {
-  return [...placements].sort(
-    (a, b) => (Number(a.order_idx) || 0) - (Number(b.order_idx) || 0) || String(a.id).localeCompare(String(b.id)),
-  );
+  return [...placements].sort((a, b) => (Number(a.order_idx) || 0) - (Number(b.order_idx) || 0) || byId(a, b));
 }
 
 function parseProps(node) {
@@ -121,7 +122,7 @@ const inTabOrder = (placements) =>
   [...placements].sort((a, b) => {
     const ta = a.tab_order ?? a.order_idx ?? 0;
     const tb = b.tab_order ?? b.order_idx ?? 0;
-    return ta - tb || String(a.id).localeCompare(String(b.id));
+    return ta - tb || byId(a, b);
   });
 
 /** The item of the tab that is open: the chosen one, or else the first. */

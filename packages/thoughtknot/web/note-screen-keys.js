@@ -1,8 +1,11 @@
 // Moving between the items of a note with the keyboard (#3374). The items are one stop for Tab, which goes to the
 // selected one, or else the first. Left and Right go through every item in reading order, and Up and Down to the one
-// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item.
+// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item. Alt with Up or Down moves it.
 
+import { whatIsAt } from './note-screen-drag.js';
+import { moveBy } from './note-screen-order.js';
 import { holderOf, ITEM } from './note-screen-pick.js';
+import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
 import { firstWords, readWords } from './note-words.js';
 
@@ -70,7 +73,7 @@ function nextItem(all, from, key) {
 }
 
 export function bindKeys(ctx) {
-  const { doc, local, ui } = ctx;
+  const { doc, local, ui, hostEl } = ctx;
   let isTab = false;
 
   /** Selects an item. The heading of a group stays a heading until Enter, or the arrows would move in its words. */
@@ -106,6 +109,28 @@ export function bindKeys(ctx) {
     if (isTab) setTimeout(() => (isTab = false), 0);
   });
   on(doc, 'pointerdown', () => (isTab = false));
+  on(doc, 'keydown', (ev) => {
+    const way = { ArrowUp: 'earlier', ArrowDown: 'later' }[ev.key];
+    if (!way || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.defaultPrevented) return;
+    if (!hostEl.getClientRects?.().length || isBehind(doc, hostEl) || ctx.screen?.panels.current()) return;
+    const at = doc.activeElement;
+    const el = ui.treeHost.contains(at) ? at.closest(ITEM) : null;
+    const isItem = el && at === stopOf(el) && !at.isContentEditable && !el.classList.contains('is-root');
+    // After a press with the mouse, the item is selected and nothing has the focus.
+    if (!isItem && at && at !== doc.body && at !== ui.scroll) return;
+    const from = isItem && !local.picked ? { id: el.dataset.nodeId, holder: holderOf(el) } : null;
+    const find = () =>
+      from
+        ? itemsIn(ctx).find((one) => one.dataset.nodeId === from.id && holderOf(one) === from.holder)
+        : ui.treeHost.querySelector('.is-picked, .is-selected');
+    const what = () => {
+      const now = find();
+      return now && now.tagName !== 'TR' ? whatIsAt(ctx, now) : null;
+    };
+    if (!what()) return;
+    ev.preventDefault();
+    void moveBy(ctx, what, way);
+  });
   on(doc, 'focusin', (ev) => {
     const el = ui.treeHost.contains(ev.target) ? ev.target.closest(ITEM) : null;
     if (!el || el.classList.contains('is-root')) {

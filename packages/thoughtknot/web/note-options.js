@@ -42,6 +42,11 @@ function tidy({ columns, widths, sort, filter, colours }) {
 }
 
 const rowOf = ({ local }, id) => local.noteOptions.find((row) => row.target_container_id === id);
+/** What tells the server which options sort a note, for ending the sort in the same change as a new order. */
+export const sortedBy = (ctx, id) => {
+  const row = rowOf(ctx, id);
+  return row && { id: row.id, rev: row.rev };
+};
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
 /** The settings of a note. `columns` is null while it shows every field its items have. */

@@ -101,12 +101,19 @@ function wordsOf({ local, doc }, lines) {
 }
 
 /** Several lines, or one in the full view, stay on the words they were on for as long as they are by them. */
-function stayOnWords(ctx, lines, points) {
+function stayOnWords(ctx, lines) {
   const found = wordsOf(ctx, lines);
-  if (!found?.boxes.some((at) => isBy(lines, at))) return null;
+  const near = found ? lines.filter((line) => found.boxes.some((at) => isBy([line], at))) : [];
+  if (near.length === 0) return null;
   const { mark, el } = found;
   const { part, start, end } = mark.place;
-  return putOnWords(ctx, { id: mark.node_id, el, part, start, end, words: mark.words }, points);
+  const on = { id: mark.node_id, el, part, start, end, words: mark.words };
+  // A long arrow does not say which line of words the ring is on.
+  return putOnWords(
+    ctx,
+    on,
+    near.flatMap((one) => one.points),
+  );
 }
 
 /**
@@ -120,7 +127,7 @@ function placeFor(ctx, lines, frame) {
   if (!link) return null;
   const points = lines.flatMap((one) => one.points);
   const isOne = lines.length === 1;
-  const same = frame || !isOne ? stayOnWords(ctx, lines, points) : null;
+  const same = frame || !isOne ? stayOnWords(ctx, lines) : null;
   const words = same ?? (isOne ? placeOnWords(ctx, points, (on) => widen(local, lines[0], on)) : null);
   const isHere = words && (!frame || words.target.targetId === link.to_id);
   const found = isHere ? words : frame ? keepOn(ctx, frame) : placePicture(ctx, points);

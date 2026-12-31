@@ -69,6 +69,13 @@ function isRubbedOut(row) {
   return now.length <= was.length && now.slice(1, -1).every((at) => had.has(String(at))) && now.every(isOn);
 }
 
+const lastPlace = (rows) => rows.findLast((r) => r.table_name === 'placements');
+/** Whether items were put in another order. The ones that made room for them, or got a place first, come before them. */
+const isOrder = (rows) => {
+  const last = lastPlace(rows);
+  return last?.op === 'update' && diffOf(last)?.some((d) => d.path === '/order_idx' && d.before !== d.after);
+};
+
 function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
@@ -97,7 +104,8 @@ function describeRows(db, rows) {
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
-    [find('placements', 'delete') && find('placements', 'insert'), 'Moved'],
+    [find('placements', 'insert') && find('placements', 'delete'), 'Moved'],
+    [isOrder(rows) && lastPlace(rows), 'Moved'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
     [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],
@@ -150,8 +158,9 @@ export function describeEntry(db, rows) {
   const [verb, row] = wordsFor(db, rows);
   const node = nodeOf(db, row);
   const main = new Set(rows.filter((r) => r.table_name === row.table_name && r.op === row.op).map((r) => r.record_id));
-  const others =
-    row.op && !['ink_strokes', 'spans'].includes(row.table_name) && main.size > 1 ? ` and ${main.size - 1} more` : '';
+  // How many made room for it is not worth saying.
+  const isOne = ['ink_strokes', 'spans'].includes(row.table_name) || (verb === 'Moved' && isOrder(rows));
+  const others = row.op && !isOne && main.size > 1 ? ` and ${main.size - 1} more` : '';
   const title = (text) => `"${text || 'Untitled'}"`;
   // Both names, so that it still reads right after it was undone and the note has its first name again.
   const name = verb.startsWith('Renamed') && diffOf(row)?.find((d) => ['/title', '/name'].includes(d.path));

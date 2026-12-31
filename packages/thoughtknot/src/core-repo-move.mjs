@@ -7,6 +7,7 @@ import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_MOVED = 500;
+const MAX_ORDERED = 5000;
 const named = (node) => `"${node?.title || 'Untitled'}"`;
 
 /** A plain note becomes able to hold others when the first item is put in it. Its id, words, links and check stay. */
@@ -34,31 +35,94 @@ export function placeItem(repo, input, rawCtx) {
       if (ctx.actorKind === 'human') openUp(db, ctx, note);
     }
     // With no order given, it goes at the end.
-    const spot = input.order_idx === undefined && note ? makeRoom(db, ctx, note, null, 1)[0] : {};
+    if (input.order_idx === undefined && note) countAgain(db, ctx, note);
+    const spot = input.order_idx === undefined && note ? makeRoom(db, ctx, note, {}, 1)[0] : {};
     return joinedTo(repo, db).createPlacement({ ...input, ...spot }, ctx);
   }).result;
 }
 
 /** The least room between two items. Less than this and very large numbers can no longer be told apart. */
 const ROOM = 0.001;
+/** Past this, two numbers that differ by that little are the same. The time in milliseconds is well below it. */
+const MOST = 4e12;
+const changedSince = () => new Refusal('conflict', 'Some of these items have changed or moved since.');
+const placesIn = (db, id) => db.prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL').all(id);
+
+/** The place of an item in a note. An item that an area lists has none until it is arranged, so it goes by its own id. */
+function placeOf(live, { id = null, item = null }) {
+  const place = live.find((p) => (id === null ? p.child_id === item : p.id === id));
+  if (!place) throw changedSince();
+  return place;
+}
+
+/** Counts the places of a note from 0 again, in the order they have, when its numbers are too large to go between. */
+function countAgain(db, ctx, note) {
+  const live = asShown({ default_layout: 'flow' }, placesIn(db, note.id));
+  if (live.every((p) => Math.abs(p.order_idx) < MOST)) return;
+  live.forEach((place, i) => place.order_idx !== i && change(db, ctx, 'placements', place, { order_idx: i }));
+}
 
 /**
- * Where new places go: after everything, or straight after a given place. When there is no room behind that one, the
- * items that follow it move along.
+ * Makes the order in which items show the stored one, as far as it is not: those of a sorted note, and those that an
+ * area lists without a place. Those go after every item that has one, also after the ones that a filter hides. `order`
+ * has the place or the item of each.
  */
-function makeRoom(db, ctx, note, afterId, count) {
-  const live = db.prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL').all(note.id);
-  if (!afterId) {
+function keepOrder(repo, db, ctx, note, order) {
+  const live = placesIn(db, note.id);
+  const joined = joinedTo(repo, db);
+  const end = Math.max(-1, ...live.map((p) => p.order_idx));
+  let last = -Infinity;
+  for (const one of order) {
+    const isLoose = one?.id === undefined && live.every((p) => p.child_id !== one?.item);
+    if (isLoose) {
+      if (typeof one?.item !== 'string' || !nodeRow(db, one.item)) throw changedSince();
+      refuseLoop(db, note, one.item);
+      last = Math.floor(Math.max(last, end)) + 1;
+      joined.createPlacement({ parent_id: note.id, child_id: one.item, order_idx: last }, ctx);
+      continue;
+    }
+    const place = placeOf(live, one);
+    if (place.order_idx > last) last = place.order_idx;
+    else {
+      last = Math.floor(last) + 1;
+      change(db, ctx, 'placements', place, { order_idx: last });
+    }
+  }
+}
+
+/** Gives a place another spot. Outside a layout with columns, it stays in the one it has. */
+function putAt(db, ctx, row, spot, isLanes) {
+  const next = Object.entries({ ...spot, col: isLanes ? spot.col : row.col });
+  const patch = Object.fromEntries(next.filter(([field, value]) => value !== undefined && value !== row[field]));
+  if (Object.keys(patch).length > 0) change(db, ctx, 'placements', row, patch);
+}
+
+/** The note was sorted by a field, and now has an order of its own. The rest of its options stay. */
+function endSort(db, ctx, note, { id, rev } = {}) {
+  const row = db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(String(id));
+  if (!row || row.rev !== rev || row.target_container_id !== note.id) throw changedSince();
+  const deltas = JSON.stringify({ ...JSON.parse(row.deltas_json), sort: [] });
+  change(db, ctx, 'view_overrides', row, { deltas_json: deltas, updated_at: ctx.now });
+}
+
+/**
+ * Where places go: after everything, or straight after or before a given one. When there is no room there, the items
+ * that follow move along. `without` are places that are on their way, so they take no room.
+ */
+function makeRoom(db, ctx, note, { after = null, before = null }, count, { without = [], isLanes = null } = {}) {
+  const live = placesIn(db, note.id).filter((p) => !without.includes(p.id));
+  if (!after && !before) {
     const last = Math.floor(Math.max(-1, ...live.map((p) => p.order_idx)));
     return Array.from({ length: count }, (_, i) => ({ order_idx: last + 1 + i }));
   }
-  const behind = live.find((p) => p.id === afterId);
-  if (!behind) throw new Refusal('conflict', 'Some of these items have changed or moved since.');
-  const inColumns = note.default_layout === 'columns';
-  const shown = asShown({ default_layout: inColumns ? 'columns' : 'flow' }, live);
-  const later = shown.slice(shown.indexOf(behind) + 1).filter((p) => !inColumns || (p.col ?? 0) === (behind.col ?? 0));
+  const by = placeOf(live, after ?? before);
+  const inColumns = isLanes ?? note.default_layout === 'columns';
+  const lane = asShown({ default_layout: 'flow' }, live).filter((p) => !inColumns || (p.col ?? 0) === (by.col ?? 0));
+  const at = lane.indexOf(by) + (after ? 1 : 0);
+  const [behind, later] = [lane[at - 1], lane.slice(at)];
   const next = later[0]?.order_idx ?? behind.order_idx + 1;
-  const fits = (next - behind.order_idx) / (count + 1);
+  const start = behind?.order_idx ?? next - count - 1;
+  const fits = (next - start) / (count + 1);
   const gap = fits > ROOM ? fits : 1;
   const moved = new Map();
   /** Moves the places that follow along, as far as is needed, so that each still comes after the one before it. */
@@ -70,30 +134,62 @@ function makeRoom(db, ctx, note, afterId, count) {
       moved.set(place, { ...moved.get(place), [field]: last });
     }
   };
-  if (gap !== fits) push(later, 'order_idx', behind.order_idx + gap * count);
+  if (gap !== fits) push(later, 'order_idx', start + gap * count);
   // Tabs have an order of their own, in whole numbers, when it was set.
-  const { col, tab_order: tab } = behind;
+  const { col, tab_order: tab } = by;
+  const first = tab + (after ? 1 : 0);
   if (tab !== null) {
-    const isAfter = (p) => p.tab_order !== null && (p.tab_order > tab || (p.tab_order === tab && p.id > behind.id));
-    push(asShown({ default_layout: 'tabs' }, live.filter(isAfter)), 'tab_order', tab + count);
+    const isAfter = (p) =>
+      p.tab_order !== null &&
+      (p.tab_order > tab || (p.tab_order === tab && (p.id > by.id || (!after && p.id === by.id))));
+    push(asShown({ default_layout: 'tabs' }, live.filter(isAfter)), 'tab_order', first + count - 1);
   }
   for (const [place, patch] of moved) change(db, ctx, 'placements', place, patch);
   return Array.from({ length: count }, (_, i) => ({
-    order_idx: behind.order_idx + gap * (i + 1),
+    order_idx: start + gap * (i + 1),
     col,
-    tab_order: tab === null ? null : tab + i + 1,
+    tab_order: tab === null ? null : first + i,
   }));
+}
+
+/** What a request says about where items go. `after` and `before` have the place or the item to put them beside. */
+function readSpot({ after = null, before = null, order = null }) {
+  const isOne = (at) => at === null || ['id', 'item'].some((key) => typeof at?.[key] === 'string');
+  if (!isOne(after) || !isOne(before) || (after && before) || (order !== null && !Array.isArray(order))) {
+    throw new Refusal('schema', 'after, before and order are not valid.');
+  }
+  if (order?.length > MAX_ORDERED) throw new Refusal('schema', `At most ${MAX_ORDERED} items can be put in order.`);
+  if (new Set(order?.map((one) => one?.id ?? one?.item)).size !== (order?.length ?? 0)) {
+    throw new Refusal('schema', 'An item is in the order twice.');
+  }
+  return { spot: { after, before }, order };
+}
+
+function readMoved({ places = [], items = [] }) {
+  const isList = Array.isArray(places) && Array.isArray(items) && items.every((id) => typeof id === 'string');
+  if (!isList || places.length + items.length === 0) throw new Refusal('schema', 'places are required.');
+  if (places.length + items.length > MAX_MOVED) {
+    throw new Refusal('schema', `At most ${MAX_MOVED} items can be moved at once.`);
+  }
+  return { places, items: [...new Set(items)] };
+}
+
+/** Items are sent without a place when they had none. One that has got one since is not what the user saw. */
+function refusePlaced(db, note, items) {
+  if (placesIn(db, note.id).some((p) => items.includes(p.child_id))) throw changedSince();
 }
 
 /**
  * Moves items of one note into another, in the order they show. With `keep` they stay where they were as well. `after`
- * is a place in the receiving note to put them behind. Without it they go at the end.
+ * or `before` is what to put them beside in the receiving note. Without it they go at the end. `items` are those that
+ * have no place to take away, because an area lists them. `columns` says that the receiving note shows in columns.
  */
-export function moveItems(repo, { from, to, places, keep = false, after = null }, rawCtx) {
-  if (![from, to, after ?? ''].every((id) => typeof id === 'string') || !Array.isArray(places) || places.length === 0) {
-    throw new Refusal('schema', 'from, to and places are required.');
-  }
-  if (places.length > MAX_MOVED) throw new Refusal('schema', `At most ${MAX_MOVED} items can be moved at once.`);
+export function moveItems(repo, input, rawCtx) {
+  const { from, to, keep = false, after } = input;
+  const columns = typeof input.columns === 'boolean' ? input.columns : null;
+  if (![from, to].every((id) => typeof id === 'string')) throw new Refusal('schema', 'from and to are required.');
+  const { places, items } = readMoved(input);
+  const { spot, order } = readSpot(typeof after === 'string' ? { ...input, after: { id: after } } : input);
   // Moving what the user has placed is for the user to do.
   assertActorAllowed(rawCtx.actorKind, { privileged: true });
   const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ() };
@@ -103,27 +199,74 @@ export function moveItems(repo, { from, to, places, keep = false, after = null }
     if (from === to) throw new Refusal('schema', `They are in ${named(target)} already.`);
     if (target.kind === 'grouping') throw new Refusal('schema', 'A research grouping can’t hold other items.');
     const rows = readPlaces(db, source, places);
-    for (const row of rows) refuseLoop(db, target, row.child_id);
-    const has = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL');
-    // An item that is there already, or was in the first note twice, is not doubled.
-    const isNew = (row, i) => !has.get(to, row.child_id) && rows.findIndex((r) => r.child_id === row.child_id) === i;
-    const fresh = rows.filter(isNew);
-    if (keep && fresh.length === 0) throw new Refusal('schema', `They are in ${named(target)} already.`);
+    refusePlaced(db, source, items);
+    const listed = [
+      ...rows.map((row) => ({ child_id: row.child_id, ...keptOf(row) })),
+      ...items.map((id) => ({ child_id: id })),
+    ];
+    for (const { child_id: id } of listed) refuseLoop(db, target, id);
+    // An item that was in the first note twice is not doubled.
+    const all = listed.filter((one, i) => listed.findIndex(({ child_id: id }) => id === one.child_id) === i);
     openUp(db, ctx, target);
-    const spots = makeRoom(db, ctx, target, after, fresh.length);
+    countAgain(db, ctx, target);
+    // One that is there already is not doubled either. It goes to the spot that was asked for.
+    const before = new Map(placesIn(db, to).map((p) => [p.child_id, p]));
+    const hasSpot = Boolean(spot.after || spot.before);
+    const moving = all.filter((one) => !before.has(one.child_id) || (hasSpot && !keep));
+    const fresh = all.filter((one) => !before.has(one.child_id));
+    if (keep && fresh.length === 0) throw new Refusal('schema', `They are in ${named(target)} already.`);
+    const isMoving = (one) =>
+      moving.some(({ child_id: id }) => id === one?.item || (one?.id && before.get(id)?.id === one.id));
+    if (order)
+      keepOrder(
+        repo,
+        db,
+        ctx,
+        target,
+        order.filter((one) => !isMoving(one)),
+      );
+    const now = new Map(placesIn(db, to).map((p) => [p.child_id, p]));
+    const without = moving.map((one) => now.get(one.child_id)?.id).filter(Boolean);
+    const spots = makeRoom(db, ctx, target, spot, moving.length, { without, isLanes: columns });
     const joined = joinedTo(repo, db);
     if (!keep) for (const row of rows) change(db, ctx, 'placements', row, { deleted_at: ctx.now }, 'delete');
-    const made = fresh.map((row, i) =>
-      joined.createPlacement(
-        {
-          parent_id: to,
-          child_id: row.child_id,
-          ...spots[i],
-          ...keptOf(row),
-        },
-        ctx,
-      ),
-    );
-    return { placements: made, count: keep ? fresh.length : new Set(rows.map((r) => r.child_id)).size };
+    const isLanes = columns ?? target.default_layout === 'columns';
+    const made = moving.flatMap((one, i) => {
+      const row = now.get(one.child_id);
+      if (!row) return [joined.createPlacement({ parent_id: to, ...spots[i], ...one }, ctx)];
+      putAt(db, ctx, row, spots[i], isLanes);
+      return [];
+    });
+    return { placements: made, count: keep ? fresh.length : all.length };
+  }).result;
+}
+
+/**
+ * Changes the order of items in their note. They keep the order they have among themselves. `isLanes` says that the
+ * note shows in columns, each with an order of its own. `sorted` is the row of options that sort the note, which ends.
+ */
+export function arrangeItems(repo, input, rawCtx) {
+  const { in: id, columns = false } = input;
+  if (typeof id !== 'string') throw new Refusal('schema', 'in is required.');
+  const { places, items } = readMoved(input);
+  const { spot, order } = readSpot(input);
+  if (!spot.after && !spot.before) throw new Refusal('schema', 'after or before is required.');
+  assertActorAllowed(rawCtx.actorKind, { privileged: true });
+  const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ() };
+  return repo.studioDb.writeImmediate((db) => {
+    const note = nodeRow(db, id);
+    if (!note) throw new Refusal('not_found', `Node not found: ${id}`);
+    readPlaces(db, note, places);
+    refusePlaced(db, note, items);
+    if (input.sorted) endSort(db, ctx, note, input.sorted);
+    countAgain(db, ctx, note);
+    if (order) keepOrder(repo, db, ctx, note, order);
+    const live = placesIn(db, id);
+    const wanted = [...places, ...items.map((item) => ({ item }))].map((one) => placeOf(live, one));
+    const rows = asShown({ default_layout: columns ? 'columns' : 'flow' }, wanted);
+    const without = rows.map((row) => row.id);
+    const spots = makeRoom(db, ctx, note, spot, rows.length, { without, isLanes: Boolean(columns) });
+    rows.forEach((row, i) => putAt(db, ctx, row, spots[i], Boolean(columns)));
+    return { count: rows.length };
   }).result;
 }
