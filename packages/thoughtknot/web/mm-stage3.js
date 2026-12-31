@@ -452,23 +452,22 @@
       const clean = normDepId(raw);
       return clean || `${store}-${++autoNodeSeq}`;
     };
+    const makeNode = (id, store, kind, rec, baseCol) => ({
+      id,
+      store,
+      kind,
+      kindLabel: say(kind),
+      baseCol,
+      rec,
+      title: String(rec.title || rec.name || rec.label || rec.short_title || id),
+      status: String(rec.status || rec.kanban_lane || rec.lifecycle_status || '').trim(),
+      owner: String(rec.owner || '').trim(),
+      tone: depStatusTone(rec),
+    });
     const addNode = (store, kind, rec, baseCol) => {
       if (!rec || typeof rec !== 'object') return '';
       const id = resolveRecId(store, rec);
-      if (!id) return '';
-      if (nodeMap.has(id)) return id;
-      nodeMap.set(id, {
-        id,
-        store,
-        kind,
-        kindLabel: say(kind),
-        baseCol,
-        rec,
-        title: String(rec.title || rec.name || rec.label || rec.short_title || id),
-        status: String(rec.status || rec.kanban_lane || rec.lifecycle_status || '').trim(),
-        owner: String(rec.owner || '').trim(),
-        tone: depStatusTone(rec),
-      });
+      if (id && !nodeMap.has(id)) nodeMap.set(id, makeNode(id, store, kind, rec, baseCol));
       return id;
     };
 
@@ -533,6 +532,8 @@
     const derivedDeps =
       derived && derived.lenses && Array.isArray(derived.lenses.dependencies) ? derived.lenses.dependencies : [];
     const unsure = [];
+    // The actions and issues that nothing on the map is linked to yet.
+    const waiting = new Map();
     if (derivedDeps.length) {
       const idsByName = new Map();
       const indexName = (n) => {
@@ -543,7 +544,13 @@
           if (key) idsByName.set(key, (idsByName.get(key) ?? new Set()).add(n.id));
         }
       };
-      for (const n of nodeMap.values()) indexName(n);
+      for (const [id, { store, kind, rec, baseCol }] of extraIndex)
+        if (!nodeMap.has(id)) waiting.set(id, makeNode(id, store, kind, rec, baseCol));
+      for (const n of [...nodeMap.values(), ...waiting.values()]) indexName(n);
+      const putOnMap = (id) => {
+        if (!nodeMap.has(id)) nodeMap.set(id, waiting.get(id));
+        return id;
+      };
       // An item without an id of its own goes by its name, which is no surer than any other name.
       const goesByName = ({ title, id }) => normDepId(title) === id;
       const hasOwnId = ({ rec, id }) =>
@@ -553,24 +560,17 @@
         const str = String(ref || '').trim();
         if (!str) return '';
         const clean = normDepId(str);
-        const own = nodeMap.get(clean);
-        if (own && (hasOwnId(own) || !goesByName(own))) return clean;
-        const extra = !own && extraIndex.get(clean);
-        if (extra) {
-          const nid = addNode(extra.store, extra.kind, extra.rec, extra.baseCol);
-          indexName(nodeMap.get(nid));
-          const isSure = hasOwnId({ rec: extra.rec, id: clean });
-          if (isSure || !idsByName.get(str.toLowerCase())?.has(nid)) return nid;
-        }
+        const own = nodeMap.get(clean) ?? waiting.get(clean);
+        if (own && (hasOwnId(own) || !goesByName(own))) return putOnMap(clean);
         const ids = [...(idsByName.get(str.toLowerCase()) ?? [])];
         if (ids.length > 1) {
           const key = JSON.stringify([by, str, isBefore]);
           const picked = st3.depPicks.get(key);
-          if (ids.includes(picked)) return picked;
+          if (ids.includes(picked)) return putOnMap(picked);
           if (!unsure.some((one) => one.key === key)) unsure.push({ key, name: str, by, isBefore, ids });
           return null;
         }
-        if (ids.length === 1) return ids[0];
+        if (ids.length === 1) return putOnMap(ids[0]);
         if (!create) return '';
         const nid = addNode('dependencies', create.kind, { id: clean, title: str, status: '' }, create.col);
         indexName(nodeMap.get(nid));
@@ -664,7 +664,7 @@
     addLegend('is-dn', say('downstreamUnlock'));
     addLegend('is-risk', say('blockedRisk'));
     card.appendChild(legend);
-    if (unsure.length > 0) card.appendChild(whichOneBox(unsure, nodeMap));
+    if (unsure.length > 0) card.appendChild(whichOneBox(unsure, new Map([...waiting, ...nodeMap])));
 
     if (allNodes.length === 0) {
       card.appendChild(mk('p', 'mm-sub', say('noDependencyNodes')));

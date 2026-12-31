@@ -110,3 +110,22 @@ test('an action without an id is one of those with its name too, and is found wh
   assert.deepEqual([shared.links, shared.asks.length], [0, 3]);
   assert.deepEqual([alone.links, alone.asks.length], [1, 0]);
 });
+
+test('an action with an id of its own counts by its title too, and is on the map once it is meant', () => {
+  const nowItems = [
+    { id: 'n1', title: 'Buy pans' },
+    { id: 'n2', title: 'Buy pans' },
+    { id: 'n3', title: 'Open the shop' },
+    { id: 'n4', title: 'Sign the lease' },
+  ];
+  const draw = open([{ id: 'g3', needs: ['Buy pans'] }], { nowItems });
+  const first = draw();
+  assert.deepEqual([first.nodes, first.links, first.asks.length], [3, 0, 2], 'no third one is made');
+  first.asks[1].onclick();
+  const then = draw();
+  assert.deepEqual([then.nodes, then.links, then.asks.length], [4, 1, 0]);
+  const withGoal = open([{ id: 'g1', needs: ['Open the shop'] }], { nowItems })();
+  assert.deepEqual([withGoal.links, withGoal.asks.length], [0, 2], 'a goal and an action with one title');
+  const alone = open([{ id: 'g3', needs: ['Sign the lease'] }], { nowItems })();
+  assert.deepEqual([alone.nodes, alone.links, alone.asks.length], [4, 1, 0]);
+});
