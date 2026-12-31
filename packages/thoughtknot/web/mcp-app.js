@@ -3767,6 +3767,7 @@
       doc: document,
       api: window.__tkHostApi,
       onOpened: () => refreshHostStatus(),
+      isResearchOnly: true,
       onShown: (title) =>
         void window.__TK_STAGE2_MODULES__?.['./private-one-open.js']?.sayWhatLocks({
           doc: document,
