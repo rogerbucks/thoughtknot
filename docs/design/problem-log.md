@@ -1,7 +1,7 @@
 ---
-title: 'Problem log'
+title: 'Problem log and Check my app'
 status: in force from Ship 2, agreed with Roger on 31 December 2026
-issue: '#3533'
+issue: '#3533, #3534'
 scope: the server, the Antigravity plugin and every screen
 ---
 
@@ -47,3 +47,23 @@ Only when a change failed, or a screen failed just after they pressed something.
 
 - Throw a `Refusal` to say no on purpose. It is not a problem and is not noted.
 - Let anything else reach the server or the tool dispatcher, which note it. An empty `catch` hides a fault from everyone.
+- A background job has nobody to tell, so there a `Refusal` is a problem too. Pass `problems` to what the job runs, or use
+  `openJobLog` in `src/job-problems.mjs`.
+
+# Check my app
+
+**Check my app** (#3534), in Settings or with Cmd+K, tests the app when the user asks. Each line says **Works**, **Needs you**
+or **Not tested**, and a line that needs the user says what to do.
+
+| Line | It works when |
+|---|---|
+| Your notes, and private notes while they are open | SQLite can read every page of the file (`quick_check`) |
+| Backup of each | the newest one is less than two days old, and its file is still what was saved |
+| Watchers and public lists | none that is on failed the last time |
+| Automatic backups and watchers, and the browser app (asked by the plugin) | macOS says that the job is on, that it is for this vault, and that its last run ended well |
+
+- It changes no note, backup or job. A fault that it finds goes in the problem log, so that a report has it.
+- The server answers with names from its own lists, times and counts. The sentences are in `web/app-check.js`.
+- The signed-in user can run it (`/api/host/check`), and so can the app window. An assistant can't.
+- A test copy has no backups and no jobs of its own. It says so, and does not ask macOS about the jobs of the real copy.
+- To add a line, add its test to `src/app-check.mjs` and its sentences to `web/app-check.js`, with a next step for each fault.

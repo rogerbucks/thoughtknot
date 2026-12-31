@@ -1,0 +1,321 @@
+// proves: privacy
+// Check my app (#3534): it says what works and what does not, changes nothing, and never says what the user wrote.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { createAppCheck } from '../src/app-check.mjs';
+import { AppSettingsStore } from '../src/app-settings.mjs';
+import { windowPass } from '../src/app-window.mjs';
+import { readJob, readPrinted } from '../src/background-jobs.mjs';
+import { runDualTierBackup } from '../src/backup-cli.mjs';
+import { createStudioMcpHandler } from '../src/mcp-server.mjs';
+import { createProblemLog } from '../src/problem-log.mjs';
+import { createStudioServer } from '../src/server.mjs';
+import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
+import { runDueWatchers } from '../src/watcher-daemon.mjs';
+import { saveWatcher } from '../src/watcher-engine.mjs';
+import { wordsOf } from '../web/app-check.js';
+
+process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
+const WORD = 'zanzibar';
+const KEY = 'c3'.repeat(32);
+const SRC = path.resolve(import.meta.dirname, '..', 'src');
+
+function makeDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-check-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function openApp(t) {
+  const dir = makeDir(t);
+  const vaultRoot = path.join(dir, 'vault');
+  const app = createStudioServer({
+    vaultRoot,
+    configDir: path.join(dir, 'config'),
+    researchKeyHex: KEY,
+    accessSecret: 'x',
+  });
+  await new Promise((done) => app.server.listen(0, '127.0.0.1', done));
+  t.after(() => new Promise((done) => app.server.close(done)));
+  app.coordinator.researchRepo.createNode({
+    id: WORD,
+    role: 'element',
+    kind: 'note',
+    title: WORD,
+    topic: WORD,
+    content_json: { text: WORD },
+  });
+  const jobs = {
+    backup: { isOn: true, vaultRoot },
+    watchers: { isOn: true, vaultRoot },
+    web: { isOn: true, isRunning: true },
+  };
+  const makeCheck = (more = {}) =>
+    createAppCheck({
+      vaultRoot,
+      coordinator: app.coordinator,
+      store: app.store,
+      problems: app.problems,
+      runtime: { mode: 'release' },
+      readJobImpl: (name) => Promise.resolve(jobs[name]),
+      ...more,
+    });
+  const backUp = () => runDualTierBackup({ vaultRoot, env: { THOUGHTKNOT_RESEARCH_KEY: KEY } });
+  return { ...app, dir, vaultRoot, jobs, makeCheck, backUp };
+}
+
+/** A watcher that is on, with a name of the user's. It has not run yet. */
+const addWatcher = (store) =>
+  saveWatcher(store, {
+    zone: 'research',
+    watcher: createWatcherFromTemplate('cyber-acsc', { id: WORD, name: WORD, enabled: true }),
+    source: 'test',
+  });
+
+const seen = new Map();
+/** The answers by name, such as `{ notes: 'ok' }`. */
+async function answersOf(check) {
+  const answer = await check();
+  assert.doesNotMatch(JSON.stringify(answer), new RegExp(WORD));
+  for (const one of answer.checks) seen.set(`${one.id} ${one.why}`, one);
+  return Object.fromEntries(answer.checks.map(({ id, why }) => [id, why]));
+}
+
+const printOf = (dir) =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((one) => one.isFile())
+      .map((one) => path.join(one.parentPath, one.name))
+      // SQLite's own index of its log. Reading a database can touch it.
+      .filter((file) => !file.endsWith('-shm'))
+      .map((file) => [file, crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]),
+  );
+
+test('when all is well it says so, and changes nothing', async (t) => {
+  const { makeCheck, backUp, dir, store } = await openApp(t);
+  backUp();
+  addWatcher(store);
+  const before = printOf(dir);
+  assert.deepEqual(await answersOf(makeCheck({ part: 'plugin' })), {
+    notes: 'ok',
+    backup: 'same-disk',
+    watchers: 'ok',
+    backupJob: 'ok',
+    watchersJob: 'ok',
+    web: 'ok',
+  });
+  assert.deepEqual(printOf(dir), before);
+});
+
+test('a backup that is missing, old or changed needs the user', async (t) => {
+  const { makeCheck, backUp, vaultRoot, jobs, dir } = await openApp(t);
+  assert.equal((await answersOf(makeCheck())).backup, 'missing');
+  const { results } = backUp();
+  const later = () => new Date(Date.now() + 49 * 3_600_000);
+  assert.equal((await answersOf(makeCheck({ now: later }))).backup, 'old');
+  fs.appendFileSync(path.join(vaultRoot, 'backups', results.research.snapshot, 'research.sqlite'), 'x');
+  assert.equal((await answersOf(makeCheck())).backup, 'damaged');
+  // The job can save somewhere else, and that counts.
+  const backupRoot = path.join(dir, 'other');
+  runDualTierBackup({ vaultRoot, backupRoot, env: { THOUGHTKNOT_RESEARCH_KEY: KEY } });
+  jobs.backup.backupRoot = backupRoot;
+  assert.equal((await answersOf(makeCheck())).backup, 'same-disk');
+});
+
+test('private notes are tested only while they are open', async (t) => {
+  const { makeCheck, store, coordinator, backUp } = await openApp(t);
+  store.keyRing.init('a passphrase that is long enough');
+  coordinator.openPrivate(store.keyRing);
+  let answers = await answersOf(makeCheck());
+  assert.deepEqual([answers.private, answers.privateBackup], ['ok', 'missing']);
+  coordinator.lockPrivate();
+  backUp();
+  answers = await answersOf(makeCheck());
+  assert.deepEqual([answers.private, answers.privateBackup], ['locked', 'same-disk']);
+});
+
+test('a damaged file is found, and is in the problem log', async (t) => {
+  const { makeCheck, coordinator, problems } = await openApp(t);
+  const real = coordinator.researchDb;
+  t.after(() => (coordinator.researchDb = real));
+  const damaged = Object.assign(new Error(WORD), { name: 'SqliteError', code: 'SQLITE_CORRUPT' });
+  for (const pragma of [
+    () => [{ quick_check: `row ${WORD} missing from index` }],
+    () => {
+      throw damaged;
+    },
+  ]) {
+    coordinator.researchDb = { isOpen: () => true, db: { pragma } };
+    assert.equal((await answersOf(makeCheck())).notes, 'damaged');
+  }
+  assert.match(problems.report(), /checking the app\nWhat: SqliteError SQLITE_CORRUPT/);
+  assert.doesNotMatch(problems.report(), new RegExp(WORD));
+  coordinator.researchDb = null;
+  assert.equal((await answersOf(makeCheck())).notes, 'closed');
+});
+
+test('a job that is off, failed or for another vault needs the user', async (t) => {
+  const { makeCheck, jobs, store, dir } = await openApp(t);
+  addWatcher(store);
+  const jobsNow = async (backup, watchers = backup) => {
+    Object.assign(jobs, { backup, watchers });
+    const { backupJob, watchersJob } = await answersOf(makeCheck());
+    return [backupJob, watchersJob];
+  };
+  assert.deepEqual(await jobsNow({ isOn: false }), ['off', 'off']);
+  assert.deepEqual(await jobsNow({ ...jobs.web, vaultRoot: dir }), ['elsewhere', 'elsewhere']);
+  assert.deepEqual(await jobsNow(null), ['unknown', 'unknown']);
+  const vaultRoot = path.join(dir, 'vault');
+  assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, vaultRoot }), ['failed', 'failed']);
+  assert.deepEqual(await jobsNow({ isOn: true, hasFailed: true, isRunning: true, vaultRoot }), ['ok', 'ok']);
+  Object.assign(jobs, { web: { isOn: true, isRunning: false } });
+  assert.equal((await answersOf(makeCheck({ part: 'plugin' }))).web, 'off');
+});
+
+test('a watcher that fails is counted, and is in the problem log without its words', async (t) => {
+  const { makeCheck, store, problems } = await openApp(t);
+  assert.equal((await answersOf(makeCheck())).watchers, 'unused');
+  addWatcher(store);
+  const fetchImpl = () => Promise.reject(new Error(WORD));
+  const out = await runDueWatchers(store, { force: true, fetchImpl, problems });
+  assert.equal(out.errors, 1);
+  assert.match(problems.report(), /running a watcher/);
+  assert.doesNotMatch(problems.report(), new RegExp(WORD));
+  const { checks } = await makeCheck()();
+  assert.equal(checks.find(({ id }) => id === 'watchers').count, 1);
+  assert.equal((await answersOf(makeCheck())).watchers, 'failed');
+});
+
+test('a test copy is not told off for having no backup and no jobs', async (t) => {
+  const { makeCheck } = await openApp(t);
+  const readJobImpl = () => assert.fail('the jobs belong to the real copy');
+  const answers = await answersOf(makeCheck({ runtime: { mode: 'test' }, readJobImpl }));
+  assert.deepEqual(answers, { notes: 'ok', backup: 'test', watchers: 'unused', jobs: 'test' });
+});
+
+test('a check that breaks is one line, and the others still run', async (t) => {
+  const { makeCheck, store } = await openApp(t);
+  const broken = {
+    ...store,
+    list: () => {
+      throw new Error(WORD);
+    },
+  };
+  const answers = await answersOf(makeCheck({ store: broken }));
+  assert.deepEqual([answers.notes, answers.watchers], ['ok', 'failed-check']);
+});
+
+test('every answer has a sentence, and says what to do when it needs the user', () => {
+  assert.ok(seen.size > 20, 'the tests above ran first');
+  const unknown = wordsOf({ id: 'x', why: 'x' }).means;
+  for (const [key, one] of seen) {
+    const { means, next } = wordsOf(one);
+    assert.doesNotMatch(`${means} ${next}`, /[{}]|undefined/, key);
+    if (one.why !== 'unknown') assert.notEqual(means, unknown, key);
+    if (one.state === 'fix') assert.ok(next, `${key} says no next step`);
+  }
+});
+
+const PRINTED = `gui/501/com.thoughtknot.backup = {
+	active count = 0
+	path = /Users/x/Library/LaunchAgents/com.thoughtknot.backup.plist
+	state = not running
+
+	program = /usr/local/bin/node
+	arguments = {
+		/usr/local/bin/node
+		/x/src/backup-cli.mjs
+		--once
+		--vault
+		/Users/x/My Vault
+		--backup-root=/Volumes/B
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin
+	}
+
+	runs = 3
+	last exit code = 78: EX_CONFIG
+}`;
+
+test('it reads what macOS says about a job', async () => {
+  assert.deepEqual(readPrinted(PRINTED), {
+    isOn: true,
+    isRunning: false,
+    hasFailed: true,
+    vaultRoot: '/Users/x/My Vault',
+    backupRoot: '/Volumes/B',
+  });
+  const never = readPrinted(PRINTED.replace('78: EX_CONFIG', '(never exited)').replace('runs = 3', 'pid = 12'));
+  assert.deepEqual([never.isRunning, never.hasFailed], [true, false]);
+  const ask = (err, text = '') =>
+    readJob('backup', {
+      platform: 'darwin',
+      uid: 501,
+      execFileImpl: (_file, args, _opts, done) => {
+        assert.deepEqual(args, ['print', 'gui/501/com.thoughtknot.backup']);
+        done(err, text);
+      },
+    });
+  assert.equal((await ask(null, PRINTED)).isOn, true);
+  assert.deepEqual(await ask(Object.assign(new Error('x'), { code: 113 })), { isOn: false });
+  assert.equal(await ask(Object.assign(new Error('x'), { code: 'ENOENT' })), null);
+  assert.equal(await readJob('backup', { platform: 'linux' }), null);
+});
+
+test('only the signed-in user and the app window can run it', async (t) => {
+  const { server } = await openApp(t);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const ask = (headers = {}) => fetch(`${base}/api/host/check`, { method: 'POST', headers });
+  assert.equal((await ask()).status, 403);
+  const login = await fetch(`${base}/api/auth/login`, { method: 'POST', body: JSON.stringify({ secret: 'x' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await ask({ cookie })).status, 403);
+  const { csrf } = await (await fetch(`${base}/api/status`, { headers: { cookie } })).json();
+  const page = await ask({ cookie, 'x-thoughtknot-csrf': csrf });
+  assert.equal((await page.json()).checks[0].why, 'ok');
+
+  const dir = makeDir(t);
+  const configDir = path.join(dir, 'config');
+  const handler = createStudioMcpHandler({
+    vaultRoot: path.join(dir, 'vault'),
+    researchKeyHex: KEY,
+    settingsStore: new AppSettingsStore({ configDir }),
+    configPath: path.join(configDir, 'studio.json'),
+  });
+  t.after(() => handler.close());
+  const call = async (args) => {
+    const params = { name: 'thoughtknot_problem', arguments: { action: 'check', ...args } };
+    return (await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params })).result;
+  };
+  assert.equal((await call({})).content[0].text, 'Only the app window can use this.');
+  const { structuredContent } = await call({ window_pass: windowPass(configDir) });
+  assert.equal(structuredContent.checks[0].why, 'ok');
+});
+
+test('a background job that fails is in the problem log', (t) => {
+  const dir = makeDir(t);
+  const vaultRoot = path.join(dir, WORD);
+  fs.mkdirSync(vaultRoot);
+  fs.writeFileSync(path.join(vaultRoot, 'research.sqlite'), 'not a database');
+  const run = (file, name, ...more) => {
+    const configDir = path.join(dir, name);
+    const args = [path.join(SRC, file), '--vault', vaultRoot, '--config-dir', configDir, ...more];
+    const env = { ...process.env, HOME: dir, THOUGHTKNOT_RESEARCH_KEY: KEY };
+    assert.notEqual(spawnSync(process.execPath, args, { env }).status, 0);
+    return createProblemLog({ configDir });
+  };
+  const backup = run('backup-cli.mjs', 'one', '--once').report();
+  assert.match(backup, /the backup job, making a backup\nWhat: Error \w+/);
+  const watchers = run('watcher-daemon.mjs', 'two', '--once').report();
+  assert.match(watchers, /the watcher job, running the watchers\nWhat: Error \w+/);
+  assert.doesNotMatch(backup + watchers, new RegExp(WORD));
+  assert.equal(run('backup-cli.mjs', 'three').report(), null, 'a person who started it has seen it fail');
+});

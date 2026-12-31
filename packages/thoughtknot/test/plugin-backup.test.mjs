@@ -26,7 +26,13 @@ function realVault(t) {
   const openPrivate = () =>
     openPrivateDb({ dbPath: path.join(vaultRoot, 'private.sqlite'), keyRing, ownerRole: 'server' });
   openPrivate().close();
-  const env = { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1', THOUGHTKNOT_RESEARCH_KEY: keyHex };
+  const env = {
+    ...process.env,
+    THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
+    THOUGHTKNOT_RESEARCH_KEY: keyHex,
+    // A backup that fails goes in the problem log, and that must not be the real one.
+    THOUGHTKNOT_CONFIG_DIR: path.join(tmp, 'config'),
+  };
   return { tmp, vaultRoot, openPrivate, options: { vaultRoot, backupDir: path.join(tmp, 'copies'), env } };
 }
 

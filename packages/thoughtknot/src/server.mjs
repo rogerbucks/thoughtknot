@@ -28,6 +28,7 @@ import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
+import { createAppCheck } from './app-check.mjs';
 import { createProblemLog } from './problem-log.mjs';
 import { answerFault, handleProblemRoutes } from './problem-routes.mjs';
 import { Refusal } from './schema.mjs';
@@ -227,7 +228,9 @@ export function createStudioServer({
     autoLockMs,
     fetchImpl,
   });
-  const problems = createProblemLog({ configDir: appSettings.configDir, runtime: serverRuntime() });
+  const runtime = serverRuntime();
+  const problems = createProblemLog({ configDir: appSettings.configDir, runtime });
+  const checkApp = createAppCheck({ vaultRoot: resolvedVaultRoot, coordinator, store, problems, runtime });
   const studioRpc = createStudioMcpHandler({
     problems,
     vaultRoot: resolvedVaultRoot,
@@ -270,6 +273,7 @@ export function createStudioServer({
     sqlcipherAdapter,
     appSettings,
     problems,
+    checkApp,
     externalTokens,
     externalMcpHandlers,
     passkeyAuth,
@@ -287,6 +291,7 @@ export function createStudioServer({
         omlxClient: omlx,
         settingsStore: appSettings,
         fetchImpl,
+        problems,
       })
     : null;
   const handler = (req, res) => dispatchRequest(req, res, deps);

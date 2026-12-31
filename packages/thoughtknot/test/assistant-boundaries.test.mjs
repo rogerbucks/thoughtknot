@@ -222,7 +222,7 @@ const CALLS = {
   thoughtknot_test_connection: [{ connector: 'fastmail' }, { connector: 'sqlcipher' }, { connector: 'nothing' }],
   // Opens a window on a Mac. It takes no arguments and reads no notes; secret-prompt.test.mjs covers it.
   thoughtknot_change_fastmail_key: [],
-  thoughtknot_problem: [{ action: 'copy' }, { action: 'note', crash: {} }, { action: 'nothing' }],
+  thoughtknot_problem: [{ action: 'copy' }, { action: 'note', crash: {} }, { action: 'check' }, { action: 'nothing' }],
   thoughtknot_propose_container: [
     { id: 'shed', title: 'Shed', topic: 'garden' },
     { id: 'shed-2', title: 'Shed', topic: 'garden', children: [{ child_id: 'only-private' }] },
