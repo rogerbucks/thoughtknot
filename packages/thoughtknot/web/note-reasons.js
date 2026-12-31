@@ -24,13 +24,16 @@ const say = wordsFor('reasons', {
   untitled: 'Untitled',
   why: 'Why it says this',
   from: 'Where it came from',
+  quote: 'The exact words there',
+  quoteHint: 'Copy them from the source, and the app looks them up',
   matters: 'Does it matter',
   affects: 'What else it affects',
   ruled_out: 'What was ruled out',
 });
 
-/** The parts of a reason in the order that they are read. The first two show at once. */
-export const PARTS = Object.freeze(['why', 'from', 'matters', 'affects', 'ruled_out']);
+/** The parts of a reason in the order that they are read. The first ones show at once. */
+export const PARTS = Object.freeze(['why', 'from', 'quote', 'matters', 'affects', 'ruled_out']);
+export const FIRST = 3;
 export const nameOfPart = (part) => say(part);
 
 const NOT_ON = new Set(['ink', 'comments', 'journal', 'altitude_band', 'grouping']);
@@ -43,7 +46,7 @@ export function reasonsOf(node) {
   return Object.entries(safeObj(reasons))
     .map(([id, one]) => {
       const given = safeObj(one);
-      const said = Object.fromEntries(['words', ...PARTS].filter((key) => isText(given[key])).map((key) => [key, given[key]])); // prettier-ignore
+      const said = Object.fromEntries(['words', 'tag', ...PARTS].filter((key) => isText(given[key])).map((key) => [key, given[key]])); // prettier-ignore
       return { id, noteId: node.id, ...said };
     })
     .filter((one) => PARTS.some((part) => one[part]));
@@ -119,18 +122,20 @@ export function writeReason(ctx, node, { one = null, words = '' } = {}) {
   body.append(mk(doc, 'p', 'tk-nm-note', say('addTo', { title: node.title || say('untitled') })));
   add('why', { name: say('why'), rows: 3 });
   add('from', { name: say('from'), hint: say('fromHint') });
+  add('quote', { name: say('quote'), hint: say('quoteHint') });
   add('words', { name: say('forWords'), hint: say('forWordsHint'), value: one?.words ?? words });
   const more = mk(doc, 'details', 'tk-why-more');
   const top = mk(doc, 'summary', '', say('more'));
   top.dataset.k = 'reason-more';
   more.append(top);
-  more.open = PARTS.slice(2).some((part) => one?.[part]);
-  for (const part of PARTS.slice(2)) add(part, { name: say(part), rows: 1, to: more });
+  more.open = PARTS.slice(FIRST).some((part) => one?.[part]);
+  for (const part of PARTS.slice(FIRST)) add(part, { name: say(part), rows: 1, to: more });
   const press = async () => {
     if (go.disabled) return;
     go.disabled = true;
     const said = [...boxes].map(([key, box]) => [key, box.value.trim()]).filter(([, text]) => text);
     const reason = Object.fromEntries(said.map(([key, text]) => [key, key === 'words' ? text : withLinks(ctx, text)]));
+    if (one?.tag && !reason.quote) reason.tag = one.tag;
     const id = one?.id ?? `own-${ctx.newStep()}`;
     if (await save(ctx, { noteId: node.id, id, reason })) screen.panels.close();
     else sync();

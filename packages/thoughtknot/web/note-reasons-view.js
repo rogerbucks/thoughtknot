@@ -3,6 +3,7 @@
 
 import { renderMarkdownBody } from './markdown-body.js';
 import {
+  FIRST,
   PARTS,
   canExplain,
   nameOfPart,
@@ -12,6 +13,7 @@ import {
   stillSays,
   writeReason,
 } from './note-reasons.js';
+import { askEvidence, drawConfidence, drawEvidence } from './note-evidence.js';
 import { whoMade } from './note-history.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
@@ -165,10 +167,12 @@ function drawActs(ctx, { one, node }) {
   return acts;
 }
 
+const foundFor = ({ local }, { noteId, id }) => local.why.evidence[noteId]?.[id];
+
 function drawParts(ctx, box, it) {
   const { doc } = ctx;
   const { one } = it;
-  const [first, rest] = [PARTS.slice(0, 2), PARTS.slice(2)].map((keys) => keys.filter((key) => one[key]));
+  const [first, rest] = [PARTS.slice(0, FIRST), PARTS.slice(FIRST)].map((keys) => keys.filter((key) => one[key]));
   const list = (keys) => {
     const dl = mk(doc, 'dl', 'tk-why-parts');
     for (const key of keys) {
@@ -180,6 +184,7 @@ function drawParts(ctx, box, it) {
     return dl;
   };
   if (first.length > 0) box.append(list(first));
+  box.append(...drawEvidence(doc, foundFor(ctx, one)));
   const acts = drawActs(ctx, it);
   if (rest.length === 0 && !acts) return;
   const more = mk(doc, 'details', 'tk-why-more');
@@ -268,10 +273,10 @@ function drawSide(ctx) {
   const { doc, ui, local } = ctx;
   const { pairs } = local.why;
   const sign = JSON.stringify([
-    pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it), writerOf(ctx, it)]),
+    pairs.map((it) => [it.one, it.isGone, nameOf(ctx, it), writerOf(ctx, it), foundFor(ctx, it.one)]),
     local.activeContainerId,
   ]);
-  const [lists] = [...ui.reasons.children].slice(1);
+  const lists = ui.reasons.querySelector?.('.tk-why-list');
   if (local.why.sign === sign && lists) {
     pairs.forEach((it, i) => (it.box = lists.children[i]));
     return;
@@ -307,7 +312,11 @@ function drawSide(ctx) {
     it.box = drawOne(ctx, it, { isLevel: true });
     list.append(it.box);
   }
-  ui.reasons.append(head, list);
+  const sure = drawConfidence(
+    doc,
+    pairs.filter((it) => !it.isGone).map((it) => foundFor(ctx, it.one)),
+  );
+  ui.reasons.append(head, ...sure, list);
   const note = local.nodes.find((n) => n.id === local.activeContainerId);
   if (canExplain(ctx, note)) {
     const add = { key: 'why-add', label: say('add'), text: say('add'), iconName: 'add' };
@@ -370,6 +379,8 @@ function draw(ctx, { isAnswer = false } = {}) {
   for (const old of ui.treeHost.querySelectorAll?.('.tk-why') ?? []) old.remove();
   const where = placeNow(ctx);
   local.why.pairs = where === 'none' || ctx.show?.isOn() ? [] : findAll(ctx);
+  const ids = new Set(local.why.pairs.map((it) => it.one.noteId));
+  void askEvidence(ctx, [...ids], () => draw(ctx, { isAnswer: true }));
   if (!isAnswer) void askWriters(ctx);
   const isBeside = where === 'beside' && local.why.pairs.length > 0;
   ui.reasons.hidden = !isBeside;
@@ -400,7 +411,16 @@ export function bindReasons(ctx, add) {
   ui.reasons.setAttribute('role', 'complementary');
   ui.reasons.setAttribute('aria-label', say('title'));
   ui.reasons.tabIndex = 0;
-  local.why = { pairs: [], open: new Set(), kept: new Map(), writers: new Map(), sign: null, moved: null, pressed: 0 };
+  local.why = {
+    pairs: [],
+    open: new Set(),
+    kept: new Map(),
+    writers: new Map(),
+    evidence: {},
+    sign: null,
+    moved: null,
+    pressed: 0,
+  };
   ctx.drawReasons = () => draw(ctx);
   ui.scroll.addEventListener?.('scroll', () => follow(ctx, ui.scroll, ui.reasons, ['el', 'box']), { passive: true });
   ui.reasons.addEventListener?.('scroll', () => follow(ctx, ui.reasons, ui.scroll, ['box', 'el']), { passive: true });

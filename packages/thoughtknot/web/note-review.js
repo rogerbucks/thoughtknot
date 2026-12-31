@@ -3,6 +3,7 @@
 
 import { renderMarkdownBody } from './markdown-body.js';
 import { drawParts, focusKey, openHistory, whoMade } from './note-history.js';
+import { drawConfidence, drawEvidence, drawNoTrace } from './note-evidence.js';
 import { canLink, copyLink, reviewSpot } from './note-link.js';
 import { writerLine } from './note-reasons-view.js';
 import { nameOfPart, reasonsFor } from './note-reasons.js';
@@ -182,12 +183,22 @@ export function drawKnown(ctx, one) {
   const { doc } = ctx;
   // The note may not be on the screen, so its reasons come with the change.
   const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };
-  const known = reasonsFor(node, one.parts ?? []).filter((reason) => reason.why || reason.from);
-  return known.slice(0, MOST_KNOWN).map((reason) => {
+  const parts = one.parts ?? [];
+  const ofNew = reasonsFor(
+    node,
+    parts.map(({ now }) => ({ now })),
+  );
+  // What was known of the old words helps only while nothing is said of the new ones.
+  const known = (ofNew.length > 0 ? ofNew : reasonsFor(node, parts)).filter(
+    (reason) => reason.why || reason.from || reason.quote,
+  );
+  const reasons = known.slice(0, MOST_KNOWN);
+  const found = reasons.map((reason) => one.note.evidence?.[reason.id]);
+  const boxes = reasons.map((reason, i) => {
     const box = mk(doc, 'section', 'tk-rev-reason');
     const by = one.note.writers?.[reason.id] ?? { by: 'unknown' };
     box.append(writerLine(doc, by, { isAll: true }));
-    for (const part of ['why', 'from'].filter((key) => reason[key])) {
+    for (const part of ['why', 'from', 'quote'].filter((key) => reason[key])) {
       const line = mk(doc, 'div', 'tk-rev-known');
       line.append(
         mk(doc, 'span', 'tk-bin-hint', nameOfPart(part)),
@@ -195,8 +206,10 @@ export function drawKnown(ctx, one) {
       );
       box.append(line);
     }
+    box.append(...drawEvidence(doc, found[i]));
     return box;
   });
+  return [...boxes, ...(reasons.length > 1 ? drawConfidence(doc, found) : [])];
 }
 
 function drawChange(ctx, state, one) {
@@ -207,12 +220,15 @@ function drawChange(ctx, state, one) {
   if (one.can_undo) acts.append(button(doc, 'undo', say('no'), () => void takeBack(ctx, state, one)));
   const also = one.others?.length > 0 ? [mk(doc, 'p', 'tk-nm-note', say('also', { count: one.others.length }))] : [];
   const known = drawKnown(ctx, one);
+  // A new reason stands below, whole and with what the app found of its source.
+  const parts = one.parts.filter((part) => !(part.isReason && !part.was && known.length > 0));
   return [
     mk(doc, 'p', 'tk-rev-title', one.label),
-    ...drawParts(doc, one),
+    ...drawParts(doc, { ...one, parts }),
     ...also,
     ...drawWhy(doc, one, known.length > 0),
     ...known,
+    ...(known.length === 0 && one.parts.some((part) => !part.isLook) ? [drawNoTrace(doc)] : []),
     acts,
   ];
 }

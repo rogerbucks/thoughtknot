@@ -5,6 +5,7 @@ import { FORMULAS } from '../web/field-cells.js';
 import { Mistake, formulaOf } from '../web/field-values.js';
 import { shownFormula } from '../web/formula-parse.js';
 import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
+import { rowAt } from './core-repo-change-looks.mjs';
 import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { bookOf } from './core-repo-formulas.mjs';
@@ -41,30 +42,33 @@ function ruleIn(db, stored) {
 
 const isEmpty = (raw) => raw === undefined || raw === null || raw === '';
 
-function valuePart(db, key, was, now) {
+/** A field as it was after a change, so an amount in dollars does not turn into euros when the field does. */
+const howAt = (db, row, revId) => howOf((revId && rowAt(db, 'fields', row.id, revId)) || row);
+
+function valuePart(db, key, was, now, revId) {
   const row = fieldAt(db, key);
   const name = row?.name ?? key.replaceAll('_', ' ');
   const part = { name, was: asWords(was), now: asWords(now), isLook: false };
-  return row ? { ...part, field: howOf(row), raw: { was: was ?? null, now: now ?? null } } : part;
+  return row ? { ...part, field: howAt(db, row, revId), raw: { was: was ?? null, now: now ?? null } } : part;
 }
 
 /**
  * The fields that two versions of the properties of a note say differently. A rule comes before its result. Each part has
  * the key of its field, and `isRule`, so two fields that changed in the same way stay two parts.
  */
-export function fieldParts(db, was, now) {
+export function fieldParts(db, was, now, revId = null) {
   const [values, inRules] = [[], []];
   leaves(was, now, [], values);
   leaves(was?.[FORMULAS], now?.[FORMULAS], [], inRules);
   const rules = inRules.filter(({ path }) => path.length === 2 && path[1] === 'text');
   const parts = rules.map(({ path: [key], was: a, now: b }) => {
-    const { name, ...result } = valuePart(db, key, was?.[key], now?.[key]);
+    const { name, ...result } = valuePart(db, key, was?.[key], now?.[key], revId);
     const isSame = !values.some(({ path }) => path[0] === key) && !isEmpty(now?.[key]);
     const rule = { name: `Rule for ${name}`, was: ruleIn(db, a), now: ruleIn(db, b), isLook: false };
     return { key, isRule: true, ...rule, ...(isSame ? { same: result } : {}) };
   });
   const whole = [...new Set(values.map(({ path }) => path[0]))];
-  const out = whole.map((key) => ({ key, ...valuePart(db, key, was?.[key], now?.[key]) }));
+  const out = whole.map((key) => ({ key, ...valuePart(db, key, was?.[key], now?.[key], revId) }));
   return [...parts, ...out].toSorted((a, b) => whole.indexOf(a.key) - whole.indexOf(b.key));
 }
 
