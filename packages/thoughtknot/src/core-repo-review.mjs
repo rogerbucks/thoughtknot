@@ -3,7 +3,8 @@
 // behind. What was decided is written in the change log, so another device knows it too.
 import crypto from 'node:crypto';
 import { startsAs } from './baseline-places.mjs';
-import { asWords, partsBetween, partsOfRows } from './core-repo-change-words.mjs';
+import { asWords } from './core-repo-change-values.mjs';
+import { partsBetween, partsOfRows } from './core-repo-change-words.mjs';
 import { checkAgain } from './core-repo-checks.mjs';
 import { nowUtcZ, sha256Canonical } from './core-repo-helpers.mjs';
 import { canTakeBack, describeEntry, rowsOfEntry, wasUndone } from './core-repo-steps.mjs';
@@ -135,7 +136,7 @@ function wholeCard(db, { id, base }) {
   const note = theNote(db, id);
   const parts = now.deleted_at
     ? [{ name: 'Whole note', was: note.title, now: '', isLook: false }]
-    : partsBetween(base ? JSON.parse(base.node_json) : now, now);
+    : partsBetween(db, base ? JSON.parse(base.node_json) : now, now);
   return {
     ...{ id: `${NOTE}${id}`, kind: 'note', seen, label: `"${note.title}" reads differently now`, note, parts, more: 0 },
     ...{ who: null, why: null, job: null, at: base?.waiting_since ?? now.updated_at, weight: 3, can_undo: false },

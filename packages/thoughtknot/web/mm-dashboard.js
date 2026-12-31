@@ -111,7 +111,9 @@
       needsCheck: arr('items').filter((it) => it?.trust_status === 'not checked'),
       openComments: arr('comments').filter((c) => c && c.status !== 'resolved'),
     };
-    const revTotal = rv.totalOpen || rv.openSignals.length + rv.needsCheck.length + rv.openComments.length;
+    // The app counts more kinds than are given here, and its button in the top bar has to show the same number.
+    const own = rv.totalOpen || rv.openSignals.length + rv.needsCheck.length + rv.openComments.length;
+    const revTotal = inp.openReviews ?? own;
     const orch = derived?.orchestrator || {};
     const goals = arr('goals');
     const watchers = arr('watchers');
@@ -224,7 +226,7 @@
     return card;
   }
 
-  function renderDashboardLens({ state, getStoreList, badgeTone, onSelect, onNavigate, onOpenProof }) {
+  function renderDashboardLens({ state, openReviews, getStoreList, badgeTone, onSelect, onNavigate, onOpenProof }) {
     const toneOf = typeof badgeTone === 'function' ? badgeTone : defaultTone;
     const go = (t) => onNavigate?.(t);
     const pick = (st, rec) => onSelect?.(st, rec);
@@ -242,7 +244,7 @@
       spendOneOff: 'spend_one_off',
       assets: 'assets',
     };
-    const inp = { derived: state.derived, sqlcipherConnected: state.sqlcipherConnected };
+    const inp = { derived: state.derived, sqlcipherConnected: state.sqlcipherConnected, openReviews };
     for (const [k, s] of Object.entries(storeMap)) inp[k] = getStoreList(s);
     for (const k of ['decisions', 'questions', 'items', 'feeds', 'files', 'relations', 'comments', 'watchers'])
       inp[k] = state[k] || [];

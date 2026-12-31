@@ -80,12 +80,15 @@ export function trackWords(was, now) {
   return same < SAME_ENOUGH * Math.max(letters(was), letters(now)) ? whole(was, now) : joined(list);
 }
 
-/** Draws it. Colour is never the only sign, and a screen reader says what was removed and added. */
-export function drawTracked(doc, was, now) {
+/**
+ * Draws it. Colour is never the only sign, and a screen reader says what was removed and added. A
+ * value, such as an amount, is replaced as one, because half a number can't be read.
+ */
+export function drawTracked(doc, was, now, { isValue = false } = {}) {
   const out = mk(doc, 'p', 'tk-track');
   out.dir = 'auto';
   let last = null;
-  for (const { kind, text } of trackWords(was, now)) {
+  for (const { kind, text } of isValue ? whole(was, now) : trackWords(was, now)) {
     // What went and what came would otherwise read as one word.
     if (last?.kind === 'gone' && kind === 'new' && !/\s$/.test(last.text)) out.append(' ');
     last = { kind, text };

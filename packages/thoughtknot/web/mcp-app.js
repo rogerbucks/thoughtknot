@@ -412,32 +412,7 @@
       el.btnBackup.title = vaultConn + vaultSnapInfo;
     }
 
-    const reviewCols = collectReviewCollections();
-    const reviewSummary = window.__TK_REVIEW_INBOX__
-      ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
-          feeds: state.feeds,
-          items: state.items,
-          files: state.files,
-          relations: state.relations,
-          sources: state.sources,
-          comments: state.comments,
-          goals: getStoreList('goals'),
-          outcomes: getStoreList('outcomes'),
-          decisions: getStoreList('decisions'),
-          risks: getStoreList('risks'),
-          issues: getStoreList('issues'),
-          schedule: getStoreList('schedule'),
-          spend_ongoing: getStoreList('spend_ongoing'),
-          spend_one_off: getStoreList('spend_one_off'),
-          contracts: getStoreList('contracts'),
-          watchers: state.watchers,
-          derived: state.derived,
-          collections: reviewCols,
-        })
-      : null;
-    const openReviewCount = reviewSummary
-      ? (reviewSummary.toLookAt ?? reviewSummary.totalOpen)
-      : state.comments.filter((c) => c.status !== 'resolved').length;
+    const { reviewSummary, openReviewCount } = readReviewCount();
     if (el.btnReview) {
       el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
       el.btnReview.title =
@@ -1270,6 +1245,37 @@
     }
     stack.appendChild(card);
     root.appendChild(stack);
+  }
+
+  /** What waits in Review. The button at the top and the Dashboard both show this number. */
+  function readReviewCount() {
+    const reviewCols = collectReviewCollections();
+    const reviewSummary = window.__TK_REVIEW_INBOX__
+      ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
+          feeds: state.feeds,
+          items: state.items,
+          files: state.files,
+          relations: state.relations,
+          sources: state.sources,
+          comments: state.comments,
+          goals: getStoreList('goals'),
+          outcomes: getStoreList('outcomes'),
+          decisions: getStoreList('decisions'),
+          risks: getStoreList('risks'),
+          issues: getStoreList('issues'),
+          schedule: getStoreList('schedule'),
+          spend_ongoing: getStoreList('spend_ongoing'),
+          spend_one_off: getStoreList('spend_one_off'),
+          contracts: getStoreList('contracts'),
+          watchers: state.watchers,
+          derived: state.derived,
+          collections: reviewCols,
+        })
+      : null;
+    const openReviewCount = reviewSummary
+      ? (reviewSummary.toLookAt ?? reviewSummary.totalOpen)
+      : state.comments.filter((c) => c.status !== 'resolved').length;
+    return { reviewSummary, openReviewCount };
   }
 
   function collectReviewCollections() {
@@ -2594,6 +2600,7 @@
       el.lensStage.appendChild(
         window.__TK_DASHBOARD__.renderDashboardLens({
           state,
+          openReviews: readReviewCount().openReviewCount,
           getStoreList,
           badgeTone,
           onSelect: (storeName, rec) => openRecord(storeName, rec),

@@ -14,7 +14,8 @@ import {
   seenOf,
   withStrokes,
 } from './baseline-places.mjs';
-import { asWords, partsBetween, partsOfRows } from './core-repo-change-words.mjs';
+import { answerPart } from './core-repo-change-fields.mjs';
+import { partsBetween, partsOfRows } from './core-repo-change-words.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { writerOf } from './core-repo-history.mjs';
@@ -30,8 +31,8 @@ const isSaid = (one) => !one.isLook && Boolean(one.was || one.now);
 const isSame = (a, b) => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
 /** The parts that say something else, and how many there are that only look different. */
-function compare(was, now) {
-  const parts = partsBetween(bare(was), bare(now));
+function compare(db, was, now) {
+  const parts = partsBetween(db, bare(was), bare(now));
   const said = parts.filter(isSaid);
   return { said, rest: parts.length - said.length };
 }
@@ -67,7 +68,7 @@ function answersBetween(db, id, copy, newest) {
     .filter(
       (field) => Object.hasOwn(was, field.id) && Object.hasOwn(now, field.id) && !isSame(was[field.id], now[field.id]),
     )
-    .map((field) => ({ name: field.name, was: asWords(was[field.id]), now: asWords(now[field.id]), isLook: false }));
+    .map((field) => answerPart(field, was[field.id], now[field.id]));
 }
 
 function between(db, copy, newest) {
@@ -87,7 +88,7 @@ function between(db, copy, newest) {
       add(it, 'added', []);
       continue;
     }
-    const found = compare(was.node, it.node);
+    const found = compare(db, was.node, it.node);
     const said = [...found.said, ...answersBetween(db, id, copy, newest)];
     if (said.length > 0) add(it, 'changed', said, was);
     rest += found.rest + (looksTheSame(was, it) ? 0 : 1);
@@ -106,7 +107,7 @@ function waitingIn(db, newest) {
     const live = rowOf(db, id);
     const parts = live.deleted_at
       ? [{ name: 'Whole note', was: nameOf(one.node), now: '' }]
-      : compare(one.node, live).said;
+      : compare(db, one.node, live).said;
     if (one.places && !live.deleted_at) {
       const had = new Set(one.places.map((place) => place.child_id));
       const fresh = placesIn(db, id).filter((place) => !had.has(place.child_id));
