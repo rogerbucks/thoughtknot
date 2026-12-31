@@ -2306,9 +2306,9 @@
         getActiveZone: () => 'research',
         keeping,
         onSave: async (payload) => {
-          const res = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool).catch((err) => {
+          const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool).catch((err) => {
             // The answer to the first try was lost, and the note was saved by it.
-            if (payload.isAgain && /^Stale save/.test(err?.message || '')) return null;
+            if (payload.isAgain && /^Stale save/.test(err?.message || '')) return { res: null, isInArea: false };
             throw err;
           });
           if (res?.structuredContent) applySnapshot(res.structuredContent);
@@ -2317,7 +2317,7 @@
           }
           if (stage2Host) stage2Host.reloadIfActive();
           setStatus(
-            `Saved note "${payload.itemRecord.name}"${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
+            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
         },
         onOpenAllNotes: () => openNotesOverlay(),

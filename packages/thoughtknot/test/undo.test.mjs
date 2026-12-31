@@ -516,7 +516,12 @@ test('an effect comes back only while its timeline is there, and leaves the log 
   const fx = start(t);
   await titleTo(fx, 'mac', 'diary', 'First');
   fx.repo.createTimelineTrack({ id: 'tour', container_id: 'jobs', name: 'Tour' });
-  const cue = { id: 'c1', track_id: 'tour', target_node_id: 'diary', props_json: { say: 'zucchini' } };
+  const cue = {
+    id: 'c1',
+    track_id: 'tour',
+    target_node_id: 'diary',
+    props_json: { fx: { v: 1, id: 'fx', name: 'zucchini' } },
+  };
   fx.repo.createTimelineCue(cue);
   await fx.mac.del('/timeline-cues/c1');
   const { step } = (await fx.mac.get('/steps')).undo;

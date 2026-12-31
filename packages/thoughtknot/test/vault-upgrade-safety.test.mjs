@@ -14,6 +14,7 @@ import { applyMigrations, openEncryptedSqlite, openPrivateDb, openResearchDb } f
 import { createVaultBackup, restoreVaultBackup } from '../src/vault-backup.mjs';
 import {
   addFieldRows,
+  addWhoAndWhy,
   contentTables,
   dumpVault,
   dumpVaultFile,
@@ -82,6 +83,7 @@ test('the made-up vault has a row in every table and a value in every column of 
   // `node_tags` came after the first format, so an old vault has none to carry over.
   handle.db.prepare("INSERT INTO node_tags (node_id, tag, created_at) VALUES ('plain', 'roses', '2026-12-01')").run();
   addFieldRows(handle.db);
+  addWhoAndWhy(handle.db);
   const dump = dumpVault(handle.db);
   for (const table of contentTables(handle.db)) {
     assert.ok(dump[table].length > 0, `Add a row for the table ${table} to full-vault-fixture.mjs`);

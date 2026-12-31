@@ -73,7 +73,11 @@ test('an item with everything on it leaves no trace of its words, and its conten
   const box = { min_x: 0, min_y: 0, max_x: 1, max_y: 1, path_json: [[0, 0]] };
   repo.createInkStrokes([{ stroke_id: `k-${WORD}`, ink_node_id: 'ring', seq: 1, ...box }]);
   repo.createTimelineTrack({ id: 'walk', container_id: 'beds', name: WORD });
-  repo.createTimelineCue({ track_id: 'walk', target_node_id: 'gate', props_json: { say: WORD } });
+  repo.createTimelineCue({
+    track_id: 'walk',
+    target_node_id: 'gate',
+    props_json: { fx: { v: 1, id: 'fx', name: WORD } },
+  });
   repo.createViewOverride({ target_container_id: 'beds', name: WORD, layout_mode: 'grid', persistence: 'saved' });
   repo.createSnapshot({ rootNodeId: 'beds', payload: { title: WORD, representations: { original: rel } } });
   const journal = { collection: 'note', recordId: 'beds', before: { title: WORD } };

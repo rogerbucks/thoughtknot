@@ -309,7 +309,8 @@ export function saveMarks(repo, body, rawCtx) {
     let node = joined.getNode(nodeId);
     if (!node) throw new Refusal('not_found', `Node not found: ${nodeId}`);
     if (node.rev !== rev) throw new Refusal('conflict', `Revision mismatch on nodes/${nodeId}.`);
-    if (content !== undefined) node = joined.updateNode(nodeId, rev, { content_json: content }, ctx);
+    if (content !== undefined)
+      node = joined.updateNode(nodeId, rev, { content_json: content }, { ...ctx, isRevStated: true });
     const parts = partsOf(node, privacyTier);
     const rowOf = ({ id, seen }) => {
       const row = db.prepare(`${LIVE_MARKS} AND span_id = ? AND node_id = ?`).get(id, nodeId);
