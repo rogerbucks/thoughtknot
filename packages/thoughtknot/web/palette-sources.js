@@ -91,7 +91,7 @@ export function searchWords(node) {
 }
 
 /** Notes and areas, and not the goals, bills and other records that are kept beside them. */
-const isNote = (node) => {
+export const isNote = (node) => {
   const from = safeObj(node.properties_json)._legacy_collection;
   return (
     !node.deleted_at &&
