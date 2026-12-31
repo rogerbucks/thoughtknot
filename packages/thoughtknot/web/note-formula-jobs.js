@@ -2,7 +2,7 @@
 // or a total. Each says how the formula is tried, saved and taken away.
 
 import { FIELD_KINDS, formulaOf, isNumberKind, takesFormula } from './field-values.js';
-import { fieldsIn, parseFormula, shownFormula, storedFormula } from './formula-parse.js';
+import { fieldsIn, parseFormula } from './formula-parse.js';
 import {
   draftKey,
   fieldsFor,
@@ -19,6 +19,7 @@ import {
   tryTotal,
   waitingFormula,
 } from './note-fields-data.js';
+import { formulaShown, formulaTyped } from './note-typed.js';
 import { openFormulaPanel } from './note-formula-panel.js';
 import { barButton } from './note-screen-menus.js';
 
@@ -59,7 +60,7 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
       field,
       title: field.name,
       example: '[Cost] * 3',
-      text: waiting ? shownFormula(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
+      text: waiting ? formulaShown(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
       // What was typed over it, in words.
       isWaiting: waiting && (inWords(field, rawOf(node, field)) || 'it empty'),
       pieces: piecesFor(ctx, [node], field),
@@ -129,13 +130,13 @@ export function openFieldFormula(ctx, { nodes, fieldId, button }) {
       field,
       title: `${field.name}, on every note`,
       example: '[Cost] * [Quantity]',
-      text: formula ? shownFormula(formula, local.fields) : null,
+      text: formula ? formulaShown(formula, local.fields) : null,
       pieces: piecesFor(ctx, now, field),
       try: (typed) => tryEverywhere(ctx, now, field, typed),
       save: (typed) =>
         asked(ctx, () => {
           const latest = local.fields.find((f) => f.id === fieldId);
-          const settings = { ...latest.settings, formula: storedFormula(typed, local.fields) };
+          const settings = { ...latest.settings, formula: formulaTyped(typed, local.fields) };
           const url = `${ctx.coreBase()}/fields/${encodeURIComponent(fieldId)}`;
           return ctx.userApi()(url, { method: 'PATCH', body: { expected_rev: latest.rev, patch: { settings } } });
         }),
@@ -172,14 +173,14 @@ export function openNewFormula(ctx, { name, nodes, button, make }) {
     pieces: piecesFor(ctx, nodes, null),
     try(typed) {
       try {
-        Object.assign(this.field, shapeOf(storedFormula(typed, local.fields)));
+        Object.assign(this.field, shapeOf(formulaTyped(typed, local.fields)));
       } catch {
         // It says below what can't be read.
       }
       return tryEverywhere(ctx, nodes, this.field, typed);
     },
     async save(typed) {
-      const formula = storedFormula(typed, local.fields);
+      const formula = formulaTyped(typed, local.fields);
       const { kind, settings } = shapeOf(formula);
       return asked(ctx, () => make({ name, kind, settings: { ...settings, formula } }));
     },
@@ -194,13 +195,13 @@ export function openTotalFormula(ctx, { noteId, nodes, col, text, button, set })
     field: col,
     title: `Total of ${col.name}`,
     example: 'SUM([Cost]) / COUNT([Cost])',
-    text: text && shownFormula(text, ctx.local.fields),
+    text: text && formulaShown(text, ctx.local.fields),
     pieces: [['Put in a sum', summable(fieldsFor(ctx, nodes)).map((f) => `SUM([${f.name}])`)]],
     try: (typed) => {
       const out = tryTotal(ctx, nodes, col, typed);
       return isShort(ctx, noteId) && !out.why ? { why: 'Not all rows are loaded, so there is no total.' } : out;
     },
-    save: async (typed) => void (await set(storedFormula(typed, ctx.local.fields))),
+    save: async (typed) => void (await set(formulaTyped(typed, ctx.local.fields))),
     remove: () => set('none'),
   });
   openFormulaPanel(ctx, `total|${noteId}|${col.id}`, job, button);
