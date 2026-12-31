@@ -3,6 +3,17 @@
 
 import { barButton } from './note-screen-menus.js';
 import { lengthOf } from './note-timeline-data.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-timeline-press', {
+  play: 'Play',
+  playIt: 'Play {name}',
+  playOn: 'Play on',
+  pause: 'Pause {name}',
+  stop: 'Stop',
+  stopIt: 'Stop {name}',
+  timeline: 'Timeline',
+});
 
 /** How long the last look stays before the note is itself again. */
 export const STAYS_MS = 1500;
@@ -30,9 +41,14 @@ export function drawPress({ doc }, host, { key, name, isPlaying, isPart, canStop
   if (!host.firstChild) {
     keepToItself(host);
     host.append(
-      barButton(doc, { key, label: 'Play', iconName: 'play', cls: 'tk-tl-press-play', run: () => host.press() }),
-      barButton(doc, { key: `${key}-hold`, label: `Pause ${name}`, iconName: 'pause', run: () => host.press() }),
-      barButton(doc, { key: `${key}-stop`, label: `Stop ${name}`, text: 'Stop', run: () => host.leave() }),
+      barButton(doc, { key, label: say('play'), iconName: 'play', cls: 'tk-tl-press-play', run: () => host.press() }),
+      barButton(doc, { key: `${key}-hold`, label: say('pause', { name }), iconName: 'pause', run: () => host.press() }),
+      barButton(doc, {
+        key: `${key}-stop`,
+        label: say('stopIt', { name }),
+        text: say('stop'),
+        run: () => host.leave(),
+      }),
     );
   }
   Object.assign(host, { press, leave });
@@ -45,7 +61,7 @@ export function drawPress({ doc }, host, { key, name, isPlaying, isPart, canStop
   if (had && doc.activeElement !== now && (doc.activeElement !== stop || !canStop)) now.focus?.();
   (isPlaying ? play : hold).hidden = true;
   stop.hidden = !canStop;
-  play.title = isPart ? 'Play on' : `Play ${name}`;
+  play.title = isPart ? say('playOn') : say('playIt', { name });
   play.setAttribute('aria-label', play.title);
 }
 
@@ -90,7 +106,7 @@ export function showPress(ctx) {
   // On clicks a sound runs on after the end, and it can be stopped until it is over.
   const isHeard = () => tl.isPressed && tl.sounds.playing().length > 0;
   const canStop = isPart || (!isPlaying && isHeard());
-  const name = tl.data.track.name || 'Timeline';
+  const name = tl.data.track.name || say('timeline');
   drawPress(ctx, host, {
     key: 'tl-press',
     name,

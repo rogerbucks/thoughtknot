@@ -58,8 +58,10 @@ export function createSounds({
   };
 
   function silence(id) {
-    on.get(id)?.pause();
+    const el = on.get(id);
     on.delete(id);
+    // The next time round of a note that repeats can already be playing on the same element.
+    if (![...on.values()].includes(el)) el?.pause();
   }
 
   function start(sound, at) {
