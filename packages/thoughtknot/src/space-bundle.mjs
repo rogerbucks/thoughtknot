@@ -28,11 +28,9 @@ export function broadcasterTo(clients) {
   return (evt) => {
     const payload = `data: ${JSON.stringify(evt)}\n\n`;
     for (const res of clients) {
-      try {
-        res.write(payload);
-      } catch {
-        clients.delete(res);
-      }
+      // One that was ended a moment ago is still in the list. Writing to it would stop the whole app.
+      if (res.writableEnded || res.destroyed) clients.delete(res);
+      else res.write(payload);
     }
   };
 }
