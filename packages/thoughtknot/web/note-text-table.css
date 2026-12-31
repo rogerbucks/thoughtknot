@@ -1,0 +1,107 @@
+/* The window where a table in the words of a note is changed (#3456). It has the frame of the palette. */
+.tk-palette.tk-tt {
+  width: min(960px, calc(100vw - 24px));
+}
+
+.tk-tt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px 8px 16px;
+  border-block-end: 1px solid var(--tk-border);
+}
+
+.tk-tt-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+}
+
+.tk-tt-title .tk-i {
+  width: 18px;
+  height: 18px;
+}
+
+.tk-tt-scroll {
+  flex: 1 1 auto;
+  min-height: 96px;
+  padding: 12px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tk-tt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.tk-tt-table th,
+.tk-tt-table td {
+  min-width: 96px;
+  padding: 0;
+  border: 1px solid var(--tk-border);
+  text-align: start;
+  vertical-align: top;
+  cursor: text;
+}
+
+.tk-tt-table th {
+  background: var(--tk-well);
+}
+
+.tk-tt-cell {
+  min-height: 44px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+
+.tk-tt-cell.is-now {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-tt-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px;
+  border-block-start: 1px solid var(--tk-border);
+}
+
+.tk-tt-bar .tk-nb:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tk-tt > .tk-edit-line {
+  padding-inline: 16px;
+}
+
+/* On a phone the buttons are one row that moves sideways, above the keyboard when that covers a part of the screen. */
+@media (max-width: 700px) {
+  .tk-palette.tk-tt {
+    width: 100vw;
+    max-height: calc(92dvh - var(--tk-tt-keys, 0px));
+    margin-block-end: var(--tk-tt-keys, 0);
+  }
+
+  .tk-palette.tk-tt[open] {
+    flex-direction: column;
+  }
+
+  .tk-tt-bar {
+    flex-wrap: nowrap;
+    padding-block-end: max(8px, env(safe-area-inset-bottom));
+    overflow-x: auto;
+  }
+
+  .tk-tt-bar .tk-nb {
+    flex: none;
+  }
+}

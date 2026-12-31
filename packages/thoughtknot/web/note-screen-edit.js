@@ -465,8 +465,20 @@ export function bindEditing(ctx) {
     if (!isOpen && local.selectedNodeId !== id) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
     const at = spotOf(doc, drawn, ev);
-    const go = () => void startEditing(ctx, id, { key: drawn.dataset.words, el, at });
+    const part = drawn.dataset.words;
+    // A table opens by itself, so that it is not typed as signs (#3456).
+    const go = () =>
+      ctx.pressTable({ target: ev.target, noteId: id, part }) || void startEditing(ctx, id, { key: part, el, at });
     waiting = setTimeout(go, isOpen ? 0 : DOUBLE_MS);
+  });
+  on(ui.treeHost, 'keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.isComposing || ev.target.dataset?.tableAt === undefined) return;
+    const drawn = ev.target.closest('[data-words]');
+    const id = drawn?.closest(ITEM)?.dataset.nodeId;
+    if (!canEditWords(ctx, nodeOf(local, id))) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ctx.pressTable({ target: ev.target, noteId: id, part: drawn.dataset.words });
   });
   on(hostEl, 'keydown', (ev) => {
     const { editing } = local;

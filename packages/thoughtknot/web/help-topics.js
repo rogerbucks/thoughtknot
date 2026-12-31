@@ -66,6 +66,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'tidy',
+    title: 'Tidy up a canvas',
+    also: 'tidy auto layout arrange align line up distribute space spacing grid cluster hierarchy mess untangle canvas map',
+    steps: [
+      'Open a note that shows as a canvas, press Layout and look under Tidy up the canvas.',
+      'Choose a way. Items keep their size, and drawings go along with what they are over.',
+      'To tidy only some, select them first. Undo puts everything back.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'board',
     title: 'Sort things into lanes on a board',
     also: 'kanban lanes status stage drag move tasks to do doing done trello plan',
@@ -126,6 +138,17 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: ['notes'],
     run: 'layout',
+  },
+  {
+    id: 'text-table',
+    title: 'Join cells in a table of text',
+    also: 'merge merged cells split table rows columns words note notes',
+    steps: [
+      'While you type in a note, type / and choose Table for text.',
+      'To change it later, press the table. It opens in a window.',
+      'Press a cell, then Join across or Join down. Split takes it back.',
+    ],
+    at: ['notes'],
   },
   {
     id: 'undo',

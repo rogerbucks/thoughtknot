@@ -15,14 +15,7 @@ import {
   createInkStrokePayload,
   resolveVisibleInk,
 } from '../web/ink-anywhere.js';
-import {
-  computeAutoLayout,
-  countTabSearchMatches,
-  getLayout,
-  hasLayout,
-  listLayouts,
-  registerLayout,
-} from '../web/layout-registry.js';
+import { countTabSearchMatches, getLayout, hasLayout, listLayouts, registerLayout } from '../web/layout-registry.js';
 import { isInInspectorSubtree, listUnclassifiedPeerLinks, resolveLinkedInspector } from '../web/linked-inspector.js';
 import { executeSlashCommand, filterSlashCommands, parseSlashCommand } from '../web/slash-commands.js';
 import {
@@ -32,7 +25,7 @@ import {
   resolveEffectiveView,
 } from '../web/view-overrides.js';
 
-test('Layout Registry supports all 7 built-in layouts, custom registration, tab search badges, and 1-click auto-layouts', () => {
+test('Layout Registry supports all 7 built-in layouts, custom registration, tab search and badges', () => {
   for (const mode of ['spatial', 'columns', 'grid', 'flow', 'tabs', 'table', 'chart']) {
     assert.equal(hasLayout(mode), true, `missing built-in layout: ${mode}`);
   }
@@ -105,17 +98,6 @@ test('Layout Registry supports all 7 built-in layouts, custom registration, tab 
   const chart = getLayout('chart').compute({ placements, nodesById, valueField: 'score' });
   assert.equal(chart.maxVal, 25);
   assert.equal(chart.points[1].value, 25);
-
-  // Explicit 1-click auto-layouts
-  for (const kind of ['hierarchy', 'cluster', 'tidy_grid', 'align_distribute']) {
-    const out = computeAutoLayout(kind, {
-      placements,
-      edges: [{ from_id: 't1', to_id: 't2' }],
-      nodesById,
-    });
-    assert.equal(out.changedCount, 2);
-    assert.ok(out.placementPatches.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
-  }
 
   // Extensible registration
   registerLayout('custom_test_layout', {

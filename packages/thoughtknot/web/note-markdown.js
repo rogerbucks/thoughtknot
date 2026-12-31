@@ -11,6 +11,7 @@ import { summaryOf } from './note-page.js';
 import { safeObj, usesOf } from './note-screen-used.js';
 import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
+import { plainTables } from './text-table.js';
 import { extractNodeTags } from './tags-ui.js';
 
 const DEEPEST = 6;
@@ -116,7 +117,7 @@ const DEEPEST_SHOWN = 2;
  */
 function withShown(job, text, inside) {
   let isCode = false;
-  return text
+  return plainTables(text)
     .split('\n')
     .map((line) => {
       if (FENCE.test(line)) isCode = !isCode;

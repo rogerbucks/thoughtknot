@@ -107,6 +107,7 @@ test('when all is well it says so, and changes nothing', async (t) => {
   assert.deepEqual(await answersOf(makeCheck({ part: 'plugin' })), {
     notes: 'ok',
     backup: 'same-disk',
+    space: 'ok',
     watchers: 'ok',
     lists: 'unused',
     backupJob: 'ok',
@@ -129,6 +130,21 @@ test('a backup that is missing, old or changed needs the user', async (t) => {
   runDualTierBackup({ vaultRoot, backupRoot, env: { THOUGHTKNOT_RESEARCH_KEY: KEY } });
   jobs.backup.backupRoot = backupRoot;
   assert.equal((await answersOf(makeCheck())).backup, 'same-disk');
+});
+
+test('little room for backups needs the user before one fails', async (t) => {
+  const { makeCheck, backUp, jobs, vaultRoot } = await openApp(t);
+  backUp();
+  t.mock.method(fs, 'statfsSync', () => ({ bavail: 2, bsize: 1e6 }));
+  const { checks } = await makeCheck()();
+  const space = checks.find(({ id }) => id === 'space');
+  assert.equal(space.why, 'low');
+  assert.match(wordsOf(space).means, /Only 2 MB is free/);
+  assert.equal((await answersOf(makeCheck())).space, 'low');
+  jobs.backup.backupRoot = path.join(vaultRoot, 'not-connected');
+  assert.equal((await answersOf(makeCheck())).space, 'gone');
+  t.mock.method(fs, 'statfsSync', () => ({ bavail: 0, bsize: 1e6 }));
+  assert.throws(backUp, /too full for a backup/);
 });
 
 test('private notes are tested only while they are open', async (t) => {

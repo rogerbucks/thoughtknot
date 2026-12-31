@@ -1188,6 +1188,10 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+.tk-nm-seg.is-two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .tk-note-screen .tk-nm-seg.is-widths .tk-nm-row {
   padding: 0 6px;
   font-size: 14px;
@@ -2015,6 +2019,86 @@
   background: var(--tk-brand);
 }
 
+/* The handle that turns a drawing (#3455) */
+.tk-ink-turn {
+  position: absolute;
+  top: calc(100% + 22px);
+  inset-inline-start: calc(50% - 22px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: grab;
+}
+
+.tk-ink-box.is-bar-under > .tk-ink-turn {
+  top: -66px;
+}
+
+.tk-ink-turn::before {
+  content: '';
+  position: absolute;
+  bottom: 50%;
+  inset-inline-start: calc(50% - 0.75px);
+  height: 44px;
+  border-inline-start: 1.5px dashed var(--tk-brand);
+}
+
+.tk-ink-box.is-bar-under > .tk-ink-turn::before {
+  top: 50%;
+  bottom: auto;
+}
+
+.tk-ink-turn::after {
+  content: attr(data-now);
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 16px;
+  min-height: 16px;
+  border: 2px solid var(--tk-brand);
+  border-radius: 50%;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: 14px;
+  line-height: 0;
+  transform: rotate(var(--tk-turned, 0deg));
+}
+
+.tk-ink-turn[data-now]::after {
+  line-height: 1.3;
+  padding: 2px 8px;
+  border-radius: 14px;
+}
+
+.tk-turn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 4px 10px;
+}
+
+.tk-turn-row label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.tk-turn-row input {
+  box-sizing: border-box;
+  width: calc(84px * var(--tk-text-scale, 1));
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
 .is-rubbing {
   cursor: crosshair;
   user-select: none;
@@ -2025,7 +2109,8 @@
   pointer-events: none;
 }
 
-.is-rubbing .tk-ink-corner {
+.is-rubbing .tk-ink-corner,
+.is-rubbing .tk-ink-turn {
   display: none;
 }
 

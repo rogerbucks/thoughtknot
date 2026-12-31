@@ -328,9 +328,10 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
   const isBoard = layout === 'board';
   const { sort, filter, colours, group } = optionsOf(ctx, id);
   if (sort.length + filter.rules.length + colours.length === 0 && !group && !isBoard) return places;
-  // A canvas has only its reading order.
-  const isSorted = layout === 'spatial' ? sort[0]?.field === PLACE.id : sort.length > 0;
-  const ordered = isSorted ? inOrder(ctx, id, places, nodesById) : places;
+  const sorted = sort.length > 0 ? inOrder(ctx, id, places, nodesById) : places;
+  // A canvas draws its items in no other order than by their places. It can still say which one they are read in.
+  const ordered = layout === 'spatial' && sort[0]?.field !== PLACE.id ? places : sorted;
+  const order = sorted.map((p) => p.child_id);
   const nodes = places.map((p) => nodesById.get(p.child_id)).filter(Boolean);
   const fits = filter.rules.length > 0 ? matching(ctx, id, nodes) : null;
   const left = fits ? ordered.filter((p) => fits.has(p.child_id) || isInHand(ctx, p.child_id)) : ordered;
@@ -338,7 +339,7 @@ export function arrangeNote(ctx, id, { places, nodesById, layout }) {
     ? (groupOf(ctx, id) ?? (isBoard ? usualLanes(ctx, id, nodes) : null))
     : null;
   const grouped = by && inGroups(ctx, id, by, left, nodesById, isBoard);
-  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by });
+  ctx.local.itemsIn.set(id, { nodes, fits, left: fits?.size, groups: grouped?.groups, by, order });
   return grouped?.places ?? left;
 }
 
