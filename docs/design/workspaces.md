@@ -101,9 +101,9 @@ Signing out, sleep and stopping the app lock every workspace. Only that, the aut
 
 | Kind | Holds | Assistants | Workflow |
 |---|---|---|---|
-| **Client or confidential** (picked) | Research | None yet | Ask me first |
-| **Personal** | Research, and private notes when first needed | None yet | Add straight away |
-| **Only private notes** (from step 7) | Private notes | Never | Add straight away |
+| **Client or confidential** (picked) | Research | None yet | Use after I check |
+| **Personal** | Research, and private notes when first needed | None yet | Use straight away |
+| **Only private notes** (from step 7) | Private notes | Never | Use straight away |
 
 - A kind only fills in start settings. It never holds notes from another workspace.
 - The first screen's main button is "Write the first note". A quieter line says "Let Antigravity use this", and what that means.
@@ -168,7 +168,7 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. Tokens for new workspaces are in a new file with
   a new prefix, which older versions of the app don't read.
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
-  other, also if a web page tells it to". With two or more, its changes always wait for the user, whatever the workflow.
+  other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
 - **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
 - **With more, every tool needs `in`.** One tool lists the names and codes that this connection was given. Every change
   answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's.
@@ -228,20 +228,21 @@ leave today's workspace.
 
 ## Workflow for each workspace _(Proposed)_
 
-It uses the baselines and Review of #3457. There is no second approval system.
+It is one setting on top of the baselines and Review of #3457. As agreed there, **an assistant's change always goes into the note
+itself,** marked not checked, with Undo. What can wait is every other place that uses the note.
 
-| Workflow | An assistant's change | Your change |
+| Workflow | After an assistant's change, other places show | After your change |
 |---|---|---|
-| **Add straight away** | Goes in, marked not checked, with Undo | Goes in |
-| **Ask me first** | Waits in Review until you decide | Goes in |
-| **Formal** (later) | Waits in Review | Is a draft until you finish a review, which makes a dated baseline |
+| **Use straight away** | The new words. A note that you have ticked keeps its baseline until you look, as in #3457 | The new words |
+| **Use after I check** | The last baseline, for every note. A new note by an assistant shows nowhere else until you look | The new words |
+| **Formal** (later) | The last baseline | The last baseline, until you finish a review |
 
-- No workflow lets an assistant check anything. What an accepted change is marked as is decided in #3457.
-- A watcher counts as an assistant. What the user does in the Antigravity pane counts as the user for this, and only for this.
-- The workflow is read in the same step that saves the change, so a change that is on its way follows the new setting.
+- No workflow lets an assistant check anything, and there is no "approved" status.
+- A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
+- It is read in one function, `isByOthers()`, in the step that saves the change. A change on its way follows the new setting.
 - It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
 - Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History.
-- The first workspace starts with what the app does on the day of the update.
+- The first workspace starts with "Use straight away", which is what the app does from Ship 5.
 
 ## Backup, restore and updates _(Proposed)_
 
