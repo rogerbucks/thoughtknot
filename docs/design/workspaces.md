@@ -280,6 +280,12 @@ leave today's workspace.
   Undo isn't offered.
 - **Both log it.** The record with the other code is one that no assistant's tool can read. An assistant sees no more than a new
   note in one, and nothing in the other.
+- **What can't go as it is:** old versions, comments and the journal stay. A link to a note that stays becomes plain words. A
+  field is matched to one there with the same name and kind, or made. A note that an assistant changed after your tick arrives
+  as "not checked". A note with a data table is refused for now.
+- **Private notes can take a copy in** while they are unlocked. They never give one out this way.
+- **Where it is:** the menu of a note or a topic, and **Move** in the message after a new note. It is not in the pane beside an
+  assistant. From a topic it can start a new workspace too. That one is for research notes, and no assistant can use it at first.
 - Old versions and comments stay in the original, which is in the Bin until that is emptied. The Bin says so.
 - Links to notes that stay become plain text. An item that is also used elsewhere is copied and stays.
 - The id is kept if it is free. If not, the note gets a new one, and links inside the selection follow.
