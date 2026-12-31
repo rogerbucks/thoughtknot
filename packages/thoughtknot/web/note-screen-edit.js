@@ -24,6 +24,7 @@ import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
+const ELSEWHERE = 'The same words were also changed somewhere else.';
 const PAUSE_MS = 900;
 const SHOWN_MS = 10_000;
 /** How long a press on a selected item waits, in case it is the first of a double one. */
@@ -185,7 +186,7 @@ export async function stopEditing(ctx) {
   let why = '';
   try {
     await edit.save();
-    if (edit.theirs) why = 'The words were also changed somewhere else.';
+    if (edit.theirs) why = ELSEWHERE;
   } catch (err) {
     why = err.message;
   }
@@ -326,7 +327,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   const saveNow = async () => {
     try {
       await edit.save();
-      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, 'The same words were also changed somewhere else.');
+      if (edit.theirs) return void ctx.wordsAreNotSaved(edit, ELSEWHERE);
       say(edit, '');
       if (isAllSaved(edit)) ctx.wordsAreSaved(edit);
     } catch (err) {
@@ -372,8 +373,11 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   box.scrollIntoView?.({ block: 'nearest' });
   warnShared(ctx, node);
   const isNew = again === newPart(node);
-  if (from && !isNew && stored !== tried.saved && stored !== words) askWhich(ctx, edit, node);
-  else if (from) void saveNow();
+  if (from) ctx.wordsAreTyped(edit);
+  if (from && !isNew && stored !== tried.saved && stored !== words) {
+    askWhich(ctx, edit, node);
+    ctx.wordsAreNotSaved(edit, ELSEWHERE);
+  } else if (from) void saveNow();
   return true;
 }
 

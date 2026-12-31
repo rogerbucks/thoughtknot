@@ -73,9 +73,14 @@ async function bringBack(ctx, base) {
     if (data.kind === 'words') {
       const edit = carryOn(ctx, base, data);
       edit.letGo = kept.hold(zone, name);
-      local.unsaved.set(`${base}/${data.step}`, { id: data.id, title: data.words, why: say('waiting'), edit });
+      const drop = () => ctx.wordsAreSaved(edit);
+      local.unsaved.set(`${base}/${data.step}`, { id: data.id, title: data.words, why: say('waiting'), edit, drop });
     } else if (data.kind === 'title') {
-      local.unsaved.set(`${base}/${data.id}`, { ...data, why: say('waiting') });
+      local.unsaved.set(`${base}/${data.id}`, {
+        ...data,
+        why: say('waiting'),
+        drop: () => ctx.titleIsSaved(data.id, zone),
+      });
     } else if (data.kind === 'field' && !local.fieldDrafts.has(data.key)) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(

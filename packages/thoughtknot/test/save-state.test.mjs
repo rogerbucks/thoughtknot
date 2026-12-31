@@ -8,7 +8,7 @@ import { createSaveState, isOffline } from '../web/save-state.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { makeStorage } from './note-screen-fixture.mjs';
 
-const settle = () => new Promise((resolve) => setImmediate(resolve));
+const settle = () => new Promise((resolve) => setTimeout(resolve));
 const noAnswer = () => Promise.reject(new TypeError('Failed to fetch'));
 
 /** A clock that only moves when it is told to. */
