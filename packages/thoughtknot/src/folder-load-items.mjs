@@ -13,9 +13,9 @@ const SHA = /^[0-9a-f]{64}$/;
 const LOAD_ID = /^load-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export const parse = (text) => JSON.parse(text || '{}');
-/** The same file in the same load always gets the same id, so sending it again adds nothing. */
+/** The same file with the same contents always gets the same id in a load, so sending it again adds nothing. */
 export const idFor = (kind, ...parts) => `${kind}-${sha256Hex(Buffer.from(JSON.stringify(parts))).slice(0, 40)}`;
-export const itemId = (load, path) => idFor('loaded', load, 'file', path);
+export const itemId = (load, { path, sha256 }) => idFor('loaded', load, 'file', path, sha256);
 export const folderId = (load, folder) => idFor('loaded', load, 'folder', folder);
 
 /** A path inside the folder, with `/` between its parts. macOS and Windows write some letters in two ways. */
@@ -56,16 +56,17 @@ export function originOf(file, load, root) {
 }
 
 /**
- * Everything that loads brought in, also what is in the bin. Only the app itself can add something as an importer, so an
- * assistant can't make a file look as if it is here.
+ * Everything that loads brought in, also what is in the bin. Only the app itself can add something as an importer, and
+ * `keepOrigin` keeps what it says, so an assistant can't make a file look as if it is here. `having` names a part that
+ * the item must have, so that only those are read.
  */
-export function loadedItems(db) {
+export function loadedItems(db, having = 'loaded') {
   return db
     .prepare(
       `SELECT id, rev, role, title, deleted_at, updated_by_kind, properties_json FROM nodes
-       WHERE created_by_kind = 'importer' AND instr(properties_json, '"loaded"') > 0`,
+       WHERE created_by_kind = 'importer' AND instr(properties_json, ?) > 0`,
     )
-    .all()
+    .all(`"${having}"`)
     .map(({ properties_json: props, ...row }) => ({ ...row, props: parse(props) }))
     .filter(({ props }) => isPlainObject(props.loaded));
 }
@@ -90,7 +91,7 @@ function rootFor(items, folder, files) {
 /** Pairs each file with an item that holds the same. Two files that are the same need two items. */
 function matchFiles(items, root, files) {
   const [byPath, bySha] = [new Map(), new Map()];
-  const push = (map, key, one) => map.set(key, [...(map.get(key) ?? []), one]);
+  const push = (map, key, one) => (map.has(key) ? map.get(key).push(one) : map.set(key, [one]));
   for (const one of items.filter((o) => isLive(o) && isFile(o))) {
     const { path, sha256, size } = one.props.loaded;
     if (one.props.loaded.root === root?.id) push(byPath, path, one);
@@ -98,15 +99,18 @@ function matchFiles(items, root, files) {
     if (size > 0) push(bySha, sha256, one);
   }
   const [used, out] = [new Set(), new Map()];
-  const take = (file, list) => {
-    const one = list?.find((o) => !used.has(o.id) && o.props.loaded.sha256 === file.sha256);
+  const take = (file, list = []) => {
+    // Those at the end that are taken are dropped, because thousands of files can be the same.
+    while (list.length > 0 && used.has(list.at(-1).id)) list.pop();
+    const one = list.findLast((o) => !used.has(o.id) && o.props.loaded.sha256 === file.sha256);
     if (!one) return;
     used.add(one.id);
     out.set(file.path, one);
   };
+  const lastAt = new Map([...byPath].map(([path, list]) => [path, list.at(-1).id]));
   for (const file of files) take(file, byPath.get(file.path));
   for (const file of files) if (!out.has(file.path)) take(file, bySha.get(file.sha256));
-  return { same: out, atPath: (path) => byPath.get(path)?.at(-1)?.id ?? null };
+  return { same: out, atPath: (path) => lastAt.get(path) ?? null };
 }
 
 /** Why a file can't come in, from its size and first bytes, or null. */
@@ -136,7 +140,7 @@ export function checkFolder({ studioDb }, body) {
     items.filter((o) => stopped && isFile(o) && o.props.loaded.load === stopped).map((o) => [o.id, o]),
   );
   const states = files.map((file) => {
-    const id = itemId(load, file.path);
+    const id = itemId(load, file);
     if (inThis.has(id)) return { path: file.path, state: 'done', id };
     const here = same.get(file.path);
     if (here) return { path: file.path, state: 'here', id: here.id };

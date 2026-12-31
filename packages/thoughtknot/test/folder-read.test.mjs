@@ -20,12 +20,12 @@ test('links between notes lead to the notes that came in', () => {
     ['[[Plan]]', '[Plan](tk:note/plan)'],
     ['See [[plan|my plan]] now', 'See [my plan](tk:note/plan) now'],
     ['[[The plan]]', '[The plan](tk:note/plan)'],
-    ['[[Plan#Spring]]', '[Plan](tk:note/plan)'],
+    ['[[Plan#Spring]]', '[Plan (Spring)](tk:note/plan)'],
     ['[[North]]', '[North](tk:note/north)'],
     ['[[Old/North]]', '[Old/North](tk:note/old-north)'],
     ['| [[Plan\\|p]] |', '| [p](tk:note/plan) |'],
     ['[n](Beds/North.md)', '[n](tk:note/north)'],
-    ['[c](Beds/Caf%C3%A9%20beds.md#top)', '[c](tk:note/cafe)'],
+    ['[c](Beds/Caf%C3%A9%20beds.md#top)', '[c (top)](tk:note/cafe)'],
     ['[c](<Beds/Cafe\u0301 beds.md>)', '[c](tk:note/cafe)'],
     ['[sheet](./Costs.xlsx "Costs")', '[sheet](tk:note/costs)'],
   ];
@@ -37,7 +37,9 @@ test('links between notes lead to the notes that came in', () => {
 test('a picture on its own line is shown there, and inside a line it is a link', () => {
   const shown = '[Shown here: card](tk:note/photo?as=card)';
   assert.equal(read('One\n![[Bed one.jpg|300]]\nTwo').text, `One\n${shown}\nTwo`);
-  assert.equal(read('![bed](Photos/Bed%20one.jpg)').text, shown);
+  assert.equal(read('![Bed one](Photos/Bed%20one.jpg)').text, shown);
+  assert.equal(read('![Ann, 1962](<Photos/Bed one.jpg>)').text, `${shown}\nAnn, 1962`, 'its words stay under it');
+  assert.equal(read('![[Bed one.jpg]] `x`').text, '[Bed one.jpg](tk:note/photo) `x`');
   assert.equal(read('The ![[Bed one.jpg|300]] bed').text, 'The [Bed one.jpg](tk:note/photo) bed');
 });
 
@@ -69,6 +71,11 @@ test('tags come from the top and from the words, and the rest of the top is kept
     'a tag that can’t be used is still in the words',
   );
   assert.deepEqual(splitTop('---\naliases: [One, "Two, too"]\n---\n').aliases[0], 'One');
+  for (const top of ['tags:\n- a\n\n- b', 'tags: one\n- two']) {
+    assert.ok(read(`---\n${top}\n---\nWords`).text.includes(top), 'a list that is not read whole is kept');
+  }
+  const lines = '---\nJust words\n---\nMore';
+  assert.equal(read(lines).text, lines, 'two lines across the page');
   assert.equal(read('---\nnot closed').text, '---\nnot closed');
 });
 
@@ -118,4 +125,10 @@ test('a link to a note is one that the app opens, and nothing else with that sta
   for (const at of ['tk:note/a b', 'tk:note/<x>', 'tk:other/abc', 'javascript:alert(1)']) {
     assert.deepEqual(linksIn(`[x](${at})`), [], at);
   }
+});
+
+test('odd text takes no longer than other text', () => {
+  const from = Date.now();
+  for (const part of ['![[', '[', '`', '![[Plan]] ', '[a](', '#', '```\n']) read(part.repeat(20_000));
+  assert.ok(Date.now() - from < 5000);
 });

@@ -166,9 +166,13 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
 
   const whereNow = () => say(zone);
 
-  const showLoads = async (host) => {
+  const showLoads = async (past) => {
+    const at = zone;
+    // One of its own for each answer, so that a late one is not shown for the other choice.
+    const host = mk(doc, 'div');
+    past.replaceChildren(host);
     try {
-      const { loads } = await api(`/api/core/${zone}/loads`);
+      const { loads } = await api(`/api/core/${at}/loads`);
       if (!host.isConnected || loads.length === 0) return;
       host.append(mk(doc, 'h3', 'tk-load-head', say('again')));
       for (const one of loads.slice(0, 10)) {
@@ -183,7 +187,7 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       }
     } catch (err) {
       // The list is only a help here, except that it tells when the private notes are locked.
-      if (host.isConnected && zone === 'private' && err.status === 403) host.replaceChildren(text(say('locked')));
+      if (at === 'private' && err.status === 403) host.replaceChildren(text(say('locked')));
       return err.status !== 403;
     }
     return true;
@@ -213,7 +217,6 @@ export function createFolderLoad({ doc, api = null, openNote, setStatus = () => 
       radio.onchange = async () => {
         zone = value;
         choose.disabled = true;
-        past.replaceChildren();
         const isOpen = await showLoads(past);
         if (zone === value) choose.disabled = isOpen === false;
       };

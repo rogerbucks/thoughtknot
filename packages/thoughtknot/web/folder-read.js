@@ -56,7 +56,9 @@ function valuesOf(front, names, isSpaced) {
 /** The block at the top of a note that says what it is about, and the words after it. */
 export function splitTop(text) {
   const found = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
-  if (!found) return { front: '', body: text, tags: [], aliases: [] };
+  // Two lines across the page can also be just that.
+  const isAbout = found?.[1].split('\n').every((line) => /^(?:[^\s:#-][^:]*:(?:\s|$)|[\s#-]|$)/.test(line));
+  if (!isAbout || !/^[^\s:#-][^:\n]*:/m.test(found[1])) return { front: '', body: text, tags: [], aliases: [] };
   const front = found[1];
   return {
     front,
@@ -66,16 +68,28 @@ export function splitTop(text) {
   };
 }
 
-/** Runs `change` on the words, and leaves code as it is. */
+/** Runs `change` on the words between blocks of code. Goes line by line, because odd text can be very long. */
 function outsideCode(text, change) {
-  const code = /^(```+|~~~+)[^\n]*\n(?:[\s\S]*?\n)?\1[^\n]*$|^(?:```|~~~)[\s\S]*|`[^`\n]+`/gm;
-  let out = '';
-  let from = 0;
-  for (const found of text.matchAll(code)) {
-    out += change(text.slice(from, found.index)) + found[0];
-    from = found.index + found[0].length;
+  const out = [];
+  let words = [];
+  let fence = null;
+  const flush = () => {
+    if (words.length > 0) out.push(change(words.join('\n')));
+    words = [];
+  };
+  for (const line of text.split('\n')) {
+    const [, sign] = /^ {0,3}(`{3,}|~{3,})/.exec(line) ?? [];
+    if (fence) {
+      out.push(line);
+      if (sign?.startsWith(fence) && /^[\s`~]*$/.test(line)) fence = null;
+    } else if (sign) {
+      flush();
+      out.push(line);
+      fence = sign;
+    } else words.push(line);
   }
-  return out + change(text.slice(from));
+  flush();
+  return out.join('\n');
 }
 
 const asTag = (raw) => {
@@ -86,7 +100,7 @@ const asTag = (raw) => {
 function tagsIn(body) {
   const found = [];
   outsideCode(body, (words) => {
-    for (const [, tag] of words.matchAll(/(?<=^|\s|(?<!\])\()#([\p{L}\p{N}_/-]+)/gu))
+    for (const [, tag] of words.replace(/`[^`\n]+`/g, ' ').matchAll(/(?<=^|\s|(?<!\])\()#([\p{L}\p{N}_/-]+)/gu))
       if (/[^\d/_-]/.test(tag)) found.push(tag);
     return words;
   });
@@ -110,7 +124,7 @@ function joined(from, target) {
  */
 export function linkFinder(files) {
   const [byPath, byName, byAlias] = [new Map(), new Map(), new Map()];
-  const push = (map, key, file) => map.set(key, [...(map.get(key) ?? []), file]);
+  const push = (map, key, file) => (map.has(key) ? map.get(key).push(file) : map.set(key, [file]));
   for (const file of files) {
     const path = lower(file.path);
     byPath.set(path, file);
@@ -143,8 +157,9 @@ export function linkFinder(files) {
   };
 }
 
+/** Code in a line comes first, so that a link in it is left alone. */
 const LINKS =
-  /(!?)\[\[([^\]\n|#]*)(#[^\]\n|]*)?(?:\\?\|([^\]\n]*))?\]\]|(!?)\[([^\]\n]*)\]\((<[^>\n]+>|[^()\s]+(?:\([^()\s]*\)[^()\s]*)*)(?:\s+"[^"\n]*")?\)/g;
+  /`[^`\n]+`|(!?)\[\[([^[\]\n|#]{0,1000})(#[^[\]\n|]{0,1000})?(?:\\?\|([^[\]\n]{0,1000}))?\]\]|(!?)\[([^[\]\n]{0,1000})\]\((<[^>\n]+>|[^()\s]+(?:\([^()\s]*\)[^()\s]*)*)(?:\s+"[^"\n]*")?\)/g;
 const decoded = (text) => {
   try {
     return decodeURIComponent(text);
@@ -153,12 +168,22 @@ const decoded = (text) => {
   }
 };
 
+/** Whether there is nothing else on the line. */
+function isAlone(words, from, to) {
+  const isSpace = (at) => words[at] === ' ' || words[at] === '\t';
+  let [before, after] = [from - 1, to];
+  while (isSpace(before)) before -= 1;
+  while (isSpace(after)) after += 1;
+  return [undefined, '\n'].includes(words[before]) && [undefined, '\n'].includes(words[after]);
+}
+
 /** Points each link at what was brought in. A picture or a note on a line of its own is shown there. */
 function pointLinks(body, from, find) {
   const links = new Set();
   let lost = 0;
   const change = (words) =>
-    words.replace(LINKS, (all, wikiShow, wiki, _part, wikiLabel, mdShow, mdLabel, mdUrl, at) => {
+    words.replace(LINKS, (all, wikiShow, wiki, wikiPart, wikiLabel, mdShow, mdLabel, mdUrl, at) => {
+      if (all.startsWith('`')) return all;
       const isWiki = wiki !== undefined;
       const url = isWiki ? wiki : mdUrl.replace(/^<|>$/g, '');
       // On the web, a mail address, or another place in the same note.
@@ -170,13 +195,21 @@ function pointLinks(body, from, find) {
         return all;
       }
       links.add(file.id);
-      const isAlone =
-        /(?:^|\n)[ \t]*$/.test(words.slice(0, at)) && /^[ \t]*(?:\n|$)/.test(words.slice(at + all.length));
-      if ((wikiShow || mdShow) && isAlone) return `[Shown here: card](tk:note/${file.id}?as=card)`;
       const given = (isWiki ? wikiLabel : mdLabel)?.trim();
       // Some apps write how wide a picture is where its name goes.
-      const label = given && !/^\d+(?:x\d+)?$/.test(given) ? given : isWiki ? url.trim() : titleOf(file.path);
-      return `[${label.replaceAll('[', '(').replaceAll(']', ')')}](tk:note/${file.id})`;
+      const own = given && !/^\d+(?:x\d+)?$/.test(given) ? given : '';
+      const part = (isWiki ? wikiPart : /#.*$/.exec(decoded(url))?.[0])?.replace(/^#\^?/, '').trim();
+      const say = (label) => {
+        // A link opens the note and not a heading in it, so the heading stays in the words.
+        const all = part && !label.toLowerCase().includes(part.toLowerCase()) ? `${label} (${part})` : label;
+        return all.replaceAll('[', '(').replaceAll(']', ')');
+      };
+      if ((wikiShow || mdShow) && isAlone(words, at, at + all.length)) {
+        const isName = !own || [nameOf(file.path), titleOf(file.path)].includes(own);
+        const caption = isName ? part : say(own);
+        return `[Shown here: card](tk:note/${file.id}?as=card)${caption ? `\n${caption}` : ''}`;
+      }
+      return `[${say(own || (isWiki ? url.trim().replace(/\\$/, '') : titleOf(file.path)))}](tk:note/${file.id})`;
     });
   return { text: outsideCode(body, change), links: [...links], lost };
 }
@@ -186,7 +219,8 @@ export function noteFrom(path, words, find) {
   const { front, body, tags } = splitTop(words);
   const raw = [...tags, ...tagsIn(body)];
   const { text, links, lost } = pointLinks(body, path, find);
-  const isAllTags = /^tags?\s*:[^\n]*(?:\n\s*-[^\n]*)*\s*$/i.test(front) && tags.every(asTag);
+  const isAllTags =
+    /^tags?[ \t]*:(?:[ \t]*[^\s][^\n]*|[ \t]*(?:\n[ \t]*-[ \t]+[^\n]+)+)\s*$/i.test(front) && tags.every(asTag);
   const fence = front.includes('```') ? '~~~~' : '```';
   const kept =
     front.trim() && !isAllTags ? `${text ? `${text.trimEnd()}\n\n` : ''}${fence}yaml\n${front}\n${fence}` : text;

@@ -48,7 +48,7 @@ export function undoLoad(repo, body) {
     const mine = items.filter((one) => one.props.loaded.load === load);
     const isWorkedOn = workFinder(db);
     const files = mine.filter(isFile);
-    const kept = isAll ? [] : files.filter((one) => isWorkedOn(one.id));
+    const kept = isAll ? [] : mine.filter((one) => isWorkedOn(one.id));
     const stays = new Set(kept.map((one) => one.id));
     const going = files.filter((one) => !stays.has(one.id));
     const node = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL');
@@ -58,7 +58,7 @@ export function undoLoad(repo, body) {
     if (left === 0)
       hideFolders(
         db,
-        mine.filter((one) => !isFile(one)),
+        mine.filter((one) => !isFile(one) && !stays.has(one.id)),
         { node, ctx },
       );
     return { removed: now.length, left, kept: kept.map(({ id, title }) => ({ id, title })) };
@@ -69,8 +69,7 @@ function hideFolders(db, folders, { node, ctx }) {
   const isUsed = db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND deleted_at IS NULL');
   const depth = ({ props }) => (props.loaded.folder ? props.loaded.folder.split('/').length : 0);
   for (const one of [...folders].sort((a, b) => depth(b) - depth(a))) {
-    // Something that the user wrote in the note for a folder stays too.
     const row = node.get(one.id);
-    if (row && row.content_json === '{}' && !isUsed.get(one.id)) hideNode(db, row, ctx);
+    if (row && !isUsed.get(one.id)) hideNode(db, row, ctx);
   }
 }

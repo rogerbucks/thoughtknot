@@ -130,7 +130,14 @@ export function createRun({ api, zone, picked, say }) {
   const sendFile = async (one, order) => {
     const bytes = await again(one);
     if (!bytes) return void refused.set(one.path, say('moved'));
-    const about = { load: plan.load, path: one.path, sha256: one.sha256, modified: one.modified, order };
+    const about = {
+      load: plan.load,
+      root: plan.root,
+      path: one.path,
+      sha256: one.sha256,
+      modified: one.modified,
+      order,
+    };
     const file = new globalThis.File([bytes], JSON.stringify(about), { type: one.type || 'application/octet-stream' });
     try {
       await api(`${base}/files`, { method: 'POST', file });
@@ -152,7 +159,7 @@ export function createRun({ api, zone, picked, say }) {
     tick(0);
     const paths = read.filter((one) => plan.states.has(one.path) && !refused.has(one.path)).map((one) => one.path);
     const folders = foldersOf(paths);
-    await post('/start', { load: plan.load, root: plan.root, folder, folders, total: files.length });
+    ({ root: plan.root } = await post('/start', { load: plan.load, root: plan.root, folder, folders }));
 
     // Before the notes, so that no note links to a file that turns out not to come in.
     for (const one of fresh.filter((o) => !o.isNote)) {
@@ -174,7 +181,7 @@ export function createRun({ api, zone, picked, say }) {
     let chars = 0;
     const send = async () => {
       if (batch.length === 0) return;
-      const { notes } = await post('/notes', { load: plan.load, notes: batch });
+      const { notes } = await post('/notes', { load: plan.load, root: plan.root, notes: batch });
       for (const { path, why, is_suspect: isSuspect } of notes) {
         if (why) refused.set(path, why);
         if (isSuspect) suspects.add(path);
@@ -205,12 +212,16 @@ export function createRun({ api, zone, picked, say }) {
     await send();
     for (let i = 0; i < links.length; i += MOST_LINKS) {
       pause();
-      await post('/links', { load: plan.load, links: links.slice(i, i + MOST_LINKS) });
+      await post('/links', { load: plan.load, root: plan.root, links: links.slice(i, i + MOST_LINKS) });
     }
     const changed = withChanged ? 0 : within('changed').length;
     const here = within('here').length;
     const list = [...refused].map(([path, why]) => ({ path, why }));
-    const end = await post('/finish', { load: plan.load, refused: list, here, changed });
+    const brought = read
+      .filter((one) => !refused.has(one.path) && (isFresh.has(one) || plan.states.get(one.path)?.state === 'done'))
+      .map((one) => plan.states.get(one.path).id);
+    const sums = { total: files.length, here, changed, refused: list.length };
+    const end = await post('/finish', { load: plan.load, root: plan.root, brought, ...sums });
     if (!end.is_done) throw Object.assign(new Error(say('missing')), { isMissing: true });
     return { ...end, load: plan.load, folder, total: files.length, refused: list, lost, suspects: [...suspects] };
   };

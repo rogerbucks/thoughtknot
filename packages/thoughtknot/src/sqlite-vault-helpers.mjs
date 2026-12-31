@@ -73,7 +73,7 @@ export function mapLegacyEdge(e) {
     status: e.trust_status || 'not checked',
     ...(e.verified_at ? { verifiedAt: e.verified_at } : {}),
     rev: e.rev || 1,
-    ...(e.created_by_kind === 'importer' && props.loaded ? { is_loaded: true } : {}),
+    ...(e.created_by_kind === 'importer' && e.rev === 1 && props.loaded ? { is_loaded: true } : {}),
     properties: props,
   };
 }

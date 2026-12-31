@@ -26,9 +26,7 @@ import { Refusal } from './schema.mjs';
 
 /** The most notes in one request. */
 export const MOST_AT_ONCE = 100;
-/** How many refused files the list of loads names. All of them are counted. */
-const MOST_NAMED = 500;
-const MOST_LOADS_KEPT = 50;
+const MOST_LOADS_KEPT = 1000;
 const MOST_NOTE_BYTES = 900_000;
 const TOPIC = 'workspace-main';
 const holderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
@@ -42,12 +40,12 @@ export const ctxOf = (load) => ({
   now: nowUtcZ(),
 });
 
-function openLoad(db, load) {
-  const root = loadedItems(db).find((one) => isLive(one) && isRoot(one) && one.props.loads.some((l) => l.id === load));
-  if (!root) throw new Refusal('not_found', 'The note for this folder is gone. Choose the folder again.');
-  const entry = root.props.loads.find((l) => l.id === load);
+function openLoad(db, { load, root: id }) {
+  const row = db.prepare('SELECT id, properties_json FROM nodes WHERE id = ? AND deleted_at IS NULL').get(String(id));
+  const entry = parse(row?.properties_json).loads?.find((l) => l.id === cleanLoad(load));
+  if (!entry) throw new Refusal('not_found', 'The note for this folder is gone. Choose the folder again.');
   if (entry.state !== 'loading') throw new Refusal('conflict', 'This load is finished. Choose the folder again.');
-  return { root, entry };
+  return row.id;
 }
 
 const exists = (db, table, id) => Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id));
@@ -62,7 +60,7 @@ function put(joined, db, { load, parent, child, order }, ctx) {
 /** The live notes for the folders inside one root, by path. */
 const foldersOf = (db, rootId) =>
   new Map(
-    loadedItems(db)
+    loadedItems(db, 'folder')
       .filter(
         (o) =>
           isLive(o) && typeof o.props.loaded.folder === 'string' && (o.id === rootId || o.props.loaded.root === rootId),
@@ -77,16 +75,22 @@ function holderIn(folders, path) {
   return folders.get(at);
 }
 
+/** The same for one file, without reading every folder when it is in one that this load made. */
+function holderOfOne(db, { load, root, path }) {
+  const id = folderId(load, holderOf(path));
+  const isThere = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
+  return isThere ? id : holderIn(foldersOf(db, root), path);
+}
+
 /** Makes the notes for the folders. Those of an earlier load of the same folder are used again. */
 export function startLoad(repo, body) {
   const load = cleanLoad(body.load);
   const folder = cleanFolder(body.folder);
   const inside = [...new Set(listOf(body.folders, MOST_FILES).map((f) => cleanPath(f)))].sort();
-  const total = count(body.total);
   const ctx = ctxOf(load);
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
-    const items = loadedItems(db).filter((o) => isLive(o) && isRoot(o));
+    const items = loadedItems(db, 'loads').filter((o) => isLive(o) && isRoot(o));
     let root = items.find((o) => o.props.loads.some((l) => l.id === load)) ?? items.find((o) => o.id === body.root);
     if (body.root && !root) throw new Refusal('conflict', 'The note for this folder is gone. Choose the folder again.');
     const entry = root?.props.loads.find((l) => l.id === load);
@@ -94,7 +98,7 @@ export function startLoad(repo, body) {
     if (root?.props.loads.some((l) => l.state === 'loading' && l.id !== load)) {
       throw new Refusal('conflict', 'This folder is being loaded in another window. Choose it again to go on there.');
     }
-    const own = { id: load, folder, at: ctx.now, state: 'loading', total };
+    const own = { id: load, folder, at: ctx.now, state: 'loading' };
     const make = (path, properties) => {
       const id = folderId(load, path);
       const node = { id, role: 'container', kind: 'container', title: path ? nameOf(path) : folder, topic: TOPIC };
@@ -147,13 +151,13 @@ export function addNotes(repo, body) {
   const notes = listOf(body.notes, MOST_AT_ONCE);
   const ctx = ctxOf(load);
   return repo.studioDb.writeImmediate((db) => {
-    const { root } = openLoad(db, load);
-    const folders = foldersOf(db, root.id);
+    const root = openLoad(db, body);
+    const folders = foldersOf(db, root);
     const joined = joinedTo(repo, db);
     return notes.map((note) => {
-      const loaded = originOf(note, load, root.id);
+      const loaded = originOf(note, load, root);
       const { path } = loaded;
-      const id = itemId(load, path);
+      const id = itemId(load, loaded);
       if (exists(db, 'nodes', id)) return { path, id };
       const text = String(note.text ?? '');
       const content = contentOf(text);
@@ -182,12 +186,12 @@ export function addFile(vault, about, buf) {
   const load = cleanLoad(about.load);
   const { repo } = vault;
   const { db } = repo.studioDb;
-  const { root } = openLoad(db, load);
-  const loaded = originOf({ ...about, size: buf.length }, load, root.id);
+  const root = openLoad(db, about);
+  const loaded = originOf({ ...about, size: buf.length }, load, root);
   if (sha256Hex(buf) !== loaded.sha256) {
     throw new Refusal('conflict', 'It changed while it was loading. Load the folder again to bring it in.');
   }
-  const id = itemId(load, loaded.path);
+  const id = itemId(load, loaded);
   const ctx = ctxOf(load);
   if (!exists(db, 'nodes', id)) {
     keepFile(
@@ -196,7 +200,7 @@ export function addFile(vault, about, buf) {
       ctx,
     );
   }
-  const parent = holderIn(foldersOf(db, root.id), loaded.path);
+  const parent = holderOfOne(db, loaded);
   repo.studioDb.writeImmediate((open) =>
     put(joinedTo(repo, open), open, { load, parent, child: id, order: Number(about.order) || 0 }, ctx),
   );
@@ -209,7 +213,7 @@ export function addLinks(repo, body) {
   const links = listOf(body.links, 500);
   const ctx = ctxOf(load);
   return repo.studioDb.writeImmediate((db) => {
-    openLoad(db, load);
+    openLoad(db, body);
     const joined = joinedTo(repo, db);
     const live = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
     let made = 0;
@@ -226,30 +230,31 @@ export function addLinks(repo, body) {
   }).result;
 }
 
-const cleanRefused = (raw) =>
-  listOf(raw, MOST_FILES).map(({ path, why }) => ({ path: cleanPath(path), why: String(why ?? '').slice(0, 300) }));
-
-/** Ends a load, and only when every file of the folder is accounted for. */
+/** Ends a load, and only when every file of the folder is accounted for. `brought` has the ids of those that came in. */
 export function finishLoad(repo, body) {
   const load = cleanLoad(body.load);
-  const refused = cleanRefused(body.refused);
-  const [here, changed] = [count(body.here), count(body.changed)];
+  const brought = [...new Set(listOf(body.brought, MOST_FILES).map(String))];
+  const [total, here, changed, refused] = [body.total, body.here, body.changed, body.refused].map(count);
   const ctx = ctxOf(load);
   return repo.studioDb.writeImmediate((db) => {
-    const { root, entry } = openLoad(db, load);
-    const mine = loadedItems(db).filter((o) => isFile(o) && o.props.loaded.load === load);
-    const missing = entry.total - (mine.length + here + changed + refused.length);
-    if (missing !== 0) return { is_done: false, missing };
-    const folders = foldersOf(db, root.id);
+    const root = openLoad(db, body);
+    const mine = new Map(
+      loadedItems(db)
+        .filter((o) => isFile(o) && o.props.loaded.load === load)
+        .map((o) => [o.id, o]),
+    );
+    const isIn = brought.filter((id) => mine.has(id)).length;
+    const missing = total - (isIn + here + changed + refused);
+    if (missing !== 0 || isIn < brought.length) return { is_done: false, missing };
+    const folders = foldersOf(db, root);
     const joined = joinedTo(repo, db);
     const hasPlace = db.prepare('SELECT 1 FROM placements WHERE child_id = ?');
-    for (const one of mine) {
+    for (const one of mine.values()) {
       if (!isLive(one) || hasPlace.get(one.id)) continue;
       put(joined, db, { load, parent: holderIn(folders, one.props.loaded.path), child: one.id, order: 0 }, ctx);
     }
-    const done = { state: 'done', done_at: ctx.now, loaded: mine.length, here, changed, refused_count: refused.length };
-    const named = { ...done, refused: refused.slice(0, MOST_NAMED) };
-    setLoads(db, ctx, root.id, (loads) => loads.map((l) => (l.id === load ? { ...l, ...named } : l)));
-    return { is_done: true, root: root.id, ...done };
+    const done = { state: 'done', done_at: ctx.now, total, loaded: isIn, here, changed, refused };
+    setLoads(db, ctx, root, (loads) => loads.map((l) => (l.id === load ? { ...l, ...done } : l)));
+    return { is_done: true, root, ...done };
   }).result;
 }

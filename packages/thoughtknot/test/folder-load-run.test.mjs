@@ -106,6 +106,31 @@ test('a load that stops in the middle goes on, also with the window opened again
   assert.equal((await runOf(api, pick(tree)).check()).here.length, 130);
 });
 
+test('a folder that changed after a stop is still finished, and older words are not passed off as the new ones', async (t) => {
+  const app = await start(t);
+  const tree = Object.fromEntries(Array.from({ length: 120 }, (_one, i) => [`Note ${i}.md`, `Words ${i}`]));
+  const first = runOf(apiOf(app), pick(tree));
+  await first.check();
+  await assert.rejects(first.load({ onProgress: ({ at }) => at >= 50 && first.stop() }));
+  const { 'Note 1.md': _gone, ...next } = { ...tree, 'Note 0.md': 'Newer words', 'More.md': 'more' };
+  const second = runOf(apiOf(app), pick(next));
+  assert.deepEqual((await second.check()).changed, ['Note 0.md']);
+  const end = await second.load({ withChanged: true });
+  assert.deepEqual([end.total, end.loaded, end.here, end.changed], [120, 120, 0, 0]);
+  const zero = (await nodesOf(app)).filter((n) => n.title === 'Note 0').map((n) => n.content_json);
+  assert.equal(zero.length, 2);
+  assert.ok(zero.some((words) => words.includes('Newer words')));
+});
+
+test('any number of files can be left out', async (t) => {
+  const app = await start(t);
+  const hidden = Object.fromEntries(Array.from({ length: 20_001 }, (_one, i) => [`.git/${i}`, 'x']));
+  const run = runOf(apiOf(app), pick({ ...hidden, 'One.md': 'one' }));
+  await run.check();
+  const end = await run.load();
+  assert.deepEqual([end.total, end.loaded, end.refused.length], [20_002, 1, 20_001]);
+});
+
 test('a file that changes or goes while it loads is refused, and nothing is sent to change one', async (t) => {
   const app = await start(t);
   const picked = pick({ 'One.md': 'one', 'Two.md': 'two', 'Costs.xlsx': 'PK' });
