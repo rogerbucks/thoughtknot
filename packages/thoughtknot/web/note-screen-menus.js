@@ -19,6 +19,8 @@ const ICONS = Object.freeze({
   check: 'M5 12l5 5 9-10',
   dash: 'M6 12h12',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  highlight: 'M4 20h16M7 16l-1-4 9-9 5 5-9 9zM7 16l4 1M12 6l5 5',
+  size: 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
   bold: 'M7 5v14M7 5h6a3.3 3.3 0 0 1 0 6.6H7M7 11.6h7a3.7 3.7 0 0 1 0 7.4H7',
   italic: 'M10 5h7M7 19h7M14 5l-4 14',
   heading: 'M6 5v14M18 5v14M6 12h12',
@@ -153,6 +155,22 @@ function placeUnder(hostEl, panel, anchor) {
   panel.style.top = below ? `${Math.round(a.bottom - host.top + 6)}px` : 'auto';
   panel.style.bottom = below ? 'auto' : `${Math.round(host.bottom - a.top + 6)}px`;
   panel.style.maxHeight = `${Math.max(160, Math.round(room - 18))}px`;
+}
+
+/** Keeps a bar next to an item or to words while the note is scrolled or zoomed, and hides it when they are out of sight. */
+export function placeBeside({ ui, hostEl }, at, bar = ui.itemBar, { isBelow = false, gap = 6 } = {}) {
+  const a = at.getBoundingClientRect?.();
+  const s = ui.scroll.getBoundingClientRect?.();
+  const h = hostEl.getBoundingClientRect?.();
+  if (!a || !s || !h) return;
+  const phone = h.width <= 700;
+  bar.style.visibility = !phone && (a.bottom < s.top || a.top > s.bottom) ? 'hidden' : '';
+  const barH = bar.offsetHeight || 52;
+  const barW = bar.offsetWidth || 240;
+  const above = a.top - barH - 6;
+  const top = above >= s.top && !isBelow ? above : Math.min(a.bottom + gap, s.bottom - barH - 8);
+  bar.style.top = `${Math.round(Math.max(s.top, top) - h.top)}px`;
+  bar.style.left = `${Math.round(Math.max(8, Math.min(a.right - barW, s.right - barW - 8) - h.left))}px`;
 }
 
 /** Keeps the panels of the screen. Only one is open at a time. */

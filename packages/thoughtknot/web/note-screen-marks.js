@@ -11,7 +11,7 @@ const LINES = Object.freeze({
   steps: { has: /^\s*\d+[.)]\s/, sign: (at) => `${at + 1}. ` },
 });
 const NEW_ADDRESS = 'https://';
-const LINK = /\[([^[\]\n]*)\]\([^()\n]*\)/g;
+const LINK = /!?\[([^[\]\n]*)\]\([^()\n]*\)/g;
 const lineStart = (text, at) => (at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1);
 
 /** The chosen part of each line, without its spaces and the sign that makes it a heading or a list item. */
@@ -105,16 +105,17 @@ function lines(text, start, end, kind) {
 
 /**
  * Makes a link of the chosen words, with the part that still has to be typed chosen. In a link, it takes that off. A
- * link stays in one line, so of more lines it takes the first. The address of a picture is left alone.
+ * link stays in one line, so of more lines it takes the first. A picture, and a link among the words, are left alone.
  */
 function link(text, start, end) {
-  const isIn = ({ index, 0: { length } }) =>
-    start === end ? index < start && end < index + length : index <= start && end <= index + length;
-  const on = [...text.matchAll(LINK)].find(isIn);
+  const on = [...text.matchAll(LINK)].find(
+    ({ index, 0: whole }) => index < Math.max(end, start) && start < index + whole.length,
+  );
   if (on) {
     const [whole, name] = on;
     const [from, to] = [on.index, on.index + whole.length];
-    if (text[from - 1] === '!') return { from, to, words: whole, start, end };
+    const isPicture = whole.startsWith('!');
+    if (isPicture || start < from || end > to) return { from, to, words: whole, start, end };
     return { from, to, words: name, start: from, end: from + name.length };
   }
   const { from, to } = chosenIn(text, start, end)[0] || { from: start, to: start };

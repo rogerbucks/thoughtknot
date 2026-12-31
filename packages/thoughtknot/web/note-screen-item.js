@@ -1,7 +1,7 @@
 // The bar for the selected item of the note screen (#3352).
 
 import { arrangeStops } from './note-screen-keys.js';
-import { barButton, isMac, panelButton, withKeys } from './note-screen-menus.js';
+import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -19,6 +19,7 @@ function findShown({ ui, local }, id) {
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
 export function placeItemBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
+  ctx.drawMarks?.();
   markUsed(ctx);
   arrangeStops(ctx);
   const view = screen.lastView;
@@ -103,29 +104,13 @@ export function placeItemBar(ctx, screen) {
     local.bringIntoView = null;
     el.scrollIntoView?.({ block: 'center' });
   }
-  holdBeside(ctx, el);
+  placeBeside(ctx, el);
   nameGroup(ctx, node, el, naming === id);
-}
-
-/** Keeps the bar next to its item while the note is scrolled or zoomed, and hides it when the item is out of sight. */
-function holdBeside(ctx, el) {
-  const { ui, hostEl } = ctx;
-  const a = el.getBoundingClientRect?.();
-  const s = ui.scroll.getBoundingClientRect?.();
-  const h = hostEl.getBoundingClientRect?.();
-  if (!a || !s || !h) return;
-  const phone = h.width <= 700;
-  ui.itemBar.style.visibility = !phone && (a.bottom < s.top || a.top > s.bottom) ? 'hidden' : '';
-  const barH = ui.itemBar.offsetHeight || 52;
-  const barW = ui.itemBar.offsetWidth || 240;
-  const above = a.top - barH - 6;
-  const top = above >= s.top ? above : Math.min(a.bottom + 6, s.bottom - barH - 8);
-  ui.itemBar.style.top = `${Math.round(Math.max(s.top, top) - h.top)}px`;
-  ui.itemBar.style.left = `${Math.round(Math.max(8, Math.min(a.right - barW, s.right - barW - 8) - h.left))}px`;
 }
 
 export function followItem(ctx) {
   const id = ctx.local.selectedNodeId;
   const el = id && !ctx.ui.itemBar.hidden ? ctx.ui.treeHost.querySelector?.('.is-selected') : null;
-  if (el) holdBeside(ctx, el);
+  if (el) placeBeside(ctx, el);
+  ctx.followMark?.();
 }

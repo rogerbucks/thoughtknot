@@ -7,10 +7,8 @@ import { renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems, renderUnsaved } from './note-page.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
-import { bindEditing } from './note-screen-edit.js';
-import { bindKeys } from './note-screen-keys.js';
-import { bindDragging } from './note-screen-drag.js';
-import { bindPicking } from './note-screen-pick.js';
+import { bindWork } from './note-screen-bind.js';
+import { lostMarks } from './note-screen-highlights.js';
 import { renderCheckBox } from './note-screen-check.js';
 import {
   barButton,
@@ -96,11 +94,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.scroll.setAttribute('autofocus', '');
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
-  // First, so that letting go of a dragged item does not select anything.
-  bindDragging(ctx);
-  bindEditing(ctx);
-  bindKeys(ctx);
-  bindPicking(ctx);
+  bindWork(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   add('itemBar', 'tk-note-item');
@@ -136,6 +130,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     changes: panels.add('changes', 'Recent changes'),
     pick: panels.add('pick', 'Changed since'),
     used: panels.add('used', 'Where it is used'),
+    marks: panels.add('marks', 'Highlights'),
   };
   body.options.appendChild(menuHeading(doc, 'Filter'));
   add('filterHost', 'tk-focus-host', body.options);
@@ -260,7 +255,7 @@ function renderSubline(ctx, view) {
   const { doc, ui } = ctx;
   const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
-  const parts = renderUnsaved(ctx);
+  const parts = [...renderUnsaved(ctx), ...lostMarks(ctx, activeNode)];
   if (shown?.active) {
     const f = shown.filter || {};
     const tags = (f.tags || []).map((t) => `#${t}`).join(' ');

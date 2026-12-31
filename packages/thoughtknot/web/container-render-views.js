@@ -272,7 +272,10 @@ export function renderContainerLeadBody(doc, node, parentEl = null) {
   details.appendChild(toggle);
   const body = mk(doc, 'div', 'tk-container-lead-body');
   for (const [key, words] of lead.parts) {
-    const part = renderMarkdownBody(doc, words, 'tk-container-lead-text');
+    // The blank space before the words is not drawn, and places in them are counted with it.
+    const stored = readWords(node, key);
+    const from = stored.length - stored.trimStart().length;
+    const part = renderMarkdownBody(doc, words, 'tk-container-lead-text', from);
     part.dataset.words = key;
     body.appendChild(part);
   }

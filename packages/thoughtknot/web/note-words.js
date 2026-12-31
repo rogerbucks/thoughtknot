@@ -91,6 +91,17 @@ export function withWords(node, key, words) {
   return { ...next, blocks };
 }
 
+/** Words as they are read, without the signs for bold, lists, links and such, and not longer than a line or two. */
+export function plainWords(words, most = 90) {
+  const plain = words
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,4}|[-+*>]|\d+[.)])\s+/gm, '')
+    .replace(/[*`]+|~~/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > most ? `${plain.slice(0, most).trimEnd()}...` : plain || words;
+}
+
 /** Where in the stored words a place in the drawn ones is. The signs for bold and such are not drawn, so they are skipped. */
 export function placeInWords(words, before) {
   let at = 0;

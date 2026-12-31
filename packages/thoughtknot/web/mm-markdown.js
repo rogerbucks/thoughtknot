@@ -4,13 +4,13 @@
   const SAFE_ANCHOR_RE = /^#[A-Za-z0-9_-]+$/;
   const SAFE_HTTPS_RE = /^https:\/\/[^\s<>]+$/i;
 
-  const HEADING_RE = /^(#{1,4})\s+(.+?)\s*#*$/;
+  const HEADING_RE = /^(#{1,4})\s+(.+?)\s*#*$/d;
   const HR_RE = /^(?:---+|\*\*\*+|___+)\s*$/;
   const FENCE_OPEN_RE = /^(`{3,}|~{3,})([^\n`~]*)$/;
-  const QUOTE_RE = /^\s*>\s?(.*)$/;
-  const UL_RE = /^(\s*)[-*+]\s+(.*)$/;
-  const OL_RE = /^(\s*)\d+[.)]\s+(.*)$/;
-  const TASK_RE = /^\[([ xX])\]\s+(.*)$/;
+  const QUOTE_RE = /^\s*>\s?(.*)$/d;
+  const UL_RE = /^(\s*)[-*+]\s+(.*)$/d;
+  const OL_RE = /^(\s*)\d+[.)]\s+(.*)$/d;
+  const TASK_RE = /^\[([ xX])\]\s+(.*)$/d;
   const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
   const JS_KEYWORDS =
@@ -147,15 +147,19 @@
     return node;
   }
 
-  function appendText(doc, parent, text) {
+  /**
+   * `put`, here and below, hears of each piece of text that is drawn and where it starts in the text it came from. That
+   * is how a highlight finds its words, because the signs for bold and such are not drawn (#3377).
+   */
+  function appendText(doc, parent, text, put, at = 0) {
     if (!text) return;
-    if (typeof doc.createTextNode === 'function') {
-      parent.appendChild(doc.createTextNode(text));
-      return;
-    }
-    const span = mk(doc, 'span', '', text);
-    parent.appendChild(span);
+    const node = typeof doc.createTextNode === 'function' ? doc.createTextNode(text) : mk(doc, 'span', '', text);
+    parent.appendChild(node);
+    put?.(node, at);
   }
+
+  /** The same `put`, for a part of the text that starts later. */
+  const from = (put, start) => put && ((node, at) => put(node, start + at));
 
   function hasControlChar(str) {
     for (let i = 0; i < str.length; i += 1) {
@@ -190,11 +194,12 @@
     const doc = getDoc(opts);
     const source = String(code ?? '');
     const { family, rules } = resolveRules(lang);
+    const put = opts?.put;
     const codeEl = mk(doc, 'code', 'tk-md-code');
     if (typeof codeEl.setAttribute === 'function') codeEl.setAttribute('data-lang', family);
 
     if (!rules || !source) {
-      codeEl.textContent = source;
+      appendText(doc, codeEl, source, put);
       return codeEl;
     }
 
@@ -202,7 +207,7 @@
     let plainBuf = '';
     const flushPlain = () => {
       if (plainBuf) {
-        appendText(doc, codeEl, plainBuf);
+        appendText(doc, codeEl, plainBuf, put, pos - plainBuf.length);
         plainBuf = '';
       }
     };
@@ -220,7 +225,9 @@
       }
       if (matched) {
         flushPlain();
-        codeEl.appendChild(mk(doc, 'span', matched.cls, matched.text));
+        const token = mk(doc, 'span', matched.cls);
+        appendText(doc, token, matched.text, put, pos);
+        codeEl.appendChild(token);
         pos += matched.text.length;
       } else {
         plainBuf += source[pos];
@@ -231,13 +238,13 @@
     return codeEl;
   }
 
-  function appendInline(doc, parent, text) {
+  function appendInline(doc, parent, text, put) {
     const src = String(text ?? '');
     let i = 0;
     let buf = '';
     const flush = () => {
       if (buf) {
-        appendText(doc, parent, buf);
+        appendText(doc, parent, buf, put, i - buf.length);
         buf = '';
       }
     };
@@ -250,7 +257,9 @@
         const close = src.indexOf('`', i + 1);
         if (close > i + 1) {
           flush();
-          parent.appendChild(mk(doc, 'code', 'tk-md-inline-code', src.slice(i + 1, close)));
+          const code = mk(doc, 'code', 'tk-md-inline-code');
+          appendText(doc, code, src.slice(i + 1, close), put, i + 1);
+          parent.appendChild(code);
           i = close + 1;
           continue;
         }
@@ -276,7 +285,7 @@
                   a.setAttribute('rel', 'noopener noreferrer');
                 }
               }
-              appendInline(doc, a, label);
+              appendInline(doc, a, label, from(put, i + 1));
               parent.appendChild(a);
               i = urlEnd + 1;
               continue;
@@ -295,7 +304,7 @@
         if (close > i + 2) {
           flush();
           const strong = mk(doc, 'strong', 'tk-md-strong');
-          appendInline(doc, strong, src.slice(i + 2, close));
+          appendInline(doc, strong, src.slice(i + 2, close), from(put, i + 2));
           parent.appendChild(strong);
           i = close + 2;
           continue;
@@ -308,7 +317,7 @@
         if (close > i + 2) {
           flush();
           const del = mk(doc, 'del', 'tk-md-del');
-          appendInline(doc, del, src.slice(i + 2, close));
+          appendInline(doc, del, src.slice(i + 2, close), from(put, i + 2));
           parent.appendChild(del);
           i = close + 2;
           continue;
@@ -321,7 +330,7 @@
         if (close > i + 1 && src[i + 1] !== ' ' && src[close - 1] !== ' ') {
           flush();
           const em = mk(doc, 'em', 'tk-md-em');
-          appendInline(doc, em, src.slice(i + 1, close));
+          appendInline(doc, em, src.slice(i + 1, close), from(put, i + 1));
           parent.appendChild(em);
           i = close + 1;
           continue;
@@ -372,7 +381,7 @@
     return head.includes('|') && sep.includes('|') && TABLE_SEP_RE.test(sep);
   }
 
-  function buildCodeBlock(doc, lang, codeLines) {
+  function buildCodeBlock(doc, lang, codeLines, put) {
     const codeText = codeLines.join('\n');
     const cleanLang = String(lang || '')
       .trim()
@@ -412,7 +421,7 @@
     wrap.appendChild(head);
 
     const pre = mk(doc, 'pre', 'tk-md-pre');
-    pre.appendChild(highlightCode(codeText, cleanLang, { document: doc }));
+    pre.appendChild(highlightCode(codeText, cleanLang, { document: doc, put }));
     wrap.appendChild(pre);
     return wrap;
   }
@@ -472,7 +481,9 @@
     return false;
   }
 
-  function renderBlocks(doc, parent, lines) {
+  /** `starts` has where each line begins in the whole text. */
+  function renderBlocks(doc, parent, lines, starts, put) {
+    const inLine = (n, start) => from(put, starts[n] + start);
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -492,12 +503,17 @@
         const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
         const codeLines = [];
         i += 1;
+        const first = i;
         while (i < lines.length && !closeRe.test(lines[i])) {
           codeLines.push(lines[i]);
           i += 1;
         }
         if (i < lines.length) i += 1;
-        parent.appendChild(buildCodeBlock(doc, lang, codeLines));
+        // In a quote each line has a sign of its own, so the code is not one part of the text.
+        const isOne = codeLines.every(
+          (line, n) => n === 0 || starts[first + n] === starts[first + n - 1] + codeLines[n - 1].length + 1,
+        );
+        parent.appendChild(buildCodeBlock(doc, lang, codeLines, isOne ? inLine(first, 0) : null));
         continue;
       }
 
@@ -515,7 +531,7 @@
         const tag = `h${Math.min(6, level + 2)}`;
         const h = mk(doc, tag, `tk-md-h${level}`);
         if (typeof h.setAttribute === 'function') h.setAttribute('data-md-level', String(level));
-        appendInline(doc, h, headMatch[2].trim());
+        appendInline(doc, h, headMatch[2].trimEnd(), inLine(i, headMatch.indices[2][0]));
         parent.appendChild(h);
         i += 1;
         continue;
@@ -538,14 +554,16 @@
       // Blockquote
       if (QUOTE_RE.test(line)) {
         const quoteLines = [];
+        const quoteStarts = [];
         while (i < lines.length) {
           const qm = QUOTE_RE.exec(lines[i]);
           if (!qm) break;
           quoteLines.push(qm[1]);
+          quoteStarts.push(starts[i] + qm.indices[1][0]);
           i += 1;
         }
         const bq = mk(doc, 'blockquote', 'tk-md-quote');
-        renderBlocks(doc, bq, quoteLines);
+        renderBlocks(doc, bq, quoteLines, quoteStarts, put);
         parent.appendChild(bq);
         continue;
       }
@@ -557,6 +575,7 @@
           const lm = UL_RE.exec(lines[i]);
           if (!lm) break;
           const text = lm[2];
+          const at = lm.indices[2][0];
           const tm = TASK_RE.exec(text);
           if (tm) {
             const checked = tm[1].toLowerCase() === 'x';
@@ -573,12 +592,12 @@
             }
             li.appendChild(box);
             const lbl = mk(doc, 'span', checked ? 'tk-md-task-done' : 'tk-md-task-text');
-            appendInline(doc, lbl, tm[2]);
+            appendInline(doc, lbl, tm[2], inLine(i, at + tm.indices[2][0]));
             li.appendChild(lbl);
             ul.appendChild(li);
           } else {
             const li = mk(doc, 'li');
-            appendInline(doc, li, text);
+            appendInline(doc, li, text, inLine(i, at));
             ul.appendChild(li);
           }
           i += 1;
@@ -594,7 +613,7 @@
           const om = OL_RE.exec(lines[i]);
           if (!om) break;
           const li = mk(doc, 'li');
-          appendInline(doc, li, om[2]);
+          appendInline(doc, li, om[2], inLine(i, om.indices[2][0]));
           ol.appendChild(li);
           i += 1;
         }
@@ -604,6 +623,7 @@
 
       // Paragraph (preserve soft line breaks as <br>)
       const paraLines = [];
+      const paraAt = i;
       while (i < lines.length && !isBlockStarter(lines, i)) {
         paraLines.push(lines[i]);
         i += 1;
@@ -612,7 +632,7 @@
         const p = mk(doc, 'p', 'tk-md-p');
         paraLines.forEach((pLine, pIdx) => {
           if (pIdx > 0) p.appendChild(mk(doc, 'br'));
-          appendInline(doc, p, pLine);
+          appendInline(doc, p, pLine, inLine(paraAt + pIdx, 0));
         });
         parent.appendChild(p);
       }
@@ -625,7 +645,14 @@
     const root = mk(doc, 'div', compact ? 'tk-md tk-md-compact' : 'tk-md');
     const normalized = String(markdown ?? '').replace(/\r\n?/g, '\n');
     if (!normalized.trim()) return root;
-    renderBlocks(doc, root, normalized.split('\n'));
+    const lines = normalized.split('\n');
+    const starts = [];
+    let at = 0;
+    for (const line of lines) {
+      starts.push(at);
+      at += line.length + 1;
+    }
+    renderBlocks(doc, root, lines, starts, opts?.onText);
     return root;
   }
 

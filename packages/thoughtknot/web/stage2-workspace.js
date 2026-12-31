@@ -31,7 +31,9 @@ import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { isTyping } from './note-screen-edit.js';
+import { readMarks } from './note-screen-highlights.js';
 import { placeItemBar } from './note-screen-item.js';
+import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
 import {
   buildMaps,
@@ -54,13 +56,6 @@ import {
   renderViewOverrideBar,
   resolveEffectiveView,
 } from './view-overrides.js';
-
-function mk(doc, tag, cls, text) {
-  const n = doc.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined && text !== null) n.textContent = String(text);
-  return n;
-}
 
 function renderInspectorPanel(ctx, nodesById, activeNode) {
   if (!ctx.inspectorEl) return;
@@ -222,7 +217,7 @@ function areaNameOf(ctx) {
 async function loadStage(ctx) {
   const { local, api, coreBase, setStatus } = ctx;
   try {
-    const [n, p, e, v, i, t, c, tg] = await Promise.all([
+    const [n, p, e, v, i, t, c, tg, marks] = await Promise.all([
       api(`${coreBase()}/nodes?limit=1000&fingerprints=true`),
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
@@ -231,6 +226,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/timelines?limit=200`),
       api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
+      readMarks(ctx),
       ctx.readSteps(ctx),
     ]);
     Object.assign(local, {
@@ -242,6 +238,7 @@ async function loadStage(ctx) {
       timelines: t.timelines || [],
       timelineCues: c.cues || [],
       tags: tg.tags || [],
+      marks,
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
