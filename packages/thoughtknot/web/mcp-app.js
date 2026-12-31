@@ -171,7 +171,9 @@
 
   async function callTool(name, args) {
     if (typeof window.__tkStudioCallTool !== 'function') throw new Error('MCP bridge not connected yet.');
-    return window.__tkStudioCallTool(name, args || {});
+    // Says that this is the user's window and not an assistant (src/app-window.mjs).
+    const pass = window.__TK_WINDOW_PASS__;
+    return window.__tkStudioCallTool(name, pass ? { ...args, window_pass: pass } : args || {});
   }
 
   function scopeLabel() {

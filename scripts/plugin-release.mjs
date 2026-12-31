@@ -290,6 +290,7 @@ function installOne(opts) {
     fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(vaultFormats(releasesDir, finalDir)) + '\n', 'utf8');
     // Services first: if they cannot run this release, `current` stays on the old one.
     const { services, backup, settled } = switchServices(opts, finalDir, finalDir);
+    formatsBefore = undefined;
     unused = null;
     const [currentLink, previousLink] = [path.join(releasesDir, 'current'), path.join(releasesDir, 'previous')];
     const prevTarget = readLinkTarget(currentLink);
@@ -469,6 +470,15 @@ function printReport(status, exitCode, summary, next) {
   process.stdout.write(lines.join('\n'));
 }
 
+/** The real releases folder takes a named ship. */
+export function assertNamed({ ship, unreviewed, releasesDir, copyNodeModules }) {
+  if (ship && copyNodeModules) throw new Error('A ship installs its own packages, so leave out --copy-node-modules.');
+  if (ship || unreviewed || path.resolve(releasesDir) !== DEFAULT_RELEASES_DIR) return;
+  throw new Error(
+    'Name the ship to install, such as: npm run plugin:install -- --ship 1. To install this folder as it is, add --unreviewed.',
+  );
+}
+
 function main(argv = process.argv.slice(2)) {
   const suppressReport = argv.includes('--json') || argv.includes('--quiet');
   try {
@@ -478,16 +488,7 @@ function main(argv = process.argv.slice(2)) {
     if (!Object.prototype.hasOwnProperty.call(handlers, cmd)) {
       throw new Error(`Unknown command "${opts.command}". Expected: install | update | rollback | status | list.`);
     }
-    if (
-      cmd === 'install' &&
-      !opts.ship &&
-      !opts.unreviewed &&
-      path.resolve(opts.releasesDir) === DEFAULT_RELEASES_DIR
-    ) {
-      throw new Error(
-        'Name the ship to install, such as: npm run plugin:install -- --ship 1. To install this folder as it is, add --unreviewed.',
-      );
-    }
+    if (cmd === 'install') assertNamed(opts);
     const result = handlers[cmd](opts);
     const summary = formatSummary(result) + formatBackup(result) + formatServices(result) + formatVaultMove(result);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');

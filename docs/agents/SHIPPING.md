@@ -17,7 +17,8 @@ name the version → data safety + privacy reviews → 🟠 TEST → other eight
 6. **Give Roger one page** with a pass or fail from each reviewer. When all ten pass, set `"reviewed"` in `ships.json` to
    the same commit id. Never set it before then.
 7. **🟢 PROD, only when Roger says so:** `npm run plugin:install -- --ship 1`. It stops if that commit has not passed.
-   Only Roger may decide to add `--unreviewed`.
+   Only Roger may decide to add `--unreviewed`. If the ship changes the vault's format, the install may first put in an
+   earlier version of `main`, so that there is a way back. That version is not reviewed again.
 
 Start every request to Roger with 🟠 TEST or 🟢 PROD, and say which vault it writes to.
 

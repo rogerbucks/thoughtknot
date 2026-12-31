@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { attachNodeTags, getNodeTags, removeNodeTag } from '../src/core-repo-tags-focus.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import {
   applyFocusFilterToCreate,
   applyFocusFilterVisuals,
@@ -359,4 +361,29 @@ test('Frontend #3116 & #3117: tag autocomplete, auto-attach on create, 0-3 hop e
   listeners.keyup({ key: 'Alt' });
   assert.equal(peekState, false);
   unbind();
+});
+
+test('adding or removing a tag keeps the tags that only the properties of a note hold', (t) => {
+  const dir = makeTmpDir('tk-tags-kept-');
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: dir, keyHex: 'c3'.repeat(32) });
+  t.after(() => {
+    coordinator.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const { researchDb: db, researchRepo: repo } = coordinator;
+  const tags = ['Raised Beds', 'soil', 'what?'];
+  repo.createNode({
+    id: 'beds',
+    role: 'container',
+    kind: 'note',
+    title: 'Beds',
+    topic: 'garden',
+    properties_json: { tags },
+  });
+  const stored = () => JSON.parse(repo.getNode('beds').properties_json).tags;
+  assert.deepEqual(attachNodeTags(db, 'beds', 'spring').tags, ['raised-beds', 'soil', 'spring']);
+  assert.deepEqual(stored(), ['raised-beds', 'soil', 'spring', 'what?']);
+  assert.deepEqual(removeNodeTag(db, 'beds', 'soil').tags, ['raised-beds', 'spring']);
+  assert.deepEqual(stored(), ['raised-beds', 'spring', 'what?']);
+  assert.deepEqual(getNodeTags(db, 'beds'), ['raised-beds', 'spring']);
 });

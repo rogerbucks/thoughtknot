@@ -147,9 +147,11 @@ const unsavedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
 /** The line shown while a title could not be saved. Each one stays until it is saved or let go. */
 export const renderUnsaved = (ctx) =>
-  [...ctx.local.unsaved]
-    .filter(([key]) => key.startsWith(unsavedKey(ctx, '')))
-    .flatMap(([key, it]) => renderOneUnsaved(ctx, key, it));
+  [...ctx.local.unsaved].flatMap(([key, it]) => {
+    const isHere = key.startsWith(unsavedKey(ctx, ''));
+    it.show?.(isHere);
+    return isHere ? renderOneUnsaved(ctx, key, it) : [];
+  });
 
 const GONE = 'That note is no longer here. Copy the words if you still need them.';
 const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words);
@@ -157,12 +159,14 @@ const short = (words) => (words.length > 80 ? `${words.slice(0, 80)}...` : words
 function renderOneUnsaved(ctx, key, unsaved) {
   const { doc, local } = ctx;
   // A note can have more than one, when saving fails again.
-  const which = unsaved.edit?.step ?? unsaved.id;
+  const which = unsaved.step ?? unsaved.edit?.step ?? unsaved.id;
   const drop = () => {
     local.unsaved.delete(key);
+    unsaved.drop?.();
     ctx.renderStage();
   };
   const again = async () => {
+    if (unsaved.again) return void (await unsaved.again());
     // Read the note again first, because its version may be what was out of date.
     await ctx.loadStage();
     if (!unsaved.edit) return void (await ctx.saveTitle(unsaved.id, unsaved.title));
@@ -179,7 +183,7 @@ function renderOneUnsaved(ctx, key, unsaved) {
       ctx.setStatus(`Copy this by hand: ${unsaved.title}`);
     }
   };
-  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: "${short(unsaved.title)}"`);
+  const words = mk(doc, 'span', 'tk-note-unsaved', `Not saved: ${unsaved.what ?? `"${short(unsaved.title)}"`}`);
   words.setAttribute('role', 'alert');
   words.title = unsaved.why;
   return [
@@ -190,13 +194,23 @@ function renderOneUnsaved(ctx, key, unsaved) {
       text: 'Try again',
       run: () => void again(),
     }),
+    // A line has no words to copy.
+    ...(unsaved.what
+      ? []
+      : [
+          barButton(doc, {
+            key: `unsaved-copy-${which}`,
+            label: 'Copy the words',
+            text: 'Copy',
+            run: () => void copy(),
+          }),
+        ]),
     barButton(doc, {
-      key: `unsaved-copy-${which}`,
-      label: 'Copy the words',
-      text: 'Copy',
-      run: () => void copy(),
+      key: `unsaved-drop-${which}`,
+      label: `Let go of ${unsaved.what ?? 'the words'}`,
+      text: 'Discard',
+      run: drop,
     }),
-    barButton(doc, { key: `unsaved-drop-${which}`, label: 'Let go of the words', text: 'Discard', run: drop }),
   ];
 }
 
@@ -254,13 +268,17 @@ export function arrive(ctx) {
   (ui.treeHost.querySelector?.('.is-selected') || ui.scroll).focus?.({ preventScroll: true });
 }
 
-/** Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. */
-export async function saveTitle(ctx, id, title) {
+/**
+ * Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. `was` is the title
+ * that the user changed: another one that came in while they typed is not replaced without a word.
+ */
+export async function saveTitle(ctx, id, title, was = null) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
   if (!node) return void ctx.setStatus(GONE);
   try {
+    if (was !== null && (node.title ?? '') !== was) throw new Error(`It was changed to "${node.title}" meanwhile.`);
     await ctx.asStep(async () => {
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
+import { storeForAssistant } from './assistant-store.mjs';
+import { isWindowPass, withWindowPass } from './app-window.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { OmlxClient } from './omlx-client.mjs';
@@ -38,7 +40,7 @@ function makeId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-async function handleMcpRequest(msg, ctx, loadBridgeJs) {
+async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
   if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
   const method = msg.method || '';
   const id = msg.id;
@@ -89,7 +91,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
           {
             uri: APP_URI,
             mimeType: 'text/html;profile=mcp-app',
-            text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }),
+            text: withWindowPass(buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }), ctx.appSettings.configDir),
             _meta: { ui: { prefersBorder: false } },
           },
         ],
@@ -100,7 +102,9 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
     return { jsonrpc: '2.0', id, result: { tools: filterToolsForScope(THOUGHTKNOT_TOOLS, ctx.scope) } };
   }
   if (method === 'tools/call') {
-    return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
+    const { window_pass: pass, ...args } = isPlainObject(params.arguments) ? params.arguments : {};
+    const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
+    return dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow });
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
@@ -233,55 +237,57 @@ export function createStudioMcpHandler({
     ? false
     : Boolean(sqlcipher || httpSqlCipher || sqliteMission || hasExplicitSqlCipherConfig({ userCfg, appSettings }));
 
-  const ensureStarterTopic = (topicId = 'workspace-main') => {
-    const existing = store.get(ZONE, 'topics', topicId);
-    if (existing || activeScope.readOnly) return existing || null;
-    const rec = {
-      id: topicId,
-      name: topicId === 'workspace-main' ? 'General' : topicId,
-      role: 'container',
-      default_layout: 'spatial',
-      rev: 1,
+  const actingOn = (store) => {
+    const ensureStarterTopic = (topicId = 'workspace-main') => {
+      const existing = store.get(ZONE, 'topics', topicId);
+      if (existing || activeScope.readOnly) return existing || null;
+      const rec = {
+        id: topicId,
+        name: topicId === 'workspace-main' ? 'General' : topicId,
+        role: 'container',
+        default_layout: 'spatial',
+        rev: 1,
+      };
+      store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
+      return rec;
     };
-    store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
-    return rec;
-  };
-  const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
-    if (activeScope.readOnly) return null;
-    const jid = makeId('ver');
-    const entry = {
-      id: jid,
-      ts: new Date().toISOString(),
-      collection,
-      recordId,
-      action,
-      summary: summary || `${action} ${collection}/${recordId}`,
-      before: before || null,
-      after: after || null,
+    const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
+      if (activeScope.readOnly) return null;
+      const jid = makeId('ver');
+      const entry = {
+        id: jid,
+        ts: new Date().toISOString(),
+        collection,
+        recordId,
+        action,
+        summary: summary || `${action} ${collection}/${recordId}`,
+        before: before || null,
+        after: after || null,
+      };
+      try {
+        store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' });
+      } catch {
+        /* ignore */
+      }
+      return entry;
     };
-    try {
-      store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' });
-    } catch {
-      /* ignore */
-    }
-    return entry;
+    const collectSnapshot = (requestedTopic = null) =>
+      collectStudioSnapshot(
+        store,
+        sqlcipherAdapter,
+        appSettings,
+        ensureStarterTopic,
+        requestedTopic,
+        fallbackMissionAdapter,
+        getSetupStatus,
+        sqlcipherConfigured,
+        runtime,
+      );
+    return { store, ensureStarterTopic, recordJournal, collectSnapshot };
   };
-  const collectSnapshot = (requestedTopic = null) =>
-    collectStudioSnapshot(
-      store,
-      sqlcipherAdapter,
-      appSettings,
-      ensureStarterTopic,
-      requestedTopic,
-      fallbackMissionAdapter,
-      getSetupStatus,
-      sqlcipherConfigured,
-      runtime,
-    );
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
-  const ctx = {
-    store,
+  const base = {
     coordinator: activeCoordinator,
     omlx,
     sqlcipherAdapter,
@@ -291,12 +297,15 @@ export function createStudioMcpHandler({
     scope: activeScope,
     auditWriter,
     makeId,
-    ensureStarterTopic,
-    recordJournal,
-    collectSnapshot,
   };
-  const handleRequest = async (msg) => {
-    const answer = await handleMcpRequest(msg, ctx, loadBridgeJs);
+  const ctx = {
+    ...base,
+    ...actingOn(store),
+    forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
+  };
+  /** `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. */
+  const handleRequest = async (msg, { isSignedIn = false } = {}) => {
+    const answer = await handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn);
     const db = activeCoordinator?.researchDb;
     if (msg?.method !== 'tools/call') return answer;
     return sayWhatItCovers(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer);

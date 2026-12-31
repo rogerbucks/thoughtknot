@@ -7,7 +7,7 @@ import path from 'node:path';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { zeroWipeDir } from './db-rehearsal.mjs';
 import { Refusal, isSafeRelPath } from './schema.mjs';
-import { openPrivateDb, openResearchDb, zeroizeSidecars } from './sqlite-engine.mjs';
+import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 
 const SHA_CHUNK_BYTES = 64 * 1024;
@@ -201,11 +201,85 @@ export function verifyVaultBackup(snapshotDir, { keyProvider = null, keyRing = n
   };
 }
 
-/** Verifies and restores a backup snapshot into a target vault root (blobs and wrapped key first, then DB). */
+/** Waits until a file, or the list of names in a folder, is on the disk and not only on its way there. */
+function flush(at) {
+  const fd = fs.openSync(at, 'r');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** Copies one file with its permissions. A power cut after this cannot lose the copy. */
+function copyForSure(from, to, mode = fs.statSync(from).mode & 0o777) {
+  copyFileAtomic(from, to, { mode, dirMode: 0o700 });
+  flush(to);
+  flush(path.dirname(to));
+}
+
+/**
+ * Puts every file in place, and puts the old ones back if any part of it fails. First, everything that will be replaced
+ * is copied to a folder beside the vault, with the newest changes that a database keeps in files of its own. That folder
+ * stays, so a whole old vault exists even if the power goes half-way. Returns it, or '' when nothing was replaced.
+ */
+function swapFilesIn(vaultRoot, files, onKept = () => {}) {
+  const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
+  const staging = path.join(vaultRoot, `.restoring-${id}`);
+  const replaced = `${vaultRoot}.replaced-${id}`;
+  const at = (rel) => path.join(vaultRoot, rel);
+  const beside = files
+    .filter(({ rel }) => rel.endsWith('.sqlite'))
+    .flatMap(({ rel }) => ['-wal', '-shm', '-journal'].map((end) => rel + end));
+  const old = [...files.map(({ rel }) => rel), ...beside].filter((rel) => fs.existsSync(at(rel)));
+  let isChanging = false;
+  try {
+    for (const { from, rel, mode = 0o600 } of files) copyForSure(from, path.join(staging, rel), mode);
+    for (const rel of old) copyForSure(at(rel), path.join(replaced, rel));
+    if (old.length) {
+      flush(path.dirname(replaced));
+      onKept(replaced);
+    }
+    isChanging = true;
+    // Never the new database beside the old one's changes.
+    for (const rel of beside) fs.rmSync(at(rel), { force: true });
+    if (beside.length) flush(vaultRoot);
+    for (const { rel, dirMode = 0o700 } of files) {
+      fs.mkdirSync(path.dirname(at(rel)), { recursive: true, mode: dirMode });
+      fs.renameSync(path.join(staging, rel), at(rel));
+      flush(path.dirname(at(rel)));
+    }
+  } catch (err) {
+    try {
+      if (isChanging) {
+        for (const { rel } of files) if (!old.includes(rel)) fs.rmSync(at(rel), { force: true });
+        // The database first, because every note is in it.
+        const isDb = (rel) => rel.includes('.sqlite');
+        for (const rel of [...old.filter(isDb), ...old.filter((one) => !isDb(one))]) {
+          copyForSure(path.join(replaced, rel), at(rel));
+        }
+      }
+      fs.rmSync(replaced, { recursive: true, force: true });
+      if (old.length) err.message += ' The vault is as it was before the restore.';
+    } catch {
+      err.message += ` The files from before are in ${replaced}.`;
+    }
+    throw err;
+  } finally {
+    try {
+      fs.rmSync(staging, { recursive: true, force: true });
+    } catch {
+      // Only copies of the backup are left in it.
+    }
+  }
+  return old.length ? replaced : '';
+}
+
+/** Verifies and restores a backup snapshot into a target vault root. Blobs only add, so they go first. */
 export function restoreVaultBackup(
   snapshotDir,
   targetVaultRoot,
-  { overwrite = false, keyProvider = null, keyRing = null } = {},
+  { overwrite = false, keyProvider = null, keyRing = null, onKept } = {},
 ) {
   // One lost original must not block getting the records back, so restore reports missing files instead of refusing.
   const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing, allowMissingFiles: true });
@@ -235,22 +309,14 @@ export function restoreVaultBackup(
   const restoredBlobs = copyTreeImmutable(srcBlobs, dstBlobs, { fileMode, dirMode });
 
   const storedFiles = Object.keys(manifest.stored_files || {});
-  for (const rel of storedFiles) {
-    const dest = path.join(absTarget, tierSubdir, rel);
-    copyFileAtomic(path.join(absSnap, tierSubdir, rel), dest, { mode: 0o600, dirMode: 0o700 });
-  }
-
-  let restoredVaultKey = false;
-  if (manifest.vault_key_file) {
-    const srcKey = path.join(absSnap, manifest.vault_key_file);
-    const dstKey = path.join(absTarget, manifest.vault_key_file);
-    copyFileAtomic(srcKey, dstKey, { mode: 0o600, dirMode: 0o700 });
-    fs.chmodSync(path.dirname(dstKey), 0o700);
-    restoredVaultKey = true;
-  }
-
-  zeroizeSidecars(targetDbPath);
-  copyFileAtomic(path.join(absSnap, manifest.db_file), targetDbPath, { mode: fileMode, dirMode });
+  const keyFile = manifest.vault_key_file || '';
+  const files = [
+    ...storedFiles.map((rel) => ({ from: path.join(absSnap, tierSubdir, rel), rel: path.join(tierSubdir, rel) })),
+    ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
+    { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },
+  ];
+  const replacedDir = swapFilesIn(absTarget, files, onKept);
+  if (keyFile) fs.chmodSync(path.dirname(path.join(absTarget, keyFile)), 0o700);
 
   return {
     restored: true,
@@ -260,6 +326,7 @@ export function restoreVaultBackup(
     restoredBlobCount: Object.keys(restoredBlobs).length,
     restoredStoredFileCount: storedFiles.length,
     missingStoredFiles: verification.deep?.missingStoredFiles || manifest.missing_stored_files || [],
-    restoredVaultKey,
+    restoredVaultKey: Boolean(keyFile),
+    replacedDir,
   };
 }

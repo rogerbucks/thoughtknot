@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { repeatsCheckedRecord } from './checked-records.mjs';
 import { staysOut } from './core-repo-bin-empty.mjs';
-import { putBackNode } from './core-repo-bin.mjs';
+import { showNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
+import { joinedTo } from './core-repo-groups.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
+import { assertNotBehind } from './deleted-records.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
@@ -164,30 +166,35 @@ export class SqliteVaultStore {
     return rows.map(rowToRecord);
   }
 
-  isLeftOut(zone, collection, id, source) {
+  isLeftOut(zone, collection, id, source, by = null) {
     const { studioDb: at } = this._requireRepo(zone);
-    return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source });
+    return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source, by });
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+  save({ zone, collection, id, record, source = 'page', confirmedByHost = false, by = null }) {
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
     try {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
       if (source === 'ai' && repeatsCheckedRecord(stored, checked, zone)) return { status: 'saved', record: stored };
       if (collection === 'relations') {
-        if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost })) return leftOut(checked);
+        if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost, by })) return leftOut(checked);
       } else if (collection === 'placements') {
-        if (!writeVaultPlacement({ studioDb, id, checked, source })) return leftOut(checked);
+        if (!writeVaultPlacement({ studioDb, id, checked, source, by })) return leftOut(checked);
       } else {
-        if (this.isLeftOut(zone, collection, id, source)) return leftOut(checked);
-        let existing = this._findNode(studioDb, collection, id, true);
-        if (existing?.deleted_at) {
-          // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
-          putBackNode(studioDb, existing.id, { source });
-          existing = this._findNode(studioDb, collection, id, true);
-        }
-        writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
+        if (this.isLeftOut(zone, collection, id, source, by)) return leftOut(checked);
+        studioDb.writeImmediate((db) => {
+          const joined = joinedTo(repo, db);
+          let existing = this._findNode(studioDb, collection, id, true);
+          if (existing?.deleted_at) {
+            assertNotBehind(db, { collection, record: checked, source, row: existing });
+            // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
+            showNode(db, existing.id, { source });
+            existing = this._findNode(studioDb, collection, id, true);
+          }
+          const at = { studioDb: joined.studioDb, repo: joined };
+          writeVaultNode({ ...at, existing, collection, id, checked, source, confirmedByHost, by });
+        });
       }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
       return { status: 'saved', record: checked };

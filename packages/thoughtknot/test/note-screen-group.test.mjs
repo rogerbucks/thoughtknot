@@ -160,7 +160,7 @@ test('a note from the older list is offered it, and one that the server would re
   assert.equal(fx.repo.getNode('listed').kind, 'section');
 });
 
-test('the title of a note inside another is saved by Enter, and put back by Escape or when it is empty', async (t) => {
+test('the title of a note inside another is saved by Enter and by Escape, and put back when it is empty', async (t) => {
   const fx = await open(t);
   const type = (text, key) => {
     const title = headingOf(fx, fx.repo.getNode('jobs').title);
@@ -172,11 +172,11 @@ test('the title of a note inside another is saved by Enter, and put back by Esca
   };
   await type('Odd jobs', 'Enter');
   assert.equal(fx.repo.getNode('jobs').title, 'Odd jobs');
-  await type('Nothing', 'Escape');
-  assert.ok(headingOf(fx, 'Odd jobs'));
+  await type('Small jobs', 'Escape');
+  assert.equal(fx.repo.getNode('jobs').title, 'Small jobs');
   await type('  ', 'Enter');
-  assert.ok(headingOf(fx, 'Odd jobs'));
-  assert.equal(fx.repo.getNode('jobs').rev, 2, 'nothing else was saved');
+  assert.ok(headingOf(fx, 'Small jobs'));
+  assert.equal(fx.repo.getNode('jobs').rev, 3, 'nothing else was saved');
 });
 
 test('an item of a note inside the open one is taken out of the note it was pressed in', async (t) => {

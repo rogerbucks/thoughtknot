@@ -71,12 +71,34 @@ test('a note opens at the zoom that is kept for it, and Undo takes that back', a
   assert.deepEqual(optionsIn(fx)[0].zoom, { desktop: 1.5 });
   assert.equal(fx.isOpen('zoom'), true);
   assert.match(fx.panel('zoom'), /Open at 150%/);
+  await fx.press('zoom-75');
+  await fx.press('zoom-keep-now');
+  await rest();
+  assert.deepEqual(optionsIn(fx)[0].zoom, { desktop: 1.5 }, 'the row says 150%, so it keeps that');
   await fx.pressKey('z');
   await rest();
   assert.deepEqual(optionsIn(fx), []);
   await fx.press('zoom-keep-fit');
   await rest();
   assert.deepEqual(optionsIn(fx)[0].zoom, { desktop: 'fit' });
+});
+
+test('a note that is opened starts at its own zoom, and others at 100%', async (t) => {
+  const fx = await openRealScreen(t);
+  await fx.press('zoom');
+  await fx.press('zoom-150');
+  await fx.press('zoom-keep-now');
+  await rest();
+  // This one has not been open yet, so nothing here remembers a zoom for it.
+  fx.db.db.prepare("UPDATE view_overrides SET target_container_id = 'jobs' WHERE deleted_at IS NULL").run();
+  await fx.ws.load();
+  await fx.press('zoom-200');
+  await fx.ws.focusContainer('jobs');
+  assert.equal(zoomOf(fx), 1.5);
+  await fx.ws.focusContainer('allotment');
+  assert.equal(zoomOf(fx), 1);
+  await fx.ws.focusContainer('garden');
+  assert.equal(zoomOf(fx), 2, 'for now, it is as the user left it');
 });
 
 test('an assistant’s window zooms, and keeps nothing', async (t) => {

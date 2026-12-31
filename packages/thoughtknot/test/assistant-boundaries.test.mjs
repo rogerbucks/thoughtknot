@@ -11,6 +11,7 @@ import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { windowPass } from '../src/app-window.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField, deleteField, listFields } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -840,6 +841,22 @@ test('an assistant running intake on a deleted file keeps the file and brings no
   assert.ok(fs.existsSync(path.join(zoneDir, file)), 'the deleted item still has its file, for putting back');
 });
 
+test('the older versions of a deleted note wait in the bin with it, so none is restored over it', async (t) => {
+  const app = openApp(t);
+  for (const [i, note] of ['old', 'newer', 'newest'].entries()) {
+    const record = { id: 'hose', name: 'Hose', topic: 'garden', note, rev: i + 1 };
+    await app.call('thoughtknot_app_save', { collection: 'items', record });
+  }
+  const versions = () => app.store.list('research', 'journal').filter((v) => v.recordId === 'hose');
+  const { id: versionId } = versions().find((v) => v.before?.note === 'old');
+  await app.call('thoughtknot_app_delete', { collection: 'items', id: 'hose' });
+  assert.equal(versions().length, 0);
+  assert.match((await app.call('thoughtknot_app_restore', { versionId })).result.content[0].text, /not found/);
+  putBackNode(app.coordinator.researchDb, 'hose');
+  assert.equal((await app.call('thoughtknot_app_restore', { versionId })).result.isError, undefined);
+  assert.equal(app.store.get('research', 'items', 'hose').note, 'old');
+});
+
 test('capturing the same words again does not bring back what the user deleted', async (t) => {
   const app = openApp(t);
   const capture = () =>
@@ -1046,13 +1063,15 @@ test('no tool can empty the bin, or undo as the user', async (t) => {
   }
 
   // Bringing back an older version of a checked note never brings back the check.
+  const pass = windowPass(path.join(app.dir, 'config'));
   await app.call('thoughtknot_app_save', {
+    window_pass: pass,
     collection: 'items',
     record: { ...app.store.get('research', 'items', 'roses'), rev: 5, note: 'Changed' },
   });
   const version = app.store.list('research', 'journal').find((v) => v.recordId === 'roses');
   assert.equal(version.before.trust_status, 'official');
-  await app.call('thoughtknot_app_restore', { versionId: version.id });
+  await app.call('thoughtknot_app_restore', { versionId: version.id, window_pass: pass });
   assert.equal(app.store.get('research', 'items', 'roses').note, 'Prune in July');
   assert.equal(rowOf(app, 'roses').trust_status, 'not checked');
 });

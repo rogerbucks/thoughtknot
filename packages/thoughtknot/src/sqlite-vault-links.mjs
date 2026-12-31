@@ -2,7 +2,7 @@
 
 import crypto from 'node:crypto';
 import { assertValidPlacement } from './core-constraints.mjs';
-import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
 
@@ -42,8 +42,8 @@ const BY_ITSELF = new Set([
 export const runsByItself = (source) => BY_ITSELF.has(source);
 
 /** Whether a save may bring back a deleted record. Anything else is refused, without saying that it was deleted. */
-export function mayRevive(source) {
-  if (BY_USER.has(source)) return true;
+export function mayRevive(source, by = null) {
+  if (BY_USER.has(source) && by !== 'ai') return true;
   if (runsByItself(source)) return false;
   throw new Refusal('already_exists', 'That id can not be used. Use another one.');
 }
@@ -84,10 +84,19 @@ export function resolveVaultNodeId(db, ref) {
   return anyLeg ? anyLeg.id : null;
 }
 
-function actorForWrite(isOfficial, source, confirmedByHost) {
+/** Who a save is logged as. `by` is 'ai' for every save an assistant asked for, whatever its source is called. */
+export function actorForWrite({ trustStatus = null, stored = null, source, confirmedByHost = false, by = null }) {
   const canPromote = confirmedByHost || source === 'restore' || source === 'sync' || source === 'host';
-  return isOfficial && canPromote ? 'human' : source === 'ai' ? 'ai' : 'human';
+  if (trustStatus === 'official' && canPromote) return 'human';
+  // An assistant can start a job, but only a rule of the user's makes what it finds "working". A label
+  // that was there already says nothing about who is saving now.
+  const isByRule = trustStatus === 'working' && stored?.trust_status !== 'working' && source !== 'ai';
+  return source === 'ai' || (by === 'ai' && !isByRule) ? 'ai' : 'human';
 }
+
+const EDGE_WRITTEN = `from_id to_id kind anchor_space properties_json trust_status verified_at deleted_at`.split(' ');
+const PLACEMENT_WRITTEN =
+  `parent_id child_id x y w h col order_idx col_span row_span tab_order properties_json deleted_at`.split(' ');
 
 function resolveTrust(checked) {
   const raw = checked.trust_status ?? (TRUST_LABELS.includes(checked.status) ? checked.status : 'not checked');
@@ -97,13 +106,12 @@ function resolveTrust(checked) {
 }
 
 /** Routes legacy `relations` writes directly to the Core `edges` table with revision logging. */
-export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost }) {
+export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost, by }) {
   const rawFrom = String(checked.from || checked.from_id || '');
   const rawTo = String(checked.to || checked.to_id || '');
   const kind = String(checked.kind || checked.label || 'relates_to');
   const anchorSpace = kind === 'annotates' ? String(checked.anchor_space || 'element') : (checked.anchor_space ?? null);
   const { trustStatus, verifiedAt, isOfficial } = resolveTrust(checked);
-  const actorKind = actorForWrite(isOfficial, source, confirmedByHost);
   const now = nowUtcZ();
   return studioDb.writeImmediate((db) => {
     const fromId = resolveVaultNodeId(db, rawFrom);
@@ -112,7 +120,8 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
       throw new Refusal('not_found', `Relation endpoints not found in nodes: ${rawFrom} -> ${rawTo}`);
     }
     const existing = db.prepare(byEitherId('edges')).get(id, id);
-    if (existing?.deleted_at && !mayRevive(source)) return null;
+    const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
+    if (existing?.deleted_at && !mayRevive(source, by)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),
@@ -141,7 +150,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost 
         tableName: 'edges',
         recordId: existing.id,
         op: 'update',
-        diff: { from_id: fromId, to_id: toId, kind, trust_status: trustStatus },
+        diff: computeFieldDiffs(existing, updated, EDGE_WRITTEN),
         pinnedReason: isOfficial ? 'official' : null,
         recordedAt: now,
         source,
@@ -225,7 +234,7 @@ function upsertPlacementRow(
       tableName: 'placements',
       recordId: existing.id,
       op: 'update',
-      diff: { parent_id: parentId, child_id: childId, order_idx: orderIdx },
+      diff: computeFieldDiffs(existing, updated, PLACEMENT_WRITTEN),
       recordedAt: now,
       source,
       actorKind,
@@ -271,14 +280,14 @@ function upsertPlacementRow(
 }
 
 /** Routes legacy `placements` writes directly to the Core `placements` table with revision logging. */
-export function writeVaultPlacement({ studioDb, id, checked, source }) {
+export function writeVaultPlacement({ studioDb, id, checked, source, by }) {
   const rawParent = String(checked.parent_id || checked.page || '');
   const el = isPlainObject(checked.el) ? checked.el : null;
   const rawChild = String(checked.child_id || (el?.c && el?.id ? `${el.c}/${el.id}` : el?.id || ''));
   const orderIdx = Number.isFinite(Number(checked.order_idx ?? checked.at))
     ? Number(checked.order_idx ?? checked.at)
     : 0;
-  const actorKind = source === 'ai' ? 'ai' : source === 'system' ? 'system' : 'human';
+  const actorKind = source === 'system' ? 'system' : actorForWrite({ source, by });
   const now = nowUtcZ();
   if (rawParent && rawChild && rawParent === rawChild) {
     throw new Refusal('schema', `Self-placement is not allowed (parent_id and child_id are both "${rawParent}").`);
@@ -291,7 +300,7 @@ export function writeVaultPlacement({ studioDb, id, checked, source }) {
     }
     assertValidPlacement(db, parentId, childId);
     const existing = db.prepare(byEitherId('placements')).get(id, id);
-    if (existing?.deleted_at && !mayRevive(source)) return null;
+    if (existing?.deleted_at && !mayRevive(source, by)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {
       ...(isPlainObject(checked.properties) ? checked.properties : prevProps),

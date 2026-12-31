@@ -49,7 +49,9 @@ export function fillZoom(ctx, screen, zoom) {
   body.append(
     menuHeading(doc, `When this note opens on a ${kind}`),
     row('keep-fit', 'Always fit everything', save('fit'), { checked: kept === 'fit' }),
-    row('keep-now', isNumber ? `Open at ${percent(kept)}` : 'Open at this zoom', save(by), { checked: isNumber }),
+    row('keep-now', isNumber ? `Open at ${percent(kept)}` : 'Open at this zoom', save(isNumber ? kept : by), {
+      checked: isNumber,
+    }),
     ...(isNumber && kept !== by ? [row('keep-other', `Open at ${percent(by)} instead`, save(by))] : []),
     row('keep-none', 'Open at 100%', save(null), { checked: kept === null }),
   );
