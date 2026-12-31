@@ -162,3 +162,31 @@ test('words behind a lock in a research note can not be commented on', async (t)
   db.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'diary'").run(JSON.stringify({ blocks }));
   await assert.rejects(add({ body: 'How deep?', place: { ...on('soil'), part: 'b0' } }), /no longer in the note/);
 });
+
+test("an assistant can not reword or delete the user's comment by asking for it as a record either", async (t) => {
+  const { add, assistant, repo } = await start(t);
+  const { id } = await add({ body: 'How deep?' });
+  const node = repo.getNode(id);
+  const patch = (next) =>
+    assistant(`${HERE}/nodes/${id}`, { method: 'PATCH', body: { expected_rev: repo.getNode(id).rev, patch: next } });
+  await assert.rejects(patch({ title: 'Other' }), /Only you/);
+  await assert.rejects(patch({ content_json: { ...JSON.parse(node.content_json), body: 'Other' } }), /Only you/);
+  await assert.rejects(assistant(`${HERE}/nodes/${id}`, { method: 'DELETE' }), /Only you/);
+  assert.deepEqual(repo.getNode(id), node);
+  await patch({ content_json: { ...JSON.parse(node.content_json), status: 'resolved' } });
+  const theirs = await add({ body: 'About 20 cm.' }, assistant);
+  await assistant(`${HERE}/nodes/${theirs.id}`, { method: 'DELETE' });
+});
+
+test('the words of a comment go behind a lock with their block, and an assistant gets none that were taken out', async (t) => {
+  const { db, repo, add, list, assistant } = await start(t);
+  const { id } = await add({ body: 'How deep?', place: on('soil') });
+  assert.doesNotMatch(repo.getNode(id).content_json, /soil/);
+  assert.equal((await list(assistant))[0].quote, 'soil');
+  const put = (content) =>
+    db.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'diary'").run(JSON.stringify(content));
+  put({ note: 'Nothing.' });
+  assert.deepEqual([(await list())[0].quote, (await list(assistant))[0].quote], ['soil', null]);
+  put({ blocks: [{ type: 'rich_text', text: TEXT, privacy_tier: 'private' }] });
+  assert.deepEqual([(await list())[0].quote, (await list(assistant))[0].quote], [null, null]);
+});

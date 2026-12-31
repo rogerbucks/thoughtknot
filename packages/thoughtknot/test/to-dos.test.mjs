@@ -176,3 +176,10 @@ test('one step of Undo takes a tick off the to-do and its record', async (t) => 
   assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
   assert.equal(statusOf(fx, id), 'open');
 });
+
+test('a Now record that is dropped leaves its to-do open, because nothing was done', async (t) => {
+  const fx = await start(t);
+  const { id } = await plan(fx, 'prune');
+  setStatus(fx, id, 'dismissed');
+  assert.match(fx.repo.getNode('diary').content_json, /\[ \] prune/);
+});

@@ -24,7 +24,7 @@ const MAX_WORDS = 20_000;
 const AROUND = 48;
 /** How many letters around the words have to be the same for a highlight to be found again. */
 const NEEDED = 8;
-const LIVE_MARKS = `SELECT * FROM spans WHERE deleted_at IS NULL AND span_type = 'text_block_range'
+export const LIVE_MARKS = `SELECT * FROM spans WHERE deleted_at IS NULL AND span_type = 'text_block_range'
   AND (json_type(locator_json, '$.mark') = 'object' OR json_type(locator_json, '$.ink') = 'object'
     OR json_type(locator_json, '$.comment') = 'object' OR json_type(locator_json, '$.plan') = 'object')`;
 
@@ -33,7 +33,7 @@ const ID = /^[\w-]{8,80}$/;
 const isCut = (text, at) => at > 0 && /[\uD800-\uDBFF]/.test(text[at - 1]) && /[\uDC00-\uDFFF]/.test(text[at] ?? '');
 
 /** The words of each part of a note that can hold a highlight, with line endings as a text box has them. */
-function partsOf(node, privacyTier) {
+export function partsOf(node, privacyTier) {
   const parts = new Map();
   parts.locked = new Map();
   let content;
@@ -84,7 +84,7 @@ function placesOf(mark, part, text) {
  * assistant or Undo. Then it is found again by its words and what is around them. Null when that is not certain,
  * because a highlight on the wrong words is worse than one that has to be placed by hand.
  */
-function findMark(mark, parts) {
+export function findMark(mark, parts) {
   const { part, start, end, words, before, after } = mark;
   const text = parts.get(part);
   const all = before.length + after.length;
@@ -119,7 +119,7 @@ function boxOf(box) {
  * Works out all that is kept of a place, from the text itself. `words` is what the user saw there. `of` names the
  * drawing or the comment that the place is for, and nothing for a highlight.
  */
-function placeIn(parts, { part, start, end, words, color, box }, { drawing, comment, plan } = {}) {
+export function placeIn(parts, { part, start, end, words, color, box }, { drawing, comment, plan } = {}) {
   const text = parts.get(String(part));
   const kind = drawing ? 'ink' : comment ? 'comment' : plan ? 'plan' : 'mark';
   if (kind === 'mark' && !MARK_COLORS.includes(color))
@@ -153,7 +153,7 @@ function placeIn(parts, { part, start, end, words, color, box }, { drawing, comm
 }
 
 /** What is kept of the words that a highlight, a drawing or a comment is on. */
-const markOf = (row) => {
+export const markOf = (row) => {
   const { mark, ink, comment, plan } = JSON.parse(row.locator_json);
   return mark ?? ink ?? comment ?? plan;
 };
@@ -289,30 +289,6 @@ function needsDrawing(db, { id, drawing }, nodeId) {
   const taken = db.prepare(`${PLACES_OF} AND span_id <> ?`);
   if (taken.get(drawing, id)) throw new Refusal('conflict', 'This drawing is on some words already.');
 }
-
-/** Keeps the words that a new comment, or the Now record of a to-do, is on. `of` names that record. */
-export function placeRecord(joined, node, { place, of }, ctx) {
-  const locator = placeIn(partsOf(node, joined.studioDb.privacyTier), place, of);
-  const [id] = Object.values(of);
-  const row = { span_id: `on-${id}`, node_id: node.id, span_type: 'text_block_range', locator_json: locator };
-  createSpanRecord(joined.studioDb, row, ctx);
-}
-
-/** The to-dos of a note that have a Now record, with where each one is in the words of the note. */
-export function plansIn(db, node, privacyTier) {
-  const rows = db
-    .prepare(`${LIVE_MARKS} AND node_id = ? AND json_type(locator_json, '$.plan') = 'object'`)
-    .all(node.id);
-  if (rows.length === 0) return [];
-  const parts = partsOf(node, privacyTier);
-  return rows.map((row) => ({ id: markOf(row).plan, place: findMark(markOf(row), parts) }));
-}
-
-/** The notes that hold the to-do of this Now record. */
-export const notesOfPlan = (db, id) =>
-  db
-    .prepare(`SELECT DISTINCT node_id FROM (${LIVE_MARKS}) WHERE json_extract(locator_json, '$.plan.plan') = ?`)
-    .all(id);
 
 /**
  * Adds, changes and removes the highlights of one note, together with new words for it if there are any. All of it is

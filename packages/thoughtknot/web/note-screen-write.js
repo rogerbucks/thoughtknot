@@ -47,7 +47,9 @@ export function offerWriting(ctx, node) {
   root.insertBefore(place, page ? page.nextSibling : root.firstChild);
   // Once for each time it is opened, so that Esc is not undone by the next drawing.
   // The panel that made it gives the focus back first.
-  if (local.writeNext === node.id) setTimeout(() => place.isConnected && start(), 0);
+  // A map, a table and such are opened for their items, so there the user presses first.
+  const isForWords = !/\blayout-(?!flow\b|list\b)/.test(root.className);
+  if (isForWords && local.writeNext === node.id) setTimeout(() => place.isConnected && start(), 0);
   local.writeNext = null;
   return true;
 }
