@@ -5,6 +5,7 @@ import { formulaOf } from '../web/field-values.js';
 import { fieldsOfFormula } from './core-repo-formulas.mjs';
 import { changeField, createField, listFields } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { eachText } from './space-copy-read.mjs';
 
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const needsOf = (field) => {
@@ -13,8 +14,28 @@ const needsOf = (field) => {
   return [start, end, ...(formula ? fieldsOfFormula(formula) : [])].filter(Boolean);
 };
 
+/** Every text in these rows that stands by itself, and every one in quotes in a formula. Lower case. */
+function textsIn({ nodes, view_overrides: views, snapshots }, formulas) {
+  const texts = new Set();
+  const add = (text) => texts.add(text.toLowerCase());
+  for (const node of nodes) eachText([node.properties_json, node.content_json], add);
+  for (const view of views) eachText(view.deltas_json, add);
+  for (const copy of snapshots) eachText(copy.payload_json, add);
+  for (const formula of [...formulas, ...texts])
+    for (const [, words] of formula.matchAll(/"((?:[^"]|"")*)"/g)) add(words.replaceAll('""', '"'));
+  return texts;
+}
+
+/** The other choices of a field can be names of other clients, so only those that are in what is copied go along. */
+function withUsedChoices(fields, rows) {
+  const texts = textsIn(rows, fields.map(formulaOf).filter(Boolean));
+  const isUsed = ({ id, name }) => [id, name].some((one) => texts.has(String(one).toLowerCase()));
+  return fields.map((field) => (field.kind === 'choice' ? { ...field, choices: field.choices.filter(isUsed) } : field));
+}
+
 /** The fields that these rows use: by a value, by a formula, or by the way a note is shown. */
-export function fieldsUsed(db, { nodes, view_overrides: views }) {
+export function fieldsUsed(db, rows) {
+  const { nodes, view_overrides: views } = rows;
   const fields = listFields(db);
   const byId = new Map(fields.map((field) => [field.id, field]));
   const keys = new Set();
@@ -35,9 +56,10 @@ export function fieldsUsed(db, { nodes, view_overrides: views }) {
   for (const field of fields) if (keys.has(field.key)) take(field);
   for (const id of asked) take(byId.get(id));
   // What another one needs comes before it.
-  return [...used.values()].sort(
+  const inOrder = [...used.values()].sort(
     (a, b) => Number(needsOf(a).length > 0) - Number(needsOf(b).length > 0) || depth(a, byId) - depth(b, byId),
   );
+  return withUsedChoices(inOrder, rows);
 }
 
 function fieldsIn(formula) {
@@ -58,11 +80,13 @@ function depth(field, byId, seen = new Set()) {
 const swapIds = (text, ids) =>
   text.replace(/\[([^[\]]*)\]/g, (whole, id) => (ids.has(id) ? `[${ids.get(id)}]` : whole));
 
-/** A field there that means the same: its name, its kind, its currency, and a formula or none. */
+/** A field there that means the same: its name, its kind, its currency, the dates it is between, and a formula or none. */
 function twinOf(field, there, ids) {
   const twin = there.find((one) => same(one.name, field.name));
   if (!twin || twin.kind !== field.kind) return null;
   if ((twin.settings.currency ?? null) !== (field.settings.currency ?? null)) return null;
+  const isBetween = (end) => (ids.get(field.settings[end]) ?? null) === (twin.settings[end] ?? null);
+  if (!isBetween('start') || !isBetween('end')) return null;
   const [mine, theirs] = [formulaOf(field), formulaOf(twin)];
   return (mine ? swapIds(mine, ids) : null) === (theirs ?? null) ? twin : null;
 }

@@ -42,6 +42,17 @@ export function newIds(db, rows) {
   return ids;
 }
 
+/** Every id that is or was a note in this workspace. */
+export function knownIn(db) {
+  const known = new Set();
+  const rows = db.prepare("SELECT id, json_extract(properties_json, '$._legacy_id') AS legacy FROM nodes").all();
+  for (const { id, legacy } of rows) {
+    known.add(id);
+    if (legacy !== null) known.add(String(legacy));
+  }
+  return known;
+}
+
 const NAMES_AN_ID = /(?:^|_)(?:ids?|ref|refs|topic|from|to)$|Ids?$/;
 /** A short id can be an ordinary word as well, so that one counts only where an id belongs. */
 const isCode = (text) => text.length >= 12 && /\d/.test(text);
@@ -50,15 +61,29 @@ const LINE = /\[([^[\]\n]*)\]\(tk:note\/([A-Za-z0-9_.:-]+)(\?[^)\s]*)?\)/g;
 const ADDRESS = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?(?:\/s\/([A-Za-z0-9_-]+))?\/app\?note=([^&\s)"'<>]+)(?:&at=([^&\s)"'<>]+))?`;
 const NAMED_LINK = new RegExp(String.raw`\[([^[\]\n]*)\]\((${ADDRESS})\)`, 'g');
 const BARE_LINK = new RegExp(ADDRESS, 'g');
+/** Any other page of a workspace, by its code. */
+const PAGE = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?\/s\/([A-Za-z0-9_-]+)(?![A-Za-z0-9_-])[^\s)"'<>]*`;
+const NAMED_PAGE = new RegExp(String.raw`\[([^[\]\n]*)\]\((${PAGE})\)`, 'g');
+const BARE_PAGE = new RegExp(PAGE, 'g');
+const ELSEWHERE = '(a link to a note in another place)';
+
+/** An address that was typed by hand can have a % that means nothing. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
 
 /** Makes the function that writes one text. `isOurs` tells whether a note is, or was, in the workspace it comes from. */
 function textWriter({ ids, from, to, isOurs }) {
   const toCopy = (all, code, rawId, at) => {
-    const id = decodeURIComponent(rawId);
+    const id = decoded(rawId);
     if (code ? code !== from.code : !isOurs(id)) return all;
     // A private note has no address.
     if (!ids.has(id) || to.zone === 'private') return null;
-    const spot = at ? `&at=${encodeURIComponent(ids.get(decodeURIComponent(at)) ?? decodeURIComponent(at))}` : '';
+    const spot = at ? `&at=${encodeURIComponent(ids.get(decoded(at)) ?? decoded(at))}` : '';
     const origin = /^https?:\/\/[^/]+/.exec(all)?.[0] ?? '';
     return `${origin}/s/${to.code}/app?note=${encodeURIComponent(ids.get(id))}${spot}`;
   };
@@ -68,30 +93,42 @@ function textWriter({ ids, from, to, isOurs }) {
     return `[${label}](tk:note/${ids.get(id)}${query})`;
   };
   return (text) => {
-    if (!text.includes('tk:note/') && !text.includes('/app?note=')) return text;
+    if (!['tk:note/', '/app?note=', '/s/'].some((part) => text.includes(part))) return text;
     return text
       .replace(LINE, line)
       .replace(NAMED_LINK, (all, label, url, ...parts) => {
         const next = toCopy(url, ...parts);
         return next === null ? label : `[${label}](${next})`;
       })
-      .replace(BARE_LINK, (all, ...parts) => toCopy(all, ...parts) ?? '(a link to a note in another place)');
+      .replace(BARE_LINK, (all, ...parts) => toCopy(all, ...parts) ?? ELSEWHERE)
+      .replace(NAMED_PAGE, (all, label, url, code) => (code === from.code ? label : all))
+      .replace(BARE_PAGE, (all, code) => (code === from.code ? ELSEWHERE : all));
   };
 }
 
-/** Writes any value: ids and names of files by the map, and links in words. JSON inside a text is written too. */
-function valueWriter(names, writeText) {
+/**
+ * Writes any value: ids and names of files by the map, and links in words. JSON inside a text is written too. The id of a
+ * note that stays can be its name, so there it is another one, that leads nowhere. Its topic is the one that this goes in.
+ */
+function valueWriter(names, writeText, { isOurs, topic }) {
+  const nowhere = new Map();
   const write = (value, key = '') => {
     if (typeof value === 'string') {
       const next = names.get(value);
-      if (next !== undefined && (isCode(value) || NAMES_AN_ID.test(key))) return next;
+      const isId = isCode(value) || NAMES_AN_ID.test(key);
+      if (next !== undefined && isId) return next;
+      if (isId && isOurs(value)) {
+        if (key === 'topic') return topic;
+        if (!nowhere.has(value)) nowhere.set(value, crypto.randomUUID());
+        return nowhere.get(value);
+      }
       const inner = readInner(value);
       return inner === undefined ? writeText(value) : sameUnless(value, inner, write(inner));
     }
     if (Array.isArray(value)) return value.map((one) => write(one, key));
     if (!isPlainObject(value)) return value;
     return Object.fromEntries(
-      Object.entries(value).map(([name, one]) => [isCode(name) ? (names.get(name) ?? name) : name, write(one, name)]),
+      Object.entries(value).map(([name, one]) => [isCode(name) ? write(name, 'id') : name, write(one, name)]),
     );
   };
   return write;
@@ -104,15 +141,14 @@ const sameUnless = (text, before, after) =>
 /** Every row as it is written there. `files` has the new name of each file, and `fields` comes from bringFields. */
 export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, wholeTopic, from, to, isOurs, now, tier }) {
   const names = new Map([...ids, ...fields.ids, ...files]);
-  const writeText = textWriter({ ids, from, to, isOurs });
-  const write = valueWriter(names, writeText);
+  const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
+  const write = valueWriter(names, textWriter({ ids, from, to, isOurs }), { isOurs, topic });
   const json = (text, change = (value) => value) => {
     if (typeof text !== 'string') return text;
     const before = JSON.parse(text);
     return sameUnless(text, before, change(write(before)));
   };
   const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
-  const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
   const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
   const content = (text) =>

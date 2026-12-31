@@ -7,9 +7,9 @@ import { bringIn } from './core-repo-bring-in.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
 import { bringFields, fieldsUsed } from './space-copy-fields.mjs';
-import { copyFiles } from './space-copy-files.mjs';
+import { assertFilesThere, copyFiles } from './space-copy-files.mjs';
 import { GENERAL, collect, printOf, topicNode, topicsIn, whatCanGo } from './space-copy-read.mjs';
-import { newIds, rowsThere } from './space-copy-remap.mjs';
+import { knownIn, newIds, rowsThere } from './space-copy-remap.mjs';
 import { COPIED } from './space-files.mjs';
 import { findSpace } from './space-list.mjs';
 import { writingAs } from './who-writes.mjs';
@@ -102,17 +102,22 @@ function topicFor(to, topic) {
 }
 
 /** Writes the notes there, all or nothing. */
-function writeCopy(from, to, found, { copyId, files, topicTo }) {
+function writeCopy(from, to, found, { copyId, files, topic }) {
   const now = nowUtcZ();
-  const known = from.raw.prepare('SELECT 1 FROM nodes WHERE id = ?');
+  const known = knownIn(from.raw);
   return to.db.writeImmediate((db) => {
+    // Another window can have asked for the same copy, or have removed the topic, while the files were copied.
+    const twin = readRecord(db, copyId);
+    if (twin) return { record: twin.record, isTwin: true };
+    const topicTo = topicFor(to, topic);
+    assertFilesThere(to, [...files.files.values()]);
     const joined = { db, privacyTier: to.db.privacyTier, writeImmediate: (fn) => ({ result: fn(db) }) };
     const fields = bringFields(joined, fieldsUsed(from.raw, found.rows), { ...USER, now });
     const ids = files.ids;
     const rows = rowsThere(found, {
       ...{ ids, files: files.files, fields, topicTo, wholeTopic: found.topic, now },
       ...{ from, to, tier: tierForZone(to.zone) },
-      isOurs: (id) => Boolean(known.get(id)),
+      isOurs: (id) => known.has(id),
     });
     const log = { ...USER, recordedAt: now, txId: crypto.randomUUID() };
     bringIn(db, rows, { ...log, tier: tierForZone(to.zone) });
@@ -124,13 +129,17 @@ function writeCopy(from, to, found, { copyId, files, topicTo }) {
     const record = {
       ...{ other: to.code, zone: to.zone, at: now, result, binned: null },
       ...{ ids: found.ids, start: found.start, topic: found.topic, print: found.print },
-      ...{ copy: nodes, copyPrint: printOf(db, nodes) },
+      ...{ copy: nodes, copyPrint: printOf(db, nodes), files: [...files.files.values()] },
+      ...{ copyStart: found.start.map((id) => ids.get(id)), copyTopic: topicThere(found, ids) },
     };
     // Kept in the same step as the notes, so a stop before the original has it too is mended by asking again.
     writeRecord(db, copyId, { side: 'copy', record });
-    return record;
+    return { record, isTwin: false };
   }).result;
 }
+
+/** The topic that came along with its own record. General is there in every workspace already. */
+const topicThere = ({ topic }, ids) => (topic === null || topic === GENERAL ? null : (ids.get(topic) ?? null));
 
 function assertCopyId(copyId) {
   if (typeof copyId !== 'string' || !/^[0-9a-f-]{36}$/.test(copyId)) throw new Refusal('schema', 'A copy needs an id.');
@@ -148,13 +157,16 @@ export function copyNotes(spaces, code, { copyId, to: target, ...what }) {
   return withBoth(spaces, { code, zone: 'research' }, to, async (from, there) => {
     const done = readRecord(from.raw, copyId);
     if (done) return resultOf(done);
-    const keep = (record) => {
-      from.db.writeImmediate((db) => writeRecord(db, copyId, { side: 'original', ...record }));
-      return resultOf(record);
-    };
+    const keep = (record) =>
+      from.db.writeImmediate((db) => {
+        // What is known here already can say more: that the original went in the Bin.
+        const known = readRecord(db, copyId);
+        if (!known) writeRecord(db, copyId, { side: 'original', ...record });
+        return resultOf(known ?? record);
+      }).result;
     const written = readRecord(there.raw, copyId);
     if (written) return keep(written.record);
-    const topicTo = topicFor(there, target.topic);
+    topicFor(there, target.topic);
     const found = collect(from.raw, what);
     const ids = newIds(there.raw, found.rows);
     const files = await copyFiles(from, there, found.files, ids);
@@ -163,10 +175,11 @@ export function copyNotes(spaces, code, { copyId, to: target, ...what }) {
     // Taken once more, because something there can have taken one of the ids since.
     const isStale = [...newIds(there.raw, found.rows)].some(([old, id]) => id !== ids.get(old) && ids.get(old) === old);
     if (isStale) throw new Refusal('conflict', 'Something changed there while this was copied. Try again.');
-    const record = writingAs({ kind: 'copy' }, () =>
-      writeCopy(from, there, found, { copyId, files: { ...files, ids }, topicTo }),
+    const { record, isTwin } = writingAs({ kind: 'copy' }, () =>
+      writeCopy(from, there, found, { copyId, files: { ...files, ids }, topic: target.topic }),
     );
-    files.keepAll();
+    // Files that only the second of two copies wrote go the next time that files are removed.
+    if (!isTwin) files.keepAll();
     return keep(record);
   });
 }
@@ -200,14 +213,19 @@ function hideAll(db, ids) {
   return hidden;
 }
 
-/** Puts the original in the Bin, when the copy is still what it was and the original too. */
-export function binOriginal(spaces, code, { copyId }) {
+/**
+ * Puts the original in the Bin, when the copy is still what it was and the original too. When a file was missing or damaged,
+ * the original is the only place where it can still be put right, so then the user says so first.
+ */
+export function binOriginal(spaces, code, { copyId, isSure = false }) {
   return withCopy(spaces, code, copyId, (from, there, record) => {
     if (record.binned) return resultOf(record);
+    if (record.result.missingFiles > 0 && isSure !== true) return { asks: 'files', ...resultOf(record) };
     return writingAs({ kind: 'owner' }, () =>
       from.db.writeImmediate((db) => {
         if (!isCopyWhole(there.raw, record))
           throw new Refusal('conflict', 'The copy was changed or removed since. The original stays where it is.');
+        assertFilesThere(there, record.files);
         if (!record.ids.every((id) => isLive(db, id)) || printOf(db, record.ids) !== record.print)
           throw new Refusal(
             'conflict',
@@ -234,21 +252,53 @@ function bringBack(from, record, copyId) {
     for (const id of [...record.binned].reverse()) if (row.get(id).deleted_at) showNode(db, id, USER);
     if (printOf(db, record.order) !== record.wasPrint)
       throw new Refusal('conflict', "The original didn't come back as it was, so nothing was changed. The copy stays.");
+    assertOriginalThere(db, record);
     writeRecord(db, copyId, { ...record, binned: null });
   });
+}
+
+/** A copy goes only while every note that it was made from is still there. */
+function assertOriginalThere(db, { ids }) {
+  if (!ids.every((id) => isLive(db, id)))
+    throw new Refusal('conflict', 'The original is not all here any more, so the copy stays where it is.');
+}
+
+/** Whether something there that is not part of the copy uses it now: a note in its topic, or a note that it was put in. */
+function isUsedThere(raw, { copyTopic }, left) {
+  const ids = JSON.stringify(left);
+  const other = 'NOT IN (SELECT value FROM json_each(@ids))';
+  const inOthers = raw
+    .prepare(
+      `SELECT 1 FROM placements WHERE child_id IN (SELECT value FROM json_each(@ids)) AND parent_id ${other}
+         AND deleted_at IS NULL LIMIT 1`,
+    )
+    .get({ ids });
+  if (inOthers) return true;
+  if (copyTopic === null) return false;
+  const inTopic = raw.prepare(
+    `SELECT 1 FROM nodes WHERE topic = @topic AND id ${other} AND deleted_at IS NULL LIMIT 1`,
+  );
+  return Boolean(inTopic.get({ ids, topic: copyTopic }));
 }
 
 /** Takes a copy or a move back: first the original is there again, and then the copy goes in the Bin of the other one. */
 export function undoCopy(spaces, code, { copyId, isSure = false }) {
   return withCopy(spaces, code, copyId, (from, there, record) => {
     const left = record.copy.filter((id) => isLive(there.raw, id));
-    const isChanged = left.length > 0 && !isCopyWhole(there.raw, record);
-    if (isChanged && isSure !== true) return { asks: 'changed' };
+    const isChanged = () => !isCopyWhole(there.raw, record) || isUsedThere(there.raw, record, left);
+    if (left.length > 0 && isSure !== true && isChanged()) return { asks: 'changed' };
     return writingAs({ kind: 'owner' }, () => {
       if (record.binned) bringBack(from, record, copyId);
-      const { order } = whatCanGo(there.raw, { ids: left, start: left, topic: null });
-      there.db.writeImmediate((db) => void hideAll(db, order));
-      return { isUndone: true, to: { code: there.code, zone: there.zone } };
+      const what = { ids: left, start: record.copyStart, topic: record.copyTopic };
+      const { result: stayed } = there.db.writeImmediate((db) => {
+        assertOriginalThere(from.raw, record);
+        if (left.length > 0 && isSure !== true && isChanged())
+          throw new Refusal('conflict', 'The copy was changed just now, so it stays there too.');
+        const { order, stay } = whatCanGo(db, what);
+        hideAll(db, order);
+        return stay.length;
+      });
+      return { isUndone: true, stayed, to: { code: there.code, zone: there.zone } };
     });
   });
 }

@@ -382,9 +382,10 @@ test('the name stands beside a title only when there is more than one, and follo
 
 /** The app behind the copy screens. `bad` is what it refuses, by the end of the address. */
 const copying =
-  ({ bad = {}, asks = false } = {}) =>
+  ({ bad = {}, asks = false, missing = 0 } = {}) =>
   (action, body) => {
-    if (bad[action]) throw new Error(bad[action]);
+    if (bad[action]) throw bad[action];
+    if (action === '/bin' && missing > 0 && !body.isSure) return { asks: 'files' };
     if (action === '/topics') return { topics: [{ id: 'workspace-main', title: 'General' }] };
     if (action === '/look') {
       return {
@@ -394,7 +395,7 @@ const copying =
       };
     }
     if (action === '/undo') return asks && !body.isSure ? { asks: 'changed' } : { isUndone: true };
-    return { openId: 'note-there', stayed: 0, missingFiles: 0, to: { code: THERE, zone: 'research' } };
+    return { openId: 'note-there', stayed: 0, missingFiles: missing, to: { code: THERE, zone: 'research' } };
   };
 
 /** Opens the copy screen from the menu of a note, up to the choice between a copy and a move. */
@@ -421,14 +422,15 @@ test('a copy says what goes and what stays, and the original goes in the Bin onl
   assert.match(read(), /Copied to Client A, and checked/);
   assert.equal(sent('/bin').length, 0);
   await press('Put the original in the Bin');
-  assert.deepEqual(sent('/bin'), [{ copyId: body.copyId }]);
+  assert.deepEqual(sent('/bin'), [{ copyId: body.copyId, isSure: false }]);
   assert.match(read(), /Moved to Client A/);
   dialog.close();
   assert.deepEqual(went, [`/s/${HERE}/app`], 'the page no longer shows what is in the Bin');
 });
 
 test('a move that can not finish leaves both, and a copy again takes the earlier one away', async () => {
-  const { read, submit, press, sent } = await toCopy({ bad: { '/bin': 'The original was changed.' } }, true);
+  const changed = Object.assign(new Error('The original was changed.'), { code: 'conflict' });
+  const { read, submit, press, sent } = await toCopy({ bad: { '/bin': changed } }, true);
   await submit();
   assert.match(read(), /in both workspaces now\..*The original was changed\./);
   const [first] = sent('/copies');
@@ -438,11 +440,34 @@ test('a move that can not finish leaves both, and a copy again takes the earlier
   assert.deepEqual(sent('/undo'), [{ copyId: first.copyId }]);
 });
 
+test('an answer that got lost is asked for again, as the same copy', async () => {
+  const bad = { '': new Error('No answer.') };
+  const { submit, press, sent } = await toCopy({ bad }, true);
+  await submit();
+  bad[''] = null;
+  bad['/bin'] = new Error('No answer.');
+  await submit();
+  bad['/bin'] = null;
+  await press('Try again');
+  const ids = [...sent('/copies'), ...sent('/bin')].map(({ copyId }) => copyId);
+  assert.deepEqual([ids.length, new Set(ids).size], [4, 1]);
+  assert.equal(sent('/undo').length, 0);
+});
+
+test('a file that could not be read keeps the original here until the user says so', async () => {
+  const { read, submit, press, sent } = await toCopy({ missing: 2 }, true);
+  await submit();
+  assert.match(read(), /2 files could not be read here.*The original is still here/);
+  await press('Put the original in the Bin anyway');
+  assert.equal(sent('/bin').at(-1).isSure, true);
+  assert.match(read(), /Moved to Client A.*undo this until you close/);
+});
+
 test('a changed copy is not thrown away without asking, and unsaved words stop a copy', async () => {
   const { read, submit, press, sent } = await toCopy({ asks: true });
   await submit();
   await press('Undo');
-  assert.match(read(), /changed after it was made/);
+  assert.match(read(), /changed or used after it was made/);
   await press('Put the copy in the Bin');
   assert.equal(sent('/undo').at(-1).isSure, true);
   assert.match(read(), /Undone/);

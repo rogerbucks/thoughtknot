@@ -1,5 +1,6 @@
 // The files of notes that are copied to another workspace (#3553, step 8). Each is opened in memory and sealed again with the
 // key of the other one. It is never on the disk in plain form.
+import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Hex } from './intake-validate.mjs';
 import { removeUnlessUsed } from './core-repo-bin-empty.mjs';
@@ -14,14 +15,22 @@ import {
 
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** Its bytes, or null when it is not there or is damaged. Anything else, such as a disk that is away, stops the copy. */
 function readOrNull(store, zone, rel) {
   try {
     return readStoredFile(store, zone, rel);
   } catch (err) {
-    if (err instanceof Refusal && ['locked', 'auth'].includes(err.code)) throw err;
-    // Damaged, so it can't be opened in the original either.
-    return null;
+    const isDamaged = err instanceof SyntaxError || ['sealed_invalid', 'sealed_tampered'].includes(err.code);
+    if (isDamaged) return null;
+    throw err;
   }
+}
+
+/** Refuses when one of these files is not on the disk any more. Inside a step that saves, none can go meanwhile. */
+export function assertFilesThere({ store, zone }, rels) {
+  const dir = store.zoneDir(zone);
+  const isThere = (rel) => [rel, `${rel}${SEALED_SUFFIX}`].some((name) => fs.existsSync(path.join(dir, name)));
+  if (!rels.every(isThere)) throw new Refusal('conflict', 'A file of the copy is not there any more. Copy it again.');
 }
 
 /** Where a file goes there, and what writes it. A text or a proposal is named after its note. */

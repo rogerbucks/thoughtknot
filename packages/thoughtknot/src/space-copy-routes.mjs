@@ -7,9 +7,14 @@ import { binOriginal, copyNotes, lookAtCopy, topicsThere, undoCopy } from './spa
 
 const ROUTE = /^\/api\/host\/spaces\/([^/]+)\/copies(?:\/(look|topics|bin|undo))?$/;
 
-/** Other windows on these notes hear that they changed. */
+/** Other windows on these notes hear that they changed. If one can't, the change itself is still done. */
 async function tell(spaces, code) {
-  await spaces.run(code, ({ sseClients }) => broadcasterTo(sseClients)({ type: 'external_change', zone: 'research' }));
+  const say = ({ sseClients }) => broadcasterTo(sseClients)({ type: 'external_change', zone: 'research' });
+  try {
+    await spaces.run(code, say);
+  } catch {
+    // It shows the change when it is loaded again.
+  }
 }
 
 const ACTIONS = Object.freeze({

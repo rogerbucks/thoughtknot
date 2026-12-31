@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
+import { deleteNode } from '../src/core-repo-bin.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { bringIn } from '../src/core-repo-bring-in.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -407,5 +408,141 @@ test('rows come in only for the user, for the right vault, and never over a note
     assert.equal(db.prepare("SELECT COUNT(*) FROM nodes WHERE id = 'note-new'").pluck().get(), 0);
     bring({});
     assert.equal(db.prepare("SELECT COUNT(*) FROM revisions WHERE record_id = 'note-new'").pluck().get(), 1);
+  });
+});
+
+/** A note with one picture, whose file is in the folder of the first workspace. */
+async function withPicture({ first, ask, inside, live }) {
+  await inside(first, ({ store }) =>
+    store.save({ zone: 'research', collection: 'topics', id: 'pics', record: { id: 'pics', name: 'Pics' } }),
+  );
+  const { csrf: token } = (await ask(`/s/${first}/api/status`)).json;
+  await ask(`/s/${first}/api/core/research/files?topic=pics`, undefined, { method: 'POST', raw: PNG, token });
+  const rel = JSON.parse((await live(first)).find((row) => row.kind === 'media').representations).original;
+  const file = await inside(first, ({ store }) => path.join(store.zoneDir('research'), rel));
+  return fs.existsSync(file) ? file : `${file}.sealed.json`;
+}
+
+test('Undo of a copy keeps the copy when the original is not there any more', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  const { item, main } = await inside(first, fill);
+  const { copyId } = (await copy(first, { ids: [main.id] }, { code: a })).json;
+  await inside(first, ({ studioDb }) =>
+    deleteNode(studioDb, item.id, { actorKind: 'human', now: '2027-01-02T00:00:00Z' }),
+  );
+  for (const isSure of [false, true]) {
+    assert.equal((await copies(first, '/undo', { copyId, isSure })).status, 409);
+    assert.equal((await live(a)).length, 2);
+  }
+});
+
+test('a file that is damaged is counted, and one that can not be read now stops the copy', async (t) => {
+  const tools = await start(t);
+  const { first, a, live, copies, copy } = tools;
+  const file = await withPicture(tools);
+  const whole = fs.readFileSync(file);
+  // A folder in its place gives an error of the disk, as a drive that is away does.
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  assert.ok((await copy(first, { topic: 'pics' }, { code: a })).status >= 400);
+  assert.equal((await live(a)).length, 0);
+  fs.rmdirSync(file);
+
+  fs.writeFileSync(file, 'not a sealed file');
+  const { copyId, missingFiles } = (await copy(first, { topic: 'pics' }, { code: a })).json;
+  assert.equal(missingFiles, 1);
+  const asked = await copies(first, '/bin', { copyId });
+  assert.deepEqual([asked.json.asks, asked.json.isBinned], ['files', false]);
+  assert.equal((await live(first)).length, 2);
+  assert.equal((await copies(first, '/bin', { copyId, isSure: true })).json.isBinned, true);
+
+  await copies(first, '/undo', { copyId });
+  fs.writeFileSync(file, whole);
+  const next = (await copy(first, { topic: 'pics' }, { code: a })).json;
+  // The copy of the file goes before the original does.
+  const [picture] = (await live(a)).filter((row) => row.kind === 'media');
+  await tools.inside(a, ({ store }) =>
+    fs.rmSync(path.join(store.zoneDir('research'), JSON.parse(picture.representations).original)),
+  );
+  assert.equal((await copies(first, '/bin', { copyId: next.copyId })).status, 409);
+  assert.equal((await live(first)).length, 2);
+});
+
+test('Undo asks when something new uses the copy, and never takes that along', async (t) => {
+  const tools = await start(t);
+  const { first, a, inside, live, copies, copy } = tools;
+  await withPicture(tools);
+  const one = (await copy(first, { topic: 'pics' }, { code: a })).json;
+  await inside(a, ({ repo }) => note(repo, 'New there', { topic: 'pics' }));
+  assert.deepEqual((await copies(first, '/undo', { copyId: one.copyId })).json, { asks: 'changed' });
+  assert.equal((await copies(first, '/undo', { copyId: one.copyId, isSure: true })).json.stayed, 1);
+  assert.deepEqual(
+    (await live(a)).map((row) => row.title),
+    ['New there', 'Pics'],
+    'the new note still has its topic',
+  );
+
+  const { main, item } = await inside(first, fill);
+  const two = (await copy(first, { ids: [main.id] }, { code: a })).json;
+  await inside(a, ({ repo }) => {
+    const other = note(repo, 'Other there', { role: 'container', default_layout: 'flow' });
+    repo.createPlacement({ parent_id: other.id, child_id: item.id });
+  });
+  assert.deepEqual((await copies(first, '/undo', { copyId: two.copyId })).json, { asks: 'changed' });
+  assert.equal((await copies(first, '/undo', { copyId: two.copyId, isSure: true })).json.stayed, 1);
+  const left = (await live(a)).map((row) => row.title);
+  assert.deepEqual(left, ['Item', 'New there', 'Other there', 'Pics']);
+});
+
+test('the same copy asked for twice at once is made once', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  const { main } = await inside(first, fill);
+  const id = crypto.randomUUID();
+  const answers = await Promise.all([1, 2, 3].map(() => copy(first, { ids: [main.id] }, { code: a }, id)));
+  for (const { status, json } of answers) assert.deepEqual([status, json], [201, answers[0].json]);
+  assert.equal((await live(a)).length, 2);
+  await copies(first, '/bin', { copyId: id });
+  assert.equal((await copy(first, { ids: [main.id] }, { code: a }, id)).json.isBinned, true);
+});
+
+test('only what is used goes along: no other choice, no id of a note that stays, no address of this workspace', async (t) => {
+  const { first, a, inside, live, copy } = await start(t);
+  const main = await inside(first, ({ repo, studioDb, store }) => {
+    const names = ['Client Q', 'Client Z', 'Client Y'];
+    const who = createField(studioDb, { name: 'Client', kind: 'choice', choices: names });
+    const from = createField(studioDb, { name: 'From', kind: 'date' });
+    const until = createField(studioDb, { name: 'Until', kind: 'date' });
+    const settings = { start: from.id, end: until.id };
+    const long = createField(studioDb, { name: 'Length', kind: 'duration', settings });
+    store.save({ zone: 'research', collection: 'topics', id: 'client-z', record: { id: 'client-z', name: 'Z' } });
+    const secret = note(repo, 'Stays', { id: 'client-z-plan-2027' });
+    const words = [
+      'See [it](/app?note=100%) and [the board](/s/CODE/board?x=client-z) or http://localhost:1/s/CODE/.',
+      'And /s/CODEX/app stays.',
+    ];
+    return note(repo, 'Main', {
+      content_json: {
+        body: words.join(' ').replaceAll('CODE', first),
+        source: { topic: 'client-z', item_id: secret.id, [secret.id]: 1 },
+      },
+      properties_json: { [who.key]: 'Client Q', [from.key]: '2027-01-01', [until.key]: '2027-01-03', [long.key]: 2 },
+    });
+  });
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Length', kind: 'duration' }));
+  const made = await copy(first, { ids: [main.id] }, { code: a });
+  assert.equal(made.status, 201, JSON.stringify(made.json));
+  const [row] = await live(a);
+  assert.match(words(row), /^See \[it\]\(\/app\?note=100%\) and the board or \(a link to a note in another place\)/);
+  assert.match(words(row), new RegExp(`And /s/${first}X/app stays`));
+  await inside(a, ({ db }) => {
+    const fields = listFields(db);
+    const said = JSON.stringify([row, fields]);
+    for (const other of ['Client Z', 'Client Y', 'client-z']) assert.equal(said.includes(other), false, other);
+    const long = fields.filter(({ kind }) => kind === 'duration').map(({ name, settings }) => [name, settings]);
+    const idOf = (name) => fields.find((field) => field.name === name).id;
+    assert.deepEqual(
+      long.find(([name]) => name !== 'Length'),
+      ['Length (2)', { start: idOf('From'), end: idOf('Until') }],
+    );
   });
 });
