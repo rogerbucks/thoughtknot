@@ -27,6 +27,7 @@ import {
   mk,
   panelButton,
 } from './note-screen-menus.js';
+import { PANELS } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -98,43 +99,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
-  const body = {
-    layout: panels.add('layout', 'Layout'),
-    options: panels.add('options', 'Options'),
-    more: panels.add('more', 'More'),
-    add: panels.add('add', 'Add'),
-    search: panels.add('search', 'Search all notes'),
-    item: panels.add('item', 'This item'),
-    menu: panels.add('menu', 'Menu'),
-    check: panels.add('check', 'Check'),
-    remove: panels.add('remove', 'Delete'),
-    bin: panels.add('bin', 'Bin'),
-    loose: panels.add('loose', 'Not in any note'),
-    'to-do': panels.add('to-do', 'Still to do'),
-    changes: panels.add('changes', 'Recent changes'),
-    pick: panels.add('pick', 'Changed since'),
-    used: panels.add('used', 'Where it is used'),
-    comments: panels.add('comments', 'Comments'),
-    marks: panels.add('marks', 'Highlights and drawings'),
-    'add-field': panels.add('add-field', 'Add a field'),
-    field: panels.add('field', 'Field'),
-    size: panels.add('size', 'Size'),
-    space: panels.add('space', 'Spacing'),
-    style: panels.add('style', 'Style'),
-    theme: panels.add('theme', 'Theme'),
-    pen: panels.add('pen', 'Pen'),
-    ink: panels.add('ink', 'Style of the line'),
-    zoom: panels.add('zoom', 'Zoom'),
-    column: panels.add('column', 'Column'),
-    total: panels.add('total', 'Total'),
-    set: panels.add('set', 'Set a field'),
-    formula: panels.add('formula', 'Formula'),
-    export: panels.add('export', 'Save the table'),
-    timeline: panels.add('timeline', 'Timeline settings'),
-    present: panels.add('present', 'Present'),
-    slides: panels.add('slides', 'On slides'),
-    copy: panels.add('copy', 'Print or save a copy'),
-  };
+  const body = Object.fromEntries(Object.entries(PANELS).map(([key, title]) => [key, panels.add(key, title)]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
