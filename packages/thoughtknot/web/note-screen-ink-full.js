@@ -4,7 +4,7 @@
 
 import { createContainerNavBar } from './container-nav-bar.js';
 import { boxOf } from './drawn-lines.js';
-import { penOn } from './ink-line.js';
+import { penOn, showAsKept } from './ink-line.js';
 import { ownColour } from './ink-pens.js';
 import { colorOf, inkDots } from './note-screen-ink-dots.js';
 import { draw, middle, picked, placeOf, zoomBy, zoomTo } from './note-screen-ink-full-view.js';
@@ -23,6 +23,8 @@ import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
 import { alignButton } from './note-align.js';
+import { flipAs } from './item-size.js';
+import { upright } from './item-turn.js';
 import { turnHandle } from './note-turn.js';
 import { inkStyleButton } from './note-pens.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
@@ -37,6 +39,12 @@ const px = (n) => `${n.toFixed(1)}px`;
 
 /** The lines as they are on the note, in the pixels of what they are on. */
 function readLines(f) {
+  const [{ el }] = pickedLines(f.ctx);
+  // On an item that is turned, they are shown and changed as they are when it stands upright.
+  upright(el, () => readUpright(f));
+}
+
+function readUpright(f) {
   const lines = pickedLines(f.ctx);
   const frame = lines[0].el.closest?.('[data-node-id]') ?? frameOf(f.ctx.ui);
   const { left, top, width } = frame.getBoundingClientRect();
@@ -68,8 +76,10 @@ function copyOf(f) {
   if (!f.frame.cloneNode) return holder;
   const copy = f.frame.cloneNode(true);
   copy.classList.remove('is-selected');
+  flipAs(copy, f.frame);
   for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
   for (const el of copy.querySelectorAll('iframe, video, audio, source')) el.removeAttribute('src');
+  showAsKept(copy);
   for (const el of copy.querySelectorAll('polyline')) {
     if (el.dataset.drawing === local.ink.picked) el.classList.add('is-behind');
   }

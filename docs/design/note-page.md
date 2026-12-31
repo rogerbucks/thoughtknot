@@ -208,6 +208,30 @@ The **baseline** of a note is the version that the user stands behind (#3457). F
 - **Reset** brings back the size and angle from before the first change, and Undo covers each step.
 - Sizes and angles can also be typed, and changed with the keyboard.
 
+Built so far (#3455):
+
+- On a canvas, notes, photos and videos turn: with the handle under the selected item, from More with 15 and 90 degrees to
+  each side or a number, and with the comma and the full stop, which turn by one degree with Shift. **Upright** puts them
+  straight.
+- Photos flip in every layout. A flipped photo leans the other way after that, as in a mirror.
+- The angle and the flip are kept with the place, in `properties_json.look`, so the same item can stand another way in
+  another note. An app that does not know them shows the item upright and keeps them.
+- The place of a turned item is that of the box round it. Magnets, lining up and making way go by that box. When it
+  turns, its middle stays where it is. When its corner is dragged, the corner across from that one stays.
+- A drawing that is on an item turns with it. Moved or changed while the item is turned, the drawing goes over the item
+  and stays upright, and a new one starts like that. It still moves along.
+- Things inside a note that is turned can be read, opened and written in. Moving them on its canvas and dragging their
+  corner need that note open or upright.
+
+- The Size menu of a note, photo or video on a canvas has **Scale it all**, from 50% to 200%, and says what dragging the
+  corner does: **Rearranges** or **Scales it all**. A photo or video starts with the second, a note with the first. The
+  arrow keys on the corner do the same as a drag.
+- How large it shows is kept beside the angle, and 100% brings back the size from before. A drawing on the item grows
+  with it. Anything from a quarter to eight times as large is possible. In other layouts it shows as always.
+
+Not built yet: Lettering, flipping videos (their buttons would be mirrored too), turning
+several with one handle, and one Reset for the size and the angle together.
+
 ## Writing and Lettering
 
 |                     | Writing (copy)                   | Lettering (graphic)                                   |

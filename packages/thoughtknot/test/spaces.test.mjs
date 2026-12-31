@@ -353,7 +353,7 @@ test('a job that needs the workspace alone waits for holds, and new ones are ref
   assert.equal(state(), 'repair');
 });
 
-test('a hold ends when its program is killed, and what it was doing is up for repair', async (t) => {
+test('a hold ends when its program is killed, and the workspace is as it was before', async (t) => {
   const { app, client, configDir } = twoSpaces(t);
   const { code } = client;
   const script = `import { holdSpace } from ${JSON.stringify(path.join(SRC, 'space-locks.mjs'))};
@@ -372,7 +372,7 @@ test('a hold ends when its program is killed, and what it was doing is up for re
   child.kill('SIGKILL');
   (await waitUntilAlone(configDir, code, { waitMs: 5000 }))();
   assert.deepEqual(settleSpaceStates(app), [code]);
-  assert.equal(readSpaceList(app).spaces[1].state, 'repair');
+  assert.equal(readSpaceList(app).spaces[1].state, 'ready');
 });
 
 test('one with an older format is not opened by a program that may not update it', (t) => {

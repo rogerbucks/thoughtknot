@@ -14,6 +14,7 @@ import { checkInstalled } from './plugin-check.mjs';
 import { findShip } from './ships.mjs';
 import { canOpenAfter, exportCommit, findStepBetween, formatsIn } from './plugin-formats.mjs';
 import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
+import { assertAccessMayReturn, sayGoingBack, whatGoingBackChanges } from './plugin-spaces.mjs';
 import { inspectServices, launchdContext, moveServices, serviceVault } from './plugin-services.mjs';
 
 const DEFAULT_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -390,16 +391,19 @@ export function runRollback(opts) {
   if (!prevTarget || !fs.existsSync(prevTarget)) throw new Error('No previous release available to roll back to.');
   const currTarget = readLinkTarget(currentLink);
   const newer = currTarget && fs.existsSync(currTarget) ? currTarget : prevTarget;
-  if (opts.vaultRestored) fs.rmSync(formatsFile(releasesDir), { force: true });
-  else if (!canOpenAfter(formatsIn(prevTarget), vaultFormats(releasesDir, newer))) {
+  if (!opts.vaultRestored && !canOpenAfter(formatsIn(prevTarget), vaultFormats(releasesDir, newer))) {
     throw new Error(
       `${path.basename(prevTarget)} cannot open the vault since a newer release updated it, so nothing was changed. To go back, see "Going back after a format change" in packages/thoughtknot/README.md.`,
     );
   }
+  const spaces = whatGoingBackChanges(prevTarget, newer, opts);
+  if (!opts.giveAccessAgain) assertAccessMayReturn(spaces ?? {});
+  if (opts.vaultRestored) fs.rmSync(formatsFile(releasesDir), { force: true });
   const { services, backup, settled, checked } = switchServices(opts, prevTarget, newer);
   atomicSymlink(currentLink, prevTarget);
   if (currTarget && currTarget !== prevTarget && fs.existsSync(currTarget)) atomicSymlink(previousLink, currTarget);
-  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup, settled, checked });
+  const extra = { services, backup, settled, checked, spaces };
+  return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, extra);
 }
 
 export function runStatus(opts) {
@@ -453,6 +457,7 @@ function parseCliArgs(argv) {
     unreviewed: false,
     noWayBack: false,
     withoutSpaces: [],
+    giveAccessAgain: false,
     json: false,
     quiet: false,
   };
@@ -466,6 +471,7 @@ function parseCliArgs(argv) {
     else if (arg === '--vault-restored') opts.vaultRestored = true;
     else if (arg === '--unreviewed') opts.unreviewed = true;
     else if (arg === '--no-way-back') opts.noWayBack = true;
+    else if (arg === '--give-access-again') opts.giveAccessAgain = true;
     else if (arg === '--without-workspace') {
       const code = String(argv[++i] ?? '');
       if (!/^[a-z0-9]{12}$/.test(code)) throw new Error('--without-workspace needs the code of a workspace.');
@@ -573,7 +579,8 @@ function main(argv = process.argv.slice(2)) {
       formatCheck(result) +
       formatBackup(result) +
       formatServices(result) +
-      formatVaultMove(result);
+      formatVaultMove(result) +
+      sayGoingBack(result.spaces);
     if (opts.json) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     else if (!opts.quiet) {
       process.stdout.write(`${summary}\n`);

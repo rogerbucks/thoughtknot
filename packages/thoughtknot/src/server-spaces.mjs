@@ -251,7 +251,7 @@ export class SpaceBundles {
       bundle = null;
     }
     if (!bundle) {
-      const space = openSpace({ ...this.app, code, mayUpdate: true });
+      const space = openSpace({ ...this.app, code, mayUpdate: true, mayNote: true });
       try {
         bundle = makeBundle(space, this.shared);
       } catch (err) {

@@ -1,6 +1,19 @@
 // Zero-dependency, safe DOM Markdown renderer and syntax highlighter for ThoughtKnot.
 // Uses strictly document.createElement and textContent — never parses raw HTML strings.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmMarkdown', {
+    footnote: 'Footnote {number}',
+    footnotes: 'Footnotes',
+    backWhereFootnote: 'Back to where footnote {number} is used',
+    copy: 'Copy',
+    copyCode: 'Copy code',
+    copied: 'Copied',
+    copyFailed: 'Copy failed',
+    markdownTable: 'Markdown table',
+    completedTask: 'Completed task',
+    openTask: 'Open task',
+  });
+
   const SAFE_ANCHOR_RE = /^#[A-Za-z0-9_-]+$/;
   /** Another note in the same vault (#3589). */
   const NOTE_LINK_RE = /^tk:note\/([A-Za-z0-9_.:-]+)$/;
@@ -289,7 +302,7 @@
     const sup = mk(doc, 'sup', 'tk-md-note-mark');
     const button = mk(doc, 'button', 'tk-md-note-go', String(note.n));
     button.type = 'button';
-    button.setAttribute?.('aria-label', `Footnote ${note.n}`);
+    button.setAttribute?.('aria-label', say('footnote', { number: note.n }));
     button.onclick = () => {
       note.from = button;
       goTo(note.back);
@@ -304,14 +317,14 @@
     const { all, used } = footnotes;
     if (all.size === 0) return;
     const list = mk(doc, 'ol', 'tk-md-notes');
-    list.setAttribute?.('aria-label', 'Footnotes');
+    list.setAttribute?.('aria-label', say('footnotes'));
     // A footnote can point to another one, which then joins the end of the list.
     const add = (note) => {
       const li = mkText(doc, 'li', 'tk-md-note');
       appendInline(doc, li, note.words, from(put, note.at));
       note.back = mk(doc, 'button', 'tk-md-note-back', '↩');
       note.back.type = 'button';
-      note.back.setAttribute?.('aria-label', `Back to where footnote ${note.n} is used`);
+      note.back.setAttribute?.('aria-label', say('backWhereFootnote', { number: note.n }));
       note.back.onclick = () => goTo(note.from);
       if (note.from) li.appendChild(note.back);
       list.appendChild(li);
@@ -548,16 +561,16 @@
     const head = mk(doc, 'div', 'tk-md-code-head');
     head.appendChild(mk(doc, 'span', 'tk-md-code-lang', cleanLang || 'text'));
 
-    const copyBtn = mk(doc, 'button', 'tk-md-code-copy', 'Copy');
+    const copyBtn = mk(doc, 'button', 'tk-md-code-copy', say('copy'));
     copyBtn.type = 'button';
     if (typeof copyBtn.setAttribute === 'function') {
-      copyBtn.setAttribute('aria-label', 'Copy code');
+      copyBtn.setAttribute('aria-label', say('copyCode'));
     }
     copyBtn.onclick = () => {
       const done = () => {
-        copyBtn.textContent = 'Copied';
+        copyBtn.textContent = say('copied');
         setTimeout(() => {
-          copyBtn.textContent = 'Copy';
+          copyBtn.textContent = say('copy');
         }, 1400);
       };
       if (
@@ -568,10 +581,10 @@
         Promise.resolve(navigator.clipboard.writeText(codeText))
           .then(done)
           .catch(() => {
-            copyBtn.textContent = 'Copy failed';
+            copyBtn.textContent = say('copyFailed');
           });
       } else {
-        copyBtn.textContent = 'Copied';
+        copyBtn.textContent = say('copied');
       }
     };
     head.appendChild(copyBtn);
@@ -597,7 +610,7 @@
     if (at !== null && scroll.dataset) scroll.dataset.tableAt = String(at);
     if (typeof scroll.setAttribute === 'function') {
       scroll.setAttribute('role', 'region');
-      scroll.setAttribute('aria-label', 'Markdown table');
+      scroll.setAttribute('aria-label', say('markdownTable'));
     }
     const table = mkText(doc, 'table', 'tk-md-table');
     const parts = [mk(doc, 'thead'), mk(doc, 'tbody')];
@@ -746,7 +759,7 @@
               box.setAttribute('type', 'checkbox');
               box.setAttribute('disabled', 'disabled');
               if (checked) box.setAttribute('checked', 'checked');
-              box.setAttribute('aria-label', checked ? 'Completed task' : 'Open task');
+              box.setAttribute('aria-label', checked ? say('completedTask') : say('openTask'));
             }
             li.appendChild(box);
             const lbl = mk(doc, 'span', checked ? 'tk-md-task-done' : 'tk-md-task-text');

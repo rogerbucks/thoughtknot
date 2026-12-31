@@ -82,10 +82,12 @@ the old ones alone before then. A new screen says Topic, never Area.
 - The base look uses Arbux (Roger, 31 Dec 2026). The user can pick the lettering of the device in Settings. Never name a font
   in a style: use `var(--font)` or `var(--mono)`.
 - The browser loads Arbux from the app itself (`web/fonts.css`), and its security rule allows no other place.
-- The base look has plain icons, which are lines in the colour of the words. A new part uses `icon()` from
-  `web/note-screen-menus.js`.
-- An emoji at the start of an older button, heading or label is drawn as a plain icon by `web/plain-signs.js`. The user can
-  bring the emoji back in Settings. A new one needs a line there, and a test looks for it.
+- The menus start with emoji, so that they are easy to tell apart (Roger, 1 Jan 2027). Mark a menu with `data-tk-menu`. Each
+  item in it has its own emoji before its words, and a screen has the same one on every page. A test looks for that.
+- Outside the menus, the base look has plain icons, which are lines in the colour of the words. In Settings, the user picks
+  emoji in menus, plain icons or emoji everywhere. A new part outside the menus uses `icon()` from `web/note-screen-menus.js`.
+- An emoji at the start of an older button, heading or label is drawn as a plain icon by `web/plain-signs.js`. A new one
+  needs a line there, and a test looks for it.
 - An emoji that a user typed in a note is never changed.
 
 ## 3. One set of parts

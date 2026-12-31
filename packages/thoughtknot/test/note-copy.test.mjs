@@ -188,7 +188,7 @@ async function withPrinter(t, print) {
     return el;
   };
   const state = () => [doc.body.children.length, doc.documentElement.classList.contains('is-printing-note')];
-  return { say, state, doc, print: () => printNote({ doc, ui, local }), heard };
+  return { say, state, doc, ui, local, print: () => printNote({ doc, ui, local }), heard };
 }
 
 test('a copy with the title and the theme is printed, and goes again however the browser prints', async (t) => {
@@ -218,6 +218,30 @@ test('a copy with the title and the theme is printed, and goes again however the
   });
   await assert.rejects(fails.print(), /Not here/);
   assert.deepEqual(fails.state(), [0, false]);
+});
+
+test('on paper a drawing shows as it is kept, and an item that is scaled stays as large', async (t) => {
+  let page = null;
+  const fx = await withPrinter(t, () => {});
+  const el = (name, tag = 'div') => Object.assign(fx.doc.createElement(tag), { className: name });
+  const { copyOf } = await import('../web/note-picture.js');
+  const shown = (zoom, wide) => {
+    const [slot, item] = [el('tk-slot holds-shape'), el('has-kept-ink')];
+    Object.assign(slot, { clientWidth: wide });
+    Object.assign(item.style, { width: '100px', zoom });
+    item.append(el('is-tl-undrawn', 'polyline'), el('is-tl-part', 'polyline'), el('is-ink-effect', 'g'));
+    slot.append(item);
+    return slot;
+  };
+  const slots = [shown('2', 200), shown('0.8', 300), shown('0.5', 40)];
+  fx.ui.treeHost.cloneNode = () => {
+    page = el('');
+    page.append(...slots);
+    return page;
+  };
+  copyOf(fx, 700);
+  assert.deepEqual(slots.map((slot) => slot.children[0].style.zoom), ['2', '1', '0.4']); // prettier-ignore
+  for (const slot of slots) assert.deepEqual(slot.children[0].children.map((one) => one.className), ['']); // prettier-ignore
 });
 
 test('a table is offered as a file only while the note shows it', async (t) => {

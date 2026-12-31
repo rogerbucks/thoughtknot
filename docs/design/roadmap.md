@@ -75,7 +75,8 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
   first (#3584)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 7 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
-- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes it (#3349)
+- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
+  it. The other `/app` screens follow, so that the browser has one front door, the main page (#3349)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)

@@ -5,7 +5,7 @@
 
 import { addLineTo } from './ink-line.js';
 import { shiftOf, startOf } from './ink-on-items.js';
-import { canvasOf, reachOnMap, roomBefore, whenPlaced } from './item-place.js';
+import { canvasOf, reachOnMap, roomBefore, scaleOn, whenPlaced } from './item-place.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
@@ -215,12 +215,17 @@ function draw(all) {
   // One that is not on the screen any more, or that has the room it had, is left as it is.
   const seen = all
     .filter(({ el }) => el.parentElement)
-    .map((one) => ({ one, room: one.w && roomOf(one.el.parentElement), least: one.w && leastOf(one.el) }));
-  const moved = seen.filter(({ one, room }) => one.w && room !== one.room);
-  for (const { one, room, least } of moved) {
+    .map((one) => {
+      if (!one.w) return { one };
+      // One that is scaled as a whole on a canvas is as large as it was made there, readable or not.
+      const by = scaleOn(one.el.parentElement);
+      return { one, by, room: roomOf(one.el.parentElement), least: min(by, leastOf(one.el)) };
+    });
+  const moved = seen.filter(({ one, room, by }) => one.w && (room !== one.room || by !== one.by));
+  for (const { one, room, least, by } of moved) {
     const { el, w } = one;
-    Object.assign(one, { room, least });
-    const fits = min(1, room / w);
+    Object.assign(one, { room, least, by });
+    const fits = min(by, room / w);
     el.style.width = `${w}px`;
     el.style.zoom = String(max(least, fits));
   }

@@ -46,6 +46,9 @@ coordinator is active).
 
 ### Web routes (`/` vs `/app`)
 
+**In the browser, `/` is the one front door.** Roger decided it on 1 January 2027. The `/app` screens fold into it over time,
+and Antigravity keeps its own window. What has to move first is in #3349, section 8. Until then both work, on the same notes.
+
 - **`/` (`web/index.html`):** local host auth, Tier 1 unlock/lock, and Confirm controls.
 - **`/app` (`web/mcp-shell.html` + `web/mcp-app.js`):** unified Tier 2 shell shared with the Antigravity MCP App.
   `#hostAuthBar` stays hidden in MCP App mode and is revealed only when the local host injects `window.__tkHostApi`.

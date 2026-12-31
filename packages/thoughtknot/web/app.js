@@ -192,8 +192,8 @@ function restoreZoneSnapshot(zone) {
 function updateHistoryButtons() {
   el.btnUndo.disabled = state.undoStack.length === 0;
   el.btnRedo.disabled = state.redoStack.length === 0;
-  el.btnUndo.textContent = state.undoStack.length ? `Undo (${state.undoStack.length})` : 'Undo';
-  el.btnRedo.textContent = state.redoStack.length ? `Redo (${state.redoStack.length})` : 'Redo';
+  el.btnUndo.textContent = state.undoStack.length ? `↩️ Undo (${state.undoStack.length})` : '↩️ Undo';
+  el.btnRedo.textContent = state.redoStack.length ? `↪️ Redo (${state.redoStack.length})` : '↪️ Redo';
   const hasSelection = Boolean(
     state.selectedId &&
     (state.items.some((i) => i.id === state.selectedId) ||
@@ -258,7 +258,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
-    el.btnAuth.textContent = 'Sign In';
+    el.btnAuth.textContent = '🔑 Sign In';
     privateNotes.ended();
     openAuthDialog();
   }
@@ -347,7 +347,7 @@ async function refreshStatus() {
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
-  el.btnAuth.textContent = 'Sign Out';
+  el.btnAuth.textContent = '🚪 Sign Out';
 
   const isPrivate = state.zone === 'private';
   el.zoneBadge.textContent = isPrivate ? 'Private · Tier 1' : 'Research · Tier 2';
@@ -368,15 +368,15 @@ async function refreshStatus() {
   }
   el.btnVaultLock.hidden = state.privateStatus.isOff === true;
   el.btnVaultLock.textContent = state.privateStatus.unlocked
-    ? 'Lock Private Now'
+    ? '🔒 Lock Private Now'
     : state.privateStatus.initialised || state.privateStatus.keyMissing
-      ? 'Unlock Private'
-      : 'Initialise Private';
+      ? '🔓 Unlock Private'
+      : '🔒 Initialise Private';
 
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
   el.btnConfirms.hidden = state.pendingConfirms.length === 0;
-  el.btnConfirms.textContent = `Confirm (${state.pendingConfirms.length})`;
+  el.btnConfirms.textContent = `✅ Confirm (${state.pendingConfirms.length})`;
 }
 
 /** The user's language and formats are asked for once they are signed in. */
@@ -1044,7 +1044,7 @@ function returnTo(surface, places) {
 /** Opens a note in the note screen, front and centre. Going back returns to the same place on this one (#3675). */
 function openInNotes(id, at = null) {
   const { surface } = state;
-  const from = String(el[SURFACE_BUTTONS[surface]]?.textContent ?? '').replace(/\s*\(\d+\)$/, '');
+  const from = String(el[SURFACE_BUTTONS[surface]]?.textContent ?? '').replace(/^[^\p{L}]+|\s*\(\d+\)$/gu, '');
   const places = [el.canvasWrap, el.publisherWrap, el.researchWrap, el.reviewWrap, document.scrollingElement]
     .filter(Boolean)
     .map((one) => [one, one.scrollTop, one.scrollLeft]);
@@ -1967,7 +1967,7 @@ el.btnAuth.onclick = async () => {
     state.authenticated = false;
     space.signedIn('');
     if (state.events) state.events.close();
-    el.btnAuth.textContent = 'Sign In';
+    el.btnAuth.textContent = '🔑 Sign In';
     setStatus('Signed out.');
     privateNotes.ended();
     void window.__TK_REMINDERS__?.refresh();
@@ -2163,7 +2163,7 @@ function updateReviewBadge() {
   const count = summary
     ? (summary.toLookAt ?? summary.totalOpen)
     : state.comments.filter((c) => c && c.status !== 'resolved').length;
-  el.btnViewReview.textContent = `Review (${count})`;
+  el.btnViewReview.textContent = `💬 Review (${count})`;
   el.btnViewReview.title =
     summary && summary.snoozedCount > 0
       ? `${count} actionable cluster${count === 1 ? '' : 's'} · ${summary.snoozedCount} snoozed`

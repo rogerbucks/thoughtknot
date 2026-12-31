@@ -886,7 +886,7 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
   const opened = [];
   Object.assign(workspace, { focusContainer: (...args) => opened.push(args), load: async () => {}, forgetWay() {} });
   const research = byId.get('research-wrap');
-  Object.assign(byId.get('btn-view-research'), { textContent: 'Research' }).click();
+  Object.assign(byId.get('btn-view-research'), { textContent: '🔬 Research' }).click();
   research.scrollTo = ({ top }) => (research.wentTo = top);
   research.scrollTop = 320;
   await calls.openRecord('items', { id: 'f1', name: 'Clay soil' });

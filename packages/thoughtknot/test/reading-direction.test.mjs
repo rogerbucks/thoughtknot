@@ -5,12 +5,13 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB = path.resolve(import.meta.dirname, '../web');
 const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8');
 
 function draw(markdown) {
-  const box = { window: {}, URL, setTimeout };
+  const box = { window: { ...PAGE_WORDS }, URL, setTimeout };
   vm.runInNewContext(read('mm-markdown.js'), box);
   return box.window.__TK_MARKDOWN__.renderMarkdown(markdown, { document: makeFakeDoc() });
 }

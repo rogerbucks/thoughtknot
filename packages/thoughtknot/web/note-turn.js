@@ -2,28 +2,11 @@
 // panel that also lines things up. In the full view it can be some lines of a drawing, and those have no angle.
 
 import { boxOf, middleOf } from './drawn-lines.js';
-import { STEP, flipLines, tidyAngle, turnBy, turnLines, turnOf } from './ink-turn.js';
-import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { flipLines, turnBy, turnLines, turnOf } from './ink-turn.js';
+import { tidyAngle } from './item-turn.js';
+import { mk } from './note-screen-menus.js';
 import { pickedLines, saveLines, whenSaved } from './note-screen-ink-pick.js';
-import { wordsFor } from './words.js';
-
-const say = wordsFor('turn', {
-  turn: 'Turn',
-  'by-15': '15° left',
-  by15: '15° right',
-  'by-90': '90° left',
-  by90: '90° right',
-  angle: 'Angle in degrees',
-  by: 'Turn by, in degrees',
-  upright: 'Upright',
-  flip: 'Flip',
-  across: 'Left to right',
-  down: 'Top to bottom',
-  turned: 'Turned.',
-  flipped: 'Flipped.',
-  drag: 'Drag to turn it. Shift goes in steps of 15°',
-});
-export const turnWords = say;
+import { flipChoices, turnChoices, turnWords as say } from './note-turn-rows.js';
 
 /** The angle that the drawing of a line has now. In the full view only for a whole drawing. */
 const angleIn =
@@ -35,10 +18,6 @@ const isWhole = (f) => !f.loop && (f.picks.length === 0 || f.picks.length === f.
 /** Turns lines as one. `f` is the full view, when they are in it. */
 export const turnNow = (ctx, lines, by, f = null) => turnLines(lines, by, angleIn(ctx, !f || isWhole(f)));
 export const angleOf = (f, lines) => lines[0]?.turn ?? angleIn(f.ctx, isWhole(f))(lines[0]) ?? 0;
-
-const KEYS = Object.freeze({ ',': -STEP, '.': STEP, '<': -1, '>': 1 });
-/** How far a key turns, or nothing. */
-export const turnKey = (key) => (Object.hasOwn(KEYS, key) ? KEYS[key] : undefined);
 
 /** The handle, for the box round what is picked. */
 export function turnHandle(doc) {
@@ -105,38 +84,14 @@ const turnTo = (ctx, to) =>
 
 /** The choices, under those that line things up. */
 export function turnRows(ctx, body) {
-  const { doc } = ctx;
   const { angle, isTurned, isLoose } = targetOf(ctx);
-  const group = (label, all, runOf) => {
-    const seg = mk(doc, 'div', 'tk-nm-seg is-widths is-two');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', label);
-    for (const [key, one] of all) seg.append(menuRow(doc, { key: `turn-${key}`, label: say(key), run: runOf(one) }));
-    return seg;
-  };
-  const turns = [-STEP, STEP, -90, 90].map((by) => [`by${by}`, by]);
-  body.append(
-    menuHeading(doc, say('turn')),
-    group(say('turn'), turns, (by) => () => void turn(ctx, by)),
-  );
-  const row = mk(doc, 'div', 'tk-turn-row');
-  const field = mk(doc, 'label', '', say(isLoose ? 'by' : 'angle'));
-  const input = mk(doc, 'input', '');
-  Object.assign(input, { type: 'number', step: 'any', value: angle === undefined ? '' : String(angle) });
-  input.dataset.k = 'turn-angle';
-  input.onchange = () => {
-    const to = Number(input.value);
-    if (input.value === '' || !Number.isFinite(to)) return;
-    void (isLoose ? turn(ctx, tidyAngle(to)) : turnTo(ctx, to));
-  };
-  field.append(input);
-  const back = barButton(doc, {
-    ...{ key: 'turn-upright', label: say('upright'), text: say('upright') },
-    run: () => void turnTo(ctx, 0),
+  turnChoices(ctx.doc, body, {
+    ...{ key: 'turn', angle, isTurned, isLoose },
+    turn: (by) => void turn(ctx, by),
+    turnTo: (to) => void turnTo(ctx, to),
   });
-  back.disabled = !isTurned;
-  row.append(field, back);
-  const ways = ['across', 'down'].map((way) => [way, way]);
-  const flip = (way) => () => void change(ctx, say('flipped'), ({ lines, was }) => flipLines(lines, way, was));
-  body.append(row, menuHeading(doc, say('flip')), group(say('flip'), ways, flip));
+  flipChoices(ctx.doc, body, {
+    key: 'turn',
+    flip: (way) => void change(ctx, say('flipped'), ({ lines, was }) => flipLines(lines, way, was)),
+  });
 }

@@ -31,9 +31,9 @@ import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
+import { drawMinimap, holdView, showOrder, viewNow } from './note-screen-canvas.js';
 import { lineChanged, openLine } from './note-screen-line-panel.js';
 import { linesOfChosen, showLinks } from './note-screen-lines.js';
-import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
@@ -153,6 +153,7 @@ function renderStage(ctx) {
     onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
   });
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
+  local.viewWas = viewNow(ctx);
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -199,6 +200,7 @@ function renderStage(ctx) {
       },
     },
   });
+  local.viewWas = null;
   renderInspectorPanel(ctx, nodesById, activeNode);
 }
 
