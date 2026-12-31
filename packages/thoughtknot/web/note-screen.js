@@ -71,6 +71,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   add('timelineHost', 'tk-timeline-host').hidden = true;
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
   doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), ctx.lookAgain()));
+  add('pressHost', 'tk-tl-press').hidden = true;
   add('itemBar', 'tk-note-item');
   bindSizer(ctx);
   // For the menu of several items, which that module needs itself.

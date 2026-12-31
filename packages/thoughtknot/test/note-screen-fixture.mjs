@@ -87,7 +87,13 @@ export async function openRealScreen(
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
       const coordinator = { researchDb: db, researchRepo: repo };
-      await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
+      try {
+        await handleCoreRoutes({ req, res, method, pathname: url.pathname, url, coordinator, store });
+      } catch (err) {
+        // On a busy computer the screen can still be reading when its test is over. It gets no answer any more.
+        if (/connection is not open/.test(err.message)) return new Promise(() => {});
+        throw err;
+      }
       if (method === 'PATCH' && fx.afterChange) {
         const next = fx.afterChange;
         fx.afterChange = null;

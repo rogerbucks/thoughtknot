@@ -35,9 +35,8 @@ test('the room between three becomes the same, the first and last stay, and two 
   for (const how of EVENS) assert.deepEqual(alignBy(three.slice(1), how, page), [[0, 0], [0, 0]]); // prettier-ignore
 });
 
-test('what would be on top of something makes way to the right, and a drawing can go over the edge', () => {
+test('what would be on top of something makes way to the right, and there is no edge to stop at', () => {
   assert.deepEqual(makeWayAcross([boxAt(0, 0, 50, 50)], [boxAt(20, 0, 50, 50)]), [boxAt(86, 0, 50, 50)]);
   const [me, others] = [boxAt(-18, 100, 30, 30), [boxAt(-20, 0, 80, 40)]];
-  assert.equal(pullTo(me, others).box.l, -18);
-  assert.equal(pullTo(me, others, { isAnywhere: true }).box.l, -20);
+  assert.equal(pullTo(me, others).box.l, -20);
 });

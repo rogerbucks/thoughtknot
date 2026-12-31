@@ -1,6 +1,7 @@
 // Pictures on the note screen: which there are, where they show, and what keeps its shape for them (#3382).
 
-import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf } from './ink-on-items.js';
+import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf, startOf } from './ink-on-items.js';
+import { canvasOf, columnOf, holdColumn } from './item-place.js';
 import { addLineTo, penOn, setPoints } from './ink-line.js';
 import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, onItems, pictureItem } from './kept-ink.js';
 import { openTab } from './layout-registry.js';
@@ -23,14 +24,15 @@ const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_
 const onWords = (local, edge) =>
   (local.marks ?? []).some((one) => one.drawing === edge.from_id && one.node_id === edge.to_id);
 
+const hasLines = (local, id) => local.inkStrokes.some((one) => one.ink_node_id === id && !one.deleted_at);
+
 /** The pictures on a note, as an item and as an open note, oldest first. */
 export function picturesOf(local, id) {
   return (local.edges ?? []).flatMap((edge) => {
     if (edge.kind !== 'annotates' || edge.to_id !== id || edge.deleted_at) return [];
     const node = nodeOf(local, edge.from_id);
     const kept = keptOf(node);
-    const has = () => local.inkStrokes.some((one) => one.ink_node_id === node.id && !one.deleted_at);
-    return kept && !onWords(local, edge) && has() ? [{ id: node.id, node, kept }] : [];
+    return kept && !onWords(local, edge) && hasLines(local, node.id) ? [{ id: node.id, node, kept }] : [];
   });
 }
 
@@ -65,10 +67,32 @@ function heldBy(local, el, pictures, as) {
       // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
       isFree: Boolean(kept.free) && Boolean(as),
       isLoose: Boolean(kept.free),
-      on: kept.as === 'page' ? kept.on : null,
+      // On an empty part of a canvas it goes along with that.
+      on: kept.as === 'page' ? (kept.on ?? (kept.layout === 'spatial' ? [] : null)) : null,
+      start: kept.start,
       lines: linesOf(local.inkStrokes, id),
     })),
   };
+}
+
+/**
+ * Items without a place on a canvas stay where they were when something was drawn over them, also while drawings are off:
+ * in rows for one from before they stood in a column, and otherwise in a column as wide as it was then.
+ */
+function holdPlaces(local, root, pictures, layoutMode) {
+  const isCanvas = layoutMode === 'spatial';
+  const isOlder = ({ kind, to_id: to, from_id: from, deleted_at: gone }) =>
+    kind === 'annotates' &&
+    to === root.dataset.nodeId &&
+    !gone &&
+    !keptOf(nodeOf(local, from)) &&
+    hasLines(local, from);
+  const had =
+    isCanvas &&
+    (pictures.some(({ kept }) => !kept.start) ||
+      (local.edges ?? []).some((edge) => isOlder(edge) && !onWords(local, edge)));
+  root.classList.toggle('had-places', had);
+  holdColumn(root, isCanvas ? pictures.find(({ kept }) => kept.col && !kept.free)?.kept.col : null);
 }
 
 /** Draws every picture that belongs on what is on the screen. Nothing changes for items without one. */
@@ -76,9 +100,11 @@ export function drawPictures(ctx, layoutMode, isShown) {
   const { doc, local, ui } = ctx;
   const root = frameOf(ui);
   letGo(ui.treeHost);
-  if (!root || !doc.createElementNS || !isShown) return;
+  if (!root) return;
   const id = root.dataset.nodeId;
   const onPage = picturesOf(local, id).filter(({ kept }) => showsAsPage(local, id, kept, layoutMode));
+  holdPlaces(local, root, onPage, layoutMode);
+  if (!doc.createElementNS || !isShown) return;
   // On a Map each item has a place of its own, so the width of the note moves nothing.
   // The note comes first, because its items get their room from it.
   if (onPage.length > 0)
@@ -190,7 +216,7 @@ function under(root, lines, items) {
   const own = lines.map((points) => points.map(([x, y]) => [(x - left) / zoom, (y - top) / zoom]));
   return onItems(own, items);
 }
-const itemsUnder = (root, lines) => anchorsOf(under(root, lines, itemsOn(root)));
+const itemsUnder = (root, lines, shift) => anchorsOf(under(root, lines, itemsOn(root)), shift);
 
 /** How large the open note counts as for a drawing that can change shape. On a map that changes nothing. */
 const freeSize = (ctx, kept, el) =>
@@ -200,8 +226,9 @@ const freeSize = (ctx, kept, el) =>
 export function gone(ctx, drawing, el) {
   const kept = keptOf(nodeOf(ctx.local, drawing));
   const [line] = linesOf(ctx.local.inkStrokes, drawing);
-  if (kept?.as !== 'page' || !kept.on || !line) return [0, 0];
-  return shiftOf(el, kept.on, line.size, { now: freeSize(ctx, kept, el), isLoose: Boolean(kept.free) });
+  if (kept?.as !== 'page' || !line) return [0, 0];
+  const { on, start, free } = kept;
+  return shiftOf(el, on, line.size, { now: freeSize(ctx, kept, el), isLoose: Boolean(free), start });
 }
 
 /** The items whose middle is in the box round these lines. A ring with a gap in it is still round them. */
@@ -260,9 +287,21 @@ export function keepOn(ctx, el, lines = []) {
     ...(tab ? { tab } : {}),
     ...(thin ? { thin } : {}),
     ...(on.length > 0 ? { on } : {}),
+    ...(canvasOf(el) ? { start: startOf(el), col: columnOf(canvasOf(el)) } : {}),
   };
   const anchorSpace = isPage && holds ? 'container' : 'element';
   return { target: { targetId, anchorSpace, rect: el.getBoundingClientRect(), size }, kept };
+}
+
+/** The box that the lines of a picture are measured in. A canvas can have grown since, or have got room before its start. */
+function measureFor(el, { size, kept }) {
+  const at = el?.getBoundingClientRect();
+  const start = at && kept.as === 'page' && kept.start && startOf(el);
+  if (!start) return { at };
+  const zoom = at.width / el.offsetWidth || 1;
+  const shift = start.map((n, i) => n - kept.start[i]);
+  const [left, top] = [at.left + shift[0] * zoom, at.top + shift[1] * zoom];
+  return { at: { left, top, width: size.width * zoom, height: size.height * zoom }, shift };
 }
 
 /** The picture that a stroke goes on with, when it follows close behind it. */
@@ -278,7 +317,7 @@ export function goesOnWith(ctx, points, began) {
   // Two ticks on two items are two drawings, however close they are. One over several items can end on any of them.
   const on = el && el !== root && pictureItem(points, itemsOf(root))?.el;
   if (on && !el.contains(on) && !on.contains(el)) return null;
-  const at = el?.getBoundingClientRect();
+  const { at, shift } = measureFor(el, last);
   // Kept in the measure of the item, because the page can move between two strokes.
   const inside = at && points.map(([x, y]) => [(x - at.left) / at.width, (y - at.top) / at.height]);
   const { width, height } = last.size;
@@ -292,7 +331,7 @@ export function goesOnWith(ctx, points, began) {
   if (!isNear) return null;
   // What this line goes over as well belongs to the drawing too.
   const { on: _on, ...kept } = last.kept;
-  const more = el === root && kept.as === 'page' && kept.layout ? itemsUnder(root, [points]) : [];
+  const more = el === root && kept.as === 'page' && kept.layout ? itemsUnder(root, [points], shift) : [];
   return { rect: at, size: last.size, last, kept: { ...kept, ...(more.length > 0 ? { on: more } : {}) } };
 }
 

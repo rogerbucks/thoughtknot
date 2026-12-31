@@ -1,0 +1,250 @@
+// What a place shows of a note (#3457). A place follows the newest baseline, or is frozen on a dated copy until the user
+// asks for a newer one. Changes that wait for the user show in the note itself, and in no other place.
+import { sameNote } from './baseline-guard.mjs';
+import { createSnapshotRecord } from './core-repo-entities.mjs';
+import { listFields } from './core-repo-fields.mjs';
+import { answersOn, withAnswers } from './core-repo-formulas.mjs';
+import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { isByAppWindow } from './core-revisions.mjs';
+import { endedKeys, hideInNote } from './field-privacy.mjs';
+import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
+import { answerFor } from '../web/field-answers.js';
+import { FORMULAS } from '../web/field-cells.js';
+import { Mistake, canHaveFields, formulaOf } from '../web/field-values.js';
+
+const MOST_PLACES = 200;
+const parse = (text) => JSON.parse(text || '{}');
+
+const hasFormulas = (node) => String(node.properties_json).includes(FORMULAS);
+
+/**
+ * What is kept of this note for a place, when anything is. An item is held at what it said when the user ticked the note
+ * that it is in here. One that changed before that tick was seen as it is now.
+ */
+function keptOf(db, id, root) {
+  const base = db.prepare("SELECT * FROM baselines WHERE node_id = ? AND is_current = 1 AND kind = 'user'").get(id);
+  if (base || !root?.isTicked) return base ?? null;
+  const held = `SELECT * FROM baselines WHERE node_id = ? AND kind = 'hold' AND waiting_since IS NOT NULL
+    AND as_at_rev_id >= ? ORDER BY as_at_rev_id, rowid LIMIT 1`;
+  return db.prepare(held).get(id, root.tickedRev ?? 0) ?? null;
+}
+/** The note as it was kept, without the values of fields that the user deleted since. */
+function noteIn(db, base) {
+  const ended = endedKeys(db).filter((one) => one.until > base.as_at_rev_id);
+  return parse(hideInNote(base.node_json, new Set(ended.map((one) => one.key))));
+}
+const rowOf = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ?').get(id) ?? null;
+const placesIn = (db, id) =>
+  db.prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx, id').all(id);
+const strokesOf = (db, id) =>
+  db.prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq, stroke_id').all(id);
+
+/** Whether it was an assistant that deleted this. What the user deletes is gone from every place that follows it. */
+function isTakenByAssistant(db, id) {
+  const last = db
+    .prepare(
+      `SELECT actor_kind, actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND op = 'delete'
+       ORDER BY rev_id DESC LIMIT 1`,
+    )
+    .get(id);
+  return last?.actor_kind === 'ai' && !isByAppWindow(last.actor_id);
+}
+
+const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));
+
+const ITEM = [
+  ...['child_id', 'x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'],
+  ...['properties_json', 'frozen_snapshot_id'],
+];
+const sameItems = (a, b) =>
+  a.length === b.length && a.every((one, i) => ITEM.every((key) => (one[key] ?? null) === (b[i][key] ?? null)));
+
+/**
+ * The version of one note that other places may show, or null when there is none. `root` is the note that this
+ * is an item of. Inside one that the user stands behind, it is held at what it said there.
+ */
+function versionOf(db, id, root = null) {
+  const live = rowOf(db, id);
+  if (!live) return null;
+  const base = keptOf(db, id, root);
+  const kept = base?.waiting_since ? noteIn(db, base) : null;
+  if (kept ? isGone(db, live) : live.deleted_at) return null;
+  if (!kept) {
+    return { node: live, places: placesIn(db, id), setAt: base?.set_at ?? null, ...tickOf(live, base) };
+  }
+  const strokes = base.strokes_json ? JSON.parse(base.strokes_json) : null;
+  const places = JSON.parse(base.items_json).map((one) => ({ ...one, parent_id: id }));
+  return { node: kept, places, strokes, setAt: base.set_at, isWaiting: true, ...tickOf(live, base) };
+}
+
+const tickOf = (live, base) => ({
+  isTicked: live.trust_status === 'official' || base?.kind === 'user',
+  tickedRev: base?.ticked_rev_id ?? 0,
+});
+
+const itemsOf = (db, root) =>
+  root.places.flatMap((place) => {
+    const item = versionOf(db, place.child_id, root);
+    return item ? [{ place, node: item.node, strokes: item.strokes ?? null, isWaiting: Boolean(item.isWaiting) }] : [];
+  });
+
+/**
+ * Works out the formulas from what places may show, so a sum never holds a change that waits for the user. `answers` has
+ * those of the fields that are worked out on every note, which no note holds, by the id of the note and of the field.
+ */
+function withFreshAnswers(db, shown) {
+  const fields = listFields(db);
+  const everywhere = fields.filter(formulaOf);
+  const all = [shown, ...shown.items].map((one) => one.node).filter(canHaveFields);
+  const nodes = everywhere.length > 0 ? all : all.filter(hasFormulas);
+  if (nodes.length === 0) return { ...shown, answers: {} };
+  const insideOf = (node) => {
+    const root = versionOf(db, node.id);
+    return root ? itemsOf(db, root).flatMap((one) => (canHaveFields(one.node) ? [one.node] : [])) : null;
+  };
+  const book = { fields, readProps: (node) => parse(node.properties_json), insideOf };
+  const notes = new Map(nodes.map((node) => [node.id, { node, props: book.readProps(node) }]));
+  const answers = answersOn(db, fields, notes, () => false, book);
+  const fresh = (one) => {
+    if (!answers.has(one.node.id)) return one;
+    const change = (props) => withAnswers(props, answers.get(one.node.id));
+    const content = parse(one.node.content_json);
+    // Some notes hold their fields twice.
+    const copy = isPlainObject(content.properties) ? { ...content, properties: change(content.properties) } : content;
+    const texts = {
+      content_json: canonicalJson(copy),
+      properties_json: canonicalJson(change(parse(one.node.properties_json))),
+    };
+    return { ...one, node: { ...one.node, ...texts } };
+  };
+  const say = (node, field) => {
+    const answer = answerFor(node, field, notes.get(node.id).props);
+    return answer instanceof Mistake ? null : answer;
+  };
+  const own = (node) => Object.fromEntries(everywhere.map((field) => [field.id, say(node, field)]));
+  const list = everywhere.length > 0 ? nodes.map((node) => [node.id, own(node)]) : [];
+  return { ...fresh(shown), items: shown.items.map(fresh), answers: Object.fromEntries(list) };
+}
+
+/** A note as a place draws it: its words and fields, and what is inside it, in order. */
+function drawn(db, id) {
+  const root = versionOf(db, id);
+  if (!root) return null;
+  const items = itemsOf(db, root);
+  const isWaiting = Boolean(root.isWaiting) || items.some((one) => one.isWaiting);
+  return withFreshAnswers(db, { ...root, items, isWaiting });
+}
+
+function frozen(db, noteId, copyId) {
+  const copy = db.prepare('SELECT * FROM snapshots WHERE id = ? AND root_node_id = ?').get(copyId, noteId);
+  if (!copy) return null;
+  const { nodes = [], placements = [], strokes = {}, answers = {} } = JSON.parse(copy.payload_json);
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const node = byId.get(noteId);
+  if (!node) return null;
+  const items = placements
+    .filter((place) => place.parent_id === noteId && byId.has(place.child_id))
+    .map((place) => ({ place, node: byId.get(place.child_id), strokes: strokes[place.child_id] ?? null }));
+  return { node, items, strokes: strokes[noteId] ?? null, answers, frozenAt: copy.recorded_at };
+}
+
+function saysTheSame(a, b) {
+  const placesOf = (one) => one.items.map((item) => item.place);
+  if (!sameNote(a.node, b.node, true) || !sameItems(placesOf(a), placesOf(b))) return false;
+  if (!a.items.every((one, i) => sameNote(one.node, b.items[i].node, true))) return false;
+  if (canonicalJson(a.answers) !== canonicalJson(b.answers)) return false;
+  const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
+  const lines = (one) => canonicalJson((one.strokes ?? []).map(look));
+  return lines(a) === lines(b) && a.items.every((one, i) => lines(one) === lines(b.items[i]));
+}
+
+/** The strokes of a drawing are read apart from it, so they are only here when they differ from the ones that are. */
+const withStrokes = (db, shown) => ({
+  ...shown,
+  strokes: shown.strokes ?? strokesOf(db, shown.node.id),
+  items: shown.items.map((one) => ({ ...one, strokes: one.strokes ?? strokesOf(db, one.node.id) })),
+});
+
+const itemsOut = (items) => items.map(({ place, node, strokes }) => ({ place, node, strokes: strokes ?? null }));
+
+function show(db, { note, kept = null }) {
+  if (!isSafeId(note) || (kept !== null && !isSafeId(kept))) throw new Refusal('schema', 'Each place needs a note.');
+  const newest = drawn(db, note);
+  if (kept) {
+    const copy = frozen(db, note, kept);
+    // A note that the user deleted takes its frozen copies with it, for as long as it is in the bin.
+    if (!copy || isGone(db, rowOf(db, note))) return { note, kept, state: 'gone' };
+    return {
+      note,
+      kept,
+      state: 'frozen',
+      frozen_at: copy.frozenAt,
+      is_newer: Boolean(newest) && !saysTheSame(copy, withStrokes(db, newest)),
+      node: copy.node,
+      strokes: copy.strokes,
+      items: itemsOut(copy.items),
+      answers: copy.answers,
+    };
+  }
+  if (!newest) return { note, kept, state: 'gone' };
+  return {
+    note,
+    kept,
+    state: 'follows',
+    baseline_at: newest.setAt,
+    is_waiting: newest.isWaiting,
+    node: newest.node,
+    strokes: newest.strokes ?? null,
+    items: itemsOut(newest.items),
+    answers: newest.answers,
+  };
+}
+
+const DECISION = new Set(['decision', 'decisions']);
+/** How a new place starts. What a decision rests on stays as it was when it was decided. Anything else follows. */
+export function startsAs(node) {
+  const { _legacy_collection: collection } = parse(node?.properties_json);
+  return DECISION.has(collection) || DECISION.has(node?.kind) ? 'frozen' : 'follows';
+}
+
+/** What each of these places shows. One request covers a whole screen. `inside` is the note that the places are in. */
+export function showPlaces(studioDb, { places, inside = null }) {
+  if (!Array.isArray(places) || !places.every(isPlainObject)) throw new Refusal('schema', 'places must be a list.');
+  if (places.length > MOST_PLACES) throw new Refusal('oversized', `At most ${MOST_PLACES} places at once.`);
+  const { db } = studioDb;
+  // Read together, so a change in between can't mix two versions.
+  const read = db.transaction(() => ({
+    starts: startsAs(inside ? rowOf(db, String(inside)) : null),
+    places: places.map((one) => show(db, one)),
+  }));
+  return read.deferred();
+}
+
+/** Makes a dated copy of what a place would show now. It is what a frozen place names, also after an update. */
+export function freezePlace(studioDb, noteId, ctx) {
+  if (!isSafeId(noteId)) throw new Refusal('schema', 'A note is required.');
+  return studioDb.writeImmediate((db) => {
+    const newest = drawn(db, noteId);
+    if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
+    const all = withStrokes(db, newest);
+    const lines = [all, ...all.items].filter((one) => one.strokes.length > 0);
+    const payload = {
+      root_node_id: noteId,
+      // Whether and when the user checked something is not for the assistants, which can read a copy.
+      nodes: [...new Map([all, ...all.items].map(({ node }) => [node.id, { ...node, verified_at: null }])).values()],
+      placements: all.items.map(({ place }) => place),
+      edges: [],
+      ...(Object.keys(all.answers).length > 0 ? { answers: all.answers } : {}),
+      ...(lines.length > 0 ? { strokes: Object.fromEntries(lines.map((one) => [one.node.id, one.strokes])) } : {}),
+    };
+    const media = db.prepare('SELECT DISTINCT blob_id FROM node_blobs WHERE node_id = ?').pluck();
+    const blobIds = payload.nodes.flatMap((node) => media.all(node.id));
+    const who = { ...ctx, actorKind: 'human', now: ctx.now ?? nowUtcZ() };
+    const copy = createSnapshotRecord(
+      { writeImmediate: (fn) => ({ result: fn(db) }) },
+      { rootNodeId: noteId, payload, blobIds },
+      who,
+    );
+    return { kept: copy.id, frozen_at: copy.recorded_at };
+  }).result;
+}

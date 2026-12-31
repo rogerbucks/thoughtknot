@@ -91,7 +91,7 @@ export function magnetsFor(ctx, lines, others, { body, width, x = 0, y = 0, zoom
         return [dx, dy];
       }
       const me = put(start, dx, dy);
-      const { box, lines: shown } = pullTo(me, there, { page: width, near: NEAR / zoom, isAnywhere: true });
+      const { box, lines: shown } = pullTo(me, there, { page: width, near: NEAR / zoom });
       drawLines(ctx, { lines: shown, body, zoom });
       return [dx + box.l - me.l, dy + box.t - me.t];
     },

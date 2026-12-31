@@ -40,8 +40,7 @@ export function bookOf(db, fields) {
  * keep beside each one, which is null for one that can't be worked out. `isNew` tells which were just given, and one of
  * those that goes round in a circle is refused.
  */
-export function answersOn(db, fields, notes, isNew) {
-  const book = bookOf(db, fields);
+export function answersOn(db, fields, notes, isNew, book = bookOf(db, fields)) {
   const readProps = (node) => notes.get(node.id)?.props ?? book.readProps(node);
   openBook({ ...book, readProps });
   const out = new Map();

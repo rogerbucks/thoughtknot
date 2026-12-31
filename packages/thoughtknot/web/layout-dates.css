@@ -43,6 +43,11 @@
   margin-bottom: 8px;
 }
 
+.tk-cal-steps {
+  display: inline-flex;
+  gap: 8px;
+}
+
 .tk-cal-title {
   margin: 0;
   margin-inline-end: 8px;

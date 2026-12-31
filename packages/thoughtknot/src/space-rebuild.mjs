@@ -12,7 +12,14 @@ import {
   spacePaths,
 } from './space-files.mjs';
 import { appKeyId, findOrMakeAppKey, readSpaceKey, sealSpaceName } from './space-keys.mjs';
-import { SPACE_HOLDS, newSpaceEntry, setAsideDamagedList, startSpaceList } from './space-list.mjs';
+import {
+  SPACE_HOLDS,
+  checkListNumber,
+  listSeenBy,
+  newSpaceEntry,
+  setAsideDamagedList,
+  startSpaceList,
+} from './space-list.mjs';
 import { withListLock } from './space-locks.mjs';
 
 /** Anything but a workspace that is whole comes back as one to repair, so it is listed but not opened. */
@@ -64,9 +71,12 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
         if (!found || found.code === code) odd.push(folder);
         else spaces.push({ ...newSpaceEntry({ spaces }, found), state: found.state });
       }
-      setAsideDamagedList(app, { newAppKey });
+      const seen = listSeenBy(db);
+      setAsideDamagedList(app, { newAppKey, seen });
       const rebuiltAt = new Date().toISOString();
-      return { list: startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt }), odd };
+      const list = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt, seen });
+      checkListNumber(list, db, { mayNote: true });
+      return { list, odd };
     } finally {
       appKey.fill(0);
     }

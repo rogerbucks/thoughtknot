@@ -26,6 +26,7 @@ import {
 } from './space-keys.mjs';
 import {
   addToSpaceList,
+  checkListNumber,
   findSpace,
   newSpaceEntry,
   readSpaceList,
@@ -77,6 +78,7 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   return withListLock(app.configDir, () => {
     const marked = db.meta()[CODE_KEY] ?? null;
     const list = readSpaceList(app);
+    if (list) checkListNumber(list, db, { mayNote: true });
     if (!list && marked) throw needsRepair('list', 'The list of workspaces is missing.');
     const first = list?.spaces.find((s) => s.first);
     if (list && !first) throw needsRepair('list', 'The first workspace is not in the list.');
@@ -91,8 +93,9 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
       const code = newSpaceCode();
       const name = sealSpaceName(appKey, code, FIRST_NAME);
       const entry = newSpaceEntry(null, { code, first: true, root, name, holds: ['research', 'private'] });
-      startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry] });
+      const made = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry] });
       writeCode(db, code);
+      checkListNumber(made, db, { mayNote: true });
       return entry;
     } finally {
       appKey.fill(0);
@@ -230,6 +233,12 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
       fs.rmSync(beingMade, { force: true });
     }
     const db = openChecked({ dbPath, masterKey, code, readonly, mayUpdate });
+    try {
+      checkListNumber(list, db, { mayNote: mayUpdate && !readonly });
+    } catch (err) {
+      db.close();
+      throw err;
+    }
     const close = () => {
       try {
         db.close();

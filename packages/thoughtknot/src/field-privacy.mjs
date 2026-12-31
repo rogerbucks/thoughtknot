@@ -80,13 +80,21 @@ export function hideKeys(value, keys) {
   return inside(value, walk);
 }
 
+/** One note as it was kept, without these keys. The app's own records keep theirs. */
+export const hideInNote = (note, keys) => inside(note, (n) => (APP_KINDS.includes(n?.kind) ? n : hideKeys(n, keys)));
+
 /** A frozen copy, without these keys on its notes. The app's own records in it keep theirs, as they do outside it. */
-export const hideInCopy = (payload, keys) =>
-  inside(payload, (copy) =>
-    isPlainObject(copy) && Array.isArray(copy.nodes)
-      ? { ...copy, nodes: copy.nodes.map((n) => (APP_KINDS.includes(n?.kind) ? n : hideKeys(n, keys))) }
-      : copy,
-  );
+export const hideInCopy = (payload, keys, ids = keys) =>
+  inside(payload, (copy) => {
+    if (!isPlainObject(copy) || !Array.isArray(copy.nodes)) return copy;
+    const next = { ...copy, nodes: copy.nodes.map((n) => hideInNote(n, keys)) };
+    // The answers of formulas that count for every note are kept beside the notes, by the id of their field.
+    if (isPlainObject(copy.answers)) {
+      const left = (own) => Object.fromEntries(Object.entries(own).filter(([id]) => !ids.has(id)));
+      next.answers = Object.fromEntries(Object.entries(copy.answers).map(([note, own]) => [note, left(own)]));
+    }
+    return next;
+  });
 
 /**
  * An answer to an AI tool, without the values of deleted fields. Only the change log and frozen copies can hold them,
@@ -98,13 +106,14 @@ export function hideDeletedFields(db, answer) {
   const deleted = new Set(deletedFields(db).map((f) => f.id));
   if (deleted.size === 0) return answer;
   const gone = endedKeys(db).filter((k) => deleted.has(k.id));
-  const keysAt = (rev) => new Set(gone.filter((k) => k.until > rev).map((k) => k.key));
+  const endedAt = (rev, part) => new Set(gone.filter((k) => k.until > rev).map((k) => k[part]));
+  const keysAt = (rev) => endedAt(rev, 'key');
   const walk = (one) => {
     if (Array.isArray(one)) return one.map((each) => inside(each, walk));
     if (!isPlainObject(one)) return one;
     if (Number.isInteger(one.as_at_rev_id)) {
-      const keys = keysAt(one.as_at_rev_id);
-      const hide = (part) => (part in one ? { [part]: hideInCopy(one[part], keys) } : {});
+      const [keys, ids] = ['key', 'id'].map((part) => endedAt(one.as_at_rev_id, part));
+      const hide = (part) => (part in one ? { [part]: hideInCopy(one[part], keys, ids) } : {});
       return { ...one, ...hide('payload_json'), ...hide('payload') };
     }
     if (Number.isInteger(one.rev_id) && one.table_name === 'nodes') return hideKeys(one, keysAt(one.rev_id));

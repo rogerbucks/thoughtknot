@@ -904,7 +904,10 @@
       try {
         await (form ? form.save() : send());
       } catch (err) {
-        setFeedback(`Could not save note: ${err?.message || err}`, true);
+        const words = `Could not save note: ${err?.message || err}`;
+        setFeedback(words, true);
+        // Everything is still in the box, and only this says so to someone who has closed it.
+        if (!dialogEl.open) onStatus(`${words} It is still in the New Note box, so you can try again.`);
       }
     };
 
