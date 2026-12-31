@@ -59,6 +59,17 @@ test('an order says the place in the list, and other settings say their values',
     count: 3,
     more: 0,
   });
+  const said = (parts) => {
+    const box = makeFakeDoc().createElement('div');
+    box.append(...drawParts(makeFakeDoc(), { parts, more: 0 }));
+    const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].filter(Boolean).join(' ');
+    return words(box);
+  };
+  assert.match(said(partsOf(v, 'up')), /pond: place 1 of 3, was place 3/);
+  // What once stood on a canvas keeps its place there, also in a list.
+  move('there', 'fern', { x: 5, y: 5 });
+  move('first', 'fern', { order_idx: 0.1 });
+  assert.deepEqual(partsOf(v, 'first')[0].look.moves, [{ title: 'fern', was: 3, now: 1 }]);
   assert.deepEqual(
     partsOf(v, 'same').map((one) => [one.name, one.look]),
     [['Layout', undefined]],
@@ -121,6 +132,21 @@ test('a movement says when it ran before and after, also when it is new or gone'
     'an effect is all of its rows, also those that stayed',
   );
   assert.deepEqual(span('gone'), [['slide', 4000, 4500], null]);
+  const drawn = (id) => {
+    const doc = makeFakeDoc();
+    const { createElement } = doc;
+    doc.createElement = (tag) => {
+      const el = createElement(tag);
+      el.style.setProperty = (name, value) => (el.style[name] = value);
+      return el;
+    };
+    const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].filter(Boolean).join(' ');
+    return drawParts(doc, { parts: partsOf(v, id), more: 0 })
+      .map(words)
+      .join(' ');
+  };
+  assert.match(drawn('new'), /Before: Not there.*After: .*0:00.* to /);
+  assert.match(drawn('gone'), /Before: .*0:04.* to .*After: Not there/);
 });
 
 test('the old place counts the items that were there then', (t) => {
@@ -218,6 +244,9 @@ test('a change to a look says in how many places the note is shown', async (t) =
   const patch = { default_layout: 'board' };
   await v.ask('PATCH', '/nodes/rose', { expected_rev: v.repo.getNode('rose').rev, patch });
   assert.equal(listHistory(v.db, {}).changes[0].uses, 2);
+  const both = (id) => v.repo.updateNode(id, v.repo.getNode(id).rev, { default_layout: 'table' }, step('both'));
+  user(() => ['rose', 'fern'].forEach(both));
+  assert.equal(listHistory(v.db, {}).changes[0].uses, undefined, 'one number would be true of neither');
 });
 
 test('the picture shows after, before, or the change with a line from the old place', (t) => {
