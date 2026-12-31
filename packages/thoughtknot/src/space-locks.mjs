@@ -12,14 +12,17 @@ const LIST_WAIT_MS = 5000;
 // Without this, a lock whose release function was dropped would open by itself when memory is cleaned up.
 const held = new Set();
 
-function openLock(configDir, name, timeout) {
+/** Says that a folder with notes is open. It is in the folder itself, so it works with any settings folder. */
+const PLACE_LOCK = '.in-use';
+
+function fileOf(configDir, name) {
   const dir = path.join(configDir, 'space-locks');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return new Database(path.join(dir, `${name}.sqlite`), { timeout });
+  return path.join(dir, `${name}.sqlite`);
 }
 
-function take(configDir, name, { alone, timeout = 0 }) {
-  const db = openLock(configDir, name, timeout);
+function take(file, { alone, timeout = 0 }) {
+  const db = new Database(file, { timeout });
   try {
     db.exec(alone ? 'BEGIN EXCLUSIVE' : 'BEGIN');
     // A plain BEGIN locks nothing until the first read.
@@ -37,15 +40,31 @@ function take(configDir, name, { alone, timeout = 0 }) {
 
 /** Says that something is running in this workspace. Many can hold at once. Returns the function that lets go. */
 export function holdSpace(configDir, code) {
-  const release = take(configDir, assertSpaceCode(code), { alone: false });
+  const release = take(fileOf(configDir, assertSpaceCode(code)), { alone: false });
   if (!release) throw new Refusal('unavailable', 'This workspace is busy. Try again in a moment.');
   return release;
 }
 
 /** Returns the function that lets go, or null when something still holds the workspace. */
 export function tryAlone(configDir, code) {
-  return take(configDir, assertSpaceCode(code), { alone: true });
+  return take(fileOf(configDir, assertSpaceCode(code)), { alone: true });
 }
+
+/**
+ * Held by everything that has the notes in a folder open to save in them, with or without a list of workspaces. Null while
+ * a restore has the folder alone. A folder that nobody can write in needs no lock.
+ */
+export function holdPlace(root) {
+  try {
+    return take(path.join(root, PLACE_LOCK), { alone: false });
+  } catch (err) {
+    if (/^SQLITE_(CANTOPEN|READONLY)/.test(String(err?.code))) return () => {};
+    throw err;
+  }
+}
+
+/** For a restore. Returns the function that lets go, or null when something has these notes open. */
+export const tryPlaceAlone = (root) => take(path.join(root, PLACE_LOCK), { alone: true });
 
 /** Waits until nothing holds the workspace. Change its state first, or new holds keep coming. */
 export async function waitUntilAlone(configDir, code, { waitMs = 30_000 } = {}) {
@@ -60,7 +79,7 @@ export async function waitUntilAlone(configDir, code, { waitMs = 30_000 } = {}) 
 
 /** Runs one short change to the list, or to the app key, while no other program makes one. */
 export function withListLock(configDir, fn) {
-  const release = take(configDir, 'list', { alone: true, timeout: LIST_WAIT_MS });
+  const release = take(fileOf(configDir, 'list'), { alone: true, timeout: LIST_WAIT_MS });
   if (!release) throw new Refusal('unavailable', 'The list of workspaces is busy. Try again in a moment.');
   try {
     return fn();
