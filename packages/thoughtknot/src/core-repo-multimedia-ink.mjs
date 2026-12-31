@@ -8,6 +8,7 @@ import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
 const VALID_BLOCK_TYPES = new Set(['rich_text', 'text', 'image', 'file', 'audio', 'video', 'data', 'map_chip']);
+const MAX_KEPT_WIDTH = 100_000;
 const PRIVATE_PATH_FIELDS = ['src', 'url', 'path', 'href'];
 
 function safeJson(raw, fallback = {}) {
@@ -118,7 +119,7 @@ function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
     if (!Number.isFinite(minX)) minX = minY = maxX = maxY = 0;
     return {
       ink_node_id: inkNodeId,
-      seq: Number.isInteger(s.seq) ? s.seq : last + idx + 1,
+      seq: last === 0 && Number.isInteger(s.seq) ? s.seq : last + idx + 1,
       coord_unit: s.coord_unit || 'norm',
       page: s.page ?? null,
       ref_w: s.ref_w ?? null,
@@ -135,6 +136,34 @@ function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
 }
 
 /**
+ * How what a picture is on keeps its shape: `as` an item or a page, as wide as `w`, and for a page the `layout` it had.
+ * `thin` is a page with its items under each other, as a grid has on a phone.
+ */
+function readKept(kept) {
+  if (kept === undefined || kept === null) return null;
+  const isRight =
+    isPlainObject(kept) &&
+    ['card', 'page'].includes(kept.as) &&
+    Number.isFinite(kept.w) &&
+    kept.w > 0 &&
+    kept.w <= MAX_KEPT_WIDTH &&
+    (kept.layout === undefined || /^[a-z_]{1,40}$/.test(kept.layout)) &&
+    (kept.thin === undefined || typeof kept.thin === 'boolean');
+  if (!isRight) throw new Refusal('schema', 'kept must say what the drawing is on, and how wide that is.');
+  const { as, w, layout, thin } = kept;
+  return { as, w, ...(layout ? { layout } : {}), ...(thin ? { thin } : {}) };
+}
+
+/** A picture is drawn in the measure of what it is on, so a line can only be added to it there. */
+function assertSameTarget(db, inkNode, targetId) {
+  if (!safeJson(inkNode.properties_json).kept) return;
+  const isOn = db.prepare(
+    "SELECT 1 FROM edges WHERE from_id = ? AND to_id = ? AND kind = 'annotates' AND deleted_at IS NULL",
+  );
+  if (!isOn.get(inkNode.id, targetId)) throw new Refusal('conflict', 'This drawing is on something else now.');
+}
+
+/**
  * Atomically creates (or reuses) an Ink annotation node anchored to any target Container, Note, Page, or Media
  * via an `annotates` edge (`anchor_space: 'element' | 'container'`) and inserts its `ink_strokes`.
  */
@@ -143,6 +172,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
   if (!targetId) throw new Refusal('schema', 'target_id is required for object-attached Ink.');
   const rawStrokes = Array.isArray(input.strokes) ? input.strokes : [];
   if (rawStrokes.length === 0) throw new Refusal('schema', 'At least one ink stroke is required.');
+  const kept = readKept(input.kept);
   const txCtx = { ...rawCtx, txId: rawCtx.txId || crypto.randomUUID() };
 
   return studioDb.writeImmediate((db) => {
@@ -169,6 +199,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
         .prepare("SELECT * FROM nodes WHERE id = ? AND kind = 'ink' AND deleted_at IS NULL")
         .get(input.ink_node_id);
       if (!inkNode) throw new Refusal('not_found', `Ink node not found: ${input.ink_node_id}`);
+      assertSameTarget(db, inkNode, target.id);
     } else {
       inkNode = txRepo.createNode(
         {
@@ -178,7 +209,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
           topic: target.topic || 'default',
           context_id: target.context_id ?? null,
           content_json: { target_id: target.id, anchor_space: anchorSpace },
-          properties_json: { ink_tool: 'global_review' },
+          properties_json: { ink_tool: 'global_review', ...(kept ? { kept } : {}) },
         },
         txCtx,
       );

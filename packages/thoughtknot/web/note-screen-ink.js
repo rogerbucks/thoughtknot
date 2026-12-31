@@ -1,10 +1,25 @@
 // What a drawing on the note screen is on, and saving it (#3382).
 
-import { commitObjectInk } from './ink-anywhere.js';
+import { bindInkSurfacePointers, commitObjectInk, createGlobalInkController } from './ink-anywhere.js';
+import { keptOf } from './kept-ink.js';
 import { canHoldItems } from './note-page.js';
 import { allMarksOf } from './note-screen-highlights.js';
 import { ITEM } from './note-screen-pick.js';
+import {
+  drawLive,
+  drawPictures,
+  frameOf,
+  goesOnWith,
+  hiddenPictureInk,
+  keepOn,
+  letChange,
+  picturesOf,
+  placePicture,
+  remember,
+} from './note-screen-pictures.js';
 import { readWords } from './note-words.js';
+import { isAllAreas } from './research-scope.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { boxesOf, canBeOnWords, drawWordInk, linesOf, wordsNear, wordsUnder } from './word-ink.js';
 
 /** Drawings from before this was kept have no box, so they are round their words as they are round a square. */
@@ -16,26 +31,34 @@ const isAnnotating = (mark, edge) =>
 
 /**
  * The links of a screen, without those of a drawing to the note whose words it is on. It is drawn on the words there. A
- * drawing that is on another note too is still drawn over that one.
+ * drawing that is on another note too is still drawn over that one. A picture is drawn in place too, but one from before
+ * that is still drawn over the whole note.
  */
-export function looseLinks({ edges = [], marks = [] }) {
+export function looseLinks({ edges = [], marks = [], nodes = [] }) {
   const drawings = marks.filter((one) => one.drawing);
-  return drawings.length > 0 ? edges.filter((edge) => !drawings.some((one) => isAnnotating(one, edge))) : edges;
+  const pictures = new Set(nodes.filter((node) => node.kind === 'ink' && keptOf(node)).map((node) => node.id));
+  if (drawings.length + pictures.size === 0) return edges;
+  const isPicture = (edge) => edge.kind === 'annotates' && pictures.has(edge.from_id);
+  return edges.filter((edge) => !isPicture(edge) && !drawings.some((one) => isAnnotating(one, edge)));
 }
 
 const isShown = ({ inkVisibility: { globalVisible, containerVisible }, activeContainerId: id }) =>
   globalVisible !== false && containerVisible[id] !== false;
 
-/** How many lines on words do not show now: all of them when drawings are off, and those on items in a table. */
-export function hiddenWordInk(local, activeId, items, layoutMode) {
+/** How many lines do not show now: all of them when drawings are off, and those on items in a table. */
+export function hiddenInk(local, activeId, items, layoutMode) {
   const isOff = !isShown(local);
   const isTable = ['table', 'chart'].includes(layoutMode);
   const off = new Set([...(isOff ? [activeId] : []), ...(isOff || isTable ? items.map((p) => p.child_id) : [])]);
   const drawings = new Set(
     (local.marks ?? []).filter((one) => one.place && off.has(one.node_id)).map((one) => one.drawing),
   );
-  return local.inkStrokes.filter((one) => !one.deleted_at && drawings.has(one.ink_node_id)).length;
+  const onWords = local.inkStrokes.filter((one) => !one.deleted_at && drawings.has(one.ink_node_id)).length;
+  return onWords + hiddenPictureInk(local, activeId, items, { isOff, isTable, layoutMode });
 }
+
+/** Draws the pictures, when the items are all there. */
+export const drawAllPictures = (ctx, layoutMode) => drawPictures(ctx, layoutMode, isShown(ctx.local));
 
 /** The drawings on one part of a note, for `drawWordInk`. */
 const inkFor = (local, its) =>
@@ -95,34 +118,154 @@ export function findWords(ctx, points) {
   return others.some(isIn) ? null : found[0];
 }
 
-/** Puts a stroke on the words that it is on. Null leaves it on what it began on. */
+/** Puts a stroke on the words that it is on. Null when it is on none. */
 export function placeOnWords(ctx, points) {
   const found = findWords(ctx, points);
   if (!found) return null;
   const { local, ui, doc } = ctx;
   const { id, el, ...on } = found;
-  const [at] = boxesOf(doc, el, on.start, on.end);
-  const isOpen = id === local.activeContainerId;
-  const rect = (isOpen ? ui.stageBody : el.closest(ITEM)).getBoundingClientRect();
+  // One long word can be on two lines, and then the stroke is by one of its parts.
+  const y = points.reduce((sum, point) => sum + point[1], 0) / points.length;
+  const far = (one) => Math.abs(one.top + one.height / 2 - y);
+  const [at] = boxesOf(doc, el, on.start, on.end).sort((a, b) => far(a) - far(b));
+  const frame = id === local.activeContainerId ? frameOf(ui) : el.closest(ITEM);
+  // If its words turn out to have changed, it is kept as a picture on the same item.
+  const { target, kept } = keepOn(ctx, frame);
+  const { rect } = target;
   const box = [(at.left - rect.left) / rect.width, (at.top - rect.top) / rect.height];
   box.push(at.width / rect.width, at.height / rect.height);
-  const anchorSpace = !isOpen ? 'element' : canHoldItems(nodeOf(local, id)) ? 'container' : 'element';
-  return { target: { targetId: id, anchorSpace, rect }, on: { id: ctx.newStep(), ...on, box } };
+  return { target, kept, on: { id: ctx.newStep(), ...on, box } };
 }
 
-/** Saves a stroke. If its words have changed in the meantime it is still kept, as a drawing on the item. */
-export async function saveInk(ctx, { on, ...drawn }) {
-  const save = (body) => commitObjectInk(ctx.api, ctx.coreBase(), body);
-  try {
-    await ctx.asStep(async () => {
-      if (!on) return save(drawn);
-      return save({ ...drawn, on }).catch((err) => {
-        if (!(err.status >= 400 && err.status < 500)) throw err;
-        return save(drawn);
-      });
-    });
-    await ctx.loadStage();
-  } catch (err) {
-    ctx.setStatus(`The drawing was not saved: ${err.message}`);
+/**
+ * What a stroke belongs to: the picture that was drawn just before it, the words that it is on, or else the item or the
+ * note that it is a picture on.
+ */
+export function placeStroke(ctx, points) {
+  const more = goesOnWith(ctx, points, ctx.local.ink.began);
+  if (more) {
+    const { rect, size, last } = more;
+    return { target: { targetId: last.target, anchorSpace: last.anchorSpace, rect, size }, kept: last.kept, last };
   }
+  return placeOnWords(ctx, points) ?? placePicture(ctx, points);
+}
+
+/** Shows a stroke while it is drawn, and remembers when it began. */
+export function followStroke(ctx, points, pen) {
+  if (points?.length === 1) Object.assign(ctx.local.ink, { began: Date.now(), isDown: true });
+  drawLive(ctx, points, pen);
+  if (points) return;
+  ctx.local.ink.isDown = false;
+  void showSaved(ctx);
+}
+
+/** Draws the screen again with what was saved, once the pen is up and nothing is still being saved. */
+async function showSaved(ctx) {
+  const { ink } = ctx.local;
+  if (ink.isDown || ink.waiting > 0) return;
+  if (ink.unseen.length === 0) return void (ink.isOwed && ctx.renderStage());
+  const lines = ink.unseen.splice(0);
+  await ctx.loadStage();
+  // The next stroke began while this was read, so these stay until that one ends.
+  if (ink.isDown) ink.unseen.push(...lines);
+  else lines.forEach((one) => one?.remove());
+}
+
+/** Nothing moves under the pen: a change of the screen waits until the stroke ends. */
+export function waitsForPen({ local: { ink } }) {
+  ink.isOwed = ink.isDown;
+  return ink.isDown;
+}
+
+/** The first 1,000 notes may leave drawings out, and those say what a line is on and how. */
+export async function withDrawings(ctx, nodes, most) {
+  if (nodes.length < most) return nodes;
+  const { nodes: all = [] } = await ctx.api(`${ctx.coreBase()}/nodes?kind=ink&limit=${most}`);
+  const has = new Set(nodes.map((node) => node.id));
+  return [...nodes, ...all.filter((node) => !has.has(node.id))];
+}
+
+/** Saves one stroke, and gives the id of the drawing that it is in. */
+async function save(ctx, { on, kept, last, ...drawn }) {
+  const post = (body) => commitObjectInk(ctx.api, ctx.coreBase(), body);
+  const isRefused = (err) => err.status >= 400 && err.status < 500;
+  const orElse = (body) => (err) => {
+    if (!isRefused(err)) throw err;
+    return post(body);
+  };
+  const alone = { ...drawn, ...(kept ? { kept } : {}) };
+  // The picture it goes on with may be gone by now, and then it is one of its own.
+  const into = await last?.save;
+  const first = into ? { ...alone, ink_node_id: into } : on ? { ...drawn, on } : null;
+  const done = first ? await post(first).catch(orElse(alone)) : await post(alone);
+  return done.ink_node.id;
+}
+
+/** Says once that something keeps its shape from now on. */
+function tellKept(ctx, target, wasFixed) {
+  const { doc, hostEl, local } = ctx;
+  const its = picturesOf(local, target).filter(({ kept }) => kept.as === 'card' && !kept.free);
+  if (wasFixed || its.length === 0) return;
+  const message = `"${nodeOf(local, target)?.title || 'Untitled'}" keeps its shape for this drawing.`;
+  const more = [{ label: 'Let it change shape', run: () => letChange(ctx, its) }];
+  showUndoToast({ doc, hostEl, message, more: ctx.userApi() ? more : [] });
+}
+
+/**
+ * Saves a stroke, after those before it. The screen is only drawn again when the pen is up, so that nothing moves under
+ * a stroke.
+ */
+export function saveInk(ctx, stroke) {
+  const { local } = ctx;
+  const { ink } = local;
+  const line = ink.live;
+  ink.isDown = false;
+  const { target_id: target, anchor_space: anchorSpace, kept, on, last } = stroke;
+  const wasFixed = picturesOf(local, target).some(({ kept }) => kept.as === 'card' && !kept.free);
+  ink.waiting += 1;
+  ink.queue = ink.queue.then(async () => {
+    try {
+      return await ctx.asStep(() => save(ctx, stroke));
+    } catch (err) {
+      ctx.setStatus(`The drawing was not saved: ${err.message}`);
+      return null;
+    } finally {
+      ink.waiting -= 1;
+      ink.unseen.push(line);
+    }
+  });
+  const saved = ink.queue;
+  if (on) ink.last = null;
+  else {
+    const [{ path_json: points, ref_w: width, ref_h: height }] = stroke.strokes;
+    remember(ctx, { target, anchorSpace, kept, size: { width, height }, points, box: last?.box, save: saved });
+  }
+  return saved.then(async () => {
+    await showSaved(ctx);
+    if (!on) tellKept(ctx, target, wasFixed);
+  });
+}
+
+/** The pen: what a stroke is drawn on, and what happens when it ends. */
+export function bindInk(ctx) {
+  const { local, ui } = ctx;
+  ctx.inkController = createGlobalInkController({
+    onCommitStroke: (p) => saveInk(ctx, p),
+    placeStroke: (points) => placeStroke(ctx, points),
+    onDraft: (points, pen) => followStroke(ctx, points, pen),
+  });
+  bindInkSurfacePointers({
+    surfaceEl: ui.stageBody,
+    inkController: ctx.inkController,
+    getContainerId: () => local.activeContainerId || local.rootNodeId,
+    // A plain note has no layout that could move its words, so a drawing on it always shows.
+    getSpace: () => (canHoldItems(local.nodes.find((n) => n.id === local.activeContainerId)) ? 'container' : 'element'),
+    // All research is not a stored record, so ink needs a card, a page or an area to belong to.
+    canStart: (ev) => {
+      const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
+      if (!isAllAreas(id)) return true;
+      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
+      return false;
+    },
+  });
 }

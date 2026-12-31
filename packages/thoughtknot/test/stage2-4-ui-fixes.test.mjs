@@ -136,6 +136,7 @@ test('Fix 2: Global Ink Review drawMode toggle, pointer commit, Stage 4 API help
   const stageBody = fx.hostEl.querySelector('.tk-stage2-body');
   const card = fx.hostEl.querySelectorAll('[data-node-id]').find((el) => el.dataset.nodeId === 'n-mm');
   assert.ok(card);
+  card.getBoundingClientRect = () => ({ left: 10, top: 10, right: 210, bottom: 110, width: 200, height: 100 });
   stageBody.dispatch('pointerdown', { target: card, clientX: 20, clientY: 30 });
   stageBody.dispatch('pointermove', { clientX: 60, clientY: 45 });
   stageBody.dispatch('pointerup', {});

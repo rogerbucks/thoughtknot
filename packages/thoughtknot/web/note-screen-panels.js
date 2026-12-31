@@ -6,6 +6,7 @@ import { groupRow } from './note-screen-group.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { marksRow } from './note-screen-highlights.js';
 import { moveRows } from './note-screen-move.js';
+import { shapeRow } from './note-screen-pictures.js';
 import { removeRows } from './note-screen-remove.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
@@ -179,6 +180,7 @@ export function renderMoreTop(ctx, body, view) {
       body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
     }
     marksRow(ctx, body, activeNode, 'note-marks');
+    shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
@@ -248,6 +250,7 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
     body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
   }
   marksRow(ctx, body, node, 'item-marks');
+  shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
