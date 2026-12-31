@@ -197,6 +197,12 @@ test('a part of a drawing keeps its effects when lines are cut, split off and jo
   const now = await fx.lines(one);
   const out = await fx.change({ drawing: one, split: true, lines: fx.send(now.slice(1)), place: fx.place });
   assert.deepEqual(await cues(), [['first', one], ['last', out.drawing], ['mixed', one], ['mixed', out.drawing]].sort()); // prettier-ignore
+  // Joined again, the mixed one is there once, as before.
+  const apart = fx.send([...(await fx.lines(one)), ...(await fx.lines(out.drawing))]);
+  await fx.change({ drawing: one, take: [out.drawing], lines: apart, place: fx.place });
+  assert.deepEqual(await cues(), [['first', one], ['last', one], ['mixed', one]]); // prettier-ignore
+  await fx.undo();
+  assert.equal((await cues()).length, 4);
   await fx.undo();
   assert.deepEqual(await cues(), [['first', one], ['last', one], ['mixed', one]]); // prettier-ignore
   // Another drawing takes them in, and the effects still know their lines.

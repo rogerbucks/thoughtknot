@@ -95,6 +95,21 @@ export const readRoles = (raw) =>
   );
 export const readTheme = (raw) => (typeof raw === 'string' && Object.hasOwn(THEMES, raw) ? raw : null);
 
+/** The paints, in the order they are offered. Their colours are in `mission-theme.css`, each for light and for dark. */
+export const PAINTS = Object.freeze(['sky', 'grass', 'soil', 'sunny', 'rose', 'lilac', 'grey', 'paper']);
+/** What a fade starts with, from the top down. */
+const FADE = Object.freeze({ top: 'sky', bottom: 'rose' });
+
+/** What is behind all of a note (#3401): one paint, or a fade from one at the top to another at the bottom. Null is none. */
+export function readGround(raw) {
+  if (!['plain', 'fade'].includes(raw?.kind)) return null;
+  const [top, bottom] = ['top', 'bottom'].map((end) => (PAINTS.includes(raw[end]) ? raw[end] : FADE[end]));
+  return { kind: raw.kind, top, bottom };
+}
+
+/** Whether the colours of a note stay dark or light, whatever the app has. */
+export const readTones = (raw) => (['dark', 'light'].includes(raw) ? raw : null);
+
 /** The look around an item, from the note outside and the one that holds it. A theme of its own starts afresh. */
 export const within = (around, { theme, roles }) =>
   theme ? { theme, roles } : { theme: around?.theme ?? null, roles: { ...around?.roles, ...roles } };

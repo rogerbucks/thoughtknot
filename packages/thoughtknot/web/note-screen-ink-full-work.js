@@ -5,6 +5,7 @@ import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
 import { angleOf, turnDrag, turnNow } from './note-turn.js';
+import { areLettersOff } from './letter-keys.js';
 import { orderKey, reorder } from './note-ink-order.js';
 import { upright } from './item-turn.js';
 import { turnKey } from './note-turn-rows.js';
@@ -396,9 +397,10 @@ function press(f, ev) {
   if (ev.key === 'Delete' || ev.key === 'Backspace') return (void erase(f), true);
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
-  const way = orderKey(ev.key);
+  const key = areLettersOff(doc) ? '' : ev.key;
+  const way = orderKey(key);
   if (way) return (void reorder(f.ctx, way), true);
-  const by = turnKey(ev.key);
+  const by = turnKey(key);
   if (dx === undefined && !by) return ev.key.length === 1;
   if (isBusy(f)) return true;
   // A move is a change of its own, or it would count as a part of the tidying.
