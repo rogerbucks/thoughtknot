@@ -355,6 +355,74 @@
   outline-offset: 2px;
 }
 
+/* An item that is being dragged onto a note (#3369) */
+.tk-note-screen.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.is-dragging .tk-note-item {
+  visibility: hidden !important;
+}
+
+.tk-note-screen .is-lifted {
+  opacity: 0.5;
+}
+
+.tk-note-screen .is-drop-into {
+  outline: 2px dashed var(--tk-brand);
+  outline-offset: 2px;
+}
+
+.tk-note-screen .tk-note-bar.is-drop-into {
+  outline-offset: -3px;
+}
+
+.tk-note-screen .is-drop-into.is-ready {
+  outline-style: solid;
+  outline-width: 3px;
+}
+
+.tk-drag-chip {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  max-width: min(280px, calc(100% - 16px));
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tk-ink);
+  color: var(--tk-base);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.tk-drag-chip.is-ready .tk-drag-say {
+  font-weight: 700;
+}
+
+.tk-drag-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A long press on an item picks it up, so it must not select its words. They can be selected once it is open. */
+@media (pointer: coarse) {
+  .tk-note-screen .is-root [data-node-id] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .tk-note-screen .is-root [contenteditable='true'] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
 /* Floating parts */
 .tk-note-floats {
   position: absolute;

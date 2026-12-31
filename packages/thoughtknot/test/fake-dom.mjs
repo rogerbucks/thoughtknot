@@ -97,6 +97,9 @@ export function makeFakeDoc() {
         if (child.parentNode === el) child.parentNode = null;
         return child;
       },
+      remove() {
+        el.parentNode?.removeChild(el);
+      },
       replaceWith(next) {
         const parent = el.parentNode;
         if (!parent) return;

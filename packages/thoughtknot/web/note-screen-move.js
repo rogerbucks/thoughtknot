@@ -116,6 +116,13 @@ async function moveTo(ctx, what, to, { say, ...how }) {
   });
 }
 
+/** Takes items out of the note they are in, to the one that holds it. */
+function moveOut(ctx, what, up) {
+  const from = named(nodeOf(ctx.local, what.from));
+  const say = `Moved ${counted(what.nodes)} out of ${from}, into ${named(up.note)}.`;
+  return moveTo(ctx, what, up.note, { after: up.after, say });
+}
+
 /** Puts items inside a note, or shows them there as well. */
 export const putInside = (ctx, what, to, keep = false) =>
   moveTo(ctx, what, to, {
@@ -124,6 +131,23 @@ export const putInside = (ctx, what, to, keep = false) =>
       ? `${counted(what.nodes)} now also ${what.nodes.length === 1 ? 'shows' : 'show'} in ${named(to)}.`
       : `Put ${counted(what.nodes)} inside ${named(to)}.`,
   });
+
+/** What letting go of dragged items over a note does, in words, or nothing when it can't take them. */
+export function dropOn(ctx, shown, note, alsoShow) {
+  const what = placed(ctx, shown);
+  const keep = what.onlyAlso || (alsoShow && what.places.length > 0);
+  const canGo = (kept) => listTargets(ctx, { ...what, keep: kept }).includes(note);
+  if (!canGo(false)) return null;
+  if (keep) {
+    return canGo(true)
+      ? { say: `Also show in ${named(note)}`, run: () => putInside(ctx, what, note, true) }
+      : { say: `Already in ${named(note)}`, run: null };
+  }
+  const up = what.places.length > 0 ? noteAbove(ctx, what.from) : null;
+  return up?.note === note
+    ? { say: `Move out, into ${named(note)}`, run: () => moveOut(ctx, what, up) }
+    : { say: `Put inside ${named(note)}`, run: () => putInside(ctx, what, note) };
+}
 
 /** Fills a menu with the notes to choose from. */
 function chooseNote(ctx, body, what, { keep, run }) {
@@ -153,13 +177,17 @@ function chooseNote(ctx, body, what, { keep, run }) {
   input.focus?.();
 }
 
+/** Only the user can move things, so an assistant's window does not offer it. */
+export function canMove(ctx, nodes) {
+  const cannot = (n) => n._virtual || isMirroredTopicNode(n) || n.kind === 'grouping';
+  return Boolean(ctx.userApi()) && nodes.length > 0 && !nodes.some(cannot);
+}
+
 /** The rows for moving. `places` are the stored places of the items in `from`, and there are none for an area's own. */
 export function moveRows(ctx, body, { target, run, ...shown }) {
   const { doc } = ctx;
   const { nodes } = shown;
-  const cannot = (n) => n._virtual || isMirroredTopicNode(n) || n.kind === 'grouping';
-  // Only the user can move things, so an assistant's window does not offer it.
-  if (!ctx.userApi() || nodes.length === 0 || nodes.some(cannot)) return;
+  if (!canMove(ctx, nodes)) return;
   const what = placed(ctx, shown);
   const { places, from, onlyAlso } = what;
   const row = (key, label, hint, go) =>
@@ -173,9 +201,5 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
   }
   const up = places.length > 0 ? noteAbove(ctx, from) : null;
   if (!up?.note || nodes.some((n) => n.id === up.note.id)) return;
-  const beside = named(nodeOf(ctx.local, from));
-  const say = `Moved ${counted(nodes)} out of ${beside}, into ${named(up.note)}.`;
-  row('move-out', 'Move out', `beside ${beside}`, () =>
-    run(() => moveTo(ctx, what, up.note, { after: up.after, say })),
-  );
+  row('move-out', 'Move out', `beside ${named(nodeOf(ctx.local, from))}`, () => run(() => moveOut(ctx, what, up)));
 }
