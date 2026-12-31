@@ -29,6 +29,8 @@ import {
   writePluginSecret,
 } from './space-keys.mjs';
 import {
+  COLOURS,
+  SYMBOLS,
   addToSpaceList,
   checkListNumber,
   findSpace,
@@ -36,6 +38,7 @@ import {
   readSpaceList,
   requireSpaceList,
   saveAccess,
+  saveLook,
   rootOf,
   startSpaceList,
 } from './space-list.mjs';
@@ -124,6 +127,35 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   });
 }
 
+function assertNewName(list, appKey, name, code = null) {
+  for (const [other, taken] of readSpaceNames(list, appKey)) {
+    if (other !== code && taken !== null && sameName(taken, name)) {
+      throw new Refusal('already_exists', 'A workspace with this name is already there.');
+    }
+  }
+}
+
+/** Gives a workspace another name, colour or symbol. What isn't given stays. */
+export function changeLook(app, code, { name: rawName, colour, symbol }) {
+  const name = rawName === undefined ? null : cleanName(rawName);
+  if (colour !== undefined && !COLOURS.includes(colour)) throw new Refusal('schema', 'Pick one of the colours.');
+  if (symbol !== undefined && !SYMBOLS.includes(symbol)) throw new Refusal('schema', 'Pick one of the symbols.');
+  return withListLock(app.configDir, () => {
+    const list = requireSpaceList(app);
+    const appKey = requireAppKey(app.keyStore, list.appKeyId);
+    try {
+      if (name) assertNewName(list, appKey, name, code);
+      return saveLook(app, code, {
+        ...(name ? { name: sealSpaceName(appKey, code, name) } : {}),
+        ...(colour ? { colour } : {}),
+        ...(symbol ? { symbol } : {}),
+      });
+    } finally {
+      appKey.fill(0);
+    }
+  });
+}
+
 /** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
 export function createSpace({ name: rawName, kind, ...app }) {
   const name = cleanName(rawName);
@@ -132,10 +164,7 @@ export function createSpace({ name: rawName, kind, ...app }) {
     const list = requireSpaceList(app);
     const appKey = requireAppKey(app.keyStore, list.appKeyId);
     try {
-      const taken = [...readSpaceNames(list, appKey).values()];
-      if (taken.some((other) => other !== null && sameName(other, name))) {
-        throw new Refusal('already_exists', 'A workspace with this name is already there.');
-      }
+      assertNewName(list, appKey, name);
       const code = newSpaceCode();
       const root = spaceRoot(app.spacesRoot, code);
       const files = spacePaths(root);

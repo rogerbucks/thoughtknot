@@ -1,0 +1,107 @@
+// What the screens ask about the workspaces themselves (#3553, step 6): their names, and making, changing, archiving and
+// restoring them. Only for the signed-in user of the browser. No tool of an assistant and no pane comes here.
+import path from 'node:path';
+import { Refusal } from './schema.mjs';
+import { readJsonBody, sendJson } from './server-static.mjs';
+import { readBackupNotes } from './space-backup.mjs';
+import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
+import { requireAppKey } from './space-keys.mjs';
+import { COLOURS, SYMBOLS, findSpace } from './space-list.mjs';
+import { listSpaceBackups, restoreSpace } from './space-restore.mjs';
+import { changeLook, createSpace, readSpaceNames } from './spaces.mjs';
+
+const ROUTE = '/api/host/spaces';
+
+/** The backup of one, in the words of a screen. The first one is backed up as it always was, so it has no line here. */
+function backupOf(notes, { code, first }) {
+  const note = notes[code];
+  if (first || !note) return null;
+  const { at = null, goodAt = null, ok = false, missingFiles = 0, unsealedFiles = 0 } = note;
+  return { at, goodAt, ok, missingFiles, unsealedFiles };
+}
+
+const viewOf = (entry, names, notes) => ({
+  code: entry.code,
+  // One that can't be read is null, and the screen says so.
+  name: names.get(entry.code) ?? null,
+  isFirst: entry.first,
+  holds: entry.holds,
+  colour: entry.colour,
+  symbol: entry.symbol,
+  state: entry.state,
+  backup: backupOf(notes, entry),
+});
+
+/** All workspaces, for the signed-in user. */
+export function listForScreen({ app, list }) {
+  const appKey = requireAppKey(app.keyStore, list.appKeyId);
+  try {
+    const names = readSpaceNames(list, appKey);
+    const notes = readBackupNotes(app.configDir);
+    return {
+      isOn: true,
+      spaces: list.spaces.map((entry) => viewOf(entry, names, notes)),
+      looks: { colours: COLOURS, symbols: SYMBOLS },
+    };
+  } finally {
+    appKey.fill(0);
+  }
+}
+
+/** What the user can do with one workspace. */
+const ACTIONS = Object.freeze({
+  look: ({ app }, code, { name, colour, symbol }) => void changeLook(app, code, { name, colour, symbol }),
+  // Beside the first one's own backups, which is where the job puts them too.
+  archive: ({ app, first }, code) =>
+    void archiveSpace(app, code, { backupRoot: folderFor(app, code) ?? path.join(first.vaultRoot, 'backups') }),
+  reopen: ({ app }, code) => void reopenSpace(app, code),
+  check: async ({ app }, code) => void (await checkSpace(app, code)),
+  restore: async ({ app }, code, { research = null, private: hidden = null }) => {
+    const { setAside } = await restoreSpace(app, code, { research, private: hidden });
+    return { hasOldFolder: Boolean(setAside) };
+  },
+});
+
+/** The folder that the job used last, without `spaces/CODE` at its end. */
+function folderFor(app, code) {
+  const { folder } = readBackupNotes(app.configDir)[code] ?? {};
+  return folder ? path.dirname(path.dirname(folder)) : null;
+}
+
+export async function handleSpaceScreens({ req, res, method, pathname, spaces }) {
+  if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
+  if (!spaces) {
+    if (method !== 'GET' || pathname !== ROUTE) throw new Refusal('not_found', 'There is one workspace here.');
+    sendJson(res, 200, { isOn: false, spaces: [] });
+    return true;
+  }
+  const { app } = spaces;
+  const answer = (status = 200, more = {}) =>
+    sendJson(res, status, { ...listForScreen({ app, list: spaces.list() }), ...more });
+  if (spaces.fault) throw spaces.fault;
+  if (pathname === ROUTE && method === 'GET') {
+    answer();
+    return true;
+  }
+  if (pathname === ROUTE && method === 'POST') {
+    const { name, kind = 'client' } = await readJsonBody(req);
+    const { code } = createSpace({ ...app, name, kind });
+    answer(201, { code });
+    return true;
+  }
+  const [code, action, ...rest] = pathname.slice(ROUTE.length + 1).split('/');
+  if (rest.length > 0) throw new Refusal('not_found', 'Unknown API route.');
+  findSpace(spaces.list(), code);
+  if (method === 'GET' && action === 'backups') {
+    sendJson(res, 200, listSpaceBackups(app, code));
+    return true;
+  }
+  if (method !== 'POST' || !Object.hasOwn(ACTIONS, action ?? '')) {
+    throw new Refusal('not_found', 'Unknown API route.');
+  }
+  const more = await ACTIONS[action](spaces, code, await readJsonBody(req));
+  // Windows on it hear at once that it changed.
+  spaces.look();
+  answer(200, more);
+  return true;
+}
