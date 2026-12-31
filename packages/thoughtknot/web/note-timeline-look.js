@@ -74,11 +74,12 @@ const parts = new WeakMap();
  * part, because the pen's tools read the line itself when it is changed.
  */
 function drawInk(el, part, skip = null) {
-  const lines = inkOn(el).filter((line) => !skip?.has(line));
+  const lines = inkOn(el);
   for (const [i, line] of lines.entries()) {
-    const own = part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
-    line.classList.toggle('is-tl-undrawn', own < 1);
-    if (own === 0 || own === 1) {
+    // One with an effect of its own keeps its turn, so that the others play when they did before.
+    const own = skip?.has(line) ? null : part === null ? 1 : Math.min(1, Math.max(0, part * lines.length - i));
+    if (own !== null) line.classList.toggle('is-tl-undrawn', own < 1);
+    if (own === null || own === 0 || own === 1) {
       if (parts.has(line)) removeLine(parts.get(line));
       parts.delete(line);
       continue;

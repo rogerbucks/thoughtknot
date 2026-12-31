@@ -10,6 +10,7 @@ import { addEmbed } from '../web/note-embed-put.js';
 import { whatIsAt } from '../web/note-screen-drag.js';
 import { noteAsMarkdown, wholeAsMarkdown } from '../web/note-markdown.js';
 import { openTable } from './note-table-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 const line = (id, as = 'card') => writeEmbed({ id, as });
@@ -18,7 +19,7 @@ const NODES = '/api/core/research/nodes';
 async function open(t, note, { before = null, ...options } = {}) {
   const was = globalThis.window;
   t.after(() => (globalThis.window = was));
-  globalThis.window = {};
+  globalThis.window = { ...PAGE_WORDS };
   await import(`../web/mm-markdown.js?places=${Math.random()}`);
   const fx = await openTable(t, options);
   fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });

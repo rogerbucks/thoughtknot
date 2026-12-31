@@ -253,6 +253,8 @@ export async function runTry(argv, given = {}) {
   const text = [
     `🟠 TEST is running version ${commit.slice(0, 9)}.`,
     `Page:        ${url}`,
+    `App page:    ${url}app`,
+    '             For the sample notes there: press the pencil, then "All Notes & Containers".',
     'Access code: test',
     `Writes to:   ${vault} (sample notes, never your real vault)`,
     ...(kept ? [`Notes from before: ${kept}`] : []),

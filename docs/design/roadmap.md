@@ -63,6 +63,8 @@ Estimates. Each step needs its ship in 🟢 PROD on Roger's OK, and a practice r
 
 No dates yet. Features keep shipping after Ship 12, at the same pace.
 
+- Split view: two notes side by side, only when the user asks. Then tabs and up to four panes. Full docking is an idea to
+  decide on after those (#3674)
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
@@ -73,7 +75,8 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
   first (#3584)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 7 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
-- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes it (#3349)
+- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
+  it. The other `/app` screens follow, so that the browser has one front door, the main page (#3349)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)

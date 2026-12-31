@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { PAGE_WORDS } from './page-words.mjs';
 
 function loadReviewInbox(typeRegistry = null) {
   const code = fs.readFileSync(new URL('../web/mm-review-inbox.js', import.meta.url), 'utf8');
@@ -17,7 +18,7 @@ function loadReviewInbox(typeRegistry = null) {
     },
   });
   const sandbox = {
-    window: typeRegistry ? { __TK_TYPE_REGISTRY__: typeRegistry } : {},
+    window: { ...PAGE_WORDS, ...(typeRegistry && { __TK_TYPE_REGISTRY__: typeRegistry }) },
     document: { createElement: makeEl },
   };
   vm.runInNewContext(code, sandbox);
