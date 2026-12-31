@@ -44,6 +44,7 @@ export function groupRow(table, noteId, group) {
   const { ctx, cols } = table;
   const { doc } = ctx;
   const tr = mk(doc, 'tr', 'tk-g-row');
+  tr.dataset.group = group.key;
   const head = mk(doc, 'th');
   head.setAttribute('scope', 'rowgroup');
   head.append(foldButton(ctx, noteId, group));
@@ -70,6 +71,7 @@ export function showGroups(ctx) {
     const fields = fieldsFor(ctx, inside.filter(canHaveFields));
     for (const group of groups) {
       const head = mk(doc, 'h3', 'tk-g-head');
+      head.dataset.group = group.key;
       head.append(foldButton(ctx, id, group));
       const totals = fields.map((field) => [field, totalText(ctx, id, field, group.nodes)]).filter(([, t]) => t?.text);
       const words = totals.map(([field, { name, text }]) => `${field.name}: ${name.toLowerCase()} ${text}`);

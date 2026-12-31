@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { COVERS } from '../src/mcp-handlers.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
@@ -304,6 +305,8 @@ test('every tool answers the same whether the private vault is empty or full', a
           .replaceAll(app.dir, '<dir>')
           // Fingerprints of encrypted files differ each time the same file is written.
           .replace(/("(?:db_sha256|dbSha256|manifest_sha256|[^"]+\.sealed\.json)":)"[0-9a-f]{64}"/g, '$1"<file>"');
+        // Said every time, so that it never tells that something was left out.
+        assert.equal(answer.split(COVERS).length, 2, name);
         answers.push({ label: `${name} ${JSON.stringify(args)}`, args, answer });
       }
     }

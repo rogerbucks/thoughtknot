@@ -1,6 +1,7 @@
 // Selecting several items on the note screen, and putting them in a titled group (#3366). A press with Shift, Ctrl or
 // Command adds an item, and so does Shift and Space on the keyboard. On a touch screen, Select in an item's menu starts it.
 
+import { fillSetMany } from './note-many.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
 import { moveRows } from './note-screen-move.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
@@ -135,6 +136,19 @@ export function drawPicked(ctx, screen) {
   });
   move.dataset.panel = 'item';
   move.disabled = ids.length === 0;
+  const { ids: now } = local.picked;
+  const nodesNow = () => now.map((id) => local.nodes.find((n) => n.id === id)).filter(Boolean);
+  screen.fill.set = () => fillSetMany(ctx, screen.body.set, nodesNow);
+  const set = barButton(doc, {
+    key: 'pick-set',
+    label: 'Set a field on these',
+    text: 'Set',
+    iconName: 'edit',
+    menu: true,
+    run: (button) => screen.panels.toggle('set', button),
+  });
+  set.dataset.panel = 'set';
+  set.disabled = ids.length === 0;
   const done = barButton(doc, {
     key: 'pick-done',
     label: 'Unselect all',
@@ -147,7 +161,7 @@ export function drawPicked(ctx, screen) {
   Object.assign(ui.itemBar.style, { top: '', left: '', visibility: '' });
   ui.itemBar.setAttribute('role', 'toolbar');
   ui.itemBar.setAttribute('aria-label', 'Selected items');
-  ui.itemBar.append(count, group, move, done);
+  ui.itemBar.append(count, group, move, set, done);
   hostEl.classList?.toggle('has-item', true);
   return true;
 }

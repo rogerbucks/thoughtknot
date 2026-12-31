@@ -3,6 +3,7 @@
 // The menus do the same.
 
 import { boxOf } from './item-size.js';
+import { dropInLane, laneOf, laneUnder } from './note-group-drop.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { mk } from './note-screen-menus.js';
 import { canMove, dropOn } from './note-screen-move.js';
@@ -97,7 +98,8 @@ export function bindDragging(ctx) {
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     if (choice?.run && (isReady || !at?.run)) target.el.classList.add('is-drop-into', ...(isReady ? ['is-ready'] : []));
     const now = chosen();
-    label.textContent = now?.say ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
+    label.textContent =
+      now?.say ?? drag.refused ?? (choice && !choice.run ? choice.say : choice ? `Hold: ${choice.say}` : HINT);
     hint.textContent = now && !isReady && choice?.run ? `Hold: ${choice.say}` : '';
     drawSpot(ctx, line, spot && now && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
@@ -123,8 +125,10 @@ export function bindDragging(ctx) {
         }, HOLD_MS);
       }
     }
-    const spot = spotUnder(ctx, drag.what, drag, under);
-    const at = spot && dropAt(ctx, drag.what, spot, drag.alt);
+    const lane = laneUnder(ctx, drag.what, under);
+    const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
+    const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
+    drag.refused = lane && at && !at.run ? at.say : null;
     // Held over a note that shows its items, it goes to the exact place in it.
     const isIn = at && spot.isDeeper && spot.note === target?.note;
     const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);
@@ -210,6 +214,7 @@ export function bindDragging(ctx) {
     if (!el || !holderOf(el) || (editing && editing === doc.activeElement)) return;
     const what = whatIsAt(ctx, el);
     if (!what) return;
+    what.lane = laneOf(what.from, el);
     // The browser's own way of dragging would take over.
     el.draggable = false;
     press = { what, el, isTouch, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };

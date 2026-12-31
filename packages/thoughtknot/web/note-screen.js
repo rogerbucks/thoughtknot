@@ -144,6 +144,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     space: panels.add('space', 'Spacing'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
+    set: panels.add('set', 'Set a field'),
     formula: panels.add('formula', 'Formula'),
     export: panels.add('export', 'Save the table'),
   };

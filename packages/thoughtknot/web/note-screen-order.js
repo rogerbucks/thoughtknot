@@ -11,7 +11,7 @@ import { showUndoToast } from './uxin-capture-and-tabs.js';
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
 /** The layouts that show their items one after the other. */
-const IN_ORDER = ['flow', 'grid', 'columns'];
+const IN_ORDER = ['flow', 'grid', 'columns', 'table'];
 
 export const placeIn = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);
@@ -22,7 +22,7 @@ export const isInOrder = (el) =>
   !el.classList.contains('is-folded') &&
   !el.classList.contains('is-mirror') &&
   // Under headings, the field that groups them says where they go.
-  ![...el.children].some((body) => [...body.children].some((one) => one.classList.contains('tk-g-head')));
+  ![...el.querySelectorAll('.tk-g-head, .tk-g-row')].some((one) => one.closest(ITEM) === el);
 
 /** The elements of the items that a note on the screen shows, without what is inside those. */
 export const itemsOf = (el) =>

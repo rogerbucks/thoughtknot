@@ -24,7 +24,11 @@ const LOOKS = Object.freeze({
   yesno: { tick: 'Tick' },
 });
 
-const looksFor = (field) => LOOKS[field.kind] ?? {};
+function looksFor(field) {
+  // More dots than that can't be told apart.
+  if (field.kind === 'choice' && field.choices.length > MOST_CHOICES) return { pill: LOOKS.choice.pill };
+  return LOOKS[field.kind] ?? {};
+}
 
 /** The look a column has, or null for plain words. One that no longer goes with the kind of the field doesn't count. */
 export function lookOf(ctx, id, field) {
@@ -79,7 +83,11 @@ function draw(doc, { field, look, value, least, most, long, isSized }, words) {
     words.before(el);
   };
   if (look === 'pill') return void words.classList.add('tk-l-pill');
-  if (look === 'tick') return void put(mk(doc, 'span', 'tk-l-signs', value ? '✓' : '✕'), true);
+  if (look === 'tick') {
+    // An item that is not checked has no words of its own, and the sign alone can't be read out.
+    words.textContent ||= 'No';
+    return void put(mk(doc, 'span', 'tk-l-signs', value ? '✓' : '✕'), true);
+  }
   if (!SIGNS[look]) {
     const bar = barOf(doc, Number(value), least, most);
     bar.style.width = `${long}px`;
@@ -91,7 +99,7 @@ function draw(doc, { field, look, value, least, most, long, isSized }, words) {
   const n = isNumber ? Number(value) : field.choices.findIndex((one) => one.id === value) + 1;
   const all = isNumber ? MOST : field.choices.length;
   // What doesn't fit on the scale stays a number, and half a star shows its number too.
-  if (n < 0 || n > all || all > MOST_CHOICES) return;
+  if (n < 0 || n > all) return;
   const [on, off] = SIGNS[look];
   const full = Math.round(n);
   put(mk(doc, 'span', 'tk-l-signs', on.repeat(full) + off.repeat(all - full)), full === n);

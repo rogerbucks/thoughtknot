@@ -31,7 +31,8 @@ function numberGroups(field, part, nodes) {
   const say = (x) => (part ? x : inWords(field, x));
   const values = nodes.map((node) => keyFor(node, field, part)).filter((key) => key.rank === 0);
   const sorted = [...new Set(values.map((key) => key.value))].sort(compareNumbers);
-  if (sorted.length <= MOST_VALUES) return (value) => ({ key: value, name: say(value), at: sorted.indexOf(value) });
+  if (sorted.length <= MOST_VALUES)
+    return (value) => ({ key: value, name: say(value), at: sorted.indexOf(value), value });
   const step = stepFor(Number(sorted.at(-1)) - Number(sorted[0]));
   return (value) => {
     const from = Math.floor(Number(value) / step) * step;
@@ -39,6 +40,7 @@ function numberGroups(field, part, nodes) {
   };
 }
 
+/** `value` is what an item gets when it is put in the group, where that is one value. */
 function placer(field, part, nodes) {
   if (field === TAGS) {
     return (node) => extractNodeTags(node).map((tag) => ({ key: tag, name: `#${tag}`, at: tag }));
@@ -51,15 +53,21 @@ function placer(field, part, nodes) {
     if (rank === 1) return [{ key: 'misfit', name: `Does not fit ${field.name}`, at: null }];
     if (byNumber) return [byNumber(value)];
     if (field === CHECKED) return [{ key: String(value), name: value === 0 ? 'Checked' : 'Not checked', at: value }];
-    if (field.kind === 'yesno') return [{ key: String(value), name: value === 0 ? 'Yes' : 'No', at: value }];
-    if (field.kind === 'choice') return [{ key: field.choices[value].id, name: field.choices[value].name, at: value }];
+    if (field.kind === 'yesno')
+      return [{ key: String(value), name: value === 0 ? 'Yes' : 'No', at: value, value: value === 0 }];
+    if (field.kind === 'choice') {
+      const { id, name } = field.choices[value];
+      return [{ key: id, name, at: value, value: id }];
+    }
     if (field.kind === 'date') {
       const [year, month] = dateOf(part === 'month' ? 0 : value).split('-');
-      if (part === 'month') return [{ key: String(value), name: MONTHS[value - 1], at: value }];
-      return [{ key: `${year}-${month}`, name: `${MONTHS[Number(month) - 1]} ${year}`, at: Number(year + month) }];
+      if (part === 'month')
+        return [{ key: String(value), name: MONTHS[value - 1], at: value, value: { month: value } }];
+      const name = `${MONTHS[Number(month) - 1]} ${year}`;
+      return [{ key: `${year}-${month}`, name, at: Number(year + month), value: { year, month: Number(month) } }];
     }
     const text = (part ? value : String(field === NAME ? node.title : rawOf(node, field))).trim();
-    return [{ key: text.toLowerCase(), name: text, at: text }];
+    return [{ key: text.toLowerCase(), name: text, at: text, value: text }];
   };
 }
 
@@ -87,5 +95,5 @@ export function groupsOf({ field, part }, nodes, { isDown = false } = {}) {
     return isDown ? compare(b.at, a.at) : compare(a.at, b.at);
   });
   if (none.length > 0) groups.push({ key: '', name: field === TAGS ? 'No tags' : `No ${field.name}`, nodes: none });
-  return groups.map(({ key, name, nodes: inside }) => ({ key, name, nodes: inside }));
+  return groups.map(({ at: _at, ...group }) => group);
 }
