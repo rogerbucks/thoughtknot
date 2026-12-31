@@ -7,17 +7,30 @@ import { pathToFileURL } from 'node:url';
 const [versionDir, testHome, port] = process.argv.slice(2);
 const load = (file) => import(pathToFileURL(path.join(versionDir, 'packages/thoughtknot/src', file)));
 const vaultRoot = path.join(testHome, 'vault');
+// Still here when adding the sample notes stopped part-way. Nobody has used that vault yet, so it starts again.
+const unfinished = path.join(testHome, 'adding-sample-notes');
+if (fs.existsSync(unfinished)) fs.rmSync(vaultRoot, { recursive: true, force: true });
 const isNew = !fs.existsSync(path.join(vaultRoot, 'research.sqlite'));
+const configDir = path.join(testHome, 'config');
+const key = fs.readFileSync(path.join(testHome, 'key'), 'utf8').trim();
 const { createStudioServer } = await load('server.mjs');
+const { AppSettingsStore } = await load('app-settings.mjs');
 
 // The real vault has another key, so this copy could not read it even if it were pointed there.
+if (isNew) fs.writeFileSync(unfinished, '');
 const app = createStudioServer({
   vaultRoot,
-  configDir: path.join(testHome, 'config'),
-  researchKeyHex: fs.readFileSync(path.join(testHome, 'key'), 'utf8').trim(),
+  configDir,
+  researchKeyHex: key,
+  // Keys saved in Settings are sealed with the test key, not with the one in the Mac's Keychain.
+  settingsStore: new AppSettingsStore({
+    configDir,
+    keyProvider: { getKey: () => Buffer.from(key, 'hex'), setKey: () => {} },
+  }),
   accessSecret: 'test',
 });
 if (isNew) await addSampleNotes(app);
+fs.rmSync(unfinished, { force: true });
 
 app.server.listen(Number(port), '127.0.0.1', () => console.log(`TEST copy ready on port ${port}, vault ${vaultRoot}`));
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => app.server.close(() => process.exit(0)));

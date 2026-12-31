@@ -7,7 +7,14 @@ import path from 'node:path';
 import test from 'node:test';
 import { runInstall } from '../../../scripts/plugin-release.mjs';
 import { findShip, shipNumber } from '../../../scripts/ships.mjs';
-import { findVersion, parseTryArgs, prepareHome, stopTest } from '../../../scripts/try-test.mjs';
+import {
+  assertKnowsTest,
+  findVersion,
+  parseTryArgs,
+  prepareHome,
+  stopTest,
+  testEnv,
+} from '../../../scripts/try-test.mjs';
 
 const MIGRATIONS = 'packages/thoughtknot/src/migrations';
 
@@ -71,8 +78,12 @@ test('a fix comes from the branch of the ship, and cannot bring a vault format t
   const p = project(t);
   p.git('checkout', '-q', '-b', 'ship/1');
   const fixed = p.commit({ 'word.txt': 'fixed' });
-  const own = p.commit({ [`${MIGRATIONS}/002_own.sql`]: '-- only here' });
+  const own = p.commit({ [`${MIGRATIONS}/002_own.sql`]: '-- the same words under another number' });
   p.git('checkout', '-q', 'main');
+  p.commit({
+    [`${MIGRATIONS}/002_other.sql`]: '-- other',
+    [`${MIGRATIONS}/003_own.sql`]: '-- the same words under another number',
+  });
   p.ships({ 1: { commit: fixed, reviewed: fixed } });
   assert.equal(findShip(p.repo, 'Ship 1').commit, fixed);
   p.ships({ 1: { commit: own, reviewed: own } });
@@ -109,6 +120,21 @@ test('the test copy keeps its own key and folder, and refuses a link to another 
   fs.mkdirSync(path.join(tmp, 'real-vault'));
   fs.symlinkSync(path.join(tmp, 'real-vault'), path.join(home, 'vault'));
   assert.throws(() => prepareHome(home), /is a link to another place/);
+});
+
+test('a version without a session and mark of its own is refused, and no Mac key can be reached', (t) => {
+  const { tmp } = project(t);
+  const guards = path.join(tmp, 'packages/thoughtknot/src/http-guards.mjs');
+  fs.mkdirSync(path.dirname(guards), { recursive: true });
+  fs.writeFileSync(guards, "export const SESSION_COOKIE = 'tk_sid';");
+  assert.throws(() => assertKnowsTest(tmp), /from before the test copy/);
+  assertKnowsTest(path.resolve(import.meta.dirname, '..', '..', '..'));
+  const home = path.join(tmp, 'keys');
+  prepareHome(home);
+  const env = testEnv(home, 1);
+  assert.throws(() => execFileSync('security', ['find-generic-password'], { env, stdio: 'pipe' }), { status: 1 });
+  assert.equal(env.HOME, path.join(home, 'home'));
+  assert.equal(env.THOUGHTKNOT_VAULT_ROOT, undefined);
 });
 
 test('only the named options and one version are accepted', () => {

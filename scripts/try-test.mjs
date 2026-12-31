@@ -53,15 +53,38 @@ export function findVersion(repo, version) {
 /** Makes the test folder, and refuses one that is, or holds, a link to somewhere else. */
 export function prepareHome(testHome) {
   fs.mkdirSync(testHome, { recursive: true, mode: 0o700 });
-  for (const name of ['', 'vault', 'config', 'home', 'key', 'versions']) {
+  for (const name of ['', 'vault', 'config', 'home', 'bin', 'key', 'versions']) {
     const at = path.join(testHome, name);
     if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new Error(`${at} is a link to another place, so the test copy will not use it.`);
     }
   }
-  for (const name of ['config', 'home', 'versions']) fs.mkdirSync(path.join(testHome, name), { recursive: true });
+  for (const name of ['config', 'home', 'bin', 'versions'])
+    fs.mkdirSync(path.join(testHome, name), { recursive: true });
   const key = path.join(testHome, 'key');
   if (!fs.existsSync(key)) fs.writeFileSync(key, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+  // Stands in for the Mac's own command, so the test copy cannot read or change a key in the Keychain.
+  fs.writeFileSync(path.join(testHome, 'bin', 'security'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+}
+
+/** A version from before this command would sign Roger out of the real app, and would not say TEST. */
+export function assertKnowsTest(dir) {
+  const guards = path.join(dir, 'packages/thoughtknot/src/http-guards.mjs');
+  if (!fs.readFileSync(guards, 'utf8').includes('tk_sid_test')) {
+    throw new Error('This version is from before the test copy, so it cannot be opened as one.');
+  }
+}
+
+/** All that the app gets from here, so a vault, key or address set in this Terminal does not reach it. */
+export function testEnv(testHome, port) {
+  return {
+    PATH: `${path.join(testHome, 'bin')}:${process.env.PATH}`,
+    LANG: process.env.LANG || 'en_AU.UTF-8',
+    HOME: path.join(testHome, 'home'),
+    THOUGHTKNOT_TEST_COPY: '1',
+    THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
+    THOUGHTKNOT_PORT: String(port),
+  };
 }
 
 function prepareVersion(repo, testHome, commit) {
@@ -71,6 +94,7 @@ function prepareVersion(repo, testHome, commit) {
     const part = `${dir}.part`;
     fs.rmSync(part, { recursive: true, force: true });
     exportCommit(repo, commit, part);
+    assertKnowsTest(part);
     execFileSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: part, stdio: 'inherit' });
     const { version } = JSON.parse(fs.readFileSync(path.join(part, 'packages/thoughtknot/package.json'), 'utf8'));
     fs.writeFileSync(path.join(part, 'release.json'), JSON.stringify({ version, commit, tag: 'test copy' }));
@@ -113,18 +137,9 @@ export async function stopTest(testHome) {
 async function start(versionDir, testHome, port) {
   const log = path.join(testHome, 'server.log');
   const out = fs.openSync(log, 'w', 0o600);
-  // Only these reach the app, so a vault, key or address set in this Terminal does not.
-  const env = {
-    PATH: process.env.PATH,
-    LANG: process.env.LANG || 'en_AU.UTF-8',
-    HOME: path.join(testHome, 'home'),
-    THOUGHTKNOT_TEST_COPY: '1',
-    THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
-    THOUGHTKNOT_PORT: String(port),
-  };
   const child = spawn(process.execPath, [SERVE, versionDir, testHome, String(port)], {
     cwd: testHome,
-    env,
+    env: testEnv(testHome, port),
     detached: true,
     stdio: ['ignore', out, out],
   });

@@ -305,7 +305,7 @@ function installOne(opts) {
   } catch (err) {
     if (unused && !err.releaseInUse) fs.rmSync(unused, { recursive: true, force: true });
     // No job had started the new release, so the vault is as it was.
-    if (formatsBefore !== undefined && err.releaseStarted === false) {
+    if (formatsBefore !== undefined && !err.releaseStarted) {
       if (formatsBefore) fs.writeFileSync(formatsFile(releasesDir), JSON.stringify(formatsBefore) + '\n', 'utf8');
       else fs.rmSync(formatsFile(releasesDir), { force: true });
     }

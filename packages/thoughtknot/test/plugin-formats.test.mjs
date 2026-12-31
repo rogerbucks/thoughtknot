@@ -40,7 +40,7 @@ function history(t, versions) {
     const opts = { sourceDir: repo, releasesDir, tag, skipNpmInstall: true };
     const moveServices = (dir) => {
       moves.push(which(dir));
-      if (which(dir) === fail) throw new Error('A job would not start.');
+      if (which(dir) === fail) throw Object.assign(new Error('A job would not start.'), { releaseStarted: true });
       return { services: [], backup: null };
     };
     return runInstall({ ...opts, moveServices, ...more });
@@ -92,7 +92,7 @@ test('an update with no way back is refused, and so is going back to a release t
 
   // A failure before any job starts the new release leaves the vault, and so the record of its format, as it was.
   const busy = () => {
-    throw Object.assign(new Error('Still running.'), { releaseStarted: false });
+    throw new Error('Still running.');
   };
   assert.throws(() => h.install('changed', 'x', '', { noWayBack: true, moveServices: busy }), /Still running/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(h.releasesDir, 'vault-formats.json'), 'utf8')).latest, 1);

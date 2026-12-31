@@ -41,7 +41,16 @@ export function findShip(repo, text) {
     throw new Error(`The version in ships.json is not on main or on ship/${number}, so it was not used.`);
   }
   // A format that `main` does not have would leave the vault unreadable for the next ship.
-  const own = git(repo, ['diff', '--name-only', '--diff-filter=AM', 'origin/main', commit, '--', MIGRATIONS]);
+  const own = git(repo, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=AM',
+    'origin/main',
+    commit,
+    '--',
+    MIGRATIONS,
+  ]);
   if (own) throw new Error(`Ship ${number} has a vault format that main does not have, so it was not used: ${own}`);
   return { number, commit, isReviewed: reviewed === commit };
 }
