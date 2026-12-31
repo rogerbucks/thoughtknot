@@ -87,7 +87,7 @@ export function unsealBuffer(envelope, keyBuf, expectedCollection, expectedId) {
 }
 
 const KEY_MISSING =
-  'You have private notes, but their key file is missing. Put private/.vault-key.json back from a backup. Nothing was changed.';
+  'You have private notes, but their key file is missing. Use the recovery key, or put private/.vault-key.json back from a backup. Nothing was changed.';
 
 /** Whether there are private notes but no key file. Older vaults keep each note in a sealed file instead of a database. */
 export function isPrivateKeyMissing(vaultRoot) {
@@ -197,12 +197,8 @@ export class PrivateKeyRing {
     if (this._isKeyMissing()) throw new Refusal('precondition', KEY_MISSING);
   }
 
-  _finishInit(passKey, salt) {
-    if (this.isInitialised()) {
-      passKey.fill(0);
-      throw new Refusal('already_exists', 'Private vault key is already initialised.');
-    }
-    const masterKey = crypto.randomBytes(KEY_BYTES);
+  /** With `isNew`, never over a key file that is there. Otherwise in its place, in one step. Leaves `masterKey` to the caller. */
+  _writeKeyFile(masterKey, passKey, salt, { isNew = true } = {}) {
     const wrappedMaster = sealBuffer(masterKey, passKey, '_vault', 'master');
     const check = sealBuffer(Buffer.from(VERIFY_TEXT, 'utf8'), masterKey, '_vault', 'verify');
     passKey.fill(0);
@@ -217,13 +213,29 @@ export class PrivateKeyRing {
       createdAt: new Date().toISOString(),
     };
     fs.mkdirSync(path.dirname(this.metaPath), { recursive: true, mode: 0o700 });
+    // Never half of a file in its place: the whole file is written beside it first.
+    const target = isNew
+      ? this.metaPath
+      : `${this.metaPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
     try {
-      fs.writeFileSync(this.metaPath, `${JSON.stringify(meta, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(target, `${JSON.stringify(meta, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      if (!isNew) fs.renameSync(target, this.metaPath);
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err;
+      throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    }
+  }
+
+  _finishInit(passKey, salt) {
+    if (this.isInitialised()) {
+      passKey.fill(0);
+      throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    }
+    const masterKey = crypto.randomBytes(KEY_BYTES);
+    try {
+      this._writeKeyFile(masterKey, passKey, salt);
     } catch (err) {
       masterKey.fill(0);
-      if (err && err.code === 'EEXIST') {
-        throw new Refusal('already_exists', 'Private vault key is already initialised.');
-      }
       throw err;
     }
     this._setKey(masterKey);
@@ -307,6 +319,45 @@ export class PrivateKeyRing {
     this._setKey(candidate);
     candidate.fill(0);
     return this.status();
+  }
+
+  /** Whether the key file that is there belongs to this key. */
+  _isKeyFileOf(masterKey) {
+    try {
+      const { check } = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+      return unsealBuffer(check, masterKey, '_vault', 'verify').toString('utf8') === VERIFY_TEXT;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Opens private notes with the recovery key, and writes a key file for a new passphrase. `opens` says whether the key
+   * opens the notes, or null when there are none, before anything is written. Another key file is kept beside the new one.
+   */
+  async recoverAsync(recoveryKey, newPassphrase, opens) {
+    return this._serializeAsync(async () => {
+      this._checkBackoff();
+      validatePassphrase(newPassphrase);
+      const masterKey = Buffer.from(String(recoveryKey || '').replace(/[^a-fA-F0-9]/g, ''), 'hex');
+      try {
+        const isSame = masterKey.length === KEY_BYTES && this._isKeyFileOf(masterKey);
+        if (masterKey.length !== KEY_BYTES || !(opens(masterKey) ?? isSame)) {
+          this._recordFailure();
+          throw new Refusal('auth', 'This recovery key does not open your private notes. Nothing was changed.');
+        }
+        const salt = crypto.randomBytes(SALT_BYTES);
+        const passKey = await deriveKeyAsync(newPassphrase, salt, SCRYPT_PARAMS);
+        if (this.isInitialised() && !isSame) {
+          const aside = path.join(this.privateRoot, `.vault-key.replaced-${Date.now()}.json`);
+          fs.copyFileSync(this.metaPath, aside, fs.constants.COPYFILE_EXCL);
+        }
+        this._writeKeyFile(masterKey, passKey, salt, { isNew: false });
+        return this.unlockWithRecoveryKey(masterKey.toString('hex'));
+      } finally {
+        masterKey.fill(0);
+      }
+    });
   }
 
   requireKey() {

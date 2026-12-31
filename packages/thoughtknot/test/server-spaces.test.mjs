@@ -17,7 +17,8 @@ import { FileAppKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
 import { spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
-import { createSpace } from '../src/spaces.mjs';
+import { withLevelsOf } from '../src/space-access.mjs';
+import { changeAccess, createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -239,6 +240,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['POST', '/api/host/vault/init'],
     ['POST', '/api/core/research/files?topic=workspace-main'],
     ['GET', '/api/core/research/files/a'],
+    ['POST', '/api/host/vault/recover'],
     ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
@@ -299,6 +301,21 @@ test('with a damaged list the app starts, and no notes are shown or made', async
   }
   assert.equal((await ask('/api/status')).status, 200);
   assert.equal(fs.readFileSync(listPath(path.join(home, 'config')), 'utf8'), '{}');
+});
+
+test('a list from an older copy of the settings is refused while the app runs', async (t) => {
+  const { app, ask, spaces, page, first } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  const a = await page(code);
+  assert.equal((await a.write('One')).status, 201);
+  const older = fs.readFileSync(listPath(app.configDir));
+  // Nothing is asked in between, so this shows that the change itself told the first database.
+  changeAccess(spaces.app, (list) => withLevelsOf(list, code, ['secure']));
+  fs.writeFileSync(listPath(app.configDir), older);
+  for (const here of [code, first]) {
+    const res = await ask(`/s/${here}/api/core/research/nodes`);
+    assert.deepEqual([res.status, res.json.code], [503, 'needs_repair']);
+  }
 });
 
 test('an address from before opens the first workspace, and links from a new one name it', async (t) => {
@@ -441,7 +458,13 @@ async function withPrivate({ app, page }, name, word) {
   assert.equal(made.status, 200, made.text);
   const body = { role: 'element', kind: 'note', topic: 'workspace-main', title: word };
   assert.equal((await here.at('/api/core/private/nodes', { method: 'POST', body })).status, 201);
-  return { ...here, unlock, read, files: spacePaths(path.join(app.spacesRoot, code)) };
+  return {
+    ...here,
+    unlock,
+    read,
+    recoveryKey: made.json.recoveryKey,
+    files: spacePaths(path.join(app.spacesRoot, code)),
+  };
 }
 
 test('private notes are open in one workspace at a time, and a wrong passphrase locks nothing', async (t) => {
@@ -470,6 +493,22 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   await on.ask('/api/auth/logout', { method: 'POST' });
   on.spaces.look();
   assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
+});
+
+test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  const newPassphrase = crypto.randomUUID();
+  const recover = (recoveryKey) =>
+    a.at('/api/host/vault/recover', { method: 'POST', body: { recoveryKey, newPassphrase } });
+  fs.rmSync(path.join(a.files.root, 'private', '.vault-key.json'));
+  assert.equal((await recover(b.recoveryKey)).json.code, 'wrong_key');
+  assert.equal((await b.read()).status, 200, 'a wrong key locks nothing');
+  assert.equal((await recover(a.recoveryKey)).status, 200);
+  assert.match((await a.read()).text, /mangoalpha/);
+  assert.equal((await b.read()).status, 403);
+  assert.equal((await a.unlock(newPassphrase)).status, 200);
 });
 
 test('private notes that are missing or from another workspace are not opened, and none are made', async (t) => {

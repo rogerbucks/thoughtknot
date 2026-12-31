@@ -27,7 +27,7 @@ const NEW_SPACE_ROUTE =
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|lock)$)/;
+  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock)$)/;
 
 const tools = (words) => new Set(words.split(' ').map((word) => `thoughtknot_${word}`));
 export const NEW_SPACE_TOOLS = tools(
@@ -196,7 +196,7 @@ function makeBundle(space, { appSettings, omlx, problems, fetchImpl, dbPollMs, a
 /** Opens, keeps and closes the bundles. `first` is what the server already has open for today's notes. */
 export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
-    this.app = app;
+    this.app = { ...app, db: first.coordinator.researchDb };
     this.first = first;
     this.shared = { ...shared, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;

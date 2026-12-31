@@ -135,8 +135,18 @@ function inPlainWords(err) {
   return new Refusal('unknown', `The backup did not come back (${/^\w+$/.test(err.code) ? err.code : 'no code'}).`);
 }
 
+/** The newest backup can come from an install, and then says nothing about the job that makes them every day. */
+function whyNotJob(folder, now) {
+  if (!fs.existsSync(folder)) {
+    return `The folder of the backup job is not there, so this tested another copy. If ${folder} is on another disk, connect it and try again.`;
+  }
+  const { research } = findNewest([folder], now);
+  if (research && now - Date.parse(research.createdAt) <= OLD_MS) return '';
+  return 'The backup job has made no backup in two days. This tested one that an install made.';
+}
+
 /** Everything that a plain PASS would hide. `vault` is only known when these are the backups of this Mac. */
-function findIssues({ newest, vault, missing, now }) {
+function findIssues({ newest, vault, jobFolder, missing, now }) {
   const { research, private: own, broken } = newest;
   const isOld = (one) => vault && now - Date.parse(one.createdAt) > OLD_MS;
   const hasPrivate = vault && (fs.existsSync(path.join(vault, 'private.sqlite')) || isPrivateKeyMissing(vault));
@@ -148,6 +158,7 @@ function findIssues({ newest, vault, missing, now }) {
     broken.includes('research') && 'A newer backup of your notes is damaged, so this tested the one before it.',
     broken.includes('private') && 'A newer backup of your private notes is damaged.',
     isOld(research) && 'This backup is more than two days old. The backup job may have stopped.',
+    !isOld(research) && jobFolder && whyNotJob(jobFolder, now),
     !hasFiles && 'This older backup holds your notes, but not your files.',
     hasFiles && missing > 0 && `${missing} file(s) were already missing from the vault when the backup was made.`,
     hasPrivate && !own && 'You have private notes, but there is no backup of them.',
@@ -159,10 +170,15 @@ function findIssues({ newest, vault, missing, now }) {
 }
 
 /** Restores the newest backup into a new folder in `practiceRoot`, and tests it. The caller removes `copy`. */
-export function practiseRestore({ folders, practiceRoot, keyProvider, vault = '', now = Date.now() }) {
+export function practiseRestore({ folders, practiceRoot, keyProvider, vault = '', jobFolder = '', now = Date.now() }) {
   const newest = findNewest(folders, now);
   if (!newest.research) {
     throw new Refusal('not_found', `There is no backup of your notes that can be read in ${folders.join(' or ')}.`);
+  }
+  try {
+    keyProvider.getMasterKey({ createIfMissing: false }).fill(0);
+  } catch {
+    throw new NotTested('auth', 'The key could not be read. Unlock your Mac’s Keychain, or add "-- --recovery-key".');
   }
   fs.mkdirSync(practiceRoot, { recursive: true, mode: 0o700 });
   clearOldCopies(practiceRoot);
@@ -174,7 +190,7 @@ export function practiseRestore({ folders, practiceRoot, keyProvider, vault = ''
     const counts = openCopy(copy, keyProvider);
     const expected = newest.research.counts;
     const wrong = expected ? Object.keys(WORDS).filter((what) => counts[what] !== expected[what]) : [];
-    const issues = findIssues({ newest, vault, missing: missingStoredFiles.length, now });
+    const issues = findIssues({ newest, vault, jobFolder, missing: missingStoredFiles.length, now });
     return { copy, newest, counts, expected, wrong, issues };
   } catch (err) {
     fs.rmSync(copy, { recursive: true, force: true });
@@ -197,7 +213,7 @@ export function describeResult({ newest, counts, expected, wrong, issues }, { us
   return [
     verdict,
     ...issues.map((one) => `  • ${one}`),
-    `Backup from: ${dateOf(newest.research)}`,
+    `Backup from: ${dateOf(newest.research)}, in ${path.dirname(newest.research.dir)}`,
     `Restored:    ${say(counts)}`,
     `Backed up:   ${expected ? say(expected) : 'this backup has no counts to compare with. Newer ones have.'}`,
     newest.private &&
@@ -216,7 +232,8 @@ async function findBackups(named) {
   const vault = path.resolve(named || job?.vaultRoot || resolveDefaultVaultRoot(os.homedir()));
   const releases = path.join(os.homedir(), '.thoughtknot', 'release-backups');
   const folders = [path.join(vault, 'backups'), named ? '' : job?.backupRoot, named ? '' : releases];
-  return { vault, folders: [...new Set(folders.filter(Boolean))] };
+  const jobFolder = !named && job?.vaultRoot ? job.backupRoot || path.join(vault, 'backups') : '';
+  return { vault, jobFolder, folders: [...new Set(folders.filter(Boolean))] };
 }
 
 function askKey(terminal) {

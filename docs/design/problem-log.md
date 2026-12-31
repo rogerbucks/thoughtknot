@@ -59,7 +59,7 @@ or **Not tested**, and a line that needs the user says what to do.
 |---|---|
 | Your notes, and private notes while they are open | SQLite can read every page of the file (`quick_check`) |
 | Backup of each | the newest one is less than two days old, and its file is still what was saved |
-| Space for backups | the disk of the backups has room for at least 20 more. The line also says how much a year of them needs |
+| Space for backups | the disk of the backups has room for at least 20 more, or for the ones still to come if a year of them is nearly there. The line also says how much a year of them needs |
 | Watchers, and public lists | none that is on failed the last time |
 | Automatic backups and watchers | macOS says that the job is on, that it is for this vault, and that its last run ended well. A job that starts a script doesn't show its vault, so it is Not tested |
 | The browser app, when the plugin asks | macOS says that it is running |

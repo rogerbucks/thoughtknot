@@ -35,6 +35,7 @@ export const PANELS = Object.freeze({
   formula: 'Formula',
   export: 'Save the table',
   timeline: 'Timeline settings',
+  sounds: 'Sounds',
   present: 'Present',
   slides: 'On slides',
   copy: 'Print or save a copy',

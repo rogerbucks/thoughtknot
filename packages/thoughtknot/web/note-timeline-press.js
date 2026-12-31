@@ -20,6 +20,7 @@ export function endPress(ctx) {
   if (!tl.isPressed) return false;
   tl.isPressed = false;
   tl.halt();
+  tl.sounds.hush();
   tl.player.seek(0);
   tl.seen = null;
   return true;
@@ -52,22 +53,43 @@ export function showPress(ctx, { stays = STAYS_MS } = {}) {
   const [play, hold, stop] = host.children;
   const had = [play, hold, stop].includes(doc.activeElement);
   const isPart = Boolean(tl.isPressed && !isPlaying && !isAtEnd(tl));
+  // On clicks a sound runs on after the end, and it can be stopped until it is over.
+  const isHeard = () => tl.isPressed && tl.sounds.playing().length > 0;
+  const canStop = isPart || (!isPlaying && isHeard());
   host.classList.toggle('is-playing', isPlaying);
   const now = isPlaying ? hold : play;
   now.hidden = false;
   // The focus goes over before the one that has it is hidden, or it would be lost.
-  if (had && doc.activeElement !== now && (doc.activeElement !== stop || !isPart)) now.focus?.();
+  if (had && doc.activeElement !== now && (doc.activeElement !== stop || !canStop)) now.focus?.();
   (isPlaying ? play : hold).hidden = true;
-  stop.hidden = !isPart;
+  stop.hidden = !canStop;
   const label = isPart ? 'Play on' : `Play ${tl.data.track.name || 'Timeline'}`;
   play.setAttribute('aria-label', label);
   play.title = label;
   clearTimeout(tl.goesBack);
-  if (tl.isPressed && !isPlaying && isAtEnd(tl)) tl.goesBack = setTimeout(() => leave(ctx), stays);
+  if (tl.isPressed && !isPlaying && isAtEnd(tl)) {
+    const end = () => (isHeard() ? (tl.goesBack = setTimeout(end, stays)) : leave(ctx));
+    tl.goesBack = setTimeout(end, stays);
+  }
 }
 
 function leave(ctx) {
   if (!endPress(ctx)) return;
   ctx.timeline.paint();
   showPress(ctx);
+}
+
+/** Keeps the round buttons above the panel. */
+export function liftButtons({ ui, hostEl }) {
+  const bottomOf = (el) => el.getBoundingClientRect?.().bottom ?? 0;
+  const lift = () => {
+    hostEl.style.setProperty?.('--tk-foot', `${ui.timelineHost.offsetHeight || 0}px`);
+    // On a phone there is a row of buttons under it.
+    const under = ui.timelineHost.offsetHeight ? bottomOf(hostEl) - bottomOf(ui.timelineHost) : 0;
+    hostEl.style.setProperty?.('--tl-under', `${Math.max(0, Math.round(under))}px`);
+  };
+  lift();
+  if (ui.timelineSize || typeof ResizeObserver !== 'function') return;
+  ui.timelineSize = new ResizeObserver(lift);
+  for (const el of [ui.timelineHost, ui.phoneBar, hostEl]) if (el) ui.timelineSize.observe(el);
 }

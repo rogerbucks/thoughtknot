@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { checkInstalled } from './plugin-check.mjs';
 import { backupVault, runCli } from './plugin-backup.mjs';
 import {
   JOBS,
@@ -15,6 +16,7 @@ import {
   plistPath,
   readLaunchScript,
   serviceVault,
+  addressOf,
   startJob,
   stopJob,
   waitUntilIdle,
@@ -345,6 +347,7 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
     // The web service last, so nobody can add a note before everything else has worked.
     for (const job of [...on].reverse()) startJob(ctx, job);
     if (!waitUntilUp(ctx, web, releaseDir)) throw new Error('The web service did not start with the moved vault.');
+    checkInstalled(releaseDir, { vaultRoot: to, at: addressOf(ctx, web), env });
     fs.rmSync(journalFile(home), { force: true });
     return { moved: true, from, to, files, snapshots: saved.snapshots };
   } catch (err) {

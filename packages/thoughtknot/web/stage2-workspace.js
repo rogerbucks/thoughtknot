@@ -35,6 +35,7 @@ import { lineChanged, openLine } from './note-screen-line-panel.js';
 import { linesOfChosen, showLinks } from './note-screen-lines.js';
 import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
+import { readPlacesAgain } from './note-embed-places.js';
 import { readEverything } from './note-load.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
@@ -222,6 +223,7 @@ async function loadStage(ctx) {
   const isLate = () => turn < ctx.shown || base !== ctx.coreBase();
   try {
     const all = await readEverything(ctx);
+    Object.assign(all, await readPlacesAgain(ctx));
     if (isLate()) return;
     ctx.shown = turn;
     Object.assign(local, all);
