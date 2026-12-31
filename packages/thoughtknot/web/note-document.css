@@ -1,0 +1,126 @@
+/* A note as one page (#3528). The items have no boxes, unless the user gave them one. Start and end only. */
+
+.tk-container.is-root.layout-document {
+  --tk-page: calc(44rem * var(--tk-text-scale, 1));
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--tk-page) + 32px);
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.layout-body-document,
+.is-root.layout-document .is-group > .layout-body-flow {
+  display: flex;
+  flex-direction: column;
+  gap: calc(16px * var(--tk-space, 1));
+}
+
+/* An item without a look of its own is only its words. Its place is kept, so that it does not shift when it is chosen. */
+.layout-document
+  :is(.layout-body-document, .is-group > .layout-body-flow)
+  > .tk-slot
+  > .tk-element:not([data-look-box-fill], .tk-r-tint) {
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.layout-document :is(.layout-body-document, .is-group > .layout-body-flow) > .tk-slot > .tk-element {
+  & > .tk-element-head > .tk-element-title {
+    font-size: calc(16px * var(--look-head-size, 1) * var(--tk-text-scale, 1));
+  }
+
+  & .tk-md {
+    font-size: calc(16px * var(--look-body-size, 1) * var(--tk-text-scale, 1));
+    line-height: 1.6;
+  }
+
+  & :is(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+.layout-document .is-group:not(.is-root) > .tk-container-head {
+  margin-top: 24px;
+}
+
+.layout-document .is-group > .tk-container-head > .tk-container-title {
+  padding-inline: 0;
+  font-size: calc(18px * var(--look-head-size, 1) * var(--tk-text-scale, 1));
+}
+
+.is-root.layout-document > .tk-container-body > .tk-slot > .is-group > .tk-container-head > .tk-container-title {
+  font-size: calc(24px * var(--look-head-size, 1) * var(--tk-text-scale, 1));
+}
+
+/* A heading starts where the words start, so what folds it comes after it. */
+.layout-document .is-group > .tk-container-head > .tk-expander {
+  order: 1;
+}
+
+/* How far up a thing is in the research says nothing on a page. */
+.is-root.layout-document .tk-altitude-pill {
+  display: none;
+}
+
+.tk-doc-number {
+  flex: none;
+  margin-inline-end: 8px;
+  color: var(--tk-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.is-group > .tk-container-head > .tk-doc-number {
+  font-size: 18px;
+}
+
+.tk-doc-contents {
+  margin: 0 0 24px;
+  padding: 4px 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  color: var(--tk-ink);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-doc-contents-head {
+  padding: 8px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tk-doc-contents-list {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.tk-doc-contents-row {
+  min-height: 32px;
+  padding: 4px 8px;
+  padding-inline-start: calc(8px + 16px * var(--tk-level, 0));
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tk-doc-contents-row:hover {
+  background: var(--tk-well);
+}
+
+@media (pointer: coarse) {
+  .tk-doc-contents-row,
+  .tk-doc-contents-head {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}

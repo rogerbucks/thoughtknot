@@ -278,7 +278,7 @@ export function fillGroup(ctx, note, layout) {
   if (isDated(layout)) return void fillDates(ctx, note, layout, box);
   const now = groupOf(ctx, note.id);
   if (!GROUPED_LAYOUTS.includes(layout)) {
-    box.append(mk(doc, 'p', 'tk-nm-note', 'Groups show in Table, List, Grid and Board.'));
+    box.append(mk(doc, 'p', 'tk-nm-note', 'Groups show in Table, List, Document, Grid and Board.'));
   }
   const parts = now ? partsFor(now.field) : [];
   if (parts.length > 0) {

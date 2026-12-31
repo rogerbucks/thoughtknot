@@ -26,6 +26,7 @@ import { themeRow } from './note-theme-panel.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
+import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -52,6 +53,7 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
+  if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
   more.appendChild(menuHeading(doc, 'Tidy up the map'));
   for (const [kind, label] of TIDY) {
     more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
