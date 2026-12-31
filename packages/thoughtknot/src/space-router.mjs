@@ -2,7 +2,7 @@
 // message it asks again who is calling, which workspaces that connection has, and whether it may do this kind of work.
 // Only then does it hand the message to the tools of one workspace. A refusal is given before anything is opened.
 import { jobsToAsk, mayDo } from './ai-levels.mjs';
-import { ONLY_FOR_THE_WINDOW, kindOfWork } from './ai-tool-jobs.mjs';
+import { ONLY_FOR_THE_WINDOW, jobOfType, kindOfWork } from './ai-tool-jobs.mjs';
 import { SERVER_INFO } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { findConnection, requireSpaceFor, spacesFor } from './space-access.mjs';
@@ -59,16 +59,17 @@ const hasWindow = ({ connection, isPlain }) => isPlain && connection.kind !== 't
 
 /** What the window's own tools do. The others change notes. */
 const WINDOW_READS = ['thoughtknot_app_snapshot', 'thoughtknot_app_language', 'thoughtknot_problem'];
-const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
+const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key list_action');
 
 /** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
-function kindOfClick(tool) {
+function kindOfClick(tool, { collection }) {
   if (tool === 'thoughtknot_core_request') {
     return { action: 'change', jobs: ['research', 'write', 'tables', 'upkeep'] };
   }
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
   if (WINDOW_READS.includes(tool)) return { action: 'read', jobs: ['research'] };
-  return { action: 'change', jobs: ['research', WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write'] };
+  const finance = jobOfType(collection) === 'finance' ? ['finance'] : [];
+  return { action: 'change', jobs: ['research', WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write', ...finance] };
 }
 
 /**
@@ -76,7 +77,7 @@ function kindOfClick(tool) {
  * that the user said no to, and no finance without a yes.
  */
 function checkWindow(connection, entry, tool, args) {
-  const kind = kindOfWork(tool, args) ?? kindOfClick(tool);
+  const kind = kindOfWork(tool, args) ?? kindOfClick(tool, args);
   if (!kind) throw new Refusal('forbidden', REFUSED);
   const ai = aiOf(connection);
   if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);

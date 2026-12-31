@@ -251,6 +251,12 @@ test('the pass of the window gives nothing that the user said no to', async () =
   }
   await click('thoughtknot_app_snapshot');
   assert.deepEqual(world.ran.at(-1).how.leaveOut, []);
+  world.list = withJobs(world.list, id, { upkeep: 'no' });
+  assert.equal((await click('thoughtknot_list_action', { action: 'refresh' })).isError, true, 'it fetches lists');
+  assert.equal((await click('thoughtknot_app_save', { collection: 'items' })).isError, false);
+  for (const name of ['thoughtknot_app_save', 'thoughtknot_app_delete']) {
+    assert.match((await click(name, { collection: 'contracts' })).text, /needs the user's OK/);
+  }
   const odd = [
     ['thoughtknot_get', { collection: 'nope', id: 'x' }],
     ['thoughtknot_get_derived', { section: 'nope' }],
