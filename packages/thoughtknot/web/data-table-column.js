@@ -74,17 +74,21 @@ const setWidth = ({ ctx, model }, field, width) =>
 /** What the values of a column become when its kind is another: a date as the user writes it becomes a plain one. */
 async function readAsKind(view, field, next) {
   const { ctx, model } = view;
+  // A choice is stored by its id, and what it says is its name.
+  const names = new Map(field.kind === 'choice' ? field.choices.map(({ id, name }) => [id, name]) : []);
+  const says = (value) => names.get(value) ?? value;
+  const isWords = field.kind === 'text' || field.kind === 'choice';
   const all = (await valuesOf(ctx, model, field)).filter((one) => one[field.id] !== null);
   const rows = [];
   let misfits = 0;
-  const reader = readerOf(next, { texts: all.map((one) => one[field.id]) });
+  const reader = readerOf(next, { texts: all.map((one) => says(one[field.id])) });
   let unsure = reader.said;
   for (const { row, [field.id]: was } of all) {
-    // Text is as the user wrote it. The values of any other kind are plain already.
-    if (field.kind !== 'text' && readValue(next, was).fits) continue;
-    const read = reader.read(was);
+    // Text and choices are as the user wrote them. The values of any other kind are plain already.
+    if (!isWords && readValue(next, was).fits) continue;
+    const read = reader.read(says(was));
     if (read.isMisfit) misfits += 1;
-    else if (read.value !== was) rows.push({ row, set: [read.value], was: [was] });
+    else if (read.value !== says(was)) rows.push({ row, set: [read.value], was: [was] });
     unsure ||= read.unsure ?? '';
   }
   return { rows, misfits, unsure, values: all.map((one) => one[field.id]) };

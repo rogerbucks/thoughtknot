@@ -216,3 +216,19 @@ test('a paste that was left behind can be let go', async (t) => {
   await settle();
   assert.deepEqual(await fx.api('/api/core/research/data/pastes'), []);
 });
+
+test('pressing Enter again while a paste is read or sent makes one table', async (t) => {
+  const fx = await openAdd(t);
+  const enter = () => fx.byKey('table-name').onkeydown({ key: 'Enter', preventDefault() {} });
+  fx.byKey('table-name').onpaste({ preventDefault() {}, clipboardData: { getData: () => `Item\tCount\n${LINES}` } });
+  enter();
+  await fx.wait(() => /6,000 rows/.test(fx.panel('add')));
+  enter();
+  fx.byKey('table-name').oninput();
+  assert.equal(fx.byKey('table-make'), undefined);
+  enter();
+  await fx.wait(() => fx.toastButton('Change'));
+  await settle();
+  assert.equal(fx.count("SELECT COUNT(*) FROM nodes WHERE kind = 'dataset'"), 1);
+  assert.equal(fx.count("SELECT COUNT(*) FROM nodes WHERE title = 'New table' AND kind <> 'dataset'"), 0);
+});

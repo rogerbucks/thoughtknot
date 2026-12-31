@@ -188,10 +188,12 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
   told.setAttribute('aria-live', 'polite');
   const list = mk(doc, 'div', 'tk-nm-list');
   let copied = null;
-  const state = { big: null, why: null, sent: null, isIn: false };
+  // One thing at a time: reading what was pasted, or making a table from it. Enter would else make a second one.
+  const state = { big: null, why: null, sent: null, isIn: false, isBusy: false };
   let isAnyAlike = false;
   const goBig = async () => {
     const { big } = state;
+    state.isBusy = true;
     big.onPart = (part, parts) => {
       state.sent = parts > 1 && part < parts ? [part + 1, parts] : null;
       if (state.sent) told.textContent = saysOf(state);
@@ -207,11 +209,11 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
       // The focus is in the new table by now.
       if (body.contains(told)) ctx.screen.panels.close({ refocus: false });
     } catch (err) {
-      Object.assign(state, { why: err.message, sent: null });
+      Object.assign(state, { why: err.message, sent: null, isBusy: false });
       draw();
     }
   };
-  const go = () => (state.big ? goBig() : run(() => make(ctx, { title: input.value.trim(), copied })));
+  const go = () => !state.isBusy && (state.big ? goBig() : run(() => make(ctx, { title: input.value.trim(), copied })));
   const draw = () => keepFocus(doc, list, fill);
   const fill = () => {
     list.textContent = '';
@@ -234,7 +236,7 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
     const label = alike.length > 0 ? say('makeAnother') : name ? say('makeNamed', { name }) : say('make');
     list.append(menuRow(doc, { key: 'table-make', label, iconName: 'table', run: go }));
   };
-  input.oninput = draw;
+  input.oninput = () => state.isBusy || draw();
   // Enter makes it when the name is new. When it isn't, the choice is the user's.
   input.onkeydown = (ev) => {
     if (ev.key !== 'Enter' || ev.isComposing) return;
@@ -243,10 +245,13 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
     else void go();
   };
   /** What was read: rows for a note table, or for a data table when there are more. */
-  const take = async (reading) => {
+  const take = async (read) => {
+    if (state.isBusy) return;
+    state.isBusy = true;
     told.textContent = readingNow();
     try {
-      const out = await reading;
+      const out = await read();
+      state.isBusy = false;
       if (out.name && !input.value) input.value = out.name;
       if (out.copied) takeSmall(out.copied);
       else {
@@ -258,16 +263,19 @@ export function renderNewTable(ctx, body, run, { make = addTable, use = null, no
       // The button for a file is gone now, and what comes next is making the table.
       if (doc.activeElement !== input) list.querySelector?.('[data-k="table-make"]')?.focus?.();
     } catch (err) {
+      state.isBusy = false;
+      draw();
       told.textContent = err.message;
     }
   };
-  const files = fileRows(ctx, { onFile: (file) => take(readFile(file)) });
+  const files = fileRows(ctx, { onFile: (file) => take(() => readFile(file)) });
   input.onpaste = (ev) => {
     const text = ev.clipboardData?.getData('text/plain') ?? '';
     const found = readCopied(text);
     if (!found) return;
     ev.preventDefault();
-    if (found.rows.length > NOTE_ROWS || found.heads.length > NOTE_COLUMNS) return void take(readPaste(text));
+    if (state.isBusy) return;
+    if (found.rows.length > NOTE_ROWS || found.heads.length > NOTE_COLUMNS) return void take(() => readPaste(text));
     takeSmall(found);
     draw();
   };

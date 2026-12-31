@@ -512,3 +512,40 @@ test('words of a slow save stay with their table when another vault is opened me
   assert.equal([...model.drafts.values()][0].value, 'Typed');
   assert.equal(model.pages.size, 0);
 });
+
+test('a paste over a row that was removed meanwhile says which cells are not saved', async (t) => {
+  const fx = await openData(t);
+  fx.before = async (_method, url) => {
+    if (url.includes('/data/change') && !fx.isSent) throw new Error('Refused');
+  };
+  await fx.type(0, 'Plant', 'Typed');
+  fx.isSent = true;
+  await fx.ask([{ op: 'remove_rows', table: fx.id, rows: [1] }]);
+  await paste(fx, 0, 'Plant', 'One\nTwo');
+  assert.match(fx.said(), /Pasted 1 cell\. 1 cell was not saved, because its row was removed/);
+  assert.match(fx.words(fx.table()), /"Typed" is not saved/);
+  assert.deepEqual((await fx.read()).map((row) => row.c_1), ['Two', 'Mint']); // prettier-ignore
+});
+
+test('choices become another kind by their names', async (t) => {
+  const columns = [{ name: 'Plant' }, { name: 'When', kind: 'choice', choices: ['5/3/2026', '25/3/2026', 'later'] }];
+  const rows = [['Rose', '5/3/2026'], ['Fern', '25/3/2026'], ['Mint', 'later']]; // prettier-ignore
+  const fx = await openData(t, { columns, rows });
+  await fx.tap(fx.head('When'));
+  await fx.press('data-more');
+  await fx.press('data-kind-date');
+  await settle();
+  assert.deepEqual((await fx.read()).map((row) => row.c_2), ['2026-03-05', '2026-03-25', 'later']); // prettier-ignore
+  assert.match(fx.said(), /1 value does not fit/);
+});
+
+test('a column with as many different values as there can be choices becomes one of choices', async (t) => {
+  const rows = Array.from({ length: 200 }, (_, i) => [`Bed ${i}`]);
+  const fx = await openData(t, { columns: [{ name: 'Bed' }], rows });
+  await fx.tap(fx.head('Bed'));
+  await fx.press('data-more');
+  await fx.press('data-kind-choice');
+  await settle();
+  const { columns } = await fx.api('/api/core/research/data/read', { method: 'POST', body: { table: fx.id } });
+  assert.deepEqual([columns[0].kind, columns[0].choices.length], ['choice', 200]);
+});

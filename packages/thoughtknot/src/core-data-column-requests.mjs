@@ -9,6 +9,8 @@ import { FIELD_KINDS, isCurrency } from '../web/field-values.js';
 
 const MAX_NAME = 200;
 const MAX_CHOICES = 200;
+/** Room for all choices at once, with the kind and the other settings of the column. */
+const MAX_CHANGES = MAX_CHOICES + 10;
 const MAX_EVER = 1000;
 
 function readName(raw) {
@@ -170,7 +172,7 @@ const saysNow = (path, now, was) => {
 };
 
 export function changeColumn(run, work, { column: ref, changes }) {
-  if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHOICES) {
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES) {
     throw new Refusal('schema', 'changes must be a list of settings to change.');
   }
   const column = run.columnOf(work, ref);

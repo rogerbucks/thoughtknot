@@ -39,6 +39,10 @@ const say = wordsFor('dataEdit', {
     one: '{count} cell was changed on another device, and stays as it is there.',
     other: '{count} cells were changed on another device, and stay as they are there.',
   },
+  gone: {
+    one: '{count} cell was not saved, because its row was removed meanwhile.',
+    other: '{count} cells were not saved, because their rows were removed meanwhile.',
+  },
   tooMuch: 'That is too much for one paste. It can be {rows} rows and 2 MB. Add a new table for more.',
   tooLong: 'A cell can hold {most} characters, and one of these has {count}.',
   notAll: 'Copied {count} of the {all} rows. The others were not on the screen. Mark fewer rows at a time.',
@@ -277,15 +281,24 @@ export async function pasteOver(view, ev) {
   if (requests.length === 0) return void ctx.setStatus(say('below', { count: plan.below }));
   if (new Blob([JSON.stringify(requests)]).size > MOST_BYTES)
     return void ctx.setStatus(say('tooMuch', { rows: MOST_ROWS }));
+  let gone = [];
   const out = await change(ctx, model, requests, (answers) => {
+    const rowsGone = new Set(answers.flatMap((one) => [...(one.removed ?? []), ...(one.missing ?? [])]));
+    gone = plan.over.filter(([row]) => rowsGone.has(row));
     const clashed = answers.reduce((sum, one) => sum + (one.clashes?.filter((c) => c.result === 'ask').length ?? 0), 0);
-    const words = [say('pasted', { count: plan.cells - clashed })];
+    const words = [say('pasted', { count: plan.cells - clashed - gone.length })];
     if (plan.more.length > 0) words.push(say('added', { count: plan.more.length }));
     if (plan.misfits > 0) words.push(say('misfits', { count: plan.misfits }));
     if (plan.outside > 0) words.push(say('outside', { count: plan.outside }));
     if (plan.below > 0) words.push(say('below', { count: plan.below }));
     if (clashed > 0) words.push(say('clashed', { count: clashed }));
+    if (gone.length > 0) words.push(say('gone', { count: gone.length }));
     return [...words, plan.unsure].filter(Boolean).join(' ');
   });
-  if (out) letGo(ctx, model, plan.over);
+  if (!out) return;
+  // Words that were typed in a row that is gone now stay above the table, as when they are saved by themselves.
+  const typed = gone.map(([row, field]) => draftOf(model, row, field)).filter(Boolean);
+  model.lost.push(...typed.map(({ row, field, was, value }) => ({ row, field, was, value })));
+  for (const { row, field } of typed) model.drafts.delete(`${row}/${field.id}`);
+  letGo(ctx, model, plan.over);
 }
