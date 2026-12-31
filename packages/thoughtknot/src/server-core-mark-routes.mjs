@@ -7,7 +7,7 @@ export async function handleCoreMarkRoutes({ req, res, method, rest, studioDb, r
   if (rest !== '/marks') return false;
   if (method === 'GET') {
     const isUser = actorCtxFrom(req).actorKind === 'human';
-    return (void sendJson(res, 200, { marks: listMarks(studioDb, { isUser }) }), true);
+    return (void sendJson(res, 200, listMarks(studioDb, { isUser })), true);
   }
   if (method !== 'POST') return false;
   const body = await readJsonBody(req);

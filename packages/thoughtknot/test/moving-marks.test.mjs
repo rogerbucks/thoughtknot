@@ -351,6 +351,14 @@ test('Undo brings back a part that was taken off, in the colour of another scree
   assert.deepEqual(it.follow.list(), [{ id: 'm1', color: 'pink', start: 8, end: 17 }]);
 });
 
+test('Undo keeps the place that another screen gave it since', () => {
+  const it = box('Dig the «good soil» now.');
+  it.follow.clear(12, 13, () => 'right');
+  it.follow.put({ id: 'm1', color: 'pink', start: 4, end: 12 });
+  it.follow.undo();
+  assert.deepEqual(it.follow.list(), [{ id: 'm1', color: 'pink', start: 4, end: 12 }]);
+});
+
 test('one that got a new id is never there twice', () => {
   const it = box('Dig «soil» now.');
   it.follow.add({ id: 'z', color: 'blue', start: 0, end: 3 });

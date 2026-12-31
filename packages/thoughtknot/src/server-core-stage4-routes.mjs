@@ -1,6 +1,7 @@
 // Stage 4 Core HTTP routes for Multi-media unified blocks (#3120) & Object-attached Ink Anywhere (#3121).
 
 import { createObjectAttachedInk, listInkForTarget, updateNodeMultimediaBlocks } from './core-repo-multimedia-ink.mjs';
+import { changeDrawing } from './core-repo-drawings.mjs';
 import { decodeRouteParam } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -30,6 +31,12 @@ export async function handleCoreStage4Routes({ req, res, method, rest, url, stud
     if (!isPlainObject(body)) throw new Refusal('schema', 'Ink annotate payload must be a JSON object.');
     const out = createObjectAttachedInk(studioDb, repo, body, actorCtxFrom(req, body));
     return (void sendJson(res, 201, out), true);
+  }
+
+  if (rest === '/ink/change' && method === 'POST') {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
+    return (void sendJson(res, 200, changeDrawing(repo, body, actorCtxFrom(req, body))), true);
   }
 
   const itm = /^\/ink\/for-target\/([^/]+)$/.exec(rest);
