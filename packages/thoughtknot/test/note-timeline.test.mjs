@@ -213,6 +213,7 @@ test('Escape gives up a drag on the rows, and closes nothing', async (t) => {
   assert.deepEqual(await cuesOf(fx), was);
   assert.equal(fx.ws.inner().local.timelineOpen, true);
   await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.isOpen('more'), false, 'the next one closes the panel');
 });
 
 test('the exact look at a time is saved, changed again in its place, and copied to another time', async (t) => {
