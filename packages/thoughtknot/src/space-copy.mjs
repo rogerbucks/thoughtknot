@@ -83,7 +83,7 @@ export function lookAtCopy(spaces, code, what) {
           files: found.files.length,
         },
         stays: { ...found.stays, alsoUsedHere: stay.length },
-        notChecked: found.waiting.size,
+        notChecked: found.unchecked,
         formulaWords: wordsInFormulas(from.raw, found.rows),
       };
     },

@@ -17,6 +17,7 @@ import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { handlePrivateVaultRoutes } from './server-private-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
+import { LOST_MS } from './space-save-first.mjs';
 
 export { SESSION_COOKIE, issueSessionCookie, parseCookies, timingSafeEqualStr };
 
@@ -150,7 +151,7 @@ export async function handleHostRoutes(ctx) {
       clearTimeout(over);
       sess.live.delete(res);
       sseClients.delete(res);
-      sseClients.left.clear();
+      for (const [name, at] of sseClients.left) if (Date.now() - at >= LOST_MS) sseClients.left.delete(name);
       if (res.windowName) sseClients.left.set(res.windowName, Date.now());
     });
     return true;

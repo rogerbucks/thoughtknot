@@ -136,6 +136,7 @@ async function openWaiting(app, oldKey) {
   if (waiting.length === 0) throw new Refusal('auth', 'This key opens none of the workspaces that wait for one.');
   // Each by itself, so a damaged one doesn't keep the others shut.
   const opened = [];
+  let fault = null;
   for (const entry of waiting) {
     const { code } = entry;
     try {
@@ -148,9 +149,12 @@ async function openWaiting(app, oldKey) {
       await checkSpace(app, code);
       opened.push(code);
     } catch (err) {
-      if (!(err instanceof Refusal)) throw err;
+      // A busy Keychain or list is not about this one, so the user can try again.
+      if (!(err instanceof Refusal) || err.code === 'unavailable') throw err;
+      fault ??= err;
     }
   }
+  if (opened.length === 0) throw fault;
   return opened;
 }
 

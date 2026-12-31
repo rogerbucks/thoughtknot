@@ -552,17 +552,19 @@ test('a moved topic leaves behind what a note of another topic still shows', asy
   const { first, a, inside, live, copies, copy } = await start(t);
   await inside(first, ({ repo }) => {
     const shared = note(repo, 'Shared', { topic: 'trees' });
+    const ink = note(repo, 'Its drawing', { kind: 'ink', topic: 'trees' });
+    repo.createEdge({ from_id: ink.id, to_id: shared.id, kind: 'annotates', anchor_space: 'container' });
     note(repo, 'Alone', { topic: 'trees' });
     const other = note(repo, 'Other topic', { role: 'container', default_layout: 'flow' });
     repo.createPlacement({ parent_id: other.id, child_id: shared.id });
   });
   const what = { topic: 'trees' };
-  assert.equal((await copies(first, '/look', what)).json.stays.alsoUsedHere, 1);
+  assert.equal((await copies(first, '/look', what)).json.stays.alsoUsedHere, 2);
   const { copyId } = (await copy(first, what, { code: a })).json;
   await copies(first, '/bin', { copyId });
   const titles = async (code) => (await live(code)).map(({ title }) => title);
-  assert.deepEqual(await titles(first), ['Other topic', 'Shared']);
-  assert.deepEqual(await titles(a), ['Alone', 'Shared']);
+  assert.deepEqual(await titles(first), ['Its drawing', 'Other topic', 'Shared']);
+  assert.deepEqual(await titles(a), ['Alone', 'Its drawing', 'Shared']);
 
   // The copy was changed, and the user keeps it: then the original comes back, and nothing goes.
   await inside(a, ({ repo, db }) => {
@@ -571,8 +573,8 @@ test('a moved topic leaves behind what a note of another topic still shows', asy
   });
   assert.equal((await copies(first, '/undo', { copyId })).json.asks, 'changed');
   assert.equal((await copies(first, '/undo', { copyId, keepCopy: true })).json.isCopyKept, true);
-  assert.deepEqual(await titles(first), ['Alone', 'Other topic', 'Shared']);
-  assert.deepEqual(await titles(a), ['Alone, changed', 'Shared']);
+  assert.deepEqual(await titles(first), ['Alone', 'Its drawing', 'Other topic', 'Shared']);
+  assert.deepEqual(await titles(a), ['Alone, changed', 'Its drawing', 'Shared']);
 });
 
 test('what the user typed stays as it is, and any form of a link to a note that stays is taken out', async (t) => {
@@ -584,7 +586,10 @@ test('what the user typed stays as it is, and any form of a link to a note that 
     const rate = createField(studioDb, { name: 'Rate', kind: 'number', settings });
     const { id } = note(repo, 'Stays', { id: 'spring-plan-2027' });
     return note(repo, `spring-plan-2027 and tk:note/${id}`, {
-      content_json: { body: `[a [b]](tk:note/${id}) /app?x=1&note=${id}`, title: id },
+      content_json: {
+        body: `He said "Client Z". [a [b]](tk:note/${id}) /app?x=1&note=${id} tk:note/${id}: more`,
+        title: id,
+      },
       properties_json: { [about.key]: id, [who.key]: 'Client Q', columns: [rate.id] },
     });
   });
@@ -594,7 +599,7 @@ test('what the user typed stays as it is, and any form of a link to a note that 
   const [row] = await live(a);
   const gone = '(a link to a note in another place)';
   assert.equal(row.title, `spring-plan-2027 and ${gone}`);
-  assert.equal(words(row), `[a [b]](${gone}) ${gone}`);
+  assert.equal(words(row), `He said "Client Z". [a [b]](${gone}) ${gone} ${gone}: more`);
   assert.equal(JSON.parse(row.content_json).title, 'spring-plan-2027');
   assert.ok(Object.values(JSON.parse(row.properties_json)).includes('spring-plan-2027'));
 });
@@ -604,13 +609,25 @@ test('a saved view keeps no rule that names a choice that stays behind', () => {
     filters: [
       { field: 'f', value: 'Q' },
       { field: 'f', value: 'Z' },
+      { field: 'g', value: 'Z' },
     ],
+    f: { Z: 'red', table: 'blue', Q: 'green' },
     order: ['Q', 'Z'],
+    layout: 'table',
     size: 2,
   };
-  assert.deepEqual(withoutChoices(view, new Set(['Z'])), {
-    filters: [{ field: 'f', value: 'Q' }],
+  const of = new Map([
+    ['f', new Set(['Z', 'table'])],
+    ['g', new Set()],
+  ]);
+  assert.deepEqual(withoutChoices(view, { of, any: new Set(['Z', 'table']) }), {
+    filters: [
+      { field: 'f', value: 'Q' },
+      { field: 'g', value: 'Z' },
+    ],
+    f: { Q: 'green' },
     order: ['Q'],
+    layout: 'table',
     size: 2,
   });
 });
@@ -637,7 +654,7 @@ test('a frozen copy leaves out what was taken out of the note, and a tick never 
     );
     return box;
   });
-  assert.equal((await copies(first, '/look', { ids: [main.id] })).json.notChecked, 2);
+  assert.equal((await copies(first, '/look', { ids: [main.id] })).json.notChecked, 1);
   assert.equal((await copy(first, { ids: [main.id] }, { code: a })).status, 201);
   await inside(a, ({ db }) => {
     const payloads = db.prepare('SELECT payload_json FROM snapshots').pluck().all();

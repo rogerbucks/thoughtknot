@@ -33,7 +33,8 @@ const say = wordsFor('workspace-key', {
   noPasskey:
     'This needs a passkey, and there is none here. You can see the key in Terminal, in the folder of ThoughtKnot:',
   otherWrong: 'Your workspaces need repair',
-  notShown: 'The key is not shown, because it was not confirmed that it is you. Try again.',
+  notShown:
+    'The key is not shown, because it was not confirmed that it is you. Go back and try again, or see it in Terminal, in the folder of ThoughtKnot:',
   over: 'The key is off the screen now. Show it again if you need more time.',
   prove: 'Type part {part} of the key',
   proveHint: 'Part 1 is the first one after the W. This shows that you can read what you saved.',
@@ -85,15 +86,16 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
     const { again, command } = await post('/key', { isQuestion: true });
     if (!again) return drawTerminal(command, back);
     const proof = await askPasskey(again);
-    if (!proof) return void tell(say('notShown'));
+    // This browser may not have the passkey that the app knows, so there is always the other way.
+    if (!proof) return drawTerminal(command, back, say('notShown'));
     return drawKey(await post('/key', { proof }), back);
   }
 
-  function drawTerminal(command, back) {
+  function drawTerminal(command, back, why = say('noPasskey')) {
     show(
       say('title'),
       back,
-      mk(doc, 'p', '', say('noPasskey')),
+      mk(doc, 'p', '', why),
       mk(doc, 'code', 'tk-space-code', command),
       hint(say('terminalHint')),
       row(copyOf(command), lookButton()),

@@ -10,8 +10,10 @@ import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, s
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
 import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
 import { clearSwap, mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
-import { assertRealSpacesRoot, tellSpace } from './spaces.mjs';
+import { assertRealSpacesRoot, openSpace, tellSpace } from './spaces.mjs';
+import { getLatestSchemaVersion } from './sqlite-engine.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
+import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const TIERS = Object.freeze({ research: 'tier2_research', private: 'tier1_private' });
 /** What belongs to each half. A database keeps its newest changes in the files beside it. */
@@ -94,6 +96,34 @@ function keepHalf(half, root, made) {
   }
 }
 
+/** How it works now, or null when these notes can't be read. That never stops a restore: it can be what the restore is for. */
+function workflowNow(app, code) {
+  let space = null;
+  try {
+    space = openSpace({ ...app, code, isAlone: true, readonly: true, anyFormat: true });
+    return readWorkflow(space.db);
+  } catch {
+    return null;
+  } finally {
+    space?.close();
+  }
+}
+
+/**
+ * A backup from before "After I check" must not let changes by assistants show unseen again. So the notes that came back
+ * are not less strict than those before, and when nobody knows how those were, they are strict. Nobody uses them yet.
+ */
+function keepStrict(app, code, before) {
+  if (before === 'straight' || workflowNow(app, code) === 'check') return {};
+  const space = openSpace({ ...app, code, isAlone: true, mayUpdate: true, mayNote: true });
+  try {
+    setWorkflow(space.db, 'check');
+  } finally {
+    space.close();
+  }
+  return { format: getLatestSchemaVersion(), isNowChecked: before === null };
+}
+
 /**
  * Makes one workspace again from its backups. `research` and `private` are names of copies from listSpaceBackups. A half
  * that isn't named stays as it is now, or comes from its newest copy when it is gone. Nothing else may use the workspace
@@ -128,6 +158,7 @@ export async function restoreSpace(
 
   const done = await runAlone(app, code, { during: 'restoring', waitMs }, () => {
     const made = newFolderOf(app.spacesRoot, code);
+    const before = picked.research ? workflowNow(app, code) : 'straight';
     let isSwapped = false;
     try {
       // From a restore that a crash stopped. Only copies are in it.
@@ -143,7 +174,8 @@ export async function restoreSpace(
       }
       const setAside = swapFolders({ spacesRoot: app.spacesRoot, code, now });
       isSwapped = true;
-      return { code, setAside, from: Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)])) };
+      const from = Object.fromEntries(copies.map(([half, copy]) => [half, path.basename(copy)]));
+      return { code, setAside, from, ...keepStrict(app, code, before) };
     } catch (err) {
       fs.rmSync(made, { recursive: true, force: true });
       if (!isSwapped && (isRealFolder(root) || entry.state === 'repair')) err.isUnchanged = true;

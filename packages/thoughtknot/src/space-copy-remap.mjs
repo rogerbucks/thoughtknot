@@ -90,9 +90,23 @@ function decoded(text) {
   }
 }
 
+/** An address at the end of a sentence has its full stop behind it. That is part of the id only when there is such an id. */
+function withoutStop(id, isKnown) {
+  const [stop] = /[.,:;!?]+$/.exec(id) ?? [''];
+  return !stop || isKnown(id) ? [id, ''] : [id.slice(0, -stop.length), stop];
+}
+
 /** Makes the function that writes one text. `isOurs` tells whether a note is, or was, in the workspace it comes from. */
 function textWriter({ ids, from, to, isOurs }) {
-  const toCopy = (all, code, rawId, at) => {
+  const isKnown = (id) => ids.has(id) || isOurs(id);
+  const toCopy = (all, code, longId, longAt) => {
+    // The last part of the address is the one with a stop behind it.
+    const [rawAt, atStop] = longAt ? withoutStop(longAt, (id) => ids.has(decoded(id))) : [longAt, ''];
+    const [rawId, idStop] = longAt ? [longId, ''] : withoutStop(longId, (id) => isKnown(decoded(id)));
+    const next = toNote(all, code, rawId, rawAt);
+    return next === null || next === all ? next : next + atStop + idStop;
+  };
+  const toNote = (all, code, rawId, at) => {
     const id = decoded(rawId);
     if (code ? code !== from.code : !isOurs(id)) return all;
     // A private note has no address.
@@ -102,15 +116,21 @@ function textWriter({ ids, from, to, isOurs }) {
     return `${origin}/s/${to.code}/app?note=${encodeURIComponent(ids.get(id))}${spot}`;
   };
   const line = (all, label, id, more = '') => {
-    if (!ids.has(id)) return label.startsWith('Shown here') ? 'Something was shown here in the original.' : label;
-    const query = more.replace(/kept=([A-Za-z0-9_.:-]+)/, (whole, kept) => `kept=${ids.get(kept) ?? kept}`);
+    // A dated copy that doesn't go along is of another note, or is gone.
+    const [, kept] = /[?&]kept=([A-Za-z0-9_.:-]+)/.exec(more) ?? [];
+    if (!ids.has(id) || (kept && !ids.has(kept)))
+      return label.startsWith('Shown here') ? 'Something was shown here in the original.' : label;
+    const query = more.replace(/kept=([A-Za-z0-9_.:-]+)/, (whole, kept) => `kept=${ids.get(kept)}`);
     return `[${label}](tk:note/${ids.get(id)}${query})`;
   };
   return (text) => {
     if (!['tk:note/', '/app?', '/s/'].some((part) => text.includes(part))) return text;
     return text
       .replace(LINE, line)
-      .replace(BARE_LINE, (all, id) => (ids.has(id) ? `tk:note/${ids.get(id)}` : isOurs(id) ? ELSEWHERE : all))
+      .replace(BARE_LINE, (all, long) => {
+        const [id, stop] = withoutStop(long, isKnown);
+        return ids.has(id) ? `tk:note/${ids.get(id)}${stop}` : isOurs(id) ? ELSEWHERE + stop : all;
+      })
       .replace(NAMED_LINK, (all, label, url, ...parts) => {
         const next = toCopy(url, ...parts);
         return next === null ? label : `[${label}](${next})`;

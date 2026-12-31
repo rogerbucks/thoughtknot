@@ -466,7 +466,7 @@ async function toCopy(options = {}, isMove = false) {
 
 test('a copy says what goes and what stays, and the original goes in the Bin only when asked', async () => {
   const { read, submit, press, sent, went, dialog } = await toCopy();
-  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*only here: 3 links, old versions\..*the copy has no tick/);
+  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*only here: 3 links, old versions\..*That copy has no tick/);
   await submit();
   const [body] = sent('/copies');
   assert.deepEqual([body.ids, body.to], [['note-here'], { code: THERE, zone: 'research', topic: 'workspace-main' }]);

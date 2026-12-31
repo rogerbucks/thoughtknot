@@ -329,7 +329,8 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 - A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
 - **It is kept in the workspace's own database,** and read by the triggers in `src/baseline-guard.mjs` in the step that saves the
   change. So every program that saves there follows it at once, a change on its way too. A restore
-  never makes it less strict: "after I check" stays, also when the backup is from before that.
+  never makes it less strict: "after I check" stays, also when the backup is from before that. When the
+  setting from before can't be read, it is "after I check", and the screen says so.
 - **A new note by an assistant** keeps an empty baseline until you look. A place that should show it says that an assistant made it.
   So does one that an assistant brings back from the Bin. Putting it somewhere is not a second thing to check.
 - Links between notes, and the timeline, have no baseline, so they show at once in every workflow, as in #3457.

@@ -228,7 +228,7 @@ export class SpaceBundles {
     } catch (err) {
       // Without a good list nothing stays open, and the next request says why. A fault that passes, such as a Keychain that
       // is busy, closes nothing: words that are typed now would be lost. Requests are refused until it is over.
-      if (err instanceof Refusal && err.code !== 'needs_repair') return;
+      if (err?.code !== 'needs_repair') return;
     }
     if (list && !this._releaseFirst) this._releaseFirst = tryHold(this.app.configDir, this.firstCode);
     this._shutFirst(list);

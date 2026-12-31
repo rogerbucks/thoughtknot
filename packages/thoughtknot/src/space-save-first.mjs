@@ -8,7 +8,7 @@ const WAIT_MS = 3000;
 /** How long pressing the button again means "go on without them". */
 const SURE_MS = 2 * 60 * 1000;
 /** A browser tries again after about three seconds. */
-const LOST_MS = 5000;
+export const LOST_MS = 5000;
 const OPENS = /^\/api\/host\/vault\/(?:init|unlock|recover)$/;
 const SAVED = '/api/host/vault/saved';
 
@@ -40,7 +40,7 @@ export class SaveFirst {
       const end = (hasSaved) => {
         clearTimeout(timer);
         this.waiting.delete(id);
-        resolve(hasSaved);
+        resolve(hasSaved && !hasLost);
       };
       const check = () => hasAll() && end(true);
       const timer = setTimeout(() => end(false), this.waitMs);

@@ -3,6 +3,7 @@
 // `app` is { configDir, spacesRoot, keyStore }: where the list and the folders are, and who keeps the app key.
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import {
@@ -90,12 +91,18 @@ function sealFor(app, { seal: _seal, ...list }) {
   }
 }
 
+const AGAIN_MS = 500;
+const PASSING = new Set(['EMFILE', 'ENFILE', 'EAGAIN', 'EBUSY', 'EINTR', 'ENOMEM']);
+
 /** Returns the list, or null when there is none. A damaged one, or one from a newer app, is refused. */
 export function readSpaceList(app) {
   let list;
   try {
     list = readJsonIfThere(listPath(app.configDir));
-  } catch {
+  } catch (err) {
+    // With too many files open, or a busy disk, nothing is wrong with the list.
+    if (PASSING.has(err?.code))
+      throw new Refusal('unavailable', "The list of workspaces can't be read now. Try again.");
     throw needsRepair('list', "The list of workspaces can't be read.");
   }
   if (list === null) return null;
@@ -318,7 +325,14 @@ export async function runAlone(app, code, { during, waitMs }, job) {
       throw err;
     }
     // The job is done. If this can't be saved now, the workspace is as after a crash, and that is put right by itself.
-    move(during, before === 'repair' ? 'ready' : before, result?.format);
+    const end = () => move(during, before === 'repair' ? 'ready' : before, result?.format);
+    try {
+      end();
+    } catch {
+      // Often only another program that has the list for a moment.
+      await delay(AGAIN_MS);
+      end();
+    }
     return result;
   } finally {
     release();

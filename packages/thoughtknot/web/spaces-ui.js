@@ -66,6 +66,8 @@ const say = wordsFor('workspaces', {
   researchNotes: 'Research notes, {when}',
   restore: 'Use this one',
   restored: '{name} is as it was {when}.',
+  restoredChecked:
+    '{name} is as it was {when}. It uses changes by assistants after you check them, because its setting from before could not be read. You can change that.',
   restoreSure: 'Put back the notes from {when}?',
   save: 'Save',
   saved: 'Saved.',
@@ -523,8 +525,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     const back = () => void attempt(() => drawBackups(one));
     const run = () =>
       attempt(async () => {
-        take(await post(`/${one.code}/restore`, { [half]: id }));
-        const said = say('restored', { name: nameOf(one), when });
+        const answer = await post(`/${one.code}/restore`, { [half]: id });
+        take(answer);
+        const said = say(answer.isNowChecked ? 'restoredChecked' : 'restored', { name: nameOf(one), when });
         // What this page shows is from before.
         if (one.code === here()?.code) return go(doc.defaultView.location.href);
         drawAll();

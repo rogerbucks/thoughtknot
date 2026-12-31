@@ -260,7 +260,7 @@ export function openSpace({ firstKeys, code, ...rest }) {
     // Read again now that it is held: a change of state waits for holds, so this answer stays true.
     const list = requireSpaceList(app);
     const entry = findSpace(list, code);
-    const states = isAlone ? ['updating'] : isArchivedToo ? ['ready', 'archived'] : ['ready'];
+    const states = isAlone ? ['updating', 'restoring'] : isArchivedToo ? ['ready', 'archived'] : ['ready'];
     if (!states.includes(entry.state)) {
       throw Object.assign(new Refusal('unavailable', "This workspace can't be opened now."), { state: entry.state });
     }

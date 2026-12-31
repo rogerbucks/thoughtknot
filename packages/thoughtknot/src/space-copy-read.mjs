@@ -239,6 +239,8 @@ export function collect(db, what) {
     topic: what.topic ?? null,
     rows,
     files: filesNamed(rows),
+    /** How many have such a change themselves. */
+    unchecked: waiting.length,
     waiting: withNotesAround(
       waiting.map(({ node_id: id }) => id),
       rows.placements,
@@ -267,11 +269,19 @@ export function whatCanGo(db, { ids, start, topic }) {
     for (const place of places) if (place.parent_id === id) keep(place.child_id);
   };
   for (const { parent_id: parent, child_id: child } of places) if (!mine.has(parent) && !picked.has(child)) keep(child);
+  // A drawing is on its note, not in it.
+  const drawn = all(
+    db,
+    `SELECT from_id, to_id FROM edges WHERE from_id ${LIST} AND kind = 'annotates' AND deleted_at IS NULL`,
+    ids,
+  );
+  for (const { from_id: drawing, to_id: on } of drawn) if (stay.has(on)) stay.add(drawing);
   if (topic !== null) {
     // Without its record, what is left in a topic would be in none.
     const own = topicNode(db, topic);
     const left = db.prepare('SELECT id FROM nodes WHERE topic = ? AND deleted_at IS NULL').pluck().all(topic);
-    if (own && left.some((id) => id !== own.id && (!mine.has(id) || stay.has(id)))) stay.add(own.id);
+    if (own && mine.has(own.id) && left.some((id) => id !== own.id && (!mine.has(id) || stay.has(id))))
+      stay.add(own.id);
   }
   const inside = new Map();
   for (const { parent_id: parent, child_id: child } of places)

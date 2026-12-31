@@ -41,6 +41,7 @@ const say = wordsFor('workspace-assistants', {
   giveTitle: 'Let {name} in?',
   jobs: 'What it may do',
   mainTopic: 'General',
+  lonely: 'It has no workspace any more, and can not get another one. Remove it, and make a new one.',
   loses: 'It loses its workspace, because that one takes only assistants that you trust.',
   losesJobs: 'It also loses the kinds of work that need trust.',
   levelFirst: 'Save this first. Then you can set what it may do.',
@@ -71,6 +72,10 @@ const say = wordsFor('workspace-assistants', {
     "{space} takes only assistants that you trust. This lets in one that you don't, and from then on it takes others like it too. You can stop that later, under Assistants.",
   strangers: "This workspace also takes assistants that you don't trust.",
   strangersStop: 'Take only trusted ones',
+  strangersSure: {
+    one: '{names} loses this workspace for good, and needs a new key to come back.',
+    other: '{names} lose this workspace for good, and need a new key to come back.',
+  },
   tables: 'Make tables',
   take: 'Take it away',
   topics: 'Topics it may read',
@@ -268,10 +273,25 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     const box = mk(doc, 'div', '');
     box.append(
       hint(say('strangers')),
-      row(button(say('strangersStop'), 'tk-less-btn', act('/strangers/stop', { code }, after))),
+      row(button(say('strangersStop'), 'tk-less-btn', () => stopStrangers(code, after))),
     );
     return box;
   };
+
+  /** An outside one that loses its workspace can't get it back, so its name is said first. */
+  function stopStrangers(code, back) {
+    const stop = act('/strangers/stop', { code }, back);
+    const lost = now.assistants.filter((one) => one.level === 'untrusted' && one.spaces.includes(code)).map(nameOfOne);
+    if (lost.length === 0) return stop();
+    show(
+      say('strangersStop'),
+      back,
+      mk(doc, 'p', '', say('strangersSure', { count: lost.length, names: region().list(lost) })),
+      row(button(say('strangersStop'), 'tk-less-btn is-main', stop), button(say('back'), 'tk-less-btn', back)),
+    );
+    win.focusBack();
+    return undefined;
+  }
 
   /** Says what it means before it is given, when it means more than usual. */
   function drawGive(one, code, back) {
@@ -304,7 +324,8 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
   /** The names of its topics are in its own workspace. */
   async function openOne({ id, spaces: [code], topics }, back) {
     if (!topics || !code) return void drawOne(id, back);
-    const { topics: there } = await api(`${ROUTE}/topics/${code}`);
+    // Also when that workspace can't be opened now, it must be possible to turn this one off.
+    const { topics: there } = await api(`${ROUTE}/topics/${code}`).catch(() => ({ topics: [] }));
     const names = there.filter((one) => topics.includes(one.id)).map(({ title }) => title ?? say('mainTopic'));
     return void drawOne(id, back, names);
   }
@@ -314,7 +335,8 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     if (!one) return back();
     const again = () => drawOne(id, back, topics);
     const parts = [];
-    if (topics.length > 0) parts.push(hint(say('reads', { topics: region().list(topics) })));
+    if (one.kind === 'token' && one.spaces.length === 0) parts.push(hint(say('lonely')));
+    else if (topics.length > 0) parts.push(hint(say('reads', { topics: region().list(topics) })));
     const names = one.spaces.map(findSpace).filter(Boolean).map(nameOf);
     // An outside one is for one workspace, so only the others can surprise somebody elsewhere.
     if (one.kind === 'plugin' && names.length > 0) parts.push(hint(say('everywhere', { names: region().list(names) })));

@@ -52,9 +52,9 @@ const say = wordsFor('workspace-copy', {
   movedPart: 'Moved to {name}. What is also used in other notes stayed here.',
   name: 'Name',
   notChecked: {
-    one: '{count} has a change by an assistant that you have not checked. It shows in the copy at once, and the copy has no tick.',
+    one: '{count} has a change by an assistant that you have not checked. It shows in the copy at once. That copy has no tick, and neither has the copy of a note that it is in.',
     other:
-      '{count} have a change by an assistant that you have not checked. It shows in the copies at once, and they have no tick.',
+      '{count} have a change by an assistant that you have not checked. It shows in the copies at once. Those have no tick, and neither have the copies of the notes that they are in.',
   },
   older: 'old versions',
   openThere: 'Open it there',
@@ -164,18 +164,20 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
   function drawFresh(what) {
     const { label, input } = win.field(say('name'), '');
     input.required = true;
+    // Made already when only what came after that went wrong.
+    let code = null;
     const make = async () => {
       // When these notes can't go anywhere, that is said before there is an empty workspace.
       const { isMove: _isMove, ...picked } = what;
       await post('/look', picked);
-      const { code } = await api('/api/host/spaces', { method: 'POST', body: { name: input.value, kind: 'client' } });
+      code ??= (await api('/api/host/spaces', { method: 'POST', body: { name: input.value, kind: 'client' } })).code;
       await refresh();
       const made = spaces().find((one) => one.code === code);
       try {
         await drawHow(what, made);
-      } catch {
+      } catch (err) {
         drawPick(what);
-        win.tell(say('freshMade', { name: nameOf(made) }));
+        win.tell(`${say('freshMade', { name: nameOf(made) })} ${err.message}`);
       }
     };
     const hint = text(say('freshHint'), 'tk-space-hint');
