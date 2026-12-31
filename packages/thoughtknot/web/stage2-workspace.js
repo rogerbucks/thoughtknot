@@ -25,7 +25,8 @@ import { acceptDrops, arrive, backTo, openNote, renderNothingHere, saveTitle } f
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { holdField } from './note-fields.js';
 import { showRules } from './note-colours.js';
-import { keepSizes } from './item-size.js';
+import { shutIn } from './note-screen-mini.js';
+import { showSizes } from './note-screen-space.js';
 import { showGroups } from './note-groups-view.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
@@ -186,7 +187,7 @@ function renderStage(ctx) {
     activeZone: ctx.getZone(),
     overridesByContainer: local.activeOverride ? new Map([[activeNode.id, local.activeOverride]]) : new Map(),
     activeTabByContainer: local.activeTabByContainer,
-    collapsedIds: local.collapsedIds,
+    collapsedIds: shutIn(ctx, activeNode, eff),
     unrolledMirrorPaths: local.unrolledMirrorPaths,
     steppedInIds: local.steppedInIds,
     stepInOnDoubleClick: Boolean(getStepInSetting()),
@@ -205,7 +206,7 @@ function renderStage(ctx) {
         showRules(ctx);
         showGroups(ctx);
         drawAllPictures(ctx, eff.layout_mode);
-        keepSizes(ui.treeHost);
+        showSizes(ctx);
         placeItemBar(ctx, ctx.screen);
         arrive(ctx);
         glide(ctx);

@@ -13,6 +13,9 @@ const OWNER = 'app:options';
 const VERSION = 1;
 export const WIDTH = Object.freeze({ least: 64, most: 800, usual: 160, step: 40 });
 
+/** How much space there is between items, as a part of the usual. */
+export const SPACE = Object.freeze({ least: 0.5, most: 3 });
+
 const parse = (raw) => {
   try {
     return (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};
@@ -30,7 +33,7 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, sort, filter, colours, totals, group }) {
+function tidy({ columns, widths, sort, filter, colours, totals, group, space }) {
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
@@ -41,6 +44,7 @@ function tidy({ columns, widths, sort, filter, colours, totals, group }) {
     filter: { any: filter?.any === true, rules: rules(filter?.rules) },
     colours: rules(colours),
     totals: totals && typeof totals === 'object' ? totals : {},
+    space: Number.isFinite(space) ? Math.min(SPACE.most, Math.max(SPACE.least, space)) : 1,
     group: isId(group?.field) ? { field: group.field, part: group.part ?? null } : null,
   };
 }

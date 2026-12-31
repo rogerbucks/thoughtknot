@@ -23,7 +23,9 @@ import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SHOWN_MS = 10_000;
-const GAP = 10;
+/** As in the style sheet, where the gaps of a small grid leave room for its items. */
+const gapOf = (body) =>
+  Math.min(10 * (Number(body.style.getPropertyValue?.('--tk-space')) || 1), body.clientWidth * 0.025);
 /** One step with the arrow keys, and how close to the height of the contents a drag goes back to fitting them. */
 const STEP = 40;
 const NEAR = 10;
@@ -53,11 +55,15 @@ export function sizable(ctx, el) {
   return what && ctx.local.nodes.some((n) => n.id === what.from) ? { ...room, what, el } : null;
 }
 
-function wordsFor({ nodes }, { across, height, over }) {
+function wordsFor({ nodes }, { across, height, over, mini, hide }) {
   const isOne = nodes.length === 1;
   const name = isOne ? `"${nodes[0].title || 'Untitled'}"` : `${nodes.length} items`;
   const width = `${across === 3 || across === 4 ? 'a ' : ''}${NAMES.get(across)?.toLowerCase()}`;
   const parts = [
+    mini && (isOne ? 'shows only its title' : 'show only their titles'),
+    mini === null && (isOne ? 'shows in full' : 'show in full'),
+    hide && `${isOne ? 'is' : 'are'} hidden when space is narrow`,
+    hide === null && across === undefined && `${isOne ? 'shows' : 'show'} when space is narrow too`,
     across && `${isOne ? 'is' : 'are'} now ${across === ACROSS ? 'the full width' : `${width} of the width`}`,
     across === null && (isOne ? 'has an automatic width' : 'have an automatic width'),
     height === null && (isOne ? 'fits its contents' : 'fit their contents'),
@@ -70,7 +76,7 @@ function wordsFor({ nodes }, { across, height, over }) {
 }
 
 /** Saves a size for items of one note. `tier` says how much room there was when it was chosen. */
-async function saveSize(ctx, { what, tier, el }, change) {
+export async function saveSize(ctx, { what, tier, el }, change) {
   const { doc, hostEl } = ctx;
   const { from, nodes } = what;
   const frame = el.parentElement.closest(ITEM);
@@ -93,6 +99,8 @@ async function saveSize(ctx, { what, tier, el }, change) {
   const body = { in: from, places, items, columns, ...(order ? { order } : {}) };
   try {
     await ctx.userApi()(`${ctx.coreBase()}/groups/size`, { method: 'POST', body });
+    // Nothing stays selected that can't be seen.
+    if (change.hide && el.parentElement.parentElement.dataset.room === 'narrow') ctx.local.selectedNodeId = null;
   } finally {
     // What is on the screen may be out of date, so the next try starts from what is there now.
     await ctx.loadStage();
@@ -121,12 +129,19 @@ function fillSizes(ctx, body, it) {
     const seg = mk(doc, 'div', 'tk-nm-seg is-widths');
     for (const across of CHOICES[tier]) {
       const checked = all((look) => acrossIn(look, tier) === across);
-      seg.append(row(`across-${across}`, NAMES.get(across), { across }, { checked }));
+      const change = { across, ...(isNarrow ? { hide: null } : {}) };
+      seg.append(row(`across-${across}`, NAMES.get(across), change, { checked }));
     }
     body.append(seg);
   } else {
     body.append(mk(doc, 'p', 'tk-nm-note', 'This layout sets the width. Choose Grid as the layout to set your own.'));
   }
+  const hideRow = (at) => {
+    const checked = all(({ narrow }) => narrow.hide);
+    // Pressed again, it shows as before.
+    body.append(row('hide', 'Hide', { hide: checked ? null : true }, { at, checked, hint: 'a button shows it' }));
+  };
+  if (isNarrow) hideRow(it);
   const heights = looks.map((look) => heightIn(look, tier));
   const fixed = heights.find((h) => Number.isFinite(h));
   body.append(
@@ -147,17 +162,19 @@ function fillSizes(ctx, body, it) {
       row('zoom', 'Shrink to fit', { over: 'zoom' }, { checked: isShrunk }),
     );
   }
-  if (mode !== 'grid' || isNarrow) return;
+  if (isNarrow) return;
   const at = { ...it, tier: 'narrow' };
   body.append(menuHeading(doc, 'On phones and where space is narrow'));
-  for (const [across, label] of [
+  const widths = [
     [null, 'Automatic'],
     [6, 'Half'],
-  ]) {
-    const checked = all(({ narrow }) => (across === 6 ? narrow.across === 6 : narrow.across !== 6));
+  ];
+  for (const [across, label] of mode === 'grid' ? widths : []) {
+    const checked = all(({ narrow }) => !narrow.hide && (across === 6) === (narrow.across === 6));
     const hint = across ? null : 'full width';
-    body.append(row(`narrow-${across ?? 'auto'}`, label, { across }, { at, checked, hint }));
+    body.append(row(`narrow-${across ?? 'auto'}`, label, { across, hide: null }, { at, checked, hint }));
   }
+  hideRow(at);
 }
 
 function openSizes(ctx, it, button) {
@@ -263,9 +280,10 @@ function sizeAt({ it, from, look }, x, y) {
   const { scale, width, height, fits } = from;
   const change = {};
   if (mode === 'grid' && Math.abs(x - from.x) > SLIP) {
-    const part = (body.clientWidth + GAP) / ACROSS;
+    const gap = gapOf(body);
+    const part = (body.clientWidth + gap) / ACROSS;
     const want = (width + (x - from.x)) / scale;
-    const far = (n) => Math.abs(n * part - GAP - want);
+    const far = (n) => Math.abs(n * part - gap - want);
     const across = CHOICES[tier].reduce((best, n) => (far(n) < far(best) ? n : best));
     if (across !== acrossIn(look, tier)) change.across = across;
   }

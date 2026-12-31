@@ -127,13 +127,13 @@ function logAiRev(db, { txId, entryKind, recordRev, tableName, recordId, op, dif
 
 function writePlacementRow(db, { existing, parentId, item, now, txId }) {
   const prevProps = existing ? cleanProps(safeJson(existing.properties_json)) : {};
-  const extra = item.section !== null ? { section: item.section } : {};
   const propsJson = canonicalJson({
     ...prevProps,
     ...item.properties,
+    look: prevProps.look, // The size of an item is for the user to choose.
     source: 'ai',
     trust_status: 'not checked',
-    ...extra,
+    ...(item.section !== null ? { section: item.section } : {}),
   });
   if (existing) {
     db.prepare(
