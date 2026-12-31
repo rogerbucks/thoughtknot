@@ -126,6 +126,9 @@ function readPicks(raw, found) {
   return picks;
 }
 
+/** Where the second copy of a note says that it was checked. */
+const CHECK_KEYS = new Set(['trust_status', 'status', 'verified_at', 'verifiedAt']);
+
 /** Writes a note. One in the Bin is written without an entry in the log, and `binned` holds how to take that back. */
 function writeNote(db, ctx, node, patch, back = {}) {
   if (!node.deleted_at) {
@@ -134,7 +137,13 @@ function writeNote(db, ctx, node, patch, back = {}) {
   const { trust_status, verified_at } = { ...node, ...patch };
   const content = patch.content_json ? JSON.parse(patch.content_json) : null;
   save(db, node, { props: JSON.parse(patch.properties_json), content, trust: { trust_status, verified_at } });
-  const was = ctx.binned.get(node.id) ?? { key: ctx.into.key, renamed: [], from: ctx.from.id, into: ctx.into.id };
+  const was = ctx.binned.get(node.id) ?? { key: ctx.into.key, texts: {} };
+  const isUnchecked = node.trust_status === 'official' && trust_status !== 'official';
+  if (isUnchecked) {
+    const own = Object.entries(JSON.parse(node.content_json)).filter(([k]) => CHECK_KEYS.has(k));
+    const { trust_status: status, verified_at: at } = node;
+    was.check = { trust: { trust_status: status, verified_at: at }, content: Object.fromEntries(own) };
+  }
   ctx.binned.set(node.id, { ...was, ...back });
 }
 
@@ -168,14 +177,15 @@ function renameInFormulas(db, ctx) {
     );
   const holds = `instr(n.properties_json, '[' || ? || ']') > 0`;
   for (const node of db.prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND ${holds}`).all(from.id)) {
-    const renamed = naming(JSON.parse(node.properties_json));
+    const { [FORMULAS]: own } = JSON.parse(node.properties_json);
+    const renamed = naming({ [FORMULAS]: own }).map((key) => [key, { was: own[key].text, now: inText(own[key].text) }]);
     if (renamed.length === 0) continue;
     const patch = patchOf(node, (props) => {
       const next = structuredClone(props);
       for (const key of naming(next)) next[FORMULAS][key].text = inText(next[FORMULAS][key].text);
       return next;
     });
-    writeNote(db, ctx, node, patch, { renamed });
+    writeNote(db, ctx, node, patch, { texts: Object.fromEntries(renamed) });
   }
   for (const field of listFields(db)) {
     if (!formulaOf(field)?.includes(`[${from.id}]`)) continue;
@@ -189,7 +199,10 @@ function renameInFormulas(db, ctx) {
   const isLive = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
   for (const { node, props, content } of newAnswers(db, into.id, { fields, isNew: (id) => Boolean(isLive.get(id)) })) {
     const patch = { properties_json: canonicalJson(props) };
-    writeNote(db, ctx, node, content ? { ...patch, content_json: canonicalJson(content) } : patch);
+    if (content) patch.content_json = canonicalJson(content);
+    // What was checked says something else now.
+    applyOfficialDemotion(node, patch, NODE_SUBSTANTIVE_FIELDS);
+    writeNote(db, ctx, node, patch);
   }
 }
 

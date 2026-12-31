@@ -60,9 +60,14 @@ test('a value moves, an equal one is one, and a clash is asked about before anyt
   assert.deepEqual(after, [{ cost: 5 }, { cost: 7 }, { cost: 1 }, { cost: 4 }]);
   assert.equal(await named('Cost'), undefined);
   assert.equal(await step('undo'), 'Merged the field "Cost"');
+  assert.ok((await named('Cost')) && (await named('cost')), 'both have their names again');
   assert.deepEqual(['gate', 'seeds', 'jobs', 'diary'].map(props), before);
   await step('redo');
-  assert.deepEqual(['gate', 'seeds', 'jobs', 'diary'].map(props), after);
+  const { cost } = props('diary');
+  assert.deepEqual(['gate', 'seeds', 'jobs'].map(props), after.slice(0, 3));
+  assert.equal(cost, 4);
+  await step('undo');
+  assert.ok((await named('Cost')) && (await named('cost')), 'also the second time');
 });
 
 test('a note keeps its check when its value only gets another name, and loses it when the value is another', async (t) => {
@@ -182,15 +187,21 @@ test('a note in the Bin is merged too, can still be put back, and Undo gives it 
   give('jobs', { Cost: 1, cost: 1 });
   const [from, into] = [await named('Cost'), await named('cost')];
   const total = await make('Total', 'number');
-  await put('gate', { [total.id]: '=[Cost]*2' });
+  await put('gate', { [total.id]: '=[Cost]*2+[cost]*0' });
+  fx.db.db
+    .prepare("UPDATE nodes SET trust_status = 'official', verified_at = '2026-12-01T00:00:00Z' WHERE id = 'seeds'")
+    .run();
   const before = [props('gate'), props('seeds')];
   for (const id of ['gate', 'seeds']) await fx.api(`${HERE}/nodes/${id}?${by}`, { method: 'DELETE' });
   const [clash] = (await look(from, into)).clashes;
   await merge(from, into, [{ ...clash, keep: 'from' }]);
   assert.deepEqual([props('gate').cost, props('seeds')], [5, { cost: 3 }]);
-  assert.equal(props('gate')._formulas.Total.text, `=[${into.id}]*2`);
+  assert.equal(props('gate')._formulas.Total.text, `=[${into.id}]*2+[${into.id}]*0`);
+  const checked = () => fx.repo.getNode('seeds', { includeDeleted: true }).trust_status;
+  assert.equal(checked(), 'not checked');
   await step('undo');
   assert.deepEqual([props('gate'), props('seeds')], before);
+  assert.equal(checked(), 'official');
   await merge(from, into, [{ ...(await look(from, into)).clashes[0], keep: 'from' }]);
   await fx.api(`${HERE}/bin/put-back`, { method: 'POST', body: { id: 'seeds' } });
   assert.equal(fx.repo.getNode('seeds').deleted_at, null);
@@ -201,9 +212,13 @@ test('answers follow the value that stays, and a rule keeps its choice', async (
   const { fx, make, props, put, look, merge, step } = await open(t);
   const [a, b, total] = [await make('A', 'number'), await make('B', 'number'), await make('Total', 'number')];
   await put('gate', { [a.id]: 1234, [b.id]: 2, [total.id]: '=[A]*1' });
+  fx.db.db
+    .prepare("UPDATE nodes SET trust_status = 'official', verified_at = '2026-12-01T00:00:00Z' WHERE id = 'gate'")
+    .run();
   const before = props('gate');
   await merge(a, b, [{ ...(await look(a, b)).clashes[0], keep: 'into' }]);
   assert.equal(props('gate').Total, 2);
+  assert.equal(fx.repo.getNode('gate').trust_status, 'not checked', 'it says something else now');
   assert.doesNotMatch(JSON.stringify(props('gate')), /1234/);
   await step('undo');
   assert.deepEqual(props('gate'), before);

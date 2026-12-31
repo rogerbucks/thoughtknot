@@ -50,20 +50,21 @@ export function keepMerge(db, id, notes) {
   for (const [node, back] of notes) {
     let one = kept.find((each) => each.id === node);
     if (!one) kept.push((one = { id: node, copies: [] }));
-    one.back = back;
+    one.back = { ...back, rev: db.prepare('SELECT rev FROM nodes WHERE id = ?').pluck().get(node) };
   }
   db.prepare('UPDATE fields SET kept_json = ? WHERE id = ?').run(canonicalJson(kept), id);
 }
 
 /** Takes one note back to before a merge. */
-function takeApart(props, { key, had, got, renamed, from, into }) {
+function takeApart(props, { key, had, got, texts }) {
   if (got && canonicalJson(cellUnder(props, key)) === canonicalJson(got)) {
     takeKey(props, key);
     putKey(props, key, had);
   }
-  for (const name of renamed) {
+  // One that was changed since stays as it is.
+  for (const [name, { was, now }] of Object.entries(texts)) {
     const one = props[FORMULAS]?.[name];
-    if (one?.text) one.text = one.text.replaceAll(`[${into}]`, `[${from}]`);
+    if (one?.text === now) one.text = was;
   }
 }
 
@@ -128,6 +129,9 @@ export function putValuesBack(db, field) {
     const back = copies.filter(({ at }) => isPlainObject(follow(content, at)));
     for (const { at, ...copy } of back) putKey(follow(content, at), key, copy);
     if (merge && isPlainObject(content.properties)) takeApart(content.properties, merge);
+    // With nothing changed since, it is again what was checked.
+    const check = merge?.check && merge.rev === node.rev ? merge.check : null;
+    if (check) Object.assign(content, check.content);
     // The user checked it without this value on it.
     const updates = { properties_json: canonicalJson(props), content_json: canonicalJson(content) };
     const isNews = node.trust_status === 'official' && node.verified_at > field.deleted_at;
@@ -136,7 +140,7 @@ export function putValuesBack(db, field) {
     save(db, node, {
       props: JSON.parse(updates.properties_json),
       content: isNews || back.length > 0 || merge ? JSON.parse(updates.content_json) : null,
-      trust: isNews ? { trust_status, verified_at } : null,
+      trust: isNews ? { trust_status, verified_at } : (check?.trust ?? null),
     });
   }
   db.prepare("UPDATE fields SET kept_json = '[]' WHERE id = ?").run(field.id);
@@ -149,10 +153,15 @@ export function moveWithField(db, table, row, patch) {
   else putValuesBack(db, { ...row, storage_key: patch.storage_key ?? row.storage_key });
 }
 
-const liveWith = (db, column, value, id) =>
-  db
-    .prepare(`SELECT 1 FROM fields WHERE ${column} = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?`)
-    .get(value, id);
+const liveWith = (db, column, value, id) => {
+  const found = db
+    .prepare(`SELECT * FROM fields WHERE ${column} = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?`)
+    .all(value, id);
+  return found.length > 0 ? found : null;
+};
+
+/** The field that this one was merged into can have the same name in other letters, as it had before. */
+const areTwins = (row, other) => row.name !== other.name && JSON.parse(row.settings_json).merged_into === other.id;
 
 /**
  * What brings a deleted field back. Another field can have its name by now, and then it gets a number. When there are
@@ -160,7 +169,11 @@ const liveWith = (db, column, value, id) =>
  */
 export function comeBack(db, row) {
   let { name } = row;
-  for (let n = 2; liveWith(db, 'name', name, row.id); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
+  const isUsed = () => {
+    const other = liveWith(db, 'name', name, row.id);
+    return other && !(name === row.name && other.every((one) => areTwins(row, one)));
+  };
+  for (let n = 2; isUsed(); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
   const isTaken =
     db.prepare('SELECT 1 FROM fields WHERE storage_key = ? AND deleted_at IS NULL').get(row.storage_key) ||
     // Its own values are off the notes, so one that is there was given since.

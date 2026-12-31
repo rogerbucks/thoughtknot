@@ -1,7 +1,7 @@
 // Saving a table as a file (#3346): what is in it, what it says is not, and who can ask for it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tableText } from '../web/note-export.js';
+import { leftOut, tableText } from '../web/note-export.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 /** The browser's own way to pick a place for a file. */
@@ -57,7 +57,7 @@ test('it says what is left out, and that the file of a private note is not prote
   await fx.type('seeds', 'Cost', '=1/0');
   await open(fx);
   assert.ok(words(fx).includes('the answers of formulas with a mistake, on 1 row'));
-  assert.ok(!words(fx).some((text) => /not be protected/.test(text)));
+  assert.ok(!words(fx).some((text) => /not be protected|may be missing/.test(text)));
   fx.zone = 'private';
   await fx.press('export-close');
   await open(fx);
@@ -76,4 +76,12 @@ test('an assistant can not ask for the file', async (t) => {
 
 test('an empty table is a line of headings', () => {
   assert.equal(tableText({ cols: [{ name: 'A;b', kind: 'text' }], nodes: [] }), '\uFEFF"A;b"\r\n');
+});
+
+test('it says so when the screen could not load every row', () => {
+  const about = { note: { id: 'n' }, cols: [], nodes: [], own: [] };
+  const local = { fields: [], placements: [], noteOptions: [], triedOptions: new Map(), itemsIn: new Map() };
+  const words = (isCut) => leftOut({ local: { ...local, isCut }, coreBase: () => '' }, about).join();
+  assert.match(words({ placements: true }), /may be missing/);
+  assert.doesNotMatch(words({}), /may be missing/);
 });

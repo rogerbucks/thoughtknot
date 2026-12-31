@@ -46,7 +46,7 @@ export function tableText({ cols, nodes }) {
 
 /** What is not in the file, in words. */
 export function leftOut(ctx, { note, cols, nodes, own }) {
-  const { fields, placements } = ctx.local;
+  const { fields, placements, isCut } = ctx.local;
   const all = filterOf(ctx, note.id).rules.length > 0 ? new Set(itemsIn(ctx, note.id)).size : nodes.length;
   const ids = new Set(nodes.map((n) => n.id));
   const hidden = fields.filter((f) => !cols.includes(f) && own.some((node) => !isEmptyValue(rawOf(node, f)))).length;
@@ -54,6 +54,8 @@ export function leftOut(ctx, { note, cols, nodes, own }) {
     (n) => canHaveFields(n) && cols.some((c) => !c.isFixed && c !== NAME && rawOf(n, c) instanceof Mistake),
   );
   const parts = [
+    (isCut?.nodes || isCut?.placements) &&
+      'rows that may be missing from the screen, because there are more notes than it can load',
     all > nodes.length && `${count(all - nodes.length, 'row')} that the filter hides`,
     hidden > 0 && `${count(hidden, 'field')} that ${hidden === 1 ? 'is' : 'are'} not a column here`,
     wrong.length > 0 && `the answers of formulas with a mistake, on ${count(wrong.length, 'row')}`,
