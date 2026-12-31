@@ -21,26 +21,20 @@ const MIME = Object.freeze({
   '.png': 'image/png',
 });
 
-const HTTP_BRIDGE_JS = `
+const HTTP_BRIDGE_JS = `${fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8')}
   (function () {
-    let csrfToken = '';
-    async function ensureCsrf() {
-      if (csrfToken) return csrfToken;
-      const r = await fetch('/api/status', { credentials: 'same-origin' });
-      if (r.ok) { const d = await r.json(); csrfToken = d.csrf || ''; }
-      return csrfToken;
-    }
+    const space = window.__TK_SPACE__;
     async function signInWithModal() {
       if (!window.__TK_PASSKEYS__ || typeof window.__TK_PASSKEYS__.openNativeAuthDialog !== 'function') {
         throw new Error('Sign-in dialog unavailable.');
       }
       const data = await window.__TK_PASSKEYS__.openNativeAuthDialog();
-      csrfToken = (data && data.csrf) || '';
+      space.signedIn(data && data.csrf);
       return data;
     }
     window.__tkStudioCallTool = async function (name, args, _retryDepth = 0) {
-      const csrf = await ensureCsrf();
-      const r = await fetch('/api/thoughtknot/rpc', {
+      const csrf = await space.token('/api/thoughtknot/rpc');
+      const r = await fetch(space.at('/api/thoughtknot/rpc'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-thoughtknot-csrf': csrf },
@@ -55,11 +49,11 @@ const HTTP_BRIDGE_JS = `
       return data;
     };
     window.__tkHostApi = async function (url, opts, _retryDepth = 0) {
-      const csrf = await ensureCsrf();
+      const csrf = await space.token(url);
       const method = (opts && opts.method) || 'GET';
       const headers = { 'x-thoughtknot-csrf': csrf };
       if (opts && opts.body !== undefined) headers['content-type'] = 'application/json';
-      const r = await fetch(url, {
+      const r = await fetch(space.at(url), {
         method,
         credentials: 'same-origin',
         headers,
@@ -118,11 +112,11 @@ export function statusForRefusal(code) {
     return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
-  if (code === 'aborted' || code === 'already_exists' || code === 'conflict') return 409;
+  if (code === 'aborted' || code === 'already_exists' || code === 'conflict' || code === 'reload') return 409;
   if (code === 'precondition') return 428;
   if (code === 'confirm_required') return 202;
   if (code === 'ai_auth') return 502;
-  if (code === 'ai_unavailable' || code === 'unavailable') return 503;
+  if (code === 'ai_unavailable' || code === 'unavailable' || code === 'needs_repair') return 503;
   return 400;
 }
 

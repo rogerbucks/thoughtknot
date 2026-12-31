@@ -56,6 +56,7 @@
 
 /* What a slide leaves out, and the boxes and headings around what it shows */
 .is-show .is-show-away,
+.is-show .tk-doc-contents,
 .is-show .is-show-bare > .tk-container-head,
 /* A drawing over the whole note has its place only where all of the note shows. */
 .tk-note-screen.is-show:has(.is-show-away) :is(.tk-g-head, .is-root > .tk-kept-ink) {

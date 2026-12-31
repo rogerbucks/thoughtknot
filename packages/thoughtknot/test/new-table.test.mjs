@@ -2,7 +2,9 @@
 // A new table in one step: from Add, in the words of a note, from copied cells, and by an assistant (#3541).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isAlike, localDate, readColumn } from '../web/new-table-data.js';
+import { isAlike } from '../web/new-table-data.js';
+import { readColumn } from '../web/new-table-paste.js';
+import { useRegion } from '../web/region.js';
 import { planCopied, readCopied } from '../web/new-table.js';
 import { drawEmbed } from '../web/note-embed.js';
 import { openPlaceMenu, tableAsked } from '../web/note-embed-menu.js';
@@ -12,7 +14,8 @@ import { openTable, settle } from './note-table-fixture.mjs';
 
 const HERE = '/api/core/research';
 const wait = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms));
-const how = { currency: 'AUD', order: ['day', 'month', 'year'] };
+const how = { currency: 'AUD' };
+useRegion({}, { languages: ['en-AU'] });
 const count = ({ repo }, table) =>
   repo.studioDb.db.prepare(`SELECT COUNT(*) FROM ${table} WHERE deleted_at IS NULL`).pluck().get();
 const counts = (fx) => ['nodes', 'placements', 'fields', 'view_overrides'].map((table) => count(fx, table));
@@ -46,7 +49,10 @@ test('names that say the same thing are alike, and an empty or a common word is 
 });
 
 test('the kind of a copied column follows from its cells, and nothing is lost when they differ', () => {
-  const kind = (...texts) => readColumn(texts, how);
+  const kind = (...texts) => {
+    const { kind: found, values } = readColumn(texts, how);
+    return { kind: found, values };
+  };
   assert.deepEqual(kind('1,200', '', '3.50'), { kind: 'number', values: ['1200', '', '3.5'] });
   assert.deepEqual(kind('$1,200.50', '$3').kind, 'money');
   assert.deepEqual(kind('12%', '3.5 %').kind, 'percent');
@@ -54,11 +60,10 @@ test('the kind of a copied column follows from its cells, and nothing is lost wh
   assert.deepEqual(kind('yes', 'No').kind, 'yesno');
   assert.deepEqual(kind('12', 'about 12'), { kind: 'text', values: ['12', 'about 12'] });
   assert.deepEqual(kind('04001', '0412').kind, 'text', 'a phone number keeps its first 0');
-  for (const code of ['+61 400', '+614', '12E4', '3e2', '01.50', '007'])
+  for (const code of ['01 02 03', '+61 400', '+614', '12E4', '3e2', '01.50', '007'])
     assert.deepEqual(kind(code, '5'), { kind: 'text', values: [code, '5'] }, 'a code stays as it is');
   assert.deepEqual(kind('5/13/2026').kind, 'text', 'there is no month 13');
-  assert.equal(localDate('5/13/2026', ['month', 'day', 'year']), '2026-05-13');
-  assert.equal(localDate('30/02/2026', how.order), null);
+  assert.deepEqual(kind('30/02/2026').kind, 'text');
   assert.equal(readCopied('just words'), null);
   assert.equal(readCopied('One line\nand another'), null);
 });
@@ -142,6 +147,45 @@ test('pasting from a spreadsheet makes the columns and the rows, with the fields
   assert.equal(props.Done, true);
 });
 
+test('a new table is pasted by the signs and the dates of the user, and says how an unclear one was read', async (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const fx = await open(t);
+  const ctx = fx.ws.inner();
+  useRegion({}, { languages: ['de-DE'] });
+  const lines = [
+    'Item\tLänge\tTag\tPreis\tNr',
+    'Tor\t1.234,5\t3. April 2027\t12,50 AU$\t0412',
+    'Dach\t1,250\t01. Mai 2027\t1.250,00 AU$\t7',
+  ];
+  const plan = planCopied(ctx, readCopied(lines.join('\n')));
+  assert.deepEqual(
+    plan.columns.map((c) => c.kind),
+    ['number', 'date', 'money', 'text'],
+  );
+  assert.deepEqual(plan.rows[0], ['Tor', '1234.5', '2027-04-03', '12.5', '0412']);
+  assert.deepEqual(plan.rows[1], ['Dach', '1.25', '2027-05-01', '1250', '7']);
+  assert.equal(plan.unsure, '');
+  assert.equal(planCopied(ctx, readCopied('Item\tLänge\nTor\t1.250')).unsure, '“1.250” was read as 1250.');
+  const had = planCopied(ctx, readCopied('Item\tCost\nTor\t1.250'));
+  assert.deepEqual(
+    [had.columns, had.rows[0][1], had.unsure],
+    [[{ name: 'Cost' }], '1250', '“1.250” was read as 1250.'],
+  );
+  useRegion({}, { languages: ['en-US'] });
+  assert.equal(planCopied(ctx, readCopied('Item\tDay\nGate\t3/3/2027\nRoof\t5/13/2027')).columns[0].kind, 'date');
+  useRegion({}, { languages: ['en-CA'] });
+  const dates = planCopied(ctx, readCopied('Item\tDay\nGate\t31/12/26'));
+  assert.match(dates.unsure, /“31\/12\/26” was read as .*2031/);
+
+  await fx.press('add');
+  await fx.press('add-table');
+  const name = fx.byKey('table-name');
+  name.onpaste({ preventDefault() {}, clipboardData: { getData: () => 'Item\tDay\nGate\t31/12/26' } });
+  await fx.press('table-make');
+  await wait(200);
+  assert.match(fx.said(), /^\s*Made "New table"\. “31\/12\/26” was read as/);
+});
+
 test('more rows than a table takes are not pasted, and nothing is saved', async (t) => {
   const fx = await open(t);
   const before = counts(fx);
@@ -221,6 +265,12 @@ test('"/table" makes one for the words, offers one like it first, and the words 
   await wait();
   const [table] = titled(fx, 'Suppliers');
   assert.deepEqual(got, [`[Shown here: table](tk:note/${table.id}?as=table)`]);
+  const shown = drawEmbed(ctx, got[0], { within: 'diary' });
+  assert.equal(
+    shown.querySelectorAll('.tk-t-cell').filter((td) => td.dataset.k.includes('|name')).length,
+    1,
+    'its row',
+  );
   assert.equal(table.topic, fx.repo.getNode('diary').topic);
   assert.equal(inside(fx, 'diary').length, 0, 'it is no item of the note');
 });

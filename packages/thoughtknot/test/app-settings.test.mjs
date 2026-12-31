@@ -214,6 +214,18 @@ test('Studio HTTP host gates /api/host/settings behind session+CSRF, serves Sett
     assert.equal(putBody.settings.fastmailMailbox, 'Invoices');
     assert.equal(putBody.secrets.fastmailToken.configured, true);
 
+    // The language settings need the same sign-in and token.
+    const language = (headers) =>
+      fetch(`${base}/api/host/language`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ region: { clock: '24' } }),
+      });
+    assert.equal((await language({})).status, 403);
+    assert.equal((await language({ cookie })).status, 403);
+    const set = await language({ cookie, 'x-thoughtknot-csrf': csrf });
+    assert.deepEqual((await set.json()).region, { clock: '24' });
+
     // MCP snapshot exposes only masked status, never raw secret values.
     const { handleRequest } = createStudioMcpHandler({ vaultRoot: vaultDir, settingsStore, mcpBridgeJsPath: '' });
     const snapRes = await handleRequest({

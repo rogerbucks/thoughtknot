@@ -1,7 +1,6 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
-import { canHaveFields, formulaOf, isNumberKind, readValue, takesFormula } from './field-values.js';
-import { withoutThousands } from './new-table-data.js';
+import { canHaveFields, formulaOf, readValue, takesFormula } from './field-values.js';
 import { makeBox } from './note-fields.js';
 import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
@@ -16,6 +15,7 @@ import {
   textOf,
   whenReleased,
 } from './note-fields-data.js';
+import { howRead, readLocal, readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -53,6 +53,7 @@ export function openCell(table, cell) {
   box.dataset.k = `box-${keyOf(cell)}`;
   td.classList.add('is-editing');
   td.append(box);
+  const reading = isName(col) || isPick ? null : readingLine(doc, col, box);
   let isDone = false;
   const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
@@ -83,7 +84,12 @@ export function openCell(table, cell) {
     };
     td.append(formulaButton(ctx, { node, field: col, leave, anchor: td }));
   }
-  box.oninput = () => (edit.text = box.value);
+  // After the button, so that the button stays beside the box.
+  if (reading) td.append(reading.line);
+  box.oninput = () => {
+    edit.text = box.value;
+    reading?.show();
+  };
   // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
   let isByKey = false;
   box.onchange = () => {
@@ -175,15 +181,26 @@ export function readCells(text) {
 
 /** What a pasted value means. A choice goes by the name it has now, and not by one it had before. */
 function readPasted(col, text) {
-  if (isNumberKind(col.kind) && !text.trim().startsWith('=')) return withoutThousands(text);
   const name = text.trim().toLowerCase();
   return (col.kind === 'choice' && col.choices.find((c) => c.name.toLowerCase() === name)?.id) || text;
 }
 
+/** The first date in a copied column that can only be the other way round, such as 5/13/2027 where the day comes first. */
+const otherWay = (table, start, copied, x) =>
+  copied
+    .map((line) => line[x] ?? '')
+    .find((text, y) => {
+      const col = table.next(start, x, y)?.col;
+      return col?.kind === 'date' && readLocal(col, text).isOtherWay;
+    });
+
 /** Sorts what was copied into what to save, and how many cells can't take their value. */
 function planPaste(table, start, copied) {
-  const plan = { titles: [], values: new Map(), count: 0, refused: 0, repeated: 0, outside: 0 };
+  const plan = { titles: [], values: new Map(), count: 0, refused: 0, repeated: 0, outside: 0, unsure: '' };
   const done = new Set();
+  const others = Array.from({ length: Math.max(...copied.map((line) => line.length)) }, (_, x) =>
+    otherWay(table, start, copied, x),
+  );
   for (const [y, line] of copied.entries()) {
     for (const [x, text] of line.entries()) {
       const cell = table.next(start, x, y);
@@ -200,27 +217,34 @@ function planPaste(table, start, copied) {
         done.add(one);
         const value = readPasted(cell.col, text);
         const read = readTyped(table.ctx, cell.col, value);
+        const local = readLocal(cell.col, value);
         if (read.why) plan.refused += 1;
-        else {
+        else if (others[x] && local.isUnsure && !local.isOtherWay) {
+          plan.refused += 1;
+          plan.mixed ||= `“${others[x].trim()}” is not in your date order, so dates such as “${value.trim()}” were left out.`;
+        } else {
           const set = plan.values.get(cell.node.id) ?? {};
           set[cell.col.id] = read.value;
           plan.values.set(cell.node.id, set);
           plan.count += 1;
+          plan.unsure ||= howRead(cell.col, value);
         }
       }
     }
   }
+  plan.unsure = plan.mixed || plan.unsure;
   plan.count += plan.titles.length;
   return plan;
 }
 
 const cellCount = (n) => (n === 1 ? '1 cell' : `${n} cells`);
 
-function pasteMessage({ count, refused, repeated, outside }) {
+function pasteMessage({ count, refused, repeated, outside, unsure }) {
   const words = [`Pasted ${cellCount(count)}.`];
   if (refused > 0) words.push(`${cellCount(refused)} left as before, because the value doesn't fit there.`);
   if (repeated > 0) words.push(`${cellCount(repeated)} skipped, because the item is in the table twice.`);
   if (outside > 0) words.push(`${cellCount(outside)} fell outside the table. Add rows or fields first.`);
+  if (unsure) words.push(unsure);
   return words.join(' ');
 }
 

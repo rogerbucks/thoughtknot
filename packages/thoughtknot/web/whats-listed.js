@@ -51,6 +51,8 @@ export function holdersIn({ nodes, placements = [], edges = [] }) {
   };
   for (const p of placements) if (!p.deleted_at) add(p.child_id, p.parent_id);
   for (const e of edges) if (isOn(e)) add(e.from_id, e.to_id);
+  // A comment names what it is on (#3453).
+  for (const n of nodes) if (lower(n.kind) === 'comments' && !n.deleted_at) add(n.id, read(n.content_json).itemId);
   return (id) => [...(held.get(id) || [])].map((one) => live.get(one));
 }
 

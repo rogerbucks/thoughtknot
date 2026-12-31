@@ -15,7 +15,7 @@ const say = wordsFor('document', {
 const LEAST = 3;
 const KEPT = 'tk.document.contents';
 const ITEM = '[data-node-id]';
-const HEADINGS = '.tk-container-title, .tk-md :is(h1, h2, h3, h4, h5, h6)';
+const HEADINGS = `.tk-container-title, .tk-g-head, ${[1, 2, 3, 4, 5, 6].map((no) => `.tk-md-h${no}`).join(', ')}`;
 
 /** Whether the list is open: as the user left it on this device, or open where there is room. */
 function isOpen(doc) {
@@ -37,12 +37,20 @@ function keepOpen(doc, open) {
   }
 }
 
+const isUnderField = ({ parentElement: body }) =>
+  body?.classList.contains('tk-container-body') &&
+  [...body.children].some((one) => one.classList.contains('tk-g-head'));
+const nameOf = (el) => (el.classList.contains('tk-g-head') ? el.querySelector('.tk-g-name') : el)?.textContent.trim();
+
 /** How deep a heading is: 1 for a group of the note, 2 for one in that, and headings in words below what they are in. */
 function depthOf(root, el) {
-  const isWords = !el.classList.contains('tk-container-title');
+  const isWords = !el.classList.contains('tk-container-title') && !el.classList.contains('tk-g-head');
   let deep = isWords ? Number(/tk-md-h(\d)/.exec(el.className)?.[1] ?? 1) : 0;
   for (let at = el.closest('.tk-container'); at && at !== root; at = at.parentElement?.closest('.tk-container'))
     deep += 1;
+  if (el.classList.contains('tk-g-head')) deep += 1;
+  // What stands under the heading of a field, such as a status, is one deeper.
+  else for (let at = el; at && at !== root; at = at.parentElement) if (isUnderField(at)) deep += 1;
   return Math.max(1, deep);
 }
 
@@ -50,16 +58,24 @@ function depthOf(root, el) {
 export function headingsOf(root) {
   const isOnPage = (el) => {
     const own = el.closest('.tk-container');
-    if (own === root) return !el.classList.contains('tk-container-title');
-    for (let at = own.parentElement?.closest('.tk-container'); at; at = at.parentElement?.closest('.tk-container')) {
+    const isTitle = el.classList.contains('tk-container-title');
+    if (own === root) return !isTitle && !el.closest('.is-mini');
+    // The words of an item that is made small, or in a note that is folded up, are not in sight.
+    if ((isTitle ? own.parentElement : el).closest('.is-mini, .is-folded')) return false;
+    for (
+      let at = isTitle ? own.parentElement?.closest('.tk-container') : own;
+      at;
+      at = at.parentElement?.closest('.tk-container')
+    ) {
       if (at === root) return true;
       if (!at.classList.contains('is-group') && !at.classList.contains('layout-document')) return false;
     }
     return false;
   };
+  // Not the lines of a box that is being typed in: a number there would become part of the words.
   const found = [...root.querySelectorAll(HEADINGS)]
-    .filter((el) => !el.closest('.tk-embed') && isOnPage(el) && el.textContent.trim() !== '')
-    .map((el) => ({ el, name: el.textContent.trim(), deep: depthOf(root, el) }));
+    .filter((el) => !el.closest('.tk-embed') && !el.classList.contains('tk-w-line') && isOnPage(el) && nameOf(el))
+    .map((el) => ({ el, name: nameOf(el), deep: depthOf(root, el) }));
   const counts = [];
   // A step that is left out, such as a small heading right at the start, does not leave a nought in the number.
   const levels = [];
@@ -81,7 +97,12 @@ function drawContents(ctx, root, headings, hasNumbers) {
   top.dataset.k = 'document-contents';
   // The note is chosen by a press on it, and this is not one.
   box.onclick = (ev) => ev.stopPropagation();
-  box.ontoggle = () => keepOpen(doc, box.open);
+  // A browser also says so for the state that it was given here, and that one is not the user's choice.
+  let was = box.open;
+  box.ontoggle = () => {
+    if (box.open !== was) keepOpen(doc, box.open);
+    was = box.open;
+  };
   const list = mk(doc, 'nav', 'tk-doc-contents-list');
   list.setAttribute('aria-label', say('contents'));
   for (const { el, name, level, number } of headings) {
@@ -91,7 +112,7 @@ function drawContents(ctx, root, headings, hasNumbers) {
     b.onclick = () => {
       const isStill = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView?.({ block: 'start', behavior: isStill ? 'auto' : 'smooth' });
-      const item = el.closest(ITEM);
+      const item = el.querySelector('.tk-g-name')?.closest('button') ?? el.closest(ITEM);
       (el.tabIndex >= 0 ? el : item)?.focus?.({ preventScroll: true });
     };
     list.append(b);

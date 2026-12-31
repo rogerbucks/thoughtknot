@@ -25,7 +25,8 @@
 .tk-note-screen .tk-f .tk-f-name {
   min-width: 0;
   min-height: 44px;
-  padding: 0 4px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 4px;
   border: 0;
   color: var(--tk-muted);
   font-size: 14px;
@@ -38,18 +39,19 @@
 }
 
 .tk-f-unit:first-of-type {
-  padding-left: 4px;
+  padding-inline-start: 4px;
 }
 
 .tk-f-unit:last-child {
-  padding-right: 12px;
+  padding-inline-end: 12px;
 }
 
 .tk-note-screen .tk-f-in {
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
-  padding: 0 12px 0 8px;
+  padding-block: 0;
+  padding-inline: 8px 12px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -86,6 +88,22 @@
 
 .tk-note-screen .tk-f-add {
   color: var(--tk-muted);
+}
+
+/* How a date or number is read, while it is typed. */
+.tk-reading {
+  flex: 1 1 100%;
+  display: block;
+  padding: 0 12px 8px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.tk-reading[hidden] {
+  display: none;
 }
 
 /* Panels */
@@ -199,19 +217,20 @@
 /* Formulas */
 .tk-fx {
   flex: none;
-  margin-right: 4px;
+  margin-inline-end: 4px;
   color: var(--tk-muted);
   font-size: 14px;
   font-weight: 400;
 }
 
 .tk-note-screen .tk-f .tk-f-answer {
-  padding: 0 12px 0 0;
+  padding-block: 0;
+  padding-inline: 0 12px;
   color: var(--tk-ink);
 }
 
 .tk-note-screen .tk-f .tk-f-in ~ .tk-f-answer {
-  padding-left: 12px;
+  padding-inline-start: 12px;
 }
 
 .tk-note-screen .tk-fx-box {

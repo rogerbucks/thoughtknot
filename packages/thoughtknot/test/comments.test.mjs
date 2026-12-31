@@ -14,6 +14,7 @@ import { CoreRepository } from '../src/core-repo.mjs';
 import { PrivateKeyRing } from '../src/crypto-vault.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { openPrivateDb } from '../src/sqlite-engine.mjs';
+import { holdersIn } from '../web/whats-listed.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -162,6 +163,21 @@ test('words behind a lock in a research note can not be commented on', async (t)
   const blocks = [{ type: 'rich_text', text: TEXT, privacy_tier: 'private' }];
   db.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'diary'").run(JSON.stringify({ blocks }));
   await assert.rejects(add({ body: 'How deep?', place: { ...on('soil'), part: 'b0' } }), /no longer in the note/);
+});
+
+test('search finds a comment through the note that it is on, in the list of the server and of the screen', async (t) => {
+  const { add, api, repo } = await start(t);
+  const { id } = await add({ body: 'How deep are the marigolds?' });
+  const { results = [], nodes = results } = await api(`${HERE}/search?q=marigolds`);
+  assert.deepEqual(
+    nodes.map((node) => node.id),
+    ['diary'],
+  );
+  const all = ['diary', id].map((one) => repo.getNode(one));
+  assert.deepEqual(
+    holdersIn({ nodes: all })(id).map((node) => node.id),
+    ['diary'],
+  );
 });
 
 test("an assistant can not reword or delete the user's comment by asking for it as a record either", async (t) => {

@@ -23,6 +23,7 @@ import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { themeRow } from './note-theme-panel.js';
+import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
@@ -189,6 +190,7 @@ export function renderMoreTop(ctx, body, view) {
     }
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
+    wayRows(ctx, body, { note: activeNode, key: 'note-way' });
     allMiniRows(ctx, body, { note: activeNode, run });
     const remarks = commentsRow(ctx, activeNode, 'note-comments');
     if (remarks) body.appendChild(menuRow(doc, remarks));
@@ -251,6 +253,7 @@ export function renderItemPanel(
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
   magnetRow(ctx, body, { note: node, key: 'item-magnets' });
+  wayRows(ctx, body, { note: node, key: 'item-way' });
   slideRow(ctx, body, { node, from: place?.parent_id, button });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(

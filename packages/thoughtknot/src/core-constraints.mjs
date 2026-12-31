@@ -230,3 +230,15 @@ export function assertCanHoldView(db, noteId, ownerId) {
   const row = db.prepare(own).get(noteId, ownerId);
   if (row) throw new Refusal('conflict', `This note has options already (${row.id}). Change those.`);
 }
+
+/** Whose rows in `view_overrides` keep the first versions of lines. Lists leave them out unless they are asked for. */
+export const DRAWING_OWNER = 'app:drawing';
+
+/**
+ * The user's own views, and how their lines were first drawn, are only for the user to write. `isWithInk` is for what the
+ * app keeps beside a line while that line is saved, which whoever may draw the line may write.
+ */
+export function assertMayWriteView(actorKind, ownerId, { isWithInk = false, isSaved = false } = {}) {
+  const isUsers = ownerId === 'default' || ownerId === DRAWING_OWNER || isSaved;
+  assertActorAllowed(actorKind, { privileged: isUsers && !isWithInk });
+}

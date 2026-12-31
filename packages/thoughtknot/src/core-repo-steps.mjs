@@ -1,6 +1,17 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
+import {
+  STAMPS,
+  isFirstPlace,
+  isMapMove,
+  isOrder,
+  isSize,
+  lastPlace,
+  sizeWords,
+  spaced,
+} from './core-repo-steps-places.mjs';
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
@@ -26,8 +37,6 @@ const isKnown = (r) =>
     (r.op === 'batch' && r.table_name === 'ink_strokes') ||
     (['update', 'delete'].includes(r.op) && diffOf(r)?.every((d) => d.path?.startsWith('/'))));
 
-/** A save that changed nothing still has a new version and time. */
-const STAMPS = new Set(['/rev', '/updated_at', '/updated_by_kind']);
 const saysSomething = (r) => r.op !== 'update' || diffOf(r).some((d) => !STAMPS.has(d.path) && d.before !== d.after);
 
 /**
@@ -73,65 +82,6 @@ function isRubbedOut(row) {
   return now.length <= was.length && now.slice(1, -1).every((at) => had.has(String(at))) && now.every(isOn);
 }
 
-const lastPlace = (rows) => rows.findLast((r) => r.table_name === 'placements');
-/** Whether items were put in another order. The ones that made room for them, or got a place first, come before them. */
-const isOrder = (rows) => {
-  const last = lastPlace(rows);
-  return last?.op === 'update' && diffOf(last)?.some((d) => d.path === '/order_idx' && d.before !== d.after);
-};
-
-/**
- * Whether items were given a size. One that had no place in its note gets one first. On a map an item can make way, so
- * a size can come with another place.
- */
-const isSize = (rows) => {
-  const last = lastPlace(rows);
-  if (last?.op !== 'update' || rows.some((r) => r.table_name === 'nodes')) return false;
-  const paths = diffOf(last).flatMap((d) => (STAMPS.has(d.path) || d.before === d.after ? [] : [d.path]));
-  const isIts = (path) => /^\/(?:w|h|col_span|row_span|properties_json)$/.test(path);
-  return paths.every((path) => isIts(path) || /^\/[xy]$/.test(path)) && (paths.length === 0 || paths.some(isIts));
-};
-
-/**
- * Whether an item got its first place on a canvas, from the column that items stand in before that (#3528). It keeps the
- * size it had there, so moving and sizing one look the same, and both have a name that is true for either.
- */
-const isFirstPlace = (row) => {
-  if (row?.table_name !== 'placements' || row.op !== 'update') return false;
-  const changed = new Map(diffOf(row).flatMap((d) => (d.before === d.after ? [] : [[d.path, d]])));
-  return changed.get('/x')?.before === null && changed.has('/w') && changed.has('/properties_json');
-};
-
-/** Whether items of a map were moved. A drawing over them can have moved along, and items without a place got one. */
-const isMapMove = (rows) => {
-  const last = lastPlace(rows);
-  const isTo = (d) => ['/x', '/y'].includes(d.path) && d.before !== d.after;
-  return (
-    last?.op === 'update' &&
-    !rows.some((r) => r.table_name === 'nodes' && r.op === 'insert') &&
-    diffOf(last)?.some(isTo)
-  );
-};
-
-/** The options of a map whose items were spread or brought together. One at its edge stays where it was. */
-const spaced = (rows) =>
-  rows.some((r) => r.table_name === 'placements' && r.op === 'update' && diffOf(r).some((d) => d.path === '/x')) &&
-  rows.find((r) => r.table_name === 'view_overrides');
-
-/** Showing only the title of an item is kept with its size, and has a name of its own. */
-function sizeWords(rows) {
-  const slides = (raw) => JSON.stringify(JSON.parse(raw || '{}').slide ?? null);
-  const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
-  // Some of the items can have been that way already, so any of the rows can say it.
-  const all = rows
-    .flatMap((r) => (r.table_name === 'placements' && r.op === 'update' ? diffOf(r) : []))
-    .filter((d) => d.path === '/properties_json');
-  if (all.some((d) => slides(d.before) !== slides(d.after))) return 'Changed the slides of';
-  const props = all.find((d) => isMini(d.before) !== isMini(d.after));
-  if (!props) return 'Resized';
-  return isMini(props.after) ? 'Minimised' : 'Showed in full';
-}
-
 /** Moments and what the playhead runs on are kept beside the note, under the name of the timeline (#3345). */
 const isTimeline = (db, r) =>
   r.table_name.startsWith('timeline') ||
@@ -155,6 +105,15 @@ const penIn = (raw) => {
   const { pen, pens } = JSON.parse(raw || '{}');
   return JSON.stringify([pen, pens]);
 };
+
+/** The row with the first versions of the lines of a drawing, when they changed (#3400). */
+const tidied = (db, rows) =>
+  // Rubbing out a line, or a part of it, lets go of its first version too.
+  !rows.some((r) => r.table_name === 'ink_strokes' && (r.op === 'delete' || isRubbedOut(r))) &&
+  rows.find(
+    (r) => r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === DRAWING_OWNER,
+  );
+const wentBack = (row) => row?.op === 'delete';
 
 const isInk = (db, row) => Boolean(row) && readRow(db, 'nodes', row.record_id)?.kind === 'ink';
 
@@ -201,6 +160,7 @@ function describeRows(db, rows) {
     // What it is on can change with that.
     [isInk(db, node) && find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [isInk(db, node) && line && isRubbedOut(line) && line, 'Rubbed out ink on'],
+    [tidied(db, rows), wentBack(tidied(db, rows)) ? 'Brought back the first drawing on' : 'Tidied a drawing on'],
     [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],

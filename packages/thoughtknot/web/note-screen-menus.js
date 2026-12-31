@@ -12,6 +12,10 @@ const ICONS = Object.freeze({
   note: 'M6 4h9l3 3v13H6zM9 11h6M9 15h6',
   table: 'M4 5h16v14H4zM4 10h16M10 5v14',
   chart: 'M5 20V10M12 20V4M19 20v-7',
+  board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
+  calendar: 'M4 6h16v14H4zM4 10.5h16M8 3.5v4M16 3.5v4',
+  schedule: 'M4 6h9M8 12h11M6 18h7',
+  hierarchy: 'M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3',
   options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',
   add: 'M12 5v14M5 12h14',
@@ -45,6 +49,7 @@ const ICONS = Object.freeze({
   style:
     'M12 4a8 8 0 1 0 0 16c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a2.6 2.6 0 0 0 2-2.6C20 7.6 16.4 4 12 4zM8 11h.01M10.5 7.8h.01M14.5 8h.01',
   painter: 'M5 4h12v5H5zM17 6h3v6h-8v3M10.5 15h3v5h-3z',
+  tidy: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M19 13v3M17.5 14.5h3M8 4v3M6.5 5.5h3',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 

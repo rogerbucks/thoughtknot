@@ -254,3 +254,135 @@ test('one line can be drawn for the editor, which says whose words they are', as
   assert.match(fx.words(el), /\$420\.50/);
   assert.match(drawEmbed(ctx, line('diary'), { within: 'diary' }).children[0].dataset.k, /embed-link-diary/);
 });
+
+test('a board stands in the words with its lanes, and letting go in another lane changes the original', async (t) => {
+  let stage;
+  const fx = await open(t, [line('jobs', 'board')], {
+    before: async ({ api, repo }) => {
+      const choices = ['To do', 'Done'].map((name) => ({ name }));
+      const body = { name: 'Stage', kind: 'choice', choices };
+      stage = (await api('/api/core/research/fields', { method: 'POST', body })).field;
+      const change = {
+        node_id: 'gate',
+        expected_rev: repo.getNode('gate').rev,
+        set: { [stage.id]: stage.choices[0].id },
+      };
+      await api('/api/core/research/fields/values', { method: 'POST', body: { changes: [change] } });
+    },
+  });
+  const lanes = () => fx.all().filter((el) => el.dataset.lane !== undefined);
+  const seen = () =>
+    lanes().map((el) => [el.attrs['aria-label'], ...el.children.slice(1).map((one) => one.children[0].dataset.nodeId)]);
+  assert.equal(fx.boxes()[0].attrs['aria-label'], 'jobs, shown as a board');
+  assert.deepEqual(seen(), [['To do', 'gate'], ['Done'], ['No Stage', 'seeds']]);
+  const gate = fx
+    .boxes()[0]
+    .querySelectorAll('article')
+    .find((el) => el.dataset.nodeId === 'gate');
+  await fx.point('pointerdown', gate);
+  await fx.point('pointermove', lanes()[1], { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', lanes()[1], { clientX: 40, clientY: 40 });
+  await wait();
+  assert.equal(JSON.parse(fx.repo.getNode('gate').properties_json)[stage.key], stage.choices[1].id);
+  assert.deepEqual(seen(), [['To do'], ['Done', 'gate'], ['No Stage', 'seeds']]);
+});
+
+test('a board in the words changes nothing about the other places where that note or its own note is drawn', async (t) => {
+  const fx = await open(t, [line('jobs', 'board'), line('jobs', 'table')], {
+    before: async ({ api, repo }) => {
+      const body = { parent_id: 'diary', child_id: 'jobs' };
+      await api('/api/core/research/placements', { method: 'POST', body });
+      await api('/api/core/research/placements', { method: 'POST', body: { ...body, child_id: 'seeds' } });
+      repo.updateNode('jobs', repo.getNode('jobs').rev, { default_layout: 'grid' });
+      repo.updateNode('diary', repo.getNode('diary').rev, { default_layout: 'board' });
+    },
+  });
+  const [board, table] = fx.boxes();
+  assert.ok(board.querySelectorAll('.tk-lane').length > 0);
+  assert.equal(table.querySelectorAll('.tk-g-row').length, 0, 'the table has no groups of its own');
+  const bodies = fx.all().filter((el) => el.classList.contains('tk-container-body') && el.parentElement !== board);
+  const of = (id) => bodies.find((el) => el.parentElement.dataset.nodeId === id);
+  assert.ok(of('diary').querySelectorAll('.tk-lane').length > 0, 'the open board has its lanes');
+  assert.equal(of('jobs').querySelectorAll('.tk-g-head').length, 0, 'the same note as an item has no headings');
+});
+
+test('a board in the words has the sizes and the colours of its note, whatever the open note has', async (t) => {
+  for (const isBoard of [false, true]) {
+    let field;
+    const colours = () => [{ field: field.id, op: 'top', value: '1', colour: 'green' }];
+    const fx = await open(t, [line('jobs', 'board')], {
+      before: async ({ api, repo }) => {
+        const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+        field = (await post('fields', { name: 'Hours', kind: 'number' })).field;
+        const changes = ['gate', 'seeds'].map((id, i) => ({
+          node_id: id,
+          expected_rev: repo.getNode(id).rev,
+          set: { [field.id]: String(9 - i) },
+        }));
+        await post('fields/values', { changes });
+        await post('view-overrides', {
+          target_container_id: 'jobs',
+          owner_id: 'app:options',
+          persistence: 'saved',
+          deltas_json: { v: 1, colours: colours() },
+        });
+        const { placements } = await api('/api/core/research/placements');
+        const place = placements.find((one) => one.child_id === 'gate' && one.parent_id === 'jobs');
+        const patch = { properties_json: { look: { narrow: { height: 120 } } } };
+        await post('groups/size', { in: 'jobs', places: [{ id: place.id, rev: place.rev, patch }], items: [] });
+        if (!isBoard) return;
+        await post('placements', { parent_id: 'diary', child_id: 'jobs' });
+        repo.updateNode('diary', repo.getNode('diary').rev, { default_layout: 'board' });
+      },
+    });
+    const cards = fx.boxes()[0].querySelectorAll('article');
+    const marks = cards.map((el) => [
+      el.dataset.nodeId,
+      fx.all(el).filter((one) => one.classList.contains('tk-r-mark')).length,
+      el.parentElement.classList.contains('has-height'),
+    ]);
+    assert.deepEqual(marks, [['gate', 1, true], ['seeds', 1, false]]); // prettier-ignore
+  }
+});
+
+test('a calendar, a schedule and a hierarchy stand in the words, with the colours and changes of the original', async (t) => {
+  const views = ['calendar', 'schedule', 'hierarchy'];
+  const fx = await open(
+    t,
+    views.map((as) => line('jobs', as)),
+    {
+      before: async ({ api, ids }) => {
+        const post = (path, body) => api(`/api/core/research/${path}`, { method: 'POST', body });
+        await post('edges', { from_id: 'gate', to_id: 'seeds', kind: 'related' });
+        await post('view-overrides', {
+          target_container_id: 'jobs',
+          owner_id: 'app:options',
+          persistence: 'saved',
+          deltas_json: { v: 1, colours: [{ field: ids.Owner, op: 'is', value: 'Ann', colour: 'green' }] },
+        });
+      },
+    },
+  );
+  const boxes = fx.boxes();
+  assert.deepEqual(
+    boxes.map((el) => el.attrs['aria-label']),
+    views.map((as) => `jobs, shown as a ${as}`),
+  );
+  const marks = (el) => fx.all(el).filter((one) => one.classList.contains('tk-r-mark')).length;
+  assert.deepEqual(boxes.map(marks), [1, 1, 1]);
+  const [calendar, , tree] = boxes;
+  assert.match(fx.words(calendar), /February 2027/);
+  const under = tree.querySelectorAll('.tk-tree-list').at(-1);
+  assert.deepEqual(
+    under.querySelectorAll('article').map((el) => el.dataset.nodeId),
+    ['seeds'],
+  );
+  const days = () => fx.boxes()[0].querySelectorAll('.tk-cal-day');
+  const gate = calendar.querySelectorAll('article').find((el) => el.dataset.nodeId === 'gate');
+  await fx.point('pointerdown', gate);
+  await fx.point('pointermove', days()[9], { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', days()[9], { clientX: 40, clientY: 40 });
+  await wait();
+  assert.equal(fx.props('gate').Due, '2027-02-10');
+  assert.match(fx.words(days()[9]), /gate/);
+});

@@ -4,15 +4,19 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 
 ## Roles
 
-| Who                                   | Does                                                                           | Branches                  | Label               |
-| ------------------------------------- | ------------------------------------------------------------------------------ | ------------------------- | ------------------- |
-| **Roger**                             | Plans, and makes the real decisions                                            | —                         | —                   |
+| Who                                   | Does                                                                                                       | Branches                  | Label               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------- |
+| **Roger**                             | Plans, and makes the real decisions                                                                        | —                         | —                   |
 | **Claude** (Anthropic)                | Primary coder. Builds features and fixes, drives each pull request to green, and runs read-only PR reviews | `claude/`                 | `agent:claude`      |
 | **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
-| **Grok** (xAI)                        | Helps with research, as an MCP user                                            | None                      | —                   |
+| **Grok** (xAI)                        | Helps with research, as an MCP user                                                                        | None                      | —                   |
 
-- **Claude is primary coder until the end of Saturday 2 January 2027 (Brisbane).** From 3 January, Sara is primary coder
-  and researcher, and Claude is secondary coder.
+- **Claude hands over to Sara when Claude's usage runs low.** Roger says when. From then on Sara is primary coder and
+  Claude is secondary coder.
+- **The handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
+  [roadmap](../design/roadmap.md), open issues on the [board](https://github.com/users/rogerbucks/projects/2), and work in
+  progress in draft pull requests. Each says what is done, what is next and what waits for Roger. Push at the end of each
+  step.
 - **One tool for each item.** Two tools on the same item pay twice for one result.
 - **Grok connects with the `external-research` profile**, limited to named topics. See the
   [app README](../../packages/thoughtknot/README.md).

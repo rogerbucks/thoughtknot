@@ -2,6 +2,7 @@
 // A comment is kept beside the note. Nothing here changes the words of the note.
 
 import { findBy } from './list-index.js';
+import { copyLink, holderOf, linkButton } from './note-link.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
@@ -106,12 +107,16 @@ function toast(ctx, message) {
   showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: 10_000 });
 }
 
+/** Private and research are separate here too, so words from one are never shown as the other's. */
+const draftOf = (ctx, key) => `${ctx.coreBase()}/${key}`;
+
 /** The box for new words. What was typed in it is still there after the panel was closed by accident. */
 function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], send, cancel = null }) {
   const { doc, local } = ctx;
+  const kept = draftOf(ctx, key);
   const form = mk(doc, 'form', 'tk-say');
   const box = mk(doc, 'textarea', 'tk-nm-input');
-  Object.assign(box, { value: local.drafts.get(key) ?? words, placeholder: label, rows: 2, maxLength: MAX_LETTERS });
+  Object.assign(box, { value: local.drafts.get(kept) ?? words, placeholder: label, rows: 2, maxLength: MAX_LETTERS });
   box.setAttribute('aria-label', label);
   box.setAttribute('dir', 'auto');
   box.dataset.k = `say-${key}`;
@@ -122,13 +127,13 @@ function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], se
     if (go.disabled) return;
     go.disabled = true;
     const draft = box.value;
-    local.drafts.delete(key);
+    local.drafts.delete(kept);
     if (await send(draft.trim())) return;
-    local.drafts.set(key, draft);
+    local.drafts.set(kept, draft);
     fill(ctx);
   };
   box.addEventListener('input', () => {
-    local.drafts.set(key, box.value);
+    local.drafts.set(kept, box.value);
     sync();
   });
   box.addEventListener('keydown', (ev) => {
@@ -174,9 +179,15 @@ function words(ctx, one) {
   return text;
 }
 
+function showPlace({ local, ui }, id) {
+  const mark = placeOf(local, id);
+  const all = mark ? [...(ui.treeHost.querySelectorAll?.('.tk-hl') ?? [])] : [];
+  all.find((el) => el.dataset.marks.split(' ').includes(mark.id))?.scrollIntoView?.({ block: 'center' });
+}
+
 /** The words that it is on. Pressing them shows where they are. */
 function quoteOf(ctx, one) {
-  const { doc, local, ui } = ctx;
+  const { doc, local } = ctx;
   if (!one.quote) return [];
   const mark = placeOf(local, one.id);
   const text = plainWords(mark?.words ?? one.quote, 120);
@@ -184,14 +195,22 @@ function quoteOf(ctx, one) {
     const old = mk(doc, 'blockquote', 'tk-remark-quote is-gone', text);
     return [old, mk(doc, 'p', 'tk-nm-note', say('gone'))];
   }
-  const show = () => {
-    const all = [...ui.treeHost.querySelectorAll('.tk-hl')];
-    all.find((el) => el.dataset.marks.split(' ').includes(mark.id))?.scrollIntoView({ block: 'center' });
-  };
+  const show = () => showPlace(ctx, one.id);
   const button = mk(doc, 'button', 'tk-remark-quote', text);
   Object.assign(button, { type: 'button', onclick: show });
   button.dataset.k = `quote-${one.id}`;
   return [button];
+}
+
+/** Shows one comment that a link names: the words it is on in the note, and the comment itself in the panel. */
+function showComment(ctx, one) {
+  const { local, screen } = ctx;
+  const first = one.reply_to ? (local.comments.find(({ id }) => id === one.reply_to) ?? one) : one;
+  openComments(ctx, one.node_id, { isToggled: false, linked: one.id, showsAll: !first.is_open });
+  showPlace(ctx, first.id);
+  const el = screen.body.comments.querySelector('[aria-current="true"]');
+  el?.focus?.({ preventScroll: true });
+  el?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function buttonsOf(ctx, one) {
@@ -217,6 +236,7 @@ function buttonsOf(ctx, one) {
     const remove = () => save(ctx, `/${one.id}`, { method: 'DELETE' }, () => toast(ctx, say('removed')));
     add('remove', 'remove', () => void remove());
   }
+  row.append(...linkButton(ctx, `link-${one.id}`, () => void copyLink(ctx, holderOf(ctx, one.node_id), one.id)));
   return row;
 }
 
@@ -224,6 +244,11 @@ function remark(ctx, one) {
   const { doc, local } = ctx;
   const at = local.commenting;
   const el = mk(doc, 'div', `tk-remark${one.is_open ? '' : ' is-settled'}`);
+  if (at.linked === one.id) {
+    // The user came here by a link, so a screen reader starts here too.
+    el.tabIndex = -1;
+    el.setAttribute('aria-current', 'true');
+  }
   el.append(head(ctx, one), ...quoteOf(ctx, one));
   if (at.changing === one.id) {
     const send = (body) => {
@@ -232,7 +257,7 @@ function remark(ctx, one) {
     };
     const cancel = () => {
       at.changing = null;
-      local.drafts.delete(`change-${one.id}`);
+      local.drafts.delete(draftOf(ctx, `change-${one.id}`));
       fill(ctx);
     };
     const props = { key: `change-${one.id}`, label: say('change'), words: one.body, isFirst: true, send, cancel };
@@ -333,7 +358,7 @@ function fill(ctx) {
 }
 
 /** Opens the panel for one item. `places` are the words that a new comment is going to be on. */
-export function openComments(ctx, id, { anchor = null, places = null, isToggled = true } = {}) {
+export function openComments(ctx, id, { anchor = null, places = null, isToggled = true, ...more } = {}) {
   const { local, screen } = ctx;
   const { panels } = screen;
   const wasOpen = panels.current() === 'comments' && local.commenting?.id === id;
@@ -343,7 +368,8 @@ export function openComments(ctx, id, { anchor = null, places = null, isToggled 
     places,
     answering: null,
     changing: null,
-    showsAll: openOn(local, id).length === 0 && !places,
+    linked: more.linked ?? null,
+    showsAll: more.showsAll || (openOn(local, id).length === 0 && !places),
   };
   fill(ctx);
   panels.open('comments', anchor ?? screen.moreButton());
@@ -395,5 +421,6 @@ export function bindComments(ctx) {
   Object.assign(local, { comments: [], commenting: null, drafts: new Map(), sending: new Map() });
   ctx.canComment = (node) => canComment(ctx, node);
   ctx.settleComment = (id) => save(ctx, `/${id}`, { method: 'PATCH', body: { is_open: false } });
+  ctx.showComment = (one) => showComment(ctx, one);
   ctx.openComments = (id, how) => openComments(ctx, id, how);
 }

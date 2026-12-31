@@ -31,6 +31,11 @@ function makeClassList(el) {
 function matchesSelector(el, sel) {
   if (!el || !sel) return false;
   if (sel.includes(', ')) return sel.split(', ').some((one) => matchesSelector(el, one));
+  if (sel.includes(' > ')) {
+    const [outer, inner] = sel.split(' > ');
+    return matchesSelector(el, inner) && matchesSelector(el.parentNode, outer);
+  }
+  if (sel === '[dir]') return el.hasAttribute('dir');
   if (sel.startsWith('.')) {
     const names = (el.className || '').split(/\s+/);
     return sel
