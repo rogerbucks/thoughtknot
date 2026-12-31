@@ -347,13 +347,20 @@ export function runRollback(opts) {
   return buildSwitchResult('rollback', releasesDir, prevTarget, currTarget, { services, backup, settled });
 }
 
-function runStatus(opts) {
+export function runStatus(opts) {
   const releasesDir = path.resolve(opts.releasesDir);
   const current = describeLink(path.join(releasesDir, 'current'));
   const previous = describeLink(path.join(releasesDir, 'previous'));
   const dailyPluginPath = path.join(releasesDir, 'current', 'plugins', 'thoughtknot');
-  const services = managesServices(opts) ? inspectServices() : [];
-  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath, services };
+  const ctx = opts.ctx || (managesServices(opts) ? launchdContext() : null);
+  const services = ctx ? inspectServices(ctx) : [];
+  let vault = '';
+  try {
+    if (ctx) vault = serviceVault(ctx) || path.join(os.homedir(), '.thoughtknot', 'vault');
+  } catch (err) {
+    vault = `unclear (${err.message})`;
+  }
+  return { ok: true, action: 'status', releasesDir, current, previous, dailyPluginPath, services, vault };
 }
 
 function runList(opts) {
@@ -449,13 +456,13 @@ function formatServices(r) {
   return ` Services: ${words.join(', ')}.`;
 }
 
-function formatSummary(r) {
+export function formatSummary(r) {
   if (r.action === 'install') {
     return `Installed ${r.releaseId} (v${r.release.version}, deps: ${r.depsMode}). Daily plugin: ${r.dailyPluginPath}`;
   }
   if (r.action === 'rollback') return `Rolled back to ${r.releaseId}. Daily plugin: ${r.dailyPluginPath}`;
   if (r.action === 'list') return `Found ${r.releases.length} installed release(s) in ${r.releasesDir}.`;
-  return `current=${r.current?.id || 'none'}, previous=${r.previous?.id || 'none'} (${r.dailyPluginPath})`;
+  return `current=${r.current?.id || 'none'}, previous=${r.previous?.id || 'none'} (${r.dailyPluginPath}).${r.vault ? ` PROD writes to the vault ${r.vault}.` : ''}`;
 }
 
 function printReport(status, exitCode, summary, next) {

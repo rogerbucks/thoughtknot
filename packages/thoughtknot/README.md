@@ -130,10 +130,11 @@ lost, so keep the current vault until you have looked.
 2. Restore each snapshot from before the update:
    `backup-cli.mjs restore --from ~/.thoughtknot/release-backups/<snapshot> --to ~/.thoughtknot/vault --force`.
    Each one keeps the files that it replaces in a folder `~/.thoughtknot/vault.replaced-<time>`, and prints that path
-   first. If a restore is cut off, run it again before you open ThoughtKnot. To undo, with the jobs still stopped, delete
-   every `.sqlite-wal` and `.sqlite-shm` file from the vault, then copy what is in each of those folders over the vault,
-   newest folder first and oldest last. The oldest one holds your notes from before. These folders leave out `blobs/`,
-   because a restore only adds to it.
+   first. If a restore is cut off, run it again before you open ThoughtKnot. To undo, with the jobs still stopped, do
+   this for each database, `research` and `private`: take the oldest of those folders that holds `<name>.sqlite`. Delete
+   `<name>.sqlite-wal` and `<name>.sqlite-shm` from the vault, then copy what is in that folder over the vault. Leave a
+   database that is in none of the folders alone, with all its files. These folders leave out `blobs/`, because a restore
+   only adds to it.
 3. Run `node scripts/plugin-release.mjs rollback --vault-restored`. It points the stopped jobs at the earlier release.
 4. Start each job again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<job>.plist`, and check them with
    `npm run plugin:status`.
