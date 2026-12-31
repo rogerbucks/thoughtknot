@@ -299,6 +299,7 @@ test('a restore that a crash stopped is mended, and the newest private notes are
     fs.mkdirSync(path.join(app.spacesRoot, `.restoring-${a}`));
     fs.mkdirSync(aside, { recursive: true });
     changeSpaceState(app, a, { from: entryOf(a).state, to: 'restoring' });
+    fs.writeFileSync(path.join(app.spacesRoot, `.swapping-${a}.json`), JSON.stringify({ aside: `${a}-9999` }));
     fs.renameSync(rootA, path.join(aside, `${a}-9999`));
   };
   stopHalfWay();
@@ -317,6 +318,38 @@ test('a restore that a crash stopped is mended, and the newest private notes are
   changeSpaceState(app, a, { from: 'restoring', to: 'repair' });
   await restoreSpace(app, a, { research: id });
   assert.deepEqual([read(a), withPrivate(birds)], [['heron'], ['owl', 'wren']]);
+});
+
+test('what an earlier restore set aside is never taken for the notes of today', async (t) => {
+  const { app, a, rootA, entryOf } = backedUp(t);
+  await restoreSpace(app, a, { research: listSpaceBackups(app, a).research[0].id });
+  assert.equal(listSetAside(app.spacesRoot, a).length, 1);
+  // The folder is lost, and then a restore stops before it is done.
+  fs.rmSync(rootA, { recursive: true });
+  fs.mkdirSync(path.join(app.spacesRoot, `.restoring-${a}`));
+  changeSpaceState(app, a, { from: 'ready', to: 'restoring' });
+  assert.deepEqual(settleSpaceStates(app), [a]);
+  assert.equal(entryOf(a).state, 'repair');
+  assert.equal(fs.existsSync(rootA), false);
+});
+
+test('a list that is made again opens one that was up for repair only when all of it is whole', (t) => {
+  const { app, vaultRoot, openFirst, a, b, rootA, entryOf } = backedUp(t);
+  for (const code of [a, b]) {
+    const { about } = spacePaths(spaceRoot(app.spacesRoot, code));
+    fs.writeFileSync(about, JSON.stringify({ ...JSON.parse(fs.readFileSync(about, 'utf8')), state: 'repair' }));
+  }
+  // The last page, which nothing reads when the notes are opened.
+  const { research } = spacePaths(rootA);
+  const fd = fs.openSync(research, 'r+');
+  fs.writeSync(fd, Buffer.alloc(64, 7), 0, 64, fs.statSync(research).size - 2048);
+  fs.closeSync(fd);
+  openResearchDb({ dbPath: research, masterKey: masterKeyOf(app, a), readonly: true }).close();
+  fs.rmSync(listPath(app.configDir));
+  const db = openFirst();
+  rebuildSpaceList({ ...app, vaultRoot, db });
+  db.close();
+  assert.deepEqual([entryOf(a).state, entryOf(b).state], ['repair', 'ready']);
 });
 
 test('one that is up for repair and is whole is ready after a check, and a damaged one is not', async (t) => {

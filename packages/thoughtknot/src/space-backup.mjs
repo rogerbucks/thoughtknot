@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertRoom, pruneTierSnapshots } from './backup-plan.mjs';
-import { copyOrClear, copyWhileLocked, timestampSlug, whyNoPrivateCopy } from './backup-run.mjs';
+import { canWait, copyOrClear, copyWhileLocked, timestampSlug, whyNoPrivateCopy } from './backup-run.mjs';
 import { sha256File, verifyVaultBackup } from './backup-restore.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonIfThere, spacePaths, writeJsonSafely } from './space-files.mjs';
@@ -142,14 +142,18 @@ export function backUpSpace(app, entry, { backupRoot, keep = null, now = new Dat
     const hasPrivate = entry.holds.includes('private') && fs.existsSync(path.join(root, 'private', '.vault-key.json'));
     const why = hasPrivate || fs.existsSync(files.private) ? whyNoPrivateCopy(root) : null;
     const done = { snapshots, hasResearch: true, format, ...gapsIn(dir) };
-    if (why) return { ...done, ok: false, reason: why.reason };
+    const notNow = (reason) => {
+      const newestAt = listVaultBackups(dir, { tier: TIERS.private }).snapshots[0]?.createdAt;
+      return { ...done, ok: false, reason: reason.reason, canWait: canWait(root, reason, newestAt, now) };
+    };
+    if (why) return notNow(why);
     if (fs.existsSync(files.private)) {
       const [sha, keySha] = [files.private, path.join(root, 'private', '.vault-key.json')].map(sha256File);
       const isSamePrivate = (manifest) =>
         isSameRestore(manifest) && manifest.db_sha256 === sha && manifest.vault_key_sha256 === keySha;
       if (!isUnchanged(app, root, { dir, newest: newestOf(dir, TIERS.private), isSame: isSamePrivate })) {
         const changed = copyWhileLocked(root, () => snapshots[snapshots.push(copy('private', null)) - 1]);
-        if (changed) return { ...done, snapshots: snapshots.slice(0, -1), ok: false, reason: changed.reason };
+        if (changed) return { ...notNow(changed), snapshots: snapshots.slice(0, -1) };
         prune('private');
       }
     }
