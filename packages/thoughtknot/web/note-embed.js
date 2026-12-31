@@ -1,5 +1,5 @@
 // Something else shown inside the words of a note (#3459): the original itself, in a view that belongs to the place. A
-// change made in it changes the original. The line it stands for is in `note-embed-line.js`.
+// change made in it changes the original, unless the place shows another version than the one the original has now. The line it stands for is in `note-embed-line.js`.
 
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { renderChartLayout, renderLeafElement } from './container-render-views.js';
@@ -8,7 +8,9 @@ import { renderSmallMap } from './layout-map-small.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
-import { embedPlace, keepLanesOf } from './note-embed-line.js';
+import { embedPlace, isFixed as isInFixed, keepLanesOf } from './note-embed-line.js';
+import { isLive, placeShows, screenOf } from './note-embed-places.js';
+import { freezePlace, lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates } from './note-dates.js';
@@ -16,12 +18,16 @@ import { showDocument } from './note-document.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { drawInk } from './note-embed-ink.js';
+import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { picturesOf } from './note-screen-pictures.js';
 import { putBack } from './note-screen-remove.js';
+import { showSizes } from './note-screen-space.js';
 import { renderNoteTable } from './note-table.js';
+import { showLooks } from './note-theme.js';
 import { renderTree } from './note-tree.js';
+import { region } from './region.js';
 import { makeTreeCallbacks } from './stage2-workspace-actions.js';
 import { wordsFor } from './words.js';
 
@@ -38,6 +44,7 @@ const say = wordsFor('embed', {
   untitled: 'Untitled',
   asCard: '{title}, shown in this note',
   asTable: '{title}, shown as a table',
+  asPivot: '{title}, shown as a pivot',
   asChart: '{title}, shown as a chart',
   asBoard: '{title}, shown as a board',
   asCalendar: '{title}, shown as a calendar',
@@ -59,8 +66,15 @@ const say = wordsFor('embed', {
   missing: "This can't be shown here. It may be in your other set of notes, or be gone for good.",
   failed: "This can't be shown now. {why}",
   cut: 'Open the note to see what is in it.',
+  frozen: 'Frozen, {when}',
+  update: 'Update',
+  updateIt: 'Update "{title}" to the newest version',
+  waiting: 'This is the version you checked on {when}. Changes to it wait for you in the note itself.',
+  waitingInside: 'This has the versions you checked. Newer changes wait for you in the notes themselves.',
+  noCopy: 'The dated copy that was shown here is gone. Its menu can show the note as it is now.',
 });
 
+const dayOf = (at) => region().dayOfInstant(at);
 const nameOf = (node) => node.title || say('untitled');
 
 /** One line that opens the note, where showing it would go round in a circle or on for too long. */
@@ -88,14 +102,14 @@ function drawCard(job) {
   return places.length > 0 ? [body, note(ctx, say('held', { count: places.length }))] : [body];
 }
 
-function drawTable({ ctx, node, places, nodesById, nth }) {
+function drawTable({ ctx, node, places, nodesById, nth, isFixed }) {
   const computed = getLayout('table').compute({ placements: places, nodesById });
-  const table = renderNoteTable(ctx, node, computed, { firstCopy: nth * COPIES });
+  const table = renderNoteTable(ctx, node, computed, { firstCopy: nth * COPIES, readOnly: isFixed });
   return [table];
 }
 
 /** The items in lanes, by the field that the note has them in. Letting go in another lane sets it, as in the note itself. */
-function drawBoard({ ctx, node, places, nodesById, callbacks }) {
+function drawBoard({ ctx, node, places, nodesById, callbacks, isFixed }) {
   const { doc, local } = ctx;
   const groups = groupsIn(ctx, node.id) ?? [];
   const isBare = groups.every((group) => group.nodes.length === 0);
@@ -106,7 +120,15 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
     const slot = mk(doc, 'div', 'tk-slot');
     sizeSlot(slot, item);
     const child = nodesById.get(item.child_id);
-    const how = { stepInOnDoubleClick: true, placement: item, nodesById, edges, inkStrokes, callbacks };
+    const how = {
+      readOnly: isFixed,
+      stepInOnDoubleClick: true,
+      placement: item,
+      nodesById,
+      edges,
+      inkStrokes,
+      callbacks,
+    };
     const card = renderLeafElement(doc, child, { ...how, activeZone: ctx.getZone() });
     card.ondblclick = (ev) => {
       ev.stopPropagation();
@@ -173,11 +195,24 @@ const VIEWS = {
   calendar: { name: 'asCalendar', iconName: 'calendar', draw: drawWhole('calendar', renderDates) },
   schedule: { name: 'asSchedule', iconName: 'schedule', draw: drawWhole('schedule', renderDates) },
   hierarchy: { name: 'asHierarchy', iconName: 'hierarchy', draw: drawWhole('hierarchy', renderTree) },
+  pivot: { name: 'asPivot', iconName: 'table', draw: drawWhole('pivot', renderPivot) },
   map: { name: 'asMap', iconName: 'map', draw: drawMap },
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
 
 const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
+
+/** Since when a place stands still, and the way to a newer version. */
+function drawDate(ctx, el, node, { frozen_at: at, is_newer: isNewer }) {
+  const { doc } = ctx;
+  const parts = [mk(doc, 'span', 'tk-embed-left', say('frozen', { when: dayOf(at) }))];
+  const line = isNewer && ctx.userApi() && lineOf(ctx, { parentElement: el });
+  if (!line) return parts;
+  const run = () => void ctx.screen.run(() => freezePlace(ctx, line));
+  const label = say('updateIt', { title: nameOf(node) });
+  parts.push(barButton(doc, { key: `embed-update-${node.id}`, label, text: say('update'), run }));
+  return parts;
+}
 
 function drawHead(ctx, node, { iconName, left }) {
   const { doc } = ctx;
@@ -202,8 +237,12 @@ function colour(ctx, node, box, nodesById) {
 }
 
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
-function drawOriginal(ctx, node, { as, nth, nodesById }) {
+function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
+  const isFixed = Boolean(got) && !isLive(got);
+  const ctx = isFixed ? screenOf(real, got) : real;
   const { doc, local } = ctx;
+  const nodesById = isFixed ? new Map(local.nodes.map((n) => [n.id, n])) : now;
+  const node = isFixed ? nodesById.get(given.id) : given;
   // One of a very long list of notes is not read with what is in it.
   const isLoaded = nodesById.has(node.id);
   const view = node.kind === 'ink' ? DRAWING : (isLoaded && VIEWS[as]) || VIEWS.card;
@@ -211,17 +250,30 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
   const before = local.itemsIn.get(node.id);
   const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as === 'map' ? 'spatial' : as });
-  const box = mk(doc, 'section', `tk-embed-box as-${as}`);
+  const box = mk(doc, 'section', `tk-embed-box as-${as}${isFixed ? ' is-fixed' : ''}`);
   box.dataset.nodeId = node.id;
   box.setAttribute('aria-label', say(view.name, { title: nameOf(node) }));
   // Choosing an item is about the open note, also when it is chosen in here.
   const { selectItem } = ctx;
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
   ctx.selectItem = selectItem;
-  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
-  box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
-  if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
+  if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem });
+  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed });
+  const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
+  if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));
+  box.append(head, ...shown);
   colour(ctx, node, box, nodesById);
+  if (isFixed) {
+    // The items are the older ones too, so none can be chosen, moved or changed here.
+    for (const one of box.querySelectorAll('[data-node-id]')) delete one.dataset.nodeId;
+    // Its words are not those of the note now: without this no tick, highlight, comment or link is about a place in them.
+    for (const one of box.querySelectorAll('[data-words]')) delete one.dataset.words;
+    box.querySelector('[data-k="dates-add"]')?.remove();
+    const since = got.baseline_at ? say('waiting', { when: dayOf(got.baseline_at) }) : say('waitingInside');
+    if (got.is_waiting) box.append(note(ctx, since));
+  }
+  // A table and a pivot say it themselves.
+  if (view !== VIEWS.table && view !== VIEWS.pivot && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
   // An item that is dragged asks for its lanes later.
   if (as === 'board') keepLanesOf(box, local.itemsIn.get(node.id));
   if (before) local.itemsIn.set(node.id, before);
@@ -288,40 +340,80 @@ function put(el, ...parts) {
   el.append(...parts);
 }
 
+/** What came after the rest of the screen gets its looks and sizes too. Those that come together are done at once. */
+function finishLate(ctx) {
+  const { local } = ctx;
+  local.lateInWords ??= Promise.resolve().then(() => {
+    local.lateInWords = null;
+    showLooks(ctx);
+    showSizes(ctx);
+    ctx.drawItemBar?.();
+  });
+}
+
 function fill(run, el, nth) {
   const { ctx, within } = run;
   const { local } = ctx;
-  const { embedId: id, embedAs: as } = el.dataset;
+  const { embedId: id, embedAs: as, embedKept: kept = null } = el.dataset;
   run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
   const { nodesById } = run;
-  const show = (node) => {
-    if (around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST) return put(el, drawLink(ctx, node));
+  const show = (node, got = null) => {
+    // An older version doesn't have what was shown inside it then, so that is a line that opens it.
+    const isLine = isInFixed(el) || around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST;
+    if (isLine) return put(el, drawLink(ctx, node));
     run.count += 1;
-    put(el, drawOriginal(ctx, node, { as, nth, nodesById }));
+    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got }));
     for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
   };
-  const known = nodesById.get(id);
-  if (known) return void show(known);
-  const answer = askFor(ctx, id);
-  const take = ({ node, why }) => {
-    if (why) return put(el, note(ctx, say('failed', { why })));
-    if (!node) return put(el, note(ctx, say('missing')));
-    return node.deleted_at ? put(el, drawGone(ctx, node)) : show(node);
+  /** Runs `take` with the answer, now when it is known and otherwise when it comes. */
+  const when = (answer, take) => {
+    if (!(answer instanceof Promise)) return void take(answer);
+    put(el, note(ctx, say('looking')));
+    const { nodes } = local;
+    void answer.then((got) => {
+      // Another version of the notes was drawn since, and asks for itself.
+      if (local.nodes !== nodes) return;
+      take(got);
+      finishLate(ctx);
+    });
   };
-  if (!(answer instanceof Promise)) return void take(answer);
-  put(el, note(ctx, say('looking')));
-  const nodes = local.nodes;
-  void answer.then((got) => {
-    // Another version of the notes was drawn since, and asks for itself.
-    if (local.nodes !== nodes) return;
-    take(got);
-    ctx.drawItemBar?.();
+  const failed = (why) => put(el, note(ctx, say('failed', { why })));
+  const asItIs = () => {
+    const known = nodesById.get(id);
+    if (known) return void show(known);
+    when(askFor(ctx, id), ({ node, why }) => {
+      if (why) return failed(why);
+      if (!node) return put(el, note(ctx, say('missing')));
+      return node.deleted_at ? put(el, drawGone(ctx, node)) : show(node);
+    });
+  };
+  // An assistant's window has the notes as they are, and never what the user stands behind.
+  if (!ctx.userApi()) return kept ? put(el, note(ctx, say('missing'))) : asItIs();
+  // A note that shows itself is a line that opens it, whatever it would show.
+  if (isInFixed(el) || around(el, within).has(id)) return asItIs();
+  return when(placeShows(ctx, { id, kept }), (got) => {
+    if (got.why) return failed(got.why);
+    if (got.state === 'gone') return kept && nodesById.has(id) ? put(el, drawNoCopy(ctx, nodesById.get(id))) : asItIs();
+    return show(isLive(got) ? (nodesById.get(id) ?? got.node) : got.node, got);
   });
+}
+
+/** A place whose dated copy is gone. It can still be chosen, because its menu is the way on. */
+function drawNoCopy(ctx, node) {
+  const box = mk(ctx.doc, 'div', 'tk-embed-gone');
+  box.dataset.nodeId = node.id;
+  box.append(note(ctx, say('noCopy')));
+  box.onclick = (ev) => {
+    ev.stopPropagation();
+    ctx.selectItem(node.id);
+  };
+  return box;
 }
 
 /** Shows the originals in every place there is on the screen. */
 export function fillEmbeds(ctx, root = ctx.ui.treeHost) {
   const run = { ctx, count: 0 };
+  ctx.local.placesDrawn = new Map();
   for (const [i, el] of (root.querySelectorAll?.(PLACE) ?? []).entries()) fill(run, el, i + 1);
   const { wantEmbed: want, activeContainerId } = ctx.local;
   if (want?.noteId !== activeContainerId) return;
