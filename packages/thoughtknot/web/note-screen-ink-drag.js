@@ -1,10 +1,12 @@
 // Presses, drags and keys for a selected drawing on the note screen (#3382).
 
-import { boxOf, growth, lineAt, moved, rubMore, sized } from './drawn-lines.js';
+import { penOn } from './ink-line.js';
+import { boxOf, growth, moved, rubMore, shapeAt, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
 import { drawingMagnets } from './note-align.js';
 import { turnDrag, turnHandle, turnNow } from './note-turn.js';
+import { orderKey, reorder } from './note-ink-order.js';
 import { turnKey } from './note-turn-rows.js';
 import { bindLoop, joinPicked, pickAlso } from './note-ink-join.js';
 import { openToSplit } from './note-ink-split.js';
@@ -48,6 +50,8 @@ function onKey(ctx, ev) {
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   if (isEnter) return (void openFull(ctx), true);
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
+  const way = orderKey(ev.key);
+  if (way) return (void reorder(ctx, way), true);
   const turn = turnKey(ev.key);
   if (dx === undefined && !by && !turn) {
     if (ev.key !== 'Delete' && ev.key !== 'Backspace') return false;
@@ -74,6 +78,8 @@ function letGoOfDraft(ctx) {
 }
 
 /** Drags on the box, its corner and the handle that turns it. */
+const penOnIt = ({ el }) => penOn(el);
+
 function bindBox(ctx, box, corner, handle) {
   const { local } = ctx;
   const { ink } = local;
@@ -215,13 +221,20 @@ export function bindPickedInk(ctx) {
       const { ink } = local;
       const isMore = ev.shiftKey || ev.ctrlKey || ev.metaKey;
       const isAdded = ink.isAdding || (isMore && Boolean(ink.picked));
-      if (ink.isRubbing || (box.contains(ev.target) && !isAdded)) return void ev.stopPropagation();
+      const reach = ev.pointerType === 'touch' || ev.pointerType === 'pen' ? REACH.touch : REACH.mouse;
+      if (ink.isRubbing || (box.contains(ev.target) && !isAdded)) {
+        ev.stopPropagation();
+        // The corner and the handle are for sizing and turning, and lie over the lines.
+        const isOnLines = !ink.isRubbing && !corner.contains(ev.target) && !handle.contains(ev.target);
+        if (isOnLines) ctx.pressLine?.(shapeAt(linesOn(ctx, ink.picked), [ev.clientX, ev.clientY], reach, penOnIt));
+        return;
+      }
       if (ink.isAdding && Date.now() - ink.looped < 400) return void ev.stopPropagation();
       const isPlain = (!isMore || isAdded) && !ev.target.closest?.(CONTROL);
       const isFree = !local.picked && !local.hl.placing && !local.editing && !String(doc.getSelection?.() ?? '');
       const canPick = ctx.userApi() && !ctx.inkController?.getState().drawMode;
-      const reach = ev.pointerType === 'touch' || ev.pointerType === 'pen' ? REACH.touch : REACH.mouse;
-      const found = isPlain && isFree && canPick ? lineAt(linesOn(ctx), [ev.clientX, ev.clientY], reach) : null;
+      const found =
+        isPlain && isFree && canPick ? shapeAt(linesOn(ctx), [ev.clientX, ev.clientY], reach, penOnIt) : null;
       if (found) {
         ev.preventDefault();
         ev.stopPropagation();

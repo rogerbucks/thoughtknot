@@ -18,7 +18,7 @@ import { followItem, placeItemBar } from './note-screen-item.js';
 import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
-import { renderCheckBox } from './note-screen-check.js';
+import { renderCheckBox, toggleInTable } from './note-screen-check.js';
 import {
   barButton,
   createPanels,
@@ -30,7 +30,7 @@ import {
   panelButton,
 } from './note-screen-menus.js';
 import { bindKeeping } from './note-screen-keep.js';
-import { PANELS } from './note-screen-titles.js';
+import { PANELS, panelTitle } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
@@ -108,7 +108,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     ctx.show?.resume();
   };
   const panels = createPanels({ doc, hostEl, onChange });
-  const body = Object.fromEntries(Object.entries(PANELS).map(([key, title]) => [key, panels.add(key, title)]));
+  const body = Object.fromEntries(Object.keys(PANELS).map((key) => [key, panels.add(key, panelTitle(key))]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
   add('phoneMore', 'tk-nm-part tk-only-phone', body.more);
@@ -134,6 +134,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  // A table asks for this here, because it can't import what draws the note that it is in.
+  ctx.toggleRow = (node) => toggleInTable(ctx, node);
   screen.zoom = createZoom(ctx, screen);
   // The one on show, because a phone has its own.
   const finders = () => [...(hostEl.querySelectorAll?.('[data-k="search"], [data-k="p-search"]') ?? [])];

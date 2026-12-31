@@ -90,6 +90,12 @@ the old ones alone before then. A new screen says Topic, never Area.
   needs a line there, and a test looks for it.
 - An emoji that a user typed in a note is never changed.
 
+## 2f. Where the display choices are kept
+
+- They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
+  vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
+- When neither works, Settings says that the choices go back when the window closes.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.

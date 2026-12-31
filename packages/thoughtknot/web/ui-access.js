@@ -135,7 +135,7 @@
     const on = prefs.access === true;
     toggle('data-tk-access', on);
     watchButtons(on);
-    if (on && offer) closeOffer();
+    if (offer && (prefs.access !== undefined || prefs.accessOffered)) closeOffer();
   }
 
   function readSaved() {
@@ -145,6 +145,12 @@
     } catch {
       return {};
     }
+  }
+
+  /** The choices to show now. Where the browser keeps nothing, only the page still has them. */
+  function current() {
+    const live = window.__TK_UI_PREFS__;
+    return live?.isKeptHere?.() === false ? live.getPrefs() : readSaved();
   }
 
   function closeOffer() {
@@ -228,15 +234,49 @@
     };
   }
 
-  window.__TK_ACCESS__ = { apply, settingsCards, deviceScale };
+  /**
+   * Keeps the display settings in this browser. In a window that may keep nothing, web/kept-look.js keeps them in the
+   * vault instead, with these `parts`, which are part of `window.__TK_UI_PREFS__`.
+   */
+  function keeper(prefs, applyAll) {
+    let isHere = false;
+    let isInVault = null;
+    const save = () => {
+      try {
+        window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+        isHere = true;
+      } catch {
+        isHere = false;
+      }
+    };
+    save();
+    const parts = {
+      isKeptHere: () => isHere,
+      /** False when these choices go when the window closes. */
+      isKept: () => isHere || isInVault === true,
+      /** False while the vault may still have other choices for this window. */
+      isSettled: () => isHere || isInVault !== null,
+      keptInVault: (isKept) => {
+        isInVault = isKept;
+        for (const el of document.querySelectorAll('.tk-look-lost')) el.hidden = parts.isKept();
+      },
+      usePrefs: (kept) => {
+        Object.assign(prefs, kept);
+        applyAll();
+      },
+    };
+    return { save, parts };
+  }
+
+  window.__TK_ACCESS__ = { apply, keeper, settingsCards, deviceScale };
   apply(readSaved());
   const ready = () => {
-    apply(readSaved());
+    apply(current());
     maybeOffer();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(ready));
   else setTimeout(ready);
   window.matchMedia?.('(prefers-contrast: more)').addEventListener?.('change', maybeOffer);
   // The text size on the device can change while the app is open.
-  document.addEventListener('visibilitychange', () => document.hidden || apply(readSaved()));
+  document.addEventListener('visibilitychange', () => document.hidden || apply(current()));
 })();

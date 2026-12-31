@@ -2,6 +2,7 @@
 // words had then. Here it is found out which words a drawing is on, and it is drawn again round the box they have now.
 
 import { addLineTo } from './ink-line.js';
+import { byPlace, stacked } from './ink-order.js';
 import { upright } from './item-turn.js';
 import { piecesOf } from './markdown-body.js';
 import { wordsIn } from './drawn-words.js';
@@ -173,15 +174,19 @@ function draw(doc, el, drawings) {
   // The page can be zoomed, and then what is measured is not what is drawn in.
   const zoom = at.width / el.offsetWidth || 1;
   const [dx, dy] = [el.scrollLeft - el.clientLeft, el.scrollTop - el.clientTop];
-  for (const { id, start, end, box: was, lines } of drawings) {
+  let from = 0;
+  for (const { id, start, end, box: was, lines } of byPlace(drawings, ({ place }) => place ?? 0)) {
     for (const now of boxesOf(doc, el, start, end)) {
       const [left, top] = [(now.left - at.left) / zoom + dx, (now.top - at.top) / zoom + dy];
       const here = box(left, top, left + now.width / zoom, top + now.height / zoom);
-      for (const { id: part, points, size, ...looks } of lines) {
+      for (const { line, nth } of stacked([{ lines }])) {
+        const { id: part, points, size, place: _place, ...looks } = line;
         const to = stretch(points, was, size, here);
         const text = to.map((xy) => xy.map((n) => n.toFixed(1)).join(',')).join(' ');
-        Object.assign(addLineTo(svg, { ...looks, points: text }).dataset, { drawing: id, line: part });
+        const own = { drawing: id, line: part, ...(nth === undefined ? {} : { nth: from + nth }) };
+        Object.assign(addLineTo(svg, { ...looks, points: text }).dataset, own);
       }
+      from += lines.length;
     }
   }
 }
@@ -201,8 +206,9 @@ export function linesOf(strokes, drawing) {
   return strokes
     .filter((one) => one.ink_node_id === drawing && !one.deleted_at)
     .sort((a, b) => a.seq - b.seq || (a.stroke_id < b.stroke_id ? -1 : 1))
-    .map(({ stroke_id: id, path_json: path, color, width, pen, ref_w: w, ref_h: h }) => ({
+    .map(({ stroke_id: id, path_json: path, color, width, pen, front, seq, ref_w: w, ref_h: h }) => ({
       id,
+      place: front ?? seq,
       points: typeof path === 'string' ? JSON.parse(path) : path,
       size: { width: w || 1, height: h || 1 },
       color,

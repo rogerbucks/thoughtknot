@@ -355,3 +355,16 @@ test('the key stays in the vault: an export leaves it out', async (t) => {
   const text = fs.readFileSync(path.join(dir, 'tables', 'vault_meta.jsonl'), 'utf8');
   assert.ok(text.length > 0 && !text.includes(key) && !text.includes('typing_key'));
 });
+
+test('the title of an item that is half typed is there after the page starts again', async (t) => {
+  const fx = await start(t);
+  const card = fx.all().find((el) => el.dataset.nodeId === 'diary' && el.classList.contains('tk-element'));
+  const title = card.querySelectorAll('div').find((el) => el.classList.contains('tk-element-title'));
+  title.textContent = 'Tulips red';
+  title.oninput();
+  await wait(50);
+  assert.equal(fx.repo.getNode('diary').title, 'diary', 'it is still being typed');
+  await close(fx);
+  const again = await open(t, 'garden', { from: fx });
+  await until(() => again.repo.getNode('diary').title === 'Tulips red', 'the title is saved');
+});

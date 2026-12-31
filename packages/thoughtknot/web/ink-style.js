@@ -11,7 +11,14 @@ export const PEN = Object.freeze({
   tip: ['round', 'flat', 'brush'],
   end: ['none', 'end', 'both'],
   grain: ['none', 'chalk', 'pencil', 'crayon'],
+  /** What is inside a closed line (#3401): a paint of the theme, with a dark and a light side. */
+  fill: ['none', 'sky', 'grass', 'soil', 'sunny', 'rose', 'lilac', 'grey', 'paper'],
+  /** A line with a fill can do without itself. */
+  rim: ['shown', 'hidden'],
 });
+/** The paint of a fill, as CSS. */
+export const paintOf = (fill) => `var(--look-paint-${fill})`;
+
 /** The colour that a line is drawn with. `color` is its own one, which stays the same in every theme. */
 export const colourOf = ({ tone }, color) => (!tone ? color : tone === 'ink' ? 'var(--tk-ink)' : `var(--look-${tone})`);
 
@@ -196,11 +203,32 @@ export function partsOf(points, raw, width) {
   return parts;
 }
 
+/** The largest gap between the ends of a line that counts as closed, as a part of its length. */
+const GAP = 0.12;
+/** Whether a line goes round something, so that it can have a fill. */
+export const canFill = (points) => points.length > 3 && apart(points[0], points.at(-1)) < lengthOf(points) * GAP;
+
+/** Whether a line shows with a fill. */
+export const isFilled = (points, pen) => Boolean(readPen(pen).fill) && canFill(points);
+
+/** The fill of a line, as a shape. It is as strong as `strength` says. */
+export function drawFill(doc, points, pen, strength = 1) {
+  const path = doc.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', `${smoothPath(points)}Z`);
+  path.setAttribute('class', 'tk-ink-fill');
+  path.style.fill = paintOf(pen.fill);
+  if (strength < 1) path.setAttribute('opacity', String(round(strength * 10) / 10));
+  return path;
+}
+
 /** The line as an SVG group. `paint` is a colour, or the address of a pattern with its grain. */
 export function drawLine(doc, points, { pen, width, paint }) {
   const group = doc.createElementNS(SVG_NS, 'g');
-  const { strength } = readPen(pen);
+  const { strength, rim } = readPen(pen);
   if (strength) group.setAttribute('opacity', String(strength));
+  const hasFill = isFilled(points, pen);
+  if (hasFill) group.appendChild(drawFill(doc, points, pen));
+  if (hasFill && rim) return group;
   for (const part of partsOf(points, pen, width)) {
     const path = doc.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', part.d);

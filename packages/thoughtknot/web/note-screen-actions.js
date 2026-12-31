@@ -6,15 +6,23 @@
 
 import { appActions } from './app-actions.js';
 import { hintKeys } from './app-shortcuts.js';
+import { GROUPS } from './common-words.js';
 import { changeSort } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { SLASH_COMMANDS } from './slash-commands.js';
+import { wordsFor } from './words.js';
 
-const CHOOSE = 'Choose an item first.';
+const say = wordsFor('noteActionsSay', {
+  choose: 'Choose an item first.',
+  notNow: 'Not possible just now.',
+  sort: 'Sort by',
+  sortWords: 'order arrange',
+});
 
 const LAYOUT = Object.freeze(['layout', 'p-layout']);
 const OPTIONS = Object.freeze({ in: ['options', 'p-options'], panel: 'options' });
 
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `named` below makes it from these */
 /**
  * id, what it does, other words for it, its control, and more. Of several controls, the one on show is pressed.
  * `in` is the button that has to be there too, and `panel` what it opens first. `startOf` finds the rows to choose from.
@@ -178,6 +186,10 @@ const KEYS_ONLY = Object.freeze([
   ['shorter', 'Make it shorter', 'alt+shift+arrowup'],
   ['turn-right', 'Turn it to the right on a canvas', '.'],
   ['turn-left', 'Turn it to the left on a canvas', ','],
+  ['order-forward', 'Bring a drawing forward', ']'],
+  ['order-backward', 'Send a drawing backward', '['],
+  ['order-front', 'Bring a drawing to the front', '}'],
+  ['order-back', 'Send a drawing to the back', '{'],
 ]);
 
 /**
@@ -217,6 +229,35 @@ export const COMMAND_ACTIONS = Object.freeze([
   ['note.revert', 'Go back to the version before', 'revert earlier restore', 'revert', { isRisky: true }],
 ]);
 
+const wordsIn = (scope, rows) =>
+  rows.flatMap(([id, label, words, , { none } = {}]) => [
+    [`${scope}${id}`, label],
+    [`${scope}${id} words`, words],
+    ...(none ? [[`${scope}${id} none`, none]] : []),
+  ]);
+const named = wordsFor(
+  'noteActions',
+  Object.fromEntries([
+    ...wordsIn('note.', NOTE_ACTIONS),
+    ...wordsIn('note.item.', ITEM_ACTIONS),
+    ...KEYS_ONLY.map(([id, label]) => [`note.item.${id}`, label]),
+    ...wordsIn('', COMMAND_ACTIONS),
+    ...COMMAND_ACTIONS.flatMap(([id, , , which]) =>
+      typeof which === 'string' ? [] : Object.entries(which).map(([value, name]) => [`${id} ${value}`, name]),
+    ),
+  ]),
+);
+/** Gives an action its label and its other words, in the language of the user each time they are read. */
+const withWords = (action) =>
+  Object.defineProperties(action, {
+    label: { enumerable: true, get: () => named(action.id) },
+    words: {
+      enumerable: true,
+      get: () => (named.has(`${action.id} words`) ? named(`${action.id} words`) : undefined),
+    },
+  });
+/* eslint-enable thoughtknot/words-in-a-list */
+
 /** Gives the list what this screen can do. */
 export function offerNoteActions(ctx, list = appActions) {
   const { ui, local, hostEl } = ctx;
@@ -241,14 +282,15 @@ export function offerNoteActions(ctx, list = appActions) {
   };
   const nameOf = (el) => el.querySelector('.tk-nm-label').textContent;
   const make = (scope, group) => (row) => {
-    const [name, label, words, keysOf, { startOf, panel, in: button, none, isUserOnly, ...more } = {}] = row;
+    const [name, , , keysOf, { startOf, panel, in: button, none, isUserOnly, ...more } = {}] = row;
+    const id = `${scope}.${name}`;
     const state = () => {
       if (!isShown() || (isUserOnly && !ctx.userApi())) return null;
-      if (scope === 'note.item' && !hasItem()) return { off: CHOOSE };
+      if (scope === 'note.item' && !hasItem()) return { off: say('choose') };
       if (button && !control(button)) return null;
       if (startOf) return rowsOf(startOf).length > 0 ? { off: '' } : null;
       const el = control(keysOf);
-      return el ? { off: el.disabled ? none || 'Not possible just now.' : '' } : null;
+      return el ? { off: el.disabled ? (none ? named(`${id} none`) : say('notNow')) : '' } : null;
     };
     const run = (choice) => {
       if (startOf) return press(rowsOf(startOf).find((el) => el.dataset.k === choice));
@@ -256,41 +298,43 @@ export function offerNoteActions(ctx, list = appActions) {
       return press(control(keysOf));
     };
     const choices = startOf && (() => rowsOf(startOf).map((el) => ({ value: el.dataset.k, label: nameOf(el) })));
-    return { id: `${scope}.${name}`, scope, group, label, words, ...more, ...(choices && { choices }), state, run };
+    return withWords({ id, scope, group, ...more, ...(choices && { choices }), state, run });
   };
-  const forKeys = ([name, label, keys]) => ({
-    id: `note.item.${name}`,
-    scope: 'note.item',
-    group: 'The selected item',
-    label,
-    keys: [keys],
-    isHandled: true,
-  });
-  const forCommand = ([id, label, words, which, more]) => {
+  const forKeys = ([name, , keys]) =>
+    withWords({
+      id: `note.item.${name}`,
+      scope: 'note.item',
+      group: 'The selected item',
+      keys: [keys],
+      isHandled: true,
+    });
+  const forCommand = ([id, , , which, more]) => {
     const isOfItem = id.startsWith('note.item.');
     const isList = typeof which !== 'string';
-    return {
+    return withWords({
       id,
       scope: isOfItem ? 'note.item' : 'note',
       group: isOfItem ? 'The selected item' : 'This note',
-      label,
-      words,
       ...more,
-      ...(isList && { choices: () => Object.entries(which).map(([value, name]) => ({ value, label: name })) }),
+      ...(isList && { choices: () => Object.keys(which).map((value) => ({ value, label: named(`${id} ${value}`) })) }),
       state: () => {
         if (!isShown()) return null;
-        return { off: isOfItem && !hasItem() ? CHOOSE : '' };
+        return { off: isOfItem && !hasItem() ? say('choose') : '' };
       },
       run: (choice) => ctx.slashPalette.run(SLASH_COMMANDS.find((one) => one.id === (isList ? choice : which))),
-    };
+    });
   };
   const sortFields = () => [NAME, ...(local.fields || []), CHECKED];
   const sort = {
     id: 'note.sort-by',
     scope: 'note',
     group: 'This note',
-    label: 'Sort by',
-    words: 'order arrange',
+    get label() {
+      return say('sort');
+    },
+    get words() {
+      return say('sortWords');
+    },
     keys: ['s'],
     state: () => (isShown() && control(OPTIONS.in) ? { off: '' } : null),
     choices: () => sortFields().map(({ id, name }) => ({ value: id, label: name })),
@@ -300,15 +344,15 @@ export function offerNoteActions(ctx, list = appActions) {
     },
   };
   const all = [
-    ...ITEM_ACTIONS.map(make('note.item', 'The selected item')),
+    ...ITEM_ACTIONS.map(make('note.item', GROUPS.item)),
     ...KEYS_ONLY.map(forKeys),
-    ...NOTE_ACTIONS.map(make('note', 'This note')),
+    ...NOTE_ACTIONS.map(make('note', GROUPS.note)),
     sort,
     ...COMMAND_ACTIONS.map(forCommand),
   ];
   return list.set(
     'note',
-    all.map((action) => ({ icon: PICTURES[action.id.split('.').at(-1)], ...action })),
+    all.map((action) => Object.assign(action, { icon: action.icon ?? PICTURES[action.id.split('.').at(-1)] })),
   );
 }
 

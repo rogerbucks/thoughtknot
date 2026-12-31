@@ -119,7 +119,8 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName 
     // The name that the user gave a connection comes before the one that the assistant gives itself.
     const name = givenName || ctx.scope?.clientId || ctx.caller.name;
     const leaveOut = (value) => hideEmbeds(value, ctx);
-    const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts, leaveOut };
+    const assistant = { kind: 'assistant', name, why, job, starts, leaveOut };
+    const who = isAppWindow ? { kind: 'window', isSignedIn } : assistant;
     const answer = await writingAs(who, async () =>
       saySaved(
         await dispatchToolCall(id, params.name, args, { ...(isAppWindow ? ctx : ctx.forAssistant), isAppWindow }),

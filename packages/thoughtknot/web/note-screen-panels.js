@@ -44,6 +44,56 @@ import { createSlashHandlers } from './stage2-slash-actions.js';
 import { linesSwitch } from './note-screen-line-panel.js';
 import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { quoted } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenPanels', {
+  borders: 'Borders',
+  none: 'None',
+  light: 'Light',
+  boxed: 'Boxed',
+  notesInside: 'Notes inside',
+  indented: 'Indented',
+  fullWidth: 'Full width',
+  calmView: 'Calm view',
+  justWords: 'just the words',
+  archived: 'Archived {name}.',
+  goBackVersion: 'Go back to the version before',
+  archive: 'Archive',
+  keep: 'Keep this',
+  temporary: 'it is temporary',
+  close: 'Close this',
+  keptDays: 'kept for 30 days',
+  details: 'Details',
+  changeHowItems: 'change how items look over time',
+  timeline: 'Timeline',
+  showAllDrawings: 'Show all drawings',
+  hiddenNow: '{count} hidden for now',
+  showDrawingsNote: 'Show drawings in this note',
+  zoom: 'Zoom',
+  zoomOut: 'Zoom out',
+  zoomOptions: 'Zoom options',
+  zoom2: 'Zoom in',
+  fit: 'Fit',
+  seeAll: 'See all of it',
+  fitEverything: 'Fit everything',
+  fullScreen: 'Full screen',
+  note: 'This note',
+  editWords: 'Edit the words',
+  freezeCopy: 'Freeze a copy',
+  now: 'as it is now',
+  saveTableFile: 'Save the table as a file',
+  everythingElse: 'Everything else',
+  stillDo: 'Still to do',
+  allNotes: 'in all notes',
+  notAnyNote: 'Not in any note',
+  bin: 'Bin',
+  commands: 'Commands',
+  checked: 'Checked',
+  moveTabBeside: 'Move this tab beside the others',
+  thenPressOthers: 'then press others',
+  select: 'Select',
+});
 
 export { layoutName };
 
@@ -102,20 +152,20 @@ export function renderLookSection(ctx, body, { eff }) {
     }
     body.appendChild(seg);
   };
-  group('Borders', 'chrome', [
-    ['unbounded', 'None'],
-    ['whisper', 'Light'],
-    ['boxed', 'Boxed'],
+  group(say('borders'), 'chrome', [
+    ['unbounded', say('none')],
+    ['whisper', say('light')],
+    ['boxed', say('boxed')],
   ]);
-  group('Notes inside', 'nesting_style', [
-    ['indented', 'Indented'],
-    ['flush', 'Full width'],
+  group(say('notesInside'), 'nesting_style', [
+    ['indented', say('indented')],
+    ['flush', say('fullWidth')],
   ]);
   body.appendChild(
     menuRow(doc, {
       key: 'look-calm',
-      label: 'Calm view',
-      hint: 'just the words',
+      label: say('calmView'),
+      hint: say('justWords'),
       checked: Boolean(eff.calmMode),
       run: () => ctx.toggleCalmMode(),
     }),
@@ -138,7 +188,7 @@ async function archive(ctx, target, node) {
   showUndoToast({
     doc,
     hostEl,
-    message: `Archived "${node.title || 'Untitled'}".`,
+    message: say('archived', { name: quoted(node) }),
     onUndo: undoThis(ctx),
   });
 }
@@ -149,11 +199,11 @@ function historyRows(ctx, body, { node, target, run }) {
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: () => run(fn) }));
   const canBeUser = Boolean(ctx.userApi());
   historyRow(ctx, body, { key: `${target}-history`, node });
-  if (canBeUser) row('earlier', 'Go back to the version before', () => actOn(ctx, target, 'revert_revision'));
-  if (node.lifecycle_status !== 'archived') row('archive', 'Archive', () => archive(ctx, target, node));
+  if (canBeUser) row('earlier', say('goBackVersion'), () => actOn(ctx, target, 'revert_revision'));
+  if (node.lifecycle_status !== 'archived') row('archive', say('archive'), () => archive(ctx, target, node));
   if (node.persistence === 'ephemeral') {
-    if (canBeUser) row('keep', 'Keep this', () => actOn(ctx, target, 'promote_surface'), 'it is temporary');
-    row('close', 'Close this', () => actOn(ctx, target, 'close_surface'), 'kept for 30 days');
+    if (canBeUser) row('keep', say('keep'), () => actOn(ctx, target, 'promote_surface'), say('temporary'));
+    row('close', say('close'), () => actOn(ctx, target, 'close_surface'), say('keptDays'));
   }
 }
 
@@ -166,36 +216,36 @@ export function renderMoreTop(ctx, body, view) {
   renderUndoRows(ctx, body, run);
   reviewRow(ctx, body);
   historyRow(ctx, body, { key: 'more-history' });
-  toggle('more-details', 'Details', local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
+  toggle('more-details', say('details'), local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
   whereRow(ctx, body);
   if (!activeNode._virtual && canHoldItems(activeNode)) {
     const isOpen = Boolean(local.timelineOpen && ctx.timeline?.data);
-    const hint = ctx.timeline?.data ? null : 'change how items look over time';
-    toggle('more-timeline', 'Timeline', isOpen, () => run(() => openTimeline(ctx, !isOpen)), hint);
+    const hint = ctx.timeline?.data ? null : say('changeHowItems');
+    toggle('more-timeline', say('timeline'), isOpen, () => run(() => openTimeline(ctx, !isOpen)), hint);
   }
   const ink = local.inkVisibility;
-  toggle('more-ink-all', 'Show all drawings', ink.globalVisible, () => {
+  toggle('more-ink-all', say('showAllDrawings'), ink.globalVisible, () => {
     ink.globalVisible = !ink.globalVisible;
     ctx.renderStage();
   });
   const here = ink.containerVisible[activeNode.id] !== false;
-  const unseen = view.hiddenInk > 0 ? `${view.hiddenInk} hidden for now` : null;
+  const unseen = view.hiddenInk > 0 ? say('hiddenNow', { count: view.hiddenInk }) : null;
   const flip = () => {
     ink.containerVisible[activeNode.id] = !here;
     ctx.renderStage();
   };
-  toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
+  toggle('more-ink-here', say('showDrawingsNote'), here, flip, unseen);
 
   const isCanvas = ctx.screen.lastView?.eff.layout_mode === 'spatial';
   const zoom = mk(doc, 'div', 'tk-nm-seg');
   zoom.setAttribute('role', 'group');
-  zoom.setAttribute('aria-label', 'Zoom');
+  zoom.setAttribute('aria-label', say('zoom'));
   for (const [key, label, name] of [
-    ['zoomOut', '−', 'Zoom out'],
-    ['zoomPct', nav?.buttons.zoomPct.textContent, 'Zoom options'],
-    ['zoomIn', '+', 'Zoom in'],
-    ['fit', 'Fit', isCanvas ? 'See all of it' : 'Fit everything'],
-    ['fullscreen', '⤢', 'Full screen'],
+    ['zoomOut', '−', say('zoomOut')],
+    ['zoomPct', nav?.buttons.zoomPct.textContent, say('zoomOptions')],
+    ['zoomIn', '+', say('zoom2')],
+    ['fit', say('fit'), isCanvas ? say('seeAll') : say('fitEverything')],
+    ['fullscreen', '⤢', say('fullScreen')],
   ]) {
     const press = () =>
       key === 'zoomPct'
@@ -206,13 +256,13 @@ export function renderMoreTop(ctx, body, view) {
     b.setAttribute('aria-label', name);
     zoom.appendChild(b);
   }
-  body.append(menuHeading(doc, 'Zoom'), zoom);
+  body.append(menuHeading(doc, say('zoom')), zoom);
 
   if (!isAllAreas(activeNode.id)) {
-    body.appendChild(menuHeading(doc, 'This note'));
+    body.appendChild(menuHeading(doc, say('note')));
     if (ctx.canEditWords(activeNode)) {
       const write = () => run(() => ctx.editWords(activeNode.id));
-      body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
+      body.appendChild(menuRow(doc, { key: 'note-edit', label: say('editWords'), run: write }));
     }
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
@@ -231,8 +281,8 @@ export function renderMoreTop(ctx, body, view) {
       body.appendChild(
         menuRow(doc, {
           key: 'more-freeze',
-          label: 'Freeze a copy',
-          hint: 'as it is now',
+          label: say('freezeCopy'),
+          hint: say('now'),
           run: () => run(() => actOn(ctx, 'note', 'freeze_snapshot')),
         }),
       );
@@ -240,7 +290,7 @@ export function renderMoreTop(ctx, body, view) {
     copyRow(ctx, body);
     if (ctx.userApi() && view.layoutMode === 'table' && local.shownTable?.note.id === activeNode.id) {
       const open = () => openExport(ctx, ctx.screen.moreButton());
-      const label = 'Save the table as a file';
+      const label = say('saveTableFile');
       body.appendChild(menuRow(doc, { key: 'more-export', label, hint: 'CSV', run: open }));
     }
     const { place, placedIn } = view;
@@ -250,13 +300,13 @@ export function renderMoreTop(ctx, body, view) {
     historyRows(ctx, body, { node: activeNode, target: 'note', run });
     removeRows(ctx, body, { node: activeNode, place, from: placedIn, target: 'note', run });
   }
-  body.appendChild(menuHeading(doc, 'Everything else'));
+  body.appendChild(menuHeading(doc, say('everythingElse')));
   body.appendChild(
-    menuRow(doc, { key: 'more-to-do', label: 'Still to do', hint: 'in all notes', run: () => ctx.openToDos() }),
+    menuRow(doc, { key: 'more-to-do', label: say('stillDo'), hint: say('allNotes'), run: () => ctx.openToDos() }),
   );
-  body.appendChild(menuRow(doc, { key: 'more-loose', label: 'Not in any note', run: () => ctx.openList('loose') }));
-  body.appendChild(menuRow(doc, { key: 'more-bin', label: 'Bin', run: () => ctx.openList('bin') }));
-  body.appendChild(menuRow(doc, { key: 'more-commands', label: 'Commands', hint: '/', run: () => run(commands) }));
+  body.appendChild(menuRow(doc, { key: 'more-loose', label: say('notAnyNote'), run: () => ctx.openList('loose') }));
+  body.appendChild(menuRow(doc, { key: 'more-bin', label: say('bin'), run: () => ctx.openList('bin') }));
+  body.appendChild(menuRow(doc, { key: 'more-commands', label: say('commands'), hint: '/', run: () => run(commands) }));
 }
 
 export function renderItemPanel(
@@ -271,7 +321,7 @@ export function renderItemPanel(
   if (node.role !== 'container' && node.kind !== 'ink' && ctx.userApi()) {
     const checked = node.trust_status === 'official';
     body.appendChild(
-      menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),
+      menuRow(doc, { key: 'item-check', label: say('checked'), checked, run: () => run(() => toggleOne(ctx, node)) }),
     );
   }
   if (!inWords) {
@@ -287,14 +337,14 @@ export function renderItemPanel(
     body.appendChild(
       menuRow(doc, {
         key: 'item-tab',
-        label: 'Move this tab beside the others',
+        label: say('moveTabBeside'),
         run: () => run(() => actOn(ctx, 'item', 'tab_tearoff')),
       }),
     );
   }
   if (pick) {
-    const hint = 'then press others';
-    body.appendChild(menuRow(doc, { key: 'item-pick', label: 'Select', hint, run: () => run(pick) }));
+    const hint = say('thenPressOthers');
+    body.appendChild(menuRow(doc, { key: 'item-pick', label: say('select'), hint, run: () => run(pick) }));
   }
   reasonRow(ctx, body, { node, key: 'item-reason' });
   const remarks = commentsRow(ctx, node, 'item-comments');

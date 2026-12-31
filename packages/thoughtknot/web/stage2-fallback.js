@@ -87,6 +87,7 @@ export function createStage2LocalState() {
     timelineOpen: false,
     timelineSets: [],
     timelineSaved: Promise.resolve(),
+    timelineTyping: new Map(),
     triedTimelines: new Map(),
   };
 }

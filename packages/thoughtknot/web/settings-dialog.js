@@ -28,7 +28,8 @@
     auto: 'Auto',
     light: 'Light',
     dark: 'Dark',
-    followsSystemColor: 'Follows system color scheme on Auto. Instant-apply in this browser.',
+    lookNotKept: 'This window can’t keep these choices now, so they go back when it closes.',
+    followsSystemColor: 'Follows system color scheme on Auto. Changes at once.',
     themeMode: 'Theme & Mode',
     appearanceModeAuto: 'Appearance Mode Auto Light Dark',
     switchBetweenAuto: 'Switch between auto, light, and dark color scheme',
@@ -445,6 +446,8 @@
       if (saved && typeof saved === 'object') Object.assign(prefs, saved);
     } catch (_) {}
 
+    const keeper = window.__TK_ACCESS__?.keeper(prefs, () => applyPrefs());
+
     function activeSide() {
       if (prefs.themeMode === 'dark') return 'dark';
       if (prefs.themeMode === 'light') return 'light';
@@ -477,13 +480,12 @@
       s.setProperty('--mm-ui-zoom-inv', String(Math.round((1 / z) * 1000) / 1000));
       const zLbl = document.getElementById('zoomResetBtn');
       if (zLbl) zLbl.textContent = Math.round(z * 100) + '%';
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-      } catch (_) {}
+      keeper?.save();
       for (const fn of listeners) fn(Object.assign({}, prefs));
     }
 
     return {
+      ...keeper?.parts,
       getPrefs: () => Object.assign({}, prefs),
       activeSide,
       setPref: (k, v) => {
@@ -662,6 +664,10 @@
     const side = uiPrefs.activeSide();
     const cap = side === 'dark' ? 'dark' : 'light';
 
+    const lost = mk(doc, 'p', 'tk-settings-hint tk-look-lost', say('lookNotKept'));
+    lost.setAttribute('role', 'status');
+    lost.hidden = uiPrefs.isKept?.() !== false;
+
     const modeCard = mk(doc, 'div', 'tk-settings-card');
     modeCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('appearanceModeT')));
     const modeRow = mk(doc, 'div', 'tk-settings-chips');
@@ -687,7 +693,7 @@
       hint: say('switchBetweenAuto'),
       keywords: say('themeModeDark'),
     });
-    hostEl.appendChild(modeCard);
+    hostEl.append(lost, modeCard);
 
     const access = window.__TK_ACCESS__?.settingsCards(uiPrefs, () => renderAppearanceSection(doc, hostEl));
     if (access) {
@@ -2103,6 +2109,7 @@
     TYPO_PRESETS,
     SECRET_META,
     matchesSearchQuery,
+    getUiPrefs,
     createSettingsDialog,
   };
   if (typeof root === 'object' && root) root.__TK_SETTINGS_DIALOG__ = api;

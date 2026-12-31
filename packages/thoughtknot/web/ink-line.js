@@ -3,7 +3,7 @@
 // polyline itself is then not seen.
 
 import { grainPaint } from './ink-grain.js';
-import { colourOf, drawLine, readPen } from './ink-style.js';
+import { colourOf, drawFill, drawLine, isFilled, readPen } from './ink-style.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOOK = 'tk-ink-look';
@@ -17,20 +17,19 @@ const readPoints = (text) =>
     .split(/\s+/)
     .map((at) => at.split(',').map(Number));
 
+/** The points of a line in pixels. */
+const stretched = (line, { stretch: [x, y] }) =>
+  readPoints(line.getAttribute('points')).map((at) => [at[0] * x, at[1] * y]);
+
 function drawLook(line, put = (el) => line.after(el)) {
   const look = looks.get(line);
-  const points = readPoints(line.getAttribute('points'));
   const [x, y] = look.stretch;
   const color = colourOf(look.pen, line.getAttribute('stroke'));
-  const next = drawLine(
-    look.doc,
-    points.map((at) => [at[0] * x, at[1] * y]),
-    {
-      pen: look.pen,
-      width: Number(line.getAttribute('stroke-width')),
-      paint: grainPaint(look.svg, { grain: look.pen.grain, color, doc: look.doc }),
-    },
-  );
+  const next = drawLine(look.doc, stretched(line, look), {
+    pen: look.pen,
+    width: Number(line.getAttribute('stroke-width')),
+    paint: grainPaint(look.svg, { grain: look.pen.grain, color, doc: look.doc }),
+  });
   next.setAttribute('class', LOOK);
   if (x !== 1 || y !== 1) next.setAttribute('transform', `scale(${1 / x} ${1 / y})`);
   if (line.style.visibility) next.style.visibility = line.style.visibility;
@@ -65,6 +64,22 @@ function givePen(line, raw, { svg, stretch, doc }, put) {
 /** The pen that a line on the screen has. */
 export const penOn = (line) => looks.get(line)?.pen ?? {};
 
+/** Whether a line has a fill, and whether that shows without the line. */
+export function fillOn(line) {
+  const look = looks.get(line);
+  if (!look || !isFilled(stretched(line, look), look.pen)) return null;
+  return { isAlone: look.pen.rim === 'hidden' };
+}
+
+/** The fill of a line by itself, for an effect: `strength` of what it has. */
+export function fillFor(line, strength) {
+  const look = looks.get(line);
+  const [x, y] = look.stretch;
+  const fill = drawFill(look.doc, stretched(line, look), look.pen, strength * (look.pen.strength ?? 1));
+  if (x !== 1 || y !== 1) fill.setAttribute('transform', `scale(${1 / x} ${1 / y})`);
+  return fill;
+}
+
 /** Changes where a line goes, such as while it is drawn. */
 export function setPoints(line, points) {
   line.setAttribute('points', points);
@@ -89,9 +104,13 @@ export function removeLine(line) {
 
 /**
  * A line with the same look that no tool knows of, right after it or `into` a group. It can have other points, a colour
- * of its own, and be so many times as wide.
+ * of its own, and be so many times as wide. It has no fill when that is drawn apart from it.
  */
-export function copyLine(line, className, { points = null, color = null, width = 1, into = null } = {}) {
+export function copyLine(
+  line,
+  className,
+  { points = null, color = null, width = 1, into = null, hasFill = true } = {},
+) {
   const copy = line.cloneNode();
   for (const name of ['data-drawing', 'data-line']) copy.removeAttribute(name);
   copy.setAttribute('class', className);
@@ -101,12 +120,13 @@ export function copyLine(line, className, { points = null, color = null, width =
   const look = looks.get(line);
   if (into) into.appendChild(copy);
   else (look?.el ?? line).after(copy);
-  if (look) givePen(copy, color ? { ...look.pen, tone: undefined } : look.pen, look);
+  if (look) givePen(copy, { ...look.pen, ...(color && { tone: 'own' }), ...(!hasFill && { fill: 'none' }) }, look);
   return copy;
 }
 
 /** Makes a copy of the page show its drawings as they are kept, whatever the timeline has just played. */
 export function showAsKept(copy) {
   for (const el of [...copy.querySelectorAll('.is-ink-effect'), ...copy.querySelectorAll('.is-tl-part')]) el.remove();
-  for (const line of copy.querySelectorAll('polyline')) line.classList.remove('is-tl-undrawn', 'is-tl-faint');
+  for (const line of copy.querySelectorAll('polyline'))
+    line.classList.remove('is-tl-undrawn', 'is-tl-faint', 'is-tl-other', 'is-tl-mine');
 }

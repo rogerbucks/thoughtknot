@@ -18,6 +18,7 @@ const say = wordsFor('ink-effect', {
   drawn: 'As drawn',
   last: 'Last first',
   once: 'All at once',
+  mine: 'As you picked them',
   pace: 'Pace',
   steady: 'Steady',
   smooth: 'Smooth',
@@ -84,7 +85,9 @@ export function renderInkEffect(ctx, tl, cue) {
     const [numbers, words] = NUMBERS[key] ?? [];
     const value = now[key] ?? (key === 'color' ? 'own' : 1);
     // One that was chosen in another way stays in the list.
-    const all = numbers ? [...new Set([...numbers, value])].sort((a, b) => a - b) : INK_EFFECT[key];
+    const all = numbers
+      ? [...new Set([...numbers, value])].sort((a, b) => a - b)
+      : INK_EFFECT[key].filter((one) => one !== 'mine' || now.part);
     const label = mk(doc, 'label', 'tk-tl-label', `${say(key)} `);
     const list = mk(doc, 'select', 'tk-tl-select');
     list.dataset.k = `tl-ink-${key}`;

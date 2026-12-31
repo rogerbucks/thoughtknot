@@ -7,6 +7,7 @@ import { isBehind, undoThis } from './note-screen-undo.js';
 import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
 import { allDays, onDates, renderDays } from './note-timeline-dates.js';
 import { renderEdit } from './note-timeline-edit.js';
+import { pressLine } from './note-ink-parts.js';
 import { spanOf } from './note-timeline-drag.js';
 import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
@@ -62,12 +63,13 @@ function createTimeline(ctx) {
     isHeld: false,
     isAside: false,
     isDrawing: false,
-    typed: null,
     inkId: null,
+    lines: null,
     end: null,
     stops: [],
     isHalting: false,
   };
+  ctx.pressLine = (found) => pressLine(ctx, found);
   const player = new TimelinePlayer();
   tl.player = player;
   tl.now = () => player.currentTimeMs;

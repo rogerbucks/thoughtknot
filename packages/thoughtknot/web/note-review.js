@@ -290,7 +290,9 @@ function draw(ctx, state) {
 async function load(ctx, state) {
   const { doc, screen } = ctx;
   try {
-    const { changes, count } = await ctx.userApi()(`${ctx.coreBase()}/review`);
+    const base = ctx.coreBase();
+    const { changes, count } = await ctx.userApi()(`${base}/review`);
+    if (base !== ctx.coreBase()) return;
     if (state.at && !changes.some((one) => one.id === state.at)) state.at = null;
     Object.assign(state, { changes, count });
     draw(ctx, state);

@@ -21,7 +21,7 @@ const TWICE_MS = 500;
 
 export const isPainting = ({ local }) => Boolean(local.painter);
 
-function stop(ctx) {
+export function stopPainting(ctx) {
   if (!ctx.local.painter) return;
   ctx.local.painter.end();
   ctx.local.painter = null;
@@ -36,7 +36,7 @@ async function paint(ctx, el) {
   const { painter } = ctx.local;
   const it = el && sizable(ctx, el);
   if (!it || painter.isBusy) return;
-  if (!painter.stays) stop(ctx);
+  if (!painter.stays) stopPainting(ctx);
   painter.isBusy = true;
   const [node] = it.what.nodes;
   // Several items that are selected are for the panel. The painter does the one that is pressed.
@@ -55,7 +55,7 @@ export function togglePainter(ctx, { style }) {
   const { doc, ui, local, hostEl } = ctx;
   if (local.painter) {
     const isTwice = !local.painter.stays && Date.now() - local.painter.since < TWICE_MS;
-    if (!isTwice) return stop(ctx);
+    if (!isTwice) return stopPainting(ctx);
     local.painter.stays = true;
     return void ctx.setStatus(say('pressEachItem'));
   }
@@ -65,14 +65,14 @@ export function togglePainter(ctx, { style }) {
     ev.stopPropagation?.();
     if (ev.type !== 'click') return;
     // The only way out on a touch screen.
-    if (!el || el.classList.contains('is-root')) stop(ctx);
+    if (!el || el.classList.contains('is-root')) stopPainting(ctx);
     else void paint(ctx, el);
   };
   const key = (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
     ev.stopPropagation();
-    stop(ctx);
+    stopPainting(ctx);
   };
   const kinds = ['pointerdown', 'mousedown', 'click', 'dblclick'];
   for (const kind of kinds) ui.scroll.addEventListener(kind, press, true);

@@ -6,6 +6,7 @@ const say = wordsFor('common', {
   items: { one: '{count} item', other: '{count} items' },
   allResearch: 'All research',
   general: 'General',
+  quoted: '"{name}"',
 });
 
 /** The groups that actions are in. An action names its group in English, and that name is changed only when it is drawn. */
@@ -29,6 +30,8 @@ export const GROUPS = {
   review: 'Review inbox',
   lately: 'Used lately',
   away: 'Put away',
+  note: 'This note',
+  item: 'The selected item',
 };
 /* eslint-enable thoughtknot/words-in-a-list */
 /** The name of a group of actions as the user reads it. */
@@ -42,3 +45,6 @@ export const itemCount = (count) => say('items', { count });
 export const allResearch = () => say('allResearch');
 /** The topic that is there from the start. */
 export const generalTopic = () => say('general');
+
+/** The name of a note in a sentence, in the quotation marks of the language. */
+export const quoted = (node) => say('quoted', { name: node?.title || untitled() });
