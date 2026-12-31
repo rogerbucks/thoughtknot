@@ -1,6 +1,7 @@
 // Puts a timeline on the page (#3345): how the items and the drawings look at the playhead, together with what runs inside.
 
 import { showInk } from './note-ink-effects.js';
+import { showPicked } from './note-ink-parts.js';
 import { dayAt, dayLooks } from './note-timeline-dates.js';
 import { withDrag } from './note-timeline-fine.js';
 import { keepInSight } from './note-timeline-ink.js';
@@ -35,10 +36,16 @@ export function bindPaint(ctx, tl) {
     const ms = own && tl.now();
     const skip = new Set([
       ...tl.inner.showInk(isInner, ms, ink),
-      ...showInk(stageBody, tl.ink, { cues: isShown ? player.cues : null, ms: tl.now(), ...ink }),
+      ...showInk(stageBody, tl.ink, {
+        cues: isShown ? player.cues : null,
+        parts: tl.data?.parts,
+        ms: tl.now(),
+        ...ink,
+      }),
     ]);
     const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
     showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
+    showPicked(ctx, Boolean(isShown && isStill && local.timelineOpen));
     if (isOn) moveHeads(ctx, tl);
     // The buttons of the chosen item go where the item is, once it stands still.
     if (!player.playing) ctx.followItem?.();
@@ -53,6 +60,7 @@ export function bindPaint(ctx, tl) {
   tl.afterInk = () => {
     if (tl.inkState === inkStateOf(local.ink)) return;
     const isOther = tl.inkId !== local.ink.picked;
+    if (isOther) tl.lines = null;
     paint();
     if (!isOther || !tl.data || !local.timelineOpen) return;
     if (local.ink.picked) tl.picked = null;

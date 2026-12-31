@@ -2,7 +2,8 @@
 // pen's tools read it. What shows in its place is a copy: whole, a piece of it, or whole under a mask when its edge is soft.
 
 import { readInkEffect } from './ink-effect.js';
-import { copyLine, penOn } from './ink-line.js';
+import { copyLine, fillFor, fillOn, penOn } from './ink-line.js';
+import { asDrawn } from './ink-order.js';
 import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
 import { colourOf } from './ink-style.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -45,7 +46,7 @@ export function pieceOf(text, from, to) {
 
 /** The lines that an effect is on, for each place on the page where its item is: on the item, or the lines of a drawing. */
 export function linesOn(root, target) {
-  const all = [...(root.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing);
+  const all = asDrawn([...(root.querySelectorAll?.('polyline') ?? [])].filter((line) => line.dataset.drawing));
   const groups = new Map();
   for (const line of all) {
     const item = line.closest(ITEM);
@@ -68,6 +69,17 @@ const effectsOn = (cues) =>
       length: cue.duration_ms,
     }));
 
+/** What an effect is about of the lines on its target: all of them, or those of its part. */
+const only = (lines, part, parts) =>
+  part ? lines.filter((line) => parts?.get(part)?.lines.includes(line.dataset.line)) : lines;
+
+/** The strokes of an effect, and their order when that is the user's own. */
+function strokesOf({ part, order }, lines, parts) {
+  if (order !== 'mine') return { strokes: lines };
+  const nth = (line) => parts?.get(part)?.lines.indexOf(line.dataset.line) ?? -1;
+  return { strokes: lines, order: part ? [...lines].sort((a, b) => nth(a) - nth(b)) : 'drawn' };
+}
+
 /** Three numbers for a colour, also for one of the theme. */
 function numbersOf(host, css) {
   const hex = /^#([0-9a-f]{6})$/i.exec(css);
@@ -83,10 +95,16 @@ function numbersOf(host, css) {
 }
 
 /** Works the effects out again when they, or the lines they are on, are not the ones from before. */
-function planFor(root, state, { cues, isCalm }) {
-  if (state.cues !== cues) Object.assign(state, { cues, effects: effectsOn(cues), plan: null });
+function planFor(root, state, { cues, parts, isCalm }) {
+  if (state.cues !== cues || state.parts !== parts) {
+    Object.assign(state, { cues, parts, effects: effectsOn(cues), plan: null });
+  }
   if (state.effects.length === 0) return null;
-  const strokes = state.effects.map(({ target }) => linesOn(root, target));
+  const strokes = state.effects.map(({ target, part }) =>
+    linesOn(root, target)
+      .map((lines) => only(lines, part, parts))
+      .filter((lines) => lines.length > 0),
+  );
   const texts = new Map(strokes.flat(2).map((line) => [line, line.getAttribute('points')]));
   const isSame =
     state.plan &&
@@ -117,7 +135,7 @@ function planFor(root, state, { cues, isCalm }) {
     strokes[i].map((lines) => ({
       ...one,
       color: color(one.color),
-      strokes: [...new Set(lines.map((line) => keys.get(line)))],
+      ...strokesOf(one, [...new Set(lines.map((line) => keys.get(line)))], parts),
     })),
   );
   const plan = planPasses(effects, lengths, { isCalm });
@@ -203,14 +221,21 @@ function maskFor(doc, line, mask, widest) {
 const cssOf = ([r, g, b]) => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
 const inSteps = (color) => color.map((n) => Math.min(255, Math.round(n / GRAIN_STEP) * GRAIN_STEP));
 
-function showDrawing(line, { pieces, strength, mask }) {
+/** A fill comes over the last part of a line that is drawn, and is the first to go. */
+const FILLS_FROM = 0.6;
+
+function showDrawing(line, { pieces, strength, mask, share }) {
   const doc = line.ownerDocument;
   const group = doc.createElementNS(SVG_NS, 'g');
   group.setAttribute('class', 'is-ink-effect');
-  if (strength < 1) group.setAttribute('opacity', String(Number(strength.toFixed(3))));
+  const fill = fillOn(line);
+  const much = !fill ? 0 : fill.isAlone ? share : (share - FILLS_FROM) / (1 - FILLS_FROM);
+  if (much > NONE) group.appendChild(fillFor(line, Math.min(1, much)));
+  if (fill?.isAlone) return group;
   const text = line.getAttribute('points');
   const hasGrain = Boolean(penOn(line).grain);
   const copies = doc.createElementNS(SVG_NS, 'g');
+  if (strength < 1) copies.setAttribute('opacity', String(Number(strength.toFixed(3))));
   if (mask) {
     const { el, id } = maskFor(doc, line, mask, Math.max(...pieces.map(([, , { width }]) => width)));
     copies.setAttribute('mask', `url(#${id})`);
@@ -223,6 +248,7 @@ function showDrawing(line, { pieces, strength, mask }) {
       color: isOwn ? null : cssOf(hasGrain ? inSteps(color) : color),
       width,
       into: copies,
+      hasFill: false,
     });
   }
   return group;
@@ -233,9 +259,13 @@ function showDrawing(line, { pieces, strength, mask }) {
  * are as they always are, and so are those of the drawing `wholeId`. What is hidden of `faintId` shows faintly, so that
  * it can be found and pressed. Gives the lines that have effects.
  */
-export function showInk(root, state, { cues = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {}) {
+export function showInk(
+  root,
+  state,
+  { cues = null, parts = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {},
+) {
   state.shown ??= new Map();
-  const plan = cues && planFor(root, state, { cues, isCalm });
+  const plan = cues && planFor(root, state, { cues, parts, isCalm });
   const lines = plan ? [...state.texts.keys()] : [];
   for (const [line, { group }] of state.shown) {
     if (lines.includes(line) && line.isConnected !== false) continue;
@@ -270,5 +300,7 @@ function lookNow(root, state, line, ms) {
   }
   const color = own.get(line) ?? [0, 0, 0];
   const looks = styleAt(plan, key, ms, color).map((one) => ({ ...one, isOwn: one.color === color }));
-  return drawingOf(showingAt(plan, key, ms), looks);
+  const shows = showingAt(plan, key, ms);
+  const drawing = drawingOf(shows, looks);
+  return drawing && { ...drawing, share: shows.reduce((sum, n) => sum + n, 0) / shows.length };
 }

@@ -1,6 +1,7 @@
 // Which pen each line of a drawing was drawn with (#3337). It is kept with the drawing: `pen` is the one that most of its
 // lines have, and `pens` has the others, by the line. Colour and width are kept with the line itself, as they always were.
 
+import { readFronts } from './ink-order.js';
 import { readPen } from './ink-style.js';
 
 function read(raw) {
@@ -43,16 +44,18 @@ export const ownColour = (line) => (line?.pen?.tone ? undefined : line?.color);
 /** What makes a line another colour. One of its own takes the place of a colour of the theme. */
 export const inColour = (color) => ({ color, pen: { tone: 'own' } });
 
-/** The lines with their pens, for drawing them. */
+/** The lines with their pens, and with the place that the user gave some of them, for drawing them. */
 export function givePens(strokes, nodes) {
   const styled = new Map();
   for (const { id, kind, properties_json: raw } of nodes) {
-    const { pen, pens } = kind === 'ink' ? read(raw) : {};
-    if (pen || pens) styled.set(id, { pen, pens });
+    const { pen, pens, fronts } = kind === 'ink' ? read(raw) : {};
+    if (pen || pens || fronts) styled.set(id, { its: { pen, pens }, fronts: readFronts({ fronts }).fronts });
   }
   if (styled.size === 0) return strokes;
   return strokes.map((one) => {
-    const its = styled.get(one.ink_node_id);
-    return its ? { ...one, pen: penOf(its, one.stroke_id) } : one;
+    const { its, fronts } = styled.get(one.ink_node_id) ?? {};
+    if (!its) return one;
+    const front = fronts.get(one.stroke_id);
+    return { ...one, pen: penOf(its, one.stroke_id), ...(front === undefined ? {} : { front }) };
   });
 }

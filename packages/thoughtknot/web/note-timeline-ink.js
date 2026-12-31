@@ -1,18 +1,19 @@
 // Drawings as something a timeline can change (#3402). A drawing can be on an item or on the note itself, and it is chosen
 // by pressing it, as for its other tools.
 
+import { asDrawn } from './ink-order.js';
 import { linesOn } from './note-ink-effects.js';
 import { pickInk } from './note-screen-ink-pick.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('timeline-ink', { one: 'Drawing', many: 'Drawing {number}' });
 
-/** The drawings on the screen, in the order they are drawn there. */
+/** The drawings on the screen, in the order they were drawn. */
 export function drawingsHere({ ui }) {
   const all = [...(ui.stageBody.querySelectorAll?.('polyline') ?? [])].filter(
     (line) => line.dataset.drawing && !line.closest('.tk-edit-back'),
   );
-  return [...new Set(all.map((line) => line.dataset.drawing))];
+  return [...new Set(asDrawn(all).map((line) => line.dataset.drawing))];
 }
 
 const isInk = ({ local }, id) => local.nodes.some((node) => node.id === id && node.kind === 'ink');

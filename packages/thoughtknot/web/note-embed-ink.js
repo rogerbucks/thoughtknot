@@ -1,6 +1,7 @@
 // A drawing shown in the words of a note (#3459): its lines alone, without what they were drawn on.
 
 import { addLineTo } from './ink-line.js';
+import { byPlace } from './ink-order.js';
 import { boxRound } from './kept-ink.js';
 import { linesOf } from './word-ink.js';
 
@@ -10,7 +11,8 @@ const EDGE = 6;
 /** The lines of a drawing as a picture as large as they are, or null when it has none. */
 export function drawInk(ctx, drawing, label) {
   const { doc, local } = ctx;
-  const lines = linesOf(local.inkStrokes, drawing).map(({ points, size, color, width, pen }) => {
+  const all = byPlace(linesOf(local.inkStrokes, drawing), ({ place }) => place);
+  const lines = all.map(({ points, size, color, width, pen }) => {
     const at = points.map(([x, y]) => [x * size.width, y * size.height]);
     return { color, width, ...(pen ? { pen } : {}), at };
   });

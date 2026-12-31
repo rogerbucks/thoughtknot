@@ -186,6 +186,10 @@ const KEYS_ONLY = Object.freeze([
   ['shorter', 'Make it shorter', 'alt+shift+arrowup'],
   ['turn-right', 'Turn it to the right on a canvas', '.'],
   ['turn-left', 'Turn it to the left on a canvas', ','],
+  ['order-forward', 'Bring a drawing forward', ']'],
+  ['order-backward', 'Send a drawing backward', '['],
+  ['order-front', 'Bring a drawing to the front', '}'],
+  ['order-back', 'Send a drawing to the back', '{'],
 ]);
 
 /**

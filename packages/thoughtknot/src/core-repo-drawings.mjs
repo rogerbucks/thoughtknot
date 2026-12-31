@@ -11,7 +11,9 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
+import { growParts } from './core-repo-ink-parts.mjs';
 import { splitOff, takeIn } from './core-repo-drawing-parts.mjs';
+import { frontsOf, keepFronts } from './core-repo-ink-fronts.mjs';
 import { keepFirsts } from './core-repo-ink-first.mjs';
 import { keepAnchors, keepPens, putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
 import { penOf } from '../web/ink-pens.js';
@@ -164,7 +166,7 @@ function regroup(db, joined, ctx, { from, lines, split, take }) {
 /**
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
  * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color`, `width` and `pen`; or `parts`, what is left of it after rubbing out, none
- * for all of it. `first` says that a `path` is a tidied one, so that the line keeps its first version, or that it is back at
+ * for all of it. `front` is its place from the back to the front, and beside `lines` that of the drawing. `first` says that a `path` is a tidied one, so that the line keeps its first version, or that it is back at
  * that. `first_path` and `first_width` are the line from before that, in the same measure. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
  * of its lines. Without it, `anchors` says which items of the note it is on. Everything is saved, or nothing.
  *
@@ -200,13 +202,26 @@ export function changeDrawing(repo, body, rawCtx) {
       throw new Refusal('conflict', 'This drawing was changed since.');
     }
     const pens = {};
+    const fronts = {};
     const firsts = { was: new Map(), tidied: [], gone: [] };
     const made = {};
-    for (const { id, rev: seen, path, parts, pen, first, first_path: was, first_width: thick, ...looks } of lines) {
+    for (const {
+      id,
+      rev: seen,
+      path,
+      parts,
+      pen,
+      front,
+      first,
+      first_path: was,
+      first_width: thick,
+      ...looks
+    } of lines) {
       const rev = isMoved(id) ? seen + 1 : seen;
       // Only what changes is sent, so that what was changed on another device meanwhile stays.
       if (isPlainObject(pen)) pens[id] = { ...penOf(joined.getNode(drawing).properties_json, id), ...pen };
       else if (pen !== undefined) pens[id] = pen;
+      if (front !== undefined) fronts[id] = front;
       const line = read.get(id, drawing);
       if (!line || line.rev !== rev) throw new Refusal('conflict', 'This drawing was changed since.');
       if (first !== undefined && !(['keep', 'back'].includes(first) && path !== undefined)) {
@@ -226,6 +241,8 @@ export function changeDrawing(repo, body, rawCtx) {
         const its = Object.hasOwn(pens, id) ? pens[id] : penOf(joined.getNode(drawing).properties_json, id);
         made[id] = cut(joined, ctx, line, parts, patch);
         for (const part of made[id]) pens[part] = its;
+        for (const at of Object.values(frontsOf(joined.getNode(drawing), [id])))
+          for (const part of made[id]) fronts[part] = at;
       } else
         updateInkStroke(
           joined.studioDb,
@@ -236,6 +253,8 @@ export function changeDrawing(repo, body, rawCtx) {
         );
     }
     keepPens(joined, db, drawing, pens, ctx);
+    keepFronts(joined, db, drawing, { front: body.front, fronts }, ctx);
+    growParts(joined, db, made, ctx);
     keepFirsts(joined, db, drawing, firsts, ctx);
     if (place) put(db, joined, ctx, drawing, place);
     // An older app moves the lines and does not know that they go along with the items, so then they no longer do.

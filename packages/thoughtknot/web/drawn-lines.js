@@ -2,6 +2,7 @@
 // is `{ drawing, id, points, width, scale }`: its points are places on the screen, and `scale` is how much bigger than
 // its own pixels it shows.
 
+import { isFilled } from './ink-style.js';
 import { onScreen, turnedAround, zoomAround } from './item-turn.js';
 
 const { min, max, hypot } = Math;
@@ -75,7 +76,8 @@ export const isBy = (lines, at) =>
     return Math.abs(at.top + height / 2 - y) <= height && x > at.left - height && x < at.left + at.width + height;
   });
 
-function farFrom([x, y], [ax, ay], [bx, by]) {
+/** How far a place is from a straight piece of a line. */
+export function farFrom([x, y], [ax, ay], [bx, by]) {
   const [dx, dy] = [bx - ax, by - ay];
   const part = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return hypot(x - ax - part * dx, y - ay - part * dy);
@@ -89,6 +91,22 @@ const distance = ({ points, width, scale }, at) =>
 export function lineAt(lines, at, reach) {
   const all = lines.map((line) => ({ line, far: distance(line, at) })).filter(({ far }) => far <= reach);
   return all.sort((a, b) => a.far - b.far)[0]?.line ?? null;
+}
+
+/** Whether a place is inside a closed line. */
+export const isInside = ([x, y], points) =>
+  points.reduce((isIn, [ax, ay], i) => {
+    const [bx, by] = points.at(i - 1);
+    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !isIn : isIn;
+  }, false);
+
+/**
+ * What a press picks: a line under it, or else the filled shape it is in. The one in front wins, and a line that a shape
+ * covers there can't be seen. `lines` come from the back to the front.
+ */
+export function shapeAt(lines, at, reach, penOf) {
+  const top = lines.findLastIndex((line) => isFilled(line.points, penOf(line)) && isInside(at, line.points));
+  return lineAt(top < 0 ? lines : lines.slice(top), at, reach) ?? lines[top] ?? null;
 }
 
 /**

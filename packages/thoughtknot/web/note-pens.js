@@ -3,7 +3,7 @@
 
 import { addLineTo, penOn } from './ink-line.js';
 import { WAYS } from './ink-tidy.js';
-import { PEN, STRENGTH, colourOf } from './ink-style.js';
+import { PEN, STRENGTH, canFill, colourOf, paintOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
 import { linesOn, pickInk, pickedLines, rowOf, saveEach, whenSaved } from './note-screen-ink-pick.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
@@ -37,6 +37,20 @@ const say = wordsFor('pens', {
   'end-none': 'None',
   'end-end': 'Arrow',
   'end-both': 'Both',
+  fill: 'Fill',
+  'fill-none': 'No fill',
+  'fill-sky': 'Sky',
+  'fill-grass': 'Grass',
+  'fill-soil': 'Soil',
+  'fill-sunny': 'Sunny',
+  'fill-rose': 'Rose',
+  'fill-lilac': 'Lilac',
+  'fill-grey': 'Grey',
+  'fill-paper': 'Paper',
+  rim: 'Outline',
+  'rim-shown': 'Shown',
+  'rim-hidden': 'Hidden',
+  open: 'A fill shows only in a closed shape. Bring the ends of the line together, or use Tidy, Join up.',
   way: 'As I draw',
   'way-free': 'Free',
   'way-smooth': 'Smooth',
@@ -151,22 +165,62 @@ export function commonLook(looks) {
   };
 }
 
-function colourRow(ctx, { now, set }) {
-  const { doc } = ctx;
-  const row = (label, buttons) => {
+/** The round buttons with a colour, for a row of them. */
+const dotsIn = (doc) => ({
+  row: (label, buttons) => {
     const el = mk(doc, 'div', 'tk-nm-seg tk-look-set is-dots');
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', label);
     el.append(...buttons);
     return el;
-  };
-  const dotButton = ({ key, label, colour, pressed, run }) => {
+  },
+  dotButton: ({ key, label, colour, pressed, run }) => {
     const button = barButton(doc, { key, label, pressed, run });
     const dot = mk(doc, 'span', 'tk-look-dot');
     dot.style.background = colour;
     button.append(dot);
     return button;
-  };
+  },
+});
+
+/** What is inside a closed line. `isOpen` says that none of these lines is closed. */
+function fillRows({ doc }, { now, set, isOpen }) {
+  const { row, dotButton } = dotsIn(doc);
+  const dots = PEN.fill.map((fill) => {
+    const more = { pressed: now.pen.fill === fill, run: () => set({ pen: { fill } }) };
+    const button = dotButton({
+      ...{ key: `pen-fill-${fill}`, label: say(`fill-${fill}`), colour: fill === 'none' ? '' : paintOf(fill) },
+      ...more,
+    });
+    button.children[0].classList.toggle('is-none', fill === 'none');
+    return button;
+  });
+  const out = [menuHeading(doc, say('fill')), row(say('fill'), dots)];
+  const hasFill = now.pen.fill !== 'none';
+  if (hasFill && isOpen) {
+    const note = mk(doc, 'p', 'tk-nm-note', say('open'));
+    note.setAttribute('role', 'status');
+    out.push(note);
+  }
+  return hasFill ? [...out, ...setRow(doc, { key: 'rim', now, set })] : out;
+}
+
+/** A row with the choices of one setting. */
+function setRow(doc, { key, now, set }) {
+  const el = mk(doc, 'div', 'tk-nm-seg tk-look-set');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', say(key));
+  for (const value of PEN[key]) {
+    const run = () => set({ pen: { [key]: value } });
+    const label = say(`${key}-${value}`);
+    el.append(menuRow(doc, { key: `pen-${key}-${value}`, label, checked: now.pen[key] === value, run }));
+  }
+  return [menuHeading(doc, say(key)), el];
+}
+
+function colourRow(ctx, { now, set }) {
+  const { doc } = ctx;
+  const { row, dotButton } = dotsIn(doc);
   const tones = PEN.tone
     .filter((tone) => tone !== 'own')
     .map((tone) =>
@@ -233,7 +287,7 @@ const nearest = (width) =>
   WIDTHS.reduce((best, one, i) => (Math.abs(one - width) < Math.abs(WIDTHS[best] - width) ? i : best), 0);
 
 /** Everything that can be set for a line. `now` is how it looks, and `set` changes it. */
-function lookRows(ctx, { now, set }) {
+function lookRows(ctx, { now, set, isOpen = false }) {
   const { doc } = ctx;
   const rows = [...colourRow(ctx, { now, set })];
   rows.push(
@@ -254,17 +308,8 @@ function lookRows(ctx, { now, set }) {
       run: (n) => set({ pen: { strength: n / 10 } }),
     }),
   );
-  for (const key of SETS) {
-    const el = mk(doc, 'div', 'tk-nm-seg tk-look-set');
-    el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', say(key));
-    for (const value of PEN[key]) {
-      const run = () => set({ pen: { [key]: value } });
-      const label = say(`${key}-${value}`);
-      el.append(menuRow(doc, { key: `pen-${key}-${value}`, label, checked: now.pen[key] === value, run }));
-    }
-    rows.push(menuHeading(doc, say(key)), el);
-  }
+  rows.push(...fillRows(ctx, { now, set, isOpen }));
+  for (const key of SETS) rows.push(...setRow(doc, { key, now, set }));
   return rows;
 }
 
@@ -414,7 +459,7 @@ function fillInk(ctx) {
     body.append(
       menuHeading(doc, say('likeAny')),
       pens,
-      ...lookRows(ctx, { now: commonLook(looks), set }),
+      ...lookRows(ctx, { now: commonLook(looks), set, isOpen: !all.some(({ points }) => canFill(points)) }),
       menuRow(doc, { key: 'ink-take', label: say('take'), hint: say('takeHint'), run: draw }),
     );
   });
