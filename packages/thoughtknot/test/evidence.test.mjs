@@ -129,6 +129,7 @@ test('words are found as someone reads them, and never inside another word or nu
     'Paid in room 12',
     '300 people came. Total -> 900 euros a year, or 30 % less.',
     '| Rose | 12 | 250 grams each spring |',
+    'A pond costs 2  700 pesos and a gate 3\t800 pesos.',
     '玫瑰喜欢充足的阳光和沙质土壤。',
   ];
   await v.change('guide', { content_json: { note: lines.join('\n') } });
@@ -148,7 +149,12 @@ test('words are found as someone reads them, and never inside another word or nu
     ['40 percent, to', 'missing'],
     ['700 kroner.', 'missing'],
     ['300 people came', 'found'],
+    ['Paid in room 12 300 people came', 'found'],
+    ['Rose 12 250 grams each spring', 'found'],
     ['250 grams each spring', 'found'],
+    ['700 pesos and', 'missing'],
+    ['800 pesos.', 'missing'],
+    ['2 700 pesos', 'found'],
     ['900 euros a year', 'found'],
     ['900 euros a year, or 30', 'missing'],
     ['1,500 pounds, food', 'found'],
