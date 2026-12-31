@@ -11,7 +11,7 @@ import {
   readSpaceFile,
   spacePaths,
 } from './space-files.mjs';
-import { appKeyId, readSpaceKey, sealSpaceName } from './space-keys.mjs';
+import { appKeyId, findOrMakeAppKey, readSpaceKey, sealSpaceName } from './space-keys.mjs';
 import { SPACE_HOLDS, newSpaceEntry, setAsideDamagedList, startSpaceList } from './space-list.mjs';
 import { withListLock } from './space-locks.mjs';
 
@@ -42,11 +42,13 @@ function readFolder(root, appKey) {
 
 /**
  * `db` is the research database that the web app has open in `vaultRoot`. Returns the list, and the folders that need a
- * look because they are not a workspace, or are a second copy of one.
+ * look because they are not a workspace, or are a second copy of one. `newAppKey` is for a user whose app key is lost and
+ * who has no recovery key at hand: the first workspace works again, and the others wait for that recovery key.
  */
-export function rebuildSpaceList({ configDir, spacesRoot, keyStore, vaultRoot, db }) {
-  return withListLock(configDir, () => {
-    const appKey = keyStore.find();
+export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
+  const { spacesRoot, keyStore } = app;
+  return withListLock(app.configDir, () => {
+    const appKey = newAppKey ? findOrMakeAppKey(keyStore) : keyStore.find();
     if (!appKey) throw needsRepair('app-key', 'The app key is missing. Type its recovery key first.');
     try {
       const code = db.meta()[CODE_KEY];
@@ -62,9 +64,9 @@ export function rebuildSpaceList({ configDir, spacesRoot, keyStore, vaultRoot, d
         if (!found || found.code === code) odd.push(folder);
         else spaces.push({ ...newSpaceEntry({ spaces }, found), state: found.state });
       }
-      setAsideDamagedList(configDir);
+      setAsideDamagedList(app);
       const rebuiltAt = new Date().toISOString();
-      return { list: startSpaceList(configDir, { appKeyId: appKeyId(appKey), spaces, rebuiltAt }), odd };
+      return { list: startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt }), odd };
     } finally {
       appKey.fill(0);
     }

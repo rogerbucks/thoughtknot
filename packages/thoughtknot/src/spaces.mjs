@@ -71,11 +71,11 @@ export function readSpaceNames(list, appKey) {
  * Makes today's notes the first workspace. `db` is the research database that the web app has open in `vaultRoot`. The
  * list is written before the mark in the database, so a stop between the two is mended by the next start.
  */
-export function adoptFirstSpace({ configDir, keyStore, vaultRoot, db }) {
+export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   const root = path.resolve(vaultRoot);
-  return withListLock(configDir, () => {
+  return withListLock(app.configDir, () => {
     const marked = db.meta()[CODE_KEY] ?? null;
-    const list = readSpaceList(configDir);
+    const list = readSpaceList(app);
     if (!list && marked) throw needsRepair('list', 'The list of workspaces is missing.');
     const first = list?.spaces.find((s) => s.first);
     if (list && !first) throw needsRepair('list', 'The first workspace is not in the list.');
@@ -85,12 +85,12 @@ export function adoptFirstSpace({ configDir, keyStore, vaultRoot, db }) {
       if (!marked) writeCode(db, first.code);
       return first;
     }
-    const appKey = findOrMakeAppKey(keyStore);
+    const appKey = findOrMakeAppKey(app.keyStore);
     try {
       const code = newSpaceCode();
       const name = sealSpaceName(appKey, code, FIRST_NAME);
       const entry = newSpaceEntry(null, { code, first: true, root, name, holds: ['research', 'private'] });
-      startSpaceList(configDir, { appKeyId: appKeyId(appKey), spaces: [entry] });
+      startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry] });
       writeCode(db, code);
       return entry;
     } finally {
@@ -100,19 +100,19 @@ export function adoptFirstSpace({ configDir, keyStore, vaultRoot, db }) {
 }
 
 /** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
-export function createSpace({ configDir, spacesRoot, keyStore, name: rawName, kind }) {
+export function createSpace({ name: rawName, kind, ...app }) {
   const name = cleanName(rawName);
   if (!Object.hasOwn(SPACE_KINDS, kind)) throw new Refusal('schema', 'Pick what the workspace is for.');
-  return withListLock(configDir, () => {
-    const list = requireSpaceList(configDir);
-    const appKey = requireAppKey(keyStore, list.appKeyId);
+  return withListLock(app.configDir, () => {
+    const list = requireSpaceList(app);
+    const appKey = requireAppKey(app.keyStore, list.appKeyId);
     try {
       const taken = [...readSpaceNames(list, appKey).values()];
       if (taken.some((other) => other !== null && sameName(other, name))) {
         throw new Refusal('already_exists', 'A workspace with this name is already there.');
       }
       const code = newSpaceCode();
-      const root = spaceRoot(spacesRoot, code);
+      const root = spaceRoot(app.spacesRoot, code);
       const files = spacePaths(root);
       fs.mkdirSync(path.dirname(root), { recursive: true, mode: 0o700 });
       fs.mkdirSync(root, { mode: 0o700 });
@@ -131,7 +131,7 @@ export function createSpace({ configDir, spacesRoot, keyStore, name: rawName, ki
       const sealed = sealSpaceName(appKey, code, name);
       const entry = newSpaceEntry(list, { code, name: sealed, holds: [...SPACE_KINDS[kind]] });
       writeSpaceFile(root, entry);
-      addToSpaceList(configDir, entry);
+      addToSpaceList(app, entry);
       fs.rmSync(files.beingMade);
       return entry;
     } finally {
@@ -144,9 +144,10 @@ export function createSpace({ configDir, spacesRoot, keyStore, name: rawName, ki
  * At a start: removes what a crash left half made. Such a folder has the file .being-made and is not in the list, so
  * nobody ever opened it. Without a list nothing is removed.
  */
-export function clearHalfMadeSpaces({ configDir, spacesRoot }) {
-  return withListLock(configDir, () => {
-    const listed = new Set(requireSpaceList(configDir).spaces.map((s) => s.code));
+export function clearHalfMadeSpaces(app) {
+  const { spacesRoot } = app;
+  return withListLock(app.configDir, () => {
+    const listed = new Set(requireSpaceList(app).spaces.map((s) => s.code));
     if (!isRealFolder(spacesRoot)) return [];
     const cleared = [];
     for (const code of fs.readdirSync(spacesRoot)) {
@@ -195,18 +196,18 @@ function openChecked({ dbPath, masterKey, code, readonly, mayUpdate }) {
  * Opens the research notes of one workspace and holds it until `close`. `firstKeys` is the key provider of today's
  * notes. Only the first workspace may use it.
  */
-export function openSpace({ configDir, spacesRoot, keyStore, firstKeys, code, readonly = false, mayUpdate = false }) {
-  findSpace(requireSpaceList(configDir), code);
-  const release = holdSpace(configDir, code);
+export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false, ...app }) {
+  findSpace(requireSpaceList(app), code);
+  const release = holdSpace(app.configDir, code);
   let masterKey = null;
   try {
     // Read again now that it is held: a change of state waits for holds, so this answer stays true.
-    const list = requireSpaceList(configDir);
+    const list = requireSpaceList(app);
     const entry = findSpace(list, code);
     if (entry.state !== 'ready') {
       throw Object.assign(new Refusal('unavailable', "This workspace can't be opened now."), { state: entry.state });
     }
-    const root = rootOf(entry, spacesRoot);
+    const root = rootOf(entry, app.spacesRoot);
     const { research: dbPath, beingMade } = spacePaths(root);
     if (!isRealFolder(root)) throw needsRepair('folder', 'The folder of this workspace is missing.');
     if (!fs.existsSync(dbPath)) throw needsRepair('research', 'The notes of this workspace are missing.');
@@ -214,7 +215,7 @@ export function openSpace({ configDir, spacesRoot, keyStore, firstKeys, code, re
       masterKey = firstKeys.getMasterKey({ createIfMissing: false });
     } else {
       if (readSpaceFile(root).code !== code) throw needsRepair('code', 'This folder is from another workspace.');
-      const appKey = requireAppKey(keyStore, list.appKeyId);
+      const appKey = requireAppKey(app.keyStore, list.appKeyId);
       try {
         masterKey = readSpaceKey(root, code, appKey);
       } finally {

@@ -23,6 +23,16 @@ export function appKeyId(appKey) {
   return part(appKey, 'id', 8).toString('hex');
 }
 
+/** Seals the list, so that a line changed by hand, such as who may use a workspace, is noticed. */
+export function sealOfList(appKey, text) {
+  const key = part(appKey, 'list');
+  try {
+    return crypto.createHmac('sha256', key).update(text).digest('hex');
+  } finally {
+    key.fill(0);
+  }
+}
+
 /** Keeps the app key in the Keychain. A key that is there is never replaced: `add` runs without `-U`. */
 export class KeychainAppKey {
   constructor({ execFileImpl = execFileSync } = {}) {

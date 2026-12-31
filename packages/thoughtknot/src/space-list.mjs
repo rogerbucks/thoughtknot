@@ -1,5 +1,6 @@
 // The list of workspaces: spaces.json in the settings folder (#3553). Only the web app writes it. Every other program
-// reads it. A list that is missing or damaged is never replaced by itself: the user is asked first.
+// reads it. A list that is missing, damaged or changed by hand is never replaced by itself: the user is asked first.
+// `app` is { configDir, spacesRoot, keyStore }: where the list and the folders are, and who keeps the app key.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -13,6 +14,7 @@ import {
   writeJsonSafely,
   writeSpaceFile,
 } from './space-files.mjs';
+import { requireAppKey, sealOfList } from './space-keys.mjs';
 import { tryAlone, waitUntilAlone, withListLock } from './space-locks.mjs';
 
 const LIST_FORMAT = 'thoughtknot-spaces-v1';
@@ -59,21 +61,32 @@ function isGoodList(list) {
   );
 }
 
+function sealFor(app, { seal: _seal, ...list }) {
+  const appKey = requireAppKey(app.keyStore, list.appKeyId);
+  try {
+    return sealOfList(appKey, JSON.stringify(list));
+  } finally {
+    appKey.fill(0);
+  }
+}
+
 /** Returns the list, or null when there is none. A damaged one, or one from a newer app, is refused. */
-export function readSpaceList(configDir) {
+export function readSpaceList(app) {
   let list;
   try {
-    list = readJsonIfThere(listPath(configDir));
+    list = readJsonIfThere(listPath(app.configDir));
   } catch {
     throw needsRepair('list', "The list of workspaces can't be read.");
   }
   if (list === null) return null;
   if (!isGoodList(list)) throw needsRepair('list', 'The list of workspaces is damaged, or is from a newer app.');
+  if (list.seal !== sealFor(app, list))
+    throw needsRepair('list', 'The list of workspaces was changed outside the app.');
   return list;
 }
 
-export function requireSpaceList(configDir) {
-  const list = readSpaceList(configDir);
+export function requireSpaceList(app) {
+  const list = readSpaceList(app);
   if (!list) throw needsRepair('list', 'The list of workspaces is missing.');
   return list;
 }
@@ -90,27 +103,31 @@ export function rootOf(entry, spacesRoot) {
 }
 
 /** Call it inside withListLock. The list before this change is kept beside it. */
-function saveList(configDir, list) {
+function saveList(app, unsealed) {
+  const { configDir } = app;
+  const list = { ...unsealed, seal: sealFor(app, unsealed) };
   if (!isGoodList(list)) throw new Refusal('schema', 'This list of workspaces is not complete, so it was not saved.');
   fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-  const before = readSpaceList(configDir);
+  const before = readSpaceList(app);
   if (before) writeJsonSafely(lastGoodPath(configDir), before);
   writeJsonSafely(listPath(configDir), list);
   return list;
 }
 
 /** Makes the first list. Call it inside withListLock. */
-export function startSpaceList(configDir, { appKeyId, spaces, rebuiltAt = null }) {
-  if (readSpaceList(configDir)) throw new Refusal('already_exists', 'There is already a list of workspaces.');
-  return saveList(configDir, { format: LIST_FORMAT, appKeyId, rebuiltAt, spaces });
+export function startSpaceList(app, { appKeyId, spaces, rebuiltAt = null }) {
+  if (readSpaceList(app)) throw new Refusal('already_exists', 'There is already a list of workspaces.');
+  return saveList(app, { format: LIST_FORMAT, appKeyId, rebuiltAt, spaces });
 }
 
 /** Puts a damaged list aside, never deletes it. A good one stays, and is refused. Call it inside withListLock. */
-export function setAsideDamagedList(configDir, stamp = Date.now()) {
+export function setAsideDamagedList(app, stamp = Date.now()) {
+  const { configDir } = app;
   let good;
   try {
-    good = readSpaceList(configDir);
-  } catch {
+    good = readSpaceList(app);
+  } catch (err) {
+    if (err?.code !== 'needs_repair') throw err;
     fs.renameSync(listPath(configDir), path.join(configDir, `spaces.damaged-${stamp}.json`));
     return;
   }
@@ -118,9 +135,9 @@ export function setAsideDamagedList(configDir, stamp = Date.now()) {
 }
 
 /** Adds one workspace. Call it inside withListLock. */
-export function addToSpaceList(configDir, entry) {
-  const list = requireSpaceList(configDir);
-  return saveList(configDir, { ...list, spaces: [...list.spaces, entry] });
+export function addToSpaceList(app, entry) {
+  const list = requireSpaceList(app);
+  return saveList(app, { ...list, spaces: [...list.spaces, entry] });
 }
 
 /** Picks the first colour and symbol that the latest ones don't have, so two beside each other never look the same. */
@@ -147,15 +164,15 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
 }
 
 /** Moves a workspace from one state to the next. `from` must be its state now, so two changes can't cross. */
-export function changeSpaceState(configDir, spacesRoot, code, { from, to }) {
-  return withListLock(configDir, () => {
-    const list = requireSpaceList(configDir);
+export function changeSpaceState(app, code, { from, to }) {
+  return withListLock(app.configDir, () => {
+    const list = requireSpaceList(app);
     const entry = findSpace(list, code);
     if (entry.state !== from) throw new Refusal('conflict', 'This workspace was just changed. Look at it again.');
     if (!NEXT_STATES[from].includes(to)) throw new Refusal('schema', `A workspace can't go from ${from} to ${to}.`);
     const changed = { ...entry, state: to };
-    saveList(configDir, { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) });
-    const root = rootOf(entry, spacesRoot);
+    saveList(app, { ...list, spaces: list.spaces.map((s) => (s === entry ? changed : s)) });
+    const root = rootOf(entry, app.spacesRoot);
     if (!entry.first && isRealFolder(root)) writeSpaceFile(root, changed);
     return changed;
   });
@@ -165,13 +182,13 @@ export function changeSpaceState(configDir, spacesRoot, code, { from, to }) {
  * Runs one job, such as an update or a restore, while nothing else uses the workspace. If it can't start, the state goes
  * back. If it fails half way, the workspace stays shut for repair.
  */
-export async function runAlone(configDir, spacesRoot, code, { during, waitMs }, job) {
-  const before = findSpace(requireSpaceList(configDir), code).state;
-  const move = (from, to) => changeSpaceState(configDir, spacesRoot, code, { from, to });
+export async function runAlone(app, code, { during, waitMs }, job) {
+  const before = findSpace(requireSpaceList(app), code).state;
+  const move = (from, to) => changeSpaceState(app, code, { from, to });
   move(before, during);
   let release;
   try {
-    release = await waitUntilAlone(configDir, code, { waitMs });
+    release = await waitUntilAlone(app.configDir, code, { waitMs });
   } catch (err) {
     move(during, before);
     throw err;
@@ -189,14 +206,14 @@ export async function runAlone(configDir, spacesRoot, code, { during, waitMs }, 
 }
 
 /** At a start: a workspace that says it is being updated or restored, with nobody doing it, was left by a crash. */
-export function settleSpaceStates(configDir, spacesRoot) {
+export function settleSpaceStates(app) {
   const left = [];
-  for (const { code, state } of requireSpaceList(configDir).spaces) {
+  for (const { code, state } of requireSpaceList(app).spaces) {
     if (state !== 'updating' && state !== 'restoring') continue;
-    const release = tryAlone(configDir, code);
+    const release = tryAlone(app.configDir, code);
     if (!release) continue;
     try {
-      changeSpaceState(configDir, spacesRoot, code, { from: state, to: 'repair' });
+      changeSpaceState(app, code, { from: state, to: 'repair' });
       left.push(code);
     } finally {
       release();

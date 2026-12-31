@@ -101,6 +101,8 @@ test('a list that is missing or damaged, or another folder, is never taken for a
     good.replace('"restores": 0', '"restores": "0"'),
     good.replace('spaces-v1', 'spaces-v2'),
     good.replace(client.code, '../../../etc'),
+    good.replace('"connections": []', '"connections": ["mine"]'),
+    good.replace(/"seal": "../, '"seal": "0'),
   ];
   for (const text of bad) {
     fs.writeFileSync(listPath(configDir), text);
@@ -130,7 +132,7 @@ test('a new workspace has its own key, and no file or list shows its name', (t) 
       if (fs.statSync(file).isFile()) assert.equal(fs.readFileSync(file).includes('Client A'), false, file);
     }
   }
-  const names = readSpaceNames(readSpaceList(configDir), keyStore.find());
+  const names = readSpaceNames(readSpaceList(app), keyStore.find());
   assert.deepEqual(
     [...names],
     [
@@ -254,8 +256,8 @@ test('the app key is added to the Keychain without replacing one, and is read ba
 });
 
 test('a stop at any moment while making one leaves nothing in the list, and is cleared', (t) => {
-  const { app, client, configDir, spacesRoot } = twoSpaces(t);
-  const listed = readSpaceList(configDir).spaces.length;
+  const { app, client, spacesRoot } = twoSpaces(t);
+  const listed = readSpaceList(app).spaces.length;
   const { fsyncSync } = fs;
   let stops = 0;
   t.after(() => (fs.fsyncSync = fsyncSync));
@@ -275,13 +277,13 @@ test('a stop at any moment while making one leaves nothing in the list, and is c
     fs.fsyncSync = fsyncSync;
     if (made) break;
     stops += 1;
-    const inList = readSpaceList(configDir).spaces.map((s) => s.code);
+    const inList = readSpaceList(app).spaces.map((s) => s.code);
     clearHalfMadeSpaces(app);
     assert.deepEqual(fs.readdirSync(spacesRoot).sort(), inList.filter((c) => c !== inList[0]).sort());
     for (const code of inList.slice(1)) openSpace({ ...app, code }).close();
   }
   assert.ok(stops >= 8, `stopped at ${stops} moments`);
-  assert.ok(readSpaceList(configDir).spaces.length > listed);
+  assert.ok(readSpaceList(app).spaces.length > listed);
   openSpace({ ...app, code: client.code }).close();
 });
 
@@ -296,8 +298,8 @@ test('clearing never touches a folder without the mark, or one that is in the li
 });
 
 test('only a workspace that is ready opens, and a wrong code gives one answer', (t) => {
-  const { app, client, configDir, spacesRoot } = twoSpaces(t);
-  const move = (from, to) => changeSpaceState(configDir, spacesRoot, client.code, { from, to });
+  const { app, client, configDir } = twoSpaces(t);
+  const move = (from, to) => changeSpaceState(app, client.code, { from, to });
   move('ready', 'archived');
   assert.throws(() => openSpace({ ...app, code: client.code }), { code: 'unavailable', state: 'archived' });
   assert.throws(() => move('ready', 'updating'), { code: 'conflict' });
@@ -314,15 +316,15 @@ test('only a workspace that is ready opens, and a wrong code gives one answer', 
   });
   assert.equal(new Set(answers).size, 1);
   assert.match(answers[0], /^not_found/);
-  assert.equal(readSpaceList(configDir).spaces.length, 2);
+  assert.equal(readSpaceList(app).spaces.length, 2);
   assert.ok(fs.existsSync(lastGoodPath(configDir)));
 });
 
 test('a job that needs the workspace alone waits for holds, and new ones are refused', async (t) => {
-  const { app, client, configDir, spacesRoot } = twoSpaces(t);
+  const { app, client } = twoSpaces(t);
   const { code } = client;
-  const state = () => readSpaceList(configDir).spaces[1].state;
-  const alone = (options, job) => runAlone(configDir, spacesRoot, code, options, job);
+  const state = () => readSpaceList(app).spaces[1].state;
+  const alone = (options, job) => runAlone(app, code, options, job);
 
   const open = openSpace({ ...app, code });
   await assert.rejects(
@@ -345,7 +347,7 @@ test('a job that needs the workspace alone waits for holds, and new ones are ref
 });
 
 test('a hold ends when its program is killed, and what it was doing is up for repair', async (t) => {
-  const { client, configDir, spacesRoot } = twoSpaces(t);
+  const { app, client, configDir } = twoSpaces(t);
   const { code } = client;
   const script = `import { holdSpace } from ${JSON.stringify(path.join(SRC, 'space-locks.mjs'))};
     holdSpace(${JSON.stringify(configDir)}, ${JSON.stringify(code)});
@@ -358,12 +360,12 @@ test('a hold ends when its program is killed, and what it was doing is up for re
   assert.equal(tryAlone(configDir, code), null);
   holdSpace(configDir, code)();
 
-  changeSpaceState(configDir, spacesRoot, code, { from: 'ready', to: 'updating' });
-  assert.deepEqual(settleSpaceStates(configDir, spacesRoot), [], 'still running');
+  changeSpaceState(app, code, { from: 'ready', to: 'updating' });
+  assert.deepEqual(settleSpaceStates(app), [], 'still running');
   child.kill('SIGKILL');
   (await waitUntilAlone(configDir, code, { waitMs: 5000 }))();
-  assert.deepEqual(settleSpaceStates(configDir, spacesRoot), [code]);
-  assert.equal(readSpaceList(configDir).spaces[1].state, 'repair');
+  assert.deepEqual(settleSpaceStates(app), [code]);
+  assert.equal(readSpaceList(app).spaces[1].state, 'repair');
 });
 
 test('one with an older format is not opened by a program that may not update it', (t) => {
@@ -380,7 +382,7 @@ test('the list can be made again from the folders, without access for assistants
   const { app, first, client, clientFiles, configDir, spacesRoot, withFirst, keyStore } = twoSpaces(t);
   const lost = createSpace({ ...app, name: 'Lost key', kind: 'personal' });
   assert.throws(() => withFirst(rebuildSpaceList), { code: 'already_exists' });
-  changeSpaceState(configDir, spacesRoot, client.code, { from: 'ready', to: 'archived' });
+  changeSpaceState(app, client.code, { from: 'ready', to: 'archived' });
   fs.rmSync(spacePaths(spaceRoot(spacesRoot, lost.code)).key);
   fs.cpSync(clientFiles.root, path.join(spacesRoot, 'copy of a client'), { recursive: true });
   fs.writeFileSync(listPath(configDir), 'damaged');
@@ -396,4 +398,25 @@ test('the list can be made again from the folders, without access for assistants
   assert.ok(list.spaces.every((s) => s.connections.length === 0));
   assert.equal(readSpaceNames(list, keyStore.find()).get(client.code), 'Client A');
   assert.equal(fs.readdirSync(configDir).filter((f) => f.startsWith('spaces.damaged-')).length, 1);
+});
+
+test('without the app key the first workspace can work again, and the others wait for the recovery key', (t) => {
+  const { app, first, client, clientFiles, configDir, withFirst } = twoSpaces(t);
+  const filePath = path.join(configDir, 'app.key');
+  const wrapped = fs.readFileSync(clientFiles.key);
+  fs.rmSync(filePath);
+  assert.throws(() => openSpace({ ...app, code: first.code }), repair('app-key'));
+  assert.throws(() => withFirst(rebuildSpaceList), repair('app-key'));
+  assert.equal(fs.existsSync(filePath), false);
+
+  const { list } = withFirst((ctx) => rebuildSpaceList({ ...ctx, newAppKey: true }));
+  assert.deepEqual(
+    list.spaces.map((s) => [s.code, s.state]),
+    [
+      [first.code, 'ready'],
+      [client.code, 'repair'],
+    ],
+  );
+  openSpace({ ...app, code: first.code }).close();
+  assert.deepEqual(fs.readFileSync(clientFiles.key), wrapped);
 });
