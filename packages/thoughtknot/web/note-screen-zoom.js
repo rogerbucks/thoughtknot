@@ -1,0 +1,200 @@
+// Zoom on a note (#3398): in and out, to all of it, to its width, and to what is selected. Words wrap again when they get
+// larger, so nothing runs off the side. A map, a table and a chart are one picture. Zooming out moves nothing. A note can
+// be kept to open at a zoom, for each kind of screen. The wheel, fingers and keys are in `note-screen-zoom-moves.js`.
+
+import { attachContainerNav } from './container-nav-bar.js';
+import { clampZoom, computeContainerFitScale, stepZoom } from './container-nav-bar-core.js';
+import { followItem } from './note-screen-item.js';
+import { fillZoom, keptFor, percent, screenKind } from './note-screen-zoom-menu.js';
+
+/** The layouts that are one picture, which is larger than the screen when it is zoomed in. */
+const PICTURES = new Set(['spatial', 'table', 'chart']);
+/** Room around a selected item. The bars go over the bottom. */
+const AROUND = Object.freeze({ x: 60, y: 140 });
+const ITEM = '[data-node-id]';
+/** As small as a note gets. A very long one is still more than one screen then. */
+const LEAST = 0.25;
+const FULL = Object.freeze({ by: 1, how: null });
+const { floor, max, min } = Math;
+
+/** How large the note is without zoom, and the room there is for it. */
+function measure({ ui }) {
+  const { scroll, stageBody, treeHost } = ui;
+  const [was, width] = [treeHost.style.zoom, treeHost.style.width];
+  Object.assign(treeHost.style, { zoom: '', width: '' });
+  const root = treeHost.querySelector(`.is-root${ITEM}`);
+  const pad = globalThis.getComputedStyle?.(stageBody) ?? {};
+  const both = (a, b) => (parseFloat(pad[a]) || 0) + (parseFloat(pad[b]) || 0);
+  const isMap = root?.classList.contains('layout-spatial');
+  const body = root && [...root.children].find((el) => el.classList.contains('tk-container-body'));
+  // A map is as wide as the screen at least, so its own width is where its items end.
+  const wide = (isMap && parseFloat(root.style.minWidth)) || max(treeHost.offsetWidth, body?.scrollWidth || 0);
+  const size = {
+    contentWidth: wide,
+    contentHeight: treeHost.offsetHeight,
+    viewportWidth: scroll.offsetWidth - both('paddingLeft', 'paddingRight'),
+    viewportHeight: scroll.offsetHeight - both('paddingTop', 'paddingBottom'),
+  };
+  Object.assign(treeHost.style, { zoom: was, width });
+  return size;
+}
+
+/** What is at a place on the screen, and where in it, to have it there again after the zoom. */
+function holdAt({ doc, ui }, [x, y]) {
+  const { treeHost, scroll } = ui;
+  const under = (doc.elementsFromPoint?.(x, y) ?? []).find((el) => treeHost.contains(el));
+  const el = under?.closest(ITEM) ?? treeHost.querySelector(`.is-root${ITEM}`);
+  const was = el?.getBoundingClientRect();
+  if (!was?.width || !was.height) return () => {};
+  const at = [(x - was.left) / was.width, (y - was.top) / was.height];
+  return () => {
+    const now = el.getBoundingClientRect();
+    scroll.scrollLeft += now.left + at[0] * now.width - x;
+    scroll.scrollTop += now.top + at[1] * now.height - y;
+  };
+}
+
+/** The box around what is selected, on the screen. */
+function boxOfPicked({ ui }) {
+  const all = [...ui.treeHost.querySelectorAll('.is-picked, .is-selected')].map((el) => el.getBoundingClientRect());
+  if (all.length === 0) return null;
+  const [left, top] = ['left', 'top'].map((side) => min(...all.map((box) => box[side])));
+  const [right, bottom] = ['right', 'bottom'].map((side) => max(...all.map((box) => box[side])));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/** The ways to zoom. `set` gives the note a zoom, and `how` says what for. */
+function createJobs(ctx, { now, set, isPicture }) {
+  const { ui } = ctx;
+  /** Zooms, and keeps what is at `at` on the screen where it is. That is the middle when nothing points at anything. */
+  const to = (by, at = null, held = null) => {
+    const { left, top, width, height } = ui.scroll.getBoundingClientRect();
+    const back = held ?? holdAt(ctx, at ?? [left + width / 2, top + height / 3]);
+    set(clampZoom(by));
+    back();
+    followItem(ctx);
+    return back;
+  };
+  const step = (way) => to(stepZoom(now().by, way));
+
+  /** Shows all of the note, or all of its width. Words are never made larger for that. */
+  const fit = (how = 'fit', { isAgain = false } = {}) => {
+    const box = measure(ctx);
+    const isWide = how === 'wide';
+    const by = computeContainerFitScale({
+      ...{ ...box, contentHeight: isWide ? 1 : box.contentHeight, pad: 0, max: isPicture() ? 2 : 1 },
+    });
+    // Rounded up, it would be a little too large.
+    set(by < 1 ? max(LEAST, floor(by * 1000 - 1) / 1000) : by, how);
+    // Small letters are not exactly as small as they should be, so some words can take another line.
+    const { scroll } = ui;
+    for (let i = 0; i < 4 && !isWide && now().by > LEAST && scroll.scrollHeight > scroll.clientHeight + 1; i += 1)
+      set(max(LEAST, now().by * min(0.98, scroll.clientHeight / scroll.scrollHeight)), how);
+    if (isAgain) return;
+    Object.assign(ui.scroll, { scrollLeft: 0, ...(isWide ? {} : { scrollTop: 0 }) });
+    followItem(ctx);
+  };
+
+  /** Makes what is selected as large as the screen has room for, and puts it in the middle. */
+  const item = () => {
+    if (!boxOfPicked(ctx)) return;
+    // At 100% first, because words that had wrapped again take another place.
+    set(1, 'item');
+    const box = boxOfPicked(ctx);
+    const { scroll } = ui;
+    const by = min((scroll.clientWidth - AROUND.x) / box.width, (scroll.clientHeight - AROUND.y) / box.height);
+    set(clampZoom(by), 'item');
+    const [on, view] = [boxOfPicked(ctx), scroll.getBoundingClientRect()];
+    scroll.scrollLeft += on.left + on.width / 2 - view.left - scroll.clientWidth / 2;
+    scroll.scrollTop += on.top + on.height / 2 - view.top - (scroll.clientHeight - AROUND.y / 2) / 2;
+    followItem(ctx);
+  };
+
+  /** When all of it is drawn, or the screen has another size, a note that shows whole is fitted again. */
+  const again = () => ['fit', 'wide'].includes(now().how) && fit(now().how, { isAgain: true });
+  return { to, step, fit, item, again };
+}
+
+export function createZoom(ctx, screen) {
+  const { doc, ui, hostEl } = ctx;
+  /** The zoom of each note for as long as the app is open. The note keeps one only when the user says so. */
+  const zooms = new Map();
+  let key = null;
+  let mode = 'flow';
+  let size = '';
+  let nav = null;
+  const now = () => zooms.get(key) ?? FULL;
+
+  const show = () => {
+    const { by, how } = now();
+    const { treeHost } = ui;
+    // Without a width of its own the note takes the room there is, and its words wrap again.
+    const isAsDrawn = by < 1 || (mode !== 'spatial' && (how === 'item' || PICTURES.has(mode)));
+    treeHost.style.zoom = by === 1 ? '' : String(by);
+    treeHost.style.width = by !== 1 && isAsDrawn ? `${by * 100}%` : '';
+    // A map can be wider than that, and in the middle it would go off the side.
+    treeHost.style.marginInline = by < 1 && mode !== 'spatial' ? 'auto' : '';
+    hostEl.classList?.toggle('is-note-zoomed', by !== 1);
+    nav?.setZoom(by);
+    const { zoomPct } = nav?.buttons ?? {};
+    zoomPct?.setAttribute('aria-label', `Zoom, now ${percent(by)}`);
+    for (const el of hostEl.querySelectorAll?.('[data-k="more-zoomPct"] .tk-nm-label') ?? [])
+      el.textContent = percent(by);
+    if (screen.panels.current() === 'zoom') screen.fill.zoom?.();
+    followItem(ctx);
+  };
+  const set = (by, how = null) => {
+    zooms.set(key, { by, how });
+    show();
+  };
+
+  const jobs = createJobs(ctx, { now, set, isPicture: () => PICTURES.has(mode) });
+
+  /** Before a note is drawn: it gets the zoom it had, or the one that it is kept to open at. */
+  const start = ({ activeNode, eff }) => {
+    mode = eff.layout_mode;
+    const next = [ctx.coreBase(), activeNode.id, screenKind(ctx), mode].join('/');
+    const isNew = next !== key;
+    key = next;
+    if (isNew && !zooms.has(key)) {
+      const kept = keptFor(ctx, activeNode.id);
+      if (kept) zooms.set(key, kept === 'fit' ? { by: 1, how: 'fit' } : { by: kept, how: null });
+    }
+    if (isNew) show();
+  };
+  nav = attachContainerNav(hostEl, {
+    ...{ doc, placement: 'inline', mountEl: ui.zoomHost, viewportEl: ui.scroll, contentEl: ui.treeHost, label: 'Note' },
+    onZoomIn: () => jobs.step('in'),
+    onZoomOut: () => jobs.step('out'),
+    onResetZoom: () => screen.panels.toggle('zoom', nav.buttons.zoomPct),
+    onFit: () => jobs.fit(),
+    hints: [
+      '⌘/Ctrl and scroll, or pinch, to zoom',
+      'Drag an empty space to move around',
+      '+ and - zoom, 0 is 100%',
+      '1 fits everything, 2 the width, 3 what is selected',
+      '/ opens the commands',
+      'Esc leaves full screen',
+    ],
+  });
+  const { zoomPct } = nav.buttons;
+  Object.assign(zoomPct.dataset, { k: 'zoom', panel: 'zoom' });
+  zoomPct.title = 'Zoom options';
+  zoomPct.setAttribute('aria-haspopup', 'dialog');
+  show();
+
+  if (globalThis.ResizeObserver) {
+    new ResizeObserver(() => {
+      const is = `${ui.scroll.offsetWidth},${ui.scroll.offsetHeight}`;
+      // A scrollbar that comes or goes is not another size, and fitting changes that.
+      if (is === size) return;
+      size = is;
+      if (screen.lastView) start(screen.lastView);
+      jobs.again();
+    }).observe(ui.scroll);
+  }
+  ui.treeHost.addEventListener?.('load', jobs.again, true);
+  const zoom = { ...jobs, nav, now, start };
+  screen.fill.zoom = () => fillZoom(ctx, screen, zoom);
+  return zoom;
+}

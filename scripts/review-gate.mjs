@@ -85,6 +85,8 @@ export const RISKY = {
     `${WEB}drawn-words.js`,
   ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
+  // It can run anything a screen offers, deleting included (#3425).
+  'the list of actions': [`${WEB}app-actions.js`],
 };
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);

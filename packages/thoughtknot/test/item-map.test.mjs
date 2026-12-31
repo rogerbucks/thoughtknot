@@ -416,6 +416,36 @@ test('Undo names the item that was moved, also where the others had no place yet
   assert.match(fx.said(), /Undone: Moved "diary"\./);
 });
 
+test('an item is dragged to a place on the map, with the magnets or without, and in from another note', async (t) => {
+  const fx = await open(t);
+  const before = stored(fx);
+  const root = () => fx.all().find((el) => el.classList.contains('is-root') && el.dataset.nodeId === 'garden');
+  // Every box starts in the same corner here, so how far the mouse goes is the place on the map.
+  const drag = async (id, x, y, more = {}) => {
+    const el = itemOf(fx, id);
+    // What the mouse carries is a copy, and it is only measured here.
+    el.cloneNode = () => fx.hostEl.ownerDocument.createElement('div');
+    const pointer = (dx, dy) => ({ clientX: 80 + dx, clientY: 60 + dy });
+    await fx.point('pointerdown', el, pointer(-20, 0));
+    await fx.point('pointermove', el, pointer(0, 0));
+    await fx.point('pointermove', root(), { ...pointer(x, y), ...more });
+    await fx.point('pointerup', root(), { ...pointer(x, y), ...more });
+    await rest(80);
+  };
+  await drag('diary', 44, 300);
+  assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [40, 300], 'in line with "jobs"');
+  await undo(fx);
+  assert.equal(stored(fx), before);
+  await drag('diary', 44, 300, { ctrlKey: true });
+  assert.deepEqual(whereIs(fx, 'diary').slice(0, 2), [44, 300], 'nothing pulls it with Ctrl');
+  await undo(fx);
+  assert.equal(stored(fx), before);
+  await drag('gate', 600, 303);
+  assert.deepEqual([placeOf(fx, 'gate')?.x, placeOf(fx, 'gate')?.y, placeOf(fx, 'gate', 'jobs')], [600, 303, null]);
+  await undo(fx);
+  assert.equal(stored(fx), before);
+});
+
 test('the corner sizes an item on a map, also one that an area only lists, and Escape puts it back', async (t) => {
   const fx = await openRealScreen(t, 'garden', { area: true });
   fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
@@ -427,9 +457,9 @@ test('the corner sizes an item on a map, also one that an area only lists, and E
   await fx.select('idea');
   const corner = fx.byKey('item-size-corner');
   const send = (type, x, y) => corner.dispatch(type, { pointerId: 1, button: 0, clientX: x, clientY: y });
-  const pull = () => {
+  const pull = (x = 160, y = 160) => {
     send('pointerdown', 100, 100);
-    send('pointermove', 160, 160);
+    send('pointermove', x, y);
   };
   pull();
   send('pointercancel', 160, 160);
@@ -441,4 +471,10 @@ test('the corner sizes an item on a map, also one that an area only lists, and E
   assert.ok(whereIs(fx, 'idea')[2] > 60, fx.said());
   await undo(fx);
   assert.match(fx.said(), /Undone: Resized "idea"\./);
+  // Only wider: it still opens to read.
+  await fx.select('idea');
+  pull(160, 102);
+  send('pointerup', 160, 102);
+  await rest(80);
+  assert.ok(whereIs(fx, 'idea')[2] > 60 && whereIs(fx, 'idea')[3] === null, fx.said());
 });

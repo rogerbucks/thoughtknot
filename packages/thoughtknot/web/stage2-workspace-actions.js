@@ -266,7 +266,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
         await loadStage();
         setStatus('The map in this note will stay as it is now.');
       }),
-    onSeekTimestamp: (ms) => local.player?.seek(ms),
+    onSeekTimestamp: (ms) => ctx.timeline?.data && ctx.timeline.jump(ms),
     onFilterByTag: (tag) => ctx.onFilterByTag?.(tag),
     getFocusFilter: () => local.focusFilter,
     onDropCapture: (plan) => ctx.asStep(() => handleDropCapture(ctx, plan)),

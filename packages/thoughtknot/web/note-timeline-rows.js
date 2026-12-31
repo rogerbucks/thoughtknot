@@ -62,22 +62,7 @@ function follow(tl, el, ev, { move, end }) {
 /** Where the time runs, for turning pixels into time. */
 const widthOf = (tl) => tl.ruler.getBoundingClientRect().width || 1;
 
-/** Moves a moment. */
-export const moveMoment = (tl, id, at) =>
-  tl.change((now) => {
-    const found = now?.moments.find((m) => m.id === id);
-    if (!found || found.at === at) return null;
-    return { set: { moments: now.moments.map((m) => (m.id === id ? { ...m, at } : m)) } };
-  });
-
-/** Moves rows of the timeline by the same time. Null when one of them is gone. */
-export const moveCues = (tl, ids, by) =>
-  tl.change((now) => {
-    const found = ids.map((id) => now?.cues.find((c) => c.id === id)).filter(Boolean);
-    if (by === 0 || found.length < ids.length) return null;
-    const update = found.map((c) => ({ id: c.id, expected_rev: c.rev, patch: { at_ms: c.at_ms + by } }));
-    return { cues: { update } };
-  });
+const clamp = (n, { least, most }) => Math.min(most, Math.max(least, n));
 
 /** How far a row can go: not before the start, and not past the other rows of its effect. */
 export function roomFor(effect, cue) {
@@ -86,7 +71,27 @@ export function roomFor(effect, cue) {
   return { least: (before ? before.at_ms : 0) - cue.at_ms, most: after ? after.at_ms - cue.at_ms : Infinity };
 }
 
-const clamp = (n, { least, most }) => Math.min(most, Math.max(least, n));
+/** Moves a moment. A key that is held down asks many times, so each one starts from where the last one ended. */
+export const moveMoment = (tl, id, by) =>
+  tl.change((now) => {
+    const found = now?.moments.find((m) => m.id === id);
+    const at = Math.max(0, Math.round((found?.at ?? 0) + by));
+    if (!found || found.at === at) return null;
+    return { set: { moments: now.moments.map((m) => (m.id === id ? { ...m, at } : m)) } };
+  });
+
+/** Moves a whole effect, or one row of it, as far as there is room by then. Nothing happens when it is gone. */
+export const moveCues = (tl, ids, by) =>
+  tl.change((now) => {
+    const effect = effectsIn(now?.cues ?? []).find((e) => e.cues.some((c) => c.id === ids[0]));
+    const found = effect?.cues.filter((c) => ids.includes(c.id)) ?? [];
+    if (found.length < ids.length) return null;
+    const isWhole = found.length === effect.cues.length;
+    const far = clamp(by, isWhole ? { least: -effect.at, most: Infinity } : roomFor(effect, found[0]));
+    if (far === 0) return null;
+    const update = found.map((c) => ({ id: c.id, expected_rev: c.rev, patch: { at_ms: c.at_ms + far } }));
+    return { cues: { update } };
+  });
 
 /**
  * Lets something on the rows be dragged and moved with the arrow keys. `at` is the time it stands for, `room` how far it
@@ -144,7 +149,7 @@ function renderMoment(ctx, tl, moment, span) {
   movable(ctx, tl, b, {
     at: moment.at,
     room: { least: -moment.at, most: Infinity },
-    save: (by) => moveMoment(tl, moment.id, moment.at + by),
+    save: (by) => moveMoment(tl, moment.id, by),
     press: () => {
       tl.jump(moment.at, { see: moment });
       tl.pick({ kind: 'moment', id: moment.id });

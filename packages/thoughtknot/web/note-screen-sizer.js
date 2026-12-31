@@ -115,7 +115,9 @@ export function bindSizer(ctx) {
     const it = !ev.button && !drag ? sizable(ctx, local.sizing?.el) : null;
     if (!it) return;
     // What an area only lists has no place that is stored, and its box still says which item it is.
-    const place = { ...placeFor(slotOf(it.el)), ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
+    const own = placeFor(slotOf(it.el));
+    // An item can be in the note twice, and then the one that is held is the one to change.
+    const place = own?.rev ? own : { ...own, ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
     const { width, height } = boxOf(it.el);
     const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
     b.wasDragged = false;

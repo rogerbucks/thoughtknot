@@ -15,7 +15,7 @@ import {
   nameOfEffect,
 } from './note-timeline-fx.js';
 import { inkOn } from './note-timeline-look.js';
-import { moveCues, moveMoment, roomFor } from './note-timeline-rows.js';
+import { moveCues, moveMoment } from './note-timeline-rows.js';
 
 const NUDGE = 100;
 
@@ -126,10 +126,10 @@ function renderMoment(ctx, tl, moment) {
   });
   const shows = mk(doc, 'label', 'tk-tl-label', 'Shows ');
   shows.append(see);
-  const move = (by) => {
-    const at = Math.max(0, moment.at + by);
-    tl.jump(at);
-    return moveMoment(tl, moment.id, at);
+  const move = async (by) => {
+    await moveMoment(tl, moment.id, by);
+    const now = tl.data?.moments.find((m) => m.id === moment.id);
+    if (now) tl.jump(now.at);
   };
   const remove = () => {
     tl.picked = null;
@@ -231,11 +231,10 @@ function renderCue(ctx, tl, effect, cue) {
     paces.append(menuRow(doc, { key: `tl-pace-${easing}`, label, checked: cue.easing === easing, run }));
   }
   const takes = (by) => void patch((own) => ({ duration_ms: Math.max(100, own.duration_ms + by) }));
-  const { least, most } = roomFor(effect, cue);
-  const move = (by) => {
-    const far = Math.min(most, Math.max(least, by));
-    tl.jump(endOf(cue) + far);
-    return moveCues(tl, [cue.id], far);
+  const move = async (by) => {
+    await moveCues(tl, [cue.id], by);
+    const now = tl.data?.cues.find((c) => c.id === cue.id);
+    if (now) tl.jump(endOf(now));
   };
   const copy = () => {
     const at = Math.round(tl.now());

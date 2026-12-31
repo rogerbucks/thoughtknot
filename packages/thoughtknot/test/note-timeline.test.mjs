@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { snapTime, spanOf } from '../web/note-timeline-rows.js';
-import { looksOf } from '../web/note-timeline-look.js';
+import { looksOf, showLooks } from '../web/note-timeline-look.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -134,6 +134,92 @@ test('in Details an effect moves as a whole and a dot by itself, with the arrow 
   assert.equal((await cuesOf(fx))[0].at_ms, 3000);
 });
 
+test('a key that is held down moves things as often as it repeats, and never past the start or the next dot', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'slide', 1);
+  await fx.press('tl-details');
+  const [first] = fx.all().filter((el) => el.dataset.k?.startsWith('tl-c-'));
+  const bar = keyOf(fx, 'tl-e-');
+  // The screen is not drawn again between these.
+  for (let i = 0; i < 4; i += 1) arrow(first, 'ArrowLeft');
+  await until(async () => looks(await cuesOf(fx))[0][1] === 600);
+  await until(() => fx.ws.isDrawn());
+  for (let i = 0; i < 3; i += 1) arrow(bar, 'ArrowLeft', { shiftKey: true });
+  await until(async () => looks(await cuesOf(fx))[0][1] === 0);
+  const dot = fx.all().filter((el) => el.dataset.k?.startsWith('tl-c-'))[0];
+  for (let i = 0; i < 12; i += 1) arrow(dot, 'ArrowRight');
+  await fx.ws.timeline().change(() => null);
+  const [hides, shows] = (await cuesOf(fx)).toSorted((a, b) => a.duration_ms - b.duration_ms);
+  assert.deepEqual([hides.at_ms, shows.at_ms], [400, 400]);
+
+  const moment = keyOf(fx, 'tl-m-');
+  for (let i = 0; i < 3; i += 1) arrow(moment, 'ArrowRight');
+  await until(async () => (await setOf(fx)).moments[0].at === 300);
+  assert.doesNotMatch(fx.said(), /not changed/);
+});
+
+test('a bar and the playhead are dragged with the pointer, and a press without a drag only chooses', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'dim', 2);
+  await fx.press('tl-details');
+  const drag = (el, x) => {
+    const ev = { pointerId: 1, button: 0, clientX: 10, clientY: 0, stopPropagation() {}, preventDefault() {} };
+    el.onpointerdown(ev);
+    if (x) el.dispatch('pointermove', { ...ev, clientX: 10 + x });
+    el.dispatch('pointerup', { ...ev, clientX: 10 + x });
+  };
+  // The ruler is 100 pixels wide here, for ten seconds.
+  drag(fx.byKey('tl-ruler'), 70);
+  assert.equal(fx.ws.timeline().player.currentTimeMs, 7000);
+  drag(keyOf(fx, 'tl-e-'), 15);
+  await until(async () => (await cuesOf(fx))[0].at_ms === 3500);
+  const revs = (await cuesOf(fx))[0].rev;
+  drag(keyOf(fx, 'tl-e-'), 0);
+  await fx.click(keyOf(fx, 'tl-e-'));
+  assert.equal((await cuesOf(fx))[0].rev, revs);
+  assert.ok(fx.byKey('tl-copy'));
+});
+
+test('the exact look at a time is saved, changed again in its place, and copied to another time', async (t) => {
+  const fx = await withTimeline(t);
+  await fx.select('diary');
+  goTo(fx, 3);
+  await fx.press('tl-fine');
+  await fx.press('tl-tint-green');
+  await until(async () => (await cuesOf(fx)).length === 1);
+  await until(() => fx.byKey('tl-tint-green').getAttribute('aria-pressed') === 'true');
+  await fx.press('tl-bigger');
+  const propsOf = async (i = 0) => JSON.parse((await cuesOf(fx))[i].props_json);
+  await until(async () => (await propsOf()).scale === 1.1);
+  assert.deepEqual([looks(await cuesOf(fx)), (await propsOf()).fill], [[['diary', 2000, 1000]], 'green']);
+  await fx.click(keyOf(fx, 'tl-chip-'));
+  goTo(fx, 6);
+  await fx.press('tl-copy');
+  await until(async () => (await cuesOf(fx)).length === 2);
+  assert.deepEqual(looks(await cuesOf(fx)), [
+    ['diary', 2000, 1000],
+    ['diary', 5000, 1000],
+  ]);
+  const [a, b] = [await propsOf(0), await propsOf(1)];
+  assert.deepEqual([a.scale, a.fill], [b.scale, b.fill]);
+  assert.notEqual(a.fx.id, b.fx.id);
+});
+
+test('Space plays and pauses, and a plain note offers no timeline', async (t) => {
+  const fx = await withTimeline(t);
+  await add(fx, 'diary', 'dim', 2);
+  const { player } = fx.ws.timeline();
+  player.pause();
+  fx.doc.activeElement = null;
+  assert.equal(await fx.pressKey(' ', { ctrlKey: false }), true);
+  assert.equal(player.playing, true);
+  await fx.pressKey(' ', { ctrlKey: false });
+  assert.equal(player.playing, false);
+  await fx.ws.focusContainer('diary');
+  await fx.press('add');
+  assert.deepEqual([Boolean(fx.byKey('add-text')), Boolean(fx.byKey('add-timeline'))], [true, false]);
+});
+
 test('in the window of an assistant a timeline can be tried, and nothing is saved', async (t) => {
   const fx = await withTimeline(t, { assistant: true });
   assert.match(fx.said(), /Only you can keep it/);
@@ -197,4 +283,41 @@ test('the ruler has room after the end, and a drag holds on to moments and effec
     [2000, 2800, 5000, 3350],
   );
   assert.ok(spanOf({ cues: [], moments: [{ at: 60_000 }] }) >= 69_000);
+});
+
+test('ink is drawn one line after the other, and is whole again when the timeline is closed', () => {
+  const makeLine = () => {
+    const set = {};
+    const classes = new Set();
+    return {
+      set,
+      classes,
+      dataset: { drawing: 'd' },
+      classList: { toggle: (name, isOn) => (isOn ? classes.add(name) : classes.delete(name)) },
+      setAttribute: (name, value) => (set[name] = value),
+      removeAttribute: (name) => delete set[name],
+      style: { setProperty: (name, value) => (set[name] = value) },
+    };
+  };
+  const lines = [makeLine(), makeLine()];
+  const item = { dataset: { nodeId: 'a' }, classList: { contains: () => false }, style: {}, setAttribute() {} };
+  item.querySelectorAll = () => lines;
+  for (const line of lines) line.closest = () => item;
+  const root = { querySelectorAll: () => [item] };
+  const shown = new Set();
+  const drawn = (stroke_progress) => new Map([['node:a', { target_node_id: 'a', stroke_progress }]]);
+  showLooks(root, drawn(0.75), shown);
+  assert.deepEqual([...lines[0].classes, ...lines[1].classes], ['is-tl-drawn']);
+  assert.equal(lines[1].set['--tl-left'], '0.5');
+  showLooks(root, drawn(0), shown);
+  // Not a dot is left of a line that has not begun.
+  assert.deepEqual(
+    lines.map((line) => line.set['--tl-left']),
+    ['1.1', '1.1'],
+  );
+  showLooks(root, null, shown);
+  assert.deepEqual(
+    [lines[0].classes.size + lines[1].classes.size, shown.size, lines[1].set.pathLength],
+    [0, 0, undefined],
+  );
 });
