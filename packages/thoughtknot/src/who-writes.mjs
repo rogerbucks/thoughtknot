@@ -27,6 +27,9 @@ export function writingAs({ kind, name, why, job }, fn) {
   return calls.run(Object.freeze(who), fn);
 }
 
+/** A route for the signed-in user. What it saves is theirs, unless a row says that something else made it. */
+export const asOwner = (route) => (ctx) => writingAs({ kind: 'owner' }, () => route(ctx));
+
 /** For what the app reads in by itself. Nobody typed it, also when the user started it. An assistant that did is named. */
 export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writingAs({ kind: 'tool' }, fn));
 

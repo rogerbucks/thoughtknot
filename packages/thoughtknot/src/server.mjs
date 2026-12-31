@@ -33,7 +33,7 @@ import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { createProblemLog } from './problem-log.mjs';
 import { answerFault, handleProblemRoutes } from './problem-routes.mjs';
 import { Refusal } from './schema.mjs';
-import { writingAs } from './who-writes.mjs';
+import { asOwner } from './who-writes.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
 import {
   SESSION_COOKIE,
@@ -98,7 +98,7 @@ function requireSession(req, method, sessions, spaceCode) {
   return sess;
 }
 
-async function routeSignedIn(ctx) {
+const routeSignedIn = asOwner(async (ctx) => {
   if (await handleProblemRoutes(ctx)) return;
   if (await handleHostRoutes(ctx)) return;
   if (await handleExternalTokenHostRoutes(ctx)) return;
@@ -109,7 +109,7 @@ async function routeSignedIn(ctx) {
   if (await handleSqlCipherRoutes(ctx)) return;
   if (await handleAiRoutes(ctx)) return;
   sendJson(ctx.res, 404, { error: 'Unknown API route.' });
-}
+});
 
 async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
@@ -133,8 +133,7 @@ async function dispatchRequest(req, res, deps) {
     if (!space && (await handleExternalMcpRoute(ctx))) return;
     ctx.sess = requireSession(req, method, deps.sessions, space?.code);
     isSignedIn = true;
-    const asOwner = (one) => writingAs({ kind: 'owner' }, () => routeSignedIn(one));
-    await (deps.spaces ? routeInSpace(ctx, space, asOwner) : asOwner(ctx));
+    await (deps.spaces ? routeInSpace(ctx, space, routeSignedIn) : routeSignedIn(ctx));
   } catch (err) {
     const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
     if (mapped) {

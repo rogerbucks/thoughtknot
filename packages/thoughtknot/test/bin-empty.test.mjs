@@ -173,7 +173,7 @@ test('a file stays while only the version that the user stands behind has it, an
   for (const id of ['roses', 'beds']) fx.note(id, { representations: { original: rel } });
   const { id, fingerprint } = withFingerprint(fx.repo.getNode('roses'));
   writingAs({ kind: 'owner' }, () => checkItems(fx.db, { noteId: 'roses', items: [{ id, fingerprint }] }));
-  fx.repo.updateNode('roses', 2, { representations: {} }, { actorKind: 'ai' });
+  fx.repo.updateNode('roses', 2, { representations: {} });
   fx.repo.softDeleteNode('beds');
   fx.empty();
   assert.equal(fx.isKept(rel), true);
