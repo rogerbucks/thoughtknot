@@ -98,7 +98,7 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
     if (content.filename || content.mime) {
       const mime = String(content.mime || '');
       const filename = content.filename || '';
-      const more = { filename, mime, size: Number(content.size) || 0 };
+      const more = { filename, mime, size: Number(content.size) || 0, path: content.path, href: content.href };
       const src = content.src || content.url || '';
       if (mime.startsWith('image/')) {
         blocks.push({ ...more, type: 'image', src, alt: filename || node.title || 'Image' });
@@ -107,7 +107,7 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
       } else if (mime.startsWith('video/')) {
         blocks.push({ ...more, type: 'video', src, title: filename || node.title || 'Video' });
       } else {
-        blocks.push({ ...more, type: 'file', filename: filename || 'attachment', src, path: content.path });
+        blocks.push({ ...more, type: 'file', filename: filename || 'attachment', src });
       }
     }
   }
