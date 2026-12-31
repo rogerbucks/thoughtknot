@@ -37,6 +37,9 @@ const ICONS = Object.freeze({
   present: 'M4 5h16v11H4zM12 16v4M8 20h8M10 8l5 2.5-5 2.5z',
   restart: 'M5 12a7 7 0 1 0 2.5-5.4L5 9M5 4v5h5',
   pause: 'M8 5v14M16 5v14',
+  style:
+    'M12 4a8 8 0 1 0 0 16c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a2.6 2.6 0 0 0 2-2.6C20 7.6 16.4 4 12 4zM8 11h.01M10.5 7.8h.01M14.5 8h.01',
+  painter: 'M5 4h12v5H5zM17 6h3v6h-8v3M10.5 15h3v5h-3z',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
 

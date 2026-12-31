@@ -1,0 +1,61 @@
+// Shows how a note looks (#3380): its theme, the changes to one role in it, and the changes to one item.
+
+import { optionsOf } from './note-options.js';
+import { ITEM, holderOf, placeOf } from './note-screen-pick.js';
+import { savePlaces } from './note-screen-size.js';
+import { THEMES, USUAL, changed, lookFrom, ownOf, within } from './note-theme-values.js';
+
+const CLASSES = Object.keys(THEMES).map((id) => `look-${id}`);
+
+/** Puts a theme on an element. All that is in it follows, up to a note that has a theme of its own. */
+function dress(el, theme) {
+  el?.classList?.remove(...CLASSES, 'has-theme');
+  if (theme) el.classList.add('has-theme', `look-${theme}`);
+}
+
+/** Only what differs from the plain look is put on an element, so a note without a look is drawn as before. */
+function show(el, look) {
+  for (const [key, value] of Object.entries(look)) {
+    const name = `look${key.replace(/(?:^|\.)(.)/g, (_, c) => c.toUpperCase())}`;
+    if (value !== USUAL[key]) el.dataset[name] = String(value);
+    else delete el.dataset[name];
+  }
+}
+
+/** The look around the items of a note that is on the screen, with the notes outside it. */
+export function lookAround(ctx, el) {
+  const id = el ? holderOf(el) : null;
+  const { theme, roles } = optionsOf(ctx, id ?? ctx.local.activeContainerId);
+  const outer = id && el.parentElement.closest(ITEM);
+  return within(outer && !outer.classList.contains('is-root') ? lookAround(ctx, outer) : null, { theme, roles });
+}
+
+/** Gives the open note and all that is in it their looks. */
+export function showLooks(ctx) {
+  const { ui, local } = ctx;
+  const looks = new Map();
+  dress(ui.scroll, optionsOf(ctx, local.activeContainerId).theme);
+  // An item comes after the note that holds it, so the look around it is known by then.
+  for (const el of ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
+    const id = el.dataset.nodeId;
+    const outer = el.parentElement?.closest(ITEM);
+    const isRoot = el.classList.contains('is-root');
+    const around = looks.get(outer) ?? { theme: null, roles: {} };
+    if (el.classList.contains('tk-container')) {
+      const own = optionsOf(ctx, id);
+      looks.set(el, within(around, own));
+      if (!isRoot) dress(el, own.theme);
+    }
+    show(el, isRoot ? lookFrom(looks.get(el)) : lookFrom(around, ownOf(placeOf(local, holderOf(el), id))));
+  }
+}
+
+/** Changes the style of items in their places. `change` is null to take all of it away. */
+export async function saveStyle(ctx, it, change) {
+  await savePlaces(ctx, it, (place) => {
+    const props = typeof place.properties_json === 'string' ? JSON.parse(place.properties_json) : place.properties_json;
+    const { style, ...rest } = props ?? {};
+    const next = change ? changed(style, change) : {};
+    return { properties_json: Object.keys(next).length > 0 ? { ...rest, style: next } : rest };
+  });
+}

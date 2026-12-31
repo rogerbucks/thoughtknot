@@ -6,7 +6,8 @@
 //   npm run try                  the newest version of main
 //   npm run try -- <version>     another version of main
 //   npm run try -- --fresh       new sample notes; the notes from before are kept beside them
-//   npm run try -- --stop        stop the test copy
+//   npm run try -- --plugin      also show it in the Antigravity app, as "ThoughtKnot TEST" (#3423)
+//   npm run try -- --stop        stop the test copy, and take it out of the Antigravity app
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -24,9 +25,10 @@ const git = (repo, args) =>
   execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 export function parseTryArgs(argv) {
-  const opts = { version: '', fresh: false, stop: false, open: true };
+  const opts = { version: '', fresh: false, plugin: false, stop: false, open: true };
   for (const arg of argv) {
     if (arg === '--fresh') opts.fresh = true;
+    else if (arg === '--plugin') opts.plugin = true;
     else if (arg === '--stop') opts.stop = true;
     else if (arg === '--no-open') opts.open = false;
     else if (arg.startsWith('-') || opts.version) throw new Error(`Unknown option: ${arg}`);
@@ -85,6 +87,51 @@ export function testEnv(testHome, port) {
     THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
     THOUGHTKNOT_PORT: String(port),
   };
+}
+
+/** Antigravity shows every plugin in this folder: https://antigravity.google/docs/plugins/ */
+const pluginAt = (home) => path.join(home, '.gemini', 'config', 'plugins', 'thoughtknot-test');
+
+/** Whether the test plugin is in Antigravity. Anything else with its name is left alone. */
+function hasPlugin(home) {
+  const at = pluginAt(home);
+  const found = fs.lstatSync(at, { throwIfNoEntry: false });
+  if (!found) return false;
+  const file = path.join(at, 'plugin.json');
+  const isOurs = found.isDirectory() && fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('try-test.mjs');
+  if (!isOurs) throw new Error(`${at} was not made by this command, so it was left as it is.`);
+  return true;
+}
+
+/** Puts this version in Antigravity, on the test vault. It gets nothing from the settings that Antigravity runs with. */
+export function writePlugin(home, testHome, versionDir, port) {
+  hasPlugin(home);
+  if (!fs.existsSync(path.join(home, '.gemini'))) throw new Error('Antigravity is not set up on this computer.');
+  const at = pluginAt(home);
+  fs.mkdirSync(at, { recursive: true });
+  const env = { ...testEnv(testHome, port), THOUGHTKNOT_VAULT_ROOT: path.join(testHome, 'vault') };
+  const start = 'key=$(cat "$1") && shift && exec /usr/bin/env -i "THOUGHTKNOT_RESEARCH_KEY=$key" "$@"';
+  const args = [
+    ...['-c', start, '_', path.join(testHome, 'key')],
+    ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
+    ...['node', path.join(versionDir, 'packages/thoughtknot/src/mcp-server.mjs')],
+  ];
+  const plugin = {
+    name: 'thoughtknot-test',
+    displayName: 'ThoughtKnot TEST',
+    version: JSON.parse(fs.readFileSync(path.join(versionDir, 'packages/thoughtknot/package.json'), 'utf8')).version,
+    description: 'TEST copy of ThoughtKnot with sample notes, never the real vault. Made by scripts/try-test.mjs.',
+  };
+  const save = (name, data) => fs.writeFileSync(path.join(at, name), `${JSON.stringify(data, null, 2)}\n`);
+  save('mcp_config.json', { mcpServers: { 'thoughtknot-test': { command: '/bin/sh', args } } });
+  save('plugin.json', plugin);
+  return at;
+}
+
+export function removePlugin(home) {
+  const isThere = hasPlugin(home);
+  if (isThere) fs.rmSync(pluginAt(home), { recursive: true });
+  return isThere;
 }
 
 function prepareVersion(repo, testHome, commit) {
@@ -168,10 +215,16 @@ export async function start(versionDir, testHome, port) {
 
 export async function runTry(argv, { home = os.homedir(), repo = REPO, port = 8788 } = {}) {
   const opts = parseTryArgs(argv);
-  const testHome = path.join(fs.realpathSync(home), '.thoughtknot-test');
+  const userHome = fs.realpathSync(home);
+  const testHome = path.join(userHome, '.thoughtknot-test');
   if (opts.stop) {
     const stopped = await stopTest(testHome);
-    return { stopped, text: stopped ? '🟠 TEST has stopped. Your test notes are kept.' : '🟠 TEST was not running.' };
+    const text = stopped ? '🟠 TEST has stopped. Your test notes are kept.' : '🟠 TEST was not running.';
+    const wasPlugin = removePlugin(userHome);
+    return {
+      stopped,
+      text: wasPlugin ? `${text}\nIt is out of Antigravity too. Restart Antigravity to finish.` : text,
+    };
   }
   const commit = findVersion(repo, opts.version);
   prepareHome(testHome);
@@ -184,6 +237,8 @@ export async function runTry(argv, { home = os.homedir(), repo = REPO, port = 87
     fs.renameSync(vault, kept);
   }
   await start(versionDir, testHome, port);
+  // One that is there already moves along, so that the page and Antigravity always run the same version.
+  const plugin = opts.plugin || hasPlugin(userHome) ? writePlugin(userHome, testHome, versionDir, port) : '';
   const url = `http://localhost:${port}/`;
   if (opts.open && process.platform === 'darwin') execFileSync('open', [url]);
   const text = [
@@ -192,9 +247,10 @@ export async function runTry(argv, { home = os.homedir(), repo = REPO, port = 87
     'Access code: test',
     `Writes to:   ${vault} (sample notes, never your real vault)`,
     ...(kept ? [`Notes from before: ${kept}`] : []),
+    ...(plugin ? ['Antigravity: restart it, then use the plugin "ThoughtKnot TEST" (the same sample notes)'] : []),
     'Stop it with: npm run try -- --stop',
   ].join('\n');
-  return { commit, url, vault, kept, text };
+  return { commit, url, vault, kept, plugin, text };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -2,6 +2,7 @@
 // Search inside a note, pressed on the real screen (#3437).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { appActions } from '../web/app-actions.js';
 import { countUnseen, itemsWithin, placesIn } from '../web/note-screen-find.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -122,14 +123,26 @@ function makeReadable(fx) {
   const root = fx.all()[0];
   const { ownerDocument: doc } = root;
   const isOut = (el) => {
-    for (let at = el; at; at = at.parentNode) if (at.classList?.contains('is-no-match')) return true;
+    for (let at = el; at; at = at.parentNode) {
+      const has = (name) => at.classList?.contains(name);
+      // The name of the open note shows in the bar only.
+      if (has('is-no-match') || (has('tk-container-head') && at.parentNode.classList.contains('is-root'))) return true;
+    }
     return false;
   };
-  doc.defaultView.NodeFilter = { SHOW_TEXT: 4 };
+  doc.defaultView.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
+  doc.defaultView.MutationObserver = class {
+    constructor(fn) {
+      fx.redrawn = fn;
+    }
+    observe() {}
+    disconnect() {}
+  };
   doc.createTreeWalker = (from) => {
     const texts = [];
     const walk = (el) => {
       Object.assign(el, { getClientRects: () => (isOut(el) ? [] : [{}]), scrollIntoView() {} });
+      if (el.tagName === 'BR') texts.push(el);
       if (el.textContent) texts.push({ data: el.textContent, parentElement: el });
       for (const child of el.children) walk(child);
     };
@@ -194,4 +207,84 @@ test('an old search in a note does not replace the words of the search of all no
   await fx.click(fx.byKey('find-all'));
   const all = fx.all().find((el) => el.classList.contains('tk-search-input'));
   assert.equal(all.value || '', '');
+});
+
+const soon = () => new Promise((resolve) => setTimeout(resolve, 10));
+const titleOf = (fx, id) =>
+  fx
+    .all()
+    .find(
+      (el) => /tk-(element|container)-title/.test(el.className) && el.closest('[data-node-id]').dataset.nodeId === id,
+    );
+
+test('an item stays while its title or a cell of it is being written in', async (t) => {
+  const fx = await open(t, 'jobs');
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  type(fx, 'e');
+  await fx.click(fx.byKey('find-only'));
+  type(fx, 'gate');
+  assert.deepEqual(hidden(fx), ['seeds']);
+  const title = titleOf(fx, 'seeds');
+  Object.assign(title, { isContentEditable: true });
+  title.focus();
+  fx.redrawn();
+  await soon();
+  assert.deepEqual(hidden(fx), []);
+  fx.doc.activeElement = null;
+  const box = fx.doc.createElement('input');
+  box.className = 'tk-t-box';
+  title.append(box);
+  fx.redrawn();
+  await soon();
+  assert.deepEqual(hidden(fx), []);
+  box.remove();
+  fx.redrawn();
+  await soon();
+  assert.deepEqual(hidden(fx), ['seeds']);
+});
+
+test('after the page is drawn again, the search stays at the same match', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  type(fx, 'e');
+  press(fx, 'Enter');
+  const was = said(fx);
+  fx.redrawn();
+  await soon();
+  assert.equal(said(fx), was);
+});
+
+test('a line break counts as a space, and the capitals button asks for the same capitals', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  const title = titleOf(fx, 'diary');
+  const [one, two] = ['the', 'Pond'].map((text) => Object.assign(fx.doc.createElement('span'), { textContent: text }));
+  title.append(one, fx.doc.createElement('br'), two);
+  await fx.click(fx.byKey('search'));
+  type(fx, 'the pond');
+  assert.equal(said(fx), '1/1');
+  await fx.click(fx.byKey('find-capitals'));
+  assert.equal(said(fx), '0');
+  type(fx, 'the Pond');
+  assert.equal(said(fx), '1/1');
+});
+
+test('the name of the open note is found, and hides nothing by itself', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  await fx.click(fx.byKey('find-only'));
+  type(fx, 'garden');
+  assert.equal(said(fx), '1/1');
+  assert.deepEqual(hidden(fx), []);
+});
+
+test('asked for from the list of actions, a search that is open stays open', async (t) => {
+  const fx = await open(t);
+  await appActions.run('note.search');
+  assert.ok(isOpen(fx));
+  await appActions.run('note.search');
+  assert.ok(isOpen(fx));
 });

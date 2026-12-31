@@ -13,6 +13,9 @@
   const TASK_RE = /^\[([ xX])\]\s+(.*)$/d;
   const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
+  /** The first letter with a direction, in a script that is read from the right, such as Arabic or Hebrew. */
+  const FROM_RIGHT_RE = /^\P{L}*[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+
   const JS_KEYWORDS =
     /\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|from|function|if|import|in|instanceof|interface|let|new|null|of|return|static|super|switch|this|throw|true|try|type|typeof|undefined|var|void|while|yield)\b/y;
   const PY_KEYWORDS =
@@ -144,6 +147,16 @@
     const node = doc.createElement(tag);
     if (cls) node.className = cls;
     if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  /**
+   * A block of text, which is read from the right when its own words are (#3454). `way` is for a block that holds other
+   * blocks, because the browser leaves those out when it looks for the first letter.
+   */
+  function mkText(doc, tag, cls, way = 'auto') {
+    const node = mk(doc, tag, cls);
+    if (typeof node.setAttribute === 'function') node.setAttribute('dir', way);
     return node;
   }
 
@@ -420,7 +433,7 @@
     head.appendChild(copyBtn);
     wrap.appendChild(head);
 
-    const pre = mk(doc, 'pre', 'tk-md-pre');
+    const pre = mkText(doc, 'pre', 'tk-md-pre', 'ltr');
     pre.appendChild(highlightCode(codeText, cleanLang, { document: doc, put }));
     wrap.appendChild(pre);
     return wrap;
@@ -435,7 +448,7 @@
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Markdown table');
     }
-    const table = mk(doc, 'table', 'tk-md-table');
+    const table = mkText(doc, 'table', 'tk-md-table');
     const thead = mk(doc, 'thead');
     const htr = mk(doc, 'tr');
     headers.forEach((cell, idx) => {
@@ -529,7 +542,7 @@
       if (headMatch) {
         const level = headMatch[1].length;
         const tag = `h${Math.min(6, level + 2)}`;
-        const h = mk(doc, tag, `tk-md-h${level}`);
+        const h = mkText(doc, tag, `tk-md-h${level}`);
         if (typeof h.setAttribute === 'function') h.setAttribute('data-md-level', String(level));
         appendInline(doc, h, headMatch[2].trimEnd(), inLine(i, headMatch.indices[2][0]));
         parent.appendChild(h);
@@ -562,7 +575,8 @@
           quoteStarts.push(starts[i] + qm.indices[1][0]);
           i += 1;
         }
-        const bq = mk(doc, 'blockquote', 'tk-md-quote');
+        const way = FROM_RIGHT_RE.test(quoteLines.join('\n')) ? 'rtl' : 'ltr';
+        const bq = mkText(doc, 'blockquote', 'tk-md-quote', way);
         renderBlocks(doc, bq, quoteLines, quoteStarts, put);
         parent.appendChild(bq);
         continue;
@@ -570,7 +584,7 @@
 
       // Bullet / task list
       if (UL_RE.test(line)) {
-        const ul = mk(doc, 'ul', 'tk-md-ul');
+        const ul = mkText(doc, 'ul', 'tk-md-ul');
         while (i < lines.length) {
           const lm = UL_RE.exec(lines[i]);
           if (!lm) break;
@@ -608,7 +622,7 @@
 
       // Ordered list
       if (OL_RE.test(line)) {
-        const ol = mk(doc, 'ol', 'tk-md-ol');
+        const ol = mkText(doc, 'ol', 'tk-md-ol');
         while (i < lines.length) {
           const om = OL_RE.exec(lines[i]);
           if (!om) break;
@@ -629,7 +643,7 @@
         i += 1;
       }
       if (paraLines.length > 0) {
-        const p = mk(doc, 'p', 'tk-md-p');
+        const p = mkText(doc, 'p', 'tk-md-p');
         paraLines.forEach((pLine, pIdx) => {
           if (pIdx > 0) p.appendChild(mk(doc, 'br'));
           appendInline(doc, p, pLine, inLine(paraAt + pIdx, 0));

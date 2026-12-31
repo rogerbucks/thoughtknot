@@ -3,6 +3,7 @@
 import { coloursOf, itemsIn } from './note-options.js';
 import { CHECKED, NAME, kindOf, needs, ruleWords, shadesOf, testOf } from './note-rules.js';
 import { mk } from './note-screen-menus.js';
+import { showLooks } from './note-theme.js';
 
 /** Each colour with its name and its mark. */
 export const COLOURS = Object.freeze({
@@ -132,9 +133,10 @@ function colourItem(doc, el, hits) {
   }
 }
 
-/** Colours what is drawn, and says in each note inside this one when its own filter leaves something out. */
+/** Gives what is drawn its look and its colours, and says in each note inside this one when its own filter leaves something out. */
 export function showRules(ctx) {
   const { doc, ui, local } = ctx;
+  showLooks(ctx);
   if (local.itemsIn.size === 0) return;
   const byId = new Map(local.nodes.map((n) => [n.id, n]));
   const byNote = new Map();
