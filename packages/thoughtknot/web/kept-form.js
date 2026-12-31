@@ -235,7 +235,10 @@ export function createFormKeeper({ doc, saving, kept, getZone }) {
             forms.set(at, entry);
             void store(zone, name, entry);
           }
-          if (Object.keys(clashes).length > 0) drawNotice();
+          if (Object.keys(clashes).length > 0) {
+            drawNotice();
+            notice.scrollIntoView?.({ block: 'nearest' });
+          }
           if (isAway) saving.unsaved(signKey(at));
           else saving.refused(signKey(at), err.message);
           throw err;

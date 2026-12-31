@@ -71,6 +71,14 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   display: none;
 }
 
+#drawer .tk-save {
+  margin-inline-start: auto;
+}
+
+.tk-fn-head {
+  flex-wrap: nowrap;
+}
+
 /* What was typed in a form before, and what someone else made of it meanwhile */
 .tk-kept-form {
   display: flex;

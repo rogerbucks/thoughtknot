@@ -66,9 +66,13 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 | Saved     | Nothing is waiting                                                                           |
 | Saving    | Typed, not stored yet                                                                        |
 | Offline   | ThoughtKnot does not answer. Typing is kept, and is saved when it answers                    |
+| Not saved yet | A form has typing in it. It is kept, and is saved when the user presses Save       |
 | Not saved | ThoughtKnot refused it. The words stay on screen with the reason                             |
 
 - Kept typing is locked with a key that stays in the vault (`web/kept-typing.js`), so no note is readable in the browser.
+- A new form with a Save button uses `forms.open` (`web/kept-form.js`), which keeps, puts back and sends again.
+- A window with no storage, such as the app in Antigravity, keeps typing in the research vault (`src/kept-drafts.mjs`). No
+  assistant can read it there. If the connection drops first, the sign says to keep the window open.
 - If the note changed elsewhere, both versions are kept and the user picks.
 - A screen reader hears of trouble and of its end, not of every save.
 

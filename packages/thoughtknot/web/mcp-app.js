@@ -1948,7 +1948,9 @@
     const readLatest = async () => {
       const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic });
       const lists = [snap?.missionStores?.[collection], snap?.[collection]];
-      const found = lists.flatMap((list) => (Array.isArray(list) ? list : [])).find((one) => one.id === rec.id);
+      const same = lists.flatMap((list) => (Array.isArray(list) ? list : [])).filter((one) => one.id === rec.id);
+      // A new note is stored in two forms with one id, and only one of them has an area.
+      const found = same.find((one) => one.topic === rec.topic) ?? same[0];
       if (!found) return null;
       base = found;
       const now = {};
@@ -2345,7 +2347,11 @@
     openDrawer(collection, rec);
     return true;
   });
-  if (keeping) $('saveSignSlot')?.append(keeping.makeSign());
+  if (keeping) {
+    $('saveSignSlot')?.append(keeping.makeSign());
+    // On a phone the panel covers the page, and its sign with it.
+    el.insHead?.after?.(keeping.makeSign());
+  }
   window.__TK_FORMS__ = forms;
 
   window.__TK_STAGE2_MODULES__?.['./app-shell-actions.js']?.startShell({
