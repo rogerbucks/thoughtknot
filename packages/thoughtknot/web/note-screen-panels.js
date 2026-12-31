@@ -31,6 +31,7 @@ import { canvasRows } from './note-screen-canvas.js';
 import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
+import { linesSwitch } from './note-screen-line-panel.js';
 import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -49,7 +50,10 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
-  if (eff.layout_mode === 'spatial') canvasRows(ctx, more, activeNode);
+  if (eff.layout_mode === 'spatial') {
+    canvasRows(ctx, more, activeNode);
+    linesSwitch(ctx, more, activeNode);
+  }
   // Only what shows as a canvas has places to tidy up.
   if (eff.layout_mode !== 'spatial' || !ctx.userApi()) return;
   const { title, ways } = tidyWays(ctx, activeNode.id);

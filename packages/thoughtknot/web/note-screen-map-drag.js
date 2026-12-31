@@ -98,8 +98,16 @@ export function dropOnMap(ctx, what, drag, under) {
         ),
       }));
   if (!choice?.run) return null;
+  const moved = isSame ? new Map(known.moving.map((slot, i) => [idIn(slot), wanted[i]])) : null;
   const shown = [at.left + (lead.l + dx) * zoom, at.top + (lead.t + dy) * zoom];
-  return { choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice, lines, body, shown, zoom };
+  return {
+    choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice,
+    lines,
+    body,
+    shown,
+    zoom,
+    moved,
+  };
 }
 
 /** Shows the lines of the magnets over a map, or takes them away. */

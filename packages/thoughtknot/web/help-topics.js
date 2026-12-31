@@ -66,6 +66,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'lines',
+    title: 'See how things on a canvas are linked',
+    also: 'lines links arrows connections connect connectors route network relation missing linked canvas map',
+    steps: [
+      'Open a note that shows as a canvas. A line goes between items that are linked, dashed until the link is checked.',
+      'Press a line to see what it stands for. Drag it to lead it another way, and press Automatic to give it back.',
+      'Under the toolbar it says how many linked items are not here. Press that to add them. Layout can hide all lines.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'tidy',
     title: 'Tidy up a canvas',
     also: 'tidy auto layout arrange align line up distribute space spacing grid cluster hierarchy mess untangle canvas map',

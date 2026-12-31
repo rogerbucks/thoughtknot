@@ -5,6 +5,7 @@ import test from 'node:test';
 import { listPlacements } from '../src/core-repo-crud.mjs';
 import { crossings, tidyBoxes } from '../web/canvas-tidy.js';
 import { boxAt, isFree } from '../web/item-map.js';
+import { tidyMap } from '../web/note-screen-map-tidy.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -132,7 +133,8 @@ test('an older drawing over an item goes along when the item above it gets large
   await fx.draw('wall', { as: 'page', w: 1000, layout: 'spatial', sized: true }, [[0.09, 0.23], [0.13, 0.24], [0.17, 0.23]]); // prettier-ignore
   await fx.ws.load();
   await fx.ws.focusContainer('wall');
-  const lineAt = () => JSON.parse(fx.db.db.prepare('SELECT path_json FROM ink_strokes').get().path_json)[0][1] * 1000;
+  const lineAt = () =>
+    JSON.parse(fx.db.db.prepare('SELECT path_json FROM ink_strokes ORDER BY rowid').get().path_json)[0][1] * 1000;
   const was = [fx.at('b')[1], lineAt()];
   await fx.select('a');
   Object.defineProperty(itemOf(fx, 'a').parentElement, 'offsetHeight', { value: 400 });
@@ -142,6 +144,95 @@ test('an older drawing over an item goes along when the item above it gets large
   const by = fx.at('b')[1] - was[0];
   assert.ok(by > 0, 'the item below made way');
   assert.equal(Math.round(lineAt() - was[1]), by);
+});
+
+test('items under one drawing stay as they are to each other when all is tidied, and it goes along', async (t) => {
+  const fx = await openBoard(t);
+  // One from before drawings remembered their items, over b, and a newer one that holds b and c together.
+  await fx.draw('wall', { as: 'page', w: 1000, layout: 'spatial', sized: true }, [[0.09, 0.23], [0.13, 0.24], [0.17, 0.23]]); // prettier-ignore
+  const on = ['b', 'c'].map((id) => ({ id, place: placeOf(fx, id, 'wall').id, x: fx.at(id)[0], y: fx.at(id)[1] }));
+  await fx.draw('wall', { as: 'page', w: 1000, layout: 'spatial', sized: true, on }, [
+    [0.1, 0.2],
+    [0.2, 0.4],
+  ]);
+  await fx.ws.load();
+  await fx.ws.focusContainer('wall');
+  const lineAt = () => {
+    const [x, y] = JSON.parse(fx.db.db.prepare('SELECT path_json FROM ink_strokes ORDER BY rowid').get().path_json)[0];
+    return [x, y].map((one) => Math.round(one * 1000));
+  };
+  const minus = (a, b) => a.map((one, i) => one - b[i]);
+  const before = stored(fx);
+  const was = { b: fx.at('b'), c: fx.at('c'), line: lineAt() };
+  await fx.press('layout');
+  await fx.press('tidy-tidy_grid');
+  await rest();
+  const by = minus(fx.at('b'), was.b);
+  assert.notDeepEqual(by, [0, 0]);
+  assert.deepEqual(minus(fx.at('c'), was.c), by);
+  assert.deepEqual(minus(lineAt(), was.line), by);
+  assert.ok(noneOnAnother(['a', 'b', 'c', 'd'].map((id) => boxAt(...fx.at(id), 100, 50))));
+  await fx.pressKey('z', { target: null });
+  await rest();
+  assert.equal(stored(fx), before, 'one step of Undo');
+});
+
+test('items that an area only lists are tidied too, and get their place in one step of Undo', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true });
+  const properties_json = { _legacy_collection: 'items', _legacy_id: 'listed' };
+  fx.repo.createNode({
+    id: 'listed',
+    role: 'element',
+    kind: 'note',
+    title: 'Listed',
+    topic: 'garden',
+    properties_json,
+  });
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  await rest();
+  assert.ok(itemOf(fx, 'listed'));
+  assert.equal(placeOf(fx, 'listed', 'garden'), undefined);
+  const before = stored(fx);
+  const asked = [];
+  fx.before = (method, at) =>
+    void (method === 'GET' || asked.push(`${method} ${at.split('?')[0].split('/research')[1]}`));
+  await fx.press('layout');
+  await fx.press('tidy-tidy_grid');
+  await rest();
+  assert.deepEqual(asked, ['POST /groups/size']);
+  assert.ok(Number.isFinite(placeOf(fx, 'listed', 'garden')?.x));
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(stored(fx), before);
+});
+
+test('beside an assistant it says where a canvas can be tidied, and changes nothing', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { assistant: true });
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  const before = stored(fx);
+  const said = [];
+  await tidyMap({ ...fx.ws.inner(), setStatus: (text) => said.push(text) }, 'tidy_grid');
+  assert.deepEqual(said, ['A canvas can only be tidied in ThoughtKnot itself.']);
+  assert.equal(stored(fx), before);
+});
+
+test('an item that is minimised before it had a place on the canvas is named so in Undo', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'spatial' });
+  await fx.ws.load();
+  await rest();
+  assert.equal(placeOf(fx, 'diary', 'garden').x, null);
+  await fx.select('diary');
+  await fx.press('item-more');
+  await fx.press('item-mini');
+  await rest();
+  assert.ok(Number.isFinite(placeOf(fx, 'diary', 'garden').x));
+  fx.ws.inner().doc.activeElement?.blur?.();
+  await fx.pressKey('z');
+  await rest();
+  assert.match(fx.said(), /Undone: Minimised/);
 });
 
 test('a canvas inside another note shows as a picture of it, so nothing on it is moved from there', async (t) => {

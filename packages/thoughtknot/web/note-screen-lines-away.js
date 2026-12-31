@@ -1,0 +1,98 @@
+// Items that are linked to what is on a canvas and are not there themselves (#3609). A quiet line says how many, and each
+// can be added or left out. None is ever added by itself.
+
+import { findBy } from './list-index.js';
+import { optionsOf, setOptions } from './note-options.js';
+import { addExisting } from './note-screen-add.js';
+import { fillLinePanel, nameOf, nodeOf, showLinePanel } from './note-screen-line-panel.js';
+import { barButton, menuHeading, mk } from './note-screen-menus.js';
+import { holdersOf, isItem, isLink, whereItIs } from './note-screen-used.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('note-lines-away', {
+  away: { one: '{count} linked item is not here', other: '{count} linked items are not here' },
+  awayTitle: 'Linked, and not on this canvas',
+  add: 'Add {name}',
+  addShort: 'Add',
+  leave: 'Leave {name} out',
+  leaveShort: 'Leave out',
+  because: 'linked to {name}',
+  because2: { one: 'linked to {name} and {count} other', other: 'linked to {name} and {count} others' },
+  none: 'Nothing is left out any more.',
+});
+
+/** Everything in a note, also what is inside its groups and notes, because that shows on the canvas too. */
+function insideOf({ placements }, id) {
+  const inside = new Set([id]);
+  // What is added while it runs is looked at as well.
+  for (const one of inside)
+    for (const place of findBy(placements, 'parent_id', one)) if (!place.deleted_at) inside.add(place.child_id);
+  return inside;
+}
+
+/**
+ * Items that are linked to one on this canvas, and are not on it, with the names of those they are linked to. What this
+ * window does not have is not counted, so an assistant learns nothing from it.
+ */
+export function awayFrom(ctx, id) {
+  const { local } = ctx;
+  const here = new Set(findBy(local.placements, 'parent_id', id).filter((p) => !p.deleted_at).map((p) => p.child_id)); // prettier-ignore
+  const { unwanted, isOff } = optionsOf(ctx, id).links;
+  if (isOff) return [];
+  const leave = new Set([...unwanted, ...insideOf(local, id), ...holdersOf(local, id).map((one) => one.id)]);
+  const found = new Map();
+  for (const link of local.edges.filter(isLink)) {
+    for (const [mine, other] of [
+      [link.from_id, link.to_id],
+      [link.to_id, link.from_id],
+    ]) {
+      if (!here.has(mine) || leave.has(other)) continue;
+      const node = nodeOf(ctx, other);
+      if (!isItem(node)) continue;
+      found.set(other, { node, by: new Set([...(found.get(other)?.by ?? []), mine]) });
+    }
+  }
+  return [...found.values()].map(({ node, by }) => ({ node, by: [...by].map((one) => nameOf(nodeOf(ctx, one))) }));
+}
+
+/** A quiet line under the toolbar that says how many those are. */
+export function linesAway(ctx, { eff, activeNode }) {
+  if (eff.layout_mode !== 'spatial' || activeNode._virtual || !ctx.userApi()) return [];
+  const count = awayFrom(ctx, activeNode.id).length;
+  if (count === 0) return [];
+  const run = (b) => showLinePanel(ctx, { fillWith: fillAway }, b);
+  const text = say('away', { count });
+  const button = barButton(ctx.doc, { key: 'lines-away', label: text, text, iconName: 'link', menu: true, run });
+  button.dataset.panel = 'line';
+  return [button];
+}
+
+function fillAway(ctx, body) {
+  const { doc, local } = ctx;
+  const id = local.activeContainerId;
+  const all = awayFrom(ctx, id);
+  body.append(menuHeading(doc, say('awayTitle')));
+  if (all.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('none')));
+  for (const { node, by } of all) {
+    const name = nameOf(node);
+    const why =
+      by.length === 1 ? say('because', { name: by[0] }) : say('because2', { name: by[0], count: by.length - 1 });
+    const row = mk(doc, 'div', 'tk-line-away');
+    const words = mk(doc, 'span', 'tk-line-away-words');
+    words.append(
+      mk(doc, 'span', 'tk-nm-label', name),
+      mk(doc, 'span', 'tk-nm-hint', [why, whereItIs(local, node.id)].filter(Boolean).join(', ')),
+    );
+    const add = () => void ctx.screen.run(() => addExisting(ctx, node), { stays: true }).then(() => fillLinePanel(ctx));
+    const leave = () =>
+      void setOptions(ctx, id, ({ links }) => ({ links: { ...links, unwanted: [...links.unwanted, node.id] } })).then(
+        () => fillLinePanel(ctx),
+      );
+    row.append(
+      words,
+      barButton(doc, { key: `line-add-${node.id}`, label: say('add', { name }), text: say('addShort'), run: add }),
+      barButton(doc, { key: `line-leave-${node.id}`, label: say('leave', { name }), text: say('leaveShort'), run: leave }), // prettier-ignore
+    );
+    body.append(row);
+  }
+}
