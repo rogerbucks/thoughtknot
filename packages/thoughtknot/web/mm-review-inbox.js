@@ -58,6 +58,7 @@
     signal: 'Signal',
     general: 'General',
     relates: 'relates to',
+    citedOn: '"{source}", cited on "{note}"',
     ingestedFile: 'Ingested file',
     conflictAlert: 'conflict alert · {origin}',
     snooze: '💤 Snooze ▾',
@@ -1201,15 +1202,28 @@
     return { ordered, resolved };
   }
 
-  function indexParentsAndCitations(resolved) {
-    const parentKeys = new Set();
+  /** What is cited on a note shows with it while the note waits. After that, only what the user has not seen shows. */
+  function indexParentsAndCitations(resolved, nowMs) {
+    const parents = new Map();
+    const names = new Map();
+    const isWaiting = (col, rec) =>
+      isNeedsCheck(rec) &&
+      !(col === 'items' && rec.is_own_note) &&
+      !isReviewDismissed(rec) &&
+      !parseSnoozeState(rec, nowMs).isSnoozed;
     for (const [col, list] of Object.entries(resolved)) {
       if (col === 'relations') continue;
       for (const rec of list) {
-        // The user's own note is not in the list, so what was cited on it can't be shown with it.
-        if (rec && rec.id && !rec.is_own_note) parentKeys.add(`${col}/${rec.id}`);
+        if (!rec || !rec.id) continue;
+        parents.set(`${col}/${rec.id}`, isWaiting(col, rec));
+        names.set(`${col}/${rec.id}`, clampTitleText(titleFor(col, rec), 44));
       }
     }
+    /** A citation by the names of its two ends. When one of them is not here, it keeps the title that any link has. */
+    const citationTitle = (rel) => {
+      const [note, source] = [names.get(String(rel.from || '')), names.get(String(rel.to || ''))];
+      return isCitationEdge(rel) && note && source ? say('citedOn', { note, source }) : null;
+    };
     const foldedEdgesByParent = {};
     const foldedSourceIds = new Set();
     const foldedEdgeIds = new Set();
@@ -1219,14 +1233,16 @@
       if (!isCitationEdge(rel)) continue;
       const fromKey = String(rel.from || '');
       const toKey = String(rel.to || '');
-      if (!parentKeys.has(fromKey)) continue;
+      if (!parents.has(fromKey) || !(parents.get(fromKey) || rel.seen_by_user)) continue;
       foldedEdgeIds.add(rel.id);
       foldedEdgeCount += 1;
       if (!foldedEdgesByParent[fromKey]) foldedEdgesByParent[fromKey] = [];
       foldedEdgesByParent[fromKey].push(rel);
-      if (toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
+      // A source that the user only linked to can still be one that they never looked at.
+      const isSeen = parents.get(fromKey) || rel.seen_by_user === 'decided';
+      if (isSeen && toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
     }
-    return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount };
+    return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount, citationTitle };
   }
 
   function computeInboxSummary(opts = {}) {
@@ -1248,7 +1264,8 @@
     const rawOpenComments = comments.filter(isCommentOpen);
 
     const { ordered, resolved } = resolveTrustedCollections(collections, { items, files, relations, sources });
-    const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = indexParentsAndCitations(resolved);
+    const cited = indexParentsAndCitations(resolved, nowMs);
+    const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = cited;
     const scoringContext = buildScoringContext(opts, resolved);
     const activeScorer = resolveScorer(opts);
     const makeEntry = (itemType, collection, rec, foldedCitations = 0) =>
@@ -1292,6 +1309,7 @@
         const parentKey = `${col}/${rec.id}`;
         const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;
         const entry = makeEntry('needs_check', col, rec, foldedCitations);
+        if (col === 'relations') entry.title = cited.citationTitle(rec) ?? entry.title;
         if (isReviewDismissed(rec)) {
           handledNeedsCheck.push(entry);
         } else if (entry.isSnoozed) {
