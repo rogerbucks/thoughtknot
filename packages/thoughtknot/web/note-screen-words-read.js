@@ -166,7 +166,8 @@ export function readLines(text, at = null) {
     const [marks] = FENCE.exec(src)?.slice(1) ?? [];
     if (fence) {
       raw('code');
-      if (new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`).test(src)) fence = null;
+      const end = src.trim();
+      if (end.length >= fence.length && end === fence[0].repeat(end.length)) fence = null;
     } else if (marks) {
       fence = marks;
       raw('code');
