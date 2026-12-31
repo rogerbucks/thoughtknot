@@ -195,6 +195,8 @@ test('Escape gives up a drag on the rows, and closes nothing', async (t) => {
   const { timeline: tl } = fx.ws.inner();
   tl.jump(1000);
   const was = await cuesOf(fx);
+  await fx.press('more');
+  assert.equal(fx.isOpen('more'), true);
   const bar = keyOf(fx, 'tl-e-');
   const ev = { pointerId: 1, button: 0, clientX: 10, clientY: 0, stopPropagation() {}, preventDefault() {} };
   bar.onpointerdown(ev);
@@ -204,6 +206,7 @@ test('Escape gives up a drag on the rows, and closes nothing', async (t) => {
   for (let i = 0; i < 2; i += 1) assert.equal(await fx.pressKey('Escape', { ctrlKey: false }), true);
   bar.dispatch('pointermove', { ...ev, clientX: 40 });
   assert.deepEqual([bar.style.translate, tl.now()], ['', 1000]);
+  assert.equal(fx.isOpen('more'), true, 'an open panel stays too');
   bar.dispatch('pointerup', { ...ev, clientX: 40 });
   await fx.click(bar);
   assert.deepEqual(await cuesOf(fx), was);

@@ -222,8 +222,8 @@ export function placeBeside({ ui, hostEl }, at, bar = ui.itemBar, { isBelow = fa
   bar.style.left = `${Math.round(Math.max(8, Math.min(a.right - barW, s.right - barW - 8) - h.left))}px`;
 }
 
-/** Keeps the panels of the screen. Only one is open at a time. */
-export function createPanels({ doc, hostEl, onChange = null }) {
+/** Keeps the panels of the screen. Only one is open at a time. While `isBusy`, Escape is for something else. */
+export function createPanels({ doc, hostEl, onChange = null, isBusy = () => false }) {
   const panels = new Map();
   let openKey = null;
   let anchorKey = null;
@@ -264,7 +264,7 @@ export function createPanels({ doc, hostEl, onChange = null }) {
   });
   // On the document, because focus can be on nothing just after a control was drawn again.
   const onKey = (ev) => {
-    if (ev.key !== 'Escape' || !openKey) return;
+    if (ev.key !== 'Escape' || !openKey || isBusy()) return;
     // The screen itself can be a dialog, and Escape would close that too.
     ev.preventDefault();
     ev.stopPropagation();
