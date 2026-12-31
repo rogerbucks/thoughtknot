@@ -163,7 +163,7 @@ backup) holds the workspace. A change of state is set first, then waits until no
 An assistant reaches a workspace only if the user gave it, and only its research.
 
 - **A connection is known by a secret that the app gave it,** not by the name it gives itself. The plugin install puts it in
-  place, so there is nothing to paste. 
+  place, so there is nothing to paste.
 - **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
 - When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given.
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. Tokens for new workspaces are in a new file with
