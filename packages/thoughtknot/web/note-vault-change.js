@@ -59,7 +59,15 @@ export function showNoNote(ctx, ...parts) {
 const goingOn = (ctx) => {
   const { ink, editing, closing, ...local } = ctx.local;
   const typed = [editing?.closed, closing?.closed, whenReleased(ctx)];
-  const saves = [local.optionsSaved, local.timelineSaved, local.arranging, local.catchingUp, ink.queue, ink.saving];
+  const saves = [
+    local.makingRows,
+    local.optionsSaved,
+    local.timelineSaved,
+    local.arranging,
+    local.catchingUp,
+    ink.queue,
+    ink.saving,
+  ];
   return Promise.allSettled([...typed, ...saves, ctx.undoing, ctx.settled()]);
 };
 
