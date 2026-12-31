@@ -62,7 +62,6 @@ function createTimeline(ctx) {
     isHeld: false,
     isAside: false,
     isDrawing: false,
-    typed: null,
     inkId: null,
     end: null,
     stops: [],

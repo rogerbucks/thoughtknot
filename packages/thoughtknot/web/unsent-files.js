@@ -23,6 +23,9 @@ const say = wordsFor('unsent-files', {
   sure: 'Yes, throw it away',
 });
 
+/** Two presses closer together than this are one, for a finger that taps twice. */
+const SAME_PRESS_MS = 600;
+
 /** An older browser doesn't know the word, and then an open dialog counts as one. */
 const isModal = (dialog) => {
   try {
@@ -126,6 +129,8 @@ export function createUnsent() {
       const b = mk(doc, 'button', 'tk-unsent-button', words);
       Object.assign(b, { type: 'button', onclick: run });
       b.dataset.k = `unsent-${key}`;
+      // A key that is held down is one press.
+      b.onkeydown = (ev) => ev.repeat && ev.preventDefault();
       return b;
     };
     if (isSending) {
@@ -142,10 +147,13 @@ export function createUnsent() {
     buttons.append(button('again', say('again'), () => void sendAgain(one)));
     if (isOnly && !isClosed) buttons.append(button('save', say('save'), () => void saveCopy(one)));
     buttons.append(
-      button('drop', one.isSure ? say('sure') : say('drop'), () => {
+      button('drop', one.isSure ? say('sure') : say('drop'), (ev) => {
         // A recording is nowhere else, so one press by accident doesn't lose it.
-        if (one.isSure || one.isSaved || !isOnly) return letGo(one);
-        one.isSure = true;
+        if (one.isSaved || !isOnly) return letGo(one);
+        // The second click of a double-click is the same press.
+        if (one.isSure && (ev?.detail > 1 || Date.now() - one.isSure < SAME_PRESS_MS)) return;
+        if (one.isSure) return letGo(one);
+        one.isSure = Date.now();
         redraw(one, 'drop');
       }),
     );

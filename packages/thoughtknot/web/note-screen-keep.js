@@ -5,6 +5,7 @@ import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
 import { noteOf, saveField, typedWords } from './note-fields-data.js';
 import { mk } from './note-screen-menus.js';
+import { hold } from './note-timeline-typed.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
 import { isOffline } from './save-state.js';
@@ -107,6 +108,8 @@ async function bringBack(ctx, base) {
         why: say('waiting'),
         drop: () => ctx.titleIsSaved(data.id, zone),
       });
+    } else if (data.kind === 'timeline') {
+      hold(ctx, { ...data, base }, data.words, say('waiting'));
     } else if (data.kind === 'field' && !local.fieldDrafts.has(data.key)) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(
@@ -180,7 +183,7 @@ async function saveWaiting(ctx, base) {
     if (!key.startsWith(`${base}/`) || !isWaiting(one) || isAway()) continue;
     tried += 1;
     if (one.edit) count += Number(await saveWords(ctx, key, one));
-    else if (one.again) await one.again();
+    else if (one.again) count += Number((await one.again()) === true);
     else {
       await ctx.saveTitle(one.id, one.title, one.from ?? null);
       count += Number(!local.unsaved.has(key));
