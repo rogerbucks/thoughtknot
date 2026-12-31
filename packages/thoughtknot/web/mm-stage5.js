@@ -57,7 +57,7 @@
 
     const monthlyBase = spendOngoing.reduce((a, r) => a + numVal(r, ['monthly_aud', 'monthly', 'amount']), 0);
     const totalOneOff = spendOneOff.reduce((a, r) => a + numVal(r, ['amount_aud', 'amount', 'cost']), 0);
-    const fmt = (n) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(n));
+    const fmt = (n) => window.__TK_REGION__.region().number(Math.round(n));
 
     if (st5.finMode === 'items') {
       const tbl = mk('table', 'mm-table');

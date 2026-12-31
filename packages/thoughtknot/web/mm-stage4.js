@@ -385,7 +385,7 @@
     const sumOngoing = spendOngoing.reduce((a, r) => a + numVal(r, ['monthly_aud', 'monthly', 'amount']), 0);
     const sumOneOff = spendOneOff.reduce((a, r) => a + numVal(r, ['amount_aud', 'amount', 'cost']), 0);
     const sumAssets = assets.reduce((a, r) => a + numVal(r, ['value_aud', 'gross_value', 'value']), 0);
-    const fmt = (n) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(n));
+    const fmt = (n) => window.__TK_REGION__.region().number(Math.round(n));
 
     const wells = mk('div', 'mm-wells');
     const kpis = [
