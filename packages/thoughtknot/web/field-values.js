@@ -69,8 +69,17 @@ export function dayOf(date) {
 
 export const dateOf = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
+/** Asking the browser about a currency is slow, and each one is asked for once in every cell of a table. */
+function once(fn) {
+  const known = new Map();
+  return (code) => {
+    if (!known.has(code)) known.set(code, fn(code));
+    return known.get(code);
+  };
+}
+
 /** The signs that may stand beside an amount in this currency. An amount in another one is not converted. */
-function signsOf(currency) {
+const signsOf = once((currency) => {
   const signs = ['symbol', 'narrowSymbol', 'code'].map(
     (currencyDisplay) =>
       new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay })
@@ -78,11 +87,17 @@ function signsOf(currency) {
         .find((p) => p.type === 'currency').value,
   );
   return [...new Set(signs)].sort((a, b) => b.length - a.length);
-}
+});
 
 export function isCurrency(code) {
   return typeof code === 'string' && /^[A-Z]{3}$/.test(code);
 }
+
+/** How many digits a currency has after the point: 2 for dollars, and none for yen. */
+export const currencyDigits = once((currency) => {
+  if (!isCurrency(currency)) return 2;
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+});
 
 function amountOf(raw, currency) {
   if (typeof raw !== 'string' || !isCurrency(currency)) return exactNumber(raw);
@@ -120,9 +135,28 @@ const READ = {
   },
 };
 
+/** What stands in the place of an answer when a formula can't be worked out. It never counts as zero. */
+export class Mistake {
+  constructor(why, { isLoop = false } = {}) {
+    this.why = why;
+    this.isLoop = isLoop;
+  }
+
+  toString() {
+    return this.why;
+  }
+}
+
+/** The fields that a formula can fill in on one note. Text that starts with `=` is only text. */
+export const takesFormula = ({ kind }) => isNumberKind(kind) || kind === 'date' || kind === 'yesno';
+
+/** The formula of a field that is worked out on every note, or null. Nothing is stored on the notes for such a field. */
+export const formulaOf = ({ settings }) => settings?.formula ?? null;
+
 /** Reads what is stored, or what was typed. `value` is exact digits for a number and an id for a choice. */
 export function readValue(field, raw) {
   if (isEmptyValue(raw)) return { empty: true, fits: true, value: null };
+  if (raw instanceof Mistake) return { empty: false, fits: false, value: raw.why };
   // A kind from a newer app is shown as text here.
   const value = (READ[field.kind] ?? READ.text)(raw, field);
   if (value !== null) return { empty: false, fits: true, value };

@@ -1,11 +1,12 @@
 // The table of a note (#3346). Each row is an item and each column a field, read and changed where it stands. The table is
 // one stop for Tab. Enter or an arrow goes in, Tab and the arrows go from cell to cell, and Escape comes back out.
 
-import { NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { Mistake, NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
-import { draftKey, inWords, rawOf } from './note-fields-data.js';
+import { formulaSign } from './note-formula-panel.js';
+import { draftKey, inWords, hasFormula, rawOf, waitingFormula } from './note-fields-data.js';
 import { columnsOf, groupsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -25,8 +26,14 @@ function readCell(ctx, node, col) {
   const draft = ctx.local.fieldDrafts.get(draftKey(ctx, node, col));
   if (draft?.why) return { text: draft.text, why: draft.why };
   const raw = rawOf(node, col);
+  if (raw instanceof Mistake) return { text: '', why: raw.why };
   const text = isEmptyValue(raw) ? '' : inWords(col, raw);
-  return { text, why: readValue(col, raw).fits ? '' : `This ${NOT_A[col.kind] ?? NOT_A.text}.` };
+  return {
+    text,
+    isWorked: text !== '' && hasFormula(node, col),
+    isWaiting: Boolean(waitingFormula(node, col)),
+    why: readValue(col, raw).fits ? '' : `This ${NOT_A[col.kind] ?? NOT_A.text}.`,
+  };
 }
 
 /** Fills a cell with its value, or with a box when it is being changed. */
@@ -40,9 +47,11 @@ function fillCell(table, cell) {
   td.textContent = '';
   td.classList.remove('is-editing');
   td.removeAttribute('aria-invalid');
-  const { text, why } = readCell(ctx, node, col);
+  const { text, why, isWorked, isWaiting } = readCell(ctx, node, col);
   if (!isFixed && local.cellEdit?.key === keyOf(cell)) return void openCell(table, cell);
   const words = mk(doc, 'span', 'tk-t-text', text);
+  // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
+  if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
   td.append(words);
   if (cell.hits.length > 0) colourCell(doc, cell, words);
   if (!why) return;

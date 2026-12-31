@@ -1,5 +1,16 @@
 // Setting the values of fields on notes, for one note or for many at once (#3346).
-import { NOT_A, canHaveFields, isEmptyValue, linkDates, readValue, storedValue } from '../web/field-values.js';
+import {
+  NOT_A,
+  canHaveFields,
+  formulaOf,
+  linkDates,
+  readValue,
+  storedValue,
+  takesFormula,
+} from '../web/field-values.js';
+import { cellOf, withCell } from '../web/field-cells.js';
+import { isFormula } from '../web/formula-parse.js';
+import { answersOn, fieldsOfFormula, readFormula, withAnswers } from './core-repo-formulas.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { fieldCtx, listFields, rowFor } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -21,6 +32,11 @@ function readSet(set, byId) {
       if (raw !== null && !['string', 'number', 'boolean'].includes(typeof raw)) {
         throw new Refusal('schema', `"${field.name}" can hold text, a number, or yes or no.`);
       }
+      if (formulaOf(field)) {
+        throw new Refusal('schema', `"${field.name}" is worked out by a formula, so it can not be filled in.`);
+      }
+      const text = typeof raw === 'string' ? raw.trim() : '';
+      if (takesFormula(field) && isFormula(text)) return [id, readFormula(text, [...byId.values()])];
       const read = readValue(field, raw);
       if (!read.fits) throw new Refusal('schema', `"${read.value}" ${NOT_A[field.kind] ?? NOT_A.text}.`);
       return [id, read.empty ? null : storedValue(field, read)];
@@ -36,6 +52,12 @@ function moveLinked(props, values, byId) {
     const all = Object.entries(parts);
     if (!all.every(([k, f]) => f?.kind === (k === 'duration' ? 'duration' : 'date'))) continue;
     if (!all.some(([, f]) => values.has(f.id))) continue;
+    // These work each other out already.
+    const formula = all.find(([, f]) => isCellFormula(f, values.get(f.id)));
+    if (formula) {
+      const names = all.map(([, f]) => f.name).join(', ');
+      throw new Refusal('schema', `${names} work each other out, so ${formula[1].name} can not hold a formula.`);
+    }
     const was = Object.fromEntries(all.map(([k, f]) => [k, props[f.key] ?? null]));
     if (all.some(([k, f]) => !values.has(f.id) && !readValue(f, was[k]).fits)) continue;
     for (const [k, f] of all) was[k] = readValue(f, was[k]).fits ? readValue(f, was[k]).value : null;
@@ -46,22 +68,21 @@ function moveLinked(props, values, byId) {
   }
 }
 
-function put(props, values, byId) {
-  const next = { ...props };
-  for (const [id, value] of values) {
-    const { key } = byId.get(id);
-    if (isEmptyValue(value)) delete next[key];
-    else next[key] = value;
-  }
-  return next;
-}
+const isCellFormula = (field, value) => takesFormula(field) && isFormula(value);
+
+/** The properties with what was set. A formula has no answer yet. */
+const put = (props, values, byId) =>
+  [...values].reduce((next, [id, value]) => {
+    const field = byId.get(id);
+    return isCellFormula(field, value) ? withCell(next, field, null, value) : withCell(next, field, value);
+  }, props);
 
 /** A record that has a second copy of its properties. An older screen saves that copy, so it has to say the same. */
-function withCopy(raw, values, byId) {
+function withCopy(raw, change) {
   const content = parse(raw);
   if (!isPlainObject(content.properties)) return {};
   const rev = Number.isInteger(content.rev) ? { rev: content.rev + 1 } : {};
-  return { content_json: { ...content, ...rev, properties: put(content.properties, values, byId) } };
+  return { content_json: { ...content, ...rev, properties: change(content.properties) } };
 }
 
 /** Sets values on up to 1,000 notes. All of it is saved, or none, as one step of Undo. */
@@ -81,7 +102,7 @@ export function setFieldValues(repo, { changes }, rawCtx) {
     const fields = listFields(db);
     const byId = new Map(fields.map((f) => [f.id, f]));
     const written = new Set();
-    const nodes = changes.map(({ node_id: id, expected_rev: rev, set }) => {
+    const planned = changes.map(({ node_id: id, expected_rev: rev, set }) => {
       const node = joined.getNode(id);
       if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
       if (!canHaveFields(node))
@@ -97,14 +118,29 @@ export function setFieldValues(repo, { changes }, rawCtx) {
       }
       for (const [fieldId, value] of values) {
         const field = byId.get(fieldId);
-        // The same value typed in another way, such as 5 over "5", is not a change.
-        const [was, now] = [readValue(field, props[field.key]), readValue(field, value)];
-        if (was.fits && was.value === now.value) values.delete(fieldId);
+        const { value: had, formula, waiting } = cellOf(props, field);
+        // The same value typed in another way, such as 5 over "5", is not a change. Over a formula it is.
+        const [was, now] = [readValue(field, had), readValue(field, value)];
+        const isSame = isCellFormula(field, value)
+          ? formula === value
+          : !formula && !waiting && was.fits && was.value === now.value;
+        if (isSame) values.delete(fieldId);
         else written.add(fieldId);
       }
+      return { node, rev, values, props: put(props, values, byId) };
+    });
+    const changed = new Map(planned.filter((one) => one.values.size > 0).map((one) => [one.node.id, one]));
+    const isNew = (id, field) => changed.get(id).values.has(field.id);
+    const answers = answersOn(db, fields, changed, isNew);
+    const nodes = planned.map(({ node, rev, values, props }) => {
       if (values.size === 0) return node;
-      const patch = { properties_json: put(props, values, byId), ...withCopy(node.content_json, values, byId) };
-      return joined.updateNode(id, rev, patch, ctx);
+      const worked = answers.get(node.id);
+      const change = (own) => withAnswers(put(own, values, byId), worked);
+      const patch = { properties_json: withAnswers(props, worked), ...withCopy(node.content_json, change) };
+      for (const [field, { formula }] of worked) {
+        if (values.has(field.id)) for (const id of fieldsOfFormula(formula)) written.add(id);
+      }
+      return joined.updateNode(node.id, rev, patch, ctx);
     });
     // From here on the field keeps its kind, whatever is stored under its key later.
     for (const id of written) rowFor(db, ctx, id, fields);

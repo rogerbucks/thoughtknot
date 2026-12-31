@@ -177,3 +177,59 @@
   padding: 10px 12px;
   resize: vertical;
 }
+
+/* Formulas */
+.tk-fx {
+  flex: none;
+  margin-right: 4px;
+  color: var(--tk-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tk-note-screen .tk-f .tk-f-answer {
+  padding: 0 12px 0 0;
+  color: var(--tk-ink);
+}
+
+.tk-note-screen .tk-f .tk-f-in ~ .tk-f-answer {
+  padding-left: 12px;
+}
+
+.tk-note-screen .tk-fx-box {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.tk-fx-said {
+  margin: 6px 0;
+  padding: 0 4px;
+  color: var(--tk-ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.tk-fx-said.is-wrong {
+  color: var(--tk-risk);
+}
+
+.tk-fx-do {
+  margin-top: 12px;
+}
+
+.tk-fx-do,
+.tk-fx-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tk-note-screen .tk-fx-do .tk-nb,
+.tk-note-screen .tk-fx-fields .tk-nm-row {
+  width: auto;
+  padding: 0 12px;
+  border: 1px solid var(--tk-border);
+}

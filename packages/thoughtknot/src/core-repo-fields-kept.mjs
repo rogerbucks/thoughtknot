@@ -1,6 +1,7 @@
 // Where the values of a deleted field are until the bin is emptied (#3346). They leave the notes, so no search, list or
 // AI answer can show them and no later save can lose them, and wait on the field's own row. Putting the field back puts
 // them back. The user took them away, so this is not a change to what was checked, and a note keeps its check.
+import { FORMULAS } from '../web/field-cells.js';
 import { APP_KINDS } from '../web/field-values.js';
 import { deletedFields, endedKeys, hideInCopy, hideKeys } from './field-privacy.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
@@ -17,11 +18,31 @@ export const HAS_FIELDS = only([...APP_KINDS, 'journal']);
 /** The app's notes about earlier versions hold whole records, so a deleted field has to leave those too. */
 const HOLDS_VALUES = only(APP_KINDS);
 
+const formulaIn = (props, key) =>
+  isPlainObject(props[FORMULAS]) && Object.hasOwn(props[FORMULAS], key) ? props[FORMULAS][key] : undefined;
+const holds = (props, key) => Object.hasOwn(props, key) || formulaIn(props, key) !== undefined;
+
+/** Takes a key off, with the formula that is kept for it, and returns both. */
+function takeKey(props, key) {
+  const [value, formula] = [props[key], formulaIn(props, key)];
+  delete props[key];
+  if (formula !== undefined) {
+    delete props[FORMULAS][key];
+    if (Object.keys(props[FORMULAS]).length === 0) delete props[FORMULAS];
+  }
+  return { ...(value === undefined ? {} : { value }), ...(formula === undefined ? {} : { formula }) };
+}
+
+function putKey(props, key, { value, formula }) {
+  if (value !== undefined) props[key] ??= value;
+  if (formula !== undefined) props[FORMULAS] = { ...props[FORMULAS], [key]: formula };
+}
+
 /** Every place in a record that holds this key as a property, as the way to it. */
 function placesIn(value, key, at = []) {
   if (Array.isArray(value)) return value.flatMap((one, i) => placesIn(one, key, [...at, i]));
   if (!isPlainObject(value)) return [];
-  const here = at.at(-1) === 'properties' && Object.hasOwn(value, key) ? [at] : [];
+  const here = at.at(-1) === 'properties' && holds(value, key) ? [at] : [];
   return [...here, ...Object.entries(value).flatMap(([name, one]) => placesIn(one, key, [...at, name]))];
 }
 const follow = (value, at) => at.reduce((one, step) => one?.[step], value);
@@ -52,12 +73,10 @@ export function takeValuesAway(db, field) {
     const props = JSON.parse(node.properties_json);
     const content = JSON.parse(node.content_json);
     const places = placesIn(content, key);
-    const isOn = Object.hasOwn(props, key) && node.kind !== 'journal';
+    const isOn = holds(props, key) && node.kind !== 'journal';
     if (!isOn && places.length === 0) continue;
-    const one = { id: node.id, copies: places.map((at) => ({ at, value: follow(content, at)[key] })) };
-    if (isOn) one.value = props[key];
-    if (isOn) delete props[key];
-    for (const at of places) delete follow(content, at)[key];
+    const one = { id: node.id, copies: places.map((at) => ({ at, ...takeKey(follow(content, at), key) })) };
+    if (isOn) Object.assign(one, takeKey(props, key));
     save(db, node, { props, content: places.length > 0 ? content : null });
     kept.push(one);
   }
@@ -69,15 +88,15 @@ export function putValuesBack(db, field) {
   const key = field.storage_key;
   const read = db.prepare('SELECT * FROM nodes WHERE id = ?');
   const kept = db.prepare('SELECT kept_json FROM fields WHERE id = ?').pluck().get(field.id);
-  for (const { id, value, copies } of JSON.parse(kept)) {
+  for (const { id, copies, ...own } of JSON.parse(kept)) {
     const node = read.get(id);
     if (!node) continue;
     const props = JSON.parse(node.properties_json);
-    if (Object.hasOwn(props, key)) continue;
-    if (value !== undefined) props[key] = value;
+    if (holds(props, key)) continue;
+    putKey(props, key, own);
     const content = JSON.parse(node.content_json);
     const back = copies.filter(({ at }) => isPlainObject(follow(content, at)));
-    for (const { at, value: copy } of back) follow(content, at)[key] ??= copy;
+    for (const { at, ...copy } of back) putKey(follow(content, at), key, copy);
     // The user checked it without this value on it.
     const updates = { properties_json: canonicalJson(props), content_json: canonicalJson(content) };
     const isNews = node.trust_status === 'official' && node.verified_at > field.deleted_at;

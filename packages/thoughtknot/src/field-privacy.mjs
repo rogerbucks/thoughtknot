@@ -1,5 +1,6 @@
 // Keeps the values of deleted fields out of every answer to an AI tool (#3346). They have left the notes by then, and
 // only the change log and frozen copies still hold them, until the bin is emptied. Those go out as data, never in words.
+import { FORMULAS } from '../web/field-cells.js';
 import { APP_KINDS } from '../web/field-values.js';
 import { isPlainObject } from './schema.mjs';
 
@@ -38,10 +39,17 @@ export function withoutEnded(db, { table_name: table, rev_id: rev }, diff) {
   return keys.length === 0 ? diff : hideKeys(diff, new Set(keys.map((k) => k.key)));
 }
 
-const without = (props, keys) => Object.fromEntries(Object.entries(props).filter(([k]) => !keys.has(k)));
+const without = (props, keys) => {
+  const left = Object.fromEntries(Object.entries(props).filter(([k]) => !keys.has(k)));
+  // A formula is kept with its answer, which is the value of the field.
+  if (!isPlainObject(left[FORMULAS])) return left;
+  const formulas = Object.fromEntries(Object.entries(left[FORMULAS]).filter(([k]) => !keys.has(k)));
+  const { [FORMULAS]: _was, ...rest } = left;
+  return Object.keys(formulas).length > 0 ? { ...rest, [FORMULAS]: formulas } : rest;
+};
 
 /** Runs over a value that can also be the text of one. Text that is not JSON is left alone. */
-function inside(value, fn) {
+export function inside(value, fn) {
   if (typeof value !== 'string') return fn(value);
   if (!/^\s*[[{]/.test(value)) return value;
   let parsed;

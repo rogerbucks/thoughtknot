@@ -153,6 +153,26 @@
   padding: 0;
 }
 
+.tk-t .tk-t-cell.is-editing:has(> .tk-nb) {
+  white-space: nowrap;
+}
+
+.tk-t-cell.is-editing:has(> .tk-nb) > .tk-t-box {
+  width: calc(100% - 44px);
+}
+
+.tk-note-screen .tk-t-cell > .tk-nb {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  justify-content: center;
+  vertical-align: top;
+}
+
+.tk-t-cell[aria-invalid='true'] .tk-fx:has(+ .tk-t-text:empty) {
+  display: none;
+}
+
 .tk-t-cell[aria-invalid='true'] .tk-t-text {
   text-decoration: underline wavy var(--tk-risk);
 }

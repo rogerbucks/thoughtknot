@@ -2,9 +2,12 @@
 // changes. The list says what each key is called and how its values are read, so renaming a field, or changing its kind,
 // touches no note. A key that has no row is still a field: it gets its row the first time something is changed about it.
 import crypto from 'node:crypto';
-import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
+import { FIELD_KINDS, formulaOf, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
+import { readCalculated } from './core-repo-calculated.mjs';
+import { FORMULAS } from '../web/field-cells.js';
+import { fieldsOfFormula } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -196,10 +199,19 @@ function readSettings(db, raw, kind, id = null) {
     throw new Refusal('schema', 'Money needs a currency, such as AUD.');
   }
   if (kind === 'duration' && (raw.start !== undefined || raw.end !== undefined)) {
-    const dates = listFields(db).filter((f) => f.kind === 'date');
+    const dates = listFields(db).filter((f) => f.kind === 'date' && !formulaOf(f));
     const isDate = (id) => dates.some((f) => f.id === id);
     if (raw.start === raw.end || !isDate(raw.start) || !isDate(raw.end)) {
       throw new Refusal('schema', 'A duration is linked to two different date fields, a start and an end.');
+    }
+    // Moving one of them works the others out, and that would write over a formula.
+    const held = [raw.start, raw.end, id].map((one) => listFields(db).find((f) => f.id === one)).filter(Boolean);
+    const holder = held.find((f) => notesWithFormula(db, f.key).length > 0);
+    if (holder) {
+      throw new Refusal(
+        'conflict',
+        `"${holder.name}" has a formula on a note. Dates that are linked can not hold one.`,
+      );
     }
     // With a date in two of them, moving one would leave the other wrong.
     const other = listFields(db).find(
@@ -213,9 +225,11 @@ function readSettings(db, raw, kind, id = null) {
   return raw;
 }
 
-/** The two dates of a duration keep their kind from here on. */
-function holdDates(db, ctx, { kind, settings: { start, end } }) {
+/** The two dates of a duration, and the fields in a formula, keep their kind from here on. */
+function holdOthers(db, ctx, { kind, settings: { start, end, formula } }) {
   if (kind === 'duration' && start) for (const id of [start, end]) rowFor(db, ctx, id);
+  // One that was deleted since has its row.
+  if (formula) for (const id of fieldsOfFormula(formula)) if (!rowOf(db, id)) rowFor(db, ctx, id);
 }
 
 /** Makes a field. Its key is its name when that is free, so that an older app shows it under a name that can be read. */
@@ -231,8 +245,11 @@ export function createField(studioDb, input, rawCtx) {
       db.prepare('SELECT 1 FROM nodes n, json_each(n.properties_json) j WHERE j.key = ? LIMIT 1').get(name);
     const id = `field-${crypto.randomUUID()}`;
     const choices = readChoices(input.choices ?? []);
-    const settings = readSettings(db, input.settings ?? {}, kind);
-    holdDates(db, ctx, { kind, settings });
+    const given = readSettings(db, input.settings ?? {}, kind);
+    // It shows on notes that were checked, so it is the user's, as every other change to a field is.
+    if (given.formula) assertActorAllowed(ctx.actorKind, { privileged: true });
+    const settings = readCalculated(db, { id, name, kind, choices, settings: given }, listFields(db), 0);
+    holdOthers(db, ctx, { kind, settings });
     return shown(insert(db, ctx, { id, key: isTaken ? id : name, name, kind, choices, settings }));
   }).result;
 }
@@ -258,6 +275,22 @@ const valuesOf = (db, key) =>
     .all(key)
     .map(({ properties_json: props, ...node }) => ({ ...node, value: JSON.parse(props)[key] }))
     .filter(({ value }) => !isEmptyValue(value));
+
+/** The live notes that have a formula of their own under a key. */
+const notesWithFormula = (db, key) =>
+  db
+    .prepare(
+      `SELECT n.id FROM nodes n, json_each(n.properties_json, '$.${FORMULAS}') j
+       WHERE n.deleted_at IS NULL AND ${HAS_FIELDS} AND j.key = ?`,
+    )
+    .pluck()
+    .all(key);
+
+/** How many notes have a value under a key, or a formula that has no answer yet. */
+function countUsed(db, key) {
+  const waiting = notesWithFormula(db, key);
+  return new Set([...waiting, ...valuesOf(db, key).map((n) => n.id)]).size;
+}
 
 const choicesIn = (values) => {
   const texts = values
@@ -302,9 +335,17 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
       patch.choices_json = canonicalJson(readChoices(choicesIn(valuesOf(db, row.storage_key))));
     }
     if (input.settings !== undefined || kind !== row.kind) {
-      const settings = input.settings ?? JSON.parse(row.settings_json);
-      patch.settings_json = canonicalJson(readSettings(db, settings, kind, id));
-      holdDates(db, ctx, { kind, settings });
+      const given = readSettings(db, input.settings ?? JSON.parse(row.settings_json), kind, id);
+      const used = countUsed(db, row.storage_key);
+      const settings = readCalculated(
+        db,
+        { ...shown(row), kind, settings: given },
+        listFields(db),
+        used,
+        formulaOf(shown(row)),
+      );
+      patch.settings_json = canonicalJson(settings);
+      holdOthers(db, ctx, { kind, settings });
     }
     const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => row[k] !== v));
     return shown(Object.keys(changed).length > 0 ? update(db, ctx, row, changed) : row);

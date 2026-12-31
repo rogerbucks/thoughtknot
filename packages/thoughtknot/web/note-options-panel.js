@@ -3,6 +3,7 @@
 
 import { FIELD_KINDS, canHaveFields } from './field-values.js';
 import { makeField } from './note-field-add.js';
+import { openNewFormula } from './note-formula-jobs.js';
 import { fieldsFor } from './note-fields-data.js';
 import {
   WIDTH,
@@ -106,13 +107,12 @@ function columnFinder(ctx, id, { shown, rest, inUse, change }) {
     local.columnFind = '';
     change((ids) => [...ids, field]);
   };
-  const make = async (name, kind) => {
+  const makeColumn = async (spec) => {
     local.columnFind = '';
-    await ctx.screen.run(async () => {
-      const field = await makeField(ctx, { name, kind });
-      await saveOptions(ctx, id, () => ({ columns: [...shown.map((f) => f.id), field.id] }));
-    });
+    const field = await makeField(ctx, spec);
+    await saveOptions(ctx, id, () => ({ columns: [...shown.map((f) => f.id), field.id] }));
   };
+  const make = (name, kind) => ctx.screen.run(() => makeColumn({ name, kind }));
   const draw = () => {
     const name = input.value.trim();
     const q = name.toLowerCase();
@@ -126,6 +126,9 @@ function columnFinder(ctx, id, { shown, rest, inUse, change }) {
         menuRow(doc, { key: `col-new-${kind}`, label: text, run: () => void make(name, kind) }),
       );
       kinds.append(...rows);
+      const button = ctx.hostEl.querySelector?.('[data-k="add-column"], [data-k="options"]');
+      const run = () => openNewFormula(ctx, { name, nodes: itemsOf(ctx, id), button, make: makeColumn });
+      kinds.append(menuRow(doc, { key: 'col-new-formula', label: 'Formula', run }));
       list.append(kinds);
     }
     for (const f of rest.filter((one) => one.name.toLowerCase().includes(q))) {

@@ -1,6 +1,7 @@
 // The panel that adds a field to a note: find one, make a new one, or take a ready-made set (#3346).
 
 import { FIELD_KINDS, isCurrency } from './field-values.js';
+import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 
@@ -154,6 +155,14 @@ export function renderAddField(ctx, screen, nodeId) {
           menuRow(doc, { key: `new-${kind}`, label, run: add(make(name, kind)) }),
         ),
       );
+      const button = ctx.ui.treeHost.querySelector?.('[data-k="add-field"]');
+      const makeIt = async (spec) => {
+        const field = await makeField(ctx, spec);
+        await show(ctx, nodeId, [field.id]);
+      };
+      const run = () => openNewFormula(ctx, { name, nodes: [node], button, make: makeIt });
+      // It is worked out on every note, so only the user makes one.
+      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'new-formula', label: 'Formula', run }));
       list.append(kinds);
     }
     if (!name) {

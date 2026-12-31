@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppSettingsStore } from './app-settings.mjs';
+import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -285,7 +286,9 @@ export function createStudioMcpHandler({
   const handleRequest = async (msg) => {
     const answer = await handleMcpRequest(msg, ctx, loadBridgeJs);
     const db = activeCoordinator?.researchDb;
-    return msg?.method === 'tools/call' && db?.isOpen() ? hideDeletedFields(db.db, answer) : answer;
+    return msg?.method === 'tools/call' && db?.isOpen()
+      ? freshAnswers(db.db, hideDeletedFields(db.db, answer))
+      : answer;
   };
   const close = () => {
     unsubSync?.();

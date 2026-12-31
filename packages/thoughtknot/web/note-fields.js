@@ -1,10 +1,23 @@
 // The fields under a note's title, such as Cost or Due, filled in where they are read (#3346). A value is saved when the
 // user leaves it or presses Enter. One that can't be saved stays on screen, with the reason beside it.
 
-import { NOT_A, canHaveFields, isNumberKind, readValue } from './field-values.js';
+import { NOT_A, canHaveFields, formulaOf, isNumberKind, readValue } from './field-values.js';
 import { renderAddField } from './note-field-add.js';
 import { openFieldPanel } from './note-field-settings.js';
-import { currencySign, draftKey, fieldsOn, rawOf, saveField, shownValue, whenReleased } from './note-fields-data.js';
+import { openFieldFormula, openFormula } from './note-formula-jobs.js';
+import { formulaSign } from './note-formula-panel.js';
+import {
+  currencySign,
+  draftKey,
+  fieldsOn,
+  hasFormula,
+  inWords,
+  rawOf,
+  saveField,
+  shownValue,
+  waitingFormula,
+  whenReleased,
+} from './note-fields-data.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
 
 /** With more than this, the rest fold away, so that the words of the note stay in sight. */
@@ -111,12 +124,8 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
   };
 }
 
-function renderOne(ctx, node, field) {
-  const { doc, local, screen } = ctx;
-  const raw = rawOf(node, field);
-  const saved = shownValue(field, raw);
-  const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
-  const fits = readValue(field, raw).fits;
+function frameOf(ctx, node, field) {
+  const { doc, screen } = ctx;
   const wrap = mk(doc, 'div', 'tk-f');
   wrap.setAttribute('role', 'group');
   wrap.setAttribute('aria-label', field.name);
@@ -127,6 +136,55 @@ function renderOne(ctx, node, field) {
     run: (el) => openFieldPanel(ctx, screen, { nodeId: node.id, fieldId: field.id, button: el }),
   });
   name.dataset.each = 'field';
+  return { wrap, name };
+}
+
+/** The answer of a formula. Pressing it opens the formula. */
+function renderAnswer(ctx, node, field) {
+  const { doc, screen } = ctx;
+  const { wrap, name } = frameOf(ctx, node, field);
+  const raw = rawOf(node, field);
+  const { fits } = readValue(field, raw);
+  const text = fits ? inWords(field, raw) : '';
+  const b = panelButton(screen, doc, `value-${field.id}`, 'formula', {
+    label: `${field.name}: ${text || 'no answer'}. Change the formula`,
+    text: text || (fits ? 'Empty' : 'No answer'),
+    cls: 'tk-f-answer',
+    run: (button) =>
+      formulaOf(field)
+        ? openFieldFormula(ctx, { nodes: [node], fieldId: field.id, button })
+        : openFormula(ctx, { nodeId: node.id, fieldId: field.id, button }),
+  });
+  b.dataset.each = 'formula';
+  b.prepend(formulaSign(doc));
+  wrap.append(name, b);
+  if (!fits) wrap.append(mk(doc, 'p', 'tk-f-why', String(raw)));
+  return wrap;
+}
+
+/** Something was typed over the formula here, such as in an older version. The user says which one to keep. */
+function renderAsk(ctx, node, field) {
+  const { doc, screen } = ctx;
+  const b = panelButton(screen, doc, `value-ask-${field.id}`, 'formula', {
+    label: `${field.name}: something was typed over its formula. Choose which one to keep`,
+    text: 'Typed over a formula',
+    cls: 'tk-f-answer',
+    run: (button) => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button }),
+  });
+  b.dataset.each = 'formula';
+  b.prepend(formulaSign(doc, { isWaiting: true }));
+  return b;
+}
+
+function renderOne(ctx, node, field) {
+  const { doc, local } = ctx;
+  if (formulaOf(field) || (hasFormula(node, field) && !local.fieldDrafts.has(draftKey(ctx, node, field))))
+    return renderAnswer(ctx, node, field);
+  const raw = rawOf(node, field);
+  const saved = shownValue(field, raw);
+  const draft = local.fieldDrafts.get(draftKey(ctx, node, field));
+  const fits = readValue(field, raw).fits;
+  const { wrap, name } = frameOf(ctx, node, field);
   const made = makeBox(doc, field, saved, fits);
   const { box } = made;
   box.dataset.k = `value-${field.id}`;
@@ -140,6 +198,7 @@ function renderOne(ctx, node, field) {
   wrap.append(box);
   if (field.kind === 'percent') wrap.append(unit('%'));
   if (field.kind === 'duration') wrap.append(unit(box.value === '1' ? 'day' : 'days'));
+  if (waitingFormula(node, field)) wrap.append(renderAsk(ctx, node, field));
   const why = draft?.why ?? (fits || draft ? '' : `This ${NOT_A[field.kind] ?? NOT_A.text}.`);
   if (why) {
     const note = mk(doc, 'p', 'tk-f-why', why);

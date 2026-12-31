@@ -10,7 +10,8 @@ import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
-import { deleteField, listFields } from '../src/core-repo-fields.mjs';
+import { setFieldValues } from '../src/core-repo-field-values.mjs';
+import { createField, deleteField, listFields } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
@@ -362,6 +363,25 @@ test('no tool shows or finds the value of a deleted field, in the note, its hist
   deleteField(researchDb, id, {});
   assert.deepEqual(await everything(), []);
   assert.equal((await app.call('thoughtknot_search', { query: 'zebracode' })).result.structuredContent.count, 0);
+});
+
+test('an assistant reads what a formula gives now, and not what it gave when the note was saved', async (t) => {
+  const app = openApp(t);
+  const { researchDb, researchRepo: repo } = app.coordinator;
+  const make = (name) => createField(researchDb, { name, kind: 'number' }, {}).id;
+  const [hours, total] = [make('Hours'), make('Total')];
+  repo.createNode({ id: 'shed', role: 'container', kind: 'note', title: 'Shed', topic: 'garden' });
+  repo.createNode({ id: 'roof', role: 'element', kind: 'note', title: 'Roof', topic: 'garden' });
+  repo.createPlacement({ id: 'shed>roof', parent_id: 'shed', child_id: 'roof', order_idx: 0 });
+  const set = (id, values) =>
+    setFieldValues(repo, { changes: [{ node_id: id, expected_rev: repo.getNode(id).rev, set: values }] }, {});
+  set('roof', { [hours]: 111 });
+  set('shed', { [total]: '=SUM(inside [Hours])' });
+  set('roof', { [hours]: 222 });
+  assert.match(repo.getNode('shed').properties_json, /111/);
+  const { result } = await app.call('thoughtknot_core_request', { path: '/nodes/shed' });
+  assert.match(JSON.stringify(result), /222/);
+  assert.doesNotMatch(JSON.stringify(result), /111/);
 });
 
 /** Every checked row, and the rows that exist at all, so nothing can be checked, unchecked or removed unseen. */
