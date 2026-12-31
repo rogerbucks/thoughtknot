@@ -194,6 +194,8 @@ The **baseline** of a note is the version that the user stands behind (#3457). F
 - Writing stays upright. It is swapped to Lettering to turn it.
 - Marks, labels and comments go with the object.
 - Turning shows on Canvas only. Document keeps everything upright. Flipping shows in both.
+- A drawing turns with its own lines and shows the same in every view, because it belongs on what it was drawn over. See
+  [pen-styles.md](pen-styles.md), "Turn and flip".
 - **Reset** brings back the size and angle from before the first change, and Undo covers each step.
 - Sizes and angles can also be typed, and changed with the keyboard.
 

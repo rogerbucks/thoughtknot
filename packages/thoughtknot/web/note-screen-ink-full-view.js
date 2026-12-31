@@ -3,6 +3,7 @@
 import { clampZoom, stepZoom } from './container-nav-bar.js';
 import { addLineTo } from './ink-line.js';
 import { boxOf } from './drawn-lines.js';
+import { turnedBox } from './note-screen-ink-pick.js';
 import { readNumbers } from './note-screen-ink-numbers.js';
 
 const [LEAST, MOST] = [0.25, 8];
@@ -37,12 +38,14 @@ export function draw(f) {
   const its = picked(f);
   f.box.hidden = its.length === 0;
   if (its.length === 0) return;
-  const at = boxOf(its);
+  // While it turns, the box turns along.
+  const { at = boxOf(its), by = 0, middle: [mx, my] = [0, 0] } = f.turning ?? {};
   Object.assign(f.box.style, {
     left: px((at.left + f.round) * f.zoom - AROUND),
     top: px((at.top + f.round) * f.zoom - AROUND),
     width: px((at.right - at.left) * f.zoom + AROUND * 2),
     height: px((at.bottom - at.top) * f.zoom + AROUND * 2),
+    ...turnedBox(by, (mx - at.left) * f.zoom + AROUND, (my - at.top) * f.zoom + AROUND),
   });
   readNumbers(f, its);
 }

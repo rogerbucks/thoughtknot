@@ -4,6 +4,7 @@ import { boxOf, growth, lineAt, moved, rubMore, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { drawingsIn, inkRows } from './note-screen-ink-bar.js';
 import { drawingMagnets } from './note-align.js';
+import { turnDrag, turnHandle, turnKey, turnNow } from './note-turn.js';
 import { bindLoop, joinPicked, pickAlso } from './note-ink-join.js';
 import { openToSplit } from './note-ink-split.js';
 import { openFull } from './note-screen-ink-full.js';
@@ -31,7 +32,7 @@ const NUDGE = 6;
 /** How long the arrow keys have to rest before the move is saved, so that several presses are one step. */
 const REST_MS = 700;
 
-const isForMoving = (ev) => /^(?:Arrow\w+|[+=-]|Shift)$/.test(ev.key) && !(ev.altKey || ev.ctrlKey || ev.metaKey);
+const isForMoving = (ev) => /^(?:Arrow\w+|[+=,.<>-]|Shift)$/.test(ev.key) && !(ev.altKey || ev.ctrlKey || ev.metaKey);
 
 function onKey(ctx, ev) {
   const { ink } = ctx.local;
@@ -46,7 +47,8 @@ function onKey(ctx, ev) {
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   if (isEnter) return (void openFull(ctx), true);
   const by = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
-  if (dx === undefined && !by) {
+  const turn = turnKey(ev.key);
+  if (dx === undefined && !by && !turn) {
     if (ev.key !== 'Delete' && ev.key !== 'Backspace') return false;
     void remove(ctx);
     return true;
@@ -55,7 +57,8 @@ function onKey(ctx, ev) {
   if (ink.isSaving) return true;
   const step = ev.shiftKey ? NUDGE * 4 : NUDGE;
   const lines = draftNow(ctx) ?? pickedLines(ctx);
-  show(ctx, by ? sized(lines, by) : moved(lines, dx * step, dy * step));
+  if (turn) show(ctx, turnNow(ctx, lines, turn));
+  else show(ctx, by ? sized(lines, by) : moved(lines, dx * step, dy * step));
   clearTimeout(ink.resting);
   ink.resting = setTimeout(() => void settle(ctx), REST_MS);
   return true;
@@ -69,8 +72,8 @@ function letGoOfDraft(ctx) {
   ctx.renderStage();
 }
 
-/** Drags on the box and its corner. */
-function bindBox(ctx, box, corner) {
+/** Drags on the box, its corner and the handle that turns it. */
+function bindBox(ctx, box, corner, handle) {
   const { local } = ctx;
   const { ink } = local;
   let drag = null;
@@ -82,7 +85,10 @@ function bindBox(ctx, box, corner) {
     box.focus({ preventScroll: true });
     const at = { x: ev.clientX, y: ev.clientY, lines: pickedLines(ctx) };
     drag = { pen: ev.pointerId, ...at, drawing: ink.picked, isSize: corner.contains(ev.target) };
-    drag.magnets = drag.isSize ? null : drawingMagnets(ctx);
+    drag.turn = handle.contains(ev.target)
+      ? turnDrag(ctx, handle, at.lines, ev, { toLines: ({ clientX, clientY }) => [clientX, clientY] })
+      : null;
+    drag.magnets = drag.isSize || drag.turn ? null : drawingMagnets(ctx);
     ink.isHeld = true;
     box.setPointerCapture?.(ev.pointerId);
   });
@@ -90,6 +96,11 @@ function bindBox(ctx, box, corner) {
     if (!drag || drag.pen !== ev.pointerId || drag.drawing !== ink.picked) return;
     const [dx, dy] = [ev.clientX - drag.x, ev.clientY - drag.y];
     if (!ink.draft && Math.hypot(dx, dy) < 4) return;
+    if (drag.turn) {
+      const { lines, turning } = drag.turn.move(ev);
+      ink.turning = turning;
+      return void show(ctx, lines);
+    }
     show(
       ctx,
       drag.isSize
@@ -99,12 +110,14 @@ function bindBox(ctx, box, corner) {
   });
   const end = (isKept) => (ev) => {
     if (!drag || drag.pen !== ev.pointerId) return;
-    const { isSize, drawing, magnets } = drag;
+    const { isSize, drawing, magnets, turn } = drag;
     magnets?.stop();
+    turn?.stop();
+    ink.turning = null;
     drag = null;
     ink.isHeld = false;
     if (!ink.draft || !isKept || drawing !== ink.picked) return letGoOfDraft(ctx);
-    void saveLines(ctx, draftNow(ctx), isSize ? 'Drawing resized.' : 'Drawing moved.');
+    void saveLines(ctx, draftNow(ctx), isSize ? 'Drawing resized.' : turn ? 'Drawing turned.' : 'Drawing moved.');
   };
   box.addEventListener('pointerup', end(true));
   box.addEventListener('pointercancel', end(false));
@@ -176,11 +189,12 @@ export function bindPickedInk(ctx) {
   box.setAttribute('role', 'group');
   box.setAttribute(
     'aria-label',
-    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, Delete deletes it, Enter opens its full view.',
+    'Drawing. Arrow keys move it, plus and minus make it bigger or smaller, comma and full stop turn it, Delete deletes it, Enter opens its full view.',
   );
   const corner = mk(doc, 'span', 'tk-ink-corner');
   corner.title = 'Drag to make it bigger or smaller';
-  box.append(corner);
+  const handle = turnHandle(doc);
+  box.append(corner, handle);
   ui.stageBody.appendChild(box);
   ui.inkBox = box;
   ctx.drawings = {
@@ -190,7 +204,7 @@ export function bindPickedInk(ctx) {
     letGo: () => letGoOfInk(ctx),
     again: () => drawnAgain(ctx),
   };
-  bindBox(ctx, box, corner);
+  bindBox(ctx, box, corner, handle);
   bindRub(ctx);
   bindLoop(ctx);
   // Comes before a press on words, a highlight or an item.
