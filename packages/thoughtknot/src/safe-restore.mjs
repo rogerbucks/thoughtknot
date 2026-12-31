@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal } from './schema.mjs';
-import { tryPlaceAlone } from './space-locks.mjs';
+import { PLACE_LOCK, tryPlaceAlone } from './space-locks.mjs';
 
 const DATABASES = Object.freeze(['research.sqlite', 'private.sqlite']);
 export const IN_USE =
@@ -31,15 +31,35 @@ function isOpenElsewhere(file, run) {
   }
 }
 
+/** Removes what `takeForRestore` made when nothing was put in it, or a later backup would take it for an empty vault. */
+function removeEmpty(vaultRoot, firstMade) {
+  const names = fs.readdirSync(vaultRoot);
+  if (!names.every((name) => name.startsWith(PLACE_LOCK))) return;
+  for (const name of names) fs.rmSync(path.join(vaultRoot, name), { force: true });
+  let dir = path.resolve(vaultRoot);
+  fs.rmdirSync(dir);
+  while (dir !== path.resolve(firstMade) && fs.readdirSync(path.dirname(dir)).length === 0) {
+    dir = path.dirname(dir);
+    fs.rmdirSync(dir);
+  }
+}
+
 /**
  * Takes a folder for a restore, or refuses. It is made when it is not there yet, so that nobody opens it half-way.
- * Returns the function that lets go.
+ * Returns the function that lets go. That also removes a folder that was made here and is still empty.
  */
 export function takeForRestore(vaultRoot, { run = spawnSync } = {}) {
   const there = DATABASES.map((name) => path.join(vaultRoot, name)).filter((file) => fs.existsSync(file));
-  fs.mkdirSync(vaultRoot, { recursive: true, mode: 0o700 });
-  const release = tryPlaceAlone(vaultRoot);
-  if (!release) throw new Refusal('unavailable', IN_USE);
+  const firstMade = fs.mkdirSync(vaultRoot, { recursive: true, mode: 0o700 });
+  const letGo = tryPlaceAlone(vaultRoot);
+  if (!letGo) throw new Refusal('unavailable', IN_USE);
+  const release = () => {
+    try {
+      if (firstMade) removeEmpty(vaultRoot, firstMade);
+    } finally {
+      letGo();
+    }
+  };
   try {
     if (there.some((file) => isOpenElsewhere(file, run))) throw new Refusal('unavailable', IN_USE);
   } catch (err) {
