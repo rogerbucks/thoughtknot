@@ -130,8 +130,8 @@ for (const [mode, label] of [
 }
 
 /**
- * For arranging and reading (#3631). Each has all of its items on the page, one after the other, and what it adds to them
- * is in `note-read-layouts.js`.
+ * For arranging and reading (#3631), and with boxes (#3637). Each has all of its items on the page, one after the other, and what it adds to them
+ * is in `note-read-layouts.js` and `note-box-layouts.js`.
  */
 for (const [mode, label] of [
   ['main', 'Main and side'],
@@ -139,6 +139,10 @@ for (const [mode, label] of [
   ['fold', 'Fold-out list'],
   ['checklist', 'Checklist'],
   ['flashcards', 'Flashcards'],
+  ['steps', 'Steps'],
+  ['boxes', 'Named boxes'],
+  ['matrix', 'Matrix'],
+  ['pyramid', 'Pyramid'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }

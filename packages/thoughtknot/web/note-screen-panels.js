@@ -29,6 +29,7 @@ import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
 import { canvasRows } from './note-screen-canvas.js';
+import { boxRows, funnelRows, matrixRows } from './note-boxes-panel.js';
 import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
@@ -50,6 +51,9 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
+  if (eff.layout_mode === 'boxes') boxRows(ctx, more, activeNode);
+  if (eff.layout_mode === 'matrix') matrixRows(ctx, more, activeNode);
+  if (eff.layout_mode === 'pyramid') funnelRows(ctx, more, activeNode);
   if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
   if (eff.layout_mode === 'spatial') {
     canvasRows(ctx, more, activeNode);

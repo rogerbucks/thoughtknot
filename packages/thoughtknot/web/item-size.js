@@ -263,9 +263,11 @@ export function sizeSlot(slot, place) {
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
 /** Sizes are for the layouts that put items one after the other, and for a map. */
-export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'board', 'main', 'spatial']);
+export const SIZED = Object.freeze(['flow', 'document', 'grid', 'columns', 'board', 'boxes', 'main', 'spatial']);
 /** These start with only the title of each item, and the arrow opens one. */
-export const FOLDED = Object.freeze(['fold', 'checklist']);
+export const FOLDED = Object.freeze(['fold', 'checklist', 'matrix', 'pyramid']);
+/** These set the size of every item, and put them in another way where there is less room. */
+const ROOMY = ['steps', 'matrix', 'pyramid'];
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**
@@ -273,7 +275,7 @@ const isMapBody = (body) => modeOf(body) === 'spatial';
  * makes the browser lay out the whole page every time.
  */
 export function sizeAll(bodies) {
-  const all = bodies.filter((body) => SIZED.includes(modeOf(body)) && body.parentElement);
+  const all = bodies.filter((body) => [...SIZED, ...ROOMY].includes(modeOf(body)) && body.parentElement);
   for (const body of all) {
     // A map is the same on every screen, and scrolls where there is little room.
     const room = isMapBody(body) ? 'wide' : tierOf(body.parentElement, rooms.get(body));
@@ -294,6 +296,7 @@ function placeItems(body) {
 function sizeItems(body, tier) {
   const mode = modeOf(body);
   body.dataset.room = tier;
+  if (!SIZED.includes(mode)) return;
   for (const slot of slotsOf(body)) if (looks.has(slot)) apply(slot, tier, mode);
   sayLeftOut(body, tier);
 }

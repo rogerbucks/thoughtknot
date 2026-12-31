@@ -6,6 +6,7 @@ import { undoThis } from './note-screen-undo.js';
 import { alignMapRows } from './note-align-map.js';
 import { lineRow } from './note-screen-line-panel.js';
 import { mapRows } from './note-screen-map.js';
+import { placeRows } from './note-boxes-panel.js';
 import { orderRows } from './note-screen-order.js';
 import { canTakeItems, placesOf, whereItIs } from './note-screen-used.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
@@ -199,6 +200,7 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
   const { places, from, onlyAlso } = what;
   if (target !== 'note') {
     orderRows(ctx, body, { target, ...shown });
+    placeRows(ctx, body, { target, ...shown });
     mapRows(ctx, body, { target, ...shown });
     alignMapRows(ctx, body, { target, ...shown });
     lineRow(ctx, body, { target, ...shown });
