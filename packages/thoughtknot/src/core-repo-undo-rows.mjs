@@ -4,6 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, canonicalJson, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
+import { CannotUndo, PATH, drawingOf, needsNoLaterCut, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
@@ -36,9 +37,6 @@ export const TABLES = Object.freeze({
 
 /** Written by the app with every change, so they say nothing about what the user did. */
 const BY_THE_APP = new Set(['rev', 'updated_at', 'updated_by_kind', 'verified_at', 'trust_status', 'created_at']);
-
-/** Stops the undoing, and everything it did so far is taken back. The message is shown to the user. */
-export class CannotUndo extends Error {}
 
 export const readRow = (db, table, id) =>
   db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].pk} = ?`).get(id) || null;
@@ -104,6 +102,7 @@ function notThere(db, table, row) {
 /** Brings back a row that the entry hid. */
 function show(db, ctx, table, row, entry) {
   needEnds(db, table, row);
+  if (table === 'spans') needsOnePlace(db, row);
   if (table === 'placements') {
     // An item that was in the note twice gets back both places. One that was put there since is enough by itself, but
     // not one that this same undo brought back.
@@ -203,11 +202,11 @@ function takeBackFields(db, ctx, revision, row, out) {
   const table = revision.table_name;
   const diff = diffOf(revision);
   const check = checkBefore(db, ctx, revision, row, diff);
-  const patch = {};
   const clashes = [];
+  const patch = takeBackPath(row, diff, clashes);
   for (const d of diff) {
     const field = d.path.slice(1);
-    if (BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;
+    if (PATH.includes(field) || BY_THE_APP.has(field) || !Object.hasOwn(row, field)) continue;
     const change = { before: d.before, after: d.after, now: row[field] };
     const value = mergeField(field, change, clashes, { check: check.trust_status !== undefined, table });
     if (value !== row[field]) patch[field] = value ?? null;
@@ -251,7 +250,9 @@ function takeBackFields(db, ctx, revision, row, out) {
 function takeBackRow(db, ctx, revision, out) {
   const { table_name: table, record_id: id, op } = revision;
   if (op === 'batch') {
-    for (const stroke of JSON.parse(revision.diff_json).stroke_ids) {
+    const { stroke_ids: made } = JSON.parse(revision.diff_json);
+    needsNoLaterCut(db, revision, made);
+    for (const stroke of made) {
       const row = readRow(db, table, stroke);
       if (row?.deleted_at !== null) continue;
       refuseOthers(db, ctx, table, stroke, revision.rev_id);
@@ -285,7 +286,8 @@ function takeBackRow(db, ctx, revision, out) {
 
 /** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
 function addedAs(table, row, id) {
-  if (row.kind === 'at_altitude') return null;
+  // The link to a drawing says that there is one, and the words it is on are a part of it.
+  if (row.kind === 'at_altitude' || (table === 'spans' && drawingOf(row))) return null;
   if (table === 'edges') return row.kind === 'annotates' ? 'a drawing' : 'a link';
   if (table === 'placements') return row.parent_id === id ? 'an item inside it' : 'a place in another note';
   return { spans: 'a highlight', view_overrides: 'a saved view', ink_strokes: 'a line' }[table] ?? 'a timeline';

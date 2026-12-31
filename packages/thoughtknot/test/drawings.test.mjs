@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { keyBetween, lineOf } from '../src/core-repo-drawings.mjs';
+import { purgeRecord } from '../src/core-revisions.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -174,6 +175,102 @@ test('Undo and redo of a cut bring back the same parts', async (t) => {
   assert.deepEqual(shape(await lines(fx)), cut);
   await fx.change(0, { parts: [] });
   assert.equal((await lines(fx)).length, 3);
+});
+
+test('rubbing out one end is said as such, and undone', async (t) => {
+  const fx = await draw(t);
+  const before = shape(await lines(fx));
+  await fx.change(1, {
+    parts: [
+      [
+        [0, 0.2],
+        [0.3, 0.2],
+      ],
+    ],
+  });
+  assert.equal((await lines(fx)).length, 3);
+  assert.equal(await step(fx, 'undo'), 'Rubbed out ink on "diary"');
+  assert.deepEqual(shape(await lines(fx)), before);
+});
+
+test('a line that was cut again since is not made whole under its newer parts', async (t) => {
+  const fx = await draw(t);
+  const at = (from, to) => [from, to].map((x) => [x, 0.2]);
+  await fx.change(1, { parts: [at(0, 0.2), at(0.3, 0.5)] });
+  const { step: first } = (await fx.api(`${HERE}/steps?${by}`)).undo;
+  await fx.change(2, { parts: [at(0.3, 0.35), at(0.45, 0.5)] });
+  const cut = shape(await lines(fx));
+  const out = await post(fx, '/steps/undo', { step: first });
+  assert.deepEqual([out.status, shape(await lines(fx))], ['stuck', cut]);
+  assert.match(JSON.stringify(out), /cut again since/);
+  await step(fx, 'undo');
+  await step(fx, 'undo');
+  assert.equal((await lines(fx)).length, 3);
+});
+
+test('undoing an older move asks one question, and the line reaches as far as its points', async (t) => {
+  const fx = await draw(t);
+  await fx.change(0, {
+    path: [
+      [0.1, 0.1],
+      [0.6, 0.1],
+    ],
+  });
+  const { step: first } = (await fx.api(`${HERE}/steps?${by}`)).undo;
+  await fx.change(0, {
+    path: [
+      [0.1, 0.5],
+      [0.6, 0.5],
+    ],
+  });
+  const asked = await post(fx, '/steps/undo', { step: first });
+  assert.deepEqual([asked.status, asked.parts?.length], ['changed', 1], JSON.stringify(asked));
+  await post(fx, '/steps/undo', { step: first, pick: 'earlier', seen: asked.seen });
+  const [{ path_json: path, min_x, min_y, max_x, max_y }] = await lines(fx);
+  assert.deepEqual([JSON.parse(path).length, min_x, min_y, max_x, max_y], [6, 0, 0.1, 0.5, 0.1]);
+});
+
+test('a drawing is never called a highlight', async (t) => {
+  const fx = await draw(t, { on: on('soil') });
+  const [{ id, seen }] = (await read(fx)).drawings;
+  const { place: _, ...to } = { ...on('Water'), id, seen };
+  await post(fx, '/marks', { node_id: 'diary', expected_rev: rev(fx), change: [to] });
+  assert.equal(await step(fx, 'undo'), 'Moved a drawing on "diary"');
+  assert.equal((await read(fx)).drawings[0].words, 'soil');
+});
+
+test('a drawing that is on two notes only leaves the one whose words went', async (t) => {
+  const fx = await draw(t, { on: on('soil') });
+  await post(fx, '/edges', { from_id: fx.drawing, to_id: 'seeds', kind: 'annotates', anchor_space: 'element' });
+  const [{ id, seen }] = (await read(fx)).drawings;
+  await post(fx, '/marks', { node_id: 'diary', expected_rev: rev(fx), remove: [{ id, seen }] });
+  const count = async (at) => (await fx.api(`${HERE}/ink/for-target/${at}`)).strokes.length;
+  assert.deepEqual([await count('diary'), await count('seeds')], [0, 3]);
+  await step(fx, 'undo');
+  assert.deepEqual([await count('diary'), await count('seeds'), (await read(fx)).drawings.length], [3, 3, 1]);
+});
+
+test('a drawing that was rubbed out can be drawn on other words, and is on one place only', async (t) => {
+  const fx = await draw(t, { on: on('soil') });
+  const all = (await lines(fx)).map((one) => ({ id: one.stroke_id, rev: one.rev, parts: [] }));
+  await post(fx, '/ink/change', { drawing: fx.drawing, lines: all });
+  const { step: first } = (await fx.api(`${HERE}/steps?${by}`)).undo;
+  const again = { target_id: 'diary', ink_node_id: fx.drawing, strokes: [line(1)] };
+  await post(fx, '/ink/annotate', { ...again, on: { ...on('Water'), id: 'ring-00009' } });
+  assert.equal((await post(fx, '/steps/undo', { step: first })).status, 'stuck');
+  assert.deepEqual(
+    (await read(fx)).drawings.map((one) => one.words),
+    ['Water'],
+  );
+});
+
+test('emptying the bin takes the words of a drawing too', async (t) => {
+  const fx = await draw(t, { on: on('soil') });
+  fx.repo.softDeleteNode(fx.drawing, { actorKind: 'human' });
+  assert.deepEqual((await read(fx)).drawings, []);
+  purgeRecord(fx.db, { tableName: 'nodes', recordId: fx.drawing, actorKind: 'human', now: new Date().toISOString() });
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM spans').get().n, 0);
+  assert.equal(fx.db.db.prepare("SELECT COUNT(*) AS n FROM revisions WHERE table_name = 'spans'").get().n, 0);
 });
 
 test('a backup holds the same lines, in the same order and direction', async (t) => {

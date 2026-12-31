@@ -6,7 +6,7 @@
 // because its lines have their own, and `drawing` says which one it is.
 import crypto from 'node:crypto';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
-import { softDeleteInkStroke } from './core-repo-crud.mjs';
+import { softDeleteEdge, softDeleteInkStroke } from './core-repo-crud.mjs';
 import { createSpanRecord } from './core-repo-entities.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { logRevision, mergeDiffLists } from './core-revisions.mjs';
@@ -144,14 +144,14 @@ const markOf = (row) => {
   return mark ?? ink;
 };
 
-/** The lines of a drawing. One that was rubbed out has none, and then its words are not looked for either. */
-const linesOf = (db, id) =>
-  db.prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq, stroke_id').all(id);
+/** Whether a drawing has lines. Its points are not read, because this runs while the user types. */
+const hasLines = (db, id) =>
+  Boolean(db.prepare('SELECT 1 FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL LIMIT 1').get(id));
 
 /** Highlights and drawings are read together, and go to the screen apart. */
 const apart = (db, all) => ({
   marks: all.filter((one) => !one.drawing),
-  drawings: all.filter((one) => one.drawing && linesOf(db, one.drawing).length > 0),
+  drawings: all.filter((one) => one.drawing && hasLines(db, one.drawing)),
 });
 
 /** Changes whenever the highlight does, so that a screen with an old copy can't write over a newer one. */
@@ -230,6 +230,27 @@ function readChanges(body) {
   return { add, moved, remove };
 }
 
+/** A drawing goes with its words. One that is on another note as well only leaves this one. */
+function takeOff(studioDb, ctx, drawing, nodeId) {
+  const { db } = studioDb;
+  const on = db
+    .prepare("SELECT id, to_id FROM edges WHERE from_id = ? AND kind = 'annotates' AND deleted_at IS NULL")
+    .all(drawing);
+  if (on.some((edge) => edge.to_id !== nodeId)) {
+    for (const edge of on.filter((one) => one.to_id === nodeId)) softDeleteEdge(studioDb, edge.id, ctx);
+    return;
+  }
+  const lines = db.prepare('SELECT stroke_id AS id FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL');
+  for (const { id } of lines.all(drawing)) softDeleteInkStroke(studioDb, id, ctx);
+}
+
+const PLACES_OF = `${LIVE_MARKS} AND json_extract(locator_json, '$.ink.drawing') = ?`;
+
+/** Ends the places of a drawing that has no lines any more, so that it can be drawn somewhere else. */
+export function endPlaces(db, ctx, drawing) {
+  for (const row of db.prepare(PLACES_OF).all(drawing)) change(db, ctx, row, { deleted_at: ctx.now }, 'delete');
+}
+
 /** A drawing can be put on words of the note that it is on, and on one place in it. */
 function needsDrawing(db, { id, drawing }, nodeId) {
   const isOn =
@@ -238,7 +259,7 @@ function needsDrawing(db, { id, drawing }, nodeId) {
   if (typeof drawing !== 'string' || !isOn.get(drawing, nodeId)) {
     throw new Refusal('conflict', 'This drawing is not on the note.');
   }
-  const taken = db.prepare(`${LIVE_MARKS} AND json_extract(locator_json, '$.ink.drawing') = ? AND span_id <> ?`);
+  const taken = db.prepare(`${PLACES_OF} AND span_id <> ?`);
   if (taken.get(drawing, id)) throw new Refusal('conflict', 'This drawing is on some words already.');
 }
 
@@ -272,8 +293,7 @@ export function saveMarks(repo, body, rawCtx) {
     for (const one of remove) {
       const row = rowOf(one);
       const { drawing } = markOf(row);
-      // A drawing goes with its words.
-      for (const line of drawing ? linesOf(db, drawing) : []) softDeleteInkStroke(joined.studioDb, line.stroke_id, ctx);
+      if (drawing) takeOff(joined.studioDb, ctx, drawing, nodeId);
       change(db, ctx, row, { deleted_at: ctx.now }, 'delete');
     }
     for (const one of moved) {

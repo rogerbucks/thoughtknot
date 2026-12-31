@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { joinedTo } from './core-repo-groups.mjs';
 import { softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
+import { endPlaces } from './core-repo-marks.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -70,7 +71,7 @@ function cut(joined, ctx, line, parts, looks) {
     low = keyBetween(low, after[0] ?? '');
     return { ...same, ...looks, ...part, stroke_id: `${lineOf(line.stroke_id)}~${low}` };
   });
-  joined.createInkStrokes(made, ctx);
+  if (made.length > 0) joined.createInkStrokes(made, ctx);
 }
 
 /**
@@ -109,6 +110,9 @@ export function changeDrawing(repo, body, rawCtx) {
     const left = db.prepare(
       'SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC, stroke_id ASC',
     );
-    return { drawing, lines: left.all(drawing) };
+    const now = left.all(drawing);
+    // Nothing is left of it, so it is on no words either.
+    if (now.length === 0) endPlaces(db, ctx, drawing);
+    return { drawing, lines: now };
   }).result;
 }

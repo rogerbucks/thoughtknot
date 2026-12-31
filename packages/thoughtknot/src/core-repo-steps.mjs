@@ -1,6 +1,7 @@
 // The changes that Undo can step through, read from the change log (#3359). There is no second log: each undo is an
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
+import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
 
@@ -40,7 +41,25 @@ function changeOf(rows) {
 const became = (row, field) => row && diffOf(row)?.find((d) => d.path === `/${field}`)?.after;
 
 /** What happened, in the user's words, and the row that names what it happened to. */
-function wordsFor(db, rows) {
+function wordsFor(db, all) {
+  // The words that a drawing is on go with its lines, unless nothing else changed.
+  const isPlace = (r) => r.table_name === 'spans' && drawingOf(readRow(db, 'spans', r.record_id));
+  const place = all.find(isPlace);
+  const rows = all.filter((r) => !isPlace(r));
+  if (rows.length === 0 && place) return ['Moved a drawing on', place];
+  return describeRows(db, rows);
+}
+
+/** Whether a line lost one of its ends, which is what rubbing out does. Moving it changes both. */
+function lostAnEnd(row) {
+  const path = diffOf(row)?.find((d) => d.path === '/path_json');
+  if (!path) return false;
+  const [was, now] = [path.before, path.after].map((raw) => JSON.parse(raw));
+  const isKept = [0, -1].map((at) => String(was.at(at)) === String(now.at(at)));
+  return isKept.includes(true) && isKept.includes(false);
+}
+
+function describeRows(db, rows) {
   const find = (table, op) => rows.find((r) => r.table_name === table && r.op === op);
   const entry = rows[0].tx_id;
   if (entry.startsWith(DELETED)) {
@@ -55,9 +74,10 @@ function wordsFor(db, rows) {
   const made = find('nodes', 'insert');
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
+  const line = find('ink_strokes', 'update');
   const known = [
     // A line that is cut in two is one that changed and one that is new.
-    [find('ink_strokes', 'batch') && find('ink_strokes', 'update'), 'Rubbed out ink on'],
+    [find('ink_strokes', 'batch') && line, 'Rubbed out ink on'],
     [find('ink_strokes', 'batch'), 'Drew on'],
     [made && find('placements', 'delete') && made, 'Grouped items as'],
     [made, 'Added'],
@@ -72,7 +92,7 @@ function wordsFor(db, rows) {
     [has('x', 'y', 'order_idx', 'col', 'tab_order') && place, 'Moved'],
     [place, 'Resized'],
     [find('ink_strokes', 'delete'), 'Rubbed out ink on'],
-    [find('ink_strokes', 'update'), 'Changed a drawing on'],
+    [line, line && lostAnEnd(line) ? 'Rubbed out ink on' : 'Changed a drawing on'],
     [find('edges', 'insert'), 'Linked'],
     [find('edges', 'delete'), 'Removed a link from'],
     [find('spans', 'insert'), 'Highlighted'],
