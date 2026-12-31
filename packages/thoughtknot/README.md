@@ -220,6 +220,11 @@ hot-reload state.
   jobs to that release and restart them. Sign in to the web page again afterwards. If the web service doesn't come up, the
   old release is put back and the command fails. `plugin:status` shows what each job runs from. `--no-restart` leaves the
   jobs alone, and so does any `--releases-dir` other than the default.
+  Then the new version tests itself (`src/release-check.mjs`): the app answers and shows its page, and the vault opens, is in
+  the right format and can be read. That changes nothing. If it fails, the version before is put back and started, and the
+  message says why. Only after `--no-way-back` can the version before be unable to open the vault. Then nothing goes back:
+  ThoughtKnot is stopped, and the message names the backup and "Going back after a format change". For the other checks,
+  such as backups and watchers, open "Check my app" afterwards.
   While the web service is stopped, both commands first take an encrypted backup of both databases and their files, and
   check it. If that fails, or it is unclear which vault is live, nothing is updated. A web service started by a small
   launch script works too: only the script's start line changes. The last 10 are kept in `~/.thoughtknot/release-backups/`, on the same disk
