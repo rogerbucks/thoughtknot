@@ -154,6 +154,36 @@ test('importCanonicalBundle rejects injected or unknown CSV header columns', () 
   }
 });
 
+test('a column name in the vault that is not one of ours never becomes part of a command', () => {
+  const dir = makeTempDir('tk-r2-names-');
+  const db = makeResearchDb(dir);
+  try {
+    const repo = new CoreRepository(db);
+    repo.createNode({ id: 'sheet', role: 'element', kind: 'dataset', title: 'Prices', topic: 't1' });
+    const columns = ['Item', 'Note', 'Cost'];
+    createDatasetTable(db, { datasetId: 'sheet', tableName: 'ds_sheet', columns });
+    const put = (cols) => db.db.prepare('UPDATE datasets SET columns_json = ?').run(canonicalJson(cols));
+    const column = (col) => ({ col, header: 'Item', type: 'TEXT' });
+    const evil = [[column('(SELECT group_concat(title) FROM nodes)')], [column('c_1'), column('c_1')], [column('c_0')]];
+    for (const cols of [...evil, [{ ...column('c_1'), type: 'TEXT, x' }], [null], {}]) {
+      put(cols);
+      const why = /Unsafe column/;
+      assert.throws(() => repo.queryDatasetRows({ datasetId: 'sheet' }), why);
+      assert.throws(() => insertDatasetRows(db, { datasetId: 'sheet', rows: [['x']] }), why);
+      assert.throws(() => exportCanonicalBundle(db, path.join(dir, 'bundle')), why);
+    }
+
+    // A gap in the numbers is fine, and a row that is given as a list fills the columns that are there.
+    put([column('c_1'), { ...column('c_3'), header: 'Cost' }]);
+    insertDatasetRows(db, { datasetId: 'sheet', rows: [['Rose', '12.50']] });
+    const { rows } = repo.queryDatasetRows({ datasetId: 'sheet' });
+    assert.deepEqual(rows, [{ row_id: 1, c_1: 'Rose', c_3: '12.50' }]);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('default-on trust gating covers decisions/mission stores and strips verifiedAt and verified_at', () => {
   assert.throws(
     () =>
