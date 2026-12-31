@@ -2,15 +2,10 @@
 // blobs/node_blobs, node_goals, and hybrid dataset row queries/materialization (#3115 Slice 2).
 
 import crypto from 'node:crypto';
+import { readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
 import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
-import {
-  DATASET_TABLE_RE,
-  assertHex64,
-  canonicalJson,
-  computeConfirmDigest,
-  sha256Canonical,
-} from './core-repo-helpers.mjs';
+import { assertHex64, canonicalJson, computeConfirmDigest, sha256Canonical } from './core-repo-helpers.mjs';
 import { joinOptions } from './core-repo-note-options.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, validateSpan } from './schema.mjs';
@@ -334,10 +329,9 @@ export function setNodeGoalsRecord(studioDb, nodeId, goalIds) {
 export function queryDatasetRowsRecord(studioDb, { datasetId, limit = 100, offset = 0 }) {
   const reg = studioDb.db.prepare('SELECT * FROM datasets WHERE dataset_id = ?').get(datasetId);
   if (!reg) throw new Refusal('not_found', `Dataset not found: ${datasetId}`);
-  if (!DATASET_TABLE_RE.test(reg.table_name)) throw new Refusal('schema', `Unsafe dataset table: ${reg.table_name}`);
   const cap = Math.min(Math.max(1, Number(limit) || 100), 1000);
   const off = Math.max(0, Number(offset) || 0);
-  const cols = JSON.parse(reg.columns_json);
+  const cols = readDatasetColumns(reg);
   const colNames = ['row_id', ...cols.map((c) => c.col)];
   const rows = studioDb.db
     .prepare(`SELECT ${colNames.join(', ')} FROM ${reg.table_name} ORDER BY row_id ASC LIMIT ? OFFSET ?`)

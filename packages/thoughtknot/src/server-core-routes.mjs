@@ -49,6 +49,7 @@ function entryFor(req, isAi) {
   return req._isUndone?.(entry) ? crypto.randomUUID() : entry;
 }
 
+/** Who makes a change, and when. The server says so itself: the history never takes its time, name or source from a page. */
 function actorCtxFrom(req, body = {}) {
   const actorKind = req._trustedActorKind || 'human';
   assertActorAllowed(actorKind);
@@ -56,11 +57,10 @@ function actorCtxFrom(req, body = {}) {
   return {
     actorKind,
     // The device is part of the name, so Undo steps back through the changes made on this one.
-    actorId: [isAi ? req._aiName || 'mcp' : String(body.actor_id || actorKind), req._device].filter(Boolean).join('/'),
+    actorId: [isAi ? req._aiName || 'mcp' : actorKind, req._device].filter(Boolean).join('/'),
     txId: entryFor(req, isAi),
-    source: isAi ? 'mcp_core' : String(body.source || 'http_core'),
+    source: isAi ? 'mcp_core' : 'http_core',
     confirmDigest: isAi ? null : (body.confirm_digest ?? null),
-    now: isAi ? undefined : body.now || undefined,
   };
 }
 

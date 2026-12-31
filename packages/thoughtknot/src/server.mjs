@@ -18,7 +18,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
-import { readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
+import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import {
   clearExternalMcpHandlerCache,
   handleExternalMcpRoute,
@@ -28,6 +28,8 @@ import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
 import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
+import { createProblemLog } from './problem-log.mjs';
+import { answerFault, handleProblemRoutes } from './problem-routes.mjs';
 import { Refusal } from './schema.mjs';
 import { writingAs } from './who-writes.mjs';
 import { handleCoreRoutes } from './server-core-routes.mjs';
@@ -104,6 +106,7 @@ const SIGNED_IN = [
   handleAiRoutes,
 ];
 async function handleSignedIn(ctx) {
+  if (await handleProblemRoutes(ctx)) return true;
   for (const handle of SIGNED_IN) if (await handle(ctx)) return true;
   return false;
 }
@@ -111,6 +114,7 @@ async function handleSignedIn(ctx) {
 async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
   const isHttps = isTrustedHttpsRequest(req);
+  let isSignedIn = false;
   if (isHttps) res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
   try {
     checkOriginAndHost(req, method);
@@ -126,6 +130,7 @@ async function dispatchRequest(req, res, deps) {
     if (await handlePublicAuthRoutes(ctx)) return;
     if (await handleExternalMcpRoute(ctx)) return;
     ctx.sess = requireSession(req, method, deps.sessions);
+    isSignedIn = true;
     // From here on it is the user who writes, unless a row says that something else did.
     if (await writingAs({ kind: 'owner' }, () => handleSignedIn(ctx))) return;
     sendJson(res, 404, { error: 'Unknown API route.' });
@@ -135,9 +140,11 @@ async function dispatchRequest(req, res, deps) {
       sendJson(res, statusForRefusal(mapped.code), { code: mapped.code, error: mapped.message });
       return;
     }
-    sendJson(res, 500, { code: 'internal', error: 'Internal server error.' });
+    answerFault({ req, res, method, err, isSignedIn, problems: deps.problems });
   }
 }
+
+const serverRuntime = () => getRuntimeInfo({ devMode: process.env.THOUGHTKNOT_DEV === '1' });
 
 function wirePrivateSqliteLifecycle(store, coordinator) {
   const openIfUnlocked = () => {
@@ -230,7 +237,9 @@ export function createStudioServer({
     autoLockMs,
     fetchImpl,
   });
+  const problems = createProblemLog({ configDir: appSettings.configDir, runtime: serverRuntime() });
   const studioRpc = createStudioMcpHandler({
+    problems,
     vaultRoot: resolvedVaultRoot,
     store,
     omlx,
@@ -270,6 +279,7 @@ export function createStudioServer({
     omlx,
     sqlcipherAdapter,
     appSettings,
+    problems,
     externalTokens,
     externalMcpHandlers,
     passkeyAuth,
@@ -308,6 +318,7 @@ export function createStudioServer({
     store,
     coordinator,
     appSettings,
+    problems,
     externalTokens,
     accessSecret,
     protocol,
@@ -346,6 +357,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = process.env.THOUGHTKNOT_BIND_HOST || '127.0.0.1';
   const vaultRoot = resolveDefaultVaultRoot(os.homedir());
   const explicitSecret = process.env.THOUGHTKNOT_SESSION_SECRET || '';
+  // First, so that a start that fails is noted too.
+  createProblemLog({ configDir: resolveConfigDir(), runtime: serverRuntime() }).watchProcess();
   const { server, store, protocol } = createStudioServer({ vaultRoot, accessSecret: explicitSecret || undefined });
 
   const stopFeeds = keepFeedsFresh(store);

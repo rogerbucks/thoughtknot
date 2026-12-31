@@ -5,7 +5,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
+import { buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
 import { writingAs } from './who-writes.mjs';
@@ -131,11 +132,7 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {
   const datasetHashes = {};
   const dsRows = studioDb.db.prepare('SELECT * FROM datasets ORDER BY table_name ASC').all();
   for (const ds of dsRows) {
-    if (!DATASET_TABLE_RE.test(ds.table_name)) {
-      throw new Refusal('schema', `Unsafe dataset table name in registry: ${ds.table_name}`);
-    }
-    const cols = JSON.parse(ds.columns_json);
-    const colNames = ['row_id', ...cols.map((c) => c.col)];
+    const colNames = ['row_id', ...readDatasetColumns(ds).map((c) => c.col)];
     const records = studioDb.db
       .prepare(`SELECT ${colNames.join(', ')} FROM ${ds.table_name} ORDER BY row_id ASC`)
       .all();
@@ -270,6 +267,22 @@ function clearImportedMeta(db) {
   }
 }
 
+/** The columns to fill. Each must be one that the table has, because the names become part of the statement. */
+function columnsToFill(db, name, row) {
+  const known = db.prepare(`SELECT name FROM pragma_table_info('${name}')`).all();
+  const odd = Object.keys(row).find((col) => !known.some((c) => c.name === col));
+  if (odd !== undefined) throw new Refusal('corrupt', `Unexpected column "${odd}" in tables/${name}.jsonl.`);
+  return Object.keys(row);
+}
+
+/** The columns of a data table in a bundle. Their names must be the ones ThoughtKnot gives: c_1, c_2 and so on. */
+function datasetColumns(ds) {
+  const stored = JSON.parse(ds.columns_json);
+  const cols = buildDatasetSchema(ds.table_name, stored);
+  if (cols.every((col, i) => stored[i].col === col.col)) return cols;
+  throw new Refusal('corrupt', `Unexpected column name for the data table ${ds.table_name}.`);
+}
+
 /** Verifies manifest hashes and imports a Canonical Interchange Bundle into a target StudioSqliteDb. */
 export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } = {}) {
   assertWholeSchemaKnown(studioDb.db);
@@ -319,7 +332,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
     for (const { name } of CANONICAL_TABLES) {
       const rows = (parsedTables.get(name) || []).filter((r) => name !== 'vault_meta' || !describesFormat(r.key));
       if (rows.length === 0) continue;
-      const cols = Object.keys(rows[0]);
+      const cols = columnsToFill(db, name, rows[0]);
       const placeholders = cols.map(() => '?').join(', ');
       const stmt = db.prepare(`INSERT INTO ${name} (${cols.join(', ')}) VALUES (${placeholders})`);
       for (const row of rows) stmt.run(...cols.map((c) => row[c] ?? null));
@@ -327,7 +340,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
 
     // Recreate dataset tables and load CSV rows.
     for (const ds of parsedTables.get('datasets') || []) {
-      const cols = buildDatasetSchema(ds.table_name, JSON.parse(ds.columns_json));
+      const cols = datasetColumns(ds);
       const colDdl = cols.map((c) => `"${c.col}" ${c.type}`).join(', ');
       db.exec(`CREATE TABLE "${ds.table_name}" (row_id INTEGER PRIMARY KEY, ${colDdl})`);
       const csvRows = parsedDatasets.get(ds.table_name) || [];
