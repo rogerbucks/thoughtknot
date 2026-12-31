@@ -54,15 +54,16 @@ function partOf(column, { path, was, now }) {
   const field = path.at(-1);
   const named = () => {
     if (column === 'content_json' && key === 'reasons') return REASONS[field] ?? 'Reason';
-    if (isLook) return LOOKS.test(field) ? 'Look' : field;
     if (column === 'content_json' && NAMES[key]) return NAMES[key];
     return field;
   };
+  // What the app keeps for a look has no words that a user would know.
+  if (isLook) return { name: 'Look', was: '', now: '', isLook: true };
   const name = named();
   const words = trimmed(asWords(was), asWords(now));
   // The same words with something else in them, such as a tick or a size.
-  if (words.was === words.now && !isLook) return { name: 'Details', was: '', now: '', isLook: false };
-  return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook };
+  if (words.was === words.now) return { name: 'Details', was: '', now: '', isLook: false };
+  return { name: name ? String(name).replaceAll('_', ' ') : COLUMNS[column], ...words, isLook: false };
 }
 
 const areFields = (...versions) => versions.every((one) => one === undefined || isPlainObject(one));

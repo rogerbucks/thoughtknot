@@ -1,25 +1,16 @@
 // What a change did to how a note looks (#3457, #3509): where its items stand, their order, its layout and settings, and
 // when things move on its timeline. Each part says it in a shape that the screen can draw: before, after and what moved.
-import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
+import { settingParts } from './core-repo-change-settings.mjs';
+import { parse, twoVersions } from './core-repo-change-values.mjs';
+import { asShown } from './core-repo-groups.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 
 const MOST_MOVES = 12;
 const MOST_STILL = 60;
 /** What the app keeps for itself on these rows. The user never sees it. */
 const APPS_OWN =
-  /^(?:rev|id|.*_id|.*_by_kind|.*_at|persistence|bin_state|snapshot_.*|properties_json|deltas_json|order_idx|[xywh])$/;
-const NAMES = {
-  col: 'Column',
-  col_span: 'Columns wide',
-  row_span: 'Rows high',
-  tab_order: 'Tab',
-  layout_mode: 'Layout',
-  chrome: 'Frame',
-  nesting_style: 'Notes inside',
-};
-
+  /^(?:rev|id|.*_id|.*_by_kind|.*_at|persistence|bin_state|snapshot_.*|properties_json|deltas_json|order_idx|tab_order|[xywh])$/;
 const part = (name, more = {}) => ({ name, was: '', now: '', isLook: true, title: null, ...more });
-const nameOf = (key) => NAMES[key] ?? String(key).replaceAll('_', ' ');
 const titleOf = (db, id) => (id && readRow(db, 'nodes', id)?.title) || 'Untitled';
 const layout = (was, now, title) => part('Layout', { title, look: { kind: 'layout', was, now } });
 
@@ -67,12 +58,6 @@ const boxOf = (one) => (isPlaced(one) ? { x: one.x, y: one.y, w: one.w, h: one.h
 const differs = (one, keys) => keys.some((key) => (one.was[key] ?? null) !== (one.now[key] ?? null));
 const sizeOf = ({ w, h }) => (w || h ? [w, h].map((n) => (n ? Math.round(n) : 'auto')).join(' × ') : '');
 
-/** Which place each item has, counted from 1. */
-function placesOf(items) {
-  const sorted = items.toSorted((a, b) => (a.order_idx ?? 0) - (b.order_idx ?? 0) || a.id.localeCompare(b.id));
-  return new Map(sorted.map((one, i) => [one.id, i + 1]));
-}
-
 /** The items of a note before the change, also the ones that it took away. */
 function itemsBefore(items, versions, noteId) {
   const touched = new Set(versions.map((one) => one.id));
@@ -80,19 +65,28 @@ function itemsBefore(items, versions, noteId) {
   return [...items.filter((one) => !touched.has(one.id)), ...then];
 }
 
-function orderPart(db, items, changed, title, then) {
-  const was = new Map(changed.map((one) => [one.id, one.was]));
-  const [old, now] = [placesOf(items.map((one) => was.get(one.id) ?? one)), placesOf(items)];
-  // One that only closed the gap after another item left did not move.
-  const place = placesOf(then);
-  const moves = changed
-    .filter(({ id }) => now.has(id) && place.has(id) && old.get(id) !== now.get(id) && place.get(id) !== now.get(id))
-    .map((one) => ({ title: titleOf(db, one.now.child_id), was: place.get(one.id), now: now.get(one.id) }));
-  if (moves.length === 0) return [];
-  const more = Math.max(0, moves.length - MOST_MOVES);
-  return [
-    part('Order', { title, look: { kind: 'order', moves: moves.slice(0, MOST_MOVES), count: items.length, more } }),
-  ];
+/** Which place each item has as the note shows them, counted from 1. */
+const placesOf = (mode, items) => new Map(asShown({ default_layout: mode }, items).map((one, i) => [one.id, i + 1]));
+
+/** The items that got another place in their list. In columns, each column has a list of its own. */
+function orderParts(db, { mode, items, then, title }) {
+  const lane = (one) => (mode === 'columns' ? (one.col ?? 0) : 0);
+  return [...Map.groupBy(items, lane)].flatMap(([col, now]) => {
+    const old = then.filter((one) => lane(one) === col);
+    const [was, is] = [placesOf(mode, old), placesOf(mode, now)];
+    // One that only closed the gap after another item left did not move.
+    const [oldOnes, ones] = [old.filter((one) => is.has(one.id)), now.filter((one) => was.has(one.id))];
+    const [before, after] = [placesOf(mode, oldOnes), placesOf(mode, ones)];
+    const ordered = new Map(old.map((one) => [one.id, one]));
+    const isMoved = (one) => ['order_idx', 'tab_order'].some((key) => ordered.get(one.id)[key] !== one[key]);
+    const moves = ones
+      .filter((one) => isMoved(one) && before.get(one.id) !== after.get(one.id) && was.get(one.id) !== is.get(one.id))
+      .map((one) => ({ title: titleOf(db, one.child_id), was: was.get(one.id), now: is.get(one.id) }));
+    if (moves.length === 0) return [];
+    const more = Math.max(0, moves.length - MOST_MOVES);
+    const look = { kind: 'order', moves: moves.slice(0, MOST_MOVES), count: now.length, more };
+    return [part(mode === 'columns' ? `Order in column ${col + 1}` : 'Order', { title, look })];
+  });
 }
 
 function placesPart(db, items, changed, title) {
@@ -107,23 +101,21 @@ function placesPart(db, items, changed, title) {
     kind: 'places',
     moves: moves.slice(0, MOST_MOVES),
     still: still.map((one) => ({ title: titleOf(db, one.child_id), ...boxOf(one) })),
+    // The rest is on the picture too, without a number.
+    others: moves.slice(MOST_MOVES, MOST_MOVES + MOST_STILL),
     more: Math.max(0, moves.length - MOST_MOVES),
   };
   return part('Places', { title, look });
 }
 
 /** Every other setting of a row that differs, by its name. */
-function settingsOf(one, json, title) {
-  const out = [];
-  for (const key of new Set([...Object.keys(one.was), ...Object.keys(one.now)])) {
-    if (!APPS_OWN.test(key)) leaves(one.was[key] ?? undefined, one.now[key] ?? undefined, [key], out);
-  }
-  leaves(parse(one.was[json] || '{}'), parse(one.now[json] || '{}'), [], out);
-  return out.map(({ path, was, now }) =>
-    path[0] === 'layout_mode'
-      ? layout(was ?? null, now ?? null, title)
-      : part(nameOf(path.at(-1)), { title, was: asWords(was), now: asWords(now) }),
-  );
+function settingsOf(db, one, json, title, more = () => true) {
+  const [was, now] = [one.was, one.now].map((row) => {
+    const kept = Object.entries(row).filter(([key]) => !APPS_OWN.test(key) && key !== 'layout_mode' && more(key));
+    return { row: Object.fromEntries(kept), json: row[json] };
+  });
+  const [a, b] = [one.was, one.now].map((row) => row.layout_mode ?? null);
+  return [...(a === b ? [] : [layout(a, b, title)]), ...settingParts(db, was, now).map((it) => ({ ...it, title }))];
 }
 
 function placementLooks(db, rows) {
@@ -140,9 +132,14 @@ function placementLooks(db, rows) {
       parts.push(part('Size', { title: titleOf(db, one.now.child_id), was: sizeOf(one.was), now: sizeOf(one.now) }));
     }
     // On a canvas the order only says what lies on top.
-    const ordered = list.filter((one) => !isPlaced(one.now) && differs(one, ['order_idx']));
-    if (ordered.length > 0) parts.push(...orderPart(db, items, ordered, title, itemsBefore(items, versions, noteId)));
-    parts.push(...list.flatMap((one) => settingsOf(one, 'properties_json', titleOf(db, one.now.child_id))));
+    const isPlain = (one) => !isPlaced(one);
+    const mode = rowAt(db, 'nodes', noteId, rows.at(-1).rev_id)?.default_layout;
+    const then = itemsBefore(items, versions, noteId).filter(isPlain);
+    parts.push(...orderParts(db, { mode, items: items.filter(isPlain), then, title }));
+    // A column is only seen in columns.
+    const isSeen = (key) => key !== 'col' || mode === 'columns';
+    for (const one of list)
+      parts.push(...settingsOf(db, one, 'properties_json', titleOf(db, one.now.child_id), isSeen));
   }
   return parts;
 }
@@ -156,7 +153,9 @@ function settingLooks(db, table, rows) {
     if (table === 'timeline_tracks' && !(was && now)) {
       return [part('Timeline', { title, was: was?.name ?? '', now: now?.name ?? '' })];
     }
-    return settingsOf({ was: was ?? {}, now: now ?? {} }, 'deltas_json', title);
+    // The name of a set of settings is the app's own.
+    const isSeen = (key) => key !== 'name' || table === 'timeline_tracks';
+    return settingsOf(db, { was: was ?? {}, now: now ?? {} }, 'deltas_json', title, isSeen);
   });
 }
 

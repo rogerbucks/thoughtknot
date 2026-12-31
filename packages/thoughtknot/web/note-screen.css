@@ -2691,14 +2691,9 @@
   background: var(--tk-muted);
 }
 
-.tk-look-colour {
-  display: inline-block;
-  width: 24px;
-  height: 24px;
-  margin-inline-end: 6px;
-  border: 1px solid var(--tk-border);
-  border-radius: 50%;
-  background: var(--colour);
+.tk-look-colours {
+  display: flex;
+  gap: 6px;
 }
 
 /* What to choose stays in sight, however long the list is. */

@@ -511,7 +511,10 @@ async function loadTopicData() {
     opt('spend_ongoing'),
     opt('spend_one_off'),
     opt('contracts'),
-    opt('watchers'),
+    // A watcher is no collection. The server has a list of its own for them.
+    api(`/api/zones/${zone}/watchers`)
+      .then((out) => ({ records: out.watchers }))
+      .catch(() => ({ records: [] })),
     opt('questions'),
     opt('decisions'),
     opt('sources'),

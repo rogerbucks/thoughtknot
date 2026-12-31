@@ -5,6 +5,8 @@ import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { changeField, createField } from '../src/core-repo-fields.mjs';
 import { partsBetween } from '../src/core-repo-change-words.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
+import { freezePlace } from '../src/baseline-places.mjs';
+import { changesSince } from '../src/place-changes.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { writingAs } from '../src/who-writes.mjs';
 import { drawParts } from '../web/note-history.js';
@@ -156,4 +158,18 @@ test('fields that are stored as a list or a text do not stop the history or the 
   assert.match(words(partsOf(v, 'fields')), /qty: 1/);
   assert.ok(partsOf(v, 'none').length > 0);
   assert.ok(listReview(v.db).changes.length > 0);
+});
+
+test('since a frozen place the result of a rule shows the way the user writes it', (t) => {
+  const { v, make, cost, days, fill } = jobs(t);
+  make({ name: 'Total', kind: 'money', settings: { currency: 'AUD', formula: '=[Cost]*[Days]' } });
+  fill('a', 'gate', { [cost.id]: 10, [days.id]: 2 });
+  v.tick('gate');
+  const { kept } = user(() => freezePlace(v.db, { note: 'gate' }, ME));
+  fill('b', 'gate', { [days.id]: 3 });
+  v.tick('gate');
+  const [{ parts }] = changesSince(v.db, { note: 'gate', kept }).changes;
+  const total = parts.find((one) => one.name === 'Total');
+  assert.deepEqual([total.raw, total.field.kind], [{ was: '20', now: '30' }, 'money']);
+  assert.match(words(parts), /A\$20.*A\$30/);
 });

@@ -44,7 +44,6 @@ const [WIDE, HIGH] = [220, 120];
 const PAD = 24;
 const [NARROWEST, WIDEST] = [0.9, 2.4];
 const VIEWS = ['changes', 'after', 'before'];
-const COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** Which way something went: up, level or down, and in each of those left, neither or right. */
 const WAYS = [
@@ -109,6 +108,9 @@ function drawStage(doc, stage, { look, view, chosen, edges }) {
   const which = view === 'before' ? 'was' : 'now';
   const pick = view === 'changes' ? look.moves[chosen] : null;
   const [from, to] = [boxOf(pick?.was), boxOf(pick?.now)];
+  for (const one of look.others ?? []) {
+    if (one[which]) stage.append(drawBox(doc, edges, boxOf(one[which]), 'is-moved', one.title));
+  }
   look.moves.forEach((one, i) => {
     const box = boxOf(one[which]);
     if (!box) return;
@@ -122,7 +124,8 @@ function drawStage(doc, stage, { look, view, chosen, edges }) {
 }
 
 function drawPlaces(doc, look) {
-  const boxes = [...look.still, ...look.moves.flatMap((one) => [one.was, one.now])].filter(Boolean).map(boxOf);
+  const moved = [...look.moves, ...(look.others ?? [])];
+  const boxes = [...look.still, ...moved.flatMap((one) => [one.was, one.now])].filter(Boolean).map(boxOf);
   const edges = edgesOf(boxes);
   const state = { look, edges, view: 'changes', chosen: 0 };
   const stage = mk(doc, 'div', 'tk-look-stage');
@@ -189,6 +192,18 @@ function drawTiming(doc, { items }) {
   });
 }
 
+/** The colours themselves, as in the panel where they are chosen, then their names. */
+function drawColour(doc, { was, now }, words) {
+  const line = mk(doc, 'p', 'tk-look-said tk-look-colours');
+  for (const colour of [was, now].filter(Boolean)) {
+    const dot = mk(doc, 'span', 'tk-look-dot');
+    dot.dataset.color = colour;
+    dot.setAttribute('aria-hidden', 'true');
+    line.append(dot);
+  }
+  return [line, drawTracked(doc, words.was, words.now)];
+}
+
 const KINDS = {
   layout: (doc, { was, now }) => {
     const [a, b] = [was, now].map((one) => (one ? layoutName(one) : say('auto')));
@@ -197,6 +212,7 @@ const KINDS = {
   places: drawPlaces,
   order: drawOrder,
   timing: drawTiming,
+  colour: drawColour,
 };
 
 /** Whether this part of a change says anything beyond that the look changed. */
@@ -206,16 +222,7 @@ export const saysLook = ({ look, was, now }) => Boolean(was || now || Object.has
 export function drawLook(doc, { look, was, now }) {
   if (Object.hasOwn(KINDS, look?.kind ?? '')) {
     const more = look.more > 0 ? [mk(doc, 'p', 'tk-nm-note', say('more', { count: look.more }))] : [];
-    return [...KINDS[look.kind](doc, look), ...more];
+    return [...KINDS[look.kind](doc, look, { was, now }), ...more];
   }
-  const colours = [was, now].filter((one) => COLOUR.test(one));
-  if (colours.length === 0) return [drawTracked(doc, was, now)];
-  const line = mk(doc, 'p', 'tk-look-said');
-  for (const colour of colours) {
-    const dot = mk(doc, 'span', 'tk-look-colour');
-    dot.setAttribute('aria-hidden', 'true');
-    dot.style.setProperty('--colour', colour);
-    line.append(dot);
-  }
-  return [line, drawTracked(doc, was, now)];
+  return [drawTracked(doc, was, now)];
 }

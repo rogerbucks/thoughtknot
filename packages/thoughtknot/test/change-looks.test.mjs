@@ -1,7 +1,9 @@
 // What a change did to the look (#3457): where things stand, their order, the layout and the timing, before and after.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { softDeletePlacement, updatePlacement } from '../src/core-repo-crud.mjs';
+import { softDeletePlacement, updatePlacement, updateViewOverride } from '../src/core-repo-crud.mjs';
+import { createViewOverrideRecord } from '../src/core-repo-entities.mjs';
+import { createField } from '../src/core-repo-fields.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { changeTimelineCues, createTimelineCue, deleteTimelineCue } from '../src/core-repo-timeline-cues.mjs';
@@ -40,6 +42,7 @@ test('a move says where from and where to, as it was then, also after later move
       { title: 'rose', was: { x: 10, y: 20, w: 200, h: 100 }, now: { x: 300, y: 20, w: 200, h: 100 } },
       { title: 'pond', was: null, now: { x: 0, y: 400, w: null, h: null } },
     ],
+    others: [],
     still: [{ title: 'fern', x: 500, y: 20, w: null, h: null }],
     more: 0,
   });
@@ -129,6 +132,92 @@ test('the old place counts the items that were there then', (t) => {
   move('both', 'elm', { order_idx: 2.5 });
   const { look } = partsOf(v, 'both').find((one) => one.name === 'Order');
   assert.deepEqual([look.moves, look.count], [[{ title: 'elm', was: 5, now: 2 }], 4]);
+});
+
+/** The settings of a note, as the screen saves them. */
+function settings(v) {
+  let row = null;
+  return (txId, deltas) =>
+    user(() => {
+      const at = { target_container_id: 'map', owner_id: 'app:options', persistence: 'saved' };
+      const deltas_json = JSON.stringify({ v: 1, ...deltas });
+      row = row
+        ? updateViewOverride(v.db, row.id, row.rev, { deltas_json }, step(txId))
+        : createViewOverrideRecord(v.db, { ...at, deltas_json }, step(txId));
+    });
+}
+const read = (parts) => parts.map(({ name, was, now }) => [name, was, now]).filter(([, was, now]) => was || now);
+
+test('settings of a note say the names of fields and choices, never what the app keeps', (t) => {
+  const { v } = garden(t);
+  const [cost, state] = ['Cost', 'State'].map((name) => user(() => createField(v.db, { name, kind: 'text' }, ME)));
+  const save = settings(v);
+  const first = { columns: [cost.id, 'checked'], widths: { [cost.id]: 240 }, sort: [{ field: cost.id, down: true }] };
+  save('first', first);
+  save('next', {
+    ...{ columns: [state.id, cost.id], widths: { [cost.id]: 300 }, sort: [{ field: state.id, part: 'x' }] },
+    ...{ theme: 'chalk', roles: { 'head.color': 'pink', 'box.fill': 'hatch', 'box.later': 7 }, space: 1.5 },
+    ...{ zoom: { wide: 2 }, known: { [state.id]: ['c1'] }, 'later-thing': { id: 'x-1' } },
+  });
+  assert.deepEqual(read(partsOf(v, 'first')), [
+    ['Columns', '', 'Cost, Checked'],
+    ['Width of Cost', '', '240'],
+    ['Sorted by', '', 'Cost, last first'],
+  ]);
+  assert.deepEqual(read(partsOf(v, 'next')), [
+    ['Columns', 'Cost, Checked', 'State, Cost'],
+    ['Width of Cost', '240', '300'],
+    ['Sorted by', 'Cost, last first', 'State'],
+    ['Theme', '', 'Chalkboard'],
+    ['Headings: Colour', '', 'Pink'],
+    ['Boxes: Fill', '', 'Hatch'],
+    ['Space between items', '', '150%'],
+  ]);
+  assert.doesNotMatch(JSON.stringify([partsOf(v, 'first'), partsOf(v, 'next')]), /field-|later|x-1|"v"/);
+  const doc = makeFakeDoc();
+  const box = doc.createElement('div');
+  box.append(...drawParts(doc, { parts: partsOf(v, 'next'), more: 0 }));
+  assert.deepEqual(
+    box.querySelectorAll('.tk-look-dot').map((dot) => dot.dataset.color),
+    ['pink'],
+  );
+  save('zoomed', { zoom: { wide: 1 } });
+  save('again', { zoom: { wide: 3 } });
+  assert.deepEqual(read(partsOf(v, 'again')), []);
+  assert.equal(partsOf(v, 'again').length, 1, 'then it says only that the look changed');
+});
+
+test('in columns the place and the column are the ones on the screen', async (t) => {
+  const { v, move } = garden(t);
+  v.add('oak');
+  v.put('map', 'oak', 9);
+  move('col', 'rose', { col: 1 });
+  assert.deepEqual(read(partsOf(v, 'col')), [], 'a list has no columns to see');
+  await v.ask('PATCH', '/nodes/map', { expected_rev: v.repo.getNode('map').rev, patch: { default_layout: 'columns' } });
+  move('order', 'oak', { order_idx: 2.5 });
+  assert.deepEqual(
+    partsOf(v, 'order').map(({ name, look }) => [name, look.moves, look.count]),
+    [['Order in column 1', [{ title: 'oak', was: 3, now: 2 }], 3]],
+  );
+  move('over', 'fern', { col: 1 });
+  assert.deepEqual(read(partsOf(v, 'over')), [['Column', '1', '2']]);
+});
+
+test('every item that moved is on the picture, also past the ones with a number', (t) => {
+  const { v, move } = garden(t);
+  const ids = Array.from({ length: 14 }, (_, i) => `bed-${i}`);
+  ids.forEach((id, i) => (v.add(id), v.put('map', id, i + 9), move('all', id, { x: i * 10, y: 0 })));
+  const { look } = partsOf(v, 'all').find((one) => one.name === 'Places');
+  assert.deepEqual([look.moves.length, look.others.length, look.more, look.still], [12, 2, 2, []]);
+});
+
+test('a change to a look says in how many places the note is shown', async (t) => {
+  const { v } = garden(t);
+  v.add('book');
+  v.put('book', 'rose');
+  const patch = { default_layout: 'board' };
+  await v.ask('PATCH', '/nodes/rose', { expected_rev: v.repo.getNode('rose').rev, patch });
+  assert.equal(listHistory(v.db, {}).changes[0].uses, 2);
 });
 
 test('the picture shows after, before, or the change with a line from the old place', (t) => {
