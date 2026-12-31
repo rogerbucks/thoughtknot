@@ -157,7 +157,9 @@ function linesOn(ctx, slide, boxes) {
 /** Where those lines are. Nothing moves away under the pen: what is drawn now counts once the pen is put down. */
 function inkOn(ctx, slide, boxes) {
   const { show } = ctx;
-  const key = `${slide.page} ${slide.units.map((u) => u.id).join()}`;
+  // A map has the same items on every slide, and shows another part of them.
+  const idsOf = (units) => units?.map((u) => u.id).join();
+  const key = JSON.stringify([slide.page, idsOf(slide.units), idsOf(slide.focus)]);
   if (isDrawing(ctx) && show.slideInk?.key === key) return show.slideInk.places;
   const places = placesOf(ctx, linesOn(ctx, slide, boxes).filter(isSeen));
   show.slideInk = { key, places };

@@ -105,6 +105,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const onChange = (key, closed) => {
     if (key || ['item', 'more', 'line'].includes(closed)) screen.fill[key ?? closed]?.();
     if (!key) screen.onClosed?.();
+    if (closed === 'sounds') ctx.timeline.saveGone();
     hintNoteKeys(ctx);
     ctx.show?.resume();
   };

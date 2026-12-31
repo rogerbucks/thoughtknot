@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { canMove, choiceOf, choicePatch, keptWith, pagesOf, partsOf, planSlides } from '../web/note-show-plan.js';
+import { showSlide } from '../web/note-show-slides.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const MOST = 500;
@@ -532,4 +533,15 @@ test('a drawing below the items is on the slide that shows the whole note, and o
   await fx.press('present-split');
   await until(() => fx.show.slides.length === 2);
   assert.ok(lowest()[0] > 900, 'a part of the note is as large as it was');
+});
+
+test('with the pen down, going from a whole map to a part of it leaves the drawing of the whole behind', async (t) => {
+  const fx = await withSlides(t);
+  const ctx = fx.ws.inner();
+  await fx.start();
+  const [whole] = fx.show.slides;
+  const part = { ...whole, focus: [whole.units[0]] };
+  ctx.inkController.toggleDrawMode(true);
+  const keys = [whole, part, whole].map((slide) => (showSlide(ctx, slide, { isCalm: true }), fx.show.slideInk.key));
+  assert.deepEqual([keys[0] === keys[1], keys[0] === keys[2]], [false, true]);
 });
