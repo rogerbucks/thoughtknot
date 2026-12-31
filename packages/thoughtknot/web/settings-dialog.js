@@ -6,8 +6,8 @@
   const TABS = Object.freeze([
     { id: 'appearance', label: 'Appearance', icon: '🎨' },
     { id: 'language', label: 'Language & Region', icon: '🌐' },
-    { id: 'general', label: 'General & Workspace', icon: '⚙' },
-    { id: 'vault', label: 'Vault, Backup & Sync', icon: '🗄' },
+    { id: 'general', label: 'General & Workspace', icon: '⚙️' },
+    { id: 'vault', label: 'Vault, Backup & Sync', icon: '🗄️' },
     { id: 'connectors', label: 'Connectors & Endpoints', icon: '🔌' },
     { id: 'security', label: 'Security & Secrets', icon: '🔒' },
   ]);
@@ -367,7 +367,7 @@
         tabId: 'appearance',
         section: 'Theme & Mode',
         label: 'Icons',
-        hint: 'Plain or colour emoji',
+        hint: 'Emoji in menus, plain, or emoji everywhere',
         keywords: 'icon emoji picture plain colour color symbol look',
       });
       tagSearchable(access.access, {
@@ -686,6 +686,7 @@
     const body = mk(doc, 'div', 'tk-settings-body');
     const rail = mk(doc, 'div', 'tk-settings-rail');
     rail.setAttribute('role', 'tablist');
+    rail.setAttribute('data-tk-menu', '');
     rail.setAttribute('aria-label', 'Settings categories');
 
     const panelsWrap = mk(doc, 'div', 'tk-settings-panels');

@@ -2565,3 +2565,25 @@
     display: none;
   }
 }
+
+.tk-since-one,
+.tk-since-waiting {
+  margin: 0 10px;
+  padding-block: 8px 12px;
+  border-block-start: 1px solid var(--tk-border);
+}
+
+.tk-since-name {
+  margin: 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* What to choose stays in sight, however long the list is. */
+.tk-since-acts {
+  position: sticky;
+  inset-block-end: -8px;
+  border-block-start: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
