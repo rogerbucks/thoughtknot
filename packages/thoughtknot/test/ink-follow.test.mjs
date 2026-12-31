@@ -2,7 +2,7 @@
 // One effect after another (#3402): which ones go along when something on a timeline changes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canFollow, withFollowers } from '../web/ink-follow.js';
+import { canFollow, follows, withFollowers } from '../web/ink-follow.js';
 import { isInkEffect } from '../web/ink-effect.js';
 import { effectsIn } from '../web/note-timeline-data.js';
 
@@ -25,6 +25,19 @@ test('all of an effect goes along, and none starts before the timeline', () => {
   const cues = [cue('a', 3000), cue('b1', 500, null, 'b'), cue('b2', 3000, by('with', 'a'), 'b')];
   assert.deepEqual(saved(cues, move('a', { at_ms: 4000 })), { a: { at_ms: 4000 }, b1: { at_ms: 1500 }, b2: { at_ms: 4000 } }); // prettier-ignore
   assert.deepEqual(saved(cues, move('a', { at_ms: 0 })), { a: { at_ms: 0 }, b1: { at_ms: 0 }, b2: { at_ms: 2500 } });
+});
+
+test('an effect of two parts starts where the other one ends, whichever part was first to follow', () => {
+  const cues = [cue('a', 10_000), cue('b1', 20_000, null, 'b'), cue('b2', 21_800, by('with', 'a'), 'b')];
+  const [a, b] = effectsIn(cues);
+  const next = saved(cues, { update: follows(b, a, 'after') });
+  assert.deepEqual([next.b1.at_ms, next.b2.at_ms], [11_000, 12_800]);
+  assert.deepEqual(
+    [next.b1, next.b2].map((one) => one.props_json.ink.follows),
+    [by('after', 'a'), undefined],
+  );
+  const none = saved(cues, { update: follows(b, null) });
+  assert.ok([none.b1, none.b2].every(({ at_ms, props_json: { ink } }) => at_ms === undefined && !('follows' in ink)));
 });
 
 test('one that is moved by hand, a copy, and one whose leader is gone follow nothing', () => {
@@ -55,4 +68,5 @@ test('none can follow itself, and a circle that is stored moves nothing', () => 
     { id: 'a', how: 'with', x: 1 },
   ])
     assert.equal(isInkEffect({ v: 1, kind: 'on', follows }), false);
+  assert.equal(isInkEffect({ v: 1, kind: 'move', path: [[0, 0], [null, '5']] }), false); // prettier-ignore
 });

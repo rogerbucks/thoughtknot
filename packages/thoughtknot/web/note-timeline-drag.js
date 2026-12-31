@@ -96,6 +96,8 @@ export const clamp = (n, { least, most }) => Math.min(most, Math.max(least, n));
 
 /** How far a row can go: not before the start, and not past the other rows of its effect. */
 export function roomFor(effect, cue) {
+  // Effects on ink can go at the same time.
+  if (cue.props.ink) return { least: -cue.at_ms, most: Infinity };
   const i = effect.cues.findIndex((c) => c.id === cue.id);
   const [before, after] = [effect.cues[i - 1], effect.cues[i + 1]];
   return { least: (before ? before.at_ms : 0) - cue.at_ms, most: after ? after.at_ms - cue.at_ms : Infinity };

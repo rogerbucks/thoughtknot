@@ -267,6 +267,9 @@ export function describeLook(props) {
 }
 
 export function nameOfEffect(effect) {
+  // Several that were joined have the names of all.
+  const names = [...new Set(effect.cues.map(({ props }) => props.fx?.name))];
+  if (names.length > 1 && names.every((name) => Object.hasOwn(EFFECTS, name))) return names.map(effectName).join(' + ');
   if (Object.hasOwn(EFFECTS, effect.name)) return sayName(effect.name);
   const words = describeLook(effect.cues.at(-1).props);
   return words[0].toLocaleUpperCase(region().language) + words.slice(1);

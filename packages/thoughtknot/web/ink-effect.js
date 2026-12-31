@@ -1,7 +1,6 @@
 // An effect on ink as it is stored (#3402): `ink` in the look of a change on a timeline. The rules are in
 // docs/design/ink-effects.md. Only what was chosen is stored, and the rest is as the design rules start it.
 
-import { isFollow } from './ink-follow.js';
 import { GOES, STARTS_AS, lastsFor } from './ink-passes.js';
 import { PEN } from './ink-style.js';
 
@@ -33,7 +32,20 @@ const isWay = (path) =>
   Array.isArray(path) &&
   path.length > 1 &&
   path.length <= MOST_PLACES &&
-  path.every((at) => Array.isArray(at) && at.length === 2 && at.every((n) => Math.abs(n) <= NUMBERS.dx[1]));
+  path.every(
+    (at) => Array.isArray(at) && at.length === 2 && at.every((n) => Number.isFinite(n) && Math.abs(n) <= NUMBERS.dx[1]),
+  );
+/** What it starts with or after: another change on the timeline, by its id. */
+export const FOLLOWS = Object.freeze(['with', 'after']);
+
+export const isFollow = (raw) =>
+  Boolean(raw) &&
+  typeof raw === 'object' &&
+  Object.keys(raw).length === 2 &&
+  typeof raw.id === 'string' &&
+  raw.id.length > 0 &&
+  raw.id.length <= 100 &&
+  FOLLOWS.includes(raw.how);
 const ONLY_STYLE = ['color', 'width', 'strength'];
 /** `to` names the part with those lines, and with `here` they come to where the ink is. */
 const ONLY_MORPH = ['shape', 'to', 'here'];

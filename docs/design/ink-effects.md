@@ -574,7 +574,7 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 
 The engine (`web/ink-passes.js`), and Draw on, Rub out and Restyle for all the ink of an item, or for a whole drawing
 (`web/ink-effect.js`, `web/note-ink-effects.js`). Each has its own settings in the timeline. Parts, picking single
-strokes and My order came after that. Combined bars come next.
+strokes and My order came after that. Several in one bar came last.
 
 - With the timeline open, a press on a line of the chosen drawing picks it, and more presses add lines. The numbered
   buttons in the panel do the same. New effects go on those lines. Pressing an effect picks its lines again.
@@ -585,6 +585,11 @@ strokes and My order came after that. Combined bars come next.
 - **Starts** is At a time, With another effect or After another one: `follows` in `ink`, with the other cue's `id` and `how`
   (`web/ink-follow.js`). Any effect on the timeline can be followed, and all of it counts. The times are worked out
   when a change is saved, so everything that goes along is one step of Undo. A copy follows nothing.
+  An effect with several parts starts as a whole, so one of them holds it.
+- **Several in one bar** are the rows with the same `fx.id` (`web/ink-bars.js`). Over and under the settings of an effect are
+  what is in its bar, what can be put in, Play this, shorter and longer for all of it, Split apart, Only this and Join with.
+  Earlier and Later move one of them in the bar, which is its wait. Not built yet: a slider and loop for one bar, and
+  dragging the end of a bar.
 - **Move** is `kind: 'move'` with `dx`, `dy`, `size` and `turn`, `wave` for Wiggle and `grow` for from nothing
   (`web/ink-moves.js`). Slides are in the pixels that the ink was drawn in. While its effect is open, the box on the page
   shows where it goes (`web/note-ink-move-box.js`). The arrow keys, plus, minus, comma and full stop do what a drag does.

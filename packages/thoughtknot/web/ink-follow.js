@@ -1,26 +1,19 @@
 // One effect that starts with another one, or after it (#3402). The rules are in docs/design/ink-effects.md. The start of
 // an effect is always stored as a time. This works it out again when what it follows has moved.
 
-export const FOLLOWS = Object.freeze(['with', 'after']);
+import { isFollow, takesIn } from './ink-effect.js';
 
-export const isFollow = (raw) =>
-  Boolean(raw) &&
-  typeof raw === 'object' &&
-  Object.keys(raw).length === 2 &&
-  typeof raw.id === 'string' &&
-  raw.id.length > 0 &&
-  raw.id.length <= 100 &&
-  FOLLOWS.includes(raw.how);
-
+const endOf = (cue) => cue.at_ms + takesIn(cue, cue.props);
 const followOf = ({ props }) => (isFollow(props?.ink?.follows) ? props.ink.follows : null);
 const withId = (effects, id) => effects.find((one) => one.cues.some((cue) => cue.id === id)) ?? null;
+const cueWith = (effect, id) => effect.cues.find((cue) => cue.id === id);
 
 /** What an effect follows, and which of its changes does so. The whole effect goes along, so one of them counts. */
-function leaderOf(effects, effect) {
+export function leaderOf(effects, effect) {
   for (const cue of effect.cues) {
     const follow = followOf(cue);
     const leader = follow && withId(effects, follow.id);
-    if (leader && leader !== effect) return { cue, leader, how: follow.how };
+    if (leader && leader !== effect) return { cue, leader, ...follow };
   }
   return null;
 }
@@ -40,14 +33,18 @@ function reaches(effects, from, to) {
 /** The effects that this one can follow: not itself, and none that follows it. */
 export const canFollow = (effects, effect) => effects.filter((one) => one !== effect && !reaches(effects, one, effect));
 
-/** When a change starts that follows this effect. */
-export const startBy = (leader, how) => Math.round(how === 'with' ? leader.at : leader.end);
+/** The change in an effect that counts for one that follows it: its first, or the one that is done last. */
+export const leadOf = (effect, how) =>
+  how === 'with' ? effect.cues[0] : effect.cues.reduce((last, cue) => (endOf(cue) > endOf(last) ? cue : last));
+
+/** When a change starts that follows this one. */
+export const startBy = (cue, how) => Math.round(how === 'with' ? cue.at_ms : endOf(cue));
 
 /** How far an effect is from where it should start. None can start before the timeline does. */
 function offBy(effects, effect) {
   const its = leaderOf(effects, effect);
   if (!its || reaches(effects, effect, effect)) return 0;
-  return Math.max(-effect.at, startBy(its.leader, its.how) - its.cue.at_ms);
+  return Math.max(-effect.at, startBy(cueWith(its.leader, its.id), its.how) - its.cue.at_ms);
 }
 
 /** Whether it, or anything that it follows in turn, has still to be put right. */
@@ -61,6 +58,16 @@ const withoutFollow = ({ ink, ...props }) => {
   const { follows: _follows, ...rest } = ink;
   return { ...props, ink: rest };
 };
+
+/** Lets an effect start with another one or after it, or at a time of its own when `leader` is null. All of it goes along. */
+export const follows = (effect, leader, how) =>
+  effect.cues
+    .map((cue, i) => {
+      const { ink, ...props } = withoutFollow(cue.props);
+      const its = leader && i === 0 ? { follows: { id: leadOf(leader, how).id, how } } : {};
+      return { cue, props_json: { ...props, ink: { ...ink, ...its } } };
+    })
+    .map(({ cue, props_json }) => ({ id: cue.id, expected_rev: cue.rev, patch: { props_json } }));
 
 /**
  * What to save for the changes on a timeline, with everything that has to go along. One that is moved to another time by
@@ -89,10 +96,25 @@ export function withFollowers(cues, change, effectsIn) {
     const old = was.get(cue.id);
     const follow = followOf({ props: propsOf(cue) });
     const leader = follow && withId(effects, follow.id);
-    if (!old || !leader || old.at_ms === cue.at_ms || cue.at_ms === startBy(leader, follow.how)) continue;
+    if (!old || !leader || old.at_ms === cue.at_ms || cue.at_ms === startBy(cueWith(leader, follow.id), follow.how))
+      continue;
     const before = followOf({ props: propsOf(old) });
     const isSame = before?.id === follow.id && before.how === follow.how;
     if (isSame) patch(cue, { props_json: withoutFollow(propsOf(cue)) });
+  }
+
+  // An effect goes along as a whole, so only one of its changes can follow, and none can follow one beside it. The one that
+  // was chosen just now stays.
+  effects = effectsIn(next);
+  for (const effect of effects.filter((one) => one.cues.length > 1)) {
+    const all = effect.cues.filter((cue) => followOf(cue));
+    const isNew = (cue) => JSON.stringify(followOf({ props: was.has(cue.id) && propsOf(was.get(cue.id)) })) !== JSON.stringify(followOf(cue)); // prettier-ignore
+    const isOut = (cue) => withId(effects, followOf(cue).id) !== effect;
+    const kept = all.find((cue) => isNew(cue) && isOut(cue)) ?? all.find(isOut);
+    for (const { id } of all.filter((cue) => cue !== kept)) {
+      const cue = next.find((one) => one.id === id);
+      patch(cue, { props_json: withoutFollow(propsOf(cue)) });
+    }
   }
 
   // Each round puts one effect right, from the leaders on. What goes round in a circle is left alone.

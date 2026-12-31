@@ -16,6 +16,7 @@ import {
   nameOfEffect,
   paceNames,
 } from './note-timeline-fx.js';
+import { renderInkBar } from './note-ink-bar.js';
 import { renderInkEffect } from './note-ink-effect-edit.js';
 import { choose, countLines, drawingsHere, drawingsOn, keepInSight, titleOf } from './note-timeline-ink.js';
 import { moveCues, moveMoment } from './note-timeline-drag.js';
@@ -69,7 +70,6 @@ const say = wordsFor('noteTimelineEdit', {
   clearAll: 'Clear all',
   ready: 'Ready-made',
   readyLong: 'Show ready-made effects for ink',
-  madeOf: 'What this effect is made of',
 });
 
 const NUDGE = 100;
@@ -340,19 +340,6 @@ function renderCue(ctx, tl, effect, cue) {
   );
 }
 
-/** What an effect is made of, to choose which one to change. */
-function partsOf({ doc }, tl, effect) {
-  const seg = mk(doc, 'div', 'tk-nm-seg');
-  seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', say('madeOf'));
-  for (const [i, cue] of effect.cues.entries()) {
-    const label = describeLook(cue.props);
-    const run = () => tl.pick({ kind: 'cue', id: cue.id });
-    seg.append(menuRow(doc, { key: `tl-of-${i}`, label, checked: cue.id === tl.picked?.id, run }));
-  }
-  return seg;
-}
-
 const withoutName = ({ fx: _fx, ...look }) => look;
 
 function renderItem(ctx, tl, item) {
@@ -412,9 +399,13 @@ function renderItem(ctx, tl, item) {
   }
   for (const effect of own) {
     const cue = effect.cues.find((c) => c.id === tl.picked?.id);
-    if (cue && effect.cues.length > 1 && cue.props.ink) parts.push(row(doc, partsOf(ctx, tl, effect)));
+    const [what, tools] = cue?.props.ink ? renderInkBar(ctx, tl, effect, cue) : [];
+    // With one effect in it there is nothing to choose, so its settings come first.
+    const isSeveral = effect.cues.length > 1;
+    if (what && isSeveral) parts.push(what);
     if (cue) parts.push(renderCue(ctx, tl, effect, cue));
     if (cue?.props.ink) parts.push(renderInkEffect(ctx, tl, cue));
+    if (what) parts.push(...(isSeveral ? [tools] : [what, tools]));
   }
   return parts;
 }

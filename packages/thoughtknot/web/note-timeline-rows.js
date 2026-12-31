@@ -17,6 +17,7 @@ import {
   snapTime,
   spanOf,
 } from './note-timeline-drag.js';
+import { bandsOf } from './ink-bars.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
 import { choose, titleOf } from './note-timeline-ink.js';
 import { wordsFor } from './words.js';
@@ -144,6 +145,12 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   bar.dataset.effect = effect.name;
   const name = nameOfEffect(effect);
   bar.append(mk(doc, 'span', '', name));
+  for (const { kind, from, long } of effect.cues.length > 1 && effect.cues[0].props.ink ? bandsOf(effect) : []) {
+    const band = mk(doc, 'i', 'tk-tl-band');
+    band.dataset.kind = kind ?? '';
+    Object.assign(band.style, { insetInlineStart: `${from * 100}%`, width: `${long * 100}%` });
+    bar.append(band);
+  }
   bar.setAttribute('aria-label', say('fromTo', { title, name, from: clock(effect.at), to: clock(effect.end) }));
   bar.setAttribute('aria-pressed', String(effect.cues.some((c) => c.id === tl.picked?.id)));
   bar.title = say('dragNamed', { name });

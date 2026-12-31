@@ -115,7 +115,7 @@ export function renderInkEffect(ctx, tl, cue) {
       const props_json = { ...props, ink: { ...props.ink, [key]: value } };
       return { cues: { update: [{ id: own.id, expected_rev: own.rev, patch: { props_json } }] } };
     });
-  box.append(...renderStart(ctx, tl, cue, save));
+  box.append(...renderStart(ctx, tl, cue));
   const others = now.kind === 'morph' ? othersOf(ctx, cue) : [];
   const can = (one) => {
     if (one === 'mine') return Boolean(now.part);

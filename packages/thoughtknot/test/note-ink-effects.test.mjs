@@ -425,6 +425,34 @@ test('an effect can start after another one, and goes along with it until it is 
   assert.equal(fx.byKey('tl-ink-starts').value, 'time');
 });
 
+test('effects share a bar: one is put in, all go together, and they are split apart again', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('tl-fx-move');
+  await rest(60);
+  fx.tl.halt();
+  fx.tl.pick({ kind: 'cue', id: (await fx.cues())[0].id });
+  await fx.press('tl-put-on');
+  await rest(60);
+  const names = async () => (await fx.cues()).map((one) => JSON.parse(one.props_json).fx);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 1);
+  assert.ok(fx.byKey('tl-ink-edge'), 'the new one is chosen');
+  assert.ok(fx.byKey('tl-of-1'));
+  await fx.press('tl-bar-split');
+  await rest(60);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 2);
+  const join = fx.all().find((el) => el.dataset.k?.startsWith('tl-join-'));
+  await fx.press(join.dataset.k);
+  await rest(60);
+  assert.equal(new Set((await names()).map(({ id }) => id)).size, 1);
+  await fx.press('tl-bar-only');
+  await rest(60);
+  assert.deepEqual((await names()).map(({ name }) => name), ['draw']); // prettier-ignore
+  await fx.pressKey('z');
+  await rest(60);
+  assert.equal((await names()).length, 2);
+});
+
 test('ink changes into a ready shape or into other lines, which are not drawn twice', async (t) => {
   const fx = await open(t);
   fx.byKey('tl-pick').value = fx.lines()[0].dataset.drawing;

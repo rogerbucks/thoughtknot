@@ -304,6 +304,9 @@
 
 .has-details .tk-tl-rows {
   --tl-names: 190px;
+
+  /* The ruler, and a row under it. */
+  min-height: 124px;
 }
 
 .tk-tl-row-top,
@@ -430,6 +433,21 @@
 
 .tk-tl-effect[aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--tk-brand);
+}
+
+/* Which part of a bar each effect in it takes. */
+.tk-tl-band {
+  position: absolute;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-tl-band:nth-of-type(even) {
+  bottom: 6px;
+  opacity: 0.6;
 }
 
 .tk-tl-dot {
