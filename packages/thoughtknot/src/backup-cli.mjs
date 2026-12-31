@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertRoom, pruneTierSnapshots, sayBytes } from './backup-plan.mjs';
 import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { noteJobFailure } from './job-problems.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
@@ -13,7 +14,7 @@ import { resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { askRecoveryKey, openTerminal } from './recovery-key.mjs';
 import { Refusal } from './schema.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
-import { createVaultBackup, listVaultBackups, restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
+import { createVaultBackup, restoreVaultBackup, verifyVaultBackup } from './vault-backup.mjs';
 
 function escapeXml(s) {
   return String(s || '')
@@ -64,20 +65,6 @@ export function buildBackupLaunchdPlist({
   ].join('\n');
 }
 
-/** Prunes oldest snapshots for a single privacy tier beyond `keep`, returning deleted snapshot names. */
-export function pruneTierSnapshots(backupRoot, tier, keep) {
-  const maxKeep = Math.max(1, Math.floor(Number(keep) || 30));
-  const listed = listVaultBackups(backupRoot, { tier });
-  const toDrop = listed.snapshots.slice(maxKeep);
-  const pruned = [];
-  for (const snap of toDrop) {
-    const full = path.join(path.resolve(backupRoot), snap.name);
-    fs.rmSync(full, { recursive: true, force: true });
-    pruned.push(snap.name);
-  }
-  return pruned;
-}
-
 /** Runs one dual-tier encrypted backup pass across research.sqlite (read-only) and private.sqlite with retention pruning. */
 export function runDualTierBackup({
   vaultRoot,
@@ -95,6 +82,20 @@ export function runDualTierBackup({
   const stamp = timestampSlug(now);
   fs.mkdirSync(absBackupRoot, { recursive: true, mode: 0o700 });
 
+  let space = null;
+  const checkSpace = (researchDb = null) =>
+    (space = assertRoom({ vaultRoot: absVault, backupRoot: absBackupRoot, researchDb, keep }));
+  /** Half a backup is of no use, and nothing would ever delete it. */
+  const copyOrClear = (given) => {
+    const isNew = !fs.existsSync(given.backupDir);
+    try {
+      return createVaultBackup({ vaultRoot: absVault, now, ...given });
+    } catch (err) {
+      if (isNew) fs.rmSync(given.backupDir, { recursive: true, force: true });
+      throw err;
+    }
+  };
+
   const results = { research: null, private: null };
   const pruned = { research: [], private: [] };
 
@@ -104,13 +105,12 @@ export function runDualTierBackup({
     const kp = keyProvider || createResearchKeyProvider({ env });
     const db = openResearchDb({ dbPath: researchPath, keyProvider: kp, readonly: true });
     try {
+      checkSpace(db);
       const snapName = `research-${stamp}`;
-      const { manifest } = createVaultBackup({
-        vaultRoot: absVault,
+      const { manifest } = copyOrClear({
         backupDir: path.join(absBackupRoot, snapName),
         tier: 'tier2_research',
         studioDb: db,
-        now,
       });
       results.research = {
         snapshot: snapName,
@@ -125,6 +125,7 @@ export function runDualTierBackup({
       db.close();
     }
   } else {
+    checkSpace();
     results.research = { skipped: true, reason: 'research.sqlite not found' };
   }
 
@@ -140,12 +141,10 @@ export function runDualTierBackup({
     results.private = { skipped: true, reason: 'private.sqlite not found' };
   } else {
     const snapName = `private-${stamp}`;
-    const { manifest } = createVaultBackup({
-      vaultRoot: absVault,
+    const { manifest } = copyOrClear({
       backupDir: path.join(absBackupRoot, snapName),
       tier: 'tier1_private',
       studioDb: null,
-      now,
     });
     results.private = {
       snapshot: snapName,
@@ -161,7 +160,7 @@ export function runDualTierBackup({
   }
 
   const sameDisk = fs.statSync(absVault).dev === fs.statSync(absBackupRoot).dev;
-  return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, sameDisk, keep, stamp, results, pruned };
+  return { ok: true, vaultRoot: absVault, backupRoot: absBackupRoot, sameDisk, keep, space, stamp, results, pruned };
 }
 
 function resolveOptionalKeyProvider(env = process.env) {
@@ -325,7 +324,12 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
   const unsealedSkipped = out.results.private?.unsealedFilesSkipped || 0;
   const keyMissing = Boolean(out.results.private?.keyMissing);
   const hasWarn = Boolean(
-    out.results.research?.skipped || privateWalSkipped || keyMissing || missingFiles || unsealedSkipped,
+    out.results.research?.skipped ||
+    privateWalSkipped ||
+    keyMissing ||
+    missingFiles ||
+    unsealedSkipped ||
+    out.space.isLow,
   );
   const exitCode = privateWalSkipped || keyMissing ? 1 : 0;
   const next = keyMissing
@@ -336,13 +340,15 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
         ? 'Lock the private vault cleanly and re-run backup to include private.sqlite.'
         : missingFiles || unsealedSkipped
           ? `Check the vault: ${missingFiles} file(s) a record needs are missing and ${unsealedSkipped} unsealed private file(s) were left out.`
-          : out.sameDisk
-            ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
-            : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
+          : out.space.isLow
+            ? 'Make room on the disk of the backups soon, or the next ones will fail.'
+            : out.sameDisk
+              ? 'This backup is on the same disk as the vault, so one disk failure loses both. Use --backup-dir on another disk.'
+              : 'Use --launchd-plist to inspect or install automated 6-hour backups.';
   printReport({
     status: hasWarn ? 'WARN' : 'OK',
     exitCode,
-    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}.${out.sameDisk ? ' Warning: same disk as the vault.' : ''}`,
+    summary: `Backup done (keep=${opts.keep}): research=${t2}, private=${t1}, pruned=${out.pruned.research.length + out.pruned.private.length}. A year of backups needs up to ${sayBytes(out.space.year)}, and ${sayBytes(out.space.free)} is free.${out.sameDisk ? ' Warning: same disk as the vault.' : ''}`,
     next,
     data: out,
     json: opts.json,

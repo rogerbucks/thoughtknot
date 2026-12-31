@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { countVault } from './backup-counts.mjs';
 import {
   copyFileAtomic,
   copyTreeImmutable,
@@ -152,9 +153,13 @@ export function createVaultBackup({
   let referencedBlobSha256 = [];
   let lockedCiphertextBackup = false;
   let storedFileRefs = null;
+  let counts = null;
 
   if (studioDb && studioDb.isOpen()) {
+    const before = isPrivate ? null : countVault(studioDb);
     snapshotOpenEncryptedDb(studioDb, destDbPath, { mode: fileMode, dirMode });
+    // Only when nothing was written meanwhile, or the copy would look wrong later. How much is private is not written down.
+    if (before && canonicalJson(countVault(studioDb)) === canonicalJson(before)) counts = before;
     referencedBlobSha256 = queryReferencedBlobShas(studioDb);
     storedFileRefs = queryStoredFileRefs(studioDb);
   } else {
@@ -191,6 +196,7 @@ export function createVaultBackup({
     referenced_blob_sha256: referencedBlobSha256,
     blob_files: blobFiles,
     stored_files: storedFiles,
+    ...(counts ? { counts } : {}),
     ...(missingStoredFiles ? { missing_stored_files: missingStoredFiles } : {}),
     ...(unsealedSkipped ? { unsealed_files_skipped: unsealedSkipped } : {}),
     ...(vaultKeyFile ? { vault_key_file: vaultKeyFile, vault_key_sha256: vaultKeySha256 } : {}),
@@ -223,6 +229,7 @@ export function listVaultBackups(backupRoot, { tier = null } = {}) {
         dbByteSize: m.db_byte_size,
         referencedBlobCount: Array.isArray(m.referenced_blob_sha256) ? m.referenced_blob_sha256.length : 0,
         vaultKeyIncluded: Boolean(m.vault_key_file),
+        ...(m.counts ? { counts: m.counts } : {}),
       });
     } catch {
       // Skip malformed directory.

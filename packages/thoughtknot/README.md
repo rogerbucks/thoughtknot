@@ -93,6 +93,7 @@ node packages/thoughtknot/src/app-settings.mjs show
 
 ```sh
 # Dual-tier encrypted SQLCipher backup (research.sqlite read-only + locked private.sqlite ciphertext)
+# Keeps the newest 30, and before them one a day for a month and one a month for a year
 node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path/to/backups --json
 
 # Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
@@ -119,6 +120,23 @@ node packages/thoughtknot/src/recovery-key.mjs show
 # Import a legacy JSON ThoughtKnot backup
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```
+
+### Practise a restore
+
+Do this once before you rely on your backups, and now and then after. In your own Terminal window:
+
+```sh
+npm run practise-restore
+```
+
+It restores the newest backup into a new folder in `~/.thoughtknot/practice`, opens the copy as the app would, and reads
+every file in it. Then it compares the counts of notes, drawings, files and history with the ones that were written down when
+the backup was made. It says PASS, FAIL, or ALMOST with what to put right, such as a backup that is too old. It only reads your vault and your backups, it prints counts and no words, and
+nothing leaves the Mac. Press Return at the end to remove the copy.
+
+Add `-- --recovery-key` once, and type the key from your password manager. That proves the key you would need on a new Mac.
+Add `-- --from <folder>` for a backup on another disk, or one that came back from Arq. Private notes are copied and checked,
+but not opened, because that needs your passphrase.
 
 ### Going back after a format change
 
