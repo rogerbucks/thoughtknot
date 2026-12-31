@@ -133,7 +133,14 @@ export function createAppCheck({
       );
     }
     checks.push(attempt('backup', () => testBackup('backup', 'tier2_research', where)));
-    if (hasPrivate) checks.push(attempt('privateBackup', () => testBackup('privateBackup', 'tier1_private', where)));
+    if (hasPrivate) {
+      checks.push(
+        attempt('privateBackup', () => {
+          const answer = testBackup('privateBackup', 'tier1_private', where);
+          return answer.state === 'fix' && isPrivateKeyMissing(vaultRoot) ? fix('privateBackup', 'no-key') : answer;
+        }),
+      );
+    }
     let [isNeeded, isExplained] = [true, false];
     checks.push(
       attempt('watchers', () => {
@@ -149,7 +156,7 @@ export function createAppCheck({
       }),
     );
     if (isReal) {
-      checks.push(testJob('backupJob', backupJob, { vaultRoot }));
+      checks.push(attempt('backupJob', () => testJob('backupJob', backupJob, { vaultRoot })));
       checks.push(testJob('watchersJob', watchersJob, { vaultRoot, isNeeded, isExplained }));
       if (part === 'plugin') checks.push(testJob('web', web, { vaultRoot }));
     } else checks.push(none('jobs', 'test'));

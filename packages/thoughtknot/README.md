@@ -37,9 +37,9 @@ step). Active runtime dependencies are `@simplewebauthn/server` (`14.2.1`) and `
   until `#3161` converges them into one UI. On `/app`, `#hostAuthBar` stays hidden in MCP App mode and appears only when
   `window.__tkHostApi` is injected, and `{{BRIDGE_JS}}` is always placed before `{{APP_JS}}`.
 - **Unified open-file intake:** processes `<zone>/inbox/` (images, notes, PDFs, `.eml` emails, `.csv` statements, audio)
-  with SHA-256 deduplication, deterministic text/page extraction, and fail-closed quarantine. `src/intake-cli.mjs` still
-  uses legacy JSON `VaultStore` storage (with SQLite mirroring when a coordinator runs), while `src/fastmail-intake.mjs`
-  routes directly to `SqliteVaultStore` when local `research.sqlite` is active.
+  with SHA-256 deduplication, deterministic text/page extraction, and fail-closed quarantine. Every
+  command that saves research notes writes to the encrypted `research.sqlite`, and stops when its key is missing
+  (`src/command-store.mjs`).
 - **Online encrypted backups (`src/backup-cli.mjs`):** creates consistent encrypted SQLCipher 4 snapshots via
   `VACUUM INTO` (opening `research.sqlite` read-only and copying locked `private.sqlite` ciphertext plus wrapped
   `private/.vault-key.json`), plus the captured files that records point to, always sealed, with `verify` and `restore` subcommands and `db-rehearsal.mjs --vault <path>` for
@@ -71,10 +71,11 @@ node packages/thoughtknot/src/intake.mjs --vault /path/to/vault --zone research 
 # Watch research/inbox/ continuously with local/Tailscale oMLX OCR
 node packages/thoughtknot/src/intake.mjs --vault /path/to/vault --zone research --watch --ocr-mode omlx
 
-# Private zone (refuses unless THOUGHTKNOT_VAULT_PASSPHRASE is set; never writes SQLite to disk)
+# Private zone, for a vault with sealed files and no private.sqlite (refuses unless THOUGHTKNOT_VAULT_PASSPHRASE is set).
+# With a private.sqlite, add private notes in ThoughtKnot itself
 THOUGHTKNOT_VAULT_PASSPHRASE=... node packages/thoughtknot/src/intake.mjs --vault /path/to/vault --zone private --once --json
 
-# Cited recall via thoughtknot.sqlite (or :memory: for private/)
+# Cited recall via research.sqlite (or :memory: for private/)
 node packages/thoughtknot/src/intake.mjs --vault /path/to/vault --zone research --query "whiteboard" --goal goal-05 --json
 
 # Pull emails and PDF/CSV attachments from Fastmail using encrypted App Settings (no env vars)

@@ -253,7 +253,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(err.message);
     process.exit(2);
   }
-  const useSqlite = isSqliteVault(opts.vault);
+  // Without its key this stops here. The older store would write research notes as plain files.
+  const useSqlite = opts.zone === 'research' || isSqliteVault(opts.vault);
   const coordinator = useSqlite
     ? new StudioSqliteCoordinator({
         vaultRoot: opts.vault,
