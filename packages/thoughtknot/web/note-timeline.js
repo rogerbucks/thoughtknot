@@ -2,14 +2,16 @@
 // changes how items look while the playhead moves, never the note. This file holds the panel and plays it. The strip for
 // editing is in note-timeline-edit.js, and the ruler and rows are in note-timeline-rows.js.
 
-import { barButton, icon, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import { barButton, icon, keepFocus, mk, panelButton } from './note-screen-menus.js';
 import { isBehind, undoThis } from './note-screen-undo.js';
-import { UNITS, changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
+import { changeTimeline, fetchTimelines, lengthOf, newId, timelineOf } from './note-timeline-data.js';
 import { renderEdit } from './note-timeline-edit.js';
 import { clock } from './note-timeline-fx.js';
 import { showLooks } from './note-timeline-look.js';
+import { endPress, showPress } from './note-timeline-press.js';
 import { moveHeads, renderRows, spanOf } from './note-timeline-rows.js';
-import { PLAYBACK_SPEEDS, TimelinePlayer } from './timeline-engine.js';
+import { fillSettings } from './note-timeline-settings.js';
+import { TimelinePlayer } from './timeline-engine.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const ITEM = '[data-node-id]';
@@ -70,7 +72,8 @@ function createTimeline(ctx) {
 
   const paint = () => {
     const how = ctx.show?.how;
-    const isOn = (local.timelineOpen || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
+    const isOn =
+      (local.timelineOpen || tl.isPressed || how === 'moments') && !['tour', 'slides'].includes(how) && tl.data;
     const isShown = isOn && !tl.isAside;
     tl.inkId = local.ink.picked;
     const more = { inkId: tl.inkId, lit: ctx.show?.lit };
@@ -222,39 +225,6 @@ function renderHead(ctx, tl) {
   return head;
 }
 
-function fillSettings(ctx, tl) {
-  const { doc, screen, local } = ctx;
-  const body = screen.body.timeline;
-  body.textContent = '';
-  if (!tl.data) return;
-  body.append(menuHeading(doc, 'The playhead runs on'));
-  for (const [unit, label, hint] of UNITS) {
-    const run = () => void tl.change(() => ({ set: { unit } }));
-    body.append(menuRow(doc, { key: `tl-unit-${unit}`, label, hint, checked: tl.data.unit === unit, run }));
-  }
-  const speeds = mk(doc, 'div', 'tk-nm-seg');
-  for (const speed of PLAYBACK_SPEEDS) {
-    const run = () => {
-      tl.player.setSpeed(speed);
-      fillSettings(ctx, tl);
-    };
-    speeds.append(
-      menuRow(doc, { key: `tl-speed-${speed}`, label: `${speed}×`, checked: tl.player.speed === speed, run }),
-    );
-  }
-  const off = () =>
-    screen.run(async () => {
-      local.timelineOpen = false;
-      await tl.change((now) => now && { remove: true }, 'Timeline taken off.');
-    });
-  const hint = 'the note stays as it is';
-  body.append(
-    menuHeading(doc, 'Speed'),
-    speeds,
-    menuRow(doc, { key: 'tl-remove', label: 'Take the timeline off', hint, run: off }),
-  );
-}
-
 /** The thin bar that opens a closed timeline again. */
 function renderClosed(ctx, tl) {
   const { doc } = ctx;
@@ -282,7 +252,9 @@ function liftButtons({ ui, hostEl }) {
 function drawPanel(ctx) {
   const { doc, ui, hostEl, local, screen, timeline: tl } = ctx;
   // What is being dragged stays the same element until it is let go.
-  if (tl.isHeld || ctx.show?.isOn()) return;
+  if (tl.isHeld) return;
+  showPress(ctx);
+  if (ctx.show?.isOn()) return;
   const host = ui.timelineHost;
   host.hidden = !tl.data;
   const old = host.querySelector?.('.tk-tl-rows');
@@ -309,6 +281,7 @@ function drawPanel(ctx) {
 export function openTimeline(ctx, isOpen) {
   const { local, timeline: tl } = ctx;
   tl.halt();
+  endPress(ctx);
   local.timelineOpen = isOpen;
   Object.assign(tl, { picked: null, chosen: local.selectedNodeId });
   if (isOpen && !tl.data) {
@@ -328,6 +301,7 @@ export function showTimeline(ctx, note, canHold) {
   const { local, timeline: tl } = ctx;
   if (tl.noteId !== note.id) {
     tl.halt();
+    endPress(ctx);
     // The timeline of another note starts at its own beginning, and closed.
     if (tl.noteId) local.timelineOpen = false;
     Object.assign(tl, { noteId: note.id, picked: null, isFine: false, seen: null });
