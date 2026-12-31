@@ -2,6 +2,7 @@
 // high as its row, or as high as the user set. It is kept with the place of the item, so the same item can have another
 // size in another note. What an older version of the app knows, `col_span`, is kept as close to it as it can be.
 
+import { bodyOf, slotsOf } from './note-lanes.js';
 import { mapSizeOf, placeOnMap, sizeOnMap, spotOf } from './item-place.js';
 
 /** A grid has twelve parts across. That makes a quarter, a third, a half and two thirds. */
@@ -168,7 +169,7 @@ function zoomButton(slot, id, by) {
   slot.append(b);
 }
 
-const roomOf = (slot) => slot.parentElement?.dataset.room;
+const roomOf = (slot) => bodyOf(slot)?.dataset.room;
 
 /** Fits what is inside an item that has a height of its own, when that or the item has changed. */
 function fill(slot) {
@@ -188,15 +189,13 @@ function fill(slot) {
 }
 
 const isLeftOut = (slot, tier) =>
-  tier === 'narrow' &&
-  looks.get(slot).look.narrow.hide &&
-  !unhidden.has(slot.parentElement.parentElement.dataset.nodeId);
+  tier === 'narrow' && looks.get(slot).look.narrow.hide && !unhidden.has(bodyOf(slot).parentElement.dataset.nodeId);
 
 /** Says how many items are left out because there is little room, and shows them for now when pressed. */
 function sayLeftOut(body, tier) {
   const frame = body.parentElement;
   const { nodeId } = frame.dataset;
-  const slots = tier === 'narrow' ? [...body.children].filter((slot) => looks.get(slot)?.look.narrow.hide) : [];
+  const slots = tier === 'narrow' ? slotsOf(body).filter((slot) => looks.get(slot)?.look.narrow.hide) : [];
   let b = [...frame.children].find((el) => el.classList.contains('tk-left-out'));
   if (slots.length === 0) return void b?.remove();
   if (!b) {
@@ -254,7 +253,7 @@ export function sizeSlot(slot, place) {
 
 const modeOf = (body) => /layout-body-(\w+)/.exec(body.className)?.[1];
 /** Sizes are for the layouts that put items one after the other, and for a map. */
-export const SIZED = Object.freeze(['flow', 'grid', 'columns', 'spatial']);
+export const SIZED = Object.freeze(['flow', 'grid', 'columns', 'board', 'spatial']);
 const isMapBody = (body) => modeOf(body) === 'spatial';
 
 /**
@@ -283,7 +282,7 @@ function placeItems(body) {
 function sizeItems(body, tier) {
   const mode = modeOf(body);
   body.dataset.room = tier;
-  for (const slot of body.children) if (looks.has(slot)) apply(slot, tier, mode);
+  for (const slot of slotsOf(body)) if (looks.has(slot)) apply(slot, tier, mode);
   sayLeftOut(body, tier);
 }
 
@@ -292,7 +291,7 @@ function sizeItems(body, tier) {
  * show, which can be lower than where they are kept.
  */
 export function trySizes(list) {
-  const body = list[0]?.[0].parentElement;
+  const body = bodyOf(list[0]?.[0]);
   if (!body) return;
   const at = list.map(([slot]) => (isMapBody(body) ? spotOf(slot) : null));
   list.forEach(([slot, place], i) => sizeSlot(slot, at[i] ? { ...place, x: at[i].l, y: at[i].t } : place));
@@ -306,12 +305,12 @@ export function trySizes(list) {
 /** Shows an item as it is kept again. */
 export function stopTrying(slot, place) {
   sizeSlot(slot, place);
-  trying.delete(slot.parentElement);
+  trying.delete(bodyOf(slot));
   sizeNow([[slot]]);
 }
 
 function sizeNow(list) {
-  sizeAll([list[0][0].parentElement]);
+  sizeAll([bodyOf(list[0][0])]);
   for (const [slot] of list) {
     fitted.delete(slot);
     fill(slot);
@@ -348,7 +347,7 @@ export function keepSizes(root) {
   sizeAll(bodies);
   for (const body of bodies) {
     if (body.dataset.room) watcher?.observe(body);
-    for (const slot of body.children) {
+    for (const slot of slotsOf(body)) {
       if (isMapBody(body) && slot.firstElementChild) watcher?.observe(slot.firstElementChild);
       if (!isFixed(slot)) continue;
       fill(slot);
@@ -362,7 +361,7 @@ export function keepSizes(root) {
 
 /** The room that the note around an item has, and its layout. Null where the layout sets every size. */
 export function roomAround(el) {
-  const body = slotOf(el)?.parentElement;
+  const body = bodyOf(slotOf(el));
   const mode = body && modeOf(body);
   return SIZED.includes(mode) ? { body, mode, tier: body.dataset.room ?? tierOf(body.parentElement) } : null;
 }

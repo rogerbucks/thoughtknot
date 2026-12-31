@@ -50,7 +50,11 @@ export function spotUnder(ctx, what, at, under) {
   if (!ui.treeHost.contains(under)) return null;
   let frame = under.closest(ITEM);
   // The edge of a note is for beside it, and so is all of an item that shows nothing inside.
-  while (frame && (!isInOrder(frame) || isAtEdge(ctx, frame, at))) frame = holderEl(frame);
+  while (frame && (!isInOrder(frame) || isAtEdge(ctx, frame, at))) {
+    // Put down where its own note has no order to change, such as in the same lane, an item stays. It does not go out.
+    if (frame.dataset.nodeId === what.from && !isAtEdge(ctx, frame, at)) return null;
+    frame = holderEl(frame);
+  }
   const note = frame && nodeOf(local, frame);
   if (!note) return null;
   const ids = what.nodes.map((n) => n.id);

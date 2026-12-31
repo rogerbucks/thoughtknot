@@ -31,7 +31,7 @@ const ID = /^[\w-]{8,80}$/;
 const isCut = (text, at) => at > 0 && /[\uD800-\uDBFF]/.test(text[at - 1]) && /[\uDC00-\uDFFF]/.test(text[at] ?? '');
 
 /** The words of each part of a note that can hold a highlight, with line endings as a text box has them. */
-function partsOf(node, privacyTier) {
+export function partsOf(node, privacyTier) {
   const parts = new Map();
   parts.locked = new Map();
   let content;
@@ -82,7 +82,7 @@ function placesOf(mark, part, text) {
  * assistant or Undo. Then it is found again by its words and what is around them. Null when that is not certain,
  * because a highlight on the wrong words is worse than one that has to be placed by hand.
  */
-function findMark(mark, parts) {
+export function findMark(mark, parts) {
   const { part, start, end, words, before, after } = mark;
   const text = parts.get(part);
   const all = before.length + after.length;
@@ -114,7 +114,7 @@ function boxOf(box) {
 }
 
 /** Works out all that is kept of a place, from the text itself. `words` is what the user saw there. */
-function placeIn(parts, { part, start, end, words, color, box }, drawing = null) {
+export function placeIn(parts, { part, start, end, words, color, box }, drawing = null) {
   const text = parts.get(String(part));
   if (!drawing && !MARK_COLORS.includes(color))
     throw new Refusal('schema', `color must be one of ${MARK_COLORS.join(', ')}.`);
@@ -299,7 +299,8 @@ export function saveMarks(repo, body, rawCtx) {
     let node = joined.getNode(nodeId);
     if (!node) throw new Refusal('not_found', `Node not found: ${nodeId}`);
     if (node.rev !== rev) throw new Refusal('conflict', `Revision mismatch on nodes/${nodeId}.`);
-    if (content !== undefined) node = joined.updateNode(nodeId, rev, { content_json: content }, ctx);
+    if (content !== undefined)
+      node = joined.updateNode(nodeId, rev, { content_json: content }, { ...ctx, isRevStated: true });
     const parts = partsOf(node, privacyTier);
     const rowOf = ({ id, seen }) => {
       const row = db.prepare(`${LIVE_MARKS} AND span_id = ? AND node_id = ?`).get(id, nodeId);

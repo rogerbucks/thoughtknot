@@ -130,7 +130,7 @@ export function leaveMark(ctx) {
   if (hadFocus) (ui.treeHost.querySelector('.is-selected') || ui.scroll).focus?.({ preventScroll: true });
 }
 
-function goToMark(ctx, mark) {
+export function goToMark(ctx, mark) {
   const { local, screen, ui } = ctx;
   screen.panels.close({ refocus: false });
   const { node_id: id } = mark;
