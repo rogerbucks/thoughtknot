@@ -12,6 +12,8 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenFind', {
   searchNote: 'Search this note',
+  at: '{at} of {count}',
+  none: 'No match',
   hidden: { one: '+{count} hidden', other: '+{count} hidden' },
   whyHidden: 'Items that are folded, in another tab or filtered out have a match too',
   matchCapitals: 'Match capitals',
@@ -204,7 +206,8 @@ export function createFind(ctx, screen) {
     const options = { capitals: find.capitals };
     const seen = new Set([...ranges.map(idOf), ...writtenIn(ctx).map((el) => el.dataset.nodeId)]);
     const unseen = countUnseen(local, local.activeContainerId, seen, find.query, options);
-    count.textContent = `${ranges.length > 0 ? `${at + 1}/` : ''}${ranges.length}${unseen > 0 ? ` ${say('hidden', { count: unseen })}` : ''}`;
+    const where = ranges.length > 0 ? say('at', { at: at + 1, count: ranges.length }) : say('none');
+    count.textContent = `${where}${unseen > 0 ? ` ${say('hidden', { count: unseen })}` : ''}`;
     count.title = unseen > 0 ? say('whyHidden') : '';
   };
 

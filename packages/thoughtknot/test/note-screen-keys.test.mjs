@@ -200,3 +200,38 @@ test('the cells of a table keep their own Tab stops', async (t) => {
   const inner = rows.flatMap((row) => row.querySelectorAll('input, button, a'));
   assert.ok([...rows, ...inner].every((el) => el.tabIndex !== -1));
 });
+
+test('the focus stays with the item after something is done from its bar', async (t) => {
+  const fx = await open(t);
+  const act = async (id, ...keys) => {
+    await fx.select(id);
+    for (const k of keys) {
+      fx.byKey(k).focus();
+      await fx.press(k);
+    }
+    await wait(60);
+  };
+  await act('gate', 'item-more', 'item-check');
+  assert.equal(fx.doc.activeElement.dataset.k, 'item-more');
+  assert.ok(fx.doc.activeElement === fx.byKey('item-more'), 'the one that shows now');
+  // Once it is gone, the one in its place has it.
+  const order = items(fx).map((el) => el.dataset.nodeId);
+  const at = order.indexOf('gate');
+  await act('gate', 'item-bar-delete');
+  assert.ok(!itemOf(fx, 'gate'));
+  const left = items(fx).map((el) => el.dataset.nodeId);
+  assert.deepEqual([fx.doc.activeElement.dataset.nodeId, left[at]], ['seeds', 'seeds']);
+});
+
+test('an item that shows only its title opens, because its words can not be seen here', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  assert.ok(fx.byKey('item-edit'));
+  await fx.press('item-more');
+  await fx.press('item-mini');
+  await wait(60);
+  assert.ok(!fx.byKey('item-edit'));
+  await tabTo(fx, itemOf(fx, 'diary'));
+  await key(fx, 'Enter');
+  assert.equal(fx.ws.inner().local.activeContainerId, 'diary');
+});
