@@ -225,7 +225,8 @@ function drawField(ctx, screen, view) {
   // Some browsers count being taken away as leaving, and that would save again, or save half a word.
   for (const input of body.querySelectorAll('input')) input.onblur = null;
   body.textContent = '';
-  if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
+  if (!field || (!node && !view.column))
+    return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
   const isUser = Boolean(ctx.userApi());
   if (isUser && view.merge) {
     body.append(renderMerge(ctx, view, field));
@@ -269,29 +270,35 @@ function drawField(ctx, screen, view) {
   body.append(mk(doc, 'p', 'tk-nm-note', used.trim()));
   const run = (fn) => () => screen.run(fn);
   if (isWorked && isUser) {
-    const go = () => openFieldFormula(ctx, { nodes: [node], fieldId: field.id, button: view.button });
+    const go = () =>
+      openFieldFormula(ctx, { nodes: node ? [node] : view.column.nodes, fieldId: field.id, button: view.button });
     body.append(menuRow(doc, { key: 'field-formula', label: 'Change the formula', hint: 'for every note', run: go }));
-  } else if (!isWorked && takesFormula(field)) {
+  } else if (node && !isWorked && takesFormula(field)) {
     const label = hasFormula(node, field) ? 'Change the formula' : 'Work it out with a formula';
     const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
     body.append(menuRow(doc, { key: 'field-formula', label, hint: 'such as [Cost] * 3', run: go }));
   }
-  const off = `Take off ${node.title || 'this note'}`;
-  const take = run(() => takeOff(ctx, node, field));
-  if (!isWorked) body.append(menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: take }));
+  if (node && !isWorked) {
+    const off = `Take off ${node.title || 'this note'}`;
+    const take = run(() => takeOff(ctx, node, field));
+    body.append(menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: take }));
+  }
   if (isUser) {
     body.append(...mergeRows(ctx, view, field));
     const go = run(() => deleteEverywhere(ctx, field));
     body.append(menuRow(doc, { key: 'field-delete', label: 'Delete everywhere', hint: 'goes to the Bin', run: go }));
   } else {
     const text = 'Only you can rename, change or delete a field, so that opens in ThoughtKnot.';
-    renderElsewhere(doc, body, { text, url: ctx.checkUrl(node.id), key: 'field-elsewhere' });
+    renderElsewhere(doc, body, { text, url: ctx.checkUrl(node?.id ?? view.column.noteId), key: 'field-elsewhere' });
   }
 }
 
-/** Opens the panel under the name of the field, or closes it when it is open there. */
-export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
-  const view = { nodeId, fieldId, button, ask: null, why: '', dates: null, merge: null, typed: new Map() };
+/**
+ * Opens the panel under the name of the field, or closes it when it is open there. From the heading of a table there is a
+ * `column` instead of a node: the note that the table is of, and the notes in it.
+ */
+export function openFieldPanel(ctx, screen, { nodeId = null, column = null, fieldId, button }) {
+  const view = { nodeId, column, fieldId, button, ask: null, why: '', dates: null, merge: null, typed: new Map() };
   view.isOpen = () => screen.panels.current() === 'field' && ctx.local.openField === fieldId;
   view.close = () => view.isOpen() && screen.panels.close();
   view.draw = () => {

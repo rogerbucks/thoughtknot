@@ -297,3 +297,32 @@ test('a sort also orders tabs, and leaves the highest number where it was', () =
     ],
   );
 });
+
+test('a column is renamed from its own menu, and Name and Checked have no Rename', async (t) => {
+  const fx = await openTable(t);
+  await fx.click(head(fx, 'Owner'));
+  await press(fx, 'col-rename');
+  assert.ok(fx.isOpen('field'));
+  const input = fx.byKey('field-name');
+  assert.equal(input.value, 'Owner');
+  assert.ok(!fx.byKey('field-off'), 'there is no single note to take it off');
+  input.value = 'Who';
+  input.oninput();
+  await fx.key(input, 'Enter');
+  assert.deepEqual(heads(fx), ['Name', 'Cost', 'Due', 'Who', 'Checked']);
+  assert.ok(fx.isOpen('field'), 'the panel stays');
+  assert.equal(fx.text('gate', 'Owner'), 'Ann');
+  for (const name of ['name', 'checked']) {
+    await fx.click(head(fx, name));
+    assert.ok(fx.isOpen('column'));
+    assert.ok(!fx.byKey('col-rename'), name);
+  }
+});
+
+test('beside an assistant, Rename says where to do it', async (t) => {
+  const fx = await openTable(t, { assistant: true });
+  await fx.click(head(fx, 'Owner'));
+  await press(fx, 'col-rename');
+  assert.ok(!fx.byKey('field-name'));
+  assert.match(fx.byKey('field-elsewhere').href, /note=jobs/);
+});

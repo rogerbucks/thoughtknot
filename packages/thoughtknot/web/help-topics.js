@@ -308,6 +308,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'column',
+    title: 'Rename a column',
+    also: 'rename column field table heading name change kind',
+    steps: [
+      'In a table, press the heading of the column.',
+      'Press Rename, type the new name and press Enter.',
+      'The name changes on every note that has this field. Name and Checked keep theirs.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'text-table',
     title: 'Join cells in a table of text',
     also: 'merge merged cells split table rows columns words note notes',
