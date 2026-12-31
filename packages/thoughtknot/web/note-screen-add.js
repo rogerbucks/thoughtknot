@@ -178,7 +178,19 @@ export function renderAddPanel(ctx, body, { run, onNewNote }) {
     kinds.appendChild(menuRow(doc, { key, label, hint, disabled, run: fn }));
   const make = (type, action) => () => run(() => createThing(ctx, type, action));
   if (onNewNote) row('add-note', 'Note', 'words, photos, files', () => run(() => onNewNote()));
-  row('add-text', 'Text', 'a block of words', make('create_element', { kind: 'text' }));
+  const write = (action, after) => () => run(() => createThing(ctx, 'create_element', action, after));
+  row(
+    'add-blank',
+    'Blank note',
+    'opens ready to type',
+    write({ kind: 'note' }, (id) => ctx.openNote(id)),
+  );
+  row(
+    'add-text',
+    'Text',
+    'type it here',
+    write({ kind: 'text' }, (id) => void ctx.editWords(id)),
+  );
   const open = local.nodes.find((n) => n.id === local.activeContainerId);
   if (ctx.canEditWords?.(open)) {
     const choose = () => choosePlace(ctx, body, open.id, run);
