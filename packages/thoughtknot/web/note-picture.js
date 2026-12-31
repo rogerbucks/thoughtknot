@@ -2,6 +2,13 @@
 // colours and the layout come along, and both are made on this device.
 
 import { mk } from './note-screen-menus.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('notePicture', {
+  photo: 'Photo',
+  soundVideo: 'Sound or video',
+});
 
 /** As wide as A4 paper has room for, and as a wide note on a screen. */
 export const WIDE = Object.freeze({ paper: 718, picture: 1000 });
@@ -64,7 +71,7 @@ export function copyOf(ctx, wide) {
   // The theme of the open note is on the box around it.
   const looks = String(ui.scroll?.className ?? '').split(' ');
   body.classList.add(...looks.filter((name) => /^(?:has-theme$|look-)/.test(name)));
-  body.append(mk(doc, 'h1', 'tk-copy-title', note?.title || 'Untitled'), tree);
+  body.append(mk(doc, 'h1', 'tk-copy-title', note?.title || untitled()), tree);
   all.append(body);
   doc.body.append(all);
   // An item that keeps its shape for a drawing is made smaller by itself, so the rest stays easy to read.
@@ -166,11 +173,11 @@ export async function putMediaIn(doc, view, copy) {
     if (data) img.src = data;
     else {
       missing += 1;
-      img.replaceWith(mk(doc, 'span', 'tk-copy-value', img.alt || 'Photo'));
+      img.replaceWith(mk(doc, 'span', 'tk-copy-value', img.alt || words('photo')));
     }
   }
   for (const el of rowsOf(copy, 'video, audio, iframe'))
-    el.replaceWith(mk(doc, 'span', 'tk-copy-value', 'Sound or video'));
+    el.replaceWith(mk(doc, 'span', 'tk-copy-value', words('soundVideo')));
   return missing;
 }
 

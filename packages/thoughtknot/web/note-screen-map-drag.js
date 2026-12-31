@@ -9,6 +9,11 @@ import { alongWith } from './note-screen-map-ink.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
 import { canTakeItems } from './note-screen-used.js';
+import { wordsFor } from './words.js';
+
+const words = wordsFor('noteScreenMapDrag', {
+  moveHere: 'Move here{alongWith}',
+});
 
 const ITEM = '[data-node-id]';
 /** How near, in pixels on the screen, something has to be for the magnets to pull. */
@@ -86,10 +91,12 @@ export function dropOnMap(ctx, what, drag, under) {
   const isSame = note.id === what.from;
   const choice = isSame
     ? {
-        say: `Move here${alongWith(
-          what.nodes.map((n) => n.id),
-          known.moving.map(idIn),
-        )}`,
+        say: words('moveHere', {
+          alongWith: alongWith(
+            what.nodes.map((n) => n.id),
+            known.moving.map(idIn),
+          ),
+        }),
         run: () => moveOnMap(ctx, what, spotsNow),
       }
     : dropOn(ctx, what, note, drag.alt, () => ({
@@ -98,8 +105,16 @@ export function dropOnMap(ctx, what, drag, under) {
         ),
       }));
   if (!choice?.run) return null;
+  const moved = isSame ? new Map(known.moving.map((slot, i) => [idIn(slot), wanted[i]])) : null;
   const shown = [at.left + (lead.l + dx) * zoom, at.top + (lead.t + dy) * zoom];
-  return { choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice, lines, body, shown, zoom };
+  return {
+    choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice,
+    lines,
+    body,
+    shown,
+    zoom,
+    moved,
+  };
 }
 
 /** Shows the lines of the magnets over a map, or takes them away. */

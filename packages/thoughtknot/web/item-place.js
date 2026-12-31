@@ -96,8 +96,11 @@ export function holdBlocks(note, lists) {
   blocks.set(note, all);
 }
 
-/** Runs each time the items of this note got their places on a map. */
-export const whenPlaced = (note, run) => followers.set(note, run);
+/** Runs each time the items of this note got their places on a map. There is one for each `name`. */
+export function whenPlaced(note, run, name = 'ink') {
+  if (!followers.has(note)) followers.set(note, new Map());
+  followers.get(note).set(name, run);
+}
 
 /** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
 export function placeOnMap(body, slots, placeOf, first = []) {
@@ -141,7 +144,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
   });
   spots.set(body, at);
   makeRoom(body);
-  followers.get(body.parentElement)?.();
+  for (const run of followers.get(body.parentElement)?.values() ?? []) run();
 }
 
 /**

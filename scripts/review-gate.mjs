@@ -116,6 +116,9 @@ export const RISKY = {
     `${WEB}note-layout-keep.js`,
     // Moves many items at once.
     `${WEB}note-screen-map-tidy.js`,
+    `${WEB}note-screen-line-panel.js`,
+    `${WEB}note-screen-lines.js`,
+    `${WEB}note-screen-lines-away.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,

@@ -19,6 +19,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'layout-tree.css',
   'layout-pivot.css',
   'note-document.css',
+  'note-lines.css',
   'note-timeline.css',
   'note-theme.css',
   'note-show.css',
@@ -53,7 +54,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
 export const STAGE2_BUNDLE_NAME = 'thoughtknot-bundle.js';
 
 const IMPORT_RE = /^import\s*\{([\s\S]*?)\}\s*from\s*['"](\.\/[^'"]+)['"];?\s*$/gm;
-const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
+const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
 const EXPORT_BLOCK_RE = /^export\s*\{([\s\S]*?)\};?\s*$/gm;
 
 /** Keeps the later lines of a file at the same distance from its first one. See `placeInBundle`. */

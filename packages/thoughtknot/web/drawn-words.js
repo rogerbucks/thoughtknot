@@ -2,6 +2,11 @@
 // the stored ones and are not drawn, so a place in one is another place in the other.
 
 import { keepPieces, piecesOf } from './markdown-body.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('drawnWords', {
+  highlighted: 'Highlighted in {color}',
+});
 
 const WORD = /[\p{L}\p{N}]+/gu;
 const lengthOf = ({ node }) => node.textContent.length;
@@ -82,7 +87,7 @@ const newMark = (doc, words, over) => {
   const [top] = over;
   el.className = 'tk-hl';
   Object.assign(el.dataset, { marks: over.map((one) => one.id).join(' '), color: top.color });
-  el.title = `Highlighted in ${top.color}`;
+  el.title = say('highlighted', { color: top.color });
   el.setAttribute('aria-description', el.title);
   el.append(words);
   return el;

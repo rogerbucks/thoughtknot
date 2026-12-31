@@ -41,11 +41,12 @@ function find(key) {
   return { entry: source, language: SOURCE };
 }
 
-/** One screen's words. Returns `say(key, values)`. A number is written the user's way, and `count` picks the plural. */
+/** One screen's words. Returns `say(key, values)`, and `say.has(key)`. A number is written the user's way, and `count` picks the plural. */
 export function wordsFor(screen, words) {
   for (const [key, entry] of Object.entries(words)) held.source.set(`${screen}.${key}`, entry);
-  return (key, values = {}) => {
-    if (!Object.hasOwn(words, key)) throw new Error(`The words of ${screen} have no "${key}".`);
+  const has = (key) => Object.hasOwn(words, key);
+  const say = (key, values = {}) => {
+    if (!has(key)) throw new Error(`The words of ${screen} have no "${key}".`);
     const { entry, language, test } = find(`${screen}.${key}`);
     let text = entry;
     if (typeof entry !== 'string') {
@@ -58,6 +59,7 @@ export function wordsFor(screen, words) {
       return typeof value === 'number' ? region().number(value) : String(value);
     });
   };
+  return Object.assign(say, { has });
 }
 
 /** What is wrong with a translation, one line each. A key that it leaves out is fine: that one stays in English. */

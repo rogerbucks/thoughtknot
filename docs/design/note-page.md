@@ -75,6 +75,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
   bottom, then left to right. Changing it never moves anything on the canvas. Screen readers and Document use it.
 - Every layout keeps the reading order, and treats every kind of object alike.
 
+- **Lines** go between linked items, dashed until the link is checked. They go round items with square corners, and the
+  user can lead one another way by dragging it or from its panel. Linked items that are not on the canvas are offered, and
+  never added by themselves (#3609). An item inside a group or note on the canvas has no line of its own there.
 - The canvas has no edges. It grows on every side, and **See all of it** brings everything into view.
 
 ## Typing

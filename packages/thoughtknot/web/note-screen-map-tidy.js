@@ -4,7 +4,7 @@
 import { tidyBoxes } from './canvas-tidy.js';
 import { makeWay } from './item-map.js';
 import { spotOf } from './item-place.js';
-import { optionsOf } from './note-options.js';
+import { optionsOf, saveOptions } from './note-options.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { groupsOn, idIn, keyOf, mapFor, mapNow, saveOnMap } from './note-screen-map.js';
 import { linksOn } from './note-tree.js';
@@ -20,6 +20,7 @@ const say = wordsFor('note-tidy', {
   align_distribute: 'Line up and space out',
   done: { one: 'Tidied up {count} item.', other: 'Tidied up {count} items.' },
   already: 'This is tidy already.',
+  notHere: 'A canvas can only be tidied in ThoughtKnot itself.',
   not: 'Show this note as a Canvas first, and then tidy it up.',
 });
 /** Between two items, before the space that the user chose for this canvas. */
@@ -43,11 +44,21 @@ function tidied(ctx, id, kind, groups, others) {
   return makeWay(tidyBoxes(kind, all, links, GAP * optionsOf(ctx, id).space), others);
 }
 
+/** Lines that the user led another way go where they fit best again, because their items will be somewhere else. */
+async function freeLines(ctx, id, only) {
+  const { past } = optionsOf(ctx, id).links;
+  const isIts = (key) => !only || key.split('|').some((one) => only.includes(one));
+  if (!Object.keys(past).some(isIts)) return;
+  const left = Object.fromEntries(Object.entries(past).filter(([key]) => !isIts(key)));
+  await saveOptions(ctx, id, ({ links }) => ({ links: { ...links, past: left } }));
+}
+
 export async function tidyMap(ctx, kind) {
   const { activeContainerId: id } = ctx.local;
-  if (!ctx.userApi() || !mapFor(ctx, id)) return void ctx.setStatus(say('not'));
-  const body = await mapNow(ctx, id);
+  if (!mapFor(ctx, id)) return void ctx.setStatus(say('not'));
+  if (!ctx.userApi()) return void ctx.setStatus(say('notHere'));
   const only = picked(ctx, id);
+  const body = await mapNow(ctx, id);
   const isMeant = ({ slots }) => !only || slots.some((slot) => only.includes(idIn(slot)));
   const every = groupsOn(ctx, body);
   const groups = every.filter(isMeant);
@@ -64,8 +75,10 @@ export async function tidyMap(ctx, kind) {
     }
   });
   if (own.size === 0) return void ctx.setStatus(say('already'));
+  await freeLines(ctx, id, only);
+  // Giving the lines back drew the note again.
   holdPlaces(ctx);
-  await saveOnMap(ctx, body, own, { message: say('done', { count: own.size }) });
+  await saveOnMap(ctx, await mapNow(ctx, id), own, { message: say('done', { count: own.size }) });
 }
 
 /** What to choose from, in the panel of the layout of a canvas. */
