@@ -1,6 +1,71 @@
 // ThoughtKnot References Library UI (shared evidence layer for Research + Planning).
 // Zero innerHTML; plain-language cards, filter bar, usage backlinks, inline capture, and citation linking.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmReferences', {
+    titleEG: 'Title (e.g. Oct Bank Statement)',
+    bankStatement: 'Bank Statement',
+    email: 'Email',
+    invoice: 'Invoice',
+    quote: 'Quote',
+    taxAtoStatement: 'Tax / ATO Statement',
+    utilityStatement: 'Utility Statement',
+    pdfDocument: 'PDF Document',
+    otherReference: 'Other Reference',
+    issuerSenderOptional: 'Issuer / Sender (optional)',
+    pasteEmailText: 'Paste email text, statement lines, or key excerpt…',
+    saveReferenceNot: 'Save Reference (not checked)',
+    cancel: 'Cancel',
+    capturedReferenceInto: 'Captured reference into shared sources/ library (trust_status="not checked").',
+    captureReference: 'Capture Reference',
+    title: 'Title',
+    type: 'Type',
+    issuer: 'Issuer',
+    date: 'Date',
+    text: 'Text',
+    referenceCaptureFailed: 'Reference capture failed: {why}',
+    whyReferenceApplies: 'Why this reference applies (optional)',
+    linkCitation: 'Link Citation',
+    linkedSources: 'Linked sources/{id} to {targetCollection}/{targetId}.',
+    citationLinkFailed: 'Citation link failed: {why}',
+    whatShow: 'What to show',
+    myReferences: 'My References',
+    securityList: 'Security list',
+    restore: 'Restore',
+    restoredYourReferences: 'Restored to your References.',
+    couldNotRestore: 'Could not restore it: {why}',
+    sharedReferencesLibrary: '📚 Shared References Library',
+    immutableEmailsPdfs:
+      'Immutable emails, PDFs, and statements stored once and drawn on by both Research and Planning.',
+    captureReference2: '+ Capture Reference',
+    totalReferences: 'Total References',
+    official: 'Official',
+    notChecked: 'Not Checked',
+    citedResearch: 'Cited in Research',
+    citedPlanning: 'Cited in Planning',
+    searchStatementsIssuers: 'Search statements, issuers, emails…',
+    allTypes: 'All Types',
+    emails: 'Emails',
+    statements: 'Statements',
+    invoicesTax: 'Invoices / Tax',
+    allUsage: 'All Usage',
+    usedResearch: 'Used in Research',
+    usedPlanning: 'Used in Planning',
+    uncited: 'Uncited',
+    archived: 'Archived',
+    noReferencesMatch:
+      'No references match these filters yet. Drop PDFs/EMLs/CSVs into research/inbox/, pull from Fastmail, or click "+ Capture Reference".',
+    reference: 'Reference',
+    issuerDate: 'Issuer & Date',
+    drawn: 'Drawn On By',
+    trust: 'Trust',
+    action: 'Action',
+    research: '🔬 Research ({count})',
+    planning: '🎯 Planning ({count})',
+    notChecked2: 'not checked',
+    cite: 'Cite',
+    sharedReferencesLibrary2: 'Shared references library',
+  });
+
   const RESEARCH_COLS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
   const PLANNING_COLS = new Set([
     'goals',
@@ -100,38 +165,38 @@
     box.style.cssText =
       'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;background:var(--tk-well);';
     const titleInp = mk('input');
-    titleInp.placeholder = 'Title (e.g. Oct Bank Statement)';
+    titleInp.placeholder = say('titleEG');
     titleInp.required = true;
     const typeSel = mk('select');
     for (const [val, lbl] of [
-      ['bank_statement', 'Bank Statement'],
-      ['email', 'Email'],
-      ['invoice', 'Invoice'],
-      ['quote', 'Quote'],
-      ['tax_statement', 'Tax / ATO Statement'],
-      ['utility_statement', 'Utility Statement'],
-      ['pdf_document', 'PDF Document'],
-      ['reference', 'Other Reference'],
+      ['bank_statement', say('bankStatement')],
+      ['email', say('email')],
+      ['invoice', say('invoice')],
+      ['quote', say('quote')],
+      ['tax_statement', say('taxAtoStatement')],
+      ['utility_statement', say('utilityStatement')],
+      ['pdf_document', say('pdfDocument')],
+      ['reference', say('otherReference')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
       typeSel.appendChild(o);
     }
     const issuerInp = mk('input');
-    issuerInp.placeholder = 'Issuer / Sender (optional)';
+    issuerInp.placeholder = say('issuerSenderOptional');
     const dateInp = mk('input');
     dateInp.type = 'date';
     const bodyArea = mk('textarea');
     bodyArea.rows = 4;
-    bodyArea.placeholder = 'Paste email text, statement lines, or key excerpt…';
+    bodyArea.placeholder = say('pasteEmailText');
     bodyArea.style.gridColumn = '1 / -1';
     bodyArea.required = true;
 
     const actions = mk('div', 'mm-icon-group');
     actions.style.gridColumn = '1 / -1';
-    const saveBtn = mk('button', 'mm-icon-btn active', 'Save Reference (not checked)');
+    const saveBtn = mk('button', 'mm-icon-btn active', say('saveReferenceNot'));
     saveBtn.type = 'submit';
-    const cancelBtn = mk('button', 'mm-icon-btn', 'Cancel');
+    const cancelBtn = mk('button', 'mm-icon-btn', say('cancel'));
     cancelBtn.type = 'button';
     let forgetForm = () => {};
     cancelBtn.onclick = () => {
@@ -161,18 +226,18 @@
       // Words that came while it was being saved stay on the screen.
       refState.showCaptureForm = hasMore();
       await onSnapshot();
-      setStatus('Captured reference into shared sources/ library (trust_status="not checked").');
+      setStatus(say('capturedReferenceInto'));
     };
     const form = window.__TK_FORMS__?.open({
       name: 'reference',
-      title: 'Capture Reference',
+      title: say('captureReference'),
       host: box,
       fields: [
-        { key: 'title', label: 'Title', control: titleInp },
-        { key: 'type', label: 'Type', control: typeSel },
-        { key: 'issuer', label: 'Issuer', control: issuerInp },
-        { key: 'date', label: 'Date', control: dateInp },
-        { key: 'body', label: 'Text', control: bodyArea },
+        { key: 'title', label: say('title'), control: titleInp },
+        { key: 'type', label: say('type'), control: typeSel },
+        { key: 'issuer', label: say('issuer'), control: issuerInp },
+        { key: 'date', label: say('date'), control: dateInp },
+        { key: 'body', label: say('text'), control: bodyArea },
       ],
       isNew: true,
       save: capture,
@@ -184,7 +249,7 @@
       try {
         await (form ? form.save() : capture());
       } catch (err) {
-        setStatus('Reference capture failed: ' + (err?.message || err));
+        setStatus(say('referenceCaptureFailed', { why: err?.message || err }));
       } finally {
         saveBtn.disabled = false;
       }
@@ -203,9 +268,9 @@
       sel.appendChild(o);
     }
     const whyInp = mk('input');
-    whyInp.placeholder = 'Why this reference applies (optional)';
+    whyInp.placeholder = say('whyReferenceApplies');
     whyInp.style.minWidth = '180px';
-    const goBtn = mk('button', 'mm-icon-btn active', 'Link Citation');
+    const goBtn = mk('button', 'mm-icon-btn active', say('linkCitation'));
     goBtn.type = 'button';
     goBtn.disabled = targets.length === 0;
     goBtn.onclick = async () => {
@@ -222,9 +287,9 @@
         });
         refState.linkingRefId = null;
         await onSnapshot();
-        setStatus(`Linked sources/${src.id} to ${targetCollection}/${targetId}.`);
+        setStatus(say('linkedSources', { id: src.id, targetCollection, targetId }));
       } catch (err) {
-        setStatus('Citation link failed: ' + (err?.message || err));
+        setStatus(say('citationLinkFailed', { why: err?.message || err }));
       } finally {
         goBtn.disabled = false;
       }
@@ -271,10 +336,10 @@
   function renderViewSwitch(ctx) {
     const row = mk('div', 'mm-icon-group');
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', 'What to show');
+    row.setAttribute('aria-label', say('whatShow'));
     for (const [showList, label] of [
-      [false, 'My References'],
-      [true, 'Security list'],
+      [false, say('myReferences')],
+      [true, say('securityList')],
     ]) {
       const on = refState.showList === showList;
       const b = mk('button', 'mm-icon-btn' + (on ? ' active' : ''), label);
@@ -290,16 +355,16 @@
   }
 
   function renderRestoreButton(src, ctx) {
-    const btn = mk('button', 'mm-icon-btn', 'Restore');
+    const btn = mk('button', 'mm-icon-btn', say('restore'));
     btn.type = 'button';
     btn.onclick = async () => {
       btn.disabled = true;
       try {
         await ctx.callTool('thoughtknot_list_action', { action: 'restore', referenceId: src.id });
         await ctx.onSnapshot();
-        ctx.setStatus('Restored to your References.');
+        ctx.setStatus(say('restoredYourReferences'));
       } catch (err) {
-        ctx.setStatus('Could not restore it: ' + (err?.message || err));
+        ctx.setStatus(say('couldNotRestore', { why: err?.message || err }));
         btn.disabled = false;
       }
     };
@@ -340,16 +405,10 @@
     const headCard = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const titleBox = mk('div');
-    titleBox.appendChild(mk('h2', '', '📚 Shared References Library'));
-    titleBox.appendChild(
-      mk(
-        'div',
-        'mm-sub',
-        'Immutable emails, PDFs, and statements stored once and drawn on by both Research and Planning.',
-      ),
-    );
+    titleBox.appendChild(mk('h2', '', say('sharedReferencesLibrary')));
+    titleBox.appendChild(mk('div', 'mm-sub', say('immutableEmailsPdfs')));
     head.appendChild(titleBox);
-    const capBtn = mk('button', 'mm-icon-btn active', '+ Capture Reference');
+    const capBtn = mk('button', 'mm-icon-btn active', say('captureReference2'));
     capBtn.type = 'button';
     capBtn.onclick = () => {
       refState.showCaptureForm = !refState.showCaptureForm;
@@ -360,11 +419,11 @@
 
     const wells = mk('div', 'mm-wells');
     for (const [lbl, val] of [
-      ['Total References', sources.length],
-      ['Official', officialCount],
-      ['Not Checked', sources.length - officialCount],
-      ['Cited in Research', researchCited],
-      ['Cited in Planning', planningCited],
+      [say('totalReferences'), sources.length],
+      [say('official'), officialCount],
+      [say('notChecked'), sources.length - officialCount],
+      [say('citedResearch'), researchCited],
+      [say('citedPlanning'), planningCited],
     ]) {
       const w = mk('div', 'mm-well');
       w.appendChild(mk('div', 'mm-micro', lbl));
@@ -385,7 +444,7 @@
     const qInp = mk('input');
     qInp.type = 'search';
     qInp.dataset.tkSearchId = 'references-search';
-    qInp.placeholder = 'Search statements, issuers, emails…';
+    qInp.placeholder = say('searchStatementsIssuers');
     qInp.value = refState.query;
     qInp.oninput = () => {
       refState.query = qInp.value;
@@ -394,11 +453,11 @@
     bar.appendChild(qInp);
 
     for (const [key, lbl] of [
-      ['all', 'All Types'],
-      ['email', 'Emails'],
+      ['all', say('allTypes')],
+      ['email', say('emails')],
       ['pdf', 'PDFs'],
-      ['statement', 'Statements'],
-      ['invoice', 'Invoices / Tax'],
+      ['statement', say('statements')],
+      ['invoice', say('invoicesTax')],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (refState.typeFilter === key ? ' active' : ''), lbl);
       b.type = 'button';
@@ -411,11 +470,11 @@
 
     const useSel = mk('select');
     for (const [val, lbl] of [
-      ['all', 'All Usage'],
-      ['research', 'Used in Research'],
-      ['planning', 'Used in Planning'],
-      ['uncited', 'Uncited'],
-      ['archived', 'Archived'],
+      ['all', say('allUsage')],
+      ['research', say('usedResearch')],
+      ['planning', say('usedPlanning')],
+      ['uncited', say('uncited')],
+      ['archived', say('archived')],
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
@@ -458,13 +517,7 @@
     });
 
     if (filtered.length === 0) {
-      listCard.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          'No references match these filters yet. Drop PDFs/EMLs/CSVs into research/inbox/, pull from Fastmail, or click "+ Capture Reference".',
-        ),
-      );
+      listCard.appendChild(mk('p', 'mm-sub', say('noReferencesMatch')));
       wrap.appendChild(listCard);
       root.appendChild(wrap);
       return;
@@ -473,7 +526,7 @@
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Reference', 'Type', 'Issuer & Date', 'Drawn On By', 'Trust', 'Action']) {
+    for (const h of [say('reference'), say('type'), say('issuerDate'), say('drawn'), say('trust'), say('action')]) {
       hr.appendChild(mk('th', '', h));
     }
     thead.appendChild(hr);
@@ -512,19 +565,21 @@
 
       const tdUsage = document.createElement('td');
       const chips = mk('div', 'mm-icon-group');
-      if (u.research.length > 0) chips.appendChild(mk('span', 'mm-badge brand', `🔬 Research (${u.research.length})`));
-      if (u.planning.length > 0) chips.appendChild(mk('span', 'mm-badge ok', `🎯 Planning (${u.planning.length})`));
-      if (u.research.length === 0 && u.planning.length === 0) chips.appendChild(mk('span', 'mm-sub', 'Uncited'));
+      if (u.research.length > 0)
+        chips.appendChild(mk('span', 'mm-badge brand', say('research', { count: u.research.length })));
+      if (u.planning.length > 0)
+        chips.appendChild(mk('span', 'mm-badge ok', say('planning', { count: u.planning.length })));
+      if (u.research.length === 0 && u.planning.length === 0) chips.appendChild(mk('span', 'mm-sub', say('uncited')));
       tdUsage.appendChild(chips);
       tr.appendChild(tdUsage);
 
       const tdTrust = document.createElement('td');
-      const tVal = s.trust_status || s.status || 'not checked';
+      const tVal = s.trust_status || s.status || say('notChecked2');
       tdTrust.appendChild(mk('span', 'mm-badge ' + (tVal === 'official' ? 'ok' : 'warn'), tVal));
       tr.appendChild(tdTrust);
 
       const tdAct = document.createElement('td');
-      const citeBtn = mk('button', 'mm-icon-btn', 'Cite');
+      const citeBtn = mk('button', 'mm-icon-btn', say('cite'));
       citeBtn.type = 'button';
       citeBtn.onclick = () => {
         refState.linkingRefId = refState.linkingRefId === s.id ? null : s.id;
@@ -538,7 +593,7 @@
     const tScroll = mk('div', 'mm-table-scroll');
     tScroll.tabIndex = 0;
     tScroll.setAttribute('role', 'region');
-    tScroll.setAttribute('aria-label', 'Shared references library');
+    tScroll.setAttribute('aria-label', say('sharedReferencesLibrary2'));
     tScroll.appendChild(tbl);
     listCard.appendChild(tScroll);
     wrap.appendChild(listCard);

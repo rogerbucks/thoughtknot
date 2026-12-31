@@ -69,11 +69,11 @@ const KNOWN_MEANINGS = new Set(MEANINGS.map(([meaning]) => meaning));
 const ROUTE_WORDS = new Set(
   (
     'ai altitude-bands annotations api app app-settings auth bin blocks capabilities changes chat check checks cite ' +
-    'collections compact confirms core edges empty events external external-refs external-tokens fields focus-filter ' +
+    'collections compact confirms core edges empty events exports external external-refs external-tokens fields focus-filter ' +
     'groupings groups health host import ink ink-strokes intake items language login logout marks mcp members merge migrate ' +
     'models move nodes ocr options order passkeys placements point-folder problems promote prune put-back query ' +
     'rebuild-index redo references register revert revisions revoke rpc run run-due schema search settings setup ' +
-    'snapshots sqlcipher start-fresh status steps stores surfaces tags test-connection thoughtknot timeline-cues ' +
+    'snapshots sqlcipher start start-fresh state status steps stop stores surfaces tags test-connection thoughtknot timeline-cues ' +
     'timelines undo unlock values vault verify view-overrides watchers zones'
   ).split(' '),
 );

@@ -301,7 +301,7 @@ export function createStudioMcpHandler({
       ...{ msg, leaveOut, studioDb: activeCoordinator.researchDb, vaultRoot: resolvedVaultRoot },
       isReadOnly: activeScope.readOnly,
       isWindow,
-      call: async ({ store, coordinator }, { isReading, withView }) => {
+      call: async ({ store, coordinator }, { isReading, withView, again = msg }) => {
         const actingFor = (tools, isReading) =>
           actingOn(isWindow ? tools.store : storeForAssistant(tools.store), {
             adapter: isExt ? null : tools.coordinator.missionAdapter,
@@ -313,7 +313,7 @@ export function createStudioMcpHandler({
         // Some changes are answered with everything that is there now.
         if (withView)
           forAssistant.collectSnapshot = (topic) => withView((t) => actingFor(t, true).collectSnapshot(topic));
-        return handleMcpRequest(msg, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
+        return handleMcpRequest(again, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
       },
       finish: (db, answer) => freshAnswers(db, hideDeletedFields(activeCoordinator.researchDb.db, answer)),
     });
