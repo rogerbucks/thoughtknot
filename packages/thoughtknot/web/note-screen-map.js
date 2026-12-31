@@ -36,7 +36,7 @@ const HELD_MS = 600;
 const ITEM = '[data-node-id]';
 /** One step in pixels, from the menu and with a key. */
 const STEP = Object.freeze({ menu: 40, key: 10 });
-const { abs, max, min, round } = Math;
+const { max, min, round } = Math;
 
 export const isMap = (el) =>
   el.classList.contains('layout-spatial') && !el.classList.contains('is-folded') && !el.classList.contains('is-mirror');
@@ -182,8 +182,8 @@ function stepFrom(moving, others, [dx, dy], by, far) {
 
 const wayOf = (way) => WAYS.find(([key]) => key === way).slice(1);
 
-/** Moves items one step, after `far` steps at once. Presses that come quickly are done one after the other. */
-export function nudge(ctx, readWhat, way, by = STEP.key, far = 0) {
+/** Moves items one step, after as many at once as `farOf` says from where they are. Presses that come quickly are done one after the other. */
+export function nudge(ctx, readWhat, way, by = STEP.key, farOf = () => 0) {
   const { local } = ctx;
   const go = () =>
     ctx.screen.run(async () => {
@@ -191,7 +191,7 @@ export function nudge(ctx, readWhat, way, by = STEP.key, far = 0) {
       const what = readWhat();
       if (!what || !mapFor(ctx, what.from)) return;
       const isDone = await moveOnMap(ctx, what, (moving, others) => {
-        const boxes = stepFrom(moving, others, wayOf(way), by, far);
+        const boxes = stepFrom(moving, others, wayOf(way), by, farOf(moving));
         if (boxes) holdPlaces(ctx);
         return boxes;
       });
@@ -210,14 +210,22 @@ export function nudge(ctx, readWhat, way, by = STEP.key, far = 0) {
  */
 export function holdNudge(ctx, readWhat, way) {
   const { local } = ctx;
+  const [dx, dy] = wayOf(way);
   if (local.holding?.way !== way) void local.holding?.end();
   const held = (local.holding ??= {
-    ...{ way, far: 0, slots: new Set(), timer: null },
+    ...{ way, goal: null, slots: new Set(), timer: null },
+    /** How many steps it is from here to where they show. The save of the first press can have moved them since. */
+    far([slot]) {
+      const { goal } = held;
+      if (!goal) return 0;
+      const { l, t } = spotOf(slot);
+      return round(((goal.l - l) * dx + (goal.t - t) * dy) / STEP.key);
+    },
     end() {
       clearTimeout(held.timer);
       local.holding = null;
       for (const slot of held.slots) slot.style.translate = '';
-      return held.far > 0 ? nudge(ctx, readWhat, way, STEP.key, held.far - 1) : null;
+      return held.goal && nudge(ctx, readWhat, way, STEP.key, (moving) => max(0, held.far(moving) - 1));
     },
   });
   clearTimeout(held.timer);
@@ -227,10 +235,10 @@ export function holdNudge(ctx, readWhat, way) {
   if (!body) return;
   const ids = what.nodes.map((n) => n.id);
   const { moving, others } = movingOn(ctx, body, ids);
-  const to = moving.length > 0 && stepFrom(moving, others, wayOf(way), STEP.key, held.far);
+  const to = moving.length > 0 && stepFrom(moving, others, wayOf(way), STEP.key, held.far(moving));
   if (!to) return;
+  [held.goal] = to;
   const by = [to[0].l - spotOf(moving[0]).l, to[0].t - spotOf(moving[0]).t];
-  held.far = round((abs(by[0]) + abs(by[1])) / STEP.key);
   // The save of the first press can have drawn the canvas again.
   for (const slot of moving) {
     held.slots.add(slot);
