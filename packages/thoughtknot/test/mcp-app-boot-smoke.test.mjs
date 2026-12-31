@@ -591,12 +591,12 @@ async function bootWebApp(indexHtml, respond) {
   Object.assign(ctx, researchScope);
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
+  ctx.collectTopicContainers = () => [];
+  ctx.renderContainersAndNarrativesSection = () => {};
   Object.assign(ctx, privateLock);
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
-  ctx.collectTopicContainers = () => [];
-  ctx.renderContainersAndNarrativesSection = () => {};
   ctx.startShell = () => {};
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
