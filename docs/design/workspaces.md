@@ -1,6 +1,6 @@
 ---
 title: 'Several workspaces: one for each purpose, with a wall between them'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 and the server part of step 2 are built and switched off
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1, and the server and pages of step 2, are built and switched off
 issue: '#3553, #3542, #3457, #3506'
 scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
 ---
@@ -74,7 +74,9 @@ The rules that the rest depends on.
 8. **The browser is the weak side.** All workspaces have one address and one sign-in, so a harmful script that got into one page
    could ask for another workspace. The page's security token is therefore tied to its code, and a request with the token of
    another is refused. That stops mistakes, not a script that fetches a new page. A separate address for each workspace
-   (`CODE.localhost`) would stop that too. Step 2 tries it in Safari and Chrome, with passkeys, and decides before links are made.
+   (`CODE.localhost`) would stop that too, but it was not chosen: each would need its own sign-in, and the app is also opened
+   from a phone at one private address that has no room for more names. So the pages must keep harmful scripts out: what a note
+   holds is never run, and step 5 looks for ways around that.
 
 ## Opening and switching _(Proposed)_
 
@@ -345,7 +347,7 @@ All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 | Step | What |
 |---|---|
 | 1 | The list, states, holds, opening without creating, keys |
-| 2 | A bundle for each, the code in every path and link, one address or one for each, live updates kept apart |
+| 2 | A bundle for each, the code in every path and link, live updates kept apart |
 | 3 | Assistants: secrets, tokens, `in`, the router |
 | 4 | Backup, restore, install, going back. Mail and alert settings filed by code, and only then watchers |
 | 5 | **Adversarial review of the built change** |
