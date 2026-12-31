@@ -132,7 +132,7 @@ function describeRows(db, rows) {
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
     [spaced(rows), 'Changed the space between items of'],
-    [isFirstPlace(lastPlace(rows)) && lastPlace(rows), 'Placed'],
+    [isFirstPlace(lastPlace(rows)) && sizeWords(rows) === 'Resized' && lastPlace(rows), 'Placed'],
     [isSize(rows) && lastPlace(rows), isSize(rows) && sizeWords(rows)],
     [isMapMove(rows) && lastPlace(rows), 'Moved'],
     regrouped(rows),

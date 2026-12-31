@@ -59,7 +59,7 @@ function idsIn(ctx, id) {
 }
 
 /** The links between these items, as `[above, under]`. */
-function linksOn({ local }, ids) {
+export function linksOn({ local }, ids) {
   return local.edges
     .filter((e) => live(e) && e.from_id !== e.to_id && ids.has(e.from_id) && ids.has(e.to_id) && e.kind !== 'annotates')
     .map((e) =>

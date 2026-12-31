@@ -48,7 +48,7 @@ function startOf(ctx, what, { note, body }, el) {
   if (note.id !== what.from) {
     const boxes = what.nodes.map((_, i) => boxAt(i * STAGGER, i * STAGGER, 230, 110));
     const others = [...body.children].map(spotOf).filter(Boolean);
-    return { boxes, others, lead: boxes[0], moving: [], drawings: [] };
+    return { boxes, others, lead: boxes[0], moving: [] };
   }
   const found = movingOn(
     ctx,
