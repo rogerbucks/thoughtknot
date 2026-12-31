@@ -757,6 +757,16 @@ test('an assistant that deletes a note is not told of what moves out of it throu
   assert.deepEqual([next.moved, next.inside], [[], ['last']]);
   const shown = await ask({ path: '/placements?parent_id=open-kid' });
   assert.doesNotMatch(JSON.stringify(shown), /"last"/);
+
+  // Or in a note that is marked itself, and in one that is not.
+  for (const id of ['secret', 'page', 'leaf'])
+    repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, USER);
+  repo.createPlacement({ id: 'f', parent_id: 'secret', child_id: 'page' }, USER);
+  repo.createPlacement({ id: 'h', parent_id: 'open-kid', child_id: 'page' }, USER);
+  repo.createPlacement({ id: 'g', parent_id: 'page', child_id: 'leaf' }, USER);
+  researchDb.db.prepare("UPDATE nodes SET properties_json = ? WHERE id = 'secret'").run(JSON.stringify(MARK));
+  const last = await ask({ method: 'DELETE', path: '/nodes/page' });
+  assert.deepEqual([last.moved, last.inside], [[{ parent_id: 'open-kid', child_id: 'leaf' }], ['leaf']]);
 });
 
 test('a group of notes counts no member that is in it through a marked place', async (t) => {
