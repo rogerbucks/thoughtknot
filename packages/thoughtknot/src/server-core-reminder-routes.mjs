@@ -1,6 +1,7 @@
 // HTTP routes for the user's reminders (#3498). Only for the user's own windows. Never for an assistant.
 import { isByAppWindow } from './core-revisions.mjs';
-import { addReminder, dropReminder, listReminders, moveReminder, readSettings, saveSettings } from './reminders.mjs';
+import { addReminder, dropReminder, listReminders, moveReminder, readSettings } from './reminders.mjs';
+import { saveReminderSettings } from './settings-save.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -16,7 +17,7 @@ export async function handleCoreReminderRoutes({ req, res, method, rest, studioD
     if (isPlainObject(body.add)) addReminder(studioDb, body.add);
     else if (isPlainObject(body.move)) moveReminder(studioDb, body.move);
     else if (typeof body.drop === 'string') dropReminder(studioDb, body.drop);
-    else if (body.settings && !isPrivate) saveSettings(studioDb.db, body.settings);
+    else if (body.settings && !isPrivate) saveReminderSettings(studioDb, body.settings);
     else throw new Refusal('schema', 'Say what to do with a reminder.');
   }
   const reminders = listReminders(studioDb);

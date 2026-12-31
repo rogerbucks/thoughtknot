@@ -96,7 +96,7 @@ test('the setting counts from the next change on, decides nothing by itself, and
   assert.equal(v.says('ferns'), 'Five');
   const logged = v.db.db.prepare("SELECT actor_kind, diff_json FROM revisions WHERE table_name = 'workflow'").all();
   assert.deepEqual([logged.length, logged.every((one) => one.actor_kind === 'human')], [4, true]);
-  assert.match(JSON.stringify(listHistory(v.db, {})), /Changed when changes by assistants show/);
+  assert.match(JSON.stringify(listHistory(v.db, {})), /Changed the setting \\"When changes by assistants show/);
   assert.throws(() => setWorkflow(v.db, 'formal'), { code: 'schema' });
 });
 

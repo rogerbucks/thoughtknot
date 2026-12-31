@@ -4,11 +4,22 @@ import { dataOfStep } from './core-data-history.mjs';
 import { listHistory } from './core-repo-history.mjs';
 import { finishNotes, keepChanges, listReview, openAgain, useOther } from './core-repo-review.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { putSettingBack } from './settings-save.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
-export async function handleCoreReviewRoutes({ req, res, method, rest, url, repo, studioDb, actorCtxFrom }) {
-  if (rest !== '/history' && rest !== '/history/tables' && rest !== '/review' && !rest.startsWith('/review/'))
+export async function handleCoreReviewRoutes({
+  req,
+  res,
+  method,
+  rest,
+  url,
+  repo,
+  studioDb,
+  appSettings,
+  actorCtxFrom,
+}) {
+  if (rest !== '/history' && !rest.startsWith('/history/') && rest !== '/review' && !rest.startsWith('/review/'))
     return false;
   assertActorAllowed(actorCtxFrom(req).actorKind, { privileged: true });
   if (method === 'GET' && rest === '/review') return (void sendJson(res, 200, listReview(studioDb)), true);
@@ -24,6 +35,7 @@ export async function handleCoreReviewRoutes({ req, res, method, rest, url, repo
     '/review/keep': (body, ctx) => keepChanges(studioDb, body, ctx),
     '/review/finish': (_body, ctx) => finishNotes(studioDb, ctx),
     '/review/open': (body, ctx) => openAgain(studioDb, body, ctx),
+    '/history/setting': (body) => putSettingBack({ studioDb, appSettings }, body),
     '/review/other': (body, ctx) => useOther(repo, body, ctx),
   }[rest];
   if (method !== 'POST' || !act) return false;

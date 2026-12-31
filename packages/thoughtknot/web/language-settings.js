@@ -359,4 +359,4 @@ export function renderSettings(host, { doc, tagSearchable, tell, drawn }) {
 
 useRegion(remembered());
 markLanguage();
-window.__TK_LANGUAGE__ = { connect, renderSettings, isRead: () => isLoaded };
+window.__TK_LANGUAGE__ = { connect, renderSettings, isRead: () => isLoaded, refresh: () => (isLoaded ? load() : null) };
