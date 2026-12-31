@@ -229,6 +229,9 @@ for (const [what, [tool, args]] of Object.entries(CHANGES)) {
   });
 }
 
+const rowId = ({ db }, id) =>
+  db.prepare("SELECT id FROM nodes WHERE json_extract(properties_json, '$._legacy_id') = ?").get(id).id;
+
 /** The same as the page of the app does: it reads the pass that came with it, and sends that along. */
 async function windowOf(vault) {
   const { result } = await vault.ask('resources/read', { uri: APP_URI });
@@ -311,6 +314,14 @@ test('a label that the user gave before does not make an assistant’s change th
   assert.deepEqual(whoSaved({ ...book, rev: 2 }), ['human']);
   assert.deepEqual(whoSaved({ ...book, rev: 3, note: 'Read again' }, { by: 'ai' }), ['ai']);
   assert.equal(vault.store.get('research', 'sources', 'book').trust_status, 'working');
+  const link = { id: 'link', from: 'items/roses', to: 'items/tulips', topic: 'garden', trust_status: 'working' };
+  const linkSavedBy = (record, more) => {
+    const from = vault.last();
+    vault.store.save({ zone: 'research', collection: 'relations', id: 'link', record, source: 'list_tidy', ...more });
+    return vault.logged(from).map((r) => r.actor_kind);
+  };
+  assert.deepEqual(linkSavedBy({ ...link, label: 'near', rev: 2 }), ['human']);
+  assert.deepEqual(linkSavedBy({ ...link, label: 'far', rev: 3 }, { by: 'ai' }), ['ai']);
   // A rule of the user's gives the label to what an assistant's job finds.
   assert.deepEqual(whoSaved({ ...book, id: 'found', rev: 1 }, { by: 'ai' }), ['human']);
 });
@@ -348,6 +359,52 @@ test('the pass works on a disk without links, and leaves no other file', (t) => 
   assert.equal(windowPass(dir), pass);
   assert.ok(isWindowPass(dir, pass));
   assert.deepEqual(fs.readdirSync(dir), ['app-window-pass']);
+});
+
+test('an assistant can change the options of a note, not hide them, and Undo brings the user’s back', async (t) => {
+  const vault = openVault(t);
+  const own = { v: 1, zoom: { wide: 2 }, sort: [{ field: 'name' }] };
+  const at = { target_container_id: 'shed', owner_id: 'app:options' };
+  const { id, rev } = vault.repo.createViewOverride({ ...at, persistence: 'saved', deltas_json: own });
+  // What the screen reads: the newest row.
+  const options = async () => {
+    const { structuredContent } = await vault.call(...core('GET', '/view-overrides?owner_id=app:options'));
+    return structuredContent.data.view_overrides.map((row) => JSON.parse(row.deltas_json));
+  };
+  const filter = { v: 1, filter: { any: false, rules: [{ field: 'name', value: 'nothing' }] } };
+  const second = await vault.attempt(...core('POST', '/view-overrides', { ...at, deltas_json: filter }));
+  assert.match(JSON.stringify(second), /has options already/);
+  assert.deepEqual(await options(), [own]);
+  const from = vault.last();
+  await vault.call(...core('PATCH', `/view-overrides/${id}`, { expected_rev: rev, patch: { deltas_json: filter } }));
+  assert.deepEqual(await options(), [filter]);
+  assert.equal(undoStep(vault.researchDb, { step: vault.logged(from)[0].tx_id }, USER).status, 'done');
+  assert.deepEqual(await options(), [own]);
+});
+
+test('an assistant can not put an item out of the user’s reach, by any way of saving one', async (t) => {
+  const vault = openVault(t);
+  const before = vault.showing();
+  const at = (more) => ({ parent_id: 'shed', child_id: 'items/ferns', topic: 'garden', ...more });
+  for (const far of [{ x: 2e6 }, { y: -2e6 }, { w: 2e4 }, { h: 2e4 }]) {
+    for (const [tool, args] of [
+      patch('/placements/shed>rake', far),
+      core('POST', '/placements', { parent_id: 'shed', child_id: rowId(vault, 'tulips'), ...far }),
+      record('placements', 'spot', at(far)),
+      record('placements', 'new-spot', at(far)),
+      app('placements', { id: 'spot', rev: 5, ...at(far) }),
+      ['thoughtknot_propose_placements', { parent_id: 'shed', placements: [{ child_id: 'roses', ...far }] }],
+      [
+        'thoughtknot_propose_container',
+        { id: 'hut', title: 'Hut', topic: 'garden', children: [{ child_id: 'rake', ...far }] },
+      ],
+    ]) {
+      const { isError, structuredContent } = await vault.attempt(tool, args);
+      assert.ok(isError || structuredContent?.ok === false, `${tool} ${JSON.stringify(args)}`);
+    }
+  }
+  assert.deepEqual(vault.showing(), before);
+  await vault.call(...patch('/placements/shed>rake', { x: 1e6, y: -20, w: 1e4 }));
 });
 
 test('only the window turns on the public lists', async (t) => {
