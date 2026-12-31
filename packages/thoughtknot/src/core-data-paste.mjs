@@ -96,13 +96,18 @@ export function dropPaste(studioDb, input, ctx) {
   return { paste, dropped: studioDb.writeImmediate(drop).result };
 }
 
-/** Emptying the Bin clears pastes that nobody has touched for a day. They are in no table, so nothing else would. */
-export function dropOldPastes(db, now) {
+/**
+ * Emptying the Bin clears pastes that nobody has touched for a day. They are in no table, so nothing else would. It takes
+ * one part at a time, and says whether it found one.
+ */
+export function oldPastes(db, now) {
   const before = new Date(new Date(now).getTime() - 24 * 60 * 60 * 1000).toISOString();
-  db.prepare(
-    `DELETE FROM data_pastes WHERE part > ${DONE} AND (actor_kind, actor_id, paste_id) IN
-       (SELECT actor_kind, actor_id, paste_id FROM data_pastes GROUP BY 1, 2, 3 HAVING MAX(kept_at) < ?)`,
-  ).run(before);
+  const drop = db.prepare(
+    `DELETE FROM data_pastes WHERE rowid =
+       (SELECT rowid FROM data_pastes WHERE part > ${DONE} AND (actor_kind, actor_id, paste_id) IN
+         (SELECT actor_kind, actor_id, paste_id FROM data_pastes GROUP BY 1, 2, 3 HAVING MAX(kept_at) < ?) LIMIT 1)`,
+  );
+  return drop.run(before).changes > 0;
 }
 
 /** The rows of a paste, once all its parts are in. */

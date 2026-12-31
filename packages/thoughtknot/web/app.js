@@ -15,7 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
-import { coverPage, unsent } from './unsent-files.js';
+import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -223,8 +223,7 @@ const STORE_FIRST_MS = 20_000;
 /** What is private goes out of sight at the press, however long storing takes. Gives what shows the page again. */
 function coverPrivate(why) {
   if (state.zone !== 'private') return () => {};
-  unsent.privateIs(false);
-  return coverPage(document, why);
+  return unsent.cover(document, why);
 }
 const isAtWork = watchWork({
   doc: document,
@@ -279,6 +278,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.code === 'auth' && url !== '/api/auth/login') {
     state.authenticated = false;
+    document.body.classList.remove('is-note-screen');
     el.btnAuth.textContent = '🔑 Sign In';
     unsent.privateIs(false);
     privateNotes.ended();
@@ -443,7 +443,7 @@ async function loadZone() {
       onMigrate: () => api('/api/host/setup/migrate', { method: 'POST', body: {} }),
       onPointFolder: (vaultRoot) => api('/api/host/setup/point-folder', { method: 'POST', body: { vaultRoot } }),
       onStartFresh: () => api('/api/host/setup/start-fresh', { method: 'POST', body: { confirm: true } }),
-      onRecheck: () => loadZone(),
+      onRecheck: () => openHere(),
     });
     if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
     setStatus('Setup & Repair required before opening your notes.');
@@ -741,7 +741,7 @@ function drawCanvas() {
   el.nodeLayer.textContent = '';
   const rects = new Map();
   const cards = withNewCard(onCanvas(state.items));
-  if (cards.length === 0 && state.authenticated) el.nodeLayer.append(emptyCanvas());
+  if (cards.length === 0 && state.boardels.length === 0 && state.authenticated) el.nodeLayer.append(emptyCanvas());
   cards.forEach((item, idx) => {
     const r = itemRect(item, idx);
     rects.set(item.id, r);
@@ -923,12 +923,14 @@ async function createNoteAt(x, y) {
   setTool('select');
   renderAll();
   setStatus(sayCanvas('added'));
-  storing.set(id, putRecord('items', { ...rec }));
-  try {
-    await storing.get(id);
-  } catch (err) {
-    return void setStatus(sayCanvas('failed', { why: err.message }));
-  }
+  storing.set(id, storeNew(rec, undoStack));
+  await storing.get(id).then(renderCanvas, (err) => setStatus(sayCanvas('failed', { why: err.message })));
+}
+
+/** Stores a new note. `undoStack` is the one of the vault that it was made in. */
+async function storeNew(rec, undoStack) {
+  const { id } = rec;
+  await putRecord('items', { ...rec });
   if (undoStack !== state.undoStack) return;
   if (!state.items.some((one) => one.id === id)) state.items.push(rec);
   pushHistory({
@@ -936,7 +938,6 @@ async function createNoteAt(x, y) {
     undo: () => deleteRecord('items', id),
     redo: () => putRecord('items', { ...rec, rev: 1 }),
   });
-  renderCanvas();
 }
 
 /** The notes that are on their way to the server for the first time. */
@@ -944,20 +945,27 @@ const storing = new Map();
 
 /** The name goes with the note, so Undo takes back both at once. */
 async function nameNewNote(rec, name) {
-  const { zone } = state;
-  if (name) rec.name = name;
+  const { zone, undoStack } = state;
   try {
-    await storing.get(rec.id);
+    await storing.get(rec.id)?.catch(() => {
+      // The first time it did not arrive, so it goes again, with its name.
+      if (zone !== state.zone) return null;
+      rec.name = name ?? rec.name;
+      return storeNew(rec, undoStack);
+    });
     storing.delete(rec.id);
     const now = state.items.find((one) => one.id === rec.id);
     if (zone !== state.zone) return;
-    if (name && now) {
+    if (name && now && now.name !== name) {
       const next = { ...now, name, rev: (now.rev || 0) + 1 };
       await putRecord('items', next);
       Object.assign(now, next);
       setStatus(sayCanvas('named', { name }));
     }
   } catch (err) {
+    if (zone !== state.zone) return;
+    // The words stay in their box, for the next try.
+    if (name) cardName.start(rec, name);
     setStatus(sayCanvas('notNamed', { why: err.message }));
   }
   renderAll();
@@ -2055,6 +2063,7 @@ async function finishAuthSignIn(res) {
 /** The notes and the screen that is chosen, once the user is signed in. */
 async function openHere() {
   await loadZone();
+  syncPublisherView({ skipStage2Load: true });
   if (state.surface === 'stage2') await stage2Workspace?.load();
 }
 
@@ -2113,6 +2122,7 @@ el.btnAuth.onclick = async () => {
     await changes.allSent();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.authenticated = false;
+    document.body.classList.remove('is-note-screen');
     space.signedIn('');
     if (state.events) state.events.close();
     el.btnAuth.textContent = '🔑 Sign In';
@@ -2682,7 +2692,8 @@ function syncPublisherView({ skipStage2Load = false } = {}) {
   el.canvasWrap.hidden = isPub || isStage2 || isResearch || isReview;
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
-  document.body.classList.toggle('is-note-screen', isStage2);
+  // On a phone that leaves only the notes, and before the user has signed in there are none, nor a button to sign in.
+  document.body.classList.toggle('is-note-screen', isStage2 && state.authenticated);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);

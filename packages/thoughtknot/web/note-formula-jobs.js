@@ -1,7 +1,8 @@
 // What a formula can be for (#3346): one field of one note, a field that is worked out on every note, a new one of those,
 // or a total. Each says how the formula is tried, saved and taken away.
 
-import { FIELD_KINDS, formulaOf, isNumberKind, takesFormula } from './field-values.js';
+import { formulaOf, isNumberKind, takesFormula } from './field-values.js';
+import { kindNames } from './field-words.js';
 import { fieldsIn, parseFormula } from './formula-parse.js';
 import {
   draftKey,
@@ -27,7 +28,6 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteFormulaJobs', {
   putField: 'Put in a field',
   addUpWhat: 'Add up what is inside',
-  empty: 'it empty',
   workOutFormula: 'Work it out with a formula',
   onlyYouCan: 'Only you can change this formula, in ThoughtKnot.',
   everyNote: '{name}, on every note',
@@ -38,7 +38,7 @@ const say = wordsFor('noteFormulaJobs', {
 
 const MOST_FIELDS = 12;
 /** What the answers of a field can be. A choice is picked from a list, so it can't be worked out. */
-export const ANSWER_KINDS = Object.freeze(Object.entries(FIELD_KINDS).filter(([kind]) => kind !== 'choice'));
+export const answerKinds = () => kindNames().filter(([kind]) => kind !== 'choice');
 
 const usable = (fields, not) => fields.filter((f) => f.id !== not?.id && f.kind !== 'text').slice(0, MOST_FIELDS);
 
@@ -74,8 +74,9 @@ export function openFormula(ctx, { nodeId, fieldId, button }) {
       title: field.name,
       example: '[Cost] * 3',
       text: waiting ? formulaShown(waiting, local.fields) : hasFormula(node, field) ? textOf(ctx, node, field) : null,
-      // What was typed over it, in words.
-      isWaiting: waiting && (inWords(field, rawOf(node, field)) || say('empty')),
+      isWaiting: Boolean(waiting),
+      // What was typed over the formula, in words. It can be nothing.
+      typedOver: waiting ? inWords(field, rawOf(node, field)) : '',
       pieces: piecesFor(ctx, [node], field),
       try: (typed) => tryFormula(ctx, node, field, typed),
       save: async (typed) => {
@@ -181,7 +182,7 @@ export function openNewFormula(ctx, { name, nodes, button, make }) {
     title: name,
     example: '[Cost] * [Quantity]',
     text: null,
-    shapes: ANSWER_KINDS,
+    shapes: answerKinds(),
     setShape: (kind) => (shape = kind),
     pieces: piecesFor(ctx, nodes, null),
     try(typed) {

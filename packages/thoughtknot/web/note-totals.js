@@ -1,6 +1,6 @@
 // Totals under the columns of a table and beside the headings of groups (#3346). They cover the items that show.
 
-import { compareNumbers, over, plus } from './exact-decimals.js';
+import { compareNumbers, over, plus, sumOf } from './exact-decimals.js';
 import { Mistake, canHaveFields, currencyDigits, dateOf, isNumberKind, readValue } from './field-values.js';
 import { totalOver } from './field-answers.js';
 import { isFormula } from './formula-parse.js';
@@ -30,12 +30,13 @@ export function totalKind(totals, field) {
 
 function digitsFor(field, values) {
   if (field.kind === 'money') return currencyDigits(field.settings.currency);
-  return Math.max(2, ...values.map((x) => x.split('.')[1]?.length ?? 0));
+  // A data table can have more rows than one call can take as arguments.
+  return values.reduce((most, x) => Math.max(most, x.split('.')[1]?.length ?? 0), 2);
 }
 
 function ofNumbers(field, values, kind) {
-  if (kind === 'sum') return values.reduce(plus);
-  if (kind === 'average') return over(values.reduce(plus), String(values.length), digitsFor(field, values));
+  if (kind === 'sum') return sumOf(values);
+  if (kind === 'average') return over(sumOf(values), String(values.length), digitsFor(field, values));
   const sorted = [...values].sort(compareNumbers);
   if (kind === 'lowest') return sorted[0];
   if (kind === 'highest') return sorted.at(-1);

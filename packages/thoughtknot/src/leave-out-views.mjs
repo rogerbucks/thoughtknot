@@ -4,7 +4,12 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
+import { guardTables } from './letting-go.mjs';
 import { Refusal } from './schema.mjs';
+
+/** Data tables are left out for every assistant until there is a tool for them (#3542). No one is asked about it. */
+export const DATA_TABLES = 'data_tables';
+const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: ['dataset'] });
 
 const quoted = (list) => list.map((word) => `'${word}'`).join(',');
 /** A record can say its type in any of these. */
@@ -38,7 +43,8 @@ const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', 
 /** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
 export const ROWS = Object.freeze({
   // An old import kept versions of records in here.
-  vault_meta: "key NOT LIKE 'backup_history%' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
+  vault_meta:
+    "key NOT LIKE 'backup_history%' AND key <> 'data_emptying' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
   nodes: isIn('id'),
   edges: `${isIn('from_id')} AND ${isIn('to_id')}`,
   placements: `${isIn('parent_id')} AND ${isIn('child_id')}`,
@@ -48,7 +54,7 @@ export const ROWS = Object.freeze({
   blobs: seen('blob_id', 'node_blobs', 'blob_id'),
   datasets: isIn('dataset_id'),
   data_changes: isIn('dataset_id'),
-  // What a person pasted and hasn't used yet. No assistant reads it, whatever it may see.
+  // What a person pasted and hasn't used yet. No assistant reads it, whatever it may see. The user's window does.
   data_pastes: '0',
   spans: isIn('node_id'),
   ink_strokes: isIn('ink_node_id'),
@@ -116,6 +122,17 @@ function addWhatBelongs(db, types) {
 
 const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
 
+/** A vault without any is left as it is, so that no assistant waits for what isn't there. */
+function hasDataTables(db) {
+  // A vault from before, on a connection that can't update it, has no place for pastes.
+  const pastes = hasTable(db, 'data_pastes') ? 'EXISTS (SELECT 1 FROM data_pastes)' : '0';
+  const sql = `SELECT EXISTS (SELECT 1 FROM datasets) OR ${pastes}
+    OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')`;
+  return Boolean(db.prepare(sql).pluck().get());
+}
+/** Whether this call has to go without the data tables. One that names the kind could make a note of it. */
+export const needsWithoutTables = (db, args) => hasDataTables(db) || /dataset/i.test(JSON.stringify(args ?? null));
+
 /** What a draft or a reminder says that it is about: the parts of its name, and the ids in it. Not the words typed. */
 function whatItIsOn(key, value) {
   const parts = key.replace(/~[a-z0-9]+$/, '').split('/');
@@ -130,10 +147,13 @@ function whatItIsOn(key, value) {
  * goes with it. `is_its_own` is 0 for one that only has a total in it, which may be changed.
  */
 function listKept(db, types) {
-  const rows = db.prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'");
+  const rows = db
+    .prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'")
+    .all();
+  if (rows.length === 0) return;
   const refs = readRefs(db, { isByRow: true });
   const add = db.prepare('INSERT INTO temp.left_out_kept VALUES (?, ?)');
-  for (const { key, value } of rows.all()) {
+  for (const { key, value } of rows) {
     const isTheirs =
       types.some((type) => key.includes(`/record/${type}/`)) ||
       whatItIsOn(key, JSON.parse(value)).some((one) => refs.has(one));
@@ -141,14 +161,47 @@ function listKept(db, types) {
   }
 }
 
+const LISTS = Object.freeze({
+  left_out: ['id'],
+  left_out_refs: ['ref'],
+  left_out_copies: ['id'],
+  left_out_fields: ['id'],
+  left_out_kept: ['key', 'is_its_own'],
+});
+/** The lists of the last calls, for each open vault. Making them reads every frozen copy, so a call takes them from here. */
+const madeFor = new WeakMap();
+/** Another one as soon as anything in the vault is saved, by this connection of the app or by any other program. */
+const stampOf = ({ db }) =>
+  `${db.pragma('data_version', { simple: true })}/${db.prepare('SELECT total_changes()').pluck().get()}`;
+
+/**
+ * Makes the lists, or takes those of a call before when nothing was saved since. `before` is from before this connection
+ * looked at the vault, and the lists are only taken when it is still the same now, so no save slips in between.
+ */
+function listLeftOut(db, types, from = null, before = null) {
+  for (const [name, [key, ...more]] of Object.entries(LISTS)) {
+    const columns = [`${key} TEXT PRIMARY KEY`, ...more.map((one) => `${one} INTEGER`)];
+    db.exec(`CREATE TEMP TABLE ${name} (${columns.join(', ')}) WITHOUT ROWID`);
+  }
+  if (!from) return makeLists(db, types);
+  if (!madeFor.has(from)) madeFor.set(from, new Map());
+  const made = madeFor.get(from);
+  const known = made.get(types.join());
+  if (known?.stamp === before && stampOf(from) === before) {
+    for (const [name, rows] of Object.entries(known.lists)) {
+      const cells = LISTS[name].map((_, i) => `json_extract(value, '$[${i}]')`);
+      db.prepare(`INSERT INTO temp.${name} SELECT ${cells.join(', ')} FROM json_each(?)`).run(rows);
+    }
+    return;
+  }
+  makeLists(db, types);
+  const read = (name) => [name, JSON.stringify(db.prepare(`SELECT * FROM temp.${name}`).raw().all())];
+  made.set(types.join(), { stamp: before, lists: Object.fromEntries(Object.keys(LISTS).map(read)) });
+}
+
 /** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
-function listLeftOut(db, types) {
-  db.exec(`CREATE TEMP TABLE left_out (id TEXT PRIMARY KEY) WITHOUT ROWID;
-    CREATE TEMP TABLE left_out_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID;
-    CREATE TEMP TABLE left_out_copies (id TEXT PRIMARY KEY) WITHOUT ROWID;
-    CREATE TEMP TABLE left_out_fields (id TEXT PRIMARY KEY) WITHOUT ROWID;
-    CREATE TEMP TABLE left_out_kept (key TEXT PRIMARY KEY, is_its_own INTEGER) WITHOUT ROWID;
-    INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
+function makeLists(db, types) {
+  db.exec(`INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
   addWhatBelongs(db, types);
   listKept(db, types);
   db.exec(
@@ -167,26 +220,30 @@ function listLeftOut(db, types) {
 }
 
 const typesFor = (jobs) => {
-  const types = jobs.flatMap((job) => TYPES_BY_JOB[job] ?? []);
+  const types = jobs.flatMap((job) => TYPES[job] ?? []);
   if (types.length === 0) throw new Refusal('forbidden', 'That kind of work can not be left out.');
   return types;
 };
 
 /** For reading. The connection stays at one moment, so nothing that is added now can slip in. */
-export function hideBehindViews(db, jobs) {
+export function hideBehindViews(db, jobs, { from = null, isWindow = false } = {}) {
+  const before = from && stampOf(from);
   // The lists are in memory and not in the database, which this connection can't write to.
   db.exec('BEGIN');
-  listLeftOut(db, typesFor(jobs));
+  // The moment starts with the first look.
+  db.prepare('SELECT 1 FROM main.vault_meta LIMIT 1').get();
+  listLeftOut(db, typesFor(jobs), from, before);
   const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table'").pluck().all();
   for (const name of tables) {
     if (isOfTheIndex(name)) continue;
     // Each table of data is named after the note that it belongs to, and is found through `datasets`.
     const isData = name.startsWith('ds_');
+    const known = Object.hasOwn(ROWS, name) ? ROWS[name] : '0';
     const rows = isData
       ? `EXISTS (SELECT 1 FROM temp.datasets d WHERE d.table_name = '${name}')`
-      : Object.hasOwn(ROWS, name)
-        ? ROWS[name]
-        : '0';
+      : isWindow && name === 'data_pastes'
+        ? '1'
+        : known;
     db.exec(`CREATE TEMP VIEW "${name}" AS SELECT rowid AS rowid, * FROM main."${name}" WHERE ${rows}`);
   }
   workOutTotals(db);
@@ -198,6 +255,7 @@ export function hideBehindViews(db, jobs) {
  * something in them that is left out. A total that is only old is no reason to hide a note from a search.
  */
 function workOutTotals(db) {
+  if (!db.prepare(`SELECT 1 FROM main.nodes WHERE ${hasTotal('properties_json')} LIMIT 1`).get()) return;
   const notes = newAnswers(db, null);
   if (notes.length === 0) return;
   db.exec(`CREATE TEMP TABLE left_out_totals (id TEXT PRIMARY KEY, properties_json TEXT, content_json TEXT) WITHOUT ROWID;
@@ -219,9 +277,13 @@ function workOutTotals(db) {
 export const NOT_THERE = 'There is nothing here that you can change.';
 
 /** For changes, which need the tables themselves. What is left out can't be changed, added, or tied to anything. */
-export function guardChanges(db, jobs) {
+export function guardChanges(db, jobs, from = null) {
   const types = typesFor(jobs);
-  listLeftOut(db, types);
+  listLeftOut(db, types, from, from && stampOf(from));
+  const hasTablesOut = jobs.includes(DATA_TABLES);
+  const isTable = isOfType('n', TYPES[DATA_TABLES]);
+  const table = db.prepare(`SELECT 1 FROM main.nodes n WHERE id = ? AND ${isTable}`);
+  guardTables(db, (id) => hasTablesOut && Boolean(table.get(id)));
   db.function('refuse_left_out', () => {
     throw new Refusal('not_found', NOT_THERE);
   });
@@ -265,7 +327,12 @@ export function guardChanges(db, jobs) {
   };
   for (const [table, columns] of Object.entries(owners)) {
     if (!hasTable(db, table)) continue;
-    const [was, is] = ['OLD', 'NEW'].map((row) => isOut(...columns.map((column) => `${row}.${column}`)));
+    const [was, is] = ['OLD', 'NEW'].map((row) => {
+      const ends = columns.map((column) => `${row}.${column}`);
+      if (!hasTablesOut || !['edges', 'placements'].includes(table)) return `(${isOut(...ends)})`;
+      const onTable = `EXISTS (SELECT 1 FROM main.nodes n WHERE n.id IN (${ends.join(', ')}) AND ${isTable})`;
+      return `((${isOut(...ends)}) AND NOT (is_letting_go() AND ${onTable}))`;
+    });
     refuse('add', 'INSERT', table, is);
     refuse('remove', 'DELETE', table, was);
     // Something beside it in a list may move, and then its own place in the list gets another number.
@@ -291,8 +358,14 @@ export const readRefs = (db, { isByRow }) =>
       .pluck()
       .all(),
   );
+/** The titles of what is left out. `isTable` is for one that only data tables have. */
 export const readTitles = (db) =>
-  db.prepare(`SELECT DISTINCT title FROM main.nodes WHERE id IN (${OUT}) AND title <> ''`).pluck().all();
+  db
+    .prepare(
+      `SELECT title, MIN(LOWER(kind) = 'dataset') AS isTable FROM main.nodes
+       WHERE id IN (${OUT}) AND title <> '' GROUP BY title`,
+    )
+    .all();
 
 /** Whether a text is in a record that this connection can see. */
 export const isTextOf = (db, text) =>

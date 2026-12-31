@@ -5,7 +5,7 @@
 import { isOffline } from './save-state.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('saving', {
+const say = wordsFor('keptForm', {
   isBack: 'What you typed here is back. It is not saved yet.',
   letGo: 'Let it go',
   keepIt: 'Keep it',

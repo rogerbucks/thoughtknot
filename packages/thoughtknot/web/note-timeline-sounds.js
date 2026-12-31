@@ -1,6 +1,7 @@
 // The sounds of a timeline on the screen (#3345): the panel where they are added and set, the words that are shown while
 // someone speaks, and the elements that play. note-timeline-sound.js decides what is heard when.
 
+import { untitled } from './common-words.js';
 import { fileUrl } from './note-files.js';
 import { isAway } from './note-show-keys.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -90,7 +91,7 @@ export async function addSound(ctx, tl, node, kind = null) {
   const place = placeOf(ctx, tl);
   const long = await lengthOfFile(ctx.doc, fileUrl(ctx, node));
   if (!place.isOpen()) return;
-  const name = node.title || 'Untitled';
+  const name = node.title || untitled();
   if (long === null) return void ctx.setStatus(say('unread', { name }));
   const track = { id: newId('track'), name, audio_node_id: node.id, duration_ms: long };
   const how = { at, kind: kind ?? (long > 20_000 ? 'music' : 'sound') };
@@ -267,7 +268,7 @@ function drawSounds(ctx, tl) {
   if (have.length > 0) body.append(menuHeading(doc, say('have')));
   for (const node of have) {
     const run = () => void add(node);
-    body.append(menuRow(doc, { key: `tl-sound-have-${node.id}`, label: node.title || 'Untitled', run }));
+    body.append(menuRow(doc, { key: `tl-sound-have-${node.id}`, label: node.title || untitled(), run }));
   }
 }
 

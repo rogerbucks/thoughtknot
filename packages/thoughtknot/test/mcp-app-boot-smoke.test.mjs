@@ -18,7 +18,7 @@ import * as cardName from '../web/card-name.js';
 import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
-import { coverPage, createUnsent } from '../web/unsent-files.js';
+import { createUnsent } from '../web/unsent-files.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -601,7 +601,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
-  Object.assign(ctx, privateLock, { unsent: createUnsent(), coverPage });
+  Object.assign(ctx, privateLock, { unsent: createUnsent() });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
@@ -631,9 +631,12 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   };
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
-  const run = new vm.Script(`(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields });\n})()`, {
-    filename: 'web-app-boot.js',
-  });
+  const run = new vm.Script(
+    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, nameNewNote });\n})()`,
+    {
+      filename: 'web-app-boot.js',
+    },
+  );
   await run.runInContext(ctx);
   await new Promise((resolve) => setTimeout(resolve, 0));
   ctx.fetch = respond;
@@ -1089,4 +1092,39 @@ test('the browser app opens on Notes, and does not count the notes of one screen
   assert.deepEqual([byId.get('stage2-wrap').hidden, byId.get('canvas-wrap').hidden], [false, true]);
   assert.doesNotMatch(byId.get('status-strip').textContent, /0 notes/);
   assert.ok(!asked.some((url) => url.includes('/collections/watchers')), 'there is no such list to ask for');
+});
+
+test('a new note on the whiteboard is stored, named, undone at once, and kept when the server did not get it', async () => {
+  const puts = [];
+  let isDown = false;
+  const respond = async (url, init = {}) => {
+    const { method = 'GET' } = init;
+    if (method === 'PUT' && String(url).includes('/items')) {
+      if (isDown) throw new Error('no answer');
+      puts.push(JSON.parse(init.body));
+    }
+    return { ok: true, status: 200, json: async () => ({ records: [], zones: [], items: [] }) };
+  };
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { state, calls } = await bootWebApp(html, respond);
+  Object.assign(state, { authenticated: true, items: [], activeTopic: 'made-up' });
+
+  await calls.createNoteAt(100, 100);
+  assert.equal(state.items.length, 1);
+  const [note] = state.items;
+  await calls.nameNewNote(note, 'Made-up plan');
+  assert.equal(state.items[0].name, 'Made-up plan');
+  assert.equal(puts.at(-1).name ?? puts.at(-1).record?.name, 'Made-up plan');
+  assert.equal(state.undoStack.length, 1, 'the note and its name are one step');
+
+  isDown = true;
+  await calls.createNoteAt(400, 400);
+  const second = state.items.find((one) => one.id !== note.id) ?? null;
+  assert.equal(second, null, 'what is not stored is not among the notes');
+
+  isDown = false;
+  const again = { id: state.selectedId, topic: 'made-up', name: 'New note', x: 0, y: 0 };
+  await calls.nameNewNote(again, 'Typed offline');
+  assert.equal(state.items.length, 2);
+  assert.equal(state.items[1].name, 'Typed offline', 'the next try takes the note and its name');
 });

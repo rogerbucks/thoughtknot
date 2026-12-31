@@ -19,6 +19,19 @@ import {
 } from './note-timeline-drag.js';
 import { clock, describeLook, nameOfEffect } from './note-timeline-fx.js';
 import { choose, titleOf } from './note-timeline-ink.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteTimelineRows', {
+  dragMove: '{name}, {time}. Drag to move it',
+  moment: 'Moment {name}, at {time}',
+  playhead: 'Playhead',
+  moments: 'Moments',
+  fromTo: '{title}: {name}, {from} to {to}',
+  dragNamed: '{name}. Drag to move it',
+  at: '{title} at {time}: {look}',
+  dragDot: '{words}. Drag to move it',
+  nothingHappensYet: 'Nothing happens yet.',
+});
 
 function renderMoment(ctx, tl, moment, span) {
   const { doc } = ctx;
@@ -26,8 +39,8 @@ function renderMoment(ctx, tl, moment, span) {
   b.type = 'button';
   b.dataset.k = `tl-m-${moment.id}`;
   b.dataset.at = String(moment.at);
-  b.title = `${moment.name}, ${clock(moment.at)}. Drag to move it`;
-  b.setAttribute('aria-label', `Moment ${moment.name}, at ${clock(moment.at)}`);
+  b.title = say('dragMove', { name: moment.name, time: clock(moment.at) });
+  b.setAttribute('aria-label', say('moment', { name: moment.name, time: clock(moment.at) }));
   b.setAttribute('aria-pressed', String(tl.picked?.id === moment.id));
   b.style.left = percent(moment.at, span);
   movable(ctx, tl, b, {
@@ -88,7 +101,7 @@ function renderRuler(ctx, tl, span) {
   ruler.tabIndex = 0;
   for (const [name, value] of [
     ['role', 'slider'],
-    ['aria-label', 'Playhead'],
+    ['aria-label', say('playhead')],
     ['aria-valuemin', 0],
     ['aria-valuemax', span / 1000],
   ])
@@ -102,7 +115,7 @@ function renderRuler(ctx, tl, span) {
   // Over the ruler and not in it: what is in a slider is only decoration to a screen reader.
   const moments = mk(doc, 'div', 'tk-tl-moments');
   moments.setAttribute('role', 'group');
-  moments.setAttribute('aria-label', 'Moments');
+  moments.setAttribute('aria-label', say('moments'));
   // On dates they are the days themselves, and there is nothing to name or move.
   for (const moment of tl.data.days ? [] : tl.data.moments) moments.append(renderMoment(ctx, tl, moment, span));
   Object.assign(tl, { ruler, moments });
@@ -131,9 +144,9 @@ function renderBar(ctx, tl, effect, { lane, span, title }) {
   bar.dataset.effect = effect.name;
   const name = nameOfEffect(effect);
   bar.append(mk(doc, 'span', '', name));
-  bar.setAttribute('aria-label', `${title}: ${name}, ${clock(effect.at)} to ${clock(effect.end)}`);
+  bar.setAttribute('aria-label', say('fromTo', { title, name, from: clock(effect.at), to: clock(effect.end) }));
   bar.setAttribute('aria-pressed', String(effect.cues.some((c) => c.id === tl.picked?.id)));
-  bar.title = `${name}. Drag to move it`;
+  bar.title = say('dragNamed', { name });
   Object.assign(bar.style, { left: percent(effect.at, span), width: percent(effect.end - effect.at, span) });
   bar.style.top = `${lane * LANE + 3}px`;
   const dots = effect.cues.map((cue) => renderDot(ctx, tl, { effect, cue, lane, span, title }));
@@ -166,10 +179,10 @@ function renderDot(ctx, tl, { effect, cue, lane, span, title }) {
   const dot = mk(doc, 'button', 'tk-tl-dot');
   dot.type = 'button';
   dot.dataset.k = `tl-c-${cue.id}`;
-  const words = `${title} at ${clock(endOf(cue))}: ${describeLook(cue.props)}`;
+  const words = say('at', { title, time: clock(endOf(cue)), look: describeLook(cue.props) });
   dot.setAttribute('aria-label', words);
   dot.setAttribute('aria-pressed', String(tl.picked?.id === cue.id));
-  dot.title = `${words}. Drag to move it`;
+  dot.title = say('dragDot', { words });
   dot.style.left = percent(endOf(cue), span);
   dot.style.top = `${lane * LANE + LANE / 2}px`;
   movable(ctx, tl, dot, {
@@ -223,7 +236,7 @@ export function renderRows(ctx, tl) {
     const inner = (tl.data.inner ?? []).filter((one) => one.how !== 'press');
     for (const one of inner) box.append(renderInnerRow(ctx, tl, one, span));
     if (effects.length + tl.data.sounds.length + inner.length === 0)
-      box.append(mk(doc, 'p', 'tk-tl-hint', 'Nothing happens yet.'));
+      box.append(mk(doc, 'p', 'tk-tl-hint', say('nothingHappensYet')));
   }
   const rail = mk(doc, 'div', 'tk-tl-rail');
   tl.head = mk(doc, 'div', 'tk-tl-playhead');

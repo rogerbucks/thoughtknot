@@ -8,9 +8,10 @@
 //   { t: 'cells', col, rows: [], before: [], after: [] }          the values of one column
 //   { t: 'col', col, made, set: [[path, before, after]] }         a new column, or settings of one
 //   { t: 'clash', row, col, path, stands, other, base }           a value that was not used
+//   { t: 'gone', cells }                                          how many cells were removed for good since
 //   { t: 'answer', at, answer }                                   what the caller was told, without values
 import { liveChoices } from './core-data-choices.mjs';
-import { LIMITS, isShown } from './core-data-store.mjs';
+import { LIMITS, isEmptied, isShown } from './core-data-store.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -165,17 +166,21 @@ export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(
 export function stateAfter(db, { id, columns: now }, revId, before = undefined) {
   const columns = new Map(structuredClone(now).map((c) => [c.col, c]));
   const state = { columns, added: [], marks: new Map(), cells: new Map(), later: 0 };
+  // What was removed for good is gone from every earlier state too, also before its values are all cleared.
+  const gone = new Set(now.filter(isEmptied).map((c) => c.col));
   for (const entry of entriesBack(db, id, { after: revId, before })) {
     state.later += 1;
     for (const item of itemsBack(db, id, entry.rev_id)) {
       if (item.t === 'add') state.added.push(...item.rows);
       else if (item.t === 'marks') state.marks = goBackOverMarks(state.marks, item.rows);
       else if (item.t === 'cells') {
+        if (gone.has(item.col)) continue;
         if (!state.cells.has(item.col)) state.cells.set(item.col, new Map());
         const cells = state.cells.get(item.col);
         for (let i = item.rows.length - 1; i >= 0; i -= 1) cells.set(item.rows[i], item.before[i]);
       } else if (item.t === 'col') {
         for (const [path, before] of [...item.set].reverse()) {
+          if (gone.has(item.col) && !['kind', 'place', 'hidden_by'].includes(path)) continue;
           if (columns.has(item.col)) setSetting(columns.get(item.col), path, before);
         }
         if (item.made) columns.delete(item.col);
@@ -201,6 +206,7 @@ export function* rowsAfter(db, data, revId) {
   for (let rows = next.all(0); rows.length > 0; rows = next.all(rows.at(-1).row_id)) {
     for (const { row_id: row, hidden_by: mark, ...values } of rows) {
       if (added.has(row)) continue;
+      for (const { col } of data.columns.filter(isEmptied)) if (col in values) values[col] = null;
       for (const col of cols) if (state.cells.get(col)?.has(row)) values[col] = state.cells.get(col).get(row);
       yield { row, hidden_by: state.marks.has(row) ? state.marks.get(row) : mark, values };
     }

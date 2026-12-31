@@ -1,6 +1,7 @@
 // Drawings as something a timeline can change (#3402). A drawing can be on an item or on the note itself, and it is chosen
 // by pressing it, as for its other tools.
 
+import { untitled } from './common-words.js';
 import { asDrawn } from './ink-order.js';
 import { linesOn } from './note-ink-effects.js';
 import { pickInk } from './note-screen-ink-pick.js';
@@ -20,7 +21,7 @@ const isInk = ({ local }, id) => local.nodes.some((node) => node.id === id && no
 
 /** What the timeline calls an item. Drawings have no names, so they are counted. */
 export function titleOf(ctx, id) {
-  if (!isInk(ctx, id)) return ctx.local.nodes.find((node) => node.id === id)?.title || 'Untitled';
+  if (!isInk(ctx, id)) return ctx.local.nodes.find((node) => node.id === id)?.title || untitled();
   const all = drawingsHere(ctx);
   return all.length > 1 && all.includes(id) ? say('many', { number: all.indexOf(id) + 1 }) : say('one');
 }

@@ -4,7 +4,15 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { FINANCE_SUMS, ONLY_FOR_THE_WINDOW, TYPES_BY_JOB, kindOfWork } from './ai-tool-jobs.mjs';
 import { endWith } from './answer-lines.mjs';
-import { NOT_THERE, guardChanges, hideBehindViews, isTextOf, readRefs, readTitles } from './leave-out-views.mjs';
+import {
+  DATA_TABLES,
+  NOT_THERE,
+  guardChanges,
+  hideBehindViews,
+  isTextOf,
+  readRefs,
+  readTitles,
+} from './leave-out-views.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -46,11 +54,16 @@ function idsIn(value, found = new Set()) {
   return found;
 }
 
-/** The number of a row, and how rare a word is, count what is left out too. A note can have a value with such a name. */
+/**
+ * The number of a row, how rare a word is, and how much a backup holds count what is left out too. A note can have a value
+ * with such a name.
+ */
 const isCount = (row, key) =>
-  (key === 'rowid' && Object.keys(row)[0] === key) || (key === 'rank' && Object.hasOwn(row, 'snippet'));
+  (key === 'counts' && (Object.hasOwn(row, 'dbSha256') || Object.hasOwn(row, 'manifest_sha256'))) ||
+  (key === 'rowid' && Object.keys(row)[0] === key) ||
+  (key === 'rank' && Object.hasOwn(row, 'snippet'));
 
-function withoutCounts(value) {
+export function withoutCounts(value) {
   if (Array.isArray(value)) return value.map(withoutCounts);
   if (!isPlainObject(value)) return value;
   const kept = Object.entries(value).filter(([key]) => !isCount(value, key));
@@ -112,7 +125,8 @@ function actionOf(tool, args, { leaveOut, isWindow }) {
   // The window draws what is there by type, and gets it without what is left out.
   const isByType = isWindow && tool === CORE;
   if (kind) return !isByType && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
-  if (!isWindow) return null;
+  // Without only the data tables, a tool that isn't listed answers as it always does.
+  if (!isWindow) return leaveOut.every((job) => job === DATA_TABLES) ? 'change' : null;
   // Routes that only the window uses, such as files.
   if (tool === CORE) return String(args.method || 'GET').toUpperCase() === 'GET' ? 'read' : 'change';
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
@@ -132,14 +146,22 @@ async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
   }
 }
 
+const IS_NAME = /^(?:title|name|label)$|(?:_title|_name|Title|Name)$/;
+const QUOTES = ['""', '“”', '‘’', "''"];
 /** The answer to a change, or null when it tells something of what is left out. */
 function checked(answer, { refs, titles, db, said, fromView }) {
   const isSeen = (_key, one) => fromView.has(one);
   const isRef = (one, key) => isAddress(key) && refs.has(one);
   if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
   // A title such as "Car" is also in the words of other notes, and then it tells nothing.
-  const inText = (text) => (title) => text.includes(title) && !said.includes(title) && !isTextOf(db, title);
-  if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
+  const own = (text) => text.replace(/ → HTTP \d{3}$/, '');
+  const isIn = (text, key, { title, isTable }) => {
+    // A table is often called by one everyday word, such as "saved", which the app says too. Then only a name counts.
+    if (!isTable || /\s/.test(title.trim())) return own(text).includes(title);
+    return (text === title && IS_NAME.test(key)) || QUOTES.some(([a, b]) => text.includes(`${a}${title}${b}`));
+  };
+  const inText = (text, key) => (one) => isIn(text, key, one) && !said.includes(one.title) && !isTextOf(db, one.title);
+  if (hasPart(answer, (one, key) => typeof one === 'string' && titles.some(inText(one, key)), isSeen)) return null;
   const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
   const seen = [];
   const next = asSeen(answer, { get: (id) => (seen.push(find.get(id)), seen.at(-1)) });
@@ -166,41 +188,48 @@ export async function answerWithout({
 }) {
   const args = msg.params?.arguments ?? {};
   const action = actionOf(msg.params?.name, args, { leaveOut, isWindow });
-  if (!action || !leaveOut.every((job) => CAN_LEAVE_OUT.includes(job))) return answerOf(msg, NOT_NOW, true);
+  if (!action || !leaveOut.every((job) => job === DATA_TABLES || CAN_LEAVE_OUT.includes(job)))
+    return answerOf(msg, NOT_NOW, true);
   const at = { studioDb, vaultRoot };
   const view = (own) => {
-    hideBehindViews(own.db, leaveOut);
+    hideBehindViews(own.db, leaveOut, { from: studioDb, isWindow });
     own.writeImmediate = writeNothing(own.db);
   };
   const withView = (run) => onItsOwn({ ...at, readonly: true, prepare: view }, run);
   const read = () => withView(async (tools) => withoutCounts(finish(tools.db, await call(tools, { isReading: true }))));
   if (action === 'read') return read();
-  return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
-    const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
-    // The tool itself then says that it isn't there, in its own words.
-    if ([...idsIn(args)].some((name) => refs.has(name))) return read();
-    const fromView = new Set();
-    const readMore = async (run) => {
-      const found = await withView(run);
-      if (found && typeof found === 'object') fromView.add(found);
-      return found;
-    };
-    const answer = await call(tools, { isReading: false, withView: readMore });
-    const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
-    const isError = Boolean(answer?.error || answer?.result?.isError);
-    // A change of one reminder is answered with all of them, so they are read again as they are here.
-    if (msg.params.name === CORE && args.path === '/reminders' && answer?.result?.structuredContent?.ok) {
-      const again = { ...msg, params: { ...msg.params, arguments: { ...args, method: 'GET', body: undefined } } };
-      return withView(async (own) => withoutCounts(finish(own.db, await call(own, { isReading: true, again }))));
-    }
-    return withView(({ db }) => {
-      const next = checked(answer, { ...about, db });
-      return next ? withoutCounts(finish(db, next)) : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
-    });
-  });
+  return onItsOwn(
+    { ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut, studioDb) },
+    async (tools) => {
+      const refs = readRefs(tools.db, { isByRow: msg.params.name === CORE });
+      // The tool itself then says that it isn't there, in its own words.
+      if ([...idsIn(args)].some((name) => refs.has(name))) return read();
+      const fromView = new Set();
+      const readMore = async (run) => {
+        const found = await withView(run);
+        if (found && typeof found === 'object') fromView.add(found);
+        return found;
+      };
+      const answer = await call(tools, { isReading: false, withView: readMore });
+      const about = { refs, titles: readTitles(tools.db), said: JSON.stringify(args), fromView };
+      const isError = Boolean(answer?.error || answer?.result?.isError);
+      // A change of one reminder is answered with all of them, so they are read again as they are here.
+      if (msg.params.name === CORE && args.path === '/reminders' && answer?.result?.structuredContent?.ok) {
+        const again = { ...msg, params: { ...msg.params, arguments: { ...args, method: 'GET', body: undefined } } };
+        return withView(async (own) => withoutCounts(finish(own.db, await call(own, { isReading: true, again }))));
+      }
+      return withView(({ db }) => {
+        const next = checked(answer, { ...about, db });
+        return next
+          ? withoutCounts(finish(db, next))
+          : answerOf(msg, isError ? 'That was not done.' : 'Done.', isError);
+      });
+    },
+  );
 }
 
-export const sayLeftOut = (answer, leaveOut) => endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
+export const sayLeftOut = (answer, leaveOut) =>
+  leaveOut.length === 0 ? answer : endWith(answer, leaveOut.map((job) => SAID[job]).join(' '));
 
 /** Everything that is there now, without the lists and sums that would say nothing, or zero. */
 export function withoutParts(snapshot, leaveOut) {

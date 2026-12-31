@@ -369,6 +369,7 @@
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
+      loadNotes: () => ensureStage2()?.load(),
       getCachedNodes: () => stage2Ws?.getNodes?.() ?? [],
       getCachedPlacements: () => stage2Ws?.getPlacements?.() ?? [],
       toggleGlobalInk,
@@ -381,7 +382,6 @@
       reloadIfActive: () => {
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) void stage2Ws.load();
       },
-      // As the user where it can, as saving a drawing does.
       coreApi: (at, opts) => (ensureStage2()?.api || coreApi)(`/api/core/research${at}`, opts),
     };
   }

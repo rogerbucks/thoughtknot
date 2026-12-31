@@ -3,23 +3,27 @@
 import { boxOf } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
 import { angleOf } from './note-turn.js';
+import { wordsFor } from './words.js';
 
-const FIELDS = Object.freeze({
+const say = wordsFor('noteScreenInkNumbers', {
   left: 'Left',
   top: 'Top',
   width: 'Width',
   height: 'Height',
   turn: 'Turn °',
   thick: 'Thickness',
+  exactNumbers: 'Exact numbers',
 });
+
+const FIELDS = Object.freeze(['left', 'top', 'width', 'height', 'turn', 'thick']);
 
 /** The fields. `run` hears what was filled in. */
 export function numbers(doc, run) {
   const el = mk(doc, 'div', 'tk-ink-numbers');
   el.setAttribute('role', 'group');
-  el.setAttribute('aria-label', 'Exact numbers');
-  for (const [key, label] of Object.entries(FIELDS)) {
-    const field = mk(doc, 'label', '', label);
+  el.setAttribute('aria-label', say('exactNumbers'));
+  for (const key of FIELDS) {
+    const field = mk(doc, 'label', '', say(key));
     const input = mk(doc, 'input', '');
     Object.assign(input, { type: 'number', step: key === 'thick' ? '0.5' : 'any' });
     input.dataset.k = `full-n-${key}`;

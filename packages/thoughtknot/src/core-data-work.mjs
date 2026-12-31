@@ -2,7 +2,8 @@
 // changed, and is the only place that changes the rows and columns of a data table.
 import { areFullColumns, columnNumber } from './core-repo-dataset-columns.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
-import { LIMITS, dataTable, isShown, sizeOf } from './core-data-store.mjs';
+import { goneUpTo } from './core-data-empty.mjs';
+import { LIMITS, binIndex, dataTable, isShown, sizeOf } from './core-data-store.mjs';
 import { ChangeWriter, Writers, getSetting, isByUser, isSame, setSetting } from './core-data-log.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
@@ -37,6 +38,8 @@ export class TableWork {
     this.isUser = isByUser(ctx.actorKind, ctx.actorId);
     this.next = { row: Math.max(data.reg.next_row_id, isNew ? 1 : this._lastRow() + 1), col: data.reg.next_col };
     this.size = { rows: data.reg.row_count, bytes: data.reg.size_bytes };
+    // Rows with this mark or an earlier one were removed for good, and are being cleared.
+    this.gone = goneUpTo(db, id);
     this.revId = this._log();
     this.writer = new ChangeWriter(db, id, this.revId);
     this.statements = new Map();
@@ -133,13 +136,17 @@ export class TableWork {
   }
 
   row(row) {
-    return this.sql(`SELECT * FROM ${this.table} WHERE row_id = ?`).get(row) ?? null;
+    return this._there(this.sql(`SELECT * FROM ${this.table} WHERE row_id = ?`).get(row));
+  }
+
+  _there(row) {
+    return !row || (row.hidden_by !== null && row.hidden_by <= this.gone) ? null : row;
   }
 
   /** Some cells of a row, and what hides it. */
   cellsOf(row, cols) {
     const sql = `SELECT hidden_by, ${cols.join(', ')} FROM ${this.table} WHERE row_id = ?`;
-    return this.sql(sql).get(row) ?? null;
+    return this._there(this.sql(sql).get(row));
   }
 
   /** Refuses what would make the table larger than it may be. */
@@ -247,9 +254,13 @@ export class TableWork {
    * Hides rows or shows them. Only rows with the mark `was` change: null for one that shows, or `'any'` for each that is
    * in the bin. Returns how many changed.
    */
-  mark(ranges, was, after, what) {
-    const where = was === 'any' ? 'hidden_by IS NOT NULL' : 'hidden_by IS ?';
-    const args = was === 'any' ? [] : [was];
+  mark(ranges, was, to, what) {
+    // An undo can bring back an older mark, and with that one the row would be cleared along with the others.
+    const after = to !== null && to <= this.gone ? this.revId : to;
+    if (after !== null) this.db.exec(binIndex(this.table));
+    if (was !== null && was !== 'any' && was <= this.gone) return 0;
+    const where = was === 'any' ? 'hidden_by > ?' : 'hidden_by IS ?';
+    const args = was === 'any' ? [this.gone] : [was];
     const find = this.sql(
       `SELECT row_id, hidden_by FROM ${this.table} WHERE row_id BETWEEN ? AND ? AND ${where} ORDER BY row_id`,
     );

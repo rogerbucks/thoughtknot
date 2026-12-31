@@ -178,7 +178,9 @@ export async function openRealScreen(
   const pressKey = async (key, more = {}) => {
     let taken = false;
     let isStopped = false;
-    const ev = { type: 'keydown', key, ctrlKey: true, preventDefault: () => (taken = true), stopPropagation() {} };
+    const ev = { type: 'keydown', key, ctrlKey: true, stopPropagation() {} };
+    // As in a browser: whoever hears of the key next can tell that it was taken.
+    ev.preventDefault = () => (taken = ev.defaultPrevented = true);
     Object.assign(ev, { stopImmediatePropagation: () => (isStopped = true) }, more);
     for (const fn of heard[ev.type] || []) if (!isStopped) fn(ev);
     await settle();

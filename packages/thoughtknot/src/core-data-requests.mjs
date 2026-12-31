@@ -3,11 +3,10 @@
 // once, because its entry is named after who sent it and the id they gave it.
 import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
-import { isByUser, itemsBack, lastEntry, shownColumns } from './core-data-log.mjs';
-import { asRead } from './core-data-choices.mjs';
+import { isByUser, itemsBack } from './core-data-log.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
 import { addRows, changeRows, columnsNamed, putBackRows, removeRows } from './core-data-rows.mjs';
-import { LIMITS, createStore, dataTable, isShown } from './core-data-store.mjs';
+import { LIMITS, createStore, isShown } from './core-data-store.mjs';
 import { TableWork, isDataEntry } from './core-data-work.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { wasUndone } from './core-repo-steps.mjs';
@@ -286,26 +285,4 @@ export function changeData(repo, call, ctx) {
         return { entry, repeated: false, answers };
       }).result,
   );
-}
-
-/** A page of the rows that show, from the row after `after`, with the columns that show. All of it is from one moment. */
-export function readData(studioDb, id, { after = 0, limit = 100 } = {}) {
-  return studioDb.db.transaction(() => readPage(studioDb.db, id, { after, limit })).deferred();
-}
-
-function readPage(db, id, { after, limit }) {
-  const data = dataTable(db, id);
-  const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
-  if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
-  const columns = shownColumns(data.columns);
-  const withIds = data.columns.filter((c) => isShown(c) && c.choices.length > 0);
-  const page = Math.min(Math.max(1, Math.trunc(Number(limit)) || 100), 1000);
-  const rows = db
-    .prepare(
-      `SELECT ${['row_id AS row', ...columns.map((c) => c.id)].join(', ')} FROM ${data.table}
-       WHERE hidden_by IS NULL AND row_id > ? ORDER BY row_id LIMIT ?`,
-    )
-    .all(Math.max(0, Math.trunc(Number(after)) || 0), page);
-  for (const row of rows) for (const c of withIds) row[c.col] = asRead(c, row[c.col]);
-  return { table: id, title: node.title, as_at: lastEntry(db, id), columns, rows };
 }

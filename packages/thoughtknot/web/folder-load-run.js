@@ -229,11 +229,14 @@ export function createRun({ api, zone, picked, say }) {
   return { check, load, stop: () => void (isStopped = true), folder, count: files.length };
 }
 
-/** Undoes a load part by part. Answers with what stays because someone worked on it. */
-export async function undoLoad({ api, zone, load, all = false, onProgress = () => {} }) {
+/**
+ * Undoes a load part by part. `typed` are the items that the
+ * user is still typing in. Answers with what stays because someone worked on it.
+ */
+export async function undoLoad({ api, zone, load, all = false, typed = [], onProgress = () => {} }) {
   let removed = 0;
   for (;;) {
-    const part = await api(`/api/core/${zone}/loads/undo`, { method: 'POST', body: { load, all } });
+    const part = await api(`/api/core/${zone}/loads/undo`, { method: 'POST', body: { load, all, typed } });
     removed += part.removed;
     onProgress({ step: 'undo', at: removed, of: removed + part.left });
     if (part.left === 0) return { removed, kept: part.kept };

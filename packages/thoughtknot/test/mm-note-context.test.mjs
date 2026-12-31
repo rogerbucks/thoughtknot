@@ -257,7 +257,7 @@ test('computeNoteContext resolves bigger-picture anchors and clickable navigatio
   const ctx = api.computeNoteContext('items', rec, state);
   const rolesAndTitles = ctx.biggerPicture.map((a) => `${a.roleLabel}: ${a.title}`);
   assert.ok(rolesAndTitles.includes('Goal: Ship Release v2'));
-  assert.ok(rolesAndTitles.includes('Area: Reliability'));
+  assert.ok(rolesAndTitles.includes('Topic: Reliability'));
   assert.ok(rolesAndTitles.includes('Parent: Architecture Notes'));
   assert.ok(rolesAndTitles.includes('Container: Sprint Board'));
   assert.ok(rolesAndTitles.includes('Decision: Use Safe DOM'));

@@ -72,6 +72,9 @@ export const readingIn = (fn) => (whoWrites().kind === 'assistant' ? fn() : writ
  */
 export const checkedFirst = (fn) => calls.run(Object.freeze({ ...whoWrites(), isChecked: true }), fn);
 
+/** For a folder that the user loads or undoes. It is logged as brought in, and it is still the user who does it. */
+export const loadingOwn = (fn) => calls.run(Object.freeze({ ...whoWrites(), isOwnLoad: true }), fn);
+
 /** Runs `fn` as the same writer, who takes a change back ('undo') or puts it back again ('redo'). */
 export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(), undoes }), fn);
 

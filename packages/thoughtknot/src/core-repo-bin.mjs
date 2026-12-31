@@ -1,9 +1,11 @@
 // Deleting and putting back (#3359). One deletion is one entry in the change log. It names every row it hid and
 // every place it added when the contents moved up, so putting back can follow it. Nothing here removes a row.
 import crypto from 'node:crypto';
+import { isGoing } from './core-data-empty.mjs';
 import { detectPlacementCycle } from './core-constraints.mjs';
 import { commentsOn, versionsOf } from './core-repo-bin-versions.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
+import { letGo, toldOf } from './letting-go.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -15,8 +17,8 @@ export const EMPTIED = 'empty/';
 const newEntry = (prefix, id) => `${prefix}${encodeURIComponent(id)}/${crypto.randomUUID()}`;
 
 /** The rows that go with a note. `ends` are the notes a row needs: it shows only while all of them are live. */
-const NODES = { table: 'nodes', pk: 'id', ends: [], stamped: true, versioned: true };
-const PARTS = [
+export const NODES = { table: 'nodes', pk: 'id', ends: [], stamped: true, versioned: true };
+export const PARTS = [
   { table: 'edges', pk: 'id', ends: ['from_id', 'to_id'], versioned: true },
   { table: 'placements', pk: 'id', ends: ['parent_id', 'child_id'], versioned: true },
   { table: 'spans', pk: 'span_id', ends: ['node_id'] },
@@ -184,7 +186,9 @@ function moveContentsUp(db, ctx, { holders, inside, entry, id }) {
 }
 
 /** Hides a live note with everything that goes with it, inside an open transaction. */
-export function hideNode(db, node, ctx) {
+export const hideNode = (db, node, ctx) => letGo(db, () => hideWithAll(db, node, ctx));
+
+function hideWithAll(db, node, ctx) {
   const entry = newEntry(DELETED, node.id);
   const drawings = drawingsOnlyOn(db, node.id);
   const drawn = new Set(drawings.map((d) => d.id));
@@ -199,13 +203,20 @@ export function hideNode(db, node, ctx) {
     for (const part of PARTS) {
       const rows = rowsOf(db, part, gone.id, true);
       for (const row of rows) hide(db, ctx, part, row, entry);
-      cascaded[part.table] += rows.length;
+      cascaded[part.table] += toldOf(db, rows, part.ends).length;
     }
     for (const version of [...versionsOf(db, gone), ...commentsOn(db, gone)]) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = moveContentsUp(db, ctx, { holders, inside, entry, id: node.id });
-  return { id: node.id, deleted_at: ctx.now, entry, cascaded, moved, inside: inside.map((p) => p.child_id) };
+  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry, id: node.id }), ['child_id']);
+  return {
+    id: node.id,
+    deleted_at: ctx.now,
+    entry,
+    cascaded,
+    moved,
+    inside: toldOf(db, inside, ['child_id']).map((p) => p.child_id),
+  };
 }
 
 /** Deletes a note. What was inside it moves up into every note that held it. */
@@ -331,7 +342,7 @@ export function showNode(db, id, rawCtx = {}) {
     now: nowUtcZ(),
   };
   const node = nodeRow(db, id);
-  if (!node) throw new Refusal('not_found', 'That item is no longer in the bin.');
+  if (!node || isGoing(db, id)) throw new Refusal('not_found', 'That item is no longer in the bin.');
   if (node.deleted_at === null) throw new Refusal('conflict', 'That item is already back.');
   const entry = newEntry(PUT_BACK, id);
   const deletion = lastRevision(db, 'nodes', id);
@@ -357,23 +368,3 @@ export function showNode(db, id, rawCtx = {}) {
   const { pairs: _pairs, ...result } = out;
   return result;
 }
-
-/** Leaves out of the change log what would tell an assistant about the bin (#3337 section 8). */
-const live = (table, pk, ref) =>
-  `(table_name <> '${table}' OR EXISTS (SELECT 1 FROM ${table} t${ref ? ` JOIN nodes n ON n.id = t.${ref}` : ''}
-    WHERE t.${pk} = record_id AND ${ref ? 'n' : 't'}.deleted_at IS NULL))`;
-export const WITHOUT_BIN = [
-  "op NOT IN ('delete', 'purge')",
-  `tx_id NOT LIKE '${DELETED}%'`,
-  `tx_id NOT LIKE '${PUT_BACK}%'`,
-  `tx_id NOT LIKE '${EMPTIED}%'`,
-  // Which change was undone names the change, and that can be a deletion.
-  "table_name NOT IN ('steps', 'clashes', 'reviews', 'exports', 'workflow')",
-  `NOT (tx_id LIKE 'undo/%' AND diff_json LIKE '%"/deleted_at"%')`,
-  ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
-  live('fields', 'id'),
-  live('timeline_cues', 'id', 'target_node_id'),
-  live('snapshots', 'id', 'root_node_id'),
-  // Data tables are closed to assistants, and an entry can hold what was removed from one (#3542).
-  "table_name <> 'datasets' AND table_name NOT GLOB 'ds_*'",
-].join(' AND ');

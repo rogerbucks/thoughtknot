@@ -3,6 +3,7 @@
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
+import { isGoing } from './core-data-empty.mjs';
 import { askAboutTable } from './core-data-undo-asks.mjs';
 import { leftGone, takeBackData } from './core-data-undo.mjs';
 import { isDataEntry } from './core-data-work.mjs';
@@ -113,6 +114,7 @@ function notThere(db, table, row) {
 /** Brings back a row that the entry hid. */
 function show(db, ctx, table, row, entry) {
   needEnds(db, table, row);
+  if (table === 'nodes' && isGoing(db, row.id)) throw new CannotUndo('It was removed for good.');
   if (table === 'spans') needsOnePlace(db, row);
   const both = hasSettings(row) && withOther(db, row);
   if (both) {

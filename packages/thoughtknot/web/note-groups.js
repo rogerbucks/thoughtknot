@@ -1,7 +1,7 @@
 // Items of a note under headings, by the values of a field (#3346): which groups there are, and what is in each.
 
 import { compareNumbers } from './exact-decimals.js';
-import { NAME, CHECKED, PARTS, keyFor } from './note-rules.js';
+import { NAME, CHECKED, keyFor, partsOf } from './note-rules.js';
 import { dateOf } from './field-values.js';
 import { inWords, rawOf } from './note-fields-data.js';
 import { extractNodeTags } from './tags-ui.js';
@@ -45,8 +45,8 @@ const MOST_VALUES = 8;
 const BANDS = 5;
 
 export const partsFor = (field) => {
-  if (field.kind === 'date') return [[null, words('monthYear')], ...PARTS.date];
-  return field.kind === 'text' ? [[null, words('all')], ...PARTS.text] : [];
+  if (field.kind === 'date') return [[null, words('monthYear')], ...partsOf('date')];
+  return field.kind === 'text' ? [[null, words('all')], ...partsOf('text')] : [];
 };
 
 /** A round step that makes about five bands of a range: 1, 2 or 5 with noughts. */
@@ -75,6 +75,18 @@ function numberGroups(field, part, nodes) {
   };
 }
 
+const monthGroup = (month) => ({
+  key: String(month),
+  name: region().months()[month - 1],
+  at: month,
+  value: { month },
+});
+function dateGroup(value) {
+  const [year, month] = dateOf(value).split('-');
+  const name = `${region().months()[Number(month) - 1]} ${year}`;
+  return { key: `${year}-${month}`, name, at: Number(year + month), value: { year, month: Number(month) } };
+}
+
 /** `value` is what an item gets when it is put in the group, where that is one value. */
 function placer(field, part, nodes) {
   if (field === TAGS) {
@@ -82,11 +94,18 @@ function placer(field, part, nodes) {
   }
   const isNumber = part === 'number' || ['number', 'money', 'percent', 'duration'].includes(field.kind);
   const byNumber = isNumber && numberGroups(field, part, nodes);
+  // Writing a date or an amount in words takes time, and many items have the same.
+  const known = new Map();
+  const once = (value, make) => {
+    if (!known.has(value)) known.set(value, [make(value)]);
+    return known.get(value);
+  };
   return (node) => {
     const { rank, value } = keyFor(node, field, part);
     if (rank === 2) return [];
     if (rank === 1) return [{ key: 'misfit', name: words('doesNotFit', { name: field.name }), at: null }];
-    if (byNumber) return [byNumber(value)];
+    if (byNumber) return once(value, byNumber);
+    if (field.kind === 'date') return once(value, part === 'month' ? monthGroup : dateGroup);
     if (field === CHECKED)
       return [{ key: String(value), name: value === 0 ? words('checked') : words('notChecked'), at: value }];
     if (field.kind === 'yesno')
@@ -94,13 +113,6 @@ function placer(field, part, nodes) {
     if (field.kind === 'choice') {
       const { id, name } = field.choices[value];
       return [{ key: id, name, at: value, value: id }];
-    }
-    if (field.kind === 'date') {
-      const [year, month] = dateOf(part === 'month' ? 0 : value).split('-');
-      if (part === 'month')
-        return [{ key: String(value), name: region().months()[value - 1], at: value, value: { month: value } }];
-      const name = `${region().months()[Number(month) - 1]} ${year}`;
-      return [{ key: `${year}-${month}`, name, at: Number(year + month), value: { year, month: Number(month) } }];
     }
     const text = (part ? value : String(field === NAME ? node.title : rawOf(node, field))).trim();
     return [{ key: text.toLowerCase(), name: text, at: text, value: text }];

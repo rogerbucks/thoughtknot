@@ -1058,6 +1058,8 @@
   position: absolute;
   z-index: 31;
   display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--tk-border);
@@ -1400,6 +1402,7 @@
   .tk-note-item {
     position: static;
     order: 9;
+    max-width: none;
     justify-content: space-around;
     padding: 4px 4px max(6px, env(safe-area-inset-bottom));
     border-width: 1px 0 0;

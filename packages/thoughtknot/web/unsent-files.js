@@ -44,17 +44,6 @@ export function pressToThrow(one, ev) {
 /** A key that is held down is one press. */
 export const oncePerPress = (button) => (button.onkeydown = (ev) => ev.repeat && ev.preventDefault());
 
-/**
- * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives what
- * takes the cover off. What is under it is hidden in web/save-sign.css.
- */
-export function coverPage(doc, why) {
-  const cover = mk(doc, 'div', 'tk-closing', say(why));
-  cover.setAttribute('role', 'status');
-  doc.body.append(cover);
-  return () => cover.remove();
-}
-
 /** An older browser doesn't know the word, and then an open dialog counts as one. */
 const isModal = (dialog) => {
   try {
@@ -70,6 +59,8 @@ export function createUnsent() {
   /** What could not be sent. */
   const held = new Set();
   let isPrivateOpen = true;
+  /** While the page is covered, private names are not shown, whatever the server says about Private. */
+  let isCovered = false;
   let bar = null;
   let watcher = null;
   let view = null;
@@ -77,6 +68,7 @@ export function createUnsent() {
   let look = async () => {};
 
   const ask = (ev) => ev.preventDefault();
+  const isHidden = ({ isPrivate }) => isPrivate && (isCovered || !isPrivateOpen);
   const isBusy = () => going.size + held.size > 0;
 
   /** Closing the page asks first for as long as something is not stored. */
@@ -152,7 +144,7 @@ export function createUnsent() {
   function row(one) {
     const { doc, file, why, isPrivate, isOnly, isSending } = one;
     const el = mk(doc, 'div', 'tk-unsent-one');
-    const isClosed = isPrivate && !isPrivateOpen;
+    const isClosed = isHidden(one);
     const about = { name: file.name, why };
     const button = (key, words, run) => {
       const b = mk(doc, 'button', 'tk-unsent-button', words);
@@ -205,20 +197,34 @@ export function createUnsent() {
   }
 
   /** The sign beside the title says no more about it than its row does. */
-  function tellSign({ saving, key, file, why, isPrivate }) {
-    saving?.refused(key, isPrivate && !isPrivateOpen ? say('closed') : say('notStored', { name: file.name, why }));
+  function tellSign(one) {
+    const { saving, key, file, why } = one;
+    saving?.refused(key, isHidden(one) ? say('closed') : say('notStored', { name: file.name, why }));
   }
 
-  /** Keeps a file that could not be sent. `again` sends it, and `isOnly` says that it is nowhere else. */
+  /** What is said about the files from Private, after that can have changed. */
+  function tellPrivate() {
+    for (const one of held) {
+      if (!one.isPrivate) continue;
+      tellSign(one);
+      redraw(one);
+    }
+  }
+
+  /**
+   * Keeps a file that could not be sent, and gives whether it did. `again` sends it, and `isOnly` says that it is
+   * nowhere else.
+   */
   function hold({ doc, file, why, isPrivate = false, isOnly = false, saving = null, again }) {
     // The user still has what was dropped. Nothing private stays in the page when Private is closed.
-    if (isPrivate && !isPrivateOpen && !isOnly) return;
+    if (isPrivate && !isPrivateOpen && !isOnly) return false;
     const one = { doc, file, why, isPrivate, isOnly, saving, again, key: {} };
     held.add(one);
     tellSign(one);
     update(doc);
     show(doc);
     redraw(one);
+    return true;
   }
 
   /** Something that begins now. Gives what to call when it is over. */
@@ -260,11 +266,23 @@ export function createUnsent() {
       if (isOpen === isPrivateOpen) return;
       isPrivateOpen = isOpen;
       for (const one of [...held]) if (!isOpen && one.isPrivate && !one.isOnly) letGo(one);
-      for (const one of held) {
-        if (!one.isPrivate) continue;
-        tellSign(one);
-        redraw(one);
-      }
+      tellPrivate();
+    },
+    /**
+     * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives
+     * what takes the cover off. What is under it is hidden in web/save-sign.css.
+     */
+    cover(doc, why) {
+      const el = mk(doc, 'div', 'tk-closing', say(why));
+      el.setAttribute('role', 'status');
+      doc.body.append(el);
+      isCovered = true;
+      tellPrivate();
+      return () => {
+        el.remove();
+        isCovered = false;
+        tellPrivate();
+      };
     },
     /** Resolves when nothing is left. Recordings are ended first. */
     async allOver() {

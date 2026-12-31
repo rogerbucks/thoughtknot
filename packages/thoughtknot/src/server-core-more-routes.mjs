@@ -1,5 +1,6 @@
 // The parts of the core routes that have a file of their own, in the order they are tried.
 import { handleCoreCommentRoutes } from './server-core-comment-routes.mjs';
+import { handleCoreDataRoutes } from './server-core-data-routes.mjs';
 import { handleCoreExportRoutes } from './server-core-export-routes.mjs';
 import { handleCoreFieldRoutes } from './server-core-field-routes.mjs';
 import { handleCoreFileRoutes } from './server-core-file-routes.mjs';
@@ -27,6 +28,7 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreCommentRoutes,
   handleCoreToDoRoutes,
   handleCoreFieldRoutes,
+  handleCoreDataRoutes,
   handleCoreFileRoutes,
   handleCoreLoadRoutes,
   handleCoreExportRoutes,

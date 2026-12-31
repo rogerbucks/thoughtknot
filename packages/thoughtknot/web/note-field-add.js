@@ -1,41 +1,72 @@
 // The panel that adds a field to a note: find one, make a new one, or take a ready-made set (#3346).
 
-import { FIELD_KINDS, isCurrency } from './field-values.js';
+import { isCurrency } from './field-values.js';
+import { kindInside, kindName, kindNames } from './field-words.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { blanksOf, fieldsOn, noteOf } from './note-fields-data.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { wordsFor } from './words.js';
 
-const LEVELS = ['Low', 'Medium', 'High'];
+const say = wordsFor('noteFieldAdd', {
+  onlyYouLink: 'Only you can link "{name}" to its dates, in ThoughtKnot.',
+  isKindHere: '"{name}" is {kind} here. Rename it first.',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  durationWorksItself: 'the duration works itself out',
+  start: 'Start',
+  end: 'End',
+  duration: 'Duration',
+  addsUpTotals: 'adds up in totals',
+  cost: 'Cost',
+  whoHowFar: 'who, how far and done',
+  owner: 'Owner',
+  progress: 'Progress',
+  done: 'Done',
+  howLikelyHow: 'how likely and how bad',
+  likelihood: 'Likelihood',
+  impact: 'Impact',
+  findFieldName: 'Find a field, or name a new one',
+  noteAlready: '{name} is on this note already.',
+  newFieldWhat: 'New field: {name}. What kind?',
+  formula: 'Formula',
+  readyMadeSets: 'Ready-made sets',
+  fieldsYouAlready: 'Fields you already use',
+  moreTypeName: '{count} more. Type a name to narrow it down.',
+  fieldSharedSame: 'A field is shared, so the same one lines up across your notes.',
+});
+
 const MAX_LISTED = 30;
 
-/** Each set, with the fields it is made of. */
-export const SETS = Object.freeze([
+const levels = () => ['low', 'medium', 'high'].map((level) => say(level));
+/** Each set, with the fields it is made of. A field is named by its key in the list above. */
+const SETS = Object.freeze([
   {
-    name: 'Dates',
-    hint: 'the duration works itself out',
+    id: 'dates',
+    hint: 'durationWorksItself',
     fields: [
-      { name: 'Start', kind: 'date' },
-      { name: 'End', kind: 'date' },
-      { name: 'Duration', kind: 'duration' },
+      { word: 'start', kind: 'date' },
+      { word: 'end', kind: 'date' },
+      { word: 'duration', kind: 'duration' },
     ],
   },
-  { name: 'Money', hint: 'adds up in totals', fields: [{ name: 'Cost', kind: 'money' }] },
+  { id: 'money', hint: 'addsUpTotals', fields: [{ word: 'cost', kind: 'money' }] },
   {
-    name: 'Task',
-    hint: 'who, how far and done',
+    id: 'task',
+    hint: 'whoHowFar',
     fields: [
-      { name: 'Owner', kind: 'text' },
-      { name: 'Progress', kind: 'percent' },
-      { name: 'Done', kind: 'yesno' },
+      { word: 'owner', kind: 'text' },
+      { word: 'progress', kind: 'percent' },
+      { word: 'done', kind: 'yesno' },
     ],
   },
   {
-    name: 'Risk',
-    hint: 'how likely and how bad',
+    id: 'risk',
+    hint: 'howLikelyHow',
     fields: [
-      { name: 'Likelihood', kind: 'choice', choices: LEVELS },
-      { name: 'Impact', kind: 'choice', choices: LEVELS },
+      { word: 'likelihood', kind: 'choice', hasLevels: true },
+      { word: 'impact', kind: 'choice', hasLevels: true },
     ],
   },
 ]);
@@ -47,6 +78,10 @@ export function usualCurrency(fields, now = region()) {
 }
 
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
+/** What a field of a set is called when it is made. The name of a field can hold no square brackets. */
+const nameFor = (word) => say(word).replace(/[[\]]/g, '').trim();
+/** The field of a set that is there already, in the user's language or from when the app was in English. */
+const namedAs = (ctx, word) => named(ctx, nameFor(word)) ?? named(ctx, word);
 
 export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
@@ -69,7 +104,7 @@ async function show(ctx, nodeId, ids) {
 async function linkDuration(ctx, [start, end, id]) {
   const field = ctx.local.fields.find((f) => f.id === id);
   if (field.settings.start === start && field.settings.end === end) return;
-  if (!ctx.userApi()) throw new Error(`Only you can link "${field.name}" to its dates, in ThoughtKnot.`);
+  if (!ctx.userApi()) throw new Error(say('onlyYouLink', { name: field.name }));
   const patch = { settings: { ...field.settings, start, end } };
   const url = `${ctx.coreBase()}/fields/${encodeURIComponent(id)}`;
   await ctx.userApi()(url, { method: 'PATCH', body: { expected_rev: field.rev, patch } });
@@ -78,20 +113,22 @@ async function linkDuration(ctx, [start, end, id]) {
 /** A set uses the fields that are there already. A name that is used for something else is not taken over. */
 export async function addSet(ctx, nodeId, set) {
   const { fields } = ctx.local;
-  const isDates = set.name === 'Dates';
+  const isDates = set.id === 'dates';
   // One of its dates can have been deleted since.
   const isDate = (id) => fields.some((f) => f.id === id && f.kind === 'date');
   const linked =
     isDates && fields.find((f) => f.kind === 'duration' && isDate(f.settings.start) && isDate(f.settings.end));
   if (linked) return show(ctx, nodeId, [linked.settings.start, linked.settings.end, linked.id]);
-  const other = set.fields.map((f) => [named(ctx, f.name), f]).find(([had, f]) => had && had.kind !== f.kind);
+  const other = set.fields.map((f) => [namedAs(ctx, f.word), f]).find(([had, f]) => had && had.kind !== f.kind);
   if (other) {
-    throw new Error(`"${other[0].name}" is ${FIELD_KINDS[other[0].kind].toLowerCase()} here. Rename it first.`);
+    throw new Error(say('isKindHere', { name: other[0].name, kind: kindInside(other[0].kind) }));
   }
   const ids = [];
   for (const spec of set.fields) {
     const settings = spec.kind === 'duration' ? { start: ids[0], end: ids[1] } : undefined;
-    ids.push((named(ctx, spec.name) ?? (await makeField(ctx, { ...spec, settings }))).id);
+    const { word, kind, hasLevels } = spec;
+    const made = { name: nameFor(word), kind, choices: hasLevels ? levels() : [], settings };
+    ids.push((namedAs(ctx, word) ?? (await makeField(ctx, made))).id);
   }
   if (isDates) await linkDuration(ctx, ids);
   return show(ctx, nodeId, ids);
@@ -108,8 +145,8 @@ export function renderAddField(ctx, screen, nodeId) {
   Object.assign(input.dataset, { k: 'field-find', first: '1' });
   input.maxLength = 80;
   input.autocomplete = 'off';
-  input.placeholder = 'Find a field, or name a new one';
-  input.setAttribute('aria-label', 'Find a field, or name a new one');
+  input.placeholder = say('findFieldName');
+  input.setAttribute('aria-label', say('findFieldName'));
   const list = mk(doc, 'div', 'tk-nm-list');
   const has = new Set(fieldsOn(ctx, node).map((f) => f.id));
   const add = (fn) => () => screen.run(fn);
@@ -123,14 +160,12 @@ export function renderAddField(ctx, screen, nodeId) {
     const q = name.toLowerCase();
     list.textContent = '';
     const exact = name && named(ctx, name);
-    if (exact && has.has(exact.id)) list.append(mk(doc, 'p', 'tk-nm-note', `${exact.name} is on this note already.`));
+    if (exact && has.has(exact.id)) list.append(mk(doc, 'p', 'tk-nm-note', say('noteAlready', { name: exact.name })));
     if (name && !exact) {
-      list.append(menuHeading(doc, `New field: ${name}. What kind?`));
+      list.append(menuHeading(doc, say('newFieldWhat', { name })));
       const kinds = mk(doc, 'div', 'tk-f-kinds');
       kinds.append(
-        ...Object.entries(FIELD_KINDS).map(([kind, label]) =>
-          menuRow(doc, { key: `new-${kind}`, label, run: add(make(name, kind)) }),
-        ),
+        ...kindNames().map(([kind, label]) => menuRow(doc, { key: `new-${kind}`, label, run: add(make(name, kind)) })),
       );
       const button = ctx.ui.treeHost.querySelector?.('[data-k="add-field"]');
       const makeIt = async (spec) => {
@@ -139,29 +174,29 @@ export function renderAddField(ctx, screen, nodeId) {
       };
       const run = () => openNewFormula(ctx, { name, nodes: [node], button, make: makeIt });
       // It is worked out on every note, so only the user makes one.
-      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'new-formula', label: 'Formula', run }));
+      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'new-formula', label: say('formula'), run }));
       list.append(kinds);
     }
     if (!name) {
-      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(named(ctx, f.name)?.id)));
-      if (sets.length > 0) list.append(menuHeading(doc, 'Ready-made sets'));
+      const sets = SETS.filter((set) => set.fields.some((f) => !has.has(namedAs(ctx, f.word)?.id)));
+      if (sets.length > 0) list.append(menuHeading(doc, say('readyMadeSets')));
       for (const set of sets) {
-        const label = set.fields.map((f) => f.name).join(', ');
+        const label = set.fields.map((f) => namedAs(ctx, f.word)?.name ?? nameFor(f.word)).join(', ');
         const run = add(() => addSet(ctx, nodeId, set));
-        list.append(menuRow(doc, { key: `set-${set.name}`, label, hint: set.hint, run }));
+        list.append(menuRow(doc, { key: `set-${set.id}`, label, hint: say(set.hint), run }));
       }
     }
     const found = local.fields.filter((f) => !has.has(f.id) && f.name.toLowerCase().includes(q));
-    if (found.length > 0) list.append(menuHeading(doc, 'Fields you already use'));
+    if (found.length > 0) list.append(menuHeading(doc, say('fieldsYouAlready')));
     for (const f of found.slice(0, MAX_LISTED)) {
       const run = add(() => show(ctx, nodeId, [f.id]));
-      list.append(menuRow(doc, { key: `use-${f.id}`, label: f.name, hint: FIELD_KINDS[f.kind] ?? 'Text', run }));
+      list.append(menuRow(doc, { key: `use-${f.id}`, label: f.name, hint: kindName(f.kind), run }));
     }
     if (found.length > MAX_LISTED) {
-      const more = `${found.length - MAX_LISTED} more. Type a name to narrow it down.`;
+      const more = say('moreTypeName', { count: found.length - MAX_LISTED });
       list.append(mk(doc, 'p', 'tk-nm-note', more));
     }
-    list.append(mk(doc, 'p', 'tk-nm-note', 'A field is shared, so the same one lines up across your notes.'));
+    list.append(mk(doc, 'p', 'tk-nm-note', say('fieldSharedSame')));
   };
   input.oninput = draw;
   // Enter takes the field that has this name. A new one needs a kind first.

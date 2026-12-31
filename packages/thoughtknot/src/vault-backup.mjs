@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { endEmptying } from './core-repo-bin-empty.mjs';
 import { countVault } from './backup-counts.mjs';
 import {
   copyFileAtomic,
@@ -179,6 +180,8 @@ export function createVaultBackup({
   let counts = null;
 
   if (studioDb && studioDb.isOpen()) {
+    // What the user removed for good must not be in the copy.
+    endEmptying(studioDb);
     const before = isPrivate ? null : countVault(studioDb);
     snapshotOpenEncryptedDb(studioDb, destDbPath, { mode: fileMode, dirMode });
     // Only when nothing was written meanwhile, or the copy would look wrong later. How much is private is not written down.

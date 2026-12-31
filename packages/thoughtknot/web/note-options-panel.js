@@ -1,7 +1,8 @@
 // The Options panel of a note: its columns, the order of its items, the filter and the look (#3346). And the smaller panel
 // of one column, which opens from its heading.
 
-import { FIELD_KINDS, canHaveFields } from './field-values.js';
+import { canHaveFields } from './field-values.js';
+import { kindNames } from './field-words.js';
 import { makeField } from './note-field-add.js';
 import { lookPicker } from './note-looks.js';
 import { openNewFormula } from './note-formula-jobs.js';
@@ -19,18 +20,52 @@ import {
   sortOf,
 } from './note-options.js';
 import { fillColours, fillFilter, fillGroup } from './note-rules-panel.js';
-import { CHECKED, NAME, PARTS } from './note-rules.js';
+import { CHECKED, NAME, partsOf } from './note-rules.js';
 import { PLACE, directions, isPlaced } from './note-sort.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
 
-const TABS = Object.freeze([
-  ['fields', 'Fields'],
-  ['sort', 'Sort'],
-  ['filter', 'Filter'],
-  ['colours', 'Colours'],
-  ['group', 'Group'],
-  ['look', 'Look'],
-]);
+const say = wordsFor('noteOptionsPanel', {
+  fields: 'Fields',
+  sort: 'Sort',
+  filter: 'Filter',
+  colours: 'Colours',
+  group: 'Group',
+  look: 'Look',
+  options: 'Options',
+  areaKindTag: 'By topic, kind or tag, for now',
+  savedViews: 'Saved views',
+  findFieldName: 'Find a field, or name a new one',
+  newFieldWhat: 'New field: {name}. What kind?',
+  formula: 'Formula',
+  useHere: 'in use here',
+  itemsShowAll: 'Items show all their fields here. In a table you can choose.',
+  moveEarlier: 'Move {name} earlier',
+  up: 'Up',
+  hide: 'Hide {name}',
+  onlyNameShows: 'Only the name shows.',
+  addColumn: 'Add a column',
+  whichPart: 'Which part of {name}',
+  all: 'All of it',
+  canvasKeepsItems: 'A canvas keeps its items where you put them. Sorting shows in the other layouts.',
+  turnRound: '{name}: {way}. Turn it round',
+  stopSorting: 'Stop sorting by {name}',
+  itemsOrderYou: 'Items are in the order you put them.',
+  sortBy: 'Sort by',
+  then: 'Then by',
+  thenBy: 'then {name}',
+  width: 'Width',
+  narrower: 'Narrower',
+  wider: 'Wider',
+  automatic: 'Automatic',
+  show: 'Show as',
+  column: 'Column',
+  moveLeft: 'Move left',
+  moveRight: 'Move right',
+  hideColumn: 'Hide this column',
+});
+
+const TABS = Object.freeze(['fields', 'sort', 'filter', 'colours', 'group', 'look']);
 
 const itemsOf = ({ local }, id) => {
   const inside = new Set(local.placements.filter((p) => !p.deleted_at && p.parent_id === id).map((p) => p.child_id));
@@ -42,13 +77,13 @@ export function buildOptions(ctx, body, add) {
   const { doc, ui, local } = ctx;
   const strip = mk(doc, 'div', 'tk-nm-seg tk-o-tabs');
   strip.setAttribute('role', 'tablist');
-  strip.setAttribute('aria-label', 'Options');
+  strip.setAttribute('aria-label', say('options'));
   body.append(strip);
   const parts = {};
   const tabs = {};
   const show = (key) => {
     local.optionsTab = key;
-    for (const [one] of TABS) {
+    for (const one of TABS) {
       const isOn = one === key;
       parts[one].hidden = !isOn;
       const tab = tabs[one];
@@ -57,8 +92,8 @@ export function buildOptions(ctx, body, add) {
       tab.classList.toggle('is-on', isOn);
     }
   };
-  for (const [key, label] of TABS) {
-    const tab = menuRow(doc, { key: `options-${key}`, label, run: () => show(key) });
+  for (const key of TABS) {
+    const tab = menuRow(doc, { key: `options-${key}`, label: say(key), run: () => show(key) });
     tab.setAttribute('role', 'tab');
     tab.id = `tk-options-tab-${key}`;
     tab.setAttribute('aria-controls', `tk-options-${key}`);
@@ -66,8 +101,7 @@ export function buildOptions(ctx, body, add) {
       const by = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
       if (!by) return;
       ev.preventDefault();
-      const keys = TABS.map(([one]) => one);
-      const next = keys.at((keys.indexOf(key) + by) % keys.length);
+      const next = TABS.at((TABS.indexOf(key) + by) % TABS.length);
       show(next);
       tabs[next].focus();
     };
@@ -79,10 +113,10 @@ export function buildOptions(ctx, body, add) {
     parts[key].setAttribute('aria-labelledby', tab.id);
   }
   add('rulesPart', 'tk-nm-part', parts.filter);
-  parts.filter.append(menuHeading(doc, 'By topic, kind or tag, for now'));
+  parts.filter.append(menuHeading(doc, say('areaKindTag')));
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
-  parts.look.append(menuHeading(doc, 'Saved views'));
+  parts.look.append(menuHeading(doc, say('savedViews')));
   add('overrideHost', 'tk-override-host', parts.look);
   ui.showOptions = show;
   show('fields');
@@ -98,7 +132,7 @@ const small = (doc, key, label, text, run, disabled = false) => {
 function columnFinder(ctx, id, { shown, rest, inUse, change }) {
   const { doc, local } = ctx;
   const input = mk(doc, 'input', 'tk-nm-input');
-  const label = 'Find a field, or name a new one';
+  const label = say('findFieldName');
   Object.assign(input, { type: 'text', maxLength: 80, autocomplete: 'off', placeholder: label });
   input.dataset.k = 'col-find';
   input.setAttribute('aria-label', label);
@@ -121,20 +155,20 @@ function columnFinder(ctx, id, { shown, rest, inUse, change }) {
     list.textContent = '';
     const isKnown = [NAME, CHECKED, ...local.fields].some((f) => f.name.toLowerCase() === q);
     if (name && !isKnown) {
-      list.append(menuHeading(doc, `New field: ${name}. What kind?`));
+      list.append(menuHeading(doc, say('newFieldWhat', { name })));
       const kinds = mk(doc, 'div', 'tk-f-kinds');
-      const rows = Object.entries(FIELD_KINDS).map(([kind, text]) =>
+      const rows = kindNames().map(([kind, text]) =>
         menuRow(doc, { key: `col-new-${kind}`, label: text, run: () => void make(name, kind) }),
       );
       kinds.append(...rows);
       const button = ctx.hostEl.querySelector?.('[data-k="add-column"], [data-k="options"]');
       const run = () => openNewFormula(ctx, { name, nodes: itemsOf(ctx, id), button, make: makeColumn });
       // Only the user makes one, as in the panel of a note.
-      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'col-new-formula', label: 'Formula', run }));
+      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'col-new-formula', label: say('formula'), run }));
       list.append(kinds);
     }
     for (const f of rest.filter((one) => one.name.toLowerCase().includes(q))) {
-      const hint = inUse.has(f.id) ? 'in use here' : null;
+      const hint = inUse.has(f.id) ? say('useHere') : null;
       list.append(menuRow(doc, { key: `col-on-${f.id}`, label: f.name, hint, run: () => add(f.id) }));
     }
   };
@@ -148,7 +182,7 @@ function fillFields(ctx, note, isTable) {
   const box = ui.fieldsPart;
   box.textContent = '';
   if (!isTable) {
-    return void box.append(mk(doc, 'p', 'tk-nm-note', 'Items show all their fields here. In a table you can choose.'));
+    return void box.append(mk(doc, 'p', 'tk-nm-note', say('itemsShowAll')));
   }
   const nodes = itemsOf(ctx, note.id);
   const shown = columnsOf(ctx, note, nodes);
@@ -159,34 +193,41 @@ function fillFields(ctx, note, isTable) {
     row.append(
       mk(doc, 'span', 'tk-o-name', name),
       ...lookPicker(ctx, note.id, field, `col-look-${id}`),
-      small(doc, `col-up-${id}`, `Move ${name} earlier`, 'Up', () => change((ids) => moved(ids, id, -1)), i === 0),
+      small(
+        doc,
+        `col-up-${id}`,
+        say('moveEarlier', { name }),
+        say('up'),
+        () => change((ids) => moved(ids, id, -1)),
+        i === 0,
+      ),
       barButton(doc, {
         key: `col-off-${id}`,
-        label: `Hide ${name}`,
+        label: say('hide', { name }),
         iconName: 'close',
         run: () => change((ids) => ids.filter((one) => one !== id)),
       }),
     );
     box.append(row);
   }
-  if (shown.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', 'Only the name shows.'));
+  if (shown.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', say('onlyNameShows')));
   const rest = [...local.fields, CHECKED].filter((f) => !shown.some((one) => one.id === f.id));
   // Those that hold something here stand first.
   const inUse = new Set(fieldsFor(ctx, nodes).map((f) => f.id));
   rest.sort((a, b) => inUse.has(b.id) - inUse.has(a.id) || a.name.localeCompare(b.name));
-  box.append(menuHeading(doc, 'Add a column'), ...columnFinder(ctx, note.id, { shown, rest, inUse, change }));
+  box.append(menuHeading(doc, say('addColumn')), ...columnFinder(ctx, note.id, { shown, rest, inUse, change }));
 }
 
 const directionOf = ({ field, part, down }) => directions(field, part)[down ? 1 : 0];
 
 /** The part of a value to sort by, where it has more than one. */
 function partPicker(doc, rule, key, save) {
-  const parts = PARTS[rule.field.kind];
-  if (!parts) return [];
+  const parts = partsOf(rule.field.kind);
+  if (parts.length === 0) return [];
   const pick = mk(doc, 'select', 'tk-o-part');
   pick.dataset.k = key;
-  pick.setAttribute('aria-label', `Which part of ${rule.field.name}`);
-  for (const [value, label] of [['', 'All of it'], ...parts]) {
+  pick.setAttribute('aria-label', say('whichPart', { name: rule.field.name }));
+  for (const [value, label] of [['', say('all')], ...parts]) {
     const option = mk(doc, 'option', '', label);
     option.value = value;
     option.selected = value === (rule.part ?? '');
@@ -204,9 +245,7 @@ function fillSort(ctx, note, { eff }) {
   const rules = sortOf(ctx, note.id);
   const change = (fn) => void changeSort(ctx, note.id, fn);
   if (eff.layout_mode === 'spatial') {
-    box.append(
-      mk(doc, 'p', 'tk-nm-note', 'A canvas keeps its items where you put them. Sorting shows in the other layouts.'),
-    );
+    box.append(mk(doc, 'p', 'tk-nm-note', say('canvasKeepsItems')));
   }
   for (const [i, rule] of rules.entries()) {
     const { name } = rule.field;
@@ -214,27 +253,27 @@ function fillSort(ctx, note, { eff }) {
     const put = (next) => change((all) => all.map((one) => (one.field.id === rule.field.id ? next : one)));
     const row = mk(doc, 'div', 'tk-f-choice tk-o-rule');
     row.append(
-      mk(doc, 'span', 'tk-o-name', i === 0 ? name : `then ${name}`),
+      mk(doc, 'span', 'tk-o-name', i === 0 ? name : say('thenBy', { name })),
       ...partPicker(doc, rule, `sort-part-${i}`, put),
-      small(doc, `sort-way-${i}`, `${name}: ${directionOf(rule)}. Turn it round`, directionOf(rule), () =>
+      small(doc, `sort-way-${i}`, say('turnRound', { name, way: directionOf(rule) }), directionOf(rule), () =>
         put({ ...rule, down: !rule.down }),
       ),
       barButton(doc, {
         key: `sort-off-${i}`,
-        label: `Stop sorting by ${name}`,
+        label: say('stopSorting', { name }),
         iconName: 'close',
         run: () => change((all) => all.filter((one) => one.field.id !== rule.field.id)),
       }),
     );
     box.append(row);
   }
-  if (rules.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', 'Items are in the order you put them.'));
+  if (rules.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', say('itemsOrderYou')));
   const hasPlaces =
     eff.layout_mode === 'spatial' || local.placements.some((p) => p.parent_id === note.id && isPlaced(p));
   const rest = [NAME, ...(hasPlaces ? [PLACE] : []), ...local.fields, CHECKED].filter(
     (f) => !rules.some((rule) => rule.field.id === f.id),
   );
-  box.append(menuHeading(doc, rules.length === 0 ? 'Sort by' : 'Then by'));
+  box.append(menuHeading(doc, rules.length === 0 ? say('sortBy') : say('then')));
   for (const field of rest) {
     const run = () => change((all) => [...all, { field, part: null, down: false }]);
     box.append(menuRow(doc, { key: `sort-by-${field.id}`, label: field.name, run }));
@@ -253,15 +292,15 @@ function widthRow(ctx, note, col, widthNow) {
   const { doc } = ctx;
   const seg = mk(doc, 'div', 'tk-nm-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Width');
+  seg.setAttribute('aria-label', say('width'));
   const now = optionsOf(ctx, note.id).widths[col.id] ?? null;
   const set = (w) => () => void setWidth(ctx, note.id, col.id, w);
   const from = Math.round(now ?? widthNow());
   const [less, more] = [Math.max(WIDTH.least, from - WIDTH.step), Math.min(WIDTH.most, from + WIDTH.step)];
   seg.append(
-    menuRow(doc, { key: 'col-narrower', label: 'Narrower', disabled: from <= WIDTH.least, run: set(less) }),
-    menuRow(doc, { key: 'col-wider', label: 'Wider', disabled: from >= WIDTH.most, run: set(more) }),
-    menuRow(doc, { key: 'col-auto', label: 'Automatic', checked: now === null, run: set(null) }),
+    menuRow(doc, { key: 'col-narrower', label: say('narrower'), disabled: from <= WIDTH.least, run: set(less) }),
+    menuRow(doc, { key: 'col-wider', label: say('wider'), disabled: from >= WIDTH.most, run: set(more) }),
+    menuRow(doc, { key: 'col-auto', label: say('automatic'), checked: now === null, run: set(null) }),
   );
   return seg;
 }
@@ -284,25 +323,25 @@ export function openColumn(ctx, { note, nodes, col, button, widthNow }) {
       const run = () => void sortBy(ctx, note.id, col, i === 1);
       body.append(menuRow(doc, { key: `col-sort-${i}`, label, checked, run }));
     }
-    body.append(menuHeading(doc, 'Width'), widthRow(ctx, note, col, widthNow));
+    body.append(menuHeading(doc, say('width')), widthRow(ctx, note, col, widthNow));
     if (col === NAME) return;
     const looks = lookPicker(ctx, note.id, col, 'col-look');
-    if (looks.length > 0) body.append(menuHeading(doc, 'Show as'), ...looks);
+    if (looks.length > 0) body.append(menuHeading(doc, say('show')), ...looks);
     const ids = columnsOf(ctx, note, nodes).map((f) => f.id);
     const at = ids.indexOf(col.id);
     const change = (fn) => void changeColumns(ctx, note, nodes, fn);
     const row = (key, label, fn, disabled) =>
       body.append(menuRow(doc, { key, label, disabled, run: () => change(fn) }));
-    body.append(menuHeading(doc, 'Column'));
-    row('col-left', 'Move left', (all) => moved(all, col.id, -1), at <= 0);
-    row('col-right', 'Move right', (all) => moved(all, col.id, 1), at === ids.length - 1);
+    body.append(menuHeading(doc, say('column')));
+    row('col-left', say('moveLeft'), (all) => moved(all, col.id, -1), at <= 0);
+    row('col-right', say('moveRight'), (all) => moved(all, col.id, 1), at === ids.length - 1);
     const hide = async () => {
       screen.panels.close();
       await changeColumns(ctx, note, nodes, (all) => all.filter((id) => id !== col.id));
       // The heading is gone, so the table itself takes the focus.
       if (doc.activeElement === doc.body) focusTable(ctx, note);
     };
-    body.append(menuRow(doc, { key: 'col-hide', label: 'Hide this column', run: () => void hide() }));
+    body.append(menuRow(doc, { key: 'col-hide', label: say('hideColumn'), run: () => void hide() }));
   };
   if (isOpen()) return void screen.panels.close();
   local.openColumn = key;
