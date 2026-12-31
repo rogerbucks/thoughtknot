@@ -1,5 +1,5 @@
-// Changing the words of a note where they are read (#3374). The words are typed in an ordinary text box that takes the
-// place of the drawn ones. They are saved while the user types, and all of it is one step of Undo.
+// Changing the words of a note where they are read (#3374). The words are typed in a box that takes the place of the
+// drawn ones, and look there as they will when they are read (#3451). They are saved while the user types, and all of it is one step of Undo.
 
 import {
   bindBoxMarks,
@@ -10,11 +10,13 @@ import {
   takeMarks,
   takeTheirs,
 } from './note-screen-edit-marks.js';
+import { piecesOf } from './markdown-body.js';
 import { bothOf } from './note-screen-highlights.js';
 import { markButtons } from './note-screen-marks.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
+import { canShowLooks, createWordsBox } from './note-screen-words-box.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { warnShared } from './note-screen-used.js';
 import { firstWords, hasParts, newPart, partIn, placeInWords, readWords, withWords } from './note-words.js';
@@ -134,6 +136,7 @@ async function write(ctx, edit, tries = 2, why = '') {
 
 /** Fallback for browsers where the box does not grow with its words by itself. */
 function fit({ box }) {
+  if (box.showMarks) return;
   if (globalThis.CSS?.supports?.('field-sizing', 'content')) return;
   box.style.height = 'auto';
   box.style.height = `${box.scrollHeight}px`;
@@ -252,7 +255,8 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   if (!place) return false;
   const stored = readWords(node, part);
   const frame = mk(doc, 'div', 'tk-edit');
-  const box = mk(doc, 'textarea', 'tk-edit-box');
+  const box = canShowLooks(doc) ? createWordsBox(doc) : mk(doc, 'textarea');
+  box.classList.add('tk-edit-box');
   box.value = words ?? stored;
   box.setAttribute('aria-label', `Words of ${node.title || 'this note'}`);
   box.placeholder = 'Add words';
@@ -318,7 +322,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   ctx.drawMarks();
   for (const el of [ctx.ui.itemBar, ctx.ui.sizer]) if (el) el.hidden = true;
   box.focus({ preventScroll: true });
-  const cursor = at === null ? box.value.length : placeInWords(box.value, at);
+  const cursor = typeof at === 'number' ? at : at === null ? box.value.length : placeInWords(box.value, at);
   box.setSelectionRange(cursor, cursor);
   fit(edit);
   paintMarks(ctx, edit);
@@ -330,12 +334,14 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   return true;
 }
 
-/** The drawn words before the place that was pressed. */
+/** The place in the words that was pressed, or the drawn words before it when that is not known. */
 function wordsBefore(doc, drawn, { clientX: x, clientY: y }) {
   const spot = doc.caretPositionFromPoint?.(x, y);
   const old = spot ? null : doc.caretRangeFromPoint?.(x, y);
   const [node, offset] = spot ? [spot.offsetNode, spot.offset] : [old?.startContainer, old?.startOffset];
   if (!node || !drawn.contains(node)) return null;
+  const piece = piecesOf(drawn).find((one) => one.node === node);
+  if (piece) return piece.at + offset;
   const range = doc.createRange();
   range.setStart(drawn, 0);
   range.setEnd(node, offset);

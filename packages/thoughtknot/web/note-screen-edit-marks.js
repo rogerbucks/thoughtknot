@@ -1,5 +1,5 @@
-// Highlights in the text box (#3377). The box stays an ordinary one, so typing, spelling and dictation are the
-// browser's own. A copy of the words lies behind it, which shows nothing but the highlights.
+// Highlights in the box where words are typed (#3377). The box draws them itself. An ordinary text box can't, so a copy of
+// the words lies behind that one, which shows nothing but the highlights.
 
 import { followMarks, moveThrough } from './moving-marks.js';
 import { allMarksOf, readMarks } from './note-screen-highlights.js';
@@ -87,6 +87,12 @@ export function paintMarks(ctx, edit) {
   all.sort((a, b) => a.end - a.start - (b.end - b.start));
   const edges = [...new Set([0, text.length, ...all.flatMap((one) => [one.start, one.end])])].sort((a, b) => a - b);
   back.textContent = '';
+  if (box.showMarks) {
+    box.showMarks(all);
+    keepPieces(back, box.pieces());
+    drawInk(ctx, edit);
+    return;
+  }
   const pieces = [];
   for (const [i, end] of edges.slice(1).entries()) {
     const start = edges[i];
@@ -100,12 +106,16 @@ export function paintMarks(ctx, edit) {
   back.append(mk(doc, 'span', '', '\u200b'));
   back.scrollTop = box.scrollTop;
   keepPieces(back, pieces);
+  drawInk(ctx, edit);
+}
+
+function drawInk(ctx, { back, marks, syncButton }) {
   drawInkOn(
     ctx,
     back,
     marks.list().filter((one) => one.drawing),
   );
-  edit.syncButton?.();
+  syncButton?.();
 }
 
 /**
@@ -194,7 +204,7 @@ export function bindBoxMarks(ctx, edit, onChange) {
     else onChange();
   });
   edit.typed = (ev) => {
-    edit.marks.type(box.value, box.selectionEnd, ev?.inputType, chosen, signs);
+    edit.marks.type(box.value, box.selectionEnd, ev?.inputType, ev?.chosen ?? chosen, signs);
     chosen = null;
   };
   return { more: [button], onSigns: (next) => (signs = next) };

@@ -175,9 +175,18 @@ const BUTTONS = [
 /** Changes the text the way typing does, so that the browser's own Undo in the box takes it back too. */
 function apply(doc, box, kind, onSigns) {
   if (box.readOnly) return;
+  const sign = { bold: '**', italic: '*' }[kind];
+  if (box.nextLook && sign && box.selectionStart === box.selectionEnd) {
+    box.focus({ preventScroll: true });
+    return void box.nextLook(sign);
+  }
   const next = mark(kind, box.value, box.selectionStart, box.selectionEnd);
   onSigns?.({ ...next, kept: keptBy(kind, box.value.slice(next.from, next.to), next.words) });
   box.focus({ preventScroll: true });
+  if (box.put) {
+    box.put(next.from, next.to, next.words, next.start, next.end);
+    return void onSigns?.(null);
+  }
   box.setSelectionRange(next.from, next.to);
   const isDone = next.words ? doc.execCommand?.('insertText', false, next.words) : doc.execCommand?.('delete');
   if (!isDone) {
