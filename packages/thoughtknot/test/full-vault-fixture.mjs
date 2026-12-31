@@ -336,6 +336,32 @@ export const addWhoAndWhy = (db) =>
     )
     .run();
 
+/** Baselines came with format 9. */
+export function addBaselines(db) {
+  // These rows are not the work of an older app.
+  db.exec(
+    "UPDATE vault_meta SET value = (SELECT CAST(MAX(rev_id) AS TEXT) FROM revisions) WHERE key = 'baselines_rev'",
+  );
+  insertRows(db, {
+    baselines: [
+      {
+        id: 'base-1',
+        node_id: 'everything',
+        set_at: DAY,
+        kind: 'user',
+        as_at_rev_id: 10,
+        ticked_rev_id: 9,
+        node_json: '{"id":"everything","title":"Then"}',
+        items_json: '[{"child_id":"plain","id":"place-1"}]',
+        strokes_json: '[]',
+        is_current: 0,
+        waiting_since: LATER,
+        ended_at: LATER,
+      },
+    ],
+  });
+}
+
 /** Fills a vault that is already open. The rows with no home in an older format are added when the table exists. */
 export function fillVault(db, tier) {
   db.exec('CREATE TABLE ds_sheet (row_id INTEGER PRIMARY KEY, "c_1" REAL)');
@@ -344,6 +370,7 @@ export function fillVault(db, tier) {
     insertRows(db, { node_tags: [{ node_id: 'plain', tag: 'roses', created_at: DAY }] });
   }
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get()) addFieldRows(db);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'baselines'").get()) addBaselines(db);
   if (db.prepare("SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'why'").get()) addWhoAndWhy(db);
 }
 
