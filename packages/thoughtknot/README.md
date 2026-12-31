@@ -127,8 +127,12 @@ lost, so keep the current vault until you have looked.
 1. Quit Antigravity and every other app that uses ThoughtKnot. Stop the jobs, or the newer release updates the restored
    vault again: `launchctl bootout gui/$(id -u)/com.thoughtknot.studio-pwa`, and the same for `com.thoughtknot.backup` and
    `com.thoughtknot.watchers`.
-2. Restore each snapshot from before the update. The files that it replaces are kept in a folder beside the vault:
+2. Restore each snapshot from before the update:
    `backup-cli.mjs restore --from ~/.thoughtknot/release-backups/<snapshot> --to ~/.thoughtknot/vault --force`.
+   The files that it replaces are kept in `~/.thoughtknot/vault.replaced-<time>`, and it prints that path first. If the
+   restore is cut off, run it again before you open ThoughtKnot. To undo it, with the jobs still stopped, delete
+   `research.sqlite-wal` and `research.sqlite-shm` from the vault if they are there, then copy everything in that folder
+   over the vault. It is not a whole vault, because it leaves out `blobs/`, which a restore only adds to.
 3. Run `node scripts/plugin-release.mjs rollback --vault-restored`. It points the stopped jobs at the earlier release.
 4. Start each job again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<job>.plist`, and check them with
    `npm run plugin:status`.

@@ -276,7 +276,9 @@ export function runBackupCli(argv = process.argv.slice(2), env = process.env) {
     if (!opts.from || !opts.to)
       throw new Refusal('schema', 'restore requires --from <snapshotDir> and --to <targetVaultRoot>.');
     const kp = resolveCliKeyProvider(opts, env);
-    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp });
+    // Before anything changes, so the way back is on the screen even if the power goes.
+    const onKept = (dir) => console.error(`The files that will be replaced are kept in ${dir}.`);
+    const out = restoreVaultBackup(opts.from, opts.to, { overwrite: opts.force, keyProvider: kp, onKept });
     printReport({
       status: 'OK',
       exitCode: 0,

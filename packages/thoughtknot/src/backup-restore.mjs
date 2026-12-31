@@ -223,7 +223,7 @@ function copyForSure(from, to, mode = fs.statSync(from).mode & 0o777) {
  * is copied to a folder beside the vault, with the newest changes that a database keeps in files of its own. That folder
  * stays, so a whole old vault exists even if the power goes half-way. Returns it, or '' when nothing was replaced.
  */
-function swapFilesIn(vaultRoot, files) {
+function swapFilesIn(vaultRoot, files, onKept = () => {}) {
   const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
   const staging = path.join(vaultRoot, `.restoring-${id}`);
   const replaced = `${vaultRoot}.replaced-${id}`;
@@ -236,10 +236,14 @@ function swapFilesIn(vaultRoot, files) {
   try {
     for (const { from, rel, mode = 0o600 } of files) copyForSure(from, path.join(staging, rel), mode);
     for (const rel of old) copyForSure(at(rel), path.join(replaced, rel));
-    if (old.length) flush(path.dirname(replaced));
+    if (old.length) {
+      flush(path.dirname(replaced));
+      onKept(replaced);
+    }
     isChanging = true;
     // Never the new database beside the old one's changes.
     for (const rel of beside) fs.rmSync(at(rel), { force: true });
+    if (beside.length) flush(vaultRoot);
     for (const { rel, dirMode = 0o700 } of files) {
       fs.mkdirSync(path.dirname(at(rel)), { recursive: true, mode: dirMode });
       fs.renameSync(path.join(staging, rel), at(rel));
@@ -249,7 +253,11 @@ function swapFilesIn(vaultRoot, files) {
     try {
       if (isChanging) {
         for (const { rel } of files) if (!old.includes(rel)) fs.rmSync(at(rel), { force: true });
-        for (const rel of old) copyForSure(path.join(replaced, rel), at(rel));
+        // The database first, because every note is in it.
+        const isDb = (rel) => rel.includes('.sqlite');
+        for (const rel of [...old.filter(isDb), ...old.filter((one) => !isDb(one))]) {
+          copyForSure(path.join(replaced, rel), at(rel));
+        }
       }
       fs.rmSync(replaced, { recursive: true, force: true });
     } catch {
@@ -270,7 +278,7 @@ function swapFilesIn(vaultRoot, files) {
 export function restoreVaultBackup(
   snapshotDir,
   targetVaultRoot,
-  { overwrite = false, keyProvider = null, keyRing = null } = {},
+  { overwrite = false, keyProvider = null, keyRing = null, onKept } = {},
 ) {
   // One lost original must not block getting the records back, so restore reports missing files instead of refusing.
   const verification = verifyVaultBackup(snapshotDir, { keyProvider, keyRing, allowMissingFiles: true });
@@ -301,11 +309,12 @@ export function restoreVaultBackup(
 
   const storedFiles = Object.keys(manifest.stored_files || {});
   const keyFile = manifest.vault_key_file || '';
-  const replacedDir = swapFilesIn(absTarget, [
+  const files = [
     ...storedFiles.map((rel) => ({ from: path.join(absSnap, tierSubdir, rel), rel: path.join(tierSubdir, rel) })),
     ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
     { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },
-  ]);
+  ];
+  const replacedDir = swapFilesIn(absTarget, files, onKept);
   if (keyFile) fs.chmodSync(path.dirname(path.join(absTarget, keyFile)), 0o700);
 
   return {
