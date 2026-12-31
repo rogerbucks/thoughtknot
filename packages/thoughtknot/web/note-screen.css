@@ -411,13 +411,14 @@
 
 /* A long press on an item picks it up, so it must not select its words. They can be selected once it is open. */
 @media (pointer: coarse) {
-  .tk-note-screen .is-root [data-node-id] {
+  .tk-note-screen.can-drag .is-root [data-node-id] {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
-  .tk-note-screen .is-root [contenteditable='true'] {
+  .tk-note-screen.can-drag .is-root [contenteditable='true'],
+  .tk-note-screen.can-drag .is-root textarea {
     user-select: text;
     -webkit-user-select: text;
   }

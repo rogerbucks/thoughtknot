@@ -159,3 +159,30 @@ test('an item that an area lists, and two other notes hold, can only be shown in
   await fx.point('pointerup', itemOf(fx, 'jobs'), FAR);
   assert.deepEqual([fx.inside('shed'), fx.inside('jobs')], [['hose'], ['gate', 'seeds', 'hose']]);
 });
+
+test('a pen holds first as a finger does, and an assistant can still select the words by a long press', async (t) => {
+  const fx = await open(t);
+  const pen = { pointerType: 'pen' };
+  await fx.point('pointerdown', itemOf(fx, 'diary'), pen);
+  await fx.point('pointermove', itemOf(fx, 'jobs'), { ...pen, ...FAR });
+  assert.ok(!chip(fx), 'it scrolls');
+  const canDrag = (it) => it.all().some((el) => el.closest('.can-drag'));
+  assert.ok(canDrag(fx) && !canDrag(await open(t, 'garden', { assistant: true })));
+});
+
+test('the note scrolls while an item is held near its top or bottom', async (t) => {
+  const fx = await open(t);
+  const scroll = fx.all().find((el) => el.classList.contains('tk-note-scroll'));
+  scroll.scrollTop = 100;
+  scroll.getBoundingClientRect = () => ({ top: 0, bottom: 500 });
+  const frames = [];
+  globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+  t.after(() => delete globalThis.requestAnimationFrame);
+  await carry(fx, 'diary', itemOf(fx, 'jobs'), { clientY: 480 });
+  frames.pop()();
+  const down = scroll.scrollTop;
+  await fx.point('pointermove', itemOf(fx, 'jobs'), { ...FAR, clientY: 10 });
+  frames.pop()();
+  await fx.point('pointerup', itemOf(fx, 'jobs'), FAR);
+  assert.ok(down > 100 && scroll.scrollTop < down, `${down}, ${scroll.scrollTop}`);
+});

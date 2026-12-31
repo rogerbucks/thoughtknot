@@ -93,6 +93,7 @@ function showMoves(ctx, screen) {
 /** Marks the selected items and shows their bar at the foot of the screen. Returns whether there are any. */
 export function drawPicked(ctx, screen) {
   const { doc, local, ui, hostEl } = ctx;
+  hostEl.classList?.toggle('can-drag', canPick(ctx));
   const all = [...(ui.treeHost.querySelectorAll?.(ITEM) || [])];
   for (const el of all) {
     el.classList.remove('is-picked');
