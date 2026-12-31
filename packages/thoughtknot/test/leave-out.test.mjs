@@ -9,6 +9,9 @@ import { windowPass } from '../src/app-window.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
+import { listReview } from '../src/core-repo-review.mjs';
+import { logRevision } from '../src/core-revisions.mjs';
+import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
 import { ROWS, guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
@@ -258,6 +261,99 @@ test('a change to a note that the user ticked still keeps the version that was t
   const kept = researchDb.db.prepare("SELECT * FROM baselines WHERE node_id = 'ticked' AND is_current = 1").get();
   assert.equal(JSON.parse(kept.node_json).title, 'As ticked');
   assert.ok(kept.waiting_since);
+});
+
+test('typing that waits for a finance record is left out, and other typing is kept as before', async (t) => {
+  const { dir, researchDb, call } = start(t);
+  const window_pass = windowPass(path.join(dir, 'config'));
+  const { db } = researchDb;
+  const day = 24 * 60 * 60 * 1000;
+  putDraft(db, 'form/record/contracts/new~w0', { name: 'Quokka' }, { now: Date.now() - 40 * day });
+  putDraft(db, 'title/lease~w1', { kind: 'title', id: 'lease', title: 'Quokka' });
+  putDraft(db, 'words/step-1~w1', { kind: 'words', id: 'lease', words: 'Quokka' });
+  putDraft(db, 'field//api/core/research/lease/f1~w1', { kind: 'field', value: { text: 'Quokka' } });
+  putDraft(db, 'form/record/contracts/new~w1', { kind: 'form', values: { name: { now: 'Quokka' } } });
+  const before = listDrafts(db);
+  assert.equal(before.length, 4);
+  const drafts = async (body) => {
+    const more = body ? { method: 'POST', body } : {};
+    const { result, text } = await call('thoughtknot_core_request', { path: '/drafts', window_pass, ...more });
+    assert.doesNotMatch(text, /Quokka/);
+    return result.structuredContent;
+  };
+  const mine = { id: 'title/plain~w2', data: { kind: 'title', id: 'plain', title: 'lease' } };
+  // The first one that is kept also clears away the old one.
+  for (const title of ['lease', 'contracts', 'lease of the shed']) {
+    assert.equal((await drafts({ ...mine, data: { ...mine.data, title } })).ok, true, title);
+  }
+  assert.deepEqual(
+    (await drafts()).data.drafts.map(({ id, data }) => [id, data.title]),
+    [[mine.id, 'lease of the shed']],
+  );
+  assert.equal((await drafts({ id: 'title/lease~w1', drop: true })).ok, false);
+  assert.equal((await drafts({ id: 'title/lease~w1', data: null })).ok, false);
+  assert.deepEqual(
+    listDrafts(db).filter((one) => one.id !== mine.id),
+    before,
+  );
+  assert.equal(db.prepare("SELECT count(*) FROM vault_meta WHERE key LIKE '%~w0'").pluck().get(), 0);
+});
+
+test('a total that is only old keeps no note out of a search, unless finance is or was in it', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  const [fee, sum] = ['Fee', 'Sum'].map((name) => createField(researchDb, { name, kind: 'number' }, {}).id);
+  const set = (id, values) =>
+    setFieldValues(repo, { changes: [{ node_id: id, expected_rev: repo.getNode(id).rev, set: values }] }, {});
+  repo.createNode({ id: 'roof', role: 'element', kind: 'note', title: 'Roof', topic: 'garden' });
+  for (const [box, child] of [
+    ['shed', 'roof'],
+    ['barn', 'lease'],
+  ]) {
+    repo.createNode({ id: box, role: 'container', kind: 'note', title: `Wombat ${box}`, topic: 'garden' });
+    repo.createPlacement({ id: `in-${box}`, parent_id: box, child_id: child, order_idx: 0 });
+    set(child, { [fee]: 100.25 });
+    set(box, { [sum]: '=SUM(inside [Fee])' });
+  }
+  // As when an older version of the app changed what is inside, and left the total as it was.
+  const old = researchDb.db.prepare(
+    "UPDATE nodes SET properties_json = replace(properties_json, '100.25', '99.5') WHERE id IN ('shed', 'barn')",
+  );
+  assert.equal(old.run().changes, 2);
+  researchDb.db.exec("UPDATE placements SET deleted_at = 'now' WHERE id = 'in-barn'");
+  const { text } = await call('thoughtknot_core_request', { path: '/search?q=wombat' });
+  assert.match(text, /Wombat shed/);
+  assert.doesNotMatch(text, /Wombat barn/);
+  assert.match((await call('thoughtknot_core_request', { path: '/nodes/barn' })).text, /Wombat barn/);
+});
+
+test('the review shows two versions of a note and what was decided, and none of a finance record', async (t) => {
+  const { repo, researchDb, connect } = start(t);
+  const log = (more) => {
+    const base = { recordRev: 1, op: 'batch', recordedAt: '2027-01-01T00:00:00.000Z', source: 'test', ...HUMAN };
+    researchDb.writeImmediate((db) => logRevision(db, { ...base, ...more }));
+  };
+  const words = { stands: 'June', other: 'May', base: 'July', paths: [] };
+  repo.createNode({ id: 'rose', role: 'element', kind: 'note', title: 'Rose', topic: 'garden' });
+  for (const id of ['plain', 'rose', 'lease'])
+    log({ txId: `clash/${id}`, tableName: 'clashes', recordId: id, diff: words });
+  const open = () => connect(t, hideBehindViews, true);
+  const cards = (db) => listReview({ db, writeImmediate: () => {} }).changes.filter((one) => one.kind === 'clash');
+  assert.deepEqual(cards(researchDb.db).map((one) => one.id).sort(), ['clash/lease', 'clash/plain', 'clash/rose']); // prettier-ignore
+  const shown = cards(open());
+  assert.deepEqual(shown.map((one) => one.id).sort(), ['clash/plain', 'clash/rose']);
+  const { seen } = shown.find((one) => one.id === 'clash/rose');
+  const decision = { entries: [], kind: 'keep', seen };
+  for (const id of ['clash/rose', 'clash/lease', 'note/lease', 'note/plain'])
+    log({ txId: `review/${id}`, tableName: 'reviews', recordId: id, diff: decision });
+  const db = open();
+  assert.deepEqual(
+    cards(db).map((one) => one.id),
+    ['clash/plain'],
+  );
+  assert.deepEqual(
+    db.prepare("SELECT record_id FROM revisions WHERE table_name = 'reviews' ORDER BY rev_id").pluck().all(),
+    ['clash/rose', 'note/plain'],
+  );
 });
 
 test('an id that another record has too, or is given to one, brings nothing of the finance record back', async (t) => {

@@ -439,6 +439,8 @@ function fillFinance(store, coordinator) {
     is_current: 0,
   });
   add('vault_meta', { key: 'backup_history_bin', value: JSON.stringify([inIt]) });
+  const typed = { at: Date.now(), data: { id: 'only-private', title: MONEY_WORD } };
+  add('vault_meta', { key: 'draft/title/only-private~w1', value: JSON.stringify(typed) });
   const { id } = createField(researchDb, { name: `Rent ${MONEY_WORD}`, kind: 'number' }, {});
   setFieldValues(
     repo,

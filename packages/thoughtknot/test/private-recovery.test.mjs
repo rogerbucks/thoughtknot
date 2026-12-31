@@ -83,6 +83,13 @@ test('a forgotten passphrase is replaced with the recovery key, and the notes op
   await assertNewPassphraseWorks(env);
 });
 
+test('a second try that is refused leaves the new passphrase of the first one', async (t) => {
+  const env = await start(t);
+  const [first, second] = await Promise.all([env.recover(env.recoveryKey), env.recover(WRONG)]);
+  assert.deepEqual([first.status, second.status], [200, 403]);
+  await assertNewPassphraseWorks(env);
+});
+
 test('a lost key file is made again, only with the key that opens the notes', async (t) => {
   const env = await start(t);
   fs.rmSync(env.keyFile);

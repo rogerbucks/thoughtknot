@@ -49,7 +49,17 @@ function putBack(file, before) {
   fs.renameSync(next, file);
 }
 
-export async function recoverPrivateNotes({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
+/** The last recovery of each key ring. One waits for the other, so that none puts back a key file from before the other. */
+const turns = new WeakMap();
+
+export function recoverPrivateNotes(store, asked) {
+  const run = () => recoverNow(store, asked);
+  const turn = (turns.get(store.keyRing) ?? Promise.resolve()).then(run, run);
+  turns.set(store.keyRing, turn);
+  return turn;
+}
+
+async function recoverNow({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
   const dbPath = path.join(vaultRoot, 'private.sqlite');
   const before = readKeyFile(keyRing.metaPath);
   try {

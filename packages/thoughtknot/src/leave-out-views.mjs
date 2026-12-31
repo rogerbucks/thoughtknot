@@ -24,6 +24,9 @@ const ABOUT_ANOTHER = 'comments journal placements relations copies captures hig
 /** Where one of those says what it is about. The history of a note holds the note's words, so it isn't checked this way. */
 const SAYS_WHAT_IT_IS_ON = 'itemId item_id recordId node_id from to parent_id child_id target_id targetId'.split(' ');
 
+/** Typing that is not saved, and a reminder that is done, are kept this long. */
+const KEPT_DAYS = 30;
+
 /** A total that was kept beside a formula, in an older version, can have been worked out from what is left out. */
 const hasTotal = (column) => `instr(${column}, '${FORMULAS}') > 0`;
 
@@ -35,7 +38,7 @@ const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', 
 /** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
 export const ROWS = Object.freeze({
   // An old import kept versions of records in here.
-  vault_meta: "key NOT LIKE 'backup_history%'",
+  vault_meta: "key NOT LIKE 'backup_history%' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
   nodes: isIn('id'),
   edges: `${isIn('from_id')} AND ${isIn('to_id')}`,
   placements: `${isIn('parent_id')} AND ${isIn('child_id')}`,
@@ -63,6 +66,11 @@ export const ROWS = Object.freeze({
     oneOf('datasets', 'dataset_id'),
     `(table_name LIKE 'ds\\_%' ESCAPE '\\' AND ${seen('record_id', 'datasets', 'dataset_id')})`,
     `(table_name = 'steps' AND NOT EXISTS (SELECT 1 FROM main.revisions o
+        WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
+    // What the user is asked about two versions of a note, and what they decided about a change or a whole note.
+    `(table_name = 'clashes' AND ${seen('record_id', 'nodes')})`,
+    `(table_name = 'reviews' AND NOT EXISTS (SELECT 1 FROM temp.left_out l WHERE 'note/' || l.id = revisions.record_id)
+      AND NOT EXISTS (SELECT 1 FROM main.revisions o
         WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
   ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}`,
 });
@@ -105,14 +113,41 @@ function addWhatBelongs(db, types) {
 
 const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
 
+/** What a draft or a reminder says that it is about: the parts of its name, and the ids in it. Not the words typed. */
+function whatItIsOn(key, value) {
+  const parts = key.replace(/~[a-z0-9]+$/, '').split('/');
+  const names = parts.flatMap((_, from) =>
+    parts.slice(from).map((_one, i) => parts.slice(from, from + i + 1).join('/')),
+  );
+  return [...names, value?.data?.id, value?.data?.node?.id, value?.node_id];
+}
+
+/**
+ * Typing that is not saved yet, and reminders, wait beside the settings of the vault. One about a record that is left out
+ * goes with it. `is_its_own` is 0 for one that only has a total in it, which may be changed.
+ */
+function listKept(db, types) {
+  const rows = db.prepare("SELECT key, value FROM main.vault_meta WHERE key LIKE 'draft/%' OR key LIKE 'reminder/%'");
+  const refs = readRefs(db, { isByRow: true });
+  const add = db.prepare('INSERT INTO temp.left_out_kept VALUES (?, ?)');
+  for (const { key, value } of rows.all()) {
+    const isTheirs =
+      types.some((type) => key.includes(`/record/${type}/`)) ||
+      whatItIsOn(key, JSON.parse(value)).some((one) => refs.has(one));
+    if (isTheirs || value.includes(FORMULAS)) add.run(key, Number(isTheirs));
+  }
+}
+
 /** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
 function listLeftOut(db, types) {
   db.exec(`CREATE TEMP TABLE left_out (id TEXT PRIMARY KEY) WITHOUT ROWID;
     CREATE TEMP TABLE left_out_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID;
     CREATE TEMP TABLE left_out_copies (id TEXT PRIMARY KEY) WITHOUT ROWID;
     CREATE TEMP TABLE left_out_fields (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_kept (key TEXT PRIMARY KEY, is_its_own INTEGER) WITHOUT ROWID;
     INSERT INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', types)}`);
   addWhatBelongs(db, types);
+  listKept(db, types);
   db.exec(
     `INSERT INTO temp.left_out_copies SELECT id FROM main.snapshots WHERE ${holdsOne('payload_json')} OR ${hasTotal('payload_json')}`,
   );
@@ -156,12 +191,16 @@ export function hideBehindViews(db, jobs) {
 
 /**
  * A note can hold a total of what is inside it. The answer that is kept there counts what is left out, so those notes get
- * their answers worked out again. The search index still has the old one, so a search doesn't find them by their words.
+ * their answers worked out again. The search index still has the old one, so a search doesn't find those that have, or had,
+ * something in them that is left out. A total that is only old is no reason to hide a note from a search.
  */
 function workOutTotals(db) {
   const notes = newAnswers(db, null);
   if (notes.length === 0) return;
   db.exec(`CREATE TEMP TABLE left_out_totals (id TEXT PRIMARY KEY, properties_json TEXT, content_json TEXT) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_around (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    INSERT INTO temp.left_out_around WITH RECURSIVE around(id) AS (${OUT}
+      UNION SELECT p.parent_id FROM main.placements p JOIN around a ON p.child_id = a.id) SELECT id FROM around;
     DROP VIEW temp.nodes`);
   const add = db.prepare('INSERT INTO temp.left_out_totals VALUES (?, ?, ?)');
   for (const { node, props, content } of notes) {
@@ -170,7 +209,7 @@ function workOutTotals(db) {
   const columns = db.prepare("SELECT name FROM pragma_table_info('nodes', 'main')").pluck().all();
   const own = (name) =>
     ['properties_json', 'content_json'].includes(name) ? `COALESCE(t.${name}, n.${name}) AS ${name}` : `n.${name}`;
-  db.exec(`CREATE TEMP VIEW nodes AS SELECT IIF(t.id IS NULL, n.rowid, NULL) AS rowid, ${columns.map(own).join(', ')}
+  db.exec(`CREATE TEMP VIEW nodes AS SELECT IIF(t.id IN (SELECT id FROM temp.left_out_around), NULL, n.rowid) AS rowid, ${columns.map(own).join(', ')}
     FROM main.nodes n LEFT JOIN temp.left_out_totals t ON t.id = n.id WHERE ${isIn('n.id')}`);
 }
 
@@ -201,6 +240,11 @@ export function guardChanges(db, jobs) {
     refuse('change', 'UPDATE', 'fields', isOwnField);
     refuse('remove', 'DELETE', 'fields', isOwnField);
   }
+  // Old ones are cleared away whenever a new one is kept, and that goes on.
+  const isKept = 'OLD.key IN (SELECT key FROM temp.left_out_kept WHERE is_its_own = 1)';
+  const isOld = `COALESCE(json_extract(OLD.value, '$.at'), json_extract(OLD.value, '$.due')) < (unixepoch() - ${KEPT_DAYS} * 86400) * 1000`;
+  refuse('change', 'UPDATE', 'vault_meta', isKept);
+  refuse('remove', 'DELETE', 'vault_meta', `${isKept} AND NOT ${isOld}`);
   const owners = {
     edges: ['from_id', 'to_id'],
     placements: ['parent_id', 'child_id'],
