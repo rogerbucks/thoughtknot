@@ -13,7 +13,7 @@ const SHOWN_MS = 10_000;
 /** How long the selection has to stay the same before the bar comes. */
 const REST_MS = 150;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
-const marksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
+export const marksOf = (local, id) => (local.marks ?? []).filter((one) => one.node_id === id);
 export const markBy = (local, id) => (id && (local.marks ?? []).find((one) => one.id === id)) || null;
 const textOf = (local, { node_id: id, place }) => readWords(nodeOf(local, id), place.part);
 /** Read apart from the notes, so it is only drawn where the words are the ones it was put on. */
@@ -182,8 +182,8 @@ export function lostMarks(ctx, node) {
 }
 
 /** An assistant hears nothing of highlights that lost their place, so the user's own door is asked where there is one. */
-export async function readMarks(ctx) {
-  const { marks } = await (ctx.userApi() ?? ctx.api)(`${ctx.coreBase()}/marks`);
+export async function readMarks(ctx, base = ctx.coreBase()) {
+  const { marks } = await (ctx.userApi() ?? ctx.api)(`${base}/marks`);
   return marks || [];
 }
 

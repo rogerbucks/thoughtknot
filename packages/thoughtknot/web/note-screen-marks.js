@@ -128,6 +128,35 @@ function link(text, start, end) {
   return { from, to, words: `[${name}](${NEW_ADDRESS})`, start: address, end: address + NEW_ADDRESS.length };
 }
 
+/**
+ * Where each letter of the replaced words is in the new ones, so that highlights stay on them. The buttons only add and
+ * take off signs: at the start of a line, or for bold and links, around the words.
+ */
+export function keptBy(kind, was, now) {
+  const kept = new Map();
+  if (kind in LINES) {
+    let [a, b] = [0, 0];
+    const lines = now.split('\n');
+    for (const [i, line] of was.split('\n').entries()) {
+      const other = lines[i];
+      let n = 0;
+      while (n < Math.min(line.length, other.length) && line.at(-1 - n) === other.at(-1 - n)) n += 1;
+      for (let at = 1; at <= n; at += 1) kept.set(a + line.length - at, b + other.length - at);
+      a += line.length + 1;
+      b += other.length + 1;
+    }
+    return kept;
+  }
+  const isSign = (letter) => (kind === 'link' ? /[![\]]/ : /\*/).test(letter);
+  for (let a = 0, b = 0; a < was.length && b < now.length;) {
+    if (was[a] === now[b]) kept.set(a++, b++);
+    else if (isSign(was[a])) a += 1;
+    else if (isSign(now[b])) b += 1;
+    else break;
+  }
+  return kept;
+}
+
 export function mark(kind, text, start, end) {
   if (kind === 'bold') return wrap(text, start, end, '**');
   if (kind === 'italic') return wrap(text, start, end, '*');
@@ -144,9 +173,10 @@ const BUTTONS = [
 ];
 
 /** Changes the text the way typing does, so that the browser's own Undo in the box takes it back too. */
-function apply(doc, box, kind) {
+function apply(doc, box, kind, onSigns) {
   if (box.readOnly) return;
   const next = mark(kind, box.value, box.selectionStart, box.selectionEnd);
+  onSigns?.({ ...next, kept: keptBy(kind, box.value.slice(next.from, next.to), next.words) });
   box.focus({ preventScroll: true });
   box.setSelectionRange(next.from, next.to);
   const isDone = next.words ? doc.execCommand?.('insertText', false, next.words) : doc.execCommand?.('delete');
@@ -155,17 +185,25 @@ function apply(doc, box, kind) {
     box.oninput?.();
   }
   box.setSelectionRange(next.start, next.end);
+  onSigns?.(null);
 }
 
-export function markButtons(doc, box) {
+/** `more` are other buttons for the same bar. `onSigns` is told what a button is going to do, and null after it. */
+export function markButtons(doc, box, { more = [], onSigns } = {}) {
   const bar = mk(doc, 'div', 'tk-edit-marks');
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'How the words look');
   const all = BUTTONS.map(({ kind, label, key }) => {
-    const button = barButton(doc, { key: `mark-${kind}`, label, iconName: kind, run: () => apply(doc, box, kind) });
+    const button = barButton(doc, {
+      key: `mark-${kind}`,
+      label,
+      iconName: kind,
+      run: () => apply(doc, box, kind, onSigns),
+    });
     const letter = key?.toUpperCase();
     return key ? withKeys(button, `Control+${letter} Meta+${letter}`, `${isMac() ? '⌘' : 'Ctrl+'}${letter}`) : button;
   });
+  all.push(...more);
   bar.append(...all);
   wireRovingTabindex(bar, all);
   box.addEventListener('keydown', (ev) => {
@@ -174,7 +212,7 @@ export function markButtons(doc, box) {
     if (!found) return;
     ev.preventDefault();
     ev.stopPropagation();
-    apply(doc, box, found.kind);
+    apply(doc, box, found.kind, onSigns);
   });
   return bar;
 }
