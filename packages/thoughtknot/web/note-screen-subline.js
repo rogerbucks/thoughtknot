@@ -6,6 +6,25 @@ import { lostMarks } from './note-screen-highlights.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { layoutName } from './note-screen-panels.js';
 import { picturesElsewhere } from './note-screen-pictures.js';
+import { isMirroredTopicNode } from './stage2-slash-actions.js';
+
+/** Says that items are missing here, because there are more notes than the screen can load. */
+export function notLoaded({ doc, local }, note) {
+  if (!local.isCut?.nodes && !local.isCut?.placements) return [];
+  const here = new Set(local.nodes.map((n) => n.id));
+  const gone = local.placements.filter((p) => !p.deleted_at && p.parent_id === note.id && !here.has(p.child_id)).length;
+  const isList = note._virtual || isMirroredTopicNode(note);
+  if (gone === 0 && !isList && !local.isCut.placements) return [];
+  const what = gone > 0 ? `${gone} ${gone === 1 ? 'item' : 'items'} of this note` : 'Some items';
+  const line = mk(
+    doc,
+    'span',
+    'tk-note-cut',
+    `${what} can’t be shown: there are more notes than this screen can load.`,
+  );
+  line.setAttribute('role', 'status');
+  return [line];
+}
 
 /** The line under the toolbar. It shows only while there is something to say. */
 export function renderSubline(ctx, view) {
@@ -13,6 +32,7 @@ export function renderSubline(ctx, view) {
   const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
   const parts = [
+    ...notLoaded(ctx, activeNode),
     ...renderChips(ctx, view),
     ...renderUnsaved(ctx),
     ...lostMarks(ctx, activeNode),

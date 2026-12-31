@@ -328,6 +328,10 @@ function buildSearchPanels(doc, wrap, p, evaluation, callbacks) {
     wrap.appendChild(panel);
   }
 
+  if (evaluation?.active && callbacks.isCut?.())
+    wrap.appendChild(
+      mk(doc, 'p', 'tk-nm-note', 'There are more notes than this screen can load. Only those are searched.'),
+    );
   if (evaluation?.active && evaluation.matches.length > 0) {
     wrap.appendChild(renderHits(doc, evaluation.matches, callbacks));
   }
@@ -359,6 +363,7 @@ export function renderSearchFilterBar({
   wrap.setAttribute('aria-label', 'Search and filter workspace');
 
   input.type = 'search';
+  input.setAttribute('data-first', '1');
   if (input.value !== p.q) input.value = p.q;
   input.placeholder = activeGrouping ? `Search in "${activeGrouping.title}"…` : 'Search title, body, tags, fields…';
   input.setAttribute('aria-label', 'Search query');
