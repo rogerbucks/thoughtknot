@@ -228,7 +228,10 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
   }
   assert.ok(cuts > 5);
 
-  const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider });
+  let said = '';
+  const onKept = (dir) => (said = titles(vault).includes('newest') ? dir : 'too late');
+  const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider, onKept });
+  assert.equal(said, replacedDir);
   assert.deepEqual(titles(vault), ['old']);
   assert.deepEqual(titles(replacedDir), ['newest', 'old']);
   assert.equal(restoreVaultBackup(snap, path.join(tmp, 'new'), { keyProvider }).replacedDir, '');
