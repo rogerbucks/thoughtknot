@@ -260,7 +260,10 @@ export function softDeleteEdge(studioDb, id, rawCtx = {}) {
   }).result;
 }
 
-export function listViewOverrides(studioDb, { targetContainerId = null, ownerId = null, limit = 200 } = {}) {
+export function listViewOverrides(
+  studioDb,
+  { targetContainerId = null, ownerId = null, limit = 200, offset = 0 } = {},
+) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
   // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
   const clauses = ['deleted_at IS NULL', ownerId ? 'owner_id = ?' : "owner_id NOT LIKE 'app:%'"];
@@ -270,8 +273,10 @@ export function listViewOverrides(studioDb, { targetContainerId = null, ownerId 
     params.push(targetContainerId);
   }
   return studioDb.db
-    .prepare(`SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ?`)
-    .all(...params, cap);
+    .prepare(
+      `SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ? OFFSET ?`,
+    )
+    .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
 }
 
 export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}) {

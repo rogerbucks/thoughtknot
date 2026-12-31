@@ -3,18 +3,21 @@
 import { canHaveFields } from './field-values.js';
 import { isFormula } from './formula-parse.js';
 import { openTotalFormula } from './note-formula-jobs.js';
-import { fieldsFor } from './note-fields-data.js';
-import { groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
+import { fieldsFor, isShort } from './note-fields-data.js';
+import { countedIn, groupsIn, leftIn, optionsOf, setTotal } from './note-options.js';
 import { barButton, icon, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { totalKind, totalOf, totalsFor } from './note-totals.js';
 
+const NOT_ALL = 'No total, because not all rows are loaded';
 const rowsWord = (n) => `${n} ${n === 1 ? 'row' : 'rows'}`;
 
 function totalText(ctx, noteId, field, nodes) {
   const kind = totalKind(optionsOf(ctx, noteId).totals, field);
-  return kind
-    ? { kind, name: totalsFor(field)[kind] ?? 'Formula', ...totalOf(field, kind, nodes, ctx.local.fields) }
-    : null;
+  if (!kind) return null;
+  const name = totalsFor(field)[kind] ?? 'Formula';
+  // A total of only a part would look right and be wrong.
+  if (isShort(ctx, noteId)) return { kind, name, text: '', leftOut: 0, why: NOT_ALL };
+  return { kind, name, ...totalOf(field, kind, countedIn(ctx, noteId, nodes), ctx.local.fields) };
 }
 
 /** The button that folds a group, with its name and how many are in it. */
@@ -31,8 +34,11 @@ function foldButton(ctx, noteId, group) {
     if (group.isFolded) local.foldedGroups.delete(group.id);
     else {
       local.foldedGroups.add(group.id);
-      // A new item keeps its group open only until the user folds it.
-      for (const { id } of group.nodes) local.newItems.delete(id);
+      // A new or changed item keeps its group open only until the user folds it.
+      for (const { id } of group.nodes) {
+        local.newItems.delete(id);
+        if (local.changedRow === id) local.changedRow = null;
+      }
     }
     ctx.renderStage();
   };
@@ -96,11 +102,20 @@ function openTotal(ctx, { note, nodes, col, button }) {
       body.append(menuRow(doc, { key: `total-${kind ?? 'none'}`, label, hint, checked: now === kind, run }));
     };
     row(null, 'None', null);
-    for (const [kind, label] of Object.entries(totalsFor(col))) row(kind, label, totalOf(col, kind, nodes).text);
+    for (const [kind, label] of Object.entries(totalsFor(col)))
+      row(kind, label, isShort(ctx, note.id) ? '' : totalOf(col, kind, countedIn(ctx, note.id, nodes)).text);
     const mine = isFormula(now);
     if (col.kind === 'choice' || col.isFixed) return;
     const set = (kind) => setTotal(ctx, note.id, col.id, kind);
-    const run = () => openTotalFormula(ctx, { noteId: note.id, nodes, col, text: mine ? now : null, button, set });
+    const run = () =>
+      openTotalFormula(ctx, {
+        noteId: note.id,
+        nodes: countedIn(ctx, note.id, nodes),
+        col,
+        text: mine ? now : null,
+        button,
+        set,
+      });
     const label = mine ? 'Change your formula' : 'Your own formula';
     body.append(menuRow(doc, { key: 'total-formula', label, checked: mine, run }));
   };
@@ -117,7 +132,7 @@ function totalCell(table, note, nodes, col) {
     return { td };
   }
   const label = total
-    ? `${col.name}: ${total.name.toLowerCase()} ${total.text || 'of nothing'}`
+    ? `${col.name}: ${total.name.toLowerCase()} ${total.text || total.why || 'of nothing'}`
     : `Total of ${col.name}`;
   const b = barButton(doc, { key: `total-${note.id}|${col.id}`, label, menu: true, cls: 'tk-g-total' });
   b.onclick = (ev) => {
@@ -143,7 +158,8 @@ export function drawFoot(table, note, nodes) {
   const count = leftIn(ctx, note.id);
   const isTwice = (groupsIn(ctx, note.id) ?? []).reduce((sum, group) => sum + group.nodes.length, 0) > nodes.length;
   const words = count ? `${count.left} of ${rowsWord(count.all)}` : rowsWord(nodes.length);
-  const first = mk(doc, 'th', 'tk-g-rows', isTwice ? `${words}, each counted once` : words);
+  const more = [isTwice && 'each counted once', isShort(ctx, note.id) && 'not all loaded'].filter(Boolean);
+  const first = mk(doc, 'th', 'tk-g-rows', [words, ...more].join(', '));
   first.setAttribute('scope', 'row');
   tr.append(first);
   const buttons = [];

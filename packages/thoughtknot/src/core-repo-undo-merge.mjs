@@ -1,5 +1,6 @@
 // Working out what a record said before one change, while keeping what anyone else has changed since (#3359).
 // Fields are compared one by one, and a field that holds JSON is compared key by key.
+import { FORMULAS } from '../web/field-cells.js';
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
 
@@ -16,6 +17,27 @@ const parse = (raw) => {
     return null;
   }
 };
+
+/** The properties without what is only the answer of a formula. It follows from other values, so nobody wrote it. */
+function withoutAnswers(props) {
+  if (!isPlainObject(props?.[FORMULAS])) return props;
+  const next = { ...props, [FORMULAS]: { ...props[FORMULAS] } };
+  for (const [key, one] of Object.entries(props[FORMULAS])) {
+    // Something else was typed over the formula, and that is the user's own.
+    if (!isPlainObject(one) || !Object.hasOwn(one, 'answer') || !same(props[key], one.answer)) continue;
+    const { answer: _answer, ...formula } = one;
+    next[FORMULAS][key] = formula;
+    delete next[key];
+  }
+  return next;
+}
+
+/** The same for a whole field of a note, which holds the properties or a record with a copy of them. */
+function bare(field, record) {
+  if (field === 'properties_json') return withoutAnswers(record);
+  if (field !== 'content_json' || !isPlainObject(record?.properties)) return record;
+  return { ...record, properties: withoutAnswers(record.properties) };
+}
 
 /** `keep` returns the user's pick for a part that has changed since: true to use the earlier version. */
 function mergeObject(change, path, out) {
@@ -58,7 +80,7 @@ function mergeMark({ before, after, now }) {
 /** The parts of a field that differ between two times, by name, leaving out what only follows the row. */
 export function changedParts(field, then, now) {
   if (!field.endsWith('_json')) return same(then, now) ? [] : [{ path: field, now }];
-  const [a, b] = [parse(then) ?? {}, parse(now) ?? {}];
+  const [a, b] = [then, now].map((raw) => bare(field, parse(raw) ?? {}));
   return [...new Set([...Object.keys(a), ...Object.keys(b)])]
     .filter((key) => !FOLLOWS.has(key) && key !== '_lens_meta' && !same(a[key], b[key]))
     .map((key) => ({ path: `${field}.${key}`, now: b[key] ?? null }));
@@ -77,11 +99,12 @@ const newer = (record, now) => (Number.isInteger(now?.rev) ? { ...record, rev: n
 /**
  * What a field should say once a change to it is undone. Parts that have changed since are added to `out`, and hold
  * the earlier version. With `check`, the copy of the check inside a record goes back as well.
+ * The answers of formulas are left out, and `workedOut` puts them in again.
  */
 export function mergeField(field, { before, after, now }, out, { check = false, table = null } = {}) {
   if (table === 'spans' && field === 'locator_json') return mergeMark({ before, after, now });
   if (!field.endsWith('_json')) return mergeValue({ before, after, now }, [field], out);
-  const [was, then, current] = [before, after, now].map(parse);
+  const [was, then, current] = [before, after, now].map((raw) => bare(field, parse(raw)));
   if (!was || !then || !current) return mergeValue({ before, after, now }, [field], out);
   const from = check ? was : current;
   let next = newer(withCheckFrom(mergeObject({ before: was, after: then, now: current }, [field], out), from), current);

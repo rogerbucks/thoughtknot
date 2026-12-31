@@ -69,6 +69,28 @@ export function answersOn(db, fields, notes, isNew) {
 export const withAnswers = (props, answers) =>
   [...answers].reduce((next, [field, { formula, value }]) => withCell(next, field, value, formula), props);
 
+/** A field of a note after an undo, with the answers of its formulas worked out from what it says now. */
+export function workedOut(db, node, field, raw) {
+  if (!['properties_json', 'content_json'].includes(field) || !raw?.includes(FORMULAS)) return raw;
+  const read = (text) => {
+    const record = JSON.parse(text || '{}');
+    return [record, field === 'content_json' ? record.properties : record];
+  };
+  const [record, props] = read(raw);
+  if (!isPlainObject(props?.[FORMULAS])) return raw;
+  const now = read(node[field])[1];
+  let next = props;
+  for (const [key, one] of Object.entries(props[FORMULAS])) {
+    // A formula that can't be worked out here, as when a newer app wrote it, keeps the answer it had.
+    const had = now?.[FORMULAS]?.[key];
+    if (Object.hasOwn(one ?? {}, 'answer') || had?.text !== one?.text || !Object.hasOwn(had ?? {}, 'answer')) continue;
+    next = { ...withCell(next, { key }, had.answer), [FORMULAS]: { ...next[FORMULAS], [key]: had } };
+  }
+  const answers = answersOn(db, listFields(db), new Map([[node.id, { node, props: next }]]), () => false);
+  next = withAnswers(next, answers.get(node.id));
+  return canonicalJson(field === 'content_json' ? { ...record, properties: next } : next);
+}
+
 /** The fields whose answers can come from this one, on the way through other formulas. */
 function fieldsAfter(id, fields, notes) {
   const found = new Set([id]);

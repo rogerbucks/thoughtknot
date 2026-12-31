@@ -23,8 +23,9 @@ export const NOTE_ACTIONS = Object.freeze([
   ['new', 'New note in this note', 'create write', 'add-note'],
   ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
   ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen'], { keys: ['d'] }],
-  // On a phone the other search button opens the palette, so it is not pressed from there.
-  ['search', 'Search in this note', 'find filter words', 'search'],
+  // On a phone the other search button opens the palette, so it is not pressed from there. Its key is with `app.find`.
+  ['search', 'Search in this note', 'find words match', 'search'],
+  ['search-all', 'Search all notes', 'find filter everywhere', 'find-all'],
   ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-', keys: ['l'] }],
   ['tidy', 'Tidy up the map', 'arrange auto layout', null, { in: LAYOUT, startOf: 'tidy-' }],
   ['undo', 'Undo', 'back mistake', 'more-undo', { keys: ['mod+z'], isHandled: true, none: 'Nothing to undo yet.' }],
@@ -42,7 +43,9 @@ export const NOTE_ACTIONS = Object.freeze([
   ['colours', 'Colour by', 'colors rules highlight', 'options-colours', OPTIONS],
   ['calm', 'Calm view', 'focus quiet just the words', 'look-calm'],
   ['details', 'Details', 'inspector information side panel', 'more-details'],
-  ['timeline', 'Timeline', 'play animate time', 'more-timeline'],
+  ['timeline', 'Timeline', 'animate time effects', 'more-timeline'],
+  ['timeline-play', 'Play or pause the timeline', 'start stop', 'tl-play', { keys: ['space'], isHandled: true }],
+  ['timeline-moment', 'Add a moment to the timeline', 'stop marker present', 'tl-add-moment'],
   ['drawings', 'Show all drawings', 'ink hide', 'more-ink-all'],
   ['zoom-in', 'Zoom in on the note', 'bigger larger', 'more-zoomIn'],
   ['zoom-out', 'Zoom out of the note', 'smaller', 'more-zoomOut'],
