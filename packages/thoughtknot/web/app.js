@@ -213,16 +213,12 @@ const privateNotes = keepPrivateIn({
 });
 const changes = changesOnTheirWay();
 
-/** The user is typing, has a dialog open, or has words in Research that could not be saved yet. */
-function isAtWork() {
-  const { unsaved, editing } = stage2Workspace?.inner().local ?? {};
-  return (
-    Boolean(editing) ||
-    [...(unsaved?.keys() ?? [])].some((key) => key.startsWith('/api/core/research')) ||
-    Boolean(document.activeElement?.matches('input, textarea, [contenteditable]')) ||
-    Boolean(document.querySelector('dialog[open]:not(#auth-dialog)'))
+/** The user is typing, has a dialog open, or sees words in Research that could not be saved yet. */
+const isAtWork = () =>
+  Boolean(
+    document.activeElement?.matches('input, textarea, [contenteditable]') ||
+    document.querySelector('.tk-edit-box, .tk-note-unsaved, dialog[open]:not(#auth-dialog)'),
   );
-}
 
 async function api(url, options = {}) {
   const answer = request(url, options);
