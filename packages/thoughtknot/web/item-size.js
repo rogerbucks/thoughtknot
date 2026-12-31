@@ -101,6 +101,12 @@ export const slotOf = (el) => (el?.parentElement?.classList?.contains('tk-slot')
 const itemOf = (slot) => [...slot.children].find((el) => el.dataset?.nodeId) ?? null;
 const isFixed = (slot) => Boolean(slot?.classList.contains('has-height'));
 
+/** What draws the box of an item: its place, on a map and where it has a height of its own, and otherwise the item. */
+export function boxElOf(el) {
+  const slot = slotOf(el);
+  return isFixed(slot) || slot?.parentElement?.classList?.contains('layout-body-spatial') ? slot : el;
+}
+
 /** Where an item shows. One with a height of its own shows only as much as fits. */
 export const boxOf = (el) => (isFixed(slotOf(el)) ? slotOf(el) : el).getBoundingClientRect();
 

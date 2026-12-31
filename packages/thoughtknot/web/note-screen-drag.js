@@ -170,6 +170,7 @@ export function bindDragging(ctx) {
     const { what, el, x, y, alt, id, isTouch } = press;
     clearTimeout(press.timer);
     press = null;
+    hold(ctx);
     // The press may have put the cursor in a title or started to select words.
     if (el.contains(doc.activeElement)) doc.activeElement.blur();
     doc.getSelection?.()?.removeAllRanges();
@@ -189,7 +190,6 @@ export function bindDragging(ctx) {
       (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from,
     );
     for (const one of lifted) one.classList.add('is-lifted');
-    hold(ctx);
     drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
     hostEl.setPointerCapture?.(id);
     aim();
