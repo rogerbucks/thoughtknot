@@ -55,6 +55,15 @@ export function toTell(db, value) {
   const refs = hiddenOn.get(db);
   return refs ? (refs.has(value) ? '' : without(value, refs)) : value;
 }
+/** Where a value is, as `links.past.<id>|<id>`, up to the part that names such a record. */
+export function placeToTell(db, path) {
+  const parts = String(path ?? '').split('.');
+  const refs = hiddenOn.get(db);
+  // An id can have a dot in it.
+  const names = (from) => parts.slice(from).some((_, n) => namesOne(parts.slice(from, from + n + 1).join('.'), refs));
+  const at = refs ? parts.findLastIndex((_, from) => names(from)) : -1;
+  return at < 0 ? path : placeToTell(db, parts.slice(0, at).join('.'));
+}
 /** The options to save: `now`, and what the one who saves them may not know of. Both are JSON. */
 export function optionsToSave(db, was, now) {
   const refs = hiddenOn.get(db);

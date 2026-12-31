@@ -10,6 +10,7 @@ import { windowPass } from '../src/app-window.mjs';
 import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
+import { guardOptions, placeToTell } from '../src/leave-out-options.mjs';
 import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
@@ -570,4 +571,14 @@ test('what an assistant is asked at Undo does not name what is left out', async 
   const { text } = await ask('POST', '/steps/undo?by=device-one', { step: 'ai-step/step-0001' });
   assert.match(text, /changed/);
   assert.doesNotMatch(text, /lease/);
+});
+
+test('where a change is does not name what is left out', () => {
+  const db = {};
+  const path = 'deltas_json.links.past.a|lease.v1';
+  assert.equal(placeToTell(db, path), path);
+  guardOptions(db, new Set(['lease.v1']));
+  assert.equal(placeToTell(db, path), 'deltas_json.links.past');
+  assert.equal(placeToTell(db, 'links.lease.v1.at.lease.v1'), 'links');
+  assert.equal(placeToTell(db, 'deltas_json.zoom'), 'deltas_json.zoom');
 });

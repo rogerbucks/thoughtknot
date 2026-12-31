@@ -64,7 +64,7 @@ These names are for this page. On screen both are a **table**.
 - Making a text column a link matches names first, and shows how many match, how many don't and how many are unclear. The
   other way writes the names as text. Both are in History cell by cell. **Undoing either one also converts the cells that were filled
   since**, and logs them, so a row number never shows as a value.
-- A link cell holds the table and the row, so it never points into another table.
+- A link cell holds the table and the row, so a number never stands for a row of another table.
 - Both kinds of table can link to both kinds. On a note, the link is a field of the same kind.
 - The Map layout draws its lines from the link columns, so it can't disagree with the data. Links may go in a circle.
 - Removing a row that others use says how many first. The cell then reads "Acme (in the Bin)", and is right again when the
@@ -418,7 +418,8 @@ Each screen comes to the browser and the Antigravity app together.
 - `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
   read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
 - The options of a note can name a table, such as where its line goes. An assistant gets them without it,
-  and saving them again loses nothing (`src/leave-out-options.mjs`). The history of the options then has a gap.
+  and what it doesn't see is kept when it saves them (`src/leave-out-options.mjs`). The history of the options then has a
+  gap, and a group that it saves with an odd value reads back empty.
 - No update of the vault. An index for each link column is made when the column is.
 - Known and small:
   - Names and their parents pasted together in a table that points to itself are not matched to each other. Doing the parents
@@ -427,6 +428,9 @@ Each screen comes to the browser and the Antigravity app together.
   - Links can still name each other in a circle when the first column goes or moves, or by an Undo out of order. Those rows
     show their number until one of them gets another value. The links themselves are kept.
   - A link to a row without a name leaves its code in a cell that became text, once that table is removed for good.
+    When the column links to another table instead, that link stays as it was.
+  - A hidden id inside a list of rules in the options goes when an assistant saves that list. An id that is one plain word,
+    from an import, stays in the options after its record is removed for good.
   - Undo of a change from links to words also links words that got a row of that name since.
   - Redo of one call that makes a table and links to it misses a word that was typed in between.
   - A row with the same name as another says what tells it apart in the list and in the panel, not in the cell.

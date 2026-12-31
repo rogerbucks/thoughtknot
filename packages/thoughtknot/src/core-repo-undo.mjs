@@ -17,7 +17,7 @@ import {
   stacksOf,
 } from './core-repo-steps.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
-import { toTell } from './leave-out-options.mjs';
+import { placeToTell, toTell } from './leave-out-options.mjs';
 import { askAboutLinks } from './core-data-undo-asks.mjs';
 import { askBeforeHiding, readRow, takeBackRows } from './core-repo-undo-rows.mjs';
 import { isByAppWindow, logRevision } from './core-revisions.mjs';
@@ -188,7 +188,11 @@ function sideBySide(was, now) {
 /** Both versions of each part that has changed since, for the user to choose from. */
 function asChoice(db, raw) {
   // Values can name what this caller may not know of.
-  const clashes = raw.map((one) => ({ ...one, was: toTell(db, one.was), now: toTell(db, one.now) }));
+  const clashes = raw.map((one) => {
+    const path = placeToTell(db, one.path);
+    const tell = (value) => (path === one.path ? toTell(db, value) : '');
+    return { ...one, path, was: tell(one.was), now: tell(one.now) };
+  });
   const seen = sha256Canonical(clashes.map(({ table, id, path, now }) => ({ table, id, path, now })));
   const parts = clashes.map(({ title, path, was, now }) => ({ title, part: path, ...sideBySide(was, now) }));
   return { status: 'changed', seen, parts };
