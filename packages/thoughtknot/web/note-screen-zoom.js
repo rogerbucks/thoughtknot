@@ -86,13 +86,12 @@ function boxOfPicked({ ui }) {
 function createJobs(ctx, { now, set, isPicture, least }) {
   const { ui } = ctx;
   /** Zooms, and keeps what is at `at` on the screen where it is. That is the middle when nothing points at anything. */
-  const to = (by, at = null, held = null) => {
+  const to = (by, at = null) => {
     const { left, top, width, height } = ui.scroll.getBoundingClientRect();
-    const back = held ?? holdAt(ctx, at ?? [left + width / 2, top + height / 3]);
+    const back = holdAt(ctx, at ?? [left + width / 2, top + height / 3]);
     set(clampZoom(by, least()));
     back();
     followItem(ctx);
-    return back;
   };
   const step = (way) => to(stepZoom(now().by, way, undefined, least()));
 
@@ -232,7 +231,7 @@ export function createZoom(ctx, screen) {
     }).observe(ui.scroll);
   }
   ui.treeHost.addEventListener?.('load', jobs.again, true);
-  const zoom = { ...jobs, nav, now, start };
+  const zoom = { ...jobs, nav, now, start, within: (by) => clampZoom(by, leastOf(mode)) };
   screen.fill.zoom = () => fillZoom(ctx, screen, zoom);
   return zoom;
 }

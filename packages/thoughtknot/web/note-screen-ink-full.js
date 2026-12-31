@@ -20,6 +20,8 @@ import {
   restyle,
   thicken,
 } from './note-screen-ink-full-work.js';
+import { takeFrame } from './note-ink-frame-lines.js';
+import { drawStrip, framesButton, startFrames, stopPreview } from './note-ink-frames.js';
 import { dropLoop, isPart, splitButton, splitWords } from './note-ink-split.js';
 import { pickInk, pickedLines, settle } from './note-screen-ink-pick.js';
 import { bindTidy, tidyButton } from './note-tidy.js';
@@ -45,6 +47,7 @@ const say = wordsFor('inkFull', {
   back: 'Back to the note',
   done: 'Done',
   deleteAll: 'Delete the drawing',
+  deleteFrame: 'Delete this frame',
   deletePart: 'Delete this part',
   deleteLines: 'Delete these lines',
   deleteLine: 'Delete this line',
@@ -112,6 +115,7 @@ function copyOf(f) {
   for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
   for (const el of copy.querySelectorAll('iframe, video, audio, source')) el.removeAttribute('src');
   showAsKept(copy);
+  for (const el of copy.querySelectorAll('[data-frame-line], [data-frame-line] + .tk-ink-look')) el.remove();
   for (const el of copy.querySelectorAll('polyline')) {
     if (el.dataset.drawing === local.ink.picked) el.classList.add('is-behind');
   }
@@ -174,7 +178,9 @@ function refresh(f) {
   // What is in the middle stays there, also when the paper gets more room round it.
   const at = middle(f);
   const spot = placeOf(f, ...at);
+  if (f.of !== ink.picked) Object.assign(f, { of: ink.picked, book: null });
   readLines(f);
+  takeFrame(f);
   f.picks = f.picks.filter((one) => f.lines.some(({ id }) => id === one));
   f.live = null;
   f.layer.querySelector('.tk-tree-host')?.remove();
@@ -224,14 +230,14 @@ function tools(f) {
   });
   keepFocus(doc, foot, () => {
     foot.textContent = '';
-    // The next line has the pen of the one that it is added to.
+    // The next line has the pen of the one that it is added to. A frame has only what is for one pose.
+    const more = f.book ? [] : [tidyButton(f.ctx), framesButton(f)];
     const style =
-      f.mode === 'pen'
-        ? []
-        : [inkStyleButton(f.ctx, 'full-style'), tidyButton(f.ctx), alignButton(f.ctx, 'full-align')];
-    const part = isPart(f) ? [splitButton(f, onNote)] : [];
+      f.mode === 'pen' ? [] : [inkStyleButton(f.ctx, 'full-style'), alignButton(f.ctx, 'full-align'), ...more];
+    const part = isPart(f) && !f.book ? [splitButton(f, onNote)] : [];
     foot.append(modes(f), ...part, ...style, looks(f), f.numbers);
   });
+  drawStrip(f);
   f.paper.dataset.mode = f.mode;
 }
 
@@ -244,7 +250,7 @@ function groupOf(f, label, buttons) {
 }
 
 function deletes(f) {
-  if (f.picks.length === 0) return say('deleteAll');
+  if (f.picks.length === 0) return say(f.book ? 'deleteFrame' : 'deleteAll');
   if (f.loop) return say('deletePart');
   return say(f.picks.length > 1 ? 'deleteLines' : 'deleteLine');
 }
@@ -270,7 +276,7 @@ function modes(f) {
     mode('select', say('select'), 'pointer'),
     mode('pen', say('add'), 'pen'),
     mode('rub', say('erase'), 'rub'),
-    mode('split', splitWords('tool'), 'split'),
+    ...(f.book ? [] : [mode('split', splitWords('tool'), 'split')]),
     barButton(doc, {
       key: 'full-delete',
       label: deletes(f),
@@ -320,6 +326,10 @@ function build(ctx) {
     zoom: 1,
     mode: 'select',
     picks: [],
+    book: null,
+    behind: [],
+    shown: null,
+    playing: null,
     loop: null,
     ring: null,
     live: null,
@@ -352,6 +362,8 @@ function build(ctx) {
     onFit: () => fit(f),
   });
   el('tk-ink-zoom', middleEl).append(f.nav.el);
+  f.strip = el('tk-frame-strip', root);
+  f.strip.hidden = true;
   f.foot = el('tk-ink-foot', root);
   f.foot.setAttribute('role', 'toolbar');
   f.foot.setAttribute('aria-label', say('drawing'));
@@ -363,6 +375,8 @@ function build(ctx) {
   hostEl.append(root);
   hostEl.classList.add('has-ink-full');
   f.refresh = () => refresh(f);
+  f.keepInView = () => void (isInView(f) || fit(f));
+  f.startFrames = () => startFrames(f);
   f.picked = () => picked(f);
   f.restyle = (how, message) => restyle(f, how, message);
   f.tools = () => tools(f);
@@ -373,6 +387,7 @@ function build(ctx) {
   f.makeRoom = (body) => void Promise.resolve().then(() => local.ink.full === f && makeRoom(f, body));
   f.close = () => {
     if (local.ink.full !== f) return;
+    stopPreview(f);
     void flush(f);
     // Its panels are over the note otherwise, for a drawing that is not on the paper any more.
     if (['neat', 'ink', 'align'].includes(ctx.screen.panels.current())) ctx.screen.panels.close({ refocus: false });

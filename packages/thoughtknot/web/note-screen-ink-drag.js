@@ -204,6 +204,12 @@ function bindRub(ctx) {
 export function bindPickedInk(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   if (!ui.stageBody.addEventListener) return;
+  // From the timeline, to the frames of a flip-book.
+  ctx.openFrames = async (drawing) => {
+    if (local.ink.picked !== drawing || local.ink.also.length > 0) await pickInk(ctx, drawing);
+    await openFull(ctx);
+    await local.ink.full?.startFrames();
+  };
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');

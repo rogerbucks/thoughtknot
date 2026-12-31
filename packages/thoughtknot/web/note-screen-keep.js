@@ -129,7 +129,9 @@ async function bringBack(ctx, base) {
 }
 
 /** Whether the only thing wrong with it was that nothing answered. */
-const isWaiting = ({ why, isWaiting: is }) => is || why === say('waiting') || isOffline({ message: why });
+const isWaiting = ({ why, isWaiting: is }) =>
+  // In any language, because the words of another one can arrive after it was kept.
+  is || say.everywhere('waiting').includes(why) || isOffline({ message: why });
 
 async function saveWords(ctx, key, one) {
   const { local } = ctx;

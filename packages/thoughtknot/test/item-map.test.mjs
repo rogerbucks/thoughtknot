@@ -3,7 +3,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
-import { boxAt, freeSpot, isFree, makeWay, pullSize, pullTo, settle, spread, stepTo } from '../web/item-map.js';
+import {
+  boxAt,
+  freeSpot,
+  freeSpots,
+  isFree,
+  makeWay,
+  pullSize,
+  pullTo,
+  settle,
+  spread,
+  stepTo,
+} from '../web/item-map.js';
 import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
@@ -295,6 +306,36 @@ test('a held key ends where the item showed, also when the first press was still
   await Promise.all([...all, fx.pressKey('ArrowLeft', { type: 'keyup' })]);
   await rest(300);
   assert.deepEqual([shown, placeOf(fx, 'diary').x], [-80, -80]);
+});
+
+test('a held key that was let go before its first step was saved goes no further than it showed', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  const key = { ctrlKey: false, altKey: true };
+  const { l } = spotOf(itemOf(fx, 'diary').parentElement);
+  const all = [false, true].map((repeat) => fx.pressKey('ArrowRight', { ...key, repeat }));
+  await Promise.all([...all, fx.pressKey('ArrowRight', { type: 'keyup' })]);
+  await rest(300);
+  assert.equal(placeOf(fx, 'diary').x, l + 10);
+  await undo(fx);
+  assert.equal(spotOf(itemOf(fx, 'diary').parentElement).l, l, 'it is one step');
+});
+
+test('Alt with an arrow moves the item while a button of its bar has the focus', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  const { l } = spotOf(itemOf(fx, 'diary').parentElement);
+  fx.byKey('item-more').focus();
+  await fx.pressKey('ArrowRight', { ctrlKey: false, altKey: true });
+  await rest(80);
+  assert.equal(placeOf(fx, 'diary').x, l + 10);
+});
+
+test('several items that are let go on another stop beside it, as one does, and keep their places to each other', () => {
+  const tall = boxAt(0, 0, 100, 400);
+  const pair = [boxAt(80, 100, 50, 50), boxAt(200, 160, 50, 50)];
+  assert.deepEqual(freeSpots(pair, [tall]), [boxAt(116, 100, 50, 50), boxAt(236, 160, 50, 50)]);
+  assert.deepEqual(freeSpots(pair, []), pair);
 });
 
 test('a canvas that is read by its places leaves nothing out, and one that the focus hides keeps its place', async (t) => {

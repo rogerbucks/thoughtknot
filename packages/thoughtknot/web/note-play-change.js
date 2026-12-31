@@ -3,6 +3,7 @@
 
 import { clockOf } from './group-clocks.js';
 import { barButton } from './note-screen-menus.js';
+import { letGoOfInk } from './note-screen-ink-pick.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('playChange', {
@@ -35,7 +36,10 @@ async function play(ctx, { play: { note, see }, now }) {
   if (!ctx.local.timelineOpen) tl.openPanel(true);
   // What is in a group can run on the time of that group. Nothing that is chosen may take the panel elsewhere then.
   const clock = clockOf({ props: now.props ?? {} });
-  if (clock !== tl.open) ctx.selectItem?.(null);
+  if (clock !== tl.open) {
+    ctx.selectItem?.(null);
+    letGoOfInk(ctx);
+  }
   tl.show(clock);
   tl.jump(now.at, { see: { see } });
   tl.play(now.end);

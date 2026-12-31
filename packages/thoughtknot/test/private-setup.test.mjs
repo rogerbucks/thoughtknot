@@ -12,7 +12,7 @@ const KEY = Array(8).fill('0123abcd').join('-');
 const find = (el, isIt) => (isIt(el) ? el : (el.children ?? []).map((c) => find(c, isIt)).find(Boolean));
 const words = (el) => [el.textContent, ...(el.children ?? []).map(words)].join(' ');
 
-function start(answer) {
+function start(answer, more = {}) {
   const doc = makeFakeDoc();
   const make = doc.createElement;
   const heard = new Map();
@@ -34,7 +34,7 @@ function start(answer) {
   const [calls, events] = [[], []];
   const api = async (url, opts) => (calls.push([url, opts]), answer());
   const onOpened = () => events.push('opened');
-  const setup = createPrivateSetup({ doc, api, onOpened, tell: (text) => events.push(text) });
+  const setup = createPrivateSetup({ doc, api, onOpened, tell: (text) => events.push(text), ...more });
   const dialog = setup.open();
   const field = (id) => find(dialog, (el) => el.id === id);
   const type = (passphrase, again) => {
@@ -109,4 +109,20 @@ test('both apps set up with this window, and not with the one that unlocks', () 
   // A lock clears the page, and leaves the window with the key.
   const page = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
   assert.match(page, /stays: \(\) => privateSetup\.showsKey\(\)/);
+});
+
+test('the main page goes to Private after the set-up, and the page without private notes says where they are', async () => {
+  const read = (file) => fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8');
+  assert.match(read('app.js'), /createPrivateSetup\(\{[^}]*onOpened: \(\) => openNewPrivate\(\)/);
+  assert.match(
+    read('app.js'),
+    /openNewPrivate\(\) \{[^}]*zoneSelect\.value = 'private';\s+await el\.zoneSelect\.onchange\(\);[^}]*await zoneLoaded;/,
+  );
+  assert.match(read('mcp-app.js'), /createPrivateSetup\(\{[^}]*isResearchOnly: true/);
+  for (const isResearchOnly of [true, false]) {
+    const { dialog, events, type } = start(() => ({ recoveryKey: KEY }), { isResearchOnly });
+    await type(PASS, PASS);
+    assert.equal(/on the main page of ThoughtKnot/.test(words(dialog)), isResearchOnly);
+    assert.equal(/You are in Private now/.test(events.at(-1)), !isResearchOnly);
+  }
 });

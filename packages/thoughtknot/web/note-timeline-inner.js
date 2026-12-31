@@ -306,6 +306,7 @@ export function createInner(ctx, tl, makeSounds) {
             cues,
             parts: one.data.parts,
             groups: one.data.groups,
+            poses: one.data.poses,
             ms: timesAt(one.data, at ?? 0, how),
           }),
         ];

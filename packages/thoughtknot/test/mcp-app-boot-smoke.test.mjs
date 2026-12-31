@@ -1211,11 +1211,16 @@ test('in the Antigravity app, signing in while something is saved changes the si
 });
 
 test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
+  let isBusy = true;
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
   const pane = createFakeBrowserContext(html, {
     bridgeGlobals: {
       __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
-      __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false } }),
+      __tkHostApi: async (url) => {
+        if (url === '/api/auth/logout' && isBusy)
+          throw Object.assign(new Error('The server is busy.'), { code: 'aborted' });
+        return { privateVault: { initialised: false, unlocked: false } };
+      },
     },
   });
   const did = [];
@@ -1240,6 +1245,11 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   pane.byId.get('lensResearch').click();
   await rest();
   assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  assert.deepEqual(did.splice(1), ['leave'], 'still signed in, so the notes stay');
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
+  assert.match(pane.byId.get('status').textContent, /The server is busy/);
+  isBusy = false;
   await pane.byId.get('hostAuthBtn').onclick();
   await rest();
   assert.deepEqual(did, ['read', 'leave', 'close', 'empty'], 'nothing is read while nobody is signed in');

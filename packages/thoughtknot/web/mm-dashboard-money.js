@@ -73,7 +73,7 @@
     const exp = cItems.filter((c) => Boolean(c.expiring_soon)).length;
     rows.push({
       label: say('contracts'),
-      value: exp ? say('expiring', { count: cItems.length, exp }) : `${cItems.length}`,
+      value: exp ? say('expiring', { count: cItems.length, exp }) : window.__TK_REGION__.region().number(cItems.length),
       tone: exp ? 'warn' : 'brand',
     });
     return { currency: cur, hasDerived: Boolean(plan?.monthly_by_scenario || dAssets?.totals), rows };

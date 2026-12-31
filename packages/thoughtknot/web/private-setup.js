@@ -26,6 +26,9 @@ const say = wordsFor('private-setup', {
   saved: 'I have saved it',
   saveFirst: 'Save the key first, then press “I have saved it”.',
   done: 'Your private vault is ready and open.',
+  donePrivate: 'Your private vault is ready. You are in Private now, so new notes go there.',
+  researchOnly:
+    'This window shows Research only. Write your private notes on the main page of ThoughtKnot, in Private.',
 });
 
 /** What is wrong with what was typed, as the name of a sentence, or null. */
@@ -34,8 +37,18 @@ export function faultInNew({ passphrase, again }) {
   return passphrase === again ? null : 'different';
 }
 
-/** `onShown` gets the title of the first step, to say below it what opening these notes locks. */
-export function createPrivateSetup({ doc, api, onOpened, onShown = () => {}, tell = () => {} }) {
+/**
+ * `onShown` gets the title of the first step, to say below it what opening these notes locks. `isResearchOnly` is for a
+ * page that has no private notes to go to.
+ */
+export function createPrivateSetup({
+  doc,
+  api,
+  onOpened,
+  onShown = () => {},
+  tell = () => {},
+  isResearchOnly = false,
+}) {
   const button = (label, cls, type, run) => {
     const b = mk(doc, 'button', cls, label);
     b.type = type;
@@ -84,6 +97,7 @@ export function createPrivateSetup({ doc, api, onOpened, onShown = () => {}, tel
       titleOf(dialog, say('keyTitle')),
       mk(doc, 'p', '', say('keyAbout')),
       mk(doc, 'p', '', say('keyWhere')),
+      ...(isResearchOnly ? [mk(doc, 'p', '', say('researchOnly'))] : []),
       key,
       said,
       rowOf(first, saved),
@@ -155,7 +169,7 @@ export function createPrivateSetup({ doc, api, onOpened, onShown = () => {}, tel
       showKey(dialog, made.recoveryKey);
       try {
         await onOpened?.();
-        tell(say('done'));
+        tell(say(isResearchOnly ? 'done' : 'donePrivate'));
       } catch (err) {
         tell(err.message);
       }
