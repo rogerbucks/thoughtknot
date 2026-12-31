@@ -1,11 +1,12 @@
 // The requests that change the columns of a data table (#3542). A column is hidden, never dropped. Changing its kind changes
 // no value, so one that doesn't fit is still there.
 import { choiceFor, choiceNamed, firstChoices, liveChoices } from './core-data-choices.mjs';
-import { LIMITS, isEmptied, isShown } from './core-data-store.mjs';
+import { settleLinks, targetId } from './core-data-links.mjs';
+import { LIMITS, isEmptied, isShown, namingColumn } from './core-data-store.mjs';
 import { entriesBack, getSetting, isByUser, isSame, itemsBack } from './core-data-log.mjs';
 import { needAsAt, whose } from './core-data-rows.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { FIELD_KINDS, isCurrency } from '../web/field-values.js';
+import { DATA_KINDS, isCurrency } from '../web/field-values.js';
 
 const MAX_NAME = 200;
 const MAX_CHOICES = 200;
@@ -22,8 +23,8 @@ function readName(raw) {
 }
 
 function readKind(raw) {
-  if (typeof raw === 'string' && Object.hasOwn(FIELD_KINDS, raw)) return raw;
-  throw new Refusal('schema', `kind must be one of ${Object.keys(FIELD_KINDS).join(', ')}.`);
+  if (typeof raw === 'string' && Object.hasOwn(DATA_KINDS, raw)) return raw;
+  throw new Refusal('schema', `kind must be one of ${Object.keys(DATA_KINDS).join(', ')}.`);
 }
 
 function needCurrency(column) {
@@ -62,7 +63,8 @@ export function addColumn(run, work, request) {
     throw new Refusal('conflict', `There is a column called "${there.header}" already. Use that, or another name.`);
   }
   const list = firstChoices(choices);
-  const input = { name: work.freeName(name), kind: readKind(kind), currency, choices: list };
+  const table = kind === 'link' ? targetId(run, request.to_table) : null;
+  const input = { name: work.freeName(name), kind: readKind(kind), currency, table, choices: list };
   needCurrency(input);
   const column = work.makeColumn({ ...input, place: placeBefore(run, work, before) });
   run.nameColumn(work, as, column);
@@ -143,6 +145,10 @@ function readChange(run, work, column, change) {
   const { what, to, id } = change;
   if (what === 'name') return ['name', readName(to)];
   if (what === 'kind') return ['kind', readKind(to)];
+  if (what === 'names') {
+    if (to === true) return ['names', true];
+    throw new Refusal('schema', 'Pick another column to name the rows.');
+  }
   if (what === 'currency') {
     if (to !== null && !isCurrency(to)) throw new Refusal('schema', 'That is not a currency.');
     return ['currency', to];
@@ -150,7 +156,7 @@ function readChange(run, work, column, change) {
   if (what === 'place') return ['place', placeBefore(run, work, to, column)];
   if (what === 'choice_place') return moveChoice(work, column, id, to ?? null);
   if (what !== 'choice') {
-    throw new Refusal('schema', 'what is one of name, kind, currency, place, choice and choice_place.');
+    throw new Refusal('schema', 'what is one of name, kind, names, currency, place, choice and choice_place.');
   }
   if (to === null) return [`choice/${choiceFor(column, id ?? null, '').id}`, null];
   const [{ name }] = firstChoices([to]);
@@ -171,6 +177,21 @@ const saysNow = (path, now, was) => {
   return isSame(now_, was ?? null);
 };
 
+/** The table of a link goes with its kind. `to` is what the kind becomes, and the cells are made to fit it. */
+function setKind(run, work, column, to, table) {
+  const was = column.kind;
+  work.setColumn(column, [['kind', to], ['table', table]]); // prettier-ignore
+  if (to !== 'link' && was !== 'link') return;
+  const done = settleLinks(work, column, (cells, bytes) => run.changing(cells, bytes));
+  if (done.size > 0) work.edited(done, new Set([column.col]));
+}
+
+/** Only one column names the rows. */
+function setNaming(work, column) {
+  for (const c of work.columns) if (c !== column && c.settings.names) work.setColumn(c, [['names', null]], null);
+  work.setColumn(column, [['names', true]]);
+}
+
 export function changeColumn(run, work, { column: ref, changes }) {
   if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES) {
     throw new Refusal('schema', 'changes must be a list of settings to change.');
@@ -180,10 +201,12 @@ export function changeColumn(run, work, { column: ref, changes }) {
   for (const change of changes) {
     const [path, to] = readChange(run, work, column, change);
     const now = structuredClone(getSetting(column, path));
-    if (isSame(now, to)) continue;
+    const table = path === 'kind' && to === 'link' ? targetId(run, change.to_table) : null;
+    if (path === 'names' && namingColumn(work.columns) === column) continue;
+    if (isSame(now, to) && (path !== 'kind' || table === getSetting(column, 'table'))) continue;
     let result = 'done';
     // Where the user puts a column is where it goes, whatever place it had meanwhile.
-    const isPlaced = change.what === 'place' && work.isUser;
+    const isPlaced = ['place', 'names'].includes(change.what) && work.isUser;
     if (!isPlaced && !saysNow(path, now, change.was)) {
       const writer = work.isUser ? work.writerOf(`${column.col}/${path}`) : null;
       result = writer && !writer.isUser ? 'yours' : work.isUser ? 'ask' : 'theirs';
@@ -196,7 +219,9 @@ export function changeColumn(run, work, { column: ref, changes }) {
     if (path === 'name' && work.named(to, column)) {
       throw new Refusal('conflict', `There is a column called "${to}" already. Use another name.`);
     }
-    work.setColumn(column, [[path, to]]);
+    if (path === 'kind') setKind(run, work, column, to, table);
+    else if (path === 'names') setNaming(work, column);
+    else work.setColumn(column, [[path, to]]);
     if (path.startsWith('choice/') && column.kind === 'choice' && now && to && now.name !== to.name)
       followRename(work, column, path.slice(7), now.name);
     answer.changed += 1;

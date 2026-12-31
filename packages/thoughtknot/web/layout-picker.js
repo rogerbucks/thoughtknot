@@ -222,7 +222,9 @@ export function suggest(ctx, nodes) {
   const own = nodes.filter(canHaveFields);
   const fields = fieldsFor(ctx, own);
   const ids = new Set(nodes.map((node) => node.id));
-  const links = ctx.local.edges.filter((e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id));
+  const links = [...ctx.local.edges, ...(ctx.local.tableLinks?.links ?? [])].filter(
+    (e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id),
+  );
   const sorts = fields.filter((field) => field.kind === 'choice' && !formulaOf(field));
   const [stage] = sorts;
   const hasAmounts = own.length > 2 && fields.some(({ kind }) => AMOUNTS.has(kind));

@@ -1,6 +1,7 @@
 // The panel for the lines on a canvas (#3609): what a line stands for, leading it another way without a mouse, and the
 // lines of one item. What is linked and not here is in `note-screen-lines-away.js`.
 
+import { columnWords } from './data-table-map.js';
 import { findBy } from './list-index.js';
 import { optionsOf, setOptions } from './note-options.js';
 import { MOST_LINES, keepWay, linesBack, stepped } from './note-screen-lines.js';
@@ -93,10 +94,15 @@ function fillLine(ctx, body, key) {
   const note = (text) => body.append(mk(doc, 'p', 'tk-nm-note', text));
   body.append(menuHeading(doc, say('between', { from: name(pair.from), to: name(pair.to) })));
   for (const link of pair.links) {
+    if (link.column) {
+      note(columnWords(link, name(link.from_id), name(link.to_id)));
+      continue;
+    }
     const isOne = !link.direction_mode || link.direction_mode === 'directed';
     note(say(isOne ? 'oneWay' : 'bothWays', { kind: kindOf(link), from: name(link.from_id), to: name(link.to_id) }));
   }
-  note(say(pair.isChecked ? 'checked' : 'unchecked'));
+  // A column is as it is, so there is nothing to check.
+  if (pair.links.some((link) => !link.column)) note(say(pair.isChecked ? 'checked' : 'unchecked'));
   if (line.isRound) note(say('round'));
   if (line.isShut) note(say('shut'));
   body.append(goRow(ctx, pair.from), goRow(ctx, pair.to));

@@ -19,7 +19,9 @@ import {
   toStore,
 } from './data-table-save.js';
 import { readerOf } from './data-table-kinds.js';
+import { fromPick, linkBox } from './data-table-pick.js';
 import { asText, withoutMark } from './table-text.js';
+import { isRef } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataEdit', {
@@ -81,7 +83,10 @@ export function openBox(view, td, { i, row, field }) {
   const { fits, empty } = readValue(field, raw);
   // A date that was typed over, or that can't be read as one, is text.
   const isText = field.kind === 'date' && (edit.isTyped || (!fits && !empty));
-  const { box, isDate, isLong } = makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
+  // It is used once the box is there, and it can only be pressed then.
+  const onPick = (next) => finish(next ?? [i, model.fields.indexOf(field)]);
+  const pick = field.kind === 'link' ? linkBox(ctx, field, raw, { onPick }) : null;
+  const { box, isDate, isLong } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
   const stored = box.value;
   // What stood there when typing began, also when somebody changes it meanwhile.
   edit.was ??= { raw: draft?.isClash ? draft.now : draft ? draft.was : now };
@@ -91,21 +96,24 @@ export function openBox(view, td, { i, row, field }) {
   box.dataset.k = `box-${td.dataset.k}`;
   box.setAttribute('aria-label', field.name);
   td.classList.add('is-editing');
-  td.append(box);
-  const reading = isPick(field) || field.kind === 'text' ? null : readingLine(doc, field, box);
+  td.append(box, ...(pick ? [pick.list, pick.told] : []));
+  if (pick) setTimeout(() => (box.isConnected && !isDone ? pick.open() : null));
+  const reading = pick || isPick(field) || field.kind === 'text' ? null : readingLine(doc, field, box);
   if (reading) td.append(reading.line);
   let isDone = false;
   const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
     isDone = true;
     box.onblur = null;
+    pick?.close();
     model.edit = null;
     const isHalf = isDate && isHalfDate(box);
     if (isHalf) ctx.setStatus(say('half', { name: field.name }));
-    const isUntouched = isHalf || box.value === stored;
+    const isUntouched = isHalf || (box.value === stored && !pick?.picked);
     // What was refused before stays as it is until something else is typed, or Enter says to use it after all.
     const isKept = isUntouched && !(draft && again);
-    const out = toStore(field, box.value);
+    const out = pick ? (fromPick(pick) ?? { value: raw }) : toStore(field, box.value);
+    if (out.name) model.links.set(out.value, { name: out.name });
     view.fill(i, field);
     if (next) view.go(...next);
     const letGo = () => ctx.saving?.saved(signKey(model, row.row, field));
@@ -117,13 +125,23 @@ export function openBox(view, td, { i, row, field }) {
       letGo();
       return void view.fill(i, field);
     }
-    void saveCell(ctx, model, { row: row.row, field, was: was ?? null, value: out.value });
+    void saveCell(ctx, model, { row: row.row, field, was: was ?? null, value: out.value, before: out.before });
   };
   edit.finish = finish;
   box.oninput = () => {
     edit.text = box.value;
     ctx.saving?.typed(signKey(model, row.row, field));
     reading?.show();
+    pick?.typed();
+  };
+  /** Where a key goes on to. */
+  const nextOf = (ev) => {
+    const x = model.fields.indexOf(field);
+    if (ev.key === 'Escape') return [i, x];
+    if (ev.key === 'Enter') return [i + (ev.shiftKey ? -1 : 1), x];
+    const wide = view.wide();
+    const at = i * wide + x + (ev.shiftKey ? -1 : 1);
+    return [Math.floor(at / wide), (at + wide) % wide];
   };
   // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
   let isByKey = false;
@@ -137,17 +155,12 @@ export function openBox(view, td, { i, row, field }) {
   box.onkeydown = (ev) => {
     ev.stopPropagation();
     isByKey = true;
-    if (ev.isComposing || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
+    if (ev.isComposing || pick?.key(ev, nextOf(ev)) || !['Escape', 'Enter', 'Tab'].includes(ev.key)) return;
     // In a text of several lines, Shift and Enter makes another one.
     if (isLong && ev.key === 'Enter' && ev.shiftKey) return;
     ev.preventDefault();
-    const x = model.fields.indexOf(field);
     // Escape saves too, so typing is never lost.
-    if (ev.key === 'Escape') return void finish([i, x]);
-    if (ev.key === 'Enter') return void finish([i + (ev.shiftKey ? -1 : 1), x], { again: true });
-    const wide = view.wide();
-    const at = i * wide + x + (ev.shiftKey ? -1 : 1);
-    finish([Math.floor(at / wide), (at + wide) % wide]);
+    finish(nextOf(ev), { again: ev.key === 'Enter' });
   };
 }
 
@@ -199,13 +212,17 @@ export function copyCells({ ctx, model }, ev) {
   const [from, to] = rangeOf(model, i);
   const fields = from === to ? [model.fields[x]] : model.fields;
   const rows = Array.from({ length: to - from + 1 }, (_, n) => rowAt(model, from + n)).filter(Boolean);
-  const textIn = (row, field, mark) => {
+  const textIn = (row, field, mark, isOwn) => {
     const draft = draftOf(model, row.row, field);
-    const { text, why } = readCell(field, draft ? draft.value : row[field.id]);
+    const raw = draft ? draft.value : row[field.id];
+    // In this app a link stays a link to that very row.
+    if (isOwn && isRef(raw)) return raw;
+    const { text, why } = readCell(field, raw);
     // What doesn't fit its column can be any words.
-    return quoted(mark(text, Boolean(why) || field.kind === 'text' || field.kind === 'choice'));
+    return quoted(mark(text, Boolean(why) || ['text', 'choice', 'link'].includes(field.kind)));
   };
-  const textOf = (mark) => rows.map((row) => fields.map((field) => textIn(row, field, mark)).join('\t')).join('\n');
+  const textOf = (mark, isOwn = false) =>
+    rows.map((row) => fields.map((field) => textIn(row, field, mark, isOwn)).join('\t')).join('\n');
   ev.preventDefault();
   ev.stopPropagation();
   ev.clipboardData?.setData(
@@ -214,7 +231,7 @@ export function copyCells({ ctx, model }, ev) {
   );
   ev.clipboardData?.setData(
     OWN,
-    textOf((text) => text),
+    textOf((text) => text, true),
   );
   // Rows that are not here can't be waited for while the browser copies.
   const wanted = to - from + 1;

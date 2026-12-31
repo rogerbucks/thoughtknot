@@ -5,7 +5,7 @@ import { partsOf as shapesOf } from '../web/ink-style.js';
 import { penOf } from '../web/ink-pens.js';
 import { pointsOf } from '../web/ink-first.js';
 import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
-import { asWords } from './core-data-choices.mjs';
+import { RowNames } from './core-data-links.mjs';
 import { listComments } from './core-repo-comments.mjs';
 import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { listMarks } from './core-repo-marks.mjs';
@@ -139,12 +139,15 @@ export function dataTables(db, byId) {
       // A row that was taken out stays in the table with a mark. A table in the form from before has none.
       const has = db.prepare('SELECT name FROM pragma_table_info(?)').all(reg.table_name);
       const only = has.some((c) => c.name === 'hidden_by') ? 'WHERE hidden_by IS NULL' : '';
-      const names = ['row_id', ...columns.map((c) => c.col)].join(', ');
-      const rows = db.prepare(`SELECT ${names} FROM ${reg.table_name} ${only} ORDER BY row_id`).raw().all();
+      const names = new RowNames(db);
+      const cols = ['row_id', ...columns.map((c) => c.col)].join(', ');
+      const rows = db.prepare(`SELECT ${cols} FROM ${reg.table_name} ${only} ORDER BY row_id`).raw().all();
       return csvText([
         columns.map((c) => cell(c.header ?? c.col)),
         ...rows.map(([, ...values]) =>
-          values.map((v, i) => cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : asWords(columns[i], v))),
+          values.map((v, i) =>
+            cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : names.words(columns[i], v)),
+          ),
         ),
       ]);
     },

@@ -1,0 +1,183 @@
+// Links between data tables on the note screen (#3542): picking a row, adding one, following a link, and the lines of a map.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readTableLinks } from '../web/data-table-map.js';
+import { fromPick } from '../web/data-table-pick.js';
+import { allLinks } from '../web/note-screen-used.js';
+import { openData, settle } from './data-table-fixture.mjs';
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const keyed = (fx, k) => fx.all().find((el) => el.dataset?.k === k);
+const starting = (fx, k) => fx.all().find((el) => el.dataset?.k?.startsWith(k));
+
+/** "Plants" with a column of firms, and the table "Firms" beside it in the garden. */
+async function openLinked(t, { isInNote = false, ...how } = {}) {
+  let fx = null;
+  const firms = { value: null };
+  fx = await openData(t, { columns: [{ name: 'Plant', kind: 'text' }, { name: 'Firm', kind: 'text' }], rows: [['Rose', 'Acme'], ['Fern', 'Bolt'], ['Mint', 'Nobody']], ...how }); // prettier-ignore
+  const out = await fx.ask([
+    {
+      op: 'create_table',
+      as: 'f',
+      title: 'Firms',
+      ...(isInNote ? { in: 'garden' } : {}),
+      columns: [{ name: 'Name' }, { name: 'Town' }],
+    },
+    { op: 'add_rows', table: '$f', columns: ['c_1', 'c_2'].map((id) => ({ id, kind_rev: 1 })), rows: [['Acme', 'Perth'], ['Bolt', 'Hobart'], ['Bolt', 'Darwin']] }, // prettier-ignore
+  ]);
+  firms.value = out.answers[0].table;
+  await fx.ws.load();
+  await settle();
+  fx.firms = firms.value;
+  fx.link = async () => {
+    const change = { what: 'kind', to: 'link', to_table: fx.firms, was: 'text' };
+    await fx.ask([{ op: 'change_column', table: fx.id, column: { id: 'c_2', kind_rev: 1 }, changes: [change] }]);
+    await fx.ws.load();
+    await settle();
+  };
+  fx.table = () => fx.all().find((el) => el.classList.contains('tk-dt') && el.dataset.k.startsWith(`data-${fx.id}|`));
+  return fx;
+}
+
+async function edit(fx, i, text) {
+  await fx.tap(fx.cell(i, 'Firm'));
+  await fx.key(fx.cell(i, 'Firm'), 'F2');
+  const box = fx.box(i, 'Firm');
+  await settle();
+  if (text !== undefined) {
+    box.value = text;
+    box.oninput();
+    await wait(150);
+    await settle();
+  }
+  return box;
+}
+const options = (fx) => fx.all(fx.table()).filter((el) => el.getAttribute?.('role') === 'option').map((el) => el.children.map((one) => one._text).join(' | ')); // prettier-ignore
+
+test('a link shows the name of its row, and words that name no single row are marked', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  assert.deepEqual(fx.column('Firm'), ['Acme', 'Bolt', 'Nobody']);
+  assert.equal(fx.cell(0, 'Firm').getAttribute('aria-invalid'), null);
+  assert.match(fx.cell(1, 'Firm').title, /not the name of one row in Firms/);
+});
+
+test('typing finds the rows, two with one name say what tells them apart, and Enter takes the first', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  let box = await edit(fx, 2, 'bol');
+  assert.deepEqual(options(fx), ['Bolt | Town: Hobart', 'Bolt | Town: Darwin', 'Add "bol" to Firms']);
+  assert.equal(box.getAttribute('aria-expanded'), 'true');
+  // It is not clear which is meant, so none of the two is chosen until the user does.
+  assert.equal(box.getAttribute('aria-activedescendant'), null);
+  await fx.key(box, 'ArrowDown');
+  await fx.key(box, 'ArrowDown');
+  await fx.key(box, 'Enter');
+  assert.equal((await fx.read()).at(2).c_2, `tk-row:${fx.firms}:3`);
+  box = await edit(fx, 1, 'ac');
+  await fx.key(box, 'Enter');
+  assert.deepEqual(fx.column('Firm'), ['Acme', 'Acme', 'Bolt']);
+});
+
+test('a name that is not there can be added, and the cell points to the new row', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const box = await edit(fx, 2, 'Cable');
+  assert.deepEqual(options(fx), ['Add "Cable" to Firms']);
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(fx.text(2, 'Firm'), 'Cable');
+  assert.equal((await fx.read()).at(2).c_2, `tk-row:${fx.firms}:4`);
+});
+
+test('leaving the cell with a name that was typed links it, and words that are no name stay', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  let box = await edit(fx, 2, 'acme');
+  box.onblur();
+  await settle();
+  assert.equal(fx.text(2, 'Firm'), 'Acme');
+  box = await edit(fx, 2);
+  assert.equal(options(fx)[0], 'Open Acme');
+  await fx.key(box, 'Escape');
+  assert.equal(fx.text(2, 'Firm'), 'Acme');
+});
+
+test('the panel of a row says what points to it, and leads there', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  await fx.ws.inner().openNote(fx.firms);
+  await settle();
+  const number = fx
+    .all()
+    .find((el) => el.dataset?.k?.startsWith(`data-row-${fx.firms}|`) && el.dataset.k.endsWith('|0'));
+  await fx.tap(number);
+  await settle();
+  const use = starting(fx, `data-use-${fx.id}-1`);
+  assert.ok(use);
+  await fx.tap(use);
+  await wait(60);
+  await settle();
+  assert.equal(fx.ws.inner().local.activeContainerId, fx.id);
+});
+
+test('removing a row that others use says how many first', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  await fx.ws.inner().openNote(fx.firms);
+  await settle();
+  await fx.tap(
+    fx.all().find((el) => el.dataset?.k?.startsWith(`data-row-${fx.firms}|`) && el.dataset.k.endsWith('|0')),
+  );
+  await fx.tap(keyed(fx, 'data-rows-off'));
+  await settle();
+  const words = fx
+    .all()
+    .map((el) => el._text ?? '')
+    .find((text) => /points to it/.test(text));
+  assert.match(words, /^1 cell in "Plants" points to it/);
+});
+
+test('making a column a link asks which table, and says what matches before anything changes', async (t) => {
+  const fx = await openLinked(t);
+  await fx.tap(fx.head('Firm'));
+  await fx.tap(keyed(fx, 'data-more'));
+  await fx.tap(keyed(fx, 'data-kind-link'));
+  await settle();
+  await fx.tap(keyed(fx, `data-link-to-${fx.firms}`));
+  await settle();
+  const said = fx.all().map((el) => el._text ?? '');
+  assert.ok(said.some((text) => /^1 cell matches a row of Firms/.test(text)));
+  assert.ok(said.some((text) => /^1 cell has no row there, such as "Nobody"/.test(text)));
+  assert.ok(said.some((text) => /^1 cell could be more than one row, such as "Bolt"/.test(text)));
+  await fx.tap(keyed(fx, 'data-link-go'));
+  await settle();
+  assert.equal((await fx.read()).at(0).c_2, `tk-row:${fx.firms}:1`);
+  // And back to a kind that reads the words.
+  await fx.tap(fx.head('Firm'));
+  await fx.tap(keyed(fx, 'data-more'));
+  await fx.tap(keyed(fx, 'data-kind-text'));
+  await settle();
+  assert.deepEqual(
+    (await fx.read()).map((row) => row.c_2),
+    ['Acme', 'Bolt', 'Nobody'],
+  );
+});
+
+test('a column that points to another table is a link between the two on a map', async (t) => {
+  const fx = await openLinked(t, { isInNote: true });
+  const ctx = fx.ws.inner();
+  await readTableLinks(ctx, { again: true });
+  assert.deepEqual(ctx.local.tableLinks.links, []);
+  await fx.link();
+  await settle();
+  const [link] = allLinks(ctx.local).filter((one) => one.column);
+  assert.deepEqual([link.from_id, link.to_id, link.kind, link.count], [fx.id, fx.firms, 'Firm', 1]);
+});
+
+test('what is saved for a box: the row that was picked, or the words', () => {
+  const box = { value: ' Acme ' };
+  assert.deepEqual(fromPick({ box, stored: '' }), { value: 'Acme' });
+  assert.equal(fromPick({ box, stored: ' Acme ' }), null);
+  assert.equal(fromPick({ box, stored: '', picked: { ref: 'x', name: 'Acme' } }).value, 'x');
+});

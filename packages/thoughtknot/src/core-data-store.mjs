@@ -27,9 +27,19 @@ export const isShown = (column) => column.hidden_by === null;
 /** A column that was removed for good. Only its number is left, because a number is never used again. */
 export const isEmptied = (column) => column.hidden_by === 0;
 
+/** The column whose values name the rows: the one that the user picked, or else the first that shows. */
+export function namingColumn(columns) {
+  const shown = columns.filter(isShown).sort((a, b) => a.place - b.place || a.col.localeCompare(b.col));
+  return shown.find((c) => c.settings.names === true) ?? shown[0] ?? null;
+}
+
 /** The Bin asks every table what is in it, and the rows that show are most of them. */
 export const binIndex = (name) =>
   `CREATE INDEX IF NOT EXISTS idx_${name}_bin ON ${name}(hidden_by) WHERE hidden_by IS NOT NULL`;
+
+/** What points to a row is looked up by the value of a link column. */
+export const linkIndex = (name, col) =>
+  `CREATE INDEX IF NOT EXISTS idx_${name}_${col} ON ${name}(${col}) WHERE ${col} IS NOT NULL`;
 
 /** Makes the table for the rows. Its columns come from `readDatasetColumns`, so each name is one of ours. */
 export function createStore(db, table, columns) {
@@ -41,6 +51,7 @@ export function createStore(db, table, columns) {
     CREATE INDEX idx_${name}_shown ON ${name}(row_id) WHERE hidden_by IS NULL;
     ${binIndex(name)};
     CREATE INDEX idx_${name}_note ON ${name}(note_id) WHERE note_id IS NOT NULL;`);
+  for (const { col, kind } of columns) if (kind === 'link') db.exec(linkIndex(name, col));
 }
 
 /** A column as it was in the form from before, with all that one says now. */

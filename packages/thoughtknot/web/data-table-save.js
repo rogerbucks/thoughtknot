@@ -7,12 +7,16 @@ import { howRead, readLocal } from './note-typed.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isOffline } from './save-state.js';
-import { announce, nowOf, readHead, reload, tell, waysOf } from './data-table-model.js';
+import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
+import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { isRef, linkWords } from './row-links.js';
+import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
+  noRow: 'This is not the name of one row in {table}.',
   notSaved: 'Not saved. {why}',
   clash:
     'It says "{now}" since, changed on another device. Press Enter in the cell to use yours, or Delete to let yours go.',
@@ -37,6 +41,8 @@ export async function send(ctx, base, requests, id = ctx.newStep()) {
       const out = await ctx.api(`${base}/data/change`, { method: 'POST', body: { request_id: id, requests } });
       // The notes of rows show the values too, so they read them again when they are opened.
       for (const known of ctx.local.rowsOfNotes?.values() ?? []) known.shown = null;
+      // Another column can be another line on a map.
+      if (requests.some(({ op }) => op.includes('column'))) void readTableLinks(ctx, { again: true });
       return out;
     } catch (err) {
       if (!isBusy(err) || n === TRIES) throw err;
@@ -87,6 +93,8 @@ export function dropDraft(ctx, model, row, field) {
 export function toStore(field, typed) {
   const text = typed.trim();
   if (text === '') return { value: null };
+  // The server finds the row with that name.
+  if (field.kind === 'link') return { value: isRef(text) ? text : typed };
   if (field.kind === 'choice') {
     const found = field.choices.find((c) => c.id === text || c.name.toLowerCase() === text.toLowerCase());
     return found ? { value: found.id } : { value: text, isMisfit: true };
@@ -102,6 +110,8 @@ export function toStore(field, typed) {
 /** What a cell shows, and why when that doesn't fit its column. */
 export function readCell(field, raw) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
+  if (isRef(raw)) return { text: linkWords(field.links, raw) };
+  if (field.kind === 'link') return { text: raw, why: say('noRow', { table: field.link.title || untitled() }) };
   const { fits } = readValue(field, raw);
   return fits
     ? { text: inWords(field, raw) }
@@ -109,7 +119,8 @@ export function readCell(field, raw) {
 }
 
 /** What stands in the box when a cell is changed. */
-export const inBox = (field, raw) => (raw === null || raw === undefined ? '' : boxValue(field, raw));
+export const inBox = (field, raw) =>
+  raw === null || raw === undefined ? '' : isRef(raw) ? (field.links?.get(raw)?.name ?? '') : boxValue(field, raw);
 export const isPick = ({ kind }) => kind === 'choice' || kind === 'yesno';
 export const isNumber = ({ kind }) => isNumberKind(kind);
 
@@ -184,7 +195,8 @@ export function settle(ctx, model) {
 
 /** Saves one cell. It shows at once, and what can't be saved stays in the cell with the reason. */
 export async function saveCell(ctx, model, cell) {
-  const { row, field, was, value, id = ctx.newStep() } = cell;
+  // `before` is what has to be there first, such as a new row for a link to go to.
+  const { row, field, was, value, before = [], id = ctx.newStep() } = cell;
   const sign = signKey(model, row, field);
   show(model, row, field, value);
   model.drafts.delete(draftKey(row, field.id));
@@ -204,8 +216,9 @@ export async function saveCell(ctx, model, cell) {
   try {
     const columns = [nameColumn(field)];
     const request = { op: 'change_rows', table: model.id, columns, rows: [{ row, set: [value], was: [was] }] };
-    const { answers } = await ctx.asStep(() => send(ctx, model.base, [request], id)).finally(answered);
-    const { clashes = [], removed = [], missing = [] } = answers[0];
+    const { answers } = await ctx.asStep(() => send(ctx, model.base, [...before, request], id)).finally(answered);
+    const { clashes = [], removed = [], missing = [], links } = answers.at(-1);
+    takeLinks(model, links);
     if (removed.length + missing.length > 0) {
       model.lost.push({ row, field, was, value });
       tell(model);
@@ -217,6 +230,8 @@ export async function saveCell(ctx, model, cell) {
       const now = clash.now ?? null;
       keep(clashWords(field, now), { now, isClash: true });
     } else if (clash) ctx.setStatus(say('yours'));
+    // Only the server knows whether words are the name of a row.
+    if (field.kind === 'link' && clash?.result !== 'ask' && value !== null && !isRef(value)) reload(ctx, model);
     const { why } = clash?.result === 'ask' ? draftOf(model, row, field) : readCell(field, value);
     if (why) announce(model, `${field.name}: ${why}`);
     await addUpAgain(ctx, model, field);

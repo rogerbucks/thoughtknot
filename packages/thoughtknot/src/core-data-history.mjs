@@ -1,6 +1,6 @@
 // What a step of the history did to the cells, rows and columns of data tables (#3542), read when the user opens it. The
 // log itself only says how many, so that a page of it never loads the values. Only the user can see it.
-import { asRead } from './core-data-choices.mjs';
+import { RowNames, linksIn } from './core-data-links.mjs';
 import { shownColumns } from './core-data-log.mjs';
 import { goneUpTo, isGoing, readable } from './core-data-empty.mjs';
 import { isEmptied, isShown } from './core-data-store.mjs';
@@ -41,9 +41,10 @@ function tableOf(db, { record_id: id, rev_id: revId, diff_json: diff }) {
   const data = readable(db, id);
   if (!data) return { table: id, title, counts, columns: [], cells: [], settings: [] };
   /** A choice that is gone, or that the column doesn't have now, in words. */
-  const say = (column, value) => short(asRead(column, value));
+  const links = new RowNames(db);
+  const say = (column, value) => short(links.read(column, value));
   const live = new Map(data.columns.filter((c) => !isEmptied(c)).map((c) => [c.col, c]));
-  const [first] = shownColumns(data.columns);
+  const first = shownColumns(data.columns).find((c) => c.names);
   const named = live.get(first?.id);
   const cells = [];
   const settings = [];
@@ -85,6 +86,7 @@ function tableOf(db, { record_id: id, rev_id: revId, diff_json: diff }) {
   return {
     ...{ table: id, title, counts },
     first: first?.id ?? null,
+    ...linksIn(links, [...cells.flatMap(({ was, now }) => [was, now]), ...[...names.values()].map((one) => one?.name)]), // prettier-ignore
     columns: columns.filter((c) => used.has(c.id) || c.id === first?.id),
     cells: cells.map((cell) => ({ ...cell, ...names.get(cell.row) })).sort((a, b) => a.row - b.row),
     settings: settings.slice(0, MOST),

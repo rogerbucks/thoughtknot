@@ -7,6 +7,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
 import { isByUser } from './core-data-log.mjs';
 import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
+import { readLinks } from './core-data-links.mjs';
 import { readData } from './core-data-read.mjs';
 import { notesThatGo, rowOfNote } from './core-data-notes.mjs';
 import { changeData, orBusy } from './core-data-requests.mjs';
@@ -353,9 +354,10 @@ export class CoreRepository {
     this._dataCtx(rawCtx);
     return readData(this.studioDb, id, opts);
   }
-  /** The row that a note is of, or the notes that would go with some rows of a table. */
-  readRowNotes({ note, table, rows }, rawCtx) {
+  /** The row that a note is of, the notes that would go with some rows of a table, or what was asked about `links`. */
+  readRowNotes({ note, table, rows, links }, rawCtx) {
     this._dataCtx(rawCtx);
+    if (links) return readLinks(this.studioDb, links);
     return note ? rowOfNote(this.studioDb, note) : notesThatGo(this.studioDb, table, rows);
   }
   holdPaste(input, rawCtx) {

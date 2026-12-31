@@ -1,7 +1,7 @@
 // The rows and columns of data tables in the Bin, and what a step of the history did to them (#3542).
 
-import { FIELD_KINDS } from './field-values.js';
-import { asField } from './data-table-model.js';
+import { DATA_KINDS } from './field-values.js';
+import { asField, linksOf } from './data-table-model.js';
 import { readCell, send } from './data-table-save.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { region } from './region.js';
@@ -29,6 +29,10 @@ const say = wordsFor('dataBin', {
     one: '{count} table changed since you opened the Bin, so its removed rows and columns stayed. Look again, and then empty it.',
     other:
       '{count} tables changed since you opened the Bin, so their removed rows and columns stayed. Look again, and then empty it.',
+  },
+  linked: {
+    one: '{count} cell in a table points to a row in the Bin. It will only say that the row was removed for good.',
+    other: '{count} cells in tables point to rows in the Bin. They will only say that the row was removed for good.',
   },
   going: 'The large ones are being cleared now.',
   cellOf: '{row}, {column}',
@@ -93,18 +97,21 @@ export const sizeOfParts = (parts) => ({
   columns: parts.filter(({ kind }) => kind === 'column').length,
 });
 
+export const linksLost = (count) => say('linked', { count });
+
 export const saidAfterEmptying = ({ tables_kept: kept = 0, emptying = false }) =>
   [kept > 0 && say('kept', { count: kept }), emptying && say('going')].filter(Boolean);
 
 const WHAT = { name: 'nameOf', kind: 'kindOf', currency: 'currencyOf', choice: 'choiceOf' };
 
-function drawTable(doc, { title, columns, first, cells, settings, counts }, isOne) {
+function drawTable(doc, { title, columns, first, cells, settings, counts, links }, isOne) {
   const out = isOne ? [] : [mk(doc, 'h3', 'tk-nm-head', title || untitled())];
-  const fields = new Map(columns.map((column) => [column.id, asField(column)]));
+  const known = linksOf(links);
+  const fields = new Map(columns.map((column) => [column.id, asField(column, known)]));
   const inWords = (field, value) => readCell(field, value).text;
   for (const { column, what, was, now } of settings) {
     const name = fields.get(column)?.name ?? '';
-    const shown = [was, now].map((one) => (what === 'kind' ? (FIELD_KINDS[one] ?? one) : one) ?? '');
+    const shown = [was, now].map((one) => (what === 'kind' ? (DATA_KINDS[one] ?? one) : one) ?? '');
     out.push(mk(doc, 'h3', 'tk-nm-head', say(WHAT[what], { column: name })), drawTracked(doc, ...shown));
   }
   for (const { row, name, column, was, now } of cells) {

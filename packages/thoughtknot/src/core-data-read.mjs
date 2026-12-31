@@ -1,7 +1,7 @@
 // Reads a data table (#3542): the columns that show, filters, sorting, groups, totals and a page. A request names columns of
 // this table and is never database code. Values are compared and added with the same code as fields on notes, so a filter or
 // a total says the same in both, with exact decimals.
-import { asRead } from './core-data-choices.mjs';
+import { RowNames, linksIn, targetOf } from './core-data-links.mjs';
 import { lastEntry, shownColumns } from './core-data-log.mjs';
 import { dataTable } from './core-data-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -12,6 +12,7 @@ import { keyFor, opsFor, partsOf, testOf } from '../web/note-rules.js';
 import { withPlainDigits } from '../web/note-typed.js';
 import { compareKeys } from '../web/note-sort.js';
 import { totalOf, totalsFor } from '../web/note-totals.js';
+import { isRef } from '../web/row-links.js';
 import { cleanRegion, inRegion } from '../web/region.js';
 
 const MOST_MS = 5000;
@@ -39,11 +40,12 @@ const place = (raw, what) => {
 };
 
 /** A column as the code for fields knows it. */
+/** A link is sorted, filtered and searched by what it says. */
 const asField = ({ id, name, kind, currency, choices }) => ({
   id,
   key: id,
   name,
-  kind,
+  kind: kind === 'link' ? 'text' : kind,
   settings: { currency },
   choices,
 });
@@ -133,14 +135,18 @@ const cells = (ids) => ['row_id AS row', ...ids].join(', ');
 /** Every row that shows, with only the values that are needed to work something out. */
 function rowsFor(db, data, ids, tick) {
   const wanted = data.columns.filter((c) => ids.has(c.col));
-  const withIds = wanted.filter((c) => c.choices.length > 0);
+  const names = new RowNames(db);
   const rows = [];
   const read = db.prepare(
     `SELECT ${cells(wanted.map((c) => c.col))} FROM ${data.table} WHERE hidden_by IS NULL ORDER BY row_id`,
   );
   for (const values of read.iterate()) {
     tick();
-    for (const c of withIds) values[c.col] = asRead(c, values[c.col]);
+    for (const c of wanted) {
+      const value = values[c.col];
+      if (isRef(value)) values[c.col] = names.words(c, value);
+      else if (c.choices.length > 0) values[c.col] = names.read(c, value);
+    }
     // As a note, which is what the code for fields works with.
     rows.push({ id: values.row, role: 'element', kind: 'row', properties_json: values });
   }
@@ -276,16 +282,16 @@ function startOf({ order }, { after, from }) {
   return at < 0 ? (from ?? 0) : at + 1;
 }
 
-function pageOf(db, data, show, ids) {
+function pageOf(db, names, data, show, ids) {
   const wanted = data.columns.filter((c) => show.includes(c.col));
-  const withIds = wanted.filter((c) => c.choices.length > 0);
   const rows = db
     .prepare(`SELECT ${cells(show)}, ${NOTE} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
     .all(JSON.stringify(ids));
-  for (const row of rows) for (const c of withIds) row[c.col] = asRead(c, row[c.col]);
+  for (const row of rows) for (const c of wanted) row[c.col] = names.read(c, row[c.col]);
   for (const row of rows) if (row.note === null) delete row.note;
   const byId = new Map(rows.map((row) => [row.row, row]));
-  return ids.map((id) => byId.get(id));
+  const links = linksIn(names, rows.flatMap((row) => wanted.map((c) => row[c.col]))); // prettier-ignore
+  return { rows: ids.map((id) => byId.get(id)), ...links };
 }
 
 function readNow(studioDb, id, asked) {
@@ -299,10 +305,12 @@ function readNow(studioDb, id, asked) {
   const from = startOf(found, query);
   const ids = [...found.order.subarray(from, from + query.limit)];
   const { all, count, groups, totals } = found;
+  const names = new RowNames(db);
   return {
-    ...{ table: id, title: node.title, as_at: lastEntry(db, id), columns },
+    ...{ table: id, title: node.title, as_at: lastEntry(db, id) },
+    columns: columns.map((c) => ({ ...c, ...targetOf(names, { kind: c.kind, settings: c }) })),
     ...{ all, count, from, totals, ...(groups ? { groups } : {}) },
-    rows: pageOf(db, data, query.show, ids),
+    ...pageOf(db, names, data, query.show, ids),
   };
 }
 

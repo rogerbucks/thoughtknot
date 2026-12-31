@@ -1,6 +1,6 @@
 // The Bin, and the items that are not in any note (#3359). Only the user can see them, never an assistant.
 
-import { countParts, partRow, saidAfterEmptying, sizeOfParts, stillEmptying } from './note-data-bin.js';
+import { countParts, linksLost, partRow, saidAfterEmptying, sizeOfParts, stillEmptying } from './note-data-bin.js';
 import { addExisting, listExistingToAdd } from './note-screen-add.js';
 import { barButton, mk, renderElsewhere } from './note-screen-menus.js';
 import { putBack } from './note-screen-remove.js';
@@ -187,7 +187,11 @@ export function describeEmptied(out) {
 }
 
 /** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
-function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], backups = [], frozen_copies: frozen = 0 }) {
+function emptyRow(
+  ctx,
+  screen,
+  { count, as_at, fields = [], parts = [], links = 0, backups = [], frozen_copies: frozen = 0 },
+) {
   const { doc, hostEl } = ctx;
   const all = both(count, fields.length, sizeOfParts(parts));
   const box = mk(doc, 'div', 'tk-bin-empty');
@@ -214,6 +218,7 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], backups 
     box.setAttribute('aria-label', say('emptyBin'));
     const note = [say('backups')];
     if (backups.length > 0) note.push(say('look', { places: region().list(backups) }));
+    if (links > 0) note.push(linksLost(links));
     if (frozen > 0) note.push(say('frozen'));
     const sure = say('removeGood', { what: all });
     const keep = barButton(doc, { key: 'bin-empty-keep', label: say('keepThem'), text: say('keepThem'), run: start });

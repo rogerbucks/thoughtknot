@@ -4,6 +4,7 @@
 import { Mistake, canHaveFields, isEmptyValue, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 import { CHECKED, NAME } from './note-rules.js';
+import { isRef } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('tableText', { yes: 'Yes', no: 'No', untitled: 'Untitled' });
@@ -34,11 +35,12 @@ export function valueIn(node, field) {
 /** The same for a value by itself. */
 export function wordsOf(field, raw) {
   if (raw instanceof Mistake || isEmptyValue(raw)) return null;
+  if (isRef(raw)) return { text: field.links?.get(raw)?.name ?? '', isWords: true };
   const { fits, value } = readValue(field, raw);
   if (!fits) return { text: String(raw), isWords: true };
   if (field.kind === 'yesno') return { text: value ? say('yes') : say('no'), isWords: false };
   if (field.kind === 'choice') return { text: field.choices.find((c) => c.id === value).name, isWords: true };
-  return { text: String(value), isWords: field.kind === 'text' };
+  return { text: String(value), isWords: field.kind === 'text' || field.kind === 'link' };
 }
 
 /** The value itself and not how it is shown, so that a spreadsheet can go on working with it. */

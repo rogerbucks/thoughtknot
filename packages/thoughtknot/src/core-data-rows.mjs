@@ -1,6 +1,5 @@
 // The requests that change the rows of a data table (#3542): add, remove, put back and change. Two who change the same cell
 // never lose either value: one stands, and the other is kept in the history.
-import { asRead, asWords } from './core-data-choices.mjs';
 import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -29,9 +28,7 @@ export function checkRows(rows, width, part = '') {
 
 export function addRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
-  const hasChoices = cols.some((c) => c.kind === 'choice');
-  let list = checkRows(rows, cols.length);
-  if (hasChoices) list = list.map((row) => row.map((value, i) => work.stored(cols[i], value)));
+  const list = checkRows(rows, cols.length).map((row) => row.map((value, i) => work.stored(cols[i], value)));
   if (unique === undefined || unique === null) {
     const range = work.addRows(cols, list);
     return { rows: range ? [range] : [], already: [] };
@@ -135,7 +132,7 @@ function settle(work, { row, column, now, was, set }, canHave) {
   const wins = work.isUser && writer !== null && !writer.isUser && canHave;
   work.clash({ row, col, stands: wins ? set : now, other: wins ? now : set, base: was });
   const result = wins ? 'yours' : work.isUser ? 'ask' : 'theirs';
-  return { row, column: col, result, by: whose(work, writer), now: asRead(column, wins ? set : now) };
+  return { row, column: col, result, by: whose(work, writer), now: work.names.read(column, wins ? set : now) };
 }
 
 /** Who had changed it, for the question on the screen. */
@@ -156,7 +153,11 @@ export function changeRows(run, work, { columns, rows, unique }) {
   );
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
   const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
-  for (const { row, set: typed, was } of changes) {
+  // All of them before the first is saved, so that a table that links to itself is read once.
+  const stored = changes.map(({ set, was }) =>
+    set.map((value, i) => (value === was[i] ? value : work.stored(cols[i], value))),
+  );
+  for (const [at, { row, set: typed, was }] of changes.entries()) {
     const there = work.row(row);
     if (!there) {
       answer.missing.push(row);
@@ -168,7 +169,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
     cols.forEach((column, i) => {
       const { col } = column;
       const now = there[col];
-      const set = work.stored(column, typed[i]);
+      const set = stored[at][i];
       if (typed[i] === was[i] || set === was[i] || (set === now && !isGone)) return;
       if (isGone) {
         work.clash({ row, col, stands: now, other: set, base: was[i] });
@@ -176,7 +177,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
       }
       const holder = column === only ? work.holderOf(only, set, row) : null;
       if (holder !== null) answer.already.push([row, holder]);
-      if (now !== was[i] && asWords(column, now) !== asWords(column, was[i])) {
+      if (!work.names.isSame(column, now, was[i])) {
         const clash = settle(work, { row, column, now, was: was[i], set }, holder === null);
         answer.clashes.push(clash);
         if (clash.result === 'yours') cells.push([col, now, set]);

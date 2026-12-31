@@ -23,6 +23,7 @@ const ACTIONS = {
     if (typeof table !== 'string' || !table) throw new Refusal('schema', 'table is required.');
     return repo.readRowNotes({ table, rows }, ctx);
   },
+  '/data/links': (repo, links, ctx) => repo.readRowNotes({ links }, ctx),
   '/data/pastes/hold': (repo, body, ctx) => repo.holdPaste(body, ctx),
   '/data/pastes/drop': (repo, body, ctx) => repo.dropPaste(body, ctx),
 };

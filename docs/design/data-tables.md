@@ -288,6 +288,7 @@ says so.
 | 3    | A data table on screen, in a note and in a container, with paste and import                         | Yes              |
 | 3b   | A row that becomes a note (`note_for_row`)                                                          | Yes              |
 | 4    | Link columns, and the Map of a set                                                                  | Yes              |
+| 4b   | Several links in one cell, and a link as a field of a note                                          | Yes              |
 | 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints             | Yes              |
 | 6    | The assistant's tool with its limits per hour and per day, after its privacy review                 | Yes              |
 | 7    | Changing over a whole table                                                                         | Yes              |
@@ -393,6 +394,27 @@ Each screen comes to the browser and the Antigravity app together.
   - Where the note is shown elsewhere, its card doesn't say that it is of a row. "A row of …" opens the table, not the row.
   - An assistant that links two notes in a circle by way of a hidden note of a row is refused, which tells that a connection is
     there. The name of a field that only a removed note of a row used stays in the list of fields.
+
+### How step 4 is built
+
+- `src/core-data-links.mjs` has the rules. A link column keeps the table that it points to in its settings, and a cell keeps
+  `tk-row:<table>:<row number>`. Readers get those with a list of the names, so a renamed row changes no cell.
+- In a request the table that is pointed to is `to_table`, because `table` is the one that changes. The column that names the
+  rows is the first that shows, until the user picks another one.
+- Words that name exactly one row become a link, whether they are typed, pasted or there before. Words that name no row, or
+  more than one, stay as they are and are marked.
+- A change to or from a link is logged for each cell, and Undo converts the cells that were filled since.
+- `web/data-table-pick.js` is the box to pick a row in. It adds a row to the other table as a step of its own, so Undo takes
+  back the link first and the row after that. When two rows have the same name, none is chosen until the user does.
+- The panel of a row lists the rows that point to it. The app says how many do before it removes a row or a table.
+- `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
+  read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
+- No update of the vault. An index for each link column is made when the column is.
+- Known and small:
+  - A row that is in the Bin while its column becomes a link comes back with its words, marked, and not linked.
+  - Names and their parents pasted together in a table that points to itself are not matched to each other. Doing the parents
+    after the names does it.
+  - The number of cells on a line is from when the note was opened.
 
 ### Notes for the build
 

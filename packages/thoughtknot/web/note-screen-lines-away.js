@@ -5,7 +5,7 @@ import { optionsOf, setOptions } from './note-options.js';
 import { addExisting, listExistingToAdd } from './note-screen-add.js';
 import { fillLinePanel, nameOf, nodeOf, showLinePanel } from './note-screen-line-panel.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
-import { isItem, isLink, whereItIs } from './note-screen-used.js';
+import { allLinks, isItem, whereItIs } from './note-screen-used.js';
 import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
@@ -51,7 +51,7 @@ export function awayFrom(ctx, id) {
   // The same as in the list to add from, so never one that this note is in, however deep.
   const canAdd = new Set(listExistingToAdd(local, id).map((one) => one.id));
   const found = new Map();
-  for (const link of local.edges.filter(isLink)) {
+  for (const link of allLinks(local)) {
     for (const [mine, other] of [
       [link.from_id, link.to_id],
       [link.to_id, link.from_id],

@@ -1,7 +1,7 @@
 // What is in the bin, and what is in no note (#3359). Only the user can see either.
-import { asWords } from './core-data-choices.mjs';
+import { RowNames, linksToBin } from './core-data-links.mjs';
 import { goneUpTo, isEmptying, isGoing, liveTables } from './core-data-empty.mjs';
-import { isEmptied, isShown } from './core-data-store.mjs';
+import { isEmptied, isShown, namingColumn } from './core-data-store.mjs';
 import { heldByRows } from './core-data-notes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { DELETED, inEntry, isEntryOf, isPartOfRow, lastRevision, wentWithRow } from './core-repo-bin.mjs';
@@ -16,6 +16,7 @@ const LOST_PLACES = `SELECT json_extract(diff_json, '$.child_id') FROM revisions
 /** The rows and columns that are in the Bin, one entry for all rows that one change removed. The last removed comes first. */
 function partsInBin(db) {
   const parts = [];
+  const names = new RowNames(db);
   const entry = db.prepare('SELECT recorded_at, actor_kind, actor_id FROM revisions WHERE rev_id = ?');
   const title = db.prepare('SELECT title FROM nodes WHERE id = ?').pluck();
   // One that the user deleted by itself is in the Bin by itself.
@@ -27,9 +28,9 @@ function partsInBin(db) {
       const { recorded_at: at = null, ...by } = entry.get(removedBy) ?? {};
       parts.push({ ...of, ...part, removed_by: removedBy, removed_at: at, ...by });
     };
-    const [first] = columns.filter(isShown).sort((a, b) => a.place - b.place);
+    const first = namingColumn(columns);
     const nameOf = first && db.prepare(`SELECT ${first.col} FROM ${table} WHERE row_id = ?`).pluck();
-    const name = (row) => (first ? asWords(first, nameOf.get(row)) : null);
+    const name = (row) => (first ? names.words(first, nameOf.get(row)) : null);
     const rows = db.prepare(
       `SELECT hidden_by AS mark, COUNT(*) AS count, SUM(${withNote}) AS notes, MIN(row_id) AS first FROM ${table}
        WHERE hidden_by > ? GROUP BY hidden_by`,
@@ -83,7 +84,7 @@ export function listBin(studioDb, { limit = 200 } = {}) {
     return { ...node, complete, was_in, held, deleted_by: byWhom(last) };
   });
   // The rows and columns that were removed from data tables. They go with the rest, and come back by `/data`.
-  return { count: rows.length, items, parts: partsInBin(db), emptying: isEmptying(db), as_at };
+  return { count: rows.length, items, parts: partsInBin(db), links: linksToBin(db), emptying: isEmptying(db), as_at };
 }
 
 /** Live items that were once inside a note and now are in none. A note made at the top level is not one of them. */
