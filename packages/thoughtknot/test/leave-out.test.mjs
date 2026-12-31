@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { windowPass } from '../src/app-window.mjs';
+import { checkItems, withFingerprint } from '../src/core-repo-checks.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
@@ -17,6 +18,7 @@ import { contentTables, fillVault } from './full-vault-fixture.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 const LEFT = { leaveOut: ['finance'] };
+const HUMAN = { actorKind: 'human', actorId: 'human' };
 
 function start(t, options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-leave-out-'));
@@ -136,8 +138,10 @@ test('a note keeps everything that it says itself, so that saving it again loses
   const record = { id: 'hose', name: 'Hose', topic: 'garden', related: ['lease', 'plain'], rank: 3, see: 'lease' };
   await call('thoughtknot_app_save', { collection: 'items', record }, {});
   const content = JSON.stringify({ body: 'keepme', see: 'lease' });
-  researchDb.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'plain'").run(content);
+  const reset = researchDb.db.prepare("UPDATE nodes SET content_json = ? WHERE id = 'plain'");
   for (const pass of [{}, { window_pass }]) {
+    reset.run(content);
+    const id = pass.window_pass ? 'window' : 'assistant';
     const { result } = await call('thoughtknot_get', { collection: 'items', id: 'hose', ...pass });
     const { related, rank, see } = result.structuredContent.record;
     assert.deepEqual({ related, rank, see }, { related: record.related, rank: 3, see: 'lease' });
@@ -146,6 +150,27 @@ test('a note keeps everything that it says itself, so that saving it again loses
     const body = { expected_rev: repo.getNode('plain').rev, patch: { title: `Plain ${pass.window_pass ? 1 : 2}` } };
     const saved = await call('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/plain', body, ...pass });
     assert.equal(saved.result.structuredContent.data.node.content_json, repo.getNode('plain').content_json);
+
+    // What was read is sent back as it was, with the id still in it.
+    const words = JSON.stringify({ body: 'cancel lease today', see: 'lease', to: `tk:note/lease?as=${id}` });
+    const next = { expected_rev: repo.getNode('plain').rev, patch: { content_json: words } };
+    const again = await call('thoughtknot_core_request', {
+      method: 'PATCH',
+      path: '/nodes/plain',
+      body: next,
+      ...pass,
+    });
+    assert.equal(
+      again.result.structuredContent.data?.node.content_json,
+      repo.getNode('plain').content_json,
+      again.text,
+    );
+    assert.match(repo.getNode('plain').content_json, /cancel lease today/);
+    const full = { ...result.structuredContent.record, note: `lease ${id}` };
+    const args = pass.window_pass ? { collection: 'items', record: full, ...pass } : { collection: 'items', record: { ...full, id: 'own' } }; // prettier-ignore
+    const kept = await call(pass.window_pass ? 'thoughtknot_app_save' : 'thoughtknot_propose_record', args);
+    assert.equal(kept.result.isError, undefined, kept.text);
+    assert.notEqual(kept.result.content[0].text, 'Done.');
   }
 });
 
@@ -220,6 +245,19 @@ test("the app's own window beside such an AI works, and has no finance in it", a
   assert.match((await call('thoughtknot_app_snapshot', {})).text, /can't do that/);
   assert.deepEqual(handler.canLeaveOut, ['finance']);
   await assert.rejects(call('thoughtknot_search', { query: 'a' }, { leaveOut: ['research'] }), { code: 'forbidden' });
+});
+
+test('a change to a note that the user ticked still keeps the version that was ticked', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  repo.createNode({ id: 'ticked', role: 'element', kind: 'note', title: 'As ticked', topic: 'garden' }, HUMAN);
+  const { id, fingerprint } = withFingerprint(repo.getNode('ticked'));
+  assert.deepEqual(checkItems(researchDb, { noteId: id, items: [{ id, fingerprint }] }, HUMAN).changed, []);
+  const body = { expected_rev: repo.getNode('ticked').rev, patch: { title: 'By an assistant' } };
+  const { text } = await call('thoughtknot_core_request', { method: 'PATCH', path: '/nodes/ticked', body });
+  assert.equal(repo.getNode('ticked').title, 'By an assistant', text);
+  const kept = researchDb.db.prepare("SELECT * FROM baselines WHERE node_id = 'ticked' AND is_current = 1").get();
+  assert.equal(JSON.parse(kept.node_json).title, 'As ticked');
+  assert.ok(kept.waiting_since);
 });
 
 test('it also works for an assistant from outside, with its own limits', async (t) => {

@@ -146,6 +146,7 @@ export class StudioSqliteDb {
     if (this.privacyTier !== 'tier2_research') throw new Refusal('privacy', 'Private notes have one connection.');
     const { dbKeyHex, blobKey } = this.subkeys;
     const db = openEncryptedSqlite(this.dbPath, dbKeyHex, { readonly });
+    if (!readonly) guardBaselines(db);
     const subkeys = { dbKeyHex, blobKey, zeroize() {} };
     return new StudioSqliteDb({ db, dbPath: this.dbPath, privacyTier: this.privacyTier, subkeys });
   }

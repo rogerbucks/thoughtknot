@@ -22,16 +22,25 @@ const answerOf = (msg, text, isError) => ({
 });
 
 const PARTS = /[^A-Za-z0-9._-]+/;
-/** Each id or name that a request has in it, also inside an address or a text that is JSON. */
-function namesIn(value, found = new Set()) {
+/** What the user or the AI writes. An id in there is a word, or a link that a note has, and the note has to keep it. */
+const WORDS = new Set(
+  (
+    'title name note text summary description words quote label query reason why tags bodyText set rows ' +
+    'content_json properties_json content properties'
+  ).split(' '),
+);
+/** A record is words as well, apart from these. */
+const IN_RECORD = new Set(['id', 'parent_id']);
+
+/** Each id that a change is about, also inside an address. */
+function idsIn(value, found = new Set()) {
   if (typeof value === 'string') {
     found.add(value);
-    // A name in the middle of a sentence is a word, and not a request for a record.
-    if (value.length < 2000) for (const part of value.split(PARTS)) found.add(part);
+    if (!/\s/.test(value)) for (const part of value.split(PARTS)) found.add(part);
   } else if (value && typeof value === 'object') {
     for (const [key, one] of Object.entries(value)) {
-      found.add(key);
-      namesIn(one, found);
+      if (key === 'record' && isPlainObject(one)) for (const own of IN_RECORD) idsIn(one[own], found);
+      else if (!WORDS.has(key) && !(key === 'body' && typeof one === 'string')) idsIn(one, found);
     }
   }
   return found;
@@ -48,8 +57,10 @@ function withoutCounts(value) {
   return Object.fromEntries(kept.map(([key, one]) => [key, withoutCounts(one)]));
 }
 
-/** What a note says itself. An id in there is the note's own words, and doesn't say what it is the id of. */
+/** The columns with what a note says itself. */
 const OWN_WORDS = ['content_json', 'properties_json', 'content', 'properties'];
+/** Where a row says what it is, or what it belongs to. */
+const isAddress = (key) => /(?:^|_)ids?$|Id$/.test(key);
 const parsed = (text) => {
   if (!/^[[{]/.test(text)) return text;
   try {
@@ -58,12 +69,13 @@ const parsed = (text) => {
     return text;
   }
 };
-/** Whether `isIt` is true for any part of an answer, also inside a text that is JSON. `skip` is for what isn't looked at. */
-function hasPart(value, isIt, skip) {
+/** Whether `isIt(part, key)` is true for any part of an answer, also inside a text that is JSON. `skip` is for what isn't looked at. */
+function hasPart(value, isIt, skip, at = '') {
   const one = typeof value === 'string' ? parsed(value) : value;
-  if (isIt(one)) return true;
+  if (isIt(one, at)) return true;
   if (!one || typeof one !== 'object') return false;
-  return Object.entries(one).some(([key, each]) => !skip(key, each) && hasPart(each, isIt, skip));
+  const keyOf = (key) => (Array.isArray(one) ? at : key);
+  return Object.entries(one).some(([key, each]) => !skip(key, each) && hasPart(each, isIt, skip, keyOf(key)));
 }
 
 /** The notes in the answer to a change, as this AI would read them. Their totals were worked out with everything in them. */
@@ -123,14 +135,8 @@ async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
 /** The answer to a change, or null when it tells something of what is left out. */
 function checked(answer, { refs, titles, db, said, fromView }) {
   const isSeen = (_key, one) => fromView.has(one);
-  if (
-    hasPart(
-      answer,
-      (one) => refs.has(one),
-      (key, one) => OWN_WORDS.includes(key) || isSeen(key, one),
-    )
-  )
-    return null;
+  const isRef = (one, key) => isAddress(key) && refs.has(one);
+  if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
   // A title such as "Car" is also in the words of other notes, and then it tells nothing.
   const inText = (text) => (title) => text.includes(title) && !said.includes(title) && !isTextOf(db, title);
   if (hasPart(answer, (one) => typeof one === 'string' && titles.some(inText(one)), isSeen)) return null;
@@ -171,7 +177,7 @@ export async function answerWithout({
   return onItsOwn({ ...at, readonly: isReadOnly, prepare: ({ db }) => guardChanges(db, leaveOut) }, async (tools) => {
     const refs = readRefs(tools.db);
     // The tool itself then says that it isn't there, in its own words.
-    if ([...namesIn(args)].some((name) => refs.has(name))) return read();
+    if ([...idsIn(args)].some((name) => refs.has(name))) return read();
     const fromView = new Set();
     const readMore = async (run) => {
       const found = await withView(run);
