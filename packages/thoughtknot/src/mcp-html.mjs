@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { buildLanguageJs, buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
-import { scaleTextSizes } from './text-size-css.mjs';
+import { applyLook } from './text-size-css.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(THIS_DIR, '..');
@@ -271,17 +271,17 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
   const readOpt = (fp) => (fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '');
   let html = readOpt(path.join(baseWeb, 'mcp-shell.html')) || readOpt(MCP_SHELL_PATH);
 
-  const readCss = (name) => scaleTextSizes(readOpt(path.join(baseWeb, name)));
+  const readCss = (name) => applyLook(readOpt(path.join(baseWeb, name)));
 
   html = html
-    .replace(/<style>[\s\S]*?<\/style>/, scaleTextSizes)
+    .replace(/<style>[\s\S]*?<\/style>/, applyLook)
     .replace('{{ARBUX_FONT_CSS}}', () => buildArbuxFontCss(baseWeb))
     .replace('{{MISSION_THEME_CSS}}', () => readCss('mission-theme.css'))
     .replace('{{MM_CHROME_CSS}}', () => readCss('mm-chrome.css'))
     .replace('{{MM_MARKDOWN_CSS}}', () => readCss('mm-markdown.css'))
     .replace('{{PUBLISHER_CSS}}', () => readCss('publisher.css'))
     .replace('{{SETTINGS_DIALOG_CSS}}', () => readCss('settings-dialog.css'))
-    .replace('{{STAGE2_CSS}}', () => scaleTextSizes(buildStage2CssBundle(baseWeb)))
+    .replace('{{STAGE2_CSS}}', () => applyLook(buildStage2CssBundle(baseWeb)))
     .replace('{{UI_ACCESS_CSS}}', () => readCss('ui-access.css'))
     .replace('{{ICON_SVG}}', () => readOpt(path.join(baseWeb, 'icon.svg')).trim())
     .replace('{{LANGUAGE_JS}}', () => escapeHtmlScript(buildLanguageJs(baseWeb)))

@@ -146,11 +146,11 @@ export const HELP_TOPICS = Object.freeze([
   },
   {
     id: 'bigger',
-    title: 'Make the words bigger',
-    also: 'text size font large zoom read see eyes accessibility contrast note notes',
+    title: 'Change the size of words, and the corners',
+    also: 'bigger smaller round square corner look design text size font large zoom read see eyes accessibility contrast note notes',
     steps: [
       'Open Settings, then Appearance.',
-      'Choose a Text size.',
+      'Choose a Text size, and how round the Corners are.',
       'Accessibility view, below it, has stronger colours and bigger buttons.',
     ],
     run: 'app.settings',
