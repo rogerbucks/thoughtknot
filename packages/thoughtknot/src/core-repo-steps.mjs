@@ -79,6 +79,7 @@ function describeRows(db, rows) {
   const known = [
     [find('fields', 'insert'), 'Added the field'],
     [find('fields', 'delete'), 'Deleted the field'],
+    [has('deleted_at') && field, 'Put back the field'],
     [has('name') && field, 'Renamed the field'],
     [field, 'Changed the field'],
     // A line that is cut in two is one that changed and one that is new.

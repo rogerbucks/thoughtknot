@@ -1,5 +1,5 @@
 // Setting the values of fields on notes, for one note or for many at once (#3346).
-import { NOT_A, isEmptyValue, linkDates, readValue, storedValue } from '../web/field-values.js';
+import { NOT_A, canHaveFields, isEmptyValue, linkDates, readValue, storedValue } from '../web/field-values.js';
 import { joinedTo } from './core-repo-groups.mjs';
 import { fieldCtx, listFields, rowFor } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -84,6 +84,8 @@ export function setFieldValues(repo, { changes }, rawCtx) {
     const nodes = changes.map(({ node_id: id, expected_rev: rev, set }) => {
       const node = joined.getNode(id);
       if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
+      if (!canHaveFields(node))
+        throw new Refusal('schema', `"${node.title || id}" is not a note that can have fields.`);
       const values = readSet(set, byId);
       const props = parse(node.properties_json);
       moveLinked(props, values, byId);

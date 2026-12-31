@@ -321,7 +321,12 @@ export function emptyBin(studioDb, { asAt, zoneDir, blobsDir }, rawCtx = {}) {
       keepWaiting(db, [...waiting(db), ...files, ...blobs.files]);
       keepWaiting(db, blobs.held, MEDIA_HELD);
       const media_kept = blobs.held.filter((id) => blobIds.has(id)).length;
-      return { removed: going.length, kept: items.length - going.length, media_kept };
+      return {
+        removed: going.length,
+        kept: items.length - going.length,
+        media_kept,
+        ...(fields > 0 ? { fields } : {}),
+      };
     }).result;
     clearLog(studioDb.db);
   } finally {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { foldersWithBackups } from './backup-folders.mjs';
 import { emptyBin, frozenCopiesOfBin, removeWaitingFiles } from './core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
+import { listFields } from './core-repo-fields.mjs';
 import { putBackNode } from './core-repo-bin.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -19,7 +20,8 @@ function readBin(studioDb, limit) {
   const { vaultRoot, ...dirs } = foldersOf(studioDb);
   removeWaitingFiles(studioDb, dirs);
   const backups = foldersWithBackups(vaultRoot);
-  return { ...listBin(studioDb, { limit }), backups, frozen_copies: frozenCopiesOfBin(studioDb.db) };
+  const fields = listFields(studioDb.db, { deleted: true });
+  return { ...listBin(studioDb, { limit }), fields, backups, frozen_copies: frozenCopiesOfBin(studioDb.db) };
 }
 
 export async function handleCoreBinRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom }) {

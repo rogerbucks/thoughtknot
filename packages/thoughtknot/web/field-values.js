@@ -30,6 +30,10 @@ const MAX_DIGITS = 60;
 const YES = new Set(['yes', 'y', 'true']);
 const NO = new Set(['no', 'n', 'false']);
 
+/** Records of the app's own. What they hold is not a field of the user. */
+export const APP_KINDS = Object.freeze(['ink', 'altitude_band', 'grouping', 'watchers', 'proposals']);
+export const canHaveFields = ({ role, kind }) => role !== 'lens' && kind !== 'journal' && !APP_KINDS.includes(kind);
+
 export const isEmptyValue = (raw) => raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim());
 
 /** A number as its own digits, such as `0.335`, with no rounding. Null when it is not a plain number. */

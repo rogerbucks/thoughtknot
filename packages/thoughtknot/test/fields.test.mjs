@@ -207,14 +207,9 @@ test('a deleted field is out of sight, comes back with Undo, and goes for good w
   assert.deepEqual([props(fx, 'gate'), props(fx, 'diary').Code], [{ Code: 'zebra', Cost: 2 }, 'zebra']);
   assert.equal((await named(fx, 'Code')).used, 1);
   assert.equal(await found(), 1);
+  fx.repo.createSnapshot({ id: 'frozen', rootNodeId: 'gate', payload: { nodes: [fx.repo.getNode('gate')] } });
   await step(fx, 'redo');
-
   const gate = fx.repo.getNode('gate');
-  fx.repo.createSnapshot({
-    id: 'frozen',
-    rootNodeId: 'gate',
-    payload: { nodes: [{ ...gate, properties_json: '{"Code":"zebra"}' }] },
-  });
   empty(fx);
   assert.deepEqual(fx.repo.getNode('gate'), gate);
   assert.deepEqual([listFields(fx.db.db, { deleted: true }), await named(fx, 'Code')], [[], undefined]);
@@ -265,14 +260,75 @@ test('an assistant can make a field and set values, unchecked, and nothing else'
 test('an answer to an AI tool never holds the value of a deleted field, however it is packed', async (t) => {
   const fx = await open(t);
   give(fx, 'gate', { Code: 'zebra', Cost: 1 });
-  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Code')).id}`);
   const node = fx.repo.getNode('gate');
-  const revisions = fx.db.db.prepare("SELECT * FROM revisions WHERE table_name = 'nodes'").all();
-  const packed = { node, revisions, record: { properties: { Code: 'zebra', Cost: 1 } } };
-  const result = { structuredContent: packed, content: [{ type: 'text', text: JSON.stringify(packed) }] };
-  const answer = hideDeletedFields(fx.db.db, { id: 1, result });
-  assert.equal(JSON.stringify(answer).includes('zebra'), false);
-  assert.equal(JSON.parse(answer.result.structuredContent.node.properties_json).Cost, 1);
+  fx.repo.createSnapshot({
+    id: 'frozen',
+    rootNodeId: 'gate',
+    payload: { nodes: [node], properties: { Code: 'mine' } },
+  });
+  await send(fx, 'DELETE', `/fields/${(await named(fx, 'Code')).id}`);
+  const all = (table) => fx.db.db.prepare(`SELECT * FROM ${table}`).all();
+  const packed = () => ({ revisions: all('revisions'), snapshots: all('snapshots'), node: fx.repo.getNode('gate') });
+  const shown = () => {
+    const result = { structuredContent: packed(), content: [{ type: 'text', text: JSON.stringify(packed()) }] };
+    return JSON.stringify(hideDeletedFields(fx.db.db, { id: 1, result }));
+  };
+  assert.equal(shown().includes('zebra'), false);
+  assert.ok(shown().includes('mine'), 'only notes in a copy have fields');
+  // A tool that was not shown a newer value would remove it with its next save.
+  give(fx, 'gate', { Code: 'lion' });
+  const { structuredContent: now } = JSON.parse(shown()).result;
+  assert.deepEqual(JSON.parse(now.node.properties_json), { Code: 'lion' });
+  assert.match(JSON.stringify(now.revisions), /lion/);
+  assert.doesNotMatch(JSON.stringify(now), /zebra/);
+});
+
+test('a value that is given after the deletion is a field again, and its frozen copy keeps it', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Code: 'zebra' });
+  const old = await named(fx, 'Code');
+  await send(fx, 'DELETE', `/fields/${old.id}`);
+  give(fx, 'seeds', { Code: 'lion' });
+  const found = await named(fx, 'Code');
+  assert.notEqual(found.id, old.id);
+  await put(fx, 'seeds', { [found.id]: 'tiger' });
+  const { id, rev } = await named(fx, 'Code');
+  await send(fx, 'PATCH', `/fields/${id}`, { expected_rev: rev, patch: { name: 'New code' } });
+  fx.repo.createSnapshot({ id: 'later', rootNodeId: 'seeds', payload: { nodes: [fx.repo.getNode('seeds')] } });
+  // Put back, the first one finds its key in use, so its values come under another.
+  const { field: back } = await send(fx, 'POST', `/fields/${old.id}/put-back`, {});
+  assert.equal(back.name, 'Code');
+  assert.deepEqual([props(fx, 'gate'), props(fx, 'seeds')], [{ [back.key]: 'zebra' }, { Code: 'tiger' }]);
+  await step(fx, 'undo');
+  assert.deepEqual(props(fx, 'gate'), {});
+  empty(fx);
+  assert.deepEqual(props(fx, 'seeds'), { Code: 'tiger' });
+  assert.match(fx.db.db.prepare("SELECT payload_json FROM snapshots WHERE id = 'later'").pluck().get(), /tiger/);
+});
+
+test('Undo brings a field back beside another that took its name, and says so for a rename', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 1, Plot: 2 });
+  const { id } = await named(fx, 'Cost');
+  await send(fx, 'DELETE', `/fields/${id}`);
+  await fx.assistant(`${HERE}/fields`, { method: 'POST', body: { name: 'cost', kind: 'text' } });
+  await step(fx, 'undo');
+  assert.equal((await fieldsOf(fx)).find((f) => f.id === id).name, 'Cost (2)');
+  assert.equal(props(fx, 'gate').Cost, 1);
+  const plot = await named(fx, 'Plot');
+  await send(fx, 'PATCH', `/fields/${plot.id}`, { expected_rev: 0, patch: { name: 'Bed' } });
+  await fx.assistant(`${HERE}/fields`, { method: 'POST', body: { name: 'Plot', kind: 'text' } });
+  const out = await step(fx, 'undo');
+  assert.equal(out.status, 'stuck');
+  assert.match(out.why, /Another field is called "Plot" now/);
+});
+
+test('only notes have fields, and not a live list, a journal entry or a record of the app', async (t) => {
+  const fx = await open(t);
+  give(fx, 'gate', { Cost: 1 });
+  const { id } = await named(fx, 'Cost');
+  fx.repo.createNode({ id: 'page', role: 'element', kind: 'journal', title: 'Monday', topic: 'garden' });
+  await assert.rejects(put(fx, 'page', { [id]: 2 }), /"Monday" is not a note that can have fields/);
 });
 
 test('a value given under the same key after the deletion is never touched', async (t) => {

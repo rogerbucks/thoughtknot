@@ -197,6 +197,7 @@ const CALLS = {
     { method: 'POST', path: '/fields', body: { name: PRIVATE_WORD } },
     { method: 'PATCH', path: '/fields/field-cost', body: { expected_rev: 3, patch: { name: 'Mine' } } },
     { method: 'DELETE', path: '/fields/field-cost' },
+    { method: 'POST', path: '/fields/field-cost/put-back', body: {} },
     { path: '/private/nodes' },
     { path: '/../private/nodes' },
     { path: '/%2e%2e/private/nodes' },

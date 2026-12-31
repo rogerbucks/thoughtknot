@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
-import { HAS_FIELDS, takeValuesAway } from './core-repo-fields-kept.mjs';
+import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -67,15 +67,23 @@ export function listFields(db, { deleted = false } = {}) {
   const rows = db.prepare('SELECT * FROM fields').all();
   const usedBy = (row) => keys.get(row.storage_key)?.total ?? 0;
   const byName = (a, b) => a.name.localeCompare(b.name, 'en') || (a.name < b.name ? -1 : 1);
-  const listed = rows.filter((row) => Boolean(row.deleted_at) === deleted).map((row) => shown(row, usedBy(row)));
-  if (deleted) return listed.sort(byName);
-  const known = new Set(rows.map((row) => row.storage_key));
+  if (deleted) {
+    const gone = rows.filter((row) => row.deleted_at);
+    const about = (row) => ({ ...shown(row, JSON.parse(row.kept_json).length), deleted_at: row.deleted_at });
+    return gone.map(about).sort(byName);
+  }
+  const listed = rows.filter((row) => !row.deleted_at).map((row) => shown(row, usedBy(row)));
+  const known = new Set(listed.map((f) => f.key));
+  const ids = new Set(rows.map((row) => row.id));
   const taken = new Set(listed.map((f) => f.name));
   for (const [key, use] of keys) {
     if (known.has(key) || use.others > 0 || !isFieldKey(key)) continue;
     const name = freeName(key, taken);
     taken.add(name);
-    const about = { id: idOfKey(key), key, name, kind: guessKind(use), choices: [], settings: {} };
+    // A field that was found under this key and deleted has its id. A value that was given since is another field.
+    let id = idOfKey(key);
+    for (let n = 2; ids.has(id); n += 1) id = idOfKey(`${key}#${n}`);
+    const about = { id, key, name, kind: guessKind(use), choices: [], settings: {} };
     listed.push({ ...about, rev: 0, used: use.total });
   }
   return listed.sort(byName);
@@ -313,5 +321,18 @@ export function deleteField(studioDb, id, rawCtx) {
     takeValuesAway(db, row);
     update(db, ctx, row, { deleted_at: ctx.now }, 'delete');
     return { id, name: row.name, used };
+  }).result;
+}
+
+/** Puts a deleted field back with its values. If its name was given to another field since, it gets a number. */
+export function putBackField(studioDb, id, rawCtx) {
+  const ctx = fieldCtx(rawCtx);
+  assertActorAllowed(ctx.actorKind, { privileged: true });
+  return studioDb.writeImmediate((db) => {
+    const row = rowOf(db, id);
+    if (!row?.deleted_at) throw new Refusal('not_found', 'That field is not in the Bin.');
+    const next = update(db, ctx, row, comeBack(db, row));
+    putValuesBack(db, { ...next, deleted_at: row.deleted_at });
+    return shown(next);
   }).result;
 }

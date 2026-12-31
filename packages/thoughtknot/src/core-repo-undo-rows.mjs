@@ -4,7 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
-import { moveWithField, needUnused } from './core-repo-fields-kept.mjs';
+import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsNoLaterCut, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -117,7 +117,7 @@ function show(db, ctx, table, row, entry) {
       throw new CannotUndo(`"${nameOf(db, row.parent_id)}" is now inside "${nameOf(db, row.child_id)}".`);
     }
   }
-  write(db, ctx, table, row, { deleted_at: null });
+  write(db, ctx, table, row, table === 'fields' ? comeBack(db, row) : { deleted_at: null });
 }
 
 function returnEffect(db, ctx, row) {
@@ -215,6 +215,7 @@ function takeBackFields(db, ctx, revision, row, out) {
     out.why = `"${row.title || 'Untitled'}" holds items now.`;
   }
   if (Object.keys(patch).length === 0) return;
+  needFreeName(db, table, row, patch);
   if (TABLES[table].substantive) {
     if (check.trust_status === undefined && !leftCheckAlone(db, revision, row, diff)) {
       applyOfficialDemotion(row, patch, TABLES[table].substantive);

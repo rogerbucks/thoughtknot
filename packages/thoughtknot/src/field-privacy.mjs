@@ -1,13 +1,20 @@
 // Keeps the values of deleted fields out of every answer to an AI tool (#3346). They have left the notes by then, and
 // only the change log and frozen copies still hold them, until the bin is emptied. Those go out as data, never in words.
+import { APP_KINDS } from '../web/field-values.js';
 import { isPlainObject } from './schema.mjs';
 
 /** A format from before fields has no list of them. */
 const hasFields = (db) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get());
 
-const deletedKeys = (db) =>
+/** The deleted fields, each with the entry of the change log that deleted it. What was written later is not about them. */
+export const deletedFields = (db) =>
   hasFields(db)
-    ? db.prepare('SELECT storage_key FROM fields WHERE deleted_at IS NOT NULL ORDER BY storage_key').pluck().all()
+    ? db
+        .prepare(
+          `SELECT f.*, COALESCE((SELECT MAX(rev_id) FROM revisions WHERE table_name = 'fields' AND record_id = f.id), 0)
+             AS last FROM fields f WHERE deleted_at IS NOT NULL ORDER BY id`,
+        )
+        .all()
     : [];
 
 const without = (props, keys) => Object.fromEntries(Object.entries(props).filter(([k]) => !keys.has(k)));
@@ -44,9 +51,34 @@ export function hideKeys(value, keys) {
   return inside(value, walk);
 }
 
-/** An answer to an AI tool, without the values of deleted fields. */
+/** A frozen copy, without these keys on its notes. The app's own records in it keep theirs, as they do outside it. */
+export const hideInCopy = (payload, keys) =>
+  inside(payload, (copy) =>
+    isPlainObject(copy) && Array.isArray(copy.nodes)
+      ? { ...copy, nodes: copy.nodes.map((n) => (APP_KINDS.includes(n?.kind) ? n : hideKeys(n, keys))) }
+      : copy,
+  );
+
+/**
+ * An answer to an AI tool, without the values of deleted fields. Only the change log and frozen copies can hold them,
+ * and only from before the field was deleted. A note itself is never touched, because a value that is on it was given
+ * since, and a tool that was not shown it would remove it with its next save.
+ */
 export function hideDeletedFields(db, answer) {
   if (!db || !answer?.result) return answer;
-  const keys = new Set(deletedKeys(db));
-  return keys.size === 0 ? answer : { ...answer, result: hideKeys(answer.result, keys) };
+  const gone = deletedFields(db);
+  if (gone.length === 0) return answer;
+  const keysAt = (rev) => new Set(gone.filter((f) => f.last > rev).map((f) => f.storage_key));
+  const walk = (one) => {
+    if (Array.isArray(one)) return one.map((each) => inside(each, walk));
+    if (!isPlainObject(one)) return one;
+    if (Number.isInteger(one.as_at_rev_id)) {
+      const keys = keysAt(one.as_at_rev_id);
+      const hide = (part) => (part in one ? { [part]: hideInCopy(one[part], keys) } : {});
+      return { ...one, ...hide('payload_json'), ...hide('payload') };
+    }
+    if (Number.isInteger(one.rev_id) && one.table_name === 'nodes') return hideKeys(one, keysAt(one.rev_id));
+    return Object.fromEntries(Object.entries(one).map(([key, each]) => [key, inside(each, walk)]));
+  };
+  return { ...answer, result: walk(answer.result) };
 }

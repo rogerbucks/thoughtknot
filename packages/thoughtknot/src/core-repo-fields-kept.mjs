@@ -1,16 +1,16 @@
 // Where the values of a deleted field are until the bin is emptied (#3346). They leave the notes, so no search, list or
 // AI answer can show them and no later save can lose them, and wait on the field's own row. Putting the field back puts
 // them back. The user took them away, so this is not a change to what was checked, and a note keeps its check.
-import { hideKeys } from './field-privacy.mjs';
+import { APP_KINDS } from '../web/field-values.js';
+import { deletedFields, hideInCopy, hideKeys } from './field-privacy.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { isPlainObject } from './schema.mjs';
 
-/** Records of the app's own. What they hold is not a field of the user. */
-const APP_KINDS = ['ink', 'altitude_band', 'grouping', 'watchers', 'proposals'];
-const only = (kinds) => `n.role <> 'lens' AND n.kind NOT IN (${kinds.map((k) => `'${k}'`).join(', ')})
+const list = (kinds) => kinds.map((k) => `'${k}'`).join(', ');
+const only = (kinds) => `n.role <> 'lens' AND n.kind NOT IN (${list(kinds)})
   AND json_type(n.properties_json) = 'object'`;
 /** The notes whose keys are fields. */
 export const HAS_FIELDS = only([...APP_KINDS, 'journal']);
@@ -96,7 +96,33 @@ export function putValuesBack(db, field) {
 export function moveWithField(db, table, row, patch) {
   if (table !== 'fields' || patch.deleted_at === undefined) return;
   if (patch.deleted_at) takeValuesAway(db, row);
-  else putValuesBack(db, row);
+  else putValuesBack(db, { ...row, storage_key: patch.storage_key ?? row.storage_key });
+}
+
+const liveWith = (db, column, value, id) =>
+  db
+    .prepare(`SELECT 1 FROM fields WHERE ${column} = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?`)
+    .get(value, id);
+
+/**
+ * What brings a deleted field back. Another field can have its name by now, and then it gets a number. When another has
+ * its key, its values come back under a key of their own.
+ */
+export function comeBack(db, row) {
+  let { name } = row;
+  for (let n = 2; liveWith(db, 'name', name, row.id); n += 1) name = `${row.name.slice(0, 74)} (${n})`;
+  const isTaken = db.prepare('SELECT 1 FROM fields WHERE storage_key = ? AND deleted_at IS NULL').get(row.storage_key);
+  return {
+    deleted_at: null,
+    ...(name === row.name ? {} : { name }),
+    ...(isTaken ? { storage_key: `${row.id}-${row.rev}` } : {}),
+  };
+}
+
+/** An earlier name can belong to another field by now. */
+export function needFreeName(db, table, row, patch) {
+  if (table !== 'fields' || patch.name === undefined || !liveWith(db, 'name', patch.name, row.id)) return;
+  throw new CannotUndo(`Another field is called "${patch.name}" now. Rename that one first.`);
 }
 
 /** Undoing that a field was made would take away what was filled in since, and only deleting it may do that. */
@@ -111,24 +137,22 @@ export function needUnused(db, table, row) {
 
 /** Removes the fields that were in the bin at `asAt` for good, with their values and what the change log says of them. */
 export function removeDeletedFields(db, asAt, log) {
-  const gone = db
-    .prepare(
-      `SELECT f.*, (SELECT MAX(rev_id) FROM revisions WHERE table_name = 'fields' AND record_id = f.id) AS last
-       FROM fields f WHERE deleted_at IS NOT NULL`,
-    )
-    .all()
-    .filter((row) => (row.last ?? 0) <= asAt);
+  const gone = deletedFields(db).filter((row) => row.last <= asAt);
   for (const row of gone) {
     const keys = new Set([row.storage_key]);
     // Later entries are about values that were given under this key after the field was deleted.
-    const entries = db.prepare("SELECT rev_id, diff_json FROM revisions WHERE table_name = 'nodes' AND rev_id < ?");
+    const entries = db.prepare(
+      `SELECT rev_id, diff_json FROM revisions r WHERE table_name = 'nodes' AND rev_id < ? AND NOT EXISTS
+         (SELECT 1 FROM nodes n WHERE n.id = r.record_id AND n.kind IN (${list(APP_KINDS)}))`,
+    );
     const write = db.prepare('UPDATE revisions SET diff_json = ? WHERE rev_id = ?');
-    for (const { rev_id: id, diff_json: diff } of entries.all(row.last ?? 0)) {
+    for (const { rev_id: id, diff_json: diff } of entries.all(row.last)) {
       const next = hideKeys(diff, keys);
       if (next !== diff) write.run(next, id);
     }
-    for (const { id, payload_json: payload } of db.prepare('SELECT id, payload_json FROM snapshots').all()) {
-      const next = hideKeys(payload, keys);
+    const copies = db.prepare('SELECT id, payload_json FROM snapshots WHERE COALESCE(as_at_rev_id, 0) < ?');
+    for (const { id, payload_json: payload } of copies.all(row.last)) {
+      const next = hideInCopy(payload, keys);
       if (next === payload) continue;
       const hash = sha256Canonical(JSON.parse(next));
       db.prepare('UPDATE snapshots SET payload_json = ?, basis_hash = ? WHERE id = ?').run(next, hash, id);
