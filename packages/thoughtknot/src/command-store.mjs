@@ -16,7 +16,7 @@ export function openCommandStore({ vaultRoot, zone, ownerRole, autoLockMs = 30 *
     if (fs.existsSync(path.join(vaultRoot, 'private.sqlite'))) {
       throw new Refusal(
         'privacy',
-        'Private notes in this vault are only added in ThoughtKnot itself. Nothing was saved.',
+        'A command can’t search or add to the private notes of this vault. Open them in ThoughtKnot itself. Nothing was changed.',
       );
     }
     return { store: new VaultStore(vaultRoot, { autoLockMs }), coordinator: null };

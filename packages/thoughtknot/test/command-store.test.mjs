@@ -86,6 +86,6 @@ test('private notes are not put beside a private database, where the app would n
     THOUGHTKNOT_VAULT_PASSPHRASE: 'some-passphrase-14',
   });
   assert.equal(out.status, 2);
-  assert.match(out.stderr, /only added in ThoughtKnot itself/);
+  assert.match(out.stderr, /can’t search or add to the private notes of this vault/);
   assert.equal(fs.existsSync(path.join(vault, 'private', '.vault-key.json')), false);
 });

@@ -157,8 +157,10 @@ export function createAppCheck({
     );
     if (isReal) {
       checks.push(attempt('backupJob', () => testJob('backupJob', backupJob, { vaultRoot })));
-      checks.push(testJob('watchersJob', watchersJob, { vaultRoot, isNeeded, isExplained }));
-      if (part === 'plugin') checks.push(testJob('web', web, { vaultRoot }));
+      checks.push(
+        attempt('watchersJob', () => testJob('watchersJob', watchersJob, { vaultRoot, isNeeded, isExplained })),
+      );
+      if (part === 'plugin') checks.push(attempt('web', () => testJob('web', web, { vaultRoot })));
     } else checks.push(none('jobs', 'test'));
     return { at: at.toISOString(), checks };
   };
