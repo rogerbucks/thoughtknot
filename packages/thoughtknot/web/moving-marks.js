@@ -299,7 +299,15 @@ export function followMarks(startText, startMarks) {
     /** One was added or changed on another screen. */
     put({ grows: _, ...one }) {
       later.add(one.id);
-      const withIt = (all) => [...all.filter(({ id }) => id !== one.id), one];
+      const find = (all) => all.find(({ id }) => idNow(id) === one.id);
+      const mine = find(marks);
+      const withIt = (all) => {
+        const had = find(all);
+        // It was longer before a part of it was taken off here, and then Undo still brings that part back.
+        const isCut = had && mine && (had.start !== mine.start || had.end !== mine.end);
+        const next = isCut ? { ...one, start: had.start, end: had.end } : one;
+        return [...all.filter(({ id }) => idNow(id) !== one.id), next];
+      };
       // Nothing was typed since these, so its place is the same in them.
       steps = steps.map(withIt);
       show(withIt(marks));

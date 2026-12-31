@@ -343,6 +343,28 @@ test('Undo of a highlight leaves what another screen did', () => {
   );
 });
 
+test('Undo brings back a part that was taken off, in the colour of another screen', () => {
+  const it = box('Dig the «good soil» now.');
+  it.follow.clear(12, 13, () => 'right');
+  it.follow.put({ id: 'm1', color: 'pink', start: 8, end: 12 });
+  it.follow.undo();
+  assert.deepEqual(it.follow.list(), [{ id: 'm1', color: 'pink', start: 8, end: 17 }]);
+});
+
+test('one that got a new id is never there twice', () => {
+  const it = box('Dig «soil» now.');
+  it.follow.add({ id: 'z', color: 'blue', start: 0, end: 3 });
+  it.follow.clear(4, 8, () => 'x');
+  it.follow.retire('m1', 'm2');
+  it.follow.undo();
+  it.follow.put({ id: 'm2', color: 'pink', start: 4, end: 8 });
+  it.follow.undo();
+  assert.deepEqual(
+    it.follow.list().map(({ id, color }) => [id, color]),
+    [['m2', 'pink']],
+  );
+});
+
 test('a place in an older text is found in a newer one', () => {
   const one = { id: 'a', color: 'pink', start: 4, end: 8 };
   assert.equal(moveThrough(one, 'Dig soil.', 'Dig soil.'), one);

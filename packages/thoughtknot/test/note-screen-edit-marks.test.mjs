@@ -359,8 +359,11 @@ test('one that has to be placed by hand is not lost by taking the other words', 
   await wait(950);
   await fx.press('edit-theirs');
   await wait();
+  chooseIn(fx, 'else');
+  await fx.click(fx.byKey('mark-highlight'));
+  await wait(950);
   await done(fx);
-  assert.deepEqual([note(fx), await stored(fx)], ['Something else.', ['pink -']]);
+  assert.deepEqual([note(fx), (await stored(fx)).sort()], ['Something else.', ['pink -', 'yellow else']]);
 });
 
 test('words that could not be saved keep their highlights when they are tried again', async (t) => {
