@@ -186,10 +186,10 @@ backup) holds the workspace. A change of state is set first, then waits until no
 
 An assistant reaches a workspace only if the user gave it, and only its research.
 
-- **A connection is known by a secret that the app gave it,** not by the name it gives itself. The plugin install puts it in
-  place, so there is nothing to paste.
+- **A connection is known by a secret that the app gave it,** not by the name it gives itself. The app puts the plugin's in the
+  settings folder, and the installed plugin reads it there, so there is nothing to paste. When it is gone, the plugin has nothing.
 - **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
-- When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given.
+- When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given. It then has only that one.
 - **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
@@ -198,6 +198,7 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **One workspace for each connection is the usual case.** Giving a second shows a warning: "It can carry words from one to the
   other, also if a web page tells it to". With two or more, all it writes is treated as "Use after I check", and Review says that it can read another workspace.
 - **With one, nothing changes.** Tools, answers and errors are the same to the letter, however many workspaces exist.
+  Only what the connection may not do is refused in the door's own words.
 - **With more, every tool needs `in`.** One tool lists the names and codes that this connection was given. Every change
   answers "Saved in Client A". There is no tool to switch, because two jobs in one connection would change each other's. The tools then have other names, so an older version of the app refuses them and doesn't save in the first workspace.
 - **An assistant isn't told that others exist.** Not by name, number, error, path, link, history, backup list, repair notice or
@@ -209,13 +210,13 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
   untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
-  before a change is saved.
+  before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between.
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
   switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
 - Until workflow is built (step 6), an assistant can only read in a new workspace.
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
-  through it (`src/external-callers.mjs`). The plugin is connected in the next part of step 3.
+  through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
 - **The app's page goes only to a trusted plugin,** never to a token, because the page holds the pass of the app's window. A click
   there needs no OK, but the pass gives nothing that the user said no to, and no finance without a yes.
 - With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.

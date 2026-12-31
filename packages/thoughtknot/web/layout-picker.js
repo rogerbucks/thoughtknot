@@ -81,14 +81,27 @@ const say = wordsFor('layouts', {
   flashcardsHint: 'one card at a time',
   flashcardsWords: 'learn study quiz revise memory',
   pictures: 'pictures',
+  steps: 'Steps',
+  stepsHint: 'numbered, with arrows',
+  stepsWords: 'process flow how to recipe instructions guide',
+  boxes: 'Named boxes',
+  boxesHint: 'SWOT and others',
+  boxesWords: 'swot business model canvas pros cons now next later roadmap retro',
+  matrix: 'Matrix',
+  matrixHint: 'risk, or effort and value',
+  matrixWords: 'eisenhower quadrant risk effort value impact decision priority',
+  pyramid: 'Pyramid',
+  pyramidHint: 'levels, or a funnel',
+  pyramidWords: 'funnel levels priorities maslow sales',
+  risks: 'risks',
 });
 
 /** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
 const KINDS = Object.freeze({
   arrange: ['flow', 'columns', 'grid', 'main', 'gallery', 'tabs'],
   read: ['document', 'fold', 'flashcards'],
-  plan: ['board', 'checklist', 'calendar', 'schedule'],
-  think: ['spatial', 'hierarchy'],
+  plan: ['board', 'checklist', 'steps', 'calendar', 'schedule'],
+  think: ['spatial', 'hierarchy', 'boxes', 'matrix', 'pyramid'],
   numbers: ['table', 'pivot', 'chart'],
 });
 
@@ -103,6 +116,11 @@ const PICTURES = Object.freeze({
   fold: '2,2,60,7,2,12,60,14,2,29,60,6,2,38,60,4',
   checklist: '2,3,8,8,14,4,48,6,2,18,8,8,14,19,48,6,2,33,8,8,14,34,48,6',
   flashcards: '14,2,48,4,8,8,48,4,2,14,54,28',
+  steps: '2,4,14,14,20,10,4,2,26,4,14,14,44,10,4,2,50,4,12,14,2,26,14,14,20,32,4,2,26,26,14,14',
+  boxes: '2,2,29,19,33,2,29,19,2,23,29,19,33,23,29,19',
+  matrix:
+    '8,2,17,11,27,2,17,11,46,2,17,11,8,15,17,11,27,15,17,11,46,15,17,11,8,28,17,11,27,28,17,11,46,28,17,11,2,2,3,37',
+  pyramid: '25,2,14,9,18,13,28,9,10,24,44,9,2,35,60,8',
   document: '10,2,30,6,10,12,44,4,10,19,44,4,10,26,36,4,10,34,24,5,10,42,44,2',
   board: '2,2,18,5,2,10,18,10,2,23,18,10,23,2,18,5,23,10,18,10,44,2,18,5,44,10,18,10,44,23,18,10',
   calendar:
@@ -159,6 +177,7 @@ export function suggest(ctx, nodes) {
   const todo = nodes.filter((node) => extractNodeTags(node).some((tag) => /^to-?do$/i.test(tag)));
   const dates = fields.filter(({ kind }) => kind === 'date');
   const dated = own.filter((node) => dates.some((field) => !isEmptyValue(rawOf(node, field)))).length;
+  const isRisk = ['likelihood', 'impact'].every((name) => sorts.some((f) => f.name.toLowerCase() === name));
   const pictured = nodes.filter(hasPicture).length;
   const found = [
     stage && ['board', say('by', { name: stage.name })],
@@ -171,6 +190,7 @@ export function suggest(ctx, nodes) {
           ['chart', say('amounts')],
         ]
       : []),
+    isRisk && ['matrix', say('risks')],
     pictured > 2 && ['gallery', say('pictures')],
     dated > 2 && ['calendar', say('dates')],
     dated > 2 && fields.some(({ kind }) => kind === 'duration') && ['schedule', say('lasting')],

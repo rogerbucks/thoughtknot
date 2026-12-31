@@ -1,5 +1,8 @@
 // The lanes of a board (#3488). A board is the groups of a note (`note-groups.js`) with each one in a box of its own.
 
+/** The layouts that put each group of the note in a box. */
+export const LANED = Object.freeze(['board', 'boxes', 'matrix']);
+
 /** A folded lane shows no items either, and must stay to be opened again. */
 const isBare = ({ children: [head, ...items] }) =>
   items.length === 0 && head.querySelector('.tk-g-fold')?.getAttribute('aria-expanded') !== 'false';

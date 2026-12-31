@@ -26,6 +26,9 @@ const wording = wordsFor('noteLink', {
 });
 
 const LIT = 'tk-spot';
+/** A link to what waits for the user, or to one change of it. */
+const REVIEW = /^review(?::(.+))?$/;
+export const reviewSpot = ({ id }) => `review:${id}`;
 const SHOWN_MS = 12_000;
 const nodeOf = ({ local }, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 const say = (ctx, message) => void showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, durationMs: SHOWN_MS });
@@ -166,6 +169,8 @@ export function arriveAtSpot(ctx) {
   const at = local.wantSpot;
   local.wantSpot = null;
   if (!at || local.cannotOpen) return void light(ctx);
+  const review = REVIEW.exec(at);
+  if (review) return void Promise.resolve().then(() => ctx.showReview({ at: review[1] ?? null }));
   const node = nodeOf(ctx, at);
   if (node && at === local.activeContainerId) return;
   const comment = local.comments?.find((one) => one.id === at);

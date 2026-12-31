@@ -43,7 +43,9 @@ export const NOTE_ACTIONS = Object.freeze([
     'more-redo',
     { keys: ['mod+shift+z'], isHandled: true, none: 'Nothing to redo yet.' },
   ],
-  ['changes', 'Recent changes', 'history earlier log', 'more-changes'],
+  ['review', 'Check what assistants changed', 'approve accept waiting keep reject baseline', 'more-review'],
+  ['history', 'History', 'recent changes earlier log who when why version', 'more-history'],
+  ['note-history', 'History of this note', 'changes earlier versions who when', 'note-history'],
   ['fields', 'Fields to show', 'columns properties', 'options-fields', OPTIONS],
   ['sort', 'Sorting rules', 'order arrange sort then by', 'options-sort', OPTIONS],
   ['filter', 'Filter', 'show only hide', 'options-filter', { ...OPTIONS, keys: ['f'] }],
@@ -117,7 +119,9 @@ export const ITEM_ACTIONS = Object.freeze([
 /** Pictures for the list, by the last part of the id. */
 const PICTURES = Object.freeze({
   undo: 'back',
-  changes: 'details',
+  review: 'check',
+  history: 'restart',
+  'note-history': 'restart',
   add: 'add',
   insert: 'add',
   draw: 'pen',

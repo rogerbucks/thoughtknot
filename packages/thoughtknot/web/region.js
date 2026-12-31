@@ -218,6 +218,12 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return at ? dayText(at, style, { ...zone }) : '';
   };
 
+  /** A text cut into words, spaces and signs, also in a language without spaces. Null where the browser can't. */
+  const splitWords = (text) =>
+    typeof Intl.Segmenter === 'function'
+      ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].map((one) => one.segment)
+      : null;
+
   /** Today in the user's time zone, as `2026-12-31`. */
   const today = (now = new Date()) => {
     const parts = kept(
@@ -299,6 +305,7 @@ export function makeRegion(saved = {}, device = deviceNow()) {
       }),
     day,
     dayOfInstant,
+    splitWords,
     today,
     time,
     moment,

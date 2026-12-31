@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal } from './schema.mjs';
+import { newPluginConnection } from './space-access.mjs';
 import {
   CODE_KEY,
   FIRST_NAME,
@@ -23,6 +24,7 @@ import {
   readSpaceKey,
   requireAppKey,
   sealSpaceName,
+  writePluginSecret,
 } from './space-keys.mjs';
 import {
   addToSpaceList,
@@ -95,7 +97,15 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
       const name = sealSpaceName(appKey, code, FIRST_NAME);
       const entry = newSpaceEntry(null, { code, first: true, root, name, holds: ['research', 'private'] });
       const tokensBefore = app.tokensBefore?.() ?? [];
-      const made = startSpaceList(app, { appKeyId: appKeyId(appKey), spaces: [entry], tokensBefore });
+      // The secret is there before the list, so the plugin is never locked out by a stop between the two.
+      const { connection, secret } = newPluginConnection(code);
+      writePluginSecret(app.configDir, secret);
+      const made = startSpaceList(app, {
+        appKeyId: appKeyId(appKey),
+        spaces: [entry],
+        tokensBefore,
+        plugin: connection,
+      });
       writeCode(db, code);
       checkListNumber(made, db, { mayNote: true });
       return entry;

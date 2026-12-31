@@ -1,0 +1,277 @@
+/* Steps, Named boxes, Matrix and Pyramid (#3637). Start and end only, and no fixed heights on what holds words. */
+
+/* Numbered, with an arrow from each to the next. How many stand beside each other goes by the room. */
+.layout-body-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.layout-body-steps[data-room='middle'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.layout-body-steps[data-room='wide'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.layout-body-steps > .tk-slot {
+  position: relative;
+  min-width: 0;
+}
+
+.tk-step-no {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: calc(24px * var(--tk-text-scale, 1));
+  min-height: calc(24px * var(--tk-text-scale, 1));
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-weight: 600;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+/* Down to the next one, and to the side where the next one stands beside it. */
+.layout-body-steps > .tk-slot:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block-end: -18px;
+  inset-inline-start: calc(50% - 5px);
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: solid var(--tk-muted);
+  border-width: 0 2px 2px 0;
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+
+.layout-body-steps[data-room='middle'] > .tk-slot:not(:last-child, :nth-child(2n))::after,
+.layout-body-steps[data-room='wide'] > .tk-slot:not(:last-child, :nth-child(3n))::after {
+  inset-block-end: auto;
+  inset-block-start: calc(50% - 5px);
+  inset-inline: auto -17px;
+  transform: rotate(-45deg);
+}
+
+.layout-body-steps[data-room='middle']:dir(rtl) > .tk-slot:not(:last-child, :nth-child(2n))::after,
+.layout-body-steps[data-room='wide']:dir(rtl) > .tk-slot:not(:last-child, :nth-child(3n))::after {
+  transform: rotate(135deg);
+}
+
+/* Boxes with a name */
+.layout-body-boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(8px * var(--tk-space, 1));
+}
+
+.layout-body-boxes[data-room]:not([data-room='narrow']) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  &:is([data-set='plan'], [data-set='own']) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(230px * var(--tk-text-scale, 1))), 1fr));
+  }
+
+  & > .is-rest {
+    grid-column: 1 / -1;
+  }
+}
+
+.layout-body-boxes[data-room='wide'][data-set='business'] {
+  grid-template-areas:
+    'partners partners activities activities offer offer relationships relationships customers customers'
+    'partners partners resources resources offer offer channels channels customers customers'
+    'costs costs costs costs costs income income income income income'
+    'rest rest rest rest rest rest rest rest rest rest';
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+
+  & > [data-lane='partners'] {
+    grid-area: partners;
+  }
+
+  & > [data-lane='activities'] {
+    grid-area: activities;
+  }
+
+  & > [data-lane='resources'] {
+    grid-area: resources;
+  }
+
+  & > [data-lane='offer'] {
+    grid-area: offer;
+  }
+
+  & > [data-lane='relationships'] {
+    grid-area: relationships;
+  }
+
+  & > [data-lane='channels'] {
+    grid-area: channels;
+  }
+
+  & > [data-lane='customers'] {
+    grid-area: customers;
+  }
+
+  & > [data-lane='costs'] {
+    grid-area: costs;
+  }
+
+  & > [data-lane='income'] {
+    grid-area: income;
+  }
+
+  & > .is-rest {
+    grid-area: rest;
+  }
+}
+
+/* What is in no box stands beside each other, because there can be much of it. */
+:is(.layout-body-boxes, .layout-body-matrix)[data-room]:not([data-room='narrow']) > .tk-lane.is-rest {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(220px * var(--tk-text-scale, 1))), 1fr));
+  align-items: start;
+
+  &.is-empty:not(.is-dragging *) {
+    display: none;
+  }
+
+  & > .tk-g-head {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A matrix. On a narrow screen only the cells that hold something, one under the other. */
+.layout-body-matrix {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(6px * var(--tk-space, 1));
+}
+
+.layout-body-matrix > .tk-lane {
+  border-inline-start: 4px solid transparent;
+}
+
+.layout-body-matrix > .tk-axis,
+.layout-body-matrix > .tk-lane.is-empty:not(.is-dragging *) {
+  display: none;
+}
+
+.tk-cell-rate {
+  display: none;
+  color: var(--tk-ink);
+  font-weight: 600;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.layout-body-matrix > .tk-lane:is([data-rate='high'], [data-rate='first']) {
+  border-color: var(--tk-warn);
+}
+
+.layout-body-matrix > .tk-lane:is([data-rate='medium'], [data-rate='planned']) {
+  border-color: var(--tk-brand);
+}
+
+.layout-body-matrix:is([data-room='wide'], [data-room='middle']:not(.is-large)) {
+  grid-template-columns: minmax(0, max-content) repeat(var(--tk-cols, 3), minmax(0, 1fr));
+
+  & > :is(.tk-axis, .tk-lane:not(.is-rest)) {
+    grid-area: var(--tk-row) / var(--tk-column);
+  }
+
+  & > .tk-lane.is-empty:not(.is-rest) {
+    display: flex;
+  }
+
+  & > .tk-lane.is-rest {
+    grid-column: 1 / -1;
+  }
+
+  & > .tk-axis {
+    display: grid;
+    place-items: center;
+    padding: 4px;
+    color: var(--tk-muted);
+    font-size: calc(14px * var(--tk-text-scale, 1));
+    overflow-wrap: anywhere;
+  }
+
+  /* The sides say which cell it is, so its heading has only what it stands for. */
+  & > .tk-lane:not(.is-rest) > .tk-g-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+
+    & .tk-g-name {
+      position: absolute;
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    & .tk-cell-rate {
+      display: inline;
+    }
+  }
+}
+
+/* Levels, each a little wider than the one before. One that is opened takes all the room. */
+.layout-body-pyramid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.layout-body-pyramid > .tk-slot {
+  box-sizing: border-box;
+  width: calc(46% + 54% * var(--tk-level, 1));
+  min-width: 0;
+  transition: width 200ms ease;
+}
+
+.layout-body-pyramid:not([data-room='narrow']) > .tk-slot {
+  width: calc(26% + 74% * var(--tk-level, 1));
+}
+
+.layout-body-pyramid[data-room] > .tk-slot:not(.is-mini, :has(> .is-folded)) {
+  width: 100%;
+}
+
+.layout-body-pyramid > .tk-slot > * > :is(.tk-element-head, .tk-container-head) {
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout-body-pyramid > .tk-slot {
+    transition: none;
+  }
+}
+
+.tk-box-name {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 8px 4px;
+
+  & > .tk-nm-input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.tk-box-seg {
+  flex-wrap: wrap;
+
+  & > .tk-nm-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}

@@ -6,6 +6,7 @@ import { ONLY_FOR_THE_WINDOW, jobOfType, kindOfWork } from './ai-tool-jobs.mjs';
 import { SERVER_INFO } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { findConnection, requireSpaceFor, spacesFor } from './space-access.mjs';
+import { askingBeforeSaves } from './space-recheck.mjs';
 
 const LIST_TOOL = 'thoughtknot_workspaces';
 /** With several workspaces the tools have other names, so an older app refuses them and saves nothing in the wrong one. */
@@ -72,17 +73,20 @@ const hasWindow = ({ connection, isPlain }) =>
 
 /** What the window's own tools do. The others change notes. */
 const WINDOW_READS = ['thoughtknot_app_snapshot', 'thoughtknot_app_language', 'thoughtknot_problem'];
-const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key list_action');
+const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
 
 /** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
-function kindOfClick(tool, { collection }) {
+function kindOfClick(tool, { collection, action }) {
   if (tool === 'thoughtknot_core_request') {
     return { action: 'change', jobs: ['research', 'write', 'tables', 'upkeep'] };
   }
   if (!ONLY_FOR_THE_WINDOW.includes(tool)) return null;
   if (WINDOW_READS.includes(tool)) return { action: 'read', jobs: ['research'] };
+  // Of the public lists, getting them again is upkeep, and saving a line of one makes a note.
+  const isUpkeep = WINDOW_UPKEEP.includes(tool) || (tool === 'thoughtknot_list_action' && action === 'refresh');
+  // A version that is put back doesn't say its type here. The tool refuses one of finance, because of `leaveOut`.
   const finance = jobOfType(collection) === 'finance' ? ['finance'] : [];
-  return { action: 'change', jobs: ['research', WINDOW_UPKEEP.includes(tool) ? 'upkeep' : 'write', ...finance] };
+  return { action: 'change', jobs: ['research', isUpkeep ? 'upkeep' : 'write', ...finance] };
 }
 
 /**
@@ -196,7 +200,7 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     return { entry: requireSpaceFor(list, connection, code), name: name.slice(0, -SUFFIX.length), args: rest };
   }
 
-  async function call(msg, seen, { isWindow }) {
+  async function call(msg, seen, { secret, isWindow }) {
     const { connection, spaces, isPlain } = seen;
     if (spaces.length === 0) return refuse(msg, REFUSED);
     if (!isPlain && msg.params?.name === LIST_TOOL) {
@@ -207,7 +211,13 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     const { entry, name, args } = readCall(msg, seen);
     // The app's window has its own tools. It says who it is, and the tools check that again.
     const isOwn = hasWindow(seen) && isWindow(args);
-    const { action, leaveOut } = (isOwn ? checkWindow : checkWork)(connection, entry, name, args);
+    const check = isOwn ? checkWindow : checkWork;
+    const { action, leaveOut } = check(connection, entry, name, args);
+    const stillMay = () => {
+      const { list, connection: now } = look(secret);
+      if (now?.id !== connection.id) throw new Refusal('forbidden', REFUSED);
+      check(now, requireSpaceFor(list, now, entry.code), name, args);
+    };
     // Without this right, the window's pass must not reach the tools.
     if (!isOwn) delete args.window_pass;
     const inner = { ...msg, params: { ...msg.params, name, arguments: args } };
@@ -215,7 +225,8 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       entry,
       (tools) => {
         if (!leaveOut.every((job) => tools.canLeaveOut?.includes(job))) throw new Refusal('forbidden', REFUSED);
-        return tools.handleRequest(inner, { givenName: connection.name || null, leaveOut });
+        const options = { givenName: connection.name || null, leaveOut };
+        return askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
       },
       connection,
     );
@@ -231,7 +242,7 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     if (msg.id === undefined || msg.id === null) return null;
     try {
       const seen = look(secret);
-      if (msg.method === 'tools/call') return await call(msg, seen, { isWindow });
+      if (msg.method === 'tools/call') return await call(msg, seen, { secret, isWindow });
       if (msg.method === 'tools/list') return await listTools(msg, seen);
       const isPage = String(msg.method).startsWith('resources/');
       if (seen.isPlain && (!isPage || hasWindow(seen)))
