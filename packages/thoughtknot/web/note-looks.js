@@ -1,0 +1,105 @@
+// How the values of a column are drawn: as words, a bar, stars, dots, a pill or a tick (#3346). The words always stay in
+// the cell, also where only the drawing shows, so a screen reader reads them and the value can be changed as before.
+
+import { isNumberKind, readValue } from './field-values.js';
+import { rawOf } from './note-fields-data.js';
+import { lookIn, setLook } from './note-options.js';
+import { CHECKED } from './note-rules.js';
+import { mk } from './note-screen-menus.js';
+
+/** Stars and dots are out of 5, and progress is out of 100. */
+const MOST = 5;
+const MOST_CHOICES = 10;
+const BARS = { bar: 'Bar', both: 'Bar and number' };
+const SIGNS = Object.freeze({ stars: ['★', '☆'], dots: ['●', '○'] });
+const LOOKS = Object.freeze({
+  number: { ...BARS, stars: 'Stars', dots: 'Dots' },
+  money: BARS,
+  percent: { progress: 'Progress', ...BARS },
+  duration: BARS,
+  choice: { pill: 'Pill', dots: 'Dots' },
+  text: { pill: 'Pill' },
+  yesno: { tick: 'Tick' },
+});
+
+const looksFor = (field) => LOOKS[field.kind] ?? {};
+
+/** The look a column has, or null for plain words. One that no longer goes with the kind of the field doesn't count. */
+export function lookOf(ctx, id, field) {
+  const look = lookIn(ctx, id, field.id);
+  return Object.hasOwn(looksFor(field), look) ? look : null;
+}
+
+/** The value to draw, or null when there is none or it doesn't fit. */
+function valueIn(field, node) {
+  if (field === CHECKED) return node.trust_status === 'official';
+  const { empty, fits, value } = readValue(field, rawOf(node, field));
+  return empty || !fits ? null : value;
+}
+
+/** Draws the values of one column, or null when it shows plain words. All bars of a column have the same scale. */
+export function drawerFor(ctx, id, field, nodes) {
+  const look = lookOf(ctx, id, field);
+  if (!look) return null;
+  let [least, most] = [0, 100];
+  if (Object.hasOwn(BARS, look)) {
+    const all = nodes.map((node) => Number(valueIn(field, node) ?? 0));
+    least = all.reduce((a, b) => Math.min(a, b), 0);
+    most = all.reduce((a, b) => Math.max(a, b), 0);
+  }
+  return (node, words) => {
+    const value = valueIn(field, node);
+    if (value !== null) draw(ctx.doc, { field, look, value, least, most }, words);
+  };
+}
+
+function barOf(doc, n, least, most) {
+  const at = (x) => ((Math.min(most, Math.max(least, x)) - least) / (most - least || 1)) * 100;
+  const bar = mk(doc, 'span', 'tk-l-bar');
+  const fill = mk(doc, 'span', n < 0 ? 'is-below' : '');
+  Object.assign(fill.style, { left: `${at(Math.min(0, n))}%`, width: `${at(Math.max(0, n)) - at(Math.min(0, n))}%` });
+  bar.append(fill);
+  return bar;
+}
+
+function draw(doc, { field, look, value, least, most }, words) {
+  const put = (el, isAlone) => {
+    el.setAttribute('aria-hidden', 'true');
+    if (isAlone) {
+      el.title = words.textContent;
+      words.classList.add('is-unseen');
+    }
+    words.before(el);
+  };
+  if (look === 'pill') return void words.classList.add('tk-l-pill');
+  if (look === 'tick') return void put(mk(doc, 'span', 'tk-l-signs', value ? '✓' : '✕'), true);
+  if (!SIGNS[look]) return void put(barOf(doc, Number(value), least, most), look === 'bar');
+  const isNumber = isNumberKind(field.kind);
+  const n = isNumber ? Number(value) : field.choices.findIndex((one) => one.id === value) + 1;
+  const all = isNumber ? MOST : field.choices.length;
+  // What doesn't fit on the scale stays a number, and half a star shows its number too.
+  if (n < 0 || n > all || all > MOST_CHOICES) return;
+  const [on, off] = SIGNS[look];
+  const full = Math.round(n);
+  put(mk(doc, 'span', 'tk-l-signs', on.repeat(full) + off.repeat(all - full)), full === n);
+}
+
+/** Picks the look of a column. Empty for a field that has only one. */
+export function lookPicker(ctx, id, field, key) {
+  const { doc } = ctx;
+  const looks = Object.entries(looksFor(field));
+  if (looks.length === 0) return [];
+  const now = lookOf(ctx, id, field) ?? '';
+  const pick = mk(doc, 'select', 'tk-o-part tk-l-pick');
+  pick.dataset.k = key;
+  pick.setAttribute('aria-label', `How ${field.name} is drawn`);
+  for (const [value, label] of [['', 'As words'], ...looks]) {
+    const option = mk(doc, 'option', '', label);
+    option.value = value;
+    option.selected = value === now;
+    pick.append(option);
+  }
+  pick.value = now;
+  pick.onchange = () => void setLook(ctx, id, field.id, pick.value || null);
+  return [pick];
+}

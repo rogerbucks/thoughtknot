@@ -1,0 +1,105 @@
+// How a column is drawn (#3346), picked in the real screen with the real routes behind it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openTable, settle } from './note-table-fixture.mjs';
+
+async function withFields(t) {
+  const fx = await openTable(t);
+  const make = async (name, kind, more = {}) => {
+    const { field } = await fx.api('/api/core/research/fields', { method: 'POST', body: { name, kind, ...more } });
+    fx.ids[name] = field.id;
+    return field;
+  };
+  await make('Score', 'number');
+  await make('Done', 'percent');
+  const size = await make('Size', 'choice', { choices: [{ name: 'Small' }, { name: 'Medium' }, { name: 'Large' }] });
+  fx.set = async (node_id, values) => {
+    const set = Object.fromEntries(Object.entries(values).map(([name, v]) => [fx.ids[name], v]));
+    const changes = [{ node_id, expected_rev: fx.repo.getNode(node_id).rev, set }];
+    await fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } });
+    await fx.ws.load();
+    await settle();
+  };
+  await fx.set('gate', { Score: 3, Done: 40, Size: size.choices[1].id });
+  fx.look = async (name, look) => {
+    await fx.click(fx.byKey(`head-jobs|${fx.ids[name] ?? name}`));
+    const pick = fx.byKey('col-look');
+    pick.value = look;
+    pick.onchange();
+    await settle();
+    await fx.click(fx.byKey(`head-jobs|${fx.ids[name] ?? name}`));
+  };
+  fx.part = (row, name, cls) => fx.cell(row, name).querySelector(`.${cls}`);
+  fx.isUnseen = (row, name) => fx.part(row, name, 'tk-t-text').classList.contains('is-unseen');
+  return fx;
+}
+const fill = (bar) => [bar.children[0].style.left, bar.children[0].style.width];
+
+test('bars of one column share a scale, and one below zero starts at zero and goes the other way', async (t) => {
+  const fx = await withFields(t);
+  await fx.set('gate', { Cost: 300 });
+  await fx.set('seeds', { Cost: -100 });
+  assert.equal(fx.part('gate', 'Cost', 'tk-l-bar'), null);
+  await fx.look('Cost', 'both');
+  assert.deepEqual(fill(fx.part('gate', 'Cost', 'tk-l-bar')), ['25%', '75%']);
+  assert.deepEqual(fill(fx.part('seeds', 'Cost', 'tk-l-bar')), ['0%', '25%']);
+  assert.equal(fx.text('gate', 'Cost'), '$300');
+  assert.ok(!fx.isUnseen('gate', 'Cost'));
+  await fx.look('Cost', 'bar');
+  assert.ok(fx.isUnseen('gate', 'Cost'), 'the words are still there to be read out');
+  await fx.pressKey('z');
+  await settle();
+  assert.ok(!fx.isUnseen('gate', 'Cost'), 'a look is one step of Undo');
+});
+
+test('progress is out of 100, whatever the other items have', async (t) => {
+  const fx = await withFields(t);
+  await fx.look('Done', 'progress');
+  assert.deepEqual(fill(fx.part('gate', 'Done', 'tk-l-bar')), ['0%', '40%']);
+  await fx.set('gate', { Done: 140 });
+  assert.deepEqual(fill(fx.part('gate', 'Done', 'tk-l-bar')), ['0%', '100%']);
+  assert.equal(fx.text('gate', 'Done'), '140%');
+});
+
+test('stars and dots show whole steps, and what is off the scale stays a number', async (t) => {
+  const fx = await withFields(t);
+  await fx.look('Score', 'stars');
+  assert.equal(fx.part('gate', 'Score', 'tk-l-signs')._text, '★★★☆☆');
+  assert.ok(fx.isUnseen('gate', 'Score'));
+  await fx.set('gate', { Score: 3.6 });
+  assert.equal(fx.part('gate', 'Score', 'tk-l-signs')._text, '★★★★☆');
+  assert.ok(!fx.isUnseen('gate', 'Score'), 'the number says that it is not a whole one');
+  await fx.set('gate', { Score: 12 });
+  assert.equal(fx.part('gate', 'Score', 'tk-l-signs'), null);
+  assert.equal(fx.text('gate', 'Score'), '12');
+  await fx.look('Size', 'dots');
+  assert.equal(fx.part('gate', 'Size', 'tk-l-signs')._text, '●●○');
+  assert.equal(fx.part('seeds', 'Size', 'tk-l-signs'), null, 'nothing is drawn for an empty cell');
+});
+
+test('a pill and a tick, and a look that no longer goes with the kind is left out', async (t) => {
+  const fx = await withFields(t);
+  await fx.look('Owner', 'pill');
+  assert.ok(fx.part('gate', 'Owner', 'tk-t-text').classList.contains('tk-l-pill'));
+  await fx.look('checked', 'tick');
+  assert.ok(['✓', '✕'].includes(fx.part('gate', 'checked', 'tk-l-signs')._text));
+  await fx.look('Score', 'dots');
+  const { fields } = await fx.api('/api/core/research/fields');
+  const { rev } = fields.find((f) => f.id === fx.ids.Score);
+  const body = { expected_rev: rev, patch: { kind: 'text' } };
+  await fx.api(`/api/core/research/fields/${encodeURIComponent(fx.ids.Score)}`, { method: 'PATCH', body });
+  await fx.ws.load();
+  await settle();
+  assert.equal(fx.part('gate', 'Score', 'tk-l-signs'), null);
+  assert.equal(fx.text('gate', 'Score'), '3');
+});
+
+test('a drawn cell is changed as before, and one that does not fit shows why', async (t) => {
+  const fx = await withFields(t);
+  await fx.look('Cost', 'bar');
+  await fx.type('gate', 'Cost', 'lots');
+  assert.equal(fx.part('gate', 'Cost', 'tk-l-bar'), null);
+  assert.ok(fx.part('gate', 'Cost', 'tk-t-why'));
+  await fx.type('gate', 'Cost', '7');
+  assert.ok(fx.part('gate', 'Cost', 'tk-l-bar'));
+});

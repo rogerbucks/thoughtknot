@@ -30,13 +30,14 @@ const isId = (x) => typeof x === 'string' && x !== '';
 const tidied = new WeakMap();
 
 /** What is stored, without anything that can't be read. */
-function tidy({ columns, widths, sort, filter, colours, totals, group }) {
+function tidy({ columns, widths, looks, sort, filter, colours, totals, group }) {
   const rules = (list) =>
     Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
   return {
     columns: Array.isArray(columns) ? columns.filter(isId) : null,
     widths: Object.fromEntries(wide.map(([id, w]) => [id, Math.min(WIDTH.most, Math.max(WIDTH.least, w))])),
+    looks: looks && typeof looks === 'object' ? looks : {},
     sort: rules(sort),
     filter: { any: filter?.any === true, rules: rules(filter?.rules) },
     colours: rules(colours),
@@ -296,6 +297,18 @@ export const setWidth = (ctx, id, column, width) =>
   setOptions(ctx, id, ({ widths }) => {
     const { [column]: _was, ...rest } = widths;
     return { widths: width === null ? rest : { ...rest, [column]: Math.round(width) } };
+  });
+
+/** How a column is drawn, or null for plain words. */
+export const lookIn = (ctx, id, column) => {
+  const { looks } = optionsOf(ctx, id);
+  return Object.hasOwn(looks, column) ? looks[column] : null;
+};
+
+export const setLook = (ctx, id, column, look) =>
+  setOptions(ctx, id, ({ looks }) => {
+    const { [column]: _was, ...rest } = looks;
+    return { looks: look === null ? rest : { ...rest, [column]: look } };
   });
 
 /** Moves one of a list up or down by one. */

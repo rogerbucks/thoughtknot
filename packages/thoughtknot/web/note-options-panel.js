@@ -3,6 +3,7 @@
 
 import { FIELD_KINDS, canHaveFields } from './field-values.js';
 import { makeField } from './note-field-add.js';
+import { lookPicker } from './note-looks.js';
 import { openNewFormula } from './note-formula-jobs.js';
 import { fieldsFor } from './note-fields-data.js';
 import {
@@ -152,10 +153,12 @@ function fillFields(ctx, note, isTable) {
   const nodes = itemsOf(ctx, note.id);
   const shown = columnsOf(ctx, note, nodes);
   const change = (fn) => void changeColumns(ctx, note, nodes, fn);
-  for (const [i, { id, name }] of shown.entries()) {
+  for (const [i, field] of shown.entries()) {
+    const { id, name } = field;
     const row = mk(doc, 'div', 'tk-f-choice');
     row.append(
       mk(doc, 'span', 'tk-o-name', name),
+      ...lookPicker(ctx, note.id, field, `col-look-${id}`),
       small(doc, `col-up-${id}`, `Move ${name} earlier`, 'Up', () => change((ids) => moved(ids, id, -1)), i === 0),
       barButton(doc, {
         key: `col-off-${id}`,
@@ -279,6 +282,8 @@ export function openColumn(ctx, { note, nodes, col, button, widthNow }) {
     }
     body.append(menuHeading(doc, 'Width'), widthRow(ctx, note, col, widthNow));
     if (col === NAME) return;
+    const looks = lookPicker(ctx, note.id, col, 'col-look');
+    if (looks.length > 0) body.append(menuHeading(doc, 'Show as'), ...looks);
     const ids = columnsOf(ctx, note, nodes).map((f) => f.id);
     const at = ids.indexOf(col.id);
     const change = (fn) => void changeColumns(ctx, note, nodes, fn);

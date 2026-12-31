@@ -4,10 +4,11 @@
 import { Mistake, NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
+import { drawerFor } from './note-looks.js';
 import { drawHeads, sizeCell, widthsOf } from './note-column.js';
 import { formulaSign } from './note-formula-panel.js';
 import { draftKey, inWords, hasFormula, rawOf, waitingFormula } from './note-fields-data.js';
-import { columnsOf, groupsIn } from './note-options.js';
+import { columnsOf, groupsIn, itemsIn } from './note-options.js';
 import { CHECKED, NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
@@ -53,6 +54,7 @@ function fillCell(table, cell) {
   // The sign says that this is worked out. What it is worked out from shows when the cell is changed.
   if (isWorked || isWaiting) td.append(formulaSign(doc, { isWaiting }));
   td.append(words);
+  if (!why) table.drawers.get(col)?.(node, words);
   if (cell.hits.length > 0) colourCell(doc, cell, words);
   if (!why) return;
   td.setAttribute('aria-invalid', 'true');
@@ -202,6 +204,9 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
   const cols = [NAME, ...columnsOf(ctx, note, own)];
   const wrap = mk(doc, 'div', 'tk-table');
   const table = { ctx, wrap, cols, rows: [], copies: new Map(), isFixed: readOnly, widths: widthsOf(ctx, note) };
+  // The scale of a bar goes by all the items, so a filter doesn't change how long a bar is.
+  const whole = itemsIn(ctx, note.id);
+  table.drawers = new Map(cols.map((col) => [col, drawerFor(ctx, note.id, col, whole.length > 0 ? whole : own)]));
   table.hitsOf = hitsFor(ctx, note.id);
   table.isNumber = (col) => isNumberKind(col.kind);
   table.fill = (cell) => fillCell(table, cell);
