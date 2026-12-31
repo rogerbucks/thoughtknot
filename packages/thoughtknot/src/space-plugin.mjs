@@ -1,18 +1,19 @@
 // The Antigravity plugin, when there is a list of workspaces (#3553). Each message goes through the same door as those of
 // other assistants (space-router.mjs). Without a list the plugin works as before, on the one folder with notes.
 // It opens a workspace only for reading and saving notes: it never makes one, updates its format or writes the list.
-import fs from 'node:fs';
 import { AppSettingsStore } from './app-settings.mjs';
 import { isWindowPass } from './app-window.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
-import { settingsForNew, toolsForNew } from './server-spaces.mjs';
+import { toolsForNew } from './space-bundle.mjs';
 import { findConnection, spacesFor } from './space-access.mjs';
 import { CODE_KEY, realPlace } from './space-files.mjs';
+import { hasListOrTraces, isInList, isThere, listPath } from './space-traces.mjs';
 import { appPlaces, readPluginSecret, requireAppKey } from './space-keys.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
-import { checkListNumber, listPath, rootOf } from './space-list.mjs';
+import { checkListNumber, rootOf } from './space-list.mjs';
 import { createSpaceRouter } from './space-router.mjs';
+import { settingsOfSpace } from './space-settings.mjs';
 import { openSpace, readSpaceNames } from './spaces.mjs';
 import { StudioSqliteCoordinator, resolveOptionalResearchKeyProvider } from './sqlite-mission-adapter.mjs';
 
@@ -101,7 +102,7 @@ class PluginDoor {
         ? { settingsStore: settings }
         : {
             pageBase: `/s/${entry.code}`,
-            settingsStore: settingsForNew(settings),
+            settingsStore: settingsOfSpace(settings, this.app, entry.code),
             getSetupStatus: () => ({ needsSetup: false, issues: [] }),
           };
       const ownScope = scope && { ...scope, vaultRoot: null };
@@ -192,11 +193,31 @@ class PluginDoor {
   }
 }
 
+/** The developer copy never works on notes that are in a list, because it has no door that asks who may read them. */
+function createDevHandler(app, options) {
+  const root = options.scope?.vaultRoot || options.vaultRoot;
+  const refuse = () => {
+    throw new Refusal(
+      'forbidden',
+      'These notes belong to a workspace. Start the developer copy on a folder of its own.',
+    );
+  };
+  if (root && isInList(app, root)) refuse();
+  const made = createStudioMcpHandler(options);
+  const db = made.coordinator?.researchDb;
+  if (db?.isOpen() && db.meta()[CODE_KEY]) {
+    made.close();
+    refuse();
+  }
+  return made;
+}
+
 /** What the plugin starts. `app` says where the list is, for the tests. */
 export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
   // The developer copy has its own folder for everything, and no list.
-  if (options.devMode || options.scope?.devMode) return createStudioMcpHandler(options);
+  if (options.devMode || options.scope?.devMode) return createDevHandler(app, options);
   let door = null;
+  let timer = null;
   let plain = null;
   let hello = null;
   let running = 0;
@@ -208,7 +229,8 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
   /** Asked for each message, because the web app can make the list while the plugin runs. It never goes back. */
   const current = () => {
     if (door) return door;
-    if (!fs.existsSync(listPath(app.configDir))) {
+    // What is left of a list is as good as a list here: the door then says that it needs repair.
+    if (!hasListOrTraces(app)) {
       plain ??= createStudioMcpHandler(options);
       const db = plain.coordinator?.researchDb;
       // Notes that were in a list need it. Without it nobody knows who may read them.
@@ -223,11 +245,19 @@ export function createPluginHandler({ app = appPlaces(), ...options } = {}) {
     return door;
   };
   // An assistant that is waiting for the user sends nothing, and still has to hear that its tools changed.
-  const timer = setInterval(() => {
-    if (fs.existsSync(listPath(app.configDir))) current();
-  }, options.lookEveryMs ?? LOOK_EVERY_MS);
-  timer.unref();
+  const lookForList = () => {
+    try {
+      if (isThere(listPath(app.configDir))) current();
+    } catch {
+      // The next message gets the answer.
+    }
+  };
+  // First, because a start that fails must leave nothing running.
   current();
+  if (!door) {
+    timer = setInterval(lookForList, options.lookEveryMs ?? LOOK_EVERY_MS);
+    timer.unref();
+  }
   return {
     async handleRequest(msg) {
       if (msg?.method === 'initialize') hello = msg;

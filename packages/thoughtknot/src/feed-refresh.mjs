@@ -172,10 +172,10 @@ export function startRefreshWhenDue(store, { start = startFeedRefresh, now = Dat
 }
 
 /** Checks now and then while a server runs. Returns a function that stops it. */
-export function keepFeedsFresh(store, { everyMs = CHECK_MS, ...opts } = {}) {
+export function keepFeedsFresh(store, { everyMs = CHECK_MS, isOn = () => true, ...opts } = {}) {
   const timer = setInterval(() => {
     try {
-      startRefreshWhenDue(store, opts);
+      if (isOn()) startRefreshWhenDue(store, opts);
     } catch (err) {
       console.error(`[lists] ${err.message}`);
     }

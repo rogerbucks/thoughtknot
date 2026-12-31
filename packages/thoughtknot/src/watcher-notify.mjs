@@ -228,6 +228,12 @@ export async function dispatchWatcherNotifications({
 
   const msg = buildAlertSummaryText(watcher, eligible, artefactId);
   // macOS keeps what a notification said, so one from the private vault doesn't say what was found.
+  if (settingsStore?.hidesWords) {
+    // Mail goes through other computers too.
+    const words = 'A watcher found something.';
+    const textBody = `${words} Open ThoughtKnot to see it.`;
+    Object.assign(msg, { title: 'ThoughtKnot', body: words, subject: `ThoughtKnot: ${words}`, textBody });
+  }
   if (zone === 'private') msg.body = 'Open ThoughtKnot to see what a private watcher found.';
 
   if (cfg.macos_notify) {

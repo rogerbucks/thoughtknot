@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { listPath, requireSpaceList } from './space-list.mjs';
 
 const START_AGAIN_MS = 10_000;
+/** A fault that passes, such as a locked Keychain. It is asked again soon, but not for each request. */
+const PASSING_MS = 2000;
 
 export class SpaceListReader {
   /** `check` looks at a list that was just read, and throws when it is an older copy. */
@@ -17,15 +19,15 @@ export class SpaceListReader {
     const stat = fs.statSync(listPath(this.app.configDir), { bigint: true, throwIfNoEntry: false });
     const mark = stat && `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
     // What is wrong may be put right without a change of the file, such as an app key that is back.
-    const isStale = this.seen?.err && Date.now() - this.seen.at >= START_AGAIN_MS;
-    if (!mark || isStale || this.seen?.mark !== mark) {
+    const { err: before, at } = this.seen ?? {};
+    const isStale = before && Date.now() - at >= (before.code === 'needs_repair' ? START_AGAIN_MS : PASSING_MS);
+    if (!this.seen || isStale || this.seen.mark !== mark) {
       try {
         const list = requireSpaceList(this.app);
         this.check(list);
         this.seen = { mark, list };
       } catch (err) {
-        // A Keychain that was locked can be open the next time, with the same file.
-        this.seen = { mark: err.code === 'needs_repair' ? mark : null, err, at: Date.now() };
+        this.seen = { mark, err, at: Date.now() };
       }
     }
     if (this.seen.err) throw this.seen.err;
