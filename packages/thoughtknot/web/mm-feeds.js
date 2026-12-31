@@ -1,6 +1,62 @@
 // Security list UI: search the downloaded public lists (every CVE, and CISA known exploited) and save one entry as a
 // Reference. The list lives in its own file, so nothing here loads until this view is open (#3342).
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('feeds', {
+    working: '{list}: {progress}…',
+    noProgress: 'working',
+    count: '{list}: {total}',
+    failed: '{list}: {total}. The last update failed: {why}',
+    noReason: 'no reason given',
+    updated: '{list}: {total}. Updated {when}',
+    cves: { one: '{count} CVE. Updated {when}', other: '{count} CVEs. Updated {when}' },
+    cvesFlagged: {
+      one: '{count} CVE, {flagged} known exploited. Updated {when}',
+      other: '{count} CVEs, {flagged} known exploited. Updated {when}',
+    },
+    critical: 'Critical',
+    high: 'High',
+    medium: 'Medium',
+    low: 'Low',
+    changeHistoryCould: 'The change history could not be read: {why}',
+    nowYourReferences: '{id} is now in your References, marked "not checked".',
+    couldNotSave: 'Could not save it: {why}',
+    noDescriptionPublished: 'No description was published.',
+    changed: '{date}: changed {what}',
+    yourReferences: '✓ In your References',
+    open: 'Open it',
+    saveReferences: 'Save to References',
+    officialPage: 'Official page ↗',
+    withdrawn: 'Withdrawn',
+    knownExploited: 'Known exploited',
+    saved: '✓ Saved',
+    listCouldNot: 'The list could not be read: {why}',
+    tryAgain: 'Try again',
+    searching: 'Searching…',
+    nothingMatchesTry: 'Nothing matches. Try fewer words.',
+    loading: 'Loading…',
+    showMore: 'Show more',
+    update: '↻ Update',
+    searchProductVendor: 'Search by product, vendor or CVE number',
+    searchSecurityList: 'Search the security list',
+    severity: 'Severity',
+    anySeverity: 'Any severity',
+    highCritical: 'High and critical',
+    criticalOnly: 'Critical only',
+    published: 'Published',
+    anyDate: 'Any date',
+    lastWeek: 'Last 7 days',
+    lastMonth: 'Last 30 days',
+    lastYear: 'Last 12 months',
+    downloadingSecurityList: 'Downloading the security list',
+    everyPublishedCve: 'Every published CVE, ready to search',
+    takesFewMinutes: 'This takes a few minutes. You can keep working, or close this page.',
+    downloadAboutMb:
+      'The download is about 790 MB and needs about 1.4 GB of free space, then 500 MB once it is done. It updates daily while ThoughtKnot is running. It is not in your backups, because it can be downloaded again. Anything you save to References is.',
+    downloadList: 'Download the list',
+    didNotWork: 'That did not work: {why}',
+    securityList: 'Security list',
+  });
+
   const PAGE = 50;
   const POLL_MS = 3000;
   const DAY_MS = 86_400_000;
@@ -39,25 +95,12 @@
 
   function severity(score) {
     if (typeof score !== 'number') return null;
-    if (score >= 9) return { word: 'Critical', tone: 'risk' };
-    if (score >= 7) return { word: 'High', tone: 'warn' };
-    if (score >= 4) return { word: 'Medium', tone: '' };
-    return { word: 'Low', tone: '' };
+    if (score >= 9) return { word: say('critical'), tone: 'risk' };
+    if (score >= 7) return { word: say('high'), tone: 'warn' };
+    if (score >= 4) return { word: say('medium'), tone: '' };
+    return { word: say('low'), tone: '' };
   }
 
-  const say = window.__TK_WORDS__.wordsFor('feeds', {
-    working: '{list}: {progress}…',
-    noProgress: 'working',
-    count: '{list}: {total}',
-    failed: '{list}: {total}. The last update failed: {why}',
-    noReason: 'no reason given',
-    updated: '{list}: {total}. Updated {when}',
-    cves: { one: '{count} CVE. Updated {when}', other: '{count} CVEs. Updated {when}' },
-    cvesFlagged: {
-      one: '{count} CVE, {flagged} known exploited. Updated {when}',
-      other: '{count} CVEs, {flagged} known exploited. Updated {when}',
-    },
-  });
   const whenUpdated = (list) => window.__TK_REGION__.region().moment(list.last_ok_at);
 
   function listStatusText(list) {
@@ -158,7 +201,7 @@
         if (view.openId !== rec.record_id) return;
         view.detail = res?.structuredContent?.record || null;
       } catch (err) {
-        ctx.setStatus('The change history could not be read: ' + messageOf(err));
+        ctx.setStatus(say('changeHistoryCould', { why: messageOf(err) }));
       }
       if (!gone()) drawResults();
     }
@@ -173,10 +216,10 @@
           topic: ctx.activeTopic || undefined,
         });
         rec.reference_id = res?.structuredContent?.reference_id || null;
-        ctx.setStatus(`${rec.record_id} is now in your References, marked "not checked".`);
+        ctx.setStatus(say('nowYourReferences', { id: rec.record_id }));
         await ctx.onSnapshot();
       } catch (err) {
-        ctx.setStatus('Could not save it: ' + messageOf(err));
+        ctx.setStatus(say('couldNotSave', { why: messageOf(err) }));
       }
       if (!gone()) drawResults();
     }
@@ -184,27 +227,27 @@
     function drawDetail(rec) {
       const full = view.detail?.record_id === rec.record_id ? view.detail : rec;
       const box = mk('div', 'tk-list-detail');
-      box.appendChild(mk('p', '', full.summary || 'No description was published.'));
+      box.appendChild(mk('p', '', full.summary || say('noDescriptionPublished')));
       const changes = Array.isArray(full.history) ? full.history : [];
       if (changes.length > 0) {
         const list = mk('ul', 'mm-sub');
         for (const c of changes.slice(0, 5)) {
           const what = Object.keys(c.before || {}).join(', ') || 'details';
-          list.appendChild(mk('li', '', `${String(c.changed_at || '').slice(0, 10)}: changed ${what}`));
+          list.appendChild(mk('li', '', say('changed', { date: String(c.changed_at || '').slice(0, 10), what })));
         }
         box.appendChild(list);
       }
       const row = mk('div', 'mm-icon-group');
       if (rec.reference_id) {
-        row.appendChild(mk('span', 'mm-badge ok', '✓ In your References'));
+        row.appendChild(mk('span', 'mm-badge ok', say('yourReferences')));
         const saved = (ctx.sources || []).find((s) => s.id === rec.reference_id);
-        if (saved) row.appendChild(button('mm-icon-btn', 'Open it', () => ctx.onSelect('sources', saved)));
+        if (saved) row.appendChild(button('mm-icon-btn', say('open'), () => ctx.onSelect('sources', saved)));
       } else {
-        const btn = button('mm-icon-btn active', 'Save to References', () => save(rec, btn));
+        const btn = button('mm-icon-btn active', say('saveReferences'), () => save(rec, btn));
         row.appendChild(btn);
       }
       if (/^https:\/\//.test(full.url || '')) {
-        const a = mk('a', 'mm-icon-btn', 'Official page ↗');
+        const a = mk('a', 'mm-icon-btn', say('officialPage'));
         a.href = full.url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -223,9 +266,9 @@
       top.appendChild(mk('strong', '', rec.record_id));
       const sev = severity(rec.score);
       if (sev) top.appendChild(mk('span', `mm-badge ${sev.tone}`, `${rec.score} ${sev.word}`));
-      if (rec.removed_at) top.appendChild(mk('span', 'mm-badge', 'Withdrawn'));
-      if (rec.flagged) top.appendChild(mk('span', 'mm-badge risk', 'Known exploited'));
-      if (rec.reference_id) top.appendChild(mk('span', 'mm-badge ok', '✓ Saved'));
+      if (rec.removed_at) top.appendChild(mk('span', 'mm-badge', say('withdrawn')));
+      if (rec.flagged) top.appendChild(mk('span', 'mm-badge risk', say('knownExploited')));
+      if (rec.reference_id) top.appendChild(mk('span', 'mm-badge ok', say('saved')));
       top.appendChild(mk('span', 'mm-sub', rec.published));
       head.appendChild(top);
       head.appendChild(mk('span', 'tk-list-title', rec.title || rec.summary));
@@ -240,19 +283,19 @@
       results.replaceChildren();
       results.setAttribute('aria-busy', String(view.loading));
       if (view.error) {
-        results.appendChild(mk('p', 'mm-sub', `The list could not be read: ${view.error}`));
-        results.appendChild(button('mm-icon-btn', 'Try again', () => load()));
+        results.appendChild(mk('p', 'mm-sub', say('listCouldNot', { why: view.error })));
+        results.appendChild(button('mm-icon-btn', say('tryAgain'), () => load()));
         return;
       }
       if (view.records.length === 0) {
-        results.appendChild(mk('p', 'mm-sub', view.loading ? 'Searching…' : 'Nothing matches. Try fewer words.'));
+        results.appendChild(mk('p', 'mm-sub', view.loading ? say('searching') : say('nothingMatchesTry')));
         return;
       }
       const list = mk('ul', 'tk-list-rows');
       for (const rec of view.records) list.appendChild(drawRow(rec));
       results.appendChild(list);
       if (view.hasMore) {
-        const btn = button('mm-icon-btn', view.loading ? 'Loading…' : 'Show more', () => load({ more: true }));
+        const btn = button('mm-icon-btn', view.loading ? say('loading') : say('showMore'), () => load({ more: true }));
         btn.disabled = view.loading;
         results.appendChild(btn);
       }
@@ -268,7 +311,7 @@
         status.appendChild(mk('span', 'mm-sub', say(flagged ? 'cvesFlagged' : 'cves', about)));
       } else for (const l of lists) status.appendChild(mk('span', 'mm-sub', listStatusText(l)));
       if ((cveList()?.count || 0) === 0 || (view.lists || []).some(isBusy)) return;
-      const btn = button('mm-icon-btn', '↻ Update', () => startDownload(btn));
+      const btn = button('mm-icon-btn', say('update'), () => startDownload(btn));
       status.appendChild(btn);
     }
 
@@ -293,8 +336,8 @@
       const q = mk('input');
       q.type = 'search';
       q.dataset.tkSearchId = 'security-list-search';
-      q.placeholder = 'Search by product, vendor or CVE number';
-      q.setAttribute('aria-label', 'Search the security list');
+      q.placeholder = say('searchProductVendor');
+      q.setAttribute('aria-label', say('searchSecurityList'));
       q.value = view.query;
       q.oninput = () => {
         view.query = q.value;
@@ -302,7 +345,7 @@
         typing = setTimeout(() => load(), 250);
       };
       bar.appendChild(q);
-      const flag = button(`mm-icon-btn${view.exploitedOnly ? ' active' : ''}`, 'Known exploited', () => {
+      const flag = button(`mm-icon-btn${view.exploitedOnly ? ' active' : ''}`, say('knownExploited'), () => {
         view.exploitedOnly = !view.exploitedOnly;
         flag.className = `mm-icon-btn${view.exploitedOnly ? ' active' : ''}`;
         flag.setAttribute('aria-pressed', String(view.exploitedOnly));
@@ -311,18 +354,18 @@
       flag.setAttribute('aria-pressed', String(view.exploitedOnly));
       bar.appendChild(flag);
       bar.appendChild(
-        filterSelect('Severity', 'minScore', [
-          ['', 'Any severity'],
-          ['7', 'High and critical'],
-          ['9', 'Critical only'],
+        filterSelect(say('severity'), 'minScore', [
+          ['', say('anySeverity')],
+          ['7', say('highCritical')],
+          ['9', say('criticalOnly')],
         ]),
       );
       bar.appendChild(
-        filterSelect('Published', 'days', [
-          ['', 'Any date'],
-          ['7', 'Last 7 days'],
-          ['30', 'Last 30 days'],
-          ['365', 'Last 12 months'],
+        filterSelect(say('published'), 'days', [
+          ['', say('anyDate')],
+          ['7', say('lastWeek')],
+          ['30', say('lastMonth')],
+          ['365', say('lastYear')],
         ]),
       );
       return bar;
@@ -331,21 +374,13 @@
     function drawEmpty() {
       const box = mk('div', 'tk-list-empty');
       const busy = (view.lists || []).some(isBusy);
-      box.appendChild(mk('h2', '', busy ? 'Downloading the security list' : 'Every published CVE, ready to search'));
-      box.appendChild(
-        mk(
-          'p',
-          'mm-sub',
-          busy
-            ? 'This takes a few minutes. You can keep working, or close this page.'
-            : 'The download is about 790 MB and needs about 1.4 GB of free space, then 500 MB once it is done. It updates daily while ThoughtKnot is running. It is not in your backups, because it can be downloaded again. Anything you save to References is.',
-        ),
-      );
+      box.appendChild(mk('h2', '', busy ? say('downloadingSecurityList') : say('everyPublishedCve')));
+      box.appendChild(mk('p', 'mm-sub', busy ? say('takesFewMinutes') : say('downloadAboutMb')));
       if (!busy) {
-        const btn = button('mm-icon-btn active', 'Download the list', () => startDownload(btn));
+        const btn = button('mm-icon-btn active', say('downloadList'), () => startDownload(btn));
         box.appendChild(btn);
       }
-      if (view.error) box.appendChild(mk('p', 'mm-sub', `That did not work: ${view.error}`));
+      if (view.error) box.appendChild(mk('p', 'mm-sub', say('didNotWork', { why: view.error })));
       return box;
     }
 
@@ -366,7 +401,7 @@
     }
 
     const card = mk('section', 'mm-card tk-list-card');
-    card.setAttribute('aria-label', 'Security list');
+    card.setAttribute('aria-label', say('securityList'));
     card.appendChild(body);
     root.appendChild(card);
     draw();
