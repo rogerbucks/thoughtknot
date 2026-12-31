@@ -15,6 +15,7 @@ import {
   textOf,
   tryEverywhere,
   tryFormula,
+  isShort,
   tryTotal,
   waitingFormula,
 } from './note-fields-data.js';
@@ -195,7 +196,10 @@ export function openTotalFormula(ctx, { noteId, nodes, col, text, button, set })
     example: 'SUM([Cost]) / COUNT([Cost])',
     text: text && shownFormula(text, ctx.local.fields),
     pieces: [['Put in a sum', summable(fieldsFor(ctx, nodes)).map((f) => `SUM([${f.name}])`)]],
-    try: (typed) => tryTotal(ctx, nodes, col, typed),
+    try: (typed) => {
+      const out = tryTotal(ctx, nodes, col, typed);
+      return isShort(ctx, noteId) && !out.why ? { why: 'Not all rows are loaded, so there is no total.' } : out;
+    },
     save: async (typed) => void (await set(storedFormula(typed, ctx.local.fields))),
     remove: () => set('none'),
   });
