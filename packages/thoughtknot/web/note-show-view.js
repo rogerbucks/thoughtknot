@@ -11,8 +11,8 @@ const PHONE = 700;
 const MOST = Object.freeze({ phone: 1.6, wide: 2.4 });
 const LEAST = 0.8;
 /** Room for the buttons at the foot, and for the title above the whole note. */
-const FOOT = 76;
-const TITLE = 84;
+export const FOOT = 76;
+export const TITLE = 84;
 
 /** The items of the open note itself that can be seen, in the order they are on the page. */
 export const itemsOfNote = ({ ui }) =>
@@ -24,7 +24,7 @@ export const itemsOfNote = ({ ui }) =>
   );
 
 /** Where something is in the note, whatever size the note is shown at. */
-function placeOf({ ui }, el) {
+export function placeOf({ ui }, el) {
   const { stageBody } = ui;
   // Without the moves of a timeline, because this is about where the item belongs.
   stageBody.classList.add('is-measured');
@@ -49,6 +49,23 @@ export function fitIn(box, room, { isItem }) {
   const by = isLong ? Math.min(1, w / (box.w || 1)) : both;
   const down = isLong ? 0 : Math.max(0, (h - box.h * by) / 2);
   return { by, x: edge + (w - box.w * by) / 2 - box.x * by, y: top + (isItem ? down : 0) - box.y * by };
+}
+
+export const isPhone = ({ ui }) => ui.scroll.clientWidth <= PHONE;
+
+/** Moves the note so that a slide is as large as fits under its title. One that goes on shows a page of it. */
+export function moveTo({ ui, hostEl }, box, { page = null, both, least }) {
+  const { scroll, stageBody } = ui;
+  const small = isPhone({ ui });
+  const edge = small ? 10 : 40;
+  const [w, h] = [scroll.clientWidth - 2 * edge, scroll.clientHeight - TITLE - FOOT];
+  const wide = w / (box.w || 1);
+  const by = page === null ? Math.min(small ? MOST.phone : MOST.wide, wide, h / (box.h || 1)) : Math.min(wide, least);
+  const down = page === null ? Math.max(0, (h - box.h * by) / 2) : -page * (h / least - both) * by;
+  const [x, y] = [edge + (w - box.w * by) / 2 - box.x * by, TITLE + down - box.y * by];
+  Object.assign(scroll, { scrollLeft: 0, scrollTop: 0 });
+  hostEl.classList.add('is-show-quick');
+  stageBody.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${by.toFixed(4)})`;
 }
 
 /** Moves the note to an item, or to all of it. */

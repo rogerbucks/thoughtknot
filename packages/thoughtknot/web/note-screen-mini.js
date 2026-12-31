@@ -9,8 +9,16 @@ import { saveSize, sizable } from './note-screen-size.js';
 
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
+/** The notes that show in another layout than their own for now. Tabs show one at a time, and slides need them all. */
+export function layoutsNow({ local, show }, activeNode) {
+  const tabs = show?.how === 'slides' ? local.nodes.filter((node) => node.default_layout === 'tabs') : [];
+  const now = new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
+  if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
+  return now;
+}
+
 /** Which items show as only their title: those that are kept so, except where the arrow says otherwise for now. */
-export function shutIn({ local }, activeNode, eff) {
+export function shutIn({ local, show }, activeNode, eff) {
   const byId = new Map(local.nodes.map((node) => [node.id, node]));
   const layoutOf = (id) => (id === activeNode.id ? eff.layout_mode : (byId.get(id)?.default_layout ?? 'flow'));
   // Other layouts, such as tabs, show one item at a time or have their own way to be brief.
@@ -23,6 +31,8 @@ export function shutIn({ local }, activeNode, eff) {
     if (was.has(id) !== kept.has(id)) local.collapsedIds.delete(path);
   }
   local.keptSmall = kept;
+  // Slides show everything in full.
+  if (show?.how === 'slides') return { has: () => false };
   return { has: (path) => local.collapsedIds.has(path) !== kept.has(placeIdIn(path)) };
 }
 

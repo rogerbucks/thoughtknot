@@ -1,0 +1,104 @@
+---
+title: 'Pens, text styles and the format painter. Design rules'
+status: approved by Roger on 31 December 2026, from the mock-up (being built)
+issue: '#3495'
+scope: how a line, a text and a background look, how to pick and copy a look, and how pens behave
+---
+
+# Pens, text styles and the format painter
+
+How a line or a text looks, and how to change it. Drawings as items, split, join, merge, align and magnets are in #3337,
+section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and Animate are in
+[ink-effects.md](ink-effects.md). When each part comes is in [roadmap.md](roadmap.md).
+
+## Decisions
+
+| Decision | By |
+|---|---|
+| Fuller styling for pens: width, colour and more | Roger |
+| A chalk pen and a chalkboard | Roger |
+| The same styles work on text | Roger |
+| Patterns and textures, also from the user's own pictures | Roger |
+| A format painter | Roger |
+| Standard icons and shortcut keys | Roger |
+| Double-click opens the full view, with the style panel open. One click shows the style bar | Roger. The one click is Claude's proposal |
+| The newest drawing is selected by itself | Roger |
+| No scissors icon for Split, because it means Cut and paste | Roger |
+| **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal |
+| **Pencil draws, finger scrolls**, and **Lock a finished drawing** | Claude's proposals. Roger answered "Go with all" to a longer list |
+
+## A line
+
+| Setting | Choices |
+|---|---|
+| Width | Half a pixel to 60 |
+| Colour | Named colours, each a dark and light pair, or any colour the user mixes |
+| Strength | 10% to 100% |
+| Line | Solid, dashed or dotted |
+| Tip | Round, flat (highlighting, calligraphy) or brush (thicker when pressed harder) |
+| Texture | None, chalk, pencil or crayon |
+| Ends | Plain, an arrow at the end, or at both ends |
+| Under the words | On or off, as a highlighter needs |
+| As I draw | Free, Smooth, Shapes or Straight. Starts on Free |
+
+- **A named colour follows the theme. A mixed colour stays the same in dark and light.** A warning shows when it would be
+  hard to see in one of them.
+- **Restyling changes only the setting that was touched.** It never changes a line's points, id or order.
+
+## Saved pens
+
+- It starts with Everyday pen, Highlighter, Chalk, Arrow, Dashed plan line and Paint brush. The user can save more.
+- Changing the pen in use does not change the saved one until **Save**.
+- **Make it like one of my pens** gives a picked line the look of a saved pen.
+
+## Text
+
+- Words use the same colours, strength and textures as ink. They also have size, thickness, italic, underline (solid,
+  dashed, dotted or wavy), a fill, a border, corners and alignment.
+- The first press picks the whole drawing or text block, and the next one a line or a word.
+
+## Fills and backgrounds
+
+| Kind | Choices |
+|---|---|
+| Boards | Chalkboard, blackboard, whiteboard, brown paper |
+| Patterns | Lined, squared, dotted, stripes, hatch, zigzag, bricks |
+| Textures | Wood, stone, linen, paper, water, grass |
+| The user's own picture | Repeated or stretched. It is made small on the device |
+
+- A board also sets its note to dark or light, so that the words stay readable.
+- Only a closed shape can be filled. An open one says so.
+- Chalkboard as a theme for the whole app is #3190.
+
+## Format painter
+
+- **One press copies a look once. A double press stays on** until Esc or Done.
+- It works from ink to ink, from text to text and between the two, for the settings that both have.
+- It copies what was changed by hand, so the target keeps following its theme for the rest.
+
+## Drawing and picking
+
+- When the pen lifts, the newest drawing is selected, with its style bar beside it.
+- A line drawn near the newest drawing joins it, however long the user waits. The lines stay separate.
+- **Keep apart** undoes that for one line, and **Esc** finishes the drawing.
+- Pencil draws, finger scrolls: a palm or finger leaves no mark while a pencil is used.
+- A locked drawing can't be moved or changed until it is unlocked.
+
+## Keys and icons
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| D | Draw | B | Background |
+| V | Select | T | Tidy |
+| E | Erase | ⌘G | Join |
+| [ and ] | Thinner, thicker | ⇧⌘G | Split |
+
+- Keys go through the app's one list of shortcuts (#3425), which settles any clash.
+- Icons come from one openly licensed set, Lucide (ISC licence). Each has a name for screen readers.
+
+## Rules
+
+- What a pen has beyond colour and width is stored with the drawing, so a style can be changed or taken off at any time.
+- Everything runs on the device. No picture or drawing is sent anywhere to be styled.
+- Styles never affect the rules for ink in #3337: every line keeps its id, order and direction.
+- Each part reaches the Antigravity app and the browser app together, and follows the [screen standard](ui-standard.md).
