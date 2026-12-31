@@ -76,6 +76,7 @@ function tidy(raw) {
     totals: totals && typeof totals === 'object' ? totals : {},
     space: Number.isFinite(space) ? Math.min(SPACE.most, Math.max(SPACE.least, space)) : 1,
     magnets: magnets !== false,
+    way: ['ltr', 'rtl'].includes(raw.way) ? raw.way : null,
     theme: readTheme(raw.theme),
     roles: readRoles(raw.roles),
     // With what a newer app keeps in it, for saving it again.

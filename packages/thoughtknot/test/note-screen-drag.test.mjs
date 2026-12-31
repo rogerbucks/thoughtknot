@@ -266,6 +266,19 @@ test('beside each other in a grid, before is the left half', async (t) => {
   assert.deepEqual(fx.inside('garden'), ['diary', 'jobs']);
 });
 
+test('in a note that is read from the right, before is the right half', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('garden', 1, { default_layout: 'grid' });
+  await fx.ws.load();
+  lay(fx, { garden: [0, 0, 400, 200], jobs: [210, 0, 190, 100], diary: [0, 0, 190, 100] });
+  fx.all().find((el) => el.classList.contains('is-root')).dataset.way = 'rtl';
+  await fx.point('pointerdown', itemOf(fx, 'diary'), at(100, 50));
+  await fx.point('pointermove', itemOf(fx, 'jobs'), at(395, 90));
+  assert.equal(says(fx), 'Move before "jobs"');
+  await fx.point('pointerup', itemOf(fx, 'jobs'), at(395, 90));
+  assert.deepEqual(fx.inside('garden'), ['diary', 'jobs']);
+});
+
 test('nothing is offered where the item is already', async (t) => {
   const fx = await open(t);
   lay(fx, LIST);

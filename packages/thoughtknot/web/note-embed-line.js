@@ -3,7 +3,7 @@
 
 import { wordsFor } from './words.js';
 
-export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'chart', 'map'];
+export const EMBED_VIEWS = ['card', 'table', 'board', 'calendar', 'schedule', 'hierarchy', 'chart', 'map'];
 const WHOLE = /^\[[^[\]\n]*\]\(tk:note\/([A-Za-z0-9_.:-]+)\?as=([a-z]+)\)$/;
 
 const say = wordsFor('embedLine', {
@@ -11,6 +11,8 @@ const say = wordsFor('embedLine', {
   tableHere: 'A table is shown here.',
   boardHere: 'A board is shown here.',
   calendarHere: 'A calendar is shown here.',
+  scheduleHere: 'A schedule is shown here.',
+  hierarchyHere: 'A hierarchy is shown here.',
   chartHere: 'A chart is shown here.',
   mapHere: 'A map is shown here.',
 });

@@ -1,0 +1,51 @@
+// Which workspace this page is on, and where its requests go (#3553). The code is in the page's own address, /s/CODE/app,
+// and in every request for notes, so two open windows never mix. Without a code nothing here changes anything.
+(function () {
+  // The same rule as SPACE_ROUTE in src/server-spaces.mjs. A test compares them.
+  const OWN =
+    /^\/api\/(?:events$|core\/|zones\/|thoughtknot\/|sqlcipher\/|host\/(?:confirms|vault|import|setup)(?:\/|$))/;
+  const found = /^\/s\/([a-z0-9]{12})(?:\/|$)/.exec(globalThis.location?.pathname ?? '');
+  const code = found ? found[1] : '';
+  const base = code ? `/s/${code}` : '';
+  const isOwn = (url) => OWN.test(String(url).split('?')[0]);
+  let isFirst = !code;
+  // One token for this workspace, and one for what belongs to the whole app.
+  const tokens = { app: '', own: '' };
+
+  /** Takes the token out of an answer of /api/status. A new sign-in, also in another window, gives new ones. */
+  function saw(status) {
+    const kind = base ? 'own' : 'app';
+    if (tokens[kind] !== status.csrf) tokens.app = '';
+    tokens[kind] = status.csrf || '';
+    if (base) isFirst = status.space?.isFirst === true;
+  }
+
+  async function token(url) {
+    const kind = base && isOwn(url) ? 'own' : 'app';
+    if (!tokens[kind]) {
+      const res = await fetch(`${kind === 'own' ? base : ''}/api/status`, { credentials: 'same-origin' });
+      if (!res.ok) return '';
+      const status = await res.json();
+      if (kind === 'own') saw(status);
+      else tokens.app = status.csrf || '';
+    }
+    return tokens[kind];
+  }
+
+  globalThis.__TK_SPACE__ = Object.freeze({
+    code,
+    /** Where a request goes. What belongs to the whole app keeps its address. */
+    at: (url) => (isOwn(url) || url === '/api/status' ? base : '') + url,
+    token,
+    saw,
+    /** After signing in there is a new token for the app. After signing out there is none. */
+    signedIn(csrf) {
+      tokens.app = csrf || '';
+      tokens.own = '';
+    },
+    /** The address of a page. In the first workspace links stay as they always were. */
+    page: (path) => (isFirst ? '' : base) + path,
+    /** The name under which the browser keeps something that belongs to this workspace. */
+    key: (name) => (code ? `${name}@${code}` : name),
+  });
+})();

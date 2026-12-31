@@ -22,6 +22,7 @@ import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { canPick, holderOf, ITEM } from './note-screen-pick.js';
 import { whatIsAt } from './note-screen-drag.js';
 import { orderFor, placeIn } from './note-screen-order.js';
+import { keyIn } from './note-way.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -274,7 +275,8 @@ export function sizeBy(ctx, readWhat, key) {
       if (it.mode !== 'grid') return;
       const now = acrossIn(look, it.tier);
       const list = CHOICES[it.tier];
-      const across = key === 'ArrowRight' ? list.find((n) => n > now) : list.findLast((n) => n < now);
+      const across =
+        keyIn(key, it.el.parentElement) === 'ArrowRight' ? list.find((n) => n > now) : list.findLast((n) => n < now);
       if (across) await saveSize(ctx, { ...it, what }, { across });
     });
   local.arranging = (local.arranging ?? Promise.resolve()).then(go);

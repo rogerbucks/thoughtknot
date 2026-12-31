@@ -265,6 +265,12 @@ test('"/table" makes one for the words, offers one like it first, and the words 
   await wait();
   const [table] = titled(fx, 'Suppliers');
   assert.deepEqual(got, [`[Shown here: table](tk:note/${table.id}?as=table)`]);
+  const shown = drawEmbed(ctx, got[0], { within: 'diary' });
+  assert.equal(
+    shown.querySelectorAll('.tk-t-cell').filter((td) => td.dataset.k.includes('|name')).length,
+    1,
+    'its row',
+  );
   assert.equal(table.topic, fx.repo.getNode('diary').topic);
   assert.equal(inside(fx, 'diary').length, 0, 'it is no item of the note');
 });

@@ -68,7 +68,10 @@ function barOf(doc, n, least, most) {
   const at = (x) => ((Math.min(most, Math.max(least, x)) - least) / (most - least || 1)) * 100;
   const bar = mk(doc, 'span', 'tk-l-bar');
   const fill = mk(doc, 'span', n < 0 ? 'is-below' : '');
-  Object.assign(fill.style, { left: `${at(Math.min(0, n))}%`, width: `${at(Math.max(0, n)) - at(Math.min(0, n))}%` });
+  Object.assign(fill.style, {
+    insetInlineStart: `${at(Math.min(0, n))}%`,
+    width: `${at(Math.max(0, n)) - at(Math.min(0, n))}%`,
+  });
   bar.append(fill);
   return bar;
 }

@@ -20,6 +20,9 @@ export function readHolders(db, found, visible = { sql: '1', params: [] }) {
        UNION
        SELECT from_id, to_id FROM edges
        WHERE deleted_at IS NULL AND kind = 'annotates' AND from_id IN (SELECT value FROM json_each(?))
+       UNION
+       SELECT id, json_extract(content_json, '$.itemId') FROM nodes
+       WHERE kind = 'comments' AND id IN (SELECT value FROM json_each(?))
      ) h JOIN nodes n ON n.id = h.holder
      WHERE n.deleted_at IS NULL AND (${visible.sql})`,
   );
@@ -31,7 +34,7 @@ export function readHolders(db, found, visible = { sql: '1', params: [] }) {
     const ids = JSON.stringify(next);
     for (const id of next) read.add(id);
     next = [];
-    for (const { child, ...holder } of above.all(ids, ids, ...visible.params)) {
+    for (const { child, ...holder } of above.all(ids, ids, ids, ...visible.params)) {
       placements.push({ parent_id: holder.id, child_id: child });
       nodes.set(holder.id, holder);
       if (sortOf(holder) !== 'note' && !read.has(holder.id)) next.push(holder.id);

@@ -5,6 +5,7 @@ import { boxOf } from './item-size.js';
 import { isGroup } from './note-screen-used.js';
 import { isInOrder, itemsOf, putInOrder, spotFor, wouldMove } from './note-screen-order.js';
 import { dropOn } from './note-screen-move.js';
+import { isFromRight } from './note-way.js';
 import { sortOf } from './note-options.js';
 
 const ITEM = '[data-node-id]';
@@ -67,7 +68,9 @@ export function spotUnder(ctx, what, at, under) {
   if (!near || ids.includes(near.el.dataset.nodeId)) return null;
   const { el, box } = near;
   const isWide = isBeside(frame, box, width);
-  const isAfter = isWide ? x > box.left + box.width / 2 : y > box.top + box.height / 2;
+  // In a note that is read from the right, the next item is on the left.
+  const isRight = x > box.left + box.width / 2;
+  const isAfter = isWide ? isRight !== isFromRight(frame) : y > box.top + box.height / 2;
   const isSame = note.id === what.from;
   const spot = { [isAfter ? 'after' : 'before']: el.dataset.nodeId };
   if (isSame && !wouldMove(ctx, frame, ids, spot)) return null;
@@ -94,12 +97,13 @@ export function dropAt(ctx, what, { frame, note, el, isAfter, isSame, spot }, al
 export function drawSpot({ hostEl }, line, spot) {
   line.hidden = !spot;
   if (!spot) return;
-  const { box, isWide, isAfter } = spot;
+  const { box, isWide, isAfter, frame } = spot;
+  const isRight = isAfter !== isFromRight(frame);
   const at = hostEl.getBoundingClientRect();
   const px = (n) => `${Math.round(n)}px`;
   const place = isWide
     ? {
-        left: px((isAfter ? box.right + 3 : box.left - 7) - at.left),
+        left: px((isRight ? box.right + 3 : box.left - 7) - at.left),
         top: px(box.top - at.top),
         height: px(box.height),
       }
