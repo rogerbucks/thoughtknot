@@ -59,8 +59,8 @@ export function createUnsent() {
   /** What could not be sent. */
   const held = new Set();
   let isPrivateOpen = true;
-  /** While the page is covered, private names are not shown, whatever the server says about Private. */
-  let isCovered = false;
+  /** What covers the page now. Meanwhile private names are not shown, whatever the server says about Private. */
+  const covers = new Set();
   let bar = null;
   let watcher = null;
   let view = null;
@@ -68,7 +68,7 @@ export function createUnsent() {
   let look = async () => {};
 
   const ask = (ev) => ev.preventDefault();
-  const isHidden = ({ isPrivate }) => isPrivate && (isCovered || !isPrivateOpen);
+  const isHidden = ({ isPrivate }) => isPrivate && (covers.size > 0 || !isPrivateOpen);
   const isBusy = () => going.size + held.size > 0;
 
   /** Closing the page asks first for as long as something is not stored. */
@@ -275,12 +275,15 @@ export function createUnsent() {
     cover(doc, why) {
       const el = mk(doc, 'div', 'tk-closing', say(why));
       el.setAttribute('role', 'status');
+      // First out of sight, and shown again only when nothing covers it any more.
+      covers.add(el);
+      doc.body.dataset.tkCovered = '';
       doc.body.append(el);
-      isCovered = true;
       tellPrivate();
       return () => {
+        covers.delete(el);
         el.remove();
-        isCovered = false;
+        if (covers.size === 0) delete doc.body.dataset.tkCovered;
         tellPrivate();
       };
     },

@@ -708,9 +708,11 @@ test('at the press on Lock, private notes go out of sight before a slow file is 
   const locking = byId.get('btn-vault-lock').onclick();
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual([covers(), asked.length], [1, 1], 'it is hidden, and still waits for the file');
+  assert.ok('tkCovered' in ctx.document.body.dataset);
   isSent();
   await locking;
   assert.deepEqual([covers(), asked.length], [0, 2]);
+  assert.equal('tkCovered' in ctx.document.body.dataset, false);
 });
 
 test('a late answer for one vault does not show in the other', async () => {
