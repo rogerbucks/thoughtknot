@@ -356,6 +356,90 @@ span.tk-r-tint {
   font-size: 14px;
 }
 
+/* How a value is drawn. The words stay in the cell for a screen reader where only the drawing shows. */
+.tk-l-bar {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  height: 10px;
+  margin-right: 8px;
+  border: 1px solid var(--tk-muted);
+  border-radius: 5px;
+  background: var(--tk-well);
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.tk-l-bar:has(+ .is-unseen) {
+  margin-right: 0;
+}
+
+.tk-l-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--tk-brand);
+}
+
+.tk-l-bar > .is-below {
+  background: var(--tk-risk);
+}
+
+.tk-l-signs {
+  margin-right: 6px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+.tk-t .tk-t-text.is-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tk-t-cell:has(> .is-unseen) {
+  position: relative;
+}
+
+.tk-t .tk-l-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--tk-line);
+  border-radius: 12px;
+  background: var(--tk-well);
+}
+
+@media (forced-colors: active) {
+  .tk-l-bar > span {
+    background: CanvasText;
+  }
+}
+
+.tk-note-screen .tk-l-pick {
+  width: 160px;
+}
+
+.tk-note-screen .tk-nm-column .tk-l-pick {
+  margin: 0 4px 8px;
+}
+
+/* The numbers take up the same room, so the bars of a column stand under one another. */
+.tk-t .tk-l-bar + .tk-t-text:not(.is-unseen) {
+  display: inline-block;
+  min-width: 8ch;
+}
+
+.tk-t-cell.is-one-line {
+  white-space: nowrap;
+}
+
+.tk-l-signs:has(+ .is-unseen) {
+  margin-right: 0;
+}
+
 /* Groups and totals */
 .tk-g-row > * {
   border-top: 1px solid var(--tk-border);

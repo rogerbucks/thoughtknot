@@ -221,7 +221,7 @@ function renameInViews(db, ctx, same) {
   );
   for (const row of views.all(from.id)) {
     const view = JSON.parse(row.deltas_json);
-    for (const part of ['widths', 'totals']) {
+    for (const part of ['widths', 'looks', 'totals']) {
       if (!isPlainObject(view[part]) || !Object.hasOwn(view[part], from.id)) continue;
       const { [from.id]: was, ...rest } = view[part];
       view[part] = { [into.id]: was, ...rest };

@@ -91,17 +91,18 @@ export function newAnswers(db, id, { fields = listFields(db), isNew = () => fals
     .all()
     .map((node) => ({ node, props: JSON.parse(node.properties_json) }));
   const after = fieldsAfter(id, fields, notes);
-  const needs = ({ props }) =>
-    Object.values(props[FORMULAS]).some((one) => [...after].some((f) => String(one?.text).includes(`[${f}]`)));
+  const isAfter = (text) => [...after].some((f) => String(text).includes(`[${f}]`));
+  const needs = ({ props }) => Object.values(props[FORMULAS]).some((one) => isAfter(one?.text));
   const some = new Map(
     notes.filter((one) => needs(one) || (withBin && one.node.deleted_at)).map((one) => [one.node.id, one]),
   );
   const all = answersOn(db, fields, some, isNew);
-  for (const [note, one] of some) {
-    if (needs(one)) continue;
-    // Nothing about its sums changed, and they can't be worked out while it is in the Bin.
-    const answers = all.get(note);
-    for (const [field, { formula }] of answers) if (/\binside\b/i.test(formula)) answers.delete(field);
+  for (const [id, answers] of all) {
+    if (!some.get(id).node.deleted_at) continue;
+    // What is inside can't be read while a note is in the Bin. An answer that has nothing to do with the field stays.
+    for (const [field, { formula, value }] of answers) {
+      if (value === null && !isAfter(formula)) answers.delete(field);
+    }
   }
   return [...some.values()].flatMap(({ node, props }) => {
     const next = withAnswers(props, all.get(node.id));

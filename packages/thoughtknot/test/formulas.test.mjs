@@ -370,13 +370,24 @@ test('an answer that came from a deleted field goes with it, also through anothe
 test('a sum on a note in the Bin stays as it is when an unrelated field is put back', async (t) => {
   const { fx, ids, put, props } = await vault(t);
   await put('gate', { [ids.Price]: 3 });
-  await put('jobs', { [ids.Total]: '=SUM(inside [Price])' });
+  const more = {};
+  for (const name of ['Twice', 'Mine', 'Shout']) {
+    const { field } = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name, kind: 'number' } });
+    more[name] = field.id;
+  }
+  await put('jobs', { [ids.Total]: '=SUM(inside [Price])', [more.Mine]: 5 });
+  await put('jobs', { [more.Twice]: '=[Total]*2', [more.Shout]: '=[Mine]+1' });
   const before = props('jobs');
-  assert.equal(before.Total, 3);
+  assert.deepEqual([before.Total, before.Twice, before.Shout], [3, 6, 6]);
   await fx.api(`${HERE}/nodes/jobs`, { method: 'DELETE' });
   const inBin = () => JSON.parse(fx.repo.getNode('jobs', { includeDeleted: true }).properties_json);
   await fx.api(`${HERE}/fields/${ids.Owner}`, { method: 'DELETE' });
   await fx.api(`${HERE}/fields/${ids.Owner}/put-back`, { method: 'POST' });
+  assert.deepEqual(inBin(), before);
+  // Another formula on the note that does need the field takes none of the sums with it.
+  await fx.api(`${HERE}/fields/${more.Mine}`, { method: 'DELETE' });
+  assert.deepEqual([inBin().Total, inBin().Twice, inBin().Shout], [3, 6, undefined]);
+  await fx.api(`${HERE}/fields/${more.Mine}/put-back`, { method: 'POST' });
   assert.deepEqual(inBin(), before);
   // One that is about the field has no answer until the note is back, and never a wrong one.
   await fx.api(`${HERE}/fields/${ids.Price}`, { method: 'DELETE' });
