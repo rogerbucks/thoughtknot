@@ -4,7 +4,8 @@
 import { boxAt, freeSpot, makeWay, pullTo } from './item-map.js';
 import { spotOf } from './item-place.js';
 import { optionsOf } from './note-options.js';
-import { alongWith, bodyOf, boxOn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
+import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
+import { alongWith } from './note-screen-map-ink.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
 import { canTakeItems } from './note-screen-used.js';
@@ -93,7 +94,10 @@ export function dropOnMap(ctx, what, drag, under) {
   const isSame = note.id === what.from;
   const choice = isSame
     ? {
-        say: `Move here${alongWith(what.nodes, known.moving)}`,
+        say: `Move here${alongWith(
+          what.nodes.map((n) => n.id),
+          known.moving.map(idIn),
+        )}`,
         run: () => moveOnMap(ctx, what, spotsNow),
       }
     : dropOn(ctx, what, note, drag.alt, () => ({
