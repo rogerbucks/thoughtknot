@@ -155,13 +155,17 @@ export function serveStaticOrStudio(method, pathname, res) {
       '  <meta name="apple-mobile-web-app-capable" content="yes" />',
       '  <meta name="apple-mobile-web-app-title" content="ThoughtKnot" />',
     ].join('\n');
-    const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS }).replace('</head>', () => `${pwaHeadTags}\n</head>`);
+    // The browser gets the fonts from the app itself. Antigravity can't, so there they are in the page.
+    const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS, isServed: true }).replace(
+      '</head>',
+      () => `${pwaHeadTags}\n</head>`,
+    );
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
-      'content-security-policy': `default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' ${scriptHashes(html)}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'`,
+      'content-security-policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' ${scriptHashes(html)}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'`,
     });
     res.end(html);
     return true;

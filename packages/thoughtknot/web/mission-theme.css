@@ -76,8 +76,8 @@
   --ok: var(--tk-ok);
   --warn: var(--tk-warn);
   --danger: var(--tk-risk);
-  --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font: 'ArbuxSans', var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --mono: 'ArbuxMono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* The base look (#3595): small words and slightly rounded corners. web/ui-access.js puts the user's own choice over it. */
   --tk-text-scale: 0.9;
@@ -85,10 +85,15 @@
   --tk-pill: 6px;
 }
 
-/* Arbux, when the user picks it in Settings. Without it, words use the lettering of the device. */
-html[data-tk-arbux] {
-  --font: 'ArbuxSans', var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
-  --mono: 'ArbuxMono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+/* The lettering of the device, when the user picks it in Settings. The base look uses Arbux (Roger, #3595). */
+html[data-tk-device-letters] {
+  --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* A browser gives buttons and fields its own lettering, unless a style says otherwise. */
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 /* A plain icon in the place of an emoji (web/plain-signs.js). */
