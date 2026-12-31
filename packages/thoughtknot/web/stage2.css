@@ -34,7 +34,7 @@
 }
 
 .tk-override-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 6px;
 }
@@ -123,12 +123,12 @@
 
 /* Nesting styles */
 .tk-container.nest-flush > .tk-container-body {
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .tk-container.nest-indented > .tk-container-body {
-  padding-left: 16px;
-  border-left: 1px solid rgba(148, 163, 184, 0.18);
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid rgba(148, 163, 184, 0.18);
 }
 
 .tk-container-head {
@@ -245,7 +245,8 @@
   display: block;
   min-width: 44px;
   min-height: 32px;
-  margin: -36px 4px 4px auto;
+  margin-block: -36px 4px;
+  margin-inline: auto 4px;
   padding: 0 8px;
   border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.4));
   border-radius: 8px;
@@ -373,7 +374,7 @@ p.tk-mm-text {
 .tk-layout-table td {
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
   padding: 4px 6px;
-  text-align: left;
+  text-align: start;
 }
 
 .tk-chart-bars {
@@ -391,7 +392,7 @@ p.tk-mm-text {
   border: none;
   color: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .tk-chart-bar {
@@ -493,7 +494,7 @@ p.tk-mm-text {
   margin: 0 0 8px;
   padding: 6px 10px;
   border-radius: 6px;
-  border-left: 2px solid var(--tk-brand, #38bdf8);
+  border-inline-start: 2px solid var(--tk-brand, #38bdf8);
   background: color-mix(in srgb, var(--tk-well, rgba(30, 41, 59, 0.55)) 80%, transparent);
   color: var(--tk-ink, inherit);
 }
@@ -553,7 +554,7 @@ p.tk-container-lead-text {
   color: var(--tk-ink, inherit);
   font: inherit;
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
