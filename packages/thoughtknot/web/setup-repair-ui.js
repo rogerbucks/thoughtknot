@@ -1,5 +1,33 @@
 // Shared zero-innerHTML blocking Setup & Repair screen for ThoughtKnot (MCP App & local host).
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('setupRepairUi', {
+    found: 'Found: {foundPath}',
+    expected: 'Expected: {expectedPath}',
+    setupRepairRequired: 'Setup & Repair Required',
+    thoughtknotStoppedInstead:
+      'ThoughtKnot stopped instead of guessing or silently falling back so your data stays safe.',
+    runRepairYour: 'Run repair on your local ThoughtKnot host',
+    migrateLegacyData: '1. Migrate legacy data (recommended)',
+    movesLegacyVault:
+      'Moves legacy vault data, copies settings into thoughtknot.json, archives old files (never deletes), and copies legacy Keychain entries to canonical names.',
+    migrateLegacyData2: 'Migrate Legacy Data',
+    migrationComplete: 'Migration complete.',
+    restartThoughtknotFinish: 'Restart ThoughtKnot to finish switching to canonical paths.',
+    migrationFailed: 'Migration failed: {what}',
+    pointExistingFolder: 'Point to existing folder',
+    saveExistingVault: 'Save an existing vault folder path into thoughtknot.json.',
+    existingVaultFolder: 'Existing vault folder path',
+    useFolder: 'Use This Folder',
+    savedVaultFolder: 'Saved vault folder. Restart ThoughtKnot to apply.',
+    couldNotUse: 'Could not use folder: {what}',
+    startFresh: 'Start fresh',
+    archiveLegacyConfig: 'Archive legacy config/folder safely and start a clean ThoughtKnot vault',
+    startFresh2: 'Start Fresh',
+    freshVaultInitialised: 'Fresh vault initialised. Restart ThoughtKnot to apply.',
+    startFreshFailed: 'Start fresh failed: {what}',
+    reCheckStatus: '↻ Re-check Status',
+  });
+
   function mk(doc, tag, cls, text) {
     const el = doc.createElement(tag);
     if (cls) el.className = cls;
@@ -29,10 +57,10 @@
     card.appendChild(mk(doc, 'strong', '', issue.title || issue.code));
     card.appendChild(mk(doc, 'p', 'mm-sub', issue.detail || ''));
     if (issue.foundPath) {
-      card.appendChild(mk(doc, 'div', 'mm-sub', 'Found: ' + issue.foundPath));
+      card.appendChild(mk(doc, 'div', 'mm-sub', say('found', { foundPath: issue.foundPath })));
     }
     if (issue.expectedPath) {
-      card.appendChild(mk(doc, 'div', 'mm-sub', 'Expected: ' + issue.expectedPath));
+      card.appendChild(mk(doc, 'div', 'mm-sub', say('expected', { expectedPath: issue.expectedPath })));
     }
     if (Array.isArray(issue.envVars) && issue.envVars.length > 0) {
       const list = mk(doc, 'ul', 'mm-sub');
@@ -69,15 +97,8 @@
     wrap.setAttribute('role', 'alert');
 
     const head = mk(doc, 'div');
-    head.appendChild(mk(doc, 'h2', '', 'Setup & Repair Required'));
-    head.appendChild(
-      mk(
-        doc,
-        'p',
-        'mm-sub',
-        'ThoughtKnot stopped instead of guessing or silently falling back so your data stays safe.',
-      ),
-    );
+    head.appendChild(mk(doc, 'h2', '', say('setupRepairRequired')));
+    head.appendChild(mk(doc, 'p', 'mm-sub', say('thoughtknotStoppedInstead')));
     wrap.appendChild(head);
 
     const issuesWrap = mk(doc, 'div');
@@ -95,7 +116,7 @@
       const note = mk(doc, 'div', 'mm-well');
       note.style.cssText =
         'padding:10px 12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:6px;';
-      note.appendChild(mk(doc, 'strong', '', 'Run repair on your local ThoughtKnot host'));
+      note.appendChild(mk(doc, 'strong', '', say('runRepairYour')));
       note.appendChild(
         mk(
           doc,
@@ -113,27 +134,20 @@
         const migCard = mk(doc, 'div', 'mm-well');
         migCard.style.cssText =
           'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
-        migCard.appendChild(mk(doc, 'strong', '', '1. Migrate legacy data (recommended)'));
-        migCard.appendChild(
-          mk(
-            doc,
-            'p',
-            'mm-sub',
-            'Moves legacy vault data, copies settings into thoughtknot.json, archives old files (never deletes), and copies legacy Keychain entries to canonical names.',
-          ),
-        );
-        const migBtn = mk(doc, 'button', 'mm-icon-btn active btn-primary', 'Migrate Legacy Data');
+        migCard.appendChild(mk(doc, 'strong', '', say('migrateLegacyData')));
+        migCard.appendChild(mk(doc, 'p', 'mm-sub', say('movesLegacyVault')));
+        const migBtn = mk(doc, 'button', 'mm-icon-btn active btn-primary', say('migrateLegacyData2'));
         migBtn.type = 'button';
         migBtn.onclick = async () => {
           migBtn.disabled = true;
           try {
             const res = await onMigrate();
-            const lines = (res && res.actions && res.actions.length ? res.actions : ['Migration complete.']).concat(
-              res && res.restartRequired ? ['Restart ThoughtKnot to finish switching to canonical paths.'] : [],
+            const lines = (res && res.actions && res.actions.length ? res.actions : [say('migrationComplete')]).concat(
+              res && res.restartRequired ? [say('restartThoughtknotFinish')] : [],
             );
             renderActionResult(doc, feedback, lines, false);
           } catch (err) {
-            renderActionResult(doc, feedback, 'Migration failed: ' + (err?.message || err), true);
+            renderActionResult(doc, feedback, say('migrationFailed', { what: err?.message || err }), true);
           } finally {
             migBtn.disabled = false;
           }
@@ -146,8 +160,8 @@
         const ptrCard = mk(doc, 'div', 'mm-well');
         ptrCard.style.cssText =
           'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
-        ptrCard.appendChild(mk(doc, 'strong', '', 'Point to existing folder'));
-        ptrCard.appendChild(mk(doc, 'p', 'mm-sub', 'Save an existing vault folder path into thoughtknot.json.'));
+        ptrCard.appendChild(mk(doc, 'strong', '', say('pointExistingFolder')));
+        ptrCard.appendChild(mk(doc, 'p', 'mm-sub', say('saveExistingVault')));
         const row = mk(doc, 'div');
         row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
         const inp = mk(doc, 'input');
@@ -155,21 +169,16 @@
         inp.placeholder = (status.canonical && status.canonical.vaultRoot) || '~/.thoughtknot/vault';
         inp.value = (status.legacy && status.legacy.vaultExists && status.legacy.vaultPath) || '';
         inp.style.cssText = 'flex:1;min-width:220px;';
-        inp.setAttribute('aria-label', 'Existing vault folder path');
-        const ptrBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', 'Use This Folder');
+        inp.setAttribute('aria-label', say('existingVaultFolder'));
+        const ptrBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', say('useFolder'));
         ptrBtn.type = 'button';
         ptrBtn.onclick = async () => {
           ptrBtn.disabled = true;
           try {
             const res = await onPointFolder(inp.value.trim());
-            renderActionResult(
-              doc,
-              feedback,
-              (res && res.actions) || ['Saved vault folder. Restart ThoughtKnot to apply.'],
-              false,
-            );
+            renderActionResult(doc, feedback, (res && res.actions) || [say('savedVaultFolder')], false);
           } catch (err) {
-            renderActionResult(doc, feedback, 'Could not use folder: ' + (err?.message || err), true);
+            renderActionResult(doc, feedback, say('couldNotUse', { what: err?.message || err }), true);
           } finally {
             ptrBtn.disabled = false;
           }
@@ -183,13 +192,13 @@
         const freshCard = mk(doc, 'div', 'mm-well');
         freshCard.style.cssText =
           'padding:12px;border-radius:calc(10px * var(--tk-corner, 1));border:1px solid var(--tk-border, #cbd5e1);display:flex;flex-direction:column;gap:8px;';
-        freshCard.appendChild(mk(doc, 'strong', '', 'Start fresh'));
+        freshCard.appendChild(mk(doc, 'strong', '', say('startFresh')));
         const lbl = mk(doc, 'label', 'mm-sub');
         lbl.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer;';
         const chk = mk(doc, 'input');
         chk.type = 'checkbox';
-        lbl.append(chk, doc.createTextNode('Archive legacy config/folder safely and start a clean ThoughtKnot vault'));
-        const freshBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', 'Start Fresh');
+        lbl.append(chk, doc.createTextNode(say('archiveLegacyConfig')));
+        const freshBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', say('startFresh2'));
         freshBtn.type = 'button';
         freshBtn.disabled = true;
         chk.onchange = () => {
@@ -200,14 +209,9 @@
           freshBtn.disabled = true;
           try {
             const res = await onStartFresh();
-            renderActionResult(
-              doc,
-              feedback,
-              (res && res.actions) || ['Fresh vault initialised. Restart ThoughtKnot to apply.'],
-              false,
-            );
+            renderActionResult(doc, feedback, (res && res.actions) || [say('freshVaultInitialised')], false);
           } catch (err) {
-            renderActionResult(doc, feedback, 'Start fresh failed: ' + (err?.message || err), true);
+            renderActionResult(doc, feedback, say('startFreshFailed', { what: err?.message || err }), true);
             freshBtn.disabled = !chk.checked;
           }
         };
@@ -221,7 +225,7 @@
     if (typeof onRecheck === 'function') {
       const foot = mk(doc, 'div');
       foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
-      const recheckBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', '↻ Re-check Status');
+      const recheckBtn = mk(doc, 'button', 'mm-icon-btn btn-secondary', say('reCheckStatus'));
       recheckBtn.type = 'button';
       recheckBtn.onclick = async () => {
         recheckBtn.disabled = true;

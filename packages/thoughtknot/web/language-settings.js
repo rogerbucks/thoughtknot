@@ -52,6 +52,7 @@ const say = wordsFor('language', {
 });
 
 const LANGUAGES =
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- codes of languages
   'ar bn cs da de el en es fa fi fr he hi hu id it ja ko ms nb nl pl pt ro ru sv ta th tr uk ur vi zh-Hans zh-Hant'.split(
     ' ',
   );

@@ -15,6 +15,7 @@ const say = wordsFor('check', {
   again: 'Check again',
   close: 'Close',
   next: 'What to do: ',
+  search: 'test health status working broken backup database watchers jobs support troubleshoot',
   ok: 'Works',
   fix: 'Needs you',
   none: 'Not tested',
@@ -34,6 +35,7 @@ const say = wordsFor('check', {
   first: 'Press Open ThoughtKnot at the top first. ',
 });
 
+/* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `meanings` below makes it from these */
 /** What each answer means, and what to do about it. The keys are the answers of src/app-check.mjs. */
 const MEANINGS = {
   notes: {
@@ -158,6 +160,7 @@ const meanings = wordsFor(
     ),
   ),
 );
+/* eslint-enable thoughtknot/words-in-a-list */
 
 /**
  * The sentences for one line, and null for the next step when there is none. The plain page has no
@@ -267,8 +270,12 @@ export function createCheck({ doc, api = null, callTool = null }) {
     id: 'app.check',
     scope: 'app',
     group: 'App',
-    label: say('title'),
-    words: 'test health status working broken backup database watchers jobs support troubleshoot',
+    get label() {
+      return say('title');
+    },
+    get words() {
+      return say('search');
+    },
     icon: 'check',
     run: () => void open(),
   };

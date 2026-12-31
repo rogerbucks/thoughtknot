@@ -1,16 +1,350 @@
 // Unified Tabbed, Searchable Settings Dialog for ThoughtKnot (/, /app, and Antigravity MCP App).
 // Zero innerHTML, strict host-vs-MCP secret boundary, ARIA tablist navigation, live cross-tab search.
 (function (root) {
+  const say = window.__TK_WORDS__.wordsFor('settingsDialog', {
+    appearance: 'Appearance',
+    languageRegion: 'Language & Region',
+    generalWorkspace: 'General & Workspace',
+    vaultBackupSync: 'Vault, Backup & Sync',
+    connectorsEndpoints: 'Connectors & Endpoints',
+    securitySecrets: 'Security & Secrets',
+    fastmailReadOnly: 'Fastmail Read-Only API Token',
+    pasteNewFastmail: 'Paste new Fastmail read-only token…',
+    fastmailJmapEmail: 'fastmail jmap email token api secret keychain sealed references',
+    sqlcipherDaemonBearer: 'SQLCipher Daemon Bearer Token',
+    pasteNewSqlcipher: 'Paste new SQLCipher token…',
+    sqlcipherDatabaseDaemon: 'sqlcipher database daemon bearer token secret keychain sealed',
+    omlxLocalApi: 'oMLX Local API Key (optional)',
+    pasteLocalOmlx: 'Paste local oMLX key if required…',
+    omlxVisionOcr: 'omlx vision ocr ai local api key token secret keychain sealed',
+    cancel: 'Cancel',
+    waitingOmlxStartup: 'Waiting for oMLX startup… {sec}s / {maxSec}s',
+    testingS: 'Testing… {sec}s',
+    connected: 'Connected.',
+    connectionTestFailed: 'Connection test failed.',
+    connectionTestCancelled: 'Connection test cancelled.',
+    testFailed: 'Test failed: {what}',
+    appearanceModeT: 'Appearance Mode (⌥⇧T)',
+    auto: 'Auto',
+    light: 'Light',
+    dark: 'Dark',
+    followsSystemColor: 'Follows system color scheme on Auto. Instant-apply in this browser.',
+    themeMode: 'Theme & Mode',
+    appearanceModeAuto: 'Appearance Mode Auto Light Dark',
+    switchBetweenAuto: 'Switch between auto, light, and dark color scheme',
+    themeModeDark: 'theme mode dark light auto color scheme appearance night day',
+    accessibility: 'Accessibility',
+    textSize: 'Text size',
+    makeWordsSmaller: 'Make words smaller or bigger, from 80% to 200%',
+    fontLargerBigger: 'font larger bigger smaller words read eyes vision accessibility',
+    corners: 'Corners',
+    squareSlightlyRounded: 'Square, slightly rounded or round',
+    cornerRoundRounded: 'corner round rounded square radius shape button card pill look',
+    lettering: 'Lettering',
+    arbuxDevice: 'Arbux or Device',
+    fontTypefaceLetters: 'font typeface letters lettering arbux system device standard look',
+    icons: 'Icons',
+    plainColourEmoji: 'Emoji in menus, plain, or emoji everywhere',
+    iconEmojiPicture: 'icon emoji picture plain colour color symbol look',
+    accessibilityView: 'Accessibility view',
+    strongerContrastFocus: 'Stronger contrast, focus ring, bigger buttons, words beside icons',
+    wcagYContrast: 'wcag a11y contrast focus target icon labels vision motor keyboard',
+    lessScreen: 'Less on screen',
+    oneNextStep: 'One next step and one part of a screen at a time',
+    focusCalmQuiet: 'focus calm quiet simple busy adhd overwhelmed declutter',
+    reminders: 'Reminders',
+    remindersQuietTime: 'Reminders and quiet time',
+    turnRemindersSet: 'Turn reminders on, and set when they wait',
+    notifyNotificationAlert: 'notify notification alert nudge bell snooze do not disturb later due',
+    help: 'Help',
+    helpWelcome: 'Help and welcome',
+    openHelpShow: 'Open help, or show the welcome again',
+    howGuideTour: 'how to guide tour tutorial learn start support',
+    checkMyApp: 'Check my app, and copy problem report',
+    testEverythingWorks: 'Test that everything works, or copy what went wrong',
+    healthTestStatus: 'health test status backup bug error fault crash broken log support troubleshoot fix',
+    quickThemePairs: 'Quick Theme Pairs',
+    blueCockpit: 'Blue Cockpit',
+    reading: 'Reading',
+    warmFocus: 'Warm Focus',
+    blueCockpitReading: 'Blue Cockpit, Reading, Warm Focus paired light and dark palettes',
+    themePairPalette: 'theme pair palette blue cockpit reading warm focus colors',
+    lightDarkTheme: 'Light & Dark Theme Slots',
+    lightSlot: 'Light Slot',
+    blueWhite: 'Blue & White',
+    softPaper: 'Soft Paper',
+    warmLinen: 'Warm Linen',
+    darkSlot: 'Dark Slot',
+    midnightSlate: 'Midnight Slate',
+    nearBlack: 'Near Black',
+    deepForest: 'Deep Forest',
+    blueWhiteSoft: 'Blue & White, Soft Paper, Warm Linen, Midnight Slate, Near Black, Deep Forest',
+    themeSlotLight: 'theme slot light dark palette soft paper warm linen midnight slate near black deep forest',
+    typographyLight: 'Typography (LIGHT side)',
+    typographyDark: 'Typography (DARK side)',
+    bodySize: 'Body Size',
+    bodyWeight: 'Body Weight',
+    headingWeight: 'Heading Weight',
+    smallSize: 'Small Size',
+    smallWeight: 'Small Weight',
+    resetDisplayDefaults: '↺ Reset Display Defaults',
+    typography: 'Typography',
+    'crisp-day': 'crisp day',
+    'anti-glare': 'anti glare',
+    compact: 'compact',
+    'large-read': 'large read',
+    typographyPresetsWeights: 'Typography Presets & Weights',
+    bodySizeBody: 'Body size, body weight, heading weight, small size, small weight per side',
+    fontTypographySize: 'font typography size weight arbux crisp reading compact heading body text',
+    uiZoom: 'UI Zoom',
+    decreaseUiZoom: 'Decrease UI zoom',
+    uiZoomPercentage: 'UI zoom percentage',
+    increaseUiZoom: 'Increase UI zoom',
+    reset: 'Reset 100%',
+    alsoControlledFrom: 'Also controlled from the top bar or ⌘+ / ⌘− / ⌘0.',
+    scaleZoom: 'Scale & Zoom',
+    adjustInterfaceScaling: 'Adjust interface scaling from 50% to 150%',
+    zoomScaleMagnify: 'zoom scale magnify display size ui percent',
+    keyboardShortcuts: 'Keyboard Shortcuts',
+    searchSettings: 'Search Settings',
+    slashOrK: '/ or ⌘K',
+    switchTabs: 'Switch Tabs',
+    clearSearchClose: 'Clear Search / Close',
+    esc: 'Esc',
+    allShortcutsOne: 'All shortcuts, and one-letter keys on or off',
+    keyboard: 'Keyboard',
+    hotkeysOpeningSettings: 'Hotkeys for opening Settings, searching, switching tabs, cycling theme, and zoom',
+    shortcutHotkeyKeyboard: 'shortcut hotkey keyboard cmd ctrl escape search zoom theme',
+    thoughtknotSettings: 'ThoughtKnot Settings',
+    hostLocal: 'Host & Local',
+    mcpReadOnly: 'MCP · Read-Only Secrets',
+    close: 'Close',
+    closeSettings: 'Close Settings',
+    searchSettingsK: 'Search settings… (/ or ⌘K)',
+    searchSettingsAcross: 'Search settings across all categories',
+    clear: 'Clear',
+    settingsCategories: 'Settings categories',
+    clearSearch: 'Clear search',
+    appearanceChangesApply: 'Appearance changes apply immediately.',
+    saveEncryptedSettings: 'Save Encrypted Settings',
+    vaultStatusBackup: 'Vault Status Backup Sync Version History',
+    embeddedSqlcipherVault: 'Embedded SQLCipher 4 vault status, encrypted snapshots, sync, and history diffs',
+    vaultSqlcipherBackup: 'vault sqlcipher backup snapshot sync refresh history versions database encrypted',
+    connectionStatusLive: 'Connection Status & Live Tests',
+    connectionTests: 'Connection Tests',
+    testOmlxFastmail: 'Test oMLX Fastmail SQLCipher Connections',
+    runLiveConnection: 'Run live connection checks against configured endpoints',
+    testConnectionOmlx: 'test connection omlx fastmail sqlcipher health check endpoint status',
+    sealingSettings: 'Sealing settings…',
+    unsavedChangesThoughtknot: 'Unsaved changes to thoughtknot.json / secrets.sealed.json.',
+    allHostSettings: 'All host settings saved. Appearance changes apply immediately.',
+    noSettingsMatch:
+      'No settings match "{query}". Try theme, font, zoom, backup, sqlcipher, fastmail, omlx, tls, or passkey.',
+    lookThoughtknotWindow: 'Look for the ThoughtKnot window on your Mac and paste the new key there.',
+    noAnswerFrom: 'No answer from ThoughtKnot. Check the key status and try again.',
+    keyNotChanged: 'Key not changed: {what}',
+    waitingYourMac: 'Waiting for your Mac…',
+    changeKey: 'Change key',
+    addKey: 'Add key',
+    configured: 'Configured ✓',
+    notSet: 'Not set',
+    fastmailApiToken: 'Fastmail API Token',
+    signRequiredHost: 'Sign In Required for Host Settings',
+    workspacePreferences: 'Workspace Preferences',
+    doubleClickStep: 'Double-click to step into nested containers',
+    managedHost: 'Managed on host',
+    on: 'On',
+    off: 'Off',
+    signEditHost: 'Sign In to Edit Host Settings',
+    workspace: 'Workspace',
+    vaultRootFolder: 'Vault Root Folder & Nested Container Step-In',
+    workspaceRootFolder: 'Workspace root folder and double-click step-in preference',
+    vaultRootFolder2: 'vault root folder workspace general step in double click nested container',
+    vaultStatus: 'Vault Status',
+    thoughtknotRunsEmbedded:
+      'ThoughtKnot runs on embedded SQLCipher 4 with encrypted dual-tier backups. Open the unified workspace (/app) for live Backup, Sync, and Version History controls.',
+    embeddedSqlcipherVault2: 'Embedded SQLCipher 4 vault status and backup controls',
+    vaultSqlcipherBackup2: 'vault sqlcipher backup snapshot sync history database encrypted',
+    endpointsConnectors: 'Endpoints & Connectors',
+    signViewEdit: 'Sign in to view or edit SQLCipher, oMLX Vision, Fastmail JMAP, and Tier 1 skip markers.',
+    sqlcipherOmlxFastmail: 'SQLCipher oMLX Fastmail Endpoints',
+    connectorUrlsFastmail: 'Connector URLs, Fastmail mailbox, and Tier 1 skip markers',
+    sqlcipherOmlxFastmail2: 'sqlcipher omlx fastmail jmap endpoint url mailbox tier1 skip markers',
+    configuredEndpointsRead: 'Configured Endpoints (Read-Only)',
+    omlxVisionUrl: 'oMLX Vision URL',
+    fastmailMailbox: 'Fastmail Mailbox',
+    database: 'Database',
+    embeddedSqlcipher: 'Embedded SQLCipher 4',
+    endpointEditingHost: 'Endpoint editing is host-only. Use the live Test buttons below to check connectivity.',
+    endpoints: 'Endpoints',
+    omlxVisionFastmail: 'oMLX Vision Fastmail SQLCipher Endpoints',
+    readOnlyEndpoint: 'Read-only endpoint summary for connectors',
+    sqlcipherOmlxFastmail3: 'sqlcipher omlx fastmail jmap endpoint url mailbox startup wait tier1 markers',
+    privacyBoundary: 'Privacy Boundary',
+    hostOnlySecrets: 'Host-Only Secrets Privacy Boundary',
+    encryptedConnectorSecrets: 'Encrypted connector secrets and passkeys never cross MCP',
+    securitySecretMcp: 'security secret mcp boundary privacy keychain sealed host only',
+    secretsStatus: 'Security & Secrets Status',
+    secretsStatusReadOnly: 'Security & Secrets Status (Read-Only)',
+    secretsVaultSecrets: 'Secrets Vault (secrets.sealed.json)',
+    lockedKeychainUnavailable: 'Locked (Keychain unavailable)',
+    sealedAesGcm: 'Sealed (AES-256-GCM)',
+    ready: 'Ready',
+    localHttpsTls: 'Local HTTPS (TLS)',
+    configured2: 'Configured 🔒',
+    httpLoopbackUnconfigured: 'HTTP Loopback / Unconfigured',
+    sqlcipherBearerToken: 'SQLCipher Bearer Token',
+    omlxLocalApi2: 'oMLX Local API Key',
+    localOptional: 'Local / Optional',
+    passkeysWebauthn: 'Passkeys (WebAuthn)',
+    hostOnlyOpen: 'Host-only (open local host)',
+    signManageSecrets: 'Sign In to Manage Secrets & Passkeys',
+    encryptedAppSecrets: 'Encrypted App Secrets',
+    tlsSecretsVault: 'TLS Secrets Vault Fastmail SQLCipher oMLX Keychain Passkeys Status',
+    readOnlyConfigured: 'Read-only configured and locked indicators for secrets.sealed.json, TLS, and passkeys',
+    tlsHttpsCertificate:
+      'tls https certificate secret sealed keychain fastmail sqlcipher omlx passkey webauthn locked configured',
+    signEditHost2: 'Sign in to edit host-backed settings.',
+    appearanceSavesLocally: 'Appearance saves locally; secrets are read-only over MCP.',
+    workspaceInteraction: 'Workspace & Interaction',
+    vaultRootFolder3: 'Vault Root Folder',
+    pathWhereYour: 'Path where your local ThoughtKnot encrypted vault files live.',
+    localDirectoryThoughtknot: 'Local directory for ThoughtKnot vault data',
+    vaultRootFolder4: 'vault root folder path directory workspace general',
+    interaction: 'Interaction',
+    stepinondoubleclickNavigationBehavior: 'stepInOnDoubleClick navigation behavior',
+    doubleClickStep2: 'double click step in nested container navigation general interaction',
+    storageBackend: 'Storage Backend',
+    nonSecretSettings:
+      'Non-secret settings save to thoughtknot.json. Use /app for Backup, Sync, and Version History controls.',
+    vaultStatusBackup2: 'Vault Status Backup Sync SQLCipher',
+    embeddedSqlcipherBackend: 'Embedded SQLCipher 4 backend and dual-tier backups',
+    vaultSqlcipherBackup3: 'vault sqlcipher backup snapshot sync refresh history database encrypted',
+    databaseLocalAi: 'Database & Local AI Endpoints',
+    sqlcipherDaemonUrl: 'SQLCipher Daemon URL',
+    legacyRemoteHttp:
+      'Legacy remote HTTP daemon URL for live Mission stores (embedded SQLCipher 4 runs automatically when cleared).',
+    testSqlcipherConnection: 'Test SQLCipher Connection',
+    databaseLocalAi2: 'Database & Local AI',
+    legacyRemoteEndpoint: 'Legacy remote endpoint and Test SQLCipher Connection check',
+    sqlcipherDaemonUrl2: 'sqlcipher daemon url database encrypted port 8788 test connection',
+    embeddedSqlcipherActive: 'Embedded SQLCipher 4 (active locally)',
+    encryptedLocalSqlcipher: 'Encrypted local SQLCipher 4 runs automatically inside ThoughtKnot.',
+    databaseEmbeddedSqlcipher: 'Database Embedded SQLCipher 4 (active locally)',
+    localEncryptedDatabase: 'Local encrypted database runs automatically inside ThoughtKnot',
+    sqlcipherDatabaseEmbedded: 'sqlcipher database embedded local encrypted',
+    localOmlxVision: 'Local oMLX Vision URL',
+    omlxStartupWait: 'oMLX Startup Wait (seconds)',
+    waitUpMany: 'Wait up to this many seconds if oMLX is starting or loading a model.',
+    testOmlxConnection: 'Test oMLX Connection',
+    localOmlxVision2: 'Local oMLX Vision URL & Startup Wait',
+    localVisionOcr: 'Local vision OCR endpoint, startup timeout, and Test oMLX Connection button',
+    omlxVisionOcr2: 'omlx vision ocr ai local url startup wait timeout test connection',
+    fastmailReferencesCapture: 'Fastmail References Capture',
+    fastmailMailboxLabel: 'Fastmail Mailbox / Label',
+    fastmailJmapSession: 'Fastmail JMAP Session URL',
+    testFastmailConnection: 'Test Fastmail Connection',
+    fastmailCapture: 'Fastmail Capture',
+    fastmailMailboxLabel2: 'Fastmail Mailbox / Label & JMAP Session URL',
+    fastmailReferencesIntake: 'Fastmail references intake mailbox, JMAP URL, and Test Fastmail Connection button',
+    fastmailJmapEmail2: 'fastmail jmap email mailbox label references capture test connection',
+    extraTierSkip: 'Extra Tier 1 Skip Markers (comma-separated)',
+    eGFamily: 'e.g. family trust, clinic',
+    messagesMatchingTier: 'Messages matching Tier 1 markers are skipped when pulling into Tier 2 research/.',
+    extraTierSkip2: 'Extra Tier 1 Skip Markers',
+    commaSeparatedKeywords: 'Comma-separated keywords skipped during Tier 2 intake',
+    tierPrivateSkip: 'tier1 private skip markers filter fastmail privacy',
+    existingSecretsSealed:
+      'Existing secrets.sealed.json is locked (master key unavailable in Keychain). Saving a new secret requires Keychain access.',
+    transportStatus: 'Transport Status',
+    httpsActive: 'HTTPS Active 🔒',
+    httpLoopback: 'HTTP Loopback',
+    tlsCertificatePath: 'TLS Certificate Path (.pem)',
+    tlsPrivateKey: 'TLS Private Key Path (.pem, mode 0600)',
+    runNpmRun:
+      'Run "npm run tls-init --workspace packages/thoughtknot" to generate a local certificate, then restart ThoughtKnot.',
+    localHttpsTls2: 'Local HTTPS (TLS) Certificate & Private Key',
+    transportStatusPem: 'Transport status, PEM certificate path, and private key path',
+    tlsHttpsSsl: 'tls https ssl certificate pem key loopback security transport',
+    encryptedAppSecrets2: 'Encrypted App Secrets (AES-256-GCM · Keychain Master Key)',
+    allConnectorSecrets:
+      'All connector secrets are sealed in secrets.sealed.json with one master key in macOS Keychain — separate from Tier 1 private/ and never sent to AI or MCP tools.',
+    customSecret: 'Custom Secret: {key}',
+    replace: 'Replace {key}…',
+    customSecretSealed: 'custom secret {key} sealed keychain rotate clear',
+    willClearSave: 'Will clear on save',
+    undo: 'Undo',
+    pasteNewValue: 'Paste a new value to replace it, or leave blank to keep it',
+    sealedSecretsSealed: 'Sealed in secrets.sealed.json via AES-256-GCM with Keychain master key',
+    addCustomSecret: 'Add custom secret name (e.g. bankFeedKey)',
+    customSecretName: 'Custom secret name',
+    secretValueSealed: 'Secret value (sealed on save)',
+    customSecretValue: 'Custom secret value',
+    addCustomSecret2: 'Add Custom Secret',
+    sealAdditionalNamed: 'Seal an additional named secret in secrets.sealed.json',
+    customSecretAdd: 'custom secret add new sealed keychain password api key',
+    passkeysWebauthnPassword: 'Passkeys (WebAuthn · 1Password, iCloud Keychain & Hardware Keys)',
+    passkeys: 'Passkeys',
+    registerRenameRemove: 'Register, rename, or remove WebAuthn passkeys for sign-in',
+    passkeyWebauthnLogin: 'passkey webauthn login sign in 1password icloud keychain hardware key auth',
+    passkeyManagerUnavailable: 'Passkey manager unavailable in this browser.',
+    savedAppSettings: 'Saved App Settings and sealed secrets (secrets.sealed.json).',
+    saveFailed: 'Save failed: {what}',
+    loadingHostSettings: 'Loading host settings…',
+    signEditWorkspace: 'Sign in to edit workspace paths, connector endpoints, TLS keys, secrets, and passkeys.',
+    unableLoadHost: 'Unable to load host settings: {msg}',
+  });
+
   const PREFS_KEY = 'tk-studio:ui-prefs';
 
   const TABS = Object.freeze([
-    { id: 'appearance', label: 'Appearance', icon: '🎨' },
-    { id: 'language', label: 'Language & Region', icon: '🌐' },
-    { id: 'general', label: 'General & Workspace', icon: '⚙️' },
-    { id: 'vault', label: 'Vault, Backup & Sync', icon: '🗄️' },
-    { id: 'connectors', label: 'Connectors & Endpoints', icon: '🔌' },
-    { id: 'security', label: 'Security & Secrets', icon: '🔒' },
+    {
+      id: 'appearance',
+      get label() {
+        return say('appearance');
+      },
+      icon: '🎨',
+    },
+    {
+      id: 'language',
+      get label() {
+        return say('languageRegion');
+      },
+      icon: '🌐',
+    },
+    {
+      id: 'general',
+      get label() {
+        return say('generalWorkspace');
+      },
+      icon: '⚙️',
+    },
+    {
+      id: 'vault',
+      get label() {
+        return say('vaultBackupSync');
+      },
+      icon: '🗄️',
+    },
+    {
+      id: 'connectors',
+      get label() {
+        return say('connectorsEndpoints');
+      },
+      icon: '🔌',
+    },
+    {
+      id: 'security',
+      get label() {
+        return say('securitySecrets');
+      },
+      icon: '🔒',
+    },
   ]);
+
+  /** The mailbox's own name in Fastmail, so it reads the same in every language. */
+  // eslint-disable-next-line thoughtknot/words-in-a-list -- the name of a mailbox
+  const DEFAULT_MAILBOX = 'References';
 
   const DEFAULT_UI_PREFS = Object.freeze({
     themeMode: 'auto',
@@ -42,21 +376,39 @@
   const SECRET_META = Object.freeze([
     {
       key: 'fastmailToken',
-      label: 'Fastmail Read-Only API Token',
-      placeholder: 'Paste new Fastmail read-only token…',
-      keywords: 'fastmail jmap email token api secret keychain sealed references',
+      get label() {
+        return say('fastmailReadOnly');
+      },
+      get placeholder() {
+        return say('pasteNewFastmail');
+      },
+      get keywords() {
+        return say('fastmailJmapEmail');
+      },
     },
     {
       key: 'sqlcipherToken',
-      label: 'SQLCipher Daemon Bearer Token',
-      placeholder: 'Paste new SQLCipher token…',
-      keywords: 'sqlcipher database daemon bearer token secret keychain sealed',
+      get label() {
+        return say('sqlcipherDaemonBearer');
+      },
+      get placeholder() {
+        return say('pasteNewSqlcipher');
+      },
+      get keywords() {
+        return say('sqlcipherDatabaseDaemon');
+      },
     },
     {
       key: 'omlxApiKey',
-      label: 'oMLX Local API Key (optional)',
-      placeholder: 'Paste local oMLX key if required…',
-      keywords: 'omlx vision ocr ai local api key token secret keychain sealed',
+      get label() {
+        return say('omlxLocalApi');
+      },
+      get placeholder() {
+        return say('pasteLocalOmlx');
+      },
+      get keywords() {
+        return say('omlxVisionOcr');
+      },
     },
   ]);
 
@@ -223,7 +575,7 @@
     const row = mk(doc, 'div', 'conn-test-controls');
     const testBtn = mk(doc, 'button', 'tk-settings-btn', buttonLabel);
     testBtn.type = 'button';
-    const cancelBtn = mk(doc, 'button', 'tk-settings-btn', 'Cancel');
+    const cancelBtn = mk(doc, 'button', 'tk-settings-btn', say('cancel'));
     cancelBtn.type = 'button';
     cancelBtn.hidden = true;
     const progress = mk(doc, 'progress', 'conn-test-progress');
@@ -262,7 +614,7 @@
       const tick = () => {
         const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
         elapsed.textContent =
-          isStartupAware && maxSec > 0 ? `Waiting for oMLX startup… ${sec}s / ${maxSec}s` : `Testing… ${sec}s`;
+          isStartupAware && maxSec > 0 ? say('waitingOmlxStartup', { sec, maxSec }) : say('testingS', { sec });
       };
       tick();
       const timer = setInterval(tick, 1000);
@@ -273,7 +625,7 @@
           body: { connector, ...payload },
           signal: ctrl.signal,
         });
-        const msg = res?.message || (res?.ok ? 'Connected.' : 'Connection test failed.');
+        const msg = res?.message || (res?.ok ? say('connected') : say('connectionTestFailed'));
         statusEl.textContent = msg;
         if (res?.ok) statusEl.className = 'conn-test-status is-ok';
         else if (res?.state === 'not_configured' || res?.state === 'cancelled') {
@@ -283,10 +635,10 @@
         }
       } catch (err) {
         if (err?.name === 'AbortError') {
-          statusEl.textContent = 'Connection test cancelled.';
+          statusEl.textContent = say('connectionTestCancelled');
           statusEl.className = 'conn-test-status is-warn';
         } else {
-          statusEl.textContent = `Test failed: ${err?.message || err}`;
+          statusEl.textContent = say('testFailed', { what: err?.message || err });
           statusEl.className = 'conn-test-status is-err';
         }
       } finally {
@@ -311,12 +663,12 @@
     const cap = side === 'dark' ? 'dark' : 'light';
 
     const modeCard = mk(doc, 'div', 'tk-settings-card');
-    modeCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Appearance Mode (⌥⇧T)'));
+    modeCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('appearanceModeT')));
     const modeRow = mk(doc, 'div', 'tk-settings-chips');
     for (const [m, lbl] of [
-      ['auto', 'Auto'],
-      ['light', 'Light'],
-      ['dark', 'Dark'],
+      ['auto', say('auto')],
+      ['light', say('light')],
+      ['dark', say('dark')],
     ]) {
       const b = mk(doc, 'button', 'tk-settings-chip' + (prefs.themeMode === m ? ' active' : ''), lbl);
       b.type = 'button';
@@ -327,16 +679,13 @@
       };
       modeRow.appendChild(b);
     }
-    modeCard.append(
-      modeRow,
-      mk(doc, 'span', 'tk-settings-hint', 'Follows system color scheme on Auto. Instant-apply in this browser.'),
-    );
+    modeCard.append(modeRow, mk(doc, 'span', 'tk-settings-hint', say('followsSystemColor')));
     tagSearchable(modeCard, {
       tabId: 'appearance',
-      section: 'Theme & Mode',
-      label: 'Appearance Mode Auto Light Dark',
-      hint: 'Switch between auto, light, and dark color scheme',
-      keywords: 'theme mode dark light auto color scheme appearance night day',
+      section: say('themeMode'),
+      label: say('appearanceModeAuto'),
+      hint: say('switchBetweenAuto'),
+      keywords: say('themeModeDark'),
     });
     hostEl.appendChild(modeCard);
 
@@ -344,38 +693,38 @@
     if (access) {
       tagSearchable(access.text, {
         tabId: 'appearance',
-        section: 'Accessibility',
-        label: 'Text size',
-        hint: 'Make words smaller or bigger, from 80% to 200%',
-        keywords: 'font larger bigger smaller words read eyes vision accessibility',
+        section: say('accessibility'),
+        label: say('textSize'),
+        hint: say('makeWordsSmaller'),
+        keywords: say('fontLargerBigger'),
       });
       tagSearchable(access.corners, {
         tabId: 'appearance',
-        section: 'Theme & Mode',
-        label: 'Corners',
-        hint: 'Square, slightly rounded or round',
-        keywords: 'corner round rounded square radius shape button card pill look',
+        section: say('themeMode'),
+        label: say('corners'),
+        hint: say('squareSlightlyRounded'),
+        keywords: say('cornerRoundRounded'),
       });
       tagSearchable(access.letters, {
         tabId: 'appearance',
-        section: 'Theme & Mode',
-        label: 'Lettering',
-        hint: 'Arbux or Device',
-        keywords: 'font typeface letters lettering arbux system device standard look',
+        section: say('themeMode'),
+        label: say('lettering'),
+        hint: say('arbuxDevice'),
+        keywords: say('fontTypefaceLetters'),
       });
       tagSearchable(access.signs, {
         tabId: 'appearance',
-        section: 'Theme & Mode',
-        label: 'Icons',
-        hint: 'Emoji in menus, plain, or emoji everywhere',
-        keywords: 'icon emoji picture plain colour color symbol look',
+        section: say('themeMode'),
+        label: say('icons'),
+        hint: say('plainColourEmoji'),
+        keywords: say('iconEmojiPicture'),
       });
       tagSearchable(access.access, {
         tabId: 'appearance',
-        section: 'Accessibility',
-        label: 'Accessibility view',
-        hint: 'Stronger contrast, focus ring, bigger buttons, words beside icons',
-        keywords: 'wcag a11y contrast focus target icon labels vision motor keyboard',
+        section: say('accessibility'),
+        label: say('accessibilityView'),
+        hint: say('strongerContrastFocus'),
+        keywords: say('wcagYContrast'),
       });
       hostEl.append(access.text, access.corners, access.letters, access.signs, access.access);
     }
@@ -383,10 +732,10 @@
     if (less) {
       tagSearchable(less, {
         tabId: 'appearance',
-        section: 'Accessibility',
-        label: 'Less on screen',
-        hint: 'One next step and one part of a screen at a time',
-        keywords: 'focus calm quiet simple busy adhd overwhelmed declutter',
+        section: say('accessibility'),
+        label: say('lessScreen'),
+        hint: say('oneNextStep'),
+        keywords: say('focusCalmQuiet'),
       });
       hostEl.append(less);
     }
@@ -394,10 +743,10 @@
     if (remind) {
       tagSearchable(remind, {
         tabId: 'appearance',
-        section: 'Reminders',
-        label: 'Reminders and quiet time',
-        hint: 'Turn reminders on, and set when they wait',
-        keywords: 'notify notification alert nudge bell snooze do not disturb later due',
+        section: say('reminders'),
+        label: say('remindersQuietTime'),
+        hint: say('turnRemindersSet'),
+        keywords: say('notifyNotificationAlert'),
       });
       hostEl.append(remind);
     }
@@ -405,10 +754,10 @@
     if (help) {
       tagSearchable(help, {
         tabId: 'appearance',
-        section: 'Help',
-        label: 'Help and welcome',
-        hint: 'Open help, or show the welcome again',
-        keywords: 'how to guide tour tutorial learn start support',
+        section: say('help'),
+        label: say('helpWelcome'),
+        hint: say('openHelpShow'),
+        keywords: say('howGuideTour'),
       });
       hostEl.append(help);
     }
@@ -416,21 +765,21 @@
     if (problems) {
       tagSearchable(problems, {
         tabId: 'appearance',
-        section: 'Help',
-        label: 'Check my app, and copy problem report',
-        hint: 'Test that everything works, or copy what went wrong',
-        keywords: 'health test status backup bug error fault crash broken log support troubleshoot fix',
+        section: say('help'),
+        label: say('checkMyApp'),
+        hint: say('testEverythingWorks'),
+        keywords: say('healthTestStatus'),
       });
       hostEl.append(problems);
     }
 
     const pairsCard = mk(doc, 'div', 'tk-settings-card');
-    pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Quick Theme Pairs'));
+    pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('quickThemePairs')));
     const pairRow = mk(doc, 'div', 'tk-settings-chips');
     for (const [lbl, l, d] of [
-      ['Blue Cockpit', 'blue-white', 'midnight-slate'],
-      ['Reading', 'soft-paper', 'near-black'],
-      ['Warm Focus', 'warm-linen', 'deep-forest'],
+      [say('blueCockpit'), 'blue-white', 'midnight-slate'],
+      [say('reading'), 'soft-paper', 'near-black'],
+      [say('warmFocus'), 'warm-linen', 'deep-forest'],
     ]) {
       const active = prefs.lightTheme === l && prefs.darkTheme === d;
       const b = mk(doc, 'button', 'tk-settings-chip' + (active ? ' active' : ''), lbl);
@@ -446,21 +795,21 @@
     pairsCard.appendChild(pairRow);
     tagSearchable(pairsCard, {
       tabId: 'appearance',
-      section: 'Theme & Mode',
-      label: 'Quick Theme Pairs',
-      hint: 'Blue Cockpit, Reading, Warm Focus paired light and dark palettes',
-      keywords: 'theme pair palette blue cockpit reading warm focus colors',
+      section: say('themeMode'),
+      label: say('quickThemePairs'),
+      hint: say('blueCockpitReading'),
+      keywords: say('themePairPalette'),
     });
     hostEl.appendChild(pairsCard);
 
     const slotsCard = mk(doc, 'div', 'tk-settings-card');
-    slotsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Light & Dark Theme Slots'));
-    slotsCard.appendChild(mk(doc, 'span', 'tk-settings-label', 'Light Slot'));
+    slotsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('lightDarkTheme')));
+    slotsCard.appendChild(mk(doc, 'span', 'tk-settings-label', say('lightSlot')));
     const lRow = mk(doc, 'div', 'tk-settings-chips');
     for (const [id, lbl] of [
-      ['blue-white', 'Blue & White'],
-      ['soft-paper', 'Soft Paper'],
-      ['warm-linen', 'Warm Linen'],
+      ['blue-white', say('blueWhite')],
+      ['soft-paper', say('softPaper')],
+      ['warm-linen', say('warmLinen')],
     ]) {
       const active = prefs.lightTheme === id;
       const b = mk(doc, 'button', 'tk-settings-chip' + (active ? ' active' : ''), lbl);
@@ -473,12 +822,12 @@
       lRow.appendChild(b);
     }
     slotsCard.appendChild(lRow);
-    slotsCard.appendChild(mk(doc, 'span', 'tk-settings-label', 'Dark Slot'));
+    slotsCard.appendChild(mk(doc, 'span', 'tk-settings-label', say('darkSlot')));
     const dRow = mk(doc, 'div', 'tk-settings-chips');
     for (const [id, lbl] of [
-      ['midnight-slate', 'Midnight Slate'],
-      ['near-black', 'Near Black'],
-      ['deep-forest', 'Deep Forest'],
+      ['midnight-slate', say('midnightSlate')],
+      ['near-black', say('nearBlack')],
+      ['deep-forest', say('deepForest')],
     ]) {
       const active = prefs.darkTheme === id;
       const b = mk(doc, 'button', 'tk-settings-chip' + (active ? ' active' : ''), lbl);
@@ -493,18 +842,20 @@
     slotsCard.appendChild(dRow);
     tagSearchable(slotsCard, {
       tabId: 'appearance',
-      section: 'Theme & Mode',
-      label: 'Light & Dark Theme Slots',
-      hint: 'Blue & White, Soft Paper, Warm Linen, Midnight Slate, Near Black, Deep Forest',
-      keywords: 'theme slot light dark palette soft paper warm linen midnight slate near black deep forest',
+      section: say('themeMode'),
+      label: say('lightDarkTheme'),
+      hint: say('blueWhiteSoft'),
+      keywords: say('themeSlotLight'),
     });
     hostEl.appendChild(slotsCard);
 
     const typoCard = mk(doc, 'div', 'tk-settings-card');
-    typoCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', `Typography (${side.toUpperCase()} side)`));
+    typoCard.appendChild(
+      mk(doc, 'h3', 'tk-settings-card-title', side === 'light' ? say('typographyLight') : say('typographyDark')),
+    );
     const preRow = mk(doc, 'div', 'tk-settings-chips');
     for (const pid of Object.keys(TYPO_PRESETS)) {
-      const b = mk(doc, 'button', 'tk-settings-chip', pid.replace('-', ' '));
+      const b = mk(doc, 'button', 'tk-settings-chip', say(pid));
       b.type = 'button';
       b.onclick = () => {
         uiPrefs.applyPreset(pid, side);
@@ -515,11 +866,11 @@
     typoCard.appendChild(preRow);
 
     const knobs = [
-      ['Body Size', cap + 'FontSize', [12, 13, 14, 15], 'px'],
-      ['Body Weight', cap + 'FontWeight', [350, 400, 450, 500], ''],
-      ['Heading Weight', cap + 'HeadWeight', [500, 600, 700, 800], ''],
-      ['Small Size', cap + 'SmallSize', [10, 11, 12, 13], 'px'],
-      ['Small Weight', cap + 'SmallWeight', [400, 500, 600, 700], ''],
+      [say('bodySize'), cap + 'FontSize', [12, 13, 14, 15], 'px'],
+      [say('bodyWeight'), cap + 'FontWeight', [350, 400, 450, 500], ''],
+      [say('headingWeight'), cap + 'HeadWeight', [500, 600, 700, 800], ''],
+      [say('smallSize'), cap + 'SmallSize', [10, 11, 12, 13], 'px'],
+      [say('smallWeight'), cap + 'SmallWeight', [400, 500, 600, 700], ''],
     ];
     for (const [lbl, key, vals, unit] of knobs) {
       const r = mk(doc, 'div', 'tk-settings-row');
@@ -539,7 +890,7 @@
       r.appendChild(g);
       typoCard.appendChild(r);
     }
-    const resetBtn = mk(doc, 'button', 'tk-settings-chip', '↺ Reset Display Defaults');
+    const resetBtn = mk(doc, 'button', 'tk-settings-chip', say('resetDisplayDefaults'));
     resetBtn.type = 'button';
     resetBtn.onclick = () => {
       uiPrefs.resetDefaults();
@@ -548,31 +899,31 @@
     typoCard.appendChild(resetBtn);
     tagSearchable(typoCard, {
       tabId: 'appearance',
-      section: 'Typography',
-      label: 'Typography Presets & Weights',
-      hint: 'Body size, body weight, heading weight, small size, small weight per side',
-      keywords: 'font typography size weight arbux crisp reading compact heading body text',
+      section: say('typography'),
+      label: say('typographyPresetsWeights'),
+      hint: say('bodySizeBody'),
+      keywords: say('fontTypographySize'),
     });
     hostEl.appendChild(typoCard);
 
     const zoomCard = mk(doc, 'div', 'tk-settings-card');
-    zoomCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'UI Zoom'));
+    zoomCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('uiZoom')));
     const zoomRow = mk(doc, 'div', 'tk-settings-zoom-row');
     const zoomOut = mk(doc, 'button', 'tk-settings-btn', '−');
     zoomOut.type = 'button';
-    zoomOut.setAttribute('aria-label', 'Decrease UI zoom');
+    zoomOut.setAttribute('aria-label', say('decreaseUiZoom'));
     const zoomRange = mk(doc, 'input');
     zoomRange.type = 'range';
     zoomRange.min = '50';
     zoomRange.max = '150';
     zoomRange.step = '10';
     zoomRange.value = String(Math.round((prefs.uiZoom || 1) * 100));
-    zoomRange.setAttribute('aria-label', 'UI zoom percentage');
+    zoomRange.setAttribute('aria-label', say('uiZoomPercentage'));
     const zoomIn = mk(doc, 'button', 'tk-settings-btn', '+');
     zoomIn.type = 'button';
-    zoomIn.setAttribute('aria-label', 'Increase UI zoom');
+    zoomIn.setAttribute('aria-label', say('increaseUiZoom'));
     const zoomVal = mk(doc, 'span', 'tk-settings-badge', `${Math.round((prefs.uiZoom || 1) * 100)}%`);
-    const zoomReset = mk(doc, 'button', 'tk-settings-chip', 'Reset 100%');
+    const zoomReset = mk(doc, 'button', 'tk-settings-chip', say('reset'));
     zoomReset.type = 'button';
 
     const updateZoom = (pct) => {
@@ -586,25 +937,25 @@
     zoomRange.oninput = () => updateZoom(Number(zoomRange.value));
     zoomReset.onclick = () => updateZoom(100);
     zoomRow.append(zoomOut, zoomRange, zoomIn, zoomVal, zoomReset);
-    zoomCard.append(zoomRow, mk(doc, 'span', 'tk-settings-hint', 'Also controlled from the top bar or ⌘+ / ⌘− / ⌘0.'));
+    zoomCard.append(zoomRow, mk(doc, 'span', 'tk-settings-hint', say('alsoControlledFrom')));
     tagSearchable(zoomCard, {
       tabId: 'appearance',
-      section: 'Scale & Zoom',
-      label: 'UI Zoom',
-      hint: 'Adjust interface scaling from 50% to 150%',
-      keywords: 'zoom scale magnify display size ui percent',
+      section: say('scaleZoom'),
+      label: say('uiZoom'),
+      hint: say('adjustInterfaceScaling'),
+      keywords: say('zoomScaleMagnify'),
     });
     hostEl.appendChild(zoomCard);
   }
 
   function buildShortcutsCard(doc) {
     const card = mk(doc, 'div', 'tk-settings-card');
-    card.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Keyboard Shortcuts'));
+    card.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('keyboardShortcuts')));
     const grid = mk(doc, 'div', 'tk-settings-shortcuts');
     for (const [label, keys] of [
-      ['Search Settings', '/ or ⌘K'],
-      ['Switch Tabs', '← ↑ → ↓'],
-      ['Clear Search / Close', 'Esc'],
+      [say('searchSettings'), say('slashOrK')],
+      [say('switchTabs'), '← ↑ → ↓'],
+      [say('clearSearchClose'), say('esc')],
     ]) {
       const item = mk(doc, 'div', 'tk-settings-shortcut-item');
       item.append(mk(doc, 'span', '', label), mk(doc, 'kbd', '', keys));
@@ -612,17 +963,17 @@
     }
     card.appendChild(grid);
     if (window.__TK_ALL_SHORTCUTS__) {
-      const all = mk(doc, 'button', 'mm-icon-btn', 'All shortcuts, and one-letter keys on or off');
+      const all = mk(doc, 'button', 'mm-icon-btn', say('allShortcutsOne'));
       all.type = 'button';
       all.onclick = () => window.__TK_ALL_SHORTCUTS__();
       card.appendChild(all);
     }
     tagSearchable(card, {
       tabId: 'general',
-      section: 'Keyboard',
-      label: 'Keyboard Shortcuts',
-      hint: 'Hotkeys for opening Settings, searching, switching tabs, cycling theme, and zoom',
-      keywords: 'shortcut hotkey keyboard cmd ctrl escape search zoom theme',
+      section: say('keyboard'),
+      label: say('keyboardShortcuts'),
+      hint: say('hotkeysOpeningSettings'),
+      keywords: say('shortcutHotkeyKeyboard'),
     });
     return card;
   }
@@ -630,7 +981,7 @@
   function createSettingsDialog({
     dialog,
     openTrigger = null,
-    titleText = 'ThoughtKnot Settings',
+    titleText = say('thoughtknotSettings'),
     hostApi = null,
     setStatus = () => {},
     existingNodes = null,
@@ -662,12 +1013,12 @@
     const titleWrap = mk(doc, 'div', 'tk-settings-title-wrap');
     const titleEl = mk(doc, 'h1', 'tk-settings-title', titleText);
     titleEl.id = titleId;
-    const modeBadge = mk(doc, 'span', 'tk-settings-badge', hostApi ? 'Host & Local' : 'MCP · Read-Only Secrets');
+    const modeBadge = mk(doc, 'span', 'tk-settings-badge', hostApi ? say('hostLocal') : say('mcpReadOnly'));
     titleWrap.append(titleEl, modeBadge);
 
-    const closeTopBtn = mk(doc, 'button', 'tk-settings-btn', '✕ Close');
+    const closeTopBtn = mk(doc, 'button', 'tk-settings-btn', `✕ ${say('close')}`);
     closeTopBtn.type = 'button';
-    closeTopBtn.setAttribute('aria-label', 'Close Settings');
+    closeTopBtn.setAttribute('aria-label', say('closeSettings'));
     headRow.append(titleWrap, closeTopBtn);
 
     const searchWrap = mk(doc, 'div', 'tk-settings-search-wrap');
@@ -675,9 +1026,9 @@
     searchIcon.setAttribute('aria-hidden', 'true');
     const searchInput = mk(doc, 'input', 'tk-settings-search');
     searchInput.type = 'search';
-    searchInput.placeholder = 'Search settings… (/ or ⌘K)';
-    searchInput.setAttribute('aria-label', 'Search settings across all categories');
-    const searchClearBtn = mk(doc, 'button', 'tk-settings-btn tk-settings-search-clear', 'Clear');
+    searchInput.placeholder = say('searchSettingsK');
+    searchInput.setAttribute('aria-label', say('searchSettingsAcross'));
+    const searchClearBtn = mk(doc, 'button', 'tk-settings-btn tk-settings-search-clear', say('clear'));
     searchClearBtn.type = 'button';
     searchClearBtn.hidden = true;
     searchWrap.append(searchIcon, searchInput, searchClearBtn);
@@ -687,7 +1038,7 @@
     const rail = mk(doc, 'div', 'tk-settings-rail');
     rail.setAttribute('role', 'tablist');
     rail.setAttribute('data-tk-menu', '');
-    rail.setAttribute('aria-label', 'Settings categories');
+    rail.setAttribute('aria-label', say('settingsCategories'));
 
     const panelsWrap = mk(doc, 'div', 'tk-settings-panels');
     const tabBtns = new Map();
@@ -736,7 +1087,7 @@
     const emptyState = mk(doc, 'div', 'tk-settings-empty');
     emptyState.hidden = true;
     const emptyMsg = mk(doc, 'p', 'tk-settings-hint', '');
-    const emptyClear = mk(doc, 'button', 'tk-settings-btn', 'Clear search');
+    const emptyClear = mk(doc, 'button', 'tk-settings-btn', say('clearSearch'));
     emptyClear.type = 'button';
     emptyState.append(emptyMsg, emptyClear);
     panelsWrap.appendChild(emptyState);
@@ -745,13 +1096,13 @@
 
     // Sticky footer (save feedback for host-backed settings)
     const foot = mk(doc, 'div', 'tk-settings-foot');
-    const footStatus = mk(doc, 'span', 'tk-settings-foot-status', 'Appearance changes apply immediately.');
+    const footStatus = mk(doc, 'span', 'tk-settings-foot-status', say('appearanceChangesApply'));
     footStatus.setAttribute('role', 'status');
     footStatus.setAttribute('aria-live', 'polite');
     const footActions = mk(doc, 'div', 'tk-settings-foot-actions');
-    const closeFootBtn = mk(doc, 'button', 'tk-settings-btn', 'Close');
+    const closeFootBtn = mk(doc, 'button', 'tk-settings-btn', say('close'));
     closeFootBtn.type = 'button';
-    const saveBtn = mk(doc, 'button', 'tk-settings-btn is-primary', 'Save Encrypted Settings');
+    const saveBtn = mk(doc, 'button', 'tk-settings-btn is-primary', say('saveEncryptedSettings'));
     saveBtn.type = 'button';
     saveBtn.hidden = true;
     footActions.append(closeFootBtn, saveBtn);
@@ -786,10 +1137,10 @@
     if (existingNodes?.systemSection) {
       tagSearchable(existingNodes.systemSection, {
         tabId: 'vault',
-        section: 'Vault, Backup & Sync',
-        label: 'Vault Status Backup Sync Version History',
-        hint: 'Embedded SQLCipher 4 vault status, encrypted snapshots, sync, and history diffs',
-        keywords: 'vault sqlcipher backup snapshot sync refresh history versions database encrypted',
+        section: say('vaultBackupSync'),
+        label: say('vaultStatusBackup'),
+        hint: say('embeddedSqlcipherVault'),
+        keywords: say('vaultSqlcipherBackup'),
       });
       vaultHost.appendChild(existingNodes.systemSection);
     }
@@ -800,15 +1151,15 @@
     const connectorsHost = mk(doc, 'div', 'tk-settings-panel');
     const connectorsMcpCard = mk(doc, 'div', 'tk-settings-card');
     if (existingNodes?.connList) {
-      connectorsMcpCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Connection Status & Live Tests'));
+      connectorsMcpCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('connectionStatusLive')));
       connectorsMcpCard.appendChild(existingNodes.connList);
       connectorsMcpCard.hidden = false;
       tagSearchable(connectorsMcpCard, {
         tabId: 'connectors',
-        section: 'Connection Tests',
-        label: 'Test oMLX Fastmail SQLCipher Connections',
-        hint: 'Run live connection checks against configured endpoints',
-        keywords: 'test connection omlx fastmail sqlcipher health check endpoint status',
+        section: say('connectionTests'),
+        label: say('testOmlxFastmail'),
+        hint: say('runLiveConnection'),
+        keywords: say('testConnectionOmlx'),
       });
     }
     tabPanels.get('connectors').append(connectorsHost);
@@ -831,9 +1182,9 @@
       isDirty = Boolean(dirty);
       if (!hostFormState) return;
       saveBtn.disabled = isSaving || !isDirty;
-      if (isSaving) setFootStatus('Sealing settings…');
-      else if (isDirty) setFootStatus('Unsaved changes to thoughtknot.json / secrets.sealed.json.', 'dirty');
-      else setFootStatus('All host settings saved. Appearance changes apply immediately.', 'ok');
+      if (isSaving) setFootStatus(say('sealingSettings'));
+      else if (isDirty) setFootStatus(say('unsavedChangesThoughtknot'), 'dirty');
+      else setFootStatus(say('allHostSettings'), 'ok');
     }
 
     function selectTab(id, { focusTab = false } = {}) {
@@ -897,7 +1248,7 @@
 
       emptyState.hidden = !(active && totalHits === 0);
       if (active && totalHits === 0) {
-        emptyMsg.textContent = `No settings match "${q.trim()}". Try theme, font, zoom, backup, sqlcipher, fastmail, omlx, tls, or passkey.`;
+        emptyMsg.textContent = say('noSettingsMatch', { query: q.trim() });
       }
     }
 
@@ -920,13 +1271,13 @@
         for (const node of dialog.querySelectorAll('.tk-key-change')) paintKeyChange(node);
         setStatus(message);
       };
-      show(true, 'Look for the ThoughtKnot window on your Mac and paste the new key there.', '');
+      show(true, say('lookThoughtknotWindow'), '');
       try {
         const res = await changeFastmailKey();
-        const message = res?.message || 'No answer from ThoughtKnot. Check the key status and try again.';
+        const message = res?.message || say('noAnswerFrom');
         show(false, message, res?.ok ? 'is-ok' : 'is-warn');
       } catch (err) {
-        show(false, `Key not changed: ${err?.message || err}`, 'is-warn');
+        show(false, say('keyNotChanged', { what: err?.message || err }), 'is-warn');
       }
     }
 
@@ -934,7 +1285,7 @@
       const btn = node.querySelector('button');
       const note = node.querySelector('.tk-key-change-status');
       const configured = Boolean(getReadOnlyStatus()?.fastmailConfigured);
-      btn.textContent = keyChange.busy ? 'Waiting for your Mac…' : configured ? 'Change key' : 'Add key';
+      btn.textContent = keyChange.busy ? say('waitingYourMac') : configured ? say('changeKey') : say('addKey');
       btn.setAttribute('aria-disabled', keyChange.busy ? 'true' : 'false');
       note.textContent = keyChange.message;
       note.className = `tk-settings-hint tk-key-change-status ${keyChange.tone}`.trim();
@@ -950,10 +1301,15 @@
       btn.setAttribute('aria-describedby', 'tk-key-change-status');
       btn.onclick = () => void runFastmailKeyChange();
       right.append(
-        mk(doc, 'span', `tk-settings-badge${configured ? ' is-ok' : ''}`, configured ? 'Configured ✓' : 'Not set'),
+        mk(
+          doc,
+          'span',
+          `tk-settings-badge${configured ? ' is-ok' : ''}`,
+          configured ? say('configured') : say('notSet'),
+        ),
         btn,
       );
-      row.append(mk(doc, 'span', 'tk-settings-label', 'Fastmail API Token'), right);
+      row.append(mk(doc, 'span', 'tk-settings-label', say('fastmailApiToken')), right);
       const note = mk(doc, 'span', 'tk-settings-hint tk-key-change-status');
       note.id = 'tk-key-change-status';
       note.setAttribute('role', 'status');
@@ -967,15 +1323,16 @@
       saveBtn.hidden = true;
       connectorsMcpCard.hidden = false;
       const ro = getReadOnlyStatus() || {};
-      modeBadge.textContent = hostAuthNeeded ? 'Sign In Required for Host Settings' : 'MCP · Read-Only Secrets';
+      modeBadge.textContent = hostAuthNeeded ? say('signRequiredHost') : say('mcpReadOnly');
 
       // General & Workspace (read-only)
       generalHost.textContent = '';
       const genCard = mk(doc, 'div', 'tk-settings-card');
-      genCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Workspace Preferences'));
+      genCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('workspacePreferences')));
       const stepRow = mk(doc, 'div', 'tk-settings-row');
-      stepRow.appendChild(mk(doc, 'span', 'tk-settings-label', 'Double-click to step into nested containers'));
-      const stepVal = ro.stepInOnDoubleClick === undefined ? 'Managed on host' : ro.stepInOnDoubleClick ? 'On' : 'Off';
+      stepRow.appendChild(mk(doc, 'span', 'tk-settings-label', say('doubleClickStep')));
+      const stepVal =
+        ro.stepInOnDoubleClick === undefined ? say('managedHost') : ro.stepInOnDoubleClick ? say('on') : say('off');
       stepRow.appendChild(mk(doc, 'span', 'tk-settings-badge', stepVal));
       genCard.append(
         stepRow,
@@ -988,17 +1345,17 @@
         ),
       );
       if (hostAuthNeeded && typeof onSignInRequest === 'function') {
-        const signInBtn = mk(doc, 'button', 'tk-settings-btn is-primary', 'Sign In to Edit Host Settings');
+        const signInBtn = mk(doc, 'button', 'tk-settings-btn is-primary', say('signEditHost'));
         signInBtn.type = 'button';
         signInBtn.onclick = () => onSignInRequest();
         genCard.appendChild(signInBtn);
       }
       tagSearchable(genCard, {
         tabId: 'general',
-        section: 'Workspace',
-        label: 'Vault Root Folder & Nested Container Step-In',
-        hint: 'Workspace root folder and double-click step-in preference',
-        keywords: 'vault root folder workspace general step in double click nested container',
+        section: say('workspace'),
+        label: say('vaultRootFolder'),
+        hint: say('workspaceRootFolder'),
+        keywords: say('vaultRootFolder2'),
       });
       generalHost.appendChild(genCard);
 
@@ -1006,21 +1363,14 @@
       vaultHostCard.textContent = '';
       if (!existingNodes?.systemSection) {
         const vCard = mk(doc, 'div', 'tk-settings-card');
-        vCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Vault Status'));
-        vCard.appendChild(
-          mk(
-            doc,
-            'p',
-            'tk-settings-hint',
-            'ThoughtKnot runs on embedded SQLCipher 4 with encrypted dual-tier backups. Open the unified workspace (/app) for live Backup, Sync, and Version History controls.',
-          ),
-        );
+        vCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('vaultStatus')));
+        vCard.appendChild(mk(doc, 'p', 'tk-settings-hint', say('thoughtknotRunsEmbedded')));
         tagSearchable(vCard, {
           tabId: 'vault',
-          section: 'Vault, Backup & Sync',
-          label: 'Vault Status Backup Sync Version History',
-          hint: 'Embedded SQLCipher 4 vault status and backup controls',
-          keywords: 'vault sqlcipher backup snapshot sync history database encrypted',
+          section: say('vaultBackupSync'),
+          label: say('vaultStatusBackup'),
+          hint: say('embeddedSqlcipherVault2'),
+          keywords: say('vaultSqlcipherBackup2'),
         });
         vaultHostCard.appendChild(vCard);
       }
@@ -1029,50 +1379,36 @@
       connectorsHost.textContent = '';
       if (!existingNodes?.connList) {
         const cCard = mk(doc, 'div', 'tk-settings-card');
-        cCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Endpoints & Connectors'));
-        cCard.appendChild(
-          mk(
-            doc,
-            'p',
-            'tk-settings-hint',
-            reasonText || 'Sign in to view or edit SQLCipher, oMLX Vision, Fastmail JMAP, and Tier 1 skip markers.',
-          ),
-        );
+        cCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('endpointsConnectors')));
+        cCard.appendChild(mk(doc, 'p', 'tk-settings-hint', reasonText || say('signViewEdit')));
         tagSearchable(cCard, {
           tabId: 'connectors',
-          section: 'Connectors & Endpoints',
-          label: 'SQLCipher oMLX Fastmail Endpoints',
-          hint: 'Connector URLs, Fastmail mailbox, and Tier 1 skip markers',
-          keywords: 'sqlcipher omlx fastmail jmap endpoint url mailbox tier1 skip markers',
+          section: say('connectorsEndpoints'),
+          label: say('sqlcipherOmlxFastmail'),
+          hint: say('connectorUrlsFastmail'),
+          keywords: say('sqlcipherOmlxFastmail2'),
         });
         connectorsHost.appendChild(cCard);
       } else {
         const summaryCard = mk(doc, 'div', 'tk-settings-card');
-        summaryCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Configured Endpoints (Read-Only)'));
+        summaryCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('configuredEndpointsRead')));
         const rows = [
-          ['oMLX Vision URL', ro.omlxUrl || 'http://127.0.0.1:8080/v1'],
-          ['Fastmail Mailbox', ro.fastmailMailbox || 'References'],
-          ['Database', ro.sqlcipherUrl ? ro.sqlcipherUrl : 'Embedded SQLCipher 4'],
+          [say('omlxVisionUrl'), ro.omlxUrl || 'http://127.0.0.1:8080/v1'],
+          [say('fastmailMailbox'), ro.fastmailMailbox || DEFAULT_MAILBOX],
+          [say('database'), ro.sqlcipherUrl ? ro.sqlcipherUrl : say('embeddedSqlcipher')],
         ];
         for (const [k, v] of rows) {
           const r = mk(doc, 'div', 'tk-settings-row');
           r.append(mk(doc, 'span', 'tk-settings-label', k), mk(doc, 'span', 'tk-settings-hint', String(v)));
           summaryCard.appendChild(r);
         }
-        summaryCard.appendChild(
-          mk(
-            doc,
-            'span',
-            'tk-settings-hint',
-            'Endpoint editing is host-only. Use the live Test buttons below to check connectivity.',
-          ),
-        );
+        summaryCard.appendChild(mk(doc, 'span', 'tk-settings-hint', say('endpointEditingHost')));
         tagSearchable(summaryCard, {
           tabId: 'connectors',
-          section: 'Endpoints',
-          label: 'oMLX Vision Fastmail SQLCipher Endpoints',
-          hint: 'Read-only endpoint summary for connectors',
-          keywords: 'sqlcipher omlx fastmail jmap endpoint url mailbox startup wait tier1 markers',
+          section: say('endpoints'),
+          label: say('omlxVisionFastmail'),
+          hint: say('readOnlyEndpoint'),
+          keywords: say('sqlcipherOmlxFastmail3'),
         });
         connectorsHost.appendChild(summaryCard);
       }
@@ -1088,30 +1424,30 @@
           : 'Encrypted secrets, TLS keys, and Passkeys are strictly host-only and never cross MCP. Open the local ThoughtKnot host (http://127.0.0.1:8787) → Settings to edit sealed credentials.');
       tagSearchable(secBanner, {
         tabId: 'security',
-        section: 'Privacy Boundary',
-        label: 'Host-Only Secrets Privacy Boundary',
-        hint: 'Encrypted connector secrets and passkeys never cross MCP',
-        keywords: 'security secret mcp boundary privacy keychain sealed host only',
+        section: say('privacyBoundary'),
+        label: say('hostOnlySecrets'),
+        hint: say('encryptedConnectorSecrets'),
+        keywords: say('securitySecretMcp'),
       });
       securityHost.appendChild(secBanner);
 
       const secCard = mk(doc, 'div', 'tk-settings-card');
       secCard.appendChild(
-        mk(doc, 'h3', 'tk-settings-card-title', `Security & Secrets Status${canChangeKey ? '' : ' (Read-Only)'}`),
+        mk(doc, 'h3', 'tk-settings-card-title', canChangeKey ? say('secretsStatus') : say('secretsStatusReadOnly')),
       );
       if (existingNodes?.appMeta) {
         secCard.appendChild(existingNodes.appMeta);
       }
       const statusPairs = [
         [
-          'Secrets Vault (secrets.sealed.json)',
-          ro.locked ? 'Locked (Keychain unavailable)' : ro.hasSealedFile ? 'Sealed (AES-256-GCM)' : 'Ready',
+          say('secretsVaultSecrets'),
+          ro.locked ? say('lockedKeychainUnavailable') : ro.hasSealedFile ? say('sealedAesGcm') : say('ready'),
         ],
-        ['Local HTTPS (TLS)', ro.tlsConfigured ? 'Configured 🔒' : 'HTTP Loopback / Unconfigured'],
-        ...(canChangeKey ? [] : [['Fastmail API Token', ro.fastmailConfigured ? 'Configured ✓' : 'Not set']]),
-        ['SQLCipher Bearer Token', ro.sqlcipherConfigured ? 'Configured ✓' : 'Not set'],
-        ['oMLX Local API Key', ro.omlxConfigured ? 'Configured ✓' : 'Local / Optional'],
-        ['Passkeys (WebAuthn)', 'Host-only (open local host)'],
+        [say('localHttpsTls'), ro.tlsConfigured ? say('configured2') : say('httpLoopbackUnconfigured')],
+        ...(canChangeKey ? [] : [[say('fastmailApiToken'), ro.fastmailConfigured ? say('configured') : say('notSet')]]),
+        [say('sqlcipherBearerToken'), ro.sqlcipherConfigured ? say('configured') : say('notSet')],
+        [say('omlxLocalApi2'), ro.omlxConfigured ? say('configured') : say('localOptional')],
+        [say('passkeysWebauthn'), say('hostOnlyOpen')],
       ];
       if (canChangeKey) secCard.appendChild(buildKeyChange());
       for (const [label, val] of statusPairs) {
@@ -1126,26 +1462,21 @@
         secCard.appendChild(r);
       }
       if (hostAuthNeeded && typeof onSignInRequest === 'function') {
-        const signInBtn = mk(doc, 'button', 'tk-settings-btn is-primary', 'Sign In to Manage Secrets & Passkeys');
+        const signInBtn = mk(doc, 'button', 'tk-settings-btn is-primary', say('signManageSecrets'));
         signInBtn.type = 'button';
         signInBtn.onclick = () => onSignInRequest();
         secCard.appendChild(signInBtn);
       }
       tagSearchable(secCard, {
         tabId: 'security',
-        section: 'Encrypted App Secrets',
-        label: 'TLS Secrets Vault Fastmail SQLCipher oMLX Keychain Passkeys Status',
-        hint: 'Read-only configured and locked indicators for secrets.sealed.json, TLS, and passkeys',
-        keywords:
-          'tls https certificate secret sealed keychain fastmail sqlcipher omlx passkey webauthn locked configured',
+        section: say('encryptedAppSecrets'),
+        label: say('tlsSecretsVault'),
+        hint: say('readOnlyConfigured'),
+        keywords: say('tlsHttpsCertificate'),
       });
       securityHost.appendChild(secCard);
 
-      setFootStatus(
-        hostAuthNeeded
-          ? 'Sign in to edit host-backed settings.'
-          : 'Appearance saves locally; secrets are read-only over MCP.',
-      );
+      setFootStatus(hostAuthNeeded ? say('signEditHost2') : say('appearanceSavesLocally'));
       if (searchInput.value.trim()) applySearch();
     }
 
@@ -1153,7 +1484,7 @@
       abortActiveTests();
       loadedHostSnap = snap;
       hostAuthNeeded = false;
-      modeBadge.textContent = 'Host & Local';
+      modeBadge.textContent = say('hostLocal');
       const cfg = snap.settings || {};
       const secrets = snap.secrets || {};
       const secretInputs = new Map();
@@ -1162,32 +1493,32 @@
       // General & Workspace
       generalHost.textContent = '';
       const genCard = mk(doc, 'div', 'tk-settings-card');
-      genCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Workspace & Interaction'));
+      genCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('workspaceInteraction')));
       const fVault = buildLabeledInput(doc, {
         id: 'settings-vault-root',
-        label: 'Vault Root Folder',
+        label: say('vaultRootFolder3'),
         value: cfg.vaultRoot || '',
         placeholder: '~/.thoughtknot/vault',
-        hint: 'Path where your local ThoughtKnot encrypted vault files live.',
+        hint: say('pathWhereYour'),
       });
       tagSearchable(fVault.wrap, {
         tabId: 'general',
-        section: 'Workspace',
-        label: 'Vault Root Folder',
-        hint: 'Local directory for ThoughtKnot vault data',
-        keywords: 'vault root folder path directory workspace general',
+        section: say('workspace'),
+        label: say('vaultRootFolder3'),
+        hint: say('localDirectoryThoughtknot'),
+        keywords: say('vaultRootFolder4'),
       });
       const fStepInWrap = mk(doc, 'label', 'tk-settings-checkbox');
       const fStepIn = mk(doc, 'input');
       fStepIn.type = 'checkbox';
       fStepIn.checked = Boolean(cfg.stepInOnDoubleClick);
-      fStepInWrap.append(fStepIn, mk(doc, 'span', 'tk-settings-label', 'Double-click to step into nested containers'));
+      fStepInWrap.append(fStepIn, mk(doc, 'span', 'tk-settings-label', say('doubleClickStep')));
       tagSearchable(fStepInWrap, {
         tabId: 'general',
-        section: 'Interaction',
-        label: 'Double-click to step into nested containers',
-        hint: 'stepInOnDoubleClick navigation behavior',
-        keywords: 'double click step in nested container navigation general interaction',
+        section: say('interaction'),
+        label: say('doubleClickStep'),
+        hint: say('stepinondoubleclickNavigationBehavior'),
+        keywords: say('doubleClickStep2'),
       });
       genCard.append(fVault.wrap, fStepInWrap);
       generalHost.appendChild(genCard);
@@ -1196,25 +1527,17 @@
       vaultHostCard.textContent = '';
       if (!existingNodes?.systemSection) {
         const vCard = mk(doc, 'div', 'tk-settings-card');
-        vCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Vault Status'));
+        vCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('vaultStatus')));
         const badgeRow = mk(doc, 'div', 'tk-settings-row');
-        badgeRow.appendChild(mk(doc, 'span', 'tk-settings-label', 'Storage Backend'));
-        badgeRow.appendChild(mk(doc, 'span', 'tk-settings-badge is-ok', 'Embedded SQLCipher 4'));
-        vCard.append(
-          badgeRow,
-          mk(
-            doc,
-            'span',
-            'tk-settings-hint',
-            'Non-secret settings save to thoughtknot.json. Use /app for Backup, Sync, and Version History controls.',
-          ),
-        );
+        badgeRow.appendChild(mk(doc, 'span', 'tk-settings-label', say('storageBackend')));
+        badgeRow.appendChild(mk(doc, 'span', 'tk-settings-badge is-ok', say('embeddedSqlcipher')));
+        vCard.append(badgeRow, mk(doc, 'span', 'tk-settings-hint', say('nonSecretSettings')));
         tagSearchable(vCard, {
           tabId: 'vault',
-          section: 'Vault, Backup & Sync',
-          label: 'Vault Status Backup Sync SQLCipher',
-          hint: 'Embedded SQLCipher 4 backend and dual-tier backups',
-          keywords: 'vault sqlcipher backup snapshot sync refresh history database encrypted',
+          section: say('vaultBackupSync'),
+          label: say('vaultStatusBackup2'),
+          hint: say('embeddedSqlcipherBackend'),
+          keywords: say('vaultSqlcipherBackup3'),
         });
         vaultHostCard.appendChild(vCard);
       }
@@ -1223,7 +1546,7 @@
       connectorsMcpCard.hidden = true;
       connectorsHost.textContent = '';
       const endCard = mk(doc, 'div', 'tk-settings-card');
-      endCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Database & Local AI Endpoints'));
+      endCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('databaseLocalAi')));
       const remoteSqlCipherUrl = String(cfg.sqlcipherUrl || '').trim();
       const hasRemoteSqlCipher = remoteSqlCipherUrl.length > 0;
       let fSqlUrl = null;
@@ -1231,16 +1554,16 @@
       if (hasRemoteSqlCipher) {
         fSqlUrl = buildLabeledInput(doc, {
           id: 'settings-sqlcipher-url',
-          label: 'SQLCipher Daemon URL',
+          label: say('sqlcipherDaemonUrl'),
           value: remoteSqlCipherUrl,
           placeholder: 'http://127.0.0.1:8788',
-          hint: 'Legacy remote HTTP daemon URL for live Mission stores (embedded SQLCipher 4 runs automatically when cleared).',
+          hint: say('legacyRemoteHttp'),
         });
         const testSqlCipher = createConnectionTestControl(doc, {
           api: hostApi,
           activeControllers,
           connector: 'sqlcipher',
-          buttonLabel: 'Test SQLCipher Connection',
+          buttonLabel: say('testSqlcipherConnection'),
           getPayload: () => ({
             url: fSqlUrl.inp.value.trim(),
             token: secretInputs.get('sqlcipherToken')?.value.trim() || undefined,
@@ -1250,49 +1573,46 @@
         sqlBlock.append(fSqlUrl.wrap, testSqlCipher);
         tagSearchable(sqlBlock, {
           tabId: 'connectors',
-          section: 'Database & Local AI',
-          label: 'SQLCipher Daemon URL',
-          hint: 'Legacy remote endpoint and Test SQLCipher Connection check',
-          keywords: 'sqlcipher daemon url database encrypted port 8788 test connection',
+          section: say('databaseLocalAi2'),
+          label: say('sqlcipherDaemonUrl'),
+          hint: say('legacyRemoteEndpoint'),
+          keywords: say('sqlcipherDaemonUrl2'),
         });
       } else {
         const dbRow = mk(doc, 'div', 'tk-settings-row');
         dbRow.append(
-          mk(doc, 'span', 'tk-settings-label', 'Database'),
-          mk(doc, 'span', 'tk-settings-badge is-ok', 'Embedded SQLCipher 4 (active locally)'),
+          mk(doc, 'span', 'tk-settings-label', say('database')),
+          mk(doc, 'span', 'tk-settings-badge is-ok', say('embeddedSqlcipherActive')),
         );
-        sqlBlock.append(
-          dbRow,
-          mk(doc, 'span', 'tk-settings-hint', 'Encrypted local SQLCipher 4 runs automatically inside ThoughtKnot.'),
-        );
+        sqlBlock.append(dbRow, mk(doc, 'span', 'tk-settings-hint', say('encryptedLocalSqlcipher')));
         tagSearchable(sqlBlock, {
           tabId: 'connectors',
-          section: 'Database & Local AI',
-          label: 'Database Embedded SQLCipher 4 (active locally)',
-          hint: 'Local encrypted database runs automatically inside ThoughtKnot',
-          keywords: 'sqlcipher database embedded local encrypted',
+          section: say('databaseLocalAi2'),
+          label: say('databaseEmbeddedSqlcipher'),
+          hint: say('localEncryptedDatabase'),
+          keywords: say('sqlcipherDatabaseEmbedded'),
         });
       }
 
       const fOmlxUrl = buildLabeledInput(doc, {
         id: 'settings-omlx-url',
-        label: 'Local oMLX Vision URL',
+        label: say('localOmlxVision'),
         value: cfg.omlxUrl || 'http://127.0.0.1:8080/v1',
         placeholder: 'http://127.0.0.1:8080/v1',
       });
       const fOmlxWait = buildLabeledInput(doc, {
         id: 'settings-omlx-wait',
-        label: 'oMLX Startup Wait (seconds)',
+        label: say('omlxStartupWait'),
         value: String(cfg.omlxStartupWaitSec ?? 30),
         type: 'number',
-        hint: 'Wait up to this many seconds if oMLX is starting or loading a model.',
+        hint: say('waitUpMany'),
         attrs: { min: 0, max: 120, step: 5 },
       });
       const testOmlx = createConnectionTestControl(doc, {
         api: hostApi,
         activeControllers,
         connector: 'omlx',
-        buttonLabel: 'Test oMLX Connection',
+        buttonLabel: say('testOmlxConnection'),
         isStartupAware: true,
         getPayload: () => {
           const parsedSec = Number(fOmlxWait.inp.value.trim());
@@ -1309,25 +1629,25 @@
       omlxBlock.append(fOmlxUrl.wrap, fOmlxWait.wrap, testOmlx);
       tagSearchable(omlxBlock, {
         tabId: 'connectors',
-        section: 'Database & Local AI',
-        label: 'Local oMLX Vision URL & Startup Wait',
-        hint: 'Local vision OCR endpoint, startup timeout, and Test oMLX Connection button',
-        keywords: 'omlx vision ocr ai local url startup wait timeout test connection',
+        section: say('databaseLocalAi2'),
+        label: say('localOmlxVision2'),
+        hint: say('localVisionOcr'),
+        keywords: say('omlxVisionOcr2'),
       });
       endCard.append(sqlBlock, omlxBlock);
       connectorsHost.appendChild(endCard);
 
       const fmCard = mk(doc, 'div', 'tk-settings-card');
-      fmCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Fastmail References Capture'));
+      fmCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('fastmailReferencesCapture')));
       const fMailbox = buildLabeledInput(doc, {
         id: 'settings-fastmail-mailbox',
-        label: 'Fastmail Mailbox / Label',
-        value: cfg.fastmailMailbox || 'References',
-        placeholder: 'References',
+        label: say('fastmailMailboxLabel'),
+        value: cfg.fastmailMailbox || DEFAULT_MAILBOX,
+        placeholder: DEFAULT_MAILBOX,
       });
       const fJmapUrl = buildLabeledInput(doc, {
         id: 'settings-fastmail-url',
-        label: 'Fastmail JMAP Session URL',
+        label: say('fastmailJmapSession'),
         value: cfg.fastmailSessionUrl || 'https://api.fastmail.com/jmap/session',
         placeholder: 'https://api.fastmail.com/jmap/session',
       });
@@ -1335,7 +1655,7 @@
         api: hostApi,
         activeControllers,
         connector: 'fastmail',
-        buttonLabel: 'Test Fastmail Connection',
+        buttonLabel: say('testFastmailConnection'),
         getPayload: () => ({
           url: fJmapUrl.inp.value.trim(),
           mailbox: fMailbox.inp.value.trim(),
@@ -1347,24 +1667,24 @@
       fmBlock.append(fMailbox.wrap, fJmapUrl.wrap, testFastmail);
       tagSearchable(fmBlock, {
         tabId: 'connectors',
-        section: 'Fastmail Capture',
-        label: 'Fastmail Mailbox / Label & JMAP Session URL',
-        hint: 'Fastmail references intake mailbox, JMAP URL, and Test Fastmail Connection button',
-        keywords: 'fastmail jmap email mailbox label references capture test connection',
+        section: say('fastmailCapture'),
+        label: say('fastmailMailboxLabel2'),
+        hint: say('fastmailReferencesIntake'),
+        keywords: say('fastmailJmapEmail2'),
       });
       const fMarkers = buildLabeledInput(doc, {
         id: 'settings-tier1-markers',
-        label: 'Extra Tier 1 Skip Markers (comma-separated)',
+        label: say('extraTierSkip'),
         value: Array.isArray(cfg.tier1Markers) ? cfg.tier1Markers.join(', ') : '',
-        placeholder: 'e.g. family trust, clinic',
-        hint: 'Messages matching Tier 1 markers are skipped when pulling into Tier 2 research/.',
+        placeholder: say('eGFamily'),
+        hint: say('messagesMatchingTier'),
       });
       tagSearchable(fMarkers.wrap, {
         tabId: 'connectors',
-        section: 'Fastmail Capture',
-        label: 'Extra Tier 1 Skip Markers',
-        hint: 'Comma-separated keywords skipped during Tier 2 intake',
-        keywords: 'tier1 private skip markers filter fastmail privacy',
+        section: say('fastmailCapture'),
+        label: say('extraTierSkip2'),
+        hint: say('commaSeparatedKeywords'),
+        keywords: say('tierPrivateSkip'),
       });
       fmCard.append(fmBlock, fMarkers.wrap);
       connectorsHost.appendChild(fmCard);
@@ -1372,65 +1692,51 @@
       // Security & Secrets
       securityHost.textContent = '';
       if (snap.locked) {
-        const lockedCallout = mk(
-          doc,
-          'div',
-          'tk-settings-callout is-warn',
-          'Existing secrets.sealed.json is locked (master key unavailable in Keychain). Saving a new secret requires Keychain access.',
-        );
+        const lockedCallout = mk(doc, 'div', 'tk-settings-callout is-warn', say('existingSecretsSealed'));
         securityHost.appendChild(lockedCallout);
       }
 
       const tlsCard = mk(doc, 'div', 'tk-settings-card');
-      tlsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Local HTTPS (TLS)'));
+      tlsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('localHttpsTls')));
       const tlsRow = mk(doc, 'div', 'tk-settings-row');
-      tlsRow.appendChild(mk(doc, 'span', 'tk-settings-label', 'Transport Status'));
+      tlsRow.appendChild(mk(doc, 'span', 'tk-settings-label', say('transportStatus')));
       tlsRow.appendChild(
         mk(
           doc,
           'span',
           'tk-settings-badge' + (snap.tlsEnabled ? ' is-ok' : ''),
-          snap.tlsEnabled ? 'HTTPS Active 🔒' : 'HTTP Loopback',
+          snap.tlsEnabled ? say('httpsActive') : say('httpLoopback'),
         ),
       );
       const fTlsCert = buildLabeledInput(doc, {
         id: 'settings-tls-cert',
-        label: 'TLS Certificate Path (.pem)',
+        label: say('tlsCertificatePath'),
         value: cfg.tlsCertPath || '',
         placeholder: '~/.config/thoughtknot/tls/thoughtknot-cert.pem',
       });
       const fTlsKey = buildLabeledInput(doc, {
         id: 'settings-tls-key',
-        label: 'TLS Private Key Path (.pem, mode 0600)',
+        label: say('tlsPrivateKey'),
         value: cfg.tlsKeyPath || '',
         placeholder: '~/.config/thoughtknot/tls/thoughtknot-key.pem',
-        hint: 'Run "npm run tls-init --workspace packages/thoughtknot" to generate a local certificate, then restart ThoughtKnot.',
+        hint: say('runNpmRun'),
       });
       tlsCard.append(tlsRow, fTlsCert.wrap, fTlsKey.wrap);
       tagSearchable(tlsCard, {
         tabId: 'security',
-        section: 'Local HTTPS (TLS)',
-        label: 'Local HTTPS (TLS) Certificate & Private Key',
-        hint: 'Transport status, PEM certificate path, and private key path',
-        keywords: 'tls https ssl certificate pem key loopback security transport',
+        section: say('localHttpsTls'),
+        label: say('localHttpsTls2'),
+        hint: say('transportStatusPem'),
+        keywords: say('tlsHttpsSsl'),
       });
       securityHost.appendChild(tlsCard);
 
       const secSecrets = mk(doc, 'div', 'tk-settings-card');
-      secSecrets.appendChild(
-        mk(doc, 'h3', 'tk-settings-card-title', 'Encrypted App Secrets (AES-256-GCM · Keychain Master Key)'),
-      );
+      secSecrets.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('encryptedAppSecrets2')));
       if (existingNodes?.appMeta) {
         secSecrets.appendChild(existingNodes.appMeta);
       }
-      secSecrets.appendChild(
-        mk(
-          doc,
-          'span',
-          'tk-settings-hint',
-          'All connector secrets are sealed in secrets.sealed.json with one master key in macOS Keychain — separate from Tier 1 private/ and never sent to AI or MCP tools.',
-        ),
-      );
+      secSecrets.appendChild(mk(doc, 'span', 'tk-settings-hint', say('allConnectorSecrets')));
 
       const showSqlCipherSecret = hasRemoteSqlCipher || Boolean(secrets.sqlcipherToken?.configured);
       const builtinSecretMeta = SECRET_META.filter((m) => m.key !== 'sqlcipherToken' || showSqlCipherSecret);
@@ -1439,9 +1745,9 @@
         ...builtinSecretMeta,
         ...extraKeys.map((key) => ({
           key,
-          label: `Custom Secret: ${key}`,
-          placeholder: `Replace ${key}…`,
-          keywords: `custom secret ${key} sealed keychain rotate clear`,
+          label: say('customSecret', { key }),
+          placeholder: say('replace', { key }),
+          keywords: say('customSecretSealed', { key }),
         })),
       ];
 
@@ -1455,23 +1761,23 @@
           doc,
           'span',
           'tk-settings-badge' + (info.configured ? ' is-ok' : ''),
-          info.configured ? 'Configured ✓' : 'Not set',
+          info.configured ? say('configured') : say('notSet'),
         );
         rightWrap.appendChild(badge);
         if (info.configured) {
-          const clearBtn = mk(doc, 'button', 'tk-settings-chip', 'Clear');
+          const clearBtn = mk(doc, 'button', 'tk-settings-chip', say('clear'));
           clearBtn.type = 'button';
           clearBtn.onclick = () => {
             if (pendingClears.has(meta.key)) {
               pendingClears.delete(meta.key);
-              badge.textContent = 'Configured ✓';
+              badge.textContent = say('configured');
               badge.className = 'tk-settings-badge is-ok';
-              clearBtn.textContent = 'Clear';
+              clearBtn.textContent = say('clear');
             } else {
               pendingClears.add(meta.key);
-              badge.textContent = 'Will clear on save';
+              badge.textContent = say('willClearSave');
               badge.className = 'tk-settings-badge is-warn';
-              clearBtn.textContent = 'Undo';
+              clearBtn.textContent = say('undo');
             }
             markDirty(true);
           };
@@ -1481,18 +1787,16 @@
         const inp = mk(doc, 'input');
         inp.type = 'password';
         inp.autocomplete = 'new-password';
-        inp.placeholder = info.configured
-          ? 'Paste a new value to replace it, or leave blank to keep it'
-          : meta.placeholder;
+        inp.placeholder = info.configured ? say('pasteNewValue') : meta.placeholder;
         inp.setAttribute('aria-label', meta.label);
         inp.addEventListener('input', () => markDirty(true));
         secretInputs.set(meta.key, inp);
         row.append(headRowS, inp);
         tagSearchable(row, {
           tabId: 'security',
-          section: 'Encrypted App Secrets',
+          section: say('encryptedAppSecrets'),
           label: meta.label,
-          hint: 'Sealed in secrets.sealed.json via AES-256-GCM with Keychain master key',
+          hint: say('sealedSecretsSealed'),
           keywords: meta.keywords,
         });
         secSecrets.appendChild(row);
@@ -1501,44 +1805,42 @@
       const customWrap = mk(doc, 'div', 'tk-settings-custom-secret');
       const customName = mk(doc, 'input');
       customName.type = 'text';
-      customName.placeholder = 'Add custom secret name (e.g. bankFeedKey)';
-      customName.setAttribute('aria-label', 'Custom secret name');
+      customName.placeholder = say('addCustomSecret');
+      customName.setAttribute('aria-label', say('customSecretName'));
       const customVal = mk(doc, 'input');
       customVal.type = 'password';
       customVal.autocomplete = 'new-password';
-      customVal.placeholder = 'Secret value (sealed on save)';
-      customVal.setAttribute('aria-label', 'Custom secret value');
+      customVal.placeholder = say('secretValueSealed');
+      customVal.setAttribute('aria-label', say('customSecretValue'));
       customName.addEventListener('input', () => markDirty(true));
       customVal.addEventListener('input', () => markDirty(true));
       customWrap.append(customName, customVal);
       tagSearchable(customWrap, {
         tabId: 'security',
-        section: 'Encrypted App Secrets',
-        label: 'Add Custom Secret',
-        hint: 'Seal an additional named secret in secrets.sealed.json',
-        keywords: 'custom secret add new sealed keychain password api key',
+        section: say('encryptedAppSecrets'),
+        label: say('addCustomSecret2'),
+        hint: say('sealAdditionalNamed'),
+        keywords: say('customSecretAdd'),
       });
       secSecrets.appendChild(customWrap);
       securityHost.appendChild(secSecrets);
 
       const pkCard = mk(doc, 'div', 'tk-settings-card');
-      pkCard.appendChild(
-        mk(doc, 'h3', 'tk-settings-card-title', 'Passkeys (WebAuthn · 1Password, iCloud Keychain & Hardware Keys)'),
-      );
+      pkCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('passkeysWebauthnPassword')));
       const passkeysHost = mk(doc, 'div', 'passkeys-host');
       pkCard.appendChild(passkeysHost);
       tagSearchable(pkCard, {
         tabId: 'security',
-        section: 'Passkeys',
-        label: 'Passkeys (WebAuthn)',
-        hint: 'Register, rename, or remove WebAuthn passkeys for sign-in',
-        keywords: 'passkey webauthn login sign in 1password icloud keychain hardware key auth',
+        section: say('passkeys'),
+        label: say('passkeysWebauthn'),
+        hint: say('registerRenameRemove'),
+        keywords: say('passkeyWebauthnLogin'),
       });
       securityHost.appendChild(pkCard);
       if (window.__TK_PASSKEYS__?.mountPasskeyManager) {
         void window.__TK_PASSKEYS__.mountPasskeyManager(passkeysHost, { apiCall: hostApi, onStatus: setStatus });
       } else {
-        passkeysHost.appendChild(mk(doc, 'p', 'tk-settings-hint', 'Passkey manager unavailable in this browser.'));
+        passkeysHost.appendChild(mk(doc, 'p', 'tk-settings-hint', say('passkeyManagerUnavailable')));
       }
 
       // Wire dirty tracking on all non-secret inputs
@@ -1578,7 +1880,7 @@
       saveBtn.hidden = false;
       isDirty = false;
       saveBtn.disabled = true;
-      setFootStatus('All host settings saved. Appearance changes apply immediately.');
+      setFootStatus(say('allHostSettings'));
       if (searchInput.value.trim()) applySearch();
     }
 
@@ -1587,7 +1889,7 @@
       const st = hostFormState;
       isSaving = true;
       saveBtn.disabled = true;
-      setFootStatus('Sealing settings…');
+      setFootStatus(say('sealingSettings'));
       try {
         const nextSecrets = {};
         for (const [k, inp] of st.secretInputs.entries()) {
@@ -1614,7 +1916,7 @@
           tlsCertPath: st.fTlsCert.inp.value.trim(),
           tlsKeyPath: st.fTlsKey.inp.value.trim(),
           stepInOnDoubleClick: Boolean(st.fStepIn.checked),
-          fastmailMailbox: st.fMailbox.inp.value.trim() || 'References',
+          fastmailMailbox: st.fMailbox.inp.value.trim() || DEFAULT_MAILBOX,
           fastmailSessionUrl: st.fJmapUrl.inp.value.trim(),
           tier1Markers: markers,
         };
@@ -1629,12 +1931,12 @@
         });
         isSaving = false;
         renderHostForm(updated);
-        setFootStatus('Saved App Settings and sealed secrets (secrets.sealed.json).', 'ok');
-        setStatus('Saved App Settings and sealed secrets (secrets.sealed.json).');
+        setFootStatus(say('savedAppSettings'), 'ok');
+        setStatus(say('savedAppSettings'));
       } catch (err) {
         isSaving = false;
         saveBtn.disabled = false;
-        setFootStatus(`Save failed: ${err?.message || err}`, 'err');
+        setFootStatus(say('saveFailed', { what: err?.message || err }), 'err');
       }
     }
 
@@ -1643,7 +1945,7 @@
         renderReadOnlyHostTabs();
         return;
       }
-      setFootStatus('Loading host settings…');
+      setFootStatus(say('loadingHostSettings'));
       try {
         const snap = await hostApi('/api/host/settings', { skipAuthPrompt: true });
         renderHostForm(snap);
@@ -1651,11 +1953,9 @@
         const msg = String(err?.message || err || '');
         if (/403|sign in|auth|session/i.test(msg)) {
           hostAuthNeeded = true;
-          renderReadOnlyHostTabs(
-            'Sign in to edit workspace paths, connector endpoints, TLS keys, secrets, and passkeys.',
-          );
+          renderReadOnlyHostTabs(say('signEditWorkspace'));
         } else {
-          renderReadOnlyHostTabs(`Unable to load host settings: ${msg}`);
+          renderReadOnlyHostTabs(say('unableLoadHost', { msg }));
         }
       }
     }
