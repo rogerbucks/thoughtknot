@@ -378,6 +378,12 @@ async function refreshStatus() {
   });
   space.saw(st);
   state.authenticated = true;
+  if (space.isPrivateOnly()) {
+    // There is nothing else to choose here.
+    state.zone = el.zoneSelect.value = 'private';
+    el.zoneSelect.hidden = true;
+  }
+  if (st.privateVault.unlocked && !state.privateStatus.unlocked) window.dispatchEvent(new Event('tk-private-opened'));
   unsent.privateIs(st.privateVault.unlocked);
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
@@ -2877,10 +2883,11 @@ const stage2Workspace = el.stage2Wrap
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,
+        unlock: () => el.btnVaultLock.click(),
         // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
         menu: () =>
-          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnSettings]
-            .filter(Boolean)
+          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnVaultLock, el.btnSettings]
+            .filter((b) => b && !b.hidden)
             .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() }))
             .concat(fieldsOfOpenNote()),
       },

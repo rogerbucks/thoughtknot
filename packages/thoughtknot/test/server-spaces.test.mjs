@@ -467,8 +467,8 @@ test('an address from before opens the first workspace, and links from a new one
     assert.equal((await ask(to)).status, 200, to);
   }
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
-  assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false });
-  assert.deepEqual((await (await page(first)).at('/api/status')).json.space, { isFirst: true });
+  assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false, isPrivateOnly: false });
+  assert.deepEqual((await (await page(first)).at('/api/status')).json.space, { isFirst: true, isPrivateOnly: false });
   const { id } = (await a.write('Linked')).json.node;
   const link = (await a.tool('thoughtknot_link', { note: id })).text;
   assert.match(link, new RegExp(`/s/${a.code}/app\\?note=${id}`));

@@ -35,14 +35,18 @@ export class SaveFirst {
       const timer = setTimeout(() => end(false), this.waitMs);
       const look = setInterval(check, 100);
       this.waiting.set(id, { store, said: (by) => (windows.add(by), check()) });
-      for (const res of sseClients) res.write(`data: ${JSON.stringify({ type: 'save-now', id })}\n\n`);
+      for (const res of sseClients)
+        if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'save-now', id })}\n\n`);
     });
   }
 
   /** Before private notes open in the workspace with these parts. Refuses once when something may not be saved. */
   async before({ method, pathname, sess }, parts) {
-    if (method !== 'POST' || !OPENS.test(pathname)) return;
-    const others = this.openOnes().filter(({ store }) => store !== parts.store);
+    if (method === 'POST' && OPENS.test(pathname)) await this.beforeOpening(sess, parts.store);
+  }
+
+  async beforeOpening(sess, own) {
+    const others = this.openOnes().filter(({ store }) => store !== own);
     if (others.length === 0) return;
     const isSure = Date.now() - (this.asked.get(sess.csrf) ?? -Infinity) < SURE_MS;
     this.asked.clear();

@@ -14,6 +14,8 @@ const say = wordsFor('note-vault-change', {
   opening: 'Opening your notes.',
   failed: 'Your notes could not be opened. {why}',
   again: 'Try again',
+  locked: 'These private notes are locked.',
+  unlock: 'Unlock',
 });
 
 /**
@@ -117,6 +119,12 @@ export function vaultChange(ctx, drawBars) {
 
 /** The notes could not be read, and there are none on the screen yet. */
 export function sayNotOpened(ctx, err, again) {
+  const { unlock } = ctx.screen.host;
+  if (err.code === 'locked' && unlock) {
+    const open = barButton(ctx.doc, { key: 'unlock', label: say('unlock'), text: say('unlock'), run: unlock });
+    open.classList.add('tk-less-btn', 'is-main');
+    return showNoNote(ctx, mk(ctx.doc, 'p', '', say('locked')), open);
+  }
   const button = barButton(ctx.doc, { key: 'open-again', label: say('again'), text: say('again'), run: again });
-  showNoNote(ctx, mk(ctx.doc, 'p', '', say('failed', { why: err.message })), button);
+  return showNoNote(ctx, mk(ctx.doc, 'p', '', say('failed', { why: err.message })), button);
 }

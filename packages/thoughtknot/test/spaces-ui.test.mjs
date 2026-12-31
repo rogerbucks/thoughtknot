@@ -29,6 +29,7 @@ async function opened({
   fail = null,
   assistants,
   key,
+  made = {},
   more = {},
 } = {}) {
   const doc = makeFakeDoc();
@@ -55,7 +56,7 @@ async function opened({
     if (url.endsWith('/backups')) {
       return { research: [{ id: 'r1', createdAt: '2027-01-01T00:00:00Z', isDamaged: false }], private: [] };
     }
-    return body && url === '/api/host/spaces' ? { code: 'cccccccccccc' } : answer;
+    return body && url === '/api/host/spaces' ? { code: 'cccccccccccc', ...made } : answer;
   };
   const go = (to) => went.push(to);
   const ui = createSpaces({ doc, api, setStatus: () => {}, go, saving, space: { code: HERE } });
@@ -129,6 +130,39 @@ test('a new one is made and opened, and a name that is refused stays in its fiel
   await bad.submit();
   assert.match(bad.read(), /did not work\. That name is used\./);
   assert.deepEqual([bad.field(0).value, bad.went], ['Client A', []]);
+});
+
+test('one with only private notes has a number for a name while it is locked, and opens on the main page', async () => {
+  const hidden = { holds: ['private'], isPrivateOnly: true };
+  const spaces = [line(HERE, 'My notes'), line('dddddddddddd', 'Fig', hidden), line(THERE, null, hidden)];
+  const { press, read, went, asked, submit } = await opened({ spaces });
+  await press('Change Locked workspace 2');
+  assert.match(read(), /Its name is private too/);
+  assert.doesNotMatch(read(), /Assistants|How changes/);
+  await submit();
+  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/look`, { colour: undefined, symbol: undefined }]]);
+  await press('Locked workspace 2 No backup yet');
+  assert.deepEqual(went, [`/s/${THERE}/`]);
+});
+
+test('the recovery key of new private notes stays on the screen until the user says that it is saved', async () => {
+  const { press, read, went, asked, submit, field, dialog } = await opened({ made: { recoveryKey: 'made-up' } });
+  await press('New workspace');
+  field(0).value = 'Fig';
+  const kinds = dialog.querySelectorAll('input').filter((one) => one.type === 'radio');
+  for (const one of kinds) one.checked = one.value === 'private';
+  dialog.querySelector('fieldset').onchange();
+  dialog.querySelectorAll('input').find((one) => one.type === 'password').value = 'words for a test';
+  await submit();
+  const body = { name: 'Fig', kind: 'private', passphrase: 'words for a test' };
+  assert.deepEqual(asked, [['/api/host/spaces', body]]);
+  assert.match(read(), /shown only once.*made-up/);
+  dialog.dispatch('click', { target: dialog });
+  let isStopped = false;
+  dialog.dispatch('cancel', { preventDefault: () => (isStopped = true) });
+  assert.deepEqual([dialog.open, isStopped, went], [true, true, []]);
+  await press('I have saved it');
+  assert.deepEqual(went, ['/s/cccccccccccc/']);
 });
 
 test('going back to a backup asks first, and only the first workspace has no such choices', async () => {

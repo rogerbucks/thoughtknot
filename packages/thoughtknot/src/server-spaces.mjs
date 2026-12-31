@@ -2,6 +2,7 @@
 // picks the bundle of that workspace (space-bundles.mjs). Off unless createStudioServer is given `spaces`.
 import crypto from 'node:crypto';
 import { Refusal } from './schema.mjs';
+import { assertNoResearch, isPrivateOnly } from './space-private-only.mjs';
 
 /** What belongs to a workspace, so it needs a code in its address. web/space-address.js has the same rule. */
 export const SPACE_ROUTE =
@@ -69,13 +70,14 @@ export async function routeInSpace(ctx, space, route) {
     if (!isFirst && !isBuilt) {
       throw new Refusal('unavailable', 'This does not work in a new workspace yet.');
     }
+    assertNoResearch(entry, ctx);
     if (await spaces.saveFirst.hears(ctx, parts)) return undefined;
     await spaces.saveFirst.before(ctx, parts);
     return route({
       ...ctx,
       ...parts,
       spaces: null,
-      space: { isFirst },
+      space: { isFirst, isPrivateOnly: isPrivateOnly(entry) },
       signIn: ctx.sess,
       sess: { ...ctx.sess, csrf: csrfFor(ctx.sess, code) },
     });

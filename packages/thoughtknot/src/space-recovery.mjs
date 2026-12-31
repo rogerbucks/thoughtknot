@@ -91,7 +91,9 @@ export function keyIdIn(root) {
 export function wrapAgain(root, code, oldKey, appKey) {
   const masterKey = readSpaceKey(root, code, oldKey);
   try {
-    const name = sealSpaceName(appKey, code, openSpaceName(oldKey, code, readSpaceFile(root).name));
+    const old = readSpaceFile(root).name;
+    // One with only private notes has its name in those.
+    const name = old === undefined ? undefined : sealSpaceName(appKey, code, openSpaceName(oldKey, code, old));
     wrapSpaceKey(root, code, appKey, masterKey);
     return name;
   } finally {

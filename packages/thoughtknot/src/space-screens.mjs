@@ -9,6 +9,7 @@ import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
 import { faultOf, handleMend } from './space-mend.mjs';
 import { requireAppKey } from './space-keys.mjs';
 import { COLOURS, SYMBOLS, findSpace, rootOf } from './space-list.mjs';
+import { createPrivateOnly, isPrivateOnly, readPrivateNames, renamePrivate } from './space-private-only.mjs';
 import { isKeySaved, keyIdIn } from './space-recovery.mjs';
 import { listSpaceBackups, restoreSpace } from './space-restore.mjs';
 import { changeLook, createSpace, readSpaceNames } from './spaces.mjs';
@@ -29,6 +30,8 @@ const viewOf = (entry, { names, notes, asks, openCodes }, isOther) => ({
   // One that can't be read is null, and the screen says so.
   name: names.get(entry.code) ?? null,
   isFirst: entry.first,
+  // Its name is private too, so it is null while those notes are locked.
+  isPrivateOnly: isPrivateOnly(entry),
   holds: entry.holds,
   colour: entry.colour,
   symbol: entry.symbol,
@@ -47,10 +50,10 @@ function hasOtherKey(app, list, entry) {
 }
 
 /** All workspaces, for the signed-in user. */
-export function listForScreen({ app, list, openCodes = [] }) {
+export function listForScreen({ app, list, openCodes = [], privateNames = [] }) {
   const appKey = requireAppKey(app.keyStore, list.appKeyId);
   try {
-    const names = readSpaceNames(list, appKey);
+    const names = new Map([...readSpaceNames(list, appKey), ...privateNames]);
     const notes = readBackupNotes(app.configDir);
     const asks = openAsks(app, list);
     return {
@@ -72,7 +75,11 @@ const withNotes = (spaces, code, fn) =>
 
 /** What the user can do with one workspace. */
 const ACTIONS = Object.freeze({
-  look: ({ app }, code, { name, colour, symbol }) => void changeLook(app, code, { name, colour, symbol }),
+  look: async (spaces, code, { name, colour, symbol }) => {
+    const isHidden = isPrivateOnly(findSpace(spaces.list(), code));
+    if (isHidden && name !== undefined) await renamePrivate(spaces, code, name);
+    changeLook(spaces.app, code, { name: isHidden ? undefined : name, colour, symbol });
+  },
   workflow: (spaces, code, { workflow }) => withNotes(spaces, code, (db) => void setWorkflow(db, workflow)),
   // Beside the first one's own backups, which is where the job puts them too.
   archive: ({ app, first }, code) =>
@@ -101,11 +108,11 @@ export async function handleSpaceScreens(ctx) {
     return true;
   }
   const { app } = spaces;
-  const answer = (status = 200, more = {}) =>
-    sendJson(res, status, {
-      ...listForScreen({ app, list: spaces.list(), openCodes: spaces.openPrivateCodes() }),
-      ...more,
-    });
+  const answer = (status = 200, more = {}) => {
+    const list = spaces.list();
+    const open = { openCodes: spaces.openPrivateCodes(), privateNames: readPrivateNames(spaces, list) };
+    sendJson(res, status, { ...listForScreen({ app, list, ...open }), ...more });
+  };
   if (await handleMend(ctx, answer)) return true;
   const fault = faultOf(spaces);
   if (fault) {
@@ -119,9 +126,9 @@ export async function handleSpaceScreens(ctx) {
     return true;
   }
   if (pathname === ROUTE && method === 'POST') {
-    const { name, kind = 'client' } = await readJsonBody(req);
-    const { code } = createSpace({ ...app, name, kind });
-    answer(201, { code });
+    const { name, kind = 'client', passphrase } = await readJsonBody(req);
+    if (kind === 'private') answer(201, await createPrivateOnly(spaces, { name, passphrase, sess: ctx.sess }));
+    else answer(201, { code: createSpace({ ...app, name, kind }).code });
     return true;
   }
   const [code, action, ...rest] = pathname.slice(ROUTE.length + 1).split('/');

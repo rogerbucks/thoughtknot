@@ -118,8 +118,11 @@ Signing out, sleep and stopping the app lock every workspace. Only that, the aut
 |---|---|---|---|
 | **Client or confidential** (picked) | Research | None yet | Use after I check |
 | **Personal** | Research, and private notes when first needed | None yet | Use straight away |
-| **Only private notes** (from step 7) | Private notes | Never | Use straight away |
+| **Only private notes** | Private notes | Never | Use straight away |
 
+- **Only private notes** asks for a passphrase at once, because its name is kept in those notes. It shows their recovery key once,
+  and that window closes only with "I have saved it". It also has a research database, with no notes in it, for what the app has
+  to remember, such as its code. Nothing can be saved there, and its pages show private notes only (`src/space-private-only.mjs`).
 - A kind only fills in start settings. It never holds notes from another workspace.
 - The first screen's main button is "Write the first note". A quieter line says "Let Antigravity use this", and what that means.
 - Two can't have the same name. The colour and symbol are picked to differ from the recent ones.
@@ -165,7 +168,8 @@ Today one key in the Keychain opens the research database. Every new workspace g
 - For each: code, place inside the app's folder, what it holds, colour, symbol, state, format, and which connections may use it.
   When it was last backed up is in a file of its own. When something is due is only in its own database.
 - **Names are sealed with the app key,** so the list opens no workspace to show itself. A workspace with only private notes has
-  its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol.
+  its name in its private database and nowhere else. Until unlocked it shows as "Locked workspace 2", with its colour and symbol. Its name can be changed only then,
+  and a name that two of them share is not noticed while one is locked.
 - **Only the web app writes it,** to a new file that is swapped in. The last good copy is kept. All other programs only read it,
   and check a workspace's state before they open it and before each write.
 - **The list is sealed with a key made from the app key.** A list that was changed by hand, access included, opens the repair

@@ -69,6 +69,9 @@ export function assertCopyOf(app, copy, code) {
   if (manifest.space?.code !== code) throw new Refusal('conflict', 'This is a backup of another workspace.');
 }
 
+/** One with only private notes has the other half as well: the app remembers things in it. */
+const halvesOf = (entry) => ['research', ...entry.holds.filter((half) => half !== 'research')];
+
 const isThere = {
   research: (root) => fs.existsSync(spacePaths(root).research),
   // One without the other can't be opened.
@@ -113,7 +116,7 @@ export async function restoreSpace(
   const picked = { research: pickCopy(dir, 'research', research), private: pickCopy(dir, 'private', hidden) };
   const root = rootOf(entry, app.spacesRoot);
   mendIfAlone(app, code);
-  for (const half of entry.holds) {
+  for (const half of halvesOf(entry)) {
     if (!picked[half] && !isThere[half](root)) picked[half] = pickCopy(dir, half, bestOf(dir, half));
   }
   if (!picked.research && !isThere.research(root)) {
@@ -134,7 +137,7 @@ export async function restoreSpace(
       fs.mkdirSync(app.spacesRoot, { recursive: true, mode: 0o700 });
       assertRealSpacesRoot(app);
       fs.mkdirSync(made, { mode: 0o700 });
-      for (const half of entry.holds) if (!picked[half]) keepHalf(half, root, made);
+      for (const half of halvesOf(entry)) if (!picked[half]) keepHalf(half, root, made);
       for (const [, copy] of copies) {
         restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, app) });
       }

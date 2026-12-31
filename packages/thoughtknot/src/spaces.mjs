@@ -48,9 +48,13 @@ import { setWorkflow } from './workflow.mjs';
 
 const MAX_NAME = 80;
 
-export const SPACE_KINDS = Object.freeze({ client: ['research'], personal: ['research', 'private'] });
+export const SPACE_KINDS = Object.freeze({
+  client: ['research'],
+  personal: ['research', 'private'],
+  private: ['private'],
+});
 
-function cleanName(raw) {
+export function cleanName(raw) {
   const name = typeof raw === 'string' ? raw.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) {
     throw new Refusal('schema', `A workspace needs a name of 1 to ${MAX_NAME} characters.`);
@@ -166,7 +170,7 @@ export function changeLook(app, code, { name: rawName, colour, symbol }) {
 }
 
 /** The workflow that a kind starts with. The user can change it at any time. */
-const STARTS_WITH = Object.freeze({ client: 'check', personal: 'straight' });
+const STARTS_WITH = Object.freeze({ client: 'check', personal: 'straight', private: 'straight' });
 
 /** Makes a new, empty workspace. The entry in the list comes last, so one that is half made is never seen. */
 export function createSpace({ name: rawName, kind, ...app }) {
@@ -196,8 +200,10 @@ export function createSpace({ name: rawName, kind, ...app }) {
       } finally {
         masterKey.fill(0);
       }
-      const sealed = sealSpaceName(appKey, code, name);
-      const entry = newSpaceEntry(list, { code, name: sealed, holds: [...SPACE_KINDS[kind]] });
+      const holds = [...SPACE_KINDS[kind]];
+      // The name of one with only private notes is private too (space-private-only.mjs).
+      const sealed = holds.includes('research') ? { name: sealSpaceName(appKey, code, name) } : {};
+      const entry = newSpaceEntry(list, { code, ...sealed, holds });
       entry.format = getLatestSchemaVersion();
       writeSpaceFile(root, entry);
       addToSpaceList(app, entry);

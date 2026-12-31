@@ -31,7 +31,12 @@ const say = wordsFor('workspaces', {
   find: 'Find a workspace',
   gaps: 'Backed up {when}, but some files were left out',
   here: 'You are here',
+  keySaved: 'I have saved it',
+  keyShown:
+    'Save this recovery key now, for example in your password manager. It opens these notes when you forget the passphrase, and it is shown only once.',
   kind: 'What is it for?',
+  locked: 'Locked workspace {number}',
+  lockedName: 'Its name is private too. Open its private notes to see or change it.',
   look: 'Name and colour',
   make: 'Make it',
   name: 'Name',
@@ -42,8 +47,12 @@ const say = wordsFor('workspaces', {
   noName: 'A workspace without a name',
   none: 'Nothing by that name.',
   notReady: 'Busy, or needs repair',
+  passphrase: 'Passphrase',
+  passphraseHint: 'At least 14 characters. You type it to open the notes.',
   personal: 'Personal',
   personalHint: 'Research notes, and private notes if you want them.',
+  private: 'Only private notes',
+  privateHint: 'Locked with a passphrase, and its name too. No assistant can ever use it.',
   privateNotes: 'Private notes, {when}',
   reopen: 'Open again',
   reopened: '{name} is back. Assistants have to be given it again.',
@@ -114,7 +123,14 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   let isBusy = false;
   let fault = null;
   let isKeySaved = true;
-  const nameOf = (one) => one.name ?? say('noName');
+  /** While the window shows something that is shown only once, a press beside it or Escape doesn't close it. */
+  let isHeld = false;
+  /** One with only private notes has no name on the screen while it is locked, so it is told apart by a number. */
+  const nameOf = (one) => {
+    if (one.name) return one.name;
+    if (!one.isPrivateOnly) return say('noName');
+    return say('locked', { number: all.filter((each) => each.isPrivateOnly).indexOf(one) + 1 });
+  };
   const here = () => all.find((one) => one.code === space?.code) ?? all.find((one) => one.isFirst);
 
   const chip = mk(doc, 'button', 'tk-space-chip');
@@ -197,7 +213,8 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     if (one.code === here()?.code) return void ui.dialog.close();
     if (!isSure && saving && saving.state() !== 'saved') return void drawUnsaved(one);
     const { pathname } = doc.defaultView.location;
-    go(`/s/${one.code}${/\/app\/?$/.test(pathname) ? '/app' : '/'}`);
+    // The shared app shows research only.
+    go(`/s/${one.code}${/\/app\/?$/.test(pathname) && !one.isPrivateOnly ? '/app' : '/'}`);
   };
 
   function show(title, back, ...parts) {
@@ -310,14 +327,45 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   function drawNew() {
     const { label, input } = nameField('');
     input.required = true;
-    const kinds = ['client', 'personal'].map((value) => ({ value, label: say(value), hint: say(`${value}Hint`) }));
+    const kinds = ['client', 'personal', 'private'].map((value) => ({
+      value,
+      label: say(value),
+      hint: say(`${value}Hint`),
+    }));
     const kind = pick(say('kind'), 'kind', kinds, 'client');
-    const make = async () => {
-      const { code } = await post('', { name: input.value, kind: kind.value() });
-      switchTo({ code });
+    const pass = field(say('passphrase'), '', 'password');
+    Object.assign(pass.input, { autocomplete: 'new-password', maxLength: 1000, minLength: 14 });
+    pass.label.append(mk(doc, 'small', '', say('passphraseHint')));
+    const isPrivate = () => kind.value() === 'private';
+    kind.box.onchange = () => {
+      pass.label.hidden = !isPrivate();
+      pass.input.required = isPrivate();
     };
-    show(say('add'), drawAll, form([label, kind.box], make, say('make')));
+    kind.box.onchange();
+    const make = async () => {
+      const body = { name: input.value, kind: kind.value() };
+      const made = await post('', isPrivate() ? { ...body, passphrase: pass.input.value } : body);
+      pass.input.value = '';
+      if (made.recoveryKey) return drawKeyOnce(made);
+      return switchTo({ code: made.code });
+    };
+    show(say('add'), drawAll, form([label, kind.box, pass.label], make, say('make')));
     input.focus();
+  }
+
+  /** The recovery key of private notes. It is not kept anywhere, so there is no way back from here. */
+  function drawKeyOnce({ code, recoveryKey }) {
+    const foot = mk(doc, 'div', 'tk-help-do');
+    foot.append(
+      button(say('keySaved'), 'tk-less-btn is-main', () => {
+        isHeld = false;
+        switchTo({ code, isPrivateOnly: true });
+      }),
+    );
+    show(say('private'), null, mk(doc, 'p', '', say('keyShown')), mk(doc, 'code', 'tk-space-code', recoveryKey), foot);
+    isHeld = true;
+    ui.shut.hidden = true;
+    foot.firstChild.focus();
   }
 
   // --- One of them ---
@@ -327,6 +375,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     if (!one) return drawAll();
     const name = nameOf(one);
     const { label, input } = nameField(one.name ?? '');
+    const isHidden = one.isPrivateOnly && !one.name;
     const colour = pick(
       say('colour'),
       'colour',
@@ -339,8 +388,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       choices.symbols.map((value) => ({ value, label: looks(value), sign: mark(doc, { ...one, symbol: value }) })),
       one.symbol,
     );
+    const picked = () => ({ colour: colour.value(), symbol: symbol.value() });
     const save = async () => {
-      take(await post(`/${code}/look`, { name: input.value, colour: colour.value(), symbol: symbol.value() }));
+      take(await post(`/${code}/look`, { ...(isHidden ? {} : { name: input.value }), ...picked() }));
       drawAll();
       tell(say('saved'));
     };
@@ -367,11 +417,15 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     show(
       name,
       drawAll,
-      form([label, colour.box, symbol.box], save, say('save')),
+      form(
+        [isHidden ? mk(doc, 'p', 'tk-space-hint', say('lockedName')) : label, colour.box, symbol.box],
+        save,
+        say('save'),
+      ),
       more,
       isShut ? null : mk(doc, 'p', 'tk-space-hint', say('archiveHint')),
     );
-    input.focus();
+    (isHidden ? ui.back : input).focus();
     return undefined;
   }
 
@@ -472,8 +526,12 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     const said = mk(doc, 'p', 'tk-palette-said');
     said.setAttribute('role', 'status');
     dialog.append(head, body, said);
-    dialog.addEventListener('click', (ev) => ev.target === dialog && dialog.close());
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
+    dialog.addEventListener('click', (ev) => ev.target === dialog && !isHeld && dialog.close());
+    dialog.addEventListener('cancel', (ev) => isHeld && ev.preventDefault());
+    dialog.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (isHeld && ev.key === 'Escape') ev.preventDefault();
+    });
     dialog.addEventListener('close', () => opener?.isConnected && opener.focus?.());
     doc.body.append(dialog);
     ui = { dialog, back, title, body, said, shut };
@@ -521,6 +579,8 @@ export function startSpaces({ doc, api, setStatus, saving }) {
     if (spaces.needsRepair()) await spaces.open();
   };
   doc.defaultView?.addEventListener?.('tk-signed-in', () => void read());
+  // The name of one with only private notes comes and goes with them.
+  doc.defaultView?.addEventListener?.('tk-private-opened', () => void spaces.refresh().catch(() => {}));
   // An assistant that needs an OK says so to the user, who then comes here.
   doc.addEventListener?.('visibilitychange', () => {
     if (isRead && !doc.hidden) void spaces.refresh().catch(() => {});

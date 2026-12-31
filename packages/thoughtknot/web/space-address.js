@@ -9,6 +9,7 @@
   const base = code ? `/s/${code}` : '';
   const isOwn = (url) => OWN.test(String(url).split('?')[0]);
   let isFirst = !code;
+  let isPrivateOnly = false;
   // One token for this workspace, and one for what belongs to the whole app.
   const tokens = { app: '', own: '' };
 
@@ -23,6 +24,9 @@
     if (tokens[kind] !== status.csrf) tokens.app = '';
     tokens[kind] = status.csrf || '';
     if (base) isFirst = status.space?.isFirst === true;
+    isPrivateOnly = status.space?.isPrivateOnly === true;
+    // The shared app shows research only, and there is none here.
+    if (isPrivateOnly && /\/app\/?$/.test(globalThis.location.pathname)) globalThis.location.replace(`${base}/`);
     if (status.csrf) tellSignedIn();
   }
 
@@ -43,6 +47,7 @@
     code,
     /** Known after the first answer of /api/status. */
     isFirst: () => isFirst,
+    isPrivateOnly: () => isPrivateOnly,
     /** Where a request goes. What belongs to the whole app keeps its address. */
     at: (url) => (isOwn(url) || url === '/api/status' ? base : '') + url,
     token,
