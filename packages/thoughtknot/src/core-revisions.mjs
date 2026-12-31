@@ -5,6 +5,7 @@ import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from
 import { assertPlacesKept } from './embed-privacy.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { WRITER, writerOf } from './who-writes.mjs';
 
 const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
 const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
@@ -53,7 +54,10 @@ export function mergeDiffLists(prevDiffs, nextDiffs) {
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** Logs a unified revision row inside an open transaction, optionally coalescing rapid unpinned edits. */
+/**
+ * Logs a unified revision row inside an open transaction, optionally coalescing rapid unpinned edits. `fromRev` is the
+ * version that the writer said the change starts from.
+ */
 export function logRevision(
   db,
   {
@@ -74,6 +78,7 @@ export function logRevision(
     confirmDigest = null,
     verifiedAt = null,
     coalesceWindowMs = 0,
+    fromRev = null,
   },
 ) {
   assertActorAllowed(actorKind);
@@ -88,6 +93,7 @@ export function logRevision(
   if (tableName === 'nodes' && op === 'update' && actorKind === 'ai' && !isByAppWindow(actorId) && Array.isArray(diff))
     assertPlacesKept(diff);
 
+  const writer = writerOf(actorKind, actorId);
   if (coalesceWindowMs > 0 && op === 'update' && entryKind === 'diff' && !pinnedReason && Array.isArray(diff)) {
     const latest = db
       .prepare('SELECT * FROM revisions WHERE table_name = ? AND record_id = ? ORDER BY rev_id DESC LIMIT 1')
@@ -97,8 +103,7 @@ export function logRevision(
       latest.op === 'update' &&
       latest.entry_kind === 'diff' &&
       latest.pinned_reason === null &&
-      latest.actor_kind === actorKind &&
-      latest.actor_id === actorId &&
+      WRITER.every((key) => latest[key] === writer[key]) &&
       latest.source === source &&
       Date.parse(recordedAt) - Date.parse(latest.recorded_at) <= coalesceWindowMs
     ) {
@@ -121,8 +126,9 @@ export function logRevision(
     .prepare(
       `INSERT INTO revisions (
         tx_id, entry_kind, base_rev_id, record_rev, table_name, record_id, op, diff_json,
-        pinned_reason, recorded_at, source, actor_kind, actor_id, trust_status, confirm_digest, verified_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        pinned_reason, recorded_at, source, actor_kind, actor_id, trust_status, confirm_digest, verified_at,
+        agent_name, why, job, from_rev
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       txId,
@@ -141,6 +147,10 @@ export function logRevision(
       trustStatus,
       confirmDigest,
       verifiedAt,
+      writer.agent_name,
+      writer.why,
+      writer.job,
+      fromRev,
     );
   return Number(info.lastInsertRowid);
 }
@@ -229,7 +239,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
         continue;
       }
       const same = (name) => current[0][name] === row[name];
-      const sameGroup = current.length > 0 && ['table_name', 'record_id', 'actor_kind', 'actor_id'].every(same);
+      const sameGroup = current.length > 0 && ['table_name', 'record_id', ...WRITER].every(same);
       if (!sameGroup || isCut(current.at(-1).rev_id, row.rev_id)) flush();
       current.push(row);
     }

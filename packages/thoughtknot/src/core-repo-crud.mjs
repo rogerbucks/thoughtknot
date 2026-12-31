@@ -102,6 +102,7 @@ function logChange(db, ctx, tableName, recordId, { op, before, after, fields }) 
     source: ctx.source,
     actorKind: ctx.actorKind,
     actorId: ctx.actorId,
+    fromRev: op === 'update' ? before.rev : null,
   });
 }
 
@@ -232,7 +233,6 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
     if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on edges/${id}.`);
     logRevision(db, {
       txId: ctx.txId,
-      entryKind: 'diff',
       recordRev: next.rev,
       tableName: 'edges',
       recordId: id,
@@ -243,6 +243,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
       source: ctx.source,
       actorKind: ctx.actorKind,
       actorId: ctx.actorId,
+      fromRev: expectedRev,
       trustStatus: next.trust_status,
       confirmDigest: isOfficial ? ctx.confirmDigest : null,
       verifiedAt: isOfficial ? next.verified_at : null,

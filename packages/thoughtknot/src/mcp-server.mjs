@@ -175,6 +175,8 @@ export async function createHotReloadDispatcher({
   let loadedFingerprint = '';
   let toolsDigest = null;
   let initialized = false;
+  // A fresh handler is told again who is connected, because the assistant says so only once.
+  let hello = null;
   let reloadSeq = 0;
   let handler = null;
   let inflightReload = null;
@@ -192,6 +194,7 @@ export async function createHotReloadDispatcher({
       nextHandler?.close?.();
       throw new Error('MCP hot-reload dispatcher is closed.');
     }
+    if (hello) await nextHandler.handleRequest(hello);
     const nextToolsDigest = await computeToolsDigest(nextHandler);
     if (closed) {
       nextHandler?.close?.();
@@ -230,7 +233,10 @@ export async function createHotReloadDispatcher({
   async function dispatch(msg) {
     const current = await ensureFresh();
     const resp = await current.handleRequest(msg);
-    if (msg?.method === 'initialize' && resp && !resp.error) initialized = true;
+    if (msg?.method === 'initialize' && resp && !resp.error) {
+      initialized = true;
+      hello = msg;
+    }
     return resp;
   }
   dispatch.close = () => {
