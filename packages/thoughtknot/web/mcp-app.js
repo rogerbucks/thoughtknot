@@ -1,5 +1,5 @@
 // ThoughtKnot — Authentic Mission Map Executive UI + Canvas/Ink + Publisher + Research.
-// Disk-backed hot-reload, zero innerHTML, 100%-width floating cards + slide-over editor drawer.
+// Disk-backed hot-reload, zero innerHTML, 100%-width floating cards. A record opens as a page over them.
 (function () {
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
@@ -166,6 +166,9 @@
   };
   const setStatus = (m) => {
     el.status.textContent = m;
+    // The page of a record lies over the line at the bottom.
+    const said = el.drawer && !el.drawer.hidden ? $('recordSaid') : null;
+    if (said) said.textContent = m;
   };
   const uid = (p) => p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
 
@@ -570,7 +573,7 @@
       c.setAttribute('stroke', 'var(--tk-card)');
       c.setAttribute('stroke-width', '2');
       c.style.cursor = 'pointer';
-      makeAct(c, `Inspect goal ${g.title || g.name || g.id}`, () => openDrawer('goals', g));
+      makeAct(c, `Inspect goal ${g.title || g.name || g.id}`, () => openRecord('goals', g));
       svg.appendChild(c);
 
       const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -582,7 +585,7 @@
       tx.setAttribute('font-weight', '600');
       tx.textContent = String(g.title || g.name || g.id).slice(0, 18);
       tx.style.cursor = 'pointer';
-      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, () => openDrawer('goals', g));
+      makeAct(tx, `Inspect goal ${g.title || g.name || g.id}`, () => openRecord('goals', g));
       svg.appendChild(tx);
     });
 
@@ -626,7 +629,7 @@
           derived: state.derived,
           outcomes: getStoreList('outcomes'),
           goals: goalsList,
-          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
           onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
         }),
       );
@@ -636,7 +639,7 @@
           strategicGoals: getStoreList('strategic_goals'),
           outcomes: getStoreList('outcomes'),
           goals: goalsList,
-          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
         }),
       );
     }
@@ -645,7 +648,7 @@
         stack.appendChild(
           st2.renderHillWithInkCard({
             goals: goalsList,
-            onSelect: (storeName, rec) => openDrawer(storeName, rec),
+            onSelect: (storeName, rec) => openRecord(storeName, rec),
             onSaveHillInk: (pts) => {
               callTool('thoughtknot_app_save', {
                 collection: 'boardels',
@@ -661,7 +664,7 @@
       stack.appendChild(
         st2.renderSituationsAndWhatIfCard({
           situations: getStoreList('situations'),
-          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
         }),
       );
     } else if (goalsList.length > 0 && (state.missionStore === 'goals' || state.missionStore === 'all')) {
@@ -768,7 +771,7 @@
         tr.appendChild(c3);
         tr.appendChild(c4);
         makeAct(tr, `Inspect ${st} ${rec.title || rec.name || rec.term || rec.vendor || rec.id}`, () =>
-          openDrawer(st, rec),
+          openRecord(st, rec),
         );
         tbody.appendChild(tr);
       }
@@ -870,7 +873,7 @@
             state.lens = state.lastWorkspaceLens || 'mission';
             renderAll();
           },
-          onSelect: (s, r) => openDrawer(s, r),
+          onSelect: (s, r) => openRecord(s, r),
         }),
       );
     }
@@ -964,7 +967,7 @@
       }
       sec.onclick = (ev) => {
         if (ev && ev.target && typeof ev.target.closest === 'function' && ev.target.closest('a, button')) return;
-        openDrawer(store, rec);
+        openRecord(store, rec);
       };
       flow.appendChild(sec);
     };
@@ -998,7 +1001,7 @@
         svg.appendChild(poly);
       }
       sec.appendChild(svg);
-      if (singleStroke) sec.onclick = () => openDrawer('boardels', singleStroke);
+      if (singleStroke) sec.onclick = () => openRecord('boardels', singleStroke);
       flow.appendChild(sec);
     };
 
@@ -1055,7 +1058,7 @@
             tr.appendChild(
               mk('td', '', m.record.trust_status || m.record.status || m.record.severity || 'not checked'),
             );
-            tr.onclick = () => openDrawer(m.store, m.record);
+            tr.onclick = () => openRecord(m.store, m.record);
             tbody.appendChild(tr);
           }
           tbl.appendChild(tbody);
@@ -1178,7 +1181,7 @@
             : null,
           onOpenContainer: (entry) => stage2Host?.openContainer?.(entry.id),
           onInspectContainer: (entry) => {
-            if (entry.collection && entry.record) openDrawer(entry.collection, entry.record);
+            if (entry.collection && entry.record) openForm(entry.collection, entry.record);
           },
         }),
       );
@@ -1224,7 +1227,7 @@
         const c3 = document.createElement('td');
         c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
         tr.appendChild(c3);
-        makeAct(tr, `Inspect question ${q.question || q.id}`, () => openDrawer('questions', q));
+        makeAct(tr, `Inspect question ${q.question || q.id}`, () => openRecord('questions', q));
         tbody.appendChild(tr);
       }
       for (const it of state.items) {
@@ -1239,7 +1242,7 @@
           mk('span', 'mm-badge ' + badgeTone(trustRaw), expiryCue ? `${trustLbl} · ${expiryCue}` : trustLbl),
         );
         tr.appendChild(c3);
-        makeAct(tr, `Inspect finding ${it.name || it.id}`, () => openDrawer('items', it));
+        makeAct(tr, `Inspect finding ${it.name || it.id}`, () => openRecord('items', it));
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
@@ -1348,7 +1351,7 @@
           });
           applySnapshot(res.structuredContent);
           const created = state.feeds.find((f) => f.id === id);
-          if (created) openDrawer('feeds', created);
+          if (created) openRecord('feeds', created);
         },
         onAddComment: async (kind) => {
           const id = uid('ann');
@@ -1559,7 +1562,7 @@
           if (lastSnap) applySnapshot(lastSnap);
           setStatus('Undid last review action.');
         },
-        onOpenRecord: (collection, rec) => openDrawer(collection, rec),
+        onOpenRecord: (collection, rec) => openRecord(collection, rec),
       });
       root.appendChild(card);
       return;
@@ -1718,7 +1721,7 @@
           }
           return;
         }
-        openDrawer('items', item);
+        openRecord('items', item);
       };
       el.nodes.appendChild(d);
     });
@@ -1827,9 +1830,19 @@
 
   let lastDrawerOpener = null;
 
+  const PAGE = window.__TK_STAGE2_MODULES__?.['./record-page.js'];
+  /** The rest of the page, which the open record lies over. */
+  const underPage = () => [document.querySelector?.('.mm-wrap'), $('floatingActionStack')];
+  let pageLens = null;
+  let reopenNote = null;
+
   function closeDrawer({ restoreFocus = true } = {}) {
     if (!el.drawer || el.drawer.hidden) return;
     el.drawer.hidden = true;
+    PAGE?.showAsPage(document, underPage(), false);
+    const goBack = reopenNote;
+    reopenNote = null;
+    if (goBack && restoreFocus) return void goBack();
     const opener = lastDrawerOpener;
     lastDrawerOpener = null;
     if (restoreFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
@@ -1868,16 +1881,55 @@
   const makeRecord = (col, id, topic) =>
     TYPE_REG ? TYPE_REG.buildDefaultRecord(col, { id, topic }) : { id, topic, title: 'New ' + col, rev: 1 };
 
+  let opening = 0;
+  /** A note opens in the note screen, front and centre. Anything else opens as a page of its fields (#3675). */
+  async function openRecord(collection, rec) {
+    const nth = (opening += 1);
+    const isInNotes = collection === 'items' && stage2Host && (await PAGE?.isNote(collection, rec, stage2Host.coreApi));
+    // Another one was pressed meanwhile.
+    if (nth !== opening) return;
+    if (!isInNotes) return openForm(collection, rec);
+    // It can be pressed on the page of another record, which must not stay under it.
+    closeDrawer({ restoreFocus: false });
+    stage2Host.openContainer(rec.id);
+  }
+
+  /** Every field of the note that is open, for those that the note screen does not show. */
+  function openFieldsOfNote(id) {
+    const find = () => state.items.find((one) => one.id === id);
+    if (!find()) return [];
+    // The note may have been changed since the last reading, and an older copy must not be saved over it.
+    const run = async () => {
+      await stage2Host.readAgain().catch(() => {});
+      if (find()) openForm('items', find());
+    };
+    return [{ label: PAGE.recordWords('allFields'), wide: true, run }];
+  }
+
   /** `isNew` is for a record that is not stored yet. */
-  function openDrawer(collection, rec, { isNew = false } = {}) {
+  function openForm(collection, rec, { isNew = false } = {}) {
+    opening += 1;
+    // Notes lie over everything else, so they step aside, and come back afterwards.
+    if (stage2Host?.isOverlayOpen()) {
+      const id = collection === 'items' && stage2Host.getSubMode() === 'stage2' ? rec.id : null;
+      stage2Host.closeNotesOverlay();
+      reopenNote = id ? () => stage2Host.openContainer(id) : () => stage2Host.openNotesOverlay();
+    }
     const active = document.activeElement;
     if (el.drawer.hidden && active && (!el.drawer.contains || !el.drawer.contains(active))) {
       lastDrawerOpener = active;
     }
     state.selected = { collection, rec };
     el.drawer.hidden = false;
+    pageLens = state.lens;
+    PAGE?.showAsPage(document, underPage(), true);
+    el.drawer.scrollTop = 0;
+    if ($('recordSaid')) $('recordSaid').textContent = '';
     const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
-    el.insHead.textContent = (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) + ' · ' + rec.id;
+    el.insHead.textContent =
+      (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) +
+      ' · ' +
+      (rec.title || rec.name || rec.question || rec.term || rec.id);
     el.insBody.textContent = '';
 
     const ctxMod = window.__TK_NOTE_CONTEXT__;
@@ -1888,7 +1940,7 @@
         state,
         badgeTone,
         onNavigate: (targetStore, targetRec) => {
-          if (targetStore && targetRec) openDrawer(targetStore, targetRec);
+          if (targetStore && targetRec) openRecord(targetStore, targetRec);
         },
       });
       if (ctxCard) el.insBody.appendChild(ctxCard);
@@ -2075,6 +2127,8 @@
       }
       try {
         const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+        // The note is gone, so there is none to go back to.
+        reopenNote = null;
         closeDrawer();
         state.selected = null;
         forms?.forget(`record/${collection}/${rec.id}`);
@@ -2133,7 +2187,7 @@
                     applySnapshot(res.structuredContent);
                     stage2Host?.reloadIfActive?.();
                     const refreshed = state.items.find((x) => x.id === target.id) || promoted;
-                    openDrawer('items', refreshed);
+                    openForm('items', refreshed);
                     setStatus(
                       `Converted "${target.name || target.id}" to ${ctrUi.formatContainerLayoutLabel(layoutMode)} container${childId ? ' and added element' : ''}.`,
                     );
@@ -2149,7 +2203,7 @@
               stage2Host?.reloadIfActive?.();
               const list = Array.isArray(state[collection]) ? state[collection] : [];
               const refreshed = list.find((x) => x.id === target.id) || target;
-              openDrawer(collection, refreshed);
+              openForm(collection, refreshed);
               setStatus(`Added element to container "${target.name || target.title || target.id}".`);
             } catch (err) {
               setStatus('Add element failed: ' + (err?.message || err));
@@ -2163,7 +2217,7 @@
       );
     }
 
-    // Stage 6: Change-as-Meant / Annotation Quick-Box inside Slide-Over Drawer
+    // Stage 6: Change-as-Meant / Annotation Quick-Box on the page of a record
     const sep = mk('div', 'tp-section');
     sep.appendChild(mk('div', 'tp-title', 'Change as Meant / Annotation'));
     const intentInp = mk('textarea');
@@ -2273,7 +2327,7 @@
         emptyText: 'No contextual notes attached to this record yet.',
         activeZone: 'research',
         compact: true,
-        onOpenNote: (n) => openDrawer('items', n),
+        onOpenNote: (n) => openRecord('items', n),
         onAddNote: () => floatingNoteComposer?.open(),
       }),
     );
@@ -2289,6 +2343,8 @@
         onScopeChange: (scope) => setResearchScope(scope),
         keeping,
         getAppAddress: () => state.runtime?.appAddress,
+        getFrom: () => VIEW_REG?.getLensLabels?.()[state.lens] ?? PAGE?.recordWords('lastScreen'),
+        menuFor: openFieldsOfNote,
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
         onNewNote: (note) =>
@@ -2385,14 +2441,14 @@
     }
     if (kind === 'new-record') {
       const [topic, ...rest] = id;
-      openDrawer(collection, makeRecord(collection, rest.join('/'), decodeURIComponent(topic) || state.activeTopic), {
+      openForm(collection, makeRecord(collection, rest.join('/'), decodeURIComponent(topic) || state.activeTopic), {
         isNew: true,
       });
       return true;
     }
     const rec = [...getStoreList(collection), ...(state[collection] ?? [])].find((one) => one.id === id.join('/'));
     if (!rec) return false;
-    openDrawer(collection, rec);
+    openForm(collection, rec);
     return true;
   });
   if (keeping) {
@@ -2431,6 +2487,8 @@
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
   function renderAll() {
+    // Another screen was chosen, so the record that lay over the last one goes.
+    if (el.drawer && !el.drawer.hidden && pageLens !== state.lens) closeDrawer({ restoreFocus: false });
     const activeSearch = document.activeElement;
     const savedSearch =
       activeSearch && activeSearch.dataset && activeSearch.dataset.tkSearchId
@@ -2514,7 +2572,7 @@
           state,
           getStoreList,
           badgeTone,
-          onSelect: (storeName, rec) => openDrawer(storeName, rec),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
           onNavigate: (targetLens, missionStore) => {
             state.lens = targetLens;
             if (targetLens !== 'review' && targetLens !== 'history' && targetLens !== 'publisher') {
@@ -2543,7 +2601,7 @@
               recurringItems: getStoreList('recurring_items'),
               contracts: getStoreList('contracts'),
               nowItems: getStoreList('now'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         }
@@ -2569,7 +2627,7 @@
               relations: state.allRelations.length > 0 ? state.allRelations : state.relations,
               derived: state.derived,
               activeTopic: state.activeTopic,
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
               onAcceptProposal: async (proposal) => {
                 const res = await callTool('thoughtknot_app_save', {
                   collection: 'now',
@@ -2611,12 +2669,12 @@
               derived: state.derived,
               rawSchedule: getStoreList('schedule'),
               outcomes: getStoreList('outcomes'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         } else if (st3) {
           stack.appendChild(
-            st3.renderGanttPlanCard({ schedule: getStoreList('schedule'), onSelect: (s, r) => openDrawer(s, r) }),
+            st3.renderGanttPlanCard({ schedule: getStoreList('schedule'), onSelect: (s, r) => openRecord(s, r) }),
           );
         }
         if (window.__TK_GOV_DEEP__ && state.derived) {
@@ -2630,7 +2688,7 @@
               issues: getStoreList('issues'),
               outcomes: getStoreList('outcomes'),
               relations: state.relations,
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
               onMoveField: (store, rec, patch, targetLabel) => {
                 const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
                 callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
@@ -2674,7 +2732,7 @@
               goals: getStoreList('goals'),
               nowItems: getStoreList('now'),
               issues: getStoreList('issues'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
               onSetQuadrant: (store, rec, impact, effort, label) => {
                 const next = Object.assign({}, rec, { impact, effort, rev: (rec.rev || 0) + 1 });
                 callTool('thoughtknot_app_save', { collection: store, record: next }).then((res) => {
@@ -2691,7 +2749,7 @@
               goals: getStoreList('goals'),
               issues: getStoreList('issues'),
               outcomes: getStoreList('outcomes'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         }
@@ -2701,7 +2759,7 @@
               nowItems: getStoreList('now'),
               issues: getStoreList('issues'),
               goals: getStoreList('goals'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
               onAddNow: (title) => {
                 callTool('thoughtknot_app_save', {
                   collection: 'now',
@@ -2726,7 +2784,7 @@
               issues: getStoreList('issues'),
               relations: state.relations,
               derived: state.derived,
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         }
@@ -2762,7 +2820,7 @@
           const btn = mk('button', 'mm-icon-btn active', lbl);
           btn.type = 'button';
           btn.onclick = () => {
-            openDrawer(col, makeRecord(col, uid(col.slice(0, 3)), state.activeTopic), { isNew: true });
+            openForm(col, makeRecord(col, uid(col.slice(0, 3)), state.activeTopic), { isNew: true });
           };
           addRow.appendChild(btn);
         }
@@ -2786,7 +2844,7 @@
               decisions: state.decisions,
               situations: getStoreList('situations'),
               outcomes: getStoreList('outcomes'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
               onAddDecision: (title, why) => {
                 callTool('thoughtknot_app_save', {
                   collection: 'decisions',
@@ -2829,7 +2887,7 @@
             st5.renderFinanceChartCard({
               spendOngoing: getStoreList('spend_ongoing'),
               spendOneOff: getStoreList('spend_one_off'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         }
@@ -2846,7 +2904,7 @@
             decisions: state.decisions,
             situations: getStoreList('situations'),
             outcomes: getStoreList('outcomes'),
-            onSelect: (s, r) => openDrawer(s, r),
+            onSelect: (s, r) => openRecord(s, r),
             onAddDecision: (title, why) => {
               callTool('thoughtknot_app_save', {
                 collection: 'decisions',
@@ -2876,7 +2934,7 @@
       }
       if (st4) {
         stack.appendChild(
-          st4.renderRiskHeatmapCard({ risks: getStoreList('risks'), onSelect: (s, r) => openDrawer(s, r) }),
+          st4.renderRiskHeatmapCard({ risks: getStoreList('risks'), onSelect: (s, r) => openRecord(s, r) }),
         );
         if (window.__TK_ATLAS__ && state.derived && state.derived.connection_atlas) {
           stack.appendChild(
@@ -2894,12 +2952,12 @@
               risks: getStoreList('risks'),
               people: getStoreList('people'),
               spend: getStoreList('spend_ongoing'),
-              onSelect: (s, r) => openDrawer(s, r),
+              onSelect: (s, r) => openRecord(s, r),
             }),
           );
         }
         stack.appendChild(
-          st4.renderGlossaryCard({ glossary: getStoreList('glossary'), onSelect: (s, r) => openDrawer(s, r) }),
+          st4.renderGlossaryCard({ glossary: getStoreList('glossary'), onSelect: (s, r) => openRecord(s, r) }),
         );
       }
       if (st5) {
@@ -2937,7 +2995,7 @@
         spendOngoing: getStoreList('spend_ongoing'),
         callTool,
         setStatus,
-        onSelect: (c, r) => openDrawer(c, r),
+        onSelect: (c, r) => openRecord(c, r),
         onRerender: renderAll,
         onSnapshot: () =>
           callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).then((r) =>
@@ -2954,7 +3012,7 @@
         risks: getStoreList('risks'),
         callTool,
         setStatus,
-        onSelect: (c, r) => openDrawer(c, r),
+        onSelect: (c, r) => openRecord(c, r),
         onOpenReferences: () => {
           state.lens = 'references';
           state.lastWorkspaceLens = 'references';
@@ -2992,7 +3050,7 @@
           notes: screenNotes,
           title: 'Notes on this Screen',
           activeZone: 'research',
-          onOpenNote: (n) => openDrawer('items', n),
+          onOpenNote: (n) => openRecord('items', n),
           onAddNote: () => floatingNoteComposer?.open(),
         });
         strip.style.marginTop = '14px';
