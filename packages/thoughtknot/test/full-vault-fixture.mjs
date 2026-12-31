@@ -227,6 +227,15 @@ function rowsFor(tier) {
         rev: 2,
       },
       { id: 'cue-2', track_id: 'track-1', target_node_id: 'plain', target_span_id: 'span-1' },
+      {
+        id: 'cue-3',
+        track_id: 'track-1',
+        at_ms: 1000,
+        duration_ms: 800,
+        easing: 'bounce',
+        target_node_id: 'plain',
+        props_json: '{"dy":0,"fx":{"id":"fx-1","name":"slide","v":1},"opacity":1}',
+      },
     ],
     view_overrides: [
       {
@@ -248,6 +257,14 @@ function rowsFor(tier) {
         deleted_at: null,
       },
       { id: 'view-2', target_container_id: 'section', updated_at: LATER, deleted_at: LATER },
+      {
+        id: 'view-3',
+        target_container_id: 'everything',
+        owner_id: 'app:timeline',
+        deltas_json: '{"moments":[{"at":0,"id":"m1","name":"Start","see":"plain"}],"unit":"click","v":1}',
+        persistence: 'saved',
+        updated_at: LATER,
+      },
     ],
     revisions: [
       {
