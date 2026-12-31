@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { finished } from 'node:stream/promises';
 import { exportName, planExport, runExport } from './export-all.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { checkPassphrase } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
 import { askedForKey } from './server-private-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -41,7 +42,7 @@ function jobOf(id, { sess, zone, repo }) {
 async function start(ctx) {
   const { req, sess, zone, repo, store } = ctx;
   const { passphrase } = zone === 'private' ? await readJsonBody(req) : {};
-  if (zone === 'private') await askedForKey(() => store.keyRing.checkPassphraseAsync(passphrase));
+  if (zone === 'private') await askedForKey(() => checkPassphrase(store.keyRing, passphrase));
   if (!isOpenTo({ sess, zone, repo }, ctx)) throw new Refusal('locked', STOPPED);
   tidy(Date.now());
   for (const [id, job] of jobs) if (job.sess === sess && job.state === 'waiting') jobs.delete(id);

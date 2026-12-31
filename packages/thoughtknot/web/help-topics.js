@@ -159,7 +159,7 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'exportAll',
     title: 'Save a copy of everything',
-    also: 'export download take out archive zip markdown csv leave move files',
+    also: 'export download take out archive zip markdown csv leave move files my notes note',
     steps: [
       'Open Save a copy of everything, and choose Research or Private.',
       'Look at what will be in it, and save it. The copy is not protected, so keep it somewhere safe.',

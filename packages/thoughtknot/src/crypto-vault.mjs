@@ -32,7 +32,7 @@ function deriveKeySync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
   });
 }
 
-function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
+export function deriveKeyAsync(passphrase, saltBuf, params = SCRYPT_PARAMS) {
   validatePassphrase(passphrase);
   return new Promise((resolve, reject) => {
     crypto.scrypt(
@@ -295,26 +295,6 @@ export class PrivateKeyRing {
       const salt = Buffer.from(meta.salt, 'base64');
       const passKey = await deriveKeyAsync(passphrase, salt, meta.params || SCRYPT_PARAMS);
       return this._finishUnlock(meta, passKey);
-    });
-  }
-
-  /** Asks for the passphrase again while the notes are open. A wrong one counts as it does when they are opened. */
-  async checkPassphraseAsync(passphrase) {
-    return this._serializeAsync(async () => {
-      this._checkBackoff();
-      if (!this.isUnlocked()) throw new Refusal('locked', 'Private notes are locked.');
-      const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
-      const params = meta.params || SCRYPT_PARAMS;
-      const passKey = await deriveKeyAsync(passphrase, Buffer.from(meta.salt, 'base64'), params);
-      try {
-        unsealBuffer(meta.wrappedMaster, passKey, '_vault', 'master').fill(0);
-      } catch {
-        this._recordFailure();
-        throw new Refusal('auth', 'Incorrect passphrase.');
-      } finally {
-        passKey.fill(0);
-      }
-      this._failures = 0;
     });
   }
 
