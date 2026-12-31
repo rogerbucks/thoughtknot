@@ -6,17 +6,80 @@ import { putBack } from './note-screen-remove.js';
 import { isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteScreenBin', {
+  deletedItemsStay: 'Deleted items stay here with their links, highlights and drawings.',
+  binEmpty: 'The Bin is empty.',
+  theseUsedInside: 'These used to be inside a note and now are in none.',
+  everythingNoteStill: 'Everything that was in a note still is.',
+  onlyItemItself: 'Only the item itself can come back.',
+  show: 'Show',
+  couldNotPut: 'That could not be put back: {message}',
+  putBack: 'Put back {what}',
+  putBack2: 'Put back',
+  putFieldBack: 'Put the field {name} back.',
+  putFieldBack2: 'Put the field {name} back',
+  lastChanged: 'Last changed {day}.',
+  open: 'Open {title}',
+  open2: 'Open',
+  putNote: 'Put {what} in this note',
+  putHere: 'Put here',
+  emptyBin: 'Empty the Bin',
+  binCouldNot: 'The Bin could not be emptied: {message}',
+  keepThem: 'Keep them',
+  onlyYouCan: 'Only you can see this, so it opens in ThoughtKnot and not beside an assistant.',
+  gettingList: 'Getting the list.',
+  listCouldNot: 'The list could not be opened: {message}',
+  from: 'From {notes}.',
+  fromMore: 'From {one}, {two} and others.',
+  deleted: 'Deleted {day}.',
+  deletedByAi: 'Deleted {day} by an AI tool.',
+  held: { one: 'Held {count} item.', other: 'Held {count} items.' },
+  items: { one: '{count} item', other: '{count} items' },
+  fields: { one: '{count} field', other: '{count} fields' },
+  fieldDeleted: 'Field. Deleted {day}.',
+  heldValues: { one: 'Held values of {count} note.', other: 'Held values of {count} notes.' },
+  removedGood: '{what} removed for good.',
+  stayed: {
+    one: '{count} item stayed, because a frozen copy in another note still shows it.',
+    other: '{count} items stayed, because a frozen copy in another note still shows them.',
+  },
+  mediaStayed: {
+    one: '{count} of their photos or files stayed, because a frozen copy may need it.',
+    other: '{count} of their photos or files stayed, because a frozen copy may need them.',
+  },
+  filesLeft: {
+    one: '{count} file could not be removed. Opening the Bin tries again.',
+    other: '{count} files could not be removed. Opening the Bin tries again.',
+  },
+  removeGood: 'Remove {what} for good',
+  removeGoodCan: 'Remove {what} for good? This can’t be undone.',
+  backups: 'Backups and exports made before now still hold them, until you delete those.',
+  look: 'Look in {places}.',
+  frozen: 'Frozen copies of other notes keep what they showed.',
+  olderOnesNot: { one: '{count} older one not shown.', other: '{count} older ones not shown.' },
+});
 
 const LISTS = Object.freeze({
   bin: {
     path: '/bin',
-    intro: 'Deleted items stay here with their links, highlights and drawings.',
-    empty: 'The Bin is empty.',
+    get intro() {
+      return say('deletedItemsStay');
+    },
+    get empty() {
+      return say('binEmpty');
+    },
   },
   loose: {
     path: '/bin/not-in-any-note',
-    intro: 'These used to be inside a note and now are in none.',
-    empty: 'Everything that was in a note still is.',
+    get intro() {
+      return say('theseUsedInside');
+    },
+    get empty() {
+      return say('everythingNoteStill');
+    },
   },
 });
 
@@ -24,19 +87,20 @@ const day = (iso) => region().dayOfInstant(iso);
 
 /** Says where a deleted item was and when it went, so two with one name can be told apart. */
 export function describeDeleted(item) {
-  const from = [...new Set((item.was_in || []).map((n) => n.title || 'Untitled'))];
+  const from = [...new Set((item.was_in || []).map((n) => n.title || untitled()))];
   const words = [];
-  if (from.length > 0) words.push(`From ${from.slice(0, 2).join(' and ')}${from.length > 2 ? ' and others' : ''}.`);
-  words.push(`Deleted ${day(item.deleted_at)}${item.deleted_by === 'ai' ? ' by an AI tool' : ''}.`);
-  if (item.held > 0) words.push(`Held ${item.held} ${item.held === 1 ? 'item' : 'items'}.`);
-  if (!item.complete) words.push('Only the item itself can come back.');
+  if (from.length > 2) words.push(say('fromMore', { one: from[0], two: from[1] }));
+  else if (from.length > 0) words.push(say('from', { notes: region().list(from) }));
+  words.push(say(item.deleted_by === 'ai' ? 'deletedByAi' : 'deleted', { day: day(item.deleted_at) }));
+  if (item.held > 0) words.push(say('held', { count: item.held }));
+  if (!item.complete) words.push(say('onlyItemItself'));
   return words.join(' ');
 }
 
 function itemRow(doc, { title, hint, button }) {
   const row = mk(doc, 'li', 'tk-bin-row');
   const words = mk(doc, 'div', 'tk-bin-words');
-  words.append(mk(doc, 'span', 'tk-bin-title', title || 'Untitled'), mk(doc, 'span', 'tk-bin-hint', hint));
+  words.append(mk(doc, 'span', 'tk-bin-title', title || untitled()), mk(doc, 'span', 'tk-bin-hint', hint));
   row.append(words, ...(button ? [button] : []));
   return row;
 }
@@ -46,15 +110,15 @@ function deletedRow(ctx, screen, item) {
   const press = async () => {
     try {
       const message = await putBack(ctx, item);
-      const more = [{ label: 'Show', run: () => screen.run(() => ctx.openNote(item.id)) }];
+      const more = [{ label: say('show'), run: () => screen.run(() => ctx.openNote(item.id)) }];
       showUndoToast({ doc, hostEl, message, more, durationMs: 10_000 });
     } catch (err) {
-      ctx.setStatus(`That could not be put back: ${err.message}`);
+      ctx.setStatus(say('couldNotPut', { message: err.message }));
     }
     await openList(ctx, screen, 'bin');
   };
-  const label = `Put back ${item.title || 'Untitled'}`;
-  const button = barButton(doc, { key: `back-${item.id}`, label, text: 'Put back', run: () => void press() });
+  const label = say('putBack', { what: item.title || untitled() });
+  const button = barButton(doc, { key: `back-${item.id}`, label, text: say('putBack2'), run: () => void press() });
   return itemRow(doc, { title: item.title, hint: describeDeleted(item), button });
 }
 
@@ -66,50 +130,53 @@ function fieldRow(ctx, screen, field) {
       const url = `${ctx.coreBase()}/fields/${encodeURIComponent(field.id)}/put-back`;
       const out = await ctx.userApi()(url, { method: 'POST', body: {} });
       await ctx.loadStage();
-      showUndoToast({ doc, hostEl, message: `Put the field ${out.field.name} back.`, durationMs: 10_000 });
+      showUndoToast({ doc, hostEl, message: say('putFieldBack', { name: out.field.name }), durationMs: 10_000 });
     } catch (err) {
-      ctx.setStatus(`That could not be put back: ${err.message}`);
+      ctx.setStatus(say('couldNotPut', { message: err.message }));
     }
     await openList(ctx, screen, 'bin');
   };
-  const label = `Put the field ${field.name} back`;
-  const button = barButton(doc, { key: `back-${field.id}`, label, text: 'Put back', run: () => void press() });
-  const held = field.used > 0 ? ` Held values of ${field.used} ${field.used === 1 ? 'note' : 'notes'}.` : '';
-  return itemRow(doc, { title: field.name, hint: `Field. Deleted ${day(field.deleted_at)}.${held}`, button });
+  const label = say('putFieldBack2', { name: field.name });
+  const button = barButton(doc, { key: `back-${field.id}`, label, text: say('putBack2'), run: () => void press() });
+  const gone = say('fieldDeleted', { day: day(field.deleted_at) });
+  const hint = field.used > 0 ? `${gone} ${say('heldValues', { count: field.used })}` : gone;
+  return itemRow(doc, { title: field.name, hint, button });
 }
 
 function looseRow(ctx, screen, item) {
   const { doc, local } = ctx;
-  const row = itemRow(doc, { title: item.title, hint: `Last changed ${day(item.updated_at)}.` });
+  const row = itemRow(doc, { title: item.title, hint: say('lastChanged', { day: day(item.updated_at) }) });
   const open = () => screen.run(() => ctx.openNote(item.id));
-  row.append(barButton(doc, { key: `loose-open-${item.id}`, label: `Open ${item.title}`, text: 'Open', run: open }));
+  row.append(
+    barButton(doc, {
+      key: `loose-open-${item.id}`,
+      label: say('open', { title: item.title }),
+      text: say('open2'),
+      run: open,
+    }),
+  );
   const here = local.activeContainerId;
   const node = isAllAreas(here) ? null : listExistingToAdd(local, here).find((n) => n.id === item.id);
   if (node && screen.canHoldHere()) {
     const add = () => screen.run(() => addExisting(ctx, node));
-    const label = `Put ${item.title || 'Untitled'} in this note`;
-    row.append(barButton(doc, { key: `loose-add-${item.id}`, label, text: 'Put here', run: add }));
+    const label = say('putNote', { what: item.title || untitled() });
+    row.append(barButton(doc, { key: `loose-add-${item.id}`, label, text: say('putHere'), run: add }));
   }
   return row;
 }
 
-const some = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
+const some = (count) => say('items', { count });
 const both = (items, fields) => {
-  const words = fields > 0 ? `${fields} ${fields === 1 ? 'field' : 'fields'}` : '';
-  return [items > 0 || !words ? some(items) : '', words].filter(Boolean).join(' and ');
+  const words = fields > 0 ? say('fields', { count: fields }) : '';
+  return region().list([items > 0 || !words ? some(items) : '', words].filter(Boolean));
 };
 
 /** What to say after the bin was emptied. */
 export function describeEmptied({ removed, kept, media_kept: media = 0, files_left: left, fields = 0 }) {
-  const words = [`${both(removed, fields)} removed for good.`];
-  if (kept > 0) words.push(`${some(kept)} stayed, because a frozen copy in another note still shows it.`);
-  if (media > 0) {
-    words.push(
-      `${media} of their photos or files stayed, because a frozen copy may need ${media === 1 ? 'it' : 'them'}.`,
-    );
-  }
-  if (left > 0)
-    words.push(`${left} ${left === 1 ? 'file' : 'files'} could not be removed. Opening the Bin tries again.`);
+  const words = [say('removedGood', { what: both(removed, fields) })];
+  if (kept > 0) words.push(say('stayed', { count: kept }));
+  if (media > 0) words.push(say('mediaStayed', { count: media }));
+  if (left > 0) words.push(say('filesLeft', { count: left }));
   return words.join(' ');
 }
 
@@ -120,7 +187,7 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen
   const start = () => {
     box.textContent = '';
     box.removeAttribute('role');
-    box.append(barButton(doc, { key: 'bin-empty', label: 'Empty the Bin', text: 'Empty the Bin', run: () => ask() }));
+    box.append(barButton(doc, { key: 'bin-empty', label: say('emptyBin'), text: say('emptyBin'), run: () => ask() }));
   };
   const empty = async () => {
     try {
@@ -128,26 +195,22 @@ function emptyRow(ctx, screen, { count, as_at, fields = [], backups = [], frozen
       const out = await ctx.userApi()(url, { method: 'POST', body: { as_at } });
       showUndoToast({ doc, hostEl, message: describeEmptied(out), durationMs: 10_000 });
     } catch (err) {
-      ctx.setStatus(`The Bin could not be emptied: ${err.message}`);
+      ctx.setStatus(say('binCouldNot', { message: err.message }));
     }
     await openList(ctx, screen, 'bin');
   };
   const ask = () => {
     box.textContent = '';
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', 'Empty the Bin');
-    const where = backups.length > 0 ? ` Look in ${backups.join(' and ')}.` : '';
-    const copies = frozen > 0 ? ' Frozen copies of other notes keep what they showed.' : '';
-    const sure = `Remove ${both(count, fields.length)} for good`;
-    const keep = barButton(doc, { key: 'bin-empty-keep', label: 'Keep them', text: 'Keep them', run: start });
+    box.setAttribute('aria-label', say('emptyBin'));
+    const note = [say('backups')];
+    if (backups.length > 0) note.push(say('look', { places: region().list(backups) }));
+    if (frozen > 0) note.push(say('frozen'));
+    const sure = say('removeGood', { what: both(count, fields.length) });
+    const keep = barButton(doc, { key: 'bin-empty-keep', label: say('keepThem'), text: say('keepThem'), run: start });
     box.append(
-      mk(doc, 'p', 'tk-bin-ask', `Remove ${both(count, fields.length)} for good? This can’t be undone.`),
-      mk(
-        doc,
-        'p',
-        'tk-nm-note',
-        `Backups and exports made before now still hold them, until you delete those.${where}${copies}`,
-      ),
+      mk(doc, 'p', 'tk-bin-ask', say('removeGoodCan', { what: both(count, fields.length) })),
+      mk(doc, 'p', 'tk-nm-note', note.join(' ')),
       barButton(doc, { key: 'bin-empty-yes', label: sure, text: sure, cls: 'tk-bin-sure', run: () => void empty() }),
       keep,
     );
@@ -165,12 +228,12 @@ export async function openList(ctx, screen, key) {
   const again = screen.panels.current() === key;
   if (!again) body.textContent = '';
   if (!ctx.userApi()) {
-    const text = 'Only you can see this, so it opens in ThoughtKnot and not beside an assistant.';
+    const text = say('onlyYouCan');
     renderElsewhere(doc, body, { text, url: ctx.checkUrl(ctx.local.activeContainerId), key: `${key}-open` });
     return void screen.panels.open(key, screen.moreButton());
   }
   if (!again) {
-    body.append(mk(doc, 'p', 'tk-nm-note', 'Getting the list.'));
+    body.append(mk(doc, 'p', 'tk-nm-note', say('gettingList')));
     screen.panels.open(key, screen.moreButton());
   }
   const parts = [];
@@ -183,10 +246,11 @@ export async function openList(ctx, screen, key) {
     list.append(...items.map((item) => (key === 'bin' ? deletedRow : looseRow)(ctx, screen, item)));
     list.append(...fields.map((field) => fieldRow(ctx, screen, field)));
     parts.push(mk(doc, 'p', 'tk-nm-note', items.length + fields.length > 0 ? intro : empty), list);
-    if (count > items.length) parts.push(mk(doc, 'p', 'tk-nm-note', `${count - items.length} older ones not shown.`));
+    if (count > items.length)
+      parts.push(mk(doc, 'p', 'tk-nm-note', say('olderOnesNot', { count: count - items.length })));
     if (key === 'bin' && count + fields.length > 0) parts.push(emptyRow(ctx, screen, answer));
   } catch (err) {
-    parts.push(mk(doc, 'p', 'tk-nm-note', `The list could not be opened: ${err.message}`));
+    parts.push(mk(doc, 'p', 'tk-nm-note', say('listCouldNot', { message: err.message })));
   }
   body.textContent = '';
   body.append(...parts);

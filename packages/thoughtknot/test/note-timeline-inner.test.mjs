@@ -300,6 +300,27 @@ test('a drawing in the note inside is drawn by its own timeline, and is itself a
   assert.equal(parts(), 0);
 });
 
+test('an effect on one line of a drawing plays on that line in the note inside too', async (t) => {
+  const fx = await start(t);
+  const line = (y) => ({ color: '#ff0000', width: 2, coord_unit: 'norm', ref_w: 100, ref_h: 50, path_json: [[0, y], [1, y]] }); // prettier-ignore
+  const kept = { as: 'card', w: 100 };
+  const strokes = [line(0.2), line(0.8)];
+  await post(fx, 'ink/annotate?by=me', { target_id: 'peas', anchor_space: 'element', strokes, kept });
+  await fx.ws.load();
+  const second = fx.all().filter((el) => el.dataset?.line)[1].dataset.line;
+  const deltas = { v: 1, unit: 'sec', starts: 'bar', parts: [{ id: 'one', lines: [second] }] };
+  fx.db.db
+    .prepare("UPDATE view_overrides SET deltas_json = ? WHERE target_container_id = 'beds'")
+    .run(JSON.stringify(deltas));
+  const cue = { track_id: 'track-beds', target_node_id: 'peas', at_ms: 0, duration_ms: 400 };
+  await post(fx, 'timeline-cues/change', { create: [{ ...cue, props_json: { ink: { v: 1, kind: 'on', part: 'one' } } }] }); // prettier-ignore
+  await fx.ws.load();
+  await fx.press('tl-open');
+  fx.tl().jump(200);
+  const undrawn = fx.all().filter((el) => el.classList.contains('is-tl-undrawn'));
+  assert.deepEqual(undrawn.map((el) => el.dataset.line), [second]); // prettier-ignore
+});
+
 test('a held key moves where the note inside begins at each press, also before the panel is drawn again', async (t) => {
   const { tl, press, byKey } = await start(t);
   await press('tl-open');

@@ -4,6 +4,7 @@
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
 import { addLineTo } from './ink-line.js';
+import { stacked } from './ink-order.js';
 import { shiftOf, startOf } from './ink-on-items.js';
 import { canvasOf, reachOnMap, roomBefore, scaleOn, whenPlaced } from './item-place.js';
 
@@ -149,12 +150,12 @@ function picture(el, drawings, { left, top, size: now, shifts }) {
   const svg = doc.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'tk-kept-ink');
   svg.setAttribute('aria-hidden', 'true');
-  for (const [i, { id, isFree, lines }] of drawings.entries()) {
+  for (const { i, line: own, nth } of stacked(drawings)) {
+    const { id: part, points, size, place: _place, ...looks } = own;
+    const { id, isFree } = drawings[i];
     const [dx, dy] = shifts[i];
-    for (const { id: part, points, size, ...looks } of lines) {
-      const line = addLineTo(svg, { ...looks, points: pointsOf(points, isFree ? now : size, left - dx, top - dy) });
-      Object.assign(line.dataset, { drawing: id, line: part });
-    }
+    const line = addLineTo(svg, { ...looks, points: pointsOf(points, isFree ? now : size, left - dx, top - dy) });
+    Object.assign(line.dataset, { drawing: id, line: part, ...(nth === undefined ? {} : { nth }) });
   }
   return svg;
 }

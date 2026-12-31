@@ -16,6 +16,7 @@ import {
   onNote,
   put,
   recolor,
+  ready,
   restyle,
   thicken,
 } from './note-screen-ink-full-work.js';
@@ -330,6 +331,7 @@ function build(ctx) {
   f.restyle = (how, message) => restyle(f, how, message);
   f.tools = () => tools(f);
   f.flush = () => flush(f);
+  f.ready = () => ready(f);
   f.put = (lines, message) => put(f, lines, message);
   // The panel is put by its button after it is filled, so this waits for that.
   f.makeRoom = (body) => void Promise.resolve().then(() => local.ink.full === f && makeRoom(f, body));

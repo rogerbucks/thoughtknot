@@ -3,6 +3,7 @@
 // of their own, so changing them takes no check off.
 
 import { takesIn } from './ink-effect.js';
+import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
 
@@ -55,9 +56,10 @@ export async function fetchTimelines({ api, coreBase }) {
 const isTime = (n) => Number.isFinite(n) && n >= 0;
 
 /** What is stored beside the note, without anything that can't be read. */
-function tidy({ unit, moments, starts }) {
+function tidy({ unit, moments, starts, parts }) {
   const list = Array.isArray(moments) ? moments : [];
   return {
+    parts: readParts(parts),
     unit: UNITS.some(([key]) => key === unit) ? unit : 'sec',
     starts: STARTS.some(([key]) => key === starts) ? starts : 'bar',
     moments: list
