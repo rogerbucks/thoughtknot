@@ -16,7 +16,7 @@ import {
   parseMcpCliArgs,
   resolveMcpScope,
 } from '../src/mcp-scope.mjs';
-import { OPEN_TO_ASSISTANTS } from '../src/mcp-core-dispatch.mjs';
+import { OPEN_TO_ASSISTANTS, dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
 import { APP_URI, createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
@@ -1103,4 +1103,15 @@ test('each route is open or closed to assistants by choice', () => {
     found.filter((word) => OPEN_TO_ASSISTANTS.has(word) === closed.includes(word)),
     [],
   );
+});
+
+test("a closed route answers an assistant as if it wasn't there, and still works in the user's own window", async (t) => {
+  // Without a database an open route gets as far as saying so.
+  const status = async (isAppWindow) =>
+    (await dispatchMcpCoreRequest(1, { path: '/nodes' }, { isAppWindow, coordinator: {} })).result.structuredContent
+      .status;
+  assert.deepEqual([await status(false), await status(true)], [503, 503]);
+  OPEN_TO_ASSISTANTS.delete('nodes');
+  t.after(() => OPEN_TO_ASSISTANTS.add('nodes'));
+  assert.deepEqual([await status(false), await status(true)], [404, 503]);
 });
