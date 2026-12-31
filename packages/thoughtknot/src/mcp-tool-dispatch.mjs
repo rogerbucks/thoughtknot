@@ -168,10 +168,10 @@ function handleProposeNote(id, args, { store, makeId, ensureStarterTopic, scope 
   assertScopedWriteAllowed(scope, { col: 'items' });
   if (args.status === 'official' || args.trust_status === 'official')
     throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
-  const topic = resolveProposalTopic(scope, args.topic);
   const recId = args.id ? String(args.id) : makeId('note');
   const parentId = args.parent_id ? String(args.parent_id) : null;
   const existing = store.get(ZONE, 'items', recId);
+  const topic = resolveProposalTopic(scope, args.topic || existing?.topic);
   assertScopedWriteAllowed(scope, {
     col: 'items',
     existing,
@@ -238,9 +238,9 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
     assertScopedWriteAllowed(scope, { col: 'relations' });
     if (args.status === 'official' || args.trust_status === 'official')
       throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
-    const topic = resolveProposalTopic(scope, args.topic);
     const recId = args.id ? String(args.id) : makeId('rel');
     const existing = store.get(ZONE, 'relations', recId);
+    const topic = resolveProposalTopic(scope, args.topic || existing?.topic);
     const fromRef = String(args.from || '');
     const toRef = String(args.to || '');
     assertScopedWriteAllowed(scope, {
