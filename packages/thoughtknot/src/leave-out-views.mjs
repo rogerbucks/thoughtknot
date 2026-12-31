@@ -120,21 +120,18 @@ function addWhatBelongs(db, types) {
   } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
 }
 
+const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
+
 /** A vault without any is left as it is, so that no assistant waits for what isn't there. */
-const hasDataTables = (db) =>
-  Boolean(
-    db
-      .prepare(
-        `SELECT EXISTS (SELECT 1 FROM datasets) OR EXISTS (SELECT 1 FROM data_pastes)
-           OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')`,
-      )
-      .pluck()
-      .get(),
-  );
+function hasDataTables(db) {
+  // A vault from before, on a connection that can't update it, has no place for pastes.
+  const pastes = hasTable(db, 'data_pastes') ? 'EXISTS (SELECT 1 FROM data_pastes)' : '0';
+  const sql = `SELECT EXISTS (SELECT 1 FROM datasets) OR ${pastes}
+    OR EXISTS (SELECT 1 FROM nodes WHERE LOWER(kind) = 'dataset')`;
+  return Boolean(db.prepare(sql).pluck().get());
+}
 /** Whether this call has to go without the data tables. One that names the kind could make a note of it. */
 export const needsWithoutTables = (db, args) => hasDataTables(db) || /dataset/i.test(JSON.stringify(args ?? null));
-
-const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
 
 /** What a draft or a reminder says that it is about: the parts of its name, and the ids in it. Not the words typed. */
 function whatItIsOn(key, value) {

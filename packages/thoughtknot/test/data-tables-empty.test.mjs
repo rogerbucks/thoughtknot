@@ -9,6 +9,7 @@ import { emptyBin, endEmptying } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { showNode } from '../src/core-repo-bin.mjs';
 import { runDualTierBackup } from '../src/backup-run.mjs';
+import { dataTable } from '../src/core-data-store.mjs';
 import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
 import { createVaultBackup } from '../src/vault-backup.mjs';
 import { MAC, start } from './data-tables-fixture.mjs';
@@ -228,4 +229,32 @@ test('Undo of a call that put a column back, changed and removed it leaves it as
   const done = fx.undo(entry);
   assert.deepEqual([done.status, done.left_out, fx.whole()], ['done', 0, before]);
   assert.equal(fx.one({ op: 'put_back_column', table: fx.id, column: 'c_2' }).name, 'Cost');
+});
+
+test('damaged history of one table holds up no backup and no other table', (t) => {
+  const fx = start(t);
+  const tables = [1, 2, 3].map(() => (fx.make(['Item'], [['zebra'], ['b']]), fx.remove([1]), fx.id));
+  markOnly(fx);
+  fx.db.db.prepare("UPDATE data_changes SET changes_json = '5' WHERE dataset_id = ?").run(tables[0]);
+  fx.db.db.exec(`DROP TABLE ${dataTable(fx.db.db, tables[1]).table}`);
+  runDualTierBackup({ vaultRoot: fx.dir, backupDir: path.join(fx.dir, 'backups'), keyProvider: fx.keyProvider });
+  assert.equal(isEmptying(fx.db.db), false);
+  assert.deepEqual(bin(fx).parts, []);
+  const kept = fx.db.db.prepare('SELECT changes_json FROM data_changes WHERE dataset_id = ?').pluck();
+  assert.doesNotMatch(kept.all(tables[2]).join(), /zebra/);
+});
+
+test('what an entry added in one part and changed in the next counts once', (t) => {
+  const fx = start(t);
+  fx.make(['Item']);
+  const long = (n) => 'x'.repeat(9000) + n;
+  const from = Array.from({ length: 120 }, (_, i) => i + 1);
+  const { entry } = fx.send([
+    { op: 'add_rows', table: fx.id, columns: [fx.col('c_1')], rows: from.map((n) => [`a${n}`]) },
+    { op: 'change_rows', table: fx.id, columns: [fx.col('c_1')], rows: from.map((n) => ({ row: n, set: [long(n)], was: [`a${n}`] })) }, // prettier-ignore
+  ]);
+  fx.remove(from.slice(1));
+  empty(fx);
+  endEmptying(fx.db, dirsOf(fx));
+  assert.equal(fx.undo(entry).left_out, 119);
 });

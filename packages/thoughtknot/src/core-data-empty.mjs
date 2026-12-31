@@ -45,13 +45,20 @@ export const isEmptying = (db) => isMore(jobsIn(db));
 /** Whether this is the last whole table that is waiting. */
 export const isLastWhole = (db) => jobsIn(db).tables.filter((job) => job.whole).length <= 1;
 
+/** Whether an error says that something is wrong with a table, and not with the vault as a whole or for now. */
+export const isDamage = (err) => !/^SQLITE_(?!ERROR|CORRUPT|CONSTRAINT)/.test(String(err?.code));
+
 /** A data table, or null when it is damaged. One that is must not keep the others from being emptied. */
 export function readable(db, id) {
   try {
-    return dataTable(db, id);
+    const data = dataTable(db, id);
+    // The table itself can be missing, or a column of it.
+    if (data)
+      db.prepare(`SELECT ${['row_id', 'hidden_by', ...data.columns.map((c) => c.col)].join(', ')} FROM ${data.table}`);
+    return data;
   } catch (err) {
-    if (/^SQLITE_(?!ERROR|CORRUPT)/.test(String(err?.code))) throw err;
-    return null;
+    if (isDamage(err)) return null;
+    throw err;
   }
 }
 

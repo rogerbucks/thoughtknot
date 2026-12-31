@@ -1,6 +1,6 @@
 // Takes away the values of what was removed for good from data tables (#3542): from the tables and from their history, a
 // little at a time, so that the vault is never held for long. It carries on after a restart.
-import { isEmptying, isMore, jobsIn, keepJobs, readable } from './core-data-empty.mjs';
+import { isDamage, isEmptying, isMore, jobsIn, keepJobs, readable } from './core-data-empty.mjs';
 import { oldPastes } from './core-data-paste.mjs';
 import { isEmptied, isInRanges, joinRanges } from './core-data-store.mjs';
 
@@ -21,10 +21,13 @@ const goneOf = (job, { columns }) =>
 function someRows(statement, ...args) {
   const rows = [];
   let bytes = 0;
+  let written = 0;
   for (const row of statement.iterate(...args)) {
     rows.push(row);
     bytes += row.size;
-    if (bytes >= BYTES_AT_ONCE) break;
+    // A row is written again as a whole, however short the column is that goes.
+    written += row.whole ?? row.size;
+    if (written >= BYTES_AT_ONCE) break;
   }
   return { rows, bytes };
 }
@@ -50,7 +53,8 @@ function blankingColumns(db, job, data) {
   const cols = goneOf(job, data);
   if (cols.length === 0) return () => false;
   const next = db.prepare(
-    `SELECT row_id, ${sizeSql(cols)} AS size, COALESCE(${[...cols, 'NULL'].join(', ')}) IS NOT NULL AS has_value
+    `SELECT row_id, ${sizeSql(cols)} AS size, COALESCE(${[...cols, 'NULL'].join(', ')}) IS NOT NULL AS has_value,
+       ${sizeSql(data.columns.map((c) => c.col))} AS whole
      FROM ${data.table} WHERE row_id > ? ORDER BY row_id LIMIT ${ROWS_AT_ONCE}`,
   );
   const blank = db.prepare(
@@ -70,14 +74,19 @@ function blankingColumns(db, job, data) {
 /** Settings of a column that say nothing of what was in it. */
 const STAYS = new Set(['hidden_by', 'kind', 'place']);
 
+const isNew = (item) => item.t === 'add' || (item.t === 'col' && item.made);
+/** The columns and rows that came with an entry. */
+const madeIn = (items) => ({
+  made: new Set(items.filter((item) => item.t === 'col' && item.made).map((item) => item.col)),
+  added: joinRanges(items.flatMap((item) => (item.t === 'add' ? item.rows : []))),
+});
+
 /**
  * One part of the history without what is gone. How many cells went is kept, so that Undo can say that some are gone. Those
  * of rows and columns that came with the same entry don't count, because Undo takes those away in any case.
  */
-export function withoutGone(items, isRow, cols) {
+export function withoutGone(items, isRow, cols, { made, added } = madeIn(items)) {
   const gone = new Set(cols);
-  const made = new Set(items.filter((item) => item.t === 'col' && item.made).map((item) => item.col));
-  const added = joinRanges(items.flatMap((item) => (item.t === 'add' ? item.rows : [])));
   let cells = 0;
   const left = items.flatMap((item) => {
     if (item.t === 'gone') {
@@ -110,11 +119,30 @@ function cleaningHistory(db, job, data) {
   );
   const save = db.prepare('UPDATE data_changes SET changes_json = ? WHERE rowid = ?');
   const isRow = (row) => Boolean(has.get(row));
+  const count = db.prepare('SELECT COUNT(*) FROM data_changes WHERE dataset_id = ? AND rev_id = ?').pluck();
+  const parts = db
+    .prepare(
+      `SELECT changes_json FROM data_changes WHERE dataset_id = ? AND rev_id = ?
+         AND (instr(changes_json, '"t":"add"') OR instr(changes_json, '"made":true'))`,
+    )
+    .pluck();
+  /** Rows can be added in one part of an entry, and changed in the next. A long entry takes many steps, so this is kept. */
+  const madeBy = (rev, items) => {
+    if (count.get(job.id, rev) === 1) return madeIn(items);
+    if (job.of?.rev !== rev) {
+      const all = [];
+      for (const text of parts.iterate(job.id, rev)) all.push(...JSON.parse(text).filter(isNew));
+      const { made, added } = madeIn(all);
+      job.of = { rev, made: [...made], added };
+    }
+    return { made: new Set(job.of.made), added: job.of.added };
+  };
   return () => {
     const [rev, part] = Array.isArray(job.at) ? job.at.map(Number) : [0, -1];
     const found = next.get(job.id, rev, part);
     if (!found) return false;
-    const text = JSON.stringify(withoutGone(JSON.parse(found.changes_json), isRow, cols));
+    const items = JSON.parse(found.changes_json);
+    const text = JSON.stringify(withoutGone(items, isRow, cols, madeBy(found.rev_id, items)));
     if (text !== found.changes_json) save.run(text, found.id);
     job.at = [found.rev_id, found.part];
     return true;
@@ -197,14 +225,24 @@ export function clearLog(db) {
 
 /** Does a little of what is left. `finish` removes a table that is empty now, with its note. */
 function doSome(studioDb, finish) {
-  const { finish: done, more } = wiping(studioDb, () => studioDb.writeImmediate(work).result);
-  if (done) {
-    finish(done);
+  const [first] = jobsIn(studioDb.db).tables;
+  const takeOut = (id, isDone) =>
     studioDb.writeImmediate((db) => {
       const jobs = jobsIn(db);
-      keepJobs(db, { ...jobs, tables: jobs.tables.filter((one) => one.id !== done.id) });
+      const [mine, tables] = [true, false].map((is) => jobs.tables.filter((one) => (one.id === id) === is));
+      keepJobs(db, { ...jobs, tables, aside: isDone ? jobs.aside : [...jobs.aside, ...mine] });
     });
-  } else if (!more) clearLog(studioDb.db);
+  try {
+    const { finish: done, more } = wiping(studioDb, () => studioDb.writeImmediate(work).result);
+    if (done) {
+      finish(done);
+      takeOut(done.id, true);
+    } else if (!more) clearLog(studioDb.db);
+  } catch (err) {
+    if (!first || !isDamage(err)) throw err;
+    // Its history is damaged. It waits until the Bin is emptied again, so that it holds up no other table and no backup.
+    takeOut(first.id, false);
+  }
 }
 
 /** Does all that is left, for a backup or an export, which must not hold what the user removed for good. */

@@ -1,6 +1,7 @@
 // proves: security_contract
 // What an AI without Finance can't reach, down to the tables (#3584). What each tool says is in assistant-boundaries.
 import assert from 'node:assert/strict';
+import Database from 'better-sqlite3-multiple-ciphers';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +14,7 @@ import { listReview } from '../src/core-repo-review.mjs';
 import { logRevision } from '../src/core-revisions.mjs';
 import { listDrafts, putDraft } from '../src/kept-drafts.mjs';
 import { answerWithout } from '../src/leave-out.mjs';
-import { ROWS, guardChanges, hideBehindViews } from '../src/leave-out-views.mjs';
+import { ROWS, guardChanges, hideBehindViews, needsWithoutTables } from '../src/leave-out-views.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { resolveMcpScope } from '../src/mcp-scope.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
@@ -418,4 +419,11 @@ test('it also works for an assistant from outside, with its own limits', async (
   const { call } = start(t, { scope });
   assert.doesNotMatch((await call('thoughtknot_search', { query: 'Quokka' })).text, /lease/);
   assert.match((await call('thoughtknot_search', { query: 'Words' })).text, /plain/);
+});
+
+test('a vault from before data tables still answers', (t) => {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE datasets (dataset_id TEXT); CREATE TABLE nodes (id TEXT, kind TEXT)');
+  assert.equal(needsWithoutTables(db, {}), false);
 });
