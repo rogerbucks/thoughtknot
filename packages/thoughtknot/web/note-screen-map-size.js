@@ -10,12 +10,44 @@ import { NEAR, drawLines } from './note-screen-map-drag.js';
 import { idIn, keyOf, mapNow, saveOnMap, slotsOf, storedFor } from './note-screen-map.js';
 import { fillScales, growAt, growsWhole, scaleWords, sizedFor } from './note-screen-map-scale.js';
 import { menuHeading, mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
 
+const say = wordsFor('mapSize', {
+  narrow: 'Narrow',
+  normal: 'Normal',
+  wide: 'Wide',
+  widest: 'Widest',
+  'small-narrow': 'narrow',
+  'small-normal': 'normal',
+  'small-wide': 'wide',
+  'small-widest': 'widest',
+  'small-short': 'short',
+  'now-narrow': { one: 'is now narrow', other: 'are now narrow' },
+  'now-normal': { one: 'is now normal', other: 'are now normal' },
+  'now-wide': { one: 'is now wide', other: 'are now wide' },
+  'now-widest': { one: 'is now widest', other: 'are now widest' },
+  nowAcross: { one: 'is now {width} wide', other: 'are now {width} wide' },
+  nowBoth: { one: 'is now {width} wide and {height} high', other: 'are now {width} wide and {height} high' },
+  nowHigh: { one: 'is now {height} high', other: 'are now {height} high' },
+  nowShort: { one: 'is short', other: 'are short' },
+  fits: { one: 'fits its contents', other: 'fit their contents' },
+  across: '{width} wide',
+  high: '{height} high',
+  width: 'Width',
+  height: 'Height',
+  short: 'Short',
+  opens: 'opens to read',
+  fit: 'Fit the contents',
+  always: 'always',
+  fixed: 'Fixed',
+});
+
+/** Each with the name of its words. */
 const WIDTHS = Object.freeze([
-  [160, 'Narrow'],
-  [MAP.width, 'Normal'],
-  [340, 'Wide'],
-  [480, 'Widest'],
+  [160, 'narrow'],
+  [MAP.width, 'normal'],
+  [340, 'wide'],
+  [480, 'widest'],
 ]);
 /** One step with the arrow keys. */
 const STEP = 20;
@@ -27,8 +59,10 @@ const sizeOf = (place) => mapSizeOf(place, lookOf(place));
 
 export function mapHint(place) {
   const { w, h } = sizeOf(place);
-  const width = WIDTHS.find(([n]) => n === w)?.[1].toLowerCase() ?? `${round(w)} wide`;
-  return `${width}, ${h === 'fit' ? 'fits its contents' : h ? `${round(h)} high` : 'short'}`;
+  const name = WIDTHS.find(([n]) => n === w)?.[1];
+  const width = name ? say(`small-${name}`) : say('across', { width: round(w) });
+  const height = h === 'fit' ? say('fits', { count: 1 }) : h ? say('high', { height: round(h) }) : say('small-short');
+  return `${width}, ${height}`;
 }
 
 /** The rows of the Size menu. `row` makes one, and `now` is how high the item shows. */
@@ -36,36 +70,38 @@ export function fillMapSizes(doc, body, { places, nodes, now, row, isShut }) {
   const sizes = places.map(sizeOf);
   const all = (test) => sizes.every(test);
   const widths = mk(doc, 'div', 'tk-nm-seg');
-  for (const [w, label] of WIDTHS) widths.append(row(`w-${w}`, label, { w }, { checked: all((one) => one.w === w) }));
+  for (const [w, name] of WIDTHS)
+    widths.append(row(`w-${w}`, say(name), { w }, { checked: all((one) => one.w === w) }));
   const isFixed = all(({ h }) => Number.isFinite(h));
   const height = isFixed ? sizes[0].h : within(now, MAP.least);
-  body.append(menuHeading(doc, 'Width'), widths);
+  body.append(menuHeading(doc, say('width')), widths);
   fillScales(doc, body, { places, nodes, row });
   if (isShut) return false;
   body.append(
-    menuHeading(doc, 'Height'),
-    row('short', 'Short', { h: null, fit: null }, { hint: 'opens to read', checked: all(({ h }) => h === null) }),
-    row('fit', 'Fit the contents', { h: null, fit: true }, { hint: 'always', checked: all(({ h }) => h === 'fit') }),
+    menuHeading(doc, say('height')),
+    row('short', say('short'), { h: null, fit: null }, { hint: say('opens'), checked: all(({ h }) => h === null) }),
+    row('fit', say('fit'), { h: null, fit: true }, { hint: say('always'), checked: all(({ h }) => h === 'fit') }),
     row(
       'fixed',
-      'Fixed',
+      say('fixed'),
       { h: height, fit: null },
-      { hint: isFixed ? `${round(height)} high` : null, checked: isFixed },
+      { hint: isFixed ? say('high', { height: round(height) }) : null, checked: isFixed },
     ),
   );
   return isFixed;
 }
 
-export function mapWords(isOne, { w, h, fit, ...how }) {
-  if ('scale' in how || 'grows' in how) return scaleWords(isOne, how);
-  const are = isOne ? 'is' : 'are';
-  const name = WIDTHS.find(([n]) => n === w)?.[1].toLowerCase();
+/** What was done to `count` items, for the message. */
+export function mapWords(count, { w, h, fit, ...how }) {
+  if ('scale' in how || 'grows' in how) return scaleWords(count === 1, how);
+  const name = WIDTHS.find(([n]) => n === w)?.[1];
+  const values = { count, width: w, height: h };
   return [
-    w && !h && `${are} now ${name ?? `${w} wide`}`,
-    w && h && `${are} now ${w} wide and ${h} high`,
-    !w && h && `${are} now ${h} high`,
-    fit && (isOne ? 'fits its contents' : 'fit their contents'),
-    h === null && !fit && `${are} short`,
+    w && !h && say(name ? `now-${name}` : 'nowAcross', values),
+    w && h && say('nowBoth', values),
+    !w && h && say('nowHigh', values),
+    fit && say('fits', values),
+    h === null && !fit && say('nowShort', values),
   ];
 }
 
@@ -125,8 +161,8 @@ function reached({ ratio: _ratio, ...change }, all) {
   return { scale: others.length > 0 ? null : scale };
 }
 
-/** Shows the new sizes, so that the others make way, and saves what that gives. `say` gives the message. */
-export async function saveMapSize(ctx, what, change, say) {
+/** Shows the new sizes, so that the others make way, and saves what that gives. `describe` gives the message. */
+export async function saveMapSize(ctx, what, change, describe) {
   const body = await mapNow(ctx, what.from);
   const ids = what.nodes.map((n) => n.id);
   const own = new Map();
@@ -149,5 +185,5 @@ export async function saveMapSize(ctx, what, change, say) {
   const goes = (slot) => shiftFor(before.get(slot), sizeNow(slot), [-1, -1]);
   const again = tried.map(([slot, place, by]) => [slot, place, by ?? (turnOfBox(slot) ? goes(slot) : undefined)]);
   if (again.some(([, , by], i) => by !== tried[i][2])) trySizes(again);
-  await saveOnMap(ctx, body, own, { message: say(reached(change, all)) });
+  await saveOnMap(ctx, body, own, { message: describe(reached(change, all)) });
 }
