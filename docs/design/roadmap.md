@@ -40,7 +40,7 @@ Sat 9 Jan   10  Vaults
 | 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 | 8 | Reliability: checks on a Mac and in Safari's engine (#3535), a health check after an install that goes back a version if it fails (#3536), a practice restore on a copy (#3537), speed limits (#3538) |
 | 9 | Data (#3542): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
-| 10 | Vaults (#3553): several separate vaults for different purposes, each with research notes, private notes or both |
+| 10 | Vaults (#3553): several separate vaults for different purposes, each with research notes, private notes or both, and its own workflow. The name may still change |
 
 ## Later
 
