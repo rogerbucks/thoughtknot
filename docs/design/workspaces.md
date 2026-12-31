@@ -87,8 +87,8 @@ The rules that the rest depends on.
 - **The name is always on screen,** in words, with a colour and a symbol: in the top bar, beside the title of an open note, and
   in the boxes for a new note and a new topic. On a phone an open note has room for the symbol only. With one workspace there is
   no name beside a note, because there is nothing to tell apart. After a new note, the message has **Move**.
-- **Click the name to switch.** Pinned and recent ones come first. The list has a search box from the eighth on, and ⌘K finds
-  them too. In the browser it also shows what is due or waits for review in each: "Client B · 2 due".
+- **Click the name to switch.** The list has a search box from the eighth on, and ⌘K opens it. Later: pinned and
+  recent ones first, and what is due or waits for review in each, such as "Client B · 2 due".
 - **Switching loads the page again,** so nothing of the other one stays in memory.
 - **The code is in the path, never the name:** `/s/CODE/app` and `/s/CODE/api/…`. It is 12 random letters and digits. An older
   version of the app doesn't know that path and answers "not found", so it can't save a client's note in the first workspace.
@@ -204,7 +204,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
   settings folder, and the installed plugin reads it there, so there is nothing to paste. When it is gone, the plugin has nothing.
 - **"Connections without a secret" is one line in the list.** It has the first workspace at the update, as today, and never another. The user can turn it off, and is asked to when Antigravity is taken off the first workspace. It is off after that one is archived, or after the list is made again.
 - When there is a list, `--vault` and the environment setting have to name a workspace that this connection was given. It then has only that one.
-- **Antigravity keeps the first workspace.** An outside token is for one workspace. New tokens are in the list, with a new prefix,
+- **Antigravity keeps the first workspace.** An outside token is for one workspace and never goes to another: its topics mean
+  something else there. New tokens are in the list, with a new prefix,
   which older versions of the app don't read. Each has the topics that it may read and a last day.
 - **"Tokens from before" is one line in the list too.** It has the first workspace, stays untrusted, and can be turned off. The list
   marks the tokens that were there at the update, because those can still propose notes without a card, until the user chooses for each one: a
@@ -232,7 +233,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **New outside tokens are made only on the screen of a workspace,** which asks who the user is. The older route that makes one is
   refused while there are workspaces.
 - **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
-  untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
+  untrusted ones, until the user says so. The first workspace accepts all three, because it had them before. For the others the
+  user can take that back under Assistants, and then the untrusted ones lose the workspace.
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
   before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between. It is checked once more
   before the answer is given, with the level and what has to be left out as they are then.
@@ -287,14 +289,15 @@ leave today's workspace.
    group. Just before, it checks that the copy is still there, not in the Bin and the same as when it was compared. In the same step it checks that the original didn't change. If something did, nothing is binned, and the app offers to copy again. **Copy again** makes a new copy. The earlier one goes in the Bin only if it is unchanged. If not, both stay, and the app says so.
 
 - **At every moment the note is in at least one workspace.** Nothing is put in the Bin by itself at a restart.
-- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, or something else there uses it now, it says so and asks first. What is used by something else stays there.
+- **Undo** first brings the original back and checks it, then puts the copy in the other Bin. If the copy was changed, or something else there uses it now, it says so and asks first. What is used by something else stays there. "Keep both" brings only the original back.
   While a part of the original is missing, the copy stays. Undo is there until the window is closed, and the window says so. If the original is gone for good,
   Undo isn't offered.
 - **Both log it.** The record with the other code is one that no assistant's tool can read. An assistant sees no more than a new
   note in one, and nothing in the other.
 - **What can't go as it is:** old versions, comments and the journal stay. A link to a note that stays becomes plain words. A
   field is matched to one there with the same name and kind, or made. Only the choices of a field that are used go along,
-  because the others can be names of other clients. No id of a note that stays goes along, and no address of this workspace. A note that an assistant changed after your tick arrives
+  because the others can be names of other clients. A formula goes whole, so the screen shows the words in it that are such
+  names. A frozen copy leaves out what was taken out of the note since. No id of a note that stays goes along, and no address of this workspace. A note that an assistant changed after your tick arrives
   as "not checked". A note with a data table is refused for now.
 - **A file that can't be read stops the copy.** One that is damaged or gone is counted, and then the original goes in the Bin only
   when the user says so once more.
@@ -325,8 +328,8 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 - No workflow lets an assistant check anything, and there is no "approved" status.
 - A watcher counts as an assistant. How a change in the Antigravity pane counts is decided in #3457.
 - **It is kept in the workspace's own database,** and read by the triggers in `src/baseline-guard.mjs` in the step that saves the
-  change. So every program that saves there follows it at once, a change on its way too. A restore brings back the setting of
-  that day.
+  change. So every program that saves there follows it at once, a change on its way too. A restore
+  never makes it less strict: "after I check" stays, also when the backup is from before that.
 - **A new note by an assistant** keeps an empty baseline until you look. A place that should show it says that an assistant made it.
   So does one that an assistant brings back from the Bin. Putting it somewhere is not a second thing to check.
 - Links between notes, and the timeline, have no baseline, so they show at once in every workflow, as in #3457.

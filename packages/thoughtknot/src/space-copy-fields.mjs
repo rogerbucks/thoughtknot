@@ -14,23 +14,64 @@ const needsOf = (field) => {
   return [start, end, ...(formula ? fieldsOfFormula(formula) : [])].filter(Boolean);
 };
 
-/** Every text in these rows that stands by itself, and every one in quotes in a formula. Lower case. */
-function textsIn({ nodes, view_overrides: views, snapshots }, formulas) {
+/** Every text in these notes that stands by itself. Lower case. How a note is shown doesn't count: it can name any choice. */
+function textsIn({ nodes, snapshots }) {
   const texts = new Set();
   const add = (text) => texts.add(text.toLowerCase());
   for (const node of nodes) eachText([node.properties_json, node.content_json], add);
-  for (const view of views) eachText(view.deltas_json, add);
   for (const copy of snapshots) eachText(copy.payload_json, add);
-  for (const formula of [...formulas, ...texts])
-    for (const [, words] of formula.matchAll(/"((?:[^"]|"")*)"/g)) add(words.replaceAll('""', '"'));
   return texts;
 }
 
+/** What stands in quotes in a formula. */
+const quotedIn = (formula) =>
+  [...formula.matchAll(/"((?:[^"]|"")*)"/g)].map(([, words]) => words.replaceAll('""', '"'));
+
 /** The other choices of a field can be names of other clients, so only those that are in what is copied go along. */
 function withUsedChoices(fields, rows) {
-  const texts = textsIn(rows, fields.map(formulaOf).filter(Boolean));
+  const texts = textsIn(rows);
+  for (const formula of [...fields.map(formulaOf).filter(Boolean), ...texts])
+    for (const words of quotedIn(formula)) texts.add(words.toLowerCase());
   const isUsed = ({ id, name }) => [id, name].some((one) => texts.has(String(one).toLowerCase()));
   return fields.map((field) => (field.kind === 'choice' ? { ...field, choices: field.choices.filter(isUsed) } : field));
+}
+
+/**
+ * The words that go along only because a formula has them: choices of the user that are in none of these notes, such as the
+ * name of another client. The screen shows them before anything is copied.
+ */
+export function wordsInFormulas(db, rows) {
+  const names = new Map(
+    listFields(db).flatMap(({ choices = [] }) => choices.map(({ name }) => [name.toLowerCase(), name])),
+  );
+  const texts = textsIn(rows);
+  const formulas = [...fieldsUsed(db, rows).map(formulaOf).filter(Boolean), ...texts];
+  const found = new Set(formulas.flatMap(quotedIn).map((words) => words.toLowerCase()));
+  return [...found].filter((words) => names.has(words) && !texts.has(words)).map((words) => names.get(words));
+}
+
+/** The names and ids of choices of these fields that stay behind. */
+function choicesThatStay(db, fields) {
+  const used = new Set(fields.flatMap(({ choices = [] }) => choices.flatMap(({ id, name }) => [id, name])));
+  const all = listFields(db).flatMap(({ choices = [] }) => choices.flatMap(({ id, name }) => [id, name]));
+  return new Set(all.filter((one) => !used.has(one)));
+}
+
+/** A saved view without the rules that name a choice that stays behind. Undefined when nothing is left. */
+export function withoutChoices(value, names) {
+  if (typeof value === 'string') return names.has(value) ? undefined : value;
+  const isLeft = (one) => one !== undefined;
+  if (Array.isArray(value)) return value.map((one) => withoutChoices(one, names)).filter(isLeft);
+  if (!isPlainObject(value)) return value;
+  if (Object.values(value).some((one) => typeof one === 'string' && names.has(one))) return undefined;
+  const parts = Object.entries(value).map(([key, one]) => [key, withoutChoices(one, names)]);
+  return Object.fromEntries(parts.filter(([key, one]) => isLeft(one) && !names.has(key)));
+}
+
+/** What bringFields needs to know of these rows, read at the same moment as they are. */
+export function readFields(db, rows) {
+  const used = fieldsUsed(db, rows);
+  return { used, unusedChoices: choicesThatStay(db, used), typedKeys: new Set(listFields(db).map(({ key }) => key)) };
 }
 
 /** The fields that these rows use: by a value, by a formula, or by the way a note is shown. */

@@ -212,6 +212,39 @@ test('a stop while a key is wrapped again can be done over', async (t) => {
   assert.deepEqual(titlesIn(app, a), ['heron']);
 });
 
+test('one damaged workspace does not keep the others waiting for their key', async (t) => {
+  const { ask, app, filePath, ...one } = await mac(t);
+  const [a, b] = [await make({ ask }, 'Client A'), await make({ ask }, 'Client B')];
+  const typed = sayAppKey(app.keyStore.find());
+  await one.stop();
+  fs.rmSync(filePath);
+  const { ask: askNow } = await mac(t, one.home, one.keyHex);
+  await askNow(`${ROUTE}/mend`, { isNewKey: true });
+  const { about } = spacePaths(spaceRoot(app.spacesRoot, a));
+  const said = JSON.parse(fs.readFileSync(about, 'utf8'));
+  fs.writeFileSync(about, JSON.stringify({ ...said, name: 'damaged' }));
+  const { spaces } = (await askNow(`${ROUTE}/mend`, { key: typed })).json;
+  const stateOf = (code) => spaces.find((space) => space.code === code).state;
+  assert.deepEqual([stateOf(a), stateOf(b)], ['repair', 'ready']);
+});
+
+test('an app key in a file is there whole or not at all, and never replaced', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-app-key-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = new FileAppKey({ filePath: path.join(dir, 'app.key') });
+  const write = t.mock.method(fs, 'writeFileSync', () => {
+    throw Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+  });
+  assert.throws(() => store.add(crypto.randomBytes(32)), /no space/);
+  write.mock.restore();
+  assert.equal(store.find(), null);
+  const key = crypto.randomBytes(32);
+  store.add(key);
+  assert.throws(() => store.add(crypto.randomBytes(32)), /EEXIST/);
+  assert.deepEqual(store.find(), key);
+  assert.deepEqual(fs.readdirSync(dir), ['app.key']);
+});
+
 test('a workspace that was brought but could not be listed can be brought again', async (t) => {
   const old = await mac(t);
   const a = await make(old, 'Client A');

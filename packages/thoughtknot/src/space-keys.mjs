@@ -16,6 +16,7 @@ import {
   readJsonIfThere,
   resolveSpacesRoot,
   spacePaths,
+  syncFolder,
   writeJsonSafely,
 } from './space-files.mjs';
 
@@ -88,8 +89,17 @@ export class FileAppKey {
   }
 
   add(key) {
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(this.filePath, `${key.toString('hex')}\n`, { mode: 0o600, flag: 'wx', flush: true });
+    const dir = path.dirname(this.filePath);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // Written whole beside it first, so a stop never leaves half a key. A link never replaces a key that is there.
+    const made = `${this.filePath}.${crypto.randomUUID()}`;
+    try {
+      fs.writeFileSync(made, `${key.toString('hex')}\n`, { mode: 0o600, flag: 'wx', flush: true });
+      fs.linkSync(made, this.filePath);
+      syncFolder(dir);
+    } finally {
+      fs.rmSync(made, { force: true });
+    }
   }
 }
 

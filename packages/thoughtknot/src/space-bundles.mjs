@@ -2,13 +2,13 @@
 // (space-bundle.mjs), and the code in the address picks it.
 import fs from 'node:fs';
 import { Refusal } from './schema.mjs';
-import { endAll, makeBundle } from './space-bundle.mjs';
+import { endAll, inTurn, makeBundle } from './space-bundle.mjs';
 import { assertWhole, checkSpace, updateSpace } from './space-care.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair } from './space-files.mjs';
 import { SpaceReminders } from './space-jobs.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { changeSpaceState, checkListNumber, findSpace, listPath, settleSpaceStates } from './space-list.mjs';
-import { holdSpace } from './space-locks.mjs';
+import { holdSpace, tryHold } from './space-locks.mjs';
 import { clearHalfMadeSpaces, removeUnfinishedSpace } from './space-half-made.mjs';
 import { faultOf } from './space-mend.mjs';
 import { SaveFirst } from './space-save-first.mjs';
@@ -25,7 +25,8 @@ const noSpace = () => new Refusal('not_found', 'There is no workspace at this ad
 /** Opens, keeps and closes the bundles. `first` is what the server already has open for today's notes. */
 export class SpaceBundles {
   constructor({ app, first, shared, closeAfterMs = CLOSE_AFTER_MS, lookEveryMs = LOOK_EVERY_MS }) {
-    this.app = { ...app, db: first.coordinator.researchDb };
+    this.onFault = (err) => shared.problems?.record('looking after a workspace', err);
+    this.app = { ...app, db: first.coordinator.researchDb, onFault: this.onFault };
     this.first = first;
     this.shared = { ...shared, app, configDir: app.configDir, lockOthers: (store) => this.lockOthers(store) };
     this.closeAfterMs = closeAfterMs;
@@ -34,7 +35,6 @@ export class SpaceBundles {
     this.isFirstShut = false;
     /** Since when each one says that something needs it alone. */
     this.busySince = new Map();
-    this.onFault = (err) => shared.problems?.record('looking after a workspace', err);
     this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));
     this.reminders = new SpaceReminders(this.app, {
       openParts: (code) => this.open.get(code)?.parts,
@@ -207,9 +207,12 @@ export class SpaceBundles {
   _drop(code, bundle) {
     this.open.delete(code);
     bundle.leaving = true;
-    bundle.parts.store.lockPrivate();
-    endAll(bundle.parts.sseClients);
-    if (bundle.running === 0) bundle.close();
+    // Whatever fails, the rest is still let go, or nothing could have this workspace alone until the app starts again.
+    inTurn(this.onFault, [
+      () => bundle.parts.store.lockPrivate(),
+      () => endAll(bundle.parts.sseClients),
+      () => bundle.running === 0 && bundle.close(),
+    ]);
   }
 
   /** Lets go of what isn't used, and at once of what another program wants to update, restore or archive. */
@@ -222,9 +225,12 @@ export class SpaceBundles {
     let list = null;
     try {
       list = this.list();
-    } catch {
-      // Without a good list nothing stays open. The next request says why.
+    } catch (err) {
+      // Without a good list nothing stays open, and the next request says why. A fault that passes, such as a Keychain that
+      // is busy, closes nothing: words that are typed now would be lost. Requests are refused until it is over.
+      if (err instanceof Refusal && err.code !== 'needs_repair') return;
     }
+    if (list && !this._releaseFirst) this._releaseFirst = tryHold(this.app.configDir, this.firstCode);
     this._shutFirst(list);
     if (list) this._settle(list);
     for (const [code, bundle] of this.open) {
@@ -256,7 +262,8 @@ export class SpaceBundles {
     try {
       settleSpaceStates(this.app, { onFault: this.onFault, isDue: (code) => due.includes(code) });
     } finally {
-      if (isFirstDue) this._releaseFirst = holdSpace(this.app.configDir, this.firstCode);
+      // If something has it just now, `look` takes it a moment later.
+      if (isFirstDue) this._releaseFirst = tryHold(this.app.configDir, this.firstCode);
     }
   }
 
@@ -264,8 +271,10 @@ export class SpaceBundles {
   removeUnfinished(code) {
     try {
       const open = this.open.get(code);
+      const db = open?.parts.coordinator.privateDb?.db;
+      const isEmpty = Boolean(db) && !db.prepare('SELECT 1 FROM nodes LIMIT 1').get();
       if (open) this._drop(code, open);
-      removeUnfinishedSpace(this.app, code);
+      removeUnfinishedSpace(this.app, code, { isEmpty });
     } catch (err) {
       this.onFault(err);
     }
@@ -292,13 +301,7 @@ export class SpaceBundles {
 
   close() {
     clearInterval(this._timer);
-    for (const [code, bundle] of this.open) {
-      try {
-        this._drop(code, bundle);
-      } catch (err) {
-        this.onFault(err);
-      }
-    }
+    for (const [code, bundle] of this.open) this._drop(code, bundle);
     this._releaseFirst?.();
   }
 }

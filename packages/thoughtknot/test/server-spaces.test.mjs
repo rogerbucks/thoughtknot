@@ -437,6 +437,30 @@ test('what a stopped job left shut opens again after a while, without a new star
   assert.equal(spaces.isFirstOn(), true);
 });
 
+test('a Keychain that is busy for a moment closes nothing, and a fault in one step of closing leaves no hold', async (t) => {
+  const { app, page, listen, spaces } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  await page(code);
+  const live = await listen(code);
+  const busy = t.mock.method(spaces, 'list', () => {
+    throw new Refusal('unavailable', 'busy');
+  });
+  spaces.look();
+  assert.deepEqual([...spaces.open.keys()], [code]);
+  assert.equal(live.isEnded, false);
+  busy.mock.restore();
+
+  t.mock.method(spaces.open.get(code).parts.store, 'lockPrivate', () => {
+    throw new Error('a fault');
+  });
+  changeSpaceState(app, code, { from: 'ready', to: 'archived' });
+  spaces.look();
+  await until(() => live.isEnded, 'the live updates went on');
+  const release = tryAlone(app.configDir, code);
+  assert.ok(release);
+  release();
+});
+
 test('what runs by itself is quiet when the list can not be read', async (t) => {
   const { app, spaces } = await start(t);
   fs.writeFileSync(listPath(app.configDir), '{}');
@@ -736,6 +760,10 @@ test('a window that goes away without an answer has not saved, and no other one 
   two.close();
   assert.equal((await opening).status, 409);
   assert.equal((await b.read()).status, 200);
+  // The second press goes on, and the window that is still there is asked once more.
+  const from = one.text.length;
+  assert.equal((await a.unlock()).status, 200);
+  assert.match(one.text.slice(from), /save-now/);
 });
 
 test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {

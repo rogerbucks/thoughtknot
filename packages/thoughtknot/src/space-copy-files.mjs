@@ -62,13 +62,25 @@ function placeOf({ store, zone }, rel, buf, ids) {
   };
 }
 
+/** Proposals that are no list any more count as damaged, as a file that can't be opened does. */
+function readWhole({ store, zone }, rel) {
+  const buf = readOrNull(store, zone, rel);
+  if (!buf || !rel.startsWith('proposals/')) return buf;
+  try {
+    JSON.parse(buf.toString('utf8'));
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
 /** Copies each file and reads it back. Returns the new name of each, and what to call once the notes that use them are there. */
 export async function copyFiles(from, to, rels, ids) {
   const files = new Map();
   const kept = [];
   const missing = [];
   for (const rel of rels) {
-    const buf = readOrNull(from.store, from.zone, rel);
+    const buf = readWhole(from, rel);
     if (!buf) {
       missing.push(rel);
       continue;

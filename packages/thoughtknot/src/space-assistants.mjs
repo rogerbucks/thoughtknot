@@ -28,8 +28,6 @@ const ROUTE = '/api/host/assistants';
 const SETTINGS = JOBS.filter((job) => job !== 'private' && job !== 'research');
 const MAIN_TOPIC = 'workspace-main';
 const ORDER = ['no', 'ask', 'yes'];
-/** Those that are one line for many. The user can't remove them, only turn them off. */
-const FOR_MANY = ['open', 'outside'];
 
 const jobsOf = ({ level, jobs }) =>
   Object.fromEntries(
@@ -85,7 +83,15 @@ function give(list, id, { code, isAccepted }) {
 
 /** What the user can do with one connection. `isMore` says whether it gives the assistant something. */
 const ACTIONS = Object.freeze({
-  give: { isMore: () => true, run: give },
+  give: {
+    isMore: () => true,
+    run(list, id, body) {
+      // Its topics were picked in the workspace that it was made for, and mean something else in another one.
+      if (findOne(list, id).kind === 'token')
+        throw new Refusal('precondition', 'An outside assistant is for one workspace. Make a new one for this one.');
+      return give(list, id, body);
+    },
+  },
   take: { isMore: () => false, run: (list, id, { code }) => withSpaceTaken(list, id, findSpace(list, code).code) },
   // Without topics of its own, one on this Mac would read all of a workspace, so it is trusted or it is off.
   level: {
@@ -115,7 +121,8 @@ const ACTIONS = Object.freeze({
   remove: {
     isMore: () => false,
     run(list, id) {
-      if (FOR_MANY.includes(findOne(list, id).kind)) throw new Refusal('precondition', 'Turn this one off instead.');
+      // The plugin would not come back: the app makes its line only once.
+      if (findOne(list, id).kind !== 'token') throw new Refusal('precondition', 'Turn this one off instead.');
       return withoutConnection(list, id);
     },
   },
@@ -139,11 +146,15 @@ function assertAsked({ app }, list, id, { code, jobs, mark }) {
 
 /** The topics to pick from. The one that every note starts in has no record of its own until it is changed. */
 const topicsOf = (spaces, code) =>
-  spaces.run(code, ({ store }) => {
-    const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
-    const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
-    return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
-  });
+  spaces.run(
+    code,
+    ({ store }) => {
+      const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
+      const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
+      return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
+    },
+    { mayUpdate: true },
+  );
 
 /** Makes a token for an outside assistant, with one workspace. Its secret is in this answer and nowhere else. */
 function makeOne(app, body) {
@@ -192,6 +203,14 @@ export async function handleAssistantScreens(ctx) {
     const change = (fn) => changeAccess(app, fn);
     const after = isQuestion ? list : sayOldToken({ externalTokens, change }, list, body);
     if (!isQuestion) clearExternalMcpHandlerCache(externalMcpHandlers, body.token);
+    sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
+    return true;
+  }
+  if (id === 'strangers' && action === 'stop') {
+    const { code, levels } = findSpace(list, body.code);
+    const left = levels.filter((level) => level !== 'untrusted');
+    const after = isQuestion ? list : changeAccess(app, (before) => withLevelsOf(before, code, left));
+    if (!isQuestion) for (const one of list.connections) clearExternalMcpHandlerCache(externalMcpHandlers, one.id);
     sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;
   }

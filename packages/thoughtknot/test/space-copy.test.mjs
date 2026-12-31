@@ -15,6 +15,7 @@ import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { withoutChoices } from '../src/space-copy-fields.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { createSpace } from '../src/spaces.mjs';
 import { readStoredFile } from '../src/stored-files.mjs';
@@ -545,4 +546,104 @@ test('only what is used goes along: no other choice, no id of a note that stays,
       ['Length (2)', { start: idOf('From'), end: idOf('Until') }],
     );
   });
+});
+
+test('a moved topic leaves behind what a note of another topic still shows', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  await inside(first, ({ repo }) => {
+    const shared = note(repo, 'Shared', { topic: 'trees' });
+    note(repo, 'Alone', { topic: 'trees' });
+    const other = note(repo, 'Other topic', { role: 'container', default_layout: 'flow' });
+    repo.createPlacement({ parent_id: other.id, child_id: shared.id });
+  });
+  const what = { topic: 'trees' };
+  assert.equal((await copies(first, '/look', what)).json.stays.alsoUsedHere, 1);
+  const { copyId } = (await copy(first, what, { code: a })).json;
+  await copies(first, '/bin', { copyId });
+  const titles = async (code) => (await live(code)).map(({ title }) => title);
+  assert.deepEqual(await titles(first), ['Other topic', 'Shared']);
+  assert.deepEqual(await titles(a), ['Alone', 'Shared']);
+
+  // The copy was changed, and the user keeps it: then the original comes back, and nothing goes.
+  await inside(a, ({ repo, db }) => {
+    const { id, rev } = db.prepare("SELECT id, rev FROM nodes WHERE title = 'Alone'").get();
+    repo.updateNode(id, rev, { title: 'Alone, changed' });
+  });
+  assert.equal((await copies(first, '/undo', { copyId })).json.asks, 'changed');
+  assert.equal((await copies(first, '/undo', { copyId, keepCopy: true })).json.isCopyKept, true);
+  assert.deepEqual(await titles(first), ['Alone', 'Other topic', 'Shared']);
+  assert.deepEqual(await titles(a), ['Alone, changed', 'Shared']);
+});
+
+test('what the user typed stays as it is, and any form of a link to a note that stays is taken out', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  const main = await inside(first, ({ repo, studioDb }) => {
+    const about = createField(studioDb, { name: 'About', kind: 'text' });
+    const who = createField(studioDb, { name: 'Client', kind: 'choice', choices: ['Client Q', 'Client Z'] });
+    const settings = { formula: `=IF([${who.id}]="Client Z",2,1)` };
+    const rate = createField(studioDb, { name: 'Rate', kind: 'number', settings });
+    const { id } = note(repo, 'Stays', { id: 'spring-plan-2027' });
+    return note(repo, `spring-plan-2027 and tk:note/${id}`, {
+      content_json: { body: `[a [b]](tk:note/${id}) /app?x=1&note=${id}`, title: id },
+      properties_json: { [about.key]: id, [who.key]: 'Client Q', columns: [rate.id] },
+    });
+  });
+  const look = (await copies(first, '/look', { ids: [main.id] })).json;
+  assert.deepEqual(look.formulaWords, ['Client Z'], 'the screen shows them before anything is copied');
+  assert.equal((await copy(first, { ids: [main.id] }, { code: a })).status, 201);
+  const [row] = await live(a);
+  const gone = '(a link to a note in another place)';
+  assert.equal(row.title, `spring-plan-2027 and ${gone}`);
+  assert.equal(words(row), `[a [b]](${gone}) ${gone}`);
+  assert.equal(JSON.parse(row.content_json).title, 'spring-plan-2027');
+  assert.ok(Object.values(JSON.parse(row.properties_json)).includes('spring-plan-2027'));
+});
+
+test('a saved view keeps no rule that names a choice that stays behind', () => {
+  const view = {
+    filters: [
+      { field: 'f', value: 'Q' },
+      { field: 'f', value: 'Z' },
+    ],
+    order: ['Q', 'Z'],
+    size: 2,
+  };
+  assert.deepEqual(withoutChoices(view, new Set(['Z'])), {
+    filters: [{ field: 'f', value: 'Q' }],
+    order: ['Q'],
+    size: 2,
+  });
+});
+
+test('a frozen copy leaves out what was taken out of the note, and a tick never covers a change inside it', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  const main = await inside(first, ({ repo, studioDb, db }) => {
+    const [left, item] = [note(repo, 'Of another client'), note(repo, 'Item')];
+    const box = note(repo, 'Box', { role: 'container', default_layout: 'flow' });
+    const place = repo.createPlacement({ parent_id: box.id, child_id: left.id });
+    repo.createPlacement({ parent_id: box.id, child_id: item.id });
+    const { snapshot } = freezeContainerSnapshot(studioDb, { rootNodeId: box.id }, { actorKind: 'human' });
+    db.prepare("UPDATE placements SET deleted_at = '2027-01-02T00:00:00Z' WHERE id = ?").run(place.id);
+    repo.updateNode(box.id, repo.getNode(box.id).rev, {
+      content_json: { body: `[Shown here: card](tk:note/${box.id}?as=card&kept=${snapshot.id})` },
+    });
+    const now = repo.getNode(box.id);
+    const by = { actorKind: 'human', confirmDigest: computeConfirmDigest(now) };
+    writingAs({ kind: 'owner' }, () => repo.updateNode(box.id, now.rev, { trust_status: 'official' }, by));
+    writingAs({ kind: 'assistant', name: 'Robin' }, () =>
+      db
+        .prepare("UPDATE nodes SET title = 'Item by Robin', updated_by_kind = 'ai', rev = rev + 1 WHERE id = ?")
+        .run(item.id),
+    );
+    return box;
+  });
+  assert.equal((await copies(first, '/look', { ids: [main.id] })).json.notChecked, 2);
+  assert.equal((await copy(first, { ids: [main.id] }, { code: a })).status, 201);
+  await inside(a, ({ db }) => {
+    const payloads = db.prepare('SELECT payload_json FROM snapshots').pluck().all();
+    assert.equal(payloads.length, 1);
+    assert.doesNotMatch(payloads[0], /Of another client/);
+    assert.match(payloads[0], /"Item"/);
+  });
+  assert.equal((await live(a)).find(({ title }) => title === 'Box').trust_status, 'not checked');
 });

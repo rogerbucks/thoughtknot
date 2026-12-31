@@ -283,13 +283,23 @@ export const withOldToken = (list, id, mark, answer) =>
     return { ...one, kept, before: one.before.filter((other) => other !== mark) };
   });
 
+/** Without any, the line has no list of them. */
+function withOkays({ okays: _before, ...one }, okays) {
+  return okays.length > 0 ? { ...one, okays } : one;
+}
+
 export function withJobs(list, id, jobs) {
   if (!areJobs(jobs)) throw new Refusal('schema', 'Pick what this connection may do.');
   return changeOne(list, id, (one) => {
     if (Object.entries(jobs).some(([job, answer]) => isAbove(one.level, job, answer))) {
       throw new Refusal('precondition', 'A connection that you trust this far can not do that.');
     }
-    return { ...one, jobs: { ...jobs } };
+    // An OK for an hour was for the answer from before, so it ends with that.
+    const isSame = (job) => (one.jobs[job] ?? null) === (jobs[job] ?? null);
+    const okays = (one.okays ?? [])
+      .map((okay) => ({ ...okay, jobs: okay.jobs.filter(isSame) }))
+      .filter((okay) => okay.jobs.length > 0);
+    return withOkays({ ...one, jobs: { ...jobs } }, okays);
   });
 }
 
@@ -309,7 +319,9 @@ export function withOkay(list, id, { code, jobs, mark, now = Date.now() }) {
   });
 }
 
-export const withConnectionOn = (list, id, isOn) => changeOne(list, id, (one) => ({ ...one, isOn: isOn === true }));
+/** What was allowed for an hour doesn't come back with it. */
+export const withConnectionOn = (list, id, isOn) =>
+  changeOne(list, id, (one) => (isOn === true ? { ...one, isOn: true } : withOkays({ ...one, isOn: false }, [])));
 
 export function withoutConnection(list, id) {
   return { ...changeOne(list, id, (one) => one), connections: list.connections.filter((one) => one.id !== id) };

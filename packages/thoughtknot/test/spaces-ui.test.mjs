@@ -352,7 +352,7 @@ test('the recovery key is on the screen for a moment, and saved once a part of i
   assert.ok(read().includes(shown));
   t.mock.timers.tick(15_000);
   assert.equal(read().includes(shown), false);
-  assert.match(read(), /Type part 2 of the 8/);
+  assert.match(read(), /Type part 2 of the key.*off the screen now/);
   await press('Show it again');
   await tick();
   assert.ok(read().includes(shown));
@@ -466,7 +466,7 @@ async function toCopy(options = {}, isMove = false) {
 
 test('a copy says what goes and what stays, and the original goes in the Bin only when asked', async () => {
   const { read, submit, press, sent, went, dialog } = await toCopy();
-  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*Stays: 3 links, old versions\..*its copy has no tick/);
+  assert.match(read(), /Goes: 1 note, 4 items, 2 files\..*only here: 3 links, old versions\..*the copy has no tick/);
   await submit();
   const [body] = sent('/copies');
   assert.deepEqual([body.ids, body.to], [['note-here'], { code: THERE, zone: 'research', topic: 'workspace-main' }]);

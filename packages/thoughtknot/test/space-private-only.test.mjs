@@ -153,21 +153,28 @@ test('it comes back from its backup, and when the list is made again', async (t)
 test('one that could not get its private notes is not left behind without a name', async (t) => {
   const { ask, app, spaces } = await start(t);
   const run = spaces.run;
-  t.mock.method(spaces, 'run', (code, fn, options) =>
-    run.call(
-      spaces,
-      code,
-      (parts) => {
-        t.mock.method(parts.store.keyRing, 'initAsync', async () => {
-          throw new Error('the disk is full');
-        });
-        return fn(parts);
-      },
-      options,
-    ),
-  );
-  assert.equal((await make(ask)).status, 500);
-  assert.equal((await ask(ROUTE)).json.spaces.length, 1);
-  assert.deepEqual(fs.readdirSync(app.spacesRoot), []);
-  assert.equal(spaces.open.size, 0);
+  // Once before the private database is there, and once when only the name could not be saved.
+  for (const isLate of [false, true]) {
+    const broken = t.mock.method(spaces, 'run', (code, fn, options) =>
+      run.call(
+        spaces,
+        code,
+        (parts) => {
+          const { keyRing } = parts.store;
+          const init = keyRing.initAsync.bind(keyRing);
+          t.mock.method(keyRing, 'initAsync', async (words) => {
+            if (isLate) await init(words);
+            throw new Error('the disk is full');
+          });
+          return fn(parts);
+        },
+        options,
+      ),
+    );
+    assert.equal((await make(ask)).status, 500);
+    broken.mock.restore();
+    assert.equal((await ask(ROUTE)).json.spaces.length, 1);
+    assert.deepEqual(fs.readdirSync(app.spacesRoot), []);
+    assert.equal(spaces.open.size, 0);
+  }
 });

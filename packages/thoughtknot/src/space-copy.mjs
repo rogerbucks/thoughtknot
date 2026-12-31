@@ -6,7 +6,7 @@ import { hideNode, showNode } from './core-repo-bin.mjs';
 import { bringIn } from './core-repo-bring-in.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
-import { bringFields, fieldsUsed } from './space-copy-fields.mjs';
+import { bringFields, readFields, wordsInFormulas } from './space-copy-fields.mjs';
 import { assertFilesThere, copyFiles } from './space-copy-files.mjs';
 import { GENERAL, collect, printOf, topicNode, topicsIn, whatCanGo } from './space-copy-read.mjs';
 import { knownIn, newIds, rowsThere } from './space-copy-remap.mjs';
@@ -82,10 +82,9 @@ export function lookAtCopy(spaces, code, what) {
           items: found.rows.nodes.filter(isItem).length,
           files: found.files.length,
         },
-        stays: { ...found.stays, alsoUsedHere: stay.filter((id) => picked.has(id) || found.ids.includes(id)).length },
-        notChecked: found.rows.nodes.filter(
-          ({ id, trust_status: tick }) => found.waiting.has(id) && tick === 'official',
-        ).length,
+        stays: { ...found.stays, alsoUsedHere: stay.length },
+        notChecked: found.waiting.size,
+        formulaWords: wordsInFormulas(from.raw, found.rows),
       };
     },
     { mayUpdate: true },
@@ -106,10 +105,17 @@ function topicFor(to, topic) {
   return id;
 }
 
+/** Everything that goes, as it was at one moment: another program can save while this reads. */
+const readWhole = (raw, what) =>
+  raw.transaction(() => {
+    const found = collect(raw, what);
+    return { ...found, print: printOf(raw, found.ids), fields: readFields(raw, found.rows) };
+  })();
+
 /** Writes the notes there, all or nothing. */
 function writeCopy(from, to, found, { copyId, files, topic }) {
   const now = nowUtcZ();
-  const known = knownIn(from.raw);
+  const ours = knownIn(from.raw);
   return to.db.writeImmediate((db) => {
     // Another window can have asked for the same copy, or have removed the topic, while the files were copied.
     const twin = readRecord(db, copyId);
@@ -117,12 +123,13 @@ function writeCopy(from, to, found, { copyId, files, topic }) {
     const topicTo = topicFor(to, topic);
     assertFilesThere(to, [...files.files.values()]);
     const joined = { db, privacyTier: to.db.privacyTier, writeImmediate: (fn) => ({ result: fn(db) }) };
-    const fields = bringFields(joined, fieldsUsed(from.raw, found.rows), { ...USER, now });
+    const { used, ...known } = found.fields;
+    const fields = { ...bringFields(joined, used, { ...USER, now }), ...known };
     const ids = files.ids;
     const rows = rowsThere(found, {
       ...{ ids, files: files.files, fields, topicTo, wholeTopic: found.topic, now },
       ...{ from, to, tier: tierForZone(to.zone) },
-      isOurs: (id) => known.has(id),
+      isOurs: (id) => ours.has(id),
     });
     const log = { ...USER, recordedAt: now, txId: crypto.randomUUID() };
     bringIn(db, rows, { ...log, tier: tierForZone(to.zone) });
@@ -172,7 +179,7 @@ export function copyNotes(spaces, code, { copyId, to: target, ...what }) {
     const written = readRecord(there.raw, copyId);
     if (written) return keep(written.record);
     topicFor(there, target.topic);
-    const found = collect(from.raw, what);
+    const found = readWhole(from.raw, what);
     const ids = newIds(there.raw, found.rows);
     const files = await copyFiles(from, there, found.files, ids);
     if (printOf(from.raw, found.ids) !== found.print)
@@ -286,15 +293,23 @@ function isUsedThere(raw, { copyTopic }, left) {
   return Boolean(inTopic.get({ ids, topic: copyTopic }));
 }
 
-/** Takes a copy or a move back: first the original is there again, and then the copy goes in the Bin of the other one. */
-export function undoCopy(spaces, code, { copyId, isSure = false }) {
+/**
+ * Takes a copy or a move back: first the original is there again, and then the copy goes in the Bin of the other one. With
+ * `keepCopy` only the first, for a copy that was changed since.
+ */
+export function undoCopy(spaces, code, { copyId, isSure = false, keepCopy = false }) {
   return withCopy(spaces, code, copyId, (from, there, record) => {
     const left = record.copy.filter((id) => isLive(there.raw, id));
+    const target = { code: there.code, zone: there.zone };
+    if (keepCopy === true) {
+      if (record.binned) writingAs({ kind: 'owner' }, () => bringBack(from, record, copyId));
+      return { isUndone: true, isCopyKept: true, stayed: 0, to: target };
+    }
     const isChanged = () => !isCopyWhole(there.raw, record) || isUsedThere(there.raw, record, left);
     if (left.length > 0 && isSure !== true && isChanged()) return { asks: 'changed' };
     return writingAs({ kind: 'owner' }, () => {
       if (record.binned) bringBack(from, record, copyId);
-      const what = { ids: left, start: record.copyStart, topic: record.copyTopic };
+      const what = { ids: left, start: record.topic === null ? record.copyStart : [], topic: record.copyTopic };
       const { result: stayed } = there.db.writeImmediate((db) => {
         assertOriginalThere(from.raw, record);
         if (left.length > 0 && isSure !== true && isChanged())
@@ -303,7 +318,7 @@ export function undoCopy(spaces, code, { copyId, isSure = false }) {
         hideAll(db, order);
         return stay.length;
       });
-      return { isUndone: true, stayed, to: { code: there.code, zone: there.zone } };
+      return { isUndone: true, stayed, to: target };
     });
   });
 }

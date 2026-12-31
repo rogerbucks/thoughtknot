@@ -7,6 +7,8 @@ import { readJsonBody, sendJson } from './server-static.mjs';
 const WAIT_MS = 3000;
 /** How long pressing the button again means "go on without them". */
 const SURE_MS = 2 * 60 * 1000;
+/** A browser tries again after about three seconds. */
+const LOST_MS = 5000;
 const OPENS = /^\/api\/host\/vault\/(?:init|unlock|recover)$/;
 const SAVED = '/api/host/vault/saved';
 
@@ -24,7 +26,9 @@ export class SaveFirst {
    * typed there may be lost. A page from before windows had a name is only counted.
    */
   _ask({ store, sseClients }) {
-    if (sseClients.size === 0) return true;
+    // One whose connection just dropped can be there still, with words that it could not save.
+    const hasLost = [...(sseClients.left?.values() ?? [])].some((at) => Date.now() - at < LOST_MS);
+    if (sseClients.size === 0) return !hasLost;
     const id = crypto.randomUUID();
     const windows = new Set();
     const named = new Set([...sseClients].map((res) => res.windowName).filter(Boolean));
@@ -54,12 +58,13 @@ export class SaveFirst {
   async beforeOpening(sess, own) {
     const others = this.openOnes().filter(({ store }) => store !== own);
     if (others.length === 0) return;
-    const isSure = Date.now() - (this.asked.get(sess.csrf) ?? -Infinity) < SURE_MS;
+    // The second press is for the same place only, and the windows are asked again: more can be typed by now.
+    const before = this.asked.get(sess.csrf);
+    const isSure = before?.own === own && Date.now() - before.at < SURE_MS;
     this.asked.clear();
-    if (isSure) return;
     const answers = await Promise.all(others.map((one) => this._ask(one)));
-    if (answers.every(Boolean)) return;
-    this.asked.set(sess.csrf, Date.now());
+    if (isSure || answers.every(Boolean)) return;
+    this.asked.set(sess.csrf, { own, at: Date.now() });
     throw new Refusal(
       'conflict',
       'Private notes in another workspace are open, and a window there may have words that are not saved. ' +

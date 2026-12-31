@@ -79,6 +79,16 @@ export function listForScreen({ app, list, openCodes = [], privateNames = [], ex
 const withNotes = (spaces, code, fn) =>
   spaces.run(code, ({ coordinator }) => fn(coordinator.researchDb), { mayUpdate: true });
 
+/** Null when the notes can't be read, such as when they are restored for that. */
+async function workflowNow(spaces, code) {
+  try {
+    return await withNotes(spaces, code, (db) => readWorkflow(db));
+  } catch (err) {
+    if (err instanceof Refusal) return null;
+    throw err;
+  }
+}
+
 /** What the user can do with one workspace. */
 const ACTIONS = Object.freeze({
   look: async (spaces, code, { name, colour, symbol }) => {
@@ -92,8 +102,12 @@ const ACTIONS = Object.freeze({
     void archiveSpace(app, code, { backupRoot: folderFor(app, code) ?? path.join(first.vaultRoot, 'backups') }),
   reopen: ({ app }, code) => void reopenSpace(app, code),
   check: async (spaces, code) => void (await spaces.check(code)),
-  restore: async ({ app }, code, { research = null, private: hidden = null }) => {
+  restore: async (spaces, code, { research = null, private: hidden = null }) => {
+    const { app } = spaces;
+    const before = await workflowNow(spaces, code);
     const { setAside } = await restoreSpace(app, code, { research, private: hidden });
+    // A backup from before "After I check" must not let changes by assistants show unseen again.
+    if (before !== null && before !== 'straight') await withNotes(spaces, code, (db) => void setWorkflow(db, before));
     return { hasOldFolder: Boolean(setAside) };
   },
 });

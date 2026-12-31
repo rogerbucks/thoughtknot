@@ -25,20 +25,22 @@ const say = wordsFor('workspace-key', {
   more: 'One more minute',
   mended: 'Your workspaces are back.',
   newKey: 'Go on without it',
-  newKeyDone: 'My notes are open. The others wait for their old recovery key.',
+  newKeyDone: 'Your first workspace is open. The others wait for their old recovery key.',
   noKey: "I don't have it",
   noKeyHint:
-    'My notes open again. The others stay shut until you find the key, and nothing in them is deleted. This Mac gets a new key, so save that one too.',
+    'Your first workspace opens again. The others stay shut until you find the key, and nothing in them is deleted. All assistants lose their access. This Mac gets a new key, so save that one too.',
   noKeyTitle: 'Go on without the key?',
   noPasskey:
     'This needs a passkey, and there is none here. You can see the key in Terminal, in the folder of ThoughtKnot:',
   otherWrong: 'Your workspaces need repair',
-  prove: 'Type part {part} of the 8 after the W',
-  proveHint: 'This shows that you can read what you saved.',
+  notShown: 'The key is not shown, because it was not confirmed that it is you. Try again.',
+  over: 'The key is off the screen now. Show it again if you need more time.',
+  prove: 'Type part {part} of the key',
+  proveHint: 'Part 1 is the first one after the W. This shows that you can read what you saved.',
   proveTitle: 'Did you save it?',
   save: 'Save the key',
   saveHint:
-    'Put it in a password manager, or write it on paper. It opens the research notes of every workspace except My notes. Private notes have a key of their own.',
+    'Put it in a password manager, or write it on paper. It opens the research notes of every workspace except the first one. Private notes have a key of their own.',
   saved: 'The recovery key is saved.',
   savedIt: 'I saved it',
   soon: 'It goes away in one minute, so nobody else reads it.',
@@ -83,7 +85,7 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
     const { again, command } = await post('/key', { isQuestion: true });
     if (!again) return drawTerminal(command, back);
     const proof = await askPasskey(again);
-    if (!proof) return undefined;
+    if (!proof) return void tell(say('notShown'));
     return drawKey(await post('/key', { proof }), back);
   }
 
@@ -133,7 +135,10 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
     const start = () => {
       stopTimers();
       tell('');
-      timers = [later(() => tell(say('soonGone', { count: WARN_MS / 1000 })), showMs - WARN_MS), later(prove, showMs)];
+      timers = [
+        later(() => tell(say('soonGone', { count: WARN_MS / 1000 })), showMs - WARN_MS),
+        later(() => (prove(), tell(say('over'))), showMs),
+      ];
     };
     hide = () => {
       stopTimers();
@@ -170,8 +175,14 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
     const { label, input } = field(say('key'), '');
     Object.assign(input, { required: true, maxLength: 120, spellcheck: false });
     const send = async () => done(await post('/mend', { key: input.value }));
-    show(title, back, mk(doc, 'p', '', hintText), form([label], send, say('go')), more);
-    input.focus();
+    const typing = form([label], send, say('go'));
+    // What was typed is still there when the user comes back.
+    const draw = () => {
+      show(title, back, mk(doc, 'p', '', hintText), typing, more);
+      input.focus();
+    };
+    draw();
+    return draw;
   }
 
   /** A key can open some of them, so this never says that all is well when it is not. */
@@ -190,15 +201,15 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
       mk(doc, 'p', '', say('noKeyHint')),
       row(go, button(say('back'), 'tk-less-btn', back)),
     );
-    go.focus();
+    win.focusBack();
   }
 
   /** What is wrong with the list, and the one thing that helps. */
   function drawFault({ part, message }) {
-    const again = () => drawFault({ part, message });
     if (part === 'app-key') {
-      const more = row(button(say('noKey'), 'tk-less-btn', () => drawNoKey(again)));
-      drawType(null, { title: say('gone'), more });
+      let redraw = null;
+      const more = row(button(say('noKey'), 'tk-less-btn', () => drawNoKey(redraw)));
+      redraw = drawType(null, { title: say('gone'), more });
       return;
     }
     if (part !== 'list') {

@@ -134,18 +134,17 @@ async function openWaiting(app, oldKey) {
     (entry) => !entry.first && entry.state === 'repair' && keyIdIn(rootOf(entry, app.spacesRoot)) === id,
   );
   if (waiting.length === 0) throw new Refusal('auth', 'This key opens none of the workspaces that wait for one.');
-  for (const entry of waiting) {
-    withListLock(app.configDir, () =>
-      withAppKey(app, (appKey) => {
-        const saveName = (name) => void saveLook(app, entry.code, { name });
-        wrapAgain(rootOf(entry, app.spacesRoot), entry.code, oldKey, appKey, saveName);
-      }),
-    );
-  }
   // Each by itself, so a damaged one doesn't keep the others shut.
   const opened = [];
-  for (const { code } of waiting) {
+  for (const entry of waiting) {
+    const { code } = entry;
     try {
+      withListLock(app.configDir, () =>
+        withAppKey(app, (appKey) => {
+          const saveName = (name) => void saveLook(app, code, { name });
+          wrapAgain(rootOf(entry, app.spacesRoot), code, oldKey, appKey, saveName);
+        }),
+      );
       await checkSpace(app, code);
       opened.push(code);
     } catch (err) {

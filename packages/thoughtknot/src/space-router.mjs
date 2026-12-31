@@ -264,7 +264,12 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     const { connection, spaces, isPlain } = seen;
     if (spaces.length === 0) return refuse(msg, REFUSED);
     if (!isPlain && msg.params?.name === LIST_TOOL) {
-      const workspaces = await namesOf(seen);
+      const found = await namesOf(seen);
+      // One can have been taken back while the others were opened.
+      const now = look(secret);
+      const left = now.connection?.id === connection.id ? now.spaces.map(({ code }) => code) : [];
+      const workspaces = found.filter((one) => left.includes(one.in));
+      if (workspaces.length === 0) throw new Refusal('forbidden', REFUSED);
       const text = workspaces.map((one) => `${one.name}: ${one.in}`).join('\n');
       return answerTo(msg, { ...textOf(text), structuredContent: { workspaces } });
     }

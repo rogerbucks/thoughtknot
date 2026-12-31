@@ -327,7 +327,12 @@ export function changeAccess(app, change) {
   for (const entry of after.spaces) {
     const old = before.spaces.find((one) => one.code === entry.code);
     if (entry.first || about(before, old) === about(after, entry)) continue;
-    tellSpace(app, entry.code);
+    try {
+      tellSpace(app, entry.code);
+    } catch (err) {
+      // The change itself is saved. This one learns the number when it is opened next.
+      app.onFault?.(err);
+    }
   }
   return after;
 }

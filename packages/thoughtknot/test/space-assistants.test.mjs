@@ -99,7 +99,7 @@ test('giving an assistant more asks who it is again, and taking away does not', 
   assert.equal(one(await ask(`${at}/off`, {}), plugin.id).isOn, false);
   assert.equal((await ask(`${at}/on`, {})).json.code, 'ask_again');
   assert.equal((await ask(`${at}/level`, { level: 'untrusted' })).status, 428, 'it has no topics to be limited to');
-  assert.equal(one(await ask(`${at}/remove`, {}), plugin.id), undefined);
+  assert.equal((await ask(`${at}/remove`, {})).status, 428, 'nothing on the screen would bring it back');
   const open = all.json.assistants.find(({ kind }) => kind === 'open');
   assert.equal((await ask(`${ROUTE}/${open.id}/remove`, {})).status, 428);
 });
@@ -123,8 +123,16 @@ test('an outside assistant is made for one workspace, and only the user lets a s
   assert.ok(made.json.accepts[a].includes('untrusted'));
   assert.doesNotMatch(JSON.stringify((await ask(ROUTE)).json), new RegExp(made.json.secret));
   assert.equal((await call(made.json.secret, 'thoughtknot_search', { query: 'x' })).isError, false);
+  // Its topics are of this workspace, so it never goes to another one.
+  const { code: other } = (await ask('/api/host/spaces', { name: 'Client B' })).json;
   await ask(`${ROUTE}/${made.json.id}/take`, { code: a });
+  assert.equal((await ask(`${ROUTE}/${made.json.id}/give`, { code: other, proof })).status, 428);
   assert.equal((await call(made.json.secret, 'thoughtknot_search', { query: 'x' })).isError, true);
+
+  const next = await ask(ROUTE, { ...about, name: 'Second', isAccepted: true, proof });
+  const stopped = await ask(`${ROUTE}/strangers/stop`, { code: a });
+  assert.deepEqual([stopped.json.accepts[a], one(stopped, next.json.id).spaces], [['trusted', 'secure'], []]);
+  assert.equal((await call(next.json.secret, 'thoughtknot_search', { query: 'x' })).isError, true);
 });
 
 test('what needs an OK makes one card, and the OK is for that work, for an hour', async (t) => {
@@ -149,9 +157,14 @@ test('what needs an OK makes one card, and the OK is for that work, for an hour'
   const done = await write();
   assert.equal(done.isError, false, done.text);
   assert.equal(fs.readdirSync(path.join(app.configDir, 'space-asks')).length, 0);
-  // Taking it away ends the OK too.
-  await ask(`${at}/take`, { code: first });
-  await ask(`${at}/give`, { code: first, proof });
+  // Any "no" ends the OK too, so it is not there again when the "no" is taken back.
+  const allow = () => ask(`${at}/allow`, { code: first, jobs: ['write'], proof });
+  await ask(`${at}/off`, {});
+  await ask(`${at}/on`, { proof });
+  assert.match((await write()).text, /needs the user's OK/);
+  await allow();
+  await ask(`${at}/jobs`, { answers: { write: 'no' } });
+  await ask(`${at}/jobs`, { answers: { write: 'ask' }, proof });
   assert.match((await write()).text, /needs the user's OK/);
   assert.deepEqual((await ask(`${at}/refuse`, { code: first })).json.asks, []);
 });

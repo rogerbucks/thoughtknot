@@ -139,6 +139,9 @@ export async function handleHostRoutes(ctx) {
     // A window says who it is, so that the answer of one never counts for another (space-save-first.mjs).
     res.windowName = (url.searchParams.get('by') ?? '').slice(0, 64);
     sseClients.add(res);
+    // For a moment it is known which window went away. It is not gone when it comes back.
+    sseClients.left ??= new Map();
+    sseClients.left.delete(res.windowName);
     // Live updates end with the sign-in that they came with.
     sess.live.add(res);
     const over = setTimeout(() => res.end(), sess.expiresAt - Date.now());
@@ -147,6 +150,8 @@ export async function handleHostRoutes(ctx) {
       clearTimeout(over);
       sess.live.delete(res);
       sseClients.delete(res);
+      sseClients.left.clear();
+      if (res.windowName) sseClients.left.set(res.windowName, Date.now());
     });
     return true;
   }

@@ -109,6 +109,17 @@ test('a backup is picked from a list and put back while the workspace is open', 
   assert.deepEqual(await notes(), empty);
 });
 
+test('a backup from before "after I check" does not turn that off again', async (t) => {
+  const { app, vaultRoot, ask, signIn } = await start(t);
+  await signIn();
+  const at = `${ROUTE}/${(await ask(ROUTE, { name: 'Garden', kind: 'personal' })).json.code}`;
+  backUpSpaces(app, { firstRoot: vaultRoot, backupRoot: path.join(vaultRoot, 'backups') });
+  await ask(`${at}/workflow`, { workflow: 'check' });
+  const { research } = (await ask(`${at}/backups`)).json;
+  assert.equal((await ask(`${at}/restore`, { research: research[0].id })).status, 200);
+  assert.equal((await ask(`${at}/workflow`)).json.workflow, 'check');
+});
+
 test('while workspaces are switched off, the screen hears so and can change nothing', async (t) => {
   const { ask, signIn } = await start(t, { isOn: false });
   await signIn();

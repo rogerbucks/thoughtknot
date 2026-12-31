@@ -28,7 +28,7 @@ const say = wordsFor('workspace-copy', {
   how: 'What happens here?',
   into: 'Topic there',
   keep: 'Keep both',
-  keptBoth: 'The earlier copy was changed, so it is still there too.',
+  keptBoth: 'The earlier copy could not go, so it is still there too.',
   linksBecome: 'In the copy, a link to a note that stays here becomes plain words.',
   links: { one: '{count} link', other: '{count} links' },
   comments: { one: '{count} comment', other: '{count} comments' },
@@ -36,6 +36,8 @@ const say = wordsFor('workspace-copy', {
   freshHint:
     'For research notes. No assistant can use it until you say so. It is made now, and then you pick what to do.',
   freshMake: 'Make it',
+  freshMade: '{name} is made. The notes are not copied yet.',
+  formulaWords: 'A formula goes along, and it has these words in it: {words}.',
   filesMissing: {
     one: '{count} file could not be read here, so the copy does not have it. The original is still here.',
     other: '{count} files could not be read here, so the copy does not have them. The original is still here.',
@@ -50,30 +52,35 @@ const say = wordsFor('workspace-copy', {
   movedPart: 'Moved to {name}. What is also used in other notes stayed here.',
   name: 'Name',
   notChecked: {
-    one: '{count} has a change that you have not checked, so its copy has no tick.',
-    other: '{count} have a change that you have not checked, so their copies have no tick.',
+    one: '{count} has a change by an assistant that you have not checked. It shows in the copy at once, and the copy has no tick.',
+    other:
+      '{count} have a change by an assistant that you have not checked. It shows in the copies at once, and they have no tick.',
   },
   older: 'old versions',
   openThere: 'Open it there',
+  openSpace: 'Open {name}',
   private: 'Private notes',
   readers: { one: '{names} can read that workspace.', other: '{names} can read that workspace.' },
-  open: 'Assistants on this Mac without a key',
+  open: 'Other assistants on this Mac',
   outside: 'Outside assistants from before',
   research: 'Research notes',
   row: 'To another workspace',
   rowHint: 'Copy or move',
   saveFirst: 'Something you typed is not saved yet. Wait a moment, or save it, and try again.',
   savedIn: 'Saved in {name}.',
-  stays: 'Stays: {what}.',
+  stays: 'Not in the copy, only here: {what}.',
+  staysMove: 'Not in the copy: {what}. They go in the Bin with the original, and are gone when you empty it.',
+  staysHere: 'It is in both workspaces now.',
   title: 'Copy or move to another workspace',
   topicRow: 'This topic to another workspace',
   tryAgain: 'Try again',
   undo: 'Undo',
-  undoHint: 'You can undo this until you close this window.',
+  undoHint: 'You can undo this until you close this window or open the other workspace.',
   undone: 'Undone. It is only here, as before.',
+  undoneEarlier: 'Undone here. The earlier copy is still in {name}.',
   undonePart: 'Undone here. What is used by something else there stayed there too.',
   where: 'Where in it?',
-  working: 'Copying. Keep this window open.',
+  working: 'Copying. This window can close when it is done.',
 });
 
 /** What each page has, so that the menu of a note and the message after a new one can open the window. */
@@ -143,17 +150,33 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
     win.focusFirst();
   }
 
+  /** Until it is done the window stays: what follows, such as Undo, is in it. */
+  const held = (run) => async () => {
+    win.hold(true);
+    try {
+      return await run();
+    } finally {
+      win.hold(false);
+    }
+  };
+
   /** A new one to put them in. No assistant can use it until the user says so. */
   function drawFresh(what) {
     const { label, input } = win.field(say('name'), '');
     input.required = true;
     const make = async () => {
+      // When these notes can't go anywhere, that is said before there is an empty workspace.
+      const { isMove: _isMove, ...picked } = what;
+      await post('/look', picked);
       const { code } = await api('/api/host/spaces', { method: 'POST', body: { name: input.value, kind: 'client' } });
       await refresh();
-      await drawHow(
-        what,
-        spaces().find((one) => one.code === code),
-      );
+      const made = spaces().find((one) => one.code === code);
+      try {
+        await drawHow(what, made);
+      } catch {
+        drawPick(what);
+        win.tell(say('freshMade', { name: nameOf(made) }));
+      }
     };
     const hint = text(say('freshHint'), 'tk-space-hint');
     win.show(say('fresh'), () => drawPick(what), win.form([label, hint], make, say('freshMake')));
@@ -176,7 +199,7 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       return there.topics;
     };
     const [look, topics] = await Promise.all([post('/look', picked), topicsOf(zones[0])]);
-    const { goes, stays, notChecked } = look;
+    const { goes, stays, notChecked, formulaWords = [] } = look;
     const label = mk(doc, 'label', 'tk-space-label', say('into'));
     const select = mk(doc, 'select', 'tk-space-field');
     const fill = (found) => {
@@ -208,7 +231,11 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
     const form = (run) => {
       const el = win.form([zone.box, label, how.box], run, say(how.value()));
       const go = el.querySelector('.is-main');
-      how.box.onchange = () => (go.textContent = say(how.value()));
+      how.box.onchange = () => {
+        go.textContent = say(how.value());
+        left.textContent = say(how.value() === 'move' ? 'staysMove' : 'stays', { what: staysWords });
+      };
+      how.box.onchange();
       return el;
     };
     const goesWords = joined([
@@ -217,10 +244,17 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       counted('files', goes.files),
     ]);
     const staysWords = joined([counted('links', stays.links), counted('comments', stays.comments), say('older')]);
+    const left = text('');
+    left.setAttribute('role', 'status');
     // The same choices are the same copy, also when the answer to the first try got lost.
     const ids = new Map();
     const run = () => {
-      const target = { code: to.code, zone: zone.value(), topic: select.value };
+      // A whole topic brings its own, so nothing is put in one that is there.
+      const target = {
+        code: to.code,
+        zone: zone.value(),
+        ...(picked.topic === undefined ? { topic: select.value } : {}),
+      };
       const choice = JSON.stringify(target);
       if (!ids.has(choice)) ids.set(choice, newId());
       const body = { ...picked, to: target };
@@ -230,12 +264,13 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       say('copyTo', { name: nameOf(to) }),
       () => drawPick(what),
       text(say('goes', { what: goesWords })),
-      text(say('stays', { what: staysWords })),
+      left,
       stays.links > 0 ? text(say('linksBecome'), 'tk-space-hint') : null,
       stays.alsoUsedHere > 0 ? text(say('alsoHere', { count: stays.alsoUsedHere }), 'tk-space-hint') : null,
       notChecked > 0 ? text(say('notChecked', { count: notChecked }), 'tk-space-hint') : null,
+      formulaWords.length > 0 ? text(say('formulaWords', { words: region().list(formulaWords) })) : null,
       readers,
-      form(run),
+      form(held(run)),
     );
     win.focusFirst();
   }
@@ -247,7 +282,13 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
     const made = await post('', { copyId: job.copyId, ...job.body });
     let keptBoth = false;
     if (job.earlier) {
-      keptBoth = Boolean((await post('/undo', { copyId: job.earlier })).asks);
+      try {
+        keptBoth = Boolean((await post('/undo', { copyId: job.earlier })).asks);
+      } catch (err) {
+        // Part of the original is gone since, so the earlier copy may be the only one that has it. It stays.
+        if (err.code !== 'conflict') throw err;
+        keptBoth = true;
+      }
       job.earlier = null;
     }
     if (job.isMove) return binOriginal(job, made, keptBoth);
@@ -280,7 +321,7 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       text(say('filesMissing', { count: made.missingFiles })),
       feet(
         main(say('keep'), () => drawMade(job, made, shown)),
-        side(say('binWithout'), () => void win.attempt(() => binOriginal(job, made, keptBoth, true))),
+        side(say('binWithout'), () => void win.attempt(held(() => binOriginal(job, made, keptBoth, true)))),
       ),
     );
     win.focusMain();
@@ -299,8 +340,8 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
 
   /** Last: what was done, and what the user can still do. */
   function drawMade(job, made, { said, why = null, isBinned = false, keptBoth = false }) {
-    const isPrivate = made.to.zone === 'private';
-    const page = isPrivate || job.body.topic !== undefined ? '/' : `/app?note=${encodeURIComponent(made.openId)}`;
+    const isWhole = made.to.zone === 'private' || job.body.topic !== undefined;
+    const page = isWhole ? '/' : `/app?note=${encodeURIComponent(made.openId)}`;
     win.show(
       nameOf(job.to),
       null,
@@ -312,25 +353,26 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
         : null,
       text(say('undoHint'), 'tk-space-hint'),
       feet(
-        why ? main(why.label, () => void win.attempt(why.next)) : main(say('done'), () => win.close()),
-        !why && !isBinned ? side(say('bin'), () => void win.attempt(() => binOriginal(job, made))) : null,
-        side(say('openThere'), () => go(`/s/${job.to.code}${page}`)),
-        side(say('undo'), () => void win.attempt(() => undo(job, made, { said, why, isBinned }))),
+        why ? main(why.label, () => void win.attempt(held(why.next))) : main(say('done'), () => win.close()),
+        !why && !isBinned ? side(say('bin'), () => void win.attempt(held(() => binOriginal(job, made)))) : null,
+        side(isWhole ? say('openSpace', { name: nameOf(job.to) }) : say('openThere'), () =>
+          go(`/s/${job.to.code}${page}`),
+        ),
+        side(say('undo'), () => void win.attempt(() => undo(job, { keptBoth }))),
       ),
     );
     win.focusMain();
   }
 
-  async function undo(job, made, shown, isSure = false) {
-    const answer = await post('/undo', { copyId: job.copyId, isSure });
+  /** `more` can say that a changed copy goes too, or that it stays while the original comes back. */
+  async function undo(job, { keptBoth, more = {} }) {
+    const answer = await post('/undo', { copyId: job.copyId, ...more });
     if (!answer.asks) {
-      job.isGone = false;
-      win.show(
-        say('title'),
-        null,
-        text(say(answer.stayed > 0 ? 'undonePart' : 'undone')),
-        feet(main(say('done'), () => win.close())),
-      );
+      const name = nameOf(job.to);
+      const words = answer.isCopyKept
+        ? say('staysHere')
+        : say(answer.stayed > 0 ? 'undonePart' : keptBoth ? 'undoneEarlier' : 'undone', { name });
+      win.show(say('title'), null, text(words), feet(main(say('done'), () => win.close())));
       win.focusMain();
       return;
     }
@@ -339,8 +381,8 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       null,
       text(say('changed')),
       feet(
-        main(say('keep'), () => drawMade(job, made, shown)),
-        side(say('binAnyway'), () => void win.attempt(() => undo(job, made, shown, true))),
+        main(say('keep'), () => void win.attempt(() => undo(job, { keptBoth, more: { keepCopy: true } }))),
+        side(say('binAnyway'), () => void win.attempt(() => undo(job, { keptBoth, more: { isSure: true } }))),
       ),
     );
     win.focusMain();

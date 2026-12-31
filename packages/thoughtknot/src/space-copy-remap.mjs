@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { isPlainObject } from './schema.mjs';
-import { withKeysThere } from './space-copy-fields.mjs';
+import { withKeysThere, withoutChoices } from './space-copy-fields.mjs';
 import { GENERAL, legacyIdOf, readInner } from './space-copy-read.mjs';
 import { rowCollection } from './sqlite-vault-helpers.mjs';
 
@@ -52,17 +52,33 @@ export function knownIn(db) {
 }
 
 const NAMES_AN_ID = /(?:^|_)(?:ids?|ref|refs|topic|from|to)$|Ids?$/;
+const HOLDS_WORDS = new Set([
+  'title',
+  'name',
+  'label',
+  'text',
+  'body',
+  'caption',
+  'summary',
+  'description',
+  'why',
+  'alt',
+  'quote',
+  'words',
+]);
 /** A short id can be an ordinary word as well, so that one counts only where an id belongs. */
 const isCode = (text) => text.length >= 12 && /\d/.test(text);
 
 const LINE = /\[([^[\]\n]*)\]\(tk:note\/([A-Za-z0-9_.:-]+)(\?[^)\s]*)?\)/g;
-const ADDRESS = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?(?:\/s\/([A-Za-z0-9_-]+))?\/app\?note=([^&\s)"'<>]+)(?:&at=([^&\s)"'<>]+))?`;
+const ADDRESS = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?(?:\/s\/([A-Za-z0-9_-]+))?\/app\?(?:[^\s)"'<>]*?&)?note=([^&\s)"'<>]+)(?:&at=([^&\s)"'<>]+))?`;
 const NAMED_LINK = new RegExp(String.raw`\[([^[\]\n]*)\]\((${ADDRESS})\)`, 'g');
 const BARE_LINK = new RegExp(ADDRESS, 'g');
 /** Any other page of a workspace, by its code. */
 const PAGE = String.raw`(?:https?:\/\/[^\s\/()<>"']+)?\/s\/([A-Za-z0-9_-]+)(?![A-Za-z0-9_-])[^\s)"'<>]*`;
 const NAMED_PAGE = new RegExp(String.raw`\[([^[\]\n]*)\]\((${PAGE})\)`, 'g');
 const BARE_PAGE = new RegExp(PAGE, 'g');
+/** A line to a note in any other form than the usual one. */
+const BARE_LINE = /tk:note\/([A-Za-z0-9_.:-]+)/g;
 const ELSEWHERE = '(a link to a note in another place)';
 
 /** An address that was typed by hand can have a % that means nothing. */
@@ -91,9 +107,10 @@ function textWriter({ ids, from, to, isOurs }) {
     return `[${label}](tk:note/${ids.get(id)}${query})`;
   };
   return (text) => {
-    if (!['tk:note/', '/app?note=', '/s/'].some((part) => text.includes(part))) return text;
+    if (!['tk:note/', '/app?', '/s/'].some((part) => text.includes(part))) return text;
     return text
       .replace(LINE, line)
+      .replace(BARE_LINE, (all, id) => (ids.has(id) ? `tk:note/${ids.get(id)}` : isOurs(id) ? ELSEWHERE : all))
       .replace(NAMED_LINK, (all, label, url, ...parts) => {
         const next = toCopy(url, ...parts);
         return next === null ? label : `[${label}](${next})`;
@@ -107,13 +124,15 @@ function textWriter({ ids, from, to, isOurs }) {
 /**
  * Writes any value: ids and names of files by the map, and links in words. JSON inside a text is written too. The id of a
  * note that stays can be its name, so there it is another one, that leads nowhere. Its topic is the one that this goes in.
+ * What the user typed is never taken for an id: a title, the words of a note, or the value of a field (`fieldKeys`).
  */
-function valueWriter(names, writeText, { isOurs, topic }) {
+function valueWriter(names, writeText, { isOurs, topic, fieldKeys }) {
   const nowhere = new Map();
   const write = (value, key = '') => {
     if (typeof value === 'string') {
       const next = names.get(value);
-      const isId = isCode(value) || NAMES_AN_ID.test(key);
+      const isTyped = HOLDS_WORDS.has(key) || fieldKeys.has(key);
+      const isId = !isTyped && (isCode(value) || NAMES_AN_ID.test(key));
       if (next !== undefined && isId) return next;
       if (isId && isOurs(value)) {
         if (key === 'topic') return topic;
@@ -140,7 +159,8 @@ const sameUnless = (text, before, after) =>
 export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, wholeTopic, from, to, isOurs, now, tier }) {
   const names = new Map([...ids, ...fields.ids, ...files]);
   const topic = wholeTopic === null || wholeTopic === GENERAL ? topicTo : (ids.get(wholeTopic) ?? topicTo);
-  const write = valueWriter(names, textWriter({ ids, from, to, isOurs }), { isOurs, topic });
+  const writeText = textWriter({ ids, from, to, isOurs });
+  const write = valueWriter(names, writeText, { isOurs, topic, fieldKeys: fields.typedKeys });
   const json = (text, change = (value) => value) => {
     if (typeof text !== 'string') return text;
     const before = JSON.parse(text);
@@ -164,6 +184,7 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
       ...first,
       ...(isUnseen ? { trust_status: 'not checked', verified_at: null } : {}),
       id: ids.get(node.id),
+      title: typeof node.title === 'string' ? writeText(node.title) : node.title,
       topic,
       context_id: id(node.context_id),
       privacy_tier: tier,
@@ -248,7 +269,7 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     ...first,
     id: ids.get(view.id),
     target_container_id: ids.get(view.target_container_id),
-    deltas_json: json(view.deltas_json),
+    deltas_json: json(view.deltas_json, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
     updated_at: now,
   }));
   return out;

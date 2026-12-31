@@ -310,12 +310,16 @@ export async function runAlone(app, code, { during, waitMs }, job) {
     throw err;
   }
   try {
-    const result = await job();
+    let result;
+    try {
+      result = await job();
+    } catch (err) {
+      move(during, err?.isUnchanged ? before : 'repair');
+      throw err;
+    }
+    // The job is done. If this can't be saved now, the workspace is as after a crash, and that is put right by itself.
     move(during, before === 'repair' ? 'ready' : before, result?.format);
     return result;
-  } catch (err) {
-    move(during, err?.isUnchanged ? before : 'repair');
-    throw err;
   } finally {
     release();
   }

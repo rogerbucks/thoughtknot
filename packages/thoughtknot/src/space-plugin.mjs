@@ -141,8 +141,11 @@ class PluginDoor {
   }
 
   shut(one) {
-    one.handler.close();
-    one.space.close();
+    try {
+      one.handler.close();
+    } finally {
+      one.space.close();
+    }
   }
 
   /** Nobody new gets this one. A message that is being answered finishes first. */
@@ -169,8 +172,9 @@ class PluginDoor {
     let list = null;
     try {
       list = this.reader.read();
-    } catch {
-      // Without a good list nothing stays open. The next message gets the answer.
+    } catch (err) {
+      // Without a good list nothing stays open. The next message gets the answer. A fault that passes closes nothing.
+      if (err instanceof Refusal && err.code !== 'needs_repair') return;
     }
     for (const [code, one] of this.open) {
       const entry = list?.spaces.find((space) => space.code === code);

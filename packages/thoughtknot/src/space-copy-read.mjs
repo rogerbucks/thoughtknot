@@ -130,13 +130,37 @@ export function printOf(db, ids) {
 
 const KEPT = /\(tk:note\/([A-Za-z0-9_.:-]+)\?[^)\s]*?kept=([A-Za-z0-9_.:-]+)\)/g;
 
+/** An old copy can have what was in the note then and was taken out since, such as an item of another client. */
+function onlyOurs(text, ids) {
+  const was = JSON.parse(text);
+  if (!Array.isArray(was?.nodes)) return text;
+  const isOurs = (...some) => some.every((id) => ids.has(id));
+  return JSON.stringify({
+    ...was,
+    nodes: was.nodes.filter(({ id }) => isOurs(id)),
+    placements: (was.placements ?? []).filter((place) => isOurs(place.parent_id, place.child_id)),
+    edges: (was.edges ?? []).filter((edge) => isOurs(edge.from_id, edge.to_id)),
+  });
+}
+
+/** With the notes that something in there waits in, all the way up: a tick is also of what is inside. */
+function withNotesAround(waiting, placements) {
+  const found = new Set(waiting);
+  for (const id of found) for (const place of placements) if (place.child_id === id) found.add(place.parent_id);
+  return found;
+}
+
 /** The dated copies that these notes show, by a place that is frozen or by a line in their words. */
 function copiesShown(db, ids, { nodes, placements }) {
   const wanted = new Set(placements.map((place) => place.frozen_snapshot_id).filter(Boolean));
+  const placed = new Set(wanted);
   for (const node of nodes) {
     for (const [, id, kept] of node.content_json.matchAll(KEPT)) if (ids.has(id)) wanted.add(kept);
   }
-  return all(db, `SELECT * FROM snapshots WHERE id ${LIST} ORDER BY id`, wanted);
+  // A line can name a copy of a note that stays. That one has files and words that nobody picked.
+  return all(db, `SELECT * FROM snapshots WHERE id ${LIST} ORDER BY id`, wanted)
+    .filter((copy) => placed.has(copy.id) || ids.has(copy.root_node_id))
+    .map((copy) => ({ ...copy, payload_json: onlyOurs(copy.payload_json, ids) }));
 }
 
 /** Calls `see` with each text in a value, also inside JSON that is kept as text. */
@@ -215,9 +239,11 @@ export function collect(db, what) {
     topic: what.topic ?? null,
     rows,
     files: filesNamed(rows),
-    waiting: new Set(waiting.map(({ node_id: id }) => id)),
+    waiting: withNotesAround(
+      waiting.map(({ node_id: id }) => id),
+      rows.placements,
+    ),
     stays: whatStays(db, ids),
-    print: printOf(db, ids),
   };
 }
 
@@ -227,7 +253,8 @@ export function collect(db, what) {
  */
 export function whatCanGo(db, { ids, start, topic }) {
   const mine = new Set(ids);
-  const picked = new Set(start);
+  // A note that was picked by itself goes, also when another one shows it. In a whole topic nobody picked that one.
+  const picked = new Set(topic === null ? start : []);
   const places = all(
     db,
     `SELECT parent_id, child_id FROM placements WHERE child_id ${LIST} AND deleted_at IS NULL`,
