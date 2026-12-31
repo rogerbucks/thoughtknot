@@ -192,7 +192,11 @@ function isStillIn(db, noteId, id) {
   if (id === noteId || node.kind === 'ink') return true;
   const around = `WITH RECURSIVE around(id) AS (SELECT ? UNION SELECT p.parent_id FROM placements p
     JOIN around a ON p.child_id = a.id WHERE p.deleted_at IS NULL) SELECT 1 FROM around WHERE id = ?`;
-  return Boolean(db.prepare(around).get(id, noteId));
+  if (db.prepare(around).get(id, noteId)) return true;
+  // The page of a topic also lists what is in no note.
+  const note = readRow(db, 'nodes', noteId);
+  const isTopic = note?.kind === 'topics' || parse(note?.properties_json || '{}')._legacy_collection === 'topics';
+  return isTopic && !db.prepare('SELECT 1 FROM placements WHERE child_id = ? AND deleted_at IS NULL').get(id);
 }
 
 function timingLooks(db, rows) {

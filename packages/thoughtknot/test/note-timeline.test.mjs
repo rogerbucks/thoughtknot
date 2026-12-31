@@ -553,6 +553,14 @@ test('a movement in the history is played from its start to its end, and not whe
   assert.ok(tl.shown.size > 0, 'the item looks as the movement has it');
   tl.halt();
 
+  // A timeline that runs on dates has no movements of its own.
+  await openNewest();
+  tl.data.days = [];
+  await fx.press('look-play-0');
+  await until(() => /runs on dates now/.test(fx.said()));
+  assert.equal(tl.player.playing, false);
+  delete tl.data.days;
+
   await openNewest();
   await fx.press('history-back');
   await until(async () => (await cuesOf(fx)).length === 0);

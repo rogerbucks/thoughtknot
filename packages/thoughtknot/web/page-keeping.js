@@ -1,6 +1,7 @@
 // One for each page of the app (#3497): what is saved, the sign that says it, and the keeping of what is typed. The notes
 // and the older screens all use it, so they never say different things.
 
+import { deviceHistory } from './device-history.js';
 import { createFormKeeper } from './kept-form.js';
 import { createKeptLook } from './kept-look.js';
 import { createKeptTyping } from './kept-typing.js';
@@ -56,10 +57,17 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     getZone,
     confirm: (what) => ask(doc, what),
   });
-  const look = createKeptLook({
+  const keptLook = createKeptLook({
     api: bridge ?? ((...given) => userApi()(...given)),
     prefs: () => globalThis.window?.__TK_UI_PREFS__,
   });
+  const look = {
+    load() {
+      deviceHistory.watch();
+      return keptLook.load();
+    },
+  };
+  deviceHistory.watch();
   let isLost = false;
   /** The reason can be read once. There are no words to go back to, so then it is over. */
   const readWhy = () => {
