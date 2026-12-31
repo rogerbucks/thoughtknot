@@ -28,6 +28,7 @@ import {
 } from './research-scope.js';
 import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
+import { choiceName } from './known-names.js';
 import { wordsFor } from './words.js';
 import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
@@ -1473,7 +1474,10 @@ function renderInspector() {
     titleP.appendChild(strong);
     const metaP = document.createElement('p');
     metaP.className = 'muted';
-    metaP.textContent = say('trustIn', { trust: rec.trust_status || rec.status || 'not checked', collection });
+    metaP.textContent = say('trustIn', {
+      trust: choiceName(rec.trust_status || rec.status || 'not checked'),
+      collection,
+    });
     const bodyP = document.createElement('p');
     bodyP.textContent = rec.summary || rec.note || rec.body || rec.why || say('noText');
     el.inspectorBody.append(titleP, metaP, bodyP);
@@ -2867,7 +2871,7 @@ function renderResearchLens() {
       const c2 = document.createElement('td');
       c2.textContent = q.question || q.id;
       const c3 = document.createElement('td');
-      c3.textContent = q.priority || 'medium';
+      c3.textContent = choiceName(q.priority || 'medium');
       tr.append(c1, c2, c3);
       openOnPress(tr, () => showFields('questions', q));
       tbody.appendChild(tr);
@@ -2879,7 +2883,7 @@ function renderResearchLens() {
       const c2 = document.createElement('td');
       c2.textContent = it.name || it.id;
       const c3 = document.createElement('td');
-      c3.textContent = it.trust_status || 'not checked';
+      c3.textContent = choiceName(it.trust_status || 'not checked');
       tr.append(c1, c2, c3);
       openOnPress(tr, () => void openRecord('items', it));
       tbody.appendChild(tr);

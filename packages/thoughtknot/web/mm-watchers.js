@@ -88,7 +88,7 @@
     recentAnalysisArtefacts: '📄 Recent Analysis Artefacts (items/ · linked to sources/)',
     applicableSourceS: '{applicable} applicable · {sources} source(s) · {trust}',
   });
-  const { watcherName } = window.__TK_WORDS__.names;
+  const { choiceName, watcherName } = window.__TK_WORDS__.names;
 
   const uiState = {
     showForm: false,
@@ -732,7 +732,7 @@
             say('applicableSourceS', {
               applicable: meta.applicable_count || 0,
               sources: (meta.source_ids || []).length,
-              trust: art.trust_status || 'not checked',
+              trust: choiceName(art.trust_status || 'not checked'),
             }),
           ),
         );

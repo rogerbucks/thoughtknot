@@ -130,5 +130,11 @@ answer that an assistant gets, and before what the local AI is asked. Settings s
 - `en-XA` is a test language with longer, marked words. `ar-XB` is the same from the right. A word that looks normal in one
   of them is not in a list yet.
 - A missing word shows in English, never as a key.
-- **Proposed (#3472):** for each language, agree about 60 key words first, then translate the rest with AI, then have a
-  fluent speaker use the app and correct it. Until then, Settings calls that language a draft.
+- The files are `packages/thoughtknot/translations/de.json` and the like, made by AI, with the
+  [key words](key-words.md) chosen first (#3472). `checkedOn` is the day a fluent speaker finished checking the language in
+  the app. While it is empty, Settings calls the language a draft.
+- Each entry holds a mark of the English that it was made from. When the English changes, that text is in English again
+  until it is translated, so a change of words needs no work in these files and breaks no build.
+- `node scripts/translations.mjs todo de` lists what is missing, `add de words.json` adds it, and `state` counts.
+- The app asks for one language's words through the settings route, and keeps them in the browser for the next start.
+- Chinese in Simplified (`zh-Hans`) and Traditional (`zh-Hant`) are two languages here. Neither stands in for the other.

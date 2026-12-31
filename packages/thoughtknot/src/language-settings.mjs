@@ -6,6 +6,7 @@ import path from 'node:path';
 import { cleanRegion, makeRegion } from '../web/region.js';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { atomicWriteJson, ensureDir } from './intake-validate.mjs';
+import { translationFor } from './translations.mjs';
 
 export const LANGUAGE_TOOL = 'thoughtknot_app_language';
 const FILE = 'language.json';
@@ -73,7 +74,10 @@ function regionAfter(was, change) {
   return now;
 }
 
-/** Reads the settings, after changing what `change` holds. `device` is what the user's screen says about itself. */
+/**
+ * Reads the settings, after changing what `change` holds. `device` is what the user's screen says about itself, and
+ * `words` is a language to give the app's words in.
+ */
 export function languageSettings(configDir, change = {}) {
   if (!isPlainObject(change)) throw new Refusal('schema', 'Language settings must be an object.');
   for (const key of ['region', 'ai']) {
@@ -95,7 +99,9 @@ export function languageSettings(configDir, change = {}) {
     ensureDir(configDir, 0o700);
     atomicWriteJson(path.join(configDir, FILE), now, 0o600);
   }
-  return shown({ ...now, device });
+  const answer = shown({ ...now, device });
+  // The app asks for the words of one language, once it knows which.
+  return typeof change.words === 'string' ? { ...answer, words: translationFor(change.words) } : answer;
 }
 
 /** What to tell AI now, or nothing. A setting that can't be read must never stop an answer. */
