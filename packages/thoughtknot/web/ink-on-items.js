@@ -1,0 +1,120 @@
+// A drawing over the items of a note remembers which items it is on and where they were (#3436). When those go somewhere
+// else, in any layout, the drawing goes along. What is stored of its lines stays as it was drawn.
+
+import { spotOf } from './item-place.js';
+import { placeFor } from './item-size.js';
+
+const ITEM = '[data-node-id]';
+/** More are not kept, here and on the server. The first that is still there says where the drawing goes. */
+const MOST = 50;
+
+const boxOn = (el) => (el.parentElement?.classList?.contains('tk-slot') ? el.parentElement : el);
+
+/** The id of the place that an element shows, because an item can be in a note twice. Null when it has none. */
+function placeIdOf(el) {
+  const place = placeFor(boxOn(el));
+  return place?.rev ? place.id : null;
+}
+
+/** Where an element is in the open note, in the note's own pixels. A glide or a zoom changes nothing. Null when hidden. */
+export function placeIn(root, el) {
+  const box = boxOn(el);
+  // A map says where its items are and how large, also before they are drawn there.
+  const spot = spotOf(box);
+  let [x, y] = spot ? [spot.l, spot.t] : [0, 0];
+  let at = box;
+  if (spot) {
+    at = box.parentElement;
+  } else if (box.offsetParent === null) return null;
+  for (; at && at !== root; at = at.offsetParent) {
+    x += (at.offsetLeft || 0) + (at === box ? 0 : at.clientLeft || 0);
+    y += (at.offsetTop || 0) + (at === box ? 0 : at.clientTop || 0);
+  }
+  return {
+    x: x + (root.clientLeft || 0),
+    y: y + (root.clientTop || 0),
+    w: spot ? spot.r - spot.l : box.offsetWidth || 0,
+    h: spot ? spot.b - spot.t : box.offsetHeight || 0,
+  };
+}
+
+/** The elements of the items of a note, without what is inside those. A row of a table is none. */
+const elementsIn = (root) =>
+  [...root.querySelectorAll(ITEM)].filter((el) => el.tagName !== 'TR' && el.parentElement?.closest(ITEM) === root);
+
+const named = (el) => ({ el, slot: boxOn(el), id: el.dataset.nodeId, place: placeIdOf(el) });
+
+/** The items of a note, each with its box. */
+export const itemsIn = (root) =>
+  elementsIn(root).flatMap((el) => {
+    const at = placeIn(root, el);
+    if (!at) return [];
+    const { x, y, w, h } = at;
+    return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h } }];
+  });
+
+/** The item that was remembered: in the same place, or else the same item. */
+const matchOf = ({ id, place }, items) =>
+  items.find((one) => place && one.place === place) ?? items.find((one) => one.id === id) ?? null;
+
+/** The items that a drawing remembers and that are there now. */
+export const heldOf = (anchors, items) => [...new Set(anchors.map((one) => matchOf(one, items)).filter(Boolean))];
+
+/** What is stored of these items with a drawing that has gone `shift` along with them. `by` is for one that stretches. */
+export const anchorsOf = (items, [dx, dy] = [0, 0], [byX, byY] = [1, 1]) =>
+  items.slice(0, MOST).map(({ id, place, at }) => ({
+    ...{ id, ...(place ? { place } : {}) },
+    ...{ x: Math.round((at.left - dx) * byX), y: Math.round((at.top - dy) * byY) },
+  }));
+
+/**
+ * What to remember for a drawing after a line was added. An item that it now goes over as well is taken along, but not
+ * one that came under it by itself.
+ */
+export function anchorsAdded(anchors, items, { before, after }, shift, by) {
+  if (!anchors) return anchorsOf(after, shift, by);
+  const held = heldOf(anchors, items);
+  const comes = after.filter((one) => !held.includes(one) && !before.includes(one));
+  return withGone(anchors, items, anchorsOf([...held, ...comes], shift, by));
+}
+
+/**
+ * What to remember after some of it was rubbed out. One that is no longer under it is let go of. None is ever added,
+ * though the open end of a ring goes over items that the ring itself was only round.
+ */
+export function anchorsRubbed(anchors, items, { before, after }, shift, by) {
+  const held = anchors ? heldOf(anchors, items) : before;
+  const stays = held.filter((one) => after.includes(one) || !before.includes(one));
+  // Over none of them any more, it still stays by the first, and holds nothing together.
+  return withGone(anchors ?? [], items, anchorsOf(stays.length > 0 ? stays : held.slice(0, 1), shift, by));
+}
+
+/** Those that are not on the screen now can come back, so they are kept, after the ones that are. */
+const withGone = (anchors, items, now) => [...now, ...anchors.filter((one) => !matchOf(one, items))].slice(0, MOST);
+
+/**
+ * How far a drawing goes with its items, in pixels. `size` is how large the note was when it was drawn and `now` how
+ * large it counts as now, which is only another size when the items may move freely.
+ */
+export function shiftOf(root, anchors, size, now = size) {
+  if (!Array.isArray(anchors) || anchors.length === 0) return [0, 0];
+  const all = elementsIn(root).map(named);
+  const inner = ({ id }) => {
+    const el = [...root.querySelectorAll(ITEM)].find((one) => one.dataset.nodeId === id && one.tagName !== 'TR');
+    return el && named(el);
+  };
+  const inPlace = ({ place }) => place && all.find((one) => one.place === place);
+  // One that went into a group or another note on the screen is still there.
+  for (const find of [inPlace, ({ id }) => all.find((one) => one.id === id), inner]) {
+    for (const anchor of anchors) {
+      const one = find(anchor);
+      const at = one && placeIn(root, one.el);
+      if (at) {
+        return [at.x - (anchor.x * now.width) / size.width, at.y - (anchor.y * now.height) / size.height].map(
+          Math.round,
+        );
+      }
+    }
+  }
+  return [0, 0];
+}

@@ -1,6 +1,7 @@
 // Pictures on the note screen: which there are, where they show, and what keeps its shape for them (#3382).
 
-import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, pictureItem } from './kept-ink.js';
+import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf } from './ink-on-items.js';
+import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, onItems, pictureItem } from './kept-ink.js';
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
@@ -61,6 +62,7 @@ function heldBy(local, el, pictures, as) {
       id,
       // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
       isFree: Boolean(kept.free) && Boolean(as),
+      on: kept.as === 'page' ? kept.on : null,
       lines: linesOf(local.inkStrokes, id),
     })),
   };
@@ -76,7 +78,8 @@ export function drawPictures(ctx, layoutMode, isShown) {
   const onPage = picturesOf(local, id).filter(({ kept }) => showsAsPage(local, id, kept, layoutMode));
   // On a Map each item has a place of its own, so the width of the note moves nothing.
   // The note comes first, because its items get their room from it.
-  if (onPage.length > 0) drawKeptInk([heldBy(local, root, onPage, layoutMode === 'spatial' ? null : 'page')]);
+  if (onPage.length > 0)
+    drawKeptInk([heldBy(local, root, onPage, layoutMode === 'spatial' ? null : 'page')], () => ctx.drawings?.again());
   const items = [];
   for (const el of root.querySelectorAll(ITEM)) {
     if (el.tagName === 'TR') continue;
@@ -167,18 +170,73 @@ const itemsOf = (root) =>
     .map((el) => ({ el, at: el.getBoundingClientRect() }));
 
 /** What a picture is drawn on, and how that is kept. */
-export function placePicture(ctx, points) {
+export function placePicture(ctx, points, lines = [points]) {
   const { ui } = ctx;
   const root = frameOf(ui);
   if (!root) return null;
   const items = itemsOf(root);
   // All research is not a stored record, so there it goes on the item that most of it is on.
   const find = isAllAreas(root.dataset.nodeId) ? mostlyOn : pictureItem;
-  return keepOn(ctx, find(points, items)?.el ?? root);
+  return keepOn(ctx, find(points, items)?.el ?? root, lines);
 }
 
-/** An item or the open note as something to draw on, and how it keeps its shape. */
-export function keepOn(ctx, el) {
+/** Which of these items lines on the screen go over, for a drawing on the whole note. */
+function under(root, lines, items) {
+  const { left, top, width } = root.getBoundingClientRect();
+  const zoom = width / root.offsetWidth || 1;
+  const own = lines.map((points) => points.map(([x, y]) => [(x - left) / zoom, (y - top) / zoom]));
+  return onItems(own, items);
+}
+const itemsUnder = (root, lines) => anchorsOf(under(root, lines, itemsOn(root)));
+
+/** How large the open note counts as for a drawing that can change shape. On a map that changes nothing. */
+const freeSize = (ctx, kept, el) =>
+  kept.free && ctx.screen.lastView.eff.layout_mode !== 'spatial' ? sizeOf(el) : undefined;
+
+/** How far a drawing on the open note has gone along with its items. */
+export function gone(ctx, drawing, el) {
+  const kept = keptOf(nodeOf(ctx.local, drawing));
+  const [line] = linesOf(ctx.local.inkStrokes, drawing);
+  return kept?.as === 'page' && kept.on && line ? shiftOf(el, kept.on, line.size, freeSize(ctx, kept, el)) : [0, 0];
+}
+
+/** The items whose middle is in the box round these lines. A ring with a gap in it is still round them. */
+function round(root, lines, items) {
+  const points = lines.flat();
+  if (points.length === 0) return [];
+  const { left, top, width } = root.getBoundingClientRect();
+  const zoom = width / root.offsetWidth || 1;
+  const box = boxRound(points.map(([x, y]) => [(x - left) / zoom, (y - top) / zoom]));
+  return items.filter(({ at }) => {
+    const [x, y] = [(at.left + at.right) / 2, (at.top + at.bottom) / 2];
+    return x > box.left && x < box.right && y > box.top && y < box.bottom;
+  });
+}
+
+/**
+ * What a drawing on the open note is on when its lines, by their places on the screen, are `lines` and were `was`. Null
+ * when it is on one item or on words. `rubbed` has the ids of the lines that go as a whole, when some of it is rubbed out.
+ */
+export function anchorsWith(ctx, drawing, el, { lines, was, rubbed = null }) {
+  const { local, ui } = ctx;
+  const kept = keptOf(nodeOf(local, drawing));
+  const stored = linesOf(local.inkStrokes, drawing);
+  // They are kept in the measure of the first line, and the first one can be the one that goes.
+  const first = stored.find(({ id }) => !rubbed?.includes(id));
+  if (kept?.as !== 'page' || el !== frameOf(ui) || !first || !canHoldItems(nodeOf(local, el.dataset.nodeId)))
+    return null;
+  const items = itemsOn(el);
+  const [before, after] = [was, lines].map((all) => under(el, all, items));
+  const now = freeSize(ctx, kept, el);
+  const by = now ? [first.size.width / now.width, first.size.height / now.height] : undefined;
+  const shift = gone(ctx, drawing, el);
+  return rubbed
+    ? anchorsRubbed(kept.on, items, { before, after: [...after, ...round(el, lines, items)] }, shift, by)
+    : anchorsAdded(kept.on, items, { before, after }, shift, by);
+}
+
+/** An item or the open note as something to draw on, and how it keeps its shape. `lines` are on the screen. */
+export function keepOn(ctx, el, lines = []) {
   const { local, ui } = ctx;
   const { nodeId: targetId } = el.dataset;
   const isPage = el === frameOf(ui);
@@ -188,6 +246,7 @@ export function keepOn(ctx, el) {
   const tab = layout === 'tabs' ? tabOf(local, targetId) : null;
   const thin = isPage && Boolean(ui.phoneBar.offsetParent);
   const size = sizeOf(el);
+  const on = isPage && holds ? itemsUnder(el, lines) : [];
   const kept = {
     as: isPage ? 'page' : 'card',
     w: size.width,
@@ -196,6 +255,7 @@ export function keepOn(ctx, el) {
     ...(layout ? { layout } : {}),
     ...(tab ? { tab } : {}),
     ...(thin ? { thin } : {}),
+    ...(on.length > 0 ? { on } : {}),
   };
   const anchorSpace = isPage && holds ? 'container' : 'element';
   return { target: { targetId, anchorSpace, rect: el.getBoundingClientRect(), size }, kept };
@@ -225,7 +285,11 @@ export function goesOnWith(ctx, points, began) {
       last.box,
       CLOSE,
     );
-  return isNear ? { rect: at, size: last.size, last } : null;
+  if (!isNear) return null;
+  // What this line goes over as well belongs to the drawing too.
+  const { on: _on, ...kept } = last.kept;
+  const more = el === root && kept.as === 'page' && kept.layout ? itemsUnder(root, [points]) : [];
+  return { rect: at, size: last.size, last, kept: { ...kept, ...(more.length > 0 ? { on: more } : {}) } };
 }
 
 /** Remembers a picture for the next stroke. Its points are in the measure of what it is on. */

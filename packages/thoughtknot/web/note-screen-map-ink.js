@@ -1,44 +1,61 @@
-// Drawings on a map (#3398). One that goes over several items, such as a ring round two of them, says that they belong
-// together. So they move together, and the drawing with them, unless the user lets the items move freely.
+// Items that belong together because a drawing goes over all of them, such as a ring round two (#3398, #3436). They move
+// together in the layout they were drawn on, and the drawing with them, unless the user lets the items move freely.
 
-import { spotOf } from './item-place.js';
-import { placeFor } from './item-size.js';
+import { heldOf, itemsIn } from './ink-on-items.js';
 import { onItems } from './kept-ink.js';
-import { picturesOf } from './note-screen-pictures.js';
+import { frameOf, picturesOf } from './note-screen-pictures.js';
 import { linesOf } from './word-ink.js';
 
 /** The points of a line that is stored as a part of what it was drawn on, in pixels. */
 const pointsOf = ({ points, size }) => points.map(([x, y]) => [x * size.width, y * size.height]);
 
-/**
- * The items that go with these, and the drawings that hold them. An item can be under two drawings, so what one adds is
- * looked at again.
- */
-export function keptTogether({ local }, body, slots, ids) {
-  const frame = body.parentElement;
-  const all = new Set(ids);
-  const drawings = new Set();
-  // The map can start lower than the note it is in, under its title.
-  const [inner, outer] = [body, frame].map((el) => el.getBoundingClientRect());
-  const zoom = inner.width / body.offsetWidth || 1;
-  const [left, top] = [(inner.left - outer.left) / zoom, (inner.top - outer.top) / zoom];
-  const items = slots.map((slot) => {
-    const { l, t, r, b } = spotOf(slot);
-    return { id: placeFor(slot).child_id, at: { left: l + left, right: r + left, top: t + top, bottom: b + top } };
+/** The drawings over two items or more of a note, each with those items. */
+function ringsOn({ local, ui }, frame, layout) {
+  const pictures = picturesOf(local, frame.dataset.nodeId).filter(({ kept }) => {
+    if (kept.as !== 'page' || kept.layout !== layout || kept.free) return false;
+    // It shows only on the open note. One from before it remembered its items goes along on a map alone, because only
+    // there it can be moved with them.
+    return kept.on ? frame === frameOf(ui) : layout === 'spatial';
   });
-  const over = picturesOf(local, frame.dataset.nodeId)
-    .filter(({ kept }) => kept.as === 'page' && kept.layout === 'spatial' && !kept.free)
-    .map(({ id }) => ({ id, on: onItems(linesOf(local.inkStrokes, id).map(pointsOf), items).map((item) => item.id) }))
+  if (pictures.length === 0) return { items: [], rings: [] };
+  const items = itemsIn(frame);
+  const rings = pictures
+    .map(({ id, kept }) => {
+      const on = kept.on ? heldOf(kept.on, items) : onItems(linesOf(local.inkStrokes, id).map(pointsOf), items);
+      return { id, isBehind: !kept.on, on };
+    })
     .filter(({ on }) => on.length > 1);
+  return { items, rings };
+}
+
+/**
+ * The items that go with these in a note, with their boxes, and the drawings that have to be moved with them. A drawing
+ * that remembers its items goes along by itself. An item can be under two drawings, so what one adds is looked at again.
+ */
+export function keptTogether(ctx, frame, ids, layout) {
+  const { items, rings } = ringsOn(ctx, frame, layout);
+  const all = new Set(items.filter(({ id }) => ids.includes(id)));
+  const drawings = new Set();
   for (let size = -1; size !== all.size;) {
     size = all.size;
-    for (const { id, on } of over) {
+    for (const { id, on, isBehind } of rings) {
       if (!on.some((one) => all.has(one))) continue;
-      drawings.add(id);
+      if (isBehind) drawings.add(id);
       for (const one of on) all.add(one);
     }
   }
-  return { ids: all, drawings: [...drawings] };
+  const slots = new Set([...all].map(({ slot }) => slot));
+  return { ids: new Set([...ids, ...[...all].map(({ id }) => id)]), slots, drawings: [...drawings] };
+}
+
+/** The boxes on a map that make way together, because a drawing that remembers them goes over them. */
+export const blocksOn = (ctx, frame) =>
+  ringsOn(ctx, frame, 'spatial').rings.flatMap(({ isBehind, on }) => (isBehind ? [] : [on.map(({ slot }) => slot)]));
+
+/** Says which other items go along, because a drawing goes over all of them. */
+export function alongWith(ids, moving) {
+  const extra = new Set(moving.filter((id) => !ids.includes(id))).size;
+  return extra > 0 ? `, with ${extra === 1 ? 'the item' : `the ${extra} items`} under the same drawing` : '';
 }
 
 /** What to save to move a drawing by so many pixels. */

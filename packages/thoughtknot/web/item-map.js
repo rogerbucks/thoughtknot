@@ -184,21 +184,36 @@ const rankOf = ({ isFirst, isPlaced }) => (isFirst ? 2 : isPlaced ? 1 : 0);
 
 /**
  * Items that would be on top of each other make way downwards. Those with a place of their own come before the ones
- * without, and the one that is being changed, `isFirst`, before all others.
+ * without, and the one that is being changed, `isFirst`, before all others. Those with the same `block` are under one
+ * drawing. They make way for each other first, and then for the rest as one, so that they stay as they are together.
  */
 export function settle(boxes) {
-  const order = boxes
-    .map((box, i) => ({ ...box, i }))
-    .sort((a, b) => rankOf(b) - rankOf(a) || a.t - b.t || a.l - b.l || a.i - b.i);
+  const groups = new Map();
+  boxes.forEach((box, i) => {
+    const key = box.block === undefined ? `one ${i}` : `block ${box.block}`;
+    groups.set(key, [...(groups.get(key) ?? []), { ...box, block: undefined, i }]);
+  });
+  const all = [...groups.values()].map((list) => ({
+    ...{ list, rank: max(...list.map(rankOf)), i: list[0].i },
+    ...{ t: min(...list.map((o) => o.t)), l: min(...list.map((o) => o.l)) },
+  }));
+  all.sort((a, b) => b.rank - a.rank || a.t - b.t || a.l - b.l || a.i - b.i);
+  // An item that is over one under a drawing, and above it, stays, and the drawing with its items makes way.
+  const isOver = ({ list: [c], rank }, block) =>
+    c.block === undefined && rank >= block.rank && block.list.some((o) => clash(c, o) && c.t < o.t);
+  const singles = all.filter(({ list }) => list.length === 1);
+  for (const one of all) one.waits = one.list.length > 1 ? singles.filter((c) => isOver(c, one)) : [];
   const done = [];
   const out = [];
-  for (const { i, l, t, r, b } of order) {
-    let at = { l, t, r, b };
-    for (let inWay = done.filter((o) => clash(at, o)); inWay.length > 0; inWay = done.filter((o) => clash(at, o))) {
-      at = boxAt(l, max(...inWay.map((o) => o.b)) + GAP, r - l, b - t);
-    }
-    done.push(at);
-    out[i] = at;
+  while (all.length > 0) {
+    const [{ list }] = all.splice(
+      all.findIndex(({ waits }) => !waits.some((one) => all.includes(one))),
+      1,
+    );
+    const own = list.length > 1 ? settle(list) : list.map(({ l, t, r, b }) => ({ l, t, r, b }));
+    const now = makeWay(own, done);
+    list.forEach(({ i }, n) => (out[i] = now[n]));
+    done.push(...now);
   }
   return out;
 }
