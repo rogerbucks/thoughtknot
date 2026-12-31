@@ -11,7 +11,7 @@ import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { atVersion, needNewest, savedAs } from './core-repo-several.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
-import { OWN_NOTE, asOwn, unsaid } from './own-notes.mjs';
+import { OWN_NOTE, asOwn, ownInside, unsaid } from './own-notes.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
@@ -170,8 +170,9 @@ export class SqliteVaultStore {
          ORDER BY id ASC`,
       )
       .all(collection, collection);
+    const isOwnInside = ownInside(studioDb.db);
     for (const row of rows) {
-      const rec = asOwn(row, rowToRecord(row));
+      const rec = asOwn(row, rowToRecord(row), isOwnInside);
       if (!seen.has(rec.id)) out.push(rec);
     }
     return filter?.field ? out.filter((rec) => rec[filter.field] === filter.value) : out;

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { promoteNodeToContainer } from '../src/core-constraints.mjs';
+import { listPlacements, softDeletePlacement } from '../src/core-repo-crud.mjs';
 import { listFields } from '../src/core-repo-fields.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { writingAs } from '../src/who-writes.mjs';
@@ -105,4 +107,48 @@ test('your own note does not wait in Review, and one that anything else wrote or
   save('mixed', { note: 'three' });
   compactRevisions(app.srv.coordinator.researchDb, { olderThanIso: '2999-01-01T00:00:00.000Z', keepNewest: 0 });
   assert.ok(waiting().includes('mixed'));
+});
+
+test('a note waits in Review when an assistant wrote, moved or removed a line in it, at any depth', async (t) => {
+  const app = await start(t);
+  const { store } = app.srv;
+  const repo = app.srv.coordinator.researchRepo;
+  const user = { actorKind: 'human', actorId: 'user', source: 'http_core' };
+  const ai = { actorKind: 'ai', actorId: 'mcp', source: 'mcp_core' };
+  const isOwn = (id) => store.list('research', 'items').find((one) => one.id === id).is_own_note === true;
+  const line = (id, by) => repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }, by);
+  const put = (child_id, parent_id, by) => repo.createPlacement({ parent_id, child_id, order_idx: 0 }, by);
+  const make = (id) => {
+    const record = { id, topic: 'garden', name: id };
+    store.save({ zone: 'research', collection: 'items', id, record });
+    for (const one of ['line', 'deep', 'last']) line(`${id}-${one}`, user);
+    promoteNodeToContainer(repo.studioDb, repo, id, {}, user);
+    put(`${id}-line`, id, user);
+    put(`${id}-deep`, `${id}-line`, user);
+    return put(`${id}-last`, id, user);
+  };
+  const change = (id, by) => repo.updateNode(id, repo.getNode(id).rev, { title: 'Changed' }, by);
+
+  for (const id of ['mine', 'edited', 'added', 'placed', 'moved', 'removed', 'taken']) make(id);
+  change('mine-deep', user);
+  assert.ok(isOwn('mine'));
+  change('edited-deep', ai);
+  line('extra', ai);
+  put('extra', 'added', user);
+  line('loose', user);
+  put('loose', 'placed', ai);
+  const place = (id) => listPlacements(repo.studioDb, { parentId: id }).find((p) => p.child_id === `${id}-last`);
+  const moving = { ...store.get('research', 'placements', place('moved').id), parent_id: 'mine-line', topic: 'garden' };
+  store.save({ zone: 'research', collection: 'placements', id: moving.id, record: moving, source: 'ai' });
+  softDeletePlacement(repo.studioDb, place('removed').id, ai);
+  for (const id of ['edited', 'added', 'placed', 'moved', 'removed']) assert.equal(isOwn(id), false, id);
+  assert.equal(isOwn('mine'), false, 'the assistant moved a line into it');
+
+  // What the user takes away, puts back and moves is still theirs.
+  const url = '/api/core/research';
+  const headers = { 'content-type': 'application/json' };
+  assert.ok((await app.ask(`${url}/nodes/taken-line`, { method: 'DELETE', headers })).ok);
+  assert.ok(isOwn('taken'));
+  assert.ok((await app.send('/bin/put-back', { id: 'taken-line' })).status < 300);
+  assert.ok(isOwn('taken'));
 });

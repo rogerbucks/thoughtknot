@@ -11,7 +11,8 @@ const canBeNote = ({ role, kind }) =>
 /** Gives the notes that something is in at the end, also when it is in several. One that is in no other is itself. */
 function climber(db) {
   const read = db.prepare(
-    `SELECT id, title, role, COALESCE(json_extract(properties_json, '$._legacy_collection'), kind) AS kind
+    `SELECT id, title, role, COALESCE(json_extract(properties_json, '$._legacy_collection'), kind) AS kind,
+       json_type(properties_json, '$.loaded') IS NOT NULL AS is_loaded
      FROM nodes WHERE id = ? AND deleted_at IS NULL`,
   );
   const above = db.prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL').pluck();
@@ -22,7 +23,8 @@ function climber(db) {
     known.set(id, []);
     const node = read.get(id);
     if (!node || AREAS.has(node.kind)) return [];
-    const found = [...new Set(above.all(id).flatMap(notesOf))];
+    // A loaded folder holds notes, as a folder does. What came from one file is a note of its own.
+    const found = node.is_loaded && canBeNote(node) ? [] : [...new Set(above.all(id).flatMap(notesOf))];
     if (found.length === 0 && canBeNote(node)) found.push(node);
     known.set(id, found);
     return found;

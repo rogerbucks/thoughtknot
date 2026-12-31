@@ -110,4 +110,16 @@ test('the notes that changed last count what is in them, and are not topics, gro
   change('blank', 8);
   repo.createPlacement({ parent_id: 'line', child_id: 'photo', order_idx: 1 }, at(9));
   assert.deepEqual((await read()).slice(0, 2), ['long', 'blank']);
+
+  // Each note of a loaded folder is one by itself, and the folders that it came in are not in its place.
+  const from = (at) => ({ properties_json: { loaded: { load: 'l', root: 'vault', ...at } } });
+  make('vault', 1, from({ folder: '' }));
+  make('sub-folder', 1, from({ folder: 'sub' }));
+  make('alpha', 1, from({ path: 'sub/alpha.md' }));
+  make('alpha-line', 1, { role: 'element', kind: 'text' });
+  put('sub-folder', 'vault');
+  put('alpha', 'sub-folder');
+  put('alpha-line', 'alpha');
+  change('alpha-line', 10);
+  assert.deepEqual((await read()).slice(0, 2), ['alpha', 'long']);
 });
