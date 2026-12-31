@@ -4,7 +4,7 @@
 import { safeObj } from './note-screen-used.js';
 
 const FIELDS = ['note', 'text', 'summary', 'body'];
-export const isWordsBlock = (block) => block?.type === 'rich_text' || block?.type === 'text';
+const isWordsBlock = (block) => block?.type === 'rich_text' || block?.type === 'text';
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const blocksIn = (content) => (Array.isArray(content.blocks) ? content.blocks : []);
 
@@ -30,6 +30,18 @@ export function readWords(node, key) {
   return typeof found === 'string' ? found.replace(/\r\n?/g, '\n') : '';
 }
 
+/** Words that may be changed. In a research note, a block that is marked private shows a lock and stays closed. */
+export const isOpenBlock = (node, block) =>
+  isWordsBlock(block) &&
+  (node?.privacy_tier === 'tier1_private' ||
+    !/^(?:tier1_private|private|tier1)$/i.test(String(block.privacy_tier || '')));
+
+/** The older field whose words are shown when a note has no blocks. */
+export const fieldWords = (node) => {
+  const content = safeObj(node?.content_json);
+  return FIELDS.find((name) => isText(content[name])) || null;
+};
+
 /** A part that is not there yet. */
 export const newPart = (node) => `b${blocksIn(safeObj(node?.content_json)).length}`;
 
@@ -37,7 +49,7 @@ export const newPart = (node) => `b${blocksIn(safeObj(node?.content_json)).lengt
 export function firstWords(node) {
   const content = safeObj(node?.content_json);
   const blocks = blocksIn(content);
-  const at = blocks.findIndex(isWordsBlock);
+  const at = blocks.findIndex((block) => isOpenBlock(node, block));
   if (at > -1) return `b${at}`;
   // Beside blocks, only a note that holds others still shows the words in its fields.
   const seen = blocks.length === 0 || node.role === 'container';

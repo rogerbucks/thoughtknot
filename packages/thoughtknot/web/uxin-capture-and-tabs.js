@@ -158,7 +158,9 @@ export function bindDropAndPasteCapture({
     const activeFocusFilter = getFocusFilter?.() || null;
     onCapture?.(buildCapturePlan({ ...target, items, activeFocusFilter, dropCoords }));
   };
+  const isTyping = ({ target }) => target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target?.tagName);
   containerEl.addEventListener('dragover', (ev) => {
+    if (isTyping(ev)) return containerEl.classList.remove('is-drop-target');
     // A note inside this one has already said it will take it.
     if (ev.defaultPrevented) return containerEl.classList.remove('is-drop-target');
     if (
@@ -173,6 +175,7 @@ export function bindDropAndPasteCapture({
   containerEl.addEventListener('dragleave', () => containerEl.classList.remove('is-drop-target'));
   containerEl.addEventListener('drop', (ev) => {
     containerEl.classList.remove('is-drop-target');
+    if (isTyping(ev)) return;
     if (ev.dataTransfer?.getData?.('application/x-tk-tab') || ev.dataTransfer?.getData?.('application/x-tk-card')) {
       return;
     }
@@ -180,7 +183,7 @@ export function bindDropAndPasteCapture({
     capture(ev, ev.dataTransfer, { x: (ev.clientX || 0) - rect.left, y: (ev.clientY || 0) - rect.top });
   });
   containerEl.addEventListener('paste', (ev) => {
-    if (ev.target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(ev.target?.tagName)) return;
+    if (isTyping(ev)) return;
     capture(ev, ev.clipboardData);
   });
 }

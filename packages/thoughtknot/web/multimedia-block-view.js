@@ -5,7 +5,7 @@
 
 import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-and-media-ui.js';
 import { renderMarkdownBody } from './markdown-body.js';
-import { firstWords, isWordsBlock } from './note-words.js';
+import { firstWords, isOpenBlock } from './note-words.js';
 
 export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
@@ -88,7 +88,7 @@ export function extractUnifiedBlocks(node, { nodesById = new Map(), edges = [], 
   if (Array.isArray(content.blocks) && content.blocks.length > 0) {
     for (const [i, b] of content.blocks.entries()) {
       if (b && typeof b === 'object' && b.type) blocks.push(b);
-      if (isWordsBlock(b)) wordKeys.set(b, `b${i}`);
+      if (isOpenBlock(node, b)) wordKeys.set(b, `b${i}`);
     }
   } else {
     const text = content.note || content.text || content.summary || content.body || '';

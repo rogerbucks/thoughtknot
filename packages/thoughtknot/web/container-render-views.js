@@ -3,6 +3,7 @@
 import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media-ui.js';
 import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
 
@@ -180,14 +181,12 @@ export function renderLeafElement(
       }),
     );
   } else {
-    let bodyText;
-    try {
-      const parsed = typeof node.content_json === 'string' ? JSON.parse(node.content_json) : node.content_json;
-      bodyText = parsed?.note || parsed?.text || parsed?.summary || parsed?.body || '';
-    } catch {
-      bodyText = '';
+    const field = fieldWords(node);
+    if (field) {
+      const words = renderMarkdownBody(doc, readWords(node, field), 'tk-element-body');
+      words.dataset.words = field;
+      el.appendChild(words);
     }
-    if (bodyText) el.appendChild(renderMarkdownBody(doc, bodyText, 'tk-element-body'));
   }
 
   const nodeTags = extractNodeTags(node);

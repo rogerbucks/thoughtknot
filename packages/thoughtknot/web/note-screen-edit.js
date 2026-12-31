@@ -49,7 +49,8 @@ function askWhich(edit, theirs) {
     edit.box.value = words();
     fit(edit);
     edit.box.focus();
-    void edit.save();
+    say(edit, '');
+    void edit.saveNow();
   };
   say(edit, 'These words were also changed somewhere else:', [
     mk(doc, 'blockquote', 'tk-edit-theirs', text || 'All of them were removed.'),
@@ -101,6 +102,9 @@ export async function stopEditing(ctx) {
   local.editing = null;
   clearTimeout(edit.timer);
   Object.assign(edit.box, { readOnly: true, oninput: null });
+  local.closing = edit;
+  let isClosed;
+  edit.closed = new Promise((resolve) => (isClosed = resolve));
   const words = edit.box.value;
   let why = '';
   try {
@@ -112,14 +116,16 @@ export async function stopEditing(ctx) {
   if (why) local.unsaved.set(`${edit.base}/${edit.step}`, { id: edit.id, title: words, why, edit });
   // The press that ended this still has to reach what was pressed, so nothing is drawn again before it does.
   await edit.pressed;
-  // First from what is here, because the notes can't be read again either when there is no connection.
-  ctx.renderStage();
-  // The stage waits while another box is open, so this one makes place for its words by itself.
+  // The stage waits while a box is open, so this one makes place for its words by itself.
   if (edit.frame.isConnected) {
     const plain = mk(ctx.doc, 'div', 'tk-edit-was', words);
     plain.dataset.words = edit.key;
     edit.frame.replaceWith(plain);
   }
+  if (local.closing === edit) local.closing = null;
+  isClosed(!why);
+  // First from what is here, because the notes can't be read again either when there is no connection.
+  if (why || !edit.isWanted) ctx.renderStage();
   if (edit.changed || why) await ctx.loadStage();
   if (!edit.changed) return;
   await ctx.onChecked().catch(() => {});
@@ -134,13 +140,20 @@ export async function stopEditing(ctx) {
   });
 }
 
+function frameOf(ctx, id, shown) {
+  const frames = [...ctx.ui.treeHost.querySelectorAll(ITEM)].filter((el) => el.dataset.nodeId === id);
+  return frames.find((el) => el === shown) || frames[0];
+}
+
+/** The drawn words of an item, without those of the items in it. */
+const wordsOn = (frame) =>
+  [...(frame?.querySelectorAll('[data-words]') || [])].filter((el) => el.closest(ITEM) === frame);
+
 /** The place on the page where the words are drawn, or the one where new words go. */
 function findWords(ctx, id, key, shown) {
-  const frames = [...ctx.ui.treeHost.querySelectorAll(ITEM)].filter((el) => el.dataset.nodeId === id);
-  const frame = frames.find((el) => el === shown) || frames[0];
+  const frame = frameOf(ctx, id, shown);
   if (!frame) return null;
-  const own = [...frame.querySelectorAll('[data-words]')].filter((el) => el.closest(ITEM) === frame);
-  const drawn = own.find((el) => el.dataset.words === key);
+  const drawn = wordsOn(frame).find((el) => el.dataset.words === key);
   if (drawn) return { put: (box) => drawn.replaceWith(box), like: drawn };
   const head = [...frame.children].find((el) => /tk-(?:container|element)-head/.test(el.className));
   return { put: (box) => frame.insertBefore(box, head ? head.nextSibling : frame.firstChild), like: null };
@@ -153,6 +166,11 @@ function findWords(ctx, id, key, shown) {
 export async function startEditing(ctx, id, { key = null, el = null, at = null, from = null } = {}) {
   const { doc, local } = ctx;
   if (local.editing) await stopEditing(ctx);
+  // Its last words are still on their way, and this has to start from them.
+  if (local.closing?.id === id) {
+    local.closing.isWanted = true;
+    if (!(await local.closing.closed) || local.editing) return false;
+  }
   const node = nodeOf(local, id);
   if (!canEditWords(ctx, node)) {
     ctx.setStatus("The words of this can't be changed here.");
@@ -160,7 +178,7 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
   const again = from && (partIn(from.edit.node, node, from.edit.key, from.edit.saved) ?? newPart(node));
-  const part = again || key || firstWords(node);
+  const part = again || key || wordsOn(frameOf(ctx, id, el))[0]?.dataset.words || firstWords(node);
   const place = findWords(ctx, id, part, el);
   if (!place) return false;
   const stored = readWords(node, part);

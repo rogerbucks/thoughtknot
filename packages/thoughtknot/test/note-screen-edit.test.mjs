@@ -129,6 +129,8 @@ test('when the same words changed elsewhere, both are shown and the user picks',
     assert.equal(stored(fx, 'diary').note, 'Theirs.', 'nothing is written over');
     assert.ok(box(fx).value === 'Mine.' && line(fx).children.some((el) => el.textContent === 'Theirs.'));
     await fx.press(button);
+    await wait();
+    assert.ok(!fx.byKey('edit-mine') && !fx.byKey('edit-theirs'), 'the question goes once it is answered');
     await done(fx);
     assert.equal(stored(fx, 'diary').note, kept);
   }
@@ -356,4 +358,69 @@ test('leaving one box slowly does not take the cursor out of the next one', asyn
   assert.equal(box(fx), next, 'the closed box is gone');
   assert.equal(stored(fx, 'diary').note, 'Mine.');
   assert.ok(next.isConnected && fx.doc.activeElement === next);
+});
+
+test('a choice between two versions that can not be saved says so', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  elsewhere(fx, { ...CONTENT, note: 'Theirs.' });
+  type(fx, 'Mine.');
+  await wait(950);
+  fx.before = down;
+  await fx.press('edit-mine');
+  await wait();
+  assert.ok(line(fx).children.some((el) => /^Not saved/.test(el.textContent)) && fx.byKey('edit-again'));
+});
+
+test('opening the same words again waits for the last save, and starts from it', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = (method) => method === 'PATCH' && wait(100);
+  box(fx).closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
+  await fx.press('item-edit');
+  await wait(200);
+  assert.ok(!box(fx).readOnly);
+  assert.equal(box(fx).value, 'Mine.');
+  type(fx, 'Mine, and more.');
+  await done(fx);
+  await wait(150);
+  assert.equal(stored(fx, 'diary').note, 'Mine, and more.');
+  assert.deepEqual(notSaved(fx), []);
+});
+
+test('an item of any kind is edited where its words are drawn', async (t) => {
+  const fx = await start(t);
+  const node = { id: 'idea', role: 'element', kind: 'items', title: 'idea', topic: 'garden' };
+  fx.repo.createNode({ ...node, content_json: { text: 'A pond.', blocks: [] } });
+  fx.repo.createPlacement({ id: 'g3', parent_id: 'garden', child_id: 'idea', order_idx: 9 });
+  await fx.ws.load();
+  const drawn = () => itemOf(fx, 'idea').querySelectorAll('[data-words]');
+  assert.equal(drawn().length, 1);
+  await edit(fx, 'idea');
+  assert.equal(box(fx).value, 'A pond.');
+  assert.equal(drawn().length, 0, 'the box is in the place of the words');
+});
+
+test('a block with a lock on it is not opened by Edit', async (t) => {
+  const fx = await start(t);
+  const locked = { ...part('Secret.'), privacy_tier: 'tier1_private' };
+  const content = JSON.stringify({ blocks: [locked] });
+  fx.db.db.prepare('UPDATE nodes SET content_json = ? WHERE id = ?').run(content, 'diary');
+  await fx.ws.load();
+  assert.equal(itemOf(fx, 'diary').querySelectorAll('[data-words]').length, 0);
+  await edit(fx);
+  assert.equal(box(fx).value, '');
+});
+
+test('words that are dragged inside the box stay words', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  let isTaken = false;
+  const dataTransfer = { files: [], types: ['text/plain'], getData: (type) => (type === 'text/plain' ? 'Week' : '') };
+  const ev = { target: box(fx), dataTransfer, preventDefault: () => (isTaken = true) };
+  const [page] = fx.all().filter((el) => el.classList.contains('tk-note-scroll'));
+  for (const el of [itemOf(fx, 'diary').parentElement.closest('[data-node-id]'), page])
+    for (const name of ['dragover', 'drop']) el.dispatch(name, ev);
+  assert.ok(!isTaken);
 });
