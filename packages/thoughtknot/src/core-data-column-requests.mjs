@@ -64,7 +64,8 @@ export function addColumn(run, work, request) {
   }
   const list = firstChoices(choices);
   const table = kind === 'link' ? targetId(run, request.to_table) : null;
-  const input = { name: work.freeName(name), kind: readKind(kind), currency, table, choices: list };
+  const several = kind === 'link' && request.several === true;
+  const input = { name: work.freeName(name), kind: readKind(kind), currency, table, several, choices: list };
   needCurrency(input);
   const column = work.makeColumn({ ...input, place: placeBefore(run, work, before) });
   run.nameColumn(work, as, column);
@@ -149,6 +150,10 @@ function readChange(run, work, column, change) {
     if (to === true) return ['names', true];
     throw new Refusal('schema', 'Pick another column to name the rows.');
   }
+  if (what === 'several') {
+    if (column.kind !== 'link') throw new Refusal('precondition', 'Only a column of links can have several in a cell.');
+    return ['several', to === true ? true : null];
+  }
   if (what === 'currency') {
     if (to !== null && !isCurrency(to)) throw new Refusal('schema', 'That is not a currency.');
     return ['currency', to];
@@ -156,7 +161,7 @@ function readChange(run, work, column, change) {
   if (what === 'place') return ['place', placeBefore(run, work, to, column)];
   if (what === 'choice_place') return moveChoice(work, column, id, to ?? null);
   if (what !== 'choice') {
-    throw new Refusal('schema', 'what is one of name, kind, names, currency, place, choice and choice_place.');
+    throw new Refusal('schema', 'what is one of name, kind, names, several, currency, place, choice and choice_place.');
   }
   if (to === null) return [`choice/${choiceFor(column, id ?? null, '').id}`, null];
   const [{ name }] = firstChoices([to]);
@@ -180,9 +185,21 @@ const saysNow = (path, now, was) => {
 /** The table of a link goes with its kind. `to` is what the kind becomes, and the cells are made to fit it. */
 function setKind(run, work, column, to, table) {
   const was = column.kind;
-  work.setColumn(column, [['kind', to], ['table', table]]); // prettier-ignore
-  if (to !== 'link' && was !== 'link') return;
-  const done = settleLinks(work, column, (cells, bytes) => run.changing(cells, bytes));
+  const several = to === 'link' && was === 'link' ? getSetting(column, 'several') : null;
+  work.setColumn(column, [['kind', to], ['table', table], ['several', several]]); // prettier-ignore
+  if (to === 'link' || was === 'link') refit(run, work, column);
+}
+
+/** The cells are made to fit what the column is now. */
+function refit(run, work, column) {
+  const done = settleLinks(work, column, (cells, bytes, longest) => {
+    run.changing(cells, bytes);
+    if (longest > LIMITS.cell)
+      throw new Refusal(
+        'precondition',
+        `A cell, here or in the Bin, would have more than ${LIMITS.cell} characters. Take some links out first.`,
+      );
+  });
   if (done.size > 0) work.edited(done, new Set([column.col]));
 }
 
@@ -208,7 +225,7 @@ export function changeColumn(run, work, { column: ref, changes }) {
     let result = 'done';
     // Where the user puts a column is where it goes, whatever place it had meanwhile.
     const isPlaced = ['place', 'names'].includes(change.what) && work.isUser;
-    if (!isPlaced && !saysNow(path, now, change.was)) {
+    if (!isPlaced && !saysNow(path, now, path === 'several' ? change.was || null : change.was)) {
       const writer = work.isUser ? work.writerOf(`${column.col}/${path}`) : null;
       result = writer && !writer.isUser ? 'yours' : work.isUser ? 'ask' : 'theirs';
       const wins = result === 'yours';
@@ -222,7 +239,10 @@ export function changeColumn(run, work, { column: ref, changes }) {
     }
     if (path === 'kind') setKind(run, work, column, to, table);
     else if (path === 'names') setNaming(work, column);
-    else work.setColumn(column, [[path, to]]);
+    else if (path === 'several') {
+      work.setColumn(column, [[path, to]]);
+      if (to) refit(run, work, column);
+    } else work.setColumn(column, [[path, to]]);
     if (path.startsWith('choice/') && column.kind === 'choice' && now && to && now.name !== to.name)
       followRename(work, column, path.slice(7), now.name);
     answer.changed += 1;

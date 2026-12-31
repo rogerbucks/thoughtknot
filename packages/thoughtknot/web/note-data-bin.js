@@ -43,6 +43,7 @@ const say = wordsFor('dataBin', {
   choiceOf: 'Choice of {column}',
   tableOf: 'Table that {column} points to',
   namesOf: '{column} names the rows',
+  severalIn: '{column} allows several links in a cell',
   yes: 'Yes',
   no: 'No',
   moreCells: { one: 'And {count} more cell.', other: 'And {count} more cells.' },
@@ -113,9 +114,14 @@ const WHAT = {
   choice: 'choiceOf',
   table: 'tableOf',
   names: 'namesOf',
+  several: 'severalIn',
 };
 const settingIn = (what, one) =>
-  what === 'names' ? say(one ? 'yes' : 'no') : what === 'kind' ? (DATA_KINDS[one] ?? one ?? '') : (one ?? '');
+  what === 'names' || what === 'several'
+    ? say(one ? 'yes' : 'no')
+    : what === 'kind'
+      ? (DATA_KINDS[one] ?? one ?? '')
+      : (one ?? '');
 
 function drawTable(doc, { title, columns, first, cells, settings, counts, links }, isOne) {
   const out = isOne ? [] : [mk(doc, 'h3', 'tk-nm-head', title || untitled())];

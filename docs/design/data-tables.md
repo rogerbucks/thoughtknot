@@ -59,8 +59,9 @@ These names are for this page. On screen both are a **table**.
 - Each table has one column that names its rows. It is the first one until the user picks another.
 - Typing in a link cell searches the other table, and offers "Add Acme" when there is none. When two rows are called Acme,
   both are offered with what tells them apart.
-- **Allow several** makes a third table with two link columns, without the user seeing it. It belongs to the table with that
-  column, and goes to the Bin and comes back with it. The same pair can't be in it twice, also after Put back.
+- **Allow several** lets a cell have more than one link. The cell holds the list itself, each row once. A hidden third table
+  was planned here. With the list in the cell, its history, Undo, Bin and export are those of any cell.
+- Two who each add or remove a link in one cell at the same time both get their way, so there is nothing to ask.
 - Making a text column a link matches names first, and shows how many match, how many don't and how many are unclear. The
   other way writes the names as text. Both are in History cell by cell. **Undoing either one also converts the cells that were filled
   since**, and logs them, so a row number never shows as a value.
@@ -288,7 +289,8 @@ says so.
 | 3    | A data table on screen, in a note and in a container, with paste and import                         | Yes              |
 | 3b   | A row that becomes a note (`note_for_row`)                                                          | Yes              |
 | 4    | Link columns, and the Map of a set                                                                  | Yes              |
-| 4b   | Several links in one cell, and a link as a field of a note                                          | Yes              |
+| 4b   | Several links in one cell                                                                           | Yes              |
+| 4c   | A link as a field of a note                                                                         | Yes              |
 | 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints             | Yes              |
 | 6    | The assistant's tool with its limits per hour and per day, after its privacy review                 | Yes              |
 | 7    | Changing over a whole table                                                                         | Yes              |
@@ -434,6 +436,31 @@ Each screen comes to the browser and the Antigravity app together.
   - Undo of a change from links to words also links words that got a row of that name since.
   - Redo of one call that makes a table and links to it misses a word that was typed in between.
   - A row with the same name as another says what tells it apart in the list and in the panel, not in the cell.
+
+### How step 4b is built
+
+- `several` is a setting of a link column. In the cell each link has a line of its own, and words that name no row come after
+  them, marked as before.
+- Turning it on makes links of the words that are there. The whole is looked up first, so a name with a comma in it stays one
+  name. Then each line is looked at by itself. It is split at `;`, or at commas when there is none. It becomes links only
+  when every name in it has a row, or else it stays exactly as it was typed.
+- Turning it off changes no cell. One that has several keeps them, and its box still shows them all. So does one that several
+  links are pasted into, because nothing that is pasted should go missing.
+- As text, or in a file, the names have commas between them, or `;` when one of them has a comma. As text it is a line for each
+  when one of them has a `;`.
+- The box only looks for the next one. Leaving it puts in what is the name of one row, and says so when it isn't. Only in an
+  empty cell do such words stay.
+- In the box, those that are in the cell come first with a check mark, and pressing one takes it out. Enter puts one in and
+  waits for the next. Enter with nothing picked, Tab, or leaving saves. It is one step of Undo.
+- What each of two added is there, and what each removed is not. That holds for the user on two devices, and for the user and an
+  assistant.
+- Undo leaves out only the links to rows that were removed for good. In a cell that is empty now they come back, and say so.
+- `web/row-links.js` reads and makes such a cell, for the screen and the server.
+- No update of the vault.
+- Known and small: a cell holds about 200 links at most. One without a name becomes its number, such as `#5`, when the column
+  becomes text. A change to text that would make a cell too long is refused. A row that is named by its links shows the first
+  ten names, and 300 characters, also where links to it become text. In the panel of a row the list can lie over the button
+  that closes the panel, and at 200% text the panel can lie over a message. Sorting and filtering go by the names as they stand in the cell.
 
 ### Notes for the build
 

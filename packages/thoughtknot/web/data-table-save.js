@@ -10,13 +10,14 @@ import { isOffline } from './save-state.js';
 import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { isLinkIn, isRef, linkWords } from './row-links.js';
+import { asNames, hasRef, isAllRefs, isLinkIn, isRef, linkWords, partsOf } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
   noRow: 'No row in {table} has this name, or more than one has it. Press Enter in the cell to pick one.',
+  noRowOf: 'No row in {table} is called "{name}", or more than one.',
   added: 'Added {name} to {table}.',
   notSaved: 'Not saved. {why}',
   clash:
@@ -113,7 +114,7 @@ export function toStore(field, typed) {
   const text = typed.trim();
   if (text === '') return { value: null };
   // The server finds the row with that name.
-  if (field.kind === 'link') return { value: isRef(text) ? text : typed };
+  if (field.kind === 'link') return { value: hasRef(text) ? text : typed };
   if (field.kind === 'choice') {
     const found = field.choices.find((c) => c.id === text || c.name.toLowerCase() === text.toLowerCase());
     return found ? { value: found.id } : { value: text, isMisfit: true };
@@ -129,8 +130,14 @@ export function toStore(field, typed) {
 /** What a cell shows, and why when that doesn't fit its column. */
 export function readCell(field, raw) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
-  if (isLinkIn(field, raw)) return { text: linkWords(field.links, raw) };
-  if (field.kind === 'link') return { text: raw, why: say('noRow', { table: field.link.title || untitled() }) };
+  const noRow = () => {
+    const table = field.link.title || untitled();
+    const name = partsOf(raw).filter((one) => !isRef(one)).join(', '); // prettier-ignore
+    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say('noRow', { table }) };
+  };
+  if (isLinkIn(field, raw))
+    return { text: linkWords(field.links, raw), ...(field.kind === 'link' && !isAllRefs(raw) ? noRow() : {}) };
+  if (field.kind === 'link') return { text: raw, ...noRow() };
   const { fits } = readValue(field, raw);
   return fits
     ? { text: inWords(field, raw) }
@@ -142,7 +149,7 @@ export const inBox = (field, raw) =>
   raw === null || raw === undefined
     ? ''
     : isLinkIn(field, raw)
-      ? (field.links.get(raw)?.name ?? '')
+      ? asNames(raw, (ref) => field.links.get(ref)?.name ?? '')
       : boxValue(field, raw);
 export const isPick = ({ kind }) => kind === 'choice' || kind === 'yesno';
 export const isNumber = ({ kind }) => isNumberKind(kind);
@@ -219,7 +226,7 @@ export function settle(ctx, model) {
 /** Saves one cell. It shows at once, and what can't be saved stays in the cell with the reason. */
 export async function saveCell(ctx, model, cell) {
   // `before` is what has to be there first, such as a new row for a link to go to.
-  const { row, field, was, value, before = [], id = ctx.newStep() } = cell;
+  const { row, field, was, value, before = [], added = value, id = ctx.newStep() } = cell;
   const sign = signKey(model, row, field);
   show(model, row, field, value);
   model.drafts.delete(draftKey(row, field.id));
@@ -241,7 +248,7 @@ export async function saveCell(ctx, model, cell) {
     const request = { op: 'change_rows', table: model.id, columns, rows: [{ row, set: [value], was: [was] }] };
     const out = await ctx.asStep(() => send(ctx, model.base, [...before, request], id)).finally(answered);
     const { answers } = out;
-    const { clashes = [], removed = [], missing = [], links } = answers.at(-1);
+    const { clashes = [], merged = [], removed = [], missing = [], links } = answers.at(-1);
     takeLinks(model, links);
     if (removed.length + missing.length > 0) {
       model.lost.push({ row, field, was, value });
@@ -250,16 +257,17 @@ export async function saveCell(ctx, model, cell) {
     }
     ctx.saving?.saved(sign);
     if (before.length > 0)
-      sayDone(ctx, say('added', { name: value, table: field.link.title || untitled() }), undoable(out));
+      sayDone(ctx, say('added', { name: added, table: field.link.title || untitled() }), undoable(out));
     const [clash] = clashes;
     if (clash?.result === 'ask') {
       const now = clash.now ?? null;
       keep(clashWords(field, now), { now, isClash: true });
     } else if (clash) ctx.setStatus(say('yours'));
     // Only the server knows whether words are the name of a row.
-    if (field.kind === 'link' && clash?.result !== 'ask' && value !== null && !isRef(value)) reload(ctx, model);
+    if (field.kind === 'link' && clash?.result !== 'ask' && (merged.length > 0 || !isAllRefs(value)))
+      reload(ctx, model);
     const { why } = clash?.result === 'ask' ? draftOf(model, row, field) : readCell(field, value);
-    if (why) announce(model, `${field.name}: ${why}`);
+    if (why && before.length === 0) announce(model, `${field.name}: ${why}`);
     await addUpAgain(ctx, model, field);
     await ctx.readSteps(ctx);
   } catch (err) {

@@ -93,13 +93,14 @@ export const PARTS = {
   currency: 'currency',
   table: 'table',
   names: 'names the rows',
+  several: 'allows several',
   place: 'position',
   choice: 'choice',
 };
 
 /** A setting in words. The number that puts a column in its place says nothing to the user. */
 export function settingWords(names, path, value, isNow) {
-  if (path === 'names') return value ? 'Yes' : 'No';
+  if (path === 'names' || path === 'several') return value ? 'Yes' : 'No';
   if (path === 'table') return value ? (names.table(value)?.title ?? 'A table that was removed for good') : 'None';
   if (path === 'place') return isNow ? 'Moved since' : 'Where it was';
   if (path.startsWith('choice/')) return value ? value.name : 'No choice';

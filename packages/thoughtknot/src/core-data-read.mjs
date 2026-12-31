@@ -12,7 +12,7 @@ import { keyFor, opsFor, partsOf, testOf } from '../web/note-rules.js';
 import { withPlainDigits } from '../web/note-typed.js';
 import { compareKeys } from '../web/note-sort.js';
 import { totalOf, totalsFor } from '../web/note-totals.js';
-import { isRef } from '../web/row-links.js';
+import { hasRef } from '../web/row-links.js';
 import { cleanRegion, inRegion } from '../web/region.js';
 
 const MOST_MS = 5000;
@@ -144,7 +144,7 @@ function rowsFor(db, data, ids, tick) {
     tick();
     for (const c of wanted) {
       const value = values[c.col];
-      if (isRef(value)) values[c.col] = names.words(c, value);
+      if (hasRef(value)) values[c.col] = names.words(c, value);
       else if (c.choices.length > 0) values[c.col] = names.read(c, value);
     }
     // As a note, which is what the code for fields works with.

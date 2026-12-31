@@ -7,7 +7,7 @@ import { change, readCell, sayDone, undoable } from './data-table-save.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { untitled } from './common-words.js';
-import { readRef } from './row-links.js';
+import { readRef, refsIn } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataNote', {
@@ -138,11 +138,14 @@ function drawValues(ctx, { table, title, columns, values, links }) {
       continue;
     }
     const value = mk(doc, 'dd', '', text);
-    const to = readRef(values[field.id]);
-    if (to && known.get(values[field.id])?.state !== 'gone') {
-      const label = say('openRow', { name: nameOfLink(field, values[field.id]) });
+    for (const [i, ref] of refsIn(values[field.id]).entries()) {
+      if (known.get(ref)?.state === 'gone') continue;
+      const to = readRef(ref);
+      const label = say('openRow', { name: nameOfLink(field, ref) });
       const run = () => void goToRow(ctx, to.table, to.row);
-      value.append(barButton(doc, { key: `row-link-${field.id}`, label, iconName: 'open', run }));
+      value.append(
+        barButton(doc, { key: `row-link-${field.id}${i > 0 ? `-${i}` : ''}`, label, iconName: 'open', run }),
+      );
     }
     if (why) value.append(mk(doc, 'span', 'tk-f-why', ` ${why}`));
     list.append(mk(doc, 'dt', '', field.name), value);

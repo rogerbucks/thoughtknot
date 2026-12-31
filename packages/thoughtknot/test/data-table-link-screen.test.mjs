@@ -213,3 +213,141 @@ test('what is saved for a box: the row that was picked, or the words', () => {
   assert.equal(fromPick({ box, stored: ' Acme ' }), null);
   assert.equal(fromPick({ box, stored: '', picked: { ref: 'x', name: 'Acme' } }).value, 'x');
 });
+
+test('where several are allowed, Enter puts one in and waits for the next, and pressing it takes it out', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const change = { what: 'several', to: true, was: null };
+  await fx.ask([{ op: 'change_column', table: fx.id, column: { id: 'c_2', kind_rev: 2 }, changes: [change] }]);
+  await fx.ws.load();
+  await settle();
+  const ref = (...rows) => rows.map((row) => `tk-row:${fx.firms}:${row}`).join('\n');
+  let box = await edit(fx, 0, 'Cable');
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(box.value, '');
+  assert.deepEqual(options(fx).slice(0, 2), ['Acme | Town: Perth, press to take it out', 'Cable | press to take it out']); // prettier-ignore
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(fx.text(0, 'Firm'), 'Acme, Cable');
+  assert.equal((await fx.read()).at(0).c_2, ref(1, 4));
+  // The arrow keys come to those that are in it first.
+  box = await edit(fx, 0);
+  await fx.key(box, 'ArrowDown');
+  await fx.key(box, 'Enter');
+  await settle();
+  await fx.key(box, 'Escape');
+  await settle();
+  assert.equal((await fx.read()).at(0).c_2, ref(4));
+  // What was typed to find one goes with Escape, and the links stay.
+  box = await edit(fx, 0, 'xyz');
+  await fx.key(box, 'Escape');
+  await settle();
+  assert.equal((await fx.read()).at(0).c_2, ref(4));
+});
+
+/** The column of firms allows several, and the first plant has a firm and a word that is none. */
+async function openSeveral(t, value) {
+  const fx = await openLinked(t);
+  await fx.link();
+  const column = { id: 'c_2', kind_rev: 2 };
+  const requests = [{ op: 'change_column', table: fx.id, column, changes: [{ what: 'several', to: true, was: null }] }];
+  if (value) requests.push({ op: 'change_rows', table: fx.id, columns: [column], rows: [{ row: 1, set: [value(fx.firms)], was: [`tk-row:${fx.firms}:1`] }] }); // prettier-ignore
+  await fx.ask(requests);
+  await fx.ws.load();
+  await settle();
+  fx.first = async () => (await fx.read()).at(0).c_2.replaceAll(`tk-row:${fx.firms}:`, '#');
+  fx.names = async () => (await fx.ask([{ op: 'add_rows', table: fx.firms, columns: [{ id: 'c_1', kind_rev: 1 }], rows: [['Last']] }])).answers[0].rows[0][0] - 1; // prettier-ignore
+  return fx;
+}
+
+test('a word in the cell that names no row stays when another link is put in', async (t) => {
+  const fx = await openSeveral(t, (firms) => `tk-row:${firms}:1\nDune`);
+  const box = await edit(fx, 0, 'Darw');
+  assert.equal(box.value, 'Darw');
+  await edit(fx, 0);
+  const again = await edit(fx, 0, 'Cable');
+  await fx.key(again, 'Enter');
+  await settle();
+  await fx.key(again, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1\n#4\nDune');
+  assert.match(fx.cell(0, 'Firm').title, /No row in Firms is called "Dune"/);
+});
+
+test('typing a name that is in the cell already offers no second one, and part of a name is not left in it', async (t) => {
+  const fx = await openSeveral(t);
+  let box = await edit(fx, 0, 'acm');
+  assert.deepEqual(options(fx), ['Acme | Town: Perth, press to take it out', 'Add "acm" to Firms']);
+  assert.equal(box.getAttribute('aria-activedescendant'), null);
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1');
+  box = await edit(fx, 0, 'nothing');
+  box.onblur();
+  await settle();
+  assert.equal(await fx.first(), '#1');
+  assert.equal(await fx.names(), 3);
+});
+
+test('Enter before the rows are there is about the words typed so far', async (t) => {
+  const fx = await openSeveral(t);
+  await fx.tap(fx.cell(2, 'Firm'));
+  await fx.key(fx.cell(2, 'Firm'), 'F2');
+  const box = fx.box(2, 'Firm');
+  await settle();
+  box.value = 'acme';
+  box.oninput();
+  await fx.key(box, 'Enter');
+  box.value += 'cable';
+  box.oninput();
+  await fx.key(box, 'Enter');
+  await wait(150);
+  await settle();
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(fx.text(2, 'Firm'), 'Acme, cable, Nobody');
+  assert.equal(await fx.names(), 4);
+});
+
+test('a word that is in the cell can be added as a row, with one link and with several', async (t) => {
+  const one = await openLinked(t);
+  await one.link();
+  let box = await edit(one, 2);
+  await one.key(box, 'ArrowDown');
+  assert.deepEqual(options(one), ['Add "Nobody" to Firms']);
+  await one.key(box, 'Enter');
+  await settle();
+  assert.equal((await one.read()).at(2).c_2, `tk-row:${one.firms}:4`);
+  const fx = await openSeveral(t, (firms) => `tk-row:${firms}:1\nDune`);
+  box = await edit(fx, 0);
+  const add = fx.all(fx.table()).find((el) => el.getAttribute?.('role') === 'option' && el.children[0]._text?.startsWith('Add "Dune"')); // prettier-ignore
+  add.onclick({ stopPropagation() {} });
+  await settle();
+  await fx.key(box, 'Enter');
+  await settle();
+  assert.equal(await fx.first(), '#1\n#4');
+});
+
+test('a row that is added from the panel of a row is asked for once, also when the box is left after it', async (t) => {
+  const fx = await openLinked(t);
+  await fx.link();
+  const ctx = fx.ws.inner();
+  const { api } = ctx;
+  let sent = 0;
+  ctx.api = (url, how) => {
+    if (url.includes('/data/change')) sent += 1;
+    return api(url, how);
+  };
+  await fx.tap(fx.number(2));
+  const box = keyed(fx, 'data-value-3-c_2');
+  await fx.tap(box);
+  await wait(150);
+  await settle();
+  const add = fx.all().find((el) => el.getAttribute?.('role') === 'option' && el.children[0]._text?.startsWith('Add '));
+  add.onclick({ stopPropagation() {} });
+  box.onblur?.();
+  await settle();
+  assert.equal(sent, 1);
+  assert.equal((await fx.read()).at(2).c_2, `tk-row:${fx.firms}:4`);
+});
