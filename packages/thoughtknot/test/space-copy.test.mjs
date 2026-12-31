@@ -724,3 +724,34 @@ test('a frozen copy leaves out what was taken out of the note, and a tick never 
   });
   assert.equal((await live(a)).find(({ title }) => title === 'Box').trust_status, 'not checked');
 });
+
+const COPIED = {
+  accepted: { trust_status: 'my link' },
+  dismissed: { content_json: { properties: { review: { state: 'dismissed' } } } },
+};
+for (const [name, decision] of Object.entries(COPIED))
+  test(`what a copied note that was ${name} cites is not new in the other workspace, and a later one is`, async (t) => {
+    const { first, a, inside, copy } = await start(t);
+    const main = await inside(first, ({ repo }) => {
+      const page = note(repo, 'Page');
+      const made = note(repo, 'Main', { role: 'container', default_layout: 'flow', ...decision });
+      repo.createEdge({ from_id: made.id, to_id: page.id, kind: 'cites' });
+      repo.createPlacement({ parent_id: made.id, child_id: page.id, order_idx: 1 });
+      return made;
+    });
+    assert.equal((await copy(first, { ids: [main.id] }, { code: a })).status, 201);
+    const seen = ({ store }) => store.list('research', 'relations').map((one) => one.seen_by_user ?? null);
+    await inside(a, (there) => {
+      assert.deepEqual(seen(there), ['decided']);
+      const page = there.db.prepare("SELECT id FROM nodes WHERE title = 'Page'").pluck().get();
+      const record = {
+        id: 'later',
+        topic: 'workspace-main',
+        from: `items/${main.id}`,
+        to: `sources/${page}`,
+        kind: 'cites',
+      };
+      there.store.save({ zone: 'research', collection: 'relations', id: 'later', record, source: 'ai' });
+      assert.equal(there.store.list('research', 'relations').find(({ id }) => id === 'later').seen_by_user, undefined);
+    });
+  });

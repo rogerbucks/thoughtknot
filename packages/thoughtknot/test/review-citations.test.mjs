@@ -151,3 +151,17 @@ test('a note that something else trusted, or an older vault, does not fill Revie
   app.srv.coordinator.researchDb.db.prepare("DELETE FROM revisions WHERE record_id IN ('first', 'note')").run();
   assert.deepEqual(waiting(), ['second', 'second-page'], 'only what the log says came later');
 });
+
+test('an assistant that sends a checked citation back as it was listed changes nothing', async (t) => {
+  const { app, save, confirm } = await open(t);
+  confirm('relations', 'first');
+  save('items', 'note', DECISIONS.accepted);
+  const { store } = app.srv;
+  const listed = store.list('research', 'relations').find(({ id }) => id === 'first');
+  assert.equal(listed.seen_by_user, 'decided');
+  const record = { ...listed, rev: listed.rev + 1 };
+  store.save({ zone: 'research', collection: 'relations', id: 'first', record, source: 'ai' });
+  const after = store.get('research', 'relations', 'first');
+  assert.equal(after.trust_status, 'official');
+  assert.equal(after.rev, listed.rev, 'it was not saved again');
+});

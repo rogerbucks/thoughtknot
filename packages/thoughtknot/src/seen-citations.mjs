@@ -37,37 +37,44 @@ export const isDecision = (diff) =>
 /**
  * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'decided'` when its note stopped waiting
  * since, or null. When the user never decided about the note, it counts from when anything else, such as a rule, trusted
- * it. So a note that was trusted long ago does not bring all of its sources to Review at once.
+ * it. So a note that was trusted long ago does not bring all of its sources to Review at once. When the user copies notes
+ * to another workspace, one step brings a note and then its citations, so those came with it.
  */
 export function seenCitations(db) {
   const history = db.prepare(
     `SELECT MAX(CASE WHEN NOT ${CITED_BY_USER} THEN r.rev_id END) AS theirs, COUNT(*) AS changes,
-       MAX(r.op = 'insert') AS isWhole FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ?`,
+       MAX(CASE WHEN r.op = 'insert' THEN r.rev_id END) AS madeAt,
+       MAX(CASE WHEN r.op = 'insert' AND r.source = 'host' THEN r.tx_id END) AS cameIn
+     FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = ?`,
   );
   const changes = db.prepare(
-    `SELECT r.rev_id, r.op, r.diff_json, ${BY_USER} AS is_user FROM revisions r
+    `SELECT r.rev_id, r.op, r.diff_json, r.tx_id, r.source, ${BY_USER} AS is_user FROM revisions r
      WHERE r.table_name = 'nodes' AND r.record_id = ? AND r.op IN ('insert', 'update') ORDER BY r.rev_id DESC`,
   );
   const decided = new Map();
   const readDecision = (noteId) => {
-    let trusted = 0;
-    for (const { rev_id: rev, op, diff_json: diff, is_user: isUser } of changes.iterate(noteId)) {
+    let trusted = { rev: 0 };
+    for (const { rev_id: rev, op, diff_json: diff, tx_id: step, source, is_user: isUser } of changes.iterate(noteId)) {
       if (op === 'insert') {
-        const status = parse(diff).trust_status ?? 'not checked';
-        return trusted || (status === 'not checked' ? 0 : rev);
+        const { trust_status: status = 'not checked', content_json: words } = parse(diff);
+        // A copy of a note that the user took off or put off says so from its start.
+        const isDecided = status !== 'not checked' || (source === 'host' && reviewIn(words) !== 'null');
+        return trusted.rev || !isDecided ? trusted : { rev, step };
       }
-      if (isUser && isDecision(diff)) return rev;
-      if (!trusted && isTrusted(diff)) trusted = rev;
+      if (isUser && isDecision(diff)) return { rev };
+      if (!trusted.rev && isTrusted(diff)) trusted = { rev };
     }
     return trusted;
   };
   return ({ id, kind, from_id: noteId }) => {
     if (kind !== 'cites') return null;
-    const { theirs, changes: count, isWhole } = history.get(id);
-    if (theirs === null && isWhole) return 'made';
+    const { theirs, changes: count, madeAt, cameIn } = history.get(id);
+    if (theirs === null && madeAt !== null) return 'made';
     // One from an older vault came without a log. It was there before anything that the log tells of.
     if (count === 0) return 'decided';
     if (!decided.has(noteId)) decided.set(noteId, readDecision(noteId));
-    return decided.get(noteId) > (theirs ?? 0) ? 'decided' : null;
+    const { rev, step } = decided.get(noteId);
+    const cameWithNote = cameIn !== null && cameIn === step && theirs === madeAt;
+    return cameWithNote || rev > (theirs ?? 0) ? 'decided' : null;
   };
 }
