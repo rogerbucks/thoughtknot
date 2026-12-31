@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { fileURLToPath } from 'node:url';
 import { buildTextBlockSpans, queryVault, readPrivateQuarantine, readProposals, runIntake } from '../src/intake.mjs';
 import { OmlxClient } from '../src/omlx-client.mjs';
@@ -293,6 +294,7 @@ test('CLI supports --once --json and cited --query --goal --json recall via stud
   const dir = makeTempVault();
   const env = { ...process.env, THOUGHTKNOT_RESEARCH_KEY: 'ab'.repeat(32) };
   try {
+    new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'cli', env }).close();
     drop(dir, 'research', 'cli-note.md', '# CLI Recall\nUnified studio sqlite citation test.\n');
     const intakeOut = execFileSync(
       process.execPath,

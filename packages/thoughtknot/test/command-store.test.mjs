@@ -33,13 +33,15 @@ function openFolder(t) {
       .filter((entry) => entry.isFile())
       .map((entry) => path.join(entry.parentPath, entry.name));
   const filesWithIt = () => files().filter((file) => fs.readFileSync(file).includes(SENTENCE));
-  return { root, vault, inbox, run, files, filesWithIt };
+  const makeDatabase = () => new StudioSqliteCoordinator({ vaultRoot: vault, ownerRole: 'cli', keyHex: KEY }).close();
+  return { root, vault, inbox, run, files, filesWithIt, makeDatabase };
 }
 
 const WITH_KEY = { THOUGHTKNOT_RESEARCH_KEY: KEY };
 
 test('an import from the Terminal leaves its words only in the encrypted database', (t) => {
-  const { vault, inbox, run, filesWithIt } = openFolder(t);
+  const { vault, inbox, run, filesWithIt, makeDatabase } = openFolder(t);
+  makeDatabase();
   fs.writeFileSync(path.join(inbox, 'heron.md'), `# Heron\n${SENTENCE}\n`);
   const out = run('intake.mjs', ['--once', '--json'], WITH_KEY);
   assert.equal(out.status, 0, out.stderr);
@@ -57,26 +59,33 @@ test('an import from the Terminal leaves its words only in the encrypted databas
   assert.equal(JSON.parse(found.stdout).count, 1, found.stderr);
 });
 
-test('without the key, a command stops and saves nothing', (t) => {
-  const { root, inbox, run, files } = openFolder(t);
+test('without the database or its key, a command stops, and saves and makes nothing', (t) => {
+  const { root, vault, inbox, run, files, makeDatabase } = openFolder(t);
   fs.writeFileSync(path.join(inbox, 'heron.md'), `# Heron\n${SENTENCE}\n`);
+  // A note of an older vault. With a new database beside it, the app would no longer show it.
+  fs.mkdirSync(path.join(vault, 'research', 'items'));
+  fs.writeFileSync(path.join(vault, 'research', 'items', 'old.json'), '{"id":"old","name":"Old"}');
   const backup = path.join(root, 'old-backup.json');
   fs.writeFileSync(backup, JSON.stringify({ items: [{ id: 'n1', name: SENTENCE }] }));
-  for (const [script, ...args] of [
+  const commands = [
     ['intake.mjs', '--once'],
     ['fastmail-intake.mjs', '--config-dir', path.join(root, 'config')],
     ['watcher-daemon.mjs', '--once', '--config-dir', path.join(root, 'config')],
     ['backup-import.mjs', '--backup', backup, '--zone', 'research'],
-  ]) {
-    const out = run(script, args);
-    assert.notEqual(out.status, 0, `${script} ${out.stdout}`);
-    assert.match(out.stderr + out.stdout, /key|Keychain/i, script);
-    assert.deepEqual(
-      files().map((file) => path.basename(file)),
-      ['heron.md'],
-      script,
-    );
-  }
+  ];
+  const stops = (env, why) => {
+    const before = files().sort();
+    for (const [script, ...args] of commands) {
+      const out = run(script, args, env);
+      assert.notEqual(out.status, 0, `${script} ${out.stdout}`);
+      assert.match(out.stderr + out.stdout, why, script);
+      assert.deepEqual(files().sort(), before, script);
+    }
+  };
+  stops(WITH_KEY, /has no encrypted database/);
+  stops({}, /has no encrypted database/);
+  makeDatabase();
+  stops({}, /key/i);
 });
 
 test('a vault without a database says how to make one, and then the command works', (t) => {
@@ -91,13 +100,15 @@ test('a vault without a database says how to make one, and then the command work
   assert.ok(files().includes(path.join(vault, 'research.sqlite')));
 });
 
-test('private notes are not put beside a private database, where the app would not find them', (t) => {
-  const { vault, run } = openFolder(t);
-  fs.writeFileSync(path.join(vault, 'private.sqlite'), 'x');
-  const out = run('intake.mjs', ['--once', '--zone', 'private'], {
-    THOUGHTKNOT_VAULT_PASSPHRASE: 'some-passphrase-14',
-  });
-  assert.equal(out.status, 2);
-  assert.match(out.stderr, /can’t search or add to the private notes of this vault/);
-  assert.equal(fs.existsSync(path.join(vault, 'private', '.vault-key.json')), false);
+test('private notes are not put beside a database, where the app would not find them', (t) => {
+  for (const name of ['private.sqlite', 'research.sqlite']) {
+    const { vault, run } = openFolder(t);
+    fs.writeFileSync(path.join(vault, name), 'x');
+    const out = run('intake.mjs', ['--once', '--zone', 'private', '--init-private'], {
+      THOUGHTKNOT_VAULT_PASSPHRASE: 'some-passphrase-14',
+    });
+    assert.equal(out.status, 2);
+    assert.match(out.stderr, /can’t search or add to the private notes of this vault/);
+    assert.equal(fs.existsSync(path.join(vault, 'private', '.vault-key.json')), false);
+  }
 });
