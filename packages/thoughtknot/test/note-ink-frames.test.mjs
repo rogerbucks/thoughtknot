@@ -262,4 +262,12 @@ test('joints: a press adds one in every frame, and a dragged hand bends the arm'
   assert.equal(Object.values((await fx.part()).joints.bends).flat().length, 2);
   await fx.pull([200, 10], [200, 10]);
   assert.match(fx.said(), /away from its ends/);
+  // Without the frames there are no joints, and the paper is for selecting again.
+  await fx.press('frame-joints');
+  await fx.press('frame-joints');
+  const { full } = fx.ws.inner().local.ink;
+  fx.db.db.prepare("UPDATE view_overrides SET deleted_at = 'now' WHERE owner_id = 'app:drawing'").run();
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual([full.book, full.mode], [null, 'select']);
 });

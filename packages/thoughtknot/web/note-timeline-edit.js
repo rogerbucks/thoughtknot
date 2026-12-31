@@ -5,7 +5,16 @@ import { takesIn } from './ink-effect.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { groupDone, onGroup, renderGroup } from './note-ink-groups.js';
 import { effectsIn, endOf, targetOf } from './note-timeline-data.js';
-import { aboutPart, linesOfEffect, onPicked, pickedOf, pickLines, renderLines } from './note-ink-parts.js';
+import {
+  aboutPart,
+  linesOfEffect,
+  onPicked,
+  pickedOf,
+  pickLines,
+  renderLines,
+  renderName,
+  lineIds,
+} from './note-ink-parts.js';
 import {
   EFFECTS,
   clock,
@@ -235,7 +244,9 @@ async function addEffect(ctx, tl, item, name) {
     const book = EFFECTS[name].hasFrames ? bookOf(ctx, item.id) : null;
     const made = makeEffect(now, name, item.id, at, lines, book && flipFor(book));
     // The frames say themselves which lines they are of.
-    const { create, ...more } = item.isGroup ? onGroup(tl, item.id, made) : onPicked(now, made, book ? [] : its);
+    const { create, ...more } = item.isGroup
+      ? onGroup(tl, item.id, made)
+      : onPicked(now, made, book ? [] : its, lineIds(ctx, item.id));
     end = Math.max(...create.map(endOf));
     return { cues: { create }, ...more };
   };
@@ -400,11 +411,13 @@ function renderItem(ctx, tl, item) {
   const tune = { key: 'tl-fine', label, text: say('fineTune'), iconName: 'options', pressed: tl.isFine, run: fine };
   if (!item.isInk && !item.isGroup) buttons.append(barButton(doc, tune));
   const lines = item.isInk && renderLines(ctx, item.id);
+  const name = lines && renderName(ctx, item.id);
   const more = hasInk && tl.isReady ? [row(doc, ready)] : [];
   const parts = [
     row(doc, ask, buttons),
     ...more,
     ...(lines ? [row(doc, lines)] : []),
+    ...(name ? [row(doc, name)] : []),
     ...renderGroup(ctx, tl, item, buttons),
     ...renderInnerChoice(ctx, tl, item),
   ];

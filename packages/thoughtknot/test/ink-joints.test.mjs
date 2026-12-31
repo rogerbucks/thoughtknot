@@ -98,6 +98,16 @@ test('looking for joints adds to the ones that are there', () => {
   assert.deepEqual(foundIn([MAN], MAN, found), found);
 });
 
+test('a pin to a line that is gone makes way for a new one', () => {
+  const old = { bends: {}, pins: [{ of: 'arm', end: 0, to: 'gone', at: 0.2 }] };
+  const want = [{ of: 'arm', end: 0, to: 'body', at: 0.2 }];
+  const two = new Map([...MAN].slice(0, 2));
+  assert.deepEqual(jointAt(old, two, [100, 30], 5).pins, want);
+  assert.deepEqual(foundIn([two], two, old).pins, want);
+  const other = new Map([...two, ['gone', MAN.get('body')]]);
+  assert.deepEqual(foundIn([two, other], two, old).pins, old.pins, 'another pose has it');
+});
+
 test('a press adds or takes off a joint, and corners are found in any frame', () => {
   const frame = new Map([['a', LIMB], ['b', [[0, 0], [0, 40]]]]); // prettier-ignore
   const one = jointAt(NONE, frame, [51, 2], 10);

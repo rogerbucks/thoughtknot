@@ -1,5 +1,6 @@
 // Presses, drags and keys for a selected drawing on the note screen (#3382).
 
+import { openTidy } from './note-tidy.js';
 import { penOn } from './ink-line.js';
 import { boxOf, growth, moved, rubMore, shapeAt, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
@@ -210,6 +211,8 @@ export function bindPickedInk(ctx) {
     await openFull(ctx);
     await local.ink.full?.startFrames();
   };
+  // From the Style panel, to close a shape for its fill.
+  ctx.closeInk = () => openTidy(ctx, openFull, { option: 'join', isWide: true });
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');

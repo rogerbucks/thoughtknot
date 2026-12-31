@@ -399,7 +399,9 @@ with Shift for all the way. Background, and colours that stay dark or light, in 
 
 - A fill is part of the pen: `fill` and `rim` beside the texture and the tip. So it is copied, split, joined, undone and
   kept in the user's own pens like those, and needs no row of its own.
-- For an open line the panel says why nothing shows. It does not offer Join up there yet.
+- For an open line the panel says why nothing shows. **Join up** there opens Tidy with Join up
+  chosen, so it can be compared and kept as always. A gap that is too large for a fill is also too large for Join up by
+  itself, so this one closes up to 60% of the size. A half circle is more open than that, and gets no button. Not in the frames of a flip-book, which have no Tidy.
 - A press on a line comes before a press in a filled shape, unless that shape is in front of the line.
 - A drawing goes in front of, or behind, the other drawings on the same item, page or words. In the full view, the lines that
   are picked go past the other lines of that drawing.
@@ -583,7 +585,11 @@ strokes and My order came after that. Several in one bar came last.
 - A part is `{ id, lines }` in the list `parts` of the note's `app:timeline` row, and `ink.part` names it. The same lines in
   the same order are one part. **As you picked them** is My order: the order of that list.
 - The new pieces of a line that was cut join its parts. When lines go to another drawing, the effects on them go along, and
-  one with lines in both drawings is on both. Parts have no names yet, and are all in one drawing.
+  one with lines in both drawings is on both. A part is all in one drawing.
+- **Names of parts**: with lines picked, **Give them a name** keeps them as a part, `name` beside its `lines`. Its name is a
+  button before the numbers, and one press picks its lines. An effect on it says the name instead of "2 lines". A part with a
+  name stays when no effect is about it, and To the front and to the back pass it as one. **Take the name off** leaves the
+  lines and effects. Naming is on the timeline, and not in the full view yet.
 - **Starts** is At a time, With another effect or After another one: `follows` in `ink`, with the other cue's `id` and `how`
   (`web/ink-follow.js`). Any effect on the timeline can be followed, and all of it counts. The times are worked out
   when a change is saved, so everything that goes along is one step of Undo. A copy follows nothing.

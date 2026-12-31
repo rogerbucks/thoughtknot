@@ -156,3 +156,25 @@ test('a first version of a line that an older app rubbed a part out of is not of
   assert.deepEqual([cut, whole], [3, 21]);
   assert.equal((await fx.wobble())[1], 2, 'the other line does come back');
 });
+
+test('a fill in a shape that is almost closed offers Join up, and one that is far from closed does not', async (t) => {
+  const arc = (part) => ({
+    ...wavy(2),
+    path_json: Array.from({ length: 41 }, (_, i) => (i / 40) * part * 2 * Math.PI - Math.PI / 2).map((a) => [0.3 + 0.2 * Math.cos(a), 0.46 + 0.4 * Math.sin(a)]), // prettier-ignore
+    pen: { fill: 'sky' },
+  });
+  const fx = await open(t, [arc(0.86)]);
+  await fx.tap('full-style');
+  await fx.tap('pen-join');
+  assert.equal(fx.byKey('neat-join').getAttribute('aria-checked') ?? fx.byKey('neat-join').getAttribute('aria-pressed'), 'true'); // prettier-ignore
+  await fx.tap('neat-keep');
+  const [line] = await fx.lines();
+  const path = JSON.parse(line.path_json);
+  assert.ok(Math.hypot((path[0][0] - path.at(-1)[0]) * 100, (path[0][1] - path.at(-1)[1]) * 50) < 1);
+  await fx.tap('full-style');
+  assert.equal(fx.byKey('pen-join'), undefined, 'it is closed now');
+
+  const half = await open(t, [arc(0.5)]);
+  await half.tap('full-style');
+  assert.deepEqual([Boolean(half.byKey('pen-fill-sky')), half.byKey('pen-join')], [true, undefined]);
+});

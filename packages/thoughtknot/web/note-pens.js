@@ -3,6 +3,7 @@
 
 import { addLineTo, penOn } from './ink-line.js';
 import { WAYS } from './ink-tidy.js';
+import { tidy } from './ink-tidy.js';
 import { PEN, STRENGTH, canFill, colourOf, paintOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
 import { linesOn, pickInk, pickedLines, rowOf, saveEach, whenSaved } from './note-screen-ink-pick.js';
@@ -51,7 +52,9 @@ const say = wordsFor('pens', {
   rim: 'Outline',
   'rim-shown': 'Shown',
   'rim-hidden': 'Hidden',
-  open: 'A fill shows only in a closed shape. Bring the ends of the line together, or use Tidy, Join up.',
+  open: 'A fill shows only in a closed shape. Bring the ends of the line together.',
+  joinUp: 'Join up',
+  joinUpLong: 'Join up the ends of the line, so that the fill shows',
   way: 'As I draw',
   'way-free': 'Free',
   'way-smooth': 'Smooth',
@@ -187,8 +190,8 @@ export const dotsIn = (doc) => ({
 /** What a paint is called. */
 export const paintName = (paint) => say(`fill-${paint}`);
 
-/** What is inside a closed line. `isOpen` says that none of these lines is closed. */
-function fillRows({ doc }, { now, set, isOpen }) {
+/** What is inside a closed line. `isOpen` says that none of these lines is closed, and `joinUp` closes them, if it can. */
+function fillRows({ doc }, { now, set, isOpen, joinUp }) {
   const { row, dotButton } = dotsIn(doc);
   const dots = PEN.fill.map((fill) => {
     const more = { pressed: now.pen.fill === fill, run: () => set({ pen: { fill } }) };
@@ -205,6 +208,8 @@ function fillRows({ doc }, { now, set, isOpen }) {
     const note = mk(doc, 'p', 'tk-nm-note', say('open'));
     note.setAttribute('role', 'status');
     out.push(note);
+    if (joinUp)
+      out.push(barButton(doc, { key: 'pen-join', label: say('joinUpLong'), text: say('joinUp'), run: joinUp }));
   }
   return hasFill ? [...out, ...setRow(doc, { key: 'rim', now, set })] : out;
 }
@@ -291,7 +296,7 @@ const nearest = (width) =>
   WIDTHS.reduce((best, one, i) => (Math.abs(one - width) < Math.abs(WIDTHS[best] - width) ? i : best), 0);
 
 /** Everything that can be set for a line. `now` is how it looks, and `set` changes it. */
-function lookRows(ctx, { now, set, isOpen = false }) {
+function lookRows(ctx, { now, set, isOpen = false, joinUp = null }) {
   const { doc } = ctx;
   const rows = [...colourRow(ctx, { now, set })];
   rows.push(
@@ -312,7 +317,7 @@ function lookRows(ctx, { now, set, isOpen = false }) {
       run: (n) => set({ pen: { strength: n / 10 } }),
     }),
   );
-  rows.push(...fillRows(ctx, { now, set, isOpen }));
+  rows.push(...fillRows(ctx, { now, set, isOpen, joinUp }));
   for (const key of SETS) rows.push(...setRow(doc, { key, now, set }));
   return rows;
 }
@@ -447,6 +452,11 @@ function fillInk(ctx) {
     return { color: row?.color ?? '#facc15', width: row?.width ?? 2.5, pen: row?.pen ?? (el ? penOn(el) : {}) };
   });
   const set = (change) => restyle(ctx, change);
+  const isOpen = !all.some(({ points }) => canFill(points));
+  // Only where that closes one. The frames of a flip-book have no Tidy.
+  const isJoined = (line) => canFill(tidy('join', [line], { isWide: true })[0].points);
+  const isOne = !local.ink.full?.book && local.ink.also.length === 0;
+  const joinUp = isOpen && isOne && all.some(isJoined) ? () => void ctx.closeInk() : null;
   refill(ctx, 'ink', (body) => {
     const pens = mk(doc, 'div', 'tk-pen-row');
     for (const one of penFrom(ctx).all()) {
@@ -464,7 +474,7 @@ function fillInk(ctx) {
     body.append(
       menuHeading(doc, say('likeAny')),
       pens,
-      ...lookRows(ctx, { now: commonLook(looks), set, isOpen: !all.some(({ points }) => canFill(points)) }),
+      ...lookRows(ctx, { now: commonLook(looks), set, isOpen, joinUp }),
       menuRow(doc, { key: 'ink-take', label: say('take'), hint: say('takeHint'), run: draw }),
     );
   });
