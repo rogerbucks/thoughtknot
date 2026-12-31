@@ -6,6 +6,7 @@ import {
   renderChartLayout,
   renderContainerLeadBody,
   renderEmbeddedMapElement,
+  renderExpander,
   renderLeafElement,
   renderTabStrip,
   renderTableLayout,
@@ -152,7 +153,8 @@ function mountChild(
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
-    slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, callbacks }));
+    const count = ctx.placementsByParent.get(child.id)?.length ?? 0;
+    slot.appendChild(renderEmbeddedMapElement(doc, { mode: mapMode, childNode: child, placement, count, callbacks }));
     return;
   }
   const step = classifyTraversalNode({
@@ -168,7 +170,7 @@ function mountChild(
     btn.type = 'button';
     btn.dataset.quicklookType = 'parent_link';
     btn.dataset.quicklookId = child.id;
-    btn.onclick = () => callbacks.onToggleMirror?.(childPath);
+    btn.onclick = (ev) => (ev?.stopPropagation?.(), callbacks.onToggleMirror?.(childPath));
     slot.appendChild(btn);
     if (step.canUnroll) {
       stateRef.mirrorCount += 1;
@@ -179,7 +181,7 @@ function mountChild(
   if (step.kind === 'dag_diamond') {
     const chip = mk(doc, 'button', 'tk-diamond-chip', `↗ ${child.title || child.id}`);
     Object.assign(chip, { type: 'button' }).dataset.chipFor = child.id;
-    chip.onclick = () => callbacks.onJumpToNode?.(child.id);
+    chip.onclick = (ev) => (ev?.stopPropagation?.(), callbacks.onJumpToNode?.(child.id));
     slot.appendChild(chip);
     return;
   }
@@ -232,24 +234,19 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     `tk-container chrome-${chrome} nest-${nesting} layout-${layoutMode}${readOnly ? ' is-mirror' : ''}${depth === 0 ? ' is-root' : ''}${collapsed ? ' is-folded' : ''}${group ? ' is-group' : ''}`,
   );
   frame.dataset.nodeId = nodeId;
+  frame.setAttribute('role', 'group');
+  frame.setAttribute('aria-label', node.title || 'Untitled');
   frame.dataset.placementPath = placementPath;
   const head = mk(doc, 'header', 'tk-container-head');
   if (chrome === 'unbounded' && !group) head.appendChild(mk(doc, 'span', 'tk-drag-handle', '⋮⋮'));
-  const exp = mk(doc, 'button', 'tk-expander', collapsed ? '▸' : '▾');
-  exp.type = 'button';
-  if (collapsed) {
-    exp.dataset.quicklookType = 'collapsed_container';
-    exp.dataset.quicklookId = nodeId;
-  }
-  exp.onclick = (ev) => {
-    ev.stopPropagation();
-    callbacks.onToggleCollapse?.(placementPath);
-  };
-  head.appendChild(exp);
+  const toggle = () => callbacks.onToggleCollapse?.(placementPath);
+  head.appendChild(renderExpander(doc, { node, isShut: collapsed, toggle }));
   const title = mk(doc, group ? 'h3' : 'span', 'tk-container-title', node.title || node.id);
   if (group) asGroupHeading(title, { depth, select: () => callbacks.onSelect?.(node.id) });
   else if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
-    editTitle(title, node.title || node.id, (next) => callbacks.onEditTitle?.(node.id, next, node.title ?? ''));
+    editTitle(title, node.title || node.id, (next, was = node.title ?? '') =>
+      callbacks.onEditTitle?.(node.id, next, was),
+    );
   }
   head.appendChild(title);
   const cAlt = renderAltitudeBadge(

@@ -224,7 +224,13 @@ export function makeFakeDoc() {
     return el;
   }
   doc.defaultView = {
-    getComputedStyle: () => ({ paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px' }),
+    getComputedStyle: () => ({
+      fontSize: '15px',
+      paddingLeft: '0px',
+      paddingRight: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+    }),
   };
   doc.createElement = (tag) => makeEl(tag);
   doc.createElementNS = (_ns, tag) => makeEl(tag);

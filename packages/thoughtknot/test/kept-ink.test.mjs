@@ -210,7 +210,7 @@ test('a note says where a drawing of it shows, and goes there', async (t) => {
   assert.equal(link(), undefined);
   const root = fx.all().find((one) => one.classList.contains('is-root'));
   const drawn = fx.all(root).filter((one) => one.dataset.drawing);
-  assert.deepEqual([root.style.width, root.style.zoom, drawn.length], ['800px', '0.6', 1]);
+  assert.deepEqual([root.style.width, root.style.zoom, drawn.length], ['800px', '0.8', 1]);
 });
 
 test('a drawing over a tab shows on that tab only, and the note says where it is', async (t) => {

@@ -117,6 +117,9 @@ export function placeItemBar(ctx, screen) {
   if (local.bringIntoView === id) {
     local.bringIntoView = null;
     el.scrollIntoView?.({ block: 'center' });
+    // The keyboard goes on from what was gone to, unless something has the focus already.
+    local.stop = { id, holder: holderOf(el), isFocused: true };
+    arrangeStops(ctx);
   }
   placeBar(ctx, el);
   showSizer(ctx, el);
