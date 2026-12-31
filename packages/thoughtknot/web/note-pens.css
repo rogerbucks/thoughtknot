@@ -162,8 +162,10 @@
   }
 }
 
-/* The first drawing, over the one that was tidied. */
-.tk-ink-now .tk-ink-ghost {
+/* The first drawing, over the one that was tidied, and a loop round a part. */
+.tk-ink-now .tk-ink-ghost,
+.tk-live-ink .tk-ink-ghost {
+  fill: none;
   stroke-dasharray: 5 4;
   color: var(--tk-brand);
 }

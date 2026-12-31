@@ -1,4 +1,4 @@
-// Text size and Accessibility view (#3475). The rules are in docs/design/ui-standard.md.
+// Text size, corners and Accessibility view (#3475, #3595). The rules are in docs/design/ui-standard.md.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { serveStaticOrStudio } from '../src/server-static.mjs';
-import { scaleTextSizes } from '../src/text-size-css.mjs';
+import { scaleCorners, scaleTextSizes } from '../src/text-size-css.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8');
-const SCALE = 'var(--tk-text-scale, 1)';
+const sized = (size, own = size) =>
+  `max(min(${own}, var(--tk-text-least, 11px)), calc(${size} * var(--tk-text-scale, 1)))`;
+const corner = (size) => `calc(${size} * var(--tk-corner, 1))`;
 
 function serve(pathname) {
   let body = '';
@@ -21,13 +23,11 @@ function serve(pathname) {
 }
 
 test('a fixed text size is multiplied by the chosen one, and nothing else changes', () => {
-  assert.equal(scaleTextSizes('a{font-size: 12px;}'), `a{font-size: calc(12px * ${SCALE});}`);
-  assert.equal(scaleTextSizes('a{font-size: 12px !important}'), `a{font-size: calc(12px * ${SCALE}) !important}`);
-  assert.equal(scaleTextSizes('a{font: 600 12px/18px X}'), `a{font: 600 calc(12px * ${SCALE})/18px X}`);
-  assert.equal(
-    scaleTextSizes('a{font-size: var(--mm-small-size)}'),
-    `a{font-size: calc(var(--mm-small-size) * ${SCALE})}`,
-  );
+  assert.equal(scaleTextSizes('a{font-size: 12px;}'), `a{font-size: ${sized('12px')};}`);
+  assert.equal(scaleTextSizes('a{font-size: 12px !important}'), `a{font-size: ${sized('12px')} !important}`);
+  assert.equal(scaleTextSizes('a{font: 600 12px/18px X}'), `a{font: 600 ${sized('12px')}/18px X}`);
+  assert.equal(scaleTextSizes('a{font-size: 34px}'), `a{font-size: ${sized('34px', '16px')}}`);
+  assert.equal(scaleTextSizes('a{font-size: var(--mm-small-size)}'), `a{font-size: ${sized('var(--mm-small-size)')}}`);
   for (const same of [
     'a{font-size: 0.9em}',
     'a{font: inherit}',
@@ -41,8 +41,22 @@ test('a fixed text size is multiplied by the chosen one, and nothing else change
   assert.equal(scaleTextSizes(once), once);
 });
 
-test('both apps send every style with a text size that can grow', () => {
-  const fixed = /(?<![\w-])font-size\s*:\s*[\d.]+px/;
+test('a fixed corner follows the choice, a pill has its own size, and a circle stays one', () => {
+  assert.equal(scaleCorners('a{border-radius: 10px;}'), `a{border-radius: ${corner('10px')};}`);
+  assert.equal(
+    scaleCorners('a{border-radius: 18px 18px 0 0}'),
+    `a{border-radius: ${corner('18px')} ${corner('18px')} 0 0}`,
+  );
+  assert.equal(scaleCorners('a{border-start-end-radius: 6px}'), `a{border-start-end-radius: ${corner('6px')}}`);
+  assert.equal(scaleCorners('a{border-radius: 999px}'), 'a{border-radius: var(--tk-pill, 999px)}');
+  for (const same of ['a{border-radius: 50%}', 'a{border-radius: 0}', 'a{--x-radius: 4px}', '/* border-radius: 4px */'])
+    assert.equal(scaleCorners(same), same);
+  const once = scaleCorners('a{border-radius: 10px}');
+  assert.equal(scaleCorners(once), once);
+});
+
+test('both apps send every style with text sizes and corners that the user can change', () => {
+  const fixed = /(?<![\w-])(?:font-size|border-(?:[a-z]+-){0,2}radius)\s*:\s*[\d.]+px/;
   const styles = /<style>([\s\S]*?)<\/style>/.exec(buildMcpAppHtml())[1].replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(styles, fixed);
   assert.match(styles, /html\[data-tk-access\]/);
@@ -94,21 +108,48 @@ function load(saved, { browserText = 16 } = {}) {
     buttons.push(b);
     return b;
   };
-  return { attrs, scale: () => Number(style.get('--tk-text-scale')), apply: window.__TK_ACCESS__.apply, button };
+  const corners = () => [style.get('--tk-corner'), style.get('--tk-pill')].join(' ');
+  return {
+    attrs,
+    corners,
+    scale: () => Number(style.get('--tk-text-scale')),
+    apply: window.__TK_ACCESS__.apply,
+    button,
+  };
 }
 
-test('a new user gets the usual look: the view is off and text is at 100%', () => {
+test('a new user gets the base look: small words, slightly rounded corners, and the view is off', () => {
   const page = load({});
-  assert.equal(page.scale(), 1);
+  assert.equal(page.scale(), 0.9);
+  assert.equal(page.corners(), '0.6 6px');
+  // The style file says the same, for the moment before the script runs.
+  const css = read('mission-theme.css');
+  assert.match(css, /--tk-text-scale: 0\.9;\s+--tk-corner: 0\.6;\s+--tk-pill: 6px;/);
   assert.deepEqual([...page.attrs], []);
 });
 
 test('text takes the chosen size or the size set in the browser, whichever is bigger, up to 200%', () => {
   assert.equal(load({ textSize: 1.5 }).scale(), 1.5);
+  assert.equal(load({ textSize: 1 }).scale(), 1);
+  assert.equal(load({ textSize: 0.8 }).scale(), 0.8);
   assert.equal(load({}, { browserText: 20 }).scale(), 1.25);
   assert.equal(load({ textSize: 1.5 }, { browserText: 20 }).scale(), 1.5);
   assert.equal(load({ textSize: 2 }, { browserText: 40 }).scale(), 2);
-  assert.equal(load({ textSize: 'big' }, { browserText: 9 }).scale(), 1);
+  assert.equal(load({ textSize: 'big' }, { browserText: 9 }).scale(), 0.9);
+  // Accessibility view starts at full size, and a size that was picked still wins.
+  assert.equal(load({ access: true }).scale(), 1);
+  assert.equal(load({ access: true, textSize: 0.9 }).scale(), 0.9);
+});
+
+test('corners can be square, slightly rounded or round', () => {
+  assert.equal(load({ corners: 'square' }).corners(), '0.2 2px');
+  assert.equal(load({ corners: 'round' }).corners(), '1 999px');
+  assert.equal(load({ corners: 'toString' }).corners(), '0.6 6px');
+});
+
+test('no script sets a corner that the user cannot change', () => {
+  for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))
+    assert.doesNotMatch(read(file), /border-radius:\s*[\d.]+px|borderRadius\s*=\s*['"`][\d.]+px/, file);
 });
 
 test('the view puts words beside pictures only, and takes them away again', () => {

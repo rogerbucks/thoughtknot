@@ -4,18 +4,24 @@
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { renderChartLayout, renderLeafElement } from './container-render-views.js';
 import { sizeSlot } from './item-size.js';
+import { renderSmallMap } from './layout-map-small.js';
 import { getLayout } from './layout-registry.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { canHaveFields, isNumberKind, readValue } from './field-values.js';
 import { embedPlace, keepLanesOf } from './note-embed-line.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
+import { renderDates } from './note-dates.js';
+import { showDocument } from './note-document.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
+import { drawInk } from './note-embed-ink.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
+import { picturesOf } from './note-screen-pictures.js';
 import { putBack } from './note-screen-remove.js';
 import { renderNoteTable } from './note-table.js';
+import { renderTree } from './note-tree.js';
 import { makeTreeCallbacks } from './stage2-workspace-actions.js';
 import { wordsFor } from './words.js';
 
@@ -34,6 +40,13 @@ const say = wordsFor('embed', {
   asTable: '{title}, shown as a table',
   asChart: '{title}, shown as a chart',
   asBoard: '{title}, shown as a board',
+  asCalendar: '{title}, shown as a calendar',
+  asSchedule: '{title}, shown as a schedule',
+  asHierarchy: '{title}, shown as a hierarchy',
+  asMap: '{title}, shown as a map',
+  asDrawing: '{title}, a drawing',
+  bare: 'This drawing has no lines.',
+  drawnOn: 'The drawings on this map show when the note is open.',
   held: { one: '{count} item in it', other: '{count} items in it' },
   left: '{left} of {all} shown',
   none: 'Nothing here matches the filter of that note.',
@@ -88,8 +101,6 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
   const isBare = groups.every((group) => group.nodes.length === 0);
   if (isBare) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
   const { edges, inkStrokes } = local;
-  // The colours go on now, because only while this is drawn is it known which items the rules are about.
-  const hitsOf = hitsFor(ctx, node.id);
   const body = mk(doc, 'div', 'tk-container-body layout-body-board');
   for (const item of getLayout('board').compute({ placements: places }).items) {
     const slot = mk(doc, 'div', 'tk-slot');
@@ -101,13 +112,39 @@ function drawBoard({ ctx, node, places, nodesById, callbacks }) {
       ev.stopPropagation();
       if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(item.child_id);
     };
-    colourItem(doc, card, hitsOf?.(child) ?? []);
     slot.append(card);
     body.append(slot);
   }
   headGroups(ctx, node.id, body, groups);
   return [body];
 }
+
+/** The items by their dates, or by what is under what, as in the note itself. A change made there is one in the original. */
+const drawWhole =
+  (as, render) =>
+  ({ ctx, node, places, nodesById }) => {
+    if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+    const body = mk(ctx.doc, 'div', `tk-container-body layout-body-${as}`);
+    body.append(render(ctx, node, getLayout(as).compute({ placements: places, nodesById }), nodesById));
+    return [body];
+  };
+
+/** Each item by its name, where it is on the map. */
+function drawMap({ ctx, node, places, nodesById, callbacks }) {
+  if (places.length === 0) return [note(ctx, say(leftIn(ctx, node.id)?.left === 0 ? 'none' : 'empty'))];
+  const { items } = getLayout('spatial').compute({ placements: places, nodesById });
+  const map = renderSmallMap(
+    ctx.doc,
+    { items: items.map((item) => ({ ...item, node: nodesById.get(item.placement.child_id) })) },
+    { callbacks },
+  );
+  const isDrawnOn = picturesOf(ctx.local, node.id).some(({ kept }) => kept.as === 'page');
+  return isDrawnOn ? [map, note(ctx, say('drawnOn'))] : [map];
+}
+
+const drawDrawing = ({ ctx, node }) => [
+  drawInk(ctx, node.id, say('asDrawing', { title: nameOf(node) })) ?? note(ctx, say('bare')),
+];
 
 /** A bar for each item that has a number, from the first column that has any. */
 function drawChart({ ctx, node, places, nodesById, callbacks }) {
@@ -133,8 +170,14 @@ const VIEWS = {
   card: { name: 'asCard', iconName: 'note', draw: drawCard },
   table: { name: 'asTable', iconName: 'table', draw: drawTable },
   board: { name: 'asBoard', iconName: 'board', draw: drawBoard },
+  calendar: { name: 'asCalendar', iconName: 'calendar', draw: drawWhole('calendar', renderDates) },
+  schedule: { name: 'asSchedule', iconName: 'schedule', draw: drawWhole('schedule', renderDates) },
+  hierarchy: { name: 'asHierarchy', iconName: 'hierarchy', draw: drawWhole('hierarchy', renderTree) },
+  map: { name: 'asMap', iconName: 'map', draw: drawMap },
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
+
+const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
 
 function drawHead(ctx, node, { iconName, left }) {
   const { doc } = ctx;
@@ -147,16 +190,27 @@ function drawHead(ctx, node, { iconName, left }) {
   return head;
 }
 
+/** Colours the items by the rules of their note. Only while they are drawn is it known which items those are about. */
+function colour(ctx, node, box, nodesById) {
+  const hitsOf = hitsFor(ctx, node.id);
+  if (!hitsOf) return;
+  for (const el of box.querySelectorAll(ITEM)) {
+    const isOwn = el.tagName !== 'TR' && el.parentElement.closest(ITEM) === box;
+    const item = isOwn && nodesById.get(el.dataset.nodeId);
+    if (item) colourItem(ctx.doc, el, hitsOf(item));
+  }
+}
+
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
 function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const { doc, local } = ctx;
   // One of a very long list of notes is not read with what is in it.
   const isLoaded = nodesById.has(node.id);
-  const view = (isLoaded && VIEWS[as]) || VIEWS.card;
+  const view = node.kind === 'ink' ? DRAWING : (isLoaded && VIEWS[as]) || VIEWS.card;
   const stored = local.placements.filter((p) => p.parent_id === node.id && !p.deleted_at && nodesById.has(p.child_id));
   // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
   const before = local.itemsIn.get(node.id);
-  const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as });
+  const places = arrangeNote(ctx, node.id, { places: stored, nodesById, layout: as === 'map' ? 'spatial' : as });
   const box = mk(doc, 'section', `tk-embed-box as-${as}`);
   box.dataset.nodeId = node.id;
   box.setAttribute('aria-label', say(view.name, { title: nameOf(node) }));
@@ -167,6 +221,7 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
   box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
   if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
+  colour(ctx, node, box, nodesById);
   // An item that is dragged asks for its lanes later.
   if (as === 'board') keepLanesOf(box, local.itemsIn.get(node.id));
   if (before) local.itemsIn.set(node.id, before);
@@ -280,6 +335,7 @@ export function drawInNotes(ctx) {
   fillEmbeds(ctx);
   showRules(ctx);
   showGroups(ctx);
+  showDocument(ctx);
 }
 
 /** The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are. */

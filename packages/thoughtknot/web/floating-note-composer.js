@@ -5,8 +5,6 @@
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_INLINE_IMAGE_BYTES = 262144;
-  /** As `ONLY_THE_NAME` in uxin-capture-and-tabs.js, before it is saved. */
-  const ONLY_THE_NAME = 'Only the name will be kept, not the file. Keep your original.';
   function getLensLabels() {
     const reg = window.__TK_VIEW_REGISTRY__;
     if (reg && typeof reg.getLensLabels === 'function') return reg.getLensLabels();
@@ -250,6 +248,7 @@
     const cleanFields = normalizeDataFields(fields);
     const cleanStrokes = (Array.isArray(inkStrokes) ? inkStrokes : []).filter((s) => Array.isArray(s) && s.length >= 2);
     const allowedBlocks = [];
+    const files = [];
     let blockedCount = 0;
 
     if (cleanBody) allowedBlocks.push({ type: 'rich_text', text: cleanBody });
@@ -260,7 +259,9 @@
         blockedCount += 1;
         continue;
       }
-      allowedBlocks.push(blk);
+      // A file that is kept becomes an item in the note, so the words don't name it as well.
+      if (rawAtt.file) files.push(rawAtt.file);
+      else allowedBlocks.push(blk);
     }
     if (Object.keys(cleanFields).length > 0) allowedBlocks.push({ type: 'data', fields: cleanFields });
 
@@ -274,10 +275,17 @@
       containerId: null,
     };
     const fallbackTitle =
-      cleanTitle || shortLabel(cleanBody, 48) || (cleanStrokes.length > 0 ? 'Sketch Note' : 'Quick Note');
+      cleanTitle ||
+      shortLabel(cleanBody, 48) ||
+      shortLabel(files[0]?.name, 48) ||
+      (cleanStrokes.length > 0 ? 'Sketch Note' : 'Quick Note');
     const nowIso = new Date().toISOString();
     const hasContent = Boolean(
-      cleanTitle || cleanBody || allowedBlocks.some((b) => b.type !== 'rich_text') || cleanStrokes.length > 0,
+      cleanTitle ||
+      cleanBody ||
+      files.length > 0 ||
+      allowedBlocks.some((b) => b.type !== 'rich_text') ||
+      cleanStrokes.length > 0,
     );
 
     const itemRecord = {
@@ -313,6 +321,7 @@
       tags: cleanTags,
       fields: cleanFields,
       blocks: allowedBlocks,
+      files,
       inkStrokes: cleanStrokes,
     };
   }
@@ -418,6 +427,23 @@
     dialogEl.addEventListener('pointerup', (ev) => {
       if (pressedOutside && isOutside(ev)) dialogEl.close();
     });
+  }
+
+  /** What is known of a file before it is kept. The file itself goes along, and is sent when the note is saved. */
+  function describeFile(file) {
+    const filename = file.name || 'attachment';
+    const path = file.webkitRelativePath || '';
+    const mime = String(file.type || 'application/octet-stream');
+    const kind = ['image', 'audio', 'video'].find((one) => mime.startsWith(`${one}/`)) || 'file';
+    return {
+      type: kind,
+      name: filename,
+      filename,
+      mime,
+      size: Number(file.size) || 0,
+      ...(path ? { path } : {}),
+      file,
+    };
   }
 
   function readFileAsAttachment(file) {
@@ -547,6 +573,7 @@
     onSave,
     onOpenAllNotes,
     onStatus = () => {},
+    fileCheck = () => null,
   }) {
     if (!dialogEl) return null;
     bindDialogLightDismiss(dialogEl);
@@ -558,6 +585,7 @@
       inkStrokes: [],
       inkOpen: false,
       ctxEditOpen: false,
+      isSaving: false,
     };
     const q = (sel) => dialogEl.querySelector(sel);
     const els = {
@@ -656,7 +684,6 @@
         };
         chip.appendChild(rm);
         els.attachList.appendChild(chip);
-        if (!blocked && !att.src) els.attachList.appendChild(mk(doc, 'span', 'mm-sub', ONLY_THE_NAME));
       });
     };
 
@@ -706,13 +733,22 @@
 
     const ingestFiles = async (fileList) => {
       const files = [...(fileList || [])];
-      if (files.length === 0) return;
+      if (files.length === 0 || state.isSaving) return;
       const activeZone = getActiveZone();
       let blocked = 0;
       let oversized = 0;
+      const refused = [];
+      // Only ThoughtKnot itself can keep files. An assistant's window can still put a small picture in the words.
+      const whyNot = fileCheck();
+      const canKeep = Boolean(whyNot);
       for (const f of files) {
-        const att = await readFileAsAttachment(f);
-        if (att.tooLarge) {
+        const att = canKeep ? describeFile(f) : await readFileAsAttachment(f);
+        const why = whyNot?.(f);
+        if (why) {
+          refused.push(why);
+          continue;
+        }
+        if (!canKeep && !att.src) {
           oversized += 1;
           continue;
         }
@@ -722,9 +758,11 @@
       renderAttachments();
       if (oversized > 0) {
         setFeedback(
-          `${oversized} image(s) exceeded the 256 KB inline limit and were not attached. Resize or save to vault files instead.`,
+          `${oversized === 1 ? 'One file was' : `${oversized} files were`} not added. Only a picture up to 256 KB can be added here. Open ThoughtKnot itself to add other files.`,
           true,
         );
+      } else if (refused.length > 0) {
+        setFeedback(refused.join(' '), true);
       } else if (blocked > 0) {
         setFeedback(`${blocked} Tier 1 private file(s) flagged and will be omitted from Tier 2 save.`, true);
       }
@@ -749,7 +787,26 @@
       setFeedback('');
     };
 
+    /** A large file takes a while. Until it is there nothing can be typed or added, because the box is emptied then. */
+    const lock = (isOn) => {
+      state.isSaving = isOn;
+      const typed = [
+        els.title,
+        els.body,
+        els.tags,
+        els.btnAttach,
+        els.btnInk,
+        els.btnAddField,
+        els.ctxChip,
+        els.btnSave,
+      ];
+      for (const one of typed) if (one) one.disabled = isOn;
+      for (const one of [els.attachList, els.fieldsList, els.inkSlot, els.ctxEditor]) if (one) one.inert = isOn;
+      if (isOn) setFeedback('Saving. You can close this box, and it goes on.');
+    };
+
     const handleSave = async () => {
+      if (state.isSaving) return;
       const payload = buildMixedMediaNotePayload({
         title: els.title?.value || '',
         body: els.body?.value || '',
@@ -764,18 +821,24 @@
         setFeedback('Add note text, an attachment, a sketch, or a data field before saving.', true);
         return;
       }
-      if (els.btnSave) els.btnSave.disabled = true;
+      lock(true);
       try {
-        await onSave?.(payload);
+        const { failed = [] } = (await onSave?.(payload)) || {};
         if (payload.blockedCount > 0) {
           onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
         }
         resetForm();
+        // The note is there and a file is not, so this stays until the user has read it.
+        if (failed.length > 0) {
+          const words = `The note is saved, but not all of its files. ${failed.join(' ')}`;
+          if (!dialogEl.open) onStatus(words);
+          return setFeedback(words, true);
+        }
         if (dialogEl.open) dialogEl.close('saved');
       } catch (err) {
         setFeedback(`Could not save note: ${err?.message || err}`, true);
       } finally {
-        if (els.btnSave) els.btnSave.disabled = false;
+        lock(false);
       }
     };
 
@@ -852,12 +915,13 @@
 
     return {
       open: (overrideInput = null) => {
-        if (overrideInput) state.contextOverride = overrideInput;
-        else state.contextOverride = null;
-        state.ctxEditOpen = false;
-        syncCtxOptions();
-        syncCtxChip();
-        setFeedback('');
+        if (!state.isSaving) {
+          state.contextOverride = overrideInput || null;
+          state.ctxEditOpen = false;
+          syncCtxOptions();
+          syncCtxChip();
+          setFeedback('');
+        }
         if (!dialogEl.open && typeof dialogEl.showModal === 'function') dialogEl.showModal();
         els.body?.focus?.();
       },

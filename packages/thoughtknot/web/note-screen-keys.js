@@ -11,6 +11,7 @@ import { holderOf, ITEM } from './note-screen-pick.js';
 import { sizeBy } from './note-screen-size.js';
 import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
+import { keyIn } from './note-way.js';
 import { firstWords, readWords } from './note-words.js';
 
 const INNER = 'a, button, summary, select, input, textarea, audio, video, [contenteditable]';
@@ -79,7 +80,8 @@ function beside(all, from, isDown) {
 function nextItem(all, from, key) {
   if (key === 'Home') return all[0];
   if (key === 'End') return all.at(-1);
-  if (STEPS[key]) return all[all.indexOf(from) + STEPS[key]] || null;
+  const by = STEPS[keyIn(key, from.parentElement)];
+  if (by) return all[all.indexOf(from) + by] || null;
   return beside(all, from, key === 'ArrowDown');
 }
 

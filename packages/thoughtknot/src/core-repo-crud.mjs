@@ -91,7 +91,7 @@ function normCtx(raw = {}) {
   };
 }
 
-function logChange(db, ctx, tableName, recordId, { op, before, after, fields }) {
+export function logChange(db, ctx, tableName, recordId, { op, before, after, fields }) {
   logRevision(db, {
     txId: ctx.txId,
     recordRev: after.rev,

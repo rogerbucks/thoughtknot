@@ -32,7 +32,7 @@
 /* Its own size decides between a grid and a list, because it can stand in a column. */
 .tk-cal {
   container: tk-cal / inline-size;
-  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-size: 14px;
 }
 
 .tk-cal-bar {

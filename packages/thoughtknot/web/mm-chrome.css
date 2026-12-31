@@ -577,7 +577,7 @@ textarea {
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
   background: color-mix(in srgb, var(--tk-card) 93%, transparent);
   backdrop-filter: blur(10px);
@@ -648,7 +648,7 @@ textarea {
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
   background: color-mix(in srgb, var(--tk-card) 93%, transparent);
   backdrop-filter: blur(10px);

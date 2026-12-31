@@ -13,46 +13,47 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 
 ## Decisions
 
-| Decision | By |
-|---|---|
-| Fuller styling for pens: width, colour and more | Roger |
-| A chalk pen and a chalkboard | Roger |
-| The same styles work on text | Roger |
-| Patterns and textures, also from the user's own pictures | Roger |
-| A format painter | Roger |
-| Standard icons and shortcut keys | Roger |
-| Double-click opens the full view, with the style panel open. One click shows the style bar | Roger. The one click is Claude's proposal |
-| The newest drawing is selected by itself | Roger |
-| No scissors icon for Split, because it means Cut and paste | Roger |
-| **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal |
-| **Pencil draws, finger scrolls**, and **Lock a finished drawing** | Claude's proposals. Roger answered "Go with all" to a longer list |
+| Decision                                                                                                        | By                                                                |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Fuller styling for pens: width, colour and more                                                                 | Roger                                                             |
+| A chalk pen and a chalkboard                                                                                    | Roger                                                             |
+| The same styles work on text                                                                                    | Roger                                                             |
+| Patterns and textures, also from the user's own pictures                                                        | Roger                                                             |
+| A format painter                                                                                                | Roger                                                             |
+| Standard icons and shortcut keys                                                                                | Roger                                                             |
+| Double-click opens the full view, with the style panel open. One click shows the style bar                      | Roger. The one click is Claude's proposal                         |
+| The newest drawing is selected by itself                                                                        | Roger                                                             |
+| No scissors icon for Split, because it means Cut and paste                                                      | Roger                                                             |
+| **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal                                       |
+| **Pencil draws, finger scrolls**, and **Lock a finished drawing**                                               | Claude's proposals. Roger answered "Go with all" to a longer list |
 
 ## What is built
 
-| Built | Not yet |
-|---|---|
-| Width, colour, strength, line, tip, texture and ends | Under the words, and a brush that gets thicker when pressed harder |
-| As I draw, for new lines on the note | As I draw for a line that is added in the full view |
-| Saved pens, kept on each device | Pens shared by devices, or chosen by a theme |
-| Style for a selected drawing, or for one line in the full view | Double-click opens the panel too. For now it opens the full view, and Style is one press |
-| The newest drawing is selected when the user presses Stop | Selected when the pen lifts, joining near lines, Keep apart, and locking |
-| Styles for items and roles, and the format painter for those | Styles by word, the painter from ink to text, and fills with patterns or pictures |
+| Built                                                            | Not yet                                                                                  |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Width, colour, strength, line, tip, texture and ends             | Under the words, and a brush that gets thicker when pressed harder                       |
+| As I draw, for new lines on the note                             | As I draw for a line that is added in the full view                                      |
+| Split with a loop or a press, picking several drawings, and Join | Merging closed shapes, align and magnets                                                 |
+| Saved pens, kept on each device                                  | Pens shared by devices, or chosen by a theme                                             |
+| Style for a selected drawing, or for one line in the full view   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
+| The newest drawing is selected when the user presses Stop        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
+| Styles for items and roles, and the format painter for those     | Styles by word, the painter from ink to text, and fills with patterns or pictures        |
 
 Keys 1 to 9 choose a pen while drawing.
 
 ## A line
 
-| Setting | Choices |
-|---|---|
-| Width | Half a pixel to 60 |
-| Colour | Named colours, each a dark and light pair, or any colour the user mixes |
-| Strength | 10% to 100% |
-| Line | Solid, dashed or dotted |
-| Tip | Round, flat (highlighting, calligraphy) or brush |
-| Texture | None, chalk, pencil or crayon |
-| Ends | Plain, an arrow at the end, or at both ends |
-| Under the words | On or off, as a highlighter needs |
-| As I draw | Free, Smooth, Shapes or Straight. Starts on Free |
+| Setting         | Choices                                                                 |
+| --------------- | ----------------------------------------------------------------------- |
+| Width           | Half a pixel to 60                                                      |
+| Colour          | Named colours, each a dark and light pair, or any colour the user mixes |
+| Strength        | 10% to 100%                                                             |
+| Line            | Solid, dashed or dotted                                                 |
+| Tip             | Round, flat (highlighting, calligraphy) or brush                        |
+| Texture         | None, chalk, pencil or crayon                                           |
+| Ends            | Plain, an arrow at the end, or at both ends                             |
+| Under the words | On or off, as a highlighter needs                                       |
+| As I draw       | Free, Smooth, Shapes or Straight. Starts on Free                        |
 
 - **A named colour follows the theme. A mixed colour stays the same in dark and light.** A warning shows when it would be
   hard to see on the note as it shows now.
@@ -72,12 +73,12 @@ Keys 1 to 9 choose a pen while drawing.
 
 ## Fills and backgrounds
 
-| Kind | Choices |
-|---|---|
-| Boards | Chalkboard, blackboard, whiteboard, brown paper |
-| Patterns | Lined, squared, dotted, stripes, hatch, zigzag, bricks |
-| Textures | Wood, stone, linen, paper, water, grass |
-| The user's own picture | Repeated or stretched. It is made small on the device |
+| Kind                   | Choices                                                |
+| ---------------------- | ------------------------------------------------------ |
+| Boards                 | Chalkboard, blackboard, whiteboard, brown paper        |
+| Patterns               | Lined, squared, dotted, stripes, hatch, zigzag, bricks |
+| Textures               | Wood, stone, linen, paper, water, grass                |
+| The user's own picture | Repeated or stretched. It is made small on the device  |
 
 - A board also sets its note to dark or light, so that the words stay readable.
 - Only a closed shape can be filled. An open one says so.
@@ -97,14 +98,35 @@ Keys 1 to 9 choose a pen while drawing.
 - Pencil draws, finger scrolls: a palm or finger leaves no mark while a pencil is used.
 - A locked drawing can't be moved or changed until it is unlocked.
 
+## Split and join
+
+| Action                | How                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Split off a part      | Press **Split** and draw a loop round it. Then drag it, style it, tidy it, or press **Split off** |
+| Cut a line in two     | Press **Split**, then press the line where the cut goes                                           |
+| Split off whole lines | Pick a line in the full view and press **Split off**                                              |
+| Pick several drawings | Shift and a press, or **Pick more** and then presses, a loop, or **+** for the nearest one        |
+| Join them             | **Join**, or ⌘G                                                                                   |
+
+- **A loop saves nothing on its own.** Esc makes the lines whole again.
+- A loop cuts the lines that cross it. When more are picked with a loop, a drawing counts when most of it is inside.
+- A split and what is done with the part are one step in Undo.
+- Lines keep their id, order, pen and first version when they change drawing. An effect on a line goes with the line, and
+  one on the whole drawing goes to both parts.
+- Joining keeps the lines separate. The drawing that was made first takes the others in.
+  A link to one of the others finds nothing after that, until Undo.
+- A drawing that has an effect on the whole of it, or that is in more than one note, can't be joined to another. The app
+  says why.
+- While several are picked, they move, change style and are deleted together. Tidy, Split, Erase and Full view wait for one.
+
 ## Keys and icons
 
-| Key | Does | Key | Does |
-|---|---|---|---|
-| D | Draw | B | Background |
-| V | Select | T | Tidy |
-| E | Erase | ⌘G | Join |
-| [ and ] | Thinner, thicker | ⇧⌘G | Split |
+| Key     | Does             | Key | Does       |
+| ------- | ---------------- | --- | ---------- |
+| D       | Draw             | B   | Background |
+| V       | Select           | T   | Tidy       |
+| E       | Erase            | ⌘G  | Join       |
+| [ and ] | Thinner, thicker | ⇧⌘G | Split      |
 
 - Keys go through the app's one list of shortcuts (#3425), which settles any clash.
 - Icons come from one openly licensed set, Lucide (ISC licence). Each has a name for screen readers.

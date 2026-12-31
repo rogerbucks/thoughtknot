@@ -18,6 +18,7 @@ import { AppSettingsStore } from './app-settings.mjs';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
 import { ExternalMcpTokenStore } from './external-mcp-tokens.mjs';
 import { createStudioMcpHandler } from './mcp-handlers.mjs';
+import { forgetFiles } from './media-files.mjs';
 import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import {
   clearExternalMcpHandlerCache,
@@ -44,7 +45,7 @@ import {
   timingSafeEqualStr,
 } from './server-routes.mjs';
 import { sendJson, serveStaticOrStudio, statusForRefusal } from './server-static.mjs';
-import { SpaceBundles, broadcasterTo, csrfFor, routeInSpace, splitSpacePath } from './server-spaces.mjs';
+import { SpaceBundles, broadcasterTo, csrfFor, readSpaceAddress, routeInSpace } from './server-spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
 import { resolveConfiguredSqlCipherAdapter } from './sqlcipher-adapter.mjs';
@@ -122,10 +123,9 @@ async function dispatchRequest(req, res, deps) {
     } catch {
       throw new Refusal('schema', 'Malformed request URL or Host header.');
     }
-    const space = deps.spaces ? splitSpacePath(url.pathname) : null;
-    if (space) url.pathname = space.rest;
+    const space = deps.spaces ? readSpaceAddress(deps.spaces, { method, url, res }) : null;
+    if (res.writableEnded) return;
     const pathname = url.pathname;
-    if (space && pathname !== '/app' && !pathname.startsWith('/api/')) throw new Refusal('not_found', 'Not found.');
     if (serveStaticOrStudio(method, pathname, res)) return;
     const ctx = { req, res, method, pathname, url, ...deps };
     if (!space && (await handlePublicAuthRoutes(ctx))) return;
@@ -167,6 +167,7 @@ function wirePrivateSqliteLifecycle(store, coordinator) {
   }
   const origLock = store.keyRing.lock.bind(store.keyRing);
   store.keyRing.lock = () => {
+    forgetFiles(store, 'private');
     coordinator.lockPrivate();
     return origLock();
   };

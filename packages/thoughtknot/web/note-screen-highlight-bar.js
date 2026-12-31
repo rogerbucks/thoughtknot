@@ -21,6 +21,7 @@ import { drawPickedInk } from './note-screen-ink-pick.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { offerTicks } from './note-screen-to-do.js';
+import { showWays } from './note-way.js';
 import { plainWords } from './note-words.js';
 
 /** Below the words, the bar leaves room for the handles, or for those of the device. */
@@ -262,6 +263,7 @@ function draw(ctx, done) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
   offerTicks(ctx);
+  showWays(ctx);
   drawPins(ctx);
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
   for (const el of ui.treeHost.querySelectorAll?.('.tk-hl.is-on') || []) el.classList.remove('is-on');
@@ -289,6 +291,8 @@ function draw(ctx, done) {
   ui.markBar.hidden = buttons.length === 0;
   ui.markBar.setAttribute('aria-label', isInk ? 'Drawing' : hl.chosen && !isOpen ? 'Selected words' : 'Highlight');
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
+  // On a phone a message goes above the bar, however many rows that has.
+  hostEl.style.setProperty?.('--note-mark-bar', `${ui.markBar.offsetHeight || 74}px`);
   for (const handle of Object.values(ui.markEnds)) handle.hidden = true;
   follow(ctx);
 }

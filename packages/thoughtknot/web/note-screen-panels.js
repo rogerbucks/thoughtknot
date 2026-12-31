@@ -23,9 +23,11 @@ import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { themeRow } from './note-theme-panel.js';
+import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
 import { pickLayout } from './note-layout-keep.js';
+import { documentRows } from './note-document.js';
 import { treeRows, treeWays } from './note-tree.js';
 import { createSlashHandlers } from './stage2-slash-actions.js';
 import { applyAutoLayout } from './stage2-workspace-actions.js';
@@ -52,6 +54,7 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   });
   more.textContent = '';
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
+  if (eff.layout_mode === 'document') documentRows(ctx, more, activeNode);
   more.appendChild(menuHeading(doc, 'Tidy up the map'));
   for (const [kind, label] of TIDY) {
     more.appendChild(menuRow(doc, { key: `tidy-${kind}`, label, run: () => run(() => applyAutoLayout(ctx, kind)) }));
@@ -188,6 +191,7 @@ export function renderMoreTop(ctx, body, view) {
     }
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
     magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
+    wayRows(ctx, body, { note: activeNode, key: 'note-way' });
     allMiniRows(ctx, body, { note: activeNode, run });
     const remarks = commentsRow(ctx, activeNode, 'note-comments');
     if (remarks) body.appendChild(menuRow(doc, remarks));
@@ -237,7 +241,7 @@ export function renderItemPanel(
   body.textContent = '';
   if (inWords) embedRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), node, run });
   // A note that holds others has its own tick box once it is open.
-  if (node.role !== 'container' && ctx.userApi()) {
+  if (node.role !== 'container' && node.kind !== 'ink' && ctx.userApi()) {
     const checked = node.trust_status === 'official';
     body.appendChild(
       menuRow(doc, { key: 'item-check', label: 'Checked', checked, run: () => run(() => toggleOne(ctx, node)) }),
@@ -250,6 +254,7 @@ export function renderItemPanel(
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
   magnetRow(ctx, body, { note: node, key: 'item-magnets' });
+  wayRows(ctx, body, { note: node, key: 'item-way' });
   slideRow(ctx, body, { node, from: place?.parent_id, button });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(

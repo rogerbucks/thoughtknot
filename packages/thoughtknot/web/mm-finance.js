@@ -71,7 +71,7 @@
       const evText = r.event || r.milestone || '';
       col.title = `${r.month}: Closing ${fmtMoney(r.closing_cash, currency)} · Out ${fmtMoney(r.total_out, currency)}${evText ? ' · ' + evText : ''}`;
       const bar = mk('div');
-      bar.style.cssText = `width:100%;max-width:30px;height:${hPct}%;background:${barCol};border-radius:4px 4px 0 0;opacity:${r.kind === 'actual' ? 1 : 0.78};border:${r.month === todayM ? '2px solid var(--mm-ink)' : 'none'};`;
+      bar.style.cssText = `width:100%;max-width:30px;height:${hPct}%;background:${barCol};border-radius:calc(4px * var(--tk-corner, 1)) calc(4px * var(--tk-corner, 1)) 0 0;opacity:${r.kind === 'actual' ? 1 : 0.78};border:${r.month === todayM ? '2px solid var(--mm-ink)' : 'none'};`;
       const lbl = mk('span', 'mm-mono', String(r.month || '').slice(2));
       lbl.style.cssText = `font-size:9px;color:${r.month === todayM ? 'var(--mm-brand)' : 'var(--mm-muted)'};font-weight:${r.month === todayM ? 700 : 500};`;
       col.append(bar, lbl);
@@ -300,7 +300,7 @@
     tblWrap.setAttribute('role', 'region');
     tblWrap.setAttribute('aria-label', 'Monthly cashflow projection');
     tblWrap.style.cssText =
-      'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
+      'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:calc(10px * var(--tk-corner, 1));';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');

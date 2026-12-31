@@ -100,12 +100,15 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 Roger asked to put a view, a table and the like inside the text. The details are _Proposed_.
 
 - **Type `/`** to place a note, table, board, calendar, chart, map, saved filter, drawing or file. Typing on narrows the
-  list, and Enter picks. Add does the same.
+  list, and Enter picks. Add does the same. The list starts with what a line can be: a to-do, a heading or a list. With
+  nothing chosen, the `/` stays in the words.
 - **`/table` makes a new one** in one step (#3541), and so does Add. It starts with three columns and one row, or with what
   was pasted from a spreadsheet. A table with a name like it is offered first. An assistant's table is new for the user to
   check, one Undo takes back all of it, and the assistant never hears of a table that it can't read.
 - **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
-  belongs to the place, and the values to the original.
+  belongs to the place, and the values to the original. The views are card, table, board, calendar, schedule, hierarchy,
+  map and chart. Those that need dates or links are offered where there are some. A drawing shows as its lines alone, and
+  opens in the note that it is in.
 - **Follows** to start with: it shows the newest baseline of the original, and a change made in it changes the original.
   A place can also be **Frozen, with a date**, and then stays at that version until the user presses Update. What a
   decision or a quote uses starts as Frozen. An assistant's words that the user has not kept never show in another note.
@@ -165,8 +168,12 @@ The **baseline** of a note is the version that the user stands behind (#3457). F
 ## Which way it reads
 
 - Each paragraph takes its direction from its own words, so Arabic, Hebrew, Persian and Urdu read right to left without a
-  setting, also beside English. The user can set it by hand.
-- A note takes its direction from its first words. Its list, boxes, pins and reading order then go from the right.
+  setting, also beside English.
+- A note takes its direction from its first words. Its list, boxes, pins and reading order then go from the right. Items
+  on a map stay where they were put.
+- The user can set it by hand, under **Reads** in the menu of a note or a text: By its words, From the left or From the
+  right. By hand is for all of its words. It is kept beside the note, so it takes no check off and adds no hidden signs to
+  the words.
 - **Top to bottom** is a setting for a text, for Chinese, Japanese and Korean (columns from the right) and Mongolian
   (columns from the left).
 - English from top to bottom is for later. No common language is written from the bottom up today, so there is no rule for

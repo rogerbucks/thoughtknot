@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMcpAppHtml } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
-import { scaleTextSizes } from './text-size-css.mjs';
+import { applyLook } from './text-size-css.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(THIS_DIR, '..', 'web');
@@ -21,26 +21,20 @@ const MIME = Object.freeze({
   '.png': 'image/png',
 });
 
-const HTTP_BRIDGE_JS = `
+const HTTP_BRIDGE_JS = `${fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8')}
   (function () {
-    let csrfToken = '';
-    async function ensureCsrf() {
-      if (csrfToken) return csrfToken;
-      const r = await fetch('/api/status', { credentials: 'same-origin' });
-      if (r.ok) { const d = await r.json(); csrfToken = d.csrf || ''; }
-      return csrfToken;
-    }
+    const space = window.__TK_SPACE__;
     async function signInWithModal() {
       if (!window.__TK_PASSKEYS__ || typeof window.__TK_PASSKEYS__.openNativeAuthDialog !== 'function') {
         throw new Error('Sign-in dialog unavailable.');
       }
       const data = await window.__TK_PASSKEYS__.openNativeAuthDialog();
-      csrfToken = (data && data.csrf) || '';
+      space.signedIn(data && data.csrf);
       return data;
     }
     window.__tkStudioCallTool = async function (name, args, _retryDepth = 0) {
-      const csrf = await ensureCsrf();
-      const r = await fetch('/api/thoughtknot/rpc', {
+      const csrf = await space.token('/api/thoughtknot/rpc');
+      const r = await fetch(space.at('/api/thoughtknot/rpc'), {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-thoughtknot-csrf': csrf },
@@ -55,15 +49,17 @@ const HTTP_BRIDGE_JS = `
       return data;
     };
     window.__tkHostApi = async function (url, opts, _retryDepth = 0) {
-      const csrf = await ensureCsrf();
+      const csrf = await space.token(url);
       const method = (opts && opts.method) || 'GET';
       const headers = { 'x-thoughtknot-csrf': csrf };
+      const file = opts && opts.file;
       if (opts && opts.body !== undefined) headers['content-type'] = 'application/json';
-      const r = await fetch(url, {
+      if (file) Object.assign(headers, { 'content-type': file.type || 'application/octet-stream', 'x-thoughtknot-name': encodeURIComponent(file.name) });
+      const r = await fetch(space.at(url), {
         method,
         credentials: 'same-origin',
         headers,
-        body: opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        body: file || (opts && opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
         signal: opts && opts.signal,
       });
       const data = await r.json().catch(() => ({}));
@@ -118,6 +114,7 @@ export function statusForRefusal(code) {
     return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
+  if (code === 'too_big') return 413;
   if (code === 'aborted' || code === 'already_exists' || code === 'conflict' || code === 'reload') return 409;
   if (code === 'precondition') return 428;
   if (code === 'confirm_required') return 202;
@@ -178,6 +175,6 @@ export function serveStaticOrStudio(method, pathname, res) {
     'content-security-policy':
       "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
   });
-  res.end(ext === '.css' ? scaleTextSizes(fs.readFileSync(filePath, 'utf8')) : fs.readFileSync(filePath));
+  res.end(ext === '.css' ? applyLook(fs.readFileSync(filePath, 'utf8')) : fs.readFileSync(filePath));
   return true;
 }
