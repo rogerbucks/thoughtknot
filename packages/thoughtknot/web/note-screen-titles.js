@@ -15,6 +15,7 @@ export const PANELS = Object.freeze({
   changes: 'Recent changes',
   pick: 'Changed since',
   used: 'Where it is used',
+  line: 'Lines',
   comments: 'Comments',
   marks: 'Highlights and drawings',
   'add-field': 'Add a field',

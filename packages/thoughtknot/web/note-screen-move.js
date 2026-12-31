@@ -4,6 +4,7 @@
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { alignMapRows } from './note-align-map.js';
+import { lineRow } from './note-screen-line-panel.js';
 import { mapRows } from './note-screen-map.js';
 import { orderRows } from './note-screen-order.js';
 import { canTakeItems, placesOf, whereItIs } from './note-screen-used.js';
@@ -200,6 +201,7 @@ export function moveRows(ctx, body, { target, run, ...shown }) {
     orderRows(ctx, body, { target, ...shown });
     mapRows(ctx, body, { target, ...shown });
     alignMapRows(ctx, body, { target, ...shown });
+    lineRow(ctx, body, { target, ...shown });
   }
   const row = (key, label, hint, go) =>
     body.appendChild(menuRow(doc, { key: `${target}-${key}`, label, hint, run: go }));

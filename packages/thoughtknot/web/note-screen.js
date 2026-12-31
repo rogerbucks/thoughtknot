@@ -96,7 +96,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   const screen = { run: null, host, lastView: null, fill: {} };
   // These two also when they close, because the actions of the app press the rows in them.
   const onChange = (key, closed) => {
-    if (key || ['item', 'more'].includes(closed)) screen.fill[key ?? closed]?.();
+    if (key || ['item', 'more', 'line'].includes(closed)) screen.fill[key ?? closed]?.();
     if (!key) screen.onClosed?.();
     hintNoteKeys(ctx);
     ctx.show?.resume();

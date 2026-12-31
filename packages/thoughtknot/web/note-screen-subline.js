@@ -2,6 +2,7 @@
 
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { renderChips } from './note-rules-panel.js';
+import { linesAway } from './note-screen-lines-away.js';
 import { lostMarks } from './note-screen-highlights.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { layoutName } from './note-screen-panels.js';
@@ -37,6 +38,7 @@ export function renderSubline(ctx, view) {
     ...renderUnsaved(ctx),
     ...lostMarks(ctx, activeNode),
     ...picturesElsewhere(ctx, view, layoutName),
+    ...linesAway(ctx, view),
   ];
   if (shown?.active) {
     const f = shown.filter || {};

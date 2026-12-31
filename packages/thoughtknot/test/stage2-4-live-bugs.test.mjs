@@ -21,7 +21,6 @@ import {
 } from '../web/ink-anywhere.js';
 import { evaluateClientSearch } from '../web/search-filter-ui.js';
 import { pickRootNodeId, withRootFallbackPlacements } from '../web/stage2-slash-actions.js';
-import { tidyMap } from '../web/note-screen-map-tidy.js';
 import { makeTreeCallbacks, runSlash } from '../web/stage2-workspace-actions.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
 
@@ -418,18 +417,7 @@ test('Bug 3: Main Studio renders mirrored Ideate items across all 7 layouts with
     assert.ok(body.children.length >= 1, `layout ${mode} must render mirrored Ideate items in Main Studio`);
   }
 
-  // Auto-layout and virtual tab tear-off never PATCH virtual placements
-  await tidyMap(
-    {
-      local: { rootNodeId: 'workspace-main', activeContainerId: 'workspace-main', nodes, placements, edges: [] },
-      api: async (url, opts) => apiCalls.push({ url, method: opts.method }),
-      coreBase: () => '/api/core/research',
-      userApi: () => null,
-      loadStage: async () => {},
-      setStatus: () => {},
-    },
-    'tidy_grid',
-  );
+  // Virtual tab tear-off never PATCHes virtual placements. Tidying up is in `canvas-tidy.test.mjs`.
   const cbs = makeTreeCallbacks(
     {
       local: { activeContainerId: 'workspace-main' },

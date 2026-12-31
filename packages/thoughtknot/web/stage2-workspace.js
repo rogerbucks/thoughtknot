@@ -31,6 +31,8 @@ import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
 import { glide } from './note-screen-glide.js';
+import { lineChanged, openLine } from './note-screen-line-panel.js';
+import { linesOfChosen, showLinks } from './note-screen-lines.js';
 import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { readPlacesAgain } from './note-embed-places.js';
@@ -184,6 +186,7 @@ function renderStage(ctx) {
         showSizes(ctx);
         holdView(ctx);
         showOrder(ctx);
+        showLinks(ctx);
         drawMinimap(ctx);
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
@@ -281,6 +284,7 @@ export function createStage2Workspace({
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
       renderInspectorPanel(ctx, nodesById, activeNode);
+      linesOfChosen(ctx);
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
@@ -313,6 +317,7 @@ export function createStage2Workspace({
     },
   };
   ctx.screen = createNoteScreen(ctx, hostEl, host);
+  ctx.lines = { open: (key, anchor) => openLine(ctx, key, anchor), changed: () => lineChanged(ctx) };
   bindInk(ctx);
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void ctx.asStep(() => runSlash(ctx, cmd)) });
   ctx.quickLook = createQuickLookController({
