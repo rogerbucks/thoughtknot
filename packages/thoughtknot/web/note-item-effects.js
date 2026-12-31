@@ -5,9 +5,8 @@ import { boxElOf } from './item-size.js';
 import { cellOf, closerAt, maskFor, planItems, showsAt, tonesAt, zoomFor } from './item-passes.js';
 
 const ITEM = '[data-node-id]';
-const PICTURE = 'img, video';
-/** Not words of the item itself. */
-const NO_WORDS = 'button, input, textarea, select, svg, style, [hidden], [contenteditable], .tk-altitude-pill';
+/** Not words of the item itself, or words that are being typed. A title can always be typed in, and counts. */
+const NO_WORDS = 'button, input, textarea, select, svg, style, [hidden], [contenteditable="true"], .tk-altitude-pill';
 /** How strong words can be while they come: in so many steps, each with a style of its own. */
 const STEPS = 8;
 /** How much of a hidden item shows while it is chosen, so that it can be found. */
@@ -18,14 +17,16 @@ const itemsWith = (root, id) =>
     (el) => el.dataset.nodeId === id && !el.classList.contains('is-root'),
   );
 const isIts = (el, one) => one.closest(ITEM) === el;
-const picturesIn = (el) => [...el.querySelectorAll(PICTURE)].filter((one) => isIts(el, one));
+const picturesIn = (el, kind = 'img') => [...el.querySelectorAll(kind)].filter((one) => isIts(el, one));
+const hasVideo = (el) => picturesIn(el, 'video').length > 0;
 
 const hasItems = (el) => Boolean(el.querySelector?.(ITEM));
 
-/** What an item is to these effects: a photo, words, a box with items in it, or nothing when it is not on the page. */
+/** What an item is to these effects: a photo, a video, words, a box with items in it, or nothing when it is not on the page. */
 export function kindOfItem(root, id) {
   const [el] = itemsWith(root, id);
   if (!el || el.tagName === 'TR') return null;
+  if (hasVideo(el)) return 'video';
   if (picturesIn(el).length > 0) return 'photo';
   return hasItems(el) ? 'box' : 'words';
 }
@@ -44,6 +45,13 @@ function wordsIn(el) {
     }
   }
   return words;
+}
+
+/** The words of an item, found again when they are others. */
+function wordsNow(state, el) {
+  const { textContent: text } = el;
+  if (state.words.get(el)?.text !== text) state.words.set(el, { text, words: wordsIn(el) });
+  return state.words.get(el).words;
 }
 
 const names = new Set();
@@ -73,8 +81,8 @@ function lookOf(el, plan, ms, { least, words }) {
   const marks = [];
   let mask = shows && maskFor(shows, least);
   if (words && (shows || tones)) {
-    // The box itself is there as soon as one of its words is.
-    if (shows?.some((n) => n > 0.01)) mask = null;
+    // The box itself is there as soon as one of its words is. Where words only get faint, they do that by themselves.
+    if (least > 0 || shows?.some((n) => n > 0.01)) mask = null;
     for (const [i, range] of words.entries()) {
       const cell = cellOf(i, words.length);
       const step = Math.round((least + (1 - least) * (shows?.[cell] ?? 1)) * STEPS);
@@ -107,13 +115,15 @@ export function showItems(root, state, { runs = [], isCalm = false, faintId = nu
       const closer = closerAt(plan, ms);
       for (const el of itemsWith(root, id)) {
         const pictures = picturesIn(el);
-        const isWords = pictures.length === 0 && !hasItems(el);
-        if (isWords && !state.words.has(el)) state.words.set(el, wordsIn(el));
-        const words = isWords ? state.words.get(el) : null;
+        const isWords = pictures.length === 0 && !hasVideo(el) && !hasItems(el);
+        const words = isWords ? wordsNow(state, el) : null;
         const look = lookOf(el, plan, ms, { least: id === faintId ? FAINT : 0, words });
         if (look.mask) now.set(boxElOf(el), { maskImage: look.mask, webkitMaskImage: look.mask });
         for (const one of closer ? pictures : []) now.set(one, zoomFor(closer));
-        for (const [name, range] of look.marks) marks.set(name, [...(marks.get(name) ?? []), range]);
+        for (const [name, range] of look.marks) {
+          if (!marks.has(name)) marks.set(name, []);
+          marks.get(name).push(range);
+        }
       }
     }
   }

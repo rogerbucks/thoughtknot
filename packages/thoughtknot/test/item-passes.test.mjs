@@ -5,9 +5,10 @@ import test from 'node:test';
 import { joinBars, joinable, missingIn, splitBar } from '../web/ink-bars.js';
 import { isInkEffect, readInkEffect } from '../web/ink-effect.js';
 import { cellOf, closerAt, maskFor, planItems, showsAt, tonesAt, zoomFor } from '../web/item-passes.js';
-import { kindOfItem } from '../web/note-item-effects.js';
+import { kindOfItem, showItems } from '../web/note-item-effects.js';
 import { hexOf } from '../web/note-sketch-edit.js';
 import { effectsIn } from '../web/note-timeline-data.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const cue = (ink, more) => ({
@@ -95,6 +96,63 @@ test('a browser that can not mark words wipes their box, and leaves it as it was
   assert.equal(masks(), 0);
 });
 
+/** A page that can mark words. The words of its one item are a title, which can always be typed in, a level and a text. */
+function pageWithWords(title, text = '') {
+  const doc = makeFakeDoc();
+  const [root, el, name, level, body] = ['div', 'div', 'span', 'span', 'p'].map((tag) => doc.createElement(tag));
+  el.dataset.nodeId = 'x';
+  name.setAttribute('contenteditable', 'plaintext-only');
+  level.className = 'tk-altitude-pill';
+  Object.assign(name, { textContent: title });
+  Object.assign(level, { textContent: 'L2 Area' });
+  Object.assign(body, { textContent: text });
+  el.append(name, level, body);
+  root.append(el);
+  class Highlight {
+    constructor(...ranges) {
+      this.words = ranges.map((one) => one.startContainer.data.slice(one.startOffset, one.endOffset));
+    }
+  }
+  const StaticRange = class {
+    constructor(at) {
+      Object.assign(this, at);
+    }
+  };
+  Object.assign(doc.defaultView, {
+    CSS: { highlights: new Map() },
+    NodeFilter: { SHOW_TEXT: 4 },
+    Highlight,
+    StaticRange,
+  });
+  doc.createTreeWalker = () => {
+    const nodes = [name, level, body].map((one) => ({ data: one.textContent, parentElement: one }));
+    return { nextNode: () => nodes.shift() ?? null };
+  };
+  const { highlights } = doc.defaultView.CSS;
+  const marked = () => Object.fromEntries([...highlights].map(([key, { words }]) => [key, words.join(' ')]));
+  return { root, el, name, marked };
+}
+
+test('words come and get a colour one by one, also those of a title, and the box comes with the first', () => {
+  const { root, el, name, marked } = pageWithWords('Old gate', 'by the pond');
+  const state = {};
+  const show = (ink, ms, more) =>
+    showItems(root, state, { runs: [{ cues: [cue({ edge: 'sharp', pace: 'steady', ...ink })], ms }], ...more });
+  show({ kind: 'on' }, 500);
+  assert.match(el.style.maskImage, /^linear/, 'nothing is there before the first word');
+  show({ kind: 'on' }, 1500);
+  assert.deepEqual([el.style.maskImage, marked()], ['', { 'tk-tl-w0': 'by the pond' }]);
+  show({ kind: 'on' }, 500, { faintId: 'x' });
+  assert.deepEqual([el.style.maskImage, marked()], ['', { 'tk-tl-w2': 'Old gate by the pond' }], 'faint only once');
+  show({ kind: 'style', color: 'pink' }, 1450);
+  assert.deepEqual(marked(), { 'tk-tl-pink': 'Old gate' });
+  name.textContent = 'A new gate';
+  show({ kind: 'style', color: 'pink' }, 3000);
+  assert.deepEqual(marked(), { 'tk-tl-pink': 'A new gate by the pond' });
+  showItems(root, state, {});
+  assert.deepEqual(marked(), {});
+});
+
 test('a box with items in it is wiped as a whole', async (t) => {
   const fx = await openRealScreen(t, 'garden');
   const [el] = fx.all().filter((one) => one.dataset?.nodeId === 'diary');
@@ -104,6 +162,8 @@ test('a box with items in it is wiped as a whole', async (t) => {
   el.append(inside);
   kinds.push(kindOfItem(el.parentElement, 'diary'), kindOfItem(el.parentElement, 'nowhere'));
   assert.deepEqual(kinds, ['words', 'box', null]);
+  el.append(el.ownerDocument.createElement('video'));
+  assert.equal(kindOfItem(el.parentElement, 'diary'), 'video');
 });
 
 test('a colour of the page is kept with a sketch, also a mixed one', () => {

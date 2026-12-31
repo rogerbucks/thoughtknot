@@ -618,7 +618,7 @@ strokes and My order came after that. Several in one bar came last.
   Go closer (`kind: 'zoom'`, with `near` and `towards`) keeps the photo in its own box. Words are marked by the browser and
   not changed. In a browser that can't mark words, the box is wiped, and words keep their colour.
   A titled group, or any item with items in it, has Wipe in and Wipe out for all of it, with what is drawn on it.
-  An older app does nothing with these. Video and sound clips are not built yet.
+  An older app does nothing with these. A video can be wiped like a photo. Video and sound clips are not built yet.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first

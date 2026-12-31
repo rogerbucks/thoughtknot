@@ -171,9 +171,9 @@ export const EFFECTS = Object.freeze({
     needsInk: true,
     rows: () => [[0, 1400, { ink: { v: 1, kind: 'morph', shape: 'circle' } }]],
   },
-  // `isFor` is what an item can be: a photo, words, or a box with items in it, such as a group.
-  wipein: { isFor: ['photo', 'box'], rows: () => [[0, 1200, onItem('on')]] },
-  wipeout: { isFor: ['photo', 'box'], rows: () => [[0, 1200, onItem('off', { from: 'start' })]] },
+  // `isFor` is what an item can be: a photo, a video, words, or a box with items in it, such as a group.
+  wipein: { isFor: ['photo', 'video', 'box'], rows: () => [[0, 1200, onItem('on')]] },
+  wipeout: { isFor: ['photo', 'video', 'box'], rows: () => [[0, 1200, onItem('off', { from: 'start' })]] },
   closer: { isFor: ['photo'], rows: () => [[0, 1600, onItem('zoom')]] },
   words: { isFor: ['words'], rows: () => [[0, 1800, onItem('on')]] },
   wordsout: { isFor: ['words'], rows: () => [[0, 1800, onItem('off', { from: 'start' })]] },
