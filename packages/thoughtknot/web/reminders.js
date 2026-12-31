@@ -117,8 +117,9 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
       }
     }
     // The clock of the user's region, also for the notices of the server.
-    const zone = region().set.timeZone;
-    if (hasRead && settings.isOn && zone && zone !== settings.zone) {
+    // Back to the device's own only once the region was read, or a window that just opened would undo it.
+    const zone = region().set.timeZone ?? (win?.__TK_LANGUAGE__?.isRead?.() ? null : settings.zone);
+    if (hasRead && settings.isOn && zone !== settings.zone) {
       await host.remind('research', { settings: { zone } }).then(
         (answer) => take('research', answer),
         () => {},

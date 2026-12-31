@@ -122,9 +122,10 @@ function writeBox(ctx, { key, label, words = '', isFirst = false, extra = [], se
     if (go.disabled) return;
     go.disabled = true;
     const draft = box.value;
-    local.drafts.delete(key);
+    const zone = ctx.getZone();
+    local.drafts.delete(key, zone);
     if (await send(draft.trim())) return;
-    local.drafts.set(key, draft);
+    local.drafts.set(key, draft, zone);
     fill(ctx);
   };
   box.addEventListener('input', () => {

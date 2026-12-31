@@ -19,7 +19,13 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
   const saving = createSaveState({ ping });
   const inBrowser = createKeptTyping({ readKey, ...(storage === undefined ? {} : { storage }) });
   const kept = bridge ? firstThatKeeps(inBrowser, createVaultTyping({ api: bridge })) : inBrowser;
-  const forms = createFormKeeper({ doc, saving, kept, getZone });
+  const forms = createFormKeeper({
+    doc,
+    saving,
+    kept,
+    getZone,
+    confirm: (what) => (globalThis.window?.__TK_CONFIRM__ ?? (async () => false))(what),
+  });
   return {
     saving,
     kept,

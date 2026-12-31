@@ -19,6 +19,8 @@ const say = wordsFor('keeping', {
 
 const KEEP_EVERY_MS = 250;
 const zoneOf = (base) => base.split('/').at(-1);
+/** The vault in a key that starts with its address, as those of fields do. */
+const zoneIn = (key) => /^\/api\/core\/([^/]+)\//.exec(key)?.[1] ?? null;
 
 /** What is needed to go on with these words another time, as plain data. */
 function snapshot({ id, key, node, saved, first, step, box, marks, kept, sent, removed }) {
@@ -41,19 +43,20 @@ class KeptDrafts extends Map {
     super.set(key, value);
   }
 
-  set(key, value) {
+  /** `zone` is the vault it was typed in, for a key that does not say so. Another one may be open by now. */
+  set(key, value, zone = zoneIn(key) ?? this.ctx?.getZone()) {
     super.set(key, value);
     if (!this.ctx) return this;
     const id = `${this.kind}/${key}`;
-    void this.ctx.keep(this.ctx.getZone(), id, { kind: this.kind, key, value });
+    void this.ctx.keep(zone, id, { kind: this.kind, key, value });
     this.ofBox?.(id, value);
     return this;
   }
 
-  delete(key) {
+  delete(key, zone = zoneIn(key) ?? this.ctx?.getZone()) {
     if (!super.delete(key)) return false;
     const id = `${this.kind}/${key}`;
-    void this.ctx.kept.drop(this.ctx.getZone(), id);
+    void this.ctx.kept.drop(zone, id);
     if (this.ofBox) this.ctx.saving.saved(id);
     return true;
   }
@@ -70,8 +73,13 @@ async function bringBack(ctx, base) {
   for (const { id: name, data } of await kept.all(zone)) {
     // The forms of the other screens (web/kept-form.js).
     if (data.kind === 'form') continue;
-    // Another window is typing in it, and saves it by itself.
-    if (local.keeping.has(`${zone}/${name}`) || (await kept.isHeld(zone, name))) continue;
+    if (local.keeping.has(`${zone}/${name}`) || local.broughtBack.has(`${zone}/${name}`)) continue;
+    // Another window is typing in it, and saves it by itself. It is looked at again, in case that window closes.
+    if (await kept.isHeld(zone, name)) {
+      local.broughtBack.delete(zone);
+      continue;
+    }
+    local.broughtBack.add(`${zone}/${name}`);
     if (data.kind === 'words') {
       const edit = carryOn(ctx, base, data);
       edit.letGo = kept.hold(zone, name);
@@ -211,8 +219,8 @@ export function bindKeeping(ctx, { storage, kept = null } = {}) {
     void ctx.kept.drop(zone, titleOf(id));
     saving.saved(titleOf(id));
   };
-  ctx.titleIsNotSaved = (id, from, title, why) => {
-    void ctx.keep(ctx.getZone(), titleOf(id), { kind: 'title', id, title, from });
+  ctx.titleIsNotSaved = (id, from, title, why, zone) => {
+    void ctx.keep(zone, titleOf(id), { kind: 'title', id, title, from });
     if (!isOffline({ message: why })) saving.refused(titleOf(id), why);
   };
 

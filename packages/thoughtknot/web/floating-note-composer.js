@@ -233,6 +233,8 @@
     };
   }
 
+  const makeNoteId = () => `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
   function buildMixedMediaNotePayload({
     id = '',
     title = '',
@@ -264,7 +266,7 @@
     }
     if (Object.keys(cleanFields).length > 0) allowedBlocks.push({ type: 'data', fields: cleanFields });
 
-    const noteId = id || 'note-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    const noteId = id || makeNoteId();
     const ctx = context || {
       mode: 'screen',
       lens: 'dashboard',
@@ -520,27 +522,36 @@
   /**
    * Stores a new note once, in the note it was made for or else in its area (#3518).
    * If that note can't take it, the area does, so that the words are never lost, and `isInArea` says so.
+   * When the answer to an earlier try was lost, the note is there already, and gets the words as they are now. One that
+   * someone changed since is left as it is, and these words become a note of their own.
    */
   async function saveNewNote({ itemRecord }, callTool) {
-    const save = async (place) => {
+    const isStale = (err) => /^Stale save/.test(err?.message || '');
+    const send = async (place) => {
       const res = await callTool('thoughtknot_app_save', { collection: 'items', record: itemRecord, ...place });
       // Beside an assistant, a refusal can come back as an answer. The words then stay in the box.
       if (res?.isError) throw new Error(res.content?.[0]?.text || 'The note was not saved.');
       return res;
     };
+    const save = async (place) => {
+      try {
+        return await send(place);
+      } catch (err) {
+        if (!isStale(err)) throw err;
+      }
+      const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic: itemRecord.topic });
+      const same = (snap?.items ?? []).filter((one) => one.id === itemRecord.id);
+      const stored = Math.max(0, ...same.map((one) => Number(one.rev) || 0));
+      if (stored > 0 && stored <= itemRecord.rev) itemRecord.rev = stored + 1;
+      else Object.assign(itemRecord, { id: makeNoteId(), rev: 1 });
+      return send(place);
+    };
     const parentId = itemRecord.context_container_id;
     if (!parentId) return { res: await save(), isInArea: false };
     try {
       return { res: await save({ parent_id: parentId }), isInArea: false };
-    } catch (first) {
-      try {
-        return { res: await save(), isInArea: true };
-      } catch (err) {
-        // The first try was saved, and only its answer was lost.
-        const isSaved = /^Stale save/.test(err?.message || '') && !/^Stale save/.test(first?.message || '');
-        if (isSaved) return { res: null, isInArea: false };
-        throw err;
-      }
+    } catch {
+      return { res: await save(), isInArea: true };
     }
   }
 
@@ -568,7 +579,7 @@
       ctxEditOpen: false,
       // The note keeps its id when a save that got no answer is sent again, so it is never saved twice.
       noteId: '',
-      isAgain: false,
+      rev: 1,
     };
     let form = null;
     const q = (sel) => dialogEl.querySelector(sel);
@@ -763,7 +774,7 @@
       state.inkOpen = false;
       state.ctxEditOpen = false;
       state.noteId = '';
-      state.isAgain = false;
+      state.rev = 1;
       if (els.title) els.title.value = '';
       if (els.body) els.body.value = '';
       if (els.tags) els.tags.value = '';
@@ -789,15 +800,22 @@
         activeZone: getActiveZone(),
       });
 
-    const send = async () => {
-      state.noteId ||= `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const send = async ({ hasMore = () => false } = {}) => {
+      state.noteId ||= makeNoteId();
       const payload = readPayload();
-      const { isAgain } = state;
-      state.isAgain = true;
-      await onSave?.({ ...payload, isAgain });
+      const { itemRecord } = payload;
+      itemRecord.rev = state.rev;
+      try {
+        await onSave?.(payload);
+      } finally {
+        // The next try, or the next words, go to the same note.
+        Object.assign(state, { noteId: itemRecord.id, rev: itemRecord.rev });
+      }
       if (payload.blockedCount > 0) {
         onStatus(`Saved note (omitted ${payload.blockedCount} Tier 1 private attachment(s)).`);
       }
+      // Words that came while it was being saved are not in it yet.
+      if (hasMore()) return setFeedback('Saved. What you typed since then is not saved yet.');
       resetForm();
       form?.restart();
       if (dialogEl.open) dialogEl.close('saved');
@@ -821,14 +839,16 @@
     /** What the note holds besides its words, as plain data. Where it belongs only matters once there is something in it. */
     const extra = {
       read: () => {
-        const { fields, attachments, inkStrokes, noteId, isAgain } = state;
+        const { fields, attachments, inkStrokes, rev } = state;
         const hasWords = [els.title, els.body, els.tags].some((box) => box?.value);
         if (!hasWords && ![fields, attachments, inkStrokes].some((list) => list.length > 0)) return null;
-        return { fields, attachments, inkStrokes, noteId, isAgain, contextOverride: contextToKeep() };
+        // Known before the first try, so that a try the app did not live to see the end of is not made twice.
+        state.noteId ||= makeNoteId();
+        return { fields, attachments, inkStrokes, noteId: state.noteId, rev, contextOverride: contextToKeep() };
       },
       write: (kept) => {
-        const { fields = [], attachments = [], inkStrokes = [], noteId = '', isAgain = false } = kept ?? {};
-        Object.assign(state, { fields, attachments, inkStrokes, noteId, isAgain });
+        const { fields = [], attachments = [], inkStrokes = [], noteId = '', rev = 1 } = kept ?? {};
+        Object.assign(state, { fields, attachments, inkStrokes, noteId, rev });
         state.contextOverride = kept?.contextOverride ?? null;
         state.inkOpen = inkStrokes.length > 0;
         inkPad.wrap.hidden = !state.inkOpen;

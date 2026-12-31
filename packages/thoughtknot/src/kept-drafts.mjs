@@ -7,6 +7,8 @@ const START = 'draft/';
 const OLD_MS = 30 * 24 * 60 * 60 * 1000;
 const MOST = 200;
 const LONGEST = 512 * 1024;
+/** A window that is typing says so every 30 seconds, or once a minute when it is behind another one. */
+const HELD_MS = 150_000;
 
 export const isDraftKey = (key) => key.startsWith(START);
 
@@ -18,13 +20,33 @@ const keyOf = (id) => {
 const rows = (db) =>
   db.prepare('SELECT key, value FROM vault_meta WHERE key >= ? AND key < ?').all(START, `${START.slice(0, -1)}0`);
 
-export function listDrafts(db) {
-  return rows(db).map(({ key, value }) => ({ id: key.slice(START.length), data: JSON.parse(value).data }));
+/** `held_by` is the window that is still typing in it. */
+export function listDrafts(db, now = Date.now()) {
+  return rows(db)
+    .map(({ key, value }) => ({ id: key.slice(START.length), ...JSON.parse(value) }))
+    .filter((one) => now - one.at <= OLD_MS)
+    .map(({ id, data, by, seen }) => ({ id, data, held_by: by && now - seen < HELD_MS ? by : null }));
 }
 
-export function putDraft(db, id, data, now = Date.now()) {
+const windowOf = (by) => {
+  if (by !== undefined && !(typeof by === 'string' && /^[a-z0-9]{1,40}$/.test(by)))
+    throw new Refusal('schema', 'That is not a window.');
+  return by;
+};
+
+/** The window `by` is still typing in it, or not any more. */
+export function holdDraft(db, id, by, isHeld, now = Date.now()) {
   const key = keyOf(id);
-  const value = JSON.stringify({ at: now, data: data ?? null });
+  const row = db.prepare('SELECT value FROM vault_meta WHERE key = ?').get(key);
+  const one = row ? JSON.parse(row.value) : null;
+  if (!one || !windowOf(by) || one.by !== by) return;
+  const next = JSON.stringify({ ...one, seen: isHeld ? now : 0 });
+  db.prepare('UPDATE vault_meta SET value = ? WHERE key = ?').run(next, key);
+}
+
+export function putDraft(db, id, data, { by, now = Date.now() } = {}) {
+  const key = keyOf(id);
+  const value = JSON.stringify({ at: now, data: data ?? null, ...(windowOf(by) && { by, seen: now }) });
   if (value.length > LONGEST) throw new Refusal('schema', 'This is too long to keep.');
   const others = rows(db).filter((row) => row.key !== key);
   const drop = db.prepare('DELETE FROM vault_meta WHERE key = ?');

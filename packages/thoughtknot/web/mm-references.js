@@ -149,7 +149,7 @@
     box.appendChild(bodyArea);
     box.appendChild(actions);
 
-    const capture = async () => {
+    const capture = async ({ hasMore = () => false } = {}) => {
       await callTool('thoughtknot_capture_reference', {
         topic: activeTopic || 'workspace-main',
         title: titleInp.value.trim(),
@@ -158,7 +158,8 @@
         docDate: dateInp.value || undefined,
         bodyText: bodyArea.value,
       });
-      refState.showCaptureForm = false;
+      // Words that came while it was being saved stay on the screen.
+      refState.showCaptureForm = hasMore();
       await onSnapshot();
       setStatus('Captured reference into shared sources/ library (trust_status="not checked").');
     };

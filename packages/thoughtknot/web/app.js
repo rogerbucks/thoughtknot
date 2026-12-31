@@ -243,9 +243,12 @@ async function putRecord(collection, record) {
 }
 
 async function deleteRecord(collection, id) {
-  return api(`/api/zones/${state.zone}/collections/${collection}/${encodeURIComponent(id)}`, {
+  const { zone } = state;
+  const answer = await api(`/api/zones/${zone}/collections/${collection}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+  keeping?.forms.forget(`record/${collection}/${id}`, zone);
+  return answer;
 }
 
 async function runUndo() {

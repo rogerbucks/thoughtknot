@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
 import { APP_WINDOW } from '../src/core-revisions.mjs';
+import { putDraft } from '../src/kept-drafts.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -174,6 +175,113 @@ test('when the record was changed somewhere else, both versions are there and th
   assert.equal(page.sign(), 'saved');
 });
 
+test('words from both versions can be put together, and saved', async (t) => {
+  const page = openPage(makeVault(t));
+  const values = { title: 'Gate', body: 'Green' };
+  const panel = page.form(note(values));
+  panel.type('body', 'Blue');
+  values.body = 'Red';
+  await assert.rejects(panel.form.save(), /Choose/);
+  panel.type('body', 'Red and blue');
+  assert.match(textOf(panel.notice), /You typed: Blue/, 'still there to read');
+  await panel.form.save();
+  assert.deepEqual(page.sent, [{ title: 'Gate', body: 'Red and blue' }]);
+  assert.equal(page.sign(), 'saved');
+});
+
+test('words that are typed while it is being saved are not taken as saved', async (t) => {
+  const page = openPage(makeVault(t));
+  const values = { title: 'Gate' };
+  let answer;
+  const asked = [];
+  const save = async ({ hasMore }) => {
+    const { value } = panel.controls.title;
+    await new Promise((resolve) => (answer = resolve));
+    values.title = value;
+    asked.push([value, hasMore()]);
+  };
+  const panel = page.form(note(values), { save });
+  panel.type('title', 'Garden gate');
+  const saving = panel.form.save();
+  await until(() => answer, 'it is being saved');
+  panel.type('title', 'Garden gate, north');
+  answer();
+  await saving;
+  assert.deepEqual(asked, [['Garden gate', true]]);
+  assert.equal(panel.controls.title.value, 'Garden gate, north');
+  assert.equal(page.sign(), 'waiting');
+  await until(() => page.storage.kept.size === 1, 'the rest is kept');
+  answer = null;
+  const last = panel.form.save();
+  await until(() => answer, 'it is saved again');
+  answer();
+  await last;
+  assert.deepEqual(asked[1], ['Garden gate, north', false], 'and it does not clash with itself');
+  assert.equal(page.sign(), 'saved');
+});
+
+test('what was typed for something that is gone does not wait for ever', async (t) => {
+  const vault = makeVault(t);
+  const page = openPage(vault);
+  const panel = page.form(note({ title: 'Gate' }));
+  panel.type('title', 'Garden gate');
+  await until(() => page.storage.kept.size === 1, 'it is kept');
+  panel.form.close();
+  const asked = [];
+  globalThis.window = { __TK_CONFIRM__: async (what) => (asked.push(what.message), asked.length > 1) };
+  t.after(() => delete globalThis.window);
+  const opened = [];
+  page.keeping.forms.onReopen((name) => (opened.push(name), false));
+  assert.equal(page.keeping.forms.showWaiting(), true);
+  await wait();
+  assert.deepEqual(opened, ['record/items/gate']);
+  assert.match(asked[0], /Garden gate/, 'the words can be read first');
+  assert.equal(page.sign(), 'waiting', 'and stay when the user says no');
+  page.keeping.forms.showWaiting();
+  await until(() => page.sign() === 'saved' && page.storage.kept.size === 0, 'it is let go');
+
+  const next = page.form(note({ title: 'Gate' }));
+  next.type('title', 'Shed');
+  page.keeping.forms.forget('record/items/gate');
+  assert.equal(page.sign(), 'saved', 'a record that was deleted has nothing that waits');
+
+  next.type('title', 'Barn');
+  await until(() => page.storage.kept.size === 1, 'it is kept');
+  const [[name, text]] = page.storage.kept;
+  page.storage.setItem(name, JSON.stringify({ ...JSON.parse(text), at: Date.now() - 31 * 24 * 60 * 60 * 1000 }));
+  const later = openPage(vault, { storage: page.storage });
+  await later.keeping.forms.load();
+  assert.deepEqual([later.sign(), page.storage.kept.size], ['saved', 0], 'after a month it goes');
+});
+
+test('in Antigravity a second window leaves alone what the first one is still typing', async (t) => {
+  const vault = makeVault(t);
+  const first = openPage(vault, { inAntigravity: true });
+  await first.keeping.forms.load();
+  const panel = first.form(note({ title: 'Gate' }));
+  panel.type('title', 'Garden gate');
+  const user = serve(vault, 'user', { isDown: false });
+  const drafts = async () => (await user('/api/core/research/drafts')).drafts;
+  for (let i = 0; i < 100 && (await drafts()).length === 0; i += 1) await wait(10);
+  assert.ok((await drafts())[0].held_by);
+  const second = openPage(vault, { inAntigravity: true });
+  const beside = second.form(note({ title: 'Gate' }));
+  await second.keeping.forms.load();
+  assert.equal(beside.controls.title.value, 'Gate');
+  panel.form.close();
+  for (let i = 0; i < 100 && (await drafts())[0].held_by; i += 1) await wait(10);
+  const third = openPage(vault, { inAntigravity: true });
+  const later = third.form(note({ title: 'Gate' }));
+  await until(() => later.controls.title.value === 'Garden gate', 'a closed one is taken over');
+
+  putDraft(vault.db.db ?? vault.db, 'form/x', { kind: 'form', name: 'x' }, { by: 'gone', now: Date.now() - 200_000 });
+  assert.equal(
+    (await drafts()).find((one) => one.id === 'form/x').held_by,
+    null,
+    'one that stopped saying so is closed',
+  );
+});
+
 test('a refusal is shown with its reason, and letting it go puts back what is stored', async (t) => {
   const page = openPage(makeVault(t));
   const panel = page.form(note({ title: 'Gate' }, { refuse: 'Too long.' }));
@@ -210,7 +318,8 @@ test('in Antigravity a new note waits in the vault, where no assistant and no ex
   const page = openPage(vault, { inAntigravity: true });
   await page.keeping.forms.load();
   const blank = () => ({ name: 'new-note', values: { title: '', body: '' } });
-  page.form(blank(), { isNew: true }).type('body', 'Ask about the gate');
+  const first = page.form(blank(), { isNew: true });
+  first.type('body', 'Ask about the gate');
   const asUser = serve(vault, 'user', { isDown: false });
   const drafts = async () => (await asUser('/api/core/research/drafts')).drafts;
   for (let i = 0; i < 100 && (await drafts()).length === 0; i += 1) await wait(10);
@@ -226,6 +335,8 @@ test('in Antigravity a new note waits in the vault, where no assistant and no ex
   for (const f of files)
     assert.ok(!fs.readFileSync(path.join(f.parentPath, f.name), 'utf8').includes('Ask about the gate'), f.name);
 
+  first.form.close();
+  for (let i = 0; i < 100 && (await drafts())[0].held_by; i += 1) await wait(10);
   const again = openPage(vault, { inAntigravity: true });
   const panel = again.form(blank(), { isNew: true });
   await until(() => panel.controls.body.value === 'Ask about the gate', 'it is back');

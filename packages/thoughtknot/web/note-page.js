@@ -312,7 +312,7 @@ export async function saveTitle(ctx, id, title, from = null) {
     });
   } catch (err) {
     local.unsaved.set(key, { id, title, from: was, why: err.message, drop: () => ctx.titleIsSaved(id, zone) });
-    ctx.titleIsNotSaved(id, was, title, err.message);
+    ctx.titleIsNotSaved(id, was, title, err.message, zone);
     ctx.renderStage();
   }
 }

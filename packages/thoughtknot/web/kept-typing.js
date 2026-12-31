@@ -100,11 +100,15 @@ export function createKeptTyping({
       );
       const found = [];
       for (const name of names) {
+        // What waited for a month is let go, or the sign would never say "Saved" again.
+        if (isOld(name)) {
+          storage.removeItem(name);
+          continue;
+        }
         try {
           found.push({ id: decodeURIComponent(name.slice(start.length)), data: await open(name, key) });
         } catch {
           // Another vault's, at the same address. It may come back, so it only goes when it is old.
-          if (isOld(name)) storage.removeItem(name);
         }
       }
       return found;

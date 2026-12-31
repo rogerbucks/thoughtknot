@@ -15,7 +15,9 @@ import {
 } from '../src/reminders.mjs';
 import { handleCoreRoutes } from '../src/server-core-routes.mjs';
 import { FIRST_SETTINGS, dueNow, instantAt, offeredTimes, quietUntil } from '../web/reminder-times.js';
-import { clockAt } from '../web/region.js';
+import { clockAt, useRegion } from '../web/region.js';
+import { createReminders } from '../web/reminders.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { makeVault } from './note-screen-fixture.mjs';
 
 const BNE = 'Australia/Brisbane';
@@ -137,6 +139,31 @@ test('it is off at first, and only right settings are kept', (t) => {
   for (const wrong of [{ from: '25:00' }, { from: '08:00' }, { zone: 'Mars/Base' }, { isOn: 'yes' }, { other: true }])
     assert.throws(() => saveSettings(db, wrong), { name: 'Refusal' });
   assert.deepEqual(readSettings(db), { ...FIRST_SETTINGS, isOn: true, zone: BNE });
+});
+
+test('the clock of the Mac follows the region, also back to that of the device', async (t) => {
+  t.after(() => useRegion({}));
+  let settings = { ...ON, zone: null };
+  const sent = [];
+  const remind = async (_vault, body) => {
+    if (body?.settings) (sent.push(body.settings), (settings = { ...settings, ...body.settings }));
+    return { reminders: [], settings };
+  };
+  const doc = makeFakeDoc();
+  let isRead = false;
+  doc.getElementById = () => null;
+  doc.defaultView = { __TK_LANGUAGE__: { isRead: () => isRead } };
+  const { refresh } = createReminders({ doc, host: { remind }, setStatus() {} });
+  useRegion({ timeZone: BNE });
+  await refresh();
+  assert.deepEqual(sent, [{ zone: BNE }]);
+  useRegion({});
+  await refresh();
+  assert.equal(sent.length, 1, 'a window that does not know the region yet changes nothing');
+  isRead = true;
+  await refresh();
+  await refresh();
+  assert.deepEqual(sent.slice(1), [{ zone: null }]);
 });
 
 test('only the user and the window of the app can use them', async (t) => {

@@ -257,7 +257,7 @@
       actions,
     );
 
-    const saveWatcher = async () => {
+    const saveWatcher = async ({ hasMore = () => false } = {}) => {
       const keywords = keywordsInp.value
         .split(',')
         .map((s) => s.trim())
@@ -303,9 +303,12 @@
         },
       };
       await callTool('thoughtknot_save_watcher', { watcher });
-      uiState.showForm = false;
-      uiState.editingId = null;
-      uiState.draft = null;
+      // Words that came while it was being saved stay on the screen.
+      if (!hasMore()) {
+        uiState.showForm = false;
+        uiState.editingId = null;
+        uiState.draft = null;
+      }
       await onSnapshot();
       setStatus('Saved watcher "' + watcher.name + '".');
     };

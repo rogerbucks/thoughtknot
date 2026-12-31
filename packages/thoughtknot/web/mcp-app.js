@@ -1987,7 +1987,7 @@
       }
       return now;
     };
-    const saveDrawer = async ({ changed = null } = {}) => {
+    const saveDrawer = async ({ changed = null, hasMore = () => false } = {}) => {
       const next = Object.assign({}, base, { rev: (base.rev || 0) + 1 });
       for (const b of bindings) {
         // Something that someone else changed meanwhile, and the user did not, stays as it is now.
@@ -2003,7 +2003,8 @@
       }
       const alreadyOfficial = (base.trust_status ?? base.status) === 'official';
       const incomingOfficial = next.trust_status === 'official' || next.status === 'official';
-      const closeThis = () => (state.selected?.rec === rec ? closeDrawer() : undefined);
+      // Words that came while it was being saved stay on the screen.
+      const closeThis = () => (state.selected?.rec === rec && !hasMore() ? closeDrawer() : undefined);
       if (incomingOfficial && !alreadyOfficial) {
         if (typeof window.__tkHostApi !== 'function') {
           throw new Error('Official promotion requires the local ThoughtKnot host bar (Confirm dialog).');
@@ -2063,6 +2064,7 @@
         const res = await callTool('thoughtknot_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
         closeDrawer();
         state.selected = null;
+        forms?.forget(`record/${collection}/${rec.id}`);
         applySnapshot(res.structuredContent);
         setStatus('Deleted ' + collection + '/' + rec.id + '.');
       } catch (err) {
@@ -2157,7 +2159,8 @@
     // Which button was pressed, so that a save that is sent again later is of the same kind.
     const kindInp = { value: '' };
     let intentId = uid('ann');
-    const saveIntent = async () => {
+    let tries = 0;
+    const saveIntent = async ({ hasMore = () => false } = {}) => {
       const kind = kindInp.value || 'note';
       const res = await callTool('thoughtknot_app_save', {
         collection: 'comments',
@@ -2169,13 +2172,17 @@
           status: 'open',
           body: intentInp.value.trim(),
           assignee: '',
-          rev: 1,
+          // The answer to an earlier try may have been lost, and the words may be other ones now.
+          rev: (tries += 1),
         },
       });
-      intentInp.value = '';
-      kindInp.value = '';
-      intentId = uid('ann');
-      intentForm?.restart();
+      if (!hasMore()) {
+        intentInp.value = '';
+        kindInp.value = '';
+        intentId = uid('ann');
+        tries = 0;
+        intentForm?.restart();
+      }
       applySnapshot(res.structuredContent);
       setStatus('Added ' + kind + ' annotation on ' + rec.id + '.');
     };
@@ -2315,11 +2322,7 @@
         getActiveZone: () => 'research',
         keeping,
         onSave: async (payload) => {
-          const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool).catch((err) => {
-            // The answer to the first try was lost, and the note was saved by it.
-            if (payload.isAgain && /^Stale save/.test(err?.message || '')) return { res: null, isInArea: false };
-            throw err;
-          });
+          const { res, isInArea } = await window.__TK_FLOATING_NOTE__.saveNewNote(payload, callTool);
           if (res?.structuredContent) applySnapshot(res.structuredContent);
           if (el.drawer && !el.drawer.hidden && state.selected) {
             renderDrawerNotesSlot(state.selected.collection, state.selected.rec);

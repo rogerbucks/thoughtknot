@@ -211,6 +211,25 @@ test('what was typed for a field is saved the next time, and after a lost connec
   await until(() => again.storage.kept.size === 0, 'and let go');
 });
 
+test('a save that fails after another vault was opened keeps the words in the vault they belong to', async (t) => {
+  const fx = await start(t);
+  const ctx = fx.ws.inner();
+  const kept = [];
+  ctx.keep = async (zone, id) => kept.push([zone, id]);
+  ctx.kept = { ...ctx.kept, drop: async (zone, id) => kept.push(['drop', zone, id]) };
+  ctx.getZone = () => 'research';
+  ctx.titleIsNotSaved('n', 'Old', 'New', 'Failed to fetch', 'private');
+  ctx.local.fieldDrafts.set('/api/core/private/n/f', { text: '4' });
+  ctx.local.fieldDrafts.delete('/api/core/private/n/f');
+  ctx.local.drafts.set('new-n', 'Hello', 'private');
+  assert.deepEqual(kept, [
+    ['private', 'title/n'],
+    ['private', 'field//api/core/private/n/f'],
+    ['drop', 'private', 'field//api/core/private/n/f'],
+    ['private', 'comment/new-n'],
+  ]);
+});
+
 test('a comment that was not sent is still in its box the next time, and is not sent by itself', async (t) => {
   const fx = await start(t);
   const local = (screen) => screen.ws.inner().local;
