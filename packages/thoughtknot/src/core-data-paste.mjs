@@ -86,7 +86,8 @@ export function listPastes({ db }, ctx) {
 }
 
 /** Drops a paste. `device` is where it came from, when that is another one. */
-export function dropPaste(studioDb, { paste, device = null }, ctx) {
+export function dropPaste(studioDb, input, ctx) {
+  const { paste, device = null } = isPlainObject(input) ? input : {};
   if (device !== null && (typeof device !== 'string' || (device !== ctx.actorId && ctx.actorKind !== 'human'))) {
     throw new Refusal('forbidden', 'Only the user drops the paste of another device.');
   }

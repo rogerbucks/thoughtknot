@@ -88,7 +88,10 @@ class TakingBack {
   namesAfter() {
     const { work, entry } = this;
     const stays = (c) => isShown(c) && !entry.goneColumns.has(c.col);
-    const nameOf = (c) => entry.columns.get(c.col)?.set.get('name');
+    const nameOf = (c) => {
+      const name = entry.columns.get(c.col)?.set.get('name');
+      return name && name[0] !== name[1] ? name : undefined;
+    };
     let room = LIMITS.shown_columns - work.columns.filter(stays).length;
     const comes = work.columns.filter((c) => this.comesBack(c) && (room -= 1) >= 0);
     const renamed = [...work.columns.filter((c) => stays(c) && nameOf(c)), ...comes];

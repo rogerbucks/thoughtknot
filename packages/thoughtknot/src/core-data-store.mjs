@@ -13,6 +13,7 @@ export const LIMITS = Object.freeze({
   cell: 10_000,
   call_rows: 5000,
   call_cells: 1_000_000,
+  call_changes: 25 * 1024 * 1024,
   call_bytes: 2 * 1024 * 1024,
   tables: 500,
 });

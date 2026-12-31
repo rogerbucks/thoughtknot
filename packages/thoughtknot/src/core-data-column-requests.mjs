@@ -132,7 +132,7 @@ export function changeColumn(run, work, { column: ref, changes }) {
     throw new Refusal('schema', 'changes must be a list of settings to change.');
   }
   const column = run.columnOf(work, ref);
-  const answer = { column: column.col, changed: 0, clashes: [] };
+  const answer = { column: column.col, changed: 0, clashes: [], choices: [] };
   for (const change of changes) {
     const [path, to] = readChange(run, work, column, change);
     const now = structuredClone(getSetting(column, path));
@@ -152,6 +152,8 @@ export function changeColumn(run, work, { column: ref, changes }) {
     }
     work.setColumn(column, [[path, to]]);
     answer.changed += 1;
+    // A new choice gets its id here, and the caller needs it to change it again.
+    if (path.startsWith('choice/')) answer.choices.push(path.slice(7));
   }
   needCurrency(column);
   return { ...answer, kind_rev: column.kind_rev };

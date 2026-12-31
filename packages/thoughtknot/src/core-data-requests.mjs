@@ -49,6 +49,7 @@ class Run {
       columns: new Map(),
       rowsNamed: new Set(),
       cells: 0,
+      bytes: 0,
     });
   }
 
@@ -163,12 +164,13 @@ class Run {
     if (this.rowsNamed.size > had) for (const work of this.open.values()) work.writers = null;
   }
 
-  /** Each cell that changes is kept twice in the history, so a call can change fewer than it can add. */
-  changing(cells) {
+  /** Each cell that changes is kept twice in the history, so a call can change less than it can add. */
+  changing(cells, bytes) {
     this.cells += cells;
-    if (this.cells <= LIMITS.call_cells) return;
-    const most = LIMITS.call_cells.toLocaleString('en');
-    throw new Refusal('precondition', `One step can change ${most} cells. Change fewer columns or rows at once.`);
+    this.bytes += bytes;
+    if (this.cells <= LIMITS.call_cells && this.bytes <= LIMITS.call_changes) return;
+    const most = `${LIMITS.call_cells.toLocaleString('en')} cells, and 25 MB of values before and after`;
+    throw new Refusal('precondition', `One step can change ${most}. Change fewer columns or rows at once.`);
   }
 
   do(request, i) {

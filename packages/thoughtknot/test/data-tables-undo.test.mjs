@@ -201,6 +201,35 @@ test('Undo gives names that were swapped or replaced back as they were', (t) => 
   assert.equal(fx.names()[2], 'Cost');
 });
 
+test('a cell that was sent as it was read is never changed', (t) => {
+  const fx = start(t);
+  fx.make(['Size', 'Note'], [['Red', 'a']]);
+  const kinds = [{ what: 'kind', to: 'choice', was: 'text' }, { what: 'choice', to: 'Red', was: null }, { what: 'choice', to: 'Blue', was: null }]; // prettier-ignore
+  assert.deepEqual(fx.one(column(fx, kinds)).choices.at(-1), fx.choice('c_1', 'Blue'));
+  fx.set(1, 'c_1', 'Red', 'Blue', GROK);
+  const rows = [{ row: 1, set: ['Red', 'b'], was: ['Red', 'a'] }];
+  const { clashes } = fx.one({ op: 'change_rows', table: fx.id, columns: [fx.col('c_1'), fx.col('c_2')], rows });
+  assert.deepEqual([clashes, fx.rows()[0]], [[], [1, fx.choice('c_1', 'Blue'), 'b']]);
+});
+
+test('one step can change only so much, and more rows than a table can have now go in parts', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a']]);
+  const long = 'x'.repeat(LIMITS.cell);
+  for (let part = 1; part <= 15; part += 1) {
+    const rows = Array.from({ length: 180 }, (_, i) => ({ row: part * 1000 + i, set: [long], was: ['a'] }));
+    fx.repo.holdPaste({ paste: 'too-much-1', part, rows }, MAC);
+  }
+  const paste = { id: 'too-much-1', parts: 15 };
+  assert.throws(() => fx.send({ op: 'change_rows', table: fx.id, columns: [fx.col('c_1')], paste }), /25 MB/);
+  const { table } = dataTable(fx.db.db, fx.id);
+  fx.db.db.exec(`WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < 250000)
+    INSERT INTO ${table} (row_id) SELECT i FROM n`);
+  const { entry } = fx.remove([[1, 250_000]]);
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.equal(fx.rows().length, 1000);
+});
+
 test('undoing one of 128 columns that was replaced gives it back', (t) => {
   const fx = start(t);
   fx.make(Array.from({ length: LIMITS.shown_columns }, (_, i) => `N${i}`));

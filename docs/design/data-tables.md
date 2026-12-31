@@ -12,22 +12,22 @@ shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
 
 ## Decisions
 
-| Decision | By |
-|---|---|
-| A container can hold tables and the relationships between them, as a data source or embedded. So can a note | Roger |
-| The user can easily make new tables, and so can an assistant | Roger |
-| Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger |
-| The database part gets its own adversarial review, on the design and on the built change | Roger |
-| An assistant never sends a database command | Claude, as a safety rule |
-| Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
+| Decision                                                                                                        | By                                |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| A container can hold tables and the relationships between them, as a data source or embedded. So can a note     | Roger                             |
+| The user can easily make new tables, and so can an assistant                                                    | Roger                             |
+| Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger                             |
+| The database part gets its own adversarial review, on the design and on the built change                        | Roger                             |
+| An assistant never sends a database command                                                                     | Claude, as a safety rule          |
+| Everything marked _Proposed_ below                                                                              | Claude. Roger tries it in 🟠 TEST |
 
 ## Two kinds of table _(Proposed)_
 
-| | Note table | Data table |
-|---|---|---|
-| A row is | A note, with its own links, files and comments | Plain values |
-| Good for | Suppliers, jobs, decisions, risks | Prices, bank lines, readings, lookup lists |
-| Stored as | Notes in a note with the Table layout (#3346) | A table of its own in the same vault |
+|           | Note table                                     | Data table                                 |
+| --------- | ---------------------------------------------- | ------------------------------------------ |
+| A row is  | A note, with its own links, files and comments | Plain values                               |
+| Good for  | Suppliers, jobs, decisions, risks              | Prices, bank lines, readings, lookup lists |
+| Stored as | Notes in a note with the Table layout (#3346)  | A table of its own in the same vault       |
 
 These names are for this page. On screen both are a **table**.
 
@@ -92,14 +92,14 @@ These names are for this page. On screen both are a **table**.
 
 Everything that changes a table is one of these. The screen, an import and an assistant all use the same list.
 
-| Request | Goes back by |
-|---|---|
-| `create_table` | Moving the table to the Bin |
-| `add_column`, `remove_column`, `put_back_column` | Hiding or showing the column |
-| `change_column` | The earlier value of each setting that changed: name, kind, place, and each choice by itself |
-| `add_rows`, `remove_rows`, `put_back_rows` | Hiding or showing those rows |
-| `change_rows` | The earlier value of each cell that changed |
-| `note_for_row` | Taking the note off the row |
+| Request                                          | Goes back by                                                                                 |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `create_table`                                   | Moving the table to the Bin                                                                  |
+| `add_column`, `remove_column`, `put_back_column` | Hiding or showing the column                                                                 |
+| `change_column`                                  | The earlier value of each setting that changed: name, kind, place, and each choice by itself |
+| `add_rows`, `remove_rows`, `put_back_rows`       | Hiding or showing those rows                                                                 |
+| `change_rows`                                    | The earlier value of each cell that changed                                                  |
+| `note_for_row`                                   | Taking the note off the row                                                                  |
 
 Removing a whole table uses the same Bin as any note.
 
@@ -121,12 +121,12 @@ Removing a whole table uses the same Bin as any note.
 
 This is the rule of #3521, for cells.
 
-| What happens | Result |
-|---|---|
-| Different cells, also of one row | Both are saved |
+| What happens                                | Result                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Different cells, also of one row            | Both are saved                                                                          |
 | The same cell, by the user and an assistant | The user's value stands, whichever came first. The assistant's is in History as a clash |
-| The same cell, by two assistants | The first one stands until the user picks. The second is in History as a clash |
-| The same cell, by the user on two devices | The screen asks which to use |
+| The same cell, by two assistants            | The first one stands until the user picks. The second is in History as a clash          |
+| The same cell, by the user on two devices   | The screen asks which to use                                                            |
 
 - Each changed cell says which value it started from. That is checked inside the transaction, against the vault.
 - A clash never stops the rest of the call. The answer lists each one with the value that is there.
@@ -181,10 +181,10 @@ This is the rule of #3521, for cells.
 
 ## Using a set elsewhere
 
-| Use | What it does |
-|---|---|
-| Embedded | The stored line of #3459, `[Shown here: table](tk:note/ID?as=table)`, with the table's own id |
-| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 describes |
+| Use         | What it does                                                                                  |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| Embedded    | The stored line of #3459, `[Shown here: table](tk:note/ID?as=table)`, with the table's own id |
+| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 describes               |
 
 - There is one way to read: a request with columns, filters, sort, groups, totals and a page. It is checked against the
   table's own columns and is never database code.
@@ -199,13 +199,13 @@ This is the rule of #3521, for cells.
 - The change log (`revisions`) gets a small `batch` entry with the counts. What changed goes in a table of its own,
   `data_changes`, in parts of 1 MB at most. So Undo, tidying and lists never load the cells.
 
-| Every change is made of | What is kept |
-|---|---|
+| Every change is made of | What is kept                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------- |
 | Rows shown, rows hidden | The row numbers that really changed, as ranges, and what had hidden them before |
-| Cells | Before and after |
-| Columns | Before and after of each setting |
-| Note of a row | Before and after |
-| Clashes | The value that was not used, marked so. Going back skips it |
+| Cells                   | Before and after                                                                |
+| Columns                 | Before and after of each setting                                                |
+| Note of a row           | Before and after                                                                |
+| Clashes                 | The value that was not used, marked so. Going back skips it                     |
 
 - Rows that were added need no copy of their values. **Any earlier state is worked out from now, going back.** Undo,
   baselines and "What's changed since" all use that one piece of code.
@@ -256,17 +256,17 @@ The engine has a start on this, never used by a screen: a `datasets` list, and a
 
 ### Limits
 
-| What | Limit |
-|---|---|
-| Cells in a table | 5 million: 200,000 rows of 25 columns |
-| Rows in a table | 200,000, with those in the Bin. Emptied ones don't count |
-| Size of a table | 100 MB, so that a paste or its Undo never locks the vault for long |
-| Columns | 128 that show, and 500 ever made |
-| One cell | 10,000 characters |
-| One call | 5,000 rows and 2 MB. A larger paste goes through the holding place |
-| Cells changed in one step | 1 million, because each is kept twice in the history |
-| Data tables in a vault | 500 |
-| Made by one connection in a day | 10 tables and 50,000 rows |
+| What                            | Limit                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| Cells in a table                | 5 million: 200,000 rows of 25 columns                                            |
+| Rows in a table                 | 200,000, with those in the Bin. Emptied ones don't count                         |
+| Size of a table                 | 100 MB, so that a paste or its Undo never locks the vault for long               |
+| Columns                         | 128 that show, and 500 ever made                                                 |
+| One cell                        | 10,000 characters                                                                |
+| One call                        | 5,000 rows and 2 MB. A larger paste goes through the holding place               |
+| Cells changed in one step       | 1 million, and 25 MB before and after, because each is kept twice in the history |
+| Data tables in a vault          | 500                                                                              |
+| Made by one connection in a day | 10 tables and 50,000 rows                                                        |
 
 At a limit, the app tells the user what fits before anything is saved, and never cuts a value short. When rows in the Bin are
 what fills it: "20,000 removed rows still count. **Remove them for good** to make room." That is for this table only, and asks first.
@@ -281,15 +281,15 @@ says so.
 
 ## Order of work
 
-| Step | What | Seen by the user |
-|---|---|---|
-| 1 | The database update, the requests, history, Undo, the holding place, and export and import | No |
-| 2 | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants | No |
-| 3 | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note (`note_for_row`) | Yes |
-| 4 | Link columns, and the Map of a set | Yes |
-| 5 | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints | Yes |
-| 6 | The assistant's tool with its limits per hour and per day, after its privacy review | Yes |
-| 7 | Changing over a whole table | Yes |
+| Step | What                                                                                                                        | Seen by the user |
+| ---- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 1    | The database update, the requests, history, Undo, the holding place, and export and import                                  | No               |
+| 2    | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants                         | No               |
+| 3    | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note (`note_for_row`) | Yes              |
+| 4    | Link columns, and the Map of a set                                                                                          | Yes              |
+| 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints                                     | Yes              |
+| 6    | The assistant's tool with its limits per hour and per day, after its privacy review                                         | Yes              |
+| 7    | Changing over a whole table                                                                                                 | Yes              |
 
 Each screen comes to the browser and the Antigravity app together.
 
@@ -320,7 +320,8 @@ From the reviewers, for the step that each belongs to.
 - Step 2: before any table can be made through a route, each older route and tool that takes any note hides and refuses notes
   of kind `dataset` for assistants.
 - Step 2: emptying the Bin goes in small steps, so that it never holds the vault for long.
-- Step 3: when choices are made from values, the cells with those values get the ids.
+- Step 3: when a choice is added, or the kind becomes choice, cells that say its name already get its id, so that they
+  follow a rename.
 - Step 3: choices can be put in another order, and made from the values that a column has.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.

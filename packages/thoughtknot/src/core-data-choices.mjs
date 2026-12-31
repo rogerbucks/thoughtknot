@@ -35,14 +35,20 @@ export function choiceFor(column, id, to) {
 export const choiceNamed = (column, name, except) =>
   liveChoices(column).find((c) => c.id !== except && same(c.name, name)) ?? null;
 
+const maps = new WeakMap();
+/** The choices by id. A change of the choices makes a new list, so this never goes stale. */
+function byId({ choices }) {
+  if (!maps.has(choices)) maps.set(choices, new Map(choices.map((c) => [c.id, c])));
+  return maps.get(choices);
+}
+
 /** A value in words. The id of a choice says nothing to the user, also when the choice or the kind is another now. */
-export const asWords = (column, value) =>
-  isId(value) ? (column.choices.find((c) => c.id === value)?.name ?? value) : value;
+export const asWords = (column, value) => (isId(value) ? (byId(column).get(value)?.name ?? value) : value);
 
 /** A value as a reader gets it: an id only when it is a choice of this column now. */
 export function asRead(column, value) {
   if (!isId(value)) return value;
-  const found = column.choices.find((c) => c.id === value);
+  const found = byId(column).get(value);
   return !found || (column.kind === 'choice' && !found.gone) ? value : found.name;
 }
 

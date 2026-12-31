@@ -123,7 +123,7 @@ export class TableWork {
     for (const [path, , after] of set) setSetting(column, path, after);
     if (set.some(([path]) => path === 'kind')) column.kind_rev += 1;
     this.writer.add({ t: 'col', col: column.col, set });
-    this.taken.delete(column.col);
+    if (set.some(([path]) => !['name', 'place'].includes(path))) this.taken.delete(column.col);
     this.readers.delete(column.col);
     if (what === null) return;
     if (what !== 'settings') this.count(what);
@@ -261,7 +261,8 @@ export class TableWork {
     for (const [from, to] of ranges) {
       for (const { row_id: row, hidden_by: before } of find.all(from, to, ...args)) {
         const last = runs.at(-1);
-        if (last && last[1] === row - 1 && last[2] === before) last[1] = row;
+        const isNext = last && last[1] === row - 1 && last[2] === before;
+        if (isNext && row - last[0] < LIMITS.rows) last[1] = row;
         else runs.push([row, row, before, after]);
         changed += 1;
       }

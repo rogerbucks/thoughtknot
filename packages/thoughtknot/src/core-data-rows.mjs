@@ -1,7 +1,7 @@
 // The requests that change the rows of a data table (#3542): add, remove, put back and change. Two who change the same cell
 // never lose either value: one stands, and the other is kept in the history.
 import { asRead, asWords } from './core-data-choices.mjs';
-import { LIMITS, asRanges, isInRanges } from './core-data-store.mjs';
+import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -145,10 +145,15 @@ export function whose({ ctx, isUser }, writer) {
   return !writer || writer.id === ctx.actorId ? 'here' : 'elsewhere';
 }
 
+const sizeOfAll = ({ set, was }) => [...set, ...was].reduce((sum, value) => sum + sizeOf(value), 0);
+
 export function changeRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
   const changes = readChanges(rows, cols.length);
-  run.changing(changes.length * cols.length);
+  run.changing(
+    changes.length * cols.length,
+    changes.reduce((sum, one) => sum + sizeOfAll(one), 0),
+  );
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
   const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
   for (const { row, set: typed, was } of changes) {
@@ -164,7 +169,7 @@ export function changeRows(run, work, { columns, rows, unique }) {
       const { col } = column;
       const now = there[col];
       const set = work.stored(column, typed[i]);
-      if (set === was[i] || (set === now && !isGone)) return;
+      if (typed[i] === was[i] || set === was[i] || (set === now && !isGone)) return;
       if (isGone) {
         work.clash({ row, col, stands: now, other: set, base: was[i] });
         return;
