@@ -128,7 +128,8 @@ function columnFinder(ctx, id, { shown, rest, inUse, change }) {
       kinds.append(...rows);
       const button = ctx.hostEl.querySelector?.('[data-k="add-column"], [data-k="options"]');
       const run = () => openNewFormula(ctx, { name, nodes: itemsOf(ctx, id), button, make: makeColumn });
-      kinds.append(menuRow(doc, { key: 'col-new-formula', label: 'Formula', run }));
+      // Only the user makes one, as in the panel of a note.
+      if (ctx.userApi()) kinds.append(menuRow(doc, { key: 'col-new-formula', label: 'Formula', run }));
       list.append(kinds);
     }
     for (const f of rest.filter((one) => one.name.toLowerCase().includes(q))) {

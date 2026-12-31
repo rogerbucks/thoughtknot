@@ -16,7 +16,7 @@ const only = (kinds) => `n.role <> 'lens' AND n.kind NOT IN (${list(kinds)})
 /** The notes whose keys are fields. */
 export const HAS_FIELDS = only([...APP_KINDS, 'journal']);
 /** The app's notes about earlier versions hold whole records, so a deleted field has to leave those too. */
-const HOLDS_VALUES = only(APP_KINDS);
+export const HOLDS_VALUES = only(APP_KINDS);
 
 const formulaIn = (props, key) =>
   isPlainObject(props[FORMULAS]) && Object.hasOwn(props[FORMULAS], key) ? props[FORMULAS][key] : undefined;
@@ -48,7 +48,7 @@ function placesIn(value, key, at = []) {
 const follow = (value, at) => at.reduce((one, step) => one?.[step], value);
 
 /** Writes a note without an entry in the log. A new version stops a screen with the old copy from writing over it. */
-function save(db, node, { props, content, trust = null }) {
+export function save(db, node, { props, content, trust = null }) {
   if (content && Number.isInteger(content.rev)) content.rev += 1;
   const next = {
     properties_json: canonicalJson(props),

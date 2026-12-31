@@ -1,0 +1,228 @@
+// Puts two fields together, such as `Cost` and `cost` (#3346). No value is dropped: where a note has both and they differ,
+// the user says which one stays before anything is merged. The field that goes is in the Bin with all it held, and one
+// step of Undo takes everything apart again.
+import crypto from 'node:crypto';
+import { FORMULAS, cellOf, lastAnswer, withCell } from '../web/field-cells.js';
+import { FIELD_KINDS, formulaOf, isEmptyValue, readValue } from '../web/field-values.js';
+import { shownFormula } from '../web/formula-parse.js';
+import { applyOfficialDemotion } from './checked-records.mjs';
+import { refuseCircles } from './core-repo-calculated.mjs';
+import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
+import { fieldCtx, listFields, readChoices, rowFor } from './core-repo-fields.mjs';
+import { answersOn } from './core-repo-formulas.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
+import { MERGED } from './core-repo-steps.mjs';
+import { readRow, write } from './core-repo-undo-rows.mjs';
+import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { assertActorAllowed } from './sqlite-engine.mjs';
+
+/** The two fields, when they can be put together. */
+function readPair(fields, fromId, intoId) {
+  const [from, into] = [fromId, intoId].map((id) => fields.find((f) => f.id === id));
+  if (!from || !into) throw new Refusal('not_found', 'That field is no longer there.');
+  if (from === into) throw new Refusal('schema', 'Pick another field to merge with.');
+  const worked = [from, into].find(formulaOf);
+  if (worked) throw new Refusal('schema', `"${worked.name}" is worked out by a formula, so it can not be merged.`);
+  if (from.kind !== into.kind) {
+    const [a, b] = [from, into].map((f) => `"${f.name}" is ${FIELD_KINDS[f.kind].toLowerCase()}`);
+    throw new Refusal('conflict', `${a} and ${b}. Give them the same kind first.`);
+  }
+  if (from.settings.currency !== into.settings.currency) {
+    throw new Refusal('conflict', `"${from.name}" and "${into.name}" are in different currencies.`);
+  }
+  const linked = fields.find((f) => [from, into].some((one) => [f.settings.start, f.settings.end].includes(one.id)));
+  const duration = linked ?? [from, into].find((f) => f.settings.start);
+  if (duration) throw new Refusal('conflict', `"${duration.name}" is linked to its dates. Unlink it first.`);
+  return { from, into };
+}
+
+/** The choices of both, and which choice of the first is which of the second. The same name is the same choice. */
+function joinChoices(from, into) {
+  const byName = new Map(into.choices.map((c) => [c.name.toLowerCase(), c]));
+  const ids = new Set(into.choices.map((c) => c.id.toLowerCase()));
+  const same = new Map();
+  const choices = [...into.choices];
+  for (const one of from.choices) {
+    let match = byName.get(one.name.toLowerCase());
+    if (!match) {
+      match = { id: ids.has(one.id.toLowerCase()) ? `${one.name.slice(0, 40)}-${crypto.randomUUID()}` : one.id };
+      match.name = one.name;
+      ids.add(match.id.toLowerCase());
+      choices.push(match);
+    }
+    same.set(one.id, match.id);
+  }
+  return { choices: into.kind === 'choice' ? readChoices(choices) : into.choices, same };
+}
+
+/** What each note has for both, as it would be for the second field. Also on notes in the Bin, which can come back. */
+function compare(db, { from, into }) {
+  const { choices, same } = joinChoices(from, into);
+  const as = { ...into, choices };
+  const rename = (text) => text?.replaceAll(`[${from.id}]`, `[${into.id}]`) ?? null;
+  const cell = (props, field) => {
+    const { value: raw, formula, waiting } = cellOf(props, field);
+    const { fits, value: id } = readValue(field, raw);
+    const value = field === from && from.kind === 'choice' && fits ? (same.get(id) ?? raw) : raw;
+    const isEmpty = isEmptyValue(value) && !formula && !waiting;
+    // One that was typed over keeps waiting for the user in the field that stays.
+    const answer = waiting ? lastAnswer(props, field) : value;
+    return { value, formula: rename(formula ?? waiting), answer, isWaiting: Boolean(waiting), isEmpty };
+  };
+  const isSame = (a, b) => {
+    const [x, y] = [readValue(as, a.value), readValue(as, b.value)];
+    return a.formula === b.formula && a.isWaiting === b.isWaiting && x.fits === y.fits && x.value === y.value;
+  };
+  const nodes = db
+    .prepare(
+      `SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND EXISTS
+         (SELECT 1 FROM json_each(n.properties_json) j WHERE j.key = @key
+          UNION ALL SELECT 1 FROM json_each(n.properties_json, '$.${FORMULAS}') j WHERE j.key = @key)
+       ORDER BY n.deleted_at IS NOT NULL, n.title, n.id`,
+    )
+    .all({ key: from.key });
+  const found = nodes.map((node) => {
+    const props = JSON.parse(node.properties_json);
+    const [mine, theirs] = [cell(props, from), cell(props, into)];
+    const how = mine.isEmpty ? 'empty' : theirs.isEmpty ? 'move' : isSame(mine, theirs) ? 'same' : 'clash';
+    return { node, mine, theirs, how };
+  });
+  return { found: found.filter((one) => one.how !== 'empty'), choices };
+}
+
+/** What merging would do. Nothing is changed. */
+export function tryMerge(db, intoId, { from: fromId } = {}) {
+  const fields = listFields(db);
+  const pair = readPair(fields, fromId, intoId);
+  const { found, choices } = compare(db, pair);
+  const side = ({ value, formula }) => ({ value, formula: formula && shownFormula(formula, fields) });
+  const clashes = found
+    .filter((one) => one.how === 'clash')
+    .map(({ node, mine, theirs }) => ({
+      node_id: node.id,
+      title: node.title,
+      rev: node.rev,
+      is_deleted: node.deleted_at !== null,
+      from: side(mine),
+      into: side(theirs),
+    }));
+  return { notes: found.length, clashes, choices };
+}
+
+/** The answers of the user, by note. Each has to be about the note as it is now. */
+function readPicks(raw, found) {
+  if (!Array.isArray(raw)) throw new Refusal('schema', 'picks must be a list.');
+  const picks = new Map(raw.filter(isPlainObject).map((one) => [one.node_id, one]));
+  for (const { node } of found.filter((one) => one.how === 'clash')) {
+    const pick = picks.get(node.id);
+    if (!['from', 'into'].includes(pick?.keep) || pick.rev !== node.rev) {
+      throw new Refusal(
+        'conflict',
+        `Pick a value for "${node.title || 'Untitled'}" first. It has both, or was changed.`,
+      );
+    }
+  }
+  return picks;
+}
+
+/** The value on one note, under the key of the field that stays. */
+function moveCell(db, ctx, { node, mine, how }, into) {
+  const put = (props) => withCell(props, into, mine.value, mine.formula, mine.answer);
+  const patch = { properties_json: canonicalJson(put(JSON.parse(node.properties_json))) };
+  const content = JSON.parse(node.content_json);
+  if (isPlainObject(content.properties)) {
+    const rev = Number.isInteger(content.rev) ? { rev: content.rev + 1 } : {};
+    patch.content_json = canonicalJson({ ...content, ...rev, properties: put(content.properties) });
+  }
+  // A value that only goes to another name says the same as what was checked. One that takes another's place does not.
+  if (how === 'clash') applyOfficialDemotion(node, patch, NODE_SUBSTANTIVE_FIELDS);
+  write(db, ctx, 'nodes', node, patch, { trustStatus: patch.trust_status ?? node.trust_status });
+}
+
+const inText = (raw, { from, into }) => raw.replaceAll(`[${from.id}]`, `[${into.id}]`);
+
+/** Formulas name a field by its id, so those that name the one that goes now name the other. */
+function renameInFormulas(db, ctx, pair) {
+  const { from, into } = pair;
+  const holds = `instr(n.properties_json, '[' || ? || ']') > 0`;
+  for (const node of db.prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND ${holds}`).all(from.id)) {
+    const rename = (props) => {
+      if (!isPlainObject(props?.[FORMULAS])) return props;
+      return { ...props, [FORMULAS]: JSON.parse(inText(JSON.stringify(props[FORMULAS]), pair)) };
+    };
+    const patch = { properties_json: canonicalJson(rename(JSON.parse(node.properties_json))) };
+    const content = JSON.parse(node.content_json);
+    if (isPlainObject(content.properties)) {
+      patch.content_json = canonicalJson({ ...content, properties: rename(content.properties) });
+    }
+    const isChanged = patch.properties_json !== canonicalJson(JSON.parse(node.properties_json));
+    if (isChanged) write(db, ctx, 'nodes', node, patch, { trustStatus: node.trust_status });
+  }
+  for (const field of listFields(db)) {
+    if (!formulaOf(field)?.includes(`[${from.id}]`)) continue;
+    const row = rowFor(db, ctx, field.id);
+    const next = { ...field, settings: { ...field.settings, formula: inText(formulaOf(field), pair) } };
+    refuseCircles(db, next, listFields(db));
+    write(db, ctx, 'fields', row, { settings_json: canonicalJson(next.settings) });
+  }
+  const notes = db
+    .prepare(
+      `SELECT n.* FROM nodes n WHERE n.deleted_at IS NULL AND ${HAS_FIELDS}
+         AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'
+         AND (instr(n.properties_json, '[' || ? || ']') > 0
+              OR EXISTS (SELECT 1 FROM json_each(n.properties_json, '$.${FORMULAS}') j WHERE j.key = ?))`,
+    )
+    .all(into.id, into.key);
+  const all = new Map(notes.map((node) => [node.id, { node, props: JSON.parse(node.properties_json) }]));
+  // The field that goes is still there, and what it holds is about to go.
+  const left = listFields(db).filter((f) => f.id !== from.id);
+  answersOn(db, left, all, () => true);
+}
+
+/** The columns, sort, filters, colours and totals of notes that show the field that goes. */
+function renameInViews(db, ctx, { from, into }) {
+  const views = db.prepare(
+    `SELECT * FROM view_overrides WHERE owner_id = 'app:options' AND deleted_at IS NULL AND instr(deltas_json, ?) > 0`,
+  );
+  for (const row of views.all(from.id)) {
+    const view = JSON.parse(row.deltas_json);
+    for (const part of ['widths', 'totals']) {
+      if (!isPlainObject(view[part]) || !Object.hasOwn(view[part], from.id)) continue;
+      const { [from.id]: was, ...rest } = view[part];
+      view[part] = { [into.id]: was, ...rest };
+    }
+    const next = JSON.parse(JSON.stringify(view).replaceAll(from.id, into.id));
+    if (Array.isArray(next.columns)) next.columns = [...new Set(next.columns)];
+    if (Array.isArray(next.sort)) {
+      next.sort = next.sort.filter((one, i, all) => all.findIndex((o) => o?.field === one?.field) === i);
+    }
+    write(db, ctx, 'view_overrides', row, { deltas_json: canonicalJson(next) });
+  }
+}
+
+/** Puts everything of one field in another, and the first one in the Bin. Only the user does this. */
+export function mergeFields(studioDb, intoId, { from: fromId, picks = [] }, rawCtx) {
+  const base = fieldCtx(rawCtx);
+  assertActorAllowed(base.actorKind, { privileged: true });
+  const ctx = { ...base, txId: `${MERGED}${crypto.randomUUID()}` };
+  ctx.entry = ctx.txId;
+  return studioDb.writeImmediate((db) => {
+    const pair = readPair(listFields(db), fromId, intoId);
+    const { from, into } = pair;
+    const { found, choices } = compare(db, pair);
+    const picked = readPicks(picks, found);
+    for (const { id } of [from, into]) rowFor(db, ctx, id);
+    if (choices.length !== into.choices.length) {
+      write(db, ctx, 'fields', readRow(db, 'fields', into.id), { choices_json: canonicalJson(choices) });
+    }
+    const moves = found.filter(
+      (one) => one.how === 'move' || (one.how === 'clash' && picked.get(one.node.id).keep === 'from'),
+    );
+    for (const one of moves) moveCell(db, ctx, one, into);
+    renameInFormulas(db, ctx, pair);
+    renameInViews(db, ctx, pair);
+    write(db, ctx, 'fields', readRow(db, 'fields', from.id), { deleted_at: ctx.now }, { op: 'delete' });
+    return { field: listFields(db).find((f) => f.id === into.id), notes: found.length };
+  }).result;
+}

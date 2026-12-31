@@ -157,6 +157,24 @@
   margin: 4px 0;
 }
 
+.tk-f-merge button:disabled {
+  opacity: 0.55;
+}
+
+.tk-f-clash {
+  margin: 8px 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--tk-line);
+}
+
+.tk-f-clash-on,
+.tk-f-clash-ask {
+  display: block;
+  margin: 4px 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 @container note-screen (max-width: 700px) {
   .tk-f {
     flex: 1 1 calc(50% - 4px);

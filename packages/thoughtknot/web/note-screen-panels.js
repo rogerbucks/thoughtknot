@@ -1,5 +1,6 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
+import { openExport } from './note-export.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { groupRow } from './note-screen-group.js';
@@ -192,6 +193,11 @@ export function renderMoreTop(ctx, body, view) {
           run: () => run(() => actOn(ctx, 'note', 'freeze_snapshot')),
         }),
       );
+    }
+    if (ctx.userApi() && view.layoutMode === 'table' && local.shownTable?.note.id === activeNode.id) {
+      const open = () => openExport(ctx, ctx.screen.moreButton());
+      const label = 'Save the table as a file';
+      body.appendChild(menuRow(doc, { key: 'more-export', label, hint: 'CSV', run: open }));
     }
     const { place, placedIn } = view;
     const places = place ? [place] : [];

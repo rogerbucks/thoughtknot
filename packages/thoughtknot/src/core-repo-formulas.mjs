@@ -2,9 +2,10 @@
 // fields that are there, and not need its own answer. Its answer is worked out here too, and never taken from a screen.
 import { answerFor, openBook } from '../web/field-answers.js';
 import { FORMULAS, cellOf, withCell } from '../web/field-cells.js';
-import { Mistake, readValue, storedValue } from '../web/field-values.js';
+import { Mistake, formulaOf, readValue, storedValue } from '../web/field-values.js';
 import { FormulaError, fieldsIn, parseFormula, storedFormula } from '../web/formula-parse.js';
-import { HAS_FIELDS } from './core-repo-fields-kept.mjs';
+import { HAS_FIELDS, save } from './core-repo-fields-kept.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { inside } from './field-privacy.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -65,6 +66,46 @@ export function answersOn(db, fields, notes, isNew) {
 /** The properties with these answers in them. */
 export const withAnswers = (props, answers) =>
   [...answers].reduce((next, [field, { formula, value }]) => withCell(next, field, value, formula), props);
+
+/** The fields whose answers can come from this one, on the way through other formulas. */
+function fieldsAfter(id, fields, notes) {
+  const found = new Set([id]);
+  const uses = (text) => [...found].some((one) => text.includes(`[${one}]`));
+  for (let size = 0; size < found.size;) {
+    size = found.size;
+    for (const field of fields) {
+      if (found.has(field.id)) continue;
+      const own = () => notes.some(({ props }) => uses(props[FORMULAS][field.key]?.text ?? ''));
+      if (uses(formulaOf(field) ?? '') || own()) found.add(field.id);
+    }
+  }
+  return found;
+}
+
+/**
+ * Works out again what is kept beside the formulas that need this field, after it was deleted or put back. Without it,
+ * the value of a deleted field could still be read in an answer. It is no change that anyone made, so it is not logged.
+ */
+export function refreshAnswers(db, id) {
+  const fields = listFields(db);
+  const notes = db
+    .prepare(`SELECT n.* FROM nodes n WHERE ${HAS_FIELDS} AND json_type(n.properties_json, '$.${FORMULAS}') = 'object'`)
+    .all()
+    .map((node) => ({ node, props: JSON.parse(node.properties_json) }));
+  const after = fieldsAfter(id, fields, notes);
+  const needs = ({ props }) =>
+    Object.values(props[FORMULAS]).some(({ text }) => [...after].some((one) => String(text).includes(`[${one}]`)));
+  const all = answersOn(db, fields, new Map(notes.filter(needs).map((one) => [one.node.id, one])), () => false);
+  for (const { node, props } of notes) {
+    if (!all.has(node.id)) continue;
+    const next = withAnswers(props, all.get(node.id));
+    if (canonicalJson(next) === canonicalJson(props)) continue;
+    const content = JSON.parse(node.content_json);
+    const hasCopy = isPlainObject(content.properties);
+    if (hasCopy) content.properties = withAnswers(content.properties, all.get(node.id));
+    save(db, node, { props: next, content: hasCopy ? content : null });
+  }
+}
 
 /**
  * An answer to an AI tool, with the formulas on each note worked out again. The answer that is kept beside a formula is

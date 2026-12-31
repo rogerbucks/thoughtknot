@@ -4,6 +4,7 @@ import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checke
 import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
+import { refreshAnswers } from './core-repo-formulas.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
 import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
@@ -67,7 +68,8 @@ function log(db, ctx, table, row, { op, diff, ...more }) {
   });
 }
 
-function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
+/** Writes a row and its entry in the log, so that Undo can take it back. */
+export function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
   const { pk, versioned, stamped } = TABLES[table];
   const stamp = {
     ...(stamped || table === 'nodes' ? { updated_at: ctx.now } : {}),
@@ -79,6 +81,7 @@ function write(db, ctx, table, row, patch, { op = 'update', ...more } = {}) {
   const set = [...cols.map((c) => `${c} = ?`), ...(versioned ? ['rev = rev + 1'] : [])].join(', ');
   db.prepare(`UPDATE ${table} SET ${set} WHERE ${pk} = ?`).run(...cols.map((c) => all[c]), row[pk]);
   moveWithField(db, table, row, patch);
+  if (table === 'fields' && patch.deleted_at !== undefined) refreshAnswers(db, row.id);
   log(db, ctx, table, next, { op, diff: computeFieldDiffs(row, next, Object.keys(patch)), ...more });
 }
 
