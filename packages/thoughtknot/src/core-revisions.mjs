@@ -1,6 +1,6 @@
 // Unified revisions logging, edit coalescing, pinned-safe compaction, and Tier 1 true purge (#3115 Slice 2).
 
-import { dropFromOptions } from './leave-out-options.mjs';
+import { dropFromOptions } from './core-options-purge.mjs';
 import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { assertPlacesKept } from './embed-privacy.mjs';

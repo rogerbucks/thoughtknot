@@ -5,7 +5,7 @@ import { FORMULAS } from '../web/field-cells.js';
 
 /** Where the ids in a text start and end: a key can hold two of them, as `<id>|<id>`. */
 const EDGES = /["|\\]/;
-const namesOne = (text, refs) => text.split(EDGES).some((part) => refs.has(part));
+export const namesOne = (text, refs) => text.split(EDGES).some((part) => refs.has(part));
 
 const isPart = (value) => value !== null && typeof value === 'object';
 /** A text that is JSON itself, as in the change log. */
@@ -21,7 +21,7 @@ const asPart = (text) => {
 const isEmpty = (value) => isPart(value) && Object.keys(value).length === 0;
 
 /** A setting without what names such a record. With `isTold` a group that has nothing left goes too, or it would tell. */
-function without(value, refs, isTold = true) {
+export function without(value, refs, isTold = true) {
   // Other words of the user can look like JSON as well, and stay as they are.
   const inText = typeof value === 'string' && namesOne(value, refs) ? asPart(value) : null;
   if (inText) return JSON.stringify(without(inText, refs, isTold));
@@ -71,18 +71,6 @@ export function optionsToSave(db, was, now) {
   if (refs && (!asPart(now) || Array.isArray(asPart(now))))
     throw new Refusal('schema', 'deltas_json must be an object.');
   return refs && was && namesOne(was, refs) ? JSON.stringify(withHidden(JSON.parse(was), JSON.parse(now), refs)) : now;
-}
-
-/** Records that were removed for good are not named in any options, or in their history, any more. */
-export function dropFromOptions(db, ids) {
-  // An item can have an everyday word as its id, from an import, and then a setting can have the same word.
-  const refs = new Set(ids.filter((id) => /[^a-z]/i.test(id)));
-  const clean = (read, save) => {
-    for (const [key, text] of db.prepare(read).raw().all())
-      if (text && namesOne(text, refs)) db.prepare(save).run(without(text, refs, false), key);
-  };
-  clean('SELECT id, deltas_json FROM view_overrides', 'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?'); // prettier-ignore
-  clean("SELECT rev_id, diff_json FROM revisions WHERE table_name = 'view_overrides'", 'UPDATE revisions SET diff_json = ? WHERE rev_id = ?'); // prettier-ignore
 }
 
 const told = new WeakMap();

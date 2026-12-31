@@ -547,7 +547,7 @@ test('an assistant that changes the options of a note loses nothing it was not s
     assert.doesNotMatch(text, /lease/);
   }
   assert.deepEqual(saved(), { ...deltas, zoom: 2 });
-  const { dropFromOptions } = await import('../src/leave-out-options.mjs');
+  const { dropFromOptions } = await import('../src/core-options-purge.mjs');
   // An everyday word stays, because a setting can have the same one.
   dropFromOptions(researchDb.db, ['lease']);
   assert.deepEqual(saved(), { ...deltas, zoom: 2 });
