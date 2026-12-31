@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { back, enter, forward, placeFor, remove, tick, turn, type } from '../web/note-screen-words-change.js';
+import { back, enter, forward, placeFor, remove, takeAway, tick, turn, type } from '../web/note-screen-words-change.js';
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -184,6 +184,21 @@ test('Delete joins the next line, without its signs', () => {
   assert.equal(deleted('one|\n\n- two'), 'one|two');
   assert.equal(deleted('a|**b**'), 'a|');
   assert.equal(deleted('one|'), 'one|');
+});
+
+test('Delete takes a word or the rest of a line, and Backspace too', () => {
+  const taken = (words, kind) => {
+    const [a, b, c] = words.split('|');
+    const start = kind.endsWith('Forward') ? a.length : a.length + b.length;
+    const [from, to] = [a.length, a.length + b.length];
+    return show(takeAway(a + b + c, { start, end: start, from, to, kind }));
+  };
+  assert.equal(taken('|one| two', 'deleteWordForward'), '| two');
+  assert.equal(taken('a |**b** c|\nd', 'deleteSoftLineForward'), 'a |\nd');
+  assert.equal(taken('|o|ne', 'deleteContentForward'), '|ne');
+  assert.equal(taken('one|\n\n|two', 'deleteWordForward'), 'one|two');
+  assert.equal(taken('one |two|', 'deleteWordBackward'), 'one |');
+  assert.equal(taken('|- |one', 'deleteContentBackward'), '|one');
 });
 
 test('signs stay in pairs when words are cut across them', () => {

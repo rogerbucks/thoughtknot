@@ -86,6 +86,20 @@ export function forward(text, at) {
   return next ? done(splice(text, line.to, next.start, ''), line.to) : done(text, caret);
 }
 
+/**
+ * Backspace and Delete, also for a word or a line. `from` and `to` are what the browser would take away. When that is
+ * the end of a line, or only signs that do not show, it is up to the two above.
+ */
+export function takeAway(text, { start, end, from, to, kind }) {
+  const lines = readLines(text, start);
+  const isForward = kind.endsWith('Forward');
+  const isBare = isForward
+    ? kind === 'deleteContentForward' || from >= lineAt(lines, from).to || to <= placeFor(lines, from)
+    : start <= placeFor(lines, from);
+  if (from === to || (start === end && isBare)) return isForward ? forward(text, start) : back(text, start);
+  return remove(text, from, to);
+}
+
 /** Pairs of signs that the cursor is in, the outer ones first. */
 const around = (line, at) => line.pairs.filter(({ start, end }) => start <= at && at <= end);
 
