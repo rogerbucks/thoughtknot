@@ -300,10 +300,11 @@ export function createTimelineCueRecord(studioDb, input) {
   }).result;
 }
 
-export function createViewOverrideRecord(studioDb, input, ctx) {
+/** `isWithInk` is for the row that the app itself keeps beside a line, which whoever may draw the line may write. */
+export function createViewOverrideRecord(studioDb, input, ctx, { isWithInk = false } = {}) {
   const ownerId = input.owner_id || 'default';
   if (ownerId === 'default') assertActorAllowed(ctx.actorKind, { privileged: true });
-  if (input.persistence === 'saved') assertActorAllowed(ctx.actorKind, { privileged: true });
+  if (input.persistence === 'saved' && !isWithInk) assertActorAllowed(ctx.actorKind, { privileged: true });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
     const joined = joinOptions(db, ctx, input, ownerId);

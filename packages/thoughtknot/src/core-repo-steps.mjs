@@ -147,8 +147,8 @@ const penIn = (raw) => {
 
 /** The row with the first versions of the lines of a drawing, when they changed (#3400). */
 const tidied = (db, rows) =>
-  // Deleting a line lets go of its first version too.
-  !rows.some((r) => r.table_name === 'ink_strokes' && r.op === 'delete') &&
+  // Rubbing out a line, or a part of it, lets go of its first version too.
+  !rows.some((r) => r.table_name === 'ink_strokes' && (r.op === 'delete' || isRubbedOut(r))) &&
   rows.find(
     (r) => r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === DRAWING_OWNER,
   );

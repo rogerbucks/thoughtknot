@@ -151,4 +151,17 @@ test('deleting a tidied line is called that in Undo', async (t) => {
   await fx.change(0, { parts: [] });
   assert.match(await fx.undo(), /^Rubbed out ink on/);
   assert.equal((await fx.firsts()).size, 1);
+  await fx.change(0, { parts: [NEAT.slice(0, 3)] });
+  assert.match(await fx.undo(), /^Rubbed out ink on/);
+});
+
+test('a line that is tidied as it is drawn is saved through the assistant door too, and only with its line', async (t) => {
+  const fx = await open(t);
+  const body = { target_id: 'gate', strokes: [{ ...line(NEAT), first_path: ROUGH }] };
+  const { ink_node: ink } = await fx.assistant(`${HERE}/ink/annotate`, { method: 'POST', body });
+  const at = `${HERE}/view-overrides`;
+  const { view_overrides: rows } = await fx.api(`${at}?owner_id=app:drawing&target_container_id=${ink.id}`);
+  assert.equal(readFirsts(rows[0]).size, 1);
+  const row = { target_container_id: fx.ink.id, owner_id: 'app:drawing', persistence: 'saved', deltas_json: '{}' };
+  await assert.rejects(fx.assistant(at, { method: 'POST', body: row }));
 });

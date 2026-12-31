@@ -189,7 +189,8 @@ export function changeDrawing(repo, body, rawCtx) {
       }
       if (parts?.length === 0) softDeleteInkStroke(joined.studioDb, id, ctx);
       else if (parts) {
-        const its = pens[id] ?? penOf(joined.getNode(drawing).properties_json, id);
+        // Null is the plain pen, and says something too.
+        const its = Object.hasOwn(pens, id) ? pens[id] : penOf(joined.getNode(drawing).properties_json, id);
         for (const part of cut(joined, ctx, line, parts, patch)) pens[part] = its;
       } else
         updateInkStroke(

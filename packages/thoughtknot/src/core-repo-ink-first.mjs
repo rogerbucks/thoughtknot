@@ -1,6 +1,7 @@
 // Keeps the first version of each line that is tidied, beside its drawing (#3400). It is in a row of its own, because the
 // properties of a drawing are read by the search, and thousands of numbers would fill that. No database update.
 import { firstNow, pointsOf, readFirsts } from '../web/ink-first.js';
+import { createViewOverrideRecord } from './core-repo-entities.mjs';
 import { softDeleteViewOverride, updateViewOverride } from './core-repo-crud.mjs';
 
 /** Whose rows these are. Lists leave them out unless they are asked for. */
@@ -46,8 +47,10 @@ export function keepFirsts(joined, db, drawing, { was, tidied, gone }, ctx) {
   const deltas_json = JSON.stringify({ ...others, v: 1, lines: Object.fromEntries(firsts) });
   if (row) updateViewOverride(joined.studioDb, row.id, row.rev, { deltas_json }, ctx);
   else
-    joined.createViewOverride(
+    createViewOverrideRecord(
+      joined.studioDb,
       { target_container_id: drawing, owner_id: DRAWING_OWNER, persistence: 'saved', deltas_json },
-      ctx,
+      joined._ctx(ctx),
+      { isWithInk: true },
     );
 }

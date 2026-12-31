@@ -72,6 +72,13 @@ function fit(f) {
   zoomTo(f, Math.min(4, by || 1), middle(f), [(at.left + at.right) / 2, (at.top + at.bottom) / 2]);
 }
 
+function isInView(f) {
+  const { left, top, right, bottom } = boxOf(f.lines);
+  const [sheet, paper] = [f.sheet, f.paper].map((el) => el.getBoundingClientRect());
+  const [x, y] = [(n) => sheet.left + (n + f.round) * f.zoom, (n) => sheet.top + (n + f.round) * f.zoom];
+  return x(left) >= paper.left && x(right) <= paper.right && y(top) >= paper.top && y(bottom) <= paper.bottom;
+}
+
 /** Leaves room for the panel that is open over it, so that the drawing can be seen while it changes. */
 function makeRoom(f, body) {
   const panel = body?.closest?.('.tk-nm');
@@ -88,7 +95,8 @@ function makeRoom(f, body) {
     Object.assign(panel.style, { left: 'auto', right: '12px', top: px(top), bottom: 'auto' });
     panel.style.maxHeight = `calc(100% - ${px(top + 12)})`;
   }
-  fit(f);
+  // The zoom stays, and nothing moves under a press, unless the panel is over the drawing.
+  if (panel && !isInView(f)) fit(f);
 }
 
 /** The drawing as it is stored now, after a change here or somewhere else. False when it is not there any more. */

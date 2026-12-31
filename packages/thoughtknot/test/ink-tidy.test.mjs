@@ -132,3 +132,26 @@ test('As I draw: Free changes nothing, Shapes only what is clearly a shape, and 
   assert.ok(span(drawnAs('smooth', along([[0, 0], [90, 0]], 40)), 1) < span(along([[0, 0], [90, 0]], 40), 1)); // prettier-ignore
   assert.deepEqual(drawnAs('smooth', [[1, 1], [2, 2]]), [[1, 1], [2, 2]]); // prettier-ignore
 });
+
+test('writing stays open: a dash, a C and a short stroke keep their ends, and a ring still closes', () => {
+  const arc = (radius, degrees) =>
+    Array.from({ length: 24 }, (_, i) => {
+      const turn = ((20 + (degrees * i) / 23) * Math.PI) / 180;
+      return [100 + Math.cos(turn) * radius, 100 + Math.sin(turn) * radius];
+    });
+  const dash = (long) => Array.from({ length: 13 }, (_, i) => [(long * i) / 12, i % 2 ? 0.4 : 0]);
+  const gap = (points) => Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]);
+  const after = (option, points) => tidy(option, [{ id: 'a', points, width: 3 }])[0].points;
+  for (const points of [dash(12), dash(16), arc(20, 315), arc(8, 300), arc(100, 315)]) {
+    for (const made of [
+      after('smooth', points),
+      after('join', points),
+      drawnAs('smooth', points),
+      drawnAs('shapes', points),
+    ]) {
+      assert.ok(Math.abs(gap(made) - gap(points)) < 1, `${gap(points)} became ${gap(made)}`);
+    }
+  }
+  assert.ok(gap(after('join', arc(40, 345))) < 1);
+  assert.ok(gap(drawnAs('shapes', arc(40, 350))) < 1);
+});

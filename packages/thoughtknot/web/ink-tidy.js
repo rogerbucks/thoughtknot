@@ -26,9 +26,15 @@ const sizeOf = (points) => {
   return Math.hypot(width, height) || 1;
 };
 
-/** Whether a line comes back to where it began. */
-export const isClosed = (points) =>
-  points.length > 6 && apart(points[0], points.at(-1)) < Math.max(14, lengthOf(points) * 0.15);
+/**
+ * Whether a line comes back to where it began. The gap can be as large as `most` of its size, so a dash or an open letter
+ * is not closed, however small it is.
+ */
+export const isClosed = (points, most = 1 / 3) =>
+  points.length > 6 &&
+  apart(points[0], points.at(-1)) < Math.min(Math.max(14, lengthOf(points) * 0.15), sizeOf(points) * most);
+/** The largest gap that counts as none, and the largest that is closed without asking for a shape. */
+const [NO_GAP, SMALL_GAP] = [0.06, 0.15];
 
 /** The place on a path that is nearest to a point, and how far that is. */
 function nearestOn(path, point) {
@@ -110,7 +116,8 @@ function onto(points, corners) {
 }
 
 function smooth(points) {
-  const [closed, last] = [isClosed(points), points.length - 1];
+  // It only evens out, so ends that do not meet stay apart.
+  const [closed, last] = [isClosed(points, NO_GAP), points.length - 1];
   let out = points;
   for (let turn = 0; turn < Math.min(24, points.length / 2); turn++) {
     const was = out;
@@ -198,6 +205,7 @@ export function drawnAs(way, points) {
   if (way === 'smooth') return size > 0 ? smooth(points) : points;
   if (way === 'straight') return size > 8 ? onto(points, levelled([points[0], points.at(-1)])) : points;
   if (way !== 'shapes' || size < WRITING || points.length < 8) return points;
+  if (isClosed(points) && !isClosed(points, SMALL_GAP)) return points;
   const { name, off, points: made } = shapeOf(points);
   const isClear = name === 'line' ? size > 60 && off / size < 0.05 : name !== 'lines' && off / size < 0.045;
   return isClear ? made : points;
@@ -218,7 +226,7 @@ const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 function join(line, picked, all) {
   const { points } = line;
   const [first, last] = [points[0], points.at(-1)];
-  if (points.length > 6 && apart(first, last) < Math.max(18, lengthOf(points) * 0.14)) {
+  if (isClosed(points, 0.2)) {
     const to = half(first, last);
     return pullEnd(pullEnd(points, true, to), false, to);
   }
