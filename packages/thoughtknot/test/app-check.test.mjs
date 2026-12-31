@@ -224,7 +224,7 @@ test('every answer has a sentence, and says what to do when it needs the user', 
 
 const PRINTED = `gui/501/com.thoughtknot.backup = {
 	active count = 0
-	path = /Users/x/Library/LaunchAgents/com.thoughtknot.backup.plist
+	path = /Volumes/A/Library/LaunchAgents/com.thoughtknot.backup.plist
 	state = not running
 
 	program = /usr/local/bin/node
@@ -233,7 +233,7 @@ const PRINTED = `gui/501/com.thoughtknot.backup = {
 		/x/src/backup-cli.mjs
 		--once
 		--vault
-		/Users/x/My Vault
+		/Volumes/A/My Vault
 		--backup-root=/Volumes/B
 	}
 
@@ -250,7 +250,7 @@ test('it reads what macOS says about a job', async () => {
     isOn: true,
     isRunning: false,
     hasFailed: true,
-    vaultRoot: '/Users/x/My Vault',
+    vaultRoot: '/Volumes/A/My Vault',
     backupRoot: '/Volumes/B',
   });
   const never = readPrinted(PRINTED.replace('78: EX_CONFIG', '(never exited)').replace('runs = 3', 'pid = 12'));
