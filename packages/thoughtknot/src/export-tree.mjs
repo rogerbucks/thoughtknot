@@ -1,6 +1,7 @@
 // Where each note goes in a copy of everything (#3590). A note that holds others becomes a folder. One that is in several
 // notes goes in the one nearest the top, and the list of all notes says where else it was.
 import { createNames, joinPath, safeName } from './export-names.mjs';
+import { openItem } from './export-private.mjs';
 
 const parse = (text) => JSON.parse(text || '{}');
 /** Deeper than this, a path gets too long for some disks and apps. */
@@ -12,18 +13,21 @@ const OWN = new Set(['altitude_band', 'grouping', 'watchers', 'proposals', 'layo
 
 export const collectionOf = (node) => node.props._legacy_collection ?? node.props._mission_store ?? node.kind;
 
-/** Every live item, with what it holds read from its text, by what becomes of it. */
-export function readItems(db) {
+/** Every live item, with what it holds read from its text, by what becomes of it. Research has nothing marked private. */
+export function readItems({ db, privacyTier }) {
   const all = db
     .prepare("SELECT * FROM nodes WHERE deleted_at IS NULL AND persistence = 'saved' ORDER BY rowid")
     .all()
-    .map((row) => ({ ...row, props: parse(row.properties_json), content: parse(row.content_json) }));
+    .map((row) => ({ ...row, props: parse(row.properties_json), content: parse(row.content_json) }))
+    .map((one) => (privacyTier === 'tier1_private' ? one : openItem(one)));
   const what = (one) => {
     if (NOT_NOTES.has(one.kind)) return one.kind;
     return one.role === 'lens' || OWN.has(collectionOf(one)) ? 'own' : 'notes';
   };
   const { notes = [], ink = [], comments = [], own = [] } = Object.groupBy(all, what);
-  return { total: all.length, notes, ink, comments, own };
+  const byId = new Map(all.map((one) => [one.id, one]));
+  const locked = all.reduce((sum, one) => sum + (one.locked ?? 0), 0);
+  return { total: all.length, byId, locked, notes, ink, comments, own };
 }
 
 const push = (map, key, one) => (map.has(key) ? map.get(key).push(one) : map.set(key, [one]));

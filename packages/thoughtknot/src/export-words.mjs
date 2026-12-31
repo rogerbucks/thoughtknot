@@ -3,9 +3,9 @@
 import { readEmbed } from '../web/note-embed-line.js';
 import { valueIn } from '../web/table-text.js';
 import { baseOf, linkTo } from './export-names.mjs';
+import { WORD_FIELDS } from './export-private.mjs';
 import { isPlainObject } from './schema.mjs';
 
-const WORD_FIELDS = ['note', 'text', 'summary', 'body', 'description'];
 /** What the app keeps about an item, which is not something that the user wrote. */
 const ABOUT = new Set(
   (
@@ -26,7 +26,6 @@ const PLAIN_KINDS = new Set([
   'map',
   'section',
 ]);
-const PRIVATE = /^(?:tier1_private|private|tier1)$/i;
 const PICTURE = /^data:([a-z]+\/[a-z0-9.+-]+)?(?:;[a-z0-9=-]+)*;base64,([a-z0-9+/=\s]+)$/i;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const lines = (text) => text.replace(/\r\n?/g, '\n');
@@ -39,20 +38,14 @@ const listed = (data) =>
     .join('\n');
 
 /**
- * The words of a note, and what else is in it: `pictures` that are in the text itself, how many parts are `locked`, and
- * the parts that are `kept` in the list of all notes, because Markdown has no place for them.
+ * The words of a note, and what else is in it: `pictures` that are in the text itself, and the
+ * parts that are `kept` in the list of all notes, because Markdown has no place for them.
  */
-export function wordsOf(node, isPrivate) {
+export function wordsOf(node) {
   const { content } = node;
   const [parts, pictures, kept] = [[], [], {}];
-  let locked = 0;
   const other = [];
   for (const block of Array.isArray(content.blocks) ? content.blocks : []) {
-    // As on the page: a part that is marked private is closed in a research note.
-    if (!isPrivate && PRIVATE.test(String(block?.privacy_tier ?? ''))) {
-      locked += 1;
-      continue;
-    }
     const { type, text, src, map_id: map } = block ?? {};
     const name = plain(block?.caption || block?.alt || block?.title || block?.filename || 'Picture');
     const [, mime, data] = typeof src === 'string' ? (PICTURE.exec(src) ?? []) : [];
@@ -83,7 +76,7 @@ export function wordsOf(node, isPrivate) {
     parts.push(listed(Object.fromEntries(written)));
   } else Object.assign(kept, Object.fromEntries(written));
   Object.assign(kept, Object.fromEntries(more.filter((one) => !written.includes(one))));
-  return { parts: parts.filter((part) => part !== ''), pictures, locked, kept };
+  return { parts: parts.filter((part) => part !== ''), pictures, kept };
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;

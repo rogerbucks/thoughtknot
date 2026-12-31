@@ -9,6 +9,7 @@ import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
 import { linkTo, safeName } from '../src/export-names.mjs';
+import { maySay } from '../src/export-private.mjs';
 import { PASS, sha, start } from './folder-load-fixture.mjs';
 
 const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from('made-up picture')]);
@@ -173,6 +174,44 @@ test('everything comes out as files, with links between them', async (t) => {
   assert.deepEqual(again.how.missing, ['Notes/Garden/Beds north south/Gate photo.png']);
   assert.match(again.files.get('Read me first.txt').toString(), /could not be read:\n.*Gate photo\.png/);
   assert.equal(again.files.size, files.size - 1);
+});
+
+test('what is marked private in a research note is in no file of the copy, wherever it is', async (t) => {
+  const app = await start(t);
+  const { repo } = await fill(app);
+  const closed = (text, more = {}) => ({ type: 'rich_text', privacy_tier: 'tier1_private', text, ...more });
+  const open = (text, more = {}) => ({ type: 'rich_text', text, ...more });
+  // Written as an older app or an import could have left them.
+  const put = (id, kind, content, props = {}) => {
+    repo.createNode({ id, title: `Note ${id}`, topic: 'garden', role: 'element', kind }, HUMAN);
+    const set = 'UPDATE nodes SET content_json = ?, properties_json = ? WHERE id = ?';
+    app.coordinator.researchDb.writeImmediate((db) =>
+      db.prepare(set).run(JSON.stringify(content), JSON.stringify(props), id),
+    );
+  };
+  put('m1', 'note', { note: 'hush01', blocks: [closed('hush02')] });
+  put('m2', 'note', { body: 'hush03', blocks: [open('Seen here'), closed('hush04')] });
+  put('m3', 'note', { blocks: [{ type: 'group', children: [closed('hush05'), open('Seen inside')] }] });
+  put('m4', 'note', { privacy_tier: 'Private', blocks: [open('hush06')], more: 'hush07' }, { why: 'hush08' });
+  put(
+    'm5',
+    'grouping',
+    { blocks: [closed('hush09')], part: { privacy_tier: 'tier1', x: 'hush10' } },
+    { note: 'hush11' },
+  );
+  put('m6', 'note', { blocks: [open('Seen last')] }, { parts: [{ privacy_tier: 'private', text: 'hush12' }] });
+  put('m7', 'note', { blocks: [{ type: 'image', src: 'https://x.test/private/hush13.png' }] });
+  const why = { why: 'Seen why', part: { privacy_tier: 'private', x: 'hush14' } };
+  repo.createEdge({ id: 'e2', from_id: 'm1', to_id: 'm2', kind: 'depends_on', properties_json: why }, HUMAN);
+  const { files, how } = await copyOf(app);
+  const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
+  assert.deepEqual(all.match(/hush\d\d/g), null);
+  for (const seen of ['Seen here', 'Seen inside', 'Seen last', 'Seen why', 'From before'])
+    assert.ok(all.includes(seen), seen);
+  assert.equal(how.counts.locked, 8);
+  assert.match(files.get('Read me first.txt').toString(), /marked private: 8/);
+  const item = { locked: 1, content: { blocks: [open('Seen here')] } };
+  assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
 });
 
 test('the Notes folder loads into an empty vault, and a copy of that is the same', async (t) => {

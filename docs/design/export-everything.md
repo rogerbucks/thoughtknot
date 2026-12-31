@@ -25,7 +25,7 @@ One folder, `ThoughtKnot Research 2026-12-31` or `ThoughtKnot Private 2026-12-31
 - A note that holds others becomes a folder. When it has words of its own, they are in a note of the same name in that folder.
 - A drawing becomes an SVG picture next to its note.
 
-Not in it: older versions, the bin, frozen copies, how things are laid out, settings and keys. A backup has those. Parts of a research note that are marked private stay out, and are counted.
+Not in it: older versions, the bin, frozen copies, how things are laid out, settings and keys. A backup has those. What is marked private in a research note stays out, and is counted: a part, a part inside another, or the whole note. So do words that only that part has, in an older field, a highlight or the quote of a comment (`src/export-private.mjs`).
 
 ## Rules
 

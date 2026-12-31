@@ -8,6 +8,7 @@ import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
 import { listComments } from './core-repo-comments.mjs';
 import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { listMarks } from './core-repo-marks.mjs';
+import { maySay, openPart } from './export-private.mjs';
 
 const cell = (value) => {
   if (value === null || value === undefined) return '';
@@ -40,7 +41,8 @@ export const otherRecords = (own) =>
     own.map((one) => [one.title, one.kind, one.created_at, one.updated_at, one.content, one.props]),
   );
 
-export function links(db, pathOf) {
+export function links({ db, privacyTier }, pathOf) {
+  const open = privacyTier === 'tier1_private' ? (one) => one : (one) => openPart(one) ?? {};
   // What a drawing is on is said by where its file is.
   const rows = db
     .prepare(
@@ -53,7 +55,7 @@ export function links(db, pathOf) {
     rows
       .filter((e) => pathOf(e.from_id) && pathOf(e.to_id))
       .map((e) => {
-        const { label, why, ...rest } = JSON.parse(e.properties_json || '{}');
+        const { label, why, ...rest } = open(JSON.parse(e.properties_json || '{}'));
         const details = Object.keys(rest).length > 0 ? rest : '';
         const at = [pathOf(e.from_id), pathOf(e.to_id)];
         return [...at, e.kind, label, why, e.direction_mode, e.trust_status, e.created_at, details];
@@ -62,22 +64,26 @@ export function links(db, pathOf) {
 }
 
 const WHO = { you: 'You', window: 'You or an assistant, in the assistant’s app', assistant: 'An assistant' };
-export function comments(studioDb, pathOf) {
+/** Words that were kept from a note which are now only in a closed part of it are left out. */
+export function comments(studioDb, pathOf, byId) {
   const all = listComments(studioDb, { isUser: true }).comments;
   const ids = new Set(all.map((c) => c.id));
-  const rows = all.map((c) => {
-    const quote = typeof c.quote === 'string' ? c.quote : (c.quote?.words ?? '');
-    return [c.id, pathOf(c.node_id), WHO[c.by], c.at, c.body, quote, c.is_open ? 'Open' : 'Done', c.reply_to];
-  });
+  const rows = all
+    .filter((c) => !byId.get(c.id)?.isClosed)
+    .map((c) => {
+      const kept = typeof c.quote === 'string' ? c.quote : (c.quote?.words ?? '');
+      const quote = maySay(byId.get(c.node_id), kept) ? kept : '';
+      return [c.id, pathOf(c.node_id), WHO[c.by], c.at, c.body, quote, c.is_open ? 'Open' : 'Done', c.reply_to];
+    });
   const heads = ['Comment', 'On', 'By', 'Made', 'Words', 'About these words', 'State', 'Answers comment'];
   return { ids, text: list(heads, rows) };
 }
 
-export function highlights(studioDb, pathOf) {
+export function highlights(studioDb, pathOf, byId) {
   const { marks } = listMarks(studioDb, { isUser: true });
   return list(
     ['In', 'Words', 'Colour'],
-    marks.map((m) => [pathOf(m.node_id), m.words, m.color]),
+    marks.filter((m) => maySay(byId.get(m.node_id), m.words)).map((m) => [pathOf(m.node_id), m.words, m.color]),
   );
 }
 

@@ -74,6 +74,16 @@ const noteCopy = ({ studioDb }) =>
     }),
   );
 
+/** How a private copy went has names of files in it, so it goes when the notes are locked. */
+function forgetAtLock(job, open) {
+  const look = setInterval(() => {
+    if (isOpenTo(job, open) && Date.now() - job.at <= KEEP_MS) return;
+    clearInterval(look);
+    for (const [id, one] of jobs) if (one === job) jobs.delete(id);
+  }, LOOK_MS * 4);
+  look.unref();
+}
+
 async function send(job, { res, store, zone, repo, sessions, coordinator }) {
   Object.assign(job, { state: 'running', at: Date.now() });
   const assertOpen = () => {
@@ -122,6 +132,7 @@ async function send(job, { res, store, zone, repo, sessions, coordinator }) {
     if (why === FAULT) throw err;
   } finally {
     clearInterval(look);
+    if (zone === 'private') forgetAtLock(job, { sessions, coordinator });
   }
 }
 

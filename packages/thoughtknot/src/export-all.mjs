@@ -39,7 +39,7 @@ function namePaths(items, db) {
   const words = new Map();
   const pathOf = new Map();
   for (const node of items.notes) {
-    const about = wordsOf(node, node.privacy_tier === 'tier1_private');
+    const about = wordsOf(node);
     words.set(node.id, about);
     for (const id of linkedIn(about.parts)) linked.add(id);
   }
@@ -96,6 +96,7 @@ function drawingFiles(items, named, db) {
     "SELECT to_id FROM edges WHERE from_id = ? AND kind = 'annotates' AND deleted_at IS NULL ORDER BY rowid LIMIT 1",
   );
   return items.ink.flatMap((ink) => {
+    if (ink.isClosed) return [];
     const svg = lists.drawingOf(db, ink);
     if (!svg) return [];
     const at = places.get(on.get(ink.id)?.to_id);
@@ -117,13 +118,13 @@ function tagsOf(notes, db) {
 export function planExport(vault) {
   const { studioDb } = vault.repo;
   const { db } = studioDb;
-  const items = readItems(db);
+  const items = readItems(studioDb);
   const fields = listFields(db);
   openBook(bookOf(db, fields));
   const tags = tagsOf(items.notes, db);
   const named = namePaths(items, db);
   const { placements, places, take, words, pathOf } = named;
-  const left = { locked: 0, gone: 0 };
+  const left = { locked: items.locked, gone: 0 };
   const entries = [];
   const notes = noteFiles(items, named, { tags, fields });
   const drawings = drawingFiles(items, named, db);
@@ -150,7 +151,6 @@ export function planExport(vault) {
     size: Number(node.content.size) || 0,
   }));
   entries.push(...files, ...drawings.map((one) => ({ ...one, path: inNotes(one.path) })));
-  for (const { locked } of words.values()) left.locked += locked;
 
   const titles = new Map([...items.own, ...items.comments].map((one) => [one.id, one.title || one.kind]));
   const said = (id) => (pathOf.has(id) ? inNotes(pathOf.get(id).path) : (titles.get(id) ?? ''));
@@ -161,7 +161,7 @@ export function planExport(vault) {
     files: entries.filter((one) => one.isFile).length,
     drawings: drawings.length,
     tables: tables.length,
-    comments: items.comments.length,
+    comments: items.comments.filter((one) => !one.isClosed).length,
     bytes: files.reduce((sum, one) => sum + one.size, 0),
     ...left,
   };
@@ -200,13 +200,13 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     if (node.kind !== collectionOf(node)) details.type = collectionOf(node);
     return { node, path: said(node.id), title, tags: tags.get(node.id) ?? [], alsoIn: alsoIn.map(said), details };
   });
-  const comments = lists.comments(studioDb, said);
+  const comments = lists.comments(studioDb, said, items.byId);
   const own = [...items.own, ...items.comments.filter((one) => !comments.ids.has(one.id))];
   const more = [
     ['All notes', lists.allNotes(rows)],
-    ['Links', lists.links(db, said)],
+    ['Links', lists.links(studioDb, said)],
     ['Comments', comments.text],
-    ['Highlights', lists.highlights(studioDb, said)],
+    ['Highlights', lists.highlights(studioDb, said, items.byId)],
     ['Timelines', lists.timelines(db, said)],
     ['Fields', lists.fieldList(fields)],
     ['Other records', lists.otherRecords(own)],
