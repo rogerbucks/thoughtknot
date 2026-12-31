@@ -6,6 +6,7 @@ import { boxOf } from './item-size.js';
 import { lanesIn, placeAround } from './note-embed-line.js';
 import { dayUnder, dropOnDay } from './note-dates.js';
 import { blanksOf, hasFormula, rawOf } from './note-fields-data.js';
+import { dropInLinks, linkUnder } from './note-links.js';
 import { TAGS } from './note-groups.js';
 import { counted, saveMany, setOnMany } from './note-many.js';
 import { groupOf, groupedBy, groupsIn, optionsOf, saveOptions } from './note-options.js';
@@ -37,7 +38,7 @@ export const laneOf = (from, el) => headAt(from, el)?.dataset.group ?? null;
 
 /** The group under the pointer, when it is another one than the item came from. */
 export function laneUnder(ctx, what, under, at) {
-  const other = dayUnder(what, under, at.x) ?? treeUnder(ctx, what, under, at);
+  const other = dayUnder(what, under, at.x) ?? linkUnder(ctx, what, under) ?? treeUnder(ctx, what, under, at);
   if (other) return other;
   if (!under || what.lane === null || !ctx.ui.treeHost.contains(under)) return null;
   // The same note can be a board in the words and something else below them.
@@ -103,6 +104,7 @@ async function keepLanes(ctx, id, field) {
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */
 export function dropInLane(ctx, what, lane, isAdded) {
   const { group } = lane;
+  if (lane.links) return dropInLinks(ctx, what, lane);
   if (lane.tree) return dropInTree(ctx, what, lane);
   if (!group) return dropOnDay(ctx, what, lane);
   const by = what.box ? lanesIn(what.box)?.by : groupedBy(ctx, what.from);

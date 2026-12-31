@@ -124,6 +124,8 @@ export const RISKY = {
     `${WEB}note-screen-lines.js`,
     `${WEB}note-screen-lines-away.js`,
     `${WEB}note-tree.js`,
+    // Links two items, and takes a link away.
+    `${WEB}note-links.js`,
     // Ticks things off, and puts flashcards aside.
     `${WEB}note-done.js`,
     `${WEB}note-cards.js`,

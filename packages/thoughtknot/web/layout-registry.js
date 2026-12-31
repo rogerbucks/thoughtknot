@@ -119,12 +119,14 @@ registerLayout('board', {
   },
 });
 
-/** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js` and `note-pivot.js`. */
+/** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js`, `note-pivot.js` and `note-links.js`. */
 for (const [mode, label] of [
   ['calendar', 'Calendar'],
   ['schedule', 'Schedule'],
   ['hierarchy', 'Hierarchy'],
   ['pivot', 'Pivot'],
+  ['mind', 'Mind map'],
+  ['network', 'Network'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }

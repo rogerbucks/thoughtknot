@@ -39,7 +39,7 @@ const say = wordsFor('note-tree', {
 const SHOWN_MS = 10_000;
 const MAX_LISTED = 40;
 /** Links that say what the first one is under. In any other link the second one is under the first. */
-const UPWARD = new Set(['part_of', 'child_of', 'belongs_to', 'reports_to', 'derived_from', 'based_on']);
+export const UPWARD = new Set(['part_of', 'child_of', 'belongs_to', 'reports_to', 'derived_from', 'based_on']);
 const nameOf = (node) => node?.title || say('untitled');
 const live = (row) => !row.deleted_at;
 

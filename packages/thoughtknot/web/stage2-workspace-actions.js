@@ -4,6 +4,7 @@ import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from '
 import { tidyMap } from './note-screen-map-tidy.js';
 import { nameFields } from './note-fields-data.js';
 import { isDated, renderDates } from './note-dates.js';
+import { isLinked, renderLinks } from './note-links.js';
 import { renderTree } from './note-tree.js';
 import { renderPivot } from './note-pivot.js';
 import { arranged, itemsIn, leaveNew } from './note-options.js';
@@ -224,6 +225,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     onEditTitle: (...title) => ctx.saveTitle(...title),
     drawLayout: (node, data) => {
       if (data.mode === 'hierarchy') return renderTree(ctx, node, data, nodesById);
+      if (isLinked(data.mode)) return renderLinks(ctx, node, data, nodesById);
       if (data.mode === 'pivot') return renderPivot(ctx, node, data, nodesById);
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
