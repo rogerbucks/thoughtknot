@@ -496,7 +496,7 @@
 
   /**
    * `starts` has where each line begins in the whole text. `place` gives an element for a line that stands for something
-   * else, and null for any other line.
+   * else, and null for any other line. It also gets where the line begins.
    */
   function renderBlocks(doc, parent, lines, starts, put, place = () => null) {
     const inLine = (n, start) => from(put, starts[n] + start);
@@ -638,7 +638,7 @@
         continue;
       }
 
-      const placed = place(line);
+      const placed = place(line, starts[i]);
       if (placed) {
         parent.appendChild(placed);
         i += 1;

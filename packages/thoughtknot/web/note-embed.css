@@ -88,3 +88,57 @@
 .tk-embed-box .tk-chart-label {
   overflow-wrap: anywhere;
 }
+
+/* The list that opens on "/" while words are typed. */
+.tk-place-menu {
+  position: absolute;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 16px));
+  max-height: 45%;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--tk-ink) 20%, transparent);
+}
+
+.tk-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tk-place-row:is([aria-selected='true'], :hover) {
+  background: var(--tk-well);
+}
+
+.tk-place-row[aria-selected='true'] {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-place-row > .tk-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.tk-place-name {
+  flex: 1 1 0;
+  min-width: 40%;
+  overflow-wrap: anywhere;
+}
+
+.tk-place-hint {
+  color: var(--tk-muted);
+  font-size: 12px;
+}

@@ -129,7 +129,10 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   const box = mk(doc, 'section', `tk-embed-box as-${as}`);
   box.dataset.nodeId = node.id;
   box.setAttribute('aria-label', say(view.name, { title: nameOf(node) }));
+  // Choosing an item is about the open note, also when it is chosen in here.
+  const { selectItem } = ctx;
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
+  ctx.selectItem = selectItem;
   const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded });
   box.append(drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) }), ...shown);
   if (view !== VIEWS.table && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
@@ -137,7 +140,9 @@ function drawOriginal(ctx, node, { as, nth, nodesById }) {
   else local.itemsIn.delete(node.id);
   box.onclick = (ev) => {
     ev.stopPropagation();
-    if (!ev.target?.closest?.('a, button')) callbacks.onSelect(node.id);
+    // One press chooses it, also when it holds others, because its menu is the only way to change how it is shown.
+    const isDrawing = ctx.inkController?.getState().drawMode;
+    if (!isDrawing && !ev.target?.closest?.('a, button')) ctx.selectItem(node.id);
   };
   box.ondblclick = (ev) => {
     ev.stopPropagation();
@@ -230,6 +235,11 @@ function fill(run, el, nth) {
 export function fillEmbeds(ctx, root = ctx.ui.treeHost) {
   const run = { ctx, count: 0 };
   for (const [i, el] of (root.querySelectorAll?.(PLACE) ?? []).entries()) fill(run, el, i + 1);
+  const { wantEmbed: want, activeContainerId } = ctx.local;
+  if (want?.noteId !== activeContainerId) return;
+  ctx.local.wantEmbed = null;
+  const its = [...root.querySelectorAll(PLACE)].filter((el) => el.dataset.embedId === want.id);
+  its.at(-1)?.scrollIntoView?.({ block: 'center' });
 }
 
 /** What goes in the notes once their items are drawn. */
