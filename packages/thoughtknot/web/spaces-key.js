@@ -8,8 +8,10 @@ import { wordsFor } from './words.js';
 const say = wordsFor('workspace-key', {
   again: 'Show it again',
   back: 'Back',
+  backSome: 'What this key opens is back. The list says which ones still need something.',
   card: "Your workspaces can't be opened on another Mac yet",
-  cardHint: 'Save their recovery key once. Without it, a lost Mac takes them along.',
+  cardHint:
+    'Save their recovery key once. Without it, nobody can open them if this Mac is lost, not even from a backup.',
   copied: 'Copied.',
   copy: 'Copy',
   gone: "The key of your workspaces isn't on this Mac",
@@ -18,11 +20,15 @@ const say = wordsFor('workspace-key', {
   key: 'Recovery key',
   listHint: 'Your notes are not touched. All assistants lose their access, and you can give it back.',
   listTitle: 'The list of your workspaces is damaged',
+  look: 'Look again',
   makeList: 'Make the list again',
+  more: 'One more minute',
   mended: 'Your workspaces are back.',
   newKey: 'Go on without it',
+  newKeyDone: 'My notes are open. The others wait for their old recovery key.',
   noKey: "I don't have it",
-  noKeyHint: 'My notes open again. The others stay shut until you find the key, and nothing in them is deleted.',
+  noKeyHint:
+    'My notes open again. The others stay shut until you find the key, and nothing in them is deleted. This Mac gets a new key, so save that one too.',
   noKeyTitle: 'Go on without the key?',
   noPasskey:
     'This needs a passkey, and there is none here. You can see the key in Terminal, in the folder of ThoughtKnot:',
@@ -31,10 +37,14 @@ const say = wordsFor('workspace-key', {
   proveHint: 'This shows that you can read what you saved.',
   proveTitle: 'Did you save it?',
   save: 'Save the key',
-  saveHint: 'Put it in a password manager, or write it on paper. It opens every workspace except My notes.',
+  saveHint:
+    'Put it in a password manager, or write it on paper. It opens the research notes of every workspace except My notes. Private notes have a key of their own.',
   saved: 'The recovery key is saved.',
   savedIt: 'I saved it',
-  soon: 'It goes away in one minute.',
+  soon: 'It goes away in one minute, so nobody else reads it.',
+  soonGone: 'It goes away in {count} seconds.',
+  still: 'It still needs repair.',
+  terminalHint: 'Come back here when you have done that.',
   title: 'Recovery key of your workspaces',
   typeIt: 'Type its recovery key',
   yes: 'Yes',
@@ -42,6 +52,8 @@ const say = wordsFor('workspace-key', {
 
 const ROUTE = '/api/host/spaces';
 const SHOWN_MS = 60_000;
+/** How long before the key goes away the window says so. */
+const WARN_MS = 20_000;
 
 /** `win` is the window with what it draws with. `onDone` takes the new list and draws all workspaces, with a line of words. */
 export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFor, showMs = SHOWN_MS }) {
@@ -81,9 +93,17 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
       back,
       mk(doc, 'p', '', say('noPasskey')),
       mk(doc, 'code', 'tk-space-code', command),
-      row(copyOf(command)),
+      hint(say('terminalHint')),
+      row(copyOf(command), lookButton()),
     );
     win.focusFirst();
+  }
+
+  /** For what was done somewhere else, such as in Terminal or in a folder. */
+  const lookButton = () => button(say('look'), 'tk-less-btn', () => void attempt(lookAgain));
+  async function lookAgain() {
+    const answer = await api(ROUTE);
+    onDone(answer, answer.fault ? say('still') : '');
   }
 
   const copyOf = (text) =>
@@ -103,10 +123,20 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
       hide();
       drawProve(part, back);
     };
-    const timer = setTimeout(prove, showMs);
-    timer.unref?.();
+    let timers = [];
+    const stopTimers = () => timers.splice(0).forEach((one) => clearTimeout(one));
+    const later = (run, ms) => {
+      const timer = setTimeout(run, ms);
+      timer.unref?.();
+      return timer;
+    };
+    const start = () => {
+      stopTimers();
+      tell('');
+      timers = [later(() => tell(say('soonGone', { count: WARN_MS / 1000 })), showMs - WARN_MS), later(prove, showMs)];
+    };
     hide = () => {
-      clearTimeout(timer);
+      stopTimers();
       code.textContent = '';
       hide = () => {};
     };
@@ -116,7 +146,9 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
       hide();
       back();
     };
-    show(say('title'), stop, mk(doc, 'p', '', say('saveHint')), code, hint(say('soon')), row(go, copyOf(key)));
+    const more = button(say('more'), 'tk-less-btn', start);
+    show(say('title'), stop, mk(doc, 'p', '', say('saveHint')), code, hint(say('soon')), row(go, copyOf(key), more));
+    start();
     go.focus();
   }
 
@@ -137,16 +169,20 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
   function drawType(back, { title = say('typeIt'), hintText = say('goneHint'), more = null } = {}) {
     const { label, input } = field(say('key'), '');
     Object.assign(input, { required: true, maxLength: 120, spellcheck: false });
-    const send = async () => onDone(await post('/mend', { key: input.value }), say('mended'));
+    const send = async () => done(await post('/mend', { key: input.value }));
     show(title, back, mk(doc, 'p', '', hintText), form([label], send, say('go')), more);
     input.focus();
   }
+
+  /** A key can open some of them, so this never says that all is well when it is not. */
+  const done = (answer) =>
+    onDone(answer, say(answer.spaces.some((one) => one.state === 'repair') ? 'backSome' : 'mended'));
 
   function drawNoKey(back) {
     const go = button(
       say('newKey'),
       'tk-less-btn is-main',
-      () => void attempt(async () => onDone(await post('/mend', { isNewKey: true }), say('mended'))),
+      () => void attempt(async () => onDone(await post('/mend', { isNewKey: true }), say('newKeyDone'))),
     );
     show(
       say('noKeyTitle'),
@@ -166,14 +202,14 @@ export function createKeyScreens({ doc, api, win, onDone, askPasskey = passkeyFo
       return;
     }
     if (part !== 'list') {
-      show(say('otherWrong'), null, mk(doc, 'p', '', message));
-      win.focusClose();
+      show(say('otherWrong'), null, mk(doc, 'p', '', message), row(lookButton()));
+      win.focusFirst();
       return;
     }
     const go = button(
       say('makeList'),
       'tk-less-btn is-main',
-      () => void attempt(async () => onDone(await post('/mend', {}), say('mended'))),
+      () => void attempt(async () => done(await post('/mend', {}))),
     );
     show(say('listTitle'), null, mk(doc, 'p', '', say('listHint')), row(go));
     go.focus();

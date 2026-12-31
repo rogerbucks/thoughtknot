@@ -4,7 +4,7 @@
 import { CEILINGS, JOBS, STARTING_JOBS } from './ai-levels.mjs';
 import { askAgain, requireAgain } from './ask-again.mjs';
 import { clearExternalMcpHandlerCache } from './external-callers.mjs';
-import { Refusal } from './schema.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import {
   hasOkay,
@@ -96,11 +96,18 @@ const ACTIONS = Object.freeze({
       return withLevel(list, id, level);
     },
   },
-  job: {
-    isMore: (one, { job, answer }) => ORDER.indexOf(answer) > ORDER.indexOf(jobsOf(one)[job]?.now ?? 'no'),
-    run(list, id, { job, answer }) {
-      if (!SETTINGS.includes(job)) throw new Refusal('schema', 'Pick what this connection may do.');
-      return withJobs(list, id, { ...findOne(list, id).jobs, [job]: answer });
+  // One or more kinds of work at once, so the user is asked who they are only once.
+  jobs: {
+    isMore: (one, { answers }) => {
+      const has = jobsOf(one);
+      return Object.entries(answers ?? {}).some(
+        ([job, answer]) => ORDER.indexOf(answer) > ORDER.indexOf(has[job]?.now ?? 'no'),
+      );
+    },
+    run(list, id, { answers }) {
+      if (!isPlainObject(answers) || !Object.keys(answers).every((job) => SETTINGS.includes(job)))
+        throw new Refusal('schema', 'Pick what this connection may do.');
+      return withJobs(list, id, { ...findOne(list, id).jobs, ...answers });
     },
   },
   on: { isMore: () => true, run: (list, id) => withConnectionOn(list, id, true) },

@@ -48,7 +48,7 @@ async function opened({
     return el;
   };
   doc.body = doc.createElement('body');
-  doc.defaultView.location = { pathname: `/s/${HERE}/app`, href: 'http://localhost/now' };
+  doc.defaultView.location = { pathname: `/s/${HERE}/app`, href: 'http://localhost/now', origin: 'http://localhost' };
   const [asked, went] = [[], []];
   const answer = { isOn: true, spaces, looks: { colours: ['blue', 'red'], symbols: ['circle', 'star'] }, ...more };
   const api = async (url, { body } = {}) => {
@@ -223,7 +223,11 @@ async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given 
     if (url.includes('/topics/')) return { topics: [{ id: 'workspace-main', title: null }] };
     if (!body) return view;
     sent.push([url.replace('/api/host/assistants', ''), body]);
-    return body.isQuestion ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) } : view;
+    if (body.proof?.secret === 'a slip')
+      throw Object.assign(new Error('That is not the access code.'), { code: 'ask_again' });
+    return body.isQuestion
+      ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) }
+      : { ...view, secret: 'made-up' };
   };
   const spaces = [line(HERE, 'My notes', { asks: asks.length + olds.length }), line(THERE, 'Client A')];
   return { ...(await opened({ spaces, assistants })), sent };
@@ -246,6 +250,9 @@ test('letting an assistant in asks who it is, says what it means, and stopping c
   );
   await press('Let it in: Antigravity');
   await press('Let it in');
+  field(0).value = 'a slip';
+  await submit();
+  assert.match(read(), /Is it you\?.*not the access code/);
   field(0).value = 'my code';
   await submit();
   const about = { code: THERE, isAccepted: true };
@@ -258,7 +265,7 @@ test('a new outside assistant opens the workspace to strangers only after the sc
     [['trusted'], true],
     [['trusted', 'untrusted'], false],
   ]) {
-    const { press, submit, field, sent, dialog } = await withAssistants({ accepts });
+    const { press, submit, field, sent, dialog, read } = await withAssistants({ accepts });
     await press('Change Client A');
     await press('Assistants');
     await press('New outside assistant');
@@ -270,7 +277,35 @@ test('a new outside assistant opens the workspace to strangers only after the sc
     dialog.querySelectorAll('input').find((one) => one.type === 'checkbox').checked = true;
     await submit();
     assert.equal(sent.at(-1)[1].isAccepted, isTold ? true : undefined);
+    await press('Back');
+    assert.equal(field(0).value, 'Reader', 'what was filled in is still there');
+    await submit();
+    field(0).value = 'my code';
+    await submit();
+    assert.match(read(), /with this address and key/);
+    const values = dialog.querySelectorAll('input').map((one) => one.value);
+    assert.deepEqual(values, ['http://localhost/mcp/external', 'made-up']);
+    let isStopped = false;
+    dialog.dispatch('cancel', { preventDefault: () => (isStopped = true) });
+    assert.ok(isStopped, 'Escape does not lose the key');
+    await press('I have copied it');
+    assert.match(read(), /Assistants in Client A/);
   }
+});
+
+test('what an assistant may do is saved with a button, and the screen says where it counts', async () => {
+  const { press, submit, read, sent, dialog } = await withAssistants({ spaces: [HERE, THERE] });
+  await press('Change Client A');
+  await press('Assistants');
+  await press('Change Antigravity');
+  assert.match(read(), /counts in every workspace that it can use: My notes and Client A.*Turn off everywhere/);
+  await submit();
+  assert.deepEqual(sent, [], 'nothing was changed');
+  const selects = dialog.querySelectorAll('select');
+  [selects[0].value, selects[2].value] = ['yes', 'no'];
+  await submit();
+  const answers = { write: 'yes', finance: 'no' };
+  assert.deepEqual(sent, [['/con-1/jobs', { answers, isQuestion: true }]]);
 });
 
 test('what an assistant asks is a card at the top, and saying no needs no code', async () => {
@@ -288,7 +323,8 @@ test('what an assistant asks is a card at the top, and saying no needs no code',
 test('each line says what matters most about its workspace', () => {
   const goodAt = '2027-01-01T00:00:00Z';
   const say = (more) => lineOf(line(THERE, 'x', more), HERE);
-  assert.equal(say({ state: 'repair', backup: { ok: true, goodAt } }), 'Busy, or needs repair');
+  assert.equal(say({ state: 'repair', backup: { ok: true, goodAt } }), 'Needs repair');
+  assert.match(say({ state: 'updating' }), /^Busy/);
   assert.equal(say({ backup: { ok: false, goodAt } }), 'The last backup did not work');
   assert.match(say({ backup: { ok: true, goodAt, missingFiles: 2 } }), /some files were left out/);
   assert.match(say({ backup: { ok: true, goodAt } }), /^Backed up /);
@@ -309,7 +345,12 @@ test('the recovery key is on the screen for a moment, and saved once a part of i
   await press('Save the key');
   await tick();
   assert.ok(read().includes(shown), read());
-  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(45_000);
+  assert.match(read(), /goes away in 20 seconds/);
+  await press('One more minute');
+  t.mock.timers.tick(45_000);
+  assert.ok(read().includes(shown));
+  t.mock.timers.tick(15_000);
   assert.equal(read().includes(shown), false);
   assert.match(read(), /Type part 2 of the 8/);
   await press('Show it again');
@@ -348,12 +389,15 @@ test('a list that needs repair says so in the top bar, and has one thing to do',
   const three = await opened(about('app-key'));
   await three.press("I don't have it");
   await three.press('Go on without it');
+  assert.match(three.read(), /The others wait for their old recovery key/);
   assert.deepEqual(sent, [
     ['/mend', {}],
     ['/mend', { key: 'W-1' }],
     ['/mend', { isNewKey: true }],
   ]);
-  assert.match((await opened(about('place'))).read(), /Look at the folder/);
+  const four = await opened(about('place'));
+  await four.press('Look again');
+  assert.match(four.read(), /Look at the folder.*still needs repair/);
 });
 
 test('when changes by assistants show is one choice for each workspace', async () => {
@@ -517,4 +561,13 @@ test('an outside assistant from before is one card, and the answer needs no code
   await press('Ask me each time: Reader');
   assert.deepEqual(sent.at(-1), ['/before/say', { token: 'tok-1', answer: 'ask' }]);
   assert.match(read(), /Saved\./);
+});
+
+test('one that needs repair can be looked at again from its own screen', async () => {
+  const { press, asked } = await opened({
+    spaces: [line(HERE, 'My notes'), line(THERE, 'Client A', { state: 'repair' })],
+  });
+  await press('Change Client A');
+  await press('Check it again');
+  assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/check`, {}]]);
 });

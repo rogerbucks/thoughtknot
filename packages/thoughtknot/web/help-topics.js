@@ -516,8 +516,20 @@ export const HELP_TOPICS = Object.freeze([
     also: 'workspace vault client confidential separate wall switch new assistant sign in',
     steps: [
       'Press the name at the top, then New workspace.',
-      'Search, links and assistants of one workspace never reach another.',
+      'Notes, search and links of one never reach another. An assistant uses only the ones that you give it.',
       'One sign-in opens all of them in this browser, so lock your screen when you walk away.',
+    ],
+    run: 'app.workspaces',
+    needs: 'app.workspaces',
+  },
+  {
+    id: 'spaceKey',
+    title: 'Open my workspaces on another Mac',
+    also: 'recovery key lost stolen new computer workspace save password manager',
+    steps: [
+      'Press the name at the top. While the key is not saved, a card there says Save the key.',
+      'Keep it in a password manager or on paper, away from this Mac.',
+      'It is for research notes. Private notes have a recovery key of their own, which you got when you set them up.',
     ],
     run: 'app.workspaces',
     needs: 'app.workspaces',

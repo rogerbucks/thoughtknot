@@ -89,11 +89,11 @@ test('giving an assistant more asks who it is again, and taking away does not', 
   assert.deepEqual(one(await ask(ROUTE), plugin.id).spaces, [first]);
   assert.deepEqual(one(await ask(`${at}/give`, { code: a, proof }), plugin.id).spaces, [first, a]);
 
-  assert.equal((await ask(`${at}/job`, { job: 'finance', answer: 'yes' })).json.code, 'ask_again');
-  assert.equal((await ask(`${at}/job`, { job: 'finance', answer: 'yes', proof })).status, 200);
-  const less = one(await ask(`${at}/job`, { job: 'finance', answer: 'no' }), plugin.id);
+  assert.equal((await ask(`${at}/jobs`, { answers: { finance: 'yes' } })).json.code, 'ask_again');
+  assert.equal((await ask(`${at}/jobs`, { answers: { finance: 'yes' }, proof })).status, 200);
+  const less = one(await ask(`${at}/jobs`, { answers: { finance: 'no' } }), plugin.id);
   assert.deepEqual(less.jobs.finance, { now: 'no', most: 'yes' });
-  assert.equal((await ask(`${at}/job`, { job: 'private', answer: 'yes', proof })).status, 400);
+  assert.equal((await ask(`${at}/jobs`, { answers: { private: 'yes' }, proof })).status, 400);
 
   assert.deepEqual(one(await ask(`${at}/take`, { code: a }), plugin.id).spaces, [first]);
   assert.equal(one(await ask(`${at}/off`, {}), plugin.id).isOn, false);

@@ -356,7 +356,7 @@ function makeId(prefix) {
 }
 
 /** The name of this window, for the server. Another load of the page has another one. */
-const WINDOW = globalThis.crypto.randomUUID();
+const WINDOW = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 function connectEvents() {
   if (state.events) state.events.close();

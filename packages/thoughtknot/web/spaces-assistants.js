@@ -15,7 +15,9 @@ const say = wordsFor('workspace-assistants', {
   beforeAsk: 'Ask me each time',
   access: 'Assistants',
   accessOf: 'Assistants in {name}',
-  addressHint: 'Give this to the assistant now. It is shown only once.',
+  address: 'Address',
+  addressHint:
+    'In the settings of the assistant, add a connection (it can be called an MCP server) with this address and key. The key is shown only once.',
   allow: 'Allow for one hour',
   allowed: 'Allowed for one hour.',
   askJob: '{name} asks to {jobs}',
@@ -30,12 +32,15 @@ const say = wordsFor('workspace-assistants', {
   day: '{count} days',
   ends: 'until {when}',
   finance: 'Use finance',
+  everywhere: 'What you change here counts in every workspace that it can use: {names}.',
   give: 'Let it in',
   giveTitle: 'Let {name} in?',
   jobs: 'What it may do',
   mainTopic: 'General',
+  loses: 'It loses a workspace that takes only assistants that you trust.',
   make: 'Make it',
   name: 'Name',
+  haveIt: 'I have copied it',
   new: 'New outside assistant',
   newHint: 'For an assistant outside this Mac. It reads only the topics that you pick.',
   no: 'No',
@@ -45,14 +50,17 @@ const say = wordsFor('workspace-assistants', {
   none: 'No assistant can use this workspace.',
   off: 'Turn off',
   on: 'Turn on',
-  open: 'Assistants on this Mac without a key',
+  offAll: 'Turn off everywhere',
+  open: 'Other assistants on this Mac',
   outside: 'Outside assistants from before',
   remove: 'Remove',
-  removeSure: "Remove {name}? It loses its access at once, and can't come back with the same key.",
+  removeSure: "{name} loses its access to every workspace at once, and can't come back with the same key.",
   removeTitle: 'Remove it?',
+  save: 'Save',
   saved: 'Saved.',
   secret: 'Its key',
-  strangerHint: "{space} takes only assistants that you trust. This lets in one that you don't.",
+  strangerHint:
+    "{space} takes only assistants that you trust. This lets in one that you don't, and from then on it takes others like it too.",
   tables: 'Make tables',
   take: 'Take it away',
   topics: 'Topics it may read',
@@ -273,14 +281,12 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     if (!one) return back();
     const again = () => drawOne(id, back);
     const parts = [];
-    // One on this Mac has no topics of its own, so it is trusted, or it is off.
-    if (one.kind === 'token') {
-      const trust = trustPick(one.level);
-      trust.box.onchange = () => act(`/${id}/level`, { level: trust.value() }, again)();
-      parts.push(trust.box);
-    }
+    const names = one.spaces.map(findSpace).filter(Boolean).map(nameOf);
+    // An outside one is for one workspace, so only the others can surprise somebody elsewhere.
+    if (one.kind === 'plugin' && names.length > 0) parts.push(hint(say('everywhere', { names: region().list(names) })));
     const jobs = mk(doc, 'fieldset', 'tk-space-pick');
     jobs.append(mk(doc, 'legend', '', say('jobs')));
+    const selects = {};
     for (const job of SETTINGS) {
       const { now: chosen, most } = one.jobs[job];
       const label = mk(doc, 'label', 'tk-space-job');
@@ -291,20 +297,50 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
         option.selected = answer === chosen;
         select.append(option);
       }
+      select.value = chosen;
       select.disabled = most === 'no';
-      select.onchange = () => act(`/${id}/job`, { job, answer: select.value }, again)();
+      selects[job] = select;
       label.append(mk(doc, 'span', '', say(job)), select);
       jobs.append(label);
     }
+    // One on this Mac has no topics of its own, so it is trusted, or it is off.
+    const trust = one.kind === 'token' ? trustPick(one.level) : null;
+    const level = () => trust?.value() ?? one.level;
+    if (trust) {
+      const loses = hint(say('loses'));
+      // What it may do depends on how far it is trusted, so that is saved first.
+      trust.box.onchange = () => {
+        jobs.hidden = level() !== one.level;
+        loses.hidden = !jobs.hidden || one.spaces.every((code) => now.accepts[code]?.includes(level()));
+      };
+      trust.box.onchange();
+      loses.setAttribute('role', 'status');
+      parts.push(trust.box, loses);
+    }
     parts.push(jobs);
-    if (one.kind === 'outside') parts.push(...oldList(again));
+    const save = async () => {
+      const isLevel = level() !== one.level;
+      const changed = SETTINGS.filter((job) => selects[job].value !== one.jobs[job].now);
+      const answers = Object.fromEntries(changed.map((job) => [job, selects[job].value]));
+      const isSame = !isLevel && changed.length === 0;
+      const change = isLevel ? ['level', { level: level() }] : ['jobs', { answers }];
+      if (!isSame && !(await send(`/${id}/${change[0]}`, change[1], draw))) return;
+      again();
+      tell(say('saved'));
+    };
+    const settings = form(parts, save, say('save'));
+    const below = [];
+    if (one.kind === 'outside') below.push(...oldList(again));
     const turn = one.isOn ? 'off' : 'on';
-    const more = row(button(say(turn), 'tk-less-btn', act(`/${id}/${turn}`, {}, again)));
+    const words = one.isOn && one.spaces.length > 1 ? 'offAll' : turn;
+    const more = row(button(say(words), 'tk-less-btn', act(`/${id}/${turn}`, {}, again)));
     if (!FOR_MANY.includes(one.kind))
       more.append(button(say('remove'), 'tk-less-btn', () => drawRemove(one, back, again)));
-    show(nameOfOne(one), back, ...parts, more);
-    win.focusBack();
-    return undefined;
+    const draw = () => {
+      show(nameOfOne(one), back, settings, ...below, more);
+      win.focusBack();
+    };
+    return draw();
   }
 
   function drawRemove(one, after, back) {
@@ -365,18 +401,32 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
         // Only when the screen said that it opens the workspace to more than it takes now.
         ...(stranger.hidden ? {} : { isAccepted: true }),
       };
-      const made = await send('', body, back);
+      const made = await send('', body, draw);
       if (made) drawSecret(made.secret, back);
     };
-    show(say('new'), back, hint(say('newHint')), form([label, trust.box, stranger, box, until], make, say('make')));
-    input.focus();
+    const all = form([label, trust.box, stranger, box, until], make, say('make'));
+    // What was filled in is still there when the user comes back from the question who they are.
+    const draw = () => {
+      show(say('new'), back, hint(say('newHint')), all);
+      input.focus();
+    };
+    draw();
   }
 
-  /** The secret is on the screen only until the user goes on. */
+  /** The secret is on the screen only until the user goes on. The window stays, so a slip doesn't lose it. */
   function drawSecret(secret, back) {
-    const { label, input } = field(say('secret'), secret);
-    input.readOnly = true;
-    input.onfocus = () => input.select?.();
+    const shown = (words, value) => {
+      const { label, input } = field(words, value);
+      input.readOnly = true;
+      input.onfocus = () => input.select?.();
+      return label;
+    };
+    const address = shown(say('address'), `${doc.defaultView.location.origin}/mcp/external`);
+    win.hold(true);
+    const end = () => {
+      win.hold(false);
+      back();
+    };
     const copy = button(
       say('copy'),
       'tk-less-btn is-main',
@@ -388,10 +438,11 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     );
     show(
       say('new'),
-      back,
+      null,
       mk(doc, 'p', '', say('addressHint')),
-      label,
-      row(copy, button(say('back'), 'tk-less-btn', back)),
+      address,
+      shown(say('secret'), secret),
+      row(copy, button(say('haveIt'), 'tk-less-btn', end)),
     );
     copy.focus();
   }

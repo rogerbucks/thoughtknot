@@ -26,14 +26,18 @@ export function createWorkflowScreen({ doc, api, win }) {
     const choice = win.pick(say('legend'), 'workflow', options, workflow);
     const save = async () => {
       // "Straight away" lets more by unseen, so the app asks who it is.
-      const answer = await send(at(code), { workflow: choice.value() }, () => void open(code, back));
+      const answer = await send(at(code), { workflow: choice.value() }, draw);
       if (!answer) return;
       back();
       win.tell(say('saved'));
     };
     const always = mk(doc, 'p', 'tk-space-hint', say('always'));
-    win.show(say('title'), back, win.form([choice.box, always], save, say('save')));
-    win.focusBack();
+    const form = win.form([choice.box, always], save, say('save'));
+    const draw = () => {
+      win.show(say('title'), back, form);
+      win.focusBack();
+    };
+    draw();
   }
   return { open, title: () => say('title') };
 }

@@ -15,7 +15,8 @@ export const passkeyFor = (again) => globalThis.__TK_PASSKEYS__?.answerAgain(aga
 
 /** Makes `send(url, body, back)`. It gives the answer, or null when the user stopped. `back` draws the screen from before. */
 export function createSender({ doc, api, win, askPasskey = passkeyFor }) {
-  const askCode = (back) =>
+  /** `why` is what was wrong with the code before. */
+  const askCode = (back, why = '') =>
     win.question((answer) => {
       const { label, input } = win.field(say('code'), '', 'password');
       const stop = () => {
@@ -25,15 +26,29 @@ export function createSender({ doc, api, win, askPasskey = passkeyFor }) {
       const hint = mk(doc, 'p', 'tk-space-hint', say('codeHint'));
       const form = win.form([label], async () => answer({ secret: input.value }), say('go'));
       win.show(say('codeTitle'), stop, hint, form);
+      win.tell(why);
       input.focus();
     });
   return async function send(url, body, back) {
     const { again, isNeeded } = await api(url, { method: 'POST', body: { ...body, isQuestion: true } });
-    let proof = null;
-    if (isNeeded) {
-      proof = (again && (await askPasskey(again))) || (await askCode(back));
+    const change = (proof) => api(url, { method: 'POST', body: { ...body, ...(proof ? { proof } : {}) } });
+    if (!isNeeded) return change(null);
+    const passkey = again && (await askPasskey(again));
+    if (passkey) return change(passkey);
+    let why = '';
+    for (;;) {
+      const proof = await askCode(back, why);
       if (!proof) return null;
+      try {
+        return await change(proof);
+      } catch (err) {
+        // A slip in the code is typed again here. Anything else is said on the screen from before.
+        if (err.code !== 'ask_again') {
+          back();
+          throw err;
+        }
+        why = err.message;
+      }
     }
-    return api(url, { method: 'POST', body: { ...body, ...(proof ? { proof } : {}) } });
   };
 }
