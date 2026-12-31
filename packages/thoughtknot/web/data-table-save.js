@@ -34,7 +34,10 @@ const isBusy = (err) => err?.status === 503 || /^busy/i.test(err?.message ?? '')
 export async function send(ctx, base, requests, id = ctx.newStep()) {
   for (let n = 1; ; n += 1) {
     try {
-      return await ctx.api(`${base}/data/change`, { method: 'POST', body: { request_id: id, requests } });
+      const out = await ctx.api(`${base}/data/change`, { method: 'POST', body: { request_id: id, requests } });
+      // The notes of rows show the values too, so they read them again when they are opened.
+      for (const known of ctx.local.rowsOfNotes?.values() ?? []) known.shown = null;
+      return out;
     } catch (err) {
       if (!isBusy(err) || n === TRIES) throw err;
       await pause(WAIT_MS * n);

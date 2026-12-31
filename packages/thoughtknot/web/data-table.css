@@ -286,3 +286,57 @@
 .tk-element.is-root > .tk-note-page:has(> .tk-dt) {
   max-width: none;
 }
+
+/* A dot at the number of a row that has a note. The label of the button says it too. */
+.tk-note-screen .tk-dt-t .tk-dt-n .has-note {
+  color: var(--tk-text);
+  font-weight: 600;
+}
+
+.tk-dt-t .has-note::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-inline-start: 4px;
+  background: var(--tk-brand);
+}
+
+@media (forced-colors: active) {
+  .tk-dt-t .has-note::after {
+    background: ButtonText;
+  }
+}
+
+/* The values of its row, above the words of a note. */
+.tk-dt-of {
+  padding-block-end: 12px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--tk-border);
+}
+
+.tk-note-screen .tk-dt-of > .tk-nb {
+  padding-inline-start: 0;
+}
+
+.tk-note-screen .tk-dt-of > .tk-nm-note {
+  margin-inline: 0;
+}
+
+.tk-dt-values {
+  display: grid;
+  grid-template-columns: minmax(5em, max-content) minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 6px 0 0;
+}
+
+.tk-dt-values :is(dt, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-dt-values dt {
+  max-width: 14em;
+  color: var(--tk-muted);
+}

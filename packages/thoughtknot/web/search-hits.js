@@ -7,6 +7,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('searchHits', {
   more: '{named} and {count} more',
   note: 'note',
+  row_note: 'note of a row',
   text: 'text',
   comment: 'comment',
   data: 'data',

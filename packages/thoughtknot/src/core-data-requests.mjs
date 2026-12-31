@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
 import { asRead } from './core-data-choices.mjs';
 import { isByUser, itemsBack } from './core-data-log.mjs';
+import { noteForRow } from './core-data-notes.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
 import { addRows, changeRows, columnsNamed, putBackRows, removeRows } from './core-data-rows.mjs';
 import { LIMITS, createStore, dataTable, isShown } from './core-data-store.mjs';
@@ -29,6 +30,7 @@ const ON_A_TABLE = {
   remove_rows: removeRows,
   put_back_rows: putBackRows,
   change_rows: changeRows,
+  note_for_row: noteForRow,
 };
 const TAKES_ROWS = new Set(['add_rows', 'change_rows']);
 const readId = (id) => {
@@ -186,7 +188,7 @@ class Run {
     const fromPaste = TAKES_ROWS.has(request.op) && request.paste !== undefined;
     const rows = fromPaste ? takePaste(this.db, this.ctx, request.paste) : request.rows;
     if (request.op === 'change_rows') this.nameRows(rows);
-    const answer = ON_A_TABLE[request.op](this, work, { ...request, rows });
+    const answer = ON_A_TABLE[request.op](this, work, { ...request, rows }, i);
     if (fromPaste) usedPaste(this.db, this.ctx, request.paste.id, work.id);
     return [work, { table: work.id, ...answer }];
   }

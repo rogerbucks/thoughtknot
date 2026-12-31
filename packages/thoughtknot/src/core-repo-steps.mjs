@@ -4,8 +4,9 @@ import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { isFrontChange } from './core-repo-ink-fronts.mjs';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { dataWords, didSomething } from './core-data-undo.mjs';
+import { ROW_NOTE } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
-import { DELETED, PUT_BACK } from './core-repo-bin.mjs';
+import { DELETED, isPartOfRow, PUT_BACK } from './core-repo-bin.mjs';
 import {
   STAMPS,
   isFirstPlace,
@@ -140,7 +141,9 @@ function describeRows(db, rows) {
   if (check) return [CHECKS[check], { table_name: 'nodes', record_id: noteOf(entry) }];
   if (entry.startsWith(MERGED)) return ['Merged the field', find('fields', 'delete')];
   const has = changeOf(rows);
-  const made = find('nodes', 'insert');
+  // The note of a row is a part of what was done to its table.
+  const isOfRow = (r) => rows.some(isDataEntry) && readRow(db, 'nodes', r.record_id)?.kind === ROW_NOTE;
+  const made = rows.find((r) => r.table_name === 'nodes' && r.op === 'insert' && !isOfRow(r));
   const node = find('nodes', 'update');
   const place = find('placements', 'update');
   const [data] = tablesOf(rows);
@@ -308,7 +311,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports', 'workflow', 'settings')
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND NOT ${isPartOfRow('tx_id')} AND table_name NOT IN ('clashes', 'reviews', 'exports', 'workflow', 'settings')
          AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
        ORDER BY rev_id ASC`,
     )

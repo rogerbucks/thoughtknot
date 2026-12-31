@@ -1,6 +1,14 @@
 // Doing a deletion again, after its Put back was undone (#3359). What was inside goes to the same places as before, with
 // what the user changed there in the meantime. A change that was made while the note was back counts as well.
+import { PUT_BACK } from './core-repo-bin.mjs';
 import { twoVersions } from './core-repo-change-values.mjs';
+
+/** A note that goes with its row goes as it did before, whether that is a new change or an old one that is done again. */
+export const lastPutBack = (db, id) =>
+  db
+    .prepare('SELECT tx_id FROM revisions WHERE tx_id >= ? AND tx_id < ? ORDER BY rev_id DESC LIMIT 1')
+    .pluck()
+    .get(`${PUT_BACK}${encodeURIComponent(id)}/`, `${PUT_BACK}${encodeURIComponent(id)}0`);
 
 /** Finds the places that a Put back hid, and says what each one is now. `entry` is that Put back. */
 export function placesAgain(db, entry) {
