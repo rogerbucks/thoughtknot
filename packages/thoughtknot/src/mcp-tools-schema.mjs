@@ -333,6 +333,22 @@ export const THOUGHTKNOT_TOOLS = [
     _meta: { ui: { visibility: ['app'] } },
   },
   {
+    name: 'thoughtknot_problem',
+    title: 'Note or Copy a Problem',
+    description:
+      'App-only: notes that a screen failed, or puts the problem report on the clipboard of this computer. Never returns what the problem log says.',
+    inputSchema: {
+      type: 'object',
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['note', 'copy'] },
+        crash: { type: 'object', description: 'For note: name, meaning, screen and frames.' },
+        number: { type: 'integer', description: 'For copy: one problem. Without it, the newest five.' },
+      },
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
     name: 'thoughtknot_app_language',
     title: 'Language and Region Settings',
     description:

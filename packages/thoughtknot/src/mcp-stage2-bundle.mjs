@@ -24,6 +24,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'app-palette.css',
   'app-help.css',
   'less-on-screen.css',
+  'problem-report.css',
 ]);
 
 // The files the Antigravity app starts from. Every other module is found by following their imports, so a new file needs
@@ -38,9 +39,15 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'stage2-workspace.js',
 ]);
 
+/** The name that the browser gives the bundle in an error, so that a line of it can be found again. */
+export const STAGE2_BUNDLE_NAME = 'thoughtknot-bundle.js';
+
 const IMPORT_RE = /^import\s*\{([\s\S]*?)\}\s*from\s*['"](\.\/[^'"]+)['"];?\s*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
 const EXPORT_BLOCK_RE = /^export\s*\{([\s\S]*?)\};?\s*$/gm;
+
+/** Keeps the later lines of a file at the same distance from its first one. See `placeInBundle`. */
+const sameLines = (from, to) => to + '\n'.repeat(from.split('\n').length - to.split('\n').length);
 
 function rewriteImportSpecifiers(specBlock) {
   return specBlock
@@ -77,11 +84,11 @@ export function stage2JsModules(webDir) {
 
 function transformEsmModule(fileName, source, registered) {
   const exports = [];
-  let code = String(source || '').replace(IMPORT_RE, (_match, specBlock, relPath) => {
+  let code = String(source || '').replace(IMPORT_RE, (match, specBlock, relPath) => {
     if (!registered.has(relPath)) {
       throw new Error(`Stage 2 bundle order error: ${fileName} imports ${relPath} before it is registered.`);
     }
-    return `const { ${rewriteImportSpecifiers(specBlock)} } = __m[${JSON.stringify(relPath)}];`;
+    return sameLines(match, `const { ${rewriteImportSpecifiers(specBlock)} } = __m[${JSON.stringify(relPath)}];`);
   });
 
   code = code.replace(EXPORT_DECL_RE, (match, name) => {
@@ -89,14 +96,14 @@ function transformEsmModule(fileName, source, registered) {
     return match.replace(/^export\s+/, '');
   });
 
-  code = code.replace(EXPORT_BLOCK_RE, (_match, specBlock) => {
+  code = code.replace(EXPORT_BLOCK_RE, (match, specBlock) => {
     for (const part of specBlock.split(',')) {
       const trimmed = part.trim();
       if (!trimmed) continue;
       const m = /^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/.exec(trimmed);
       exports.push(m ? `${m[2]}: ${m[1]}` : trimmed);
     }
-    return '';
+    return sameLines(match, '');
   });
 
   const exportList = [...new Set(exports)].join(', ');
@@ -131,7 +138,18 @@ export function buildStage2JsBundle(webDir) {
     "  window.__TK_RESEARCH_SCOPE__ = __m['./research-scope.js'] || null;",
     "  window.__TK_INK_ANYWHERE__ = __m['./ink-anywhere.js'] || null;",
     '})();',
+    `//# sourceURL=${STAGE2_BUNDLE_NAME}`,
   ].join('\n');
+}
+
+/** Which file a line of the bundle came from, and which line of that file. Null when it is from no file. */
+export function placeInBundle(webDir, line) {
+  const lines = buildStage2JsBundle(webDir).split('\n');
+  for (let at = Math.min(line, lines.length) - 1; at >= 0; at -= 1) {
+    const file = /^ {2}__m\["\.\/([\w.-]+)"\] = \(function \(\) \{$/.exec(lines[at])?.[1];
+    if (file) return { file, line: line - at - 1 };
+  }
+  return null;
 }
 
 const OWN_WEB = path.resolve(import.meta.dirname, '..', 'web');

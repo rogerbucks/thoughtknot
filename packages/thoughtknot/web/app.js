@@ -217,6 +217,7 @@ async function api(url, { method = 'GET', body, signal } = {}) {
   }
   if (!res.ok && res.status !== 202) {
     const err = new Error(data.error || `Request failed (${res.status})`);
+    window.__TK_PROBLEMS__?.saw(data, method !== 'GET');
     err.status = res.status;
     err.code = data.code || '';
     throw err;
@@ -2485,6 +2486,7 @@ bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, se
 startShell({
   doc: document,
   setStatus,
+  api,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: (id) => {
     el.btnViewStage2?.click();
