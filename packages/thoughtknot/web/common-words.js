@@ -48,3 +48,22 @@ export const generalTopic = () => say('general');
 
 /** The name of a note in a sentence, in the quotation marks of the language. */
 export const quoted = (node) => say('quoted', { name: node?.title || untitled() });
+
+/** What something new is called until it has a name of its own. It is stored, in the language that it was made in. */
+const sayNew = wordsFor('newTitles', {
+  note: 'New Note',
+  text: 'New Text',
+  media: 'New Media',
+  data: 'New Data',
+  map: 'New Map',
+  section: 'New group',
+  other: 'New {kind}',
+});
+export const newTitle = (kind) =>
+  kind !== 'other' && sayNew.has(kind)
+    ? sayNew(kind)
+    : sayNew('other', { kind: kind.charAt(0).toUpperCase() + kind.slice(1) });
+
+/** Whether the app gave this title, in English or in the language of now, so that the first words can take its place. */
+export const isGivenTitle = (title) =>
+  ['', 'Untitled', 'New Note', 'New Text', untitled(), newTitle('note'), newTitle('text')].includes(title);

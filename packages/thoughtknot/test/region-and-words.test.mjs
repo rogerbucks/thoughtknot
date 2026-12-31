@@ -7,7 +7,8 @@ import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { buildLanguageJs } from '../src/mcp-stage2-bundle.mjs';
 import { REGION_CHOICES, cleanRegion, makeRegion, region, useRegion } from '../web/region.js';
-import { groupName } from '../web/common-words.js';
+import { groupName, isGivenTitle, newTitle } from '../web/common-words.js';
+import { commandLabel, filterSlashCommands, parseSlashCommand } from '../web/slash-commands.js';
 import { lessAction } from '../web/less-on-screen.js';
 import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
 
@@ -154,6 +155,24 @@ test('an action is in one group in every language, and its words follow the lang
   assert.match(groupName(action.group), /^\[Víéw/);
   assert.match(action.label, /^\[Léšš/);
   assert.equal(groupName('Sort by'), 'Sort by');
+});
+
+test('something new gets its name in the language of the user, and the app knows that it gave it', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  assert.deepEqual([newTitle('note'), newTitle('table')], ['New Note', 'New Table']);
+  assert.ok(isGivenTitle('New Text') && !isGivenTitle('Shopping'));
+  useRegion({}, { languages: ['en-XA'] });
+  assert.match(newTitle('note'), /^\[Ñéw/);
+  assert.ok(isGivenTitle(newTitle('note')) && isGivenTitle('New Note'));
+});
+
+test('a slash command is typed the same in every language, and says what it does in the language of the user', (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const label = (typed) => commandLabel(parseSlashCommand(typed));
+  assert.deepEqual([label('/grid'), label('/span 3x2')], ['Switch layout to 2D Grid', 'Grid span 3×2']);
+  useRegion({}, { languages: ['en-XA'] });
+  assert.match(label('/grid'), /^\[Šwítçh/);
+  assert.ok(filterSlashCommands('šwítçh').length > 5, 'what is shown can be searched for');
 });
 
 test('a language can have plural forms where English has one text with a count', (t) => {
