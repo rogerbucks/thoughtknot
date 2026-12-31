@@ -248,6 +248,32 @@ test('Canonical Interchange Bundle achieves dbA -> bundle -> dbB exact hash pari
   }
 });
 
+test('a rehearsal puts no words of a note on the disk that anyone can read', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-rehearse-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const keyProvider = createResearchKeyProvider({ kind: 'test-key', keyHex: crypto.randomBytes(32).toString('hex') });
+  const dbPath = path.join(dir, 'research.sqlite');
+  const handle = openResearchDb({ dbPath, keyProvider });
+  const node = { id: 'r-1', role: 'element', kind: 'note', title: 'Buy the blue shed', topic: 'ops' };
+  new CoreRepository(handle).createNode(node, { now: DAY0 });
+  const plain = exportCanonicalBundle(handle, path.join(dir, 'plain'));
+  const key = crypto.randomBytes(32);
+  const locked = path.join(dir, 'locked');
+  assert.deepEqual(exportCanonicalBundle(handle, locked, { key }), plain, 'it checks the same sums');
+  assert.throws(() => importCanonicalBundle(locked, handle), /Hash mismatch/);
+  assert.throws(() => exportCanonicalBundle(handle, locked, { key, blobStore: {} }), /no stored files/);
+  handle.close();
+
+  const [write, written] = [fs.writeSync, []];
+  t.mock.method(fs, 'writeSync', (fd, what, ...rest) => {
+    written.push(Buffer.from(what));
+    return write(fd, what, ...rest);
+  });
+  assert.equal(rehearseDbFile({ dbPath, keyProvider }).bundleParityOk, true);
+  assert.ok(written.length > 0);
+  assert.ok(!Buffer.concat(written).includes('blue shed'));
+});
+
 test('Local DB rehearsal verifies Tier 2 & Tier 1 disposable copies and skips cleanly in CI or missing vault', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-rehearse-'));
   const keyHex = crypto.randomBytes(32).toString('hex');

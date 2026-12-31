@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppSettingsStore } from './app-settings.mjs';
+import { newKey } from './bundle-lines.mjs';
 import { CANONICAL_TABLES, exportCanonicalBundle, importCanonicalBundle } from './exit-hatch.mjs';
 import { createResearchKeyProvider } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
@@ -102,10 +103,12 @@ export function rehearseDbFile({
     copyHandle.db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('integrity-check')");
 
     // 4. Canonical Bundle round-trip parity: copy -> bundleA -> reimportDB -> bundleB
-    const manifestA = exportCanonicalBundle(copyHandle, bundleA);
+    //    The files are locked with a key that is only in memory, so notes are never readable on the disk.
+    const key = newKey();
+    const manifestA = exportCanonicalBundle(copyHandle, bundleA, { key });
     reimportHandle = open(reimportPath);
-    importCanonicalBundle(bundleA, reimportHandle);
-    const manifestB = exportCanonicalBundle(reimportHandle, bundleB);
+    importCanonicalBundle(bundleA, reimportHandle, { key });
+    const manifestB = exportCanonicalBundle(reimportHandle, bundleB, { key });
 
     if (manifestA.bundle_sha256 !== manifestB.bundle_sha256) {
       throw new Refusal('corrupt', 'Canonical Interchange Bundle round-trip hash parity mismatch.');

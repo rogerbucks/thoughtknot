@@ -241,17 +241,17 @@
   font-size: calc(16px * var(--look-body-size, 1));
 }
 
-/* A colour rule of the note goes over the fill, because it says something. */
+/* A colour rule of the note goes over the fill, because it says something. So does a background of its own. */
 .tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded)) {
-  &[data-look-box-fill='none']:not(.tk-r-tint) {
+  &[data-look-box-fill='none']:not(.tk-r-tint, .look-ground) {
     background: none;
   }
 
-  &[data-look-box-fill='plain'] {
+  &[data-look-box-fill='plain']:not(.look-ground) {
     background-color: color-mix(in srgb, var(--look-tint) 9%, var(--tk-card));
   }
 
-  &[data-look-box-fill='stripes']:not(.tk-r-tint) {
+  &[data-look-box-fill='stripes']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
       color-mix(in srgb, var(--look-tint) 14%, transparent) 0 10px,
@@ -259,7 +259,7 @@
     );
   }
 
-  &[data-look-box-fill='hatch']:not(.tk-r-tint) {
+  &[data-look-box-fill='hatch']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
       color-mix(in srgb, var(--look-tint) 26%, transparent) 0 1px,
@@ -267,12 +267,12 @@
     );
   }
 
-  &[data-look-box-fill='dots']:not(.tk-r-tint) {
+  &[data-look-box-fill='dots']:not(.tk-r-tint, .look-ground) {
     background-image: radial-gradient(color-mix(in srgb, var(--look-tint) 28%, transparent) 1.5px, transparent 2px);
     background-size: 12px 12px;
   }
 
-  &[data-look-box-fill='grid']:not(.tk-r-tint) {
+  &[data-look-box-fill='grid']:not(.tk-r-tint, .look-ground) {
     background-image:
       linear-gradient(color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px),
       linear-gradient(90deg, color-mix(in srgb, var(--look-tint) 20%, transparent) 1px, transparent 1px);

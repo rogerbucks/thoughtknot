@@ -15,6 +15,7 @@ import {
   readTones,
   within,
 } from '../web/note-theme-values.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const css = fs.readFileSync(new URL('../web/mission-theme.css', import.meta.url), 'utf8');
@@ -283,4 +284,33 @@ test('going back to the theme is offered when any of the selected items was chan
   await fx.click(fx.byKey('style-reset'));
   assert.equal(JSON.parse(places(fx, 'seeds', 'jobs').properties_json ?? '{}').style, undefined);
   assert.equal(fx.byKey('style-reset'), undefined);
+});
+
+test('a part of a look takes the rest from the notes round it, up to one with a theme', async () => {
+  const { classesFor, wearLookAt } = await import('../web/note-theme.js');
+  const doc = makeFakeDoc();
+  const nest = (...looks) =>
+    looks.reduce((outer, look) => {
+      const el = doc.createElement('div');
+      el.classList.add(...classesFor(look));
+      outer.appendChild(el);
+      return el;
+    }, doc.createElement('div'));
+  const worn = (...looks) => {
+    const paper = doc.createElement('div');
+    wearLookAt(paper, nest(...looks));
+    return ['has-theme', 'look-chalk', 'look-lively', 'look-always-dark', 'look-ground', 'look-top-sky', 'look-top-soil'].filter((n) => paper.classList.contains(n)); // prettier-ignore
+  };
+  const [sky, soil] = ['sky', 'soil'].map((top) => ({ ground: { kind: 'plain', top } }));
+  assert.deepEqual(worn({ theme: 'chalk' }, sky), ['has-theme', 'look-chalk', 'look-ground', 'look-top-sky']);
+  assert.deepEqual(worn(soil, sky), ['has-theme', 'look-ground', 'look-top-sky']);
+  assert.deepEqual(worn({ ...soil, theme: 'chalk', tones: 'dark' }, { theme: 'lively' }), ['has-theme', 'look-lively']);
+  assert.deepEqual(worn({}), []);
+});
+
+test('a background of a note inside another one goes over the box fill that the outer note gives', () => {
+  const css = fs.readFileSync(new URL('../web/note-theme.css', import.meta.url), 'utf8');
+  const fills = [...css.matchAll(/&\[data-look-box-fill='[^']*'\]([^{]*)\{/g)].map(([, more]) => more);
+  assert.equal(fills.length, 6);
+  assert.ok(fills.every((more) => more.includes('.look-ground')));
 });

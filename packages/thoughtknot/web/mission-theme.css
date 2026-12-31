@@ -610,8 +610,13 @@ html[data-theme='dark'] {
   --tk-tok-attr: #fda4af;
 }
 
-/* On a paint, the app's own colours for words stand out a little more. Those of Chalkboard, Notebook and Blueprint do already. */
-.look-ground:is(.look-always-light, .look-always-dark, :not(.look-chalk, .look-notebook, .look-blueprint)) {
+/* On a paint, the app's own colours for words stand out a little more. Those of Chalkboard, Notebook and Blueprint do already, also for a note inside one. */
+.look-ground:is(
+  .look-always-light,
+  .look-always-dark,
+  .look-lively,
+  :not(:is(.look-chalk, .look-notebook, .look-blueprint), :is(.look-chalk, .look-notebook, .look-blueprint) *)
+) {
   --tk-muted: light-dark(
     color-mix(in srgb, var(--tk-muted-light) 80%, black),
     color-mix(in srgb, var(--tk-muted-dark) 80%, white)

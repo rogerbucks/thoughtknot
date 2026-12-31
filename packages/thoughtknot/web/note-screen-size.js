@@ -30,7 +30,7 @@ import { itemCount, quoted } from './common-words.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('itemSize', {
+const say = wordsFor('noteScreenSize', {
   done: '{name} {what}.',
   quarter: 'Quarter',
   third: 'Third',

@@ -8,7 +8,36 @@ import { keyFor } from './note-rules.js';
 import { wayOf } from './note-screen-words-read.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('note-sort', { place: 'Place on the canvas', top: 'From the top', bottom: 'From the bottom' });
+const say = wordsFor('note-sort', { place: 'Place on the canvas' });
+/** The two directions of each kind of value, on a button and in the middle of a sentence. */
+const sayWay = wordsFor('sortWays', {
+  top: 'From the top',
+  bottom: 'From the bottom',
+  low: 'Low to high',
+  high: 'High to low',
+  january: 'January first',
+  december: 'December first',
+  earliest: 'Earliest first',
+  latest: 'Latest first',
+  yes: 'Yes first',
+  no: 'No first',
+  a: 'A to Z',
+  z: 'Z to A',
+});
+const sayWayInside = wordsFor('sortWaysInside', {
+  top: 'from the top',
+  bottom: 'from the bottom',
+  low: 'low to high',
+  high: 'high to low',
+  january: 'January first',
+  december: 'December first',
+  earliest: 'earliest first',
+  latest: 'latest first',
+  yes: 'yes first',
+  no: 'no first',
+  a: 'A to Z',
+  z: 'Z to A',
+});
 
 /** To sort by where items are on a canvas. It is no field, because it goes with the place of an item. */
 export const PLACE = Object.freeze({
@@ -42,15 +71,17 @@ export function readingOrder(places, isTurned = region().direction === 'rtl') {
   return order;
 }
 
-/** What the two directions are called for a field, the usual one first. */
-export function directions(field, part = null) {
-  if (field === PLACE) return [say('top'), say('bottom')];
-  if (part === 'number' || isNumberKind(field.kind) || field.kind === 'choice') return ['Low to high', 'High to low'];
-  if (part === 'month') return ['January first', 'December first'];
-  if (field.kind === 'date') return ['Earliest first', 'Latest first'];
-  if (field.kind === 'yesno') return ['Yes first', 'No first'];
-  return ['A to Z', 'Z to A'];
+function waysOf(field, part) {
+  if (field === PLACE) return ['top', 'bottom'];
+  if (part === 'number' || isNumberKind(field.kind) || field.kind === 'choice') return ['low', 'high'];
+  if (part === 'month') return ['january', 'december'];
+  if (field.kind === 'date') return ['earliest', 'latest'];
+  return field.kind === 'yesno' ? ['yes', 'no'] : ['a', 'z'];
 }
+/** What the two directions are called for a field, the usual one first. */
+export const directions = (field, part = null) => waysOf(field, part).map((way) => sayWay(way));
+/** The direction of a rule in the middle of a sentence. */
+export const directionInside = ({ field, part, down }) => sayWayInside(waysOf(field, part)[down ? 1 : 0]);
 
 export function compareKeys(a, b, isDown) {
   if (a.rank !== b.rank || a.rank === 2) return a.rank - b.rank;

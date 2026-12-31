@@ -164,3 +164,16 @@ test('a language can have plural forms where English has one text with a count',
   assert.deepEqual([say('unread', { count: 2 }), say('unread', { count: 100 })], ['two: 2', 'other: 100']);
   assert.match(translationFaults({ 'testCount.name': { other: 'x' } })[0], /has no count/);
 });
+
+test('no two files give their list of words the same name, or one would take the words of the other', () => {
+  const names = new Map();
+  for (const file of fs.readdirSync(WEB).filter((one) => one.endsWith('.js') && one !== 'words.js')) {
+    for (const [, name] of fs.readFileSync(path.join(WEB, file), 'utf8').matchAll(/wordsFor\('([^']+)'/g))
+      names.set(name, [...(names.get(name) ?? []), file]);
+  }
+  assert.ok(names.size > 50);
+  assert.deepEqual(
+    [...names].filter(([, files]) => files.length > 1),
+    [],
+  );
+});

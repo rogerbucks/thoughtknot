@@ -29,11 +29,22 @@ function dress(el, look) {
   if (now.length > 0) el.classList.add(...now);
 }
 
+const kindOf = (name) => (/^look-(always|top|bottom)-|^look-(ground|fade)$/.exec(name) ? name.split('-')[1] : 'theme');
+const isBehind = (name) => !['theme', 'always'].includes(kindOf(name));
+
 /** Gives `el` the look that is round something on the note, for where that is shown outside the note. */
 export function wearLookAt(el, from) {
-  const outer = from?.closest?.('.has-theme');
   el.classList.remove(...CLASSES, 'has-theme');
-  if (outer) el.classList.add(...['has-theme', ...CLASSES].filter((name) => outer.classList.contains(name)));
+  // A note can have a part of a look, such as only a background. The rest comes from the notes round it, up to a theme.
+  let hasTheme = false;
+  for (let at = from?.closest?.('.has-theme'); at && !hasTheme; at = at.parentElement?.closest('.has-theme')) {
+    const worn = CLASSES.filter((name) => el.classList.contains(name));
+    const more = CLASSES.filter((name) => at.classList.contains(name)).filter((name) =>
+      isBehind(name) ? !worn.some(isBehind) : !worn.some((one) => kindOf(one) === kindOf(name)),
+    );
+    el.classList.add('has-theme', ...more);
+    hasTheme = more.some((name) => kindOf(name) === 'theme');
+  }
 }
 
 /** Only what differs from the plain look is put on an element, so a note without a look is drawn as before. */

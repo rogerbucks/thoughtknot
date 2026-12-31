@@ -11,9 +11,14 @@ import { readLinks } from './canvas-links.js';
 import { ownGroups, readOwnBoxes } from './note-box-sets.js';
 import { asStored, doneLast, readKnown } from './note-done.js';
 import { readGround, readRoles, readTheme, readTones } from './note-theme-values.js';
-import { CHECKED, NAME, PARTS, testOf } from './note-rules.js';
+import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import { resolveEffectiveView } from './view-overrides.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteOptions', {
+  notChanged: 'That was not changed. {message}',
+});
 
 const OWNER = 'app:options';
 const VERSION = 1;
@@ -145,7 +150,7 @@ export function setOptions(ctx, id, change) {
       await ctx.asStep(() => saveOptions(ctx, id, change));
     } catch (err) {
       await ctx.loadStage();
-      ctx.setStatus(`That was not changed. ${err.message}`);
+      ctx.setStatus(say('notChanged', { message: err.message }));
     }
   };
   // One after the other, so each change starts from what the one before it saved.
@@ -168,7 +173,7 @@ function withFields(ctx, rules, more = []) {
     .map((rule) => ({ ...rule, field: byId.get(rule.field) }))
     .filter((rule) => rule.field)
     .map((rule) => {
-      const has = (PARTS[rule.field.kind] ?? []).some(([part]) => part === rule.part);
+      const has = partsOf(rule.field.kind).some(([part]) => part === rule.part);
       return { ...rule, part: has ? rule.part : null };
     });
 }

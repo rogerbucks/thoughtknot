@@ -4,13 +4,40 @@
 import { inWords } from './note-fields-data.js';
 import { formulaHint } from './note-typed.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFormulaPanel', {
+  typedOverFormula: 'Typed over a formula',
+  workedOutFormula: 'Worked out by a formula',
+  workedOut: 'Worked out',
+  formula: 'Formula for {title}',
+  showAnswer: 'Show the answer as',
+  noLongerThere: 'That is no longer there.',
+  thatIsOn: 'That is on {title}.',
+  such: 'Such as {example}.',
+  answer: 'Answer: {answer}',
+  answerOn: 'Answer: {answer} on {title}',
+  empty: 'empty',
+  formulaNotSaved: 'The formula for {title} is not saved yet.',
+  formulaRefused: 'The formula for {title} is not saved. {why}',
+  addField: 'Add the field',
+  useFormula: 'Use the formula',
+  save: 'Save',
+  saveFormula: 'Save the formula',
+  keep: 'Keep {value}',
+  removeFormula: 'Remove the formula',
+  remove: 'Remove',
+  youCanUse: 'You can use + - * / and brackets, and SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and IF.',
+  somethingElseTyped: 'Something else was typed over this formula. Which one do you want?',
+});
 
 /** Says that a value is worked out, or that it was typed over a formula. */
 export function formulaSign(doc, { isWaiting = false } = {}) {
   const sign = mk(doc, 'span', 'tk-fx', isWaiting ? '≠' : '=');
-  sign.title = isWaiting ? 'Typed over a formula' : 'Worked out by a formula';
+  sign.title = isWaiting ? say('typedOverFormula') : say('workedOutFormula');
   sign.setAttribute('role', 'img');
-  sign.setAttribute('aria-label', isWaiting ? 'Typed over a formula' : 'Worked out');
+  sign.setAttribute('aria-label', isWaiting ? say('typedOverFormula') : say('workedOut'));
   return sign;
 }
 
@@ -29,7 +56,7 @@ function formulaBox(doc, job, text) {
   box.dataset.k = 'formula-text';
   box.dataset.first = '1';
   box.rows = 2;
-  box.setAttribute('aria-label', `Formula for ${job.title}`);
+  box.setAttribute('aria-label', say('formula', { title: job.title }));
   box.setAttribute('autocapitalize', 'off');
   box.setAttribute('autocomplete', 'off');
   box.spellcheck = false;
@@ -58,7 +85,7 @@ function shapes(ctx, job, redraw) {
     };
     row.append(menuRow(doc, { key: `formula-as-${kind}`, label, checked: kind === job.field.kind, run }));
   }
-  return [menuHeading(doc, 'Show the answer as'), row];
+  return [menuHeading(doc, say('showAnswer')), row];
 }
 
 function drawFormula(ctx, makeJob) {
@@ -70,7 +97,7 @@ function drawFormula(ctx, makeJob) {
   // Some browsers count being taken away as leaving.
   if (old) old.onblur = null;
   body.textContent = '';
-  if (!job) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That is no longer there.'));
+  if (!job) return void body.append(mk(doc, 'p', 'tk-nm-note', say('noLongerThere')));
   const { key } = job;
   let saved = job.text ?? '=';
   const box = formulaBox(doc, job, drafts.get(key) ?? saved);
@@ -82,13 +109,13 @@ function drawFormula(ctx, makeJob) {
     const isEmpty = typed() === '=';
     const out = isEmpty ? {} : job.try(typed());
     const wrong = why ?? out.why;
-    const on = out.node ? ` on ${out.node.title || 'Untitled'}` : '';
+    const title = out.node && (out.node.title || untitled());
     said.classList.toggle('is-wrong', Boolean(wrong));
     said.textContent = wrong
-      ? `${wrong}${on ? ` That is${on}.` : ''}`
+      ? [wrong, title && say('thatIsOn', { title })].filter(Boolean).join(' ')
       : isEmpty
-        ? [`Such as ${job.example}.`, formulaHint()].filter(Boolean).join(' ')
-        : `Answer: ${inWords(job.field, out.answer) || 'empty'}${on}`;
+        ? [say('such', { example: job.example }), formulaHint()].filter(Boolean).join(' ')
+        : say(title ? 'answerOn' : 'answer', { answer: inWords(job.field, out.answer) || say('empty'), title });
     shapeHost.textContent = '';
     shapeHost.append(...shapes(ctx, job, () => show()));
     return { isEmpty, canSave: !isEmpty && !out.isUnread };
@@ -107,7 +134,8 @@ function drawFormula(ctx, makeJob) {
     if (isEmpty && isLeaving) return void drafts.delete(key);
     // What can't be read yet is kept, and stands here again the next time. So is a field that isn't made yet.
     if (!canSave || (isLeaving && job.isNew)) {
-      if (isLeaving) ctx.setStatus(`The formula for ${job.title} is not saved yet. ${canSave ? '' : said.textContent}`);
+      if (isLeaving)
+        ctx.setStatus([say('formulaNotSaved', { title: job.title }), canSave ? '' : said.textContent].join(' ').trim());
       return;
     }
     isSent = true;
@@ -115,7 +143,7 @@ function drawFormula(ctx, makeJob) {
     const why = await job.save(words);
     isSent = false;
     if (why) {
-      if (isLeaving) return void ctx.setStatus(`The formula for ${job.title} is not saved. ${why}`);
+      if (isLeaving) return void ctx.setStatus(say('formulaRefused', { title: job.title, why }));
       return void show(why);
     }
     // Going to another window saves too, and then this panel is still open for more.
@@ -148,11 +176,11 @@ function drawFormula(ctx, makeJob) {
   body.onpointerdown = stay;
   body.onmousedown = stay;
   const row = mk(doc, 'div', 'tk-fx-do');
-  const saveWord = job.isNew ? 'Add the field' : job.isWaiting ? 'Use the formula' : 'Save';
+  const saveWord = job.isNew ? say('addField') : job.isWaiting ? say('useFormula') : say('save');
   row.append(
     barButton(doc, {
       key: 'formula-save',
-      label: job.isWaiting ? 'Use the formula' : 'Save the formula',
+      label: job.isWaiting ? say('useFormula') : say('saveFormula'),
       text: saveWord,
       cls: 'is-main',
       run: () => void save(),
@@ -166,14 +194,14 @@ function drawFormula(ctx, makeJob) {
       void job.remove();
     };
     const [label, text] = job.isWaiting
-      ? [`Keep ${job.isWaiting}`, `Keep ${job.isWaiting}`]
-      : ['Remove the formula', 'Remove'];
+      ? [say('keep', { value: job.isWaiting }), say('keep', { value: job.isWaiting })]
+      : [say('removeFormula'), say('remove')];
     row.append(barButton(doc, { key: 'formula-remove', label, text, run: remove }));
   }
   show();
-  const about = 'You can use + - * / and brackets, and SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and IF.';
+  const about = say('youCanUse');
   body.append(menuHeading(doc, job.title));
-  const ask = 'Something else was typed over this formula. Which one do you want?';
+  const ask = say('somethingElseTyped');
   if (job.isWaiting) body.append(mk(doc, 'p', 'tk-nm-note', ask));
   body.append(box, said, shapeHost, row, ...pieces(doc, job, box));
   body.append(mk(doc, 'p', 'tk-nm-note', about));

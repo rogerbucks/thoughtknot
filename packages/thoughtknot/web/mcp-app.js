@@ -3377,7 +3377,7 @@
         if (hostState.signedIn) {
           const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
           // The notes go out of sight at the press, however long storing takes.
-          const uncover = files?.coverPage(document, 'signOut');
+          const uncover = files?.unsent.cover(document, 'signOut');
           await files?.unsent.finish(20_000);
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
