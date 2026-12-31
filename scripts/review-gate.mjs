@@ -19,6 +19,8 @@ export const RISKY = {
     `${SRC}vault-store.mjs`,
     `${SRC}sqlite-vault-*`,
     `${SRC}core-repo*`,
+    `${SRC}core-revisions.mjs`,
+    `${SRC}who-writes.mjs`,
     `${SRC}checked-records.mjs`,
     `${SRC}exit-hatch.mjs`,
     `${SRC}embed-privacy.mjs`,

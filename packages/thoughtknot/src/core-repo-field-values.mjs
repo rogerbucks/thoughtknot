@@ -140,7 +140,7 @@ export function setFieldValues(repo, { changes }, rawCtx) {
       for (const [field, { formula }] of worked) {
         if (values.has(field.id)) for (const id of fieldsOfFormula(formula)) written.add(id);
       }
-      return joined.updateNode(node.id, rev, patch, ctx);
+      return joined.updateNode(node.id, rev, patch, { ...ctx, isRevStated: true });
     });
     // From here on the field keeps its kind, whatever is stored under its key later.
     for (const id of written) rowFor(db, ctx, id, fields);

@@ -87,6 +87,7 @@ function normCtx(raw = {}) {
     now: raw.now ? assertUtcZ(raw.now, 'now') : nowUtcZ(),
     txId: raw.txId || crypto.randomUUID(),
     confirmDigest: raw.confirmDigest ?? null,
+    isRevStated: raw.isRevStated === true,
   };
 }
 
@@ -102,6 +103,7 @@ function logChange(db, ctx, tableName, recordId, { op, before, after, fields }) 
     source: ctx.source,
     actorKind: ctx.actorKind,
     actorId: ctx.actorId,
+    fromRev: op === 'update' && ctx.isRevStated ? before.rev : null,
   });
 }
 
@@ -221,7 +223,6 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const cols = Object.keys(updates);
   if (cols.length === 0) return existing;
   const next = { ...existing, ...updates, rev: existing.rev + 1 };
-  const diffs = computeFieldDiffs(existing, next, cols);
   const isOfficial = updates.trust_status === 'official';
   return studioDb.writeImmediate((db) => {
     const info = db
@@ -232,17 +233,17 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
     if (info.changes === 0) throw new Refusal('conflict', `Revision mismatch on edges/${id}.`);
     logRevision(db, {
       txId: ctx.txId,
-      entryKind: 'diff',
       recordRev: next.rev,
       tableName: 'edges',
       recordId: id,
       op: 'update',
-      diff: diffs,
+      diff: computeFieldDiffs(existing, next, cols),
       pinnedReason: isOfficial ? 'official' : null,
       recordedAt: ctx.now,
       source: ctx.source,
       actorKind: ctx.actorKind,
       actorId: ctx.actorId,
+      fromRev: ctx.isRevStated ? expectedRev : null,
       trustStatus: next.trust_status,
       confirmDigest: isOfficial ? ctx.confirmDigest : null,
       verifiedAt: isOfficial ? next.verified_at : null,
