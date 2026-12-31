@@ -64,7 +64,7 @@ export function rebuildSpaceList({ vaultRoot, db, newAppKey = false, ...app }) {
         if (!found || found.code === code) odd.push(folder);
         else spaces.push({ ...newSpaceEntry({ spaces }, found), state: found.state });
       }
-      setAsideDamagedList(app);
+      setAsideDamagedList(app, { newAppKey });
       const rebuiltAt = new Date().toISOString();
       return { list: startSpaceList(app, { appKeyId: appKeyId(appKey), spaces, rebuiltAt }), odd };
     } finally {

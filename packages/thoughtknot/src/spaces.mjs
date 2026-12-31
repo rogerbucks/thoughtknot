@@ -151,9 +151,14 @@ export function clearHalfMadeSpaces(app) {
     if (!isRealFolder(spacesRoot)) return [];
     const cleared = [];
     for (const code of fs.readdirSync(spacesRoot)) {
-      if (!isSpaceCode(code) || listed.has(code)) continue;
+      if (!isSpaceCode(code)) continue;
       const root = spaceRoot(spacesRoot, code);
       if (!isRealFolder(root)) continue;
+      if (listed.has(code)) {
+        // It was finished just before a stop. The mark must not outlive the list, or the folder would look half made.
+        fs.rmSync(spacePaths(root).beingMade, { force: true });
+        continue;
+      }
       // An empty folder is from a stop before the mark was there.
       if (!fs.existsSync(spacePaths(root).beingMade) && fs.readdirSync(root).length > 0) continue;
       fs.rmSync(root, { recursive: true });

@@ -80,7 +80,7 @@ export class FileAppKey {
 
   add(key) {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(this.filePath, `${key.toString('hex')}\n`, { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(this.filePath, `${key.toString('hex')}\n`, { mode: 0o600, flag: 'wx', flush: true });
   }
 }
 
