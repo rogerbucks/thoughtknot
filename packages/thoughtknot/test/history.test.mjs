@@ -183,3 +183,15 @@ test('a comment says who wrote it, whatever is written in it', async (t) => {
   user(() => addComment(v.repo, { node_id: 'roses', body: 'Mine' }, ME));
   assert.deepEqual(by().sort(), ['assistant', 'you']);
 });
+
+test('the copy that the app keeps of an assistant’s change is no change of its own', async (t) => {
+  const v = openVault(t);
+  const note = { id: 'rose', kind: 'note', topic: 'garden', title: 'Rose', note: 'Water it' };
+  await v.tool('thoughtknot_propose_container', note);
+  const { n } = v.db.db.prepare("SELECT COUNT(*) AS n FROM nodes WHERE kind = 'journal'").get();
+  assert.ok(n > 0);
+  assert.deepEqual(
+    listHistory(v.db, {}).changes.map((one) => one.label),
+    ['Added "Rose"'],
+  );
+});

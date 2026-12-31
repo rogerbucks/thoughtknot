@@ -189,3 +189,85 @@ test('two notes with a reason of the same id each open their own', async (t) => 
   assert.match(fx.words(fx.hostEl), /You asked for it/);
   assert.doesNotMatch(fx.words(fx.hostEl), /All of it is roses/);
 });
+
+const type = (fx, key, words) => {
+  fx.byKey(key).value = words;
+  fx.byKey(key).dispatch('input');
+};
+const sign = (fx) => fx.words(fx.byKey('save-sign')).trim();
+
+test('a half-written reason is kept when its panel shuts, and the sign says so and opens it', async (t) => {
+  const fx = await open(t);
+  const { local, screen } = fx.ws.inner();
+  await fx.press('why-change-diary-b');
+  assert.equal(sign(fx), 'Saved', 'to open it changes nothing');
+  type(fx, 'reason-why', 'The new guide');
+  assert.equal(sign(fx), 'Not saved yet');
+  assert.deepEqual(fx.ws.unsavedIn('/api/core/research/'), ['The new guide']);
+  screen.panels.close();
+  await fx.press('note-reason');
+  assert.equal(fx.byKey('reason-why').value, '', 'another reason has its own words');
+  screen.panels.close();
+  await fx.press('save-sign');
+  assert.equal(screen.panels.current(), 'why');
+  assert.equal(fx.byKey('reason-why').value, 'The new guide');
+  assert.equal(fx.byKey('reason-from').value, 'Rose guide', 'the rest is as it is saved');
+  await fx.press('reason-let-go');
+  assert.equal(fx.byKey('reason-why').value, 'The guide says so');
+  assert.equal(sign(fx), 'Saved');
+  type(fx, 'reason-why', 'The third guide');
+  await fx.press('reason-save');
+  await until(() => fx.saved().reasons.b.why === 'The third guide' && screen.panels.current() === null);
+  assert.deepEqual([local.reasonDrafts.size, sign(fx)], [0, 'Saved']);
+});
+
+test('a reason that saves late closes only its own panel, and keeps what was typed since', async (t) => {
+  const fx = await open(t);
+  const { local, screen } = fx.ws.inner();
+  let answer;
+  const hold = () => {
+    answer = null;
+    fx.before = (method) => (method === 'PATCH' ? new Promise((resolve) => (answer = resolve)) : null);
+  };
+  hold();
+  await fx.press('note-reason');
+  type(fx, 'reason-why', 'It is about roses');
+  void fx.press('reason-save');
+  await until(() => answer);
+  screen.panels.close();
+  await fx.press('more');
+  answer();
+  await until(() => local.reasonDrafts.size === 0);
+  assert.equal(screen.panels.current(), 'more', 'the panel that is open by then stays');
+  screen.panels.close();
+
+  hold();
+  await fx.press('why-change-diary-b');
+  type(fx, 'reason-why', 'One');
+  void fx.press('reason-save');
+  await until(() => answer);
+  type(fx, 'reason-why', 'One and two');
+  fx.before = null;
+  answer();
+  await until(() => fx.saved().reasons.b.why === 'One' && !fx.byKey('reason-save').disabled);
+  assert.equal(fx.byKey('reason-why').value, 'One and two');
+  assert.equal(sign(fx), 'Not saved yet');
+});
+
+test('a second press after a lost answer adds no second reason', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  await fx.press('note-reason');
+  type(fx, 'reason-why', 'It is about roses');
+  const count = () => Object.keys(JSON.parse(fx.repo.getNode('garden').content_json).reasons ?? {}).length;
+  fx.after = (method) => {
+    if (method === 'PATCH') throw new Error('Failed to fetch');
+  };
+  await fx.press('reason-save');
+  fx.after = null;
+  await until(() => !fx.byKey('reason-save').disabled);
+  assert.equal(local.reasonDrafts.size, 1, 'it is kept');
+  await fx.press('reason-save');
+  await until(() => local.reasonDrafts.size === 0);
+  assert.equal(count(), 1);
+});

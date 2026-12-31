@@ -41,6 +41,26 @@ test('an item is moved with buttons at the time of the playhead, and the note st
   assert.equal(tl().isMoving, false, 'closing the panel turns it off');
 });
 
+test('the pen and "Move it" are never on together, and the last one taken up has the drag', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  await fx.press('add-timeline');
+  await until(() => fx.byKey('tl-play'));
+  await fx.select('diary');
+  await fx.press('tl-fine');
+  await fx.press('tl-move');
+  const { timeline: tl, inkController } = fx.ws.inner();
+  const state = () => [tl.isMoving, inkController.getState().drawMode];
+  assert.deepEqual(state(), [true, false]);
+  await fx.press('pen');
+  assert.deepEqual(state(), [false, true]);
+  await fx.press('pen');
+  await fx.select('diary');
+  if (!fx.byKey('tl-move')) await fx.press('tl-fine');
+  await fx.press('pen');
+  await fx.press('tl-move');
+  assert.deepEqual(state(), [true, false]);
+});
+
 test('an item follows the pointer, also on a zoomed page, and one press moves nothing', async () => {
   const heard = {};
   const scroll = { addEventListener: (type, fn) => (heard[type] = fn), setPointerCapture() {} };
@@ -78,6 +98,17 @@ test('an item follows the pointer, also on a zoomed page, and one press moves no
   send('pointermove', 90, 90);
   await send('pointercancel', 90, 90)[0];
   assert.deepEqual([saved.length, tl.dragged], [1, null]);
+
+  // Escape puts it back, and letting go after that saves nothing.
+  assert.equal(tl.letGo, null);
+  send('pointerdown', 10, 10);
+  send('pointermove', 90, 90);
+  tl.letGo();
+  send('pointermove', 95, 95);
+  assert.equal(tl.dragged, null);
+  await send('pointerup', 95, 95)[0];
+  assert.deepEqual([saved.length, tl.letGo], [1, null]);
+
   tl.chosenItem = () => ({ id: 'ink', isInk: true });
   assert.equal(send('pointerdown', 10, 10)[1], false, 'a drawing is not dragged');
 });
