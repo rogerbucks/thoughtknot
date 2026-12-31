@@ -80,8 +80,10 @@ function withLetter(content, { part, at }, letter) {
 }
 
 /** Keeps a to-do and its record the same after one of them changed. Runs inside the change itself. */
-export function followPlans(repo, db, { before, after }, ctx) {
+export function followPlans(repo, db, { before, after }, given) {
   if (before.content_json === after.content_json) return;
+  // Whoever made the change said which version of this one it started from, and nothing about the other one.
+  const ctx = { ...given, isRevStated: false };
   const joined = joinedTo(repo, db);
   if (isNow(after)) {
     if (isDoneIn(after) !== null && isDoneIn(before) !== isDoneIn(after)) tellNotes(joined, db, after, ctx);

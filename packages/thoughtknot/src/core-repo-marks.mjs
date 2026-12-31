@@ -319,7 +319,8 @@ export function saveMarks(repo, body, rawCtx) {
     for (const one of [...remove, ...moved]) {
       if (seenOf(rowOf(one)) !== one.seen) throw new Refusal('conflict', 'A highlight was changed since.');
     }
-    if (content !== undefined) node = joined.updateNode(nodeId, rev, { content_json: content }, ctx);
+    if (content !== undefined)
+      node = joined.updateNode(nodeId, rev, { content_json: content }, { ...ctx, isRevStated: true });
     const parts = partsOf(node, privacyTier);
     for (const one of remove) {
       const row = rowOf(one);
