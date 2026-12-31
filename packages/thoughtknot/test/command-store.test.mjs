@@ -82,7 +82,7 @@ test('without the key, a command stops and saves nothing', (t) => {
 test('a vault without a database says how to make one, and then the command works', (t) => {
   const { vault, inbox, run, files, filesWithIt } = openFolder(t);
   fs.writeFileSync(path.join(inbox, 'heron.md'), `# Heron\n${SENTENCE}\n`);
-  const [, script, folder] = /node .*\/([\w-]+\.mjs) --vault "(.+)"\./.exec(run('intake.mjs', ['--once']).stderr);
+  const [, script, folder] = /node ".*\/([\w-]+\.mjs)" --vault "(.+)"\./.exec(run('intake.mjs', ['--once']).stderr);
   assert.equal(folder, vault);
   const made = run(script, [], WITH_KEY);
   assert.equal(made.status, 0, made.stdout + made.stderr);

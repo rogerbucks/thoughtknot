@@ -28,7 +28,7 @@ export function openCommandStore({ vaultRoot, zone, ownerRole, autoLockMs = 30 *
     coordinator.close();
     throw new Refusal(
       'auth',
-      `This vault has no encrypted database, and a command needs one. Make it with its key: node ${MAKE_DATABASE} --vault "${vaultRoot}". Nothing was saved.`,
+      `This vault has no encrypted database, and a command needs one. Make it with its key: node "${MAKE_DATABASE}" --vault "${vaultRoot}". Nothing was saved.`,
     );
   }
   return { store: new SqliteVaultStore(vaultRoot, { coordinator, autoLockMs }), coordinator };
