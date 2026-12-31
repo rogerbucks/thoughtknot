@@ -39,6 +39,11 @@
   background-attachment: local;
 }
 
+/* Without a box of its own, a note would have its own colours for words on what the note round it has behind them. */
+.has-theme.chrome-unbounded {
+  background-color: var(--tk-base);
+}
+
 /* What is behind a note (#3401). It goes over what the theme has there, and a fade is as long as the whole note. */
 .has-theme.look-ground {
   background: var(--look-top);
@@ -243,7 +248,7 @@
 
 /* A colour rule of the note goes over the fill, because it says something. So does a background of its own. */
 .tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded)) {
-  &[data-look-box-fill='none']:not(.tk-r-tint, .look-ground) {
+  &[data-look-box-fill='none']:not(.tk-r-tint, .has-theme) {
     background: none;
   }
 

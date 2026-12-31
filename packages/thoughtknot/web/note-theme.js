@@ -9,7 +9,12 @@ import { PAINTS, THEMES, USUAL, changed, lookFrom, ownOf, within } from './note-
 const CLASSES = [
   ...Object.keys(THEMES).map((id) => `look-${id}`),
   ...['dark', 'light'].map((tones) => `look-always-${tones}`),
-  ...['look-ground', 'look-fade', ...PAINTS.flatMap((paint) => [`look-top-${paint}`, `look-bottom-${paint}`])],
+  ...[
+    'look-app-words',
+    'look-ground',
+    'look-fade',
+    ...PAINTS.flatMap((paint) => [`look-top-${paint}`, `look-bottom-${paint}`]),
+  ],
 ];
 
 /** The classes for how a note looks. All that is in it follows, up to a note that has a look of its own. */
@@ -23,13 +28,31 @@ export function classesFor({ theme, tones, ground }) {
   return out;
 }
 
+/** The themes with colours for words that stand out on every paint. */
+const OWN_WORDS = ['chalk', 'notebook', 'blueprint'].map((id) => `look-${id}`);
+const FROM_APP = ['look-always-dark', 'look-always-light'];
+const SETS_WORDS = [...Object.keys(THEMES).map((id) => `look-${id}`), ...FROM_APP];
+
+/** Whether the words have the app's own colours, by the nearest note that says so. */
+function hasAppWords(el, names) {
+  let worn = names;
+  for (let at = el; at; at = at.parentElement) {
+    if (at !== el) worn = SETS_WORDS.filter((name) => at.classList?.contains(name));
+    if (FROM_APP.some((name) => worn.includes(name))) return true;
+    if (SETS_WORDS.some((name) => worn.includes(name))) return !OWN_WORDS.some((name) => worn.includes(name));
+  }
+  return true;
+}
+
 function dress(el, look) {
   el?.classList?.remove(...CLASSES, 'has-theme');
   const now = classesFor(look);
+  if (el && look.ground && hasAppWords(el, now)) now.splice(1, 0, 'look-app-words');
   if (now.length > 0) el.classList.add(...now);
 }
 
-const kindOf = (name) => (/^look-(always|top|bottom)-|^look-(ground|fade)$/.exec(name) ? name.split('-')[1] : 'theme');
+const kindOf = (name) =>
+  /^look-(always|top|bottom)-|^look-(ground|fade|app)(-words)?$/.exec(name) ? name.split('-')[1] : 'theme';
 const isBehind = (name) => !['theme', 'always'].includes(kindOf(name));
 
 /** Gives `el` the look that is round something on the note, for where that is shown outside the note. */

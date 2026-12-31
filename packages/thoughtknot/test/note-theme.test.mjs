@@ -150,17 +150,24 @@ test('a background goes behind the note, keeps its theme, and Undo takes it off 
   assert.equal(fx.byKey('ground-top-sky'), undefined, 'colours show once there is a background');
   await fx.click(fx.byKey('ground-plain'));
   await fx.click(fx.byKey('ground-top-grass'));
-  assert.deepEqual(looks(), ['has-theme', 'look-ground', 'look-top-grass']);
+  assert.deepEqual(looks(), ['has-theme', 'look-app-words', 'look-ground', 'look-top-grass']);
   assert.ok(fx.isOpen('ground'), 'the panel stays for the next press');
   await fx.click(fx.byKey('ground-fade'));
   await fx.click(fx.byKey('ground-bottom-soil'));
-  assert.deepEqual(looks(), ['has-theme', 'look-ground', 'look-top-grass', 'look-fade', 'look-bottom-soil']);
+  assert.deepEqual(looks(), [
+    'has-theme',
+    'look-app-words',
+    'look-ground',
+    'look-top-grass',
+    'look-fade',
+    'look-bottom-soil',
+  ]);
   await fx.click(fx.byKey('ground-tones-dark'));
   assert.ok(looks().includes('look-always-dark'));
   assert.equal(fx.repo.getNode('garden').rev, rev, 'the note itself is not changed');
   await fx.pressKey('z');
   await fx.pressKey('z');
-  assert.deepEqual(looks().slice(3), ['look-fade', 'look-bottom-rose']);
+  assert.deepEqual(looks().slice(4), ['look-fade', 'look-bottom-rose']);
   await fx.click(fx.byKey('ground-none'));
   assert.deepEqual(looks(), []);
 });
@@ -173,6 +180,27 @@ test('a note inside another has a background of its own', async (t) => {
   await fx.ws.load();
   assert.ok(['look-chalk', 'look-ground', 'look-top-lilac'].every((name) => at(fx, 'jobs').classList.contains(name)));
   assert.ok(!scroll(fx).classList.contains('has-theme'));
+});
+
+test('words on a paint are the app’s own by the nearest note that has a theme', async (t) => {
+  const fx = await open(t);
+  const look = async (id, own) => {
+    const row = { target_container_id: id, owner_id: 'app:options', persistence: 'saved' };
+    fx.db.db.prepare("DELETE FROM view_overrides WHERE target_container_id = ? AND owner_id = 'app:options'").run(id);
+    fx.repo.createViewOverride({ ...row, deltas_json: JSON.stringify({ v: 1, ...own }) });
+    await fx.ws.load();
+  };
+  const isApps = () => at(fx, 'jobs').classList.contains('look-app-words');
+  const ground = { kind: 'plain', top: 'lilac' };
+  await look('jobs', { ground });
+  assert.equal(isApps(), true);
+  await look('garden', { theme: 'chalk' });
+  assert.equal(isApps(), false);
+  await look('jobs', { ground, theme: 'lively' });
+  assert.equal(isApps(), true);
+  await look('jobs', { ground });
+  await look('garden', { theme: 'chalk', tones: 'dark' });
+  assert.equal(isApps(), true);
 });
 
 test('a style is kept with the place of the item, beside its size', async (t) => {
@@ -312,5 +340,7 @@ test('a background of a note inside another one goes over the box fill that the 
   const css = fs.readFileSync(new URL('../web/note-theme.css', import.meta.url), 'utf8');
   const fills = [...css.matchAll(/&\[data-look-box-fill='[^']*'\]([^{]*)\{/g)].map(([, more]) => more);
   assert.equal(fills.length, 6);
-  assert.ok(fills.every((more) => more.includes('.look-ground')));
+  assert.ok(fills.every((more) => /\.look-ground|\.has-theme/.test(more)));
+  // Its own colours for words need its own background, also when it has no box.
+  assert.match(css, /\.has-theme\.chrome-unbounded \{\s*background-color: var\(--tk-base\)/);
 });
