@@ -222,6 +222,13 @@ test('what is marked private in a research note is in no file of the copy, where
   put('c8', 'comments', said);
   put('c9', 'comments', { ...said, itemId: 'm2', body: 'Seen said', text: 'Seen said' });
   repo.createEdge({ id: 'e8', from_id: 'm8', to_id: 'm2', kind: 'x', properties_json: { why: 'hush21' } }, HUMAN);
+  const marked = { privacy_tier: 'private', why: 'hush23' };
+  repo.createEdge({ id: 'e9', from_id: 'm1', to_id: 'm2', kind: 'hush24', properties_json: marked }, HUMAN);
+  app.coordinator.researchDb.writeImmediate((db) => {
+    db.prepare("INSERT INTO timeline_tracks (id, container_id, name) VALUES ('t1', 'm2', 'Seen steps')").run();
+    const cue = "INSERT INTO timeline_cues (id, track_id, target_node_id, props_json) VALUES ('q1', 't1', 'm2', ?)";
+    db.prepare(cue).run(JSON.stringify({ part: { privacy_tier: 'private', x: 'hush25' } }));
+  });
   const sheet = (id, word) => {
     put(id, 'dataset', id === 'd8' ? { privacy_tier: 'private' } : {});
     app.coordinator.researchDb.writeImmediate((db) => {
@@ -241,7 +248,16 @@ test('what is marked private in a research note is in no file of the copy, where
   const { files, how } = await copyOf(app);
   const all = [...files].map(([at, buf]) => `${at}\n${buf}`).join('\n');
   assert.deepEqual(all.match(/hush\d\d|98765/g), null);
-  for (const seen of ['Seen here', 'Seen inside', 'Seen last', 'Seen why', 'Seen said', 'Seen row', 'From before'])
+  for (const seen of [
+    'Seen here',
+    'Seen inside',
+    'Seen last',
+    'Seen why',
+    'Seen said',
+    'Seen row',
+    'Seen steps',
+    'From before',
+  ])
     assert.ok(all.includes(seen), seen);
   assert.ok(files.has('Notes/Garden/IMG_1.png'));
   assert.equal(how.counts.locked, 12);

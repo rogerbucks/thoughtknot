@@ -14,7 +14,11 @@ import { isPlainObject } from './schema.mjs';
 import { isStoredFileRel, readStoredFile } from './stored-files.mjs';
 import { createZip } from './zip-write.mjs';
 
-const PICTURE_ENDING = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i;
+/** A name can end in something else after a dot, such as "Plan v1.5". */
+const KNOWN_ENDING = new RegExp(
+  `(?:${Object.values(ENDINGS).join('|')}|.jpeg|.svg|.bmp|.tiff?|.aac|.flac)$`.replaceAll('.', '\\.'),
+  'i',
+);
 const two = (n) => String(n).padStart(2, '0');
 const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const ofObject = (raw) => (isPlainObject(raw) ? raw : {});
@@ -23,7 +27,9 @@ const push = (map, key, one) => (map.has(key) ? map.get(key).push(one) : map.set
 /** The files that an item holds: the one that was added, and what the app read from it. */
 function filesOf(node) {
   const all = { ...ofObject(node.content.representations), ...ofObject(JSON.parse(node.representations || '{}')) };
-  return Object.entries(all).filter(([, rel]) => typeof rel === 'string' && isStoredFileRel(rel));
+  // The text that was read from a text file can be that file itself.
+  const isOwn = ([what, rel]) => what === 'original' || rel !== all.original;
+  return Object.entries(all).filter((one) => typeof one[1] === 'string' && isStoredFileRel(one[1]) && isOwn(one));
 }
 
 const cameAs = ({ content, props }) =>
@@ -147,11 +153,9 @@ export function planExport(vault) {
     const parts = about.parts.map((part) => {
       if (typeof part === 'string') return pointAtFiles(part, path, (id) => pathOf.get(id)?.isFolder ? null : (pathOf.get(id) ?? null), left); // prettier-ignore
       const picture = about.pictures[part.picture];
-      const file = take(
-        dir,
-        safeName(picture.name.replace(PICTURE_ENDING, ''), 'Picture'),
-        ENDINGS[picture.mime] ?? '',
-      );
+      const own = KNOWN_ENDING.exec(picture.name)?.[0] ?? '';
+      const bare = safeName(picture.name.slice(0, picture.name.length - own.length), 'Picture');
+      const file = take(dir, bare, own || (ENDINGS[picture.mime] ?? ''));
       entries.push({ path: inNotes(joinPath(dir, file)), date: node.updated_at, buf: () => picture.buf, isFile: true });
       return `![${file.replace(/\.[^.]+$/, '')}](${linkTo('', file)})`;
     });
@@ -224,7 +228,7 @@ function listFiles({ vault, items, fields, tags, places, placements, words, said
     ['Links', lists.links(studioDb, said, items.byId)],
     ['Comments', comments.text],
     ['Highlights', lists.highlights(studioDb, said, items.byId)],
-    ['Timelines', lists.timelines(db, said, items.byId)],
+    ['Timelines', lists.timelines(studioDb, said, items.byId)],
     ['Fields', lists.fieldList(fields)],
     ['Other records', lists.otherRecords(own)],
   ];

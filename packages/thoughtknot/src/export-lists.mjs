@@ -43,7 +43,7 @@ export const otherRecords = (own) =>
 
 export function links({ db, privacyTier }, pathOf, byId) {
   const isShown = (id) => pathOf(id) && !byId.get(id)?.isClosed;
-  const open = privacyTier === 'tier1_private' ? (one) => one : (one) => openPart(one) ?? {};
+  const open = privacyTier === 'tier1_private' ? (one) => one : openPart;
   // What a drawing is on is said by where its file is.
   const rows = db
     .prepare(
@@ -55,8 +55,10 @@ export function links({ db, privacyTier }, pathOf, byId) {
     ['From', 'To', 'Kind', 'Label', 'Why', 'Direction', 'Checked', 'Made', 'Details'],
     rows
       .filter((e) => isShown(e.from_id) && isShown(e.to_id))
-      .map((e) => {
-        const { label, why, ...rest } = open(JSON.parse(e.properties_json || '{}'));
+      .map((e) => [e, open(JSON.parse(e.properties_json || '{}'))])
+      // One that is marked itself stays behind whole.
+      .filter(([, props]) => props !== null)
+      .map(([e, { label, why, ...rest }]) => {
         const details = Object.keys(rest).length > 0 ? rest : '';
         const at = [pathOf(e.from_id), pathOf(e.to_id)];
         return [...at, e.kind, label, why, e.direction_mode, e.trust_status, e.created_at, details];
@@ -88,7 +90,8 @@ export function highlights(studioDb, pathOf, byId) {
   );
 }
 
-export function timelines(db, pathOf, byId) {
+export function timelines({ db, privacyTier }, pathOf, byId) {
+  const open = privacyTier === 'tier1_private' ? (one) => one : openPart;
   const all = db
     .prepare(
       `SELECT c.*, t.name, t.container_id FROM timeline_cues c JOIN timeline_tracks t ON t.id = c.track_id
@@ -105,7 +108,7 @@ export function timelines(db, pathOf, byId) {
       c.duration_ms,
       c.step_idx,
       pathOf(c.target_node_id),
-      c.props_json,
+      open(JSON.parse(c.props_json || '{}')) ?? '',
     ]),
   );
 }
