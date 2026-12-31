@@ -657,6 +657,13 @@ svg,
   direction: ltr;
 }
 
-:root[dir='rtl'] :is(.node-layer, #nodes) > * {
+/* A label starts at its own place, and its words are in the order of their own language. */
+svg text {
+  unicode-bidi: plaintext;
+}
+
+/* The words go with the page. The box of an empty board itself stands at the start of the board, as in every language. */
+:root[dir='rtl'] :is(.node-layer, #nodes) > :not(.canvas-empty),
+:root[dir='rtl'] .canvas-empty > * {
   direction: rtl;
 }
