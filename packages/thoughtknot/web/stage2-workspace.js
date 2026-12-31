@@ -8,7 +8,6 @@ import {
   normalizeFocusFilter,
 } from './focus-filter.js';
 import { fetchInkForTarget, renderWorkspaceInk, updateNodeBlocks } from './ink-anywhere.js';
-import { renderLinkedInspector } from './linked-inspector.js';
 import { createSlashPalette } from './slash-commands.js';
 import {
   createStage2LocalState,
@@ -22,6 +21,7 @@ import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { capture } from './note-files.js';
+import { renderDetails } from './note-details.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
@@ -60,26 +60,12 @@ function renderInspectorPanel(ctx, nodesById, activeNode) {
     await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
     await ctx.loadStage();
   };
-  renderLinkedInspector({
-    doc: ctx.doc,
-    targetEl: ctx.inspectorEl,
-    selectedNode: nodesById.get(ctx.local.selectedNodeId) || (activeNode?._virtual ? null : activeNode) || null,
-    activeContainer: activeNode,
-    nodesById,
-    placements: ctx.local.placements,
-    edges: ctx.local.edges,
-    allTags: ctx.local.tags,
-    activeTab: ctx.local.inspectorTab,
-    callbacks: {
-      onSwitchTab: (tab) => {
-        ctx.local.inspectorTab = tab;
-        renderInspectorPanel(ctx, nodesById, activeNode);
-      },
-      onFilterByTag: (tag) => ctx.onFilterByTag(tag),
-      onAddTag: (id, tag) => saveTags(`${encodeURIComponent(id)}/tags`, { method: 'POST', body: { tags: [tag] } }),
-      onRemoveTag: (id, tag) =>
-        saveTags(`${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }),
-    },
+  const node = nodesById.get(ctx.local.selectedNodeId) || (activeNode?._virtual ? null : activeNode) || null;
+  renderDetails(ctx, ctx.inspectorEl, node, {
+    onFilterByTag: (tag) => ctx.onFilterByTag(tag),
+    onAddTag: (id, tag) => saveTags(`${encodeURIComponent(id)}/tags`, { method: 'POST', body: { tags: [tag] } }),
+    onRemoveTag: (id, tag) =>
+      saveTags(`${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }),
   });
 }
 

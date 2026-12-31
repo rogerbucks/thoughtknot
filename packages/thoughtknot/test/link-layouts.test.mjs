@@ -297,6 +297,10 @@ test('an item that was added or gone to shows, whatever is hidden, folded or fur
   assert.ok(fx.mini('corn'));
   assert.deepEqual(fx.ids('tk-loose'), []);
   assert.equal(fx.options().far, 1, 'what the note keeps is as it was');
+  await fx.press('mind-far-1-garden');
+  await rest();
+  assert.equal(fx.mini('corn'), undefined, 'a press on 1 step is followed');
+  await goTo('corn');
   const [fold] = fx.has('tk-tree-fold');
   await fx.click(fold);
   await rest();
