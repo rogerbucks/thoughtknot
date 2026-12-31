@@ -75,6 +75,13 @@ export default defineConfig([
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
       'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Property[key.name='rejectUnauthorized'], Property[key.value='rejectUnauthorized']",
+          message: 'Never switch off certificate checks. Handle the certificate error instead.',
+        },
+      ],
     },
   },
   {
