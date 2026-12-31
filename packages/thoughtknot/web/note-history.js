@@ -94,7 +94,7 @@ function drawPart(ctx, part) {
   const { doc } = ctx;
   if (part.isHidden) return [mk(doc, 'p', 'tk-nm-note', say('isKept'))];
   if (part.file) return drawFiles(ctx, part.file);
-  if (part.isLook) return drawLook(doc, part);
+  if (part.isLook) return drawLook(ctx, part);
   const { was, now, field, raw, results, same, isValue = false } = part;
   const words = raw ? [raw.was, raw.now].map((one) => valueIn(field, one)) : [was, now];
   const out = [drawTracked(doc, ...words, { isValue: isValue || (Boolean(raw) && field.kind !== 'text') })];
