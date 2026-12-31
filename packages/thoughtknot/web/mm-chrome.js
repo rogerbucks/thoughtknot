@@ -435,11 +435,6 @@
           ev.preventDefault();
           prefs.uiZoom = 1;
           applyPrefs();
-        } else if (ev.altKey && ev.shiftKey && ev.key.toLowerCase() === 't') {
-          ev.preventDefault();
-          const order = ['auto', 'light', 'dark'];
-          prefs.themeMode = order[(order.indexOf(prefs.themeMode) + 1) % 3];
-          applyPrefs();
         }
       });
     }

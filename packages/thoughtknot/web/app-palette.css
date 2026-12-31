@@ -226,3 +226,113 @@
     display: none;
   }
 }
+
+.tk-palette-foot {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--tk-border);
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-palette-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-palette-foot kbd {
+  min-width: 22px;
+  height: 22px;
+  font-size: 13px;
+}
+
+/* The list of all shortcuts. */
+.tk-keys-sheet {
+  width: min(1080px, calc(100vw - 24px));
+  max-height: 82dvh;
+}
+
+.tk-keys-all {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 18px 14px;
+  overflow: auto;
+  columns: 3 280px;
+  column-gap: 32px;
+}
+
+.tk-keys-all .tk-palette-group {
+  margin: 14px 0 2px;
+  font-weight: 600;
+  break-after: avoid;
+}
+
+.tk-keys-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  break-inside: avoid;
+}
+
+.tk-keys-row > span:first-child {
+  flex: 1;
+}
+
+.tk-keys-switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-top: 1px solid var(--tk-border);
+  cursor: pointer;
+}
+
+.tk-keys-switch input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--tk-brand);
+}
+
+/* What can follow G. */
+.tk-keys-helper {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  transform: translateX(-50%);
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-family: var(--font);
+  font-size: 15px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.tk-keys-helper kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font: inherit;
+}
+
+@media (max-width: 700px) {
+  .tk-palette-foot {
+    display: none;
+  }
+}

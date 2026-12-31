@@ -3,7 +3,7 @@
 
 import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
-import { offerNoteActions } from './note-screen-actions.js';
+import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
@@ -329,6 +329,7 @@ export function renderNoteScreen(ctx, screen, view) {
     renderMenu(ctx, screen, view);
   });
   ui.timelineHost.hidden = !local.timelineOpen || Boolean(view.activeNode._virtual) || !canHoldItems(view.activeNode);
+  hintNoteKeys(ctx);
   screen.panels.syncButtons();
   screen.panels.holdFocus();
 }

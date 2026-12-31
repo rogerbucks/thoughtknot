@@ -5,6 +5,9 @@
 // To add one, give the `data-k` of its control. The test fails when a control has another name or is gone.
 
 import { appActions } from './app-actions.js';
+import { hintKeys } from './app-shortcuts.js';
+import { changeSort } from './note-options.js';
+import { CHECKED, NAME } from './note-rules.js';
 import { SLASH_COMMANDS } from './slash-commands.js';
 
 const CHOOSE = 'Choose an item first.';
@@ -17,11 +20,12 @@ const OPTIONS = Object.freeze({ in: ['options', 'p-options'], panel: 'options' }
  * `in` is the button that has to be there too, and `panel` what it opens first. `startOf` finds the rows to choose from.
  */
 export const NOTE_ACTIONS = Object.freeze([
+  ['new', 'New note in this note', 'create write', 'add-note'],
   ['add', 'Add to this note', 'new create insert text photo group tab', ['add', 'p-add']],
-  ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen']],
+  ['draw', 'Draw', 'pen ink sketch', ['pen', 'p-pen'], { keys: ['d'] }],
   // On a phone the other search button opens the palette, so it is not pressed from there.
   ['search', 'Search in this note', 'find filter words', 'search'],
-  ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-' }],
+  ['layout', 'Layout', 'view arrange show as', null, { in: LAYOUT, startOf: 'layout-', keys: ['l'] }],
   ['tidy', 'Tidy up the map', 'arrange auto layout', null, { in: LAYOUT, startOf: 'tidy-' }],
   ['undo', 'Undo', 'back mistake', 'more-undo', { keys: ['mod+z'], isHandled: true, none: 'Nothing to undo yet.' }],
   [
@@ -33,8 +37,8 @@ export const NOTE_ACTIONS = Object.freeze([
   ],
   ['changes', 'Recent changes', 'history earlier log', 'more-changes'],
   ['fields', 'Fields to show', 'columns properties', 'options-fields', OPTIONS],
-  ['sort', 'Sort', 'order arrange', 'options-sort', OPTIONS],
-  ['filter', 'Filter', 'show only hide', 'options-filter', OPTIONS],
+  ['sort', 'Sorting rules', 'order arrange sort then by', 'options-sort', OPTIONS],
+  ['filter', 'Filter', 'show only hide', 'options-filter', { ...OPTIONS, keys: ['f'] }],
   ['colours', 'Colour by', 'colors rules highlight', 'options-colours', OPTIONS],
   ['calm', 'Calm view', 'focus quiet just the words', 'look-calm'],
   ['details', 'Details', 'inspector information side panel', 'more-details'],
@@ -58,13 +62,13 @@ export const NOTE_ACTIONS = Object.freeze([
 export const ITEM_ACTIONS = Object.freeze([
   ['edit', 'Edit the words', 'write change text rename', 'item-edit', { keys: ['enter', 'f2'], isHandled: true }],
   ['open', 'Open', 'full view', 'item-open', { keys: ['mod+enter'], isHandled: true }],
-  ['check', 'Checked', 'tick approve official untick', 'item-check', { isUserOnly: true }],
+  ['check', 'Checked', 'tick approve official untick', 'item-check', { isUserOnly: true, keys: ['c'] }],
   ['earlier', 'Move earlier', 'order up left', 'item-order-earlier', { keys: ['alt+arrowup'], isHandled: true }],
   ['later', 'Move later', 'order down right', 'item-order-later', { keys: ['alt+arrowdown'], isHandled: true }],
   ['select', 'Select several', 'pick many', 'item-pick', { isUserOnly: true }],
   ['used', 'Where it is used', 'links places', 'item-used'],
   ['archive', 'Archive', 'put away', 'item-archive', { isRisky: true }],
-  ['delete', 'Delete', 'remove bin ungroup', 'item-bar-delete', { isRisky: true }],
+  ['delete', 'Delete', 'remove bin ungroup', 'item-bar-delete', { isRisky: true, keys: ['backspace', 'delete'] }],
 ]);
 
 /** Pictures for the list, by the last part of the id. */
@@ -79,6 +83,8 @@ const PICTURES = Object.freeze({
   tidy: 'layout',
   fields: 'options',
   sort: 'options',
+  'sort-by': 'options',
+  new: 'add',
   filter: 'options',
   colours: 'highlight',
   details: 'details',
@@ -206,14 +212,38 @@ export function offerNoteActions(ctx, list = appActions) {
       run: (choice) => ctx.slashPalette.run(SLASH_COMMANDS.find((one) => one.id === (isList ? choice : which))),
     };
   };
+  const sortFields = () => [NAME, ...(local.fields || []), CHECKED];
+  const sort = {
+    id: 'note.sort-by',
+    scope: 'note',
+    group: 'This note',
+    label: 'Sort by',
+    words: 'order arrange',
+    keys: ['s'],
+    state: () => (isShown() && control(OPTIONS.in) ? { off: '' } : null),
+    choices: () => sortFields().map(({ id, name }) => ({ value: id, label: name })),
+    run: (id) => {
+      const field = sortFields().find((one) => one.id === id);
+      return changeSort(ctx, local.activeContainerId, () => [{ field, part: null, down: false }]);
+    },
+  };
   const all = [
     ...ITEM_ACTIONS.map(make('note.item', 'The selected item')),
     ...KEYS_ONLY.map(forKeys),
     ...NOTE_ACTIONS.map(make('note', 'This note')),
+    sort,
     ...COMMAND_ACTIONS.map(forCommand),
   ];
   return list.set(
     'note',
     all.map((action) => ({ icon: PICTURES[action.id.split('.').at(-1)], ...action })),
   );
+}
+
+/** Shows the keys on the controls of this screen that have one, each time they are drawn. */
+export function hintNoteKeys({ hostEl }) {
+  for (const [, , , controls, { keys, in: button, isHandled } = {}] of [...NOTE_ACTIONS, ...ITEM_ACTIONS]) {
+    if (!keys || isHandled) continue;
+    for (const key of [controls ?? button].flat()) hintKeys(hostEl.querySelector?.(`[data-k="${key}"]`), keys);
+  }
 }

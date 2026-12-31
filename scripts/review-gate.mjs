@@ -89,6 +89,7 @@ export const RISKY = {
     `${WEB}app-actions.js`,
     `${WEB}app-shell-actions.js`,
     `${WEB}app-palette.js`,
+    `${WEB}app-shortcuts.js`,
     `${WEB}palette-sources.js`,
   ],
 };

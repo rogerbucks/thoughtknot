@@ -120,9 +120,19 @@ export function createPalette({
     list.id = 'tk-palette-list';
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', 'Results');
+    const foot = mk(doc, 'div', 'tk-palette-foot');
+    for (const [keys, does] of [
+      ['arrowdown', 'choose'],
+      ['enter', 'do it'],
+      ['escape', 'close'],
+    ]) {
+      const one = mk(doc, 'span', '');
+      one.append(drawKeys(doc, keys), mk(doc, 'span', '', does));
+      foot.append(one);
+    }
     const said = mk(doc, 'p', 'tk-palette-said');
     said.setAttribute('role', 'status');
-    dialog.append(head, list, said);
+    dialog.append(head, list, said, foot);
     input.oninput = () => {
       isTyped = false;
       void fill();

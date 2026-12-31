@@ -3,24 +3,43 @@
 
 import { appActions, isPress } from './app-actions.js';
 import { createPalette, drawKeys, usePalette } from './app-palette.js';
+import { hintKeys, startShortcuts } from './app-shortcuts.js';
 import { icon } from './note-screen-menus.js';
 import { actionSource, hereSource, noteSource } from './palette-sources.js';
 
 /** id, what it is, other words for it, its button in either app, and more. */
 export const SHELL_ACTIONS = Object.freeze([
-  ['go.dashboard', 'Dashboard', 'home overview', ['lensDashboard'], { isPlace: true }],
-  ['go.strategy', 'Strategy', 'mission goals outcomes', ['lensMission'], { isPlace: true }],
-  ['go.plan', 'Plan and Execute', 'tasks schedule workback kanban', ['lensPlan'], { isPlace: true }],
-  ['go.finance', 'Finance', 'money budget costs spend bills', ['lensFinance'], { isPlace: true }],
-  ['go.governance', 'Governance', 'risks issues decisions', ['lensGovernance'], { isPlace: true }],
-  ['go.research', 'Research', 'areas topics', ['lensResearch', 'btn-view-research'], { isPlace: true }],
-  ['go.references', 'References', 'sources links bibliography', ['lensReferences'], { isPlace: true }],
-  ['go.watchers', 'Watchers', 'feeds alerts news', ['lensWatchers'], { isPlace: true }],
+  ['go.dashboard', 'Dashboard', 'home overview', ['lensDashboard'], { isPlace: true, keys: ['g d'] }],
+  ['go.strategy', 'Strategy', 'mission goals outcomes', ['lensMission'], { isPlace: true, keys: ['g s'] }],
+  ['go.plan', 'Plan and Execute', 'tasks schedule workback kanban', ['lensPlan'], { isPlace: true, keys: ['g p'] }],
+  ['go.finance', 'Finance', 'money budget costs spend bills', ['lensFinance'], { isPlace: true, keys: ['g f'] }],
+  ['go.governance', 'Governance', 'risks issues decisions', ['lensGovernance'], { isPlace: true, keys: ['g v'] }],
+  ['go.research', 'Research', 'areas topics', ['lensResearch', 'btn-view-research'], { isPlace: true, keys: ['g r'] }],
+  ['go.references', 'References', 'sources links bibliography', ['lensReferences'], { isPlace: true, keys: ['g e'] }],
+  ['go.watchers', 'Watchers', 'feeds alerts news', ['lensWatchers'], { isPlace: true, keys: ['g w'] }],
   ['go.publish', 'Publish', 'page report print', ['lensPublisher', 'btn-view-publisher'], { isPlace: true }],
-  ['go.review', 'Review inbox', 'check approve new waiting', ['btnReview', 'btn-view-review'], { isPlace: true }],
-  ['go.notes', 'All notes', 'containers workspace', ['fnExpandAllNotesBtn', 'btn-view-stage2'], { isPlace: true }],
+  [
+    'go.review',
+    'Review inbox',
+    'check approve new waiting',
+    ['btnReview', 'btn-view-review'],
+    { isPlace: true, keys: ['g i'] },
+  ],
+  [
+    'go.notes',
+    'All notes',
+    'containers workspace',
+    ['fnExpandAllNotesBtn', 'btn-view-stage2'],
+    { isPlace: true, keys: ['g n'] },
+  ],
   ['go.ideate', 'Ideate', 'whiteboard canvas sketch', ['btn-view-canvas'], { isPlace: true }],
-  ['app.new-note', 'New note', 'write create capture add', ['btnFloatingNote'], { group: 'Make', icon: 'add' }],
+  [
+    'app.new-note',
+    'New note',
+    'write create capture add',
+    ['btnFloatingNote'],
+    { group: 'Make', icon: 'add', keys: ['n'] },
+  ],
   [
     'app.ink',
     'Draw over this screen',
@@ -75,7 +94,8 @@ export function startShell(host, list = appActions) {
     label,
     words: isPlace ? `${words} go open show screen` : words,
     icon: isPlace ? 'open' : undefined,
-    isHandled: true,
+    // The keys with Command or Ctrl are read by the screens already.
+    isHandled: Boolean(more.keys?.[0].startsWith('mod+')),
     ...more,
     state: () => {
       const el = buttonOf(buttons);
@@ -95,6 +115,12 @@ export function startShell(host, list = appActions) {
     group: 'View',
     label: 'Light or dark',
     words: 'theme colours night day mode appearance',
+    keys: ['alt+shift+t'],
+    press: () => {
+      const prefs = globalThis.window.__TK_UI_PREFS__;
+      const order = ['auto', 'light', 'dark'];
+      prefs.setPref('themeMode', order[(order.indexOf(prefs.getPrefs().themeMode) + 1) % 3]);
+    },
     icon: 'options',
     state: () => (globalThis.window?.__TK_UI_PREFS__?.setPref ? { off: '' } : null),
     choices: () => [
@@ -131,7 +157,24 @@ export function startShell(host, list = appActions) {
     state: () => (globalThis.window?.__TK_FIND_HERE__ && !isOverNotes() ? { off: '' } : null),
     run: () => globalThis.window.__TK_FIND_HERE__(),
   };
-  list.set('shell', [...SHELL_ACTIONS.map(make), area, find, theme]);
+  // In a note, the new one belongs in it.
+  const withNew = (action) => ({
+    ...action,
+    state: () => (isOverNotes() && list.can('note.new') ? { off: '' } : action.state()),
+    run: () => (isOverNotes() && list.can('note.new') ? list.run('note.new') : action.run()),
+  });
+  const own = SHELL_ACTIONS.map(make).map((action) => (action.id === 'app.new-note' ? withNew(action) : action));
+  let shortcuts = null;
+  const keysAction = {
+    id: 'app.keys',
+    scope: 'app',
+    group: 'App',
+    label: 'All shortcuts',
+    words: 'keyboard keys help hotkeys',
+    icon: 'options',
+    run: () => shortcuts.openSheet(),
+  };
+  list.set('shell', [...own, area, find, theme, keysAction]);
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {
@@ -173,6 +216,13 @@ export function startShell(host, list = appActions) {
     },
     true,
   );
+  const hasReview = Boolean(buttonOf(['btnReview', 'btn-view-review']));
+  shortcuts = startShortcuts({ doc, list, palette, setStatus, canOpen, storage, hasReview });
+  if (globalThis.window) globalThis.window.__TK_ALL_SHORTCUTS__ = () => shortcuts.openSheet();
+  for (const [, , , buttons, { keys } = {}] of SHELL_ACTIONS) {
+    const el = buttonOf(buttons);
+    if (el && !keys?.[0].startsWith('mod+')) hintKeys(el, keys);
+  }
   const button = doc.getElementById('btnPalette');
   if (button) {
     button.prepend(icon(doc, 'search'));

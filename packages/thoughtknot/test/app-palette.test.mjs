@@ -5,6 +5,7 @@ import test from 'node:test';
 import { appActions, createActionList, findClashes } from '../web/app-actions.js';
 import { arrange, createMemory, createPalette, nameKeys } from '../web/app-palette.js';
 import { SHELL_ACTIONS, startShell } from '../web/app-shell-actions.js';
+import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
 import { actionSource, noteSource, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -15,7 +16,10 @@ async function everything(t) {
   const fx = await openRealScreen(t, 'jobs');
   await fx.select('gate');
   const buttons = new Map(
-    SHELL_ACTIONS.map((row) => [row[3][0], { hidden: false, classList: { contains: () => false } }]),
+    SHELL_ACTIONS.map((row) => [
+      row[3][0],
+      { hidden: false, classList: { contains: () => false }, getAttribute: () => 'set' },
+    ]),
   );
   const doc = Object.assign(makeFakeDoc(), { getElementById: (id) => buttons.get(id) || null });
   startShell({ doc, setStatus() {}, readNotes: async () => [], openNote() {}, isOverNotes: () => true });
@@ -47,6 +51,8 @@ test('what people type finds what they mean first', async (t) => {
     ['columns', 'note.layout layout-columns'],
     ['look boxes', 'note.look boxed'],
     ['add photo', 'note.insert media'],
+    ['sort by name', 'note.sort-by name'],
+    ['shortcuts', 'app.keys'],
     ['full screen', 'note.full-screen'],
   ])
     assert.equal(first(query), wanted, query);
@@ -182,4 +188,89 @@ test('it stays shut over another window, and keys are named for the keyboard', (
   assert.deepEqual(nameKeys('mod+shift+z', true), [['⌘', '⇧', 'Z']]);
   assert.deepEqual(nameKeys('mod++', false), [['Ctrl', '+']]);
   assert.deepEqual(nameKeys('g f', true), [['G'], ['F']]);
+});
+
+/** The keys on their own, with a small list. `press` answers whether the key was taken. */
+function keyboard({ letters = null, canOpen = () => true } = {}) {
+  const heard = { true: [], false: [] };
+  const done = [];
+  const doc = makeFakeDoc();
+  doc.querySelectorAll = () => [];
+  doc.body = doc.createElement('body');
+  doc.defaultView = { addEventListener: (_type, fn, first = false) => heard[first].push(fn) };
+  const list = createActionList();
+  const act = (id, keys, more) => ({
+    id,
+    scope: 'app',
+    group: 'G',
+    label: id,
+    keys,
+    run: () => void done.push(id),
+    ...more,
+  });
+  list.set('one', [
+    act('finance', ['g f']),
+    act('new', ['n']),
+    act('pick', ['l'], { choices: () => [] }),
+    act('theme', ['alt+shift+t']),
+    act('del', ['backspace']),
+  ]);
+  const palette = { open: (id) => void done.push(`list of ${id}`) };
+  const storage = { getItem: () => letters, setItem() {} };
+  startShortcuts({ doc, list, palette, canOpen, storage });
+  const press = (key, more = {}) => {
+    let isStopped = false;
+    const ev = { key, code: `Key${key.toUpperCase()}`, target: {}, defaultPrevented: false, ...more };
+    ev.preventDefault = () => (ev.defaultPrevented = true);
+    ev.stopImmediatePropagation = () => (isStopped = true);
+    for (const fn of [...heard.true, ...heard.false]) if (!isStopped) fn(ev);
+    return ev.defaultPrevented;
+  };
+  return { press, done };
+}
+
+test('one key, or G and then one, does the action, and not while typing or over another window', () => {
+  const { press, done } = keyboard();
+  press('n');
+  press('f');
+  press('g');
+  press('f');
+  press('g');
+  press('n');
+  press('l');
+  press('n', { target: { tagName: 'INPUT' } });
+  press('n', { target: { isContentEditable: true } });
+  press('n', { ctrlKey: true });
+  press('n', { repeat: true });
+  assert.deepEqual(done, ['new', 'finance', 'list of pick'], 'a letter that follows G never does anything else');
+  const shut = keyboard({ canOpen: () => false });
+  assert.equal(shut.press('n'), false);
+  assert.deepEqual(shut.done, []);
+});
+
+test('one-letter keys can be off, and the others stay', () => {
+  const { press, done } = keyboard({ letters: 'off' });
+  for (const key of ['n', 'g', 'f', '?']) assert.equal(press(key), false, key);
+  press('Backspace');
+  press('ˇ', { code: 'KeyT', altKey: true, shiftKey: true });
+  assert.deepEqual(done, ['del', 'theme']);
+});
+
+test('the list of keys leaves out what this window can never do, and a button names its key', () => {
+  const act = (id, state) => ({ id, scope: 'app', group: 'Go to', label: id, keys: [`g ${id}`], state: () => state });
+  const rows = listKeys([act('a', { off: '' }), act('b', null)]).find(({ group }) => group === 'Go to').rows;
+  assert.deepEqual(
+    rows.map(({ label }) => label),
+    ['a'],
+  );
+  const said = {};
+  const button = {
+    title: 'Draw',
+    getAttribute: (name) => said[name],
+    setAttribute: (name, value) => (said[name] = value),
+  };
+  hintKeys(button, ['d']);
+  hintKeys(button, ['d']);
+  assert.equal(button.title, 'Draw (D)');
+  assert.equal(said['aria-keyshortcuts'], 'D');
 });
