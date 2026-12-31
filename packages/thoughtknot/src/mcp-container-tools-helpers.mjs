@@ -1,10 +1,10 @@
 // Shared validation, resolution, and atomic SQLite write helpers for container MCP tools (#3263).
 
-import crypto from 'node:crypto';
-import { assertValidPlacement, detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
+import { detectPlacementCycle } from './core-constraints.mjs';
 import { applyOfficialDemotion, repeatsCheckedContainer } from './checked-records.mjs';
-import { canonicalJson, computeFieldDiffs } from './core-repo-helpers.mjs';
-import { logRevision } from './core-revisions.mjs';
+import { softDeletePlacement, updatePlacement } from './core-repo-crud.mjs';
+import { canonicalJson } from './core-repo-helpers.mjs';
+import { CoreRepository } from './core-repo.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -12,19 +12,7 @@ export const ZONE = 'research';
 export const PRIVACY_TIER = 'tier2_research';
 const RESERVED_PROPS = new Set(['_legacy_collection', '_legacy_id', '_mission_store', 'trust_status', 'status']);
 const KIND_COL = { topic: 'topics', page: 'pages', section: 'sections', mission: 'missions', container: 'containers' };
-const PLC_FIELDS = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order', 'properties_json'];
-const NODE_UPDATE_FIELDS = [
-  'title',
-  'topic',
-  'default_layout',
-  'default_chrome',
-  'nesting_style',
-  'trust_status',
-  'verified_at',
-  'content_json',
-  'properties_json',
-];
-
+const PLACE_FIELDS = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'];
 export function safeJson(raw, fallback = {}) {
   try {
     return JSON.parse(raw || '{}');
@@ -109,21 +97,13 @@ export function validateChildren(db, parentId, entries) {
   });
 }
 
-function logAiRev(db, { txId, entryKind, recordRev, tableName, recordId, op, diff, now }) {
-  logRevision(db, {
-    txId,
-    entryKind,
-    recordRev,
-    tableName,
-    recordId,
-    op,
-    diff,
-    recordedAt: now,
-    source: 'mcp',
-    actorKind: 'ai',
-    actorId: 'ai',
-  });
-}
+/**
+ * The rule layer, inside the transaction that is open. A tool never writes to a table itself, so the checks, the versions
+ * and the history are the same here as everywhere else.
+ */
+const rulesIn = (db) =>
+  new CoreRepository({ db, privacyTier: PRIVACY_TIER, writeImmediate: (fn) => ({ result: fn(db) }) });
+const byAssistant = ({ now, txId }) => ({ actorKind: 'ai', actorId: 'ai', source: 'mcp', now, txId });
 
 /** An assistant that sends an item again without a size or a place on the map leaves those as the user set them. */
 function keepSize(existing, prevProps, item) {
@@ -144,56 +124,15 @@ function writePlacementRow(db, { existing, parentId, item: sent, now, txId }) {
     trust_status: 'not checked',
     ...(item.section !== null ? { section: item.section } : {}),
   });
+  const fields = Object.fromEntries(PLACE_FIELDS.map((field) => [field, item[field]]));
+  const repo = rulesIn(db);
+  const by = byAssistant({ now, txId });
   if (existing) {
-    const fields = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'];
-    db.prepare(
-      `UPDATE placements SET ${fields.map((field) => `${field}=?`).join(',')},properties_json=?,rev=rev+1 WHERE id=?`,
-    ).run(...fields.map((field) => item[field]), propsJson, existing.id);
-    const row = db.prepare('SELECT * FROM placements WHERE id = ?').get(existing.id);
-    logAiRev(db, {
-      txId,
-      entryKind: 'diff',
-      recordRev: row.rev,
-      tableName: 'placements',
-      recordId: existing.id,
-      op: 'update',
-      diff: computeFieldDiffs(existing, row, PLC_FIELDS),
-      now,
-    });
-    return { kind: 'updated', row };
+    const patch = { ...fields, properties_json: propsJson };
+    return { kind: 'updated', row: updatePlacement(repo.studioDb, existing.id, existing.rev, patch, by) };
   }
-  assertValidPlacement(db, parentId, item.child_id);
-  const id = `place-${crypto.randomUUID()}`;
-  const cols = [
-    id,
-    parentId,
-    item.child_id,
-    item.x,
-    item.y,
-    item.w,
-    item.h,
-    item.col,
-    item.order_idx,
-    item.col_span,
-    item.row_span,
-    item.tab_order,
-    propsJson,
-  ];
-  db.prepare(
-    'INSERT INTO placements (id,parent_id,child_id,x,y,w,h,col,order_idx,col_span,row_span,tab_order,frozen_snapshot_id,properties_json,created_by_kind,rev) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,1)',
-  ).run(...cols, 'ai');
-  const row = db.prepare('SELECT * FROM placements WHERE id = ?').get(id);
-  logAiRev(db, {
-    txId,
-    entryKind: 'snapshot',
-    recordRev: 1,
-    tableName: 'placements',
-    recordId: id,
-    op: 'insert',
-    diff: row,
-    now,
-  });
-  return { kind: 'created', row };
+  const place = { ...fields, parent_id: parentId, child_id: item.child_id, properties_json: propsJson };
+  return { kind: 'created', row: repo.createPlacement(place, by) };
 }
 
 export function applyPlacementsTx(db, { parentId, entries, mode, now, txId }) {
@@ -228,18 +167,7 @@ export function applyPlacementsTx(db, { parentId, entries, mode, now, txId }) {
         protectedIds.push(old.id);
         continue;
       }
-      db.prepare('UPDATE placements SET deleted_at = ?, rev = rev + 1 WHERE id = ?').run(now, old.id);
-      const diff = [{ op: 'replace', path: '/deleted_at', before: null, after: now }];
-      logAiRev(db, {
-        txId,
-        entryKind: 'diff',
-        recordRev: old.rev + 1,
-        tableName: 'placements',
-        recordId: old.id,
-        op: 'delete',
-        diff,
-        now,
-      });
+      softDeletePlacement(rulesIn(db).studioDb, old.id, byAssistant({ now, txId }));
       removed.push(old.id);
     }
   }
@@ -256,94 +184,29 @@ function updateContainerNodeTx(db, existing, spec, layout, contentObj, propsObj,
     content_json: canonicalJson(contentObj),
     properties_json: canonicalJson(propsObj),
   };
-  applyOfficialDemotion(existing, updates, NODE_SUBSTANTIVE_FIELDS);
-  const trustStatus = updates.trust_status ?? existing.trust_status;
-  contentObj.trust_status = trustStatus;
-  contentObj.status = trustStatus;
-  updates.content_json = canonicalJson(contentObj);
-  const next = { ...existing, ...updates, updated_by_kind: 'ai', updated_at: now, rev: existing.rev + 1 };
-  validateNodeFields(next);
-  db.prepare(
-    "UPDATE nodes SET title=?,topic=?,default_layout=?,default_chrome=?,nesting_style=?,trust_status=?,verified_at=?,content_json=?,properties_json=?,updated_by_kind='ai',updated_at=?,rev=rev+1 WHERE id=?",
-  ).run(
-    next.title,
-    next.topic,
-    next.default_layout,
-    next.default_chrome,
-    next.nesting_style,
-    next.trust_status,
-    next.verified_at,
-    next.content_json,
-    next.properties_json,
-    now,
-    existing.id,
-  );
-  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(existing.id);
-  const diff = computeFieldDiffs(existing, node, NODE_UPDATE_FIELDS);
-  logAiRev(db, {
-    txId,
-    entryKind: 'diff',
-    recordRev: node.rev,
-    tableName: 'nodes',
-    recordId: existing.id,
-    op: 'update',
-    diff,
-    now,
-  });
+  // What the row will say of its check, so that the copy in its content says the same.
+  const planned = { ...updates };
+  applyOfficialDemotion(existing, planned, NODE_SUBSTANTIVE_FIELDS);
+  const trustStatus = planned.trust_status ?? existing.trust_status;
+  updates.content_json = canonicalJson({ ...contentObj, trust_status: trustStatus, status: trustStatus });
+  const node = rulesIn(db).updateNode(existing.id, existing.rev, updates, byAssistant({ now, txId }));
   return { action: 'update', node };
 }
 
 function insertContainerNodeTx(db, spec, layout, contentObj, propsObj, now, txId) {
-  const row = {
+  const input = {
     id: spec.containerId,
     role: 'container',
     kind: spec.kind,
     title: spec.title,
     topic: spec.topic,
-    context_id: null,
-    privacy_tier: PRIVACY_TIER,
-    lifecycle_status: 'active',
-    trust_status: 'not checked',
-    verified_at: null,
     default_layout: layout,
     default_chrome: spec.defaultChrome,
     nesting_style: spec.nestingStyle,
-    source_query: null,
-    query_grammar: null,
-    inspector_binding: null,
-    inspector_hint: null,
-    representations: '{}',
     content_json: canonicalJson(contentObj),
     properties_json: canonicalJson(propsObj),
-    persistence: 'saved',
-    bin_state: 'open',
-    closed_at: null,
-    expires_at: null,
-    created_by_kind: 'ai',
-    updated_by_kind: 'ai',
-    valid_from: null,
-    valid_to: null,
-    rev: 1,
-    created_at: now,
-    updated_at: now,
   };
-  validateNodeFields(row);
-  db.prepare(
-    `INSERT INTO nodes (id,role,kind,title,topic,context_id,privacy_tier,lifecycle_status,trust_status,verified_at,default_layout,default_chrome,nesting_style,source_query,query_grammar,inspector_binding,inspector_hint,representations,content_json,properties_json,persistence,bin_state,closed_at,expires_at,created_by_kind,updated_by_kind,valid_from,valid_to,rev,created_at,updated_at)
-     VALUES (@id,@role,@kind,@title,@topic,@context_id,@privacy_tier,@lifecycle_status,@trust_status,@verified_at,@default_layout,@default_chrome,@nesting_style,@source_query,@query_grammar,@inspector_binding,@inspector_hint,@representations,@content_json,@properties_json,@persistence,@bin_state,@closed_at,@expires_at,@created_by_kind,@updated_by_kind,@valid_from,@valid_to,@rev,@created_at,@updated_at)`,
-  ).run(row);
-  const node = db.prepare('SELECT * FROM nodes WHERE id = ?').get(spec.containerId);
-  logAiRev(db, {
-    txId,
-    entryKind: 'snapshot',
-    recordRev: 1,
-    tableName: 'nodes',
-    recordId: spec.containerId,
-    op: 'insert',
-    diff: node,
-    now,
-  });
-  return { action: 'create', node };
+  return { action: 'create', node: rulesIn(db).createNode(input, byAssistant({ now, txId })) };
 }
 
 export function upsertContainerNodeTx(db, existing, spec, now, txId) {
