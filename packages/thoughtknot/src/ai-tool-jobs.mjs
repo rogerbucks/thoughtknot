@@ -41,8 +41,27 @@ const plain = (sent) => {
     return sent;
   }
 };
-/** Whether finance is asked for by name, anywhere in what was sent. */
-const namesFinance = (...sent) => FINANCE_NAME.test(JSON.stringify(sent.map(plain)));
+/** Where a request says a type, and a query that is one text, such as `kind:contracts`. */
+const TYPE_KEY = /^(?:kinds?|types?|collections?|_legacy_collection|_mission_store)$/i;
+const IN_QUERY = new RegExp(
+  `\\b(?:kinds?|types?|collections?)\\b["'\\s]*(?::|=|\\bin\\b)[^:=]*${FINANCE_NAME.source}`,
+  'i',
+);
+
+const saysType = (value, isType = false) => {
+  const one = plain(value);
+  if (one && typeof one === 'object') {
+    const isList = Array.isArray(one);
+    return Object.entries(one).some(([key, each]) => saysType(each, isType || (!isList && TYPE_KEY.test(key))));
+  }
+  return isType && FINANCE_NAME.test(String(one));
+};
+
+/**
+ * Whether a type of finance is asked for by name. In the words of a note, or in a search for words, "contracts" is only a
+ * word. A finance record that is met all the same is left out, because `mayMeet` then still has finance in it.
+ */
+const namesFinance = (sent) => saysType(sent) || (typeof plain(sent) === 'string' && IN_QUERY.test(sent));
 
 /** `mayMeet` is what can come along without being asked for. See `kindOfWork`. */
 const answer = (action, jobs, mayMeet = ['finance']) => ({
@@ -87,7 +106,7 @@ function routeOf({ method = 'GET', path: sent, body }) {
   // Written in another way, a route could look like one that isn't there. The first word is all that is read here.
   const [, clean, route, rest = ''] = /^(\/([a-z-]+)(?:\/[^?#]*)?)([?#].*)?$/s.exec(String(sent)) ?? [];
   if (!has(ROUTE_CHANGES, route) || /%|\.\./.test(clean)) return null;
-  const finance = namesFinance(clean, [...new URLSearchParams(rest)], body) ? ['finance'] : [];
+  const finance = [Object.fromEntries(new URLSearchParams(rest)), body].some(namesFinance) ? ['finance'] : [];
   const verb = String(method).toUpperCase();
   const isReading = verb === 'GET' || (verb === 'POST' && READING_POSTS.includes(clean));
   return isReading ? read('research', ...finance) : change(ROUTE_CHANGES[route], ...finance);

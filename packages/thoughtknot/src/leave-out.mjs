@@ -109,8 +109,8 @@ export const isAboutTheApp = (tool) => ABOUT_THE_APP.includes(tool);
 /** What a call does, or null for one that is refused. */
 function actionOf(tool, args, { leaveOut, isWindow }) {
   const kind = kindOfWork(tool, args);
-  // In these, a word such as "contracts" can be in any note that is written or looked for. The database knows the type.
-  const isByWord = [CORE, 'thoughtknot_core_query'].includes(tool);
+  // The window draws what is there by type, and gets it without what is left out.
+  const isByWord = isWindow && tool === CORE;
   if (kind) return !isByWord && kind.jobs.some((job) => leaveOut.includes(job)) ? null : kind.action;
   if (!isWindow) return null;
   // Routes that only the window uses, such as files.

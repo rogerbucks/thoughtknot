@@ -332,7 +332,7 @@ test('an assistant can write and look for everyday words that are also the name 
   ])
     assert.doesNotMatch(await ask(name, args), /Quokka|lease/);
   const made = { id: 'mine', role: 'element', kind: 'contracts', title: 'Mine', topic: 'garden' };
-  assert.match(await ask('thoughtknot_core_request', { method: 'POST', path: '/nodes', body: made }), /"ok":false/);
+  assert.match(await ask('thoughtknot_core_request', { method: 'POST', path: '/nodes', body: made }), /"isError":true/);
   assert.equal(repo.getNode('mine'), null);
 });
 
