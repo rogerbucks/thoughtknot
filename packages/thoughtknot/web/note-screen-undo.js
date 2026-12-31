@@ -296,7 +296,10 @@ export function bindUndoKeys(ctx) {
   doc.addEventListener?.('keydown', (ev) => {
     const kind = readUndoKey(ev);
     const at = doc.activeElement;
-    const typing = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') || at?.isContentEditable;
+    // Nothing is typed in a box that is only ticked, so there the keys are for the tick (#3452).
+    const isTick = /^(?:checkbox|radio)$/.test(at?.type ?? '');
+    const isField = /^(?:INPUT|TEXTAREA|SELECT)$/i.test(at?.tagName || '') && !isTick;
+    const typing = isField || at?.isContentEditable;
     if (!kind || typing || !hostEl.getClientRects?.().length) return;
     if (isBehind(doc, hostEl)) return;
     ev.preventDefault();
