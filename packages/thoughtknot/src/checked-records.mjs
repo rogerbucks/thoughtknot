@@ -36,6 +36,9 @@ function sameWords(a, b, ignored = []) {
   return words(a) === words(b);
 }
 
+/** The same, for a record and one that was read from its row, which has copies of the row's columns. */
+export const saysTheSame = (record, read) => sameWords(record, read, COLUMN_COPIES);
+
 /** Whether a stored column still says the same. A live list keeps its record inside its properties. */
 export function sameColumn(name, before, after) {
   if (before === after) return true;

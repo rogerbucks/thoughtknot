@@ -12,7 +12,7 @@ import { validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-import { listProperties, mergeStoredProperties } from './sqlite-vault-properties.mjs';
+import { listProperties, mergeStoredProperties, nameFromRow } from './sqlite-vault-properties.mjs';
 import { defaultLayoutForCollection, roleForCollection } from './type-registry.mjs';
 export { sanitizeFtsQuery as sanitizeFts } from './vault-fts.mjs';
 import { actorForWrite } from './sqlite-vault-links.mjs';
@@ -41,7 +41,7 @@ export function rowToRecord(row) {
   for (const key of NODE_META_KEYS) {
     if (row[key] !== null && row[key] !== undefined) out[key] = row[key];
   }
-  return agreeWithRow(out, row);
+  return agreeWithRow(nameFromRow(out, row), row);
 }
 
 export function rowCollection(row) {
@@ -303,7 +303,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
   const trustStatus = TRUST_LABELS.includes(rawTrust) ? rawTrust : 'not checked';
   const verifiedAt = trustStatus === 'official' ? checked.verifiedAt || new Date().toISOString() : null;
   const isOfficial = trustStatus === 'official';
-  const actorKind = actorForWrite({ trustStatus, source, confirmedByHost, by });
+  const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
   const propsObj = {
     ...mergeStoredProperties(safeJson(existing?.properties_json), safeJson(existing?.content_json), checked, role),
     _legacy_collection: collection,

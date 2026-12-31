@@ -85,11 +85,12 @@ export function resolveVaultNodeId(db, ref) {
 }
 
 /** Who a save is logged as. `by` is 'ai' for every save an assistant asked for, whatever its source is called. */
-export function actorForWrite({ trustStatus = null, source, confirmedByHost = false, by = null }) {
+export function actorForWrite({ trustStatus = null, stored = null, source, confirmedByHost = false, by = null }) {
   const canPromote = confirmedByHost || source === 'restore' || source === 'sync' || source === 'host';
   if (trustStatus === 'official' && canPromote) return 'human';
-  // An assistant can start a job, but only a rule of the user's makes what it finds "working".
-  const isByRule = trustStatus === 'working' && source !== 'ai';
+  // An assistant can start a job, but only a rule of the user's makes what it finds "working". A label
+  // that was there already says nothing about who is saving now.
+  const isByRule = trustStatus === 'working' && stored?.trust_status !== 'working' && source !== 'ai';
   return source === 'ai' || (by === 'ai' && !isByRule) ? 'ai' : 'human';
 }
 
@@ -111,7 +112,6 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost,
   const kind = String(checked.kind || checked.label || 'relates_to');
   const anchorSpace = kind === 'annotates' ? String(checked.anchor_space || 'element') : (checked.anchor_space ?? null);
   const { trustStatus, verifiedAt, isOfficial } = resolveTrust(checked);
-  const actorKind = actorForWrite({ trustStatus, source, confirmedByHost, by });
   const now = nowUtcZ();
   return studioDb.writeImmediate((db) => {
     const fromId = resolveVaultNodeId(db, rawFrom);
@@ -120,6 +120,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost,
       throw new Refusal('not_found', `Relation endpoints not found in nodes: ${rawFrom} -> ${rawTo}`);
     }
     const existing = db.prepare(byEitherId('edges')).get(id, id);
+    const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
     if (existing?.deleted_at && !mayRevive(source, by)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {

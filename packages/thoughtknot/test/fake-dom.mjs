@@ -223,7 +223,9 @@ export function makeFakeDoc() {
     el.classList = makeClassList(el);
     return el;
   }
-  doc.defaultView = { getComputedStyle: () => ({ paddingLeft: '0px', paddingRight: '0px' }) };
+  doc.defaultView = {
+    getComputedStyle: () => ({ paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px' }),
+  };
   doc.createElement = (tag) => makeEl(tag);
   doc.createElementNS = (_ns, tag) => makeEl(tag);
   return doc;

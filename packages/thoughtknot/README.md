@@ -97,7 +97,7 @@ node packages/thoughtknot/src/backup-cli.mjs --once --keep 30 --backup-dir /path
 # Verify a snapshot manifest, DB/blob SHA-256 hashes, and SQLite integrity
 node packages/thoughtknot/src/backup-cli.mjs verify --from /path/to/backups/research-<stamp> --json
 
-# Restore a verified snapshot into a clean vault directory (--force allows overwriting)
+# Restore a verified snapshot into a clean vault directory (--force restores over a vault, and keeps what it replaces)
 node packages/thoughtknot/src/backup-cli.mjs restore --from /path/to/backups/research-<stamp> --to /path/to/restored-vault --force
 
 # Open one captured original as a normal file (originals are sealed inside the vault)
@@ -127,8 +127,13 @@ lost, so keep the current vault until you have looked.
 1. Quit Antigravity and every other app that uses ThoughtKnot. Stop the jobs, or the newer release updates the restored
    vault again: `launchctl bootout gui/$(id -u)/com.thoughtknot.studio-pwa`, and the same for `com.thoughtknot.backup` and
    `com.thoughtknot.watchers`.
-2. Copy the vault folder to a safe place. Then restore each snapshot from before the update:
+2. Restore each snapshot from before the update:
    `backup-cli.mjs restore --from ~/.thoughtknot/release-backups/<snapshot> --to ~/.thoughtknot/vault --force`.
+   Each one keeps the files that it replaces in a folder `~/.thoughtknot/vault.replaced-<time>`, and prints that path
+   first. If a restore is cut off, run it again before you open ThoughtKnot. To undo, with the jobs still stopped, delete
+   every `.sqlite-wal` and `.sqlite-shm` file from the vault, then copy what is in each of those folders over the vault,
+   newest folder first and oldest last. The oldest one holds your notes from before. These folders leave out `blobs/`,
+   because a restore only adds to it.
 3. Run `node scripts/plugin-release.mjs rollback --vault-restored`. It points the stopped jobs at the earlier release.
 4. Start each job again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<job>.plist`, and check them with
    `npm run plugin:status`.

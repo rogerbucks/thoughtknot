@@ -86,22 +86,25 @@ export function withKeys(button, keys, shown = keys) {
   return button;
 }
 
-/** Lets the user change a title where it stands. Enter and leaving it save, Escape puts the old words back. */
+/** Lets the user change a title where it stands. Enter, Escape and leaving it save. An empty one goes back. */
 export function editTitle(title, saved, save) {
   title.contentEditable = 'plaintext-only';
   title.spellcheck = true;
   title.onkeydown = (ev) => {
-    if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+    // The keyboard of some languages uses these keys to choose letters.
+    if ((ev.key !== 'Enter' && ev.key !== 'Escape') || ev.isComposing) return;
     ev.preventDefault();
-    if (ev.key === 'Escape') {
-      ev.stopPropagation();
-      title.textContent = saved;
-    }
+    if (ev.key === 'Escape') ev.stopPropagation();
     title.blur();
+  };
+  title.oninput = () => {
+    title.dataset.typed = 'yes';
   };
   title.onblur = () => {
     const next = String(title.textContent || '').trim();
-    if (next && next !== saved) save(next);
+    const isNew = next && next !== saved;
+    title.dataset.typed = isNew ? 'saves' : '';
+    if (isNew) save(next);
     else title.textContent = saved;
   };
 }

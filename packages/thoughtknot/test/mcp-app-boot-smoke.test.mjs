@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import os from 'node:os';
 import vm from 'node:vm';
+import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
@@ -532,11 +534,19 @@ test('mcp-app.js keeps #hostAuthBar hidden when window.__tkHostApi is absent (MC
   assert.equal(byId.get('hostAuthBar').hidden, true, '#hostAuthBar must stay hidden without __tkHostApi');
 });
 
-test('beside an assistant, a link opens the named note, uses the set address, and a check refreshes the app', async () => {
-  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+test('beside an assistant, a link opens the named note, uses the set address, and a check refreshes the app', async (t) => {
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-window-'));
+  t.after(() => fs.rmSync(configDir, { recursive: true, force: true }));
+  const html = withWindowPass(buildMcpAppHtml({ mcpBridgeJs: '' }), configDir);
+  const passes = [];
   const snap = { ...makeFixtureSnapshot(), runtime: { version: '1.0.0', appAddress: 'http://localhost:9100' } };
   const { win, byId, ctx } = createFakeBrowserContext(html, {
-    bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: snap }) },
+    bridgeGlobals: {
+      __tkStudioCallTool: async (_name, args) => {
+        passes.push(args.window_pass);
+        return { structuredContent: snap };
+      },
+    },
   });
   win.location.search = '?note=it1';
   const onReady = [];
@@ -560,7 +570,9 @@ test('beside an assistant, a link opens the named note, uses the set address, an
   assert.equal(options.host.checkUrl('a b'), 'http://localhost:9100/app?note=a%20b');
 
   snap.runtime = { version: '1.0.1', appAddress: '' };
+  passes.length = 0;
   await options.host.onChecked();
+  assert.deepEqual([...new Set(passes)], [windowPass(configDir)], 'the window says that it is the user’s');
   assert.match(byId.get('appVersionBadge').textContent, /1\.0\.1/);
   assert.equal(options.host.checkUrl('a'), '');
 });

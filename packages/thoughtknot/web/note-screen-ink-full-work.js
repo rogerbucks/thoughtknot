@@ -105,7 +105,8 @@ function drag(f, ev, { line = null, isSize = false }) {
     },
     end(isKept) {
       if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
-      if (isKept && line && all.length > 1) f.only = was === line.id ? null : line.id;
+      if (!isKept) f.only = was;
+      else if (line && all.length > 1) f.only = was === line.id ? null : line.id;
       swap(f, all, []);
       f.tools();
     },
@@ -247,6 +248,10 @@ export function bindPaper(f) {
     },
     { passive: false },
   );
+  f.stopDrag = () => {
+    fingers.clear();
+    finish(false);
+  };
   f.onKey = (ev) => onKey(f, ev);
 }
 
@@ -272,7 +277,9 @@ function press(f, ev) {
     return false;
   }
   if (ev.key === 'Escape') {
-    if (local.ink.isHeld) return true;
+    if (local.ink.isHeld) return (void f.stopDrag(), true);
+    // Leaving a number saves it. The next press goes back.
+    if (f.numbers.contains(doc.activeElement)) return (void f.paper.focus({ preventScroll: true }), true);
     if (f.only) f.only = null;
     else if (f.mode !== 'select') f.mode = 'select';
     else return (void f.close(), true);

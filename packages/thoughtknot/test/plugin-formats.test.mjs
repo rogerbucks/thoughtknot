@@ -126,6 +126,19 @@ test('when the new release fails after the version in between, going further bac
   assert.equal(h.link('current'), 'between');
 });
 
+test('a failure after the jobs moved keeps the record of the new format', (t) => {
+  const h = history(t, { careful: { files: FIRST }, updated: { files: ADDS } });
+  h.install('careful');
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === path.join(h.releasesDir, 'current')) throw new Error('disk full');
+    return rename(from, to);
+  });
+  assert.throws(() => h.install('updated'), /disk full/);
+  failing.mock.restore();
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.releasesDir, 'vault-formats.json'), 'utf8')).latest, 2);
+});
+
 test('the real app is read correctly', () => {
   const real = formatsIn(REPO_ROOT);
   assert.equal(real.readsMark, true);

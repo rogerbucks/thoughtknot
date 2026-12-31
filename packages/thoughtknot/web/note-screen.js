@@ -170,7 +170,7 @@ function renderTitle(ctx, view) {
   // Another note is open now, so the warning is given again when the user comes back.
   if (ctx.local.warnedAbout !== activeNode.id) ctx.local.warnedAbout = null;
   title.onfocus = () => warnShared(ctx, activeNode);
-  editTitle(title, activeNode.title || 'Untitled', (next) => onEditTitle(activeNode.id, next));
+  editTitle(title, activeNode.title || 'Untitled', (next) => onEditTitle(activeNode.id, next, activeNode.title ?? ''));
   return title;
 }
 
