@@ -15,24 +15,29 @@ function onNote(f, lines) {
   const { left, top, width } = f.frame.getBoundingClientRect();
   const by = width / f.size.width || 1;
   const to = ([x, y]) => [x * by + left, y * by + top];
-  return lines.map((line) => ({ ...line, points: line.points.map(to), scale: by }));
+  const put = (line) => ({ ...line, points: line.points.map(to), scale: by });
+  return lines.map((line) => ({ ...put(line), ...(line.was ? { was: put(line.was) } : {}) }));
 }
 
 /** Puts changed lines in place of the ones that were there. */
-function swap(f, all, changed) {
+export function swap(f, all, changed) {
   const now = new Map(changed.map((line) => [line.id, line]));
   f.lines = all.map((line) => now.get(line.id) ?? line);
   draw(f);
 }
 
-function commit(f, message) {
+export function commit(f, message) {
   clearTimeout(f.resting);
-  Object.assign(f, { resting: null, isMoved: false });
+  Object.assign(f, { resting: null, isMoved: false, tidy: null });
   return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
 }
 
-/** Saves what the arrow keys did, before anything else happens. */
-export const flush = (f) => (f.isMoved ? commit(f, 'Drawing moved.') : f.ctx.local.ink.saving);
+/** Saves what the arrow keys or Tidy did, before anything else happens. */
+export function flush(f) {
+  if (f.isMoved) return commit(f, f.tidy?.message ?? 'Drawing moved.');
+  f.tidy = null;
+  return f.ctx.local.ink.saving;
+}
 
 const isBusy = (f) => f.ctx.local.ink.isSaving;
 const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
@@ -48,16 +53,12 @@ async function dress(f, how, message) {
   await flush(f);
   if (isBusy(f)) return;
   const { picked: drawing } = f.ctx.local.ink;
-  const lines = typeof how === 'function' ? how(each(f, {})) : each(f, how);
+  const lines = each(f, how);
   await save(f.ctx, { drawing, lines, whole: !f.only }, message);
 }
-/** Gives what is selected another pen. `how` gets the lines that change. */
+/** Gives what is selected another pen. `how` has only what changes. */
 export const restyle = (f, how, message) => dress(f, how, message);
-export const recolor = (f, name, color) => {
-  const pens = new Map(f.lines.map(({ id, pen }) => [id, pen]));
-  const how = (all) => all.map((line) => ({ ...line, ...inColour(color, pens.get(line.id)) }));
-  return dress(f, how, `It is ${name} now.`);
-};
+export const recolor = (f, name, color) => dress(f, inColour(color), `It is ${name} now.`);
 export const thicken = (f, width) => dress(f, { width }, 'Thickness changed.');
 export async function erase(f) {
   if (!f.only) return dress(f, { parts: [] }, 'Drawing deleted.');
@@ -317,6 +318,8 @@ function press(f, ev) {
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
   if (dx === undefined) return ev.key.length === 1;
   if (isBusy(f)) return true;
+  // A move is a change of its own, or it would count as a part of the tidying.
+  if (f.tidy) return (void Promise.resolve(flush(f)).then(() => press(f, ev)), true);
   const by = ev.shiftKey ? 10 : 1;
   swap(f, f.lines, moved(picked(f), dx * by, dy * by));
   f.isMoved = true;

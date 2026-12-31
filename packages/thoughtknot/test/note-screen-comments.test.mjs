@@ -39,6 +39,18 @@ test("an assistant's window can answer and resolve, but not reword or delete wha
   for (const key of ['change', 'remove']) assert.equal(fx.byKey(`${key}-${comment.id}`), undefined, key);
 });
 
+test('a comment that was typed and not sent counts as not saved, for its own vault only', async (t) => {
+  const fx = await start(t);
+  await fx.show();
+  fx.ws.inner().openComments('diary');
+  Object.assign(fx.byKey('say-new-diary'), { value: 'How deep?' }).dispatch('input');
+  assert.deepEqual(fx.ws.unsavedIn(`${HERE}/`), ['How deep?']);
+  assert.deepEqual(fx.ws.unsavedIn('/api/core/private/'), []);
+  await fx.byKey('send-new-diary').onclick({ stopPropagation() {} });
+  await pause(80);
+  assert.deepEqual(fx.ws.unsavedIn(`${HERE}/`), []);
+});
+
 test('Save again after the answer got lost adds no second comment', async (t) => {
   const fx = await start(t);
   await fx.show();

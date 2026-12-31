@@ -129,7 +129,7 @@ function flatPath(points, width) {
     .join('');
 }
 
-/** Thicker where it was pressed harder, and fine at both ends. */
+/** Fine at both ends. It is thicker where a point says that the pen was pressed harder, which is not recorded yet. */
 function brushPath(points, width, isWhole) {
   const all = evenly(points, Math.max(1.2, width / 7));
   const long = lengthOf(points);

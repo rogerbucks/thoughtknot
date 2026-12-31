@@ -90,6 +90,10 @@ const instantOf = (at) => {
   return at === null || at === undefined || at === '' || Number.isNaN(date.getTime()) ? null : date;
 };
 
+/** The words in a date, small and without the full stop of a short one. Thai has some with a stop inside. */
+export const wordsIn = (text) =>
+  (text.toLowerCase().match(/\p{L}[\p{L}\p{M}’'.]*/gu) ?? []).map((word) => word.replace(/\.+$/, ''));
+
 const decimalsIn = (value) => Math.min(/^-?\d*\.(\d+)$/.exec(String(value))?.[1].length ?? 0, 100);
 
 /** The user's language and formats, with the functions that write them. */
@@ -103,7 +107,8 @@ export function makeRegion(saved = {}, device = deviceNow()) {
   const locale = new Intl.Locale(spoken.toString(), {
     region: country,
     ...(set.digits && { numberingSystem: set.digits }),
-    ...(set.calendar && { calendar: set.calendar }),
+    // Burmese with another calendar stops the whole of Node 24, which can't take such a date apart.
+    ...(set.calendar && spoken.language !== 'my' && { calendar: set.calendar }),
   });
   const tag = locale.toString();
   const [group, point] = set.numbers ? [set.numbers[1], set.numbers[5]] : [];
@@ -116,6 +121,26 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     const key = `${Kind.name}|${name}|${JSON.stringify(options)}`;
     if (!made.has(key)) made.set(key, new Kind(name, options));
     return made.get(key);
+  };
+
+  const signsIn = (options) => {
+    const parts = kept(Intl.NumberFormat, options).formatToParts(1234567.5);
+    const own = (type) => parts.find((p) => p.type === type)?.value;
+    return { group: group ?? own('group') ?? ',', point: point ?? own('decimal') };
+  };
+
+  const inPlainFigures = (at) => {
+    const name = new Intl.Locale(tag, { numberingSystem: 'latn' }).toString();
+    const shape = { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' };
+    const parts = kept(Intl.DateTimeFormat, shape, name).formatToParts(at);
+    return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+  };
+
+  /** Which of day, month and year comes first where this user writes a date in figures. */
+  const orderOf = () => {
+    const parts = kept(Intl.DateTimeFormat, { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(0);
+    const first = parts.find((p) => ['day', 'month', 'year', 'relatedYear'].includes(p.type))?.type;
+    return { day: 'dmy', month: 'mdy' }[first] ?? 'ymd';
   };
 
   const written = (value, options) =>
@@ -210,6 +235,31 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     calendar: kept(Intl.DateTimeFormat, {}).resolvedOptions().calendar,
     direction: RIGHT_TO_LEFT.has(spoken.maximize().script) ? 'rtl' : 'ltr',
     firstDay,
+    dateOrder: set.dateOrder ?? orderOf(),
+    /** The signs between thousands and before decimals. Austria, for one, writes money with other ones. */
+    signs: Object.freeze(signsIn({})),
+    // Yen have no decimals, so one is asked for, to see its sign.
+    moneySigns: (currency) => signsIn({ style: 'currency', currency, minimumFractionDigits: 1 }),
+    /** The numbers of a stored day in the user's calendar, in plain digits. */
+    dateNumbers: (iso) => inPlainFigures(dayAt(iso)),
+    /** The words in the dates that this app writes: each month with its number, and small words such as `de`. */
+    dateWords: () => {
+      const [months, others] = [new Map(), new Set()];
+      for (let i = 0; i < 38; i += 1) {
+        const at = new Date(Date.UTC(2027, 0, 5 + i * 10));
+        const { month: number } = inPlainFigures(at);
+        for (const month of ['long', 'short']) {
+          const shape = { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' };
+          for (const { type, value } of kept(Intl.DateTimeFormat, shape).formatToParts(at)) {
+            const words = wordsIn(value);
+            const isName = type === 'month' && words.length === 1 && !/\p{Nd}/u.test(value);
+            if (isName) months.set(words[0], number);
+            else for (const word of words) others.add(word);
+          }
+        }
+      }
+      return { months, others };
+    },
     units: set.units ?? unitsOf(country),
     currency: set.currency ?? MONEY[country] ?? '',
     timeZone: set.timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone,

@@ -24,6 +24,9 @@ export function makeLanes(doc, body) {
 export const slotsOf = (body) =>
   [...body.children].flatMap((el) => (el.dataset?.lane === undefined ? [el] : [...el.children]));
 
+/** The body of a note itself, and not one that is shown in its words, which comes first on the page. */
+export const ownBody = (el) => [...el.children].find((one) => one.classList.contains('tk-container-body')) ?? null;
+
 /** The body of the note that an item's box is in. */
 export const bodyOf = (slot) =>
   slot?.parentElement?.dataset?.lane === undefined ? slot?.parentElement : slot.parentElement.parentElement;

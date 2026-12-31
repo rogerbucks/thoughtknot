@@ -63,6 +63,11 @@ test('backupVault refuses when the private vault is open, the key is wrong, or t
   fs.rmSync(path.join(vaultRoot, 'private.sqlite-wal'));
   openPrivate().close();
 
+  const keyFile = path.join(vaultRoot, 'private', '.vault-key.json');
+  fs.renameSync(keyFile, `${keyFile}.away`);
+  assert.throws(() => backupVault(REPO_ROOT, options), /nothing was updated: .*key file of the private notes/);
+  fs.renameSync(`${keyFile}.away`, keyFile);
+
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(empty);
   assert.throws(() => backupVault(REPO_ROOT, { ...options, vaultRoot: empty }), /there is no database/);

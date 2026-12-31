@@ -4,7 +4,12 @@
 import crypto from 'node:crypto';
 import { readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { agreeWithRowOnWrite } from './checked-records.mjs';
-import { assertNodeExists, assertNonEmptyString, assertValidPlacement } from './core-constraints.mjs';
+import {
+  assertMayWriteView,
+  assertNodeExists,
+  assertNonEmptyString,
+  assertValidPlacement,
+} from './core-constraints.mjs';
 import { assertHex64, canonicalJson, computeConfirmDigest, sha256Canonical } from './core-repo-helpers.mjs';
 import { joinOptions } from './core-repo-note-options.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -261,10 +266,9 @@ export function createInkStrokeBatch(studioDb, strokes, ctx) {
   }).result;
 }
 
-export function createViewOverrideRecord(studioDb, input, ctx) {
+export function createViewOverrideRecord(studioDb, input, ctx, how = {}) {
   const ownerId = input.owner_id || 'default';
-  if (ownerId === 'default') assertActorAllowed(ctx.actorKind, { privileged: true });
-  if (input.persistence === 'saved') assertActorAllowed(ctx.actorKind, { privileged: true });
+  assertMayWriteView(ctx.actorKind, ownerId, { ...how, isSaved: input.persistence === 'saved' });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
     const joined = joinOptions(db, ctx, input, ownerId);

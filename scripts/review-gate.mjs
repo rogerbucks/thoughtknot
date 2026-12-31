@@ -41,6 +41,7 @@ export const RISKY = {
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
+    `${SRC}server-spaces.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
   ],
@@ -74,6 +75,7 @@ export const RISKY = {
     `${WEB}item-fold.js`,
     `${WEB}item-map.js`,
     `${WEB}item-place.js`,
+    `${WEB}private-lock.js`,
     `${WEB}note-field*`,
     `${WEB}note-table*`,
     `${WEB}note-options*`,
@@ -96,6 +98,8 @@ export const RISKY = {
     `${WEB}note-picture.js`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
+    // Which layout the note opens in, kept as soon as it is picked.
+    `${WEB}note-layout-keep.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,

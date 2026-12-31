@@ -34,15 +34,15 @@ Mon 11 Jan  12  Website
 | Ship | Holds |
 |---|---|
 | 1 | Fields and tables (#3346), search, editing in place, map and zoom |
-| 2 | The first 12 layouts (#3488), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items, a problem log (#3533) |
+| 2 | The first 12 layouts (#3488), and a layout that is picked saves at once (#3337), presenting, slides and export (#3337), the timeline (#3345), the ⌘K palette (#3425), search in a note, note themes (#3380, part 5), the format painter, Accessibility view and text size (#3475), drawings that stay with their items, a problem log (#3533) |
 | 3 | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document (#3337), pens and chalk (#3495), storing photos, sound, video and files (#3503), language settings and what AI is told (#3467, #3469), "Check my app" (#3534) |
 | 4 | Placing things in the text (#3459), footnotes (#3456), split, join, align and magnets for drawings (#3337), size, turn and flip (#3455), Tidy (#3400), tidy maps (#3337), typing dates and numbers the local way (#3468), links to an exact spot in a note (#3506). Baselines, Follows, Frozen, and a record of who changed what, and from which version (#3457). Several assistants on one note at the same time, with nothing lost (#3521). A new table in one step, for the user and for an assistant, also by pasting one from a spreadsheet (#3541) |
 | 5 | Review and History (#3457): the review, a disagreement that marks both notes (#3573), one change at a time, the companion note, "What's changed since this was frozen", and links to a change or a baseline. **History** on every note, element, drawing and view: what changed, who, when and why, at any time (#3509). When two assistants change the same words, the user picks (#3521) |
 | 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
-| 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
+| 7 | Right-to-left menus (#3471), the first languages: Arabic, German, Japanese and Chinese, each checked by a fluent person (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 | 8 | Reliability: checks on a Mac and in Safari's engine (#3535), a health check after an install that goes back a version if it fails (#3536), a practice restore on a copy (#3537), speed limits (#3538) |
 | 9 | Data (#3542, [design](data-tables.md)): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
-| 10 | Workspaces (#3553, [design](workspaces.md)): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) |
+| 10 | Workspaces (#3553, [design](workspaces.md)): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places). The user sets how far each AI is trusted, for each kind of work (#3584) |
 | 11 | Research steps (#3573, [design](research-steps.md)): question, hypothesis, evidence, finding and thesis, with likelihood, confidence and rationale. Evidence that contradicts a note marks it Challenged and comes back to the user. A switch for each workspace |
 | 12 | A read-only public website from chosen notes, first thoughtknot.app (#3561, [design](website.md)). Nothing goes online without Roger's yes |
 
@@ -52,8 +52,17 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
 
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
+- Conditional formatting: more ways to colour and mark items by what they hold (#3579)
+- Linked data sources: a table that reads from a spreadsheet, a file or a web feed (#3580)
+- A locked and an unlocked view: private notes stay locked, and research notes can still link to them. The link is kept only
+  with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
+- A local AI that reads private notes, only while they are unlocked and once the user turns it on. It is tried on Roger's Mac
+  first (#3584)
+- One set of saving rules: the older save route moves into the rule layer, after Ship 7 (#3585)
+- Private notes open with only the recovery key, when the key file is lost (#3568)
+- Watchers also show public security alerts that mention passwords (#3350)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
-- Governance and Finance as notes, built on Data (#3349)
+- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes it (#3349)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)
@@ -65,7 +74,3 @@ No dates yet. Features keep shipping after Ship 12, at the same pace.
 Not decided. Build what does not depend on the answer, and keep the choice easy to change.
 
 - The website's host, before anything goes online (#3561).
-- The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
-- Whether a picked layout saves straight away (#3337).
-- Whether assistants may read finances (#3349).
-- Whether watchers show public alerts that mention passwords (#3350).
