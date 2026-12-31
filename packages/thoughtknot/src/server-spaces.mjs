@@ -7,7 +7,7 @@ import { createStudioMcpHandler } from './mcp-handlers.mjs';
 import { wirePrivateSqliteLifecycle } from './private-lifecycle.mjs';
 import { Refusal } from './schema.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair, spacePaths } from './space-files.mjs';
-import { findSpace, listPath, requireSpaceList, settleSpaceStates } from './space-list.mjs';
+import { checkListNumber, findSpace, listPath, requireSpaceList, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
 import { adoptFirstSpace, clearHalfMadeSpaces, openSpace, writeCode } from './spaces.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
@@ -236,7 +236,9 @@ export class SpaceBundles {
     const isStale = this._seen?.err && Date.now() - this._seen.at >= START_AGAIN_MS;
     if (!mark || isStale || this._seen?.mark !== mark) {
       try {
-        this._seen = { mark, list: requireSpaceList(this.app) };
+        const list = requireSpaceList(this.app);
+        checkListNumber(list, this.first.coordinator.researchDb, { mayNote: true });
+        this._seen = { mark, list };
       } catch (err) {
         // A Keychain that was locked can be open the next time, with the same file.
         this._seen = { mark: err.code === 'needs_repair' ? mark : null, err, at: Date.now() };
