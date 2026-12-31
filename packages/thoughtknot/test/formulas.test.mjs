@@ -308,6 +308,23 @@ test('the answer is kept beside the formula, and follows a change on the same no
   assert.equal(props('gate')._formulas, undefined, 'the same number typed over it is a number');
 });
 
+test('undoing an earlier change never asks about the answer of a formula, and works it out again', async (t) => {
+  const { fx, ids, put, props } = await vault(t);
+  const { field } = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Count', kind: 'number' } });
+  await put('gate', { [ids.Price]: 3, [field.id]: 2, [ids.Total]: '=[Price]*[Count]' });
+  const by = 'by=device-of-the-mac';
+  await put('gate', { [ids.Price]: 4 }, (url, opts) => fx.api(`${url}?${by}`, opts));
+  const { step } = (await fx.api(`${HERE}/steps?${by}`)).undo;
+  await put('gate', { [field.id]: 5 });
+  assert.equal(props('gate').Total, 20);
+  const out = await fx.api(`${HERE}/steps/undo?${by}`, { method: 'POST', body: { step } });
+  assert.equal(out.status, 'done', JSON.stringify(out));
+  assert.deepEqual([props('gate').Price, props('gate').Count, props('gate').Total], [3, 5, 15]);
+  assert.equal(props('gate')._formulas.Total.answer, 15);
+  await fx.api(`${HERE}/steps/redo?${by}`, { method: 'POST', body: { step } });
+  assert.deepEqual([props('gate').Price, props('gate').Total], [4, 20]);
+});
+
 test('an answer to an AI tool is worked out again, and what was typed over a formula is left', async (t) => {
   const { fx, ids, put, props } = await vault(t);
   const parent = fx.repo.getNode('jobs').id;

@@ -3,7 +3,17 @@
 import { canHaveFields, formulaOf, isNumberKind, readValue, takesFormula } from './field-values.js';
 import { makeBox } from './note-fields.js';
 import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
-import { draftKey, hasFormula, noteOf, rawOf, readTyped, saveField, textOf, whenReleased } from './note-fields-data.js';
+import {
+  draftKey,
+  hasFormula,
+  noteOf,
+  rawOf,
+  readTyped,
+  saveField,
+  stopAsking,
+  textOf,
+  whenReleased,
+} from './note-fields-data.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -30,14 +40,16 @@ export function openCell(table, cell) {
   // What the box makes of the value, so that only what is typed counts as a change.
   const stored = box.value;
   box.value = edit.text ?? draft?.text ?? stored;
-  edit.text = box.value;
+  // Until something is typed, the box follows what is stored. From then on, it is known what stood there.
+  if (edit.text === null || !edit.from) edit.from = { text: value, box: stored };
+  const shown = box.value;
   box.classList.add('tk-t-box');
   box.setAttribute('aria-label', `${col.name}, ${node.title || 'Untitled'}`);
   box.dataset.k = `box-${keyOf(cell)}`;
   td.classList.add('is-editing');
   td.append(box);
   let isDone = false;
-  const finish = (next = null) => {
+  const finish = (next = null, { again = false } = {}) => {
     if (isDone) return;
     isDone = true;
     box.onblur = null;
@@ -46,12 +58,14 @@ export function openCell(table, cell) {
     const isHalf = isDate && box.validity?.badInput;
     if (isHalf) ctx.setStatus(`${col.name} was not changed, because the date was not complete.`);
     const typed = isHalf ? stored : box.value;
-    // What was refused before stays as it is until something else is typed.
-    const isSame = !isHalf && draft?.text === typed;
+    const isUntouched = edit.text === null && typed === shown;
+    // What was refused before stays as it is until something else is typed, or Enter says to use it after all.
+    const isSame = !isHalf && draft?.text === typed && !(again && draft.isClash);
     if (!isSame && !isName(col)) local.fieldDrafts.delete(draftKey(ctx, node, col));
     table.fill(cell);
     if (next) table.choose(next);
-    if (!isSame) void save(ctx, cell, typed, stored);
+    const isBack = typed === edit.from.box;
+    if (!isSame && !(isUntouched && !draft) && !isBack) void save(ctx, cell, typed, stored, edit.from.text);
   };
   if (!isName(col) && takesFormula(col)) {
     const leave = () => {
@@ -83,7 +97,7 @@ export function openCell(table, cell) {
     ev.preventDefault();
     // Escape saves too, so typing is never lost.
     if (ev.key === 'Escape') finish(cell);
-    else if (ev.key === 'Enter') finish(table.next(cell, 0, ev.shiftKey ? -1 : 1) ?? cell);
+    else if (ev.key === 'Enter') finish(table.next(cell, 0, ev.shiftKey ? -1 : 1) ?? cell, { again: true });
     else finish(table.next(cell, ev.shiftKey ? -1 : 1, 0, { wraps: true }) ?? cell);
   };
   return box;
@@ -112,15 +126,17 @@ export function startCell(table, cell, letter = null) {
     box.setSelectionRange?.(isTyped ? box.value.length : 0, box.value.length);
 }
 
-async function save(ctx, { node, col }, typed, stored) {
+async function save(ctx, { node, col }, typed, stored, from = null) {
+  // The row stays in sight while the user goes on in it, also when a filter would hide it now.
+  ctx.local.changedRow = node.id;
   if (!isName(col)) {
-    if (typed !== stored) await saveField(ctx, node.id, col, typed);
+    if (typed !== stored) await saveField(ctx, node.id, col, typed, from);
     return;
   }
   const title = typed.trim();
   if (!title || title === stored) return;
   await whenReleased(ctx);
-  await ctx.saveTitle(node.id, title);
+  await ctx.saveTitle(node.id, title, from);
 }
 
 export function clearCell(table, cell) {
@@ -128,8 +144,13 @@ export function clearCell(table, cell) {
   if (cell.col.isFixed || !canHaveFields(cell.node)) return;
   if (formulaOf(cell.col)) return void ctx.setStatus(`${cell.col.name} is worked out by a formula.`);
   if (isName(cell.col)) return void ctx.setStatus('An item keeps its name. Type a new one over it.');
-  const hadDraft = ctx.local.fieldDrafts.delete(draftKey(ctx, cell.node, cell.col));
-  if (hadDraft) table.fill(cell);
+  const key = draftKey(ctx, cell.node, cell.col);
+  const draft = ctx.local.fieldDrafts.get(key);
+  ctx.local.fieldDrafts.delete(key);
+  if (draft) table.fill(cell);
+  // What was typed goes first, and not the newer value under it, which the user may not have seen.
+  stopAsking(ctx, key);
+  if (draft?.isClash) return;
   void save(ctx, cell, '', textOf(ctx, cell.node, cell.col));
 }
 

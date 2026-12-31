@@ -15,6 +15,8 @@ import {
   rawOf,
   saveField,
   shownValue,
+  stopAsking,
+  textOf,
   waitingFormula,
   whenReleased,
 } from './note-fields-data.js';
@@ -75,6 +77,7 @@ export function makeBox(doc, field, value, fits) {
 function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
   // What the box makes of the value, so that only what is typed counts as a change.
   const saved = box.value;
+  const from = textOf(ctx, node, field);
   const { fieldDrafts } = ctx.local;
   const key = draftKey(ctx, node, field);
   let isTyped = false;
@@ -84,14 +87,16 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
     if (box.value === saved) {
       const hadWhy = fieldDrafts.get(key).why;
       fieldDrafts.delete(key);
+      stopAsking(ctx, key);
       if (hadWhy) void whenReleased(ctx).then(ctx.renderStage);
       return;
     }
     if (!again && fieldDrafts.get(key)?.why && fieldDrafts.get(key).text === box.value) return;
-    void saveField(ctx, node.id, field, box.value);
+    void saveField(ctx, node.id, field, box.value, fieldDrafts.get(key)?.from ?? from);
   };
   box.oninput = () => {
-    fieldDrafts.set(key, { text: box.value });
+    // The note can be drawn again with a newer value, so what stood here when typing began is kept.
+    fieldDrafts.set(key, { text: box.value, from: fieldDrafts.get(key)?.from ?? from });
     box.removeAttribute('aria-invalid');
     fit?.();
   };

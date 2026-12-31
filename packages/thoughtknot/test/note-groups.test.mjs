@@ -169,6 +169,26 @@ test('the totals cover the rows that show, and say so', async (t) => {
   assert.ok(fx.all().some((el) => el._text === '1 of 2 rows'));
 });
 
+test('there is no total while some of the rows are not loaded, and that is said', async (t) => {
+  const fx = await openTable(t);
+  // The screen loads 1,000 notes at most, the last changed first.
+  const add = fx.db.db.prepare(`INSERT INTO nodes (id, role, kind, title, topic, privacy_tier, created_at, updated_at)
+    VALUES (?, 'element', 'note', 'More', 'garden', 'tier2_research', '2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z')`);
+  fx.db.db.transaction(() => {
+    for (let i = 0; i < 997; i += 1) add.run(`more-${i}`);
+  })();
+  const touch = fx.db.db.prepare(
+    "UPDATE nodes SET updated_at = '2099-01-01T00:00:00Z' WHERE id IN ('jobs', 'gate', 'garden')",
+  );
+  touch.run();
+  await fx.ws.load();
+  await settle();
+  assert.deepEqual(rows(fx), ['gate']);
+  assert.deepEqual(words(fx, `total-jobs|${fx.ids.Cost}`), ['Sum', '–']);
+  assert.ok(fx.all().some((el) => /^No total, because not all rows/.test(el._text)));
+  assert.ok(fx.all().some((el) => el._text === '1 row, not all loaded'));
+});
+
 test('rows stand under headings that fold, and the totals still count what is folded', async (t) => {
   const fx = await openTable(t);
   await groupBy(fx, fx.ids.Owner);

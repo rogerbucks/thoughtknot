@@ -269,21 +269,28 @@ export function arrive(ctx) {
 }
 
 /**
- * Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. `was` is the title
+ * Saves a title. If that fails, the words are kept on screen until they are saved, copied or let go. `from` is the title
  * that the user changed: another one that came in while they typed is not replaced without a word.
  */
-export async function saveTitle(ctx, id, title, was = null) {
+export async function saveTitle(ctx, id, title, from = null) {
   const { local } = ctx;
   const key = unsavedKey(ctx, id);
   const node = local.nodes.find((n) => n.id === id);
   if (!node) return void ctx.setStatus(GONE);
+  const was = from ?? node.title ?? '';
   try {
-    if (was !== null && (node.title ?? '') !== was) throw new Error(`It was changed to "${node.title}" meanwhile.`);
     await ctx.asStep(async () => {
+      // A change that this one waited for can have given the note a new version.
+      const now = local.nodes.find((n) => n.id === id);
+      if (!now) throw new Error(GONE);
+      if (now.title === title) return void (local.unsaved.delete(key) && ctx.renderStage());
+      if ((now.title ?? '') !== was && local.ownWrites.get(key) !== now.title)
+        throw new Error(`It was changed to "${now.title}" meanwhile.`);
       await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        body: { expected_rev: node.rev, patch: { title } },
+        body: { expected_rev: now.rev, patch: { title } },
       });
+      local.ownWrites.set(key, title);
       local.unsaved.delete(key);
       await ctx.loadStage();
       const other = describeNamesake(ctx, id, title);

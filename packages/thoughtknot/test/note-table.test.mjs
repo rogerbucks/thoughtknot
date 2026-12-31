@@ -1,6 +1,7 @@
 // The table of a note (#3346), pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { saveTitle } from '../web/note-page.js';
 import { readCells } from '../web/note-table-edit.js';
 import { openTable as open, settle } from './note-table-fixture.mjs';
 
@@ -290,4 +291,114 @@ test('a refused date in a paste over several rows names its item', async (t) => 
   });
   const changes = [change('gate', '2027-02-12'), change('seeds', '2027-02-01')];
   await assert.rejects(fx.api('/api/core/research/fields/values', { method: 'POST', body: { changes } }), /seeds/);
+});
+
+/** The value of a cell is changed somewhere else, and then the note is drawn again. */
+async function changeElsewhere(fx, set) {
+  const { rev } = fx.repo.getNode('gate');
+  const body = { changes: [{ node_id: 'gate', expected_rev: rev, set }] };
+  await fx.api('/api/core/research/fields/values', { method: 'POST', body });
+  await fx.ws.load();
+  await settle();
+}
+const toastButton = (fx, text) => fx.all().find((el) => el.tagName === 'BUTTON' && el._text === text);
+
+test('a cell that was opened and left alone never writes over a newer value', async (t) => {
+  const fx = await open(t);
+  fx.cell('gate', 'Owner').focus();
+  await fx.key(fx.cell('gate', 'Owner'), 'F2');
+  await changeElsewhere(fx, { [fx.ids.Owner]: 'Newer' });
+  assert.equal(fx.box('gate', 'Owner').value, 'Newer');
+  await fx.key(fx.box('gate', 'Owner'), 'Escape');
+  assert.equal(fx.props('gate').Owner, 'Newer');
+  await fx.key(fx.cell('gate', 'name'), 'F2');
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, { title: 'New gate' });
+  await fx.ws.load();
+  await settle();
+  await fx.key(fx.box('gate', 'name'), 'Escape');
+  assert.equal(fx.repo.getNode('gate').title, 'New gate');
+});
+
+test('typing over a value that has changed since asks which one to keep', async (t) => {
+  const fx = await open(t);
+  const typeLate = async (text, newer) => {
+    await fx.key(fx.cell('gate', 'Owner'), 'F2');
+    const box = fx.box('gate', 'Owner');
+    box.value = text;
+    box.oninput();
+    await changeElsewhere(fx, { [fx.ids.Owner]: newer });
+    await fx.key(fx.box('gate', 'Owner'), 'Escape');
+    assert.equal(fx.props('gate').Owner, newer);
+    assert.equal(fx.text('gate', 'Owner'), text, 'what was typed is still there');
+    assert.match(fx.said(), /changed somewhere else/);
+  };
+  await typeLate('Anne', 'Newer');
+  await fx.click(toastButton(fx, 'Keep "Newer"'));
+  assert.equal(fx.text('gate', 'Owner'), 'Newer');
+  await typeLate('Anne', 'Newest');
+  await fx.click(toastButton(fx, 'Use "Anne"'));
+  await settle();
+  assert.equal(fx.props('gate').Owner, 'Anne');
+  await typeLate('Bo', 'Cy');
+  await fx.key(fx.cell('gate', 'Owner'), 'F2');
+  await fx.key(fx.box('gate', 'Owner'), 'Enter');
+  assert.equal(fx.props('gate').Owner, 'Bo', 'Enter uses it as well');
+  assert.ok(!toastButton(fx, 'Use "Bo"'), 'and then the question goes');
+  await typeLate('Di', 'Ed');
+  await fx.key(fx.cell('gate', 'Owner'), 'Delete');
+  assert.deepEqual([fx.props('gate').Owner, fx.text('gate', 'Owner')], ['Ed', 'Ed']);
+});
+
+test('typing on before the last save is done is not taken for a change somewhere else', async (t) => {
+  const fx = await open(t);
+  const press = (el, key) => el.onkeydown({ key, target: el, preventDefault() {}, stopPropagation() {} });
+  for (const text of ['Bo', 'Bob']) {
+    press(fx.cell('gate', 'Owner'), 'F2');
+    const box = fx.box('gate', 'Owner');
+    box.value = text;
+    box.oninput();
+    press(box, 'Escape');
+  }
+  for (let i = 0; i < 4; i += 1) await settle();
+  assert.equal(fx.props('gate').Owner, 'Bob');
+  assert.equal(fx.cell('gate', 'Owner').getAttribute('aria-invalid'), null);
+});
+
+test('a name is saved over the version that the change before it left, and not over a newer name', async () => {
+  const sent = [];
+  const local = { nodes: [{ id: 'gate', rev: 1, title: 'Gate' }], unsaved: new Map(), ownWrites: new Map() };
+  const waitFor = { change: { rev: 2 } };
+  const ctx = {
+    local,
+    coreBase: () => '',
+    api: async (_url, { body }) => void sent.push(body),
+    // Another change is still being saved, and gives the note a new version.
+    asStep: async (fn) => {
+      local.nodes = local.nodes.map((n) => ({ ...n, ...waitFor.change }));
+      await fn();
+    },
+    loadStage: async () => {},
+    renderStage: () => {},
+  };
+  await saveTitle(ctx, 'gate', 'New gate');
+  assert.deepEqual(sent, [{ expected_rev: 2, patch: { title: 'New gate' } }]);
+  assert.equal(local.unsaved.size, 0);
+  // Its own name from a moment ago is not someone else's.
+  local.nodes = [{ id: 'gate', rev: 2, title: 'Gate' }];
+  waitFor.change = { rev: 3, title: 'New gate' };
+  await saveTitle(ctx, 'gate', 'Newest gate');
+  assert.equal(sent.pop().patch.title, 'Newest gate');
+  waitFor.change = { rev: 4, title: 'Named elsewhere' };
+  await saveTitle(ctx, 'gate', 'Mine');
+  assert.equal(sent.length, 1);
+  assert.match([...local.unsaved.values()][0].why, /changed to "Named elsewhere"/);
+});
+
+test('a date that could not be saved stays in its cell with the reason', async (t) => {
+  const fx = await open(t);
+  fx.db.db.exec(`CREATE TRIGGER full BEFORE UPDATE OF properties_json ON nodes BEGIN SELECT RAISE(ABORT, 'full'); END`);
+  await fx.type('gate', 'Due', '2027-03-04', 'Escape');
+  assert.equal(fx.text('gate', 'Due'), '2027-03-04');
+  assert.equal(fx.cell('gate', 'Due').getAttribute('aria-invalid'), 'true');
+  assert.equal(fx.props('gate').Due, '2027-02-01');
 });

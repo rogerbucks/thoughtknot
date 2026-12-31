@@ -36,6 +36,14 @@ const storedIn = (props, field) => {
 /** What a field of a note says: its value, or the answer of the formula in it. */
 export const rawOf = (node, field) => answerFor(node, field, propsOf(node));
 
+/** Whether some items of a note may not be here, because the vault has more notes than one screen loads. */
+export function isShort({ local }, id) {
+  const { isCut, placements, nodes } = local;
+  if (isCut?.placements || !isCut?.nodes) return Boolean(isCut?.placements);
+  const here = new Set(nodes.map((n) => n.id));
+  return placements.some((p) => p.parent_id === id && !here.has(p.child_id));
+}
+
 /** Works formulas out from the notes as they are now. An item that a filter hides still counts in the note it is in. */
 export function openNotes({ local }, tried = null) {
   let inside = null;
@@ -249,6 +257,14 @@ function movedWords(ctx, id, field, before) {
   return words;
 }
 
+/** The value was changed somewhere else while the user was typing, so the user says which one to keep. */
+class Clash extends Error {
+  constructor(now) {
+    super(`This was changed to "${now || 'nothing'}" while you were typing.`);
+    this.now = now;
+  }
+}
+
 /** Sets one value. If only something else in the note changed since, it goes on top of that. */
 async function setValue(ctx, id, field, value) {
   const was = storedOf(noteOf(ctx, id), field);
@@ -263,18 +279,58 @@ async function setValue(ctx, id, field, value) {
   } catch (err) {
     await ctx.loadStage();
     const now = noteOf(ctx, id);
-    if (!now || now.rev === rev || !sameValue(field, storedOf(now, field), was)) throw err;
+    if (!now || now.rev === rev) throw err;
+    if (!sameValue(field, storedOf(now, field), was)) throw new Clash(textOf(ctx, now, field));
     return send();
   }
 }
 
-/** Saves what was typed, unless it says the same as what is stored. */
-export async function saveField(ctx, id, field, typed) {
+/** Remembers what this window wrote itself, linked dates included, so that it is never taken for someone else's change. */
+function noteOwn(ctx, id, before, { nodes }) {
+  const after = nodes.find((n) => n.id === id);
+  for (const field of ctx.local.fields) {
+    const now = textOf(ctx, after, field);
+    if (now !== textOf(ctx, before, field)) ctx.local.ownWrites.set(draftKey(ctx, before, field), now);
+  }
+}
+
+/** Takes the question about this value away, once it is answered in another way. */
+export function stopAsking({ local }, key) {
+  if (local.asking?.key !== key) return;
+  local.asking.dismiss();
+  local.asking = null;
+}
+
+/** Asks which of the two to keep. Until then, what was typed stays where it is, and nothing is saved. */
+function askWhich(ctx, id, field, typed, { now }) {
+  const key = draftKey(ctx, { id }, field);
+  const settle = (run) => () => {
+    if (ctx.local.fieldDrafts.get(key)?.text !== typed) return;
+    ctx.local.fieldDrafts.delete(key);
+    run();
+  };
+  const short = (text) => (text.length > 24 ? `${text.slice(0, 23)}…` : text || 'nothing');
+  const toast = showUndoToast({
+    doc: ctx.doc,
+    hostEl: ctx.hostEl,
+    message: `${field.name} was also changed somewhere else.`,
+    more: [
+      { label: `Use "${short(typed)}"`, run: settle(() => void saveField(ctx, id, field, typed)) },
+      { label: `Keep "${short(now)}"`, run: settle(() => void ctx.renderStage()) },
+    ],
+    durationMs: 0,
+  });
+  if (toast) ctx.local.asking = { key, dismiss: toast.dismiss };
+}
+
+/** Saves what was typed, unless it says the same as what is stored. `from` is what stood there when typing began. */
+export async function saveField(ctx, id, field, typed, from = null) {
   const { local } = ctx;
   await whenReleased(ctx);
   const node = noteOf(ctx, id);
   if (!node) return void ctx.setStatus('That note is no longer here.');
   const key = draftKey(ctx, node, field);
+  stopAsking(ctx, key);
   const { value, why } = readTyped(ctx, field, typed);
   if (why) {
     local.fieldDrafts.set(key, { text: typed, why });
@@ -285,7 +341,10 @@ export async function saveField(ctx, id, field, typed) {
       // An earlier change can have finished while this one waited for it.
       const before = propsOf(noteOf(ctx, id));
       if (!sameValue(field, storedIn(before, field), value)) {
-        await setValue(ctx, id, field, value);
+        const note = noteOf(ctx, id);
+        const now = textOf(ctx, note, field);
+        if (from !== null && from !== now && local.ownWrites.get(key) !== now) throw new Clash(now);
+        noteOwn(ctx, id, note, await setValue(ctx, id, field, value));
         if (value === null) blanksOf(ctx, id).add(field.id);
         else blanksOf(ctx, id).delete(field.id);
       }
@@ -297,12 +356,9 @@ export async function saveField(ctx, id, field, typed) {
       showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message: words.join(' '), onUndo: undoThis(ctx) });
     });
   } catch (err) {
-    // A date that can't be, such as an end before the start, goes back to the one that was there.
-    const isDate = field.kind === 'date' && !isFormula(typed.trim());
-    if (isDate) local.fieldDrafts.delete(key);
-    else local.fieldDrafts.set(key, { text: typed, why: err.message });
-    if (isDate) ctx.setStatus(`${field.name} was not changed. ${err.message}`);
+    local.fieldDrafts.set(key, { text: typed, why: err.message, isClash: err instanceof Clash });
     ctx.renderStage();
+    if (err instanceof Clash) askWhich(ctx, id, field, typed, err);
   }
 }
 
