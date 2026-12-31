@@ -22,6 +22,9 @@ The Antigravity MCP App (`packages/thoughtknot/web/mcp-shell.html`, `mcp-app.js`
 Every UI change must update the Antigravity app in the same PR — never land browser-only (`web/index.html`) UI
 changes (target: one shared UI, see #3161).
 
+Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): accessibility, text size and shared
+parts.
+
 ## Board card
 
 Keep the issue's card on the project board current. Add a label, and `project-status.yml` moves the card and removes the

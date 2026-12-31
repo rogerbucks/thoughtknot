@@ -1,0 +1,208 @@
+// Text size and Accessibility view (#3475). The rules are in docs/design/ui-standard.md.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { serveStaticOrStudio } from '../src/server-static.mjs';
+import { scaleTextSizes } from '../src/text-size-css.mjs';
+
+const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8');
+const SCALE = 'var(--tk-text-scale, 1)';
+
+function serve(pathname) {
+  let body = '';
+  const res = { writeHead() {}, end: (b) => (body = String(b)) };
+  assert.equal(serveStaticOrStudio('GET', pathname, res), true);
+  return body;
+}
+
+test('a fixed text size is multiplied by the chosen one, and nothing else changes', () => {
+  assert.equal(scaleTextSizes('a{font-size: 12px;}'), `a{font-size: calc(12px * ${SCALE});}`);
+  assert.equal(scaleTextSizes('a{font-size: 12px !important}'), `a{font-size: calc(12px * ${SCALE}) !important}`);
+  assert.equal(scaleTextSizes('a{font: 600 12px/18px X}'), `a{font: 600 calc(12px * ${SCALE})/18px X}`);
+  assert.equal(
+    scaleTextSizes('a{font-size: var(--mm-small-size)}'),
+    `a{font-size: calc(var(--mm-small-size) * ${SCALE})}`,
+  );
+  for (const same of [
+    'a{font-size: 0.9em}',
+    'a{font: inherit}',
+    'a{font-family: X; width: 12px}',
+    'a{--mm-font-size: 13px}',
+    '/* font-size: 12px; */',
+  ]) {
+    assert.equal(scaleTextSizes(same), same);
+  }
+  const once = scaleTextSizes('a{font-size: 12px}');
+  assert.equal(scaleTextSizes(once), once);
+});
+
+test('both apps send every style with a text size that can grow', () => {
+  const fixed = /(?<![\w-])font-size\s*:\s*[\d.]+px/;
+  const styles = /<style>([\s\S]*?)<\/style>/.exec(buildMcpAppHtml())[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(styles, fixed);
+  assert.match(styles, /html\[data-tk-access\]/);
+  const linked = [...read('index.html').matchAll(/href="(\/[\w-]+\.css)"/g)].map((m) => m[1]);
+  assert.ok(linked.includes('/ui-access.css'));
+  for (const file of linked) assert.doesNotMatch(serve(file).replace(/\/\*[\s\S]*?\*\//g, ''), fixed, file);
+});
+
+/** Runs web/ui-access.js on a page that is only what it touches. */
+function load(saved, { browserText = 16 } = {}) {
+  const attrs = new Set();
+  const style = new Map();
+  const buttons = [];
+  const documentElement = {
+    style: { setProperty: (k, v) => style.set(k, v) },
+    setAttribute: (k) => attrs.add(k),
+    removeAttribute: (k) => attrs.delete(k),
+    appendChild() {},
+  };
+  const document = {
+    documentElement,
+    readyState: 'loading',
+    hidden: false,
+    addEventListener() {},
+    createElement: () => ({ style: {}, setAttribute() {}, remove() {} }),
+    querySelectorAll: (q) => (q === '[data-tk-words]' ? buttons.filter((b) => b.words) : buttons),
+  };
+  const window = {
+    localStorage: { getItem: () => JSON.stringify(saved) },
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: () => ({ fontSize: `${browserText}px` }),
+  };
+  class MutationObserver {
+    observe() {}
+    disconnect() {}
+  }
+  vm.runInNewContext(read('ui-access.js'), { window, document, MutationObserver, setTimeout() {} });
+  const button = (name, text, picture = false) => {
+    const b = {
+      words: '',
+      textContent: text,
+      getAttribute: (k) => (k === 'aria-label' ? name : k === 'data-tk-words' ? b.words : null),
+      setAttribute: (_k, v) => (b.words = v),
+      hasAttribute: () => Boolean(b.words),
+      removeAttribute: () => (b.words = ''),
+      closest: () => null,
+      querySelector: () => (picture ? {} : null),
+    };
+    buttons.push(b);
+    return b;
+  };
+  return { attrs, scale: () => Number(style.get('--tk-text-scale')), apply: window.__TK_ACCESS__.apply, button };
+}
+
+test('a new user gets the usual look: the view is off and text is at 100%', () => {
+  const page = load({});
+  assert.equal(page.scale(), 1);
+  assert.deepEqual([...page.attrs], []);
+});
+
+test('text takes the chosen size or the size set in the browser, whichever is bigger, up to 200%', () => {
+  assert.equal(load({ textSize: 1.5 }).scale(), 1.5);
+  assert.equal(load({}, { browserText: 20 }).scale(), 1.25);
+  assert.equal(load({ textSize: 1.5 }, { browserText: 20 }).scale(), 1.5);
+  assert.equal(load({ textSize: 2 }, { browserText: 40 }).scale(), 2);
+  assert.equal(load({ textSize: 'big' }, { browserText: 9 }).scale(), 1);
+});
+
+test('the view puts words beside pictures only, and takes them away again', () => {
+  const page = load({});
+  const zoom = page.button('Zoom in (⌘+)', '+');
+  const icon = page.button('Search', '', true);
+  const worded = page.button('Close Settings', '✕ Close');
+  const handle = page.button('Size of Tulips', '');
+  page.apply({ access: true });
+  assert.ok(page.attrs.has('data-tk-access'));
+  assert.deepEqual(
+    [zoom, icon, worded, handle].map((b) => b.words),
+    ['Zoom in', 'Search', '', ''],
+  );
+  page.apply({ access: false });
+  assert.equal(page.attrs.has('data-tk-access'), false);
+  assert.deepEqual([zoom.words, icon.words], ['', '']);
+});
+
+const light = (hex) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const colours = (css) =>
+  Object.fromEntries([...css.matchAll(/--tk-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+
+test('in the view, every theme has 7:1 for words and 4.5:1 for edges', () => {
+  const css = read('mission-theme.css');
+  const strong = colours(read('ui-access.css'));
+  const usual = colours(/:root \{[\s\S]*?\n\}/.exec(css)[0]);
+  const themes = [...css.matchAll(/html\[data-(light|dark)-theme='([\w-]+)'\] \{([\s\S]*?)\n\}/g)];
+  assert.ok(themes.length >= 4);
+  for (const [side, name, own] of [
+    ['light', 'blue-white', ''],
+    ['dark', 'midnight-slate', ''],
+    ...themes.map(([, side, name, body]) => [side, name, body]),
+  ]) {
+    const all = { ...usual, ...colours(own), ...strong };
+    for (const back of ['base', 'card', 'well']) {
+      for (const word of ['ink', 'muted', 'brand', 'sys', 'ok', 'warn', 'risk']) {
+        const got = contrast(all[`${word}-${side}`], all[`${back}-${side}`]);
+        assert.ok(got >= 7, `${name}: ${word} on ${back} is ${got.toFixed(1)}:1`);
+      }
+      const edge = contrast(all[`border-${side}`], all[`${back}-${side}`]);
+      assert.ok(edge >= 4.5, `${name}: edge on ${back} is ${edge.toFixed(1)}:1`);
+    }
+    assert.ok(contrast(all[`on-brand-${side}`], all[`brand-${side}`]) >= 7, `${name}: words on the main button`);
+  }
+});
+
+// Colours written in a style file instead of taken from the theme. They ignore themes and Accessibility view, so each
+// count may only go down. A style file that is not here may have none. note-timeline.css comes with #3345.
+const FIXED_COLOURS = {
+  'container-nav-bar.css': 22,
+  'mm-chrome.css': 34,
+  'mm-markdown.css': 21,
+  'note-screen.css': 5,
+  'note-timeline.css': 8,
+  'publisher.css': 6,
+  'review-inbox.css': 55,
+  'settings-dialog.css': 13,
+  'stage2-slice5.css': 19,
+  'stage2.css': 21,
+  'stage3-search-groupings.css': 6,
+  'stage4-multimedia-ink.css': 4,
+  'styles.css': 22,
+};
+
+test('no style file gains a colour of its own', () => {
+  for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.css'))) {
+    if (file === 'mission-theme.css' || file === 'ui-access.css') continue;
+    const found = (
+      read(file)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .match(/#[0-9a-f]{3,8}\b/gi) || []
+    ).length;
+    const allowed = FIXED_COLOURS[file] || 0;
+    assert.ok(
+      found <= allowed,
+      `${file} has ${found} fixed colours, and may have ${allowed}. Use a --tk- name instead.`,
+    );
+  }
+});
+
+test('a text size set from a script grows too, apart from the ones that are there today', () => {
+  const fixed = /font-size:\s*[\d.]+px|fontSize\s*=\s*['"`][\d.]+px/g;
+  let found = 0;
+  for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.js')))
+    found += (read(file).match(fixed) || []).length;
+  assert.ok(found <= 13, `${found} fixed text sizes in scripts. Use calc(12px * var(--tk-text-scale, 1)).`);
+});

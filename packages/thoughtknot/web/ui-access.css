@@ -1,0 +1,136 @@
+/* Accessibility view (#3475): off until the user turns it on in Settings. The rules are in docs/design/ui-standard.md.
+ * Colours are set again here, not in the themes, so that every theme keeps its look when the view is off. */
+
+html[data-tk-access] {
+  --tk-border-light: #4a6587;
+  --tk-line-light: #334e68;
+  --tk-ink-light: #000000;
+  --tk-muted-light: #243b53;
+  --tk-brand-light: #1e3a8a;
+  --tk-sys-light: #134e4a;
+  --tk-ok-light: #064e3b;
+  --tk-warn-light: #78350f;
+  --tk-risk-light: #881337;
+  --tk-note-border-light: #78350f;
+  --tk-border-dark: #9fb0c7;
+  --tk-line-dark: #cbd5e1;
+  --tk-ink-dark: #ffffff;
+  --tk-muted-dark: #e2e8f0;
+  --tk-brand-dark: #bae6fd;
+  --tk-sys-dark: #99f6e4;
+  --tk-ok-dark: #a7f3d0;
+  --tk-warn-dark: #fde68a;
+  --tk-risk-dark: #fecdd3;
+  --tk-note-border-dark: #fde68a;
+}
+
+html[data-tk-access] :focus-visible {
+  outline: 4px solid var(--tk-ink) !important;
+}
+
+html[data-tk-access]
+  :is(button, select, summary, [role='button'], [role='tab'], [role^='menuitem']):not(svg *, [data-tk-no-words] *),
+html[data-tk-access] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='hidden']) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-tk-access] [data-tk-words] {
+  width: auto;
+  padding-inline: 10px;
+  border-radius: 10px;
+}
+
+html[data-tk-access] ::placeholder {
+  color: var(--tk-muted);
+  opacity: 1;
+}
+
+html[data-tk-access] a:not([class]) {
+  color: var(--tk-brand);
+}
+
+html[data-tk-access] .tool.active {
+  border-color: var(--tk-brand);
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+}
+
+html[data-tk-access] [data-tk-words]::after {
+  content: attr(data-tk-words);
+  margin-inline-start: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Items on a map keep the size the user gave them, so words in them grow with the map's own zoom and not with this. */
+html[data-tk-larger-text] .layout-body-spatial {
+  --tk-text-scale: 1;
+
+  font-size: var(--mm-font-size, 13px);
+}
+
+/* From 130%, rows wrap and boxes grow, so that no word is cut off or pushed off the screen. */
+html[data-tk-big-text] :is(.host-brand, .host-controls, .mm-section-head, .tk-settings-title-wrap) {
+  flex-wrap: wrap;
+}
+
+html[data-tk-big-text] :is(select, input, button) {
+  max-width: 100%;
+}
+
+html[data-tk-big-text] :is(.mm-dash-link, .tk-settings-tab-label, .tk-settings-btn) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-tk-big-text] .tk-note-where {
+  flex-wrap: wrap;
+}
+
+html[data-tk-big-text] .tk-note-title {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-tk-big-text] kbd {
+  height: auto !important;
+}
+
+html[data-tk-big-text] .tk-settings-search {
+  padding-inline-start: 56px;
+}
+
+.tk-access-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--tk-ink);
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: 14px;
+}
+
+.tk-access-offer p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.tk-access-offer button {
+  min-height: 44px;
+}
+
+/* For everyone, in either view: less movement when the device asks for it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

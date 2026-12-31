@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMcpAppHtml } from './mcp-handlers.mjs';
 import { Refusal } from './schema.mjs';
+import { scaleTextSizes } from './text-size-css.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(THIS_DIR, '..', 'web');
@@ -177,6 +178,6 @@ export function serveStaticOrStudio(method, pathname, res) {
     'content-security-policy':
       "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
   });
-  res.end(fs.readFileSync(filePath));
+  res.end(ext === '.css' ? scaleTextSizes(fs.readFileSync(filePath, 'utf8')) : fs.readFileSync(filePath));
   return true;
 }
