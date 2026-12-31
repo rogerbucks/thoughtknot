@@ -101,6 +101,36 @@ test('one of two tables that is in the Bin does not hold up the other', (t) => {
   assert.equal(fx.undo(again).status, 'done');
 });
 
+test('a row that was put back, changed and removed again in one call gets its old value back', (t) => {
+  const fx = start(t);
+  fx.make(['Item'], [['a'], ['b']]);
+  fx.remove([1]);
+  const before = fx.whole();
+  const all = [
+    { op: 'put_back_rows', table: fx.id, rows: [1] },
+    { op: 'change_rows', table: fx.id, columns: [fx.col('c_1')], rows: [{ row: 1, set: ['z'], was: ['a'] }] },
+    { op: 'remove_rows', table: fx.id, rows: [1] },
+  ];
+  const { entry } = fx.send(all);
+  const after = JSON.parse(fx.whole())[0].values;
+  assert.deepEqual([fx.undo(entry).status, fx.whole()], ['done', before]);
+  fx.redo(entry);
+  assert.deepEqual(JSON.parse(fx.whole())[0].values, after);
+});
+
+test('what the user agreed to about a new table still counts after a value that was not used', (t) => {
+  const fx = start(t);
+  const made = fx.make(['Item'], [['a']]);
+  fx.set(1, 'c_1', 'a', 'b');
+  const asked = fx.undo(made);
+  assert.equal(asked.status, 'changed');
+  fx.set(1, 'c_1', 'old', 'c', GROK);
+  assert.equal(fx.rows()[0][1], 'b');
+  assert.equal(fx.undo(made).clashes[0].id, asked.clashes[0].id);
+  fx.set(1, 'c_1', 'b', 'd');
+  assert.notEqual(fx.undo(made).clashes[0].id, asked.clashes[0].id);
+});
+
 test('a call that changed nothing is no step, and leaves Redo as it was', (t) => {
   const fx = start(t);
   fx.make(['Item'], [['a']]);

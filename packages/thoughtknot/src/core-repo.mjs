@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion, sameColumn } from './checked-records.mjs';
 import { assertLensNoData, validateNodeFields } from './core-constraints.mjs';
+import { isByUser } from './core-data-log.mjs';
 import { dropPaste, holdPaste, listPastes } from './core-data-paste.mjs';
 import { readData } from './core-data-read.mjs';
 import { changeData, orBusy } from './core-data-requests.mjs';
@@ -335,7 +336,7 @@ export class CoreRepository {
   _dataCtx(rawCtx) {
     if (!rawCtx?.actorKind) throw new Refusal('forbidden', 'Say who is asking.');
     const ctx = this._ctx(rawCtx);
-    assertActorAllowed(ctx.actorKind, { privileged: true });
+    if (!isByUser(ctx.actorKind, ctx.actorId)) assertActorAllowed(ctx.actorKind, { privileged: true });
     return ctx;
   }
   /** Changes data tables by named requests. */

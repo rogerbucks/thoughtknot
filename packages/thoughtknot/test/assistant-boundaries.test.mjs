@@ -603,6 +603,11 @@ test('every tool answers an assistant as if there were no data tables, and chang
       '/revisions?table_name=datasets',
       '/data',
       `/data/${kept}`,
+      '/data/pastes',
+      { method: 'POST', path: '/data/read', body: { table: kept } },
+      { method: 'POST', path: '/data/change', body: { request_id: 'request-9', requests: [{ op: 'remove_rows', table: kept, rows: [1] }] } }, // prettier-ignore
+      { method: 'POST', path: '/data/pastes/hold', body: { paste: 'paste-0009', part: 1, rows: [['a']] } },
+      { method: 'POST', path: '/data/pastes/drop', body: { paste: 'paste-0001' } },
       { method: 'POST', path: '/data', body: { request_id: 'request-1', requests: [] } },
       { method: 'POST', path: '/nodes/query', body: { query: { limit: 200 } } },
       { method: 'POST', path: '/nodes', body: { role: 'element', kind: 'dataset', title: 'Mine', topic: 'garden' } },

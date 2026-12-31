@@ -145,7 +145,10 @@ class TakingBack {
     const there = cells.filter(([col]) => isShown(work.column(col) ?? { hidden_by: 0 }));
     const cols = there.map(([col]) => col);
     const row = cols.length > 0 ? work.cellsOf(number, cols) : null;
-    if (!row || row.hidden_by !== null) {
+    // It was in the Bin before the call and after it, and was changed in between.
+    const [was = null, mark = null] = entry.marks.get(number) ?? [];
+    const wasShown = was !== null && mark !== null && row?.hidden_by === mark;
+    if (!row || (row.hidden_by !== null && !wasShown)) {
       this.left += cells.length;
       return;
     }

@@ -313,19 +313,32 @@ Each screen comes to the browser and the Antigravity app together.
 - Undo compares the state before and after the whole call. What is agreed to is asked again if the table changed since.
 - Checkpoints are not written yet. Going back over 2,000 changes takes under a tenth of a second.
 
+### How step 2 is built
+
+- **Assistants see no data tables at all.** `src/leave-out-views.mjs` leaves them out in the database, for every tool and
+  route, so an answer is the same with or without tables. A test compares them all. The routes start with `/data`, which is
+  not in the list of what assistants can reach, and they refuse an assistant inside too. The user's window in Antigravity
+  gets in.
+- `src/core-data-read.mjs` reads: filters, order, groups, totals and pages, with the same rules as fields in notes. It keeps the
+  last few orders, so the next page of 200,000 rows takes a thousandth of a second. A question that takes over 5 seconds stops.
+- `src/core-data-empty.mjs` empties. One transaction marks all that goes, and from then on neither Put back nor Undo brings it
+  back. Then the values go from the table and its history in steps of about a fifth of a second, with a pause in between. What
+  is left to do is kept with the vault, so it carries on after a restart. A backup or an export finishes it first.
+- A table of over 5,000 rows or 1 MB goes the same way, and its note goes last.
+- A table in which something was removed after the user opened the Bin is left for the next time.
+- Undo of a change to rows that were emptied since puts back the others, and says how many could not come back.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
-- Step 2: before any table can be made through a route, each older route and tool that takes any note hides and refuses notes
-  of kind `dataset` for assistants.
-- Step 2: emptying the Bin goes in small steps, so that it never holds the vault for long.
 - Step 3: when a choice is added, or the kind becomes choice, cells that say its name already get its id, so that they
   follow a rename.
 - Step 3: choices can be put in another order, and made from the values that a column has.
-- Step 2: a row that is put back, changed and removed again in one call keeps the changed value after Undo, and a choice
-  whose renaming is undone after it was removed can show its earlier name in the history. Both are rare.
-- Step 2: Undo of making a whole table asks again after any change of that table, also one that was not used.
+- Step 3: a choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
+- Step 3: the Bin's screen shows the rows and columns that the route already lists, and says when emptying is still going on
+  or when a table was left for the next time. History opens the cells of an entry.
+- Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
 - `note_for_row` twice at once gives the second caller the note that is there.
 - A repeated `request_id` also says which cells clashed.
 - An assistant that removes what another assistant changed is told so.
