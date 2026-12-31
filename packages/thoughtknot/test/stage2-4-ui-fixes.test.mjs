@@ -197,6 +197,8 @@ test('Fix 3: search input keeps identity, focus & caret across keystrokes and si
     placements: [{ id: 'p1', parent_id: 'g1', child_id: 'n1' }],
     edges: [],
     tags: [],
+    noteOptions: [],
+    triedOptions: new Map(),
     focusFilter: null,
     peekingAll: false,
     searchQuery: '',

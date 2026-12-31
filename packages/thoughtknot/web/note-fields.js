@@ -83,9 +83,11 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
     fit?.();
   };
   // A date that is typed changes with every digit, so it waits. One that is picked is done.
+  // The same goes for a choice: some browsers tell of a change at every arrow key.
   box.onchange = () => {
-    if (isPick || (isDate && !isTyped)) commit();
+    if ((isPick || isDate) && !isTyped) commit();
   };
+  box.onpointerdown = () => (isTyped = false);
   box.onblur = (_ev, how) => {
     // A date that is only half typed says nothing, and must not clear the one that is stored.
     if (isDate && box.validity?.badInput) {
@@ -102,7 +104,7 @@ function bindBox(ctx, node, field, { box, fit, isLong, isPick, isDate }) {
       ev.stopPropagation();
       // Leaving saves what was typed, so Escape never loses it.
       box.blur();
-    } else if (ev.key === 'Enter' && !isPick && !isLong) {
+    } else if (ev.key === 'Enter' && !isLong && (!isPick || box.value !== saved)) {
       ev.preventDefault();
       box.onblur?.(ev, { again: true });
     } else if (ev.key !== 'Tab') isTyped = true;

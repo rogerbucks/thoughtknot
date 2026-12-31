@@ -70,7 +70,7 @@ export function usualCurrency(fields, languages = globalThis.navigator?.language
 
 const named = (ctx, name) => ctx.local.fields.find((f) => f.name.toLowerCase() === name.toLowerCase());
 
-async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
+export async function makeField(ctx, { name, kind, choices = [], settings = {} }) {
   const all = kind === 'money' ? { currency: usualCurrency(ctx.local.fields), ...settings } : settings;
   const body = { name, kind, choices, settings: all };
   const { field } = await ctx.api(`${ctx.coreBase()}/fields`, { method: 'POST', body });

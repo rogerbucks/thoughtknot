@@ -4,6 +4,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const ICONS = Object.freeze({
   back: 'M15 5l-7 7 7 7',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
   layout: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   options: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   more: 'M5 11v2h2v-2zM11 11v2h2v-2zM17 11v2h2v-2z',

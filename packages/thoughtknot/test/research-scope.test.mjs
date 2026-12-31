@@ -283,12 +283,20 @@ function makeFocusContext(scope) {
     return el;
   };
   const doc = { createElement: makeEl };
-  const local = { ...makeLocal(scope), edges: [], tags: [], peekingAll: false };
+  const local = {
+    ...makeLocal(scope),
+    edges: [],
+    tags: [],
+    peekingAll: false,
+    noteOptions: [],
+    triedOptions: new Map(),
+  };
   local.nodes.push(note('stray', 'no-record'));
   const areaChanges = [];
   const focusHost = makeEl('div');
   const ctx = {
     doc,
+    coreBase: () => '/api/core/research',
     ui: { filterHost: focusHost, searchHost: makeEl('div'), groupingsHost: makeEl('div') },
     local,
     getTopic: () => scope,

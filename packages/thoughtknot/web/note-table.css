@@ -24,9 +24,15 @@
   font-size: 15px;
 }
 
+.tk-t.is-sized {
+  width: auto;
+}
+
 .tk-t th {
-  padding: 0 12px;
-  height: 40px;
+  position: relative;
+  box-sizing: border-box;
+  padding: 0;
+  height: 44px;
   color: var(--tk-muted);
   font-size: 14px;
   font-weight: 400;
@@ -34,7 +40,81 @@
   white-space: nowrap;
 }
 
+.tk-t-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-t th > .tk-t-title {
+  padding: 0 12px;
+}
+
+.tk-note-screen .tk-t-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tk-t .is-number .tk-t-head {
+  justify-content: flex-end;
+}
+
+.tk-t-head .tk-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.tk-note-screen .tk-t-head:is(:hover, [aria-expanded='true']) {
+  background: var(--tk-well);
+  color: var(--tk-ink);
+}
+
+.tk-note-screen .tk-t-head:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
+.tk-t-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 100%;
+  border-right: 2px solid transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tk-t-edge:is(:hover, :active) {
+  border-right-color: var(--tk-brand);
+}
+
+/* A finger would take hold of an edge when it means to scroll. The panel of the column sets the width there. */
+@media (pointer: coarse) {
+  .tk-t-edge {
+    display: none;
+  }
+}
+
+.tk-t .tk-t-add {
+  width: 48px;
+  text-align: center;
+}
+
 .tk-t .tk-t-cell {
+  box-sizing: border-box;
   min-width: 96px;
   max-width: 320px;
   height: 44px;
@@ -106,4 +186,41 @@
     left: 50%;
     transform: translateX(-50%);
   }
+}
+
+/* The lists of columns and of what to sort by, in Options. */
+.tk-note-screen .tk-o-tabs {
+  margin-bottom: 8px;
+}
+
+.tk-note-screen .tk-o-tabs .tk-nm-row {
+  flex: 1;
+  padding: 0 4px;
+}
+
+.tk-nm-options .tk-f-choice {
+  align-items: center;
+}
+
+.tk-o-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.tk-nm-options .tk-nb:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tk-note-screen .tk-o-part {
+  min-height: 44px;
+  max-width: 128px;
+  border: 1px solid var(--tk-line);
+  border-radius: 10px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
 }

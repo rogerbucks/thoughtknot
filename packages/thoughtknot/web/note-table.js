@@ -2,13 +2,17 @@
 // one stop for Tab. Enter or an arrow goes in, Tab and the arrows go from cell to cell, and Escape comes back out.
 
 import { NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
-import { draftKey, fieldsFor, inWords, rawOf } from './note-fields-data.js';
+import { drawHeads, sizeCell, widthsOf } from './note-column.js';
+import { draftKey, inWords, rawOf } from './note-fields-data.js';
+import { CHECKED, NAME, columnsOf } from './note-options.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
 
 const DOUBLE_MS = 250;
-const NAME = Object.freeze({ id: 'name', name: 'Name' });
-const CHECKED = Object.freeze({ id: 'checked', name: 'Checked', isFixed: true });
+const edits = new WeakMap();
+
+/** From the bar of a chosen row: changes the cell that was used last there, or else its name. */
+export const editRow = (tr) => edits.get(tr)?.();
 
 /** What a cell shows, and why when that doesn't fit its field. */
 function readCell(ctx, node, col) {
@@ -47,6 +51,7 @@ function choose(table, cell) {
   cell.td.focus({ preventScroll: true });
   cell.td.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   local.pressed = cell.td;
+  local.lastCell = keyOf(cell);
   if (local.selectedNodeId !== cell.node.id) ctx.selectItem?.(cell.node.id);
 }
 
@@ -83,6 +88,8 @@ function onCellKey(table, cell, ev) {
   if (!isPlain) return;
   if (ev.key === 'Escape') return void (take(), wrap.focus({ preventScroll: true }));
   if (STEPS[ev.key] || ['Home', 'End', 'Tab'].includes(ev.key)) {
+    if (ev.key === 'ArrowUp' && table.rows[0]?.includes(cell))
+      return void (take(), table.toHead(table.cols.indexOf(cell.col)));
     const next = goTo(table, ev, cell);
     // Past the last cell, Tab leaves the table.
     if (!next && ev.key === 'Tab') return;
@@ -135,6 +142,7 @@ function drawRow(table, node) {
     const looks = { 'is-number': isNumber, 'is-name': col === NAME, 'is-short': isNumber || col.kind === 'date' };
     const td = mk(doc, 'td', ['tk-t-cell', ...Object.keys(looks).filter((one) => looks[one])].join(' '));
     const cell = { td, node, col };
+    sizeCell(td, table.widths[col.id]);
     td.tabIndex = -1;
     td.setAttribute('role', 'gridcell');
     td.dataset.k = keyOf(cell);
@@ -142,6 +150,10 @@ function drawRow(table, node) {
     fillCell(table, cell);
     tr.append(td);
     return cell;
+  });
+  edits.set(tr, () => {
+    const last = cells.find((cell) => keyOf(cell) === ctx.local.lastCell && !cell.col.isFixed);
+    startCell(table, last ?? cells[0]);
   });
   table.rows.push(cells);
   return tr;
@@ -163,23 +175,21 @@ function newRowButton(table) {
 export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) {
   const { doc, local } = ctx;
   const nodes = rows.map((row) => row.node).filter(Boolean);
-  const cols = [NAME, ...fieldsFor(ctx, nodes.filter(canHaveFields)), CHECKED];
+  const own = nodes.filter(canHaveFields);
+  const cols = [NAME, ...columnsOf(ctx, note, own)];
   const wrap = mk(doc, 'div', 'tk-table');
-  const table = { ctx, wrap, cols, rows: [], isFixed: readOnly };
+  const table = { ctx, wrap, cols, rows: [], isFixed: readOnly, widths: widthsOf(ctx, note) };
   table.fill = (cell) => fillCell(table, cell);
   table.choose = (cell) => choose(table, cell);
   table.next = (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how);
   const grid = mk(doc, 'table', 'tk-t');
   grid.setAttribute('role', 'grid');
   grid.setAttribute('aria-label', note.title || 'Table');
-  const head = mk(doc, 'tr');
-  for (const col of cols) {
-    const th = mk(doc, 'th', isNumberKind(col.kind) ? 'is-number' : '', col.name);
-    th.setAttribute('scope', 'col');
-    head.append(th);
-  }
+  // When every column has a width of its own, none is left to take up the rest of the room.
+  if (cols.every((col) => table.widths[col.id])) grid.className += ' is-sized';
+  const canAdd = !readOnly && !note._virtual && note.id === local.activeContainerId;
   const thead = mk(doc, 'thead');
-  thead.append(head);
+  thead.append(drawHeads(table, note, own, { canAdd }));
   const tbody = mk(doc, 'tbody');
   tbody.append(...nodes.map((node) => drawRow(table, node)));
   grid.append(thead, tbody);
@@ -191,9 +201,10 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
   wrap.setAttribute('role', 'group');
   wrap.setAttribute('aria-label', 'Table. Press Enter or an arrow to go in, and Escape to come out.');
   wrap.onkeydown = (ev) => {
-    if (ev.target !== wrap || !['Enter', 'ArrowDown', 'ArrowRight'].includes(ev.key) || !table.rows[0]) return;
+    if (ev.target !== wrap || !['Enter', 'ArrowDown', 'ArrowRight'].includes(ev.key)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (!table.rows[0]) return void table.toHead(0);
     const last = table.rows.find((row) => row[0].node.id === local.selectedNodeId);
     choose(table, (last || table.rows[0])[0]);
   };
@@ -201,13 +212,6 @@ export function renderNoteTable(ctx, note, { rows }, { readOnly = false } = {}) 
     const cell = table.rows.flat().find((one) => one.td === ev.target);
     if (cell && !readOnly) pasteCells(table, cell, ev);
   };
-  // From the bar of a chosen row, Edit changes the cell that was used last there, or else its name.
-  ctx.editRow = (id) => {
-    const row = table.rows.find((one) => one[0].node.id === id);
-    const last = row?.find((cell) => cell.td === local.pressed && !cell.col.isFixed);
-    if (row) startCell(table, last ?? row[0]);
-  };
-  const canAdd = !readOnly && !note._virtual && note.id === local.activeContainerId;
   if (canAdd) wrap.append(newRowButton(table));
   return wrap;
 }

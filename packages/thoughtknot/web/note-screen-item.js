@@ -7,6 +7,7 @@ import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js';
 import { markUsed } from './note-screen-used.js';
+import { editRow } from './note-table.js';
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
 function findShown({ ui, local }, id) {
@@ -82,7 +83,7 @@ export function placeItemBar(ctx, screen) {
               label: 'Edit the words',
               text: 'Edit',
               iconName: 'edit',
-              run: () => (el.tagName === 'TR' ? ctx.editRow(id) : ctx.editWords(id, { el })),
+              run: () => (el.tagName === 'TR' ? editRow(el) : ctx.editWords(id, { el })),
             }),
             'Enter',
           ),

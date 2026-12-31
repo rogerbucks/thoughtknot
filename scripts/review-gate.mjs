@@ -61,6 +61,8 @@ export const RISKY = {
     `${WEB}note-screen*`,
     `${WEB}note-field*`,
     `${WEB}note-table*`,
+    `${WEB}note-options*`,
+    `${WEB}note-column.js`,
     `${WEB}note-words.js`,
     `${WEB}note-page.js`,
     `${WEB}moving-marks.js`,
