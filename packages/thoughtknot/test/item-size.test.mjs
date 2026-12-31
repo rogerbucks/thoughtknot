@@ -39,7 +39,13 @@ test('an item without a size of its own keeps the one it had', () => {
   );
   for (const raw of ['not json', '{"look":7}', '{"look":{"across":99,"height":"tall","over":"x"}}', null]) {
     const look = lookOf({ col_span: 2, properties_json: raw });
-    assert.deepEqual(look, { across: 6, height: null, over: null, narrow: { across: null, height: null, over: null } });
+    assert.deepEqual(look, {
+      across: 6,
+      height: null,
+      over: null,
+      mini: false,
+      narrow: { across: null, height: null, over: null, hide: false },
+    });
   }
 });
 
@@ -64,7 +70,10 @@ test('a note goes by its own width, and keeps its columns under a drawing from b
     [1200, 700, 370].map((width) => tierOf(frame(width))),
     ['wide', 'middle', 'narrow'],
   );
-  const by = [890, 905, 930].map((width) => [tierOf(frame(width), 'middle'), tierOf(frame(width), 'wide')]);
+  const by = [890, 905, 930].map((width) => [
+    tierOf(frame(width), { room: 'middle', width: 889 }),
+    tierOf(frame(width), { room: 'narrow', width: 370 }),
+  ]);
   assert.deepEqual(by, [
     ['middle', 'middle'],
     ['middle', 'wide'],

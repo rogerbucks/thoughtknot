@@ -8,6 +8,7 @@ import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
 import { bindSizer } from './note-screen-size.js';
+import { miniRows } from './note-screen-mini.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox } from './note-screen-check.js';
@@ -102,6 +103,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   doc.defaultView?.addEventListener?.('resize', () => followItem(ctx));
   add('itemBar', 'tk-note-item');
   bindSizer(ctx);
+  // For the menu of several items, which that module needs itself.
+  ctx.miniRows = (...given) => miniRows(ctx, ...given);
   add('minimapHost', 'tk-minimap-host');
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
@@ -138,6 +141,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
     size: panels.add('size', 'Size'),
+    space: panels.add('space', 'Spacing'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
     formula: panels.add('formula', 'Formula'),
@@ -350,7 +354,8 @@ export function renderNoteScreen(ctx, screen, view) {
       more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column', 'total'].includes(screen.panels.current())) screen.fill[screen.panels.current()]();
+    if (['options', 'column', 'total', 'space'].includes(screen.panels.current()))
+      screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);
   });

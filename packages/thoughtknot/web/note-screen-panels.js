@@ -1,7 +1,9 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
+import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
+import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
 import { groupRow } from './note-screen-group.js';
@@ -181,6 +183,8 @@ export function renderMoreTop(ctx, body, view) {
       const write = () => run(() => ctx.editWords(activeNode.id));
       body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
     }
+    spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
+    allMiniRows(ctx, body, { note: activeNode, run });
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
@@ -224,6 +228,9 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
     );
   }
   sizeRow(ctx, body, 'item');
+  miniRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), key: 'item', run });
+  const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
+  if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(
       menuRow(doc, {

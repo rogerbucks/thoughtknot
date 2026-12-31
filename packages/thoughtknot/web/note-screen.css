@@ -1497,3 +1497,22 @@
 .is-rubbing .tk-ink-corner {
   display: none;
 }
+
+/* Space between items (#3398) */
+.tk-note-screen .tk-nm-range {
+  width: calc(100% - 20px);
+  min-height: 44px;
+  margin: 4px 10px;
+  accent-color: var(--tk-brand);
+}
+
+.tk-note-screen .tk-nm-seg.is-spaces .tk-nm-row {
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+.tk-note-screen .tk-slot > .tk-element .tk-expander {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -14px -10px -16px;
+}
