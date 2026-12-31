@@ -237,6 +237,44 @@ test('Antigravity follows the version of the page, and --stop takes it out', asy
   }
 });
 
+test('a second copy runs beside the first, and neither touches the other', async (t) => {
+  const p = project(t);
+  const newer = p.commit({ 'word.txt': 'newer' });
+  const home = path.join(p.tmp, 'mac');
+  fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
+  const prepare = (_repo, testHome, commit) => {
+    const at = path.join(testHome, 'versions', commit);
+    if (!fs.existsSync(at)) fs.symlinkSync(path.resolve(import.meta.dirname, '..', '..', '..'), at);
+    return at;
+  };
+  const port = 18_000 + (process.pid % 1_000) * 2;
+  const run = (...argv) => runTry([...argv, '--no-open'], { home, repo: p.repo, port, prepare });
+  const [one, two] = ['.thoughtknot-test', '.thoughtknot-test-beside'].map((name) => path.join(home, name));
+  const isUp = async (at) => (await fetch(`http://127.0.0.1:${at}/`).catch(() => null))?.ok ?? false;
+  const pidOfFirst = () => fs.readFileSync(path.join(one, 'running.pid'), 'utf8');
+  try {
+    const { text, plugin } = await run(p.first, '--plugin');
+    assert.match(text, new RegExp(`App page:    http://localhost:${port}/app\\n`));
+    const settings = () => fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8');
+    const before = [pidOfFirst(), settings(), fs.readFileSync(path.join(one, 'key'), 'utf8')];
+    const second = await run(newer, '--beside');
+    assert.match(second.text, new RegExp(`http://127\\.0\\.0\\.1:${port + 1}/`));
+    assert.equal(second.vault, path.join(two, 'vault'));
+    assert.deepEqual(fs.readdirSync(path.join(one, 'versions')), [p.first]);
+    assert.deepEqual([await isUp(port), await isUp(port + 1)], [true, true]);
+    assert.notEqual(fs.readFileSync(path.join(two, 'key'), 'utf8'), before[2]);
+    await run('--beside', '--stop');
+    assert.deepEqual([await isUp(port), await isUp(port + 1)], [true, false]);
+    assert.deepEqual([pidOfFirst(), settings()], before.slice(0, 2));
+    await run(newer, '--beside');
+    await run('--stop');
+    assert.deepEqual([await isUp(port), await isUp(port + 1)], [false, true]);
+  } finally {
+    await run('--beside', '--stop');
+    await run('--stop');
+  }
+});
+
 test('only the named options and one version are accepted', () => {
   assert.deepEqual(
     [shipNumber('ship-1'), shipNumber('Ship 12'), shipNumber('0661da4'), shipNumber('0')],
@@ -245,4 +283,5 @@ test('only the named options and one version are accepted', () => {
   assert.equal(parseTryArgs(['ship-1', '--fresh']).fresh, true);
   assert.throws(() => parseTryArgs(['--vault', '/x']), /Unknown option/);
   assert.throws(() => parseTryArgs(['a', 'b']), /Unknown option/);
+  assert.throws(() => parseTryArgs(['--beside', '--plugin']), /only a page/);
 });
