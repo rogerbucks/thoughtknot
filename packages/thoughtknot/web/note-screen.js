@@ -108,7 +108,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     hintNoteKeys(ctx);
     ctx.show?.resume();
   };
-  const panels = createPanels({ doc, hostEl, onChange });
+  const panels = createPanels({ doc, hostEl, onChange, isBusy: () => Boolean(ctx.timeline?.letGo) });
   const body = Object.fromEntries(Object.keys(PANELS).map((key) => [key, panels.add(key, panelTitle(key))]));
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);
