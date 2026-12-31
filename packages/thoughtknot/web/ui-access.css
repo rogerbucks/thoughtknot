@@ -65,7 +65,7 @@ html[data-tk-access] [data-tk-words]::after {
 }
 
 /* Items on a map keep the size the user gave them, so words in them grow with the map's own zoom and not with this. */
-html[data-tk-larger-text] .layout-body-spatial {
+html .layout-body-spatial {
   --tk-text-scale: 1;
 
   font-size: var(--mm-font-size, 13px);
@@ -155,6 +155,15 @@ html[data-tk-big-text] .tk-settings-search {
 
 .tk-access-offer button {
   min-height: 44px;
+}
+
+/* Smaller words must not make a button harder to tap. */
+@media (pointer: coarse) {
+  .mm-tab,
+  .mm-icon-btn,
+  .tk-settings-chip {
+    min-height: 32px;
+  }
 }
 
 /* For everyone, in either view: less movement when the device asks for it. */

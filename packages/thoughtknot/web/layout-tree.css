@@ -5,7 +5,7 @@
   --tk-deep: calc(20px * var(--tk-space, 1));
 
   container: tk-tree / inline-size;
-  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-size: 14px;
 }
 
 .tk-tree-scroll {

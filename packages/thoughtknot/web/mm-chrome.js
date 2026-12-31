@@ -103,7 +103,8 @@
       applyPrefs();
     },
     resetDefaults: () => {
-      Object.assign(prefs, DEFAULTS);
+      // Text size and corners have their base look in web/ui-access.js.
+      Object.assign(prefs, DEFAULTS, { textSize: undefined, corners: undefined });
       applyPrefs();
     },
     subscribe: (fn) => {
