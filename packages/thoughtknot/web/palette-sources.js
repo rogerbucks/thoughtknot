@@ -99,6 +99,21 @@ const isNote = (node) => {
   );
 };
 
+const PAGE = 1000;
+const MOST_PAGES = 50;
+
+/** Everything in the vault, a page at a time. `readPage` asks for what comes after `limit` and `offset`. */
+export async function readAll(readPage) {
+  const all = new Map();
+  for (let page = 0; page < MOST_PAGES; page += 1) {
+    const nodes = (await readPage(`limit=${PAGE}&offset=${page * PAGE}`))?.nodes || [];
+    // By id, because one that is saved meanwhile moves to another page.
+    for (const node of nodes) all.set(node.id, node);
+    if (nodes.length < PAGE) break;
+  }
+  return [...all.values()];
+}
+
 /** Notes by name and by the words in them. They are read once each time the palette opens, and never kept. */
 export function noteSource({ read, open }) {
   let reading = null;
@@ -107,7 +122,7 @@ export function noteSource({ read, open }) {
     onClose: () => (reading = null),
     async find(query) {
       if (query.trim().length < 2) return [];
-      reading ??= Promise.resolve(read()).catch(() => []);
+      reading ??= readAll(read).catch(() => []);
       const nodes = await reading;
       return nodes.filter(isNote).map((node) => ({
         id: `note:${node.id}`,

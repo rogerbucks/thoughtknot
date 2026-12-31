@@ -2468,10 +2468,7 @@ if (el.btnViewReview) {
 startShell({
   doc: document,
   setStatus,
-  readNotes: async () => {
-    if (!state.authenticated) return [];
-    return (await api(`/api/core/${state.zone}/nodes?limit=1000`)).nodes || [];
-  },
+  readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: (id) => {
     el.btnViewStage2?.click();
     return stage2Workspace?.focusContainer(id);

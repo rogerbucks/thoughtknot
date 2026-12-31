@@ -285,8 +285,8 @@ export function readUndoKey(ev) {
 
 /** Whether a window is open on top of the note screen. */
 export function isBehind(doc, hostEl) {
-  const above = [...(doc.querySelectorAll?.('dialog[open]') || [])].at(-1);
-  return Boolean(above) && !above.contains(hostEl);
+  // Any of them, because the page doesn't say which one was opened last.
+  return [...(doc.querySelectorAll?.('dialog[open]') || [])].some((one) => !one.contains(hostEl));
 }
 
 /** The keys work while the note screen shows. While typing they belong to the words. */

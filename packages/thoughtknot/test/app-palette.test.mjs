@@ -7,7 +7,7 @@ import { arrange, createMemory, createPalette, nameKeys } from '../web/app-palet
 import { SHELL_ACTIONS, startShell } from '../web/app-shell-actions.js';
 import { hintKeys, listKeys, startShortcuts } from '../web/app-shortcuts.js';
 import { MATCHERS, SIGNALS, createSearch, isNear } from '../web/palette-search.js';
-import { actionSource, noteSource, searchWords } from '../web/palette-sources.js';
+import { actionSource, noteSource, readAll, searchWords } from '../web/palette-sources.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -22,7 +22,7 @@ async function everything(t) {
     ]),
   );
   const doc = Object.assign(makeFakeDoc(), { getElementById: (id) => buttons.get(id) || null });
-  startShell({ doc, setStatus() {}, readNotes: async () => [], openNote() {}, isOverNotes: () => true });
+  startShell({ doc, setStatus() {}, readNotes: async () => ({ nodes: [] }), openNote() {}, isOverNotes: () => true });
   return { find: (query) => actionSource(appActions).find(query), fx };
 }
 
@@ -156,12 +156,14 @@ test('notes are found by the words in them, but not in a part that is marked pri
   const source = noteSource({
     read: async () => {
       reads += 1;
-      return [
-        note('house'),
-        note('bill', { properties_json: { _legacy_collection: 'bills' } }),
-        note('gone', { deleted_at: '2026-01-01' }),
-        note('stroke', { kind: 'ink' }),
-      ];
+      return {
+        nodes: [
+          note('house'),
+          note('bill', { properties_json: { _legacy_collection: 'bills' } }),
+          note('gone', { deleted_at: '2026-01-01' }),
+          note('stroke', { kind: 'ink' }),
+        ],
+      };
     },
     open() {},
   });
@@ -215,7 +217,7 @@ function keyboard({ letters = null, canOpen = () => true } = {}) {
     act('theme', ['alt+shift+t']),
     act('del', ['backspace']),
   ]);
-  const palette = { open: (id) => void done.push(`list of ${id}`) };
+  const palette = { isOpen: () => false, open: (id) => void done.push(`list of ${id}`) };
   const storage = { getItem: () => letters, setItem() {} };
   startShortcuts({ doc, list, palette, canOpen, storage });
   const press = (key, more = {}) => {
@@ -273,4 +275,72 @@ test('the list of keys leaves out what this window can never do, and a button na
   hintKeys(button, ['d']);
   assert.equal(button.title, 'Draw (D)');
   assert.equal(said['aria-keyshortcuts'], 'D');
+});
+
+/** The shell on a page with these windows open, and what a key does there. The first in `ids` is the first in the page. */
+function shell(ids, { letters = null } = {}) {
+  const heard = { true: [], false: [] };
+  const doc = makeFakeDoc();
+  doc.body = doc.createElement('body');
+  doc.getElementById = () => null;
+  const { createElement } = doc;
+  doc.createElement = (tag) => Object.assign(createElement.call(doc, tag), { showModal() {}, focus() {} });
+  doc.querySelectorAll = (query) => (query.startsWith('dialog[open]') ? ids.map((id) => ({ id })) : []);
+  doc.defaultView = { addEventListener: (_type, fn, first = false) => heard[first].push(fn) };
+  const done = [];
+  const list = createActionList();
+  list.set('note', [
+    { id: 'del', scope: 'note', group: 'G', label: 'Delete', keys: ['backspace'], run: () => void done.push('del') },
+  ]);
+  const storage = { getItem: () => letters, setItem() {} };
+  startShell({ doc, setStatus() {}, readNotes() {}, openNote() {}, storage }, list);
+  const isTaken = (key, more = {}) => {
+    const ev = { key, code: '', target: {}, defaultPrevented: false, stopImmediatePropagation() {}, ...more };
+    ev.preventDefault = () => (ev.defaultPrevented = true);
+    for (const fn of [...heard.true, ...heard.false]) if (!ev.defaultPrevented) fn(ev);
+    return ev.defaultPrevented;
+  };
+  return { isTaken, done };
+}
+
+test('no key reaches the notes under another window, wherever that window is in the page', () => {
+  for (const ids of [
+    ['settingsDialog', 'notesOverlayDialog'],
+    ['notesOverlayDialog', 'hostVaultDialog'],
+    ['settings-dialog'],
+  ]) {
+    const { isTaken, done } = shell(ids);
+    for (const key of ['Backspace', '/', '?']) assert.equal(isTaken(key), false, `${key} with ${ids}`);
+    assert.equal(isTaken('k', { metaKey: true }), false, `the palette with ${ids}`);
+    assert.deepEqual(done, []);
+  }
+  const { isTaken, done } = shell(['notesOverlayDialog']);
+  assert.ok(isTaken('Backspace'));
+  assert.deepEqual(done, ['del'], 'it works in the notes themselves');
+});
+
+test('/ is off with the one-letter keys', () => {
+  assert.equal(shell([], { letters: 'off' }).isTaken('/'), false);
+  assert.ok(shell([]).isTaken('/'));
+});
+
+test('every note is read, past the most that one request gives', async () => {
+  const vault = Array.from({ length: 2300 }, (_, i) => ({ id: `n${i}` }));
+  const asked = [];
+  const all = await readAll(async (page) => {
+    asked.push(page);
+    const { limit, offset } = Object.fromEntries(new URLSearchParams(page));
+    return { nodes: vault.slice(Number(offset), Number(offset) + Number(limit)) };
+  });
+  assert.equal(all.length, 2300);
+  assert.deepEqual(asked, ['limit=1000&offset=0', 'limit=1000&offset=1000', 'limit=1000&offset=2000']);
+});
+
+test('the server gives the notes after an offset', async (t) => {
+  const fx = await openRealScreen(t);
+  const ids = async (page) => (await fx.api(`/api/core/research/nodes?${page}`)).nodes.map(({ id }) => id);
+  const all = await ids('limit=1000');
+  assert.ok(all.length > 4);
+  assert.deepEqual([...(await ids('limit=3')), ...(await ids('limit=1000&offset=3'))], all);
+  assert.deepEqual(await ids('limit=1000&offset=-1'), all);
 });

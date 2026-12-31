@@ -191,6 +191,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
   // Last of all, so that a screen that uses a key itself has it.
   target.addEventListener?.('keydown', (ev) => {
     if (ev.defaultPrevented || ev.isComposing || ev.repeat || isTyping(ev.target) || !canOpen()) return;
+    if (sheet?.dialog.open || palette.isOpen()) return;
     const isPlain = !ev.ctrlKey && !ev.metaKey && !ev.altKey;
     if (isPlain && areLettersOn) {
       if (ev.key === '?') return void (ev.preventDefault(), openSheet());
@@ -201,5 +202,5 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
     ev.preventDefault();
     void start(action);
   });
-  return { openSheet };
+  return { openSheet, areLettersOn: () => areLettersOn };
 }

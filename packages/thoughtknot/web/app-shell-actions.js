@@ -178,14 +178,15 @@ export function startShell(host, list = appActions) {
 
   // Over a window that asks for something, such as a passphrase, it stays shut. Settings has a search of its own.
   const canOpen = () => {
-    const top = [...(doc.querySelectorAll?.('dialog[open]:not(.tk-palette)') || [])].at(-1);
-    return !top || top.id === 'notesOverlayDialog';
+    // Each of them, because the page doesn't say which one was opened last.
+    const others = [...(doc.querySelectorAll?.('dialog[open]:not(.tk-palette)') || [])];
+    return others.every((one) => one.id === 'notesOverlayDialog');
   };
   // On a phone the screens have no buttons in reach, so they are what it is opened for most.
   const firstGroup = () => (globalThis.window?.matchMedia?.('(max-width: 700px)').matches ? 'Go to' : null);
-  let storage = null;
+  let { storage = null } = host;
   try {
-    storage = globalThis.window?.localStorage;
+    storage ??= globalThis.window?.localStorage;
   } catch {}
   const palette = usePalette(createPalette({ doc, setStatus, canOpen, storage, firstGroup }));
   palette.addSource(actionSource(list));
@@ -209,7 +210,8 @@ export function startShell(host, list = appActions) {
     (ev) => {
       const at = ev.target;
       const isTyping = /INPUT|TEXTAREA|SELECT/.test(at?.tagName || '') || at?.isContentEditable;
-      const isIts = isPress(ev, 'mod+k') || (!isTyping && !ev.shiftKey && isPress(ev, '/'));
+      const isSlash = !isTyping && shortcuts.areLettersOn() && !ev.shiftKey && isPress(ev, '/');
+      const isIts = isPress(ev, 'mod+k') || isSlash;
       if (palette.isOpen() || ev.isComposing || !isIts || !palette.open()) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();

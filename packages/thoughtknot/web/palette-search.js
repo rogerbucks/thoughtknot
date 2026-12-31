@@ -2,7 +2,7 @@
 //   MATCHERS  ways to compare what was typed with a result. Each gives 0 to 1, and the best one counts
 //   SIGNALS   what else moves a result up or down, each with its weight
 //   createSearch puts them together, so that other ways can be tried without changing the palette
-// test/palette-search.test.mjs holds what people type and what must come first. Add to it with every change here.
+// test/app-palette.test.mjs holds what people type and what must come first. Add to it with every change here.
 
 /** Words that say nothing about what is wanted. */
 const FILLERS = new Set(['the', 'a', 'an', 'to', 'of', 'by', 'my', 'this', 'please', 'in', 'on']);

@@ -2236,7 +2236,7 @@
   window.__TK_STAGE2_MODULES__?.['./app-shell-actions.js']?.startShell({
     doc: document,
     setStatus,
-    readNotes: async () => (await stage2Host?.coreApi('/nodes?limit=1000'))?.nodes || [],
+    readNotes: (page) => stage2Host?.coreApi(`/nodes?${page}`),
     openNote: (id) => stage2Host?.openContainer(id),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
