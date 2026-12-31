@@ -31,6 +31,7 @@ import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
 import { createThing } from './note-screen-add.js';
+import { laneRows } from './note-lane-rows.js';
 import { pickLayout } from './note-layout-keep.js';
 import { canvasRows } from './note-screen-canvas.js';
 import { boxRows, causeRows, funnelRows, matrixRows } from './note-boxes-panel.js';
@@ -361,6 +362,7 @@ export function renderItemPanel(
     hillRows(ctx, body, { el, node, from: inNote, run });
     linkRows(ctx, body, { el, node, from: inNote, run });
     treeRows(ctx, body, { el, node, from: inNote, run, create: createThing });
+    laneRows(ctx, body, { el, node, from: inNote, run });
     moveRows(ctx, body, { nodes: [node], places: place ? [place] : [], from: inNote, target: 'item', run });
     groupRow(ctx, body, { node, target: 'item', run });
     historyRows(ctx, body, { node, target: 'item', run });

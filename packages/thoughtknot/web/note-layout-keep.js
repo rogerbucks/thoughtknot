@@ -8,6 +8,11 @@ import { wordsFor } from './words.js';
 const say = wordsFor('note-layout-keep', {
   kept: '{note}: {layout}',
   untitled: 'Untitled',
+  inkHides: {
+    one: 'A drawing on an item does not show in this layout. It is kept, and shows again in the others.',
+    other:
+      '{count} lines of drawings on items do not show in this layout. They are kept, and show again in the others.',
+  },
   not: 'The layout was not kept. {why}',
 });
 const SHOWN_MS = 8000;
@@ -17,6 +22,10 @@ export function pickLayout(ctx, mode) {
   const { local } = ctx;
   const { activeContainerId: id } = local;
   const note = local.nodes.find((n) => n.id === id);
+  // Never without a word: a table and a chart have no place for what is drawn on an item.
+  const items = local.placements.filter((p) => p.parent_id === id && !p.deleted_at);
+  const lost = ctx.hiddenInk(id, items, mode);
+  if (lost > ctx.hiddenInk(id, items, note?.default_layout ?? 'flow')) ctx.setStatus(say('inkHides', { count: lost }));
   // It shows at once, also when saving takes a while.
   ctx.applyTemporaryOverride({ layout_mode: mode });
   if (!note || !ctx.userApi()) return;

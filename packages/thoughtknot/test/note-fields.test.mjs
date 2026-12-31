@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { usualCurrency } from '../web/note-field-add.js';
 import { makeRegion } from '../web/region.js';
+import { saveField } from '../web/note-fields-data.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -243,6 +244,41 @@ test('a value goes on top of a change to another part of the note, and not over 
   assert.deepEqual(fx.props(), { Plot: 9 });
   assert.equal(fx.box('Plot').value, '5');
   assert.ok(fx.why());
+});
+
+test('a value that was cleared elsewhere while the user types is said to be cleared', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  Object.assign(fx.box('Plot'), { value: '5' });
+  fx.box('Plot').oninput();
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { properties_json: {} });
+  fx.box('Plot').onblur();
+  await settle();
+  const [draft] = fx.ws.inner().local.fieldDrafts.values();
+  assert.equal(draft.why, 'This was cleared while you were typing.');
+  assert.ok(fx.all().some((el) => el._text === 'Keep "nothing"'));
+});
+
+test('a value that was stored while its answer got lost counts as saved, and as the user’s own', async (t) => {
+  const fx = await open(t);
+  await fx.add('Plot', 'number');
+  await fx.fill('Plot', '4');
+  const ctx = fx.ws.inner();
+  const field = ctx.local.fields.find(({ name }) => name === 'Plot');
+  const { api } = ctx;
+  let isLost = true;
+  ctx.api = async (url, opts) => {
+    const out = await api(url, opts);
+    if (!isLost || !url.endsWith('/fields/values')) return out;
+    isLost = false;
+    throw new Error('no answer');
+  };
+  const { ownWrites } = ctx.local;
+  const own = [];
+  ownWrites.set = (key, value) => (own.push(value), Map.prototype.set.call(ownWrites, key, value));
+  await saveField(ctx, 'diary', field, '5', '4');
+  assert.deepEqual([isLost, fx.props(), ctx.local.fieldDrafts.size, own], [false, { Plot: 5 }, 0, ['5']]);
 });
 
 test('half a word that is saved after the value changed elsewhere asks which one to keep', async (t) => {

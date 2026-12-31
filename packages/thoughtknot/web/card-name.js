@@ -19,7 +19,7 @@ export function createCardName({ doc, save }) {
     save(rec, box.value.trim() || null);
   }
 
-  /** `words` is what stood in it before, for a name that could not be saved. */
+  /** `words` is what stood in it before, for a name that could not be saved. That one waits, and takes no cursor. */
   function start(rec, words = '') {
     end();
     const box = doc.createElement('input');
@@ -35,7 +35,8 @@ export function createCardName({ doc, save }) {
       ev.stopPropagation();
       end();
     });
-    open = { rec, box, isMoving: false };
+    box.addEventListener('focus', () => open?.box === box && (open.isWaiting = false));
+    open = { rec, box, isMoving: false, isWaiting: words !== '' };
   }
 
   /** Puts the box in place of the title of its own card, and keeps the cursor in it. */
@@ -45,6 +46,7 @@ export function createCardName({ doc, save }) {
     const at = [box.selectionStart, box.selectionEnd];
     title.textContent = '';
     title.append(box);
+    if (open.isWaiting) return;
     box.focus({ preventScroll: false });
     if (at[0] !== null) box.setSelectionRange?.(...at);
   }
@@ -56,5 +58,22 @@ export function createCardName({ doc, save }) {
     if (open) open.isMoving = false;
   }
 
-  return { start, place, during, end, of: () => open?.rec ?? null };
+  return {
+    start,
+    place,
+    during,
+    end,
+    of: () => open?.rec ?? null,
+    words: () => open?.box.value.trim() ?? '',
+    /** Takes away a box that waits for the user, without saving what is in it. */
+    takeBack({ isUsed = false } = {}) {
+      if (!open || !(open.isWaiting || isUsed)) return;
+      const { box } = open;
+      // First, because the box says that it is left when it goes.
+      open = null;
+      box.remove();
+    },
+    /** Whether the user is in the box of this note. One that waits for them is not in use. */
+    isUsed: (id) => open?.rec.id === id && !open.isWaiting,
+  };
 }

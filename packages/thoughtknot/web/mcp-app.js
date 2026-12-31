@@ -1156,9 +1156,11 @@
 
   let areNotesRead = false;
   let isReadingNotes = false;
+  /** Nothing is read then, because it would ask to sign in again. */
+  let isSignedOut = false;
   /** The notes are read when the first one opens, or when a screen lists them. Says whether that is still going on. */
   function readNotesFirst() {
-    if (areNotesRead || !stage2Host?.loadNotes) return false;
+    if (areNotesRead || isSignedOut || !stage2Host?.loadNotes) return false;
     if (stage2Host.getCachedNodes().length > 0) return !(areNotesRead = true);
     if (isReadingNotes) return true;
     isReadingNotes = true;
@@ -1166,6 +1168,7 @@
       .catch(() => {})
       .then(() => {
         areNotesRead = true;
+        isReadingNotes = false;
         if (state.lens === 'research') renderAll();
       });
     return true;
@@ -3373,6 +3376,9 @@
       try {
         const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
         hostState.signedIn = true;
+        const isBack = isSignedOut;
+        isSignedOut = false;
+        if (isBack && state.lens === 'research') renderAll();
         hostState.privateStatus = st.privateVault || { initialised: false, unlocked: false };
         if (Number(st.pendingConfirms || 0) > 0) {
           const cf = await window
@@ -3391,12 +3397,16 @@
       renderHostBar();
     };
     window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.lookFirst(refreshHostStatus);
+    // Saving asks for the sign-in too, and not only the button.
+    window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
       el.hostAuthBtn.onclick = async () => {
         if (hostState.signedIn) {
           const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
           // The notes go out of sight at the press, however long storing takes.
           const uncover = files?.unsent.cover(document, 'signOut');
+          const notes = stage2Host?.getNotes?.();
+          await notes?.leaveVault();
           await files?.unsent.finish(20_000);
           await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
           hostState.signedIn = false;
@@ -3404,6 +3414,11 @@
           window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
           hostState.pendingConfirms = [];
           clearSessionData();
+          // The open note goes as well, and is read again after the next sign-in.
+          stage2Host?.closeNotesOverlay();
+          notes?.enterVault();
+          areNotesRead = false;
+          isSignedOut = true;
           renderHostBar();
           renderAll();
           uncover?.();

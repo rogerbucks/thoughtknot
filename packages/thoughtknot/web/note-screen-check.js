@@ -249,6 +249,7 @@ export function renderCheckBox(ctx, screen, note) {
   b.setAttribute('role', 'checkbox');
   b.setAttribute('aria-checked', state);
   const added = fresh > 0 ? `${fresh} new since you checked` : '';
+  if (added) b.classList.add('has-new');
   b.title = [text, added].filter(Boolean).join('. ');
   b.setAttribute('aria-label', b.title);
   const box = mk(doc, 'span', 'tk-nc-box');
