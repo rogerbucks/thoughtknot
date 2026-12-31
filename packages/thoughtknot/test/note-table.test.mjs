@@ -440,6 +440,9 @@ test('a name is saved over the version that the change before it left, and not o
     local,
     coreBase: () => '',
     api: async (_url, { body }) => void sent.push(body),
+    getZone: () => 'research',
+    titleIsSaved: () => {},
+    titleIsNotSaved: () => {},
     // Another change is still being saved, and gives the note a new version.
     asStep: async (fn) => {
       local.nodes = local.nodes.map((n) => ({ ...n, ...waitFor.change }));

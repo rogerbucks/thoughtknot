@@ -6,6 +6,8 @@
     editingId: null,
     runningId: null,
     draft: null,
+    /** The watcher whose form has something in it that is not saved, to open at the next drawing. */
+    wanted: null,
   };
 
   const mk = (tag, cls, text) => {
@@ -71,19 +73,41 @@
     return wrap;
   }
 
+  /** What stands in the form for a watcher, by the names that the form is kept with. */
+  const valuesOf = (w) => ({
+    id: w.id || '',
+    name: w.name || '',
+    adapter: w.source?.adapter || 'rss',
+    url: w.source?.url || '',
+    hosts: Array.isArray(w.source?.allowed_hosts) ? w.source.allowed_hosts.join(', ') : '',
+    mailbox: w.source?.mailbox || '',
+    cadence: w.schedule?.cadence || 'daily',
+    mode: w.analysis?.mode || 'deterministic',
+    min_severity: w.applicability?.min_severity || 'medium',
+    keywords: Array.isArray(w.applicability?.keywords) ? w.applicability.keywords.join(', ') : '',
+    alert_min: w.notifications?.min_priority || 'high',
+    email: w.notifications?.email_to || '',
+    trust: w.trust_level || 'not checked',
+    ttl: String(w.working_ttl_days ?? 30),
+    assets: w.applicability?.use_assets !== false,
+    macos: Boolean(w.notifications?.macos_notify),
+    enabled: Boolean(w.enabled),
+  });
+
   function renderWatcherForm({ activeTopic, callTool, onSnapshot, setStatus, onRerender }) {
     const d = uiState.draft || makeBlankDraft(activeTopic);
+    const now = valuesOf(d);
     const form = mk('form', 'mm-card');
     form.style.cssText =
       'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--tk-well);margin-bottom:12px;';
 
     const idInp = mk('input');
-    idInp.value = d.id || '';
+    idInp.value = now.id;
     idInp.required = true;
     if (uiState.editingId) idInp.readOnly = true;
 
     const nameInp = mk('input');
-    nameInp.value = d.name || '';
+    nameInp.value = now.name;
     nameInp.placeholder = 'e.g. Cyber Alerts (CISA KEV)';
     nameInp.required = true;
 
@@ -97,20 +121,20 @@
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
-      o.selected = (d.source?.adapter || 'rss') === val;
+      o.selected = now.adapter === val;
       adapterSel.appendChild(o);
     }
 
     const urlInp = mk('input');
-    urlInp.value = d.source?.url || '';
+    urlInp.value = now.url;
     urlInp.placeholder = 'https://www.cyber.gov.au/rss.xml';
 
     const hostsInp = mk('input');
-    hostsInp.value = Array.isArray(d.source?.allowed_hosts) ? d.source.allowed_hosts.join(', ') : '';
+    hostsInp.value = now.hosts;
     hostsInp.placeholder = 'www.cyber.gov.au';
 
     const mailboxInp = mk('input');
-    mailboxInp.value = d.source?.mailbox || '';
+    mailboxInp.value = now.mailbox;
     mailboxInp.placeholder = 'Security (Fastmail only)';
 
     const cadenceSel = mk('select');
@@ -122,7 +146,7 @@
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
-      o.selected = (d.schedule?.cadence || 'daily') === val;
+      o.selected = now.cadence === val;
       cadenceSel.appendChild(o);
     }
 
@@ -133,7 +157,7 @@
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
-      o.selected = (d.analysis?.mode || 'deterministic') === val;
+      o.selected = now.mode === val;
       modeSel.appendChild(o);
     }
 
@@ -146,30 +170,30 @@
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
-      o.selected = (d.applicability?.min_severity || 'medium') === val;
+      o.selected = now.min_severity === val;
       minSevSel.appendChild(o);
     }
 
     const keywordsInp = mk('input');
-    keywordsInp.value = Array.isArray(d.applicability?.keywords) ? d.applicability.keywords.join(', ') : '';
+    keywordsInp.value = now.keywords;
     keywordsInp.placeholder = 'macos, node, tailscale, chrome, openssl';
 
     const assetsChk = mk('input');
     assetsChk.type = 'checkbox';
-    assetsChk.checked = d.applicability?.use_assets !== false;
+    assetsChk.checked = now.assets;
     const assetsLbl = mk('label');
     assetsLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     assetsLbl.append(assetsChk, mk('span', '', 'Match against ThoughtKnot Assets'));
 
     const enabledChk = mk('input');
     enabledChk.type = 'checkbox';
-    enabledChk.checked = Boolean(d.enabled);
+    enabledChk.checked = now.enabled;
     const enabledLbl = mk('label');
     enabledLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     enabledLbl.append(enabledChk, mk('span', '', 'Enable scheduled runs'));
 
     const trustLevelSel = mk('select');
-    const initialTrust = d.trust_level || 'not checked';
+    const initialTrust = now.trust;
     for (const [val, lbl] of [
       ['not checked', 'Not Checked (Review Inbox)'],
       ['working', 'Working · Trusted (Auto-Fade)'],
@@ -186,7 +210,7 @@
     ttlInp.min = '1';
     ttlInp.max = '365';
     ttlInp.step = '1';
-    ttlInp.value = String(d.working_ttl_days ?? 30);
+    ttlInp.value = now.ttl;
     const syncTtlDisabled = () => {
       ttlInp.disabled = trustLevelSel.value !== 'working';
     };
@@ -202,18 +226,18 @@
     ]) {
       const o = mk('option', '', lbl);
       o.value = val;
-      o.selected = (d.notifications?.min_priority || 'high') === val;
+      o.selected = now.alert_min === val;
       alertMinSel.appendChild(o);
     }
 
     const alertEmailInp = mk('input');
     alertEmailInp.type = 'email';
-    alertEmailInp.value = d.notifications?.email_to || '';
+    alertEmailInp.value = now.email;
     alertEmailInp.placeholder = 'alerts@example.com (optional)';
 
     const macosChk = mk('input');
     macosChk.type = 'checkbox';
-    macosChk.checked = Boolean(d.notifications?.macos_notify);
+    macosChk.checked = now.macos;
     const macosLbl = mk('label');
     macosLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     macosLbl.append(macosChk, mk('span', '', 'macOS Notification'));
@@ -224,7 +248,9 @@
     saveBtn.type = 'submit';
     const cancelBtn = mk('button', 'mm-icon-btn', 'Cancel');
     cancelBtn.type = 'button';
+    let forgetForm = () => {};
     cancelBtn.onclick = () => {
+      forgetForm();
       uiState.showForm = false;
       uiState.editingId = null;
       uiState.draft = null;
@@ -253,59 +279,100 @@
       actions,
     );
 
-    form.onsubmit = async (ev) => {
-      ev.preventDefault();
-      try {
-        const keywords = keywordsInp.value
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const hosts = hostsInp.value
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const watcher = {
-          id: idInp.value.trim(),
-          topic: d.topic || activeTopic || 'workspace-main',
-          name: nameInp.value.trim(),
-          description: d.description || '',
-          enabled: enabledChk.checked,
-          trust_level: trustLevelSel.value,
-          ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
-          schedule: { cadence: cadenceSel.value },
-          source: {
-            adapter: adapterSel.value,
-            url: urlInp.value.trim(),
-            allowed_hosts: hosts,
-            mailbox: mailboxInp.value.trim(),
-            max_items: d.source?.max_items || 25,
-          },
-          applicability: {
-            use_assets: assetsChk.checked,
-            keywords,
-            min_severity: minSevSel.value,
-            only_exploited: Boolean(d.applicability?.only_exploited),
-            skip_empty: true,
-          },
-          analysis: {
-            mode: modeSel.value,
-            model: d.analysis?.model || '',
-            preset_id: d.analysis?.preset_id || 'tufte-doc',
-            raise_risks_at: d.analysis?.raise_risks_at || 'high',
-            raise_signals_at: d.analysis?.raise_signals_at || 'medium',
-          },
-          notifications: {
-            min_priority: alertMinSel.value,
-            macos_notify: macosChk.checked,
-            email_to: alertEmailInp.value.trim(),
-          },
-        };
-        await callTool('thoughtknot_save_watcher', { watcher });
+    const saveWatcher = async ({ hasMore = () => false } = {}) => {
+      const keywords = keywordsInp.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const hosts = hostsInp.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const watcher = {
+        id: idInp.value.trim(),
+        topic: d.topic || activeTopic || 'workspace-main',
+        name: nameInp.value.trim(),
+        description: d.description || '',
+        enabled: enabledChk.checked,
+        trust_level: trustLevelSel.value,
+        ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
+        schedule: { cadence: cadenceSel.value },
+        source: {
+          adapter: adapterSel.value,
+          url: urlInp.value.trim(),
+          allowed_hosts: hosts,
+          mailbox: mailboxInp.value.trim(),
+          max_items: d.source?.max_items || 25,
+        },
+        applicability: {
+          use_assets: assetsChk.checked,
+          keywords,
+          min_severity: minSevSel.value,
+          only_exploited: Boolean(d.applicability?.only_exploited),
+          skip_empty: true,
+        },
+        analysis: {
+          mode: modeSel.value,
+          model: d.analysis?.model || '',
+          preset_id: d.analysis?.preset_id || 'tufte-doc',
+          raise_risks_at: d.analysis?.raise_risks_at || 'high',
+          raise_signals_at: d.analysis?.raise_signals_at || 'medium',
+        },
+        notifications: {
+          min_priority: alertMinSel.value,
+          macos_notify: macosChk.checked,
+          email_to: alertEmailInp.value.trim(),
+        },
+      };
+      await callTool('thoughtknot_save_watcher', { watcher });
+      // Words that came while it was being saved stay on the screen.
+      if (!hasMore()) {
         uiState.showForm = false;
         uiState.editingId = null;
         uiState.draft = null;
-        await onSnapshot();
-        setStatus('Saved watcher "' + watcher.name + '".');
+      }
+      await onSnapshot();
+      setStatus('Saved watcher "' + watcher.name + '".');
+    };
+    const controls = [
+      ['id', 'Watcher ID', idInp],
+      ['name', 'Name', nameInp],
+      ['adapter', 'Source Adapter', adapterSel],
+      ['url', 'HTTPS Feed URL', urlInp],
+      ['hosts', 'Allowed Hosts', hostsInp],
+      ['mailbox', 'Fastmail Mailbox', mailboxInp],
+      ['cadence', 'Schedule Cadence', cadenceSel],
+      ['mode', 'Analysis Mode', modeSel],
+      ['min_severity', 'Min Priority to Report', minSevSel],
+      ['keywords', 'Stack Keywords', keywordsInp],
+      ['alert_min', 'Alert Threshold', alertMinSel],
+      ['email', 'Fastmail Alert Email', alertEmailInp],
+      ['trust', 'Capture Trust Level', trustLevelSel],
+      ['ttl', 'Working Auto-Fade (days)', ttlInp],
+      ['assets', 'Stack assets', assetsChk],
+      ['macos', 'macOS Notification', macosChk],
+      ['enabled', 'Enabled', enabledChk],
+    ];
+    const kept = window.__TK_FORMS__?.open({
+      name: `watcher/${uiState.editingId || 'new'}`,
+      title: d.name || 'New watcher',
+      host: form,
+      fields: controls.map(([key, label, control]) => ({ key, label, control })),
+      isNew: !uiState.editingId,
+      // Another window may have changed it since, and its change must not go without a word.
+      latest: async () => {
+        const topic = d.topic || activeTopic || 'workspace-main';
+        const { structuredContent: snap } = await callTool('thoughtknot_app_snapshot', { topic });
+        const stored = uiState.editingId && snap?.watchers?.find((one) => one.id === uiState.editingId);
+        return stored ? valuesOf(stored) : null;
+      },
+      save: saveWatcher,
+    });
+    forgetForm = () => kept?.forget();
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        await (kept ? kept.save() : saveWatcher());
       } catch (err) {
         setStatus('Save watcher failed: ' + (err?.message || err));
       }
@@ -329,6 +396,15 @@
       onOpenPublisher,
       onRerender,
     } = ctx;
+    if (uiState.wanted) {
+      const found = watchers.find((w) => w.id === uiState.wanted);
+      if (found || uiState.wanted === 'new') {
+        uiState.showForm = true;
+        uiState.editingId = found?.id ?? null;
+        uiState.draft = found ? JSON.parse(JSON.stringify(found)) : makeBlankDraft(activeTopic);
+      }
+      uiState.wanted = null;
+    }
 
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
@@ -576,5 +652,8 @@
     root.appendChild(card);
   }
 
-  window.__TK_WATCHERS__ = { renderWatchersLens };
+  window.__TK_WATCHERS__ = {
+    renderWatchersLens,
+    showForm: (name) => (uiState.wanted = name.slice('watcher/'.length)),
+  };
 })();

@@ -250,6 +250,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'remind',
+    title: 'Get a reminder',
+    also: 'remind nudge notify alert bell later snooze quiet time to-do todo note notes',
+    steps: [
+      'In your notes, press More, then Still to do. On a phone, press Tools first.',
+      'Press the bell beside a to-do, and choose when.',
+      'Quiet time holds reminders back. It is in Reminders and quiet time.',
+    ],
+    run: 'app.reminders',
+  },
+  {
     id: 'keys',
     title: 'Use the keyboard',
     also: 'shortcuts keys hotkeys note notes',
