@@ -13,7 +13,7 @@ import { createStage2Workspace } from '../web/stage2-workspace.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** garden > (jobs > (gate, seeds), diary); allotment > diary. */
 export async function openRealScreen(t, at = 'garden', { assistant = false, bridge = false, area = false } = {}) {
@@ -87,6 +87,21 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
       onChecked: async () => refreshed.push(1),
     },
   });
+  // On a slow computer the screen is drawn in several steps, and only all of them together can be pressed.
+  const drawn = async () => {
+    while (!ws.isDrawn()) await pause();
+  };
+  const settle = async () => {
+    await pause();
+    await drawn();
+  };
+  for (const name of ['load', 'focusContainer']) {
+    const run = ws[name];
+    ws[name] = async (...given) => {
+      await run(...given);
+      await drawn();
+    };
+  }
   await ws.load();
   await ws.focusContainer(at);
   const all = (el = hostEl) => el.children.flatMap((c) => [c, ...all(c)]);

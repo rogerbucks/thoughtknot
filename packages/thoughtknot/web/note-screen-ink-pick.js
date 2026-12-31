@@ -2,7 +2,7 @@
 // moved, made bigger or smaller, get another colour, be rubbed out in part, or be deleted. Every change is one step of
 // Undo. What it is dropped on is what it belongs to from then on, and that can be words.
 
-import { boxOf, moved, readLines } from './drawn-lines.js';
+import { boxOf, isBy, moved, readLines } from './drawn-lines.js';
 import { buildObjectAttachedInkPayload, normalizePointsToBounds } from './ink-anywhere.js';
 import { keptOf } from './kept-ink.js';
 import { placeOnWords, putOnWords } from './note-screen-ink.js';
@@ -38,7 +38,9 @@ export function pickedLines(ctx) {
     const from = line.el.closest?.('[data-node-id]')?.dataset.nodeId ?? ctx.local.activeContainerId;
     // The lines on words are drawn again whenever those get another width, so what they are in is read now.
     const words = line.el.closest?.('[data-words]') ?? null;
-    return row ? [{ ...line, from, words, rev: row.rev, own: row.path_json, copies: copies.length }] : [];
+    const svg = line.el.closest?.('svg');
+    const nth = copies.filter(({ el }) => el.closest?.('svg') === svg).indexOf(line);
+    return row ? [{ ...line, from, words, nth, rev: row.rev, own: row.path_json, copies: copies.length }] : [];
   });
 }
 
@@ -87,26 +89,21 @@ function widen(local, { copies }, on) {
   return { ...on, start: was.place.start, end: was.place.end, words: was.words };
 }
 
-/** The words that the selected drawing is on where it was picked, with the box of them that is nearest to `points`. */
-function wordsOf(ctx, lines, points) {
-  const { local, doc } = ctx;
-  const { words: el } = lines[0];
+/** The words that the selected drawing is on where it was picked, with the boxes that they have now. */
+function wordsOf({ local, doc }, lines) {
+  const { words: el, from } = lines[0];
   const isIt = ({ drawing, node_id: id, place }) =>
-    drawing === local.ink.picked && id === lines[0].from && place?.part === el.dataset.words;
+    drawing === local.ink.picked && id === from && place?.part === el.dataset.words;
   const mark = el && (local.marks ?? []).find(isIt);
   if (!mark) return null;
-  const { left, right, top, bottom } = boxOf([{ points }]);
-  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-  const far = (one) => Math.abs(one.top + one.height / 2 - y);
-  const [at] = boxesOf(doc, el, mark.place.start, mark.place.end).sort((a, b) => far(a) - far(b));
-  const isBy = at && far(at) <= at.height && x > at.left - at.height && x < at.left + at.width + at.height;
-  return isBy ? { mark, el, at } : null;
+  const boxes = boxesOf(doc, el, mark.place.start, mark.place.end);
+  return boxes.length > 0 ? { mark, el, boxes } : null;
 }
 
 /** Several lines, or one in the full view, stay on the words they were on for as long as they are by them. */
 function stayOnWords(ctx, lines, points) {
-  const found = wordsOf(ctx, lines, points);
-  if (!found) return null;
+  const found = wordsOf(ctx, lines);
+  if (!found?.boxes.some((at) => isBy(lines, at))) return null;
   const { mark, el } = found;
   const { part, start, end } = mark.place;
   return putOnWords(ctx, { id: mark.node_id, el, part, start, end, words: mark.words }, points);
@@ -154,7 +151,10 @@ export function saveLines(ctx, lines, message, frame = null) {
   return save(ctx, { drawing: local.ink.picked, lines: changed, place: found.place }, message);
 }
 
-/** Adds a line to the selected drawing. `line` is by its place on the screen, and `lines` are the ones there now. */
+/**
+ * Adds a line to the selected drawing. `line` is by its place on the screen, and `lines` are the ones there now. Null
+ * when it could not be added.
+ */
 export function addLine(ctx, line, lines, frame) {
   const { local } = ctx;
   const drawing = local.ink.picked;
@@ -165,14 +165,13 @@ export function addLine(ctx, line, lines, frame) {
   let points = line.points.map(([x, y]) => [(x - left) / width, (y - top) / height]);
   let size = { width: frame.offsetWidth, height: frame.offsetHeight };
   if (isOn) {
-    const found = wordsOf(
-      ctx,
-      lines,
-      lines.flatMap((one) => one.points),
-    );
-    if (!found) throw new Error('The words of this drawing could not be found.');
+    const found = wordsOf(ctx, lines);
+    if (!found) {
+      ctx.setStatus('The words of this drawing are not on the screen, so the line was not added.');
+      return null;
+    }
     size = { width: row.ref_w || 1, height: row.ref_h || 1 };
-    points = unstretch(line.points, found.mark.box ?? [0, 0, 1, 1], size, found.at);
+    points = unstretch(line.points, found.mark.box ?? [0, 0, 1, 1], size, found.boxes[lines[0].nth] ?? found.boxes[0]);
   } else if (!keptOf(local.nodes.find((node) => node.id === drawing))) {
     // From before a drawing kept its shape: it is stretched over what it is on.
     const at = lines[0].el.closest('svg').getBoundingClientRect();

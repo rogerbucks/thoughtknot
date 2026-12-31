@@ -44,6 +44,15 @@ export function boxOf(lines) {
   return { left: least(xs), top: least(ys), right: most(xs), bottom: most(ys) };
 }
 
+/** Whether one of the lines is by some words. The others can be further away, such as an arrow to a ring. */
+export const isBy = (lines, at) =>
+  lines.some((line) => {
+    const { left, right, top, bottom } = boxOf([line]);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const { height } = at;
+    return Math.abs(at.top + height / 2 - y) <= height && x > at.left - height && x < at.left + at.width + height;
+  });
+
 function farFrom([x, y], [ax, ay], [bx, by]) {
   const [dx, dy] = [bx - ax, by - ay];
   const part = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));

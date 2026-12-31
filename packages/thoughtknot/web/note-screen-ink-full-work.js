@@ -91,7 +91,8 @@ function pan(f, ev) {
 /** Moves or resizes what is selected. A press on a line that does not move selects that line. */
 function drag(f, ev, { line = null, isSize = false }) {
   const all = f.lines;
-  if (line && f.only && line.id !== f.only) f.only = line.id;
+  const was = f.only;
+  if (line && was && line.id !== was) f.only = line.id;
   const its = picked(f);
   let far = 0;
   return {
@@ -104,7 +105,7 @@ function drag(f, ev, { line = null, isSize = false }) {
     },
     end(isKept) {
       if (isKept && far >= 4) return void commit(f, isSize ? 'Drawing resized.' : 'Drawing moved.');
-      if (isKept && line && all.length > 1) f.only = f.only === line.id ? null : line.id;
+      if (isKept && line && all.length > 1) f.only = was === line.id ? null : line.id;
       swap(f, all, []);
       f.tools();
     },
@@ -129,7 +130,9 @@ function pen(f, ev) {
         return void draw(f);
       }
       const [line] = onNote(f, [live]);
-      void addLine(f.ctx, line, onNote(f, lines), f.frame);
+      if (addLine(f.ctx, line, onNote(f, lines), f.frame)) return;
+      f.live = null;
+      draw(f);
     },
   };
 }

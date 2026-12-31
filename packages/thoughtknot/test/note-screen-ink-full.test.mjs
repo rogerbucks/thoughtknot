@@ -125,6 +125,36 @@ test('a line can be added, straight with Shift, and one line deleted', async (t)
   assert.deepEqual([(await fx.lines()).length, fx.isOpen()], [1, true]);
 });
 
+test('a press on another line selects that one', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.pull([10, 20], [60, 40], { shiftKey: true });
+  await fx.press('full-select');
+  const top = () => fx.byKey('full-n-top').value;
+  assert.equal(top(), '0');
+  await fx.pull([35, 30], [35, 30]);
+  assert.deepEqual([top(), fx.byKey('full-delete').title], ['20', 'Delete this line']);
+  await fx.pull([50, 9], [50, 9]);
+  assert.deepEqual([top(), fx.byKey('full-delete').title], ['0', 'Delete this line']);
+  await fx.press('full-delete');
+  await rest();
+  assert.deepEqual((await fx.points())[0][0], [10, 20], 'the one that was pressed last is gone');
+});
+
+test('a second press on the same line selects the whole drawing', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  await rest(20);
+  await fx.press('full-pen');
+  await fx.pull([10, 20], [60, 40], { shiftKey: true });
+  await fx.press('full-select');
+  await fx.pull([35, 30], [35, 30]);
+  await fx.pull([35, 30], [35, 30]);
+  assert.equal(fx.byKey('full-delete').title, 'Delete the drawing');
+});
+
 test('a drag moves it, and the eraser takes a part', async (t) => {
   const fx = await open(t);
   await fx.press('ink-full');

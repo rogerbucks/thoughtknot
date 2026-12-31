@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { stretch, unstretch } from '../web/word-ink.js';
-import { boxOf, growth, lineAt, moved, rubMore, rubOut, sized, stretched, turned } from '../web/drawn-lines.js';
+import { boxOf, growth, isBy, lineAt, moved, rubMore, rubOut, sized, stretched, turned } from '../web/drawn-lines.js';
 
 const line = (id, points, more = {}) => ({ id, points, width: 2, scale: 1, ...more });
 const FLAT = [
@@ -82,4 +82,13 @@ test('a line that is added on words goes to the measure of the ring, and shows w
   const points = [[40, 28], [80, 40], [160, 60]]; // prettier-ignore
   const back = stretch(unstretch(points, was, size, now), was, size, now);
   back.flat().forEach((n, i) => assert.ok(Math.abs(n - points.flat()[i]) < 1e-9));
+});
+
+test('a ring stays on its words when a line of the same drawing is far from them', () => {
+  const words = { left: 100, top: 100, width: 60, height: 20 };
+  const ring = line('a', [[95, 95], [165, 125]]); // prettier-ignore
+  const arrow = line('b', [[130, 130], [300, 500]]); // prettier-ignore
+  assert.equal(isBy([ring, arrow], words), true);
+  assert.equal(isBy([arrow], words), false);
+  assert.equal(isBy(moved([ring, arrow], 0, 80), words), false, 'until it is moved away');
 });
