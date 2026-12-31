@@ -1,7 +1,7 @@
 // Writes what a folder brings in (#3589). See src/folder-load-items.mjs for how items and files are matched.
 import { change, joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { normalizeTag } from './core-repo-tags-focus.mjs';
+import { normalizeTag, tagNew } from './core-repo-tags-focus.mjs';
 import { detectPromptInjection } from './core-security.mjs';
 import {
   MOST_FILES,
@@ -150,7 +150,6 @@ export function addNotes(repo, body) {
     const { root } = openLoad(db, load);
     const folders = foldersOf(db, root.id);
     const joined = joinedTo(repo, db);
-    const tagged = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
     return notes.map((note) => {
       const loaded = originOf(note, load, root.id);
       const { path } = loaded;
@@ -171,7 +170,7 @@ export function addNotes(repo, body) {
         if (err instanceof Refusal && err.code === 'schema') return { path, why: err.message };
         throw err;
       }
-      for (const tag of tags) tagged.run(id, tag, ctx.now);
+      tagNew(db, id, tags, ctx.now);
       put(joined, db, { load, parent: holderIn(folders, path), child: id, order: Number(note.order) || 0 }, ctx);
       return { path, id, ...(detectPromptInjection(text) ? { is_suspect: true } : {}) };
     });
@@ -217,7 +216,10 @@ export function addLinks(repo, body) {
     for (const { from, to } of links) {
       const id = idFor('edge', load, from, to);
       if (from === to || !live.get(String(from)) || !live.get(String(to)) || exists(db, 'edges', id)) continue;
-      joined.createEdge({ id, from_id: from, to_id: to, kind: 'relates_to' }, ctx);
+      joined.createEdge(
+        { id, from_id: from, to_id: to, kind: 'relates_to', properties_json: { loaded: { load } } },
+        ctx,
+      );
       made += 1;
     }
     return { made };

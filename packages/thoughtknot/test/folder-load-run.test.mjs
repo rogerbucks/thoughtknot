@@ -1,6 +1,8 @@
 // The steps of the screen that loads a folder (#3589), against the real server, with made-up files.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { createRun, undoLoad } from '../web/folder-load-run.js';
 import { start } from './folder-load-fixture.mjs';
 
@@ -59,8 +61,20 @@ test('the list comes first and stores nothing, then links and tags work, and und
   assert.equal(text, `Start with [North](tk:note/${idOf('North')}) and [the costs](tk:note/${idOf('Costs')}) #beans`);
   assert.deepEqual(JSON.parse(plain.properties_json).tags, ['beans']);
   assert.equal((await app.read('/edges?limit=100')).count, 3);
+  // The user wrote these links, so not one of them waits in Review. An assistant can't pass one off as such.
+  const from = { from_id: idOf('Plan'), to_id: idOf('North'), kind: 'relates_to' };
+  const ctx = { actorKind: 'ai', actorId: 'made-up', source: 'mcp_core' };
+  app.srv.coordinator.researchRepo.createEdge({ ...from, properties_json: { loaded: { load: end.load } } }, ctx);
+  const relations = app.srv.store.list('research', 'relations');
+  assert.equal(relations.length, 4);
+  const page = { window: {} };
+  vm.runInNewContext(fs.readFileSync(new URL('../web/mm-review-inbox.js', import.meta.url), 'utf8'), page);
+  const inbox = page.window.__TK_REVIEW_INBOX__;
+  assert.equal(inbox.computeInboxSummary({ relations }).needsCheck.length, 1);
 
-  assert.equal((await undoLoad({ api, zone: 'research', load: end.load })).removed, 3);
+  const undone = await undoLoad({ api, zone: 'research', load: end.load });
+  assert.deepEqual([undone.removed, undone.kept.length], [1, 2], 'what an assistant linked since is asked about');
+  assert.equal((await undoLoad({ api, zone: 'research', load: end.load, all: true })).removed, 2);
   assert.deepEqual(await nodesOf(app), []);
 });
 

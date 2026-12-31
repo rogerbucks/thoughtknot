@@ -28,8 +28,10 @@ export function filesFrom(picked) {
     const cut = full.indexOf('/');
     return { file, folder: full.slice(0, Math.max(0, cut)), path: full.slice(cut + 1) };
   });
-  const inOrder = new Intl.Collator('en', { numeric: true }).compare;
-  return { folder: all[0]?.folder || 'Folder', files: all.sort((a, b) => inOrder(a.path, b.path)) };
+  // This order is stored, so it is the same for every language. Note 2 comes before Note 10.
+  const key = ({ path }) => path.toLowerCase().replace(/\d+/g, (digits) => digits.padStart(12, '0'));
+  const keyed = all.map((one) => [key(one), one]).sort(([a], [b]) => (a < b ? -1 : 1));
+  return { folder: all[0]?.folder || 'Folder', files: keyed.map(([, one]) => one) };
 }
 
 /** Reads each file once, to know what it is. The words are not kept, because a folder can be larger than the memory. */

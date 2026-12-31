@@ -1,6 +1,8 @@
 // Reading a folder of notes (#3589): links, tags, and what is left out.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { leftOut, linkFinder, noteFrom, splitTop, wordsIn } from '../web/folder-read.js';
 
 const FILES = [
@@ -80,4 +82,40 @@ test('text is never guessed at, and system files are left out', () => {
   assert.equal(wordsIn('a.md', new Uint8Array(800_000).fill(0x61)), null);
   const paths = ['.DS_Store', 'a/.git/config', 'Thumbs.db', '.Plan.md.icloud', 'a.b/c.md'];
   assert.deepEqual(paths.map(leftOut), ['system', 'system', 'system', 'cloud', null]);
+});
+
+test('a link to a note is one that the app opens, and nothing else with that start is a link', () => {
+  const make = (tag) => ({
+    tag,
+    attributes: {},
+    children: [],
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    append(...all) {
+      this.children.push(...all);
+    },
+  });
+  const doc = { createElement: make, createTextNode: (text) => ({ text }) };
+  const page = { window: {}, URL, document: doc };
+  vm.runInNewContext(fs.readFileSync(new URL('../web/mm-markdown.js', import.meta.url), 'utf8'), page);
+  const linksIn = (words) => {
+    const found = [];
+    const look = (el) => {
+      if (el?.tag === 'a') found.push(el.attributes);
+      for (const child of el?.children ?? []) look(child);
+    };
+    look(page.window.__TK_MARKDOWN__.renderMarkdown(words));
+    return found;
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(linksIn('See [Plan](tk:note/abc-1).'))), [
+    { href: '#', 'data-note': 'abc-1' },
+  ]);
+  for (const at of ['tk:note/a b', 'tk:note/<x>', 'tk:other/abc', 'javascript:alert(1)']) {
+    assert.deepEqual(linksIn(`[x](${at})`), [], at);
+  }
 });

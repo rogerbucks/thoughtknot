@@ -18,19 +18,6 @@ export const HELP_TOPICS = Object.freeze([
     run: 'write',
   },
   {
-    id: 'loadFolder',
-    title: 'Bring in a folder of notes and files',
-    also: 'import load upload obsidian markdown word excel photos existing move copy start',
-    steps: [
-      'Press Load a folder, and say if it goes in Research or Private.',
-      'Choose the folder. You see what will come in, and nothing is stored yet.',
-      'Press Load. Your own files stay as they are.',
-      'To take it all out again, open Load a folder and press Undo this load.',
-    ],
-    at: [''],
-    run: 'app.load-folder',
-  },
-  {
     id: 'find',
     title: 'Find a note again',
     also: 'search lost where look open note notes',
@@ -84,6 +71,18 @@ export const HELP_TOPICS = Object.freeze([
     also: 'nest folder container group move organise organize note notes',
     steps: ['Open the note that will hold it.', 'Press Add.', 'Name a new note, or find one you already have.'],
     at: ['notes'],
+  },
+  {
+    id: 'loadFolder',
+    title: 'Bring in notes and files you already have',
+    also: 'import load upload folder obsidian markdown word excel photos existing move copy',
+    steps: [
+      'Press Load a folder, say where it goes, and choose the folder on your computer.',
+      'Look at the list of what will come in, and press Load. Your own files stay as they are.',
+      'To take it all out again, open Load a folder and press Undo this load.',
+    ],
+    at: [''],
+    run: 'app.load-folder',
   },
   {
     id: 'hierarchy',
