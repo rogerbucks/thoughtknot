@@ -1,9 +1,10 @@
 // Requirements: container_layouts
 // Changing the words of a note where they are read, pressed on the real screen (#3374).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { findBy } from '../web/list-index.js';
-import { nameFrom, renamed } from '../web/note-screen-write.js';
+import { nameFrom, offerInItems, renamed } from '../web/note-screen-write.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,6 +172,51 @@ test('a note with no words has a place to type them, and keeps the name it was g
   await done(fx);
   assert.equal(stored(fx, 'gate').note, 'The hinge is loose.');
   assert.equal(fx.repo.getNode('gate').title, 'gate');
+});
+
+test('an item with nothing in it has a place to press for its first words, and others do not (#3698)', async (t) => {
+  const fx = await start(t, 'jobs');
+  const placeIn = (id) => itemOf(fx, id).querySelector('.tk-write-here');
+  assert.equal(placeIn('gate').dataset.hint, 'Add words…');
+  const target = placeIn('gate');
+  target.closest('.tk-tree-host').dispatch('click', { target });
+  await wait(320);
+  assert.ok(box(fx), 'one press is enough, without selecting it first');
+  type(fx, 'The hinge is loose.');
+  await done(fx);
+  assert.equal(stored(fx, 'gate').note, 'The hinge is loose.');
+  assert.equal(placeIn('gate'), null);
+});
+
+test('no place is offered beside an assistant, or in an item that has words', async (t) => {
+  const fx = await start(t);
+  assert.equal(itemOf(fx, 'diary').querySelector('.tk-write-here'), null);
+  const other = await start(t, 'jobs', { assistant: true });
+  assert.equal(itemOf(other, 'gate').querySelector('.tk-write-here'), null);
+});
+
+test('the place stays while the user draws, and is not in an item that shows only its name', async (t) => {
+  const fx = await start(t, 'jobs');
+  const ctx = fx.ws.inner();
+  const body = itemOf(fx, 'gate').querySelector('.tk-mm-unified');
+  const again = () => {
+    body.textContent = '';
+    offerInItems(ctx);
+    return Boolean(body.querySelector('.tk-write-here'));
+  };
+  const { inkController } = ctx;
+  ctx.inkController = { getState: () => ({ drawMode: true }) };
+  assert.equal(ctx.canEditWords(fx.repo.getNode('gate')), false);
+  assert.equal(again(), true, 'or what is below would move under the pen');
+  ctx.inkController = inkController;
+  for (const name of ['is-folded', 'tk-mini', 'tk-map-preview']) {
+    itemOf(fx, 'gate').classList.add(name);
+    assert.equal(again(), false, name);
+    itemOf(fx, 'gate').classList.remove(name);
+  }
+  assert.equal(again(), true);
+  const css = fs.readFileSync(new URL('../web/note-screen.css', import.meta.url), 'utf8');
+  assert.match(css, /:is\(\.tk-copy, \.is-show\) \.tk-write-here \{\s*visibility: hidden;/);
 });
 
 test('a new note opens ready to type, and its first words are its name', async (t) => {
