@@ -1,4 +1,5 @@
 // Static PWA file serving, /app HTTP bridge HTML, and JSON HTTP utilities.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,6 +124,13 @@ export function statusForRefusal(code) {
   return 400;
 }
 
+/** The scripts written into the page, each by its hash, so that the browser runs no other (#3606). */
+export function scriptHashes(html) {
+  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([, script]) => `'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`)
+    .join(' ');
+}
+
 export function serveStaticOrStudio(method, pathname, res) {
   if (method !== 'GET') return false;
   if (pathname === '/lib/router.mjs') {
@@ -149,8 +157,7 @@ export function serveStaticOrStudio(method, pathname, res) {
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
-      'content-security-policy':
-        "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+      'content-security-policy': `default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' ${scriptHashes(html)}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'`,
     });
     res.end(html);
     return true;
