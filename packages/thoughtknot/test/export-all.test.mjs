@@ -6,6 +6,7 @@ import test from 'node:test';
 import { asText } from '../web/table-text.js';
 import { createRun } from '../web/folder-load-run.js';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
+import { createTimelineTrack } from '../src/core-repo-timelines.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { readZipEntries } from '../src/zip-read.mjs';
 import { createZip } from '../src/zip-write.mjs';
@@ -276,6 +277,39 @@ test('what is marked private in a research note is in no file of the copy, where
   assert.match(all, /=SUM\(inside/);
   const item = { locked: 1, content: { blocks: [open('Seen here')] } };
   assert.deepEqual([maySay(item, 'Seen'), maySay(item, 'hush'), maySay({ content: {} }, 'hush')], [true, false, true]);
+});
+
+test('the list of timelines has each one, with its moments and sounds, and nothing of a file marked private', async (t) => {
+  const app = await start(t);
+  const { photo, repo } = await fill(app);
+  const { studioDb } = repo;
+  const note = { topic: 'garden', role: 'element', kind: 'note' };
+  repo.createNode({ ...note, id: 'shut', title: 'Hush' }, HUMAN);
+  studioDb.db.prepare("UPDATE nodes SET properties_json = ? WHERE id = 'shut'").run('{"privacy_tier":"private"}');
+  const track = (id, name, more = {}) =>
+    createTimelineTrack(studioDb, { id, container_id: 'beds', name, ...more }, HUMAN);
+  track('tl', 'Through the year');
+  track('song', 'Birds', { audio_node_id: photo.id, duration_ms: 900 });
+  track('hush', 'Hush song', { audio_node_id: 'shut', duration_ms: 800 });
+  createTimelineTrack(studioDb, { id: 'closed', container_id: 'shut', name: 'Secret line' }, HUMAN);
+  const deltas = {
+    unit: 'click',
+    moments: [{ id: 'm1', name: 'First frost', at: 1200 }],
+    sounds: { song: { at: 300, words: 'Listen' }, hush: { at: 5, words: 'Hidden words' } },
+  };
+  studioDb.db
+    .prepare(
+      "INSERT INTO view_overrides (id, target_container_id, owner_id, deltas_json, persistence, updated_at) VALUES ('v', 'beds', 'app:timeline', ?, 'saved', ?)",
+    )
+    .run(JSON.stringify(deltas), HUMAN.now);
+  const { files } = await copyOf(app);
+  const csv = files.get('Lists/Timelines.csv').toString();
+  assert.match(csv, /Through the year,Timeline,,,,,,.*click/);
+  assert.match(csv, /Through the year,Moment,First frost,1200/);
+  assert.match(csv, /Through the year,Sound,Birds,300,900,,Notes\/Garden\/Beds north south\/Gate photo\.png,.*Listen/);
+  assert.match(csv, /Through the year,Sound,,5,800/);
+  for (const [at, buf] of files) assert.doesNotMatch(`${at}${buf}`, /Hush|Hidden words|Secret line/);
+  assert.match(files.get('Read me first.txt').toString(), /still typing/);
 });
 
 test('the Notes folder loads into an empty vault, and a copy of that is the same', async (t) => {

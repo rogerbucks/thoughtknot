@@ -5,6 +5,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { createRun, undoLoad } from '../web/folder-load-run.js';
 import { createFolderLoad } from '../web/folder-load.js';
+import { createKeptTyping } from '../web/kept-typing.js';
+import { typedOn } from '../web/typed-on.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { PASS, start } from './folder-load-fixture.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
@@ -79,6 +81,31 @@ test('the list comes first and stores nothing, then links and tags work, and und
   assert.deepEqual([undone.removed, undone.kept.length], [1, 2], 'what an assistant linked since is asked about');
   assert.equal((await undoLoad({ api, zone: 'research', load: end.load, all: true })).removed, 2);
   assert.deepEqual(await nodesOf(app), []);
+});
+
+test('undo leaves a note that the user is still typing in, as this browser keeps it', async (t) => {
+  const app = await start(t);
+  const api = apiOf(app);
+  const run = runOf(api, pick(FOLDER));
+  await run.check();
+  const end = await run.load();
+  const { id } = (await nodesOf(app)).find((n) => n.title === 'North');
+  const stored = new Map();
+  const storage = {
+    get length() {
+      return stored.size;
+    },
+    key: (i) => [...stored.keys()][i],
+    getItem: (name) => stored.get(name) ?? null,
+    setItem: (name, value) => void stored.set(name, value),
+    removeItem: (name) => void stored.delete(name),
+  };
+  const readKey = async (zone) => (await api(`/api/core/${zone}/typing-key`)).key;
+  const window = createKeptTyping({ readKey, storage });
+  assert.equal(await window.put('research', `title/${id}~abc`, { kind: 'title', id, title: 'Nor' }), true);
+  const typed = typedOn(await createKeptTyping({ readKey, storage }).all('research'));
+  const { removed, kept } = await undoLoad({ api, zone: 'research', load: end.load, typed });
+  assert.deepEqual([removed, kept], [2, [{ id, title: 'North' }]]);
 });
 
 test('a load that stops in the middle goes on, also with the window opened again', async (t) => {
