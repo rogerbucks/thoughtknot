@@ -5,17 +5,19 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { COVERS, endWith } from './answer-lines.mjs';
 import { AppSettingsStore } from './app-settings.mjs';
 import { storeForAssistant } from './assistant-store.mjs';
 import { isWindowPass, withWindowPass } from './app-window.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
+import { CAN_LEAVE_OUT, answerWithout, isAboutTheApp, sayLeftOut } from './leave-out.mjs';
 import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { createAppCheck } from './app-check.mjs';
 import { createProblemLog } from './problem-log.mjs';
-import { isPlainObject } from './schema.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
 import { saySaved } from './mcp-say-saved.mjs';
 import { SqliteVaultStore } from './sqlite-vault-store.mjs';
@@ -34,7 +36,7 @@ import {
   readKeychainSecret,
   resolveDefaultVaultRoot,
 } from './mcp-html.mjs';
-import { collectStudioSnapshot } from './mcp-snapshot.mjs';
+import { createActingOn } from './mcp-acting.mjs';
 import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
 import { filterToolsForScope, resolveMcpScope, verifyExpectedVaultId } from './mcp-scope.mjs';
 import { THOUGHTKNOT_TOOLS, ZONE } from './mcp-tools-schema.mjs';
@@ -127,17 +129,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName 
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
-/** The same line on every answer of a tool, whether or not something was left out, so it never tells that anything was. */
-export const COVERS = 'Covers the items this tool can read.';
-function sayWhatItCovers(answer) {
-  // What is not found may be there and not for this tool, so an error says it too.
-  if (typeof answer?.error?.message === 'string') {
-    return { ...answer, error: { ...answer.error, message: `${answer.error.message} ${COVERS}` } };
-  }
-  const { content } = answer?.result ?? {};
-  if (!Array.isArray(content)) return answer;
-  return { ...answer, result: { ...answer.result, content: [...content, { type: 'text', text: COVERS }] } };
-}
+export { COVERS };
 
 /** Only decides how a link starts, so settings that can't be read must not stop the plugin. */
 function usesHttps(appSettings) {
@@ -275,54 +267,10 @@ export function createStudioMcpHandler({
         part: 'plugin',
       });
 
-  const actingOn = (store) => {
-    const ensureStarterTopic = (topicId = 'workspace-main') => {
-      const existing = store.get(ZONE, 'topics', topicId);
-      if (existing || activeScope.readOnly) return existing || null;
-      const rec = {
-        id: topicId,
-        name: topicId === 'workspace-main' ? 'General' : topicId,
-        role: 'container',
-        default_layout: 'spatial',
-        rev: 1,
-      };
-      store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'starter_topic' });
-      return rec;
-    };
-    const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
-      if (activeScope.readOnly) return null;
-      const jid = makeId('ver');
-      const entry = {
-        id: jid,
-        ts: new Date().toISOString(),
-        collection,
-        recordId,
-        action,
-        summary: summary || `${action} ${collection}/${recordId}`,
-        before: before || null,
-        after: after || null,
-      };
-      try {
-        store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' });
-      } catch {
-        /* ignore */
-      }
-      return entry;
-    };
-    const collectSnapshot = (requestedTopic = null) =>
-      collectStudioSnapshot(
-        store,
-        sqlcipherAdapter,
-        appSettings,
-        ensureStarterTopic,
-        requestedTopic,
-        fallbackMissionAdapter,
-        getSetupStatus,
-        sqlcipherConfigured,
-        runtime,
-      );
-    return { store, ensureStarterTopic, recordJournal, collectSnapshot };
-  };
+  const actingOn = createActingOn({
+    ...{ sqlcipherAdapter, fallbackMissionAdapter, sqlcipherConfigured, appSettings, getSetupStatus, runtime, makeId },
+    isReadOnly: activeScope.readOnly,
+  });
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const base = {
@@ -346,12 +294,46 @@ export function createStudioMcpHandler({
     ...actingOn(store),
     forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
   };
-  /** `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. */
-  const handleRequest = async (msg, { isSignedIn = false, givenName = null } = {}) => {
+  const canLeaveOut = store.isSqliteBacked ? CAN_LEAVE_OUT : [];
+  /** The same call with the tools on a connection that `leaveOut` isn't in. */
+  const callWithout = (msg, { leaveOut, givenName, isWindow }) =>
+    answerWithout({
+      ...{ msg, leaveOut, studioDb: activeCoordinator.researchDb, vaultRoot: resolvedVaultRoot },
+      isReadOnly: activeScope.readOnly,
+      isWindow,
+      call: async ({ store, coordinator }, { isReading, withView }) => {
+        const actingFor = (tools, isReading) =>
+          actingOn(isWindow ? tools.store : storeForAssistant(tools.store), {
+            adapter: isExt ? null : tools.coordinator.missionAdapter,
+            isReading,
+            leaveOut,
+          });
+        const own = { ...base, leaveOut, coordinator, sqlcipherAdapter: isExt ? null : coordinator.missionAdapter };
+        const forAssistant = { ...own, ...actingFor({ store, coordinator }, isReading) };
+        // Some changes are answered with everything that is there now.
+        if (withView)
+          forAssistant.collectSnapshot = (topic) => withView((t) => actingFor(t, true).collectSnapshot(topic));
+        return handleMcpRequest(msg, { ...forAssistant, forAssistant }, loadBridgeJs, { givenName });
+      },
+      finish: (db, answer) => freshAnswers(db, hideDeletedFields(activeCoordinator.researchDb.db, answer)),
+    });
+  /**
+   * `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. `leaveOut` names the kinds of work
+   * that the AI may not see anything of (#3584). The app's own window beside that AI keeps its tools, without them too.
+   */
+  const handleRequest = async (msg, { isSignedIn = false, givenName = null, leaveOut = [] } = {}) => {
+    if (leaveOut.length > 0 && msg?.method === 'tools/call') {
+      if (!leaveOut.every((job) => canLeaveOut.includes(job))) throw new Refusal('forbidden', 'This is not available.');
+      const isWindow = !isExt && isWindowPass(appSettings.configDir, msg.params?.arguments?.window_pass);
+      if (!isWindow || !isAboutTheApp(msg.params.name)) {
+        const answer = await callWithout(msg, { leaveOut, givenName, isWindow });
+        return sayLeftOut(endWith(answer, COVERS), leaveOut);
+      }
+    }
     const answer = await handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName });
     const db = activeCoordinator?.researchDb;
     if (msg?.method !== 'tools/call') return answer;
-    return sayWhatItCovers(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer);
+    return endWith(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer, COVERS);
   };
   const close = () => {
     unsubSync?.();
@@ -359,5 +341,5 @@ export function createStudioMcpHandler({
     if (!injectedStore) store.close();
   };
 
-  return { store, coordinator: activeCoordinator, handleRequest, close };
+  return { store, coordinator: activeCoordinator, handleRequest, canLeaveOut, close };
 }

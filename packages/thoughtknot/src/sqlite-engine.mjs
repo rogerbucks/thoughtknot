@@ -142,6 +142,16 @@ export class StudioSqliteDb {
     return this._subkeys;
   }
 
+  /** Another connection to the same research database, with the keys of this one. The caller closes it. */
+  openAnother({ readonly }) {
+    if (this.privacyTier !== 'tier2_research') throw new Refusal('privacy', 'Private notes have one connection.');
+    const { dbKeyHex, blobKey } = this.subkeys;
+    const db = openEncryptedSqlite(this.dbPath, dbKeyHex, { readonly });
+    if (!readonly) guardBaselines(db);
+    const subkeys = { dbKeyHex, blobKey, zeroize() {} };
+    return new StudioSqliteDb({ db, dbPath: this.dbPath, privacyTier: this.privacyTier, subkeys });
+  }
+
   isOpen() {
     return !this._closed && this.db.open;
   }

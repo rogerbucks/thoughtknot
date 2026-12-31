@@ -1,6 +1,6 @@
 ---
 title: 'Secure, trusted and untrusted AI: what each one may do'
-status: levels, the local AI and "a level for each job" agreed with Roger on 31 December 2026. The parts marked Proposed are open. Only the rules in step 1 are built
+status: levels, the local AI and "a level for each job" agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built, and step 2 without the Finance mark. No AI has a level yet
 issue: '#3584, #3553, #3457'
 scope: the three levels, the kinds of work, who sets them, how a local AI is proved to be local, what it may read, and what happens to its answers
 ---
@@ -12,14 +12,14 @@ Each AI has a level, and an answer for each kind of work. The level is the most 
 
 ## Decisions
 
-| Decision | By |
-|---|---|
-| Secure, trusted and untrusted AI are kept apart | Roger |
-| A secure AI is a local AI model, and may read private notes | Roger |
-| It does so only while they are unlocked, and only after the user switched it on | Roger agreed to Claude's proposal |
-| Trust is set for each AI and each kind of work. **The user sets it,** never an AI | Roger |
-| Private notes never go through MCP or to a cloud tool | Roger |
-| Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
+| Decision                                                                          | By                                |
+| --------------------------------------------------------------------------------- | --------------------------------- |
+| Secure, trusted and untrusted AI are kept apart                                   | Roger                             |
+| A secure AI is a local AI model, and may read private notes                       | Roger                             |
+| It does so only while they are unlocked, and only after the user switched it on   | Roger agreed to Claude's proposal |
+| Trust is set for each AI and each kind of work. **The user sets it,** never an AI | Roger                             |
+| Private notes never go through MCP or to a cloud tool                             | Roger                             |
+| Everything marked _Proposed_ below                                                | Claude. Roger tries it in 🟠 TEST |
 
 ## The levels
 
@@ -31,14 +31,14 @@ Each AI has a level, and an answer for each kind of work. The level is the most 
 
 The most each level can be given. **Bold** is where it starts until the user changes it. _(Proposed)_
 
-| Kind of work | 🟢 Secure | 🟡 Trusted | 🔴 Untrusted |
-|---|---|---|---|
-| 🔎 Research: read, search | **Yes** | **Yes** | **Yes**, picked topics |
-| ✍ Write notes | Ask me. Starts at **No** | **Yes** | **Ask me** |
-| 📊 Make tables | Ask me. Starts at **No** | **Yes** | **No** |
-| 💰 Finance | Yes. Starts at **Ask me** | Yes. Starts at **Ask me** | **No** |
-| 🔧 Upkeep: watchers, mail, backups | **No** | Yes. Starts at **Ask me** | **No** |
-| 🔒 Private notes | Read. Starts at **No** | **No** | **No** |
+| Kind of work                       | 🟢 Secure                 | 🟡 Trusted                | 🔴 Untrusted           |
+| ---------------------------------- | ------------------------- | ------------------------- | ---------------------- |
+| 🔎 Research: read, search          | **Yes**                   | **Yes**                   | **Yes**, picked topics |
+| ✍ Write notes                     | Ask me. Starts at **No**  | **Yes**                   | **Ask me**             |
+| 📊 Make tables                     | Ask me. Starts at **No**  | **Yes**                   | **No**                 |
+| 💰 Finance                         | Yes. Starts at **Ask me** | Yes. Starts at **Ask me** | **No**                 |
+| 🔧 Upkeep: watchers, mail, backups | **No**                    | Yes. Starts at **Ask me** | **No**                 |
+| 🔒 Private notes                   | Read. Starts at **No**    | **No**                    | **No**                 |
 
 - **An AI that isn't listed, or has no level, is untrusted** and has no topics. It sees nothing.
 - **An AI that connects from outside is never secure,** also when it runs on this Mac. Secure is only for a model that the app
@@ -67,24 +67,39 @@ ask or no. The strictest of these counts:
 
 ### Ask me _(Proposed)_
 
-| When | What happens |
-|---|---|
-| **A change to a note or table** | It is kept beside the note, and waits in Review |
-| **Finance, asked for by name:** a finance type, topic or tool | One card: who, what kind of work, and "Allow for one hour" or "No" |
-| **Upkeep,** such as running a watcher | One card: "Run it once", "Allow for one hour" or "No" |
-| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No |
+| When                                                               | What happens                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| **A change to a note or table**                                    | It is kept beside the note, and waits in Review                    |
+| **Finance, asked for by name:** a finance type, topic or tool      | One card: who, what kind of work, and "Allow for one hour" or "No" |
+| **Upkeep,** such as running a watcher                              | One card: "Run it once", "Allow for one hour" or "No"              |
+| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No                           |
 
 - The AI gets "This needs the user's OK", and asks again itself. In the Antigravity pane it says "Open ThoughtKnot to answer",
   with no button to allow it.
 - **An OK covers the kind of work on the card and this AI,** not more. `jobsToAsk()` says which.
 - The card doesn't show words that the AI chose as if the app said them. More than three open cards from one AI become one.
 
-### What counts as finance _(Proposed)_
+### What counts as finance
 
 - Spend, one-off spend, contracts, and assets with their value and debt. Also each topic that the user marks as Finance.
 - **Without Finance, every other way in leaves it out:** lists, search, links, tables, embeds, totals, cash flow, snapshots,
   history and exports. Each answer has the same fixed line, "Finance isn't included", whether or not something was left out. A
   finance record asked for by its id gets the answer for one that isn't there.
+- **It is done in the database, not in each tool.** The tools of such an AI get a connection of their own, where every table is
+  hidden behind a view without those rows (`src/leave-out-views.mjs`). A new table is empty there until it has a line in `ROWS`.
+  What hangs on a finance record goes with it: comments, versions, drawings, links, parts that are in nothing else, and frozen
+  copies that hold it.
+- **A change can't touch one.** The database refuses it on that connection. If the answer would still tell something of
+  one, it says only "Done." Totals in that answer are the ones without finance.
+- **The app's own window in Antigravity** shows and saves everything else in the same way, until the user allows finance for that
+  AI.
+- **A total in a note** that counts a finance record is worked out again without it. Older versions and frozen copies with a
+  formula in them are left out, and a search doesn't find that note by its words.
+- **What it can still tell:** that an id or the name of a field is taken, when it tries to use it for something new, an id that an
+  ordinary note names in its own words, and gaps in the numbers of the history. Taking such an id out of the note would lose it at
+  the next save.
+- **Two records with the same id,** one of them finance: comments and history that name only the id are left out for both.
+- _(Not built)_ The Finance mark on a topic. Until then only the four types count, so nothing says "finance topic" yet.
 - A watcher may still match on the name and maker of an asset, and never says its value.
 - An AI can't see or change the mark.
 - **The app can't see that an ordinary note is about money.** The screen says so beside the setting.
@@ -132,14 +147,14 @@ is reached by address is never secure, whatever it says about itself.
    private notes, unlocked                reads: itself and the model file. Writes: nothing
 ```
 
-| What | How |
-|---|---|
-| **The network is closed** | The program runs under a macOS sandbox that refuses everything that isn't listed. That covers the network, looking up names, other programs and system services that could send for it |
-| **It can't keep anything** | It can write no file, or only in one folder that the app empties before and after. Its logs, caches on disk and tools are off |
-| **It is the program that the user picked** | The app keeps a fingerprint of the program and the model file. If one changes, the user says yes again |
-| **Only the app can talk to it** | A pipe that it gets at the start. No port and no socket, because any program of this user could open one |
-| **It never outlives the app** | It ends itself when the pipe closes, also after a crash of the app |
-| **It is proved each time** | See below |
+| What                                       | How                                                                                                                                                                                    |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The network is closed**                  | The program runs under a macOS sandbox that refuses everything that isn't listed. That covers the network, looking up names, other programs and system services that could send for it |
+| **It can't keep anything**                 | It can write no file, or only in one folder that the app empties before and after. Its logs, caches on disk and tools are off                                                          |
+| **It is the program that the user picked** | The app keeps a fingerprint of the program and the model file. If one changes, the user says yes again                                                                                 |
+| **Only the app can talk to it**            | A pipe that it gets at the start. No port and no socket, because any program of this user could open one                                                                               |
+| **It never outlives the app**              | It ends itself when the pipe closes, also after a crash of the app                                                                                                                     |
+| **It is proved each time**                 | See below                                                                                                                                                                              |
 
 **The proof, before the first question.** One launcher starts both the test and the model, so a model can't start without the rules.
 
@@ -153,10 +168,10 @@ network check failed", and doesn't offer to go on. Research keeps working. There
 
 Two ways to close the network have to be tried on Roger's Mac before the rest is built:
 
-| Way | For | Against |
-|---|---|---|
-| `sandbox-exec` with our own rules | Works with an existing model program | Apple [doesn't support own rules](https://developer.apple.com/forums/thread/859648) for other developers. An update could end it. The test then fails, and it closes |
-| A small helper app in Apple's App Sandbox, without the right to use the network | Supported by Apple | We have to build and sign it. It can always write in its own folder, so the app empties that. The model file is handed over already open |
+| Way                                                                             | For                                  | Against                                                                                                                                                              |
+| ------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox-exec` with our own rules                                               | Works with an existing model program | Apple [doesn't support own rules](https://developer.apple.com/forums/thread/859648) for other developers. An update could end it. The test then fails, and it closes |
+| A small helper app in Apple's App Sandbox, without the right to use the network | Supported by Apple                   | We have to build and sign it. It can always write in its own folder, so the app empties that. The model file is handed over already open                             |
 
 - **First program to try:** a small helper around the llama.cpp library, that talks over the pipe. Its ready-made server
   [needs a port or a socket](https://manpages.debian.org/unstable/llama.cpp-tools/llama-server.1.en.html). oMLX as it is today doesn't fit for private notes: it is reached by address, and [keeps a cache and a log on disk](https://github.com/jundot/omlx).
@@ -174,13 +189,13 @@ Two ways to close the network have to be tried on Roger's Mac before the rest is
 
 ### Where answers go
 
-| | |
-|---|---|
-| **The conversation** | In memory only. Gone when the private notes lock or the window closes |
-| **An answer to keep** | The user presses Keep. It becomes a private note, marked as written by AI and not checked |
-| **History** | In the private notes: when, which model and how many notes it read. Not the question or the answer |
+|                        |                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **The conversation**   | In memory only. Gone when the private notes lock or the window closes                                                       |
+| **An answer to keep**  | The user presses Keep. It becomes a private note, marked as written by AI and not checked                                   |
+| **History**            | In the private notes: when, which model and how many notes it read. Not the question or the answer                          |
 | **The box to type in** | Spell check, suggestions and filling in are off, because a browser can send typed words to its maker. It is emptied on lock |
-| **The problem log** | An error number. Never a word of a note, a question, an answer or a title |
+| **The problem log**    | An error number. Never a word of a note, a question, an answer or a title                                                   |
 
 **On this Mac only, at first.** The local AI for private notes works in a browser on the Mac itself, not over Tailscale or on a phone.
 
@@ -211,15 +226,15 @@ research, or carried on with another AI. The user can still copy text by hand, a
 
 ## Order of work
 
-| Step | What | When |
-|---|---|---|
-| 1 | The rules in one function, with tests. Until step 6, private notes go to no model at all | Now |
-| 2 | A kind of work for each tool and type of record, and Finance left out of every other way in. The Finance mark | Before workspaces step 3 |
-| 3 | A level on each connection, checked on each call | With workspaces step 3 |
-| 4 | The settings screen, "Ask me" cards, and History of the settings | With the workspaces screens |
-| 5 | Try both ways to close the network on Roger's Mac, with made-up notes in 🟠 TEST | Any time after step 1 |
-| 6 | The local AI: proof, reading, locking | After 3 and 5 |
-| 7 | Privacy review of the built change. Only then can the switch be turned on | After 6 |
+| Step | What                                                                                                          | When                        |
+| ---- | ------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 1    | The rules in one function, with tests. Until step 6, private notes go to no model at all                      | Now                         |
+| 2    | A kind of work for each tool and type of record, and Finance left out of every other way in. The Finance mark | Before workspaces step 3    |
+| 3    | A level on each connection, checked on each call                                                              | With workspaces step 3      |
+| 4    | The settings screen, "Ask me" cards, and History of the settings                                              | With the workspaces screens |
+| 5    | Try both ways to close the network on Roger's Mac, with made-up notes in 🟠 TEST                              | Any time after step 1       |
+| 6    | The local AI: proof, reading, locking                                                                         | After 3 and 5               |
+| 7    | Privacy review of the built change. Only then can the switch be turned on                                     | After 6                     |
 
 **The tests that have to stay**
 

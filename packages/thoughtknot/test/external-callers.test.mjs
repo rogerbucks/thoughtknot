@@ -96,7 +96,17 @@ test('a token from before the update works as it did, also when there are more w
 
   const after = await start({ isOn: true });
   createSpace({ ...app, name: 'Client A', kind: 'client' });
-  assert.deepEqual(await answers(after), old);
+  // What is new: each answer says that finance is left out, and a search doesn't say how rare a word is in all notes.
+  const SAID = `,{"type":"text","text":"Finance isn't included."}`;
+  const now = await answers(after);
+  assert.deepEqual(
+    now.map((one) => one.text.includes(SAID)),
+    asked.map(([method]) => method === 'tools/call'),
+  );
+  assert.deepEqual(
+    now.map((one) => ({ ...one, text: one.text.replace(SAID, '') })),
+    old.map((one) => ({ ...one, text: one.text.replace(/,"rank":[-\d.e]+/g, '') })),
+  );
   const saved = await after.call(token, 'thoughtknot_propose_note', { ...NOTE, name: 'A second one' });
   assert.match(saved.text, /not checked/);
   assert.doesNotMatch(saved.text, /isError":true/);

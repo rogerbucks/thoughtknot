@@ -1,6 +1,7 @@
 // proves: storage_contract
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -247,6 +248,15 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     const tags = studioHtml.text.match(/<script\b/gi).length;
     assert.ok(tags > 10);
     assert.equal(scripts.match(/'sha256-/g).length, tags, 'a <script> with attributes has no hash');
+    // As a browser finds them: from an opening tag to the first closing one, whatever is written in between.
+    let count = 0;
+    for (let at = 0; (at = studioHtml.text.indexOf('<script>', at)) > -1; count += 1) {
+      const end = studioHtml.text.indexOf('</script>', at);
+      const script = studioHtml.text.slice(at + '<script>'.length, end);
+      assert.ok(scripts.includes(crypto.createHash('sha256').update(script).digest('base64')), script.slice(0, 80));
+      at = end;
+    }
+    assert.equal(count, tags, 'a script that has "<script>" in it gets no hash of its own');
     const [head, ...parts] = studioHtml.text.split('<script>');
     const page = [head, ...parts.map((part) => part.slice(part.indexOf('</script>')))].join('');
     assert.doesNotMatch(page, /<[^>]+\son[a-z]+\s*=/i);
