@@ -1,7 +1,8 @@
 // Saving a table as a file (#3346): what is in it, what it says is not, and who can ask for it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leftOut, tableText } from '../web/note-export.js';
+import { leftOut } from '../web/note-export.js';
+import { tableText } from '../web/table-text.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 /** The browser's own way to pick a place for a file. */

@@ -4,7 +4,7 @@ import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
 /** A wrong passphrase or key has a code of its own. With 'auth', both apps would ask the user to sign in again. */
-async function askedForKey(run) {
+export async function askedForKey(run) {
   try {
     return await run();
   } catch (err) {

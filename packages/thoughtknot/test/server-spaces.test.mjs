@@ -242,6 +242,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/vault/recover'],
     ['POST', '/api/core/research/loads/check'],
+    ['POST', '/api/core/research/exports/start'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['GET', '/api/zones/research/watchers'],

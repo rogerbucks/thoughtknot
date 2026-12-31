@@ -43,6 +43,7 @@ export const RISKY = {
     `${SRC}stored-files*`,
     `${SRC}media-files.mjs`,
     `${SRC}folder-load*`,
+    `${SRC}export-*`,
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,

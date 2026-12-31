@@ -17,6 +17,25 @@ const OPEN_MS = 30_000;
 /** How much of them stays there in all. */
 const MOST_HELD = 200 * MB;
 
+/** The ending for a kind of file whose own name is not known. */
+export const ENDINGS = Object.freeze({
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/avif': '.avif',
+  'image/heic': '.heic',
+  'audio/mpeg': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/wav': '.wav',
+  'audio/webm': '.webm',
+  'audio/ogg': '.ogg',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'application/pdf': '.pdf',
+});
+
 const ascii = (buf, from, to) => buf.toString('latin1', from, to);
 /** An MP4 and its relatives name what they are at the start. */
 const FTYP = Object.freeze({
@@ -70,7 +89,7 @@ export function cleanName(raw) {
 }
 
 /** The ending of a name, such as ".docx", or nothing where what follows the dot is more of the name. */
-const endingOf = (name) => /[^.](\.[a-z0-9]{1,8})$/i.exec(String(name ?? ''))?.[1] ?? '';
+export const endingOf = (name) => /[^.](\.[a-z0-9]{1,8})$/i.exec(String(name ?? ''))?.[1] ?? '';
 
 /** What a file is called when it is saved: the title that its item has now, with the ending that the file came with. */
 function nameToSave(node, ending) {
