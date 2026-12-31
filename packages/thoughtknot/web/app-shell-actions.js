@@ -12,6 +12,7 @@ import { icon } from './note-screen-menus.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
+import { startSpaces } from './spaces-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
 
@@ -269,7 +270,9 @@ export function startShell(host, list = appActions) {
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });
   const folderLoad = createFolderLoad({ doc, api: host.api, openNote, setStatus, zones: host.zones });
+  const spaces = startSpaces({ doc, api: host.api, setStatus });
   list.set('shell', [
+    ...(spaces ? [spaces.action] : []),
     ...remind,
     ...own,
     folderLoad.action,

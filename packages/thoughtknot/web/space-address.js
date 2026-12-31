@@ -12,12 +12,18 @@
   // One token for this workspace, and one for what belongs to the whole app.
   const tokens = { app: '', own: '' };
 
+  /** The screen asks for the workspaces only when somebody is signed in, so it never opens the sign-in by itself. */
+  function tellSignedIn() {
+    globalThis.dispatchEvent?.(new globalThis.Event('tk-signed-in'));
+  }
+
   /** Takes the token out of an answer of /api/status. A new sign-in, also in another window, gives new ones. */
   function saw(status) {
     const kind = base ? 'own' : 'app';
     if (tokens[kind] !== status.csrf) tokens.app = '';
     tokens[kind] = status.csrf || '';
     if (base) isFirst = status.space?.isFirst === true;
+    if (status.csrf) tellSignedIn();
   }
 
   async function token(url) {
@@ -28,6 +34,7 @@
       const status = await res.json();
       if (kind === 'own') saw(status);
       else tokens.app = status.csrf || '';
+      if (kind === 'app' && status.csrf) tellSignedIn();
     }
     return tokens[kind];
   }

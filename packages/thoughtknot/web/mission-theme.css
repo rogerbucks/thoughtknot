@@ -420,6 +420,17 @@ html {
   --app-tok-attr: var(--tk-tok-attr);
 }
 
+:root {
+  --tk-space-blue: light-dark(#1d4ed8, #7dbcfc);
+  --tk-space-green: light-dark(#28702e, #86d992);
+  --tk-space-amber: light-dark(#9a5b00, #fbbf24);
+  --tk-space-purple: light-dark(#6d28d9, #c9a9ff);
+  --tk-space-teal: light-dark(#0f766e, #5eead4);
+  --tk-space-red: light-dark(#b91c1c, #fca5a5);
+  --tk-space-pink: light-dark(#a3264f, #f9b4cf);
+  --tk-space-grey: light-dark(#52606d, #b6c2d0);
+}
+
 html[data-theme='light'] {
   --app-scheme: light;
 }
