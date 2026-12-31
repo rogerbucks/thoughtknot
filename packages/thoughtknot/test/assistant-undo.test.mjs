@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { isWindowPass, windowPass } from '../src/app-window.mjs';
+import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { listChanges, undoStep } from '../src/core-repo-undo.mjs';
 import { describeFeeds } from '../src/feed-refresh.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
@@ -294,6 +296,58 @@ test('the app tool lets an assistant change no more of a checked note than its o
   assert.deepEqual([oak().trust_status, oak().note], ['official', 'Rot at the base']);
   assert.ok(!(await call('thoughtknot_app_save', changed)).isError);
   assert.deepEqual([oak().trust_status, oak().note], ['not checked', 'All good']);
+});
+
+test('a label that the user gave before does not make an assistant’s change the user’s', async (t) => {
+  const vault = openVault(t);
+  const book = { id: 'book', name: 'Garden book', topic: 'garden', trust_status: 'working', status: 'working' };
+  const save = (record, more) =>
+    vault.store.save({ zone: 'research', collection: 'sources', id: record.id, record, source: 'list_tidy', ...more });
+  const whoSaved = (record, more) => {
+    const from = vault.last();
+    save(record, more);
+    return vault.logged(from).map((r) => r.actor_kind);
+  };
+  assert.deepEqual(whoSaved({ ...book, rev: 2 }), ['human']);
+  assert.deepEqual(whoSaved({ ...book, rev: 3, note: 'Read again' }, { by: 'ai' }), ['ai']);
+  assert.equal(vault.store.get('research', 'sources', 'book').trust_status, 'working');
+  // A rule of the user's gives the label to what an assistant's job finds.
+  assert.deepEqual(whoSaved({ ...book, id: 'found', rev: 1 }, { by: 'ai' }), ['human']);
+});
+
+test('an assistant brings back an older version without the label it had', async (t) => {
+  const vault = openVault(t);
+  const { call } = await windowOf(vault);
+  const roses = (more) => ({ collection: 'items', record: { id: 'roses', name: 'Roses', topic: 'garden', ...more } });
+  await call('thoughtknot_app_save', roses({ rev: 5, trust_status: 'working' }));
+  await call('thoughtknot_app_save', roses({ rev: 6, trust_status: 'not checked' }));
+  const older = vault.store.list('research', 'journal').find((v) => v.before?.trust_status === 'working');
+  const labelNow = () => vault.store.get('research', 'items', 'roses').trust_status ?? 'not checked';
+  await vault.call('thoughtknot_app_restore', { versionId: older.id });
+  assert.equal(labelNow(), 'not checked');
+  await call('thoughtknot_app_restore', { versionId: older.id });
+  assert.equal(labelNow(), 'working');
+});
+
+test('the Bin says that the user deleted what the window deleted', async (t) => {
+  const vault = openVault(t);
+  const { call } = await windowOf(vault);
+  await call(...core('DELETE', '/nodes/rake'));
+  await vault.call(...core('DELETE', '/nodes/spade'));
+  const by = Object.fromEntries(listBin(vault.researchDb).items.map((one) => [one.id, one.deleted_by]));
+  assert.deepEqual([by.rake, by.spade], ['human', 'ai']);
+});
+
+test('the pass works on a disk without links, and leaves no other file', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-pass-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.mock.method(fs, 'linkSync', () => {
+    throw Object.assign(new Error('no links here'), { code: 'EPERM' });
+  });
+  const pass = windowPass(dir);
+  assert.equal(windowPass(dir), pass);
+  assert.ok(isWindowPass(dir, pass));
+  assert.deepEqual(fs.readdirSync(dir), ['app-window-pass']);
 });
 
 test('only the window turns on the public lists', async (t) => {
