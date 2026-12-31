@@ -251,7 +251,7 @@ This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says
 - **Reminders work for every workspace that isn't archived,** also while it is closed. The web app opens at most five closed ones in
   one pass, and waits five minutes after one failed. Each has its own switch for notices on the Mac. Outside the app, an alert from any but the
   first says "Something is due in ThoughtKnot", with no name and no words. A watcher's alert says "A watcher found something".
-- Not there yet in a new workspace: files, the public lists, and reading the inbox folder.
+- Not there yet in a new workspace: the public lists, and reading the inbox folder.
 
 ## Links between workspaces _(Proposed)_
 

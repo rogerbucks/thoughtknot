@@ -12,13 +12,13 @@ export const SPACE_ROUTE =
 const APP_ROUTE =
   /^\/api\/(?:status$|ai\/|host\/(?:check|language|settings|problems|passkeys|external-tokens|spaces|assistants)(?:\/|$))/;
 
-/** What works in a new workspace so far. Files and lists follow in later steps. */
+/** What works in a new workspace so far. */
 const NEW_SPACE_ROUTE =
-  /^\/api\/(?:status$|events$|core\/research\/(?!(?:files|loads)(?:\/|$))|zones\/research\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
+  /^\/api\/(?:status$|events$|core\/research\/|zones\/research\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|thoughtknot\/rpc$|host\/confirms(?:\/|$))/;
 
 /** And in one that also holds private notes. No tool reaches them, as in the first workspace. */
 const NEW_SPACE_PRIVATE_ROUTE =
-  /^\/api\/(?:core\/private\/(?!(?:files|loads)(?:\/|$))|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock|saved)$)/;
+  /^\/api\/(?:core\/private\/|zones\/private\/(?:watchers(?:\/.+)?|search|rebuild-index|references\/(?:capture|cite)|collections\/.+)$|host\/vault\/(?:init|unlock|recover|lock|saved)$)/;
 
 /** The two pages, and the other ways to write their addresses. */
 const PAGES = Object.freeze({ '/': '/', '/index.html': '/', '/app': '/app', '/app/': '/app' });
