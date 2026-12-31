@@ -15,7 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
-import { coverPage, unsent } from './unsent-files.js';
+import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -218,8 +218,7 @@ const STORE_FIRST_MS = 20_000;
 /** What is private goes out of sight at the press, however long storing takes. Gives what shows the page again. */
 function coverPrivate(why) {
   if (state.zone !== 'private') return () => {};
-  unsent.privateIs(false);
-  return coverPage(document, why);
+  return unsent.cover(document, why);
 }
 const isAtWork = watchWork({
   doc: document,

@@ -122,10 +122,10 @@ async function addAll(ctx, plan, base, more) {
   const made = [];
   const failed = [];
   let isKept = false;
-  /** It stays in the page, for the user to send again. */
+  /** It stays in the page, for the user to send again. Not what was dropped in Private when that is closed by now. */
   const hold = (item, why) => {
     const again = () => addAll(ctx, [item], base, more);
-    unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
+    return unsent.hold({ doc, file: item.file, why, isOnly, isPrivate: isForPrivate(base), saving, again });
   };
   for (const item of plan) {
     const { file, nodePayload, placementPayload, inheritedTags } = item;
@@ -151,8 +151,9 @@ async function addAll(ctx, plan, base, more) {
       await post('placements', { ...placementPayload, child_id: node.id });
       made.push(node);
     } catch (err) {
-      if (file && !node && (isOnly || canWorkLater(err))) hold(item, err.message);
-      else failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
+      const isHeld = file && !node && (isOnly || canWorkLater(err)) && hold(item, err.message);
+      if (!isHeld)
+        failed.push(`"${file?.name ?? nodePayload.title}" was not added. ${err.message}${node ? ` ${LOOSE}` : ''}`);
     }
   }
   const isHere = base === ctx.coreBase();

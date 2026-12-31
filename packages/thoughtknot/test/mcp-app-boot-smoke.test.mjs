@@ -15,7 +15,7 @@ import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
-import { coverPage, createUnsent } from '../web/unsent-files.js';
+import { createUnsent } from '../web/unsent-files.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -598,7 +598,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
-  Object.assign(ctx, privateLock, { unsent: createUnsent(), coverPage });
+  Object.assign(ctx, privateLock, { unsent: createUnsent() });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};

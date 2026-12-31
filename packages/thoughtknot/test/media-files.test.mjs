@@ -151,6 +151,12 @@ test('a file that is sent again with the same id is stored once, and never takes
   assert.deepEqual([first.node.id, again.node.id, again.node.rev], ['node-a1', 'node-a1', first.node.rev]);
   assert.equal((await app.add(Buffer.from('another'), 'Two.txt', { id: 'node-a1' })).status, 409);
   assert.equal((await app.add(one, 'One.txt', { id: '../x' })).status, 400);
+  // The user found it and put it in the Bin, before the page sent it again.
+  const headers = { 'content-type': 'application/json' };
+  assert.ok((await app.ask(`${RESEARCH}/nodes/node-a1`, { method: 'DELETE', headers, body: '{}' })).ok);
+  const binned = await app.add(one, 'One.txt', { id: 'node-a1' });
+  assert.equal(binned.status, 409);
+  assert.match(JSON.stringify(binned), /in the Bin now/);
   assert.equal(app.filesIn('research').length, 1);
 });
 
