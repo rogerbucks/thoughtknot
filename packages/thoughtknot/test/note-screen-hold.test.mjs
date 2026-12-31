@@ -28,6 +28,24 @@ test('a title that is being typed stays, and is saved, when a change comes in', 
   assert.ok(titleOf(fx) !== title && titleOf(fx).textContent === 'The front garden');
 });
 
+test('a title that was changed elsewhere meanwhile is not replaced without a word', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  const title = titleOf(fx);
+  fx.doc.activeElement = title;
+  title.textContent = 'Mine';
+  title.oninput();
+  rename(fx, 'garden', 'Theirs');
+  await fx.ws.load();
+  fx.doc.activeElement = null;
+  title.onblur();
+  await rest();
+  assert.equal(fx.repo.getNode('garden').title, 'Theirs');
+  assert.match(fx.words(fx.hostEl), /Not saved: "Mine"/);
+  await fx.press('unsaved-again-garden');
+  await rest();
+  assert.equal(fx.repo.getNode('garden').title, 'Mine');
+});
+
 test('what waited for a title shows when the title is left as it was', async (t) => {
   const fx = await openRealScreen(t, 'garden');
   const title = titleOf(fx);
@@ -101,9 +119,26 @@ test('a line that could not be saved stays, and is saved by Try again', async (t
   assert.ok(line.isConnected && fx.byKey('unsaved-again-lines'), 'it can fail again');
   await draw(60);
   assert.match(fx.words(fx.hostEl), /Not saved: 2 lines you drew/);
-  isOff = false;
+  // On another note there is no place for them.
+  await fx.ws.focusContainer('allotment');
   await fx.press('unsaved-again-lines');
   await rest();
-  assert.equal(await count(), 2);
+  const failed = () => fx.all().filter((el) => el.classList.contains('is-unsaved'));
+  assert.deepEqual(
+    failed().map((el) => el.style.display),
+    ['none', 'none'],
+  );
+  await fx.ws.focusContainer('garden');
+  assert.deepEqual(
+    failed().map((el) => el.style.display),
+    ['', ''],
+  );
+  isOff = false;
+  const again = fx.byKey('unsaved-again-lines');
+  await Promise.all([fx.click(again), fx.click(again)]);
+  await rest();
+  assert.equal(await count(), 2, 'a second press saves nothing twice');
+  const { ink_strokes: rows } = await fx.api(`${HERE}/ink-strokes?limit=50`);
+  assert.equal(new Set(rows.map((one) => one.ink_node_id)).size, 1, 'what was one drawing is one again');
   assert.ok(!line.isConnected && !fx.byKey('unsaved-again-lines'));
 });

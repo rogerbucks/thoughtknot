@@ -264,3 +264,12 @@ test('Esc in a number saves what was typed', async (t) => {
   assert.equal(fx.isOpen(), true);
   assert.equal(Math.max(...(await fx.points())[0].map(([x]) => x)), 50);
 });
+
+test('the zoom keys leave the note under the view alone', async (t) => {
+  const fx = await open(t);
+  await fx.press('ink-full');
+  fx.doc.activeElement = fx.byKey('full-rub');
+  await fx.key('+');
+  const zooms = fx.all().filter((el) => el.classList.contains('tk-tree-host') && Number(el.style.zoom || 1) !== 1);
+  assert.equal(zooms.length, 0);
+});
