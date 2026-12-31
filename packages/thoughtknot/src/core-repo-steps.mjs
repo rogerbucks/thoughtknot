@@ -100,6 +100,7 @@ function describeRows(db, rows) {
     [find('placements', 'delete') && find('placements', 'insert'), 'Moved'],
     [find('placements', 'insert'), 'Added'],
     [find('placements', 'delete'), 'Took out'],
+    [line && node && readRow(db, 'nodes', node.record_id)?.kind === 'ink' && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],
     [has('title') && node, 'Renamed'],
     [has('lifecycle_status') && node, became(node, 'lifecycle_status') === 'archived' ? 'Archived' : 'Brought back'],
@@ -136,7 +137,11 @@ function nodeOf(db, row) {
 
 function drawnOn(db, node) {
   if (node?.kind !== 'ink') return node;
-  const edge = db.prepare("SELECT to_id FROM edges WHERE from_id = ? AND kind = 'annotates' LIMIT 1").get(node.id);
+  // After a move there are two, and the one that is there now counts.
+  const all = db.prepare(
+    "SELECT to_id FROM edges WHERE from_id = ? AND kind = 'annotates' ORDER BY deleted_at IS NOT NULL, deleted_at DESC LIMIT 1",
+  );
+  const edge = all.get(node.id);
   return (edge && readRow(db, 'nodes', edge.to_id)) || node;
 }
 

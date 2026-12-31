@@ -16,6 +16,21 @@ export function needsOnePlace(db, row) {
   if (drawing && other.get(drawing)) throw new CannotUndo('This drawing is on other words now.');
 }
 
+/**
+ * A drawing that was moved again since would be in both places. One that was on two notes all along still can be, and so
+ * can the link that this same change made, because Undo takes that away.
+ */
+export function needsNoLaterMove(db, { from_id: drawing, id }, entry, undoing) {
+  const other = db.prepare(`SELECT 1 FROM edges e JOIN nodes n ON n.id = e.from_id
+    WHERE e.from_id = ? AND e.id <> ? AND e.kind = 'annotates' AND n.kind = 'ink' AND e.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM revisions WHERE table_name = 'edges' AND record_id = e.id AND tx_id = ?)
+      AND EXISTS (SELECT 1 FROM revisions WHERE table_name = 'edges' AND record_id = e.id AND rev_id > ?
+        AND tx_id <> ? AND (op = 'insert' OR instr(diff_json, '"/deleted_at"') > 0))`);
+  if (other.get(drawing, id, entry.tx_id, entry.rev_id, undoing)) {
+    throw new CannotUndo('This drawing was moved again since. Undo that first.');
+  }
+}
+
 const lineOf = (id) => id.split('~')[0];
 const LOG = "SELECT rev_id, tx_id, op, record_id, diff_json FROM revisions WHERE table_name = 'ink_strokes'";
 const listOf = (revision) => [JSON.parse(revision.diff_json)].flat();
@@ -70,8 +85,10 @@ function needsNoLaterCut(db, { tx_id: tx, record_id: record }) {
   if (parts.some(isLater)) throw new CannotUndo('This line was cut again since. Undo that first.');
 }
 
+/** The size of what a line is drawn on. Its points are a part of that. */
+const MEASURE = ['ref_w', 'ref_h'];
 /** The points of a line and how far they reach. They only mean something together. */
-export const PATH = ['path_json', 'min_x', 'min_y', 'max_x', 'max_y'];
+export const PATH = ['path_json', 'min_x', 'min_y', 'max_x', 'max_y', ...MEASURE];
 
 /** Takes the points of a line back as one thing, and asks one question about them if it was moved again since. */
 export function takeBackPath(db, revision, row, diff, clashes) {
@@ -86,5 +103,13 @@ export function takeBackPath(db, revision, row, diff, clashes) {
   const points = path.find((d) => d.path === '/path_json')?.before ?? row.path_json;
   const [xs, ys] = [0, 1].map((n) => JSON.parse(points).map((at) => at[n]));
   const [least, most] = [Math.min, Math.max].map((fn) => (list) => list.reduce((a, b) => fn(a, b)));
-  return { path_json: points, min_x: least(xs), min_y: least(ys), max_x: most(xs), max_y: most(ys) };
+  const measure = MEASURE.map((name) => [name, path.find((d) => d.path === `/${name}`)]).filter(([, d]) => d);
+  return {
+    ...Object.fromEntries(measure.map(([name, d]) => [name, d.before])),
+    path_json: points,
+    min_x: least(xs),
+    min_y: least(ys),
+    max_x: most(xs),
+    max_y: most(ys),
+  };
 }

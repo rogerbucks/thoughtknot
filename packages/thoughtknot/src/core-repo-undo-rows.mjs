@@ -5,7 +5,7 @@ import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs
 import { applyFieldDiffs, computeConfirmDigest, computeFieldDiffs } from './core-repo-helpers.mjs';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { comeBack, moveWithField, needFreeName, needUnused } from './core-repo-fields-kept.mjs';
-import { CannotUndo, PATH, drawingOf, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
+import { CannotUndo, PATH, drawingOf, needsNoLaterMove, needsOnePlace, takeBackPath } from './core-repo-undo-ink.mjs';
 import { changedParts, mergeField, syncTags } from './core-repo-undo-merge.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
@@ -107,6 +107,7 @@ function notThere(db, table, row) {
 function show(db, ctx, table, row, entry) {
   needEnds(db, table, row);
   if (table === 'spans') needsOnePlace(db, row);
+  if (table === 'edges' && row.kind === 'annotates') needsNoLaterMove(db, row, entry, ctx.entry);
   if (table === 'placements') {
     // An item that was in the note twice gets back both places. One that was put there since is enough by itself, but
     // not one that this same undo brought back.

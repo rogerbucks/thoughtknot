@@ -13,6 +13,8 @@ import {
   wordsAround,
 } from './note-screen-highlights.js';
 import { drawInkOn, inkIn } from './note-screen-ink.js';
+import { inkButtons } from './note-screen-ink-bar.js';
+import { drawPickedInk } from './note-screen-ink-pick.js';
 import { barButton, isMac, keepFocus, mk, placeBeside, withKeys } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { plainWords } from './note-words.js';
@@ -146,7 +148,8 @@ function follow(ctx) {
   const { hl } = local;
   if (ui.markBar.hidden) return;
   const its = hl.picked ? shownMark(ctx, hl.picked) : [];
-  const at = hl.chosen && !hl.placing ? hl.chosen.range : its[0];
+  if (local.ink.picked && !local.ink.draft) drawPickedInk(ctx);
+  const at = local.ink.picked ? ui.inkBox : hl.chosen && !hl.placing ? hl.chosen.range : its[0];
   // On a touch screen the device's own menu for selected words is above them.
   const isBelow = Boolean(hl.chosen) && Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches);
   ui.markBar.classList.toggle('is-foot', !at);
@@ -250,7 +253,9 @@ function draw(ctx, done) {
   // While it is being saved it is not in the list yet, and then it stays picked.
   if (!isOpen) hl.placing = null;
   let buttons = [];
-  if (isOpen) buttons = placingButtons(ctx, placing);
+  const isInk = drawPickedInk(ctx);
+  if (isInk) buttons = inkButtons(ctx);
+  else if (isOpen) buttons = placingButtons(ctx, placing);
   else if (picked?.place) buttons = pickedButtons(ctx, picked);
   else if (hl.chosen) buttons = chosenButtons(ctx);
   for (const el of picked ? shownMark(ctx, picked.id) : []) el.classList.add('is-on');
@@ -259,7 +264,7 @@ function draw(ctx, done) {
     ui.markBar.append(...buttons);
   });
   ui.markBar.hidden = buttons.length === 0;
-  ui.markBar.setAttribute('aria-label', hl.chosen && !isOpen ? 'Selected words' : 'Highlight');
+  ui.markBar.setAttribute('aria-label', isInk ? 'Drawing' : hl.chosen && !isOpen ? 'Selected words' : 'Highlight');
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
   for (const handle of Object.values(ui.markEnds)) handle.hidden = true;
   follow(ctx);

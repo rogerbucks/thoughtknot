@@ -6,15 +6,18 @@
 // parts follow each other in `seq, stroke_id` order, no other line gets a new number, and the id says where a part
 // came from.
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { joinedTo } from './core-repo-groups.mjs';
-import { softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
+import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
+import { putOnWords, readKept } from './core-repo-multimedia-ink.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_LINES = 2000;
 const MAX_PARTS = 200;
+const MOST_WIDE = 1_000_000;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const LETTERS = '0123456789abcdefghijklmnopqrstuvwxyz';
 
@@ -32,6 +35,52 @@ export function keyBetween(low, high) {
     if (mid > from) return `${key}${LETTERS[mid]}${crypto.randomBytes(4).toString('hex')}`;
     key += LETTERS[from];
   }
+}
+
+/** The size of what a line is drawn on, when it is put on something else. */
+function measureOf({ ref_w: width, ref_h: height }) {
+  if (width === undefined && height === undefined) return {};
+  if (![width, height].every((n) => Number.isFinite(n) && n > 0 && n <= MOST_WIDE)) {
+    throw new Refusal('schema', 'ref_w and ref_h must be more than 0.');
+  }
+  return { coord_unit: 'norm', ref_w: width, ref_h: height };
+}
+
+const objectOf = (raw) => (typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw ?? {}));
+
+/**
+ * Puts a drawing on something else, or somewhere else on what it is on. `from` is what the screen shows it on now, and
+ * only that link goes, so one that is on another note as well stays there. The words it was on let go of it.
+ */
+function put(db, joined, ctx, drawing, place) {
+  const { from, target_id: to, anchor_space: space, on, kept } = place;
+  const target = typeof to === 'string' && to !== drawing ? joined.getNode(to) : null;
+  if (!target) throw new Refusal('not_found', 'What the drawing goes on is not there any more.');
+  if (!['element', 'container'].includes(space))
+    throw new Refusal('schema', 'anchor_space must be element or container.');
+  const live = db
+    .prepare("SELECT * FROM edges WHERE from_id = ? AND kind = 'annotates' AND deleted_at IS NULL")
+    .all(drawing);
+  if (!live.some((edge) => edge.to_id === from)) throw new Refusal('conflict', 'This drawing was moved since.');
+  const isThere = (edge) => edge.to_id === to && edge.anchor_space === space;
+  for (const edge of live.filter((one) => one.to_id === from && !isThere(one))) {
+    softDeleteEdge(joined.studioDb, edge.id, ctx);
+  }
+  if (!live.some(isThere)) {
+    joined.createEdge({ from_id: drawing, to_id: to, kind: 'annotates', anchor_space: space, anchor_json: null }, ctx);
+  }
+  const node = joined.getNode(drawing);
+  const { kept: _was, ...others } = objectOf(node.properties_json);
+  const shape = readKept(kept);
+  const free = isPlainObject(kept) && kept.free === true;
+  const now = {
+    properties_json: { ...others, ...(shape ? { kept: { ...shape, ...(free ? { free } : {}) } } : {}) },
+    content_json: { ...objectOf(node.content_json), target_id: to, anchor_space: space },
+  };
+  const isSame = Object.entries(now).every(([key, value]) => isDeepStrictEqual(objectOf(node[key]), value));
+  if (!isSame) joined.updateNode(drawing, node.rev, now, ctx);
+  endPlaces(db, ctx, drawing);
+  if (on) putOnWords(joined, target, drawing, on, ctx);
 }
 
 function boundsOf(path) {
@@ -76,17 +125,19 @@ function cut(joined, ctx, line, parts, looks) {
 
 /**
  * Changes lines of one drawing. Each of `lines` has an `id` and the `rev` that the screen has of it, and then: `path`,
- * its points in the order they were drawn; `color` and `width`; or `parts`, what is left of it after rubbing out, none
- * for all of it. Everything is saved, or nothing.
+ * its points in the order they were drawn, with `ref_w` and `ref_h` when they are in another measure; `color` and `width`; or `parts`, what is left of it after rubbing out, none
+ * for all of it. `place` says what the drawing is on from now on. That, and what is done to the `whole` drawing, needs all
+ * of its lines. Everything is saved, or nothing.
  */
 export function changeDrawing(repo, body, rawCtx) {
-  const { drawing, lines } = body;
+  const { drawing, lines, place } = body;
   if (typeof drawing !== 'string' || !Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINES) {
     throw new Refusal('schema', `drawing and 1 to ${MAX_LINES} lines are required.`);
   }
   if (!lines.every((one) => isPlainObject(one) && typeof one.id === 'string' && Number.isInteger(one.rev))) {
     throw new Refusal('schema', 'Each line must have an id and a rev.');
   }
+  if (place !== undefined && !isPlainObject(place)) throw new Refusal('schema', 'place must be an object.');
   if (new Set(lines.map(({ id }) => id)).size !== lines.length) {
     throw new Refusal('schema', 'Each line can be changed once.');
   }
@@ -96,6 +147,11 @@ export function changeDrawing(repo, body, rawCtx) {
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
     const read = db.prepare('SELECT * FROM ink_strokes WHERE stroke_id = ? AND ink_node_id = ? AND deleted_at IS NULL');
+    const all = db.prepare('SELECT count(*) AS n FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL');
+    // A line that the screen does not know of would stay behind.
+    if ((place || body.whole === true) && all.get(drawing).n !== lines.length) {
+      throw new Refusal('conflict', 'This drawing was changed since.');
+    }
     for (const { id, rev, path, parts, ...looks } of lines) {
       const line = read.get(id, drawing);
       if (!line || line.rev !== rev) throw new Refusal('conflict', 'This drawing was changed since.');
@@ -105,8 +161,16 @@ export function changeDrawing(repo, body, rawCtx) {
       }
       if (parts?.length === 0) softDeleteInkStroke(joined.studioDb, id, ctx);
       else if (parts) cut(joined, ctx, line, parts, patch);
-      else updateInkStroke(joined.studioDb, id, rev, { ...patch, ...(path ? boundsOf(path) : {}) }, ctx);
+      else
+        updateInkStroke(
+          joined.studioDb,
+          id,
+          rev,
+          { ...patch, ...(path ? { ...boundsOf(path), ...measureOf(looks) } : {}) },
+          ctx,
+        );
     }
+    if (place) put(db, joined, ctx, drawing, place);
     const left = db.prepare(
       'SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC, stroke_id ASC',
     );

@@ -118,12 +118,15 @@ export function findWords(ctx, points) {
   return others.some(isIn) ? null : found[0];
 }
 
-/** Puts a stroke on the words that it is on. Null when it is on none. */
-export function placeOnWords(ctx, points) {
+/** Puts a stroke on the words that it is on, or on what `widen` makes of them. Null when it is on none. */
+export function placeOnWords(ctx, points, widen = (on) => on) {
   const found = findWords(ctx, points);
-  if (!found) return null;
+  return found ? putOnWords(ctx, widen(found), points) : null;
+}
+
+/** Keeps a stroke by these words, which are a part of the text of `el`. */
+export function putOnWords(ctx, { id, el, ...on }, points) {
   const { local, ui, doc } = ctx;
-  const { id, el, ...on } = found;
   // One long word can be on two lines, and then the stroke is by one of its parts.
   const y = points.reduce((sum, point) => sum + point[1], 0) / points.length;
   const far = (one) => Math.abs(one.top + one.height / 2 - y);
@@ -171,10 +174,10 @@ async function showSaved(ctx) {
   else lines.forEach((one) => one?.remove());
 }
 
-/** Nothing moves under the pen: a change of the screen waits until the stroke ends. */
+/** Nothing moves under the pen: a change of the screen waits until the stroke ends, or the drag of a drawing. */
 export function waitsForPen({ local: { ink } }) {
-  ink.isOwed = ink.isDown;
-  return ink.isDown;
+  ink.isOwed = ink.isDown || ink.isHeld;
+  return ink.isOwed;
 }
 
 /** The first 1,000 notes may leave drawings out, and those say what a line is on and how. */
@@ -183,6 +186,25 @@ export async function withDrawings(ctx, nodes, most) {
   const { nodes: all = [] } = await ctx.api(`${ctx.coreBase()}/nodes?kind=ink&limit=${most}`);
   const has = new Set(nodes.map((node) => node.id));
   return [...nodes, ...all.filter((node) => !has.has(node.id))];
+}
+
+/** Every line there is. The server gives a part of them at a time. */
+export async function readInk(ctx) {
+  const all = [];
+  for (let most = 1000; ; most = 5000) {
+    const from = all.length > 0 ? `&offset=${all.length}` : '';
+    const { ink_strokes: some = [] } = await ctx.api(`${ctx.coreBase()}/ink-strokes?limit=${most}${from}`);
+    all.push(...some);
+    if (some.length < most) return all;
+  }
+}
+
+/** The first 1,000 links may leave out what a drawing is on. */
+export async function withInkLinks(ctx, edges, most) {
+  if (edges.length < most) return edges;
+  const { edges: all = [] } = await ctx.api(`${ctx.coreBase()}/edges?kind=annotates&limit=2000`);
+  const has = new Set(edges.map((edge) => edge.id));
+  return [...edges, ...all.filter((edge) => !has.has(edge.id))];
 }
 
 /** Saves one stroke, and gives the id of the drawing that it is in. */

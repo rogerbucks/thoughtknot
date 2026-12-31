@@ -114,6 +114,7 @@ export async function highlightChosen(ctx) {
 }
 
 export function pickMark(ctx, id) {
+  ctx.drawings?.letGo();
   Object.assign(ctx.local.hl, { picked: id, chosen: null, placing: null, isSizing: false });
   ctx.drawMarks();
 }
@@ -124,6 +125,7 @@ export function leaveMark(ctx) {
   const hadFocus = ui.markBar.contains(doc.activeElement);
   if (local.hl.chosen) doc.getSelection?.()?.removeAllRanges();
   Object.assign(local.hl, { picked: null, chosen: null, placing: null, isSizing: false });
+  ctx.drawings?.letGo();
   ctx.drawMarks();
   if (hadFocus) (ui.treeHost.querySelector('.is-selected') || ui.scroll).focus?.({ preventScroll: true });
 }
@@ -184,6 +186,7 @@ function openMarks(ctx, node, anchor) {
     const hint = mark.place ? mark.color : `${mark.drawing ? 'drawing ' : ''}to place${placeName(mark)}`;
     body.appendChild(menuRow(doc, { key: `mark-${mark.id}`, label, hint, run: () => goToMark(ctx, mark) }));
   }
+  ctx.drawings?.rows(body, node);
   screen.panels.open('marks', anchor);
 }
 
@@ -192,10 +195,11 @@ const lostIn = (ctx, node) => listed(ctx, node).filter((mark) => !mark.place);
 /** The row in a menu that opens the list, when there is something in it. */
 export function marksRow(ctx, body, node, key) {
   const all = listed(ctx, node);
-  if (all.length === 0) return;
+  const drawings = ctx.drawings?.in(node).length ?? 0;
+  if (all.length + drawings === 0) return;
   const lost = lostIn(ctx, node).length;
-  const label = all.some((mark) => mark.drawing) ? 'Highlights and drawings' : 'Highlights';
-  const hint = lost > 0 ? `${all.length}, ${lost} to place` : String(all.length);
+  const label = drawings > 0 || all.some((mark) => mark.drawing) ? 'Highlights and drawings' : 'Highlights';
+  const hint = lost > 0 ? `${all.length + drawings}, ${lost} to place` : String(all.length + drawings);
   const run = () => openMarks(ctx, node, ctx.screen.moreButton());
   body.appendChild(menuRow(ctx.doc, { key, label, hint, run }));
 }
@@ -245,7 +249,10 @@ export function bindMarks(ctx) {
     if (isDown || hl.isHeld || ctx.inkController?.getState().drawMode) return;
     const chosen = readChosen(ctx);
     if (!chosen && !hl.chosen) return;
-    if (chosen) Object.assign(hl, { picked: null, isSizing: false });
+    if (chosen) {
+      Object.assign(hl, { picked: null, isSizing: false });
+      ctx.drawings?.letGo();
+    }
     hl.chosen = chosen;
     ctx.drawMarks();
   };
@@ -287,7 +294,11 @@ export function bindMarks(ctx) {
     if (ev.defaultPrevented || !hostEl.getClientRects?.().length || isBehind(doc, hostEl)) return;
     const isKeys = ev.shiftKey && !ev.altKey && (ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 'h';
     const isLeaving = ev.key === 'Escape' && !ctx.screen?.panels.current() && !local.editing;
-    if (!(isKeys && hl.chosen && !hl.placing) && !(isLeaving && (hl.picked || hl.chosen || hl.placing))) return;
+    if (
+      !(isKeys && hl.chosen && !hl.placing) &&
+      !(isLeaving && (hl.picked || hl.chosen || hl.placing || local.ink.picked))
+    )
+      return;
     ev.preventDefault();
     ev.stopPropagation();
     if (isKeys) void highlightChosen(ctx);
