@@ -2,11 +2,36 @@
 // Reuses the existing `decisions` collection plus linked `situations` and `outcomes`.
 // Zero innerHTML; zero hardcoded personal data.
 (function () {
-  const DECISION_STATUSES = [
-    { id: 'proposed', label: 'Proposed', tone: 'warn' },
-    { id: 'decided', label: 'Decided', tone: 'ok' },
-    { id: 'revisited', label: 'Revisited', tone: 'brand' },
-    { id: 'superseded', label: 'Superseded', tone: 'risk' },
+  const say = window.__TK_WORDS__.wordsFor('mmDecisionLog', {
+    proposed: 'Proposed',
+    decided: 'Decided',
+    revisited: 'Revisited',
+    superseded: 'Superseded',
+    untitledDecision: 'Untitled Decision',
+    decisionLogTrade: '⚖️ Decision Log & Trade-off Register',
+    recordedArchitecturalProject:
+      'Recorded architectural & project decisions with rationale and trade-offs · Click any card to edit',
+    all: 'All ({count})',
+    logDecision: '+ Log Decision',
+    logDecision2: 'Log Decision',
+    decisionTitle: 'Decision title',
+    next: 'Next',
+    rationaleKeyTrade: 'Rationale / Key Trade-off',
+    optionalContextExplaining: 'Optional context explaining why this option was chosen.',
+    rationaleTradeOff: 'Rationale or trade-off (optional)',
+    saveDecision: 'Save Decision',
+    noDecisionsLogged:
+      'No decisions logged for this filter yet ({count} situations tracked). Click "+ Log Decision" to record one.',
+    noDecisionsLogged2:
+      'No decisions logged for this filter yet. Click "+ Log Decision" to record a key project choice.',
+    tradeOff: 'Trade-off: ',
+  });
+
+  const statuses = () => [
+    { id: 'proposed', label: say('proposed'), tone: 'warn' },
+    { id: 'decided', label: say('decided'), tone: 'ok' },
+    { id: 'revisited', label: say('revisited'), tone: 'brand' },
+    { id: 'superseded', label: say('superseded'), tone: 'risk' },
   ];
 
   const dlState = {
@@ -43,7 +68,7 @@
     const normalized = decisions.map((rec) => ({
       rec,
       status: normalizeDecisionStatus(rec),
-      title: String(rec.title || rec.name || rec.decision || rec.id || 'Untitled Decision'),
+      title: String(rec.title || rec.name || rec.decision || rec.id || say('untitledDecision')),
       rationale: String(rec.why || rec.rationale || rec.summary || rec.note || '').trim(),
       tradeoff: String(rec.tradeoff || rec.tradeoffs || rec.consequences || rec.risk || '').trim(),
       owner: String(rec.owner || rec.decided_by || '').trim(),
@@ -55,18 +80,12 @@
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '⚖️ Decision Log & Trade-off Register'));
-    left.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Recorded architectural & project decisions with rationale and trade-offs · Click any card to edit',
-      ),
-    );
+    left.appendChild(mk('h2', '', say('decisionLogTrade')));
+    left.appendChild(mk('span', 'mm-sub', say('recordedArchitecturalProject')));
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
-    const filters = [['all', 'All (' + normalized.length + ')'], ...DECISION_STATUSES.map((s) => [s.id, s.label])];
+    const filters = [['all', say('all', { count: normalized.length })], ...statuses().map((s) => [s.id, s.label])];
     for (const [k, lbl] of filters) {
       const b = mk('button', 'mm-icon-btn' + (dlState.statusFilter === k ? ' active' : ''), lbl);
       b.type = 'button';
@@ -77,22 +96,22 @@
       ctrls.appendChild(b);
     }
     if (onAddDecision) {
-      const addBtn = mk('button', 'mm-icon-btn active', '+ Log Decision');
+      const addBtn = mk('button', 'mm-icon-btn active', say('logDecision'));
       addBtn.type = 'button';
       addBtn.onclick = async () => {
         if (!window.__TK_PROMPT__) return;
         const title = await window.__TK_PROMPT__({
-          title: 'Log Decision',
-          placeholder: 'Decision title',
-          confirmLabel: 'Next',
+          title: say('logDecision2'),
+          placeholder: say('decisionTitle'),
+          confirmLabel: say('next'),
           required: true,
         });
         if (!title || !title.trim()) return;
         const why = await window.__TK_PROMPT__({
-          title: 'Rationale / Key Trade-off',
-          message: 'Optional context explaining why this option was chosen.',
-          placeholder: 'Rationale or trade-off (optional)',
-          confirmLabel: 'Save Decision',
+          title: say('rationaleKeyTrade'),
+          message: say('optionalContextExplaining'),
+          placeholder: say('rationaleTradeOff'),
+          confirmLabel: say('saveDecision'),
         });
         if (why === null) return;
         onAddDecision(title.trim(), why.trim());
@@ -104,11 +123,7 @@
 
     if (filtered.length === 0) {
       const hint =
-        situations.length > 0
-          ? 'No decisions logged for this filter yet (' +
-            situations.length +
-            ' situations tracked). Click "+ Log Decision" to record one.'
-          : 'No decisions logged for this filter yet. Click "+ Log Decision" to record a key project choice.';
+        situations.length > 0 ? say('noDecisionsLogged', { count: situations.length }) : say('noDecisionsLogged2');
       card.appendChild(mk('p', 'mm-sub', hint));
       return card;
     }
@@ -117,7 +132,7 @@
     const grid = mk('div', 'dl-grid');
 
     for (const item of filtered) {
-      const statusMeta = DECISION_STATUSES.find((s) => s.id === item.status) || DECISION_STATUSES[0];
+      const statusMeta = statuses().find((s) => s.id === item.status) || statuses()[0];
       const art = mk('article', 'dl-card');
 
       const top = mk('div', 'dl-card-top');
@@ -136,7 +151,7 @@
       }
       if (item.tradeoff) {
         const trBox = mk('div', 'dl-tradeoff');
-        trBox.appendChild(mk('strong', '', 'Trade-off: '));
+        trBox.appendChild(mk('strong', '', say('tradeOff')));
         trBox.appendChild(document.createTextNode(item.tradeoff.slice(0, 140)));
         art.appendChild(trBox);
       }
@@ -154,7 +169,7 @@
 
       if (onChangeStatus) {
         const foot = mk('div', 'dl-card-foot');
-        for (const st of DECISION_STATUSES) {
+        for (const st of statuses()) {
           if (st.id === item.status) continue;
           const sb = mk('button', 'kb-move-btn dl-status-btn', st.label);
           sb.type = 'button';
@@ -172,7 +187,9 @@
   }
 
   window.__TK_DECISION_LOG__ = {
-    DECISION_STATUSES,
+    get DECISION_STATUSES() {
+      return statuses();
+    },
     normalizeDecisionStatus,
     renderDecisionLogCard,
   };

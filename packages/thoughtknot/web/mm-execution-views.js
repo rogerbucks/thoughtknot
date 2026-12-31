@@ -5,42 +5,114 @@
 // 4. Execution Pulse: Kanban Flow & Throughput Sparkline + Milestone Burndown SVG
 // Zero innerHTML; zero hardcoded personal data; reuses Mission Map CSS tokens.
 (function () {
+  const say = window.__TK_WORDS__.wordsFor('mmExecutionViews', {
+    quickWins: 'Quick Wins',
+    highImpactLow: 'High Impact · Low Effort',
+    majorBets: 'Major Bets',
+    highImpactHigh: 'High Impact · High Effort',
+    fillIns: 'Fill-Ins',
+    lowImpactLow: 'Low Impact · Low Effort',
+    reconsider: 'Reconsider',
+    lowImpactHigh: 'Low Impact · High Effort',
+    backlog: 'Backlog',
+    upNext: 'Up Next',
+    progress: 'In Progress',
+    blocked: 'Blocked',
+    done: 'Done',
+    untitled: 'Untitled',
+    milestone: 'Milestone',
+    action: 'Action',
+    renewal: 'Renewal',
+    recurring: 'Recurring',
+    recurringItem: 'Recurring item',
+    ongoing: 'Ongoing',
+    dayFocusAgenda: '🗓️ 14-Day Focus Agenda',
+    immediateDeadlinesContract:
+      'Immediate deadlines, contract renewals, and recurring cadences · Click any item to inspect',
+    all: 'All',
+    overdue: 'Overdue ({count})',
+    nextD: 'Next 7d ({count})',
+    days: 'Days 8–14 ({count})',
+    recurring2: 'Recurring ({count})',
+    overdue2: 'Overdue',
+    nextDays: 'Next 7 Days',
+    days2: 'Days 8–14',
+    recurringCadence: 'Recurring & Cadence',
+    clear: 'Clear',
+    dLate: '{count}d late',
+    today: 'Today',
+    inDays: 'in {count}d',
+    unassigned: 'Unassigned',
+    ownerWorkloadCapacity: '🔥 Owner Workload & Capacity Heatmap',
+    activeLoadAcross: 'Active load across Backlog → Done · Flags overload at >4 In Progress or ≥2 Blocked',
+    overloaded: '{count} overloaded',
+    capacityBalanced: 'Capacity balanced',
+    noPeopleAssigned: 'No people or assigned work items in this workspace yet.',
+    owner: 'Owner',
+    openLoad: 'Open Load',
+    status: 'Status',
+    overloaded2: 'Overloaded',
+    active: 'Active',
+    idle: 'Idle',
+    teamWorkloadHeatmap: 'Team workload heatmap',
+    goal: 'Goal',
+    now: 'Now',
+    issue: 'Issue',
+    priorityMatrixImpact: '🎯 Priority Matrix (Impact × Effort)',
+    dragCardsBetween: 'Drag cards between quadrants or click Q-buttons to save impact & effort',
+    allOpen: 'All Open ({count})',
+    goals: '🎯 Goals',
+    now2: '⚡ Now',
+    issues: '🔥 Issues',
+    dropItemsHere: 'Drop items here',
+    move: 'Move to {label}',
+    start: 'Start',
+    executionPulseFlow: '📈 Execution Pulse (Flow & Milestone Burndown)',
+    kanbanCumulativeDistribution: 'Kanban cumulative distribution, recent activity throughput, and milestone burndown',
+    kanbanFlowThroughput: 'Kanban Flow & Throughput',
+    doneBlocked: '{donePct}% done · {blockedPct}% blocked',
+    recentActivityTrend: 'Recent activity trend (oldest → newest)',
+    milestoneBurndown: 'Milestone Burndown',
+    remaining: '{remaining} of {total} remaining',
+    addScheduleMilestones: 'Add schedule milestones or goals to track burndown.',
+  });
+
   const DAY_MS = 86_400_000;
 
-  const QUADRANTS = [
+  const quadrants = () => [
     {
       id: 'quick_wins',
-      label: 'Quick Wins',
-      sub: 'High Impact · Low Effort',
+      label: say('quickWins'),
+      sub: say('highImpactLow'),
       impact: 'high',
       effort: 'low',
       tone: 'ok',
     },
     {
       id: 'major_bets',
-      label: 'Major Bets',
-      sub: 'High Impact · High Effort',
+      label: say('majorBets'),
+      sub: say('highImpactHigh'),
       impact: 'high',
       effort: 'high',
       tone: 'brand',
     },
-    { id: 'fill_ins', label: 'Fill-Ins', sub: 'Low Impact · Low Effort', impact: 'low', effort: 'low', tone: 'warn' },
+    { id: 'fill_ins', label: say('fillIns'), sub: say('lowImpactLow'), impact: 'low', effort: 'low', tone: 'warn' },
     {
       id: 'reconsider',
-      label: 'Reconsider',
-      sub: 'Low Impact · High Effort',
+      label: say('reconsider'),
+      sub: say('lowImpactHigh'),
       impact: 'low',
       effort: 'high',
       tone: 'risk',
     },
   ];
 
-  const LANE_KEYS = [
-    ['backlog', 'Backlog'],
-    ['ready', 'Up Next'],
-    ['in_progress', 'In Progress'],
-    ['blocked', 'Blocked'],
-    ['done', 'Done'],
+  const lanes = () => [
+    ['backlog', say('backlog')],
+    ['ready', say('upNext')],
+    ['in_progress', say('progress')],
+    ['blocked', say('blocked')],
+    ['done', say('done')],
   ];
 
   const exState = {
@@ -110,7 +182,7 @@
         store,
         source,
         rec,
-        title: String(rec.title || rec.name || rec.vendor || rec.id || 'Untitled'),
+        title: String(rec.title || rec.name || rec.vendor || rec.id || say('untitled')),
         dateStr: String(rawDate).slice(0, 10),
         diffDays,
         owner: String(rec.owner || '').trim(),
@@ -121,13 +193,13 @@
     };
 
     for (const s of schedule) {
-      pushDated('schedule', 'Milestone', s, s.target_date || s.date || s.end_date || s.end || s.start_date);
+      pushDated('schedule', say('milestone'), s, s.target_date || s.date || s.end_date || s.end || s.start_date);
     }
     for (const n of nowItems) {
-      pushDated('now', 'Action', n, n.due || n.target_date || n.date);
+      pushDated('now', say('action'), n, n.due || n.target_date || n.date);
     }
     for (const c of contracts) {
-      pushDated('contracts', 'Renewal', c, c.renewal_date || c.end_date || c.expires_at || c.date);
+      pushDated('contracts', say('renewal'), c, c.renewal_date || c.end_date || c.expires_at || c.date);
     }
     for (const r of recurringItems) {
       const rawDate = r.next_due || r.next_date || r.due || r.date;
@@ -135,16 +207,16 @@
       if (ms !== null) {
         const diffDays = Math.floor((ms - startOfToday) / DAY_MS);
         if (diffDays <= 14) {
-          pushDated('recurring_items', 'Recurring', r, rawDate);
+          pushDated('recurring_items', say('recurring'), r, rawDate);
           continue;
         }
       }
       buckets.recurring.push({
         store: 'recurring_items',
-        source: r.cadence || r.frequency || 'Recurring',
+        source: r.cadence || r.frequency || say('recurring'),
         rec: r,
-        title: String(r.title || r.name || r.id || 'Recurring item'),
-        dateStr: rawDate ? String(rawDate).slice(0, 10) : String(r.cadence || r.frequency || 'Ongoing'),
+        title: String(r.title || r.name || r.id || say('recurringItem')),
+        dateStr: rawDate ? String(rawDate).slice(0, 10) : String(r.cadence || r.frequency || say('ongoing')),
         diffDays: ms !== null ? Math.floor((ms - startOfToday) / DAY_MS) : 999,
         owner: String(r.owner || '').trim(),
       });
@@ -170,23 +242,17 @@
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '🗓️ 14-Day Focus Agenda'));
-    left.appendChild(
-      mk(
-        'span',
-        'mm-sub',
-        'Immediate deadlines, contract renewals, and recurring cadences · Click any item to inspect',
-      ),
-    );
+    left.appendChild(mk('h2', '', say('dayFocusAgenda')));
+    left.appendChild(mk('span', 'mm-sub', say('immediateDeadlinesContract')));
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
     const filterDefs = [
-      ['all', 'All'],
-      ['overdue', 'Overdue (' + buckets.overdue.length + ')'],
-      ['week1', 'Next 7d (' + buckets.week1.length + ')'],
-      ['week2', 'Days 8–14 (' + buckets.week2.length + ')'],
-      ['recurring', 'Recurring (' + buckets.recurring.length + ')'],
+      ['all', say('all')],
+      ['overdue', say('overdue', { count: buckets.overdue.length })],
+      ['week1', say('nextD', { count: buckets.week1.length })],
+      ['week2', say('days', { count: buckets.week2.length })],
+      ['recurring', say('recurring2', { count: buckets.recurring.length })],
     ];
     for (const [k, lbl] of filterDefs) {
       const b = mk('button', 'mm-icon-btn' + (exState.agendaFilter === k ? ' active' : ''), lbl);
@@ -202,10 +268,10 @@
 
     const strip = mk('div', 'ex-agenda-grid');
     const cols = [
-      { key: 'overdue', title: 'Overdue', tone: 'risk', items: buckets.overdue },
-      { key: 'week1', title: 'Next 7 Days', tone: 'warn', items: buckets.week1 },
-      { key: 'week2', title: 'Days 8–14', tone: 'brand', items: buckets.week2 },
-      { key: 'recurring', title: 'Recurring & Cadence', tone: 'ok', items: buckets.recurring },
+      { key: 'overdue', title: say('overdue2'), tone: 'risk', items: buckets.overdue },
+      { key: 'week1', title: say('nextDays'), tone: 'warn', items: buckets.week1 },
+      { key: 'week2', title: say('days2'), tone: 'brand', items: buckets.week2 },
+      { key: 'recurring', title: say('recurringCadence'), tone: 'ok', items: buckets.recurring },
     ].filter((c) => exState.agendaFilter === 'all' || exState.agendaFilter === c.key);
 
     for (const col of cols) {
@@ -217,7 +283,7 @@
       box.appendChild(ch);
 
       if (col.items.length === 0) {
-        box.appendChild(mk('div', 'kb-empty', 'Clear'));
+        box.appendChild(mk('div', 'kb-empty', say('clear')));
       } else {
         for (const item of col.items.slice(0, 6)) {
           const btn = mk('button', 'ex-agenda-item');
@@ -227,11 +293,11 @@
           top.appendChild(mk('span', 'mm-badge brand', item.source));
           const when =
             item.diffDays < 0
-              ? Math.abs(item.diffDays) + 'd late'
+              ? say('dLate', { count: Math.abs(item.diffDays) })
               : item.diffDays === 0
-                ? 'Today'
+                ? say('today')
                 : item.diffDays <= 14
-                  ? 'in ' + item.diffDays + 'd'
+                  ? say('inDays', { count: item.diffDays })
                   : item.dateStr;
           top.appendChild(mk('span', 'ex-agenda-date', when));
           btn.appendChild(top);
@@ -252,7 +318,7 @@
   function computeWorkloadMatrix({ people = [], nowItems = [], goals = [], issues = [], outcomes = [] }) {
     const map = new Map();
     const ensure = (ownerName) => {
-      const key = String(ownerName || '').trim() || 'Unassigned';
+      const key = String(ownerName || '').trim() || say('unassigned');
       if (!map.has(key)) {
         map.set(key, {
           owner: key,
@@ -312,30 +378,28 @@
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '🔥 Owner Workload & Capacity Heatmap'));
-    left.appendChild(
-      mk('span', 'mm-sub', 'Active load across Backlog → Done · Flags overload at >4 In Progress or ≥2 Blocked'),
-    );
+    left.appendChild(mk('h2', '', say('ownerWorkloadCapacity')));
+    left.appendChild(mk('span', 'mm-sub', say('activeLoadAcross')));
     head.appendChild(left);
     const overloadedCount = rows.filter((r) => r.overloaded).length;
     head.appendChild(
       mk(
         'span',
         'mm-badge ' + (overloadedCount > 0 ? 'risk' : 'ok'),
-        overloadedCount > 0 ? overloadedCount + ' overloaded' : 'Capacity balanced',
+        overloadedCount > 0 ? say('overloaded', { count: overloadedCount }) : say('capacityBalanced'),
       ),
     );
     card.appendChild(head);
 
     if (rows.length === 0) {
-      card.appendChild(mk('p', 'mm-sub', 'No people or assigned work items in this workspace yet.'));
+      card.appendChild(mk('p', 'mm-sub', say('noPeopleAssigned')));
       return card;
     }
 
     const tbl = mk('table', 'mm-table ex-heat-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Owner', ...LANE_KEYS.map(([, l]) => l), 'Open Load', 'Status']) {
+    for (const h of [say('owner'), ...lanes().map(([, l]) => l), say('openLoad'), say('status')]) {
       hr.appendChild(mk('th', '', h));
     }
     thead.appendChild(hr);
@@ -348,7 +412,7 @@
       tdOwner.appendChild(mk('strong', '', row.owner));
       tr.appendChild(tdOwner);
 
-      for (const [laneKey] of LANE_KEYS) {
+      for (const [laneKey] of lanes()) {
         const val = row.counts[laneKey];
         const td = mk('td', 'ex-heat-cell');
         const level = val === 0 ? 0 : val === 1 ? 1 : val <= 3 ? 2 : 3;
@@ -366,7 +430,7 @@
         mk(
           'span',
           'mm-badge ' + (row.overloaded ? 'risk' : row.counts.in_progress > 0 ? 'ok' : ''),
-          row.overloaded ? 'Overloaded' : row.counts.in_progress > 0 ? 'Active' : 'Idle',
+          row.overloaded ? say('overloaded2') : row.counts.in_progress > 0 ? say('active') : say('idle'),
         ),
       );
       tr.appendChild(tdState);
@@ -380,7 +444,7 @@
     const tScroll = mk('div', 'mm-table-scroll');
     tScroll.tabIndex = 0;
     tScroll.setAttribute('role', 'region');
-    tScroll.setAttribute('aria-label', 'Team workload heatmap');
+    tScroll.setAttribute('aria-label', say('teamWorkloadHeatmap'));
     tScroll.appendChild(tbl);
     card.appendChild(tScroll);
     return card;
@@ -411,25 +475,25 @@
   function renderPriorityMatrixCard({ goals = [], nowItems = [], issues = [], onSelect, onSetQuadrant }) {
     const card = mk('section', 'mm-card');
     const all = [
-      ...goals.map((r) => ({ store: 'goals', label: 'Goal', rec: r })),
-      ...nowItems.map((r) => ({ store: 'now', label: 'Now', rec: r })),
-      ...issues.map((r) => ({ store: 'issues', label: 'Issue', rec: r })),
+      ...goals.map((r) => ({ store: 'goals', label: say('goal'), rec: r })),
+      ...nowItems.map((r) => ({ store: 'now', label: say('now'), rec: r })),
+      ...issues.map((r) => ({ store: 'issues', label: say('issue'), rec: r })),
     ].filter((x) => classifyLane(x.rec) !== 'done');
 
     const filtered = exState.matrixStore === 'all' ? all : all.filter((x) => x.store === exState.matrixStore);
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '🎯 Priority Matrix (Impact × Effort)'));
-    left.appendChild(mk('span', 'mm-sub', 'Drag cards between quadrants or click Q-buttons to save impact & effort'));
+    left.appendChild(mk('h2', '', say('priorityMatrixImpact')));
+    left.appendChild(mk('span', 'mm-sub', say('dragCardsBetween')));
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
     for (const [k, lbl] of [
-      ['all', 'All Open (' + all.length + ')'],
-      ['goals', '🎯 Goals'],
-      ['now', '⚡ Now'],
-      ['issues', '🔥 Issues'],
+      ['all', say('allOpen', { count: all.length })],
+      ['goals', say('goals')],
+      ['now', say('now2')],
+      ['issues', say('issues')],
     ]) {
       const b = mk('button', 'mm-icon-btn' + (exState.matrixStore === k ? ' active' : ''), lbl);
       b.type = 'button';
@@ -443,7 +507,7 @@
     card.appendChild(head);
 
     const grid = mk('div', 'ex-matrix-grid');
-    for (const q of QUADRANTS) {
+    for (const q of quadrants()) {
       const items = filtered.filter((x) => classifyPriorityQuadrant(x.rec) === q.id);
       const cell = mk('section', 'ex-matrix-quad tone-' + q.tone);
       cell.dataset.quadrant = q.id;
@@ -475,7 +539,7 @@
 
       const list = mk('div', 'ex-matrix-list');
       if (items.length === 0) {
-        list.appendChild(mk('div', 'kb-empty', 'Drop items here'));
+        list.appendChild(mk('div', 'kb-empty', say('dropItemsHere')));
       } else {
         for (const item of items) {
           const row = mk('div', 'ex-matrix-item');
@@ -500,7 +564,7 @@
 
           if (onSetQuadrant) {
             const qBtns = mk('div', 'kb-card-movers');
-            for (const target of QUADRANTS) {
+            for (const target of quadrants()) {
               if (target.id === q.id) continue;
               const shortLbl =
                 target.id === 'quick_wins'
@@ -512,7 +576,7 @@
                       : 'RD';
               const b = mk('button', 'kb-move-btn', shortLbl);
               b.type = 'button';
-              b.title = 'Move to ' + target.label;
+              b.title = say('move', { label: target.label });
               b.onclick = (ev) => {
                 ev.stopPropagation();
                 onSetQuadrant(item.store, item.rec, target.impact, target.effort, target.label);
@@ -575,7 +639,7 @@
       const ideal = Math.round(total * (1 - frac) * 10) / 10;
       const actual =
         i === 0 ? total : i === steps ? remaining : Math.round((total - completed * Math.pow(frac, 0.85)) * 10) / 10;
-      points.push({ step: i, label: i === 0 ? 'Start' : i === steps ? 'Now' : 'P' + i, ideal, actual });
+      points.push({ step: i, label: i === 0 ? say('start') : i === steps ? say('now') : 'P' + i, ideal, actual });
     }
     return { total, completed, remaining, points };
   }
@@ -591,10 +655,8 @@
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
-    left.appendChild(mk('h2', '', '📈 Execution Pulse (Flow & Milestone Burndown)'));
-    left.appendChild(
-      mk('span', 'mm-sub', 'Kanban cumulative distribution, recent activity throughput, and milestone burndown'),
-    );
+    left.appendChild(mk('h2', '', say('executionPulseFlow')));
+    left.appendChild(mk('span', 'mm-sub', say('kanbanCumulativeDistribution')));
     head.appendChild(left);
     card.appendChild(head);
 
@@ -606,12 +668,12 @@
     // Left panel: Flow Bar + Throughput Sparkline
     const flowPanel = mk('div', 'ex-pulse-panel');
     const fHead = mk('div', 'ex-pulse-head');
-    fHead.appendChild(mk('strong', '', 'Kanban Flow & Throughput'));
+    fHead.appendChild(mk('strong', '', say('kanbanFlowThroughput')));
     fHead.appendChild(
       mk(
         'span',
         'mm-badge ' + (flow.blockedPct >= 20 ? 'risk' : 'ok'),
-        flow.donePct + '% done · ' + flow.blockedPct + '% blocked',
+        say('doneBlocked', { donePct: flow.donePct, blockedPct: flow.blockedPct }),
       ),
     );
     flowPanel.appendChild(fHead);
@@ -624,7 +686,7 @@
       blocked: 'var(--tk-risk)',
       done: 'var(--tk-ok)',
     };
-    for (const [laneKey, laneLbl] of LANE_KEYS) {
+    for (const [laneKey, laneLbl] of lanes()) {
       const cnt = flow.counts[laneKey];
       if (cnt <= 0 || flow.total <= 0) continue;
       const seg = mk('div', 'ex-flow-seg');
@@ -636,7 +698,7 @@
     flowPanel.appendChild(bar);
 
     const legend = mk('div', 'ex-flow-legend');
-    for (const [laneKey, laneLbl] of LANE_KEYS) {
+    for (const [laneKey, laneLbl] of lanes()) {
       legend.appendChild(mk('span', 'kb-chip', laneLbl + ': ' + flow.counts[laneKey]));
     }
     flowPanel.appendChild(legend);
@@ -667,11 +729,7 @@
       spSvg.appendChild(svgEl('circle', { cx: x, cy: y, r: 3.5, fill: 'var(--tk-brand)' }));
     });
     spSvg.appendChild(
-      svgEl(
-        'text',
-        { x: 14, y: 74, fill: 'var(--tk-muted)', 'font-size': 9.5 },
-        'Recent activity trend (oldest → newest)',
-      ),
+      svgEl('text', { x: 14, y: 74, fill: 'var(--tk-muted)', 'font-size': 9.5 }, say('recentActivityTrend')),
     );
     flowPanel.appendChild(spSvg);
     twin.appendChild(flowPanel);
@@ -679,12 +737,12 @@
     // Right panel: Milestone Burndown SVG
     const burnPanel = mk('div', 'ex-pulse-panel');
     const bHead = mk('div', 'ex-pulse-head');
-    bHead.appendChild(mk('strong', '', 'Milestone Burndown'));
-    bHead.appendChild(mk('span', 'mm-badge brand', burn.remaining + ' of ' + burn.total + ' remaining'));
+    bHead.appendChild(mk('strong', '', say('milestoneBurndown')));
+    bHead.appendChild(mk('span', 'mm-badge brand', say('remaining', { remaining: burn.remaining, total: burn.total })));
     burnPanel.appendChild(bHead);
 
     if (burn.total === 0) {
-      burnPanel.appendChild(mk('div', 'kb-empty', 'Add schedule milestones or goals to track burndown.'));
+      burnPanel.appendChild(mk('div', 'kb-empty', say('addScheduleMilestones')));
     } else {
       const bSvg = svgEl('svg', { viewBox: '0 0 340 130' });
       bSvg.style.width = '100%';
@@ -757,7 +815,9 @@
   }
 
   window.__TK_EXECUTION_VIEWS__ = {
-    QUADRANTS,
+    get QUADRANTS() {
+      return quadrants();
+    },
     collectFocusAgenda,
     computeWorkloadMatrix,
     classifyPriorityQuadrant,

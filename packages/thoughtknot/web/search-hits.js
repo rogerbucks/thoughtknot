@@ -5,7 +5,15 @@ import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('searchHits', {
-  more: ' and {more} more',
+  more: '{named} and {count} more',
+  note: 'note',
+  text: 'text',
+  comment: 'comment',
+  data: 'data',
+  media: 'media',
+  map: 'map',
+  ink: 'ink',
+  group: 'group',
   notes: 'in {count} notes: {named}',
   foundInside: ' · Found inside: {named}',
 });
@@ -13,11 +21,12 @@ const say = wordsFor('searchHits', {
 const MOST_SHOWN = 8;
 const MOST_NAMED = 3;
 /** A titled group is stored as a "section", which is not a word the screen uses. */
-const kindOf = (node) => (node.kind === 'section' ? 'group' : node.kind);
+const kindOf = ({ kind }) => (kind === 'section' ? say('group') : say.has(kind) ? say(kind) : kind);
 const titleOf = (node) => node.title || untitled();
 const named = (nodes) => {
   const more = nodes.length - MOST_NAMED;
-  return nodes.slice(0, MOST_NAMED).map(titleOf).join(', ') + (more > 0 ? say('more', { more }) : '');
+  const first = nodes.slice(0, MOST_NAMED).map(titleOf).join(', ');
+  return more > 0 ? say('more', { named: first, count: more }) : first;
 };
 
 /** One result in words: what it is, where it is, and which piece has the match when its own words don't. */
