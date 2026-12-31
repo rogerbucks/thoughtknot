@@ -4,6 +4,7 @@ import { APP_WINDOW } from './core-revisions.mjs';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { translateSqliteConstraintError } from './core-constraints.mjs';
+import { noteToolFault } from './problem-tool.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { THOUGHTKNOT_TOOLS } from './mcp-tools-schema.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -11,6 +12,16 @@ import { handleCoreRoutes } from './server-core-routes.mjs';
 import { statusForRefusal } from './server-static.mjs';
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
+/**
+ * The routes that an assistant can reach, by their first word. A new route stays closed to assistants until it is added
+ * here, so add it only once it is safe for one to call. The user's own window in the Antigravity app reaches the others too.
+ */
+export const OPEN_TO_ASSISTANTS = new Set(
+  (
+    'nodes edges placements fields tags groupings spots marks search steps snapshots revisions view-overrides surfaces ' +
+    'focus-filter altitude-bands external-refs ink ink-strokes timelines timeline-cues comments to-dos'
+  ).split(' '),
+);
 const PRIVILEGED_ROUTE_RE =
   /\/(?:compact|revert|checks|bin|groups)(?:\/|$)|\/surfaces(?:\/[^/]+)?\/(?:promote|prune)(?:\/|$)/i;
 
@@ -126,6 +137,9 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
       throw new Refusal('forbidden', 'MCP Core bridge is strictly limited to Tier 2 research/; private/ is forbidden.');
     }
     assertMcpRouteAllowed(url);
+    if (!ctx.isAppWindow && !OPEN_TO_ASSISTANTS.has(url.pathname.split('/')[4])) {
+      return structuredFailure(id, 404, 'not_found', `Unknown Core API route: ${method} ${url.pathname}`);
+    }
     const req = Object.assign(makeInMemoryReq(method, args.body), { _aiName: ctx.isAppWindow ? APP_WINDOW : 'mcp' });
     const res = makeInMemoryRes();
     const handled = await handleCoreRoutes({
@@ -156,10 +170,8 @@ export async function dispatchMcpCoreRequest(id, args = {}, ctx = {}) {
     };
   } catch (err) {
     const mapped = err instanceof Refusal ? err : translateSqliteConstraintError(err);
-    const status = mapped ? statusForRefusal(mapped.code) : 500;
-    const code = mapped ? mapped.code : 'internal';
-    const message = mapped ? mapped.message : 'Internal Core error.';
-    return structuredFailure(id, status, code, message);
+    if (mapped) return structuredFailure(id, statusForRefusal(mapped.code), mapped.code, mapped.message);
+    return structuredFailure(id, 500, 'internal', noteToolFault('thoughtknot_core_request', args, err, ctx));
   }
 }
 

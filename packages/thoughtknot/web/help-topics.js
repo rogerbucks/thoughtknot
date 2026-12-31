@@ -54,6 +54,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'dates',
+    title: 'See things on a calendar or a schedule',
+    also: 'month day week date due gantt plan project bars timeline start end',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Calendar or Schedule.',
+      'Drag an item to another day, and its date changes. A schedule shows how long each one takes.',
+      'To choose which date it goes by, press Options.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'inside',
     title: 'Put a note inside another',
     also: 'nest folder container group move organise organize note notes',
@@ -145,6 +157,17 @@ export const HELP_TOPICS = Object.freeze([
     steps: ['Open Publish.', 'Choose what goes on the page.', 'Press Print. You can save it as a PDF there.'],
     at: ['lensPublisher', 'btn-view-publisher'],
     run: 'go.publish',
+  },
+  {
+    id: 'problem',
+    title: 'Something went wrong',
+    also: 'problem bug error fault crash broken stuck log support fix note notes',
+    steps: [
+      'Press Copy problem report, here or in Settings.',
+      'Paste it to whoever helps you.',
+      'It says what failed and where. It never says what you wrote.',
+    ],
+    run: 'app.problem',
   },
   {
     id: 'safe',

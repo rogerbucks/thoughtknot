@@ -39,13 +39,15 @@ Sat 9 Jan   10  Workspaces
 | 6 | Animate and moving styles (#3402), Paint (#3401), the other 20 layouts, sound, dates and recording on the timeline (#3345). Tables with merged cells (#3456). First use and help (#3496), offline and saving (#3497), reminders and quiet time (#3498), less on screen (#3499) |
 | 7 | Right-to-left menus (#3471), the first languages (#3472), the rest of theming (#3380), merge shapes and pictures as textures (#3495), top-to-bottom writing (#3454) |
 | 8 | Reliability: checks on a Mac and in Safari's engine (#3535), a health check after an install that goes back a version if it fails (#3536), a practice restore on a copy (#3537), speed limits (#3538) |
-| 9 | Data (#3542): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
-| 10 | Workspaces (#3553): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) |
+| 9 | Data (#3542, [design](data-tables.md)): a container or a note holds tables and the links between them. Other notes use the set as a data source, or show it in their text. Every table, column and row that is added or removed is in History |
+| 10 | Workspaces (#3553, [design](workspaces.md)): separate, walled-off groups for different purposes, each with research notes, private notes or both, and its own workflow. Screens call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) |
 
 ## Later
 
 No dates yet. Features keep shipping after Ship 10, at the same pace.
 
+- **Next after Workspaces:** a read-only public website from chosen notes, first thoughtknot.app (#3561). Its ship number is
+  open. See [website.md](website.md)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes, built on Data (#3349)
 - A smaller history (#3500)
@@ -58,6 +60,7 @@ No dates yet. Features keep shipping after Ship 10, at the same pace.
 
 Not decided. Build what does not depend on the answer, and keep the choice easy to change.
 
+- Which ship holds the website, and its host, before anything goes online (#3561).
 - The first languages. Claude recommends Arabic, German and Japanese, each checked by a fluent person (#3472).
 - Whether a picked layout saves straight away (#3337).
 - Whether assistants may read finances (#3349).

@@ -1,0 +1,58 @@
+/* The notice that something went wrong, and its card in Settings (#3533). */
+.tk-problem {
+  position: fixed;
+  z-index: 1200;
+  inset: max(16px, env(safe-area-inset-top)) 0 auto;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  margin-inline: auto;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid var(--tk-border);
+  border-inline-start: 4px solid var(--tk-risk);
+  border-radius: 14px;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: 14px;
+  text-align: start;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.27);
+}
+
+.tk-problem-said {
+  margin: 0;
+}
+
+.tk-problem p {
+  margin: 0 0 4px;
+}
+
+.tk-problem-number {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-problem-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tk-problem-text {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.tk-problem-see summary {
+  min-height: 24px;
+  cursor: pointer;
+}
