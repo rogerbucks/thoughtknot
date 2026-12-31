@@ -17,6 +17,10 @@ const FLOWS = new Set([
   'fold',
   'checklist',
   'flashcards',
+  'steps',
+  'pyramid',
+  'boxes',
+  'matrix',
 ]);
 
 const parse = (raw) => {

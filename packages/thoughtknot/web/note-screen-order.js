@@ -29,7 +29,19 @@ const say = wordsFor('noteScreenOrder', {
 const SHOWN_MS = 10_000;
 const ITEM = '[data-node-id]';
 /** The layouts that show their items one after the other. */
-const IN_ORDER = ['flow', 'document', 'grid', 'columns', 'table', 'main', 'gallery', 'fold', 'checklist'];
+const IN_ORDER = [
+  'flow',
+  'document',
+  'grid',
+  'columns',
+  'table',
+  'main',
+  'gallery',
+  'fold',
+  'checklist',
+  'steps',
+  'pyramid',
+];
 
 export const placeIn = (local, holder, id) =>
   local.placements.find((p) => !p.deleted_at && p.parent_id === holder && p.child_id === id);

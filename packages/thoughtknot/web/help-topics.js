@@ -78,6 +78,30 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'boxes',
+    title: 'Sort ideas into named boxes',
+    also: 'boxes swot strengths weaknesses pros cons business model canvas now next later sort quadrant',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Named boxes.',
+      'Below the layouts, choose SWOT, Pros and cons, or boxes of your own.',
+      'Drag each item into a box, or choose the box in the menu of the item.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'matrix',
+    title: 'Compare risks or priorities in a matrix',
+    also: 'matrix risk likelihood impact effort value priority eisenhower quadrant grid compare',
+    steps: [
+      'Open a note that holds other notes, press Layout and choose Matrix.',
+      'Below the layouts, choose Risk, Priority, or two fields of your own.',
+      'Drag each item into its cell. That sets its two fields.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'canvas',
     title: 'Put things anywhere on a canvas',
     also: 'canvas map whiteboard infinite endless free place reading order see all zoom mindmap',
