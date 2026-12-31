@@ -123,10 +123,14 @@ test('effects go along with their lines, and the part has those of the whole dra
   );
   assert.equal(new Set((await cues()).map((row) => JSON.parse(row.props_json).fx.id)).size, 3);
   const all = fx.send([...(await fx.lines(two)), ...(await fx.lines(one))]);
-  await assert.rejects(
-    fx.change({ drawing: two, take: [one], lines: all, place: fx.place }),
-    /effects on the timeline/,
-  );
+  // Whichever of them takes the other in, or the effect would be on lines it was not made for.
+  for (const [drawing, other] of [
+    [two, one],
+    [one, two],
+  ]) {
+    const both = { drawing, take: [other], lines: all, place: fx.place };
+    await assert.rejects(fx.change(both), /effects on the timeline/);
+  }
   await fx.undo();
   assert.deepEqual(
     (await cues()).map((row) => row.target_node_id),
@@ -134,18 +138,20 @@ test('effects go along with their lines, and the part has those of the whole dra
   );
 });
 
-test('a line that was cut can’t get back what is in another drawing now', async (t) => {
+test('a line that was cut can’t get back what was cut again in another drawing', async (t) => {
   const fx = await open(t);
   const id = await fx.draw([line(0.1)]);
   const [row] = await fx.lines(id);
-  await fx.change({
-    drawing: id,
-    lines: [{ ...fx.send([row])[0], parts: [pathOf(0.1).slice(0, 2), pathOf(0.1).slice(3)] }],
-  });
+  const inTwo = (one, y) => ({ ...fx.send([one])[0], parts: [pathOf(y).slice(0, 2), pathOf(y).slice(3)] });
+  await fx.change({ drawing: id, lines: [inTwo(row, 0.1)] });
+  const { undo: cut } = await fx.api(`${HERE}/steps?by=a-device`);
   const [, part] = await fx.lines(id);
   const other = await fx.change({ drawing: id, split: true, lines: fx.send([part]), place: fx.place }, 'another');
-  await fx.undo().catch(() => {});
-  const left = [...(await fx.lines(id)), ...(await fx.lines(other.drawing))];
-  // Either the cut stays, or both parts went.
-  assert.equal(left.some((one) => one.stroke_id === part.stroke_id) && left[0].path_json === row.path_json, false);
+  const [there] = await fx.lines(other.drawing);
+  await fx.change({ drawing: other.drawing, lines: [inTwo(there, 0.2)] }, 'another');
+  const was = [told(await fx.lines(id)), told(await fx.lines(other.drawing))];
+  assert.deepEqual([was[0].length, was[1].length], [1, 2]);
+  const said = await fx.post('/steps/undo', { step: cut.step });
+  assert.deepEqual([said.status, /cut again/.test(said.why)], ['stuck', true], JSON.stringify(said));
+  assert.deepEqual([told(await fx.lines(id)), told(await fx.lines(other.drawing))], was);
 });
