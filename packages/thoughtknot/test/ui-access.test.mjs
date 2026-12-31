@@ -420,6 +420,17 @@ test('a message has its place under the bar of the note, however high bigger wor
   );
 });
 
+test('the name of a note and its tick box get a row of their own once the buttons beside them grow', () => {
+  const css = read('ui-access.css');
+  const rows = [...css.matchAll(/@container note-screen \(max-width: (\d+)px\) \{\n((?: {2}.*\n|\n)+)\}/g)];
+  const widest = (part) =>
+    Math.max(
+      ...rows.filter(([, , rules]) => rules.includes(`${part} .tk-note-where {\n    flex: 1 0 100%`)).map((r) => r[1]),
+    );
+  assert.ok(widest('html:is([data-tk-big-text], [data-tk-access])') >= 1024);
+  assert.ok(widest('html[data-tk-big-text]') >= 1440);
+});
+
 test('no style file gains a colour of its own', () => {
   for (const file of fs.readdirSync(WEB).filter((f) => f.endsWith('.css'))) {
     if (file === 'mission-theme.css' || file === 'ui-access.css') continue;

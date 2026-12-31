@@ -139,7 +139,7 @@ function takeBackEntry(db, ctx, entry, out) {
     if (last?.tx_id !== entry && !(isEntryOf(last, id) && isFromUndo(db, last.tx_id))) {
       throw new CannotUndo('It was deleted again since.');
     }
-    const back = showNode(db, id, ctx);
+    const back = showNode(db, id, { ...ctx, undoes: entry });
     out.waiting += back.waiting;
     out.stayed += new Set(back.stayed).size;
     return [back.entry];

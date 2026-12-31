@@ -1,12 +1,12 @@
 // The notes that the user worked on last, for the Dashboard (#3754). A line of a note is an item of its own, and can have
 // lines of its own, so a change to any of them, or taking one away, is a change to the note that they are all in.
 
-const AREAS = new Set(['topics', 'grouping']);
-const GROUPS = new Set(['section', 'sections']);
+const AREAS = new Set(['topic', 'topics', 'grouping']);
+/** Other lists keep records in the same table, such as missions, and those are not notes. */
+const NOTES = new Set(['note', 'items', 'text', 'page', 'container', 'row_note']);
 const WORDS = new Set(['note', 'text', 'items']);
 /** What can be a note of its own. A titled group is only ever a part, and a topic is where notes are. */
-const canBeNote = ({ role, kind }) =>
-  role === 'container' ? !GROUPS.has(kind) : role === 'element' && WORDS.has(kind);
+const canBeNote = ({ role, kind }) => (role === 'container' ? NOTES.has(kind) : role === 'element' && WORDS.has(kind));
 
 /** Gives the notes that something is in at the end, also when it is in several. One that is in no other is itself. */
 function climber(db) {

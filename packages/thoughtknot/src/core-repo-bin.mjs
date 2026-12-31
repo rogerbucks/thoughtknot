@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { isGoing, notesOfTable } from './core-data-empty.mjs';
 import { detectPlacementCycle } from './core-constraints.mjs';
 import { drawingsOnlyOn, onItem, onItemFinder } from './core-repo-bin-versions.mjs';
-import { lastPutBack, placesAgain } from './core-repo-bin-again.mjs';
+import { lastPutBack, leftOutside, placesAgain } from './core-repo-bin-again.mjs';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { letGo, toldOf } from './letting-go.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -340,6 +340,7 @@ export function showNode(db, id, rawCtx = {}) {
     actorId: rawCtx.actorId || 'human',
     source: rawCtx.source || 'host',
     now: nowUtcZ(),
+    undoes: rawCtx.undoes ?? null,
   });
 }
 
@@ -374,6 +375,7 @@ export function bringBack(db, id, ctx) {
     out.waiting += more.waiting;
     out.stayed.push(...more.stayed);
   }
+  if (own && ctx.undoes) out.stayed.push(...leftOutside(db, id, ctx.undoes));
   const { pairs: _pairs, ...result } = out;
   return result;
 }

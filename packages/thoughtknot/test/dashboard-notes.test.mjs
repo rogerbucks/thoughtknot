@@ -83,6 +83,8 @@ test('the notes that changed last count what is in them, and are not topics, gro
   const change = (id, minute) => repo.updateNode(id, repo.getNode(id).rev, { title: `${id}, longer` }, at(minute));
 
   make('area', 9, { kind: 'topics' });
+  make('area-by-assistant', 9, { kind: 'topic' });
+  make('mission', 9, { kind: 'missions' });
   make('group', 1, { kind: 'section' });
   make('tool-group', 9, { kind: 'sections' });
   make('long', 1);
@@ -97,7 +99,8 @@ test('the notes that changed last count what is in them, and are not topics, gro
   put('board', 'long');
   const gone = put('words', 'long');
   // The app puts each new note in its topic.
-  for (const id of ['long', 'blank', 'plain']) put(id, 'area');
+  for (const id of ['long', 'blank']) put(id, 'area');
+  put('plain', 'area-by-assistant');
   assert.deepEqual(await read(), ['idea', 'plain', 'blank', 'long']);
   change('sub', 5);
   assert.deepEqual(await read(), ['long', 'idea', 'plain', 'blank']);
