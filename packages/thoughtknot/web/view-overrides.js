@@ -1,5 +1,18 @@
 // Reader View Overrides (view_overrides) state & bar: Reset · Save as My View · Update Default (#3115 Slice 4).
 
+import { wordsFor } from './words.js';
+
+const say = wordsFor('viewOverrides', {
+  calm: 'Calm Focus',
+  myView: 'My View',
+  temporary: 'Temporary View',
+  savedViews: 'Saved views',
+  savedView: 'The saved view',
+  reset: 'Reset',
+  saveMine: 'Save as my view',
+  keep: 'Keep for this note',
+});
+
 function parseDeltas(raw) {
   try {
     return typeof raw === 'string' ? JSON.parse(raw) : raw || {};
@@ -43,7 +56,7 @@ export function createCalmModeOverride(targetContainerId, { ownerId = 'reader' }
     id: `vo-calm-${targetContainerId}`,
     target_container_id: targetContainerId,
     owner_id: ownerId,
-    name: 'Calm Focus',
+    name: say('calm'),
     layout_mode: null,
     chrome: 'unbounded',
     nesting_style: 'flush',
@@ -63,7 +76,7 @@ export function buildSaveMyViewPayload(containerId, override, { ownerId = 'reade
   return {
     target_container_id: containerId,
     owner_id: ownerId === 'default' ? 'reader' : ownerId,
-    name: String(name || override?.name || 'My View').trim(),
+    name: String(name || override?.name || say('myView')).trim(),
     layout_mode: override?.layout_mode ?? null,
     chrome: override?.chrome ?? null,
     nesting_style: override?.nesting_style ?? null,
@@ -106,16 +119,16 @@ export function renderViewOverrideBar({
 
   const label = doc.createElement('span');
   label.className = 'tk-override-label';
-  const modeTag = eff.calmMode ? 'Calm Focus' : activeOverride?.name || 'Temporary View';
+  const modeTag = eff.calmMode ? say('calm') : activeOverride?.name || say('temporary');
   label.textContent = modeTag;
   bar.appendChild(label);
 
   if (savedOverrides.length > 0) {
     const sel = doc.createElement('select');
-    sel.setAttribute('aria-label', 'Saved views');
+    sel.setAttribute('aria-label', say('savedViews'));
     const optDef = doc.createElement('option');
     optDef.value = '';
-    optDef.textContent = 'The saved view';
+    optDef.textContent = say('savedView');
     sel.appendChild(optDef);
     for (const ov of savedOverrides) {
       const opt = doc.createElement('option');
@@ -134,14 +147,14 @@ export function renderViewOverrideBar({
   const btnReset = doc.createElement('button');
   btnReset.type = 'button';
   btnReset.className = 'btn-tiny';
-  btnReset.textContent = 'Reset';
+  btnReset.textContent = say('reset');
   btnReset.onclick = () => callbacks.onReset?.();
   actions.appendChild(btnReset);
 
   const btnSave = doc.createElement('button');
   btnSave.type = 'button';
   btnSave.className = 'btn-tiny';
-  btnSave.textContent = 'Save as my view';
+  btnSave.textContent = say('saveMine');
   btnSave.onclick = () => callbacks.onSaveMyView?.(buildSaveMyViewPayload(container.id, activeOverride));
   actions.appendChild(btnSave);
 
@@ -149,7 +162,7 @@ export function renderViewOverrideBar({
     const btnDefault = doc.createElement('button');
     btnDefault.type = 'button';
     btnDefault.className = 'btn-tiny btn-primary';
-    btnDefault.textContent = 'Keep for this note';
+    btnDefault.textContent = say('keep');
     btnDefault.onclick = () => callbacks.onUpdateDefault?.(buildUpdateDefaultPatch(container, activeOverride));
     actions.appendChild(btnDefault);
   }

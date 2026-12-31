@@ -345,6 +345,14 @@ export function createGlobalInkController({
       state.draftPoints.push([x, y]);
       onDraft?.(state.draftPoints, state);
     },
+    /** Leaves out the line that is being drawn. Says whether there was one. */
+    dropStroke() {
+      const had = state.activeTarget !== null;
+      if (had) onDraft?.(null, state);
+      state.activeTarget = null;
+      state.draftPoints = [];
+      return had;
+    },
     endStroke() {
       if (!state.activeTarget || state.draftPoints.length < 2) {
         if (state.activeTarget) onDraft?.(null, state);

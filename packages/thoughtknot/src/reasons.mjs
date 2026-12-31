@@ -5,7 +5,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { whoWrites } from './who-writes.mjs';
 
-const PARTS = ['words', 'why', 'matters', 'from', 'affects', 'ruled_out'];
+const PARTS = ['words', 'why', 'matters', 'from', 'quote', 'tag', 'affects', 'ruled_out'];
+/** What an assistant may say of how sure it is. That something is confirmed, only the app can say. */
+const TAGS = ['estimate', 'unknown', 'blocked'];
 const MOST_LETTERS = 4000;
 const MOST = 200;
 
@@ -24,6 +26,18 @@ export const REASONS_SCHEMA = Object.freeze({
       from: {
         type: 'string',
         description: 'Where it came from. Name the source, with a link: [name](https://…) or [title](tk:note/ID).',
+      },
+      quote: {
+        type: 'string',
+        description:
+          'The words of that source which say it, copied exactly. The app looks for them in the saved note or reference ' +
+          'that "from" links to, and only then shows Confirmed. So save a web page or a file first, and link to it.',
+      },
+      tag: {
+        type: 'string',
+        enum: TAGS,
+        description:
+          'Only when no source says it: "estimate" (say how in "why"), "unknown", or "blocked" (say in "why" what to try next).',
       },
       affects: { type: 'string', description: 'What else changes when this does.' },
       ruled_out: { type: 'string', description: 'What was looked at and left out, and why.' },
@@ -45,6 +59,9 @@ function readReason(given) {
       throw new Refusal('schema', `"${part}" of a reason can hold ${MOST_LETTERS} characters.`);
     }
     if (text.trim()) out[part] = text.trim();
+  }
+  if (out.tag && !TAGS.includes(out.tag)) {
+    throw new Refusal('schema', `"tag" of a reason must be ${TAGS.join(', ')}. The app works out what is confirmed.`);
   }
   if (!out.why) throw new Refusal('schema', 'A reason must say why.');
   return out;

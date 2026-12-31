@@ -1,13 +1,17 @@
 // The small picture of the strokes that are attached to one item (#3120).
 
 import { mk } from './note-screen-menus.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('inkBadge', {
+  strokes: { one: '✒ {count} ink stroke', other: '✒ {count} ink strokes' },
+  hidden: '✒ {count} ink hidden',
+});
 
 export function renderAttachedInkBadge(doc, strokes, { visible = true }) {
   if (!strokes || strokes.length === 0) return null;
   const wrap = mk(doc, 'div', `tk-mm-ink-attached${visible ? '' : ' is-hidden'}`);
-  wrap.appendChild(
-    mk(doc, 'span', 'badge', visible ? `✒ ${strokes.length} ink stroke(s)` : `✒ ${strokes.length} ink hidden`),
-  );
+  wrap.appendChild(mk(doc, 'span', 'badge', say(visible ? 'strokes' : 'hidden', { count: strokes.length })));
   if (visible && typeof doc.createElementNS === 'function') {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'tk-mm-ink-preview');

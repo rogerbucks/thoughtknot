@@ -23,22 +23,22 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | Standard icons and shortcut keys                                                                                | Roger                                                             |
 | Double-click opens the full view, with the style panel open. One click shows the style bar                      | Roger. The one click is Claude's proposal                         |
 | The newest drawing is selected by itself                                                                        | Roger                                                             |
-| The pencil is put away when the view changes | Roger |
+| The pencil is put away when the view changes                                                                    | Roger                                                             |
 | No scissors icon for Split, because it means Cut and paste                                                      | Roger                                                             |
 | **As I draw**: a pen can smooth or shape a line as it is drawn. It starts on Free, so nothing changes by itself | Roger, on Claude's proposal                                       |
 | **Pencil draws, finger scrolls**, and **Lock a finished drawing**                                               | Claude's proposals. Roger answered "Go with all" to a longer list |
 
 ## What is built
 
-| Built                                                            | Not yet                                                                                  |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Width, colour, strength, line, tip, texture and ends             | Under the words, and a brush that gets thicker when pressed harder                       |
-| As I draw, for new lines on the note                             | As I draw for a line that is added in the full view                                      |
-| Split with a loop or a press, picking several drawings, Join, Line up and magnets, Turn and flip | Merging closed shapes |
-| Saved pens, kept on each device                                  | Pens shared by devices, or chosen by a theme                                             |
-| Style for a selected drawing, or for one line in the full view   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
-| The newest drawing is selected when the user presses Stop        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
-| Styles for items and roles, and the format painter for those     | Styles by word, the painter from ink to text, and fills with patterns or pictures        |
+| Built                                                                                            | Not yet                                                                                  |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Width, colour, strength, line, tip, texture and ends                                             | Under the words, and a brush that gets thicker when pressed harder                       |
+| As I draw, for new lines on the note                                                             | As I draw for a line that is added in the full view                                      |
+| Split with a loop or a press, picking several drawings, Join, Line up and magnets, Turn and flip | Merging closed shapes                                                                    |
+| Saved pens, kept on each device                                                                  | Pens shared by devices, or chosen by a theme                                             |
+| Style for a selected drawing, or for one line in the full view                                   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
+| The newest drawing is selected when the user presses Stop                                        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
+| Styles for items and roles, and the format painter for those                                     | Styles by word, the painter from ink to text, and fills with patterns or pictures        |
 
 Keys 1 to 9 choose a pen while drawing.
 
@@ -98,6 +98,7 @@ Keys 1 to 9 choose a pen while drawing.
 - The pen, the highlighter and the eraser are put away when the note, its layout or the screen changes. The line that is
   being drawn is saved first.
 - **Keep apart** undoes that for one line, and **Esc** finishes the drawing.
+- **Esc** in the middle of a line leaves out that line and keeps the pen. The next Esc puts the pen away.
 - Pencil draws, finger scrolls: a palm or finger leaves no mark while a pencil is used.
 - A locked drawing can't be moved or changed until it is unlocked.
 

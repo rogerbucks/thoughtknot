@@ -60,8 +60,8 @@ export function shownMark(ctx, id) {
   return its.filter((el) => el.closest('[data-words]') === body);
 }
 
-/** Saves changes to the highlights of one note. `make` gets them as they are by the time it is their turn. */
-export function saveMarks(ctx, nodeId, make, message) {
+/** Saves changes to the highlights of one note. `make` gets them as they are by the time it is their turn. With `stays` in `how`, the open panel stays. */
+export function saveMarks(ctx, nodeId, make, message, how = {}) {
   const { local } = ctx;
   return ctx.screen.run(async () => {
     const node = nodeOf(local, nodeId);
@@ -77,7 +77,7 @@ export function saveMarks(ctx, nodeId, make, message) {
     }
     await ctx.loadStage();
     showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: SHOWN_MS });
-  });
+  }, how);
 }
 
 /** Puts a highlight on other words of the same part, or of another one. `to` gets its place and the words around it. */

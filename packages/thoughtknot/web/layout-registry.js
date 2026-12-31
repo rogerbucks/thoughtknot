@@ -1,6 +1,7 @@
 // Zero-dependency extensible ES-module Layout Registry & 1-click Auto-Layouts (#3115 Slice 4).
 // Ethos Principle 8: auto-layouts run strictly on explicit user click — never automatically.
 
+/** By its key. The user reads the name of a layout from `layout-picker.js`. */
 const REGISTRY = new Map();
 
 export function registerLayout(mode, definition) {
@@ -8,7 +9,7 @@ export function registerLayout(mode, definition) {
   if (!definition || typeof definition.compute !== 'function') {
     throw new Error(`Layout "${mode}" must provide a compute(ctx) function.`);
   }
-  REGISTRY.set(mode, { mode, label: definition.label || mode, spatial: Boolean(definition.spatial), ...definition });
+  REGISTRY.set(mode, { mode, spatial: Boolean(definition.spatial), ...definition });
   return REGISTRY.get(mode);
 }
 
@@ -21,7 +22,7 @@ export function hasLayout(mode) {
 }
 
 export function listLayouts() {
-  return [...REGISTRY.values()].map(({ mode, label, spatial }) => ({ mode, label, spatial }));
+  return [...REGISTRY.values()].map(({ mode, spatial }) => ({ mode, spatial }));
 }
 
 /** Two with the same number go by their ids, compared as the server does (`asShown` in core-repo-groups.mjs). */
@@ -67,7 +68,6 @@ export function countTabSearchMatches(tabNodeId, { nodesById, placementsByParent
 }
 
 registerLayout('spatial', {
-  label: 'Canvas',
   spatial: true,
   compute({ placements }) {
     const items = sortByOrder(placements).map((p, idx) => ({
@@ -82,7 +82,6 @@ registerLayout('spatial', {
 });
 
 registerLayout('columns', {
-  label: 'Columns',
   spatial: false,
   compute({ placements }) {
     const groups = new Map();
@@ -97,7 +96,6 @@ registerLayout('columns', {
 });
 
 registerLayout('grid', {
-  label: '2D Grid',
   spatial: false,
   compute({ placements, columnCount = 4 }) {
     const cols = Math.max(1, Number(columnCount) || 4);
@@ -112,7 +110,6 @@ registerLayout('grid', {
 
 /** Its lanes are the groups of the note, which are put round the items once those are drawn (`note-lanes.js`). */
 registerLayout('board', {
-  label: 'Board',
   spatial: false,
   compute({ placements }) {
     return { mode: 'board', items: sortByOrder(placements) };
@@ -121,53 +118,51 @@ registerLayout('board', {
 
 /** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js`, `note-pivot.js`, `note-links.js`,
  * `note-compare.js` and `note-measures.js`. */
-for (const [mode, label] of [
-  ['calendar', 'Calendar'],
-  ['schedule', 'Schedule'],
-  ['hierarchy', 'Hierarchy'],
-  ['pivot', 'Pivot'],
-  ['mind', 'Mind map'],
-  ['network', 'Network'],
-  ['compare', 'Side by side'],
-  ['scatter', 'Scatter'],
-  ['blocks', 'Blocks by size'],
-  ['dashboard', 'Dashboard'],
-  ['hill', 'Hill'],
+for (const mode of [
+  'calendar',
+  'schedule',
+  'hierarchy',
+  'pivot',
+  'mind',
+  'network',
+  'compare',
+  'scatter',
+  'blocks',
+  'dashboard',
+  'hill',
 ]) {
-  registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
+  registerLayout(mode, { compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
 
 /**
  * For arranging and reading (#3631), and with boxes (#3637). Each has all of its items on the page, one after the other, and what it adds to them
  * is in `note-read-layouts.js` and `note-box-layouts.js`.
  */
-for (const [mode, label] of [
-  ['main', 'Main and side'],
-  ['gallery', 'Gallery'],
-  ['fold', 'Fold-out list'],
-  ['checklist', 'Checklist'],
-  ['flashcards', 'Flashcards'],
-  ['steps', 'Steps'],
-  ['boxes', 'Named boxes'],
-  ['matrix', 'Matrix'],
-  ['pyramid', 'Pyramid'],
-  ['cycle', 'Cycle'],
-  ['fishbone', 'Cause and effect'],
-  ['overlap', 'Overlap'],
-  ['bydate', 'By date'],
+for (const mode of [
+  'main',
+  'gallery',
+  'fold',
+  'checklist',
+  'flashcards',
+  'steps',
+  'boxes',
+  'matrix',
+  'pyramid',
+  'cycle',
+  'fishbone',
+  'overlap',
+  'bydate',
 ]) {
-  registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
+  registerLayout(mode, { compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
 
 /** One page. The contents list and the numbers are added once the items are drawn (`note-document.js`). */
 registerLayout('document', {
-  label: 'Document',
   spatial: false,
   compute: ({ placements }) => ({ mode: 'document', items: sortByOrder(placements) }),
 });
 
 registerLayout('flow', {
-  label: 'Flow',
   spatial: false,
   compute({ placements }) {
     return { mode: 'flow', items: sortByOrder(placements) };
@@ -186,7 +181,6 @@ export const openTab = (placements, chosen) =>
   placements.some((p) => p.child_id === chosen) ? chosen : (inTabOrder(placements)[0]?.child_id ?? null);
 
 registerLayout('tabs', {
-  label: 'Tabs',
   spatial: false,
   compute({ placements, nodesById, placementsByParent, activeTabId = null, searchQuery = '' }) {
     const sorted = inTabOrder(placements);
@@ -213,7 +207,6 @@ registerLayout('tabs', {
 });
 
 registerLayout('table', {
-  label: 'Editable Table',
   spatial: false,
   compute({ placements, nodesById }) {
     const ordered = sortByOrder(placements);
@@ -232,7 +225,6 @@ registerLayout('table', {
 });
 
 registerLayout('chart', {
-  label: 'Chart',
   spatial: false,
   compute({ placements, nodesById, valueField = 'value' }) {
     const ordered = sortByOrder(placements);

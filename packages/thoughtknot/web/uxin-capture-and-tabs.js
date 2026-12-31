@@ -2,6 +2,14 @@
 // Zero-dependency ES module. Ethos Principle 8 compliant: only moves/creates items on explicit user gesture.
 
 import { applyFocusFilterToCreate } from './focus-filter.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('capture', {
+  undo: 'Undo',
+  file: 'Dropped file',
+  note: 'Captured note',
+  item: 'Captured item',
+});
 
 function mk(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -20,7 +28,7 @@ export function extractCaptureItems(dataTransfer) {
     items.push({
       kind: 'media',
       file: f,
-      title: f.name || 'Dropped file',
+      title: f.name || say('file'),
       mime,
       content_json: { filename: f.name || 'unnamed', mime, size: Number(f.size) || 0 },
     });
@@ -33,7 +41,7 @@ export function extractCaptureItems(dataTransfer) {
     const firstLine = trimmed.split(/\r?\n/)[0].slice(0, 80);
     items.push({
       kind: 'text',
-      title: firstLine || 'Captured note',
+      title: firstLine || say('note'),
       mime: 'text/plain',
       content_json: { note: trimmed },
     });
@@ -57,7 +65,7 @@ export function buildCapturePlan({
     const baseNode = {
       role: 'element',
       kind: item.kind || 'text',
-      title: item.title || 'Captured item',
+      title: item.title || say('item'),
       topic: defaultTopic,
       context_id: null,
       content_json: item.content_json || {},
@@ -98,7 +106,7 @@ export function showUndoToast({
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
   toast.appendChild(mk(doc, 'span', '', message));
-  const undoBtn = mk(doc, 'button', 'btn-tiny', 'Undo');
+  const undoBtn = mk(doc, 'button', 'btn-tiny', say('undo'));
   undoBtn.type = 'button';
   let timer = null;
   const dismiss = () => {

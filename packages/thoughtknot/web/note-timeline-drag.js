@@ -35,14 +35,40 @@ export function snapTime(data, ms, span, without = []) {
   return Math.abs(near - ms) < span / 110 ? near : Math.round(ms / FINE) * FINE;
 }
 
-/** Follows a pointer from its press. `move` gets how far it went, and `end` whether it was a drag. */
+/** Escape gives up what is being dragged. Nothing else may act on it then, such as closing the screen. */
+export function bindLetGo({ doc }, tl) {
+  doc.addEventListener?.(
+    'keydown',
+    (ev) => {
+      if (!tl.letGo || ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      tl.letGo();
+    },
+    true,
+  );
+}
+
+/**
+ * Follows a pointer from its press. `move` gets how far it went, and `end` whether it was a drag, and whether it was
+ * given up. After Escape the pointer is still down, so it is followed until it is let go, but moves nothing any more.
+ */
 export function follow(tl, el, ev, { move, end }) {
   let isDrag = false;
+  let isOff = false;
+  const was = tl.now();
   tl.isHeld = true;
   tl.halt();
+  tl.letGo = () => {
+    if (isOff) return;
+    isOff = true;
+    // As after a drag, so that the press that is still to come does nothing.
+    end(true, true);
+    tl.jump(was);
+  };
   el.setPointerCapture?.(ev.pointerId);
   const onMove = (e) => {
-    if (e.pointerId !== ev.pointerId) return;
+    if (isOff || e.pointerId !== ev.pointerId) return;
     if (!isDrag && Math.abs(e.clientX - ev.clientX) < SLIP) return;
     isDrag = true;
     move(e.clientX - ev.clientX, e);
@@ -50,8 +76,8 @@ export function follow(tl, el, ev, { move, end }) {
   const stop = (e) => {
     if (e.pointerId !== ev.pointerId) return;
     for (const [type, fn] of heard) el.removeEventListener(type, fn);
-    tl.isHeld = false;
-    end(isDrag, e.type === 'pointercancel');
+    Object.assign(tl, { isHeld: false, letGo: null });
+    if (!isOff) end(isDrag, e.type === 'pointercancel');
     // Not at once, because a press that was no drag is still to come, on the element as it is now.
     setTimeout(() => tl.redraw(), 0);
   };

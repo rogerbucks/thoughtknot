@@ -240,7 +240,10 @@ test('the drawing that was made first takes the others in, wherever it is', asyn
 test('the keyboard picks the nearest drawing too', async (t) => {
   const fx = await openTwo(t);
   await fx.clickOn();
+  const { timeline } = fx.ws.inner();
+  timeline.isMoving = true;
   await fx.press('ink-more');
+  assert.equal(timeline.isMoving, false, 'a drag picks drawings now');
   await fx.press('ink-near');
   assert.equal(fx.picks().also.length, 1);
   assert.equal(fx.byKey('ink-near'), undefined, 'there are no others');
@@ -301,7 +304,10 @@ test('several arrow keys are one move', async (t) => {
 test('the eraser takes a part, and keeps the rest just as it was', async (t) => {
   const fx = await open(t);
   await fx.clickOn();
+  const { timeline } = fx.ws.inner();
+  timeline.isMoving = true;
   await fx.press('ink-rub');
+  assert.equal(timeline.isMoving, false, 'and has the drag from then on');
   await fx.drag(fx.find('tk-stage2-body'), 0, 3);
   const parts = (await fx.lines()).map((one) => JSON.parse(one.path_json));
   assert.equal(parts.length, 2);
