@@ -84,7 +84,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
 
   // A panel is filled again when it opens, because it may have been left on a list inside it, such as notes to choose.
   const screen = { run: null, host, lastView: null, fill: {} };
-  const onChange = (key) => screen.fill[key]?.();
+  const onChange = (key) => (screen.fill[key]?.(), ctx.show?.resume());
   const panels = createPanels({ doc, hostEl, onChange });
   const body = {
     layout: panels.add('layout', 'Layout'),
@@ -117,6 +117,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     timeline: panels.add('timeline', 'Timeline settings'),
     present: panels.add('present', 'Present'),
     slides: panels.add('slides', 'On slides'),
+    copy: panels.add('copy', 'Print or save a copy'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);

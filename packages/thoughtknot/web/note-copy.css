@@ -1,0 +1,101 @@
+/* A note on paper or in a picture (#3337, section 14). It is a copy of what is on the page, out of sight until then.
+   Paper is white in every theme, so this is the one colour that is not taken from the theme. */
+
+.tk-note-screen.tk-copy {
+  position: fixed;
+  top: 0;
+  inset-inline-start: -20000px;
+  display: block;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: white;
+  color-scheme: light;
+  font-size: 14px;
+}
+
+.tk-copy.is-in-picture {
+  position: static;
+}
+
+.tk-copy .tk-stage2-body {
+  min-height: 0;
+  padding: 0;
+  transform: none;
+}
+
+.tk-copy.has-edge .tk-stage2-body {
+  padding: 24px;
+}
+
+.tk-copy-title {
+  margin: 0 0 14px;
+  font-size: 26px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* What scrolls on a screen shows all of it here. A map keeps its places, and so do its boxes. */
+.tk-copy .layout-body-flow > .tk-slot,
+.tk-copy .layout-body-grid > .tk-slot,
+.tk-copy .layout-body-columns > .tk-slot {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.tk-copy .layout-body-spatial > .tk-slot {
+  overflow: hidden;
+}
+
+.tk-copy * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.tk-copy :is(.tk-slot:not(:has(.tk-slot)), figure, tr, img) {
+  break-inside: avoid;
+}
+
+.tk-copy :is(h1, h2, h3, h4, .tk-container-head) {
+  break-after: avoid;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  .is-printing-note,
+  .is-printing-note body {
+    display: block;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: white;
+  }
+
+  .is-printing-note body > :not(.tk-copy) {
+    display: none !important;
+  }
+
+  .is-printing-note .tk-copy .tk-container-head {
+    display: flex !important;
+  }
+
+  .is-printing-note .tk-copy .is-root > .tk-container-head {
+    display: none !important;
+  }
+
+  .is-printing-note .tk-note-screen.tk-copy {
+    position: static;
+    width: 100% !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

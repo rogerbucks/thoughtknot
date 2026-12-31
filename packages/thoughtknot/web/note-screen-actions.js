@@ -56,6 +56,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['edit', 'Edit the words of this note', 'write change text', 'note-edit'],
   ['used', 'Where this note is used', 'links places', 'note-used'],
   ['freeze', 'Freeze a copy', 'snapshot keep', 'more-freeze', { isUserOnly: true }],
+  ['copy', 'Print or save a copy', 'pdf markdown image png export download paper', 'more-copy', { isUserOnly: true }],
   ['export', 'Save the table as a file', 'csv export download', 'more-export', { isUserOnly: true }],
   ['archive', 'Archive this note', 'put away', 'note-archive', { isRisky: true }],
   ['delete', 'Delete this note', 'remove bin', 'note-delete', { isRisky: true }],

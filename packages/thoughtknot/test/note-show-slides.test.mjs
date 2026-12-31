@@ -392,6 +392,48 @@ test('slides do not go on by themselves while the pen is on', async (t) => {
   t.mock.timers.reset();
 });
 
+test('with everything skipped only the title is left, and it can be brought back', async (t) => {
+  const skip = { properties_json: { slide: { skip: true } } };
+  const fx = await withSlides(t, async ({ change }) => {
+    for (const id of ['garden>jobs', 'garden>diary']) await change(id, skip, 'placements');
+  });
+  await fx.start();
+  const items = () =>
+    fx.all().filter((el) => ['jobs', 'diary'].includes(el.dataset.nodeId) && !el.classList.contains('is-root'));
+  for (const at of fx.show.slides.keys()) {
+    fx.show.go(at);
+    assert.ok(items().every((el) => el.closest('.is-show-away')));
+  }
+  await fx.press('show-set');
+  await fx.press('present-unskip');
+  await until(() => fx.seen().join().includes('diary'));
+});
+
+test('while the settings are open the slide stays, and Undo works from the keyboard', async (t) => {
+  const fx = await withSlides(t, ({ change }) =>
+    change('garden>diary', { properties_json: { slide: { starts: 1 } } }, 'placements'),
+  );
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.reset();
+  await fx.start();
+  await fx.at('jobs');
+  const { at } = fx.show;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  fx.show.set({ isAuto: true });
+  t.mock.timers.tick(60_000);
+  assert.equal(fx.show.at, at);
+  fx.ws.inner().screen.panels.close();
+  t.mock.timers.tick(8000);
+  assert.equal(fx.show.at, at + 1);
+  t.mock.timers.reset();
+  fx.show.set({ isAuto: false });
+  await fx.at('diary');
+  await fx.press('present-skip');
+  await until(() => fx.choice('garden>diary').skip);
+  await fx.pressKey('z');
+  await until(() => !fx.choice('garden>diary').skip);
+});
+
 test('the looks of the timeline are not on slides', async (t) => {
   const fx = await withSlides(t, async ({ fx: { api } }) => {
     const post = (at, body) => api(`${HERE}${at}`, { method: 'POST', body });
