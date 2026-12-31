@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createRun, undoLoad } from '../web/folder-load-run.js';
-import { start } from './folder-load-fixture.mjs';
+import { createFolderLoad } from '../web/folder-load.js';
+import { makeFakeDoc } from './fake-dom.mjs';
+import { PASS, start } from './folder-load-fixture.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
 
 const FOLDER = {
@@ -154,4 +156,57 @@ test('a file that changes or goes while it loads is refused, and nothing is sent
     sent.every((at) => at.startsWith('/api/core/research/loads/')),
     'only the app itself is asked',
   );
+});
+
+test('the window says that the original files of a private load stay readable, before the load and after it', async (t) => {
+  const app = await start(t, 'private');
+  await app.srv.store.keyRing.initAsync(PASS);
+  const doc = makeFakeDoc();
+  const make = doc.createElement;
+  doc.body = make('body');
+  Object.assign(doc.defaultView, { addEventListener() {}, removeEventListener() {} });
+  doc.createElement = (tag) => {
+    const el = make(tag);
+    el.webkitdirectory = false;
+    el.replaceChildren = (...parts) => {
+      el.children = [];
+      el.append(...parts);
+    };
+    if (tag === 'dialog') Object.assign(el, { showModal: () => (el.open = true), close: () => (el.open = false) });
+    return el;
+  };
+  const win = createFolderLoad({ doc, api: apiOf(app), openNote: () => {}, zones: ['research', 'private'] });
+  const all = (el = doc.body) => [el, ...el.children.flatMap(all)];
+  const said = () => all(doc.body.querySelector('.tk-load-step')).map((el) => el.textContent).join('\n'); // prettier-ignore
+  const until = async (words) => {
+    for (let i = 0; i < 200 && !words.test(said()); i += 1) await new Promise((done) => setTimeout(done, 10));
+    assert.match(said(), words);
+  };
+  for (const [zone, says] of [
+    ['research', assert.doesNotMatch],
+    ['private', assert.match],
+  ]) {
+    win.open();
+    all().find((el) => el.type === 'radio' && el.value === zone).onchange(); // prettier-ignore
+    const input = all().find((el) => el.type === 'file');
+    input.files = pick({ 'Plan.md': 'Dig' });
+    input.onchange();
+    await until(/Load 1 file/);
+    says(said(), /The original files stay in your folder as they are/);
+    all().find((el) => el.textContent === 'Load 1 file').onclick(); // prettier-ignore
+    await until(/one file is accounted for/);
+    says(said(), /original files are still in your folder, not locked/);
+    assert.doesNotMatch(said(), /only copy/);
+    doc.body.querySelector('dialog').close();
+  }
+  // With a file that can't come in, the folder has the only copy of it.
+  win.open();
+  all().find((el) => el.type === 'radio' && el.value === 'private').onchange(); // prettier-ignore
+  const input = all().find((el) => el.type === 'file');
+  input.files = pick({ 'More.md': 'Sow', 'Empty.pdf': '' });
+  input.onchange();
+  await until(/Load 1 file/);
+  all().find((el) => el.textContent === 'Load 1 file').onclick(); // prettier-ignore
+  await until(/files are accounted for/);
+  assert.match(said(), /keep those: your folder has the only copy/);
 });

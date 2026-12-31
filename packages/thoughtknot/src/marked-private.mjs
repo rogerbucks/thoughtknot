@@ -29,3 +29,10 @@ export function refuseMark(next, before = []) {
   if (!next.some(isMarkedPrivate) || before.some(isMarkedPrivate)) return;
   throw new Refusal('privacy', 'This is marked private, so it can’t go in the research notes. Add it to Private.');
 }
+
+/** The same for a link, or a place in a note. */
+export function keepMarkOut({ privacyTier }, next, before = {}) {
+  if (privacyTier === 'tier1_private') return;
+  const parts = ({ privacy_tier, properties_json, anchor_json }) => [{ privacy_tier }, properties_json, anchor_json];
+  refuseMark(parts(next), parts(before));
+}
