@@ -252,7 +252,10 @@ export function whereToAdd(local, into = null) {
   return local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
 }
 
-/** With `into` in the action it goes in that note, and otherwise in the open one. */
+/**
+ * With `into` in the action it goes in that note, and otherwise in the open one. With an `id` it can be tried again: what
+ * is there already is not made twice. `isQuiet` leaves alone what is chosen.
+ */
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
   const activeContainer = whereToAdd(local, action.into);
@@ -271,7 +274,9 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
     },
     local.focusFilter,
   );
-  const out = await api(`${coreBase()}/nodes`, { method: 'POST', body: nodePayload });
+  if (action.id) nodePayload.id = action.id;
+  const isThere = Boolean(action.id) && local.nodes.some((n) => n.id === action.id);
+  const out = isThere ? nodePayload : await api(`${coreBase()}/nodes`, { method: 'POST', body: nodePayload });
   const createdId = out?.node?.id || out?.id;
   if (!createdId) {
     setStatus('That could not be added.');
@@ -283,7 +288,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
       body: { tags: inheritedTags },
     });
   }
-  if (activeContainer) {
+  if (activeContainer && !(isThere && findRealPlacement(local, activeContainerId, createdId))) {
     const siblings = (local.placements || []).filter((p) => !p.deleted_at && p.parent_id === activeContainerId);
     const nextOrder = siblings.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
     const placementBody = { parent_id: activeContainerId, child_id: createdId, order_idx: nextOrder };
@@ -305,7 +310,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
   // Only the last one stays in sight whatever a filter says.
   local.newItems?.clear();
   local.newItems?.add(createdId);
-  Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
+  if (!action.isQuiet) Object.assign(local, { selectedNodeId: createdId, bringIntoView: createdId });
   if (kind === 'section') local.nameNext = createdId;
   await loadStage();
   setStatus(`Added "${nodeTitle}".`);
