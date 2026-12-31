@@ -11,6 +11,7 @@ import { renderTree } from './note-tree.js';
 import { renderPivot } from './note-pivot.js';
 import { arranged, itemsIn, leaveNew } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
+import { renderDataTable } from './data-table.js';
 import { renderNoteTable } from './note-table.js';
 import { canHoldItems } from './note-page.js';
 import { isAllAreas } from './research-scope.js';
@@ -248,6 +249,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
+    renderData: (node, how) => renderDataTable(ctx, node, how),
     // Only the user can keep a copy, so an assistant's window does not offer it.
     onFreezeSnapshot:
       ctx.userApi?.() &&

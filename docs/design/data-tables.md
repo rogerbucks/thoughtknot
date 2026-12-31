@@ -281,15 +281,16 @@ says so.
 
 ## Order of work
 
-| Step | What                                                                                                                        | Seen by the user |
-| ---- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| 1    | The database update, the requests, history, Undo, the holding place, and export and import                                  | No               |
-| 2    | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants                         | No               |
-| 3    | A data table on screen, in a note and in a container, with paste and import, and a row that becomes a note (`note_for_row`) | Yes              |
-| 4    | Link columns, and the Map of a set                                                                                          | Yes              |
-| 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints                                     | Yes              |
-| 6    | The assistant's tool with its limits per hour and per day, after its privacy review                                         | Yes              |
-| 7    | Changing over a whole table                                                                                                 | Yes              |
+| Step | What                                                                                                | Seen by the user |
+| ---- | --------------------------------------------------------------------------------------------------- | ---------------- |
+| 1    | The database update, the requests, history, Undo, the holding place, and export and import          | No               |
+| 2    | The Bin for rows and columns, reading with filters and totals, and the routes, closed to assistants | No               |
+| 3    | A data table on screen, in a note and in a container, with paste and import                         | Yes              |
+| 3b   | A row that becomes a note (`note_for_row`)                                                          | Yes              |
+| 4    | Link columns, and the Map of a set                                                                  | Yes              |
+| 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints             | Yes              |
+| 6    | The assistant's tool with its limits per hour and per day, after its privacy review                 | Yes              |
+| 7    | Changing over a whole table                                                                         | Yes              |
 
 Each screen comes to the browser and the Antigravity app together.
 
@@ -333,20 +334,47 @@ Each screen comes to the browser and the Antigravity app together.
   somewhat longer.
 - Undo of a change to rows that were emptied since puts back the others, and says how many could not come back.
 
+### How step 3 is built
+
+- `web/data-table*.js` draw a data table. All places that show one share what `data-table-model.js` has of it: pages of 100
+  rows, read as they come in sight. Sorting, filters and totals are asked of the server, and kept with the table as for any note.
+- A paste or a file of more than 1,000 rows becomes a data table. The app shows what it understood before it makes the
+  table: headings or not, and the order of day and month. Change, beside Undo, opens the same choices afterwards.
+- `web/data-table-big.js` sends more than one call takes through the holding place. Only the last call is a step of Undo.
+- What is typed in a cell stays there when it can't be saved, or when it clashes, and the cell says so.
+- An action on rows uses the rows that the user sees, by their numbers and values. Rows that are not on the screen are read
+  first, and when the table is another one by then, nothing is done and the app says so.
+- What is typed in a cell is saved when its row leaves the screen. What was typed in a row that is gone stays above the table
+  until the user puts the row back with it, or lets it go.
+- A column of dates is read one way for the whole column. Its own values settle the order: a day over 12, or a year that
+  can't be a day. A column that doesn't tell follows the others in the file, and the user can choose. Where the year comes
+  first, two-digit years can be first or last. The app says how it read them.
+- One code such as 0412 anywhere in a column
+  makes it text.
+- Copied words that look like a formula get a mark for other programs. In this app they are pasted as they were.
+- On a narrow screen, Columns in the bar lists all columns with their totals.
+- Search in a note only sees what is on the screen. It says so, and offers to look in all rows and columns, as the values show
+  and as they are stored. That is not a filter: the user's own filter stays, and "Show all rows again" ends it.
+- When a message or button goes, the focus goes to the table, the row or the search. A message stays while the focus is in it.
+- When another vault is opened, the rows are let go. Only words that are not saved stay, with the table they belong to.
+- A call that changed nothing is not in the History and offers no Undo.
+- `GET /history/tables` gives the first 30 cells of a step for each table, for History. Only the user can ask.
+- A choice in words, from when the column was text, gets its id when that choice is renamed, and not before, so that adding a
+  choice changes no cell. Rows in the Bin keep the words.
+- "Save the table as a file" has the rows that the filter leaves. "Save a copy of everything" has all of them.
+- Not there yet: grouping on the screen, "Fill down" for merged cells, adding to a table that looks the same, an empty data
+  table on purpose, and words that were typed but not saved when the app closes. On a wide screen, the zoom box can cover the
+  start of a totals row until the note is scrolled.
+- Known and small: words such as `'@home' and more` from another program lose their first quote. A phone number that starts
+  with + gets a mark in other programs. Two devices that move the same choice are asked to choose between two equal names.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
-- Step 3: when a choice is added, or the kind becomes choice, cells that say its name already get its id, so that they
-  follow a rename.
-- Step 3: choices can be put in another order, and made from the values that a column has.
-- Step 3: a choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
-- Step 3: the Bin's screen shows the rows and columns that the route already lists, and says when emptying is still going on
-  or when a table was left for the next time. History opens the cells of an entry.
-- Step 3: "Save a copy of everything" writes each data table as a file of its own.
+- A choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
 - Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
-- `note_for_row` twice at once gives the second caller the note that is there.
-- A repeated `request_id` also says which cells clashed.
+- Step 3b: `note_for_row` twice at once gives the second caller the note that is there.
 - An assistant that removes what another assistant changed is told so.
 - A unique column is checked by `change_rows` and `put_back_rows` too.
 - Removing rows with notes, or changing over a table, is one entry for all those notes. A table in the Bin takes the notes of

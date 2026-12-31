@@ -1,12 +1,14 @@
 // Everything that changes a data table goes through here (#3542). A call holds named requests. All of it is saved or none,
 // it is one step of Undo, and each table that it changed gets one entry in the history. A call that is sent twice counts
 // once, because its entry is named after who sent it and the id they gave it.
+import { isGoing } from './core-data-empty.mjs';
 import crypto from 'node:crypto';
 import { addColumn, changeColumn, putBackColumn, removeColumn } from './core-data-column-requests.mjs';
+import { asRead } from './core-data-choices.mjs';
 import { isByUser, itemsBack } from './core-data-log.mjs';
 import { takePaste, usedPaste } from './core-data-paste.mjs';
 import { addRows, changeRows, columnsNamed, putBackRows, removeRows } from './core-data-rows.mjs';
-import { LIMITS, createStore, isShown } from './core-data-store.mjs';
+import { LIMITS, createStore, dataTable, isShown } from './core-data-store.mjs';
 import { TableWork, isDataEntry } from './core-data-work.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { wasUndone } from './core-repo-steps.mjs';
@@ -233,11 +235,34 @@ function joined(piece, rest) {
   return out;
 }
 
-function answeredBefore(db, entry, content) {
+/** The answer that is kept has no values, so what a cell with a clash says now is read again for the user. */
+const withNow =
+  (db, { actorKind, actorId }) =>
+  (answer) => {
+    const isCell = ({ row, now }) => row !== undefined && now === undefined;
+    if (!isByUser(actorKind, actorId)) return answer;
+    // A table in the Bin, or one that is being removed for good, says nothing.
+    const isHere = () =>
+      db.prepare('SELECT deleted_at IS NULL FROM nodes WHERE id = ?').pluck().get(answer.table) === 1 &&
+      !isGoing(db, answer.table);
+    const data = answer.clashes?.some(isCell) && isHere() ? dataTable(db, answer.table) : null;
+    if (!data) return answer;
+    const nowOf = ({ row, column: col }) => {
+      const column = data.columns.find((c) => c.col === col);
+      if (!isShown(column)) return null;
+      const read = db.prepare(`SELECT ${column.col} FROM ${data.table} WHERE row_id = ? AND hidden_by IS NULL`);
+      return asRead(column, read.pluck().get(row) ?? null);
+    };
+    return { ...answer, clashes: answer.clashes.map((one) => (isCell(one) ? { ...one, now: nowOf(one) } : one)) };
+  };
+
+function answeredBefore(db, ctx, entry, content) {
   const rows = db.prepare('SELECT * FROM revisions WHERE tx_id = ? ORDER BY rev_id').all(entry).filter(isDataEntry);
   if (rows.length === 0) return null;
   const answers = [];
+  let changed = false;
   for (const row of rows) {
+    changed ||= !JSON.parse(row.diff_json).still;
     if (JSON.parse(row.diff_json).request?.content !== content) {
       throw new Refusal('conflict', 'This request_id was used for something else.');
     }
@@ -245,7 +270,7 @@ function answeredBefore(db, entry, content) {
       if (item.t === 'answer') answers[item.at] = joined(item.answer, answers[item.at]);
     }
   }
-  return { entry, repeated: true, undone: wasUndone(db, entry), answers };
+  return { entry, repeated: true, undone: wasUndone(db, entry), changed, answers: answers.map(withNow(db, ctx)) };
 }
 
 /** Another program was saving. Sending the same again is safe. */
@@ -272,7 +297,7 @@ export function changeData(repo, call, ctx) {
   return orBusy(
     () =>
       repo.studioDb.writeImmediate((db) => {
-        const before = answeredBefore(db, entry, content);
+        const before = answeredBefore(db, ctx, entry, content);
         if (before) return before;
         const run = new Run(repo, db, { ...ctx, entry });
         requests.filter((one) => one.op === 'change_rows').forEach((one) => run.nameRows(one.rows));
@@ -282,7 +307,8 @@ export function changeData(repo, call, ctx) {
           return answer;
         });
         for (const work of run.open.values()) work.finish({ request: { content, tables: run.open.size } });
-        return { entry, repeated: false, answers };
+        const changed = [...run.open.values()].some((work) => work.changed);
+        return { entry, repeated: false, changed, answers };
       }).result,
   );
 }

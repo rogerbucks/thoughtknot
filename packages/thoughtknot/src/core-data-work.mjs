@@ -207,6 +207,13 @@ export class TableWork {
     this.count('cells', cells.length);
   }
 
+  /** Keeps which cells this call was about. Undo must know when one of them was changed twice. */
+  edited(rows, cols) {
+    const isAgain = (one) => !one.cols.isDisjointFrom(cols) && !one.rows.isDisjointFrom(rows);
+    this.twice ||= this.edits.some(isAgain);
+    this.edits.push({ rows, cols });
+  }
+
   /** What two values are compared by. 1.50 and 1.5 are the same amount. */
   keyOf(column, value) {
     if (value === null) return null;

@@ -1,0 +1,288 @@
+/* A data table (#3542): up to 200,000 rows in a box of its own that scrolls both ways, with its headings, its row numbers
+   and the name of each row staying in sight. */
+
+.tk-dt {
+  container-type: inline-size;
+  font-size: 16px;
+  min-width: 0;
+}
+
+.tk-dt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-block-end: 6px;
+}
+
+.tk-dt-count {
+  flex: 1 1 auto;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-dt-state:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-dt-scroll {
+  overflow: auto;
+  max-height: min(70vh, 640px);
+  overscroll-behavior: contain;
+}
+
+/* Every row is one line, so that their places can be worked out without drawing them. */
+.tk-dt-t {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.tk-dt-t .tk-t-cell {
+  min-width: 0;
+  max-width: none;
+  height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-dt-t .tk-t-cell .tk-t-text {
+  white-space: pre;
+}
+
+.tk-dt-t .tk-t-cell[aria-invalid='true'] .tk-t-text {
+  text-decoration: underline wavy var(--tk-risk);
+}
+
+/* The reason is for screen readers here, and in the hint and the panel of the row for everybody. */
+.tk-dt-why {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.tk-dt-t .tk-t-cell.is-editing {
+  position: relative;
+  z-index: 4;
+  overflow: visible;
+  padding: 0;
+}
+
+.tk-note-screen .tk-dt-t .tk-t-box {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  resize: none;
+}
+
+.tk-dt-t .tk-t-cell .tk-reading {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 0 0 8px 8px;
+  background: var(--tk-card);
+}
+
+.tk-dt-t .tk-t-cell .tk-reading[hidden] {
+  display: none;
+}
+
+.tk-dt-t thead th {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: 0;
+  border-block-end: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-dt-t tfoot td {
+  position: sticky;
+  z-index: 3;
+  inset-block-end: 0;
+  background: var(--tk-card);
+}
+
+.tk-dt-t tbody :is(.tk-dt-n, .is-name) {
+  position: sticky;
+  z-index: 2;
+  background: var(--tk-card);
+}
+
+.tk-dt-t :is(thead, tfoot) :is(.tk-dt-n, .is-name) {
+  z-index: 5;
+}
+
+.tk-dt-t .tk-dt-n {
+  inset-inline-start: 0;
+}
+
+.tk-dt-t .is-name {
+  inset-inline-start: var(--tk-dt-n);
+  border-inline-end: 1px solid var(--tk-border);
+}
+
+.tk-dt-t .tk-dt-row.is-picked > td {
+  background: color-mix(in srgb, var(--tk-brand) 12%, var(--tk-card));
+}
+
+.tk-dt-t td.tk-dt-n {
+  padding: 0;
+  border-block-start: 1px solid var(--tk-border);
+}
+
+.tk-note-screen .tk-dt-t .tk-dt-n .tk-nb {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0 4px;
+  color: var(--tk-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long total goes under the name of its column. */
+.tk-nm-data-column .tk-nm-row {
+  flex-wrap: wrap;
+}
+
+.tk-nm-data-column .tk-nm-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-dt-gap td {
+  padding: 0;
+  border: 0;
+}
+
+.tk-dt-t tfoot td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.tk-note-screen .tk-dt-total {
+  flex-direction: column;
+  gap: 0;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 6px 12px;
+  text-align: start;
+  white-space: normal;
+}
+
+.tk-note-screen .is-number .tk-dt-total {
+  align-items: flex-end;
+  text-align: end;
+}
+
+.tk-dt-kind {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.tk-dt-sum {
+  max-width: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The values of a row in its panel, each as wide as the panel. */
+.tk-note-screen .tk-nm-data-row .tk-f-row > :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* A finger needs taller rows. */
+@media (pointer: coarse) {
+  .tk-dt-t .tk-t-cell,
+  .tk-note-screen .tk-dt-t :is(.tk-t-box, .tk-dt-n .tk-nb) {
+    height: 44px;
+  }
+}
+
+/* Where all the headings show or scroll into sight, the way to all columns isn't needed. */
+.tk-note-screen .tk-dt-narrow {
+  display: none;
+}
+
+/* A narrow place shows the name and two more columns. The number of a row opens all of its values. */
+@container (max-width: 32.5em) {
+  .tk-note-screen .tk-dt-narrow {
+    display: inline-flex;
+  }
+
+  .tk-dt-t {
+    width: 100% !important;
+  }
+
+  .tk-dt-t tr > :nth-child(n + 5) {
+    display: none;
+  }
+
+  .tk-dt-t tr > :is(th, td):not(.tk-dt-n) {
+    width: auto !important;
+  }
+
+  .tk-dt-t th.tk-dt-n {
+    width: var(--tk-dt-n-narrow) !important;
+  }
+
+  /* Row numbers grow half as much as the text, which leaves more room for the values. */
+  .tk-note-screen .tk-dt-t .tk-dt-n .tk-nb {
+    padding: 0;
+    font-size: calc(13px * (1 + var(--tk-text-scale, 1)) / 2);
+  }
+
+  .tk-dt-t .is-name {
+    inset-inline-start: var(--tk-dt-n-narrow);
+  }
+
+  .tk-dt-t :is(.tk-t-cell, .tk-t-head, .tk-dt-total) {
+    padding-inline: 8px !important;
+  }
+}
+
+/* With large text there is only room for the name and one more column, and an amount needs the most of it. */
+@container (max-width: 19em) {
+  .tk-dt-t th.is-name:has(+ .is-number) {
+    width: 29% !important;
+  }
+
+  /* A name has two lines, and every row is as high as that. */
+  .tk-dt-t .tk-t-cell {
+    height: calc(2.6em + 10px);
+    line-height: 1.3;
+  }
+
+  .tk-dt-t .tk-t-cell.is-name .tk-t-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .tk-dt-t tr > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* Opened by itself, a table takes the whole width and not that of words to read. */
+.tk-container.is-root > .tk-note-page:has(> .tk-dt),
+.tk-element.is-root > .tk-note-page:has(> .tk-dt) {
+  max-width: none;
+}

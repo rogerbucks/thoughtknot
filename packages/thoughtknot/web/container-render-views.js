@@ -224,7 +224,9 @@ export function renderLeafElement(
   if (altBadge) titleRow.appendChild(altBadge);
   el.appendChild(titleRow);
 
-  if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
+  if (node.kind === 'dataset' && callbacks.renderData) {
+    el.appendChild(callbacks.renderData(node, { readOnly, nth: placement?.id }));
+  } else if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
     el.appendChild(
       renderUnifiedMultimediaBody({
         doc,

@@ -775,10 +775,12 @@
   -webkit-user-select: none;
 }
 
-/* A finger needs more room than the box shows. */
+/* A finger needs more room than the box shows. It gets that beside the box, and only as high as the line, because the next
+   line can have a box as well. */
 .tk-w-tick::after {
   position: absolute;
-  inset: -12px;
+  inset-block: -0.2em;
+  inset-inline: -12px;
   content: '';
 }
 
@@ -1707,16 +1709,22 @@
 /* A to-do that can be ticked where it is read, and the list of all of them (#3452) */
 .tk-md-check.is-open,
 .tk-to-do-row .tk-md-check {
-  position: relative;
   width: 1.05em;
   height: 1.05em;
   cursor: pointer;
 }
 
-/* A finger needs more room than the box shows. */
+/* A finger needs more room than the box shows. It gets that beside the box, up to the words, and all the way down its own
+   line. Above and below are other boxes, and the room of one must never lie over another. */
+.tk-md-task:has(> .is-open) {
+  position: relative;
+}
+
 .tk-md-check.is-open::after {
   position: absolute;
-  inset: -12px;
+  inset-block: -0.09em;
+  inset-inline-start: -12px;
+  width: calc(1.05em + 18px);
   content: '';
 }
 
@@ -2407,6 +2415,27 @@
   font-size: 15px;
   text-align: center;
   white-space: nowrap;
+}
+
+/* With large text the buttons take a second line. */
+.tk-find-row + .tk-find-row {
+  flex-wrap: wrap;
+}
+
+.tk-find-data:not([hidden]) {
+  padding: 0 8px;
+}
+
+.tk-note-screen .tk-find-data .tk-nb {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.tk-find-note {
+  color: var(--tk-muted);
+  font-size: 14px;
 }
 
 .is-finding .tk-note-item.is-foot {
