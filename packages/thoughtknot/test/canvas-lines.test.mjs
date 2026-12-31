@@ -276,6 +276,37 @@ test('the menu of an item lists its lines, and one of them opens', async (t) => 
   assert.match(fx.panel('line'), /links to/);
 });
 
+test('a line that is pressed while the panel of another is open is the chosen one, and its panel is where it was pressed', async (t) => {
+  const fx = await openLinked(t);
+  const { local, screen } = fx.ws.inner();
+  await fx.press('lines-away');
+  let anchor = null;
+  const { open } = screen.panels;
+  screen.panels.open = (key, at) => {
+    anchor = at.getBoundingClientRect();
+    open(key, at);
+  };
+  const send = pointOn(fx);
+  for (const type of ['pointerdown', 'pointerup', 'click']) send(type, 260, 170);
+  assert.equal(local.lineOn, KEY);
+  assert.match(fx.panel('line'), /links to/);
+  assert.deepEqual([anchor.left, anchor.top, anchor.height], [260, 170, 0]);
+});
+
+test('a note that this canvas is in is not offered, however far up it is', async (t) => {
+  const fx = await openLinked(t);
+  for (const id of ['year', 'house']) fx.repo.createNode({ id, role: 'container', kind: 'note', title: id, topic: 'garden' }); // prettier-ignore
+  fx.repo.createPlacement({ parent_id: 'year', child_id: 'house', order_idx: 0 });
+  fx.repo.createPlacement({ parent_id: 'house', child_id: 'garden', order_idx: 0 });
+  fx.repo.createEdge({ from_id: 'diary', to_id: 'year', kind: 'links_to' });
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(
+    awayFrom(fx.ws.inner(), 'garden').map(({ node }) => node.title),
+    ['Packet'],
+  );
+});
+
 test('with more lines than can be read, only those of the chosen item show, and the layout says so', async (t) => {
   const fx = await openLinked(t);
   for (let i = 0; i < 34; i += 1) {

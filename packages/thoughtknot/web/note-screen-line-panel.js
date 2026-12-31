@@ -41,6 +41,8 @@ const kindOf = ({ kind }) => String(kind || say('related')).replaceAll('_', ' ')
 /** Opens the panel with one line, the lines of an item, or what is not here, and fills it again when that changes. */
 export function showLinePanel(ctx, what, anchor) {
   const { local, screen } = ctx;
+  // One that was open for another line lets go of that line first.
+  screen.panels.close({ refocus: false });
   local.linePanel = what;
   local.lineOn = what.key ?? null;
   screen.fill.line = () => fillLinePanel(ctx);

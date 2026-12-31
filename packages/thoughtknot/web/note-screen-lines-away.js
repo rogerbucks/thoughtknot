@@ -2,10 +2,10 @@
 // can be added or left out. None is ever added by itself.
 
 import { optionsOf, setOptions } from './note-options.js';
-import { addExisting } from './note-screen-add.js';
+import { addExisting, listExistingToAdd } from './note-screen-add.js';
 import { fillLinePanel, nameOf, nodeOf, showLinePanel } from './note-screen-line-panel.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
-import { holdersOf, isItem, isLink, whereItIs } from './note-screen-used.js';
+import { isItem, isLink, whereItIs } from './note-screen-used.js';
 import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
@@ -19,7 +19,7 @@ const say = wordsFor('note-lines-away', {
   leaveShort: 'Leave out',
   because: 'linked to {name}',
   because2: { one: 'linked to {name} and {count} other', other: 'linked to {name} and {count} others' },
-  none: 'Nothing is left out any more.',
+  none: 'There are no other linked items to add.',
 });
 
 /** What is in each note, also what an area only lists and has no place that is stored. */
@@ -47,7 +47,9 @@ export function awayFrom(ctx, id) {
   if (isOff) return [];
   const idsIn = placesIn(local);
   const here = new Set(idsIn(id));
-  const leave = new Set([...unwanted, ...insideOf(idsIn, id), ...holdersOf(local, id).map((one) => one.id)]);
+  const leave = new Set([...unwanted, ...insideOf(idsIn, id)]);
+  // The same as in the list to add from, so never one that this note is in, however deep.
+  const canAdd = new Set(listExistingToAdd(local, id).map((one) => one.id));
   const found = new Map();
   for (const link of local.edges.filter(isLink)) {
     for (const [mine, other] of [
@@ -56,7 +58,7 @@ export function awayFrom(ctx, id) {
     ]) {
       if (!here.has(mine) || leave.has(other)) continue;
       const node = nodeOf(ctx, other);
-      if (!isItem(node)) continue;
+      if (!isItem(node) || !canAdd.has(other)) continue;
       found.set(other, { node, by: new Set([...(found.get(other)?.by ?? []), mine]) });
     }
   }

@@ -263,7 +263,11 @@ function listen(ctx, svg) {
     const pair = pairAt(ev) ?? pressed;
     if (!pair && !local.lineDragged) return;
     ev.stopPropagation();
-    if (!local.lineDragged) ctx.lines.open(pair.key, svg);
+    if (local.lineDragged) return;
+    // The drawing is as large as the canvas, so the panel goes to where the line was pressed.
+    const { clientX: x, clientY: y } = ev;
+    const spot = { left: x, right: x, width: 0, top: y, bottom: y, height: 0 };
+    ctx.lines.open(pair.key, { getBoundingClientRect: () => spot });
   });
 }
 
