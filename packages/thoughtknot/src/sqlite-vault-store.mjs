@@ -6,11 +6,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { repeatsCheckedRecord } from './checked-records.mjs';
 import { staysOut } from './core-repo-bin-empty.mjs';
-import { putBackNode } from './core-repo-bin.mjs';
+import { showNode } from './core-repo-bin.mjs';
 import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
+import { joinedTo } from './core-repo-groups.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
-import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
+import {
+  ALL_COLLECTIONS,
+  Refusal,
+  TRUST_LABELS,
+  assertNotOlderThanDeleted,
+  checkRecordSave,
+  isSafeId,
+  tierForZone,
+} from './schema.mjs';
 import {
   COL_EXPR,
   mapLegacyEdge,
@@ -181,13 +190,18 @@ export class SqliteVaultStore {
         if (!writeVaultPlacement({ studioDb, id, checked, source })) return leftOut(checked);
       } else {
         if (this.isLeftOut(zone, collection, id, source)) return leftOut(checked);
-        let existing = this._findNode(studioDb, collection, id, true);
-        if (existing?.deleted_at) {
-          // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
-          putBackNode(studioDb, existing.id, { source });
-          existing = this._findNode(studioDb, collection, id, true);
-        }
-        writeVaultNode({ studioDb, repo, existing, collection, id, checked, source, confirmedByHost });
+        studioDb.writeImmediate((db) => {
+          const joined = joinedTo(repo, db);
+          let existing = this._findNode(studioDb, collection, id, true);
+          if (existing?.deleted_at) {
+            assertNotOlderThanDeleted({ collection, record, deleted: rowToRecord(existing) });
+            // Its places, links and marks come back with it, so a saved item is never left half in the bin (#3359).
+            showNode(db, existing.id, { source });
+            existing = this._findNode(studioDb, collection, id, true);
+          }
+          const at = { studioDb: joined.studioDb, repo: joined };
+          writeVaultNode({ ...at, existing, collection, id, checked, source, confirmedByHost });
+        });
       }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });
       return { status: 'saved', record: checked };

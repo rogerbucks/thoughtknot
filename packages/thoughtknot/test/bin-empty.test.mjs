@@ -388,6 +388,36 @@ test('a job that runs by itself does not bring back what was removed, and the us
   assert.equal(save('fastmail_intake', 2), 'saved');
 });
 
+test('a window that is behind does not bring a deleted note back over a newer change', (t) => {
+  const { store, repo, db } = start(t);
+  const save = (words, rev) =>
+    store.save({
+      zone: 'research',
+      collection: 'items',
+      id: 'gate',
+      record: { id: 'gate', name: 'Gate', topic: 'garden', note: words, rev },
+      source: 'page',
+    }).status;
+  const words = () => store.get('research', 'items', 'gate')?.note;
+  save('old', 1);
+  save('newer', 2);
+  store.delete('research', 'items', 'gate');
+  assert.throws(() => save('old', 2), /newer copy of this/);
+  assert.equal(words(), undefined);
+  assert.equal(JSON.parse(repo.getNode('gate', { includeDeleted: true }).content_json).note, 'newer');
+  // The same words again, and an undo, which counts on from the last change, still bring it back.
+  assert.equal(save('newer', 1), 'saved');
+  assert.equal(words(), 'newer');
+  store.delete('research', 'items', 'gate');
+  // If the second half of the save fails, the first half is not kept.
+  db.db.exec(`CREATE TRIGGER full BEFORE UPDATE OF content_json ON nodes WHEN NEW.content_json LIKE '%undone%'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  assert.throws(() => save('undone', 3), /disk full/);
+  assert.equal(listBin(db).count, 1);
+  assert.equal(save('undo', 3), 'saved');
+  assert.deepEqual([words(), listBin(db).count], ['undo', 0]);
+});
+
 test('the message can name each folder that holds a copy', (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-home-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));

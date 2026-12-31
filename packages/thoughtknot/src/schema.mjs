@@ -346,6 +346,18 @@ export function checkRecordSave({
   return normalised;
 }
 
+/**
+ * A window can be behind: the record was changed and then deleted elsewhere. Saving its old copy would bring the record
+ * back without the newer words. An undo sends a higher number, or the same words again.
+ */
+export function assertNotOlderThanDeleted({ collection, record, deleted }) {
+  if (!REV_CHECKED_COLLECTIONS.has(collection) || typeof deleted.rev !== 'number' || record.rev > deleted.rev) return;
+  const skip = new Set(['rev', 'control', 'trust_status', 'status', 'verifiedAt', 'verified_at']);
+  const text = (value) => JSON.stringify(value) ?? null;
+  if (Object.keys(record).every((k) => skip.has(k) || text(record[k]) === text(deleted[k]))) return;
+  throw new Refusal('aborted', 'There is a newer copy of this than the one you have open. Load it again first.');
+}
+
 export function pickDisplayProperties(record) {
   const props = isPlainObject(record?.properties) ? record.properties : {};
   const keys = Array.isArray(props.display_keys)

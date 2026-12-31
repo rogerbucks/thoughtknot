@@ -351,7 +351,7 @@ function insertContainerNodeTx(db, spec, layout, contentObj, propsObj, now, txId
 export function upsertContainerNodeTx(db, existing, spec, now, txId) {
   const prevContent = existing ? safeJson(existing.content_json) : {};
   const prevProps = existing ? safeJson(existing.properties_json) : {};
-  const tags = spec.tags ?? (Array.isArray(prevContent.tags) ? prevContent.tags : []);
+  const tags = spec.tags ?? [prevProps.tags, prevContent.tags].find(Array.isArray) ?? []; // The user's own tags are only in the first.
   const legacyCol = KIND_COL[spec.kind] || null;
   const fallbackLayout = spec.kind === 'topic' ? 'spatial' : 'flow';
   const layout = spec.defaultLayout ?? existing?.default_layout ?? fallbackLayout;

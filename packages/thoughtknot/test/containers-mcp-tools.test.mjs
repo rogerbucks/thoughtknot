@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { listPlacements, updatePlacement } from '../src/core-repo-crud.mjs';
+import { attachNodeTags } from '../src/core-repo-tags-focus.mjs';
 import { computeConfirmDigest } from '../src/core-repo.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
@@ -103,6 +104,11 @@ test('thoughtknot_propose_container creates/updates containers with atomic child
     assert.match(res.result.content[0].text, /layout=columns/);
     assert.match(res.result.content[0].text, /2 placement\(s\)/);
     assert.match(res.result.content[0].text, /trust_status="not checked"/);
+
+    // A tag that the user adds is still there after the assistant changes the note without naming tags.
+    attachNodeTags(h.coord.researchDb, 'ctr-brief', 'mine');
+    await h.call(2, 'thoughtknot_propose_container', { id: 'ctr-brief', kind: 'page', title: 'Brief', topic: 't1' });
+    assert.deepEqual(JSON.parse(h.repo.getNode('ctr-brief').properties_json).tags, ['brief', 'mine', 'v1']);
 
     // Canonical child records must be completely untouched (Content != Placement != Layout).
     assert.deepEqual(h.repo.getNode('el-a'), n1);
