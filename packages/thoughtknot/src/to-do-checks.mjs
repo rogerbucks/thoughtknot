@@ -82,7 +82,10 @@ export function refuseTicks(existing, updates) {
   for (const [words, was] of countTicks(existing.content_json)) {
     const is = now.get(words);
     if (is && is.all === was.all && is.done !== was.done) {
-      throw new Refusal('forbidden', 'You checked this note, so only you can tick a to-do in it.');
+      throw new Refusal(
+        'forbidden',
+        'You checked this note, so only you can tick a to-do in it. Do that in the browser app.',
+      );
     }
   }
 }

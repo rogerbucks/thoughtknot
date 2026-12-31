@@ -1,0 +1,183 @@
+// What the help says (#3496): short topics, each a few steps. All of it is in the app, so it needs no connection.
+// To add one, give its words, other words a person may type for it, and maybe the screens it suits and its action.
+
+import { wordsFor } from './words.js';
+
+/** `at` lists the screens it is offered on first. `run` is an action that does it, or 'write', 'find' or 'layout'. */
+export const HELP_TOPICS = Object.freeze([
+  {
+    id: 'write',
+    title: 'Write a note',
+    also: 'new create add make start text note notes',
+    steps: [
+      'Press New note. Inside your notes, press Add.',
+      'Give it a name, and write.',
+      'Save it. It is in All notes.',
+    ],
+    at: ['notes', ''],
+    run: 'write',
+  },
+  {
+    id: 'find',
+    title: 'Find a note again',
+    also: 'search lost where look open note notes',
+    steps: [
+      'Press Search, or {search}.',
+      'Type a word you remember. It looks in names and in the text.',
+      'Choose the note.',
+    ],
+    at: [''],
+    run: 'find',
+  },
+  {
+    id: 'layout',
+    title: 'Change how notes are laid out',
+    also: 'layout view grid list map table columns chart arrange look note notes',
+    steps: [
+      'Open a note that holds other notes.',
+      'Press Layout, the button that says List, Grid or Map. On a phone, press Tools first.',
+      'Choose one. If it asks, press Keep it.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'inside',
+    title: 'Put a note inside another',
+    also: 'nest folder container group move organise organize note notes',
+    steps: ['Open the note that will hold it.', 'Press Add.', 'Name a new note, or find one you already have.'],
+    at: ['notes'],
+  },
+  {
+    id: 'draw',
+    title: 'Draw on your notes',
+    also: 'pen ink sketch handwriting picture note notes',
+    steps: ['Open your notes.', 'Press Draw, the pen.', 'Draw. Press it again to stop.'],
+    run: 'note.draw',
+  },
+  {
+    id: 'undo',
+    title: 'Undo a mistake',
+    also: 'back wrong revert changes history redo note notes',
+    steps: ['In your notes, press {undo}.', 'Or press More, then Undo. On a phone, press Tools first.'],
+    run: 'note.changes',
+  },
+  {
+    id: 'bin',
+    title: 'Get back something I deleted',
+    also: 'bin trash restore recover lost removed gone note notes',
+    steps: [
+      'Open your notes, and press More. On a phone, press Tools.',
+      'Press Bin, near the end.',
+      'Put back what you need.',
+    ],
+    run: 'note.bin',
+  },
+  {
+    id: 'review',
+    title: 'Go through what is new',
+    also: 'review inbox waiting check approve accept dismiss snooze note notes',
+    steps: [
+      'Open Review.',
+      'Start with the first one. Accept it, snooze it or dismiss it.',
+      'Stop when you like. The rest will wait.',
+    ],
+    at: ['btnReview', 'btn-view-review'],
+    run: 'go.review',
+  },
+  {
+    id: 'checked',
+    title: 'What “Checked” means',
+    also: 'official trust not checked assistant ai tick approve note notes',
+    steps: [
+      'What an assistant writes starts as not checked.',
+      'Read it. If it is right, tick Checked.',
+      'Only you can tick it.',
+    ],
+    at: ['btnReview', 'btn-view-review'],
+  },
+  {
+    id: 'bigger',
+    title: 'Make the words bigger',
+    also: 'text size font large zoom read see eyes accessibility contrast note notes',
+    steps: [
+      'Open Settings, then Appearance.',
+      'Choose a Text size.',
+      'Accessibility view, below it, has stronger colours and bigger buttons.',
+    ],
+    run: 'app.settings',
+  },
+  {
+    id: 'less',
+    title: 'Show less on screen',
+    also: 'busy focus calm overwhelmed simple too much adhd quiet hide note notes',
+    steps: [
+      'Open Settings, then Appearance.',
+      'Turn on Less on screen.',
+      'Press Show everything when you need the rest.',
+    ],
+    at: [''],
+    run: 'app.settings',
+  },
+  {
+    id: 'keys',
+    title: 'Use the keyboard',
+    also: 'shortcuts keys hotkeys note notes',
+    steps: ['{search} finds or does anything.', 'Press ? to see every shortcut.'],
+    run: 'app.keys',
+  },
+  {
+    id: 'print',
+    title: 'Print or share a page',
+    also: 'pdf paper publish export report note notes',
+    steps: ['Open Publish.', 'Choose what goes on the page.', 'Press Print. You can save it as a PDF there.'],
+    at: ['lensPublisher', 'btn-view-publisher'],
+    run: 'go.publish',
+  },
+  {
+    id: 'safe',
+    title: 'Where my notes are kept',
+    also: 'private safe security encrypted backup cloud passphrase data note notes',
+    steps: [
+      'On your own computer, in an encrypted file.',
+      'Private notes have a passphrase of their own, and never reach an assistant.',
+      'Make a backup in Settings, under Vault.',
+    ],
+    run: 'app.settings',
+  },
+]);
+
+const words = Object.fromEntries(
+  HELP_TOPICS.flatMap(({ id, title, also, steps }) => [
+    [`${id}Title`, title],
+    [`${id}Also`, also],
+    ...steps.map((step, i) => [`${id}Step${i + 1}`, step]),
+  ]),
+);
+const say = wordsFor('helpTopics', words);
+
+/** The topics in the user's language. `keys` has how the shortcuts are written on this keyboard. */
+export const readTopics = (keys) =>
+  HELP_TOPICS.map(({ id, steps, at = [], run = null }) => ({
+    id,
+    at,
+    run,
+    title: say(`${id}Title`),
+    words: say(`${id}Also`),
+    steps: steps.map((_, i) => say(`${id}Step${i + 1}`, keys)),
+  }));
+
+/** What a question asks about, without the words that every question has, such as “how do I”. */
+const ASKING = /^(?:how|do|does|did|i|is|are|it|can|could|where|what|why|when|which|me|you|get|want|need|there)$/i;
+export function askedFor(query) {
+  const all = query.trim().split(/\s+/);
+  const rest = all.filter((word) => !ASKING.test(word.replace(/\W+$/, '')));
+  return (rest.length > 0 ? rest : all).join(' ');
+}
+
+/** The few that suit a screen, by the id of its button, or 'notes'. */
+export function topicsFor(topics, place, most = 3) {
+  const own = topics.filter(({ at }) => at.includes(place));
+  const usual = topics.filter((one) => one.at.includes('') && !own.includes(one));
+  return [...own, ...usual].slice(0, most);
+}

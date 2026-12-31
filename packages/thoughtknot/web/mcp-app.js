@@ -2240,6 +2240,7 @@
     openNote: (id) => stage2Host?.openContainer(id),
     leaveNotes: () => stage2Host?.closeNotesOverlay(),
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
+    isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),
   });
   if (el.btnFloatingNote) el.btnFloatingNote.onclick = () => floatingNoteComposer?.open();
   if (el.btnOverlayNewNote) el.btnOverlayNewNote.onclick = () => floatingNoteComposer?.open();

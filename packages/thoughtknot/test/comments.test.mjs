@@ -180,7 +180,7 @@ test('search finds a comment through the note that it is on, in the list of the 
 });
 
 test("an assistant can not reword or delete the user's comment by asking for it as a record either", async (t) => {
-  const { add, assistant, repo } = await start(t);
+  const { add, api, assistant, repo } = await start(t);
   const { id } = await add({ body: 'How deep?' });
   const node = repo.getNode(id);
   const patch = (next) =>
@@ -191,6 +191,9 @@ test("an assistant can not reword or delete the user's comment by asking for it 
   assert.deepEqual(repo.getNode(id), node);
   await patch({ content_json: { ...JSON.parse(node.content_json), status: 'resolved' } });
   const theirs = await add({ body: 'About 20 cm.' }, assistant);
+  const reply = await add({ body: 'Make it 30.', reply_to: theirs.id });
+  await assert.rejects(assistant(`${HERE}/nodes/${theirs.id}`, { method: 'DELETE' }), /You replied/);
+  await api(`${HERE}/comments/${reply.id}`, { method: 'DELETE' });
   await assistant(`${HERE}/nodes/${theirs.id}`, { method: 'DELETE' });
 });
 

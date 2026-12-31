@@ -2,6 +2,7 @@
 
 import { isShownInWords, lineAt } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
+import { everythingButton } from './less-on-screen.js';
 import { arrangeStops } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
 import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
@@ -114,6 +115,7 @@ export function placeItemBar(ctx, screen) {
     panelButton(screen, doc, 'item-more', 'item', { label: 'More for this item', text: 'More', iconName: 'more' }),
     // Deleting it here would delete the original, and not the line that shows it.
     ...(choices.canDelete && !inWords ? [remove] : []),
+    everythingButton(doc, 'item-everything'),
     barButton(doc, {
       key: 'item-clear',
       label: 'Unselect',

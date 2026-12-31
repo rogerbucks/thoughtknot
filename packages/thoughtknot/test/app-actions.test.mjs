@@ -117,10 +117,31 @@ test('an action does what its control does, and Undo takes it back', async (t) =
   assert.ok(fx.byKey('layout-grid').classList.contains('is-on'));
 });
 
+test('M asks for the note to move an item to, and Undo brings the item back', async (t) => {
+  const fx = await open(t, 'jobs');
+  await fx.select('gate');
+  const action = appActions.forKey(ev('m'));
+  assert.equal(action.id, 'note.item.move');
+  await appActions.run(action.id);
+  assert.ok(fx.isOpen('item'));
+  assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds'], 'nothing moves before a note is chosen');
+  await fx.click(fx.byKey('item-close'));
+  assert.ok(!fx.isOpen('item'));
+  assert.equal(appActions.forKey(ev('m'))?.id, action.id, 'it can be asked for again');
+  assert.equal(appActions.forKey(ev('c'))?.id, 'note.item.check');
+  await appActions.run(action.id);
+  await fx.click(fx.byKey('into-allotment'));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual([fx.inside('jobs'), fx.inside('allotment').includes('gate')], [['seeds'], true]);
+  await appActions.run('note.undo');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
+});
+
 test("an assistant's window is offered nothing that only the user can do", async (t) => {
   const fx = await open(t, 'garden', { assistant: true });
   const ids = () => appActions.list().map(({ action }) => action.id);
-  const only = ['note.item.check', 'note.item.select', 'note.freeze', 'note.export'];
+  const only = ['note.item.check', 'note.item.select', 'note.item.move', 'note.freeze', 'note.export'];
   assert.deepEqual(
     only.filter((id) => ids().includes(id)),
     [],
