@@ -8,6 +8,7 @@ import { whatIsAt } from '../web/note-screen-drag.js';
 import { elOf } from '../web/note-screen-size.js';
 import { itemsOfNote } from '../web/note-show-view.js';
 import { openTable, settle } from './note-table-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -15,7 +16,7 @@ const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 async function open(t, lines, { at = 'diary', before = null, ...options } = {}) {
   const was = globalThis.window;
   t.after(() => (globalThis.window = was));
-  globalThis.window = {};
+  globalThis.window = { ...PAGE_WORDS };
   await import(`../web/mm-markdown.js?embed=${Math.random()}`);
   const fx = await openTable(t, options);
   fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });

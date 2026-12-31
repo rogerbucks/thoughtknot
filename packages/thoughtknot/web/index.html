@@ -252,10 +252,12 @@
     <script src="/setup-repair-ui.js"></script>
     <script src="/passkey-client.js"></script>
     <script src="/settings-dialog.js"></script>
-    <script src="/mm-markdown.js"></script>
-    <script src="/mm-note-context.js"></script>
-    <script src="/mm-review-scoring.js"></script>
-    <script src="/mm-review-inbox.js"></script>
+    <!-- These use the word lists, so words.js runs first. With `defer` they run in this order, before app.js. -->
+    <script type="module" src="/words.js"></script>
+    <script defer src="/mm-markdown.js"></script>
+    <script defer src="/mm-note-context.js"></script>
+    <script defer src="/mm-review-scoring.js"></script>
+    <script defer src="/mm-review-inbox.js"></script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

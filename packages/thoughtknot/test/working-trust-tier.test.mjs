@@ -17,6 +17,7 @@ import { createWatcherFromTemplate, normaliseWatcherRecord } from '../src/watche
 import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
 import { handleWatcherToolCall } from '../src/watcher-mcp.mjs';
 import { sweepExpiredWorkingNodes } from '../src/working-trust.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const MIGRATIONS_DIR = path.resolve(import.meta.dirname, '..', 'src', 'migrations');
 const DAY0 = '2026-12-01T00:00:00.000Z';
@@ -419,7 +420,7 @@ test('Review Inbox excludes working items from Needs Check and renders Mark Work
       return c;
     },
   });
-  const sandbox = { window: {}, document: { createElement: makeEl } };
+  const sandbox = { window: { ...PAGE_WORDS }, document: { createElement: makeEl } };
   vm.runInNewContext(code, sandbox);
 
   const api = sandbox.window.__TK_REVIEW_INBOX__;
