@@ -112,6 +112,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     export: panels.add('export', 'Save the table'),
     timeline: panels.add('timeline', 'Timeline settings'),
     present: panels.add('present', 'Present'),
+    slides: panels.add('slides', 'On slides'),
   };
   buildOptions(ctx, body.options, add);
   add('searchHost', 'tk-focus-host', body.search);

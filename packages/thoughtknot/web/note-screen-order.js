@@ -147,7 +147,7 @@ function spotOf(frame, moved, way) {
 }
 
 /** A long note is drawn in several steps. A press waits until its items are there. */
-async function whenDrawn({ local }) {
+export async function whenDrawn({ local }) {
   for (let i = 0; i < 40 && local.renderer?._queue.length > 0; i += 1) await new Promise((go) => setTimeout(go, 25));
 }
 

@@ -108,11 +108,14 @@ const spaced = (rows) =>
 
 /** Showing only the title of an item is kept with its size, and has a name of its own. */
 function sizeWords(rows) {
+  const slides = (raw) => JSON.stringify(JSON.parse(raw || '{}').slide ?? null);
   const isMini = (raw) => JSON.parse(raw || '{}').look?.mini === true;
   // Some of the items can have been that way already, so any of the rows can say it.
-  const props = rows
+  const all = rows
     .flatMap((r) => (r.table_name === 'placements' && r.op === 'update' ? diffOf(r) : []))
-    .find((d) => d.path === '/properties_json' && isMini(d.before) !== isMini(d.after));
+    .filter((d) => d.path === '/properties_json');
+  if (all.some((d) => slides(d.before) !== slides(d.after))) return 'Changed the slides of';
+  const props = all.find((d) => isMini(d.before) !== isMini(d.after));
   if (!props) return 'Resized';
   return isMini(props.after) ? 'Minimised' : 'Showed in full';
 }

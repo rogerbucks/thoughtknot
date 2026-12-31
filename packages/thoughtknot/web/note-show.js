@@ -2,40 +2,32 @@
 // from item to item. It moves on at each press, or by itself. Nothing in the note changes.
 
 import { barButton, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
-import { isBehind } from './note-screen-undo.js';
+import { bindShow, isAway, isDrawing } from './note-show-keys.js';
+import { resolveEffectiveView } from './view-overrides.js';
 import { aimAt, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.js';
+import { clearSlide, readSlides, showSlide } from './note-show-slides.js';
+import { slideRows } from './note-slide-choices.js';
 import { lengthOf } from './note-timeline-data.js';
 
 const HOW = Object.freeze({
+  slides: ['Slides', 'made from the layout of the note'],
   moments: ['Moments', 'plays the timeline from one moment to the next'],
   tour: ['Tour', 'the whole note, then each item in turn'],
 });
 /** How long each stop stays when it goes on by itself. */
-const STAY = Object.freeze({ moments: 2500, tour: 5000 });
+const STAY = Object.freeze({ slides: 8000, moments: 2500, tour: 5000 });
 /** A moment ends just before the next one, so nothing of that one shows yet. */
 const JUST_BEFORE = 20;
-const SWIPE = 50;
-const WAYS = Object.freeze({
-  ' ': 1,
-  Enter: 1,
-  ArrowRight: 1,
-  ArrowDown: 1,
-  PageDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-  PageUp: -1,
-});
-/** What keeps its own press while presenting. */
-const OWN = 'a[href], audio, video, summary';
 
 const isCalm = ({ doc }) => Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** The ways this note can be presented. */
 export const waysOf = (ctx) => Object.keys(HOW).filter((how) => how !== 'moments' || ctx.timeline?.data);
 
-/** The stops after the first one, which is always the whole note. */
+/** The stops after the first one, which is the whole note, or the first slide. */
 function stopsOf(ctx) {
   const { show, timeline } = ctx;
+  if (show.how === 'slides') return show.slides.slice(1);
   if (show.how === 'tour') return itemsOfNote(ctx).map((el) => ({ id: el.dataset.nodeId }));
   const { moments } = timeline.data;
   return moments.map((m, i) => ({
@@ -56,6 +48,7 @@ const elementOf = ({ ui }, id) =>
 function createShow(ctx) {
   const { doc, hostEl, ui, local, screen } = ctx;
   const show = { how: null, at: 0, isAuto: false, isLoop: false, isPaused: false, isOnlyChecked: false };
+  show.slides = [];
   let timer = null;
   const wait = (ms, then) => {
     clearTimeout(timer);
@@ -67,6 +60,10 @@ function createShow(ctx) {
 
   /** Shows the stop as it is by now: where the note is, and what is dimmed. */
   const settle = (isQuick) => {
+    if (show.how === 'slides') {
+      showSlide(ctx, show.slides[show.at], { isCalm: isQuick || isCalm(ctx) });
+      return show.draw();
+    }
     const el = elementOf(ctx, stop()?.id);
     show.lit = el?.dataset.nodeId ?? null;
     ctx.timeline.paint();
@@ -134,16 +131,44 @@ function createShow(ctx) {
     Object.assign(show, next, { isPaused: false });
     // Chosen before it starts, it counts from then on.
     if (!show.isOn()) return fillPresent(ctx);
-    if ('isOnlyChecked' in next) leaveOut(ctx, show.isOnlyChecked);
-    if (isOther) return show.go(0, { isQuick: true });
+    if (isOther) return begin();
     show.draw();
     return player.playing ? undefined : goOn();
   };
 
+  /** Tabs show one at a time, so for slides all of them are put on the page. */
+  const unfold = () => {
+    const { layout_mode: mode } = resolveEffectiveView(
+      local.nodes.find((n) => n.id === show.noteId),
+      local.activeOverride,
+    );
+    const needsAll = show.how === 'slides';
+    if (needsAll === Boolean(show.own)) return false;
+    if (needsAll) {
+      show.own = { override: local.activeOverride, isTabs: mode === 'tabs' };
+      if (mode === 'tabs')
+        local.activeOverride = { target_container_id: show.noteId, ...local.activeOverride, layout_mode: 'flow' };
+    } else {
+      if (local.activeContainerId === show.noteId) local.activeOverride = show.own.override;
+      show.own = null;
+      clearSlide(ctx);
+      lightUp(ctx, null);
+    }
+    ctx.renderStage();
+    return true;
+  };
+  const begin = () => {
+    unfold();
+    leaveOut(ctx, show.isOnlyChecked);
+    if (show.how === 'slides') show.slides = readSlides(ctx, show.own);
+    show.go(0, { isQuick: true });
+  };
+
   show.start = (how) => {
     if (local.selectedNodeId) ctx.selectItem?.(null);
-    if (ctx.inkController?.getState().drawMode) ctx.toggleDraw();
-    Object.assign(show, { was: [ui.scroll.scrollLeft, ui.scroll.scrollTop], noteId: local.activeContainerId });
+    if (isDrawing(ctx)) ctx.toggleDraw();
+    const was = [ui.scroll.scrollLeft, ui.scroll.scrollTop];
+    Object.assign(show, { was, wasAt: player.currentTimeMs, noteId: local.activeContainerId });
     hostEl.classList.add('is-show');
     ui.showBar.hidden = false;
     show.set({ how });
@@ -159,6 +184,7 @@ function createShow(ctx) {
   };
   show.stop = () => {
     if (!show.isOn()) return;
+    if (isDrawing(ctx)) ctx.toggleDraw();
     // First, so that nothing goes on by itself when what plays is stopped.
     Object.assign(show, { how: null, at: 0, lit: null, isPaused: false });
     wait(0, null);
@@ -169,20 +195,34 @@ function createShow(ctx) {
     ui.showTitle.hidden = true;
     if (show.isFull) void doc.exitFullscreen?.().catch(() => {});
     show.isFull = false;
-    player.seek(0);
+    unfold();
+    player.seek(show.wasAt);
     ctx.timeline.redraw();
     [ui.scroll.scrollLeft, ui.scroll.scrollTop] = show.was;
     const button = hostEl.querySelector?.('[data-k="present"]');
     (button?.offsetParent ? button : ui.scroll).focus?.({ preventScroll: true });
   };
+  /** The slides can be others by now. The one with what was on the screen stays there. */
+  const planAgain = () => {
+    const id = show.slides[show.at]?.units[0]?.id;
+    show.slides = readSlides(ctx, show.own);
+    const same = show.slides.flatMap((slide, i) => (slide.units.some((u) => u.id === id) ? [i] : []));
+    if (same.length > 0) show.at = same.reduce((a, b) => (Math.abs(b - show.at) < Math.abs(a - show.at) ? b : a));
+  };
   /** The items were drawn again, or have another size. */
   show.again = () => {
     if (!show.isOn()) return;
+    // Another screen can take its place, and then the keys belong to that one.
+    if (isAway(hostEl)) return show.stop();
     if (local.activeContainerId !== show.noteId || !waysOf(ctx).includes(show.how)) return show.stop();
     leaveOut(ctx, show.isOnlyChecked);
+    if (show.how === 'slides') planAgain();
     show.at = Math.min(show.at, stopsOf(ctx).length);
     settle(true);
   };
+  /** The notes on the page: the open one, and those inside it. */
+  show.holders = () =>
+    new Set([...(ui.treeHost.querySelectorAll?.('.tk-container[data-node-id]') ?? [])].map((el) => el.dataset.nodeId));
   show.draw = () => drawBar(ctx, stopsOf(ctx));
   return show;
 }
@@ -195,6 +235,7 @@ function drawBar(ctx, stops) {
   const isLast = show.at >= stops.length && !show.isLoop;
   const count = mk(doc, 'span', 'tk-show-count', `${show.at + 1} of ${all}`);
   count.setAttribute('aria-live', 'polite');
+  const isSlides = show.how === 'slides';
   const { name } = stops[show.at - 1] ?? {};
   if (name) count.title = name;
   const pause = button({
@@ -203,6 +244,14 @@ function drawBar(ctx, stops) {
     iconName: show.isPaused ? 'play' : 'pause',
     run: () => show.pause(!show.isPaused),
   });
+  const drawing = isDrawing(ctx);
+  const pen = button({
+    key: 'show-pen',
+    label: drawing ? 'Stop drawing' : 'Draw',
+    iconName: 'pen',
+    pressed: drawing,
+    run: () => ctx.toggleDraw(),
+  });
   ui.showBar.textContent = '';
   ui.showBar.append(
     button({ key: 'show-back', label: 'Back', iconName: 'back', run: () => show.step(-1) }),
@@ -210,6 +259,7 @@ function drawBar(ctx, stops) {
     button({ key: 'show-next', label: 'Next', iconName: 'closed', cls: 'is-main', run: () => show.step(1) }),
     ...(show.isAuto ? [pause] : []),
     button({ key: 'show-restart', label: 'Start again', iconName: 'restart', run: () => show.go(0) }),
+    ...(ctx.inkController ? [pen] : []),
     panelButton(screen, doc, 'show-set', 'present', { label: 'How to present', iconName: 'options' }),
     button({ key: 'show-stop', label: 'Stop presenting', text: 'Stop', iconName: 'close', run: () => show.stop() }),
   );
@@ -219,8 +269,9 @@ function drawBar(ctx, stops) {
   ])
     ui.showBar.querySelector?.(`[data-k="${key}"]`)?.setAttribute('aria-disabled', String(isOff));
   if (active?.startsWith('show-')) ui.showBar.querySelector?.(`[data-k="${active}"]`)?.focus?.();
-  ui.showTitle.hidden = show.at > 0;
-  ui.showTitle.textContent = local.nodes.find((n) => n.id === show.noteId)?.title || 'Untitled';
+  const own = local.nodes.find((n) => n.id === show.noteId)?.title || 'Untitled';
+  ui.showTitle.hidden = show.at > 0 && !isSlides;
+  ui.showTitle.textContent = (isSlides && show.slides[show.at]?.title) || own;
   screen.panels.syncButtons();
   if (screen.panels.current() === 'present') fillPresent(ctx);
 }
@@ -247,67 +298,8 @@ function fillPresent(ctx) {
   row('auto', 'By itself', show.isAuto, () => show.set({ isAuto: true }), 'you can pause it');
   row('loop', 'Start again after the end', show.isLoop, () => show.set({ isLoop: !show.isLoop }));
   row('checked', 'Only checked items', show.isOnlyChecked, () => show.set({ isOnlyChecked: !show.isOnlyChecked }));
+  if (show.how === 'slides') slideRows(ctx, body.present);
   if (had?.startsWith('present-')) body.present.querySelector?.(`[data-k="${had}"]`)?.focus?.();
-}
-
-/** While presenting, every key and press is about going on, and nothing reaches the note. */
-function bindShow(ctx) {
-  const { doc, hostEl, ui, screen } = ctx;
-  // The window hears of it before anything on the page does.
-  const view = doc.defaultView?.addEventListener ? doc.defaultView : doc;
-  const isHere = () => ctx.show.isOn() && !isBehind(doc, hostEl);
-  view.addEventListener?.(
-    'keydown',
-    (ev) => {
-      if (!isHere() || screen.panels.current()) return;
-      // A button at the foot is pressed as anywhere else.
-      const isButton = ui.showBar.contains?.(doc.activeElement) && [' ', 'Enter'].includes(ev.key);
-      if (ev.key === 'Tab' || isButton) return;
-      ev.stopImmediatePropagation();
-      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      const way = WAYS[ev.key];
-      if (!way && !['Escape', 'Home'].includes(ev.key)) return;
-      ev.preventDefault();
-      if (ev.key === 'Escape') ctx.show.stop();
-      else if (ev.key === 'Home') ctx.show.go(0);
-      else if (!ev.repeat) ctx.show.step(way);
-    },
-    true,
-  );
-  let from = null;
-  let isSwipe = false;
-  const onPage = (ev) => isHere() && ui.scroll.contains?.(ev.target);
-  for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'dblclick', 'wheel', 'contextmenu'])
-    view.addEventListener?.(
-      type,
-      (ev) => {
-        if (!onPage(ev)) return;
-        ev.stopImmediatePropagation();
-        if (type === 'pointerdown') [from, isSwipe] = [{ x: ev.clientX, y: ev.clientY }, false];
-        if (type === 'pointerup' && from) {
-          const [dx, dy] = [ev.clientX - from.x, ev.clientY - from.y];
-          isSwipe = Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy);
-          if (isSwipe) ctx.show.step(dx < 0 ? 1 : -1);
-        }
-        if (type === 'pointerup' || type === 'pointercancel') from = null;
-        if (type !== 'click' || ev.target.closest?.(OWN)) return;
-        ev.preventDefault();
-        // An open panel closes first, and a swipe has gone on already.
-        if (screen.panels.current()) return void screen.panels.close();
-        if (!isSwipe) ctx.show.step(1);
-        isSwipe = false;
-      },
-      { capture: true, passive: false },
-    );
-  // The focus can move the page to something that is out of sight.
-  ui.scroll.addEventListener?.('scroll', () => {
-    if (ctx.show.isOn()) Object.assign(ui.scroll, { scrollLeft: 0, scrollTop: 0 });
-  });
-  // Escape in full screen is for the browser, and it says only this.
-  doc.addEventListener?.('fullscreenchange', () => {
-    if (ctx.show.isFull && !doc.fullscreenElement) ctx.show.stop();
-  });
-  if (globalThis.ResizeObserver) new ResizeObserver(() => ctx.show.again()).observe(ui.scroll);
 }
 
 /** The button for it. On a phone it is a row in Tools. */
