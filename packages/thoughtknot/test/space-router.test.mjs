@@ -48,7 +48,11 @@ function door({ canLeaveOut = ['finance'] } = {}) {
           }
           world.ran.push({ code, params: msg.params, how, isChecked: whoWrites().isChecked === true });
           await wait();
-          return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: `from ${code}` }] } };
+          return {
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: { content: [{ type: 'text', text: `from ${code}` }], structuredContent: {} },
+          };
         },
       });
     },
@@ -104,7 +108,8 @@ test('with more, every tool needs a workspace, and older names are refused', asy
   const { secret } = world.connect({}, FIRST, A);
   const tools = await world.tools(secret);
   assert.equal(tools[0].name, 'thoughtknot_workspaces');
-  for (const tool of tools.slice(1)) {
+  const isOfWindow = ({ name, _meta }) => name === 'open_thoughtknot' || _meta?.ui?.visibility?.join() === 'app';
+  for (const tool of tools.slice(1).filter((one) => !isOfWindow(one))) {
     assert.match(tool.name, /_in$/);
     assert.equal(tool.inputSchema.required[0], 'in', tool.name);
     assert.ok(!THOUGHTKNOT_TOOLS.some((old) => old.name === tool.name));
@@ -315,6 +320,32 @@ test('the pass of the window gives nothing that the user said no to', async () =
   world.list = withLevel(world.list, id, 'untrusted');
   assert.equal((await click('thoughtknot_app_snapshot')).isError, true);
   assert.ok((await world.send('resources/read', {}, null)).error);
+});
+
+test("the app's window beside an assistant with several workspaces shows one of them, and says which", async () => {
+  const world = door();
+  const isWindow = ({ window_pass: pass }) => pass === 'good';
+  const { id, secret } = world.connect({}, A, B);
+  const names = async () => (await world.tools(secret)).map((tool) => tool.name);
+  const shown = await world.tools(secret);
+  const save = shown.find(({ name }) => name === 'thoughtknot_core_request');
+  assert.deepEqual(save._meta.ui.visibility, ['app'], 'the assistant is only shown the one with "in"');
+  assert.ok(shown.some(({ name }) => name === 'open_thoughtknot'));
+  const click = (name, pass = 'good') => world.call(secret, name, { window_pass: pass }, { isWindow });
+  assert.equal((await click('thoughtknot_app_save', 'bad')).isError, true);
+  assert.equal((await click('thoughtknot_core_request', 'bad')).isError, true);
+  const { result } = await click('thoughtknot_app_snapshot');
+  assert.deepEqual([world.ran.at(-1).code, result.structuredContent.workspace.name], [A, 'Client A']);
+  assert.equal((await world.call(secret, 'open_thoughtknot', {})).isError, false);
+  assert.equal((await click('thoughtknot_app_save')).text, `from ${A}`);
+  assert.ok(!(await world.send('resources/read', { uri: 'ui://page' }, secret)).error);
+  // The first workspace is the one it had before there were more.
+  world.list = withSpaceGiven(world.list, id, FIRST);
+  await click('thoughtknot_app_snapshot');
+  assert.equal(world.ran.at(-1).code, FIRST);
+  world.list = withSpaceTaken(withLevel(world.list, id, 'untrusted'), id, A);
+  assert.ok(!(await names()).some((name) => ONLY_FOR_THE_WINDOW.includes(name)));
+  assert.equal((await click('thoughtknot_app_snapshot')).isError, true);
 });
 
 test('one workspace that can not be opened does not hide the tools of the others', async () => {

@@ -49,7 +49,7 @@ function toggle(ctx, target) {
   if (isShownInWords(el)) return void ctx.setStatus("This is shown in the words, so it can't be selected with others.");
   if (!placeOf(local, picked.holder, id)) {
     const name = local.nodes.find((n) => n.id === id)?.title || 'Untitled';
-    return void ctx.setStatus(`"${name}" shows here because it belongs to this area, so it can't be grouped.`);
+    return void ctx.setStatus(`"${name}" shows here because it belongs to this topic, so it can't be grouped.`);
   }
   const ids = picked.ids.includes(id) ? picked.ids.filter((one) => one !== id) : [...picked.ids, id];
   local.picked = ids.length > 0 || picked.many ? { ...picked, ids } : null;

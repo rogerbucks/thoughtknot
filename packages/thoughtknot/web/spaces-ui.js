@@ -6,6 +6,7 @@ import { createAssistants } from './spaces-assistants.js';
 import { createKeyScreens } from './spaces-key.js';
 import { createWorkflowScreen } from './spaces-workflow.js';
 import { region } from './region.js';
+import { mark, showSpaceName } from './space-name.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspaces', {
@@ -84,31 +85,8 @@ const looks = wordsFor('workspace-looks', {
   leaf: 'Leaf',
 });
 
-const SHAPES = Object.freeze({
-  circle: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
-  square: 'M5 5h14v14H5z',
-  triangle: 'M12 4l9 16H3z',
-  diamond: 'M12 3l9 9-9 9-9-9z',
-  star: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z',
-  hexagon: 'M7.5 4h9l4.5 8-4.5 8h-9L3 12z',
-  leaf: 'M5 19C4 9 10 4 20 4c0 10-5 16-15 15z',
-});
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const ROUTE = '/api/host/spaces';
 const FIND_FROM = 8;
-
-/** The shape of a workspace in its colour. The name always stands beside it. */
-export function mark(doc, { colour, symbol }) {
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'tk-space-mark');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('data-colour', looks.has(colour) ? colour : 'grey');
-  const shape = doc.createElementNS(SVG_NS, 'path');
-  shape.setAttribute('d', SHAPES[symbol] ?? SHAPES.circle);
-  svg.append(shape);
-  return svg;
-}
 
 const whenOf = (iso) => region().moment(iso);
 
@@ -156,6 +134,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       chip.title = say('needRepair');
       chip.setAttribute('aria-label', chip.title);
     }
+    showSpaceName(doc, one && all.length > 1 ? { ...one, name: nameOf(one) } : null);
     if (!one) return;
     chip.append(mark(doc, one), mk(doc, 'span', 'tk-space-name', nameOf(one)));
     if (hasAsks()) chip.append(icon(doc, 'bell'));

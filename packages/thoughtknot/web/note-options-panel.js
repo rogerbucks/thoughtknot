@@ -79,7 +79,7 @@ export function buildOptions(ctx, body, add) {
     parts[key].setAttribute('aria-labelledby', tab.id);
   }
   add('rulesPart', 'tk-nm-part', parts.filter);
-  parts.filter.append(menuHeading(doc, 'By area, kind or tag, for now'));
+  parts.filter.append(menuHeading(doc, 'By topic, kind or tag, for now'));
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
   parts.look.append(menuHeading(doc, 'Saved views'));

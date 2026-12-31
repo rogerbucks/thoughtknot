@@ -85,7 +85,8 @@ The rules that the rest depends on.
 ## Opening and switching _(Proposed)_
 
 - **The name is always on screen,** in words, with a colour and a symbol: in the top bar, beside the title of an open note, and
-  in every box that makes something ("New note in Client A"). After a new note, the message has **Move**.
+  in the boxes for a new note and a new topic. On a phone an open note has room for the symbol only. With one workspace there is
+  no name beside a note, because there is nothing to tell apart. After a new note, the message has **Move**.
 - **Click the name to switch.** Pinned and recent ones come first. The list has a search box from the eighth on, and ⌘K finds
   them too. In the browser it also shows what is due or waits for review in each: "Client B · 2 due".
 - **Switching loads the page again,** so nothing of the other one stays in memory.
@@ -223,8 +224,9 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Taking one back works at once.** It is checked after the request has arrived in full, before each call in a batch, and
   before a change is saved (`src/space-recheck.mjs`), also when a tool waited for something in between. It is checked once more
   before the answer is given, with the level and what has to be left out as they are then.
-- **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
-  switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
+- **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane
+  shows one workspace and its name: the first one when Antigravity has it, or else the first that it was given. Switching in the
+  pane comes later. An assistant with several isn't shown the pane's own tools, and is refused them without the pane's pass.
 - **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
   kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. Outside tokens go
   through it (`src/external-callers.mjs`), and so does the plugin (`src/space-plugin.mjs`).
@@ -416,7 +418,7 @@ All of it stays switched off until step 9. Steps 1 to 5 show nothing.
 | 7 | A workspace with only private notes |
 | 8 | Copy and move, a whole topic too |
 | 9 | **Second adversarial review, of steps 6 to 8. Workspaces are turned on only when it passes** |
-| Later | Hand over, delete, other drives, Formal, shared public lists |
+| Later | Switching in the Antigravity pane, hand over, delete, other drives, Formal, shared public lists |
 
 If time runs out, step 7 goes to the next ship first. What slips gets its own review before it is turned on.
 
@@ -438,7 +440,7 @@ If time runs out, step 7 goes to the next ship first. What slips gets its own re
 
 ## Labels to change
 
-All of these change in the ship that turns workspaces on. Stored ids such as `workspace-main`, file names and settings keys stay. "Private vault" stays.
+**Done in step 6.** Stored ids such as `workspace-main`, file names and settings keys stay. "Private vault" stays.
 
 | Now | Where | Becomes |
 |---|---|---|
@@ -448,6 +450,6 @@ All of these change in the ship that turns workspaces on. Stored ids such as `wo
 | Active Workspaces, Workspaces & Threads | `web/mm-governance-deep.js`, `mm-portfolio-map.js` | Active topics, Topics & threads |
 | Search and filter workspace | `web/search-filter-ui.js` | Search and filter this topic |
 | Area, Research area, All areas | `web/app-shell-actions.js`, `research-scope.js`, `mm-dashboard.js`, `note-screen-*.js`, `stage2-*.js`, `mcp-app.js`, `mcp-shell.html` | Topic, All topics |
-| Workspace (Settings), Workspace root folder, Vault Root Folder | `web/settings-dialog.js`, `mcp-shell.html` | General. The folder is shown with each workspace |
-| Vault, Backup & Sync, Vault Status, Local Vault | `web/settings-dialog.js`, `mcp-shell.html`, `mcp-app.js`, `mm-dashboard.js`, `mm-stage5.js` | Workspaces and backup, Workspace status, Local workspace |
-| Connected to … vault, Vault zone | `web/app.js`, `web/index.html` | The workspace's name, and Research or Private |
+| Workspace (Settings), Workspace root folder, Vault Root Folder | `web/settings-dialog.js`, `mcp-shell.html` | General, and Folder of your notes |
+| Vault, Backup & Sync, Vault Status, Local Vault | `web/settings-dialog.js`, `mcp-shell.html`, `mcp-app.js`, `mm-dashboard.js`, `mm-stage5.js` | Workspace and backup, Workspace status, Local workspace |
+| Connected to … vault, Vault zone | `web/app.js`, `web/index.html` | Research notes, or Private notes |

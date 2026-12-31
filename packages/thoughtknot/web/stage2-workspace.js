@@ -120,7 +120,7 @@ function renderStage(ctx) {
       onReset: () => ctx.setOverride(null),
       onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
       onSaveMyView: async (payload) => {
-        if (activeNode._virtual) return void setStatus('Open an area or a note first to save a view of it.');
+        if (activeNode._virtual) return void setStatus('Open a topic or a note first to save a view of it.');
         await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
         await loadStage(ctx);
         setStatus(`Saved the view "${payload.name}".`);

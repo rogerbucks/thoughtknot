@@ -200,7 +200,7 @@ export function renderFocusFilterRibbon({
   bar.setAttribute('aria-label', 'Focus Filter');
 
   const topicSel = mk(doc, 'select', 'tk-stage2-select');
-  topicSel.setAttribute('aria-label', 'Research area');
+  topicSel.setAttribute('aria-label', 'Topic');
   fillAreaSelect(doc, topicSel, topics, f.topic);
   topicSel.onchange = () => callbacks.onChangeFilter?.({ ...f, topic: topicSel.value || null });
 

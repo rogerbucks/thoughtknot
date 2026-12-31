@@ -26,7 +26,7 @@ const say = wordsFor('appShellActions', {
   light: 'Light',
   dark: 'Dark',
   sameDevice: 'The same as this device',
-  researchArea: 'Research area',
+  researchArea: 'Topic',
   topicChangeSwitch: 'topic change switch',
   findScreen: 'Find on this screen',
   searchFilterPage: 'search filter page words',

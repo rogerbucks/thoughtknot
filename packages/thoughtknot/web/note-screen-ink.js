@@ -329,7 +329,7 @@ export function bindInk(ctx) {
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
       if (!isAllAreas(id)) return true;
-      ctx.setStatus('Open a note or an area to draw. All research can not hold drawings.');
+      ctx.setStatus('Open a note or a topic to draw. All research can not hold drawings.');
       return false;
     },
   });

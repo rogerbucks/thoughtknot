@@ -32,6 +32,7 @@ import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
 import { createRecover } from './private-recover.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
+import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
 
@@ -425,7 +426,7 @@ async function loadZone() {
       onRecheck: () => loadZone(),
     });
     if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
-    setStatus('Setup & Repair required before opening your vault.');
+    setStatus('Setup & Repair required before opening your notes.');
     return;
   }
   if (setupDlg && setupDlg.open && typeof setupDlg.close === 'function') setupDlg.close();
@@ -462,7 +463,7 @@ async function loadZone() {
   const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
   const topicLabel = active ? areaLabel(active) : allResearch();
-  setStatus(`Connected to ${label} vault · ${topicLabel} (${state.items.length} notes).`);
+  setStatus(`${label} notes · ${topicLabel} (${state.items.length} notes).`);
 }
 
 async function loadTopicData() {
@@ -1767,6 +1768,7 @@ function promptTextDialog(opts) {
     heading.className = 'tk-dialog-title';
     heading.textContent = titleText;
     dlg.appendChild(heading);
+    if (cfg.isNew) dlg.appendChild(spaceTag(document));
 
     const form = document.createElement('form');
     form.method = 'dialog';
@@ -1862,8 +1864,9 @@ function promptTextDialog(opts) {
 
 el.btnNewTopic.onclick = async () => {
   const name = await promptTextDialog({
-    title: 'New Workspace',
-    placeholder: 'Workspace name',
+    title: 'New topic',
+    isNew: true,
+    placeholder: 'Topic name',
     confirmLabel: 'Create',
     required: true,
   });
@@ -2850,5 +2853,5 @@ loadZone()
     if (next.said) setStatus(next.said);
   })
   .catch(() => {
-    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open the vault.');
+    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open your notes.');
   });

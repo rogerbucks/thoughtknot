@@ -360,7 +360,7 @@ export function renderSearchFilterBar({
 
   wrap.className = `tk-search-bar${evaluation?.active ? ' is-active' : ''}`;
   wrap.setAttribute('role', 'search');
-  wrap.setAttribute('aria-label', 'Search and filter workspace');
+  wrap.setAttribute('aria-label', 'Search and filter this topic');
 
   input.type = 'search';
   input.setAttribute('data-first', '1');

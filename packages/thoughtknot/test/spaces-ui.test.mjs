@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
+import { showSpaceName, spaceTag } from '../web/space-name.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 
@@ -280,4 +281,18 @@ test('when changes by assistants show is one choice for each workspace', async (
   await submit();
   assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/workflow`, { workflow: 'straight' }]]);
   assert.match(read(), /What waits already keeps waiting/);
+});
+
+test('the name stands beside a title only when there is more than one, and follows a change', () => {
+  const doc = makeFakeDoc();
+  doc.body = doc.createElement('body');
+  const tag = spaceTag(doc);
+  doc.body.append(tag);
+  assert.equal(tag.hidden, true);
+  doc.querySelectorAll = () => [tag];
+  showSpaceName(doc, { name: 'Client A', colour: 'teal', symbol: 'leaf' });
+  assert.deepEqual([tag.hidden, tag.children.at(-1).textContent], [false, 'Client A']);
+  assert.equal(spaceTag(doc).children.length, 2, 'one that is made later has it at once');
+  showSpaceName(doc, null);
+  assert.deepEqual([tag.hidden, tag.children.length], [true, 0]);
 });

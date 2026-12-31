@@ -173,7 +173,7 @@ function chooseNote(ctx, body, what, { keep, run }) {
     if (found.length === 0) list.appendChild(mk(doc, 'p', 'tk-nm-note', 'There is no other note that can take it.'));
     for (const note of found.slice(0, MAX_LISTED)) {
       const go = () => run(() => putInside(ctx, what, note, keep));
-      const hint = isMirroredTopicNode(note) ? 'a research area' : whereItIs(local, note.id);
+      const hint = isMirroredTopicNode(note) ? 'a topic' : whereItIs(local, note.id);
       list.appendChild(menuRow(doc, { key: `into-${note.id}`, label: note.title || 'Untitled', hint, run: go }));
     }
     const left = found.length - MAX_LISTED;

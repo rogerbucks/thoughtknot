@@ -303,6 +303,9 @@
   function applySnapshot(snap) {
     askLanguage();
     if (!snap || typeof snap !== 'object') return;
+    // Only an assistant's window with more than this one is told. In the browser the button in the top bar knows it.
+    const { workspace } = snap;
+    if (workspace) window.__TK_STAGE2_MODULES__?.['./space-name.js']?.showSpaceName(document, workspace);
     // The vault answers, so what an earlier window left behind can be read.
     if (forms) setTimeout(() => void forms.load(), 0);
     void keeping?.look.load();
@@ -370,15 +373,15 @@
       if (state.setupStatus?.needsSetup) {
         el.dbBadge.textContent = '⚠ Setup Required';
         el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = 'Setup & Repair required before opening vault data';
+        el.dbBadge.title = 'Setup & Repair required before opening your notes';
       } else if (sqlcipherOffline) {
         el.dbBadge.textContent = '⚠ SQLCipher Offline';
         el.dbBadge.className = 'mm-badge risk';
         el.dbBadge.title = state.sqlcipherError || 'SQLCipher is configured but offline';
       } else if (!state.sqlcipherConnected) {
-        el.dbBadge.textContent = '⚠ Local Vault';
+        el.dbBadge.textContent = '⚠ Local workspace';
         el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = 'SQLCipher daemon disconnected — using local vault fallback';
+        el.dbBadge.title = 'SQLCipher daemon disconnected — using the local workspace';
       }
     }
     if (el.settingsAlertDot) {
@@ -388,7 +391,7 @@
       ? 'SQLCipher AES-256 · Live'
       : sqlcipherOffline
         ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
-        : 'Local Vault (disconnected)';
+        : 'Local workspace (disconnected)';
     const vaultSnapInfo = state.backupStatus
       ? ' · Snapshots: ' + (state.backupStatus.count || 0) + ' · Latest: ' + (state.backupStatus.latest || 'none')
       : '';
@@ -733,7 +736,7 @@
           'p',
           'mm-sub',
           state.missionStore === 'all'
-            ? 'No records in this workspace yet. Select a store above to add one.'
+            ? 'No records in this topic yet. Select a store above to add one.'
             : 'No records in this store yet. Click "+ Add Record" above to create one.',
         ),
       );
@@ -777,7 +780,7 @@
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
-      tblCard.appendChild(wrapTableScroll(tbl, 'Workspace records table'));
+      tblCard.appendChild(wrapTableScroll(tbl, 'Table of records'));
     }
     stack.appendChild(tblCard);
     root.appendChild(stack);
@@ -2423,7 +2426,7 @@
           }
           if (stage2Host) stage2Host.reloadIfActive();
           setStatus(
-            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its area, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
+            `Saved note "${payload.itemRecord.name}"${isInArea ? ' in its topic, because the note it was for can’t hold it' : ''}${payload.blockedCount > 0 ? ` (omitted ${payload.blockedCount} Tier 1 attachment(s))` : ''}.`,
           );
           return { failed };
         },
@@ -3466,7 +3469,7 @@
           await refreshHostStatus();
           setStatus('Private vault unlocked.');
         } catch (err) {
-          setVaultErr(err?.message || 'Vault action failed.');
+          setVaultErr(err?.message || 'That did not work.');
         }
       };
     }
@@ -3586,7 +3589,7 @@
           ? 'SQLCipher AES-256 · Live'
           : state.sqlcipherConfigured
             ? 'SQLCipher Offline' + (state.sqlcipherError ? ' — ' + state.sqlcipherError : '')
-            : 'Local Vault (disconnected)';
+            : 'Local workspace (disconnected)';
         const summary = conn + ' · Snapshots: ' + (st.count || 0) + ' · Latest: ' + (st.latest || 'none');
         el.btnBackup.title = summary;
         if (el.settingsVaultMeta) el.settingsVaultMeta.textContent = summary;
@@ -3613,7 +3616,7 @@
         applySnapshot(r.structuredContent);
         stage2Host?.reloadIfActive?.();
       })
-      .catch((err) => setStatus('Could not change the research area: ' + (err?.message || err)));
+      .catch((err) => setStatus('Could not change the topic: ' + (err?.message || err)));
   }
   el.topicSelect.onchange = () => void setResearchScope(el.topicSelect.value);
   el.btnDraftMission.onclick = () => {
