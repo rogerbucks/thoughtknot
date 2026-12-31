@@ -279,6 +279,25 @@ button:disabled {
   font-size: 14px;
 }
 
+.card-name {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--well);
+  border: 1px solid var(--card-selected);
+  border-radius: 6px;
+}
+
+.canvas-empty {
+  position: absolute;
+  inset-block-start: 72px;
+  inset-inline-start: 24px;
+  max-width: 320px;
+  pointer-events: auto;
+}
+
 .card-node .card-meta {
   font-size: 12px;
   color: var(--muted);
@@ -611,8 +630,31 @@ dialog::backdrop {
     padding: 8px 10px;
     gap: 8px;
   }
+  /* One row that slides, in place of four. */
   .host-controls {
     width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .host-controls > * {
+    flex: 0 0 auto;
+  }
+  .sidebar .nav-list {
+    flex-direction: row;
+    margin: 0;
+    overflow-x: auto;
+  }
+  .sidebar .nav-list > * {
+    flex: 0 0 auto;
+  }
+  .workspace {
+    grid-template-rows: auto minmax(360px, 1fr) auto;
+  }
+  .sidebar {
+    padding-block: 8px;
+  }
+  .sidebar section:has(> .nav-list:empty) {
+    display: none;
   }
   .sidebar,
   .inspector {

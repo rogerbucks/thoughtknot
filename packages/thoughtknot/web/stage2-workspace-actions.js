@@ -225,6 +225,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       renderStage();
     },
     onEditTitle: (...title) => ctx.saveTitle(...title),
+    onTypeTitle: (id, from, words) => (words ? ctx.titleIsTyped(id, from, words) : ctx.titleIsLeft(id)),
     drawLayout: (node, data) => {
       if (data.mode === 'hierarchy') return renderTree(ctx, node, data, nodesById);
       if (isMeasured(data.mode)) return renderMeasures(ctx, node, data, nodesById);

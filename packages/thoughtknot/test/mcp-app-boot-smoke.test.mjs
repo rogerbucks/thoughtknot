@@ -13,6 +13,8 @@ import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import * as privateLock from '../web/private-lock.js';
 import { allResearch } from '../web/common-words.js';
+import * as cardName from '../web/card-name.js';
+import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
 import { coverPage, createUnsent } from '../web/unsent-files.js';
@@ -593,7 +595,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, { allResearch });
+  Object.assign(ctx, researchScope, recordPage, cardName, { allResearch, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
@@ -611,7 +613,14 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   };
   ctx.createStage2Workspace = (options) => {
     seen.options = options;
-    seen.workspace = { openSlashPalette() {}, load: async () => {}, async leaveVault() {}, enterVault() {}, hide() {} };
+    seen.workspace = {
+      openSlashPalette() {},
+      load: async () => {},
+      async leaveVault() {},
+      enterVault() {},
+      hide() {},
+      stopDrawing() {},
+    };
     return seen.workspace;
   };
   ctx.keepState = (state, calls) => {
@@ -1000,6 +1009,7 @@ test('browser app: a note pressed in Research opens in the note screen, and Back
   });
   const research = byId.get('research-wrap');
   Object.assign(byId.get('btn-view-research'), { textContent: '🔬 Research' }).click();
+  ended = 0;
   research.scrollTo = ({ top }) => (research.wentTo = top);
   research.scrollTop = 320;
   await calls.openRecord('items', { id: 'f1', name: 'Clay soil' });
@@ -1058,4 +1068,22 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   assert.match(byId.get('insHead').textContent, /Which tomato/);
   byId.get('lensDashboard').click();
   assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
+});
+
+test('the browser app opens on Notes, and does not count the notes of one screen as all of them', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const asked = [];
+  const answer = async (url) => {
+    asked.push(url);
+    return { ok: true, status: 200, json: async () => ({ records: [], privateVault: {} }) };
+  };
+  const { byId, state } = await bootWebApp(indexHtml, answer, {
+    first: answer,
+    language: { connect: async () => {} },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(state.surface, 'stage2');
+  assert.deepEqual([byId.get('stage2-wrap').hidden, byId.get('canvas-wrap').hidden], [false, true]);
+  assert.doesNotMatch(byId.get('status-strip').textContent, /0 notes/);
+  assert.ok(!asked.some((url) => url.includes('/collections/watchers')), 'there is no such list to ask for');
 });
