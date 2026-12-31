@@ -46,7 +46,8 @@ A security fault stays out of public issues and pull requests until it is fixed.
 1. Fix it on `main` first, with a test, as usual.
 2. If `main` has nothing else that is new, move the ship to that commit in `ships.json`.
 3. If it has, pick only the fix onto the branch `ship/1`, through a pull request against that branch. Start the branch from
-   the ship's commit. Then move `ships.json` to the new commit.
+   the ship's commit. GitHub does not wait for the checks there, so look at them yourself. When they are green, move
+   `ships.json` to the new commit.
 4. The new commit has not been reviewed, so PROD waits until the fix is checked and `"reviewed"` is moved too.
 
 A fix may not add a database format to a ship. A version with a format that `main` lacks is refused.

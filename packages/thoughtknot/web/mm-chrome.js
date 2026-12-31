@@ -395,7 +395,9 @@
         inp.value = '';
         bar.classList.add('is-collapsed');
       };
-      trig.onclick = openBar;
+      window.__TK_FIND_HERE__ = openBar;
+      const openPalette = () => window.__TK_STAGE2_MODULES__?.['./app-palette.js']?.openPalette();
+      trig.onclick = () => openPalette() || openBar();
       if (cls) cls.onclick = closeBar;
       if (prev) prev.onclick = () => stepHit(-1);
       if (next) next.onclick = () => stepHit(1);
@@ -432,11 +434,6 @@
         } else if ((ev.metaKey || ev.ctrlKey) && ev.key === '0') {
           ev.preventDefault();
           prefs.uiZoom = 1;
-          applyPrefs();
-        } else if (ev.altKey && ev.shiftKey && ev.key.toLowerCase() === 't') {
-          ev.preventDefault();
-          const order = ['auto', 'light', 'dark'];
-          prefs.themeMode = order[(order.indexOf(prefs.themeMode) + 1) % 3];
           applyPrefs();
         }
       });

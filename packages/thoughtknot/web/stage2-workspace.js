@@ -375,7 +375,6 @@ export function createStage2Workspace({
     /** A long note is drawn in several steps. */
     isDrawn: () => !local.renderer?._queue.length,
     setDetails: (open) => ctx.setDetails(open),
-    openSlashPalette: () => ctx.slashPalette.open('/'),
     setFocusFilter: (f) => void (local.focusFilter = f),
     setSearchQuery: (q) => (void (local.searchQuery = q), renderStage(ctx)),
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],

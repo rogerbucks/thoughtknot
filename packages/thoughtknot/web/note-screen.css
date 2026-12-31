@@ -1735,3 +1735,102 @@
   margin-block: -10px;
   margin-inline: -16px -14px;
 }
+
+/* Search inside the note (#3437) */
+.tk-find {
+  position: absolute;
+  right: 128px;
+  bottom: 16px;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 144px);
+  padding: 3px;
+  border: 1px solid var(--tk-border);
+  border-radius: 24px;
+  background: var(--tk-card);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.32);
+}
+
+.tk-find[hidden] {
+  display: none;
+}
+
+.tk-find-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tk-note-screen .tk-find .tk-nb {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.tk-find-words {
+  flex: 1;
+  width: 190px;
+  min-width: 90px;
+  min-height: 40px;
+  margin-left: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: 20px;
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.tk-find-count {
+  min-width: 44px;
+  padding: 0 6px;
+  color: var(--tk-ink);
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.is-finding .tk-note-item.is-foot {
+  bottom: 78px;
+}
+
+::highlight(tk-find) {
+  background-color: color-mix(in srgb, var(--tk-warn) 38%, transparent);
+}
+
+/* Underlined too, so that colour is not the only sign. */
+::highlight(tk-find-now) {
+  background-color: var(--tk-warn);
+  color: var(--tk-card);
+  text-decoration: underline 2px;
+}
+
+/* An item goes with the box it is in, so that no gap is left. */
+.is-no-match:not(.layout-body-spatial > .tk-slot > *),
+.tk-slot:not(.layout-body-spatial > *):has(> .is-no-match) {
+  display: none;
+}
+
+.layout-body-spatial > .tk-slot:has(> .is-no-match) {
+  opacity: 0.2;
+}
+
+@container note-screen (max-width: 700px) {
+  .tk-find {
+    position: static;
+    order: 8;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .tk-find-row {
+    justify-content: space-between;
+  }
+}
