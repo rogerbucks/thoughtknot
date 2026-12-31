@@ -88,7 +88,8 @@ function entriesOf(db, filter) {
   return { entries: [...found], next: null };
 }
 
-const writerOf = (row) => {
+/** Who made a change, for the screens. */
+export const writerOf = (row) => {
   if (row.actor_kind === 'human' || isByAppWindow(row.actor_id)) return 'me';
   return row.actor_kind === 'ai' ? 'assistant' : 'app';
 };

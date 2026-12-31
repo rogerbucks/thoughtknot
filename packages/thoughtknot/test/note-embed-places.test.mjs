@@ -80,11 +80,22 @@ test('Freeze keeps a place as it is, Update brings it up to date, and Follow let
   assert.ok(first.kept);
   assert.equal(fx.stored().split('\n\n').length, 3);
   assert.match(fx.words(fx.box()), /Frozen, \d/);
-  assert.equal(fx.byKey('embed-update-gate'), undefined, 'there is nothing newer');
+  assert.equal(fx.byKey('embed-since-gate'), undefined, 'there is nothing newer');
   await fx.change('gate', { title: 'New gate' });
   await fx.reload();
   assert.doesNotMatch(fx.words(fx.box()), /New gate/);
-  await fx.press('embed-update-gate');
+  await fx.press('embed-since-gate');
+  assert.match(
+    fx.panel('since'),
+    /1 change since \d.*New gate.*Update to the newest.*Stay on/s,
+    'what changed shows first',
+  );
+  await fx.press('since-stay');
+  assert.equal(fx.byKey('embed-since-gate'), undefined, 'to stay is remembered');
+  assert.equal(readEmbed(fx.stored().split('\n\n')[1]).kept, first.kept);
+  await fx.menu();
+  await fx.press('embed-since');
+  await fx.press('since-update');
   const second = readEmbed(fx.stored().split('\n\n')[1]);
   assert.ok(second.kept !== first.kept);
   assert.match(fx.words(fx.box()), /New gate/);
@@ -115,6 +126,29 @@ test('what is added to a decision starts frozen, and a frozen place that lost it
   await fx.press('item-more');
   await fx.press('embed-follow');
   assert.equal(fx.stored(), `Words.\n\n${line('gate')}`);
+});
+
+test('a list of changes is short at first, says why, and leaves out what is not reviewed', async (t) => {
+  const fx = await open(t, 'Words.', {
+    before: async (fx) => {
+      tick(fx, 'jobs', 'gate', 'seeds');
+      const { kept } = await fx.api('/api/core/research/places/freeze', { method: 'POST', body: { note: 'jobs' } });
+      await fx.change('diary', { content_json: { note: writeEmbed({ id: 'jobs', as: 'table', kept }) } });
+      const reasons = { a: { words: 'Blue seeds', why: 'The shop has no others' } };
+      await fx.change('seeds', { title: 'Blue seeds', content_json: { note: 'Blue seeds', reasons } });
+      await fx.change('jobs', { title: 'All jobs' });
+      tick(fx, 'jobs', 'gate', 'seeds');
+      await fx.change('gate', { title: 'A gate by Sara' }, fx.assistant);
+    },
+  });
+  await fx.press('embed-since-jobs');
+  const said = fx.panel('since');
+  assert.match(said, /2 changes since/);
+  assert.match(said, /Blue seeds.*The shop has no others/s);
+  assert.match(said, /Not reviewed yet.*A gate by Sara.*Update to the newest/s);
+  await fx.press('since-update');
+  assert.match(fx.words(fx.box()), /All jobs.*Blue seeds/s);
+  assert.doesNotMatch(fx.words(fx.box()), /A gate by Sara/);
 });
 
 test("an assistant's window has no dated copies, and an assistant is told only that something is hidden", async (t) => {

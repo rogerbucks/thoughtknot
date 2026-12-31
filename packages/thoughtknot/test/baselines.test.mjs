@@ -20,6 +20,7 @@ import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { runIntake } from '../src/intake.mjs';
+import { changesSince, stayOn } from '../src/place-changes.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { runWatcher } from '../src/watcher-engine.mjs';
 import { readingIn, whoWrites, writingAs } from '../src/who-writes.mjs';
@@ -180,7 +181,7 @@ test('a stroke that came while the tick was off waits, and a frozen place says t
   user(() => undoStep(v.db, { step: off }, ME));
   assert.deepEqual([v.show('sketch').strokes?.length, v.show('sketch').is_waiting], [1, true]);
 
-  const { kept } = user(() => freezePlace(v.db, 'plan', ME));
+  const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
   assert.equal(v.show('plan', kept).is_newer, false);
   user(() => updatePlacement(v.db, 'p-plan-roses', 1, { properties_json: { size: 'big' } }));
   assert.equal(v.show('plan', kept).is_newer, true);
@@ -226,7 +227,7 @@ test('what a deleted field said is in no place, no new frozen copy, and gone wit
   const changes = [{ node_id: 'roses', expected_rev: 1, set: { [cost.id]: 4321 } }];
   user(() => setFieldValues(v.repo, { changes }, ME));
   v.tick('roses');
-  const freeze = () => user(() => freezePlace(v.db, 'roses', ME)).kept;
+  const freeze = () => user(() => freezePlace(v.db, { note: 'roses' }, ME)).kept;
   const before = freeze();
   await v.change('roses', { title: 'Red roses' });
   const kept = () => JSON.stringify(v.db.db.prepare('SELECT node_json FROM baselines').all());
@@ -513,7 +514,7 @@ test('a frozen place stays, says when there is something newer, and updates only
   for (const id of ['plan', 'roses']) v.add(id);
   v.put('plan', 'roses');
   v.tick('plan', 'roses');
-  const freeze = () => user(() => freezePlace(v.db, 'plan', ME)).kept;
+  const freeze = () => user(() => freezePlace(v.db, { note: 'plan' }, ME)).kept;
   const first = freeze();
   assert.equal(v.show('plan', first).is_newer, false);
   await v.change('roses', { title: 'Its roses' });
@@ -532,10 +533,12 @@ test('an assistant can not see or freeze what places show, and never learns what
   v.tick('roses');
   await v.change('roses', { title: 'Its roses' });
   const body = { places: [{ note: 'roses' }], note: 'roses' };
-  for (const at of ['/places/show', '/places/freeze']) {
+  for (const at of ['/places/show', '/places/freeze', '/places/changes', '/places/stay']) {
     const { structuredContent: out } = await v.ask('POST', at, body);
     assert.deepEqual([out.ok, out.code], [false, 'not_found'], at);
-    assert.equal((await v.ask('POST', at, body, { window_pass: v.pass() })).structuredContent.ok, true, at);
+    const { structuredContent: own } = await v.ask('POST', at, body, { window_pass: v.pass() });
+    assert.equal(own.code === 'not_found', false, `${at} is there for the user`);
+    if (/show|freeze/.test(at)) assert.equal(own.ok, true, at);
   }
 });
 
@@ -564,4 +567,48 @@ test('tidying the history leaves baselines, a copy of the vault has them, and re
   assert.equal(copy.says('roses'), 'roses');
   user(() => v.repo.purgeRecord({ tableName: 'nodes', recordId: 'roses' }));
   assert.equal(all(v.db), '[]');
+});
+
+test('what changed since a place was frozen: what matters with its reason, a count of the rest, and what still waits', async (t) => {
+  const v = openVault(t);
+  v.add('roses');
+  v.add('plan');
+  v.put('plan', 'roses');
+  v.tick('roses');
+  v.tick('plan');
+  const { kept } = user(() => freezePlace(v.db, { note: 'plan' }, ME));
+  const read = () => changesSince(v.db, { note: 'plan', kept });
+  assert.deepEqual([read().count, read().rest, read().waiting], [0, 0, []]);
+
+  await v.change('roses', { title: 'Red roses' });
+  assert.equal(read().count, 0, 'what nobody looked at is no change yet');
+  assert.deepEqual(
+    read().waiting.map((one) => [one.id, one.parts.map(({ was, now }) => [was, now])]),
+    [['roses', [['roses', 'Red roses']]]],
+  );
+  v.tick('roses');
+  v.tick('plan');
+  const { changes, waiting, seen } = read();
+  assert.deepEqual([changes.length, changes[0].id, changes[0].state, waiting], [1, 'roses', 'changed', []]);
+  assert.deepEqual(
+    [changes[0].parts[0].was, changes[0].parts[0].now, changes[0].by],
+    ['roses', 'Red roses', 'assistant'],
+  );
+
+  const shown = () => v.show('plan', kept);
+  assert.deepEqual([shown().is_newer, shown().stays], [true, false]);
+  assert.throws(() => user(() => stayOn(v.db, { note: 'plan', kept, seen: 'older' }, ME)), /changed again/);
+  user(() => stayOn(v.db, { note: 'plan', kept, seen }, ME));
+  assert.deepEqual([shown().is_newer, shown().stays], [true, true], 'it does not ask again');
+  user(() => stayOn(v.db, { note: 'plan', kept }, ME));
+  assert.equal(shown().stays, false, 'Undo asks again');
+  user(() => stayOn(v.db, { note: 'plan', kept, seen }, ME));
+  user(() => v.repo.updateNode('roses', v.repo.getNode('roses').rev, { title: 'White roses' }, ME));
+  assert.equal(shown().stays, false, 'another change asks again');
+  user(() => deleteNode(v.db, 'roses', ME));
+  assert.deepEqual(
+    read().changes.map((one) => [one.id, one.state]),
+    [['roses', 'removed']],
+  );
+  assert.throws(() => changesSince(v.db, { note: 'plan', kept: 'other' }), /is gone/);
 });

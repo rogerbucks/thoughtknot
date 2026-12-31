@@ -4,7 +4,7 @@ import { sameNote } from './baseline-guard.mjs';
 import { createSnapshotRecord } from './core-repo-entities.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { answersOn, withAnswers } from './core-repo-formulas.mjs';
-import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { canonicalJson, nowUtcZ, sha256Canonical } from './core-repo-helpers.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { endedKeys, hideInNote } from './field-privacy.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
@@ -33,8 +33,8 @@ function noteIn(db, base) {
   const ended = endedKeys(db).filter((one) => one.until > base.as_at_rev_id);
   return parse(hideInNote(base.node_json, new Set(ended.map((one) => one.key))));
 }
-const rowOf = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ?').get(id) ?? null;
-const placesIn = (db, id) =>
+export const rowOf = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ?').get(id) ?? null;
+export const placesIn = (db, id) =>
   db.prepare('SELECT * FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx, id').all(id);
 const strokesOf = (db, id) =>
   db.prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq, stroke_id').all(id);
@@ -55,7 +55,7 @@ function isTakenByAssistant(db, id) {
   return last?.actor_kind === 'ai' && !isByAppWindow(last.actor_id) && last.decision !== 'keep';
 }
 
-const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));
+export const isGone = (db, row) => !row || (row.deleted_at !== null && !isTakenByAssistant(db, row.id));
 
 const ITEM = [
   ...['child_id', 'x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order'],
@@ -79,7 +79,8 @@ function versionOf(db, id, root = null) {
   }
   const strokes = base.strokes_json ? JSON.parse(base.strokes_json) : null;
   const places = JSON.parse(base.items_json).map((one) => ({ ...one, parent_id: id }));
-  return { node: kept, places, strokes, setAt: base.set_at, isWaiting: true, ...tickOf(live, base) };
+  const asAt = base.as_at_rev_id;
+  return { node: kept, places, strokes, setAt: base.set_at, isWaiting: true, asAt, ...tickOf(live, base) };
 }
 
 const tickOf = (live, base) => ({
@@ -90,7 +91,8 @@ const tickOf = (live, base) => ({
 const itemsOf = (db, root) =>
   root.places.flatMap((place) => {
     const item = versionOf(db, place.child_id, root);
-    return item ? [{ place, node: item.node, strokes: item.strokes ?? null, isWaiting: Boolean(item.isWaiting) }] : [];
+    const { node, strokes = null, isWaiting = false, asAt = null } = item ?? {};
+    return item ? [{ place, node, strokes, isWaiting, asAt }] : [];
   });
 
 /**
@@ -132,15 +134,16 @@ function withFreshAnswers(db, shown) {
 }
 
 /** A note as a place draws it: its words and fields, and what is inside it, in order. */
-function drawn(db, id) {
+export function drawn(db, id) {
   const root = versionOf(db, id);
   if (!root) return null;
   const items = itemsOf(db, root);
-  const isWaiting = Boolean(root.isWaiting) || items.some((one) => one.isWaiting);
-  return withFreshAnswers(db, { ...root, items, isWaiting });
+  const isRootWaiting = Boolean(root.isWaiting);
+  const isWaiting = isRootWaiting || items.some((one) => one.isWaiting);
+  return withFreshAnswers(db, { ...root, items, isWaiting, isRootWaiting });
 }
 
-function frozen(db, noteId, copyId) {
+export function frozen(db, noteId, copyId) {
   const copy = db.prepare('SELECT * FROM snapshots WHERE id = ? AND root_node_id = ?').get(copyId, noteId);
   if (!copy) return null;
   const { nodes = [], placements = [], strokes = {}, answers = {} } = JSON.parse(copy.payload_json);
@@ -170,6 +173,22 @@ const withStrokes = (db, shown) => ({
   items: shown.items.map((one) => ({ ...one, strokes: one.strokes ?? strokesOf(db, one.node.id) })),
 });
 
+/** Changes with anything that a place could show, so that a choice covers only what was on the screen. */
+export const seenOf = (shown) =>
+  sha256Canonical([shown, ...shown.items].map(({ node, place }) => [node.id, node.rev, place?.rev ?? null]));
+
+/** Whether the user chose to stay on this copy, and nothing in the note changed since then. */
+function isStaying(db, { note, kept, newest }) {
+  const last = db.prepare(
+    `SELECT json_extract(diff_json, '$.seen_copy') FROM revisions WHERE table_name = 'reviews' AND record_id = ?
+     ORDER BY rev_id DESC LIMIT 1`,
+  );
+  const id = last.pluck().get(`${STAY}${kept}`);
+  const seen = id ? frozen(db, note, id) : null;
+  return Boolean(seen) && saysTheSame(seen, newest);
+}
+export const STAY = 'stay/';
+
 const itemsOut = (items) => items.map(({ place, node, strokes }) => ({ place, node, strokes: strokes ?? null }));
 
 function show(db, { note, kept = null }) {
@@ -179,12 +198,15 @@ function show(db, { note, kept = null }) {
     const copy = frozen(db, note, kept);
     // A note that the user deleted takes its frozen copies with it, for as long as it is in the bin.
     if (!copy || isGone(db, rowOf(db, note))) return { note, kept, state: 'gone' };
+    const now = newest && withStrokes(db, newest);
+    const isNewer = Boolean(now) && !saysTheSame(copy, now);
     return {
       note,
       kept,
       state: 'frozen',
       frozen_at: copy.frozenAt,
-      is_newer: Boolean(newest) && !saysTheSame(copy, withStrokes(db, newest)),
+      is_newer: isNewer,
+      stays: isNewer && isStaying(db, { note, kept, newest: now }),
       node: copy.node,
       strokes: copy.strokes,
       items: itemsOut(copy.items),
@@ -226,30 +248,33 @@ export function showPlaces(studioDb, { places, inside = null }) {
 }
 
 /** Makes a dated copy of what a place would show now. It is what a frozen place names, also after an update. */
-export function freezePlace(studioDb, noteId, ctx) {
+export function freezePlace(studioDb, { note, seen = null }, ctx) {
+  return studioDb.writeImmediate((db) => copyOf(db, { note, seen }, ctx)).result;
+}
+
+export function copyOf(db, { note: noteId, seen }, ctx) {
   if (!isSafeId(noteId)) throw new Refusal('schema', 'A note is required.');
-  return studioDb.writeImmediate((db) => {
-    const newest = drawn(db, noteId);
-    if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
-    const all = withStrokes(db, newest);
-    const lines = [all, ...all.items].filter((one) => one.strokes.length > 0);
-    const payload = {
-      root_node_id: noteId,
-      // Whether and when the user checked something is not for the assistants, which can read a copy.
-      nodes: [...new Map([all, ...all.items].map(({ node }) => [node.id, { ...node, verified_at: null }])).values()],
-      placements: all.items.map(({ place }) => place),
-      edges: [],
-      ...(Object.keys(all.answers).length > 0 ? { answers: all.answers } : {}),
-      ...(lines.length > 0 ? { strokes: Object.fromEntries(lines.map((one) => [one.node.id, one.strokes])) } : {}),
-    };
-    const media = db.prepare('SELECT DISTINCT blob_id FROM node_blobs WHERE node_id = ?').pluck();
-    const blobIds = payload.nodes.flatMap((node) => media.all(node.id));
-    const who = { ...ctx, actorKind: 'human', now: ctx.now ?? nowUtcZ() };
-    const copy = createSnapshotRecord(
-      { writeImmediate: (fn) => ({ result: fn(db) }) },
-      { rootNodeId: noteId, payload, blobIds },
-      who,
-    );
-    return { kept: copy.id, frozen_at: copy.recorded_at };
-  }).result;
+  const newest = drawn(db, noteId);
+  if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
+  if (seen && seen !== seenOf(newest)) throw new Refusal('precondition', 'It changed again. Look at it once more.');
+  const all = withStrokes(db, newest);
+  const lines = [all, ...all.items].filter((one) => one.strokes.length > 0);
+  const payload = {
+    root_node_id: noteId,
+    // Whether and when the user checked something is not for the assistants, which can read a copy.
+    nodes: [...new Map([all, ...all.items].map(({ node }) => [node.id, { ...node, verified_at: null }])).values()],
+    placements: all.items.map(({ place }) => place),
+    edges: [],
+    ...(Object.keys(all.answers).length > 0 ? { answers: all.answers } : {}),
+    ...(lines.length > 0 ? { strokes: Object.fromEntries(lines.map((one) => [one.node.id, one.strokes])) } : {}),
+  };
+  const media = db.prepare('SELECT DISTINCT blob_id FROM node_blobs WHERE node_id = ?').pluck();
+  const blobIds = payload.nodes.flatMap((node) => media.all(node.id));
+  const who = { ...ctx, actorKind: 'human', now: ctx.now ?? nowUtcZ() };
+  const copy = createSnapshotRecord(
+    { writeImmediate: (fn) => ({ result: fn(db) }) },
+    { rootNodeId: noteId, payload, blobIds },
+    who,
+  );
+  return { kept: copy.id, frozen_at: copy.recorded_at };
 }
