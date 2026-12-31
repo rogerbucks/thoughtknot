@@ -197,7 +197,10 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
     if (from.includes('.restoring-') && to === path.join(vault, 'research.sqlite')) throw new Error('disk full');
     return rename(from, to);
   });
-  assert.throws(() => restoreVaultBackup(snap, vault, { overwrite: true, keyProvider }), /disk full/);
+  assert.throws(
+    () => restoreVaultBackup(snap, vault, { overwrite: true, keyProvider }),
+    /disk full The vault is as it was before the restore\./,
+  );
   failing.mock.restore();
   assert.deepEqual(files(), before);
   assert.deepEqual(fs.readdirSync(tmp).sort(), ['live', 'snap', 'vault']);
@@ -229,7 +232,8 @@ test('restoring over a vault keeps what it replaces, and puts it back when a ste
   assert.ok(cuts > 5);
 
   let said = '';
-  const onKept = (dir) => (said = titles(vault).includes('newest') ? dir : 'too late');
+  const hasWal = () => fs.existsSync(path.join(vault, 'research.sqlite-wal'));
+  const onKept = (dir) => (said = hasWal() ? dir : 'too late');
   const { replacedDir } = restoreVaultBackup(snap, vault, { overwrite: true, keyProvider, onKept });
   assert.equal(said, replacedDir);
   assert.deepEqual(titles(vault), ['old']);
