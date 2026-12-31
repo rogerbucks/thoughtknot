@@ -68,6 +68,7 @@ export const RISKY = {
     `${WEB}item-fold.js`,
     `${WEB}item-map.js`,
     `${WEB}item-place.js`,
+    `${WEB}private-lock.js`,
     `${WEB}note-field*`,
     `${WEB}note-table*`,
     `${WEB}note-options*`,

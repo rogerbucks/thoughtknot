@@ -52,7 +52,11 @@ export class VaultStore {
     this.keyRing.lock = () => {
       this._closePrivateMemDb();
       this._dirty.private = true;
-      return origLock();
+      const wasOpen = this.keyRing.status().unlocked;
+      const status = origLock();
+      // Said for every way of locking, by itself after half an hour too, so that open pages can close its notes.
+      if (wasOpen) this._emit({ type: 'vault_locked', zone: 'private' });
+      return status;
     };
   }
 
@@ -354,9 +358,7 @@ export class VaultStore {
   lockPrivate() {
     this._closePrivateMemDb();
     this._dirty.private = true;
-    const status = this.keyRing.lock();
-    this._emit({ type: 'vault_locked', zone: 'private' });
-    return status;
+    return this.keyRing.lock();
   }
 
   summary(zone) {

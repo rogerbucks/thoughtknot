@@ -13,6 +13,7 @@ import {
   renderContainersAndNarrativesSection,
   renderNoteContainerActions,
 } from './containers-ui.js';
+import { saidLocked, watchLock } from './private-lock.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
   ALL_AREAS,
@@ -284,14 +285,19 @@ function connectEvents() {
       loadTopicData().catch(() => {});
     }
   };
+  // After sleep, or a lost connection, the vault can have locked without a message.
+  evs.onopen = () => void refreshStatus().catch(() => {});
   state.events = evs;
 }
+
+const onVaultState = watchLock({ view: window, isPrivateOpen: () => state.zone === 'private' });
 
 async function refreshStatus() {
   const st = await api('/api/status');
   state.authenticated = true;
   if (st.csrf) state.csrf = st.csrf;
   state.privateStatus = st.privateVault;
+  onVaultState(st.privateVault);
   state.setupStatus = st.setupStatus || null;
   el.btnAuth.textContent = 'Sign Out';
 
@@ -1741,6 +1747,8 @@ el.btnAuth.onclick = async () => {
     if (state.events) state.events.close();
     el.btnAuth.textContent = 'Sign In';
     setStatus('Signed out.');
+    // So that no note stays on the screen.
+    window.location.reload();
     return;
   }
   openAuthDialog();
@@ -2529,7 +2537,11 @@ if ('serviceWorker' in navigator) {
 }
 
 loadZone()
-  .then(() => connectEvents())
+  .then(() => {
+    connectEvents();
+    const said = saidLocked(window);
+    if (said) setStatus(said);
+  })
   .catch(() => {
     setStatus('Sign in with your ThoughtKnot access code to open the vault.');
   });

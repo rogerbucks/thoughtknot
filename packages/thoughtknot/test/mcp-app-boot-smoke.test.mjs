@@ -10,6 +10,7 @@ import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
+import * as privateLock from '../web/private-lock.js';
 import * as researchScope from '../web/research-scope.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
@@ -588,6 +589,7 @@ async function bootWebApp(indexHtml, respond) {
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope);
   ctx.attachContainerNav = () => {};
+  Object.assign(ctx, privateLock);
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
