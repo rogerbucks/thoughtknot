@@ -36,6 +36,7 @@ import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
+import { bindAlign } from './note-align.js';
 import { bindPens, drawPenBar } from './note-pens.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -151,6 +152,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
   bindPens(ctx, screen);
+  bindAlign(ctx, screen);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);

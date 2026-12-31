@@ -151,7 +151,7 @@
         applyPrefs();
       },
       resetDefaults: () => {
-        Object.assign(prefs, DEFAULT_UI_PREFS);
+        Object.assign(prefs, DEFAULT_UI_PREFS, { textSize: undefined, corners: undefined });
         applyPrefs();
       },
       subscribe: (fn) => {
@@ -343,8 +343,15 @@
         tabId: 'appearance',
         section: 'Accessibility',
         label: 'Text size',
-        hint: 'Make words bigger, up to 200%',
-        keywords: 'font larger bigger words read eyes vision accessibility',
+        hint: 'Make words smaller or bigger, from 80% to 200%',
+        keywords: 'font larger bigger smaller words read eyes vision accessibility',
+      });
+      tagSearchable(access.corners, {
+        tabId: 'appearance',
+        section: 'Theme & Mode',
+        label: 'Corners',
+        hint: 'Square, slightly rounded or round',
+        keywords: 'corner round rounded square radius shape button card pill look',
       });
       tagSearchable(access.access, {
         tabId: 'appearance',
@@ -353,7 +360,7 @@
         hint: 'Stronger contrast, focus ring, bigger buttons, words beside icons',
         keywords: 'wcag a11y contrast focus target icon labels vision motor keyboard',
       });
-      hostEl.append(access.text, access.access);
+      hostEl.append(access.text, access.corners, access.access);
     }
     const less = window.__TK_LESS__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
     if (less) {

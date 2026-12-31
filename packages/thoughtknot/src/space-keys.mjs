@@ -48,7 +48,7 @@ export class KeychainAppKey {
     try {
       return this._reader.findMasterKey();
     } catch {
-      throw new Refusal('auth', "The app key in the Keychain can't be read.");
+      throw new Refusal('unavailable', "The app key in the Keychain can't be read.");
     }
   }
 
@@ -58,7 +58,7 @@ export class KeychainAppKey {
     try {
       this._execFile('security', ['-i'], { input: line, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
     } catch {
-      throw new Refusal('auth', "The app key can't be saved in the Keychain.");
+      throw new Refusal('unavailable', "The app key can't be saved in the Keychain.");
     }
   }
 }
@@ -74,7 +74,7 @@ export class FileAppKey {
       return parseHexKey(fs.readFileSync(this.filePath, 'utf8'), 'App key file');
     } catch (err) {
       if (err?.code === 'ENOENT') return null;
-      throw new Refusal('auth', "The app key file can't be read.");
+      throw new Refusal('unavailable', "The app key file can't be read.");
     }
   }
 
@@ -108,7 +108,7 @@ export function findOrMakeAppKey(store) {
     const kept = store.find();
     if (!kept || !crypto.timingSafeEqual(kept, fresh)) {
       kept?.fill(0);
-      throw new Refusal('auth', 'The new app key was not saved. Nothing was made.');
+      throw new Refusal('unavailable', 'The new app key was not saved. Nothing was made.');
     }
     return kept;
   } finally {
@@ -158,7 +158,7 @@ export function makeSpaceKey(root, code, appKey) {
   fresh.fill(0);
   if (same) return kept;
   kept.fill(0);
-  throw new Refusal('auth', 'The key of the new workspace was not saved.');
+  throw new Refusal('unavailable', 'The key of the new workspace was not saved.');
 }
 
 /** The wrap is tied to the code, so a key file from another folder is refused. */

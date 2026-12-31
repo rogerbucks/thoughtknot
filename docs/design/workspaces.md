@@ -1,6 +1,6 @@
 ---
 title: 'Several workspaces: one for each purpose, with a wall between them'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1, and the server and pages of step 2, are built and switched off
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Steps 1 and 2 are built and switched off
 issue: '#3553, #3542, #3457, #3506'
 scope: what a workspace is, opening and switching, keys, assistants, links, moving notes, workflow, backup and updates, closing, and how today's notes become the first one
 ---
@@ -76,7 +76,11 @@ The rules that the rest depends on.
    another is refused. That stops mistakes, not a script that fetches a new page. A separate address for each workspace
    (`CODE.localhost`) would stop that too, but it was not chosen: each would need its own sign-in, and the app is also opened
    from a phone at one private address that has no room for more names. So the pages must keep harmful scripts out: what a note
-   holds is never run, and step 5 looks for ways around that.
+   holds is never run, and step 5 looks for ways around that. Two things come before step 9: the `/app` page runs only scripts
+   that the server knows, and a page gets its token only when it is opened at its workspace's address, not by a call from
+   another page.
+9. **One browser has one sign-in for all workspaces.** A workspace that has to stand up to a hostile page needs its own browser
+   profile. The Guide says so before workspaces are turned on.
 
 ## Opening and switching _(Proposed)_
 
@@ -101,6 +105,9 @@ They are unlocked in one workspace at a time. The app has one queue for this:
 1. Check the passphrase for B. If it is wrong, nothing else happens.
 2. The unlock box has said: "This locks private notes in Personal". Windows on A save, and confirm it.
 3. Lock A, then open B. If A doesn't confirm in time, B stays locked and the app says why.
+
+The server's part is built: the check, and locking the others before it opens. Asking the windows on A to save comes with the
+screens (step 6). Until then, what is typed there and not saved may be lost when A locks.
 
 Signing out, sleep and stopping the app lock every workspace. Only that, the automatic lock and the user do so.
 
@@ -163,6 +170,9 @@ Today one key in the Keychain opens the research database. Every new workspace g
   and check a workspace's state before they open it and before each write.
 - **The list is sealed with a key made from the app key.** A list that was changed by hand, access included, opens the repair
   screen and gives nobody a workspace.
+- **An older copy of the list is refused.** The list has a number that only goes up, and each workspace's database keeps the
+  last one it saw. A lower number opens the repair screen, so putting back an old settings folder can't give access again. This
+  comes with step 3.
 - **A missing list is not a first start.** A mark in the first workspace's database says that a list was made. If the mark is
   there and the list isn't, or it is damaged, the repair screen opens and no assistant gets anything.
 - The list can be made again from the file in each folder, which has the code and state. That gives no assistant access.

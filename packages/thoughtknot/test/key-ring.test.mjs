@@ -124,6 +124,14 @@ test('EnvKeyProvider and MacOsKeychainProvider supply and persist 32-byte Tier 2
   assert.deepEqual(fetched, created);
 });
 
+test('with the Keychain turned off, a Mac does not use it either', (t) => {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  t.after(() => Object.defineProperty(process, 'platform', real));
+  Object.defineProperty(process, 'platform', { ...real, value: 'darwin' });
+  assert.equal(createResearchKeyProvider({ env: {} }).kind, 'macos-keychain');
+  assert.equal(createResearchKeyProvider({ env: { THOUGHTKNOT_DISABLE_KEYCHAIN: '1' } }).kind, 'env');
+});
+
 test('a missing key file is said, and never replaced by a new one while there are private notes', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-key-missing-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

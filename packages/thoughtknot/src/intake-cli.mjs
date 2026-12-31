@@ -5,8 +5,7 @@ import path from 'node:path';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
 import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { assertCliSetupReady } from './setup-repair.mjs';
-import { StudioSqliteCoordinator } from './sqlite-mission-adapter.mjs';
-import { VaultStore } from './vault-store.mjs';
+import { openCommandStore } from './command-store.mjs';
 import { DEFAULT_COLLECTION, DEFAULT_MAX_FILE_BYTES, DEFAULT_TOPIC, shouldSkipEntry } from './intake-validate.mjs';
 
 export function queryVault(store, { zone = 'research', query, goalId = null, collection = null, limit = 25 } = {}) {
@@ -49,7 +48,11 @@ export function queryVault(store, { zone = 'research', query, goalId = null, col
     zone,
     query,
     goal_id: goalId || null,
-    index_storage: zone === 'private' ? ':memory:' : path.posix.join('research', '.cache', 'thoughtknot.sqlite'),
+    index_storage: store.isSqliteBacked
+      ? `${zone}.sqlite`
+      : zone === 'private'
+        ? ':memory:'
+        : path.posix.join('research', '.cache', 'thoughtknot.sqlite'),
     count: results.length,
     results,
   };
@@ -195,14 +198,16 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
     console.error(err.message);
     return 2;
   }
-  const store = new VaultStore(opts.vault, { autoLockMs: opts.mode === 'watch' ? 0 : 30 * 60 * 1000 });
-  const coordinator =
-    opts.zone === 'research' ? new StudioSqliteCoordinator({ vaultRoot: opts.vault, ownerRole: 'cli' }) : null;
-  const unsubSync = coordinator
-    ? store.onChange((evt) => {
-        if (evt.zone === 'research') coordinator.mirrorVaultChange(evt, store);
-      })
-    : null;
+  let opened;
+  try {
+    const autoLockMs = opts.mode === 'watch' ? 0 : 30 * 60 * 1000;
+    opened = openCommandStore({ vaultRoot: opts.vault, zone: opts.zone, ownerRole: 'cli', autoLockMs });
+  } catch (err) {
+    if (!(err instanceof Refusal)) throw err;
+    console.error(err.message);
+    return 2;
+  }
+  const { store, coordinator } = opened;
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
     if (!pass) {
@@ -264,7 +269,6 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
     console.log(opts.json ? JSON.stringify(result, null, 2) : formatTextResult(result, 'once'));
     return 0;
   } finally {
-    unsubSync?.();
     coordinator?.close();
     store.lockPrivate();
     store.close();

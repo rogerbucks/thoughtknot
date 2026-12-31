@@ -37,7 +37,7 @@
       dlg = document.createElement('dialog');
       dlg.id = 'mmFsDialog';
       dlg.style.cssText =
-        'width:min(94vw,1480px);height:min(88vh,920px);padding:16px;border-radius:16px;border:1.5px solid var(--tk-border);background:var(--tk-card);color:var(--tk-ink);';
+        'width:min(94vw,1480px);height:min(88vh,920px);padding:16px;border-radius:calc(16px * var(--tk-corner, 1));border:1.5px solid var(--tk-border);background:var(--tk-card);color:var(--tk-ink);';
       document.body.appendChild(dlg);
     }
     dlg.textContent = '';

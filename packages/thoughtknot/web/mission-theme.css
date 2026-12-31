@@ -78,6 +78,18 @@
   --danger: var(--tk-risk);
   --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* The base look (#3595): small words and slightly rounded corners. web/ui-access.js puts the user's own choice over it. */
+  --tk-text-scale: 0.9;
+  --tk-corner: 0.6;
+  --tk-pill: 6px;
+}
+
+/* On a phone or tablet, a smaller field makes the browser zoom in when it is tapped. */
+@media (pointer: coarse) {
+  :is(input, select, textarea, [contenteditable='true']) {
+    --tk-text-least: 16px;
+  }
 }
 
 html[data-light-theme='soft-paper'] {
