@@ -52,11 +52,11 @@ const MEANINGS = {
     'same-disk': [
       'The last one was made {when}, and it can be read. It is on the same disk as your notes, so keep a copy on another disk too.',
     ],
-    missing: ['There is no backup.', '{first}Press Backup in Settings, under Vault, Backup & Sync.'],
-    old: ['The last one was made {when}.', '{first}Press Backup in Settings, under Vault, Backup & Sync.'],
+    missing: ['There is no backup.', '{first}Press Backup in Settings, under Workspace and backup.'],
+    old: ['The last one was made {when}.', '{first}Press Backup in Settings, under Workspace and backup.'],
     damaged: [
       'The last one, made {when}, has changed since then or is not complete.',
-      '{first}Press Backup in Settings, under Vault, Backup & Sync. That makes a new one.',
+      '{first}Press Backup in Settings, under Workspace and backup. That makes a new one.',
     ],
     script: ['There is no new one in the usual folder. A script makes them, so they can be somewhere else.'],
     test: ['This is a test copy, so it needs none.'],
@@ -89,7 +89,7 @@ const MEANINGS = {
     ok: ['They are on, and the last one finished.'],
     off: [
       'They are off.',
-      '{first}Press Backup in Settings, under Vault, Backup & Sync. Then ask for help to turn on com.thoughtknot.backup.',
+      '{first}Press Backup in Settings, under Workspace and backup. Then ask for help to turn on com.thoughtknot.backup.',
     ],
     failed: [
       'The last one did not finish. This can happen when your private notes were unlocked at the time.',
@@ -97,18 +97,18 @@ const MEANINGS = {
     ],
     'no-key': [
       'They leave out your private notes, because their key file is missing. Older backups of them are kept.',
-      'Put the file .vault-key.json back in the vault’s private folder, from any older copy of that folder or a backup of the private notes.',
+      'Put the file .vault-key.json back in the private folder of your notes, from any older copy of that folder or a backup of the private notes.',
     ],
     elsewhere: [
-      'They save another vault, not this one.',
-      '{first}Press Backup in Settings, under Vault, Backup & Sync. Then ask for help.',
+      'They save another workspace, not this one.',
+      '{first}Press Backup in Settings, under Workspace and backup. Then ask for help.',
     ],
   },
   watchersJob: {
     ok: ['They are on, and the last run finished.'],
     off: ['They are off, so nothing is fetched by itself.', 'Ask for help to turn on com.thoughtknot.watchers.'],
     failed: ['The last run did not finish.', 'Check again in ten minutes. If this stays, copy the problem report.'],
-    elsewhere: ['They run for another vault, not this one.', 'Ask for help to change it.'],
+    elsewhere: ['They run for another workspace, not this one.', 'Ask for help to change it.'],
     unused: ['No watcher or list is on, so they are not needed.'],
   },
   web: {
@@ -134,13 +134,13 @@ MEANINGS.privateBackup = {
   ],
   'no-key': [
     'No new one is made, because the key file of your private notes is missing.',
-    'Put the file .vault-key.json back in the vault’s private folder, from any older copy of that folder.',
+    'Put the file .vault-key.json back in the private folder of your notes, from any older copy of that folder.',
   ],
 };
 /** The same for every line. */
 const ANYWHERE = {
   unknown: ['This computer could not say.'],
-  script: ['It is on. A script starts it, so which vault it is for can’t be seen here.'],
+  script: ['It is on. A script starts it, so which workspace it is for can’t be seen here.'],
   'failed-check': ['It could not be tested.', 'Copy the problem report in Settings, and ask for help.'],
 };
 

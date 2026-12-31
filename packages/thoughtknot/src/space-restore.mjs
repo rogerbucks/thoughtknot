@@ -58,16 +58,19 @@ function pickCopy(dir, half, id) {
 }
 
 /** For a half that is gone: the newest copy that was opened, or else the newest that nobody tried. Never a damaged one. */
-function bestOf(dir, half) {
+export function bestOf(dir, half) {
   const all = listVaultBackups(dir, { tier: TIERS[half] }).snapshots.map(({ name }) => name);
   const isOpened = (name) => wasOpened(path.join(dir, name));
   return all.find((name) => isOpened(name) === true) ?? all.find((name) => isOpened(name) === null) ?? null;
 }
 
-function assertCopyOf(app, copy, code) {
+export function assertCopyOf(app, copy, code) {
   const { manifest } = verifyVaultBackup(copy, { keyProvider: keyInside(copy, app), allowMissingFiles: true });
   if (manifest.space?.code !== code) throw new Refusal('conflict', 'This is a backup of another workspace.');
 }
+
+/** One with only private notes has the other half as well: the app remembers things in it. */
+const halvesOf = (entry) => ['research', ...entry.holds.filter((half) => half !== 'research')];
 
 const isThere = {
   research: (root) => fs.existsSync(spacePaths(root).research),
@@ -113,7 +116,7 @@ export async function restoreSpace(
   const picked = { research: pickCopy(dir, 'research', research), private: pickCopy(dir, 'private', hidden) };
   const root = rootOf(entry, app.spacesRoot);
   mendIfAlone(app, code);
-  for (const half of entry.holds) {
+  for (const half of halvesOf(entry)) {
     if (!picked[half] && !isThere[half](root)) picked[half] = pickCopy(dir, half, bestOf(dir, half));
   }
   if (!picked.research && !isThere.research(root)) {
@@ -134,7 +137,7 @@ export async function restoreSpace(
       fs.mkdirSync(app.spacesRoot, { recursive: true, mode: 0o700 });
       assertRealSpacesRoot(app);
       fs.mkdirSync(made, { mode: 0o700 });
-      for (const half of entry.holds) if (!picked[half]) keepHalf(half, root, made);
+      for (const half of halvesOf(entry)) if (!picked[half]) keepHalf(half, root, made);
       for (const [, copy] of copies) {
         restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, app) });
       }

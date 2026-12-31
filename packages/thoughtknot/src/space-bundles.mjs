@@ -9,6 +9,7 @@ import { SpaceReminders } from './space-jobs.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
 import { checkListNumber, findSpace, listPath, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
+import { SaveFirst } from './space-save-first.mjs';
 import { adoptFirstSpace, clearHalfMadeSpaces, openSpace } from './spaces.mjs';
 
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
@@ -32,6 +33,7 @@ export class SpaceBundles {
       openParts: (code) => this.open.get(code)?.parts,
       problems: shared.problems,
     });
+    this.saveFirst = new SaveFirst(() => this._allParts().filter(({ store }) => store.keyRing?.isUnlocked()));
     this._tryStart();
     this._timer = setInterval(() => this._lookSafely(), lookEveryMs);
     this._timer.unref();
@@ -51,6 +53,15 @@ export class SpaceBundles {
         : new Refusal('unavailable', 'The workspaces could not be opened. Try again in a moment.');
     }
     this._listMark = this._markOfList();
+  }
+
+  /** After the user mended the list or put the app key back. */
+  startAgain() {
+    for (const [code, bundle] of this.open) this._drop(code, bundle);
+    this._releaseFirst?.();
+    this._releaseFirst = null;
+    this.reader.seen = null;
+    this._tryStart();
   }
 
   /** Is another one when the list was put back or mended. */
@@ -152,9 +163,20 @@ export class SpaceBundles {
     }
   }
 
+  _allParts() {
+    return [this.first, ...[...this.open.values()].map((bundle) => bundle.parts)];
+  }
+
+  /** Whose private notes are open: one at most, except for a moment. */
+  openPrivateCodes() {
+    const isOpen = ({ store }) => store.keyRing?.isUnlocked();
+    const others = [...this.open].filter(([, bundle]) => isOpen(bundle.parts)).map(([code]) => code);
+    return isOpen(this.first) ? [this.firstCode, ...others] : others;
+  }
+
   /** Locks the private notes of every workspace but the one with this store. */
   lockOthers(store) {
-    for (const { store: other } of [this.first, ...[...this.open.values()].map((bundle) => bundle.parts)]) {
+    for (const { store: other } of this._allParts()) {
       if (other !== store && other.keyRing?.isUnlocked()) other.lockPrivate();
     }
   }

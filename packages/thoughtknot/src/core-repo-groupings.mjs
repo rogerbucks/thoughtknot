@@ -1,6 +1,7 @@
 // Stage 3 Research Groupings / Working Sets (#3119) with batched IN(...) queries (#3213).
 // Non-destructive grouping membership via kind='grouping' containers + placements (integrates with paused_linked).
 
+import { toldOf } from './letting-go.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -41,11 +42,9 @@ export function getActiveGrouping(studioDb, groupingId) {
 
 function listMemberIds(studioDb, groupingId) {
   const sql =
-    'SELECT child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC';
-  return studioDb.db
-    .prepare(sql)
-    .all(groupingId)
-    .map((r) => r.child_id);
+    'SELECT id, child_id FROM placements WHERE parent_id = ? AND deleted_at IS NULL ORDER BY order_idx ASC, id ASC';
+  const rows = studioDb.db.prepare(sql).all(groupingId);
+  return toldOf(studioDb.db, rows, ['child_id']).map((r) => r.child_id);
 }
 
 /** Lists all active Research Groupings with batched placement member lookups (zero N+1). */
@@ -126,9 +125,10 @@ export function addGroupingMembers(studioDb, repo, groupingId, rawMemberIds, raw
     if (!existingMap.has(mid)) throw new Refusal('not_found', `Member node not found: ${mid}`);
   }
 
-  const existingRows = studioDb.db
-    .prepare('SELECT child_id, order_idx FROM placements WHERE parent_id = ? AND deleted_at IS NULL')
+  const everyRow = studioDb.db
+    .prepare('SELECT id, child_id, order_idx FROM placements WHERE parent_id = ? AND deleted_at IS NULL')
     .all(groupingId);
+  const existingRows = toldOf(studioDb.db, everyRow, ['child_id']);
   const existingSet = new Set(existingRows.map((r) => r.child_id));
   let nextOrder = existingRows.reduce((m, r) => Math.max(m, Number(r.order_idx ?? -1)), -1) + 1;
 
@@ -143,9 +143,10 @@ export function addGroupingMembers(studioDb, repo, groupingId, rawMemberIds, raw
 
 /** Removes a member placement from a Research Grouping without deleting or moving the underlying node. */
 export function removeGroupingMember(studioDb, softDeletePlacementFn, groupingId, memberId, rawCtx = {}) {
-  const row = studioDb.db
-    .prepare('SELECT id FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL LIMIT 1')
-    .get(groupingId, memberId);
+  const rows = studioDb.db
+    .prepare('SELECT id FROM placements WHERE parent_id = ? AND child_id = ? AND deleted_at IS NULL')
+    .all(groupingId, memberId);
+  const [row] = toldOf(studioDb.db, rows, []);
   if (!row) throw new Refusal('not_found', `Member ${memberId} is not in grouping ${groupingId}.`);
   softDeletePlacementFn(studioDb, row.id, rawCtx);
   const memberIds = listMemberIds(studioDb, groupingId);

@@ -11,7 +11,7 @@ const say = wordsFor('focusFilter', {
   hops: { one: '+{count} hop', other: '+{count} hops' },
   filteredShowing: 'Filtered to {filters} · showing {shown} of {total}',
   focusFilter: 'Focus Filter',
-  researchArea: 'Research area',
+  researchArea: 'Topic',
   filterTag: 'Filter by #tag…',
   addFocusTag: 'Add focus tag',
   relatedMatterHops: 'Related matter hops',

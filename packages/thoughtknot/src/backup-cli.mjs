@@ -210,10 +210,13 @@ function whatFailed({ vaultRoot, backupRoot, results }, { isLost, keyMissing, ba
   const { snapshots } = listVaultBackups(backupRoot, { tier: 'tier1_private' });
   const { private: hidden } = results;
   const isOld = hidden.notCopied && !hidden.notClosed && !canWait(vaultRoot, hidden, snapshots[0]?.createdAt);
+  // Its key is there and it had backups, so it was not left out on purpose.
+  const isGone = hidden.skipped && !hidden.notCopied && !hidden.keyMissing && snapshots.length > 0;
   return [
     isLost && 'backing up the research notes, which are missing',
     keyMissing && 'backing up the private notes, whose key file is missing',
     results.private.notClosed && 'backing up the private notes, which were not closed cleanly',
+    isGone && 'backing up the private notes, which are missing',
     isOld && 'backing up the private notes, which was not possible for a week',
     ...badSpaces
       .filter((one) => !one.canWait)

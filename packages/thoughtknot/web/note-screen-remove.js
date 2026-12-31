@@ -19,7 +19,7 @@ const say = wordsFor('noteScreenRemove', {
   youCanPut: 'You can put it back from the Bin in ThoughtKnot.',
   openThoughtknot: 'Open ThoughtKnot',
   takeOutNote: 'Take out of this note',
-  belongsArea: 'it belongs to this area',
+  belongsArea: 'it belongs to this topic',
   goesBin: 'goes to the Bin',
   itemsMoveUp: 'its items move up',
   still: { one: 'It is still in {count} other note.', other: 'It is still in {count} other notes.' },

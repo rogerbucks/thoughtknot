@@ -158,7 +158,7 @@ test('with a second workspace the plugin has to say which one, and is told that 
   assert.doesNotMatch((await call('thoughtknot_search_in', { in: code, query: 'pelican' })).all, /n-pelican/);
   assert.doesNotMatch((await call('thoughtknot_search_in', { ...inFirst, query: 'heron' })).all, /n-heron/);
   const note = { name: 'Ibis', topic: 'workspace-main' };
-  assert.match((await call('thoughtknot_propose_note_in', { in: code, ...note })).text, /only be read/);
+  assert.match((await call('thoughtknot_propose_note_in', { in: code, ...note })).text, /^Saved in Client A\./);
   assert.match((await call('thoughtknot_propose_note_in', { ...inFirst, ...note })).text, /^Saved in My notes\./);
 
   change(app, (list) => withSpaceTaken(list, id, code));

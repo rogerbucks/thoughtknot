@@ -44,35 +44,36 @@ function read(text) {
   let out = text
     .replace(/!?\[([^\][\n]*)\]\([^()\s]*\)/g, '$1')
     .replace(/^[ \t]*(?:>[ \t]?)*(?:(?:#{1,6}|[-*+]|\d{1,3}[.)])[ \t]+)?/gm, '')
-    .replace(/^\|.*\|[ \t]*$/gm, (row) => row.replaceAll('|', ' '))
+    .replace(/^\|.*\|[ \t]*$/gm, (row) => row.replaceAll('|', '\n'))
     .replace(/`([^`\n]+)`/g, '$1');
   for (let i = 0; i < 2; i += 1) for (const sign of MARKED) out = out.replace(sign, '$1');
   return out;
 }
 
+/** The groups of three in one number, such as "1 500". */
+const joinGroups = (text) => text.replace(/(?<![\d.,])(\d{1,3})[ '](?=\d{3}(?!\d))/g, '$1,');
+
 /** Words as they are compared: the same with other quotes, spaces, Markdown or letters written in two ways. */
-const plain = (text) =>
-  read(text)
+const plain = (text, { join = joinGroups } = {}) => {
+  const clean = read(text)
     .normalize('NFKC')
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”„]/g, '"')
     .replace(/[‐‑–—]/g, '-')
     .replace(/\u00ad/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+    .replace(/[^\S\n]+/g, ' ');
+  // Before a new line or cell becomes a space as well.
+  return join(clean).replace(/\s+/g, ' ').trim().toLowerCase();
+};
 
 /** Some scripts put no space between words, so there a quote can start anywhere. */
 const JOINS = /^(?![\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}])[\p{L}\p{N}\p{M}]$/u;
 const isJoined = (a, b) => JOINS.test(a) && JOINS.test(b);
 
-/** Whether a number goes on across this place, as in "1,500", "1 500", "> 50" or "50%". */
+/** Whether a number goes on across this place, as in "1,500", "> 50" or "50%". An arrow before it is no part of it. */
 const isInNumber = (before, words, after) =>
-  (/^\d/.test(words) && /(?:\d[.,]|[<>≤≥±−] ?|-)$/.test(before)) ||
-  (/\d$/.test(words) && /^(?:[.,]\d| ?%)/.test(after)) ||
-  // Groups of three, with a space or an apostrophe between them.
-  (/^\d{3}(?!\d)/.test(words) && /(?<!\d)\d{1,3}[ ']$/.test(before)) ||
-  (/(?<!\d)\d{1,3}$/.test(words) && /^[ ']\d{3}(?!\d)/.test(after));
+  (/^\d/.test(words) && /(?:\d[.,]|(?<![-=])[<>≤≥±−] ?|-)$/.test(before)) ||
+  (/\d$/.test(words) && /^(?:[.,]\d| ?%)/.test(after));
 
 /** Whether these words stand in a text on their own. "500 a year" is not in "1,500 a year". */
 function says(text, words) {
@@ -127,12 +128,14 @@ function outcomeOf(reason, sourceOf, own) {
   const sources = ids.map(sourceOf).filter(Boolean);
   if (sources.length === 0) return { state: 'gone' };
   const given = typeof quote === 'string' ? plain(quote) : '';
-  const words = given.length < FEWEST_LETTERS ? '' : given;
+  // Someone who copies "12" and "300" from two lines puts a space between them, and that is no number.
+  const ways = given.length < FEWEST_LETTERS ? [] : [given, plain(quote, { join: (text) => text })];
+  const has = (text) => ways.some((words) => says(text, words));
   const about = ({ id, title }) => ({ source: { id, title } });
-  if (!words) return { state: 'unquoted', ...about(sources[0]) };
-  const checked = sources.find((one) => says(one.now, words) && one.checked && says(one.checked, words));
+  if (ways.length === 0) return { state: 'unquoted', ...about(sources[0]) };
+  const checked = sources.find((one) => has(one.now) && one.checked && has(one.checked));
   if (checked) return { state: 'confirmed', ...about(checked) };
-  const found = sources.find((one) => says(one.now, words));
+  const found = sources.find((one) => has(one.now));
   if (found) return { state: 'found', ...about(found) };
   const cut = sources.find((one) => one.isCut);
   return { state: cut ? 'cut' : 'missing', ...about(cut ?? sources[0]) };

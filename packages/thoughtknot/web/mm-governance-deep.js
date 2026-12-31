@@ -32,7 +32,7 @@
     confirmed: 'Confirmed',
     impactNote: 'Impact Note',
     assumed: 'Assumed',
-    activeWorkspacesLive: '📡 Active Workspaces ({workspaces}) & Live Threads ({threads})',
+    activeWorkspacesLive: '📡 Active topics ({workspaces}) & Live Threads ({threads})',
     tierLocalNotice: '🔒 Tier-1 Local Notice ({count})',
     thread: 'Thread',
     state: 'State',

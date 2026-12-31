@@ -22,6 +22,21 @@ export function isMarkedPrivate(value) {
   }
 }
 
+/** The same for a frozen copy, which keeps the columns of a record as texts inside its own JSON. */
+export function isCopyMarkedPrivate(json) {
+  let isFound = false;
+  try {
+    JSON.parse(json, (key, value) => {
+      if (typeof value === 'string' && /^\s*[[{]/.test(value)) isFound ||= isCopyMarkedPrivate(value);
+      isFound ||= key === 'privacy_tier' && PRIVATE.test(String(value));
+      return value;
+    });
+  } catch {
+    // Words that only look like JSON.
+  }
+  return isFound;
+}
+
 /**
  * Refuses a mark that is new. One that was let in before may stay, so that the user can still change that note, take the
  * mark off, or delete it.

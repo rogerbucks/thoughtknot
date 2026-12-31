@@ -32,8 +32,11 @@ import { wordsFor } from './words.js';
 import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
 import { createPageKeeping } from './page-keeping.js';
+import { sayWhatLocks } from './private-one-open.js';
+import { createSaveNow } from './save-now.js';
 import { createRecover } from './private-recover.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
+import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
 
@@ -239,8 +242,11 @@ const privateNotes = keepPrivateIn({
     isInNotes: state.surface === 'stage2',
     area: state.zone === 'research' ? state.researchScope : zoneSnapshots.get('research')?.researchScope,
   }),
-  // The one time that the recovery key is shown.
-  stays: () => (el.vaultDialog.open && !el.vaultRecovery.hidden ? el.vaultDialog : null),
+  // The one time that a recovery key is shown, here or for a new workspace.
+  stays: () =>
+    el.vaultDialog.open && !el.vaultRecovery.hidden
+      ? el.vaultDialog
+      : document.querySelector('dialog.tk-spaces.is-held[open]'),
   unsaved: unsavedInResearch,
   letGo: (zone) => newCards.forget(zone),
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -253,7 +259,8 @@ async function api(url, options = {}) {
   // Every request goes past the sign that says whether everything is saved (#3497).
   listened ??= keeping?.saving.listen(request) ?? null;
   const answer = (listened ?? request)(url, options);
-  if (options.method && options.method !== 'GET') return changes.send(answer);
+  // A request about a workspace holds no words of a note, and a new private one waits until this page says it has saved.
+  if (options.method && options.method !== 'GET' && !url.startsWith('/api/host/spaces')) return changes.send(answer);
   const data = await answer;
   if (/^\/api\/(core|zones)\/private\//.test(url) && privateNotes.wasRead()) void refreshStatus().catch(() => {});
   return data;
@@ -358,6 +365,7 @@ function connectEvents() {
     } catch {
       return;
     }
+    if (evt?.type === 'save-now') return void saveNow(evt).catch(() => {});
     refreshStatus().catch(() => {});
     if (evt && (evt.type === 'save' || evt.type === 'delete') && evt.zone === state.zone && !state.activeStroke) {
       loadTopicData().catch(() => {});
@@ -371,9 +379,18 @@ function connectEvents() {
 unsent.lookFirst(refreshStatus);
 
 async function refreshStatus() {
-  const st = await api('/api/status');
+  const st = await api('/api/status').catch((err) => {
+    // The window with the workspaces can still help, and it needs to know that somebody is signed in.
+    if (err.code === 'needs_repair') void space.token('/api/host/spaces');
+    throw err;
+  });
   space.saw(st);
   state.authenticated = true;
+  if (space.isPrivateOnly()) {
+    // There is nothing else to choose here.
+    state.zone = el.zoneSelect.value = 'private';
+    el.zoneSelect.hidden = true;
+  }
   unsent.privateIs(st.privateVault.unlocked);
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
@@ -437,7 +454,7 @@ async function loadZone() {
       onRecheck: () => openHere(),
     });
     if (!setupDlg.open && typeof setupDlg.showModal === 'function') setupDlg.showModal();
-    setStatus('Setup & Repair required before opening your vault.');
+    setStatus('Setup & Repair required before opening your notes.');
     return;
   }
   if (setupDlg && setupDlg.open && typeof setupDlg.close === 'function') setupDlg.close();
@@ -474,7 +491,7 @@ async function loadZone() {
   const active = state.topics.find((t) => t.id === state.researchScope);
   const label = state.zone === 'private' ? 'Private' : 'Research';
   const topicLabel = active ? areaLabel(active) : allResearch();
-  setStatus(`Connected to ${label} vault · ${topicLabel}.`);
+  setStatus(`${label} notes · ${topicLabel}.`);
 }
 
 async function loadTopicData() {
@@ -1856,6 +1873,7 @@ function promptTextDialog(opts) {
     heading.className = 'tk-dialog-title';
     heading.textContent = titleText;
     dlg.appendChild(heading);
+    if (cfg.isNew) dlg.appendChild(spaceTag(document));
 
     const form = document.createElement('form');
     form.method = 'dialog';
@@ -1951,8 +1969,9 @@ function promptTextDialog(opts) {
 
 el.btnNewTopic.onclick = async () => {
   const name = await promptTextDialog({
-    title: 'New Workspace',
-    placeholder: 'Workspace name',
+    title: 'New topic',
+    isNew: true,
+    placeholder: 'Topic name',
     confirmLabel: 'Create',
     required: true,
   });
@@ -2171,6 +2190,7 @@ el.btnVaultLock.onclick = async () => {
   el.vaultTitle.textContent = state.privateStatus.initialised ? 'Unlock Private Vault' : 'Initialise Private Vault';
   el.vaultSubmit.textContent = state.privateStatus.initialised ? 'Unlock' : 'Initialise';
   el.vaultDialog.showModal();
+  void sayWhatLocks({ doc: document, title: el.vaultTitle, api });
 };
 
 el.vaultPass.addEventListener('input', () => setVaultError(''));
@@ -2817,6 +2837,15 @@ keeping = createPageKeeping({
   ping: () => request(`/api/core/${state.zone}/tags?limit=1`),
   tell: setStatus,
 });
+const saveNow = createSaveNow({
+  doc: document,
+  saving: keeping.saving,
+  finish: async () => {
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
+    await changes.allSent();
+  },
+  tell: (body) => request('/api/host/vault/saved', { method: 'POST', body }),
+});
 document.getElementById('save-sign-slot')?.append(keeping.makeSign());
 keeping.saving.onBack(() => newCards.sendAgain());
 keeping.forms.onReopen((name) => {
@@ -2860,10 +2889,11 @@ const stage2Workspace = el.stage2Wrap
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,
+        unlock: () => el.btnVaultLock.click(),
         // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
         menu: () =>
-          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnSettings]
-            .filter(Boolean)
+          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnVaultLock, el.btnSettings]
+            .filter((b) => b && !b.hidden)
             .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() }))
             .concat(fieldsOfOpenNote()),
       },
@@ -2904,6 +2934,7 @@ startShell({
   doc: document,
   setStatus,
   api,
+  saving: keeping.saving,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: async (id, zone = state.zone) => {
     if (zone !== state.zone) {
@@ -2978,5 +3009,5 @@ openHere()
     if (next.said) setStatus(next.said);
   })
   .catch(() => {
-    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open the vault.');
+    setStatus(next.said ?? 'Sign in with your ThoughtKnot access code to open your notes.');
   });

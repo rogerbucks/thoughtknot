@@ -117,6 +117,12 @@ node packages/thoughtknot/src/db-rehearsal.mjs --vault /path/to/vault
 # Show the Tier 2 recovery key once, in your own Terminal window (macOS or Linux)
 node packages/thoughtknot/src/recovery-key.mjs show
 
+# The same for the workspaces beside the first one, which have one recovery key together (once there are any)
+npm run recovery-key -- show --workspaces
+
+# On a new Mac: bring those workspaces back from the folder with their backups. It asks for that key
+npm run recovery-key -- bring --backups /Volumes/<disk>/thoughtknot
+
 # Import a legacy JSON ThoughtKnot backup
 node packages/thoughtknot/src/backup-import.mjs --backup path/to/backup.json --vault /path/to/vault --zone research --dry-run
 ```

@@ -67,15 +67,17 @@ ask or no. The strictest of these counts:
 
 ### Ask me _(Proposed)_
 
-| When                                                               | What happens                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| **A change to a note or table**                                    | It is kept beside the note, and waits in Review                    |
-| **Finance, asked for by name:** a finance type, topic or tool      | One card: who, what kind of work, and "Allow for one hour" or "No" |
-| **Upkeep,** such as running a watcher                              | One card: "Run it once", "Allow for one hour" or "No"              |
-| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No                           |
+As built with workspaces (#3553, step 6), for an AI that works through a connection:
 
-- The AI gets "This needs the user's OK", and asks again itself. In the Antigravity pane it says "Open ThoughtKnot to answer",
-  with no button to allow it.
+| When                                                               | What happens                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **Writing, tables, upkeep, or finance asked for by name**          | One card for each AI and workspace: who, what kinds of work, "Allow for one hour" or "No" |
+| **Research that would touch finance on the way,** such as a search | No card. Finance is left out, as with No                                    |
+
+- The AI gets "This needs the user's OK", and asks again itself. Nothing is saved until then, so no change waits beside a note.
+  What it writes after the OK follows the workflow of the workspace.
+- The card is in the window with all workspaces, in the browser. The OK is kept in the sealed list, and ends by itself.
+- It ends too when the AI's level changes, or when it loses the workspace.
 - **An OK covers the kind of work on the card and this AI,** not more. `jobsToAsk()` says which.
 - The card doesn't show words that the AI chose as if the app said them. More than three open cards from one AI become one.
 
@@ -104,6 +106,15 @@ ask or no. The strictest of these counts:
 - An AI can't see or change the mark.
 - **The app can't see that an ordinary note is about money.** The screen says so beside the setting.
 
+### What no assistant gets, at any level
+
+- **A record in the research notes that is marked private.** New ones are refused there. One from before is left out for every
+  assistant in the same way as finance, with its comments, its links and the frozen copies that hold it, and no answer says so.
+  A link or a place with the mark is left out too. The user still sees all of it, and it's open again once the user takes the
+  mark off.
+- **Data tables,** until there is a tool for them (docs/design/data-tables.md).
+- `src/only-for-user.mjs` says what these are. No one is asked about them, so there is no setting.
+
 ## Who sets it
 
 **Only the user, in the signed-in browser.** Not in the Antigravity pane, not with a tool, and not from the phone view of an AI.
@@ -127,7 +138,8 @@ that only goes up, so an older copy can't bring a level back.
 - The line "Connections without a secret" becomes trusted, because the Antigravity plugin uses it today. **So does any other
   program on this Mac that connects without one,** until each has its own secret. The app says this beside the line.
 - Today's outside connections become untrusted, with the topics they have.
-- **Those tokens can still propose notes in the first workspace** until the "Ask me" cards are there (workspaces, step 6). What
+- **Those tokens can still propose notes in the first workspace** until the user has chosen for each one. The app asks when
+  workspaces are turned on. They get no finance and nothing of another workspace. What
   they propose is saved as not checked, as today. This is for writing only, never tables, upkeep or finance. A token that is
   made or changed after the update starts at "Ask me" like any other. So does one where the user set anything for writing.
 - **Finance starts at "Ask me" for trusted AI.** The app asks once, at the update, for each AI that is there. Until it is answered,

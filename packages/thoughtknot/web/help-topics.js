@@ -308,6 +308,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'column',
+    title: 'Rename a column',
+    also: 'rename column field table heading name change kind',
+    steps: [
+      'In a table, press the heading of the column.',
+      'Press Rename, type the new name and press Enter.',
+      'The name changes on every note that has this field. Name and Checked keep theirs.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'data-table',
     title: 'Bring in a large table',
     also: 'data spreadsheet excel csv file import paste rows columns numbers list note notes',
@@ -506,7 +517,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'On your own computer, in an encrypted file.',
       'Private notes have a passphrase of their own, and never reach an assistant.',
-      'Make a backup in Settings, under Vault.',
+      'Make a backup in Settings, under Workspace and backup.',
     ],
     run: 'app.settings',
   },

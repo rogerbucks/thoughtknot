@@ -13,6 +13,8 @@ const CODE_RE = /^[a-z0-9]{12}$/;
 const SPACE_FILE_FORMAT = 'thoughtknot-space-v1';
 /** The row in a workspace's own database that says which one it is. In the first one it also says that a list was made. */
 export const CODE_KEY = 'space_code';
+/** In the private database of a workspace with only private notes: its name. */
+export const PRIVATE_NAME_KEY = 'space_name';
 /** The number of the newest list that this database was opened with. */
 export const LIST_SEEN_KEY = 'space_list_seen';
 export const FIRST_NAME = 'My notes';

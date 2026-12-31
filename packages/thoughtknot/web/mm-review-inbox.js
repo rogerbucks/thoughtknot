@@ -12,7 +12,7 @@
     thirtyDays: '30 days',
     conflictsChecks: 'Conflicts & Checks',
     urgent: 'Urgent',
-    goalArea: 'Goal / Area',
+    goalArea: 'Goal / topic',
     routineBundles: 'Routine Bundles',
     criticalConflicts: 'Critical / Conflicts',
     urgentHigh: 'Urgent & High',

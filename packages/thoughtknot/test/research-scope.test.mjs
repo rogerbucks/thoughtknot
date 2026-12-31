@@ -197,7 +197,7 @@ test('Clear keeps the research area, and the picker lists only areas that have a
   ctx.local.focusFilter = { topic: 'garden', tags: ['cost'], hops: 1 };
   renderFocusSection(ctx);
   assert.deepEqual(
-    find(ribbon(), (e) => e.attrs['aria-label'] === 'Research area').children.map((o) => o.textContent),
+    find(ribbon(), (e) => e.attrs['aria-label'] === 'Topic').children.map((o) => o.textContent),
     ['All research', 'Cycling holiday', 'Garden plan'],
   );
   find(ribbon(), (e) => e.textContent === 'Clear').onclick();
@@ -209,7 +209,7 @@ test('the area picker in a container changes the area for the whole app', () => 
   const { ctx, areaChanges, ribbon } = makeFocusContext('garden');
   ctx.local.focusFilter = { topic: 'garden' };
   renderFocusSection(ctx);
-  const picker = find(ribbon(), (e) => e.attrs['aria-label'] === 'Research area');
+  const picker = find(ribbon(), (e) => e.attrs['aria-label'] === 'Topic');
   picker.value = 'cycling';
   picker.onchange();
   picker.value = '';

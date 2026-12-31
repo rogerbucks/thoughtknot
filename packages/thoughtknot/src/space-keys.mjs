@@ -184,17 +184,22 @@ export function openSpaceSettings(appKey, code, sealed) {
   return JSON.parse(unsealWith(appKey, 'settings', code, sealed).toString('utf8'));
 }
 
+/** Keeps the key of a workspace in its folder, wrapped by this app key. */
+export function wrapSpaceKey(root, code, appKey, key) {
+  writeJsonSafely(spacePaths(root).key, {
+    format: KEY_FILE_FORMAT,
+    code,
+    appKeyId: appKeyId(appKey),
+    research: sealWith(appKey, 'research-key', code, key),
+  });
+}
+
 /** Makes a workspace's research key and keeps it, wrapped, in its folder. Refuses when a key file is there. */
 export function makeSpaceKey(root, code, appKey) {
   const { key: filePath } = spacePaths(root);
   if (fs.existsSync(filePath)) throw new Refusal('already_exists', 'This workspace already has a key.');
   const fresh = crypto.randomBytes(KEY_BYTES);
-  writeJsonSafely(filePath, {
-    format: KEY_FILE_FORMAT,
-    code,
-    appKeyId: appKeyId(appKey),
-    research: sealWith(appKey, 'research-key', code, fresh),
-  });
+  wrapSpaceKey(root, code, appKey, fresh);
   const kept = readSpaceKey(root, code, appKey);
   const same = crypto.timingSafeEqual(kept, fresh);
   fresh.fill(0);

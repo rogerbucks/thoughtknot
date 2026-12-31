@@ -5,32 +5,46 @@ import { jobsToAsk, mayDo } from './ai-levels.mjs';
 import { ONLY_FOR_THE_WINDOW, jobOfType, kindOfWork } from './ai-tool-jobs.mjs';
 import { SERVER_INFO } from './mcp-html.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { findConnection, requireSpaceFor, spacesFor } from './space-access.mjs';
+import { findConnection, hasOkay, requireSpaceFor, spacesFor } from './space-access.mjs';
 import { askingBeforeSaves } from './space-recheck.mjs';
+import { checkedFirst } from './who-writes.mjs';
 
 const LIST_TOOL = 'thoughtknot_workspaces';
 /** With several workspaces the tools have other names, so an older app refuses them and saves nothing in the wrong one. */
 const SUFFIX = '_in';
 const REFUSED = "This connection can't do that.";
 const NO_PAGES = 'Resources are not available in external-research profile.';
-const NEEDS_OK = "This needs the user's OK.";
+const NEEDS_OK = "This needs the user's OK. They can give it in ThoughtKnot in the browser.";
 const SAY_WHICH = `Say which workspace with "in". ${LIST_TOOL} lists them.`;
-/** Until each workspace has its own workflow (step 6). */
-const ONLY_READING = 'This workspace can only be read for now.';
 /** Something that each tool could be asked, to see whether the connection could use it at all. */
 const SAMPLE = Object.freeze({ collection: 'items', targetCollection: 'items', path: '/nodes', query: '' });
-const NAMES_A_TOOL = /\b(?:thoughtknot_[a-z_]+|open_thoughtknot)\b/g;
-
+const NAMES_A_TOOL = /\bthoughtknot_[a-z_]+\b/g;
+/** Opens the app's window. It has one name everywhere, because a program can look for it. */
+const OPENS_WINDOW = 'open_thoughtknot';
 const words = (text) => text.split(' ').map((word) => `thoughtknot_${word}`);
+/** Tools of assistants that the window uses as well. */
+const ALSO_IN_THE_WINDOW = words(
+  'capture_reference cite_reference core_request draft_mission run_watcher save_watcher search_lists',
+);
+
 const textOf = (text) => ({ content: [{ type: 'text', text }] });
 const answerTo = (msg, result) => ({ jsonrpc: '2.0', id: msg.id, result });
 const refuse = (msg, text) => answerTo(msg, { isError: true, ...textOf(text) });
 
 const aiOf = (connection) => ({ origin: 'connection', level: connection.level, jobs: connection.jobs });
 
+/** The answer for this work, with what the user said on a card. `jobs` are those that still need an OK. */
+function answerFor(connection, entry, kind) {
+  const ai = aiOf(connection);
+  const answer = mayDo(ai, kind, entry);
+  if (answer !== 'ask') return { answer, jobs: [] };
+  const jobs = jobsToAsk(ai, kind, entry).filter((job) => !hasOkay(connection, entry.code, job));
+  return { answer: jobs.length ? 'ask' : 'yes', jobs };
+}
+const needsOkay = (jobs) => Object.assign(new Refusal('forbidden', NEEDS_OK), { jobs });
+
 /**
- * A token that could propose notes at the update still can, in the first workspace, until there are "Ask me" cards
- * (step 6). Not when the user set anything for writing since, and never for another kind of work.
+ * A token that could propose notes at the update still can, in the first workspace, until the user chooses for it. Not when the user set anything for writing since, and never for another kind of work.
  */
 const stillProposes = (connection, entry, asked) =>
   connection.mayPropose === true &&
@@ -47,32 +61,35 @@ export function checkWork(connection, entry, tool, args) {
   const kind = kindOfWork(tool, args);
   if (!kind) throw new Refusal('forbidden', REFUSED);
   const { action, jobs, mayMeet } = kind;
-  const ai = aiOf(connection);
-  const answer = mayDo(ai, { action, jobs }, entry);
+  const { answer, jobs: toAsk } = answerFor(connection, entry, { action, jobs });
   if (answer === 'no') throw new Refusal('forbidden', REFUSED);
-  if (action === 'change' && !entry.first) throw new Refusal('forbidden', ONLY_READING);
-  if (answer === 'ask' && !stillProposes(connection, entry, jobsToAsk(ai, { action, jobs }, entry))) {
-    throw Object.assign(new Refusal('forbidden', NEEDS_OK), { jobs: jobsToAsk(ai, { action, jobs }, entry) });
-  }
-  return { action, leaveOut: mayMeet.filter((job) => mayDo(ai, { action, jobs: [...jobs, job] }, entry) !== 'yes') };
+  if (answer === 'ask' && !stillProposes(connection, entry, toAsk)) throw needsOkay(toAsk);
+  const mayMeetIt = (job) => answerFor(connection, entry, { action, jobs: [...jobs, job] }).answer === 'yes';
+  return { action, leaveOut: mayMeet.filter((job) => !mayMeetIt(job)) };
 }
 
 /** Whether a tool is in the list of this connection: one that is always refused is not shown. */
 function isOfUse(connection, entry, tool) {
   const kind = kindOfWork(tool, SAMPLE);
-  if (!kind || (kind.action === 'change' && !entry.first)) return false;
-  return mayDo(aiOf(connection), kind, entry) !== 'no';
+  return kind !== null && mayDo(aiOf(connection), kind, entry) !== 'no';
 }
 
 /**
  * The app's window beside an assistant comes with the plugin. Its page holds the pass, so a connection that gets the page
  * can act as the window. Only one that the user trusts gets it, and never a token.
  */
-const hasWindow = ({ connection, isPlain }) =>
-  isPlain && ['plugin', 'open'].includes(connection.kind) && connection.level === 'trusted';
+const hasWindow = ({ connection, spaces }) =>
+  spaces.length > 0 && ['plugin', 'open'].includes(connection.kind) && connection.level === 'trusted';
+
+/** The window shows one workspace, and says which: the first one when the connection has it. */
+const spaceOfWindow = ({ spaces }) => spaces.find((entry) => entry.first) ?? spaces[0];
+
+/** A tool for the window under its own name. The assistant isn't shown it, and is refused without the window's pass. */
+const onlyForWindow = (tool) => ({ ...tool, _meta: { ...tool._meta, ui: { visibility: ['app'] } } });
 
 /** What the window's own tools do. The others change notes. */
-const WINDOW_READS = ['thoughtknot_app_snapshot', 'thoughtknot_app_language', 'thoughtknot_problem'];
+const SNAPSHOT = 'thoughtknot_app_snapshot';
+const WINDOW_READS = [SNAPSHOT, 'thoughtknot_app_language', 'thoughtknot_problem'];
 const WINDOW_UPKEEP = words('backup_status backup_now test_connection change_fastmail_key');
 
 /** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
@@ -100,10 +117,10 @@ function checkWindow(connection, entry, tool, args) {
   const isByType = tool === 'thoughtknot_core_request';
   const kind = isByType && known ? { ...known, jobs: known.jobs.filter((job) => job !== 'finance') } : known;
   if (!kind) throw new Refusal('forbidden', REFUSED);
-  const ai = aiOf(connection);
-  if (mayDo(ai, kind, entry) === 'no') throw new Refusal('forbidden', REFUSED);
-  if (jobsToAsk(ai, kind, entry).includes('finance')) throw new Refusal('forbidden', NEEDS_OK);
-  const hasFinance = mayDo(ai, { action: 'read', jobs: ['finance'] }, entry) === 'yes';
+  const { answer, jobs } = answerFor(connection, entry, kind);
+  if (answer === 'no') throw new Refusal('forbidden', REFUSED);
+  if (jobs.includes('finance')) throw needsOkay(['finance']);
+  const hasFinance = answerFor(connection, entry, { action: 'read', jobs: ['finance'] }).answer === 'yes';
   return { action: kind.action, leaveOut: hasFinance ? [] : ['finance'] };
 }
 
@@ -163,9 +180,9 @@ const THE_LIST_TOOL = Object.freeze({
 /**
  * `readList` gives the sealed list as it is now, or throws. `nameOf` gives the name of a workspace. `find` says who has
  * a secret. `run(entry, fn, connection)` calls `fn` with the tools of one workspace: `{ handleRequest, canLeaveOut }`, and
- * holds the workspace until it is done.
+ * holds the workspace until it is done. `onAsk` hears what the user has to say yes to: `{ id, code, jobs }`.
  */
-export function createSpaceRouter({ readList, nameOf, run, find = findConnection }) {
+export function createSpaceRouter({ readList, nameOf, run, find = findConnection, onAsk = () => {} }) {
   /** Read for every message, because the user can change it at any time. */
   const look = (secret) => {
     const list = readList();
@@ -200,17 +217,25 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       const tools = all.filter((tool) => isShown(tool) || (hasWindow(seen) && ONLY_FOR_THE_WINDOW.includes(tool.name)));
       return { ...answer, result: { ...answer.result, tools } };
     }
-    // The app's window comes to these workspaces with the screens (step 6).
-    const tools = all.filter((tool) => tool.name !== 'open_thoughtknot' && isShown(tool)).map(toolIn);
-    return { ...answer, result: { ...answer.result, tools: [THE_LIST_TOOL, ...tools] } };
+    const tools = all.filter((tool) => tool.name !== OPENS_WINDOW && isShown(tool)).map(toolIn);
+    const ofWindow = !hasWindow(seen)
+      ? []
+      : [
+          ...all.filter(({ name }) => name === OPENS_WINDOW || ONLY_FOR_THE_WINDOW.includes(name)),
+          ...all.filter(({ name }) => ALSO_IN_THE_WINDOW.includes(name)).map(onlyForWindow),
+        ];
+    return { ...answer, result: { ...answer.result, tools: [THE_LIST_TOOL, ...tools, ...ofWindow] } };
   }
 
   /** Which workspace and which tool a call is for. */
-  function readCall({ params }, { list, connection, spaces, isPlain }) {
+  function readCall({ params }, seen, isWindow) {
+    const { list, connection, spaces, isPlain } = seen;
     const { name, arguments: given } = isPlainObject(params) ? params : {};
     if (typeof name !== 'string') throw new Refusal('schema', REFUSED);
     const args = isPlainObject(given) ? { ...given } : {};
     if (isPlain) return { entry: spaces[0], name, args };
+    const isOfWindow = hasWindow(seen) && !name.endsWith(SUFFIX) && (name === OPENS_WINDOW || isWindow(args));
+    if (isOfWindow) return { entry: spaceOfWindow(seen), name, args };
     if (!name.endsWith(SUFFIX)) throw new Refusal('not_found', REFUSED);
     const { in: code, ...rest } = args;
     if (code === undefined) throw new Refusal('schema', SAY_WHICH);
@@ -240,11 +265,18 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       const text = workspaces.map((one) => `${one.name}: ${one.in}`).join('\n');
       return answerTo(msg, { ...textOf(text), structuredContent: { workspaces } });
     }
-    const { entry, name, args } = readCall(msg, seen);
+    const { entry, name, args } = readCall(msg, seen, isWindow);
     // The app's window has its own tools. It says who it is, and the tools check that again.
-    const isOwn = hasWindow(seen) && isWindow(args);
+    const isOwn = hasWindow(seen) && !msg.params.name.endsWith(SUFFIX) && isWindow(args);
     const check = isOwn ? checkWindow : checkWork;
-    const { action, leaveOut } = check(connection, entry, name, args);
+    let checked;
+    try {
+      checked = check(connection, entry, name, args);
+    } catch (err) {
+      if (err.jobs) onAsk({ id: connection.lineId ?? connection.id, code: entry.code, jobs: err.jobs });
+      throw err;
+    }
+    const { action, leaveOut } = checked;
     const stillMay = () => {
       const again = look(secret);
       const { list, connection: now } = again;
@@ -261,7 +293,8 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       (tools) => {
         if (!leaveOut.every((job) => tools.canLeaveOut?.includes(job))) throw new Refusal('forbidden', REFUSED);
         const options = { givenName: connection.name || null, leaveOut };
-        return askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
+        const ask = () => askingBeforeSaves(stillMay, () => tools.handleRequest(inner, options));
+        return spaces.length > 1 ? checkedFirst(ask) : ask();
       },
       connection,
     );
@@ -269,7 +302,11 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
     if (action === 'change') stillSee(stillMay);
     else stillMay();
     const { result } = answer ?? {};
-    if (isPlain || action !== 'change' || !Array.isArray(result?.content) || result.isError) return answer;
+    if (!isPlain && [OPENS_WINDOW, SNAPSHOT].includes(name) && isPlainObject(result?.structuredContent)) {
+      const workspace = { name: nameOf(entry), colour: entry.colour, symbol: entry.symbol };
+      return { ...answer, result: { ...result, structuredContent: { ...result.structuredContent, workspace } } };
+    }
+    if (isPlain || isOwn || action !== 'change' || !Array.isArray(result?.content) || result.isError) return answer;
     const where = { type: 'text', text: `Saved in ${nameOf(entry)}.` };
     return { ...answer, result: { ...result, content: [where, ...result.content] } };
   }
@@ -283,12 +320,12 @@ export function createSpaceRouter({ readList, nameOf, run, find = findConnection
       if (msg.method === 'tools/call') return await call(msg, seen, { secret, isWindow });
       if (msg.method === 'tools/list') return await listTools(msg, seen);
       const isPage = String(msg.method).startsWith('resources/');
-      if (seen.isPlain && (!isPage || hasWindow(seen)))
-        return await run(seen.spaces[0], (tools) => tools.handleRequest(msg), seen.connection);
+      if (isPage ? hasWindow(seen) : seen.isPlain)
+        return await run(spaceOfWindow(seen), (tools) => tools.handleRequest(msg), seen.connection);
       if (msg.method === 'ping') return answerTo(msg, {});
       if (msg.method === 'initialize') {
         const protocolVersion = msg.params?.protocolVersion || '2024-11-05';
-        const capabilities = { tools: { listChanged: true } };
+        const capabilities = { tools: { listChanged: true }, ...(hasWindow(seen) ? { resources: {} } : {}) };
         return answerTo(msg, { protocolVersion, capabilities, serverInfo: SERVER_INFO });
       }
       // A token gets the same words as before there were workspaces.

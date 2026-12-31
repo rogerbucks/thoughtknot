@@ -18,7 +18,7 @@
     leaveHarness: 'Leave Harness',
     primaryStore: 'Primary Store',
     sqlcipherAesLive: 'SQLCipher AES-256 Live',
-    localVault: 'Local Vault',
+    localVault: 'Local workspace',
     encryptedBackups: 'Encrypted Backups',
     vacuumIntoSnapshots: {
       one: '{count} VACUUM INTO snapshot (latest: {latest})',

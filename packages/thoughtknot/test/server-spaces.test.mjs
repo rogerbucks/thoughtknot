@@ -62,12 +62,12 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
   });
   const base = `http://localhost:${server.address().port}`;
   let cookie = '';
-  const ask = async (url, { method = 'GET', body, csrf = '' } = {}) => {
+  const ask = async (url, { method = 'GET', body, raw, csrf = '' } = {}) => {
     const res = await fetch(base + url, {
       method,
       redirect: 'manual',
       headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
-      body: body && JSON.stringify(body),
+      body: raw ?? (body && JSON.stringify(body)),
     });
     const text = await res.text();
     let json = null;
@@ -359,10 +359,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['GET', '/api/core/private/nodes'],
     ['GET', '/api/zones/private/collections/topics'],
     ['POST', '/api/host/vault/init'],
-    ['POST', '/api/core/research/files?topic=workspace-main'],
-    ['GET', '/api/core/research/files/a'],
     ['POST', '/api/host/vault/recover'],
-    ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['GET', '/api/zones/private/watchers'],
@@ -376,6 +373,26 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
   const names = THOUGHTKNOT_TOOLS.map((tool) => tool.name).sort();
   assert.deepEqual([...NEW_SPACE_TOOLS, ...NOT_IN_NEW_SPACES].sort(), names, 'every tool is on one of the two lists');
   assert.equal(fs.existsSync(path.join(app.spacesRoot, code, 'private')), false);
+});
+
+test('a file is kept in its own workspace, locked with its own key, and in its backup', async (t) => {
+  const { app, page, home } = await start(t);
+  const mine = await page(createSpace({ ...app, name: 'Mine', kind: 'client' }).code);
+  const other = await page(createSpace({ ...app, name: 'Other', kind: 'client' }).code);
+  const words = 'mangosteen in a file';
+  const sent = await mine.at('/api/core/research/files?topic=workspace-main', { method: 'POST', raw: words });
+  assert.equal(sent.status, 201, sent.text);
+  const at = `/api/core/research/files/${sent.json.node.id}`;
+  assert.equal((await mine.at(at)).text, words);
+  assert.equal((await other.at(at)).status, 404);
+  const root = spacePaths(path.join(app.spacesRoot, mine.code)).root;
+  const { original } = JSON.parse(sent.json.node.representations);
+  const stored = fs.readFileSync(path.join(root, 'research', original), 'utf8');
+  assert.doesNotMatch(stored, /mangosteen/);
+  const [done] = backUpSpaces(app, { firstRoot: path.join(home, 'vault'), backupRoot: path.join(home, 'backups') });
+  assert.deepEqual([done.ok, done.missingFiles], [true, 0]);
+  const kept = fs.readdirSync(path.join(home, 'backups'), { recursive: true }).map(String);
+  assert.ok(kept.some((one) => one.endsWith(original)));
 });
 
 test('one that another program needs alone is let go, and opens again after', async (t) => {
@@ -467,8 +484,8 @@ test('an address from before opens the first workspace, and links from a new one
     assert.equal((await ask(to)).status, 200, to);
   }
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
-  assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false });
-  assert.deepEqual((await (await page(first)).at('/api/status')).json.space, { isFirst: true });
+  assert.deepEqual((await a.at('/api/status')).json.space, { isFirst: false, isPrivateOnly: false });
+  assert.deepEqual((await (await page(first)).at('/api/status')).json.space, { isFirst: true, isPrivateOnly: false });
   const { id } = (await a.write('Linked')).json.node;
   const link = (await a.tool('thoughtknot_link', { note: id })).text;
   assert.match(link, new RegExp(`/s/${a.code}/app\\?note=${id}`));
@@ -640,6 +657,41 @@ test('private notes are open in one workspace at a time, and a wrong passphrase 
   assert.equal(on.spaces.open.size, 0, 'signing out locks every workspace');
 });
 
+test('windows with open private notes save first, and one that does not answer is named once', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  assert.deepEqual(on.spaces.openPrivateCodes(), [b.code]);
+  const seen = await on.listen(b.code);
+  const saved = (page, id, by) => page.at('/api/host/vault/saved', { method: 'POST', body: { id, by } });
+  const idNow = async (from = 0) => {
+    const found = () => /"save-now","id":"([^"]+)"/.exec(seen.text.slice(from))?.[1];
+    await until(found, 'the window was not asked');
+    return found();
+  };
+  let isDone = false;
+  const opening = a.unlock().finally(() => (isDone = true));
+  const id = await idNow();
+  assert.equal((await b.read()).status, 200, 'it is still open meanwhile');
+  await saved(a, id, 'window');
+  assert.equal(isDone, false, 'another workspace can not say it');
+  await saved(b, id, 'window');
+  assert.equal((await opening).status, 200);
+  assert.equal((await b.read()).status, 403);
+
+  // This one does not answer.
+  const other = await on.listen(a.code);
+  on.spaces.saveFirst.waitMs = 50;
+  const refused = await b.unlock();
+  assert.equal(refused.status, 409);
+  assert.match(refused.json.error, /press the button again/);
+  assert.doesNotMatch(refused.text, /Mine/);
+  assert.equal((await a.read()).status, 200);
+  assert.ok(other.text.includes('save-now'));
+  assert.equal((await b.unlock()).status, 200);
+  assert.equal((await a.read()).status, 403);
+});
+
 test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {
   const on = await start(t);
   const a = await withPrivate(on, 'Mine', 'mangoalpha');
@@ -719,8 +771,7 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   const p = await withPrivate({ app, page }, 'Mine', 'mangoalpha');
   const inPrivate = await p.at('/api/zones/private/references/capture', { method: 'POST', body });
   assert.equal(inPrivate.status, 201, inPrivate.text);
-  assert.equal((await p.at('/api/core/private/files/a')).json.code, 'unavailable', 'kept files come in a later step');
-  assert.equal((await p.at('/api/core/private/loads')).json.code, 'unavailable', 'and so does loading a folder');
+  assert.equal((await p.at('/api/core/private/files/a')).json.code, 'not_found');
   assert.ok(fs.readdirSync(path.join(p.files.root, 'private'), { recursive: true }).length > 1);
 
   const files = fs.readdirSync(app.spacesRoot, { recursive: true }).map((file) => path.join(app.spacesRoot, file));

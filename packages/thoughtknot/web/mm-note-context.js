@@ -20,7 +20,7 @@
     notChecked: 'Not Checked',
     promotedFrom: 'Promoted from: {title}',
     goal: 'Goal',
-    area: 'Area',
+    area: 'Topic',
     decision: 'Decision',
     milestone: 'Milestone',
     outcome: 'Outcome',
