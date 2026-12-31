@@ -6,7 +6,7 @@ import { commentsOn } from './core-repo-bin-versions.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { placeRecord, quoteOf } from './core-repo-places.mjs';
-import { isBySignedIn } from './who-writes.mjs';
+import { isBesideAssistant, isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -21,12 +21,13 @@ const contentOf = (row) => JSON.parse(row.content_json || '{}');
 const isOpen = ({ status }) => !['resolved', 'dismissed', 'archived'].includes(status);
 
 const MADE_BY = "SELECT actor_id FROM revisions WHERE table_name = 'nodes' AND record_id = ? AND op = 'insert' LIMIT 1";
+const makerOf = (db, row) => db.prepare(MADE_BY).pluck().get(row.id);
 /**
  * Who wrote it. What comes from the app inside an assistant can be the user's or the assistant's, so it says so. The log
  * knows. The comment itself says it too, and counts only where the log was tidied, because anyone can write that.
  */
 function byWhom(db, row, { from }) {
-  const maker = db.prepare(MADE_BY).pluck().get(row.id);
+  const maker = makerOf(db, row);
   if (isBySignedIn(maker)) return 'you';
   if (maker === undefined ? from === 'window' : isByAppWindow(maker)) return 'window';
   return row.created_by_kind === 'human' ? 'you' : 'assistant';
@@ -65,19 +66,22 @@ function readBody(body) {
 
 const liveComment = (db, id) => db.prepare(`${LIVE} AND c.id = ?`).get(id);
 
-const isTheUsers = (row, ctx) =>
-  row.kind === 'comments' && row.created_by_kind === 'human' && !['human', 'system'].includes(ctx.actorKind);
+const isUser = ({ actorKind, actorId }) => ['human', 'system'].includes(actorKind) || isBySignedIn(actorId);
+const showsAsYou = (db, row) => row.kind === 'comments' && byWhom(db, row, contentOf(row)) === 'you';
+/** For an assistant, one that the window saved with the rights of the user counts as well. */
+const isTheUsers = (db, row) => (row.kind === 'comments' && row.created_by_kind === 'human') || showsAsYou(db, row);
 const withoutState = (raw) => {
   const { status: _status, is_to_do: _isToDo, rev: _rev, ...rest } = JSON.parse(raw || '{}');
   return JSON.stringify(rest);
 };
 
 /**
- * Refuses an assistant that changes what the user wrote in a comment, whichever way it asks. It can resolve one, open it
- * again and make it a to-do.
+ * Refuses an assistant that changes what the user wrote in a comment, whichever way it asks, also through the window
+ * beside it. It can resolve one, open it again and make it a to-do.
  */
-export function keepComment(existing, updates, ctx) {
-  if (!isTheUsers(existing, ctx)) return;
+export function keepComment(db, existing, updates, ctx) {
+  const isKept = isUser(ctx) ? isBesideAssistant() && showsAsYou(db, existing) : isTheUsers(db, existing);
+  if (!isKept) return;
   const isChanged = Object.entries(updates).some(([name, value]) => {
     if (name === 'status') return false;
     if (name === 'content_json') return withoutState(value) !== withoutState(existing.content_json);
@@ -89,8 +93,9 @@ export function keepComment(existing, updates, ctx) {
 /** An assistant can't delete the user's comment, nor its own once the user has replied, because the reply goes along. */
 export function keepFromBin(db, row, ctx) {
   if (row?.kind !== 'comments') return;
-  if (isTheUsers(row, ctx)) throw new Refusal('forbidden', 'Only you can delete your own comment.');
-  if (commentsOn(db, row).some((reply) => isTheUsers(reply, ctx))) {
+  if (isUser(ctx)) return;
+  if (isTheUsers(db, row)) throw new Refusal('forbidden', 'Only you can delete your own comment.');
+  if (commentsOn(db, row).some((reply) => isTheUsers(db, reply))) {
     throw new Refusal('forbidden', 'You replied to this comment, so only you can delete it.');
   }
 }

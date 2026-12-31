@@ -2,6 +2,7 @@
 
 import crypto from 'node:crypto';
 import { createSnapshotRecord } from './core-repo-entities.mjs';
+import { assertMayFreeze } from './core-repo-frozen.mjs';
 import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { replayRevisions } from './core-revisions.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
@@ -71,6 +72,8 @@ export function freezeContainerSnapshot(
 ) {
   const ctx = normCtx(rawCtx);
   if (!isSafeId(rootNodeId)) throw new Refusal('schema', `Invalid rootNodeId: ${String(rootNodeId)}`);
+  // Before the copy is made, so that nothing is left behind.
+  if (placementId) assertMayFreeze(ctx, { frozen_snapshot_id: null }, 'a new one');
   const root = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(rootNodeId);
   if (!root) throw new Refusal('not_found', `Root node not found: ${rootNodeId}`);
 

@@ -70,6 +70,9 @@ export const undoing = (undoes, fn) => calls.run(Object.freeze({ ...whoWrites(),
 
 export const whoWrites = () => calls.getStore() ?? NOT_NAMED;
 
+/** Whether this comes from the window beside an assistant, where it can't be told who of the two did it. */
+export const isBesideAssistant = () => whoWrites().kind === 'window' && !whoWrites().isSignedIn;
+
 /** Whether what was saved holds changes by others as well, so that it is not what the writer sent. */
 export const isMerged = () => (whoWrites().merged?.size ?? 0) > 0;
 
@@ -78,9 +81,8 @@ export const WRITER = ['actor_kind', 'actor_id', 'agent_name', 'why', 'job'];
 
 /** Some of the window's tools save with the rights of an assistant. The log still says that it was the window. */
 function idInLog(actorKind, actorId) {
-  const { kind, isSignedIn } = whoWrites();
-  const isWindows = kind === 'window' && ['human', 'ai'].includes(actorKind);
-  if (!isWindows || (isSignedIn && actorKind === 'human')) return actorId;
+  const isWindows = whoWrites().kind === 'window' && ['human', 'ai'].includes(actorKind);
+  if (!isWindows || (actorKind === 'human' && !isBesideAssistant())) return actorId;
   return String(actorId).startsWith(APP_WINDOW) ? actorId : windowName();
 }
 

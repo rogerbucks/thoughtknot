@@ -103,6 +103,23 @@ test('what the window beside an assistant saved is told apart from what the user
   await core('POST', '/comments', { node_id: 'roses', body: 'Lovely' });
   assert.equal(listComments(v.db).comments[0]?.by, 'you');
   assert.equal(listHistory(v.db, { by: 'window' }).changes.length, inWindow);
+  // It says "You", so neither an assistant nor the window can put other words in it, or take it away.
+  const [mine] = listComments(v.db).comments;
+  for (const more of [{}, { window_pass }]) {
+    for (const [method, body] of [['PATCH', { body: 'Awful' }], ['DELETE']]) {
+      const out = await v.ask(method, `/comments/${mine.id}`, body, more);
+      assert.equal(out.structuredContent.ok, false, `${method} ${JSON.stringify(more)}`);
+    }
+    const record = { id: mine.id, itemId: 'roses', topic: 'garden', body: 'Awful', current_version: 1 };
+    await v.tool('thoughtknot_app_save', { collection: 'comments', record, ...more });
+    await v.tool('thoughtknot_propose_record', { collection: 'comments', record, ...more });
+  }
+  assert.deepEqual(
+    listComments(v.db).comments.map((one) => one.body),
+    ['Lovely'],
+  );
+  await core('PATCH', `/comments/${mine.id}`, { body: 'Very lovely' });
+  assert.equal(listComments(v.db).comments[0].body, 'Very lovely');
   // The window's pass is not enough to pass for the user, whatever a request calls its device.
   for (const [i, name] of ['signed-in', ':signed-in'].entries()) {
     await v.ask('PATCH', `/nodes/roses?by=${name}`, { expected_rev: 3 + i, patch: { title: name } }, { window_pass });
@@ -137,6 +154,11 @@ test('an assistant can not change what is frozen', async (t) => {
   for (const copy of [null, 'two']) assert.equal(await patch(copy), false);
   assert.equal(place().frozen_snapshot_id, 'one');
   assert.equal(await patch('one', { x: 5 }), true, 'and it can still move it');
+  const copies = () => v.db.db.prepare('SELECT COUNT(*) FROM snapshots').pluck().get();
+  const had = copies();
+  const asked = { root_node_id: 'roses', freeze: true, placement_id: place().id, expected_placement_rev: place().rev };
+  assert.equal((await v.ask('POST', '/snapshots', asked)).structuredContent.code, 'forbidden');
+  assert.equal(copies(), had, 'and leaves no copy behind');
   const again = { id: 'p-2', parent_id: 'box', child_id: 'roses', frozen_snapshot_id: 'two' };
   assert.equal((await v.ask('POST', '/placements', again)).structuredContent.ok, false);
   updatePlacement(v.db, place().id, place().rev, { frozen_snapshot_id: null }, ME);
