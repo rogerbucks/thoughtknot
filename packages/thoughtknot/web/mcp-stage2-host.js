@@ -4,13 +4,6 @@
 (function () {
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  function mk(doc, tag, cls, text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined && text !== null) n.textContent = String(text);
-    return n;
-  }
-
   function createMcpCoreApi(callTool) {
     return async function mcpCoreApi(url, { method = 'GET', body } = {}) {
       const raw = String(url || '');
@@ -97,6 +90,7 @@
     let inkActive = false;
     let inkVisible = true;
     let activeStroke = null;
+    let inkLens = null;
     let latestBoardels = [];
     let lastLens = getLens ? getLens() : 'dashboard';
     let savedScrollPos = null;
@@ -123,10 +117,8 @@
       });
       if (els.globalInkBar) els.globalInkBar.hidden = !inkActive && count === 0;
       if (els.globalInkStatus) {
-        const modeTxt = inkActive
-          ? 'Drawing Ink Review — Esc to finish'
-          : `${count} saved ink note${count === 1 ? '' : 's'}`;
-        els.globalInkStatus.textContent = modeTxt;
+        const saved = `${count} saved ink note${count === 1 ? '' : 's'}`;
+        els.globalInkStatus.textContent = inkActive ? 'Drawing Ink Review — Esc to finish' : saved;
       }
       if (els.btnGlobalInkVis) els.btnGlobalInkVis.textContent = inkVisible ? '👁 Hide Ink' : '👁 Show Ink';
       if (els.globalInkOverlay) {
@@ -195,7 +187,15 @@
       return useStage2;
     };
 
+    /** Another screen comes: what was being drawn on this one is saved, and the pen is put away. */
+    const stopInk = () => {
+      endStroke();
+      if (inkActive) toggleGlobalInk(false);
+      stage2Ws?.stopDrawing?.();
+    };
+
     const setSubMode = (next) => {
+      if (next !== subMode) stopInk();
       if (showSubMode(next)) {
         void ensureStage2()?.load();
       } else if (typeof window.__TK_RENDER_QUICK_CANVAS__ === 'function') {
@@ -214,12 +214,14 @@
     };
 
     const openNotesOverlay = () => {
+      stopInk();
       activateCanvas();
       showOverlay();
       syncOverlay();
     };
 
     const openContainer = (containerId, at = null) => {
+      stopInk();
       // A note that is opened from another screen goes back to it.
       const title = isOverlayOpen() ? null : getFrom?.();
       const from = title ? { title, run: () => closeNotesOverlay() } : null;
@@ -230,9 +232,9 @@
     };
 
     const closeNotesOverlay = () => {
-      if (els.notesOverlayDialog && els.notesOverlayDialog.open) {
-        els.notesOverlayDialog.close('close');
-      }
+      if (!isOverlayOpen()) return;
+      stopInk();
+      els.notesOverlayDialog.close('close');
     };
 
     const hideCanvasChrome = () => {
@@ -242,25 +244,19 @@
 
     const toggleGlobalInk = (force) => {
       inkActive = typeof force === 'boolean' ? force : !inkActive;
+      inkLens = getLens ? getLens() : lastLens;
       syncInkButton();
-      if (isOverlayOpen() && subMode === 'stage2') {
-        ensureStage2()?.toggleInkDrawMode?.(inkActive);
-      }
+      if (isOverlayOpen() && subMode === 'stage2') ensureStage2()?.toggleInkDrawMode?.(inkActive);
       syncOverlay();
       return inkActive;
     };
 
     const saveScreenInk = async (pts, lens) => {
-      const inkMod = window.__TK_INK_ANYWHERE__;
       const payload = buildScreenInkPayload(pts, lens);
       // The workspace saves as the user where it can, and says which device drew it, so that it can be undone here.
       const save = ensureStage2()?.api || coreApi;
       try {
-        if (inkMod && typeof inkMod.commitObjectInk === 'function') {
-          await inkMod.commitObjectInk(save, '/api/core/research', payload);
-        } else {
-          await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
-        }
+        await save('/api/core/research/ink/annotate', { method: 'POST', body: payload });
         setStatus(`Saved object-attached Ink on ${lens}.`);
         if (isOverlayOpen() && subMode === 'stage2' && stage2Ws) await stage2Ws.load();
         return;
@@ -279,6 +275,14 @@
       if (onSnapshot && res?.structuredContent) onSnapshot(res.structuredContent);
       setStatus(`Saved Ink annotation on ${lens}.`);
     };
+
+    function endStroke() {
+      const pts = activeStroke;
+      activeStroke = null;
+      // It is on the screen where the pen was taken up, which can be another one by now.
+      if (pts?.length >= 2) void saveScreenInk(pts, inkLens ?? lastLens);
+      return Boolean(pts);
+    }
 
     if (els.btnCloseStage2Side) els.btnCloseStage2Side.onclick = () => stage2Ws?.setDetails(false);
     if (els.btnCanvasStage2) els.btnCanvasStage2.onclick = () => setSubMode('stage2');
@@ -317,22 +321,20 @@
         syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointerup', () => {
-        if (!activeStroke) return;
-        const pts = activeStroke;
-        activeStroke = null;
-        if (pts.length >= 2) void saveScreenInk(pts, getLens ? getLens() : lastLens);
-        syncOverlay();
+        if (endStroke()) syncOverlay();
       });
       els.globalInkOverlay.addEventListener('pointercancel', () => {
-        if (!activeStroke) return;
         activeStroke = null;
         syncOverlay();
       });
     }
 
     if (els.notesOverlayDialog) {
+      // Escape closes it without the button. While it is still in sight, a line can be saved.
+      els.notesOverlayDialog.addEventListener('cancel', (ev) => ev.defaultPrevented || stopInk());
       els.notesOverlayDialog.addEventListener('close', () => {
         els.notesOverlayDialog.returnValue = '';
+        stopInk();
         if (savedScrollPos && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
           window.scrollTo(savedScrollPos.x, savedScrollPos.y);
           savedScrollPos = null;
@@ -352,7 +354,7 @@
 
     // Ensure status label container exists for accessibility.
     if (els.globalInkBar && !els.globalInkStatus) {
-      els.globalInkStatus = mk(doc, 'span', 'mm-sub', '');
+      els.globalInkStatus = Object.assign(doc.createElement('span'), { className: 'mm-sub' });
       els.globalInkBar.prepend(els.globalInkStatus);
     }
 
@@ -367,11 +369,11 @@
       hideCanvasChrome,
       setSubMode,
       getSubMode: () => subMode,
-      getCachedNodes: () => (stage2Ws && typeof stage2Ws.getNodes === 'function' ? stage2Ws.getNodes() : []),
-      getCachedPlacements: () =>
-        stage2Ws && typeof stage2Ws.getPlacements === 'function' ? stage2Ws.getPlacements() : [],
+      getCachedNodes: () => stage2Ws?.getNodes?.() ?? [],
+      getCachedPlacements: () => stage2Ws?.getPlacements?.() ?? [],
       toggleGlobalInk,
       syncGlobalInkForLens: (lens, boardels) => {
+        if (inkActive && lens !== inkLens) stopInk();
         lastLens = lens;
         if (Array.isArray(boardels)) latestBoardels = boardels;
         syncOverlay();

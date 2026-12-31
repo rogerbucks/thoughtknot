@@ -281,8 +281,11 @@
     if (stage2State.inkOnHill) {
       const toSvg = (ev) => {
         // On a wide screen there is room beside the hill, because it keeps its proportions.
-        const { a, d, e, f } = svg.getScreenCTM();
-        return [Math.round((ev.clientX - e) / a), Math.round((ev.clientY - f) / d)];
+        // By its box, because in Firefox getScreenCTM leaves out how large the app shows.
+        const r = svg.getBoundingClientRect();
+        const scale = Math.min(r.width / 860, r.height / 196);
+        const [left, top] = [r.left + (r.width - 860 * scale) / 2, r.top + (r.height - 196 * scale) / 2];
+        return [Math.round((ev.clientX - left) / scale), Math.round((ev.clientY - top) / scale)];
       };
       svg.onpointerdown = (ev) => {
         ev.preventDefault();

@@ -2,6 +2,7 @@
 
 import { renderAltitudeBadge, renderExternalRefCard } from './altitude-and-media-ui.js';
 import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
+import { drawSketch } from './note-sketch.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
@@ -221,6 +222,8 @@ export function renderLeafElement(
       words.dataset.words = field;
       el.appendChild(words);
     }
+    const sketch = drawSketch(doc, node);
+    if (sketch) el.appendChild(sketch);
   }
 
   const nodeTags = extractNodeTags(node);
