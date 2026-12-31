@@ -104,6 +104,18 @@ test('two items have one line, with arrows the ways the links go, and it is chec
   assert.deepEqual([two.isFrom, two.isTo, two.isChecked], [false, false, true]);
 });
 
+test('a line keeps its first end when the oldest of two links is taken away', () => {
+  const links = [
+    { from_id: 'b', to_id: 'a' },
+    { from_id: 'a', to_id: 'b' },
+  ];
+  const ends = (list) =>
+    pairsOf(list, new Set(['a', 'b'])).map(({ from, to, isFrom, isTo }) => [from, to, isFrom, isTo]);
+  assert.deepEqual(ends(links), [['a', 'b', true, true]]);
+  assert.deepEqual(ends(links.slice(1)), [['a', 'b', false, true]]);
+  assert.deepEqual(ends(links.slice(0, 1)), [['a', 'b', true, false]]);
+});
+
 test('what is stored is read without anything that makes no sense', () => {
   const raw = { isOff: 1, past: { a: [[1, 2], ['x', 2], [1]], b: 'no', c: [[NaN, 1]] }, unwanted: ['k', 4] };
   assert.deepEqual(readLinks(raw), { isOff: false, past: { a: [[1, 2]] }, unwanted: ['k'] });
@@ -305,6 +317,30 @@ test('a note that this canvas is in is not offered, however far up it is', async
     awayFrom(fx.ws.inner(), 'garden').map(({ node }) => node.title),
     ['Packet'],
   );
+});
+
+test('a panel that is open closes when the last link of its line is taken away elsewhere', async (t) => {
+  const fx = await openLinked(t);
+  fx.ws.inner().lines.open(KEY, null);
+  assert.equal(fx.isOpen('line'), true);
+  fx.db.db.prepare("UPDATE edges SET deleted_at = '2027-01-01'").run();
+  await fx.ws.load();
+  await rest();
+  assert.deepEqual(fx.ways(), []);
+  assert.equal(fx.isOpen('line'), false);
+});
+
+test('a line that is led past the start gives the canvas room there, so that it can be reached', async (t) => {
+  const fx = await openLinked(t);
+  const body = () => fx.all().find((el) => el.classList.contains('layout-body-spatial'));
+  assert.equal(body().style.left || '', '');
+  await keepWay(fx.ws.inner(), 'garden', KEY, [[-300, -200]]);
+  await rest();
+  assert.equal(body().style.left, '340px');
+  assert.equal(body().style.top, '240px');
+  await keepWay(fx.ws.inner(), 'garden', KEY, []);
+  await rest();
+  assert.equal(body().style.left || '', '');
 });
 
 test('with more lines than can be read, only those of the chosen item show, and the layout says so', async (t) => {

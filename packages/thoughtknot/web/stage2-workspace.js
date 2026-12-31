@@ -183,9 +183,10 @@ function renderStage(ctx) {
         drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         showSizes(ctx);
+        // Lines can need room before the start as well, so the view is held after them.
+        showLinks(ctx);
         holdView(ctx);
         showOrder(ctx);
-        showLinks(ctx);
         drawMinimap(ctx);
         afterItems(ctx);
         placeItemBar(ctx, ctx.screen);
