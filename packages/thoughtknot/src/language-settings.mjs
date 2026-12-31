@@ -129,16 +129,3 @@ export function tellStyle(answer, appSettings) {
     ? { ...answer, result: { ...answer.result, content: [...content, { type: 'text', text: note }] } }
     : answer;
 }
-
-export function handleLanguageTool(id, toolName, args, ctx) {
-  if (toolName !== LANGUAGE_TOOL) return null;
-  if (!ctx.isAppWindow || !ctx.appSettings) {
-    throw new Refusal('auth', 'Only the user can see or change the language settings, in ThoughtKnot’s Settings.');
-  }
-  const now = languageSettings(ctx.appSettings.configDir, args);
-  return {
-    jsonrpc: '2.0',
-    id,
-    result: { content: [{ type: 'text', text: 'Language settings.' }], structuredContent: now },
-  };
-}

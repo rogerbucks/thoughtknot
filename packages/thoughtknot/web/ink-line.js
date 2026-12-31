@@ -64,18 +64,18 @@ function givePen(line, raw, { svg, stretch, doc }, put) {
 /** The pen that a line on the screen has. */
 export const penOn = (line) => looks.get(line)?.pen ?? {};
 
-/** Whether a line has a fill, and whether that shows without the line. */
-export function fillOn(line) {
+/** Whether a line has a fill, also with other `points` in pixels, and whether that shows without the line. */
+export function fillOn(line, points = null) {
   const look = looks.get(line);
-  if (!look || !isFilled(stretched(line, look), look.pen)) return null;
+  if (!look || !isFilled(points ?? stretched(line, look), look.pen)) return null;
   return { isAlone: look.pen.rim === 'hidden' };
 }
 
 /** The fill of a line by itself, for an effect: `strength` of what it has. */
-export function fillFor(line, strength) {
+export function fillFor(line, strength, points = null) {
   const look = looks.get(line);
   const [x, y] = look.stretch;
-  const fill = drawFill(look.doc, stretched(line, look), look.pen, strength * (look.pen.strength ?? 1));
+  const fill = drawFill(look.doc, points ?? stretched(line, look), look.pen, strength * (look.pen.strength ?? 1));
   if (x !== 1 || y !== 1) fill.setAttribute('transform', `scale(${1 / x} ${1 / y})`);
   return fill;
 }

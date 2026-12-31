@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isThrough, ledPast, linesBetween, linesQuickly } from '../web/canvas-lines.js';
 import { pairsOf, readLinks } from '../web/canvas-links.js';
-import { optionsOf } from '../web/note-options.js';
+import { optionsOf, saveOptions } from '../web/note-options.js';
 import { MOST_LINES, keepWay, linesAlong } from '../web/note-screen-lines.js';
 import { awayFrom } from '../web/note-screen-lines-away.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -397,4 +397,22 @@ test('tidying a canvas that is tidy already leaves the lines as they were led', 
   await fx.press('tidy-tidy_grid');
   await rest();
   assert.deepEqual(fx.links().past[KEY], [[300, 300]]);
+});
+
+test('the lines of a network that shows on a canvas stay when the canvas has none, or draws its own', async (t) => {
+  const fx = await openLinked(t);
+  for (const id of ['oil', 'rag']) {
+    fx.repo.createNode({ id, role: 'element', kind: 'note', title: id, topic: 'garden' });
+    fx.repo.createPlacement({ parent_id: 'jobs', child_id: id, order_idx: 30 });
+  }
+  fx.repo.createEdge({ from_id: 'oil', to_id: 'rag', kind: 'relates_to' });
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'network' });
+  await fx.ws.load();
+  await rest();
+  const inNetwork = () => fx.all().filter((el) => el.classList.contains('tk-net-list')).flatMap((el) => el.children.filter((one) => one.attrs?.class === 'tk-links')).length; // prettier-ignore
+  assert.equal(inNetwork(), 1);
+  assert.equal(fx.ways().length, 2, 'one line on the canvas and one in the network');
+  await saveOptions(fx.ws.inner(), 'garden', ({ links }) => ({ links: { ...links, isOff: true } }));
+  await rest();
+  assert.equal(inNetwork(), 1);
 });

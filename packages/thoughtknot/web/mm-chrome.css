@@ -2287,6 +2287,28 @@ button.proof-row-btn.is-selected {
   margin: 0;
   padding: 2px 4px;
 }
+.dep-which {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tk-warn);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.dep-which p {
+  margin: 0;
+}
+.dep-which .atlas-gap-chip {
+  border: 1px solid var(--tk-muted);
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+  text-align: start;
+}
 .dep-inspector {
   margin-top: 2px;
 }

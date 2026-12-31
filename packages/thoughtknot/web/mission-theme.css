@@ -648,3 +648,22 @@ html[data-theme='dark'] {
     color-mix(in srgb, var(--tk-sys-dark) 85%, white)
   );
 }
+
+/* Drawings and boards count from the left in every language, or they would start off the screen. The words on the
+   cards still go with the page. */
+svg,
+.canvas-wrap,
+.mm-canvas-box {
+  direction: ltr;
+}
+
+/* A label starts at its own place, and its words are in the order of their own language. */
+svg text {
+  unicode-bidi: plaintext;
+}
+
+/* The words go with the page. The box of an empty board itself stands at the start of the board, as in every language. */
+:root[dir='rtl'] :is(.node-layer, #nodes) > :not(.canvas-empty),
+:root[dir='rtl'] .canvas-empty > * {
+  direction: rtl;
+}

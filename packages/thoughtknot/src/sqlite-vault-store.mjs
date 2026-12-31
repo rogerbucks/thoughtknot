@@ -28,7 +28,9 @@ import { searchVault } from './vault-search.mjs';
 import { BY_USER, whoWrites } from './who-writes.mjs';
 
 const LINKS = new Set(['relations', 'placements']);
-/** Whether only the user made and changed a drawing and its link, so that Review has nothing to ask about it. */
+/**
+ * Whether only the user made and changed a drawing and its link, so that Review has nothing to ask
+ * about it. A line stays an assistant's when the user splits it off, or joins it to a drawing of their own. */
 const ONLY_USER = `, kind = 'annotates'
   AND EXISTS (SELECT 1 FROM revisions r WHERE r.table_name = 'edges' AND r.record_id = edges.id)
   AND NOT EXISTS (SELECT 1 FROM revisions r WHERE NOT ${BY_USER} AND (
@@ -36,7 +38,10 @@ const ONLY_USER = `, kind = 'annotates'
     OR (r.table_name IN ('nodes', 'ink_strokes') AND r.record_id = edges.from_id)
     OR (r.table_name = 'ink_strokes'
       AND r.record_id IN (SELECT s.stroke_id FROM ink_strokes s WHERE s.ink_node_id = edges.from_id))
-  )) AS is_only_user`;
+  ))
+  AND from_id NOT IN (SELECT s.ink_node_id FROM revisions r, json_each(r.diff_json, '$.stroke_ids') j
+    JOIN ink_strokes s ON s.stroke_id = j.value
+    WHERE r.table_name = 'ink_strokes' AND r.op = 'batch' AND NOT ${BY_USER}) AS is_only_user`;
 
 /** The user deleted this record, so a job that runs by itself did not save it again. */
 const leftOut = (record) => ({ status: 'left_out', record });

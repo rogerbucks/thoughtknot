@@ -19,6 +19,7 @@ import {
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
+import { isSettings, settingsLabel } from './settings-log.mjs';
 
 export const STEPS = 'steps';
 /** What the name of an entry starts with that merged two fields. */
@@ -257,7 +258,7 @@ const tablesOf = (rows) => {
 /** Says what a change was, such as `Moved "Gate"`. */
 export function describeEntry(db, rows) {
   if (rows[0]?.table_name === 'exports') return { label: 'Saved a copy of everything', node: null };
-  if (rows[0]?.table_name === 'workflow') return { label: 'Changed when changes by assistants show', node: null };
+  if (isSettings(rows[0])) return { label: settingsLabel(rows), node: null };
   const tables = tablesOf(rows);
   if (tables.length > 1) return { label: dataWords(tables), node: nodeOf(db, tables[0]) };
   const [verb, row] = wordsFor(db, rows);
@@ -307,7 +308,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports', 'workflow')
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND table_name NOT IN ('clashes', 'reviews', 'exports', 'workflow', 'settings')
          AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
        ORDER BY rev_id ASC`,
     )

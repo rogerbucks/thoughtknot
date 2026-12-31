@@ -160,7 +160,7 @@
   bottom: 78px;
 }
 
-.has-pens.has-wide-floats .tk-note-item.is-foot {
+.has-pens.has-wide-floats :is(.tk-note-item.is-foot, .tk-minimap-host) {
   bottom: 138px;
 }
 

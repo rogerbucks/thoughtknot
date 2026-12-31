@@ -7,7 +7,7 @@ import { CONTAINER_MCP_TOOLS } from '../src/mcp-container-tools-schema.mjs';
 import { blocksOf, hillAt, placesIn, placesOn, readMeasures, scaleOf, stepAt } from '../web/amounts.js';
 import { hasLayout } from '../web/layout-registry.js';
 import { comparedOf } from '../web/note-compare.js';
-import { optionsOf } from '../web/note-options.js';
+import { optionsOf, saveOptions } from '../web/note-options.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const MODES = ['compare', 'scatter', 'blocks', 'dashboard', 'bydate', 'hill'];
@@ -314,6 +314,68 @@ test('500 items are all there, with few enough blocks and points to tell apart',
     assert.deepEqual(missing, [], mode);
     assert.ok(fx.has('tk-block').length <= 60 && fx.has('tk-point').length <= 200, mode);
   }
+});
+
+test('the hill never goes by a percent that only other notes have', async (t) => {
+  const fx = await openIn(t, 'hill', { hasFields: false });
+  createField(fx.db, { name: 'Discount', kind: 'percent', settings: {} }, { actorKind: 'human', actorId: 'human' });
+  await fx.reload();
+  await fx.select('peas');
+  await fx.press('item-more');
+  await fx.press('item-hill-50');
+  await rest(150);
+  const names = fx.ws.inner().local.fields.map(({ name }) => name);
+  assert.deepEqual(names.toSorted(), ['Discount', 'Progress']);
+});
+
+test('by date, a sort says the order within each month', async (t) => {
+  const fx = await openIn(t, 'bydate');
+  for (const [id, day] of [
+    ['peas', '2027-01-25'],
+    ['beans', '2027-01-20'],
+  ])
+    // prettier-ignore
+    fx.repo.updateNode(id, fx.repo.getNode(id).rev, {
+      properties_json: { ...JSON.parse(fx.repo.getNode(id).properties_json), [fx.fields.due.key]: day },
+    });
+  await fx.reload();
+  const shown = () => fx.ids('layout-body-bydate').filter((id) => ['peas', 'beans'].includes(id));
+  assert.deepEqual(shown(), ['beans', 'peas']);
+  await saveOptions(fx.ws.inner(), 'garden', () => ({ sort: [{ field: fx.fields.cost.id, part: null, down: false }] }));
+  await rest();
+  assert.deepEqual(shown(), ['peas', 'beans'], '$40 before $100');
+});
+
+test('a long list of items to put side by side is found by name, with the chosen ones first', async (t) => {
+  const fx = await openIn(t, 'compare');
+  for (let i = 0; i < 70; i++) {
+    fx.repo.createNode({ id: `n${i}`, role: 'element', kind: 'note', title: `Seed ${i}`, topic: 'garden' });
+    fx.repo.createPlacement({ parent_id: 'garden', child_id: `n${i}`, order_idx: 20 + i });
+  }
+  await saveOptions(fx.ws.inner(), 'garden', () => ({ measures: { items: ['n68', 'n69'] } }));
+  await fx.reload();
+  await fx.press('layout');
+  assert.ok(fx.byKey('compare-n68') && fx.byKey('compare-n69'));
+  assert.equal(fx.byKey('compare-n67'), undefined);
+  const input = fx.all().find((el) => el.className === 'tk-nm-input' && el.placeholder === 'Find by name');
+  input.value = 'seed 67';
+  input.oninput();
+  await fx.press('compare-n67');
+  await rest();
+  assert.deepEqual(fx.options().measures.items, ['n68', 'n69', 'n67']);
+});
+
+test('side by side inside another note says how many items are left out', async (t) => {
+  const fx = await openIn(t, 'compare');
+  for (let i = 0; i < 6; i++) {
+    fx.repo.createNode({ id: `n${i}`, role: 'element', kind: 'note', title: `n${i}`, topic: 'garden' });
+    fx.repo.createPlacement({ parent_id: 'jobs', child_id: `n${i}`, order_idx: 20 + i });
+  }
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'flow' });
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'compare' });
+  await fx.reload();
+  const all = fx.inside('jobs').length;
+  assert.equal(fx.words(fx.has('tk-read-bar')[0]), `4 of ${all} items are here.`);
 });
 
 test('a chart has a bar for each real amount, by the field that is chosen, and never makes one up', async (t) => {

@@ -60,16 +60,43 @@ function learnMark(db) {
 export const stampOf = ({ db }) =>
   `${db.pragma('data_version', { simple: true })}/${db.prepare('SELECT total_changes()').pluck().get()}`;
 
+const history = new WeakMap();
+/**
+ * The entries of the history that hold a mark. A note may have lost the part that was private, or its mark, and the entry
+ * still has the words. The history only grows, so each entry is read once.
+ */
+function markedHistory({ db }) {
+  learnMark(db);
+  if (!history.has(db)) history.set(db, { upTo: 0, ids: [] });
+  const found = history.get(db);
+  const last = db.prepare('SELECT MAX(rev_id) FROM main.revisions').pluck().get() ?? 0;
+  if (last > found.upTo) {
+    const sql = `SELECT rev_id FROM main.revisions WHERE rev_id > ? AND rev_id <= ? AND ${isMarked('diff_json', true)}`;
+    found.ids.push(...db.prepare(sql).pluck().all(found.upTo, last));
+    found.upTo = last;
+  }
+  return found.ids;
+}
+
+/** `from` is the open vault, whose history was mostly read before. */
+export function listMarkedHistory(db, from) {
+  const rows = JSON.stringify(markedHistory(from).map(String));
+  db.prepare('INSERT INTO temp.left_out_revisions SELECT value FROM json_each(?)').run(rows);
+}
+
 const known = new WeakMap();
 /** Whether anything in the vault is marked. Looked up again only once something was saved. `from` is the open vault. */
 export function hasMarked(from) {
   const stamp = stampOf(from);
   if (known.get(from)?.stamp === stamp) return known.get(from).has;
   learnMark(from.db);
-  const has = Object.keys(PLACES).some((table) => {
-    const sql = marked(from.db, table);
-    return Boolean(sql && from.db.prepare(`${sql} LIMIT 1`).get());
-  });
+  const isInHistory = hasTable(from.db, 'revisions') && markedHistory(from).length > 0;
+  const has =
+    isInHistory ||
+    Object.keys(PLACES).some((table) => {
+      const sql = marked(from.db, table);
+      return Boolean(sql && from.db.prepare(`${sql} LIMIT 1`).get());
+    });
   known.set(from, { stamp, has });
   return has;
 }

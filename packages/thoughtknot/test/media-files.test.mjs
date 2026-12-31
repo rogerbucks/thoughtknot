@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { FILE_LIMITS, assertFits, cleanName, kindOfFile } from '../src/media-files.mjs';
 import { dispatchMcpCoreRequest } from '../src/mcp-core-dispatch.mjs';
+import { wordsOf } from '../src/export-words.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { createTimelineTrack } from '../src/core-repo-timelines.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
@@ -339,6 +340,8 @@ test('another file takes the place of one, and the earlier one can be opened, pu
   const now = await put(jpg, 'Newer.jpg');
   assert.deepEqual([now.status, now.node.title, now.node.id], [200, 'Plan', node.id]);
   assert.equal((await put(png('third'), 'Third.png')).status, 409, 'someone else was first');
+  const inExport = wordsOf({ ...now.node, content: JSON.parse(now.node.content_json) });
+  assert.deepEqual([inExport.parts, inExport.kept], [[], {}], 'a copy of everything has nothing about it as words');
   assert.deepEqual(await read(), jpg);
   assert.deepEqual(await read(`?v=${markOf(node)}`), png('first'));
   assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg);
@@ -390,6 +393,10 @@ test('another file takes the place of one, and the earlier one can be opened, pu
   });
   assert.equal(undone.status, 200);
   assert.deepEqual(await read(), png('first'));
+
+  await fx.ask(`${RESEARCH}/nodes/${node.id}`, { method: 'DELETE', headers: json, body: '{}' });
+  assert.equal(await read(), 404);
+  assert.deepEqual(await read(`?v=${markOf(now.node)}`), jpg, 'the history shows it while it is in the bin');
 
   // Two recordings of the same length, of a kind that only its own words tell from a video.
   const sound = (letter) => Buffer.concat([Buffer.from('\x1a\x45\xdf\xa3', 'latin1'), Buffer.from(letter.repeat(40))]);

@@ -47,7 +47,7 @@ test('a quote is read from the right when its first letter is', () => {
 const PLACES = new RegExp(
   [
     /\.tk-(?:drag-copy|map-lines|note-item\.is-(?:foot|row)|word-ink|live-ink|ink-corner|slash-palette|w-tick)/,
-    /\.tk-(?:links|ink-now|map-small-in|tl-moment|tl-dot|tl-playhead)|\.tl-(?:grid-)?seg/,
+    /\.tk-(?:links|ink-now|map-small-in|tl-moment|tl-dot|tl-playhead|tl-way)|\.tl-(?:grid-)?seg/,
     /&::after\s*$|\.tk-slot(?::[^{]*)?::after|\.tk-cycle-arrow|data-span='float-/,
   ]
     .map((one) => one.source)
@@ -81,6 +81,16 @@ test('every style uses start and end, and not left and right', () => {
   );
   for (const name of fs.readdirSync(new URL('../web/', import.meta.url)).filter((one) => one.endsWith('.css')))
     assert.deepEqual(sidesIn(read(name)), [], name);
+});
+
+test('drawings and boards count from the left in every language', () => {
+  const css = read('mission-theme.css');
+  assert.match(css, /\nsvg,\n\.canvas-wrap,\n\.mm-canvas-box \{\s*direction: ltr;/);
+  assert.match(css, /\nsvg text \{\s*unicode-bidi: plaintext;/);
+  // The words on a card, and in the box of an empty board, go with the page. The box itself stands as the cards do.
+  const turned =
+    /:is\(\.node-layer, #nodes\) > :not\(\.canvas-empty\),\n:root\[dir='rtl'\] \.canvas-empty > \* \{\s*direction: rtl;/;
+  assert.match(css, turned);
 });
 
 test('the next one is to the left where the page is read from the right, unless a note is read the other way', () => {

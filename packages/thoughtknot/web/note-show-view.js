@@ -70,6 +70,26 @@ export function moveTo({ ui, hostEl }, box, { page = null, both, least }) {
   stageBody.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${by.toFixed(4)})`;
 }
 
+/** Where all of the note is. On a canvas its items can be outside the page. */
+function wholeOf(ctx) {
+  const boxes = [ctx.ui.treeHost, ...itemsOfNote(ctx).map((el) => slotOf(el) ?? el)]
+    .map((el) => placeOf(ctx, el))
+    .filter(({ w, h }) => w > 0 && h > 0);
+  const [x, y] = ['x', 'y'].map((at) => Math.min(...boxes.map((box) => box[at])));
+  const [right, bottom] = [
+    ['x', 'w'],
+    ['y', 'h'],
+  ].map(([at, by]) => Math.max(...boxes.map((box) => box[at] + box[by])));
+  return boxes.length > 0 ? { x, y, w: right - x, h: bottom - y } : { x: 0, y: 0, w: 0, h: 0 };
+}
+
+/** Whether the words are too small to read when the whole note is on the screen, such as a wide canvas on a phone. */
+export function isSmallWhole(ctx) {
+  const { clientWidth: w, clientHeight: h } = ctx.ui.scroll;
+  if (!ctx.ui.stageBody.getBoundingClientRect) return false;
+  return fitIn(wholeOf(ctx), { w, h }, { isItem: false }).by < LEAST;
+}
+
 /** Moves the note to an item, or to all of it. */
 export function aimAt(ctx, el, { isQuick = false } = {}) {
   const { ui, hostEl } = ctx;
@@ -77,7 +97,7 @@ export function aimAt(ctx, el, { isQuick = false } = {}) {
   if (!stageBody.getBoundingClientRect) return;
   Object.assign(scroll, { scrollLeft: 0, scrollTop: 0 });
   const { by, x, y } = fitIn(
-    placeOf(ctx, el ?? ui.treeHost),
+    el ? placeOf(ctx, slotOf(el) ?? el) : wholeOf(ctx),
     { w: scroll.clientWidth, h: scroll.clientHeight },
     { isItem: Boolean(el) },
   );

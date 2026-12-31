@@ -14,6 +14,8 @@ import { bindMoving } from './note-timeline-fine.js';
 import { renderClosed, renderHead, timeWords } from './note-timeline-head.js';
 import { createInner, readInner, renderInnerChoice } from './note-timeline-inner.js';
 import { keepInSight, pickedDrawing, titleOf } from './note-timeline-ink.js';
+import { bindMoveBox } from './note-ink-move-box.js';
+import { bindWay } from './note-ink-way.js';
 import { bindPaint } from './note-timeline-paint.js';
 import { endPress, liftButtons, showPress } from './note-timeline-press.js';
 import { moveHeads, renderRows } from './note-timeline-rows.js';
@@ -98,6 +100,8 @@ function createTimeline(ctx) {
   tl.isRunning = () => player.playing || tl.inner.isPlaying();
 
   bindPaint(ctx, tl);
+  bindMoveBox(ctx, tl);
+  bindWay(ctx, tl);
   let wasPlaying = false;
   player.subscribe(() => {
     tl.paint();
@@ -257,7 +261,7 @@ function drawPanel(ctx) {
   const host = ui.timelineHost;
   host.hidden = !tl.data;
   // With large text the whole panel scrolls, and otherwise the rows.
-  const scrolls = ['.tk-tl', '.tk-tl-rows'];
+  const scrolls = ['.tk-tl', '.tk-tl-edit', '.tk-tl-rows'];
   const tops = scrolls.map((at) => host.querySelector?.(at)?.scrollTop ?? 0);
   keepFocus(doc, hostEl, () => {
     tl.isDrawing = true;
@@ -281,6 +285,7 @@ function drawPanel(ctx) {
     if (el) el.scrollTop = tops[i];
   });
   if (screen.panels.current() === 'timeline') fillSettings(ctx, tl);
+  tl.placeBox();
   liftButtons(ctx);
 }
 

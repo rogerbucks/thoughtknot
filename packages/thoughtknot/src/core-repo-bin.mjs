@@ -205,7 +205,12 @@ function hideWithAll(db, node, ctx) {
     for (const version of [...versionsOf(db, gone), ...commentsOn(db, gone)]) hide(db, ctx, NODES, version, entry);
     hide(db, ctx, NODES, gone, entry);
   }
-  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry }), ['child_id', 'from', 'of']);
+  const moved = toldOf(db, moveContentsUp(db, ctx, { holders, inside, entry }), [
+    'parent_id',
+    'child_id',
+    'from',
+    'of',
+  ]);
   return {
     id: node.id,
     deleted_at: ctx.now,

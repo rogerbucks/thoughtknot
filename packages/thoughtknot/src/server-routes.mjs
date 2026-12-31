@@ -10,11 +10,12 @@ import {
   timingSafeEqualStr,
 } from './http-guards.mjs';
 import { runIntake } from './intake.mjs';
-import { languageSettings, withStyleNote } from './language-settings.mjs';
+import { withStyleNote } from './language-settings.mjs';
 import { getRuntimeInfo } from './mcp-html.mjs';
 import { handleHostPasskeyRoutes, handlePublicPasskeyRoutes } from './passkey-auth.mjs';
 import { captureReference, citeReference } from './references.mjs';
 import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
+import { saveAppSettings, saveLanguage } from './settings-save.mjs';
 import { handlePrivateVaultRoutes } from './server-private-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { LOST_MS } from './space-save-first.mjs';
@@ -73,12 +74,14 @@ async function handleHostSettingsRoutes(ctx) {
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Settings payload must be a JSON object.');
     const isHttps = isTrustedHttpsRequest(req);
-    sendJson(res, 200, { ...appSettings.applyUpdate(body), tlsEnabled: isHttps });
+    const answer = saveAppSettings(ctx.coordinator?.researchDb, appSettings, body);
+    sendJson(res, 200, { ...answer, tlsEnabled: isHttps });
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/language') {
     if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
-    sendJson(res, 200, languageSettings(appSettings.configDir, await readJsonBody(req)));
+    const body = await readJsonBody(req);
+    sendJson(res, 200, saveLanguage(ctx.coordinator?.researchDb, appSettings, body));
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/settings/test-connection') {
