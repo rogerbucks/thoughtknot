@@ -15,7 +15,8 @@ const nodeOf = (local, el) => local.nodes.find((n) => n.id === el.dataset.nodeId
 const holderEl = (el) => el.parentElement?.closest(ITEM) ?? null;
 
 /** Whether an item has others next to it, so that before and after are left and right. */
-const isBeside = (frame, box, width) => !frame.classList.contains('layout-flow') && box.width < width * 0.9;
+const isStack = ({ classList }) => classList.contains('layout-flow') || classList.contains('layout-document');
+const isBeside = (frame, box, width) => !isStack(frame) && box.width < width * 0.9;
 
 /** The items of a note with where they are. Measured once, for as long as the note is not scrolled. */
 function measured({ ui }, frame, kept) {

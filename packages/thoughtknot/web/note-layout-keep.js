@@ -24,12 +24,12 @@ export function pickLayout(ctx, mode) {
   local.optionsSaved = local.optionsSaved.then(() => keep(ctx, id, mode));
 }
 
-/** What else is tried out, such as other borders, stays as it is. */
+/** What else is shown for now, such as other borders or a calm view, stays as it is. */
 function letGo(local, id, mode) {
   const { activeOverride: now } = local;
-  if (now?.target_container_id !== id || now.layout_mode !== mode || now.name) return;
+  if (now?.target_container_id !== id || now.layout_mode !== mode) return;
   const { layout_mode: _kept, ...rest } = now;
-  const isMore = rest.chrome || rest.nesting_style || rest.deltas_json;
+  const isMore = rest.name || rest.chrome || rest.nesting_style || rest.deltas_json;
   local.activeOverride = isMore ? rest : null;
 }
 
