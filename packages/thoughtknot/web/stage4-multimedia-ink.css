@@ -26,6 +26,11 @@
   stroke-linejoin: round;
 }
 
+.tk-mm-sketch + button {
+  align-self: flex-start;
+  width: max-content;
+}
+
 .tk-mm-image {
   align-self: flex-start;
   max-width: 100%;

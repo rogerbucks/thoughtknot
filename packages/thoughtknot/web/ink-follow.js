@@ -92,6 +92,22 @@ export function withFollowers(cues, change, effectsIn) {
   const was = new Map(cues.map((cue) => [cue.id, cue]));
 
   let effects = effectsIn(next);
+  // All of an effect counts for one that follows it. So when another of its changes is the first or the last one now, that
+  // is the one to follow. Bars that are only joined or split move nothing.
+  const before = effectsIn(cues);
+  for (const cue of next) {
+    const follow = followOf({ props: propsOf(cue) });
+    const bar = follow && withId(before, follow.id);
+    const now = bar && effects.find((one) => one.id === bar.id);
+    if (!now || !now.cues.every(({ id }) => cueWith(bar, id))) continue;
+    const { id, how } = follow;
+    const wasLead = startBy(cueWith(bar, id), how) === startBy(leadOf(bar, how), how);
+    const lead = leadOf(now, how);
+    if (!wasLead || (cueWith(now, id) && startBy(cueWith(now, id), how) === startBy(lead, how))) continue;
+    const props = propsOf(cue);
+    patch(cue, { props_json: { ...props, ink: { ...props.ink, follows: { id: lead.id, how } } } });
+  }
+  effects = effectsIn(next);
   for (const cue of next) {
     const old = was.get(cue.id);
     const follow = followOf({ props: propsOf(cue) });

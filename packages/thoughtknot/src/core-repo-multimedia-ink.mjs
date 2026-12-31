@@ -8,6 +8,7 @@ import { withPens } from '../web/ink-pens.js';
 import { isPen } from '../web/ink-style.js';
 import { keepFirsts } from './core-repo-ink-first.mjs';
 import { saveMarks } from './core-repo-marks.mjs';
+import { leaveSketch } from './core-repo-sketch.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const UNIFIED_MEDIA_KINDS = new Set(['note', 'text', 'comment', 'data', 'media']);
@@ -329,6 +330,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
     const pens = Object.fromEntries(strokeIds.map((id, i) => [id, rawStrokes[i].pen ?? null]));
     keepPens(txRepo, db, inkNode.id, pens, txCtx);
     keepDrawn(txRepo, db, inkNode.id, strokeIds, rawStrokes, txCtx);
+    if (input.sketch) leaveSketch(txRepo, target, input.sketch, txCtx);
     // The words it is drawn on, when it is a ring, a line under them or a line through them.
     const on = input.on ? putOnWords(txRepo, target, inkNode.id, input.on, txCtx) : {};
     return { ink_node: inkNode, edge, stroke_ids: strokeIds, ...on };
