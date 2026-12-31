@@ -21,14 +21,17 @@ const say = wordsFor('fieldAnswers', {
 /** The open book of each field. */
 const books = new WeakMap();
 
-/** `readProps` gives what a note holds, and `insideOf` the notes in it, or null when not all of them could be read. */
-export function openBook({ fields, readProps, insideOf }) {
+/**
+ * `readProps` gives what a note holds, and `insideOf` the notes in it, or null when not all of them could be read. `answers`
+ * are known already, by the ids of the note and the field.
+ */
+export function openBook({ fields, readProps, insideOf, answers = new Map() }) {
   const props = new Map();
   const book = {
     fields,
     byId: new Map(fields.map((f) => [f.id, f])),
     insideOf,
-    answers: new Map(),
+    answers,
     /** What an answer was before it was rounded to be shown. */
     exact: new Map(),
     steps: new Map(),

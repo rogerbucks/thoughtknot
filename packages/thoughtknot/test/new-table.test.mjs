@@ -235,10 +235,14 @@ test('only a note that can hold others has a button for a new row', async (t) =>
   fx.repo.createNode({ id: 'pic', role: 'element', kind: 'media', title: 'Photo', topic: 'garden', content_json: {} });
   await fx.ws.load();
   await wait();
-  const made = drawEmbed(fx.ws.inner(), '[Shown here: table](tk:note/pic?as=table)', { within: 'diary' });
+  const draw = async (id) => {
+    const el = drawEmbed(fx.ws.inner(), `[Shown here: table](tk:note/${id}?as=table)`, { within: 'diary' });
+    await wait();
+    return el;
+  };
   const buttons = (el) => el.querySelectorAll('.tk-t-new-row').length;
-  assert.equal(buttons(made), 0);
-  assert.equal(buttons(drawEmbed(fx.ws.inner(), '[Shown here: table](tk:note/jobs?as=table)', { within: 'diary' })), 1);
+  assert.equal(buttons(await draw('pic')), 0);
+  assert.equal(buttons(await draw('jobs')), 1);
 });
 
 test('"/table" makes one for the words, offers one like it first, and the words are not drawn again', async (t) => {
@@ -266,6 +270,7 @@ test('"/table" makes one for the words, offers one like it first, and the words 
   const [table] = titled(fx, 'Suppliers');
   assert.deepEqual(got, [`[Shown here: table](tk:note/${table.id}?as=table)`]);
   const shown = drawEmbed(ctx, got[0], { within: 'diary' });
+  await wait();
   assert.equal(
     shown.querySelectorAll('.tk-t-cell').filter((td) => td.dataset.k.includes('|name')).length,
     1,

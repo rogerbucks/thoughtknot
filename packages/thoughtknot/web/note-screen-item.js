@@ -1,6 +1,6 @@
 // The bar for the selected item of the note screen (#3352).
 
-import { isShownInWords, lineAt } from './note-embed-line.js';
+import { isFixed, isShownInWords, lineAt } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { everythingButton } from './less-on-screen.js';
 import { arrangeStops } from './note-screen-keys.js';
@@ -112,7 +112,7 @@ export function placeItemBar(ctx, screen) {
       'Control+Enter Meta+Enter',
       isMac() ? say('enter') : 'Ctrl+Enter',
     ),
-    ...(ctx.canEditWords(node) && !isShut(el)
+    ...(ctx.canEditWords(node) && !isFixed(el) && !isShut(el)
       ? [
           withKeys(
             barButton(doc, {

@@ -2,11 +2,12 @@
 // and only the signed-in user changes it. An assistant is known by a secret that the app gave it, not by the name it
 // gives itself. Only a hash of the secret is kept.
 import crypto from 'node:crypto';
+import { ANSWERS, JOBS, LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { isSpaceCode } from './space-files.mjs';
 
-/** From the most to the least trusted. What is not known counts as nothing at all. */
-export const AI_LEVELS = Object.freeze(['secure', 'trusted', 'untrusted']);
+/** A connection comes from outside the app, so it is never 'secure'. That is only for a model that the app starts. */
+const CONNECTION_LEVELS = Object.freeze(['trusted', 'untrusted']);
 /** 'plugin' is the Antigravity plugin, 'token' an outside assistant, 'open' every one that shows no secret. */
 const KINDS = Object.freeze(['plugin', 'token', 'open']);
 const SECRET = /^tk_con_[0-9a-f]{48}$/;
@@ -17,13 +18,26 @@ const MAX_NAME = 80;
 const hashOf = (secret) => crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
 const newId = () => `con-${crypto.randomBytes(6).toString('hex')}`;
 const isListOf = (all, isGood) => Array.isArray(all) && all.every(isGood) && new Set(all).size === all.length;
-const isLevel = (level) => AI_LEVELS.includes(level);
+const isLevel = (level) => CONNECTION_LEVELS.includes(level);
 
-export const areLevels = (levels) => isListOf(levels, isLevel);
+export const areLevels = (levels) => isListOf(levels, (level) => LEVELS.includes(level));
+
+/** What the user set for each kind of work. What isn't set gets the start of its level (ai-levels.mjs). */
+export const areJobs = (jobs) =>
+  isPlainObject(jobs) && Object.entries(jobs).every(([job, answer]) => JOBS.includes(job) && ANSWERS.includes(answer));
 
 /** Those that show no secret keep the first workspace, as before there were more. They never get another one. */
 export function openConnection(firstCode, { isOn }) {
-  return { id: newId(), kind: 'open', name: '', secretHash: null, level: 'trusted', spaces: [firstCode], isOn };
+  return {
+    id: newId(),
+    kind: 'open',
+    name: '',
+    secretHash: null,
+    level: 'trusted',
+    jobs: {},
+    spaces: [firstCode],
+    isOn,
+  };
 }
 
 function isGoodConnection(one) {
@@ -34,6 +48,7 @@ function isGoodConnection(one) {
     typeof one.name === 'string' &&
     (one.kind === 'open' ? one.secretHash === null : HASH.test(one.secretHash)) &&
     isLevel(one.level) &&
+    areJobs(one.jobs) &&
     typeof one.isOn === 'boolean' &&
     isListOf(one.spaces, isSpaceCode)
   );
@@ -91,7 +106,7 @@ export function withNewConnection(list, { kind, name: rawName, level = 'untruste
   const name = typeof rawName === 'string' ? rawName.replace(/\s+/g, ' ').trim() : '';
   if (!name || name.length > MAX_NAME || /\p{C}/u.test(name)) throw new Refusal('schema', 'A connection needs a name.');
   const secret = `tk_con_${crypto.randomBytes(24).toString('hex')}`;
-  const connection = { id: newId(), kind, name, secretHash: hashOf(secret), level, spaces: [], isOn: true };
+  const connection = { id: newId(), kind, name, secretHash: hashOf(secret), level, jobs: {}, spaces: [], isOn: true };
   return { list: { ...list, connections: [...list.connections, connection] }, connection, secret };
 }
 
@@ -123,15 +138,29 @@ export function withLevel(list, id, level) {
   return changeOne(list, id, (one) => ({ ...one, level }));
 }
 
+export function withJobs(list, id, jobs) {
+  if (!areJobs(jobs)) throw new Refusal('schema', 'Pick what this connection may do.');
+  return changeOne(list, id, (one) => ({ ...one, jobs: { ...jobs } }));
+}
+
 export const withConnectionOn = (list, id, isOn) => changeOne(list, id, (one) => ({ ...one, isOn: isOn === true }));
 
 export function withoutConnection(list, id) {
   return { ...changeOne(list, id, (one) => one), connections: list.connections.filter((one) => one.id !== id) };
 }
 
-/** Which levels a workspace takes. A connection that no longer fits keeps its place in the list and gets nothing. */
-export function withLevelsOf(list, code, levels) {
-  if (!areLevels(levels)) throw new Refusal('schema', 'Pick which connections this workspace accepts.');
+/**
+ * Which levels a workspace takes, and the kinds of work where it is stricter. A connection that no longer fits keeps its
+ * place in the list and gets nothing. Without `jobs` those stay as they are.
+ */
+export function withLevelsOf(list, code, levels, jobs = null) {
+  if (!areLevels(levels) || !areJobs(jobs ?? {}))
+    throw new Refusal('schema', 'Pick which connections this workspace accepts.');
   if (!list.spaces.some((one) => one.code === code)) throw new Refusal('not_found', 'There is no such workspace.');
-  return { ...list, spaces: list.spaces.map((one) => (one.code === code ? { ...one, levels: [...levels] } : one)) };
+  return {
+    ...list,
+    spaces: list.spaces.map((one) =>
+      one.code === code ? { ...one, levels: [...levels], jobs: { ...(jobs ?? one.jobs) } } : one,
+    ),
+  };
 }

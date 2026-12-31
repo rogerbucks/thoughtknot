@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveFile } from '../web/note-export.js';
-import { noteAsMarkdown, notInMarkdown } from '../web/note-markdown.js';
+import { noteAsMarkdown, notInMarkdown, wholeAsMarkdown } from '../web/note-markdown.js';
 import { fillIn, printNote, putMediaIn, sharpness } from '../web/note-picture.js';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -280,6 +280,12 @@ test('what the words show is in the text: a table as a table, a note as a quote,
   change(fx, 'diary', { content_json: { note: [...note, code].join('\n\n') } });
   change(fx, 'seeds', { title: 'Seeds', content_json: { note: `Peas\n\n${line('diary', 'card')}` } });
   await fx.ws.load();
+  const ctx = fx.ws.inner();
+  await wholeAsMarkdown(
+    ctx,
+    ctx.local.nodes.find((n) => n.id === 'diary'),
+    'flow',
+  );
   const { text, left } = textOf(fx, 'diary');
   assert.match(text, /Before\.\n\n\*\*jobs\*\*\n\n\| Name \|.*\n\| --- .*\n\| gate \| \$420\.50 \|/);
   assert.ok(text.includes('> **Seeds**\n>\n> Peas\n>\n> **diary**\n\n'), text);
