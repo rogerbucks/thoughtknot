@@ -307,3 +307,18 @@ test('a layout that can not be kept still shows, and other borders that are trie
   assert.equal(fx.repo.getNode('jobs').default_layout, 'grid');
   assert.equal(fx.ws.inner().screen.lastView.eff.layout_mode, 'table');
 });
+
+test('Undo of a layout also shows in a calm view', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const { toggleCalmMode, screen } = fx.ws.inner();
+  const was = screen.lastView.eff.layout_mode;
+  toggleCalmMode();
+  await fx.press('layout');
+  await fx.press('layout-grid');
+  await rest(120);
+  assert.equal(screen.lastView.eff.layout_mode, 'grid');
+  fx.ws.inner().doc.activeElement?.blur?.();
+  await fx.pressKey('z');
+  await rest(80);
+  assert.deepEqual([screen.lastView.eff.layout_mode, screen.lastView.eff.calmMode], [was, true]);
+});
