@@ -11,38 +11,77 @@ const LINES = Object.freeze({
   steps: { has: /^\s*\d+[.)]\s/, sign: (at) => `${at + 1}. ` },
 });
 const NEW_ADDRESS = 'https://';
+const LINK = /\[([^[\]\n]*)\]\([^()\n]*\)/g;
+const lineStart = (text, at) => (at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1);
+
+/** The chosen part of each line, without its spaces and the sign that makes it a heading or a list item. */
+function chosenIn(text, start, end) {
+  const parts = [];
+  for (let at = lineStart(text, start); at <= end;) {
+    const next = text.indexOf('\n', at);
+    const stop = next < 0 ? text.length : next;
+    const sign = LINE_SIGN.exec(text.slice(at, stop))?.[0].length || 0;
+    let [from, to] = [Math.max(start, at + sign), Math.min(Math.max(end, at + sign), stop)];
+    while (from < to && /\s/.test(text[from])) from += 1;
+    while (to > from && /\s/.test(text[to - 1])) to -= 1;
+    if (to > from || start === end) parts.push({ from, to });
+    at = stop + 1;
+  }
+  return parts;
+}
+
+/** Takes signs off that are inside the chosen words, so that they can go around all of them. */
+const takeOff = {
+  '**': (words) => words.replace(/\*\*([^\n]+?)\*\*/g, '$1'),
+  '*': (words) => words.replace(/(?<!\*)((?:\*\*)?)\*(?![*\s])([^*\n]*[^*\s])\*\1(?!\*)/g, '$1$2$1'),
+};
+
+/** How many stars there are tells bold from italic, because bold has two, italic one, and both together three. */
+const hasSign = (count, sign) => (sign === '**' ? count >= 2 : count % 2 === 1);
+
+/** Where the signs are when a part has them: around it, in it, or not at all. */
+function signsOf(text, { from, to }, sign) {
+  const around = [/\**$/.exec(text.slice(0, from)), /^\**/.exec(text.slice(to))];
+  if (around.every(([stars]) => hasSign(stars.length, sign))) return 'around';
+  const words = text.slice(from, to);
+  const own = [/^\**/.exec(words), /\**$/.exec(words)];
+  if (words.length <= 2 * sign.length || !own.every(([stars]) => hasSign(stars.length, sign))) return null;
+  // Two marked words with a plain one in between have a sign at both ends as well.
+  const plain = words.slice(sign.length, -sign.length);
+  return takeOff[sign](words) === plain ? 'in' : null;
+}
 
 /**
- * Puts a sign on both sides of the chosen words, or takes it off. The answer is what to replace, and what to choose
- * afterwards: `words` goes in the place of `from` to `to`.
+ * Puts a sign on both sides of the chosen words in each line, or takes it off when all of them have it. The answer is
+ * what to replace, and what to choose afterwards: `words` goes in the place of `from` to `to`.
  */
 function wrap(text, start, end, sign) {
   const n = sign.length;
-  let [a, b] = [start, end];
-  // A sign next to a space is not read as one, and a line can't be crossed.
-  while (a < b && /\s/.test(text[a])) a += 1;
-  while (b > a && /\s/.test(text[b - 1])) b -= 1;
-  const inner = text.slice(a, b);
-  // How many stars there are tells bold from italic, because bold has two, italic one, and both together three.
-  const before = /\**$/.exec(text.slice(0, a))[0].length;
-  const after = /^\**/.exec(text.slice(b))[0].length;
-  const isOn = (count) => (n === 2 ? count >= 2 : count % 2 === 1);
-  if (isOn(before) && isOn(after)) return { from: a - n, to: b + n, words: inner, start: a - n, end: b - n };
-  const own = [/^\**/.exec(inner)[0].length, /\**$/.exec(inner)[0].length];
-  if (inner.length > 2 * n && own.every(isOn)) {
-    return { from: a, to: b, words: inner.slice(n, -n), start: a, end: b - 2 * n };
+  const parts = chosenIn(text, start, end).map((part) => ({ ...part, has: signsOf(text, part, sign) }));
+  if (parts.length === 0) return { from: start, to: end, words: text.slice(start, end), start, end };
+  const isOff = parts.every(({ has }) => has);
+  const edits = parts.map(({ from, to, has }) => {
+    const words = text.slice(from, to);
+    if (isOff && has === 'around') return { from: from - n, to: to + n, words };
+    if (isOff) return { from, to, words: words.slice(n, -n) };
+    return { from, to, words: has ? words : `${sign}${takeOff[sign](words)}${sign}` };
+  });
+  const [first, last] = [edits[0], edits.at(-1)];
+  let words = '';
+  let at = first.from;
+  for (const edit of edits) {
+    words += text.slice(at, edit.from) + edit.words;
+    at = edit.to;
   }
-  const words = inner
-    .split('\n')
-    .map((line) => (line.trim() || !inner ? line.replace(/^(\s*)(.*?)(\s*)$/, `$1${sign}$2${sign}$3`) : line))
-    .join('\n');
-  const isOneLine = !inner.includes('\n');
-  return { from: a, to: b, words, start: a + (isOneLine ? n : 0), end: a + words.length - (isOneLine ? n : 0) };
+  const [a, b] = [first.from, first.from + words.length];
+  const inside = edits.length === 1 && !isOff ? n : 0;
+  const isWhole = edits.length > 1 && start < a;
+  return { from: a, to: last.to, words, start: isWhole ? start : a + inside, end: b - inside };
 }
 
 /** Makes every chosen line a heading, a list item or a step, or an ordinary line again when all of them are one. */
 function lines(text, start, end, kind) {
-  const from = text.lastIndexOf('\n', start - 1) + 1;
+  const from = lineStart(text, start);
   const next = text.indexOf('\n', Math.max(start, end - (end > start && text[end - 1] === '\n' ? 1 : 0)));
   const to = next < 0 ? text.length : next;
   const { has, sign } = LINES[kind];
@@ -64,8 +103,13 @@ function lines(text, start, end, kind) {
     : { from, to, words, start: moved, end: Math.max(moved, end + words.length - (to - from)) };
 }
 
-/** Makes a link of the chosen words, with the part that still has to be typed chosen. */
+/** Makes a link of the chosen words, with the part that still has to be typed chosen. In a link, it takes that off. */
 function link(text, start, end) {
+  const on = [...text.matchAll(LINK)].find((it) => it.index <= start && end <= it.index + it[0].length);
+  if (on) {
+    const [{ length }, name] = on;
+    return { from: on.index, to: on.index + length, words: name, start: on.index, end: on.index + name.length };
+  }
   const chosen = text.slice(start, end).trim();
   if (/^https:\/\/[^\s<>()]+$/i.test(chosen)) {
     return { from: start, to: end, words: `[link](${chosen})`, start: start + 1, end: start + 5 };

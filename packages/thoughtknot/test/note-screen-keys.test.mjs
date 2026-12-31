@@ -165,3 +165,24 @@ test('the focus stays on its item when the note is drawn again', async (t) => {
   await fx.ws.load();
   assert.ok(!fx.doc.activeElement, 'it was somewhere else');
 });
+
+test('an item that is filtered out is not the stop for Tab', async (t) => {
+  const fx = await open(t);
+  const [first, second] = items(fx);
+  await tabTo(fx, first);
+  first.getClientRects = () => [];
+  // Unselecting draws the marks again, as a filter does.
+  await key(fx, 'Escape');
+  assert.ok(first.tabIndex === -1 && second.tabIndex === 0);
+});
+
+test('the cells of a table keep their own Tab stops', async (t) => {
+  const fx = await open(t);
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { default_layout: 'table' });
+  await fx.ws.load();
+  await wait();
+  const rows = fx.all().filter((el) => el.tagName === 'TR' && el.dataset.nodeId);
+  assert.ok(rows.length > 0);
+  const inner = rows.flatMap((row) => row.querySelectorAll('input, button, a'));
+  assert.ok([...rows, ...inner].every((el) => el.tabIndex !== -1));
+});

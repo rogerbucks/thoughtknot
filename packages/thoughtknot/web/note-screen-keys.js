@@ -8,8 +8,14 @@ import { isGroup } from './note-screen-used.js';
 const INNER = 'a, button, summary, select, input, textarea, audio, video, [contenteditable]';
 const STEPS = Object.freeze({ ArrowRight: 1, ArrowLeft: -1 });
 
+// The rows of a table keep the Tab stops of their cells.
 const itemsIn = (ctx) =>
-  [...(ctx.ui.treeHost.querySelectorAll?.(ITEM) || [])].filter((el) => !el.classList.contains('is-root'));
+  [...(ctx.ui.treeHost.querySelectorAll?.(ITEM) || [])].filter(
+    (el) => !el.classList.contains('is-root') && el.tagName !== 'TR',
+  );
+
+/** Not there for the keyboard: filtered out, or in a note that is folded in. */
+const isHidden = (el) => el.getClientRects?.().length === 0;
 
 /** What takes the focus for an item. A group is reached by its heading, as it has no frame of its own. */
 const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
@@ -20,9 +26,10 @@ const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(
 export function arrangeStops(ctx) {
   const { doc, local } = ctx;
   const all = itemsIn(ctx);
-  const chosen = all.filter((el) => el.dataset.nodeId === local.selectedNodeId);
+  const seen = all.filter((el) => !isHidden(el));
+  const chosen = seen.filter((el) => el.dataset.nodeId === local.selectedNodeId);
   const now =
-    chosen.find((el) => isAt(local.stop, el)) || chosen[0] || all.find((el) => isAt(local.stop, el)) || all[0];
+    chosen.find((el) => isAt(local.stop, el)) || chosen[0] || seen.find((el) => isAt(local.stop, el)) || seen[0];
   for (const el of all) {
     stopOf(el).tabIndex = el === now ? 0 : -1;
     for (const inner of el.querySelectorAll(INNER)) {
@@ -108,7 +115,7 @@ export function bindKeys(ctx) {
   });
   on(ui.treeHost, 'keydown', (ev) => {
     const el = ev.target.closest?.(ITEM);
-    if (!el || el.classList.contains('is-root') || ev.target !== stopOf(el)) return;
+    if (!el || el.classList.contains('is-root') || el.tagName === 'TR' || ev.target !== stopOf(el)) return;
     if (ev.target.isContentEditable || ev.altKey || ev.shiftKey || ev.isComposing) return;
     const take = () => {
       ev.preventDefault();
@@ -126,8 +133,7 @@ export function bindKeys(ctx) {
     }
     if (!/^(?:Arrow(?:Up|Down|Left|Right)|Home|End)$/.test(ev.key)) return;
     take();
-    // Hidden ones, such as those in a note that is folded in, are passed over.
-    const all = itemsIn(ctx).filter((one) => one === el || one.getClientRects?.().length !== 0);
+    const all = itemsIn(ctx).filter((one) => one === el || !isHidden(one));
     const next = nextItem(all, el, ev.key);
     if (!next) return;
     choose(next);

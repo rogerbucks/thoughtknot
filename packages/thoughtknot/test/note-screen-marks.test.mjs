@@ -39,7 +39,26 @@ test('a space at the edge stays outside the signs, which would not work next to 
 });
 
 test('each chosen line gets its own signs, because bold does not go on in the next one', () => {
-  assert.equal(press('bold', '‹One\n\nTwo›'), '‹**One**\n\n**Two**›');
+  for (const [kind, sign] of [
+    ['bold', '**'],
+    ['italic', '*'],
+  ]) {
+    bothWays(kind, '‹One\n\nTwo›', `‹${sign}One${sign}\n\n${sign}Two${sign}›`);
+    bothWays(kind, '‹- One\n- [ ] Two›', `‹- ${sign}One${sign}\n- [ ] ${sign}Two${sign}›`);
+  }
+  assert.equal(press('bold', '‹**One**\nTwo›'), '‹**One**\n**Two**›', 'the one that has it keeps it');
+});
+
+test('a heading or a list item stays one when it is made bold', () => {
+  assert.equal(press('bold', '‹## Title›'), '## **‹Title›**');
+  assert.equal(press('italic', '‹1. One›'), '1. *‹One›*');
+  assert.equal(press('bold', '- ‹'), '- **‹**');
+});
+
+test('bold words among the chosen ones become part of one, and nothing is cut in half', () => {
+  assert.equal(press('bold', '‹**a** and **b**›'), '**‹a and b›**');
+  assert.equal(press('italic', '‹*a* and *b*›'), '*‹a and b›*');
+  assert.equal(press('italic', '‹2 * 3 * 4›'), '*‹2 * 3 * 4›*');
 });
 
 test('a line becomes a heading, a list or a step, and an ordinary one again', () => {
@@ -50,12 +69,14 @@ test('a line becomes a heading, a list or a step, and an ordinary one again', ()
   assert.equal(press('list', '‹- One\nTwo›'), '‹- One\n- Two›');
   assert.equal(press('list', '‹One\n›Two'), '- ‹One\n›Two', 'a line of which nothing is chosen stays');
   assert.equal(press('heading', '‹'), '## ‹');
+  assert.equal(press('heading', '‹\nabc'), '## ‹\nabc');
 });
 
 test('a link asks for what is still missing', () => {
   assert.equal(press('link', 'See ‹the shop› first'), 'See [the shop](‹https://›) first');
   assert.equal(press('link', 'See ‹https://x.example/a›'), 'See [‹link›](https://x.example/a)');
   assert.equal(press('link', 'See ‹'), 'See [link](‹https://›)');
+  assert.equal(press('link', 'See [the shop](‹https://›) first'), 'See ‹the shop› first', 'pressed again');
 });
 
 test('the buttons and their keys change the text the way typing does', () => {
