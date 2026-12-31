@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { buildLanguageJs } from '../src/mcp-stage2-bundle.mjs';
 import { REGION_CHOICES, cleanRegion, makeRegion, region, useRegion } from '../web/region.js';
 import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
 
@@ -108,15 +109,13 @@ test('a translation with a missing value or an unknown key is refused', () => {
 test('the scripts of the Antigravity app get the same formats and words', () => {
   const html = buildMcpAppHtml({ webDir: WEB });
   assert.ok(!html.includes('{{LANGUAGE_JS}}'));
-  const start = html.indexOf('<script>', html.indexOf('__TK_REGION__') - 40_000);
-  const script = [...html.slice(start).matchAll(/<script>([\s\S]*?)<\/script>/g)].find((m) =>
-    m[1].includes('__TK_WORDS__'),
-  );
+  const script = buildLanguageJs(WEB);
+  assert.ok(html.includes(script), 'the page carries it');
   const page = vm.createContext({ Intl, console });
   page.window = page;
   page.globalThis = page;
   page.navigator = { languages: ['de-DE'] };
-  vm.runInContext(script[1], page);
+  vm.runInContext(script, page);
   assert.equal(vm.runInContext('window.__TK_REGION__.region().number(1234.5)', page), '1.234,5');
   assert.equal(
     vm.runInContext("window.__TK_WORDS__.wordsFor('a', { b: 'Read {n}' })('b', { n: 1000 })", page),
