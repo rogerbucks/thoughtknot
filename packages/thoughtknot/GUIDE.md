@@ -12,8 +12,8 @@ both a local web app (PWA) and a Tier 2 Antigravity MCP App, using `@simplewebau
   encrypted `VACUUM INTO` backups and recovery (`vault-backup.mjs`, `backup-restore.mjs`, `backup-cli.mjs`,
   `db-rehearsal.mjs`), curated Publisher Pages (`publisher.mjs`, `publisher-mcp.mjs` with `thoughtknot_propose_page`),
   and declarative Type & Field Registry (47 collections, 16 live Mission stores read/write including `glossary` parity).
-  Also holds legacy JSON sealing (`intake-cli.mjs` retains JSON fallback, while `fastmail-intake.mjs` routes to
-  `SqliteVaultStore` when local `research.sqlite` exists), canonical bundle export/import (`exit-hatch.mjs`, v1→v2
+  Also holds legacy JSON sealing (commands save research notes only through `command-store.mjs`, in the encrypted
+  `research.sqlite`), canonical bundle export/import (`exit-hatch.mjs`, v1→v2
   upcast), backup import routing (`backup-import.mjs`), connector routing, oMLX Vision, and `mcp-server.mjs`.
 - `src/migrations/`: Versioned SQLCipher 4 DDL migrations (`001_init.sql`, `002_node_tags.sql`,
   `003_nodes_fts_integrity.sql`, `004_scale_indexes.sql`, `005_working_trust_tier.sql`, `006_container_roles.sql`),
