@@ -124,16 +124,17 @@ html[data-tk-device-letters] {
   stroke-linejoin: round;
 }
 
-html[data-tk-colour-signs] .tk-sign {
+/* The base look has emoji in the menus and plain icons elsewhere (#3595). A menu is marked with data-tk-menu. */
+:is(html[data-tk-colour-signs], html:not([data-tk-plain-signs]) [data-tk-menu]) .tk-sign {
   display: contents;
 }
 
-html[data-tk-colour-signs] .tk-sign-emoji {
+:is(html[data-tk-colour-signs], html:not([data-tk-plain-signs]) [data-tk-menu]) .tk-sign-emoji {
   position: static;
   opacity: 1;
 }
 
-html[data-tk-colour-signs] .tk-sign-line {
+:is(html[data-tk-colour-signs], html:not([data-tk-plain-signs]) [data-tk-menu]) .tk-sign-line {
   display: none;
 }
 

@@ -15,6 +15,7 @@ import {
   normaliseAutoRule,
   saveWorkingAutoRule,
 } from '../src/working-autorules.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
 
@@ -44,7 +45,7 @@ function loadInboxAndScoring() {
       return c;
     },
   });
-  const sandbox = { window: {}, document: { createElement: makeEl } };
+  const sandbox = { window: { ...PAGE_WORDS }, document: { createElement: makeEl } };
   vm.runInNewContext(scoringCode, sandbox);
   vm.runInNewContext(inboxCode, sandbox);
   return {

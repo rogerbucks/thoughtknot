@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../web');
 const SRC_DIR = path.resolve(import.meta.dirname, '../src');
@@ -82,7 +83,7 @@ function findAll(root, pred) {
 function loadContextSandbox({ withReviewInbox = false } = {}) {
   const ctxSrc = fs.readFileSync(path.join(WEB_DIR, 'mm-note-context.js'), 'utf8');
   const document = makeMockDocument();
-  const sandbox = { window: {}, document, URL };
+  const sandbox = { window: { ...PAGE_WORDS }, document, URL };
   vm.runInNewContext(ctxSrc, sandbox, { filename: 'mm-note-context.js' });
   if (withReviewInbox) {
     const inboxSrc = fs.readFileSync(path.join(WEB_DIR, 'mm-review-inbox.js'), 'utf8');

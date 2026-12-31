@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../web');
 const SRC_DIR = path.resolve(import.meta.dirname, '../src');
@@ -85,7 +86,7 @@ function loadMarkdownSandbox({ clipboardCalls = [] } = {}) {
   const src = fs.readFileSync(path.join(WEB_DIR, 'mm-markdown.js'), 'utf8');
   const document = makeMockDocument();
   const sandbox = {
-    window: {},
+    window: { ...PAGE_WORDS },
     document,
     URL,
     setTimeout: () => 0,

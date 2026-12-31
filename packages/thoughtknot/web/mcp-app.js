@@ -3272,21 +3272,21 @@
       el.hostVaultError.hidden = !msg;
     };
     const renderHostBar = () => {
-      if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? 'Sign Out' : 'Sign In';
+      if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? '🚪 Sign Out' : '🔑 Sign In';
       if (el.hostVaultBtn) {
         el.hostVaultBtn.hidden = !hostState.signedIn || hostState.privateStatus.isOff === true;
         if (hostState.signedIn) {
           el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
-            ? 'Private Unlocked'
+            ? '🔓 Private Unlocked'
             : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
-              ? 'Unlock Private'
-              : 'Initialise Private';
+              ? '🔓 Unlock Private'
+              : '🔒 Initialise Private';
         }
       }
       if (el.hostConfirmsBtn) {
         const n = hostState.pendingConfirms.length;
         el.hostConfirmsBtn.hidden = !hostState.signedIn || n === 0;
-        el.hostConfirmsBtn.textContent = `Confirm (${n})`;
+        el.hostConfirmsBtn.textContent = `✅ Confirm (${n})`;
       }
     };
     const refreshHostStatus = async () => {

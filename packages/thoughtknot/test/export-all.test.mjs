@@ -354,8 +354,26 @@ test('a private copy needs the open vault, and stops when it is locked', async (
 
   // Large enough that it can't be sent before the lock, because nobody reads it.
   await addFile(app, 'Large.bin', Buffer.alloc(20 * 1024 * 1024, 7), 'private');
+  // Another browser asked for one before this one began.
+  const login = { method: 'POST', headers: { 'content-type': 'application/json' } };
+  const signIn = await app.ask('/api/auth/login', {
+    ...login,
+    body: JSON.stringify({ secret: app.srv.accessSecret }),
+  });
+  const { csrf } = await signIn.json();
+  const other = { cookie: signIn.headers.get('set-cookie').split(';')[0], 'x-thoughtknot-csrf': csrf };
+  const theirs = await app.ask('/api/core/research/exports/start', {
+    ...login,
+    headers: { ...login.headers, ...other },
+    body: '{}',
+  });
+  const { id: second } = await theirs.json();
   const { id } = await app.send('/exports/start', ask);
   const slow = await app.ask(`/api/core/private/exports/${id}`);
+  const late = await app.ask(`/api/core/research/exports/${second}`, { headers: other });
+  assert.equal(late.status, 409, 'two copies are never made at once');
+  const why = await (await app.ask(`/api/core/research/exports/${second}/state`, { headers: other })).json();
+  assert.deepEqual([why.state, /being made already/.test(why.why)], ['failed', true]);
   assert.equal((await app.send('/exports/start', ask)).status, 409);
   app.srv.store.keyRing.lock();
   const got = [];
@@ -370,10 +388,10 @@ test('a private copy needs the open vault, and stops when it is locked', async (
   assert.equal((await app.ask(`/api/core/private/exports/${id}/state`)).status, 403);
   assert.equal((await app.send('/exports/start', {}, 'research')).status, 201, 'and the next one can start');
 
-  const other = await app.send('/exports/start', {}, 'research');
-  const stopped = await app.send(`/exports/${other.id}/stop`, {}, 'research');
+  const next = await app.send('/exports/start', {}, 'research');
+  const stopped = await app.send(`/exports/${next.id}/stop`, {}, 'research');
   assert.equal(stopped.state, 'failed');
-  assert.equal((await app.ask(`/api/core/research/exports/${other.id}`)).status, 409, 'a stopped copy does not start');
+  assert.equal((await app.ask(`/api/core/research/exports/${next.id}`)).status, 409, 'a stopped copy does not start');
 
   for (let i = 0; i < 5; i += 1) {
     if (i === 0) app.srv.store.keyRing.unlockWithPassphrase(PASS);

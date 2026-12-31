@@ -9,7 +9,7 @@ import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
 import { findSpace, listPath, readSpaceList, requireSpaceList, rootOf, runAlone } from './space-list.mjs';
 import { PLACE_LOCK, tryAlone } from './space-locks.mjs';
-import { mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
+import { clearSwap, mendSwap, newFolderOf, swapFolders } from './space-swap.mjs';
 import { assertRealSpacesRoot, tellSpace } from './spaces.mjs';
 import { listVaultBackups } from './vault-backup.mjs';
 
@@ -128,6 +128,7 @@ export async function restoreSpace(
     let isSwapped = false;
     try {
       // From a restore that a crash stopped. Only copies are in it.
+      clearSwap(app.spacesRoot, code);
       fs.rmSync(made, { recursive: true, force: true });
       // On a new disk, the folder of all of them can be gone too.
       fs.mkdirSync(app.spacesRoot, { recursive: true, mode: 0o700 });

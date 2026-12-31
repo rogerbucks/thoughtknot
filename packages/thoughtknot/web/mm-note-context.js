@@ -2,26 +2,70 @@
 // Shows Origin, Related links (with rationale), and Bigger-picture anchors across /app and /.
 // Uses strictly document.createElement and textContent — never parses raw HTML strings.
 (function () {
-  const SAFE_HTTPS_RE = /^https:\/\/[^\s<>]+$/i;
-  const TRUST_TIERS = new Set(['official', 'working', 'my link', 'not checked']);
-
-  const ACTOR_LABELS = {
-    watcher_artefact: 'Watcher',
-    watcher_capture: 'Watcher',
-    workback_proposal: 'Work-back proposal',
+  const say = window.__TK_WORDS__.wordsFor('mmNoteContext', {
+    untitled: 'Untitled',
+    watcher: 'Watcher',
+    workBackProposal: 'Work-back proposal',
     intake: 'Intake',
-    ai: 'AI',
-    agent: 'AI',
     human: 'Human',
-    user: 'Human',
-    page: 'Workspace',
-    ui: 'Workspace',
+    workspace: 'Workspace',
+    ai: 'AI',
     mcp: 'MCP',
     fastmail: 'Fastmail',
     manual: 'Manual',
+    relates: 'relates to',
+    workingTrusted: 'Working · Trusted',
+    official: 'Official',
+    myLink: 'My Link',
+    notChecked: 'Not Checked',
+    promotedFrom: 'Promoted from: {title}',
+    goal: 'Goal',
+    area: 'Area',
+    decision: 'Decision',
+    milestone: 'Milestone',
+    outcome: 'Outcome',
+    parent: 'Parent',
+    container: 'Container',
+    target: 'Target',
+    supports: 'Supports',
+    topic: 'Topic',
+    noteContextProvenance: 'Note context and provenance',
+    contextProvenance: 'Context & Provenance',
+    noOriginRelated: 'No origin, related links, or parent anchors linked yet.',
+    origin: 'Origin',
+    open: 'Open {collection}/{id}',
+    links: 'Links ({count})',
+    biggerPicture: 'Bigger picture',
+    from: 'From: {source}',
+    source: 'Source: {label}',
+    originIs: 'Origin: {source}',
+    expiryDate: 'Expiry date: {date}',
+    viewContextCard: 'View {links} in context card',
+    recordContext: 'Record context',
+  });
+
+  const SAFE_HTTPS_RE = /^https:\/\/[^\s<>]+$/i;
+  const TRUST_TIERS = new Set(['official', 'working', 'my link', 'not checked']);
+
+  const ACTOR_WORDS = {
+    watcher_artefact: 'watcher',
+    watcher_capture: 'watcher',
+    workback_proposal: 'workBackProposal',
+    intake: 'intake',
+    ai: 'ai',
+    agent: 'ai',
+    human: 'human',
+    user: 'human',
+    page: 'workspace',
+    ui: 'workspace',
+    mcp: 'mcp',
+    fastmail: 'fastmail',
+    manual: 'manual',
   };
+  const actorLabel = (key) => (Object.hasOwn(ACTOR_WORDS, key) ? say(ACTOR_WORDS[key]) : '');
 
   const HIGHER_LEVEL_COLS = new Set(['goals', 'strategic_goals', 'outcomes', 'decisions', 'milestones', 'areas']);
+  /* eslint-disable thoughtknot/words-in-a-list -- compared with what is stored */
   const UPWARD_EDGE_KINDS = new Set([
     'supports',
     'part_of',
@@ -35,6 +79,7 @@
     'child_of',
     'child of',
   ]);
+  /* eslint-enable thoughtknot/words-in-a-list */
 
   const COLLECTION_KEYS = [
     'topics',
@@ -113,10 +158,10 @@
   function displayTitle(collection, rec) {
     if (!rec || typeof rec !== 'object') return '';
     if (collection === 'relations' || collection === 'edges') {
-      return String(rec.label || rec.kind || rec.id || 'relates to');
+      return String(rec.label || rec.kind || rec.id || say('relates'));
     }
     return String(
-      rec.title || rec.name || rec.question || rec.term || rec.vendor || rec.id || collection || 'Untitled',
+      rec.title || rec.name || rec.question || rec.term || rec.vendor || rec.id || collection || say('untitled'),
     );
   }
 
@@ -135,10 +180,10 @@
     const statusVal = typeof rec.status === 'string' ? rec.status.trim().toLowerCase() : '';
     const raw = explicit || (TRUST_TIERS.has(statusVal) ? statusVal : '');
     if (!raw) return null;
-    if (raw === 'working') return { raw, label: 'Working · Trusted', tone: 'info' };
-    if (raw === 'official') return { raw, label: 'Official', tone: 'ok' };
-    if (raw === 'my link') return { raw, label: 'My Link', tone: 'brand' };
-    if (raw === 'not checked') return { raw, label: 'Not Checked', tone: 'warn' };
+    if (raw === 'working') return { raw, label: say('workingTrusted'), tone: 'info' };
+    if (raw === 'official') return { raw, label: say('official'), tone: 'ok' };
+    if (raw === 'my link') return { raw, label: say('myLink'), tone: 'brand' };
+    if (raw === 'not checked') return { raw, label: say('notChecked'), tone: 'warn' };
     return { raw, label: rec.trust_status || raw, tone: 'brand' };
   }
 
@@ -152,7 +197,7 @@
           : '';
     if (!text) return { raw: '', label: '' };
     const key = text.toLowerCase();
-    return { raw: text, label: ACTOR_LABELS[key] || text };
+    return { raw: text, label: actorLabel(key) || text };
   }
 
   function mergeList(target, key, list) {
@@ -320,7 +365,7 @@
     if (typeof promotedRelId === 'string' && promotedRelId.trim()) {
       const resolved = resolveRef(promotedRelId, index, ['relations', 'edges']);
       if (resolved) {
-        addRef({ ...resolved, label: `Promoted from: ${resolved.title}`, url: '' });
+        addRef({ ...resolved, label: say('promotedFrom', { title: resolved.title }), url: '' });
       }
     }
 
@@ -418,7 +463,7 @@
       const isIn = matchesRecord(toRaw, collection, rec.id);
       if (!isOut && !isIn) continue;
 
-      const label = String(edge.label || edge.kind || 'relates to').trim();
+      const label = String(edge.label || edge.kind || say('relates')).trim();
       const why = String(edge.why || edge.rationale || edge.note || '').trim();
 
       if (isOut && toRaw) {
@@ -481,15 +526,15 @@
     };
 
     const singleFields = [
-      ['goal_id', 'Goal', ['goals', 'strategic_goals']],
-      ['area_id', 'Area', ['areas', 'topics']],
-      ['decision_id', 'Decision', ['decisions']],
-      ['milestone_id', 'Milestone', ['milestones', 'schedule']],
-      ['outcome_id', 'Outcome', ['outcomes']],
-      ['parent_id', 'Parent', ['containers', 'goals', 'outcomes', 'items']],
-      ['context_container_id', 'Container', ['containers']],
-      ['container_id', 'Container', ['containers']],
-      ['target_id', 'Target', ['goals', 'outcomes', 'milestones', 'schedule', 'items']],
+      ['goal_id', say('goal'), ['goals', 'strategic_goals']],
+      ['area_id', say('area'), ['areas', 'topics']],
+      ['decision_id', say('decision'), ['decisions']],
+      ['milestone_id', say('milestone'), ['milestones', 'schedule']],
+      ['outcome_id', say('outcome'), ['outcomes']],
+      ['parent_id', say('parent'), ['containers', 'goals', 'outcomes', 'items']],
+      ['context_container_id', say('container'), ['containers']],
+      ['container_id', say('container'), ['containers']],
+      ['target_id', say('target'), ['goals', 'outcomes', 'milestones', 'schedule', 'items']],
     ];
     for (const [field, roleLabel, pref] of singleFields) {
       if (typeof rec[field] === 'string' && rec[field].trim()) {
@@ -498,9 +543,9 @@
     }
 
     const arrayFields = [
-      [rec.goal_ids, 'Goal', ['goals', 'strategic_goals']],
-      [rec.classification && rec.classification.goal_ids, 'Goal', ['goals', 'strategic_goals']],
-      [rec.outcome_ids, 'Outcome', ['outcomes']],
+      [rec.goal_ids, say('goal'), ['goals', 'strategic_goals']],
+      [rec.classification && rec.classification.goal_ids, say('goal'), ['goals', 'strategic_goals']],
+      [rec.outcome_ids, say('outcome'), ['outcomes']],
     ];
     for (const [arr, roleLabel, pref] of arrayFields) {
       if (!Array.isArray(arr)) continue;
@@ -517,19 +562,19 @@
         if (!p || typeof p !== 'object') continue;
         const childMatch = matchesRecord(p.child_id, collection, rec.id) || matchesRecord(p.refId, collection, rec.id);
         if (childMatch && typeof p.parent_id === 'string' && p.parent_id.trim()) {
-          addAnchor('Container', resolveRef(p.parent_id, index, ['containers', 'items', 'nodes']));
+          addAnchor(say('container'), resolveRef(p.parent_id, index, ['containers', 'items', 'nodes']));
         }
       }
     }
 
     // Higher-level records that link to or depend on this item
     const parentPools = [
-      ['goals', 'Goal'],
-      ['strategic_goals', 'Goal'],
-      ['outcomes', 'Outcome'],
-      ['milestones', 'Milestone'],
-      ['schedule', 'Milestone'],
-      ['decisions', 'Decision'],
+      ['goals', say('goal')],
+      ['strategic_goals', say('goal')],
+      ['outcomes', say('outcome')],
+      ['milestones', say('milestone')],
+      ['schedule', say('milestone')],
+      ['decisions', say('decision')],
     ];
     for (const [poolCol, roleLabel] of parentPools) {
       const list = collections[poolCol];
@@ -564,16 +609,16 @@
       ) {
         const roleLabel =
           link.targetCollection === 'goals' || link.targetCollection === 'strategic_goals'
-            ? 'Goal'
+            ? say('goal')
             : link.targetCollection === 'outcomes'
-              ? 'Outcome'
+              ? say('outcome')
               : link.targetCollection === 'decisions'
-                ? 'Decision'
+                ? say('decision')
                 : link.targetCollection === 'milestones'
-                  ? 'Milestone'
+                  ? say('milestone')
                   : link.targetCollection === 'areas'
-                    ? 'Area'
-                    : 'Supports';
+                    ? say('area')
+                    : say('supports');
         addAnchor(roleLabel, {
           collection: link.targetCollection,
           id: link.targetId,
@@ -585,7 +630,7 @@
 
     if (typeof rec.topic === 'string' && rec.topic.trim() && collection !== 'topics') {
       const topicResolved = resolveRef(rec.topic, index, ['topics']);
-      addAnchor('Topic', topicResolved || { collection: 'topics', id: rec.topic, rec: null, title: rec.topic });
+      addAnchor(say('topic'), topicResolved || { collection: 'topics', id: rec.topic, rec: null, title: rec.topic });
     }
 
     return anchors;
@@ -646,21 +691,21 @@
   function renderNoteContextCard({ collection, rec, state, onNavigate, badgeTone = defaultBadgeTone } = {}) {
     const ctx = computeNoteContext(collection, rec, state);
     const card = mk('section', 'tk-note-ctx');
-    setAttr(card, 'aria-label', 'Note context and provenance');
+    setAttr(card, 'aria-label', say('noteContextProvenance'));
 
     const head = mk('div', 'tk-note-ctx-head');
-    head.appendChild(mk('span', 'tk-note-ctx-title', 'Context & Provenance'));
+    head.appendChild(mk('span', 'tk-note-ctx-title', say('contextProvenance')));
     card.appendChild(head);
 
     if (ctx.isEmpty) {
-      card.appendChild(mk('p', 'tk-note-ctx-empty', 'No origin, related links, or parent anchors linked yet.'));
+      card.appendChild(mk('p', 'tk-note-ctx-empty', say('noOriginRelated')));
       return card;
     }
 
     // 1. Origin row
     if (ctx.origin.hasData) {
       const row = mk('div', 'tk-note-ctx-row');
-      row.appendChild(mk('span', 'tk-note-ctx-label', 'Origin'));
+      row.appendChild(mk('span', 'tk-note-ctx-label', say('origin')));
       const val = mk('div', 'tk-note-ctx-values');
 
       if (ctx.origin.actor) {
@@ -678,7 +723,7 @@
           val.appendChild(
             makeChipOrButton({
               label: ref.label || ref.id,
-              title: `Open ${ref.collection}/${ref.id}`,
+              title: say('open', { collection: ref.collection, id: ref.id }),
               cls: 'tk-note-ctx-chip is-link',
               onClick: () => onNavigate(ref.collection, ref.rec),
             }),
@@ -718,7 +763,7 @@
     // 2. Related links row
     if (ctx.links.length > 0) {
       const row = mk('div', 'tk-note-ctx-row');
-      row.appendChild(mk('span', 'tk-note-ctx-label', `Links (${ctx.links.length})`));
+      row.appendChild(mk('span', 'tk-note-ctx-label', say('links', { count: ctx.links.length })));
       const list = mk('div', 'tk-note-ctx-link-list');
       for (const link of ctx.links) {
         const item = mk('div', 'tk-note-ctx-link-item');
@@ -729,7 +774,7 @@
         main.appendChild(
           makeChipOrButton({
             label: link.targetTitle,
-            title: canNav ? `Open ${link.targetCollection}/${link.targetId}` : link.targetId,
+            title: canNav ? say('open', { collection: link.targetCollection, id: link.targetId }) : link.targetId,
             cls: canNav ? 'tk-note-ctx-chip is-link' : 'tk-note-ctx-chip',
             onClick: canNav ? () => onNavigate(link.targetCollection, link.targetRec) : null,
           }),
@@ -747,14 +792,14 @@
     // 3. Bigger picture row
     if (ctx.biggerPicture.length > 0) {
       const row = mk('div', 'tk-note-ctx-row');
-      row.appendChild(mk('span', 'tk-note-ctx-label', 'Bigger picture'));
+      row.appendChild(mk('span', 'tk-note-ctx-label', say('biggerPicture')));
       const val = mk('div', 'tk-note-ctx-values');
       for (const anchor of ctx.biggerPicture) {
         const canNav = Boolean(anchor.rec && onNavigate);
         val.appendChild(
           makeChipOrButton({
             label: `${anchor.roleLabel}: ${anchor.title}`,
-            title: canNav ? `Open ${anchor.collection}/${anchor.id}` : anchor.title,
+            title: canNav ? say('open', { collection: anchor.collection, id: anchor.id }) : anchor.title,
             cls: canNav ? 'tk-note-ctx-chip is-anchor is-link' : 'tk-note-ctx-chip is-anchor',
             onClick: canNav ? () => onNavigate(anchor.collection, anchor.rec) : null,
           }),
@@ -776,8 +821,8 @@
     if (ctx.origin.actor) {
       chips.push(
         makeChipOrButton({
-          label: `From: ${ctx.origin.actor}`,
-          title: firstRef ? `Source: ${firstRef.label}` : `Origin: ${ctx.origin.actor}`,
+          label: say('from', { source: ctx.origin.actor }),
+          title: firstRef ? say('source', { label: firstRef.label }) : say('originIs', { source: ctx.origin.actor }),
           cls: firstRef && firstRef.rec && onNavigate ? 'tk-ctx-chip is-origin is-link' : 'tk-ctx-chip is-origin',
           onClick: firstRef && firstRef.rec && onNavigate ? () => onNavigate(firstRef.collection, firstRef.rec) : null,
         }),
@@ -785,8 +830,8 @@
     } else if (firstRef) {
       chips.push(
         makeChipOrButton({
-          label: `From: ${firstRef.label}`,
-          title: firstRef.rec ? `Open ${firstRef.collection}/${firstRef.id}` : firstRef.label,
+          label: say('from', { source: firstRef.label }),
+          title: firstRef.rec ? say('open', { collection: firstRef.collection, id: firstRef.id }) : firstRef.label,
           cls: firstRef.rec && onNavigate ? 'tk-ctx-chip is-origin is-link' : 'tk-ctx-chip is-origin',
           onClick: firstRef.rec && onNavigate ? () => onNavigate(firstRef.collection, firstRef.rec) : null,
         }),
@@ -797,7 +842,7 @@
       chips.push(
         makeChipOrButton({
           label: ctx.origin.expiresCue,
-          title: `Expiry date: ${ctx.origin.expiresAt || ctx.origin.expiresCue}`,
+          title: say('expiryDate', { date: ctx.origin.expiresAt || ctx.origin.expiresCue }),
           cls: 'tk-ctx-chip is-expiry',
         }),
       );
@@ -810,7 +855,9 @@
       chips.push(
         makeChipOrButton({
           label: `${primaryAnchor.roleLabel}: ${primaryAnchor.title}`,
-          title: canNav ? `Open ${primaryAnchor.collection}/${primaryAnchor.id}` : primaryAnchor.title,
+          title: canNav
+            ? say('open', { collection: primaryAnchor.collection, id: primaryAnchor.id })
+            : primaryAnchor.title,
           cls: canNav ? 'tk-ctx-chip is-anchor is-link' : 'tk-ctx-chip is-anchor',
           onClick: canNav ? () => onNavigate(primaryAnchor.collection, primaryAnchor.rec) : null,
         }),
@@ -823,7 +870,7 @@
       chips.push(
         makeChipOrButton({
           label: `🔗 ${countText}`,
-          title: `View ${countText} in context card`,
+          title: say('viewContextCard', { links: countText }),
           cls: onNavigate && rec ? 'tk-ctx-chip is-links is-link' : 'tk-ctx-chip is-links',
           onClick: onNavigate && rec ? () => onNavigate(collection, rec) : null,
         }),
@@ -832,7 +879,7 @@
 
     if (chips.length === 0) return null;
     const strip = mk('div', 'tk-ctx-chips');
-    setAttr(strip, 'aria-label', 'Record context');
+    setAttr(strip, 'aria-label', say('recordContext'));
     for (const chip of chips) strip.appendChild(chip);
     return strip;
   }

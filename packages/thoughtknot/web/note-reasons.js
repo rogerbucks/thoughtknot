@@ -1,0 +1,176 @@
+// The reasons of a note (#3457): why it says what it says. They are kept in the note itself, so they have its history, its
+// baseline and its privacy. This reads and changes them. Where they show is in note-reasons-view.js.
+
+import { addressOf } from './note-link.js';
+import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { ITEM } from './note-screen-pick.js';
+import { undoThis } from './note-screen-undo.js';
+import { safeObj } from './note-screen-used.js';
+import { allWords, hasParts, plainWords } from './note-words.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('reasons', {
+  add: 'Add a reason',
+  addTo: 'Add a reason to “{title}”',
+  failed: 'That was not saved: {why}',
+  forWords: 'About these words',
+  forWordsHint: 'Leave this empty for all of it',
+  fromHint: 'Paste a web address, or a link to a note',
+  more: 'More',
+  removed: 'The reason was taken out.',
+  save: 'Save',
+  saved: 'The reason was saved.',
+  untitled: 'Untitled',
+  why: 'Why it says this',
+  from: 'Where it came from',
+  matters: 'Does it matter',
+  affects: 'What else it affects',
+  ruled_out: 'What was ruled out',
+});
+
+/** The parts of a reason in the order that they are read. The first two show at once. */
+export const PARTS = Object.freeze(['why', 'from', 'matters', 'affects', 'ruled_out']);
+export const nameOfPart = (part) => say(part);
+
+const NOT_ON = new Set(['ink', 'comments', 'journal', 'altitude_band', 'grouping']);
+const LONGEST = 4000;
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+
+/** The reasons of one note. What is not one is left out, because an assistant can write anything in a note. */
+export function reasonsOf(node) {
+  const { reasons } = safeObj(node?.content_json);
+  return Object.entries(safeObj(reasons))
+    .map(([id, one]) => {
+      const given = safeObj(one);
+      const said = Object.fromEntries(['words', ...PARTS].filter((key) => isText(given[key])).map((key) => [key, given[key]])); // prettier-ignore
+      return { id, noteId: node.id, ...said };
+    })
+    .filter((one) => PARTS.some((part) => one[part]));
+}
+
+/** Whether the user can add a reason here. An assistant sends its own with the note. */
+export function canExplain(ctx, node) {
+  if (!ctx.userApi() || !node || node._virtual || node.deleted_at || NOT_ON.has(node.kind) || !hasParts(node)) return false; // prettier-ignore
+  return (node.privacy_tier === 'tier1_private') === (ctx.getZone() === 'private');
+}
+
+/** Changes one reason in the note as it is saved now, so nothing that was changed since is lost. */
+async function change(ctx, noteId, id, reason) {
+  if (ctx.local.editing) await ctx.stopEditing();
+  const at = `${ctx.coreBase()}/nodes/${encodeURIComponent(noteId)}`;
+  const { node } = await ctx.userApi()(at);
+  const content = safeObj(node.content_json);
+  const { [id]: _was, ...others } = safeObj(content.reasons);
+  const reasons = reason ? { ...others, [id]: reason } : others;
+  const body = { expected_rev: node.rev, patch: { content_json: { ...content, reasons } } };
+  await ctx.asStep(() => ctx.userApi()(at, { method: 'PATCH', body }));
+  await ctx.loadStage();
+}
+
+async function save(ctx, { noteId, id, reason }) {
+  try {
+    await change(ctx, noteId, id, reason);
+  } catch (err) {
+    ctx.setStatus(say('failed', { why: err.message }));
+    return false;
+  }
+  const message = reason ? say('saved') : say('removed');
+  showUndoToast({ doc: ctx.doc, hostEl: ctx.hostEl, message, onUndo: undoThis(ctx), durationMs: 10_000 });
+  return true;
+}
+
+export const removeReason = (ctx, { noteId, id }) => save(ctx, { noteId, id, reason: null });
+
+/** An address of a note of the user's own becomes a link by its name, which keeps its privacy. */
+function withLinks(ctx, text) {
+  const start = addressOf(ctx, 'x')?.split('?')[0];
+  if (!start) return text;
+  return text.replace(/(?<!\]\()https?:\/\/[^\s<>)]+/g, (url) => {
+    const id = url.startsWith(`${start}?`) ? new URL(url).searchParams.get('note') : null;
+    if (!id || !/^[A-Za-z0-9_.:-]+$/.test(id)) return url;
+    const title = ctx.local.nodes.find((n) => n.id === id)?.title || say('untitled');
+    return `[${title.replace(/[[\]\\\n]/g, ' ')}](tk:note/${id})`;
+  });
+}
+
+function fieldOf(ctx, { key, name, hint = '', value = '', rows = 2 }) {
+  const { doc } = ctx;
+  const label = mk(doc, 'label', 'tk-why-field');
+  const box = mk(doc, 'textarea', 'tk-nm-input');
+  Object.assign(box, { value, rows, placeholder: hint, maxLength: LONGEST });
+  box.setAttribute('dir', 'auto');
+  box.dataset.k = `reason-${key}`;
+  label.append(mk(doc, 'span', '', name), box);
+  return { label, box };
+}
+
+/** Opens the panel to write a reason, or to change the one that is given. */
+export function writeReason(ctx, node, { one = null, words = '' } = {}) {
+  const { doc, screen } = ctx;
+  const body = screen.body.why;
+  body.textContent = '';
+  const boxes = new Map();
+  const add = (key, { to = body, ...given }) => {
+    const { label, box } = fieldOf(ctx, { key, value: one?.[key] ?? '', ...given });
+    boxes.set(key, box);
+    to.append(label);
+  };
+  body.append(mk(doc, 'p', 'tk-nm-note', say('addTo', { title: node.title || say('untitled') })));
+  add('why', { name: say('why'), rows: 3 });
+  add('from', { name: say('from'), hint: say('fromHint') });
+  add('words', { name: say('forWords'), hint: say('forWordsHint'), value: one?.words ?? words });
+  const more = mk(doc, 'details', 'tk-why-more');
+  const top = mk(doc, 'summary', '', say('more'));
+  top.dataset.k = 'reason-more';
+  more.append(top);
+  more.open = PARTS.slice(2).some((part) => one?.[part]);
+  for (const part of PARTS.slice(2)) add(part, { name: say(part), rows: 1, to: more });
+  const press = async () => {
+    if (go.disabled) return;
+    go.disabled = true;
+    const said = [...boxes].map(([key, box]) => [key, box.value.trim()]).filter(([, text]) => text);
+    const reason = Object.fromEntries(said.map(([key, text]) => [key, key === 'words' ? text : withLinks(ctx, text)]));
+    const id = one?.id ?? `own-${ctx.newStep()}`;
+    if (await save(ctx, { noteId: node.id, id, reason })) screen.panels.close();
+    else sync();
+  };
+  const go = barButton(doc, { key: 'reason-save', label: say('save'), text: say('save'), run: () => void press(), cls: 'is-main' }); // prettier-ignore
+  const sync = () => (go.disabled = !boxes.get('why').value.trim());
+  boxes.get('why').addEventListener('input', sync);
+  sync();
+  body.append(more, go);
+  screen.panels.open('why', screen.moreButton());
+  boxes.get('why').focus?.();
+}
+
+export function reasonRow(ctx, body, { node, key }) {
+  if (!canExplain(ctx, node)) return;
+  body.appendChild(menuRow(ctx.doc, { key, label: say('add'), run: () => writeReason(ctx, node) }));
+}
+
+const isBlock = ({ tagName }) => /^(?:P|LI|H\d|T[DH]|BLOCKQUOTE|PRE)$/i.test(tagName);
+
+const isIn = (text, words) => String(text).replace(/\s+/g, ' ').includes(plainWords(words, LONGEST));
+
+/** Whether a note still says these words, also where this view does not show them. */
+export const stillSays = (node, words) => isIn(plainWords([allWords(node)].flat().join('\n'), Infinity), words);
+
+/** The smallest part of an item that has these words, or null when it does not show them. */
+export function partWith(el, words) {
+  const isOwn = (one) => one.closest(ITEM) === el && !one.closest('.tk-embed, .tk-why');
+  // While words are being typed, their lines are in a box and not in the note.
+  const parts = [...el.querySelectorAll('.tk-w-line'), ...el.querySelectorAll('[data-words]')]
+    .filter(isOwn)
+    .flatMap((one) => [one, ...one.querySelectorAll('*')]);
+  const isPart = (one) => isBlock(one) || one.dataset.words || one.classList.contains('tk-w-line');
+  return parts.findLast((one) => isPart(one) && isOwn(one) && isIn(one.textContent, words)) ?? null;
+}
+
+/** The reasons of a note that are about words which a change touched. The ones about all of the note are left out. */
+export function reasonsFor(node, parts) {
+  const texts = parts.flatMap(({ was, now }) => [was, now]).filter(isText);
+  return reasonsOf(node).filter(
+    (one) => one.words && texts.some((text) => isIn(plainWords(text, Infinity), one.words)),
+  );
+}

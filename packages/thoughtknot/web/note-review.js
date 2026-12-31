@@ -1,8 +1,10 @@
 // The review (#3457): what others changed in notes that the user ticked, one change at a time. The user keeps it or takes
 // it back, and the next one opens by itself. Everything else is behind one button.
 
+import { renderMarkdownBody } from './markdown-body.js';
 import { drawParts, focusKey, openHistory, whoMade } from './note-history.js';
 import { canLink, copyLink, reviewSpot } from './note-link.js';
+import { nameOfPart, reasonsFor } from './note-reasons.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { go, refresh } from './note-screen-undo.js';
 import { region } from './region.js';
@@ -54,6 +56,8 @@ const say = wordsFor('review', {
 
 const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/review/${at}`, { method: 'POST', body });
 const DECIDES = new Set(['review-keep', 'review-undo', 'review-other']);
+/** More than this would hide the change itself. */
+const MOST_KNOWN = 4;
 const given = ({ id, seen }) => ({ id, seen });
 
 function tell(ctx, message, onUndo = null) {
@@ -145,8 +149,12 @@ function drawMore(ctx, state, one) {
 
 const madeBy = (one) => say('who', { who: whoMade({ by: 'assistant', who: one.who }), when: region().moment(one.at) });
 
-function drawWhy(doc, one) {
-  const lines = [one.why ? say('why', one) : say('noReason'), one.job ? say('asked', one) : null, madeBy(one)];
+function drawWhy(doc, one, isKnown = false) {
+  const lines = [
+    one.why ? say('why', one) : isKnown ? null : say('noReason'),
+    one.job ? say('asked', one) : null,
+    madeBy(one),
+  ];
   if (one.kind === 'note') lines.splice(0, 1, say('whole'));
   return lines.filter(Boolean).map((text) => mk(doc, 'p', 'tk-nm-note', text));
 }
@@ -168,6 +176,26 @@ function drawClash(ctx, state, one) {
   return [mk(doc, 'p', 'tk-rev-title', say('two', { title: one.note.title })), pair, ...drawWhy(doc, one)];
 }
 
+/** What the note itself says of how it got to these words: why, and where from. The rest is beside the note. */
+function drawKnown(ctx, one) {
+  const { doc } = ctx;
+  // The note may not be on the screen, so its reasons come with the change.
+  const node = { id: one.note.id, content_json: { reasons: one.note.reasons ?? {} } };
+  const lines = reasonsFor(node, one.parts ?? []).flatMap((reason) =>
+    ['why', 'from']
+      .filter((part) => reason[part])
+      .map((part) => {
+        const line = mk(doc, 'div', 'tk-rev-known');
+        line.append(
+          mk(doc, 'span', 'tk-bin-hint', nameOfPart(part)),
+          renderMarkdownBody(doc, reason[part], 'tk-why-words'),
+        );
+        return line;
+      }),
+  );
+  return lines.slice(0, MOST_KNOWN);
+}
+
 function drawChange(ctx, state, one) {
   const { doc } = ctx;
   if (one.kind === 'clash') return drawClash(ctx, state, one);
@@ -175,7 +203,15 @@ function drawChange(ctx, state, one) {
   acts.append(button(doc, 'keep', say('keep'), () => void keep(ctx, state, [one]), 'is-main'));
   if (one.can_undo) acts.append(button(doc, 'undo', say('no'), () => void takeBack(ctx, state, one)));
   const also = one.others?.length > 0 ? [mk(doc, 'p', 'tk-nm-note', say('also', { count: one.others.length }))] : [];
-  return [mk(doc, 'p', 'tk-rev-title', one.label), ...drawParts(doc, one), ...also, ...drawWhy(doc, one), acts];
+  const known = drawKnown(ctx, one);
+  return [
+    mk(doc, 'p', 'tk-rev-title', one.label),
+    ...drawParts(doc, one),
+    ...also,
+    ...drawWhy(doc, one, known.length > 0),
+    ...known,
+    acts,
+  ];
 }
 
 /** Changes that only look different come last, and together. */

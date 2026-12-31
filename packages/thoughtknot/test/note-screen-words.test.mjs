@@ -23,8 +23,9 @@ import {
 } from '../web/note-screen-words-change.js';
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { makeFakeDoc } from './fake-dom.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
-const box = { window: {}, URL, setTimeout };
+const box = { window: { ...PAGE_WORDS }, URL, setTimeout };
 const file = path.resolve(import.meta.dirname, '../web/mm-markdown.js');
 vm.runInNewContext(fs.readFileSync(file, 'utf8'), box);
 const drawn = (text) => {

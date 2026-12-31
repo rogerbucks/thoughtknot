@@ -84,6 +84,16 @@ export const NOTE_ACTIONS = Object.freeze([
   ['export', 'Save the table as a file', 'csv export download', 'more-export', { isUserOnly: true }],
   ['archive', 'Archive this note', 'put away', 'note-archive', { isRisky: true }],
   ['delete', 'Delete this note', 'remove bin', 'note-delete', { isRisky: true }],
+  [
+    'reason',
+    'Add a reason to this note',
+    'why how we got here source evidence companion',
+    'note-reason',
+    { isUserOnly: true },
+  ],
+  ['reasons', 'How we got here: beside the note', 'why companion reasons side by side show', 'why-where-beside'],
+  ['reasons-inside', 'How we got here: inside the note', 'why companion reasons show', 'why-where-inside'],
+  ['reasons-off', 'How we got here: off', 'why companion reasons hide', 'why-where-none'],
   ['comments', 'Comment on this note', 'remark annotate discuss reply', 'note-comments'],
   ['remind', 'Remind me about this note', 'reminder later nudge bell review', 'note-remind'],
   ['to-do', 'Still to do', 'tasks todo open list tick checklist', 'more-to-do'],
@@ -166,6 +176,8 @@ const KEYS_ONLY = Object.freeze([
   ['narrower', 'Make it narrower', 'alt+shift+arrowleft'],
   ['taller', 'Make it taller', 'alt+shift+arrowdown'],
   ['shorter', 'Make it shorter', 'alt+shift+arrowup'],
+  ['turn-right', 'Turn it to the right on a canvas', '.'],
+  ['turn-left', 'Turn it to the left on a canvas', ','],
 ]);
 
 /**

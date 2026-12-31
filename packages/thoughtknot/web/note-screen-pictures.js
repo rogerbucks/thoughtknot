@@ -2,6 +2,7 @@
 
 import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf, startOf } from './ink-on-items.js';
 import { canvasOf, columnOf, holdColumn } from './item-place.js';
+import { turnedAround } from './item-turn.js';
 import { addLineTo, penOn, setPoints } from './ink-line.js';
 import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, onItems, pictureItem } from './kept-ink.js';
 import { openTab } from './layout-registry.js';
@@ -195,7 +196,8 @@ async function saveChange(ctx, pictures, free) {
 /** What can be drawn on in a note, with where it is. */
 const itemsOf = (root) =>
   [...root.querySelectorAll(ITEM)]
-    .filter((el) => el.tagName !== 'TR' && !el.closest('.is-mirror'))
+    // On one that is turned, a drawing goes over it and stays upright.
+    .filter((el) => el.tagName !== 'TR' && !el.closest('.is-mirror') && !turnedAround(el))
     .map((el) => ({ el, at: el.getBoundingClientRect() }));
 
 /** What a picture is drawn on, and how that is kept. */

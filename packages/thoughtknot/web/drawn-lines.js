@@ -2,6 +2,8 @@
 // is `{ drawing, id, points, width, scale }`: its points are places on the screen, and `scale` is how much bigger than
 // its own pixels it shows.
 
+import { onScreen, turnedAround, zoomAround } from './item-turn.js';
+
 const { min, max, hypot } = Math;
 /** The least points of a line that are looked at between two of its own, in pixels. */
 const STEP = 3;
@@ -16,16 +18,36 @@ const numbers = (text) =>
 /** One line that is drawn in `svg`. Old drawings are drawn in a square of 1 by 1 that is stretched over the note. */
 function readLine(el, at) {
   const { drawing, line: id } = el.dataset;
-  const { left, top, x, y, scale } = at;
-  const points = numbers(el.getAttribute('points')).map(([a, b]) => [left + a * x, top + b * y]);
+  const { to, scale } = at;
+  const points = numbers(el.getAttribute('points')).map(to);
   return { el, drawing, id, points, scale, width: Number(el.getAttribute('stroke-width')) };
 }
 
+/** On an item that is turned, a drawing turns along. Its middle is the only place that the screen has right. */
+function whereTurned(svg, slot) {
+  const { left, top, right, bottom } = svg.getBoundingClientRect();
+  const middle = slot.getBoundingClientRect();
+  let own = zoomAround(slot);
+  for (let el = svg.parentElement; el && el !== slot; el = el.parentElement) own *= Number(el.style.zoom) || 1;
+  const [wide, high] = [svg.clientWidth, svg.clientHeight];
+  const [x, y] = svg.hasAttribute('viewBox') ? [wide, high] : [1, 1];
+  // From the middle of the drawing, as if it were the middle of the item.
+  const [byX, byY] = [(left + right - middle.left - middle.right) / 2, (top + bottom - middle.top - middle.bottom) / 2];
+  const part = own / zoomAround(slot);
+  const to = ([a, b]) => {
+    const [atX, atY] = onScreen(slot, [(a * x - wide / 2) * part, (b * y - high / 2) * part]);
+    return [atX + byX, atY + byY];
+  };
+  return { to, scale: own };
+}
+
 function whereIs(svg) {
+  const slot = turnedAround(svg);
+  if (slot) return whereTurned(svg, slot);
   const { left, top, width, height } = svg.getBoundingClientRect();
-  if (svg.hasAttribute('viewBox')) return { left, top, x: width, y: height, scale: 1 };
+  if (svg.hasAttribute('viewBox')) return { to: ([a, b]) => [left + a * width, top + b * height], scale: 1 };
   const scale = width / (svg.parentElement.clientWidth || width) || 1;
-  return { left, top, x: scale, y: scale, scale };
+  return { to: ([a, b]) => [left + a * scale, top + b * scale], scale };
 }
 
 /** Every line on the screen that can be picked. One on words that wrap is drawn for each line of words. */
