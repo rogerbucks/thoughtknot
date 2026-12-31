@@ -56,7 +56,8 @@ function settingsOf({ kind, edge, order }) {
     'edge',
     !isEven && 'from',
     'order',
-    order !== 'once' && 'pause',
+    // With an even edge, all of a line goes at once, and there is nothing to pause between.
+    !isEven && order !== 'once' && 'pause',
     'amount',
     'pace',
     'repeat',

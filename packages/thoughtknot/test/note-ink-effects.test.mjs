@@ -69,6 +69,7 @@ test('its settings are saved one at a time, and one from a newer version is left
   const ink = async () => JSON.parse((await fx.cues())[0].props_json).ink;
   assert.deepEqual(await ink(), { v: 1, kind: 'style', color: 'blue', width: 3, back: true });
   assert.equal(fx.byKey('tl-ink-from'), undefined, 'an even edge starts nowhere');
+  assert.equal(fx.byKey('tl-ink-pause'), undefined, 'and has nothing to pause between');
   await pick('edge', 'faded');
   assert.ok(fx.byKey('tl-ink-from'));
   await fx.pressKey('z');
