@@ -8,6 +8,7 @@ import { readJsonIfThere, realPlace, syncFolder, writeJsonSafely } from './space
 import { tryPlaceAlone } from './space-locks.mjs';
 
 const GOING_ON = '.restore-going-on.json';
+export const BEING_PUT_BACK = 'A backup of these notes is being put back. Try again in a moment.';
 const STAGING = '.restoring-';
 
 export function copyFileAtomic(src, dest, { mode, dirMode }) {
@@ -74,10 +75,10 @@ export function finishRestore(dir) {
 export const isRestoring = (root) => fs.existsSync(path.join(root, GOING_ON));
 
 /** Before notes are opened. A restore that is going on now is left alone, and one that was stopped is undone. */
-export function settleRestore(root, { readonly = false } = {}) {
+export function settleRestore(root) {
   if (!isRestoring(root)) return;
-  const release = readonly ? null : tryPlaceAlone(root);
-  if (!release) throw new Refusal('unavailable', 'A backup of these notes is being put back. Try again in a moment.');
+  const release = tryPlaceAlone(root);
+  if (!release) throw new Refusal('unavailable', BEING_PUT_BACK);
   try {
     finishRestore(root);
   } finally {
