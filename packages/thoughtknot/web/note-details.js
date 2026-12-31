@@ -58,12 +58,18 @@ function checkOf(node) {
   return day ? say('checked', { day }) : say('checkedOnly');
 }
 
+/** Up to this width the panel lies over the note, so what a press in it opens would be behind it. */
+const OVER_THE_NOTE = 960;
+
 function linkTo(ctx, text, key, run) {
   const el = mk(ctx.doc, 'button', 'tk-details-go', text);
   el.type = 'button';
   el.dataset.k = key;
   el.dir = 'auto';
-  el.onclick = run;
+  el.onclick = () => {
+    if (ctx.doc.defaultView?.innerWidth <= OVER_THE_NOTE) ctx.closeDetails();
+    run();
+  };
   return el;
 }
 

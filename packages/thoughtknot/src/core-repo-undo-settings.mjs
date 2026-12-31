@@ -4,8 +4,11 @@ import { canonicalJson } from './core-repo-helpers.mjs';
 import { mergeObject, parse } from './core-repo-undo-merge.mjs';
 import { isPlainObject } from './schema.mjs';
 
-/** The settings whose parts stand by themselves: one zoom for each size of screen. Any other is one choice, taken whole. */
-const IN_PARTS = new Set(['zoom']);
+/**
+ * The settings whose parts are each set by themselves: the zoom for each size of screen, the numbers that a layout goes
+ * by, and how links are shown. Any other is one choice, taken whole.
+ */
+const IN_PARTS = new Set(['zoom', 'measures', 'linked']);
 const OWNERS = new Set(['app:options', 'app:timeline']);
 
 /** Whether a row holds the settings of a note or of its timeline. There is one of each. */

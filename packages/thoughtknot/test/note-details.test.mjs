@@ -80,3 +80,31 @@ test('a tag is added from here, and with nothing selected it says what to do', a
   const empty = await openOn(t, 'nothing');
   assert.equal(empty.draw().words(empty.draw().all[0]), 'Select an item to see its details.');
 });
+
+test('on a small screen the panel makes way for what is opened from it', async (t) => {
+  const fx = await openOn(t, 'jobs');
+  fx.repo.createEdge({ from_id: 'jobs', to_id: 'diary', kind: 'relates_to' });
+  await fx.ws.load();
+  await rest();
+  const ctx = fx.ws.inner();
+  const was = fx.doc.defaultView;
+  t.after(() => (fx.doc.defaultView = was));
+  for (const [innerWidth, isOpen] of [
+    [1440, true],
+    [390, false],
+  ]) {
+    fx.doc.defaultView = { ...was, innerWidth };
+    ctx.setDetails(true);
+    await rest();
+    fx.draw()
+      .all.find((el) => el.dataset.k === 'details-used')
+      .onclick();
+    await rest();
+    assert.equal(ctx.local.detailsOpen, isOpen, `${innerWidth} px wide`);
+    assert.ok(
+      fx.all().some((el) => el.classList.contains('tk-nm') && !el.hidden),
+      'the list is open',
+    );
+    ctx.screen.panels.close();
+  }
+});

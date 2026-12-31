@@ -806,7 +806,7 @@ test('a line that was rubbed out and brought back is part of its drawing, and on
 });
 
 /** Two windows on the settings of one note. The first one zooms, which makes the row that holds all the settings. */
-async function zoomFirst(t, owner_id = 'app:options') {
+async function zoomFirst(t, owner_id = 'app:options', first = { zoom: { wide: 2 } }) {
   const fx = start(t);
   const rows = () => fx.db.db.prepare('SELECT * FROM view_overrides WHERE deleted_at IS NULL').all();
   const options = () => rows().map((row) => JSON.parse(row.deltas_json));
@@ -820,7 +820,7 @@ async function zoomFirst(t, owner_id = 'app:options') {
     const deltas_json = { ...JSON.parse(row.deltas_json), ...set };
     return who.patch(`/view-overrides/${row.id}`, row.rev, { deltas_json });
   };
-  await make(fx.mac, { zoom: { wide: 2 } });
+  await make(fx.mac, first);
   return { fx, options, make, change };
 }
 const byName = [{ field: 'name' }];
@@ -876,6 +876,16 @@ for (const owner of ['app:options', 'app:timeline']) {
     assert.deepEqual(other.options(), [{ v: 1, sort: byName, zoom: { phone: 1 } }]);
   });
 }
+
+test('numbers that were chosen in two windows are kept side by side (#3464)', async (t) => {
+  const { fx, options, make } = await zoomFirst(t, 'app:options', { measures: { hill: 'field-a' } });
+  await fx.mac.go('undo');
+  await make(fx.phone, { measures: { items: ['gate'] } });
+  assert.equal((await fx.mac.go('redo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, measures: { hill: 'field-a', items: ['gate'] } }]);
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, measures: { items: ['gate'] } }]);
+});
 
 test('settings that were taken off go again with redo, also what was set in between (#3464)', async (t) => {
   const { fx, options, change } = await zoomFirst(t, 'app:timeline');
