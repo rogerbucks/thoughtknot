@@ -30,6 +30,7 @@ import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
+import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -65,6 +66,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   bindSizer(ctx);
   // For the menu of several items, which that module needs itself.
   ctx.miniRows = (...given) => miniRows(ctx, ...given);
+  ctx.styleRow = (...given) => styleRow(ctx, ...given);
   add('minimapHost', 'tk-minimap-host');
   add('zoomHost', 'tk-note-zoom');
   add('floats', 'tk-note-floats');
@@ -103,6 +105,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     field: panels.add('field', 'Field'),
     size: panels.add('size', 'Size'),
     space: panels.add('space', 'Spacing'),
+    style: panels.add('style', 'Style'),
+    theme: panels.add('theme', 'Theme'),
     zoom: panels.add('zoom', 'Zoom'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
@@ -340,7 +344,7 @@ export function renderNoteScreen(ctx, screen, view) {
         renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column', 'total', 'space', 'zoom'].includes(screen.panels.current()))
+    if (['options', 'column', 'total', 'space', 'zoom', 'theme'].includes(screen.panels.current()))
       screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);

@@ -1,0 +1,172 @@
+// Requirements: container_layouts
+// Themes, roles and the style of an item (#3380), pressed on the real screen with the real routes behind it.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { THEMES, changed, lookFrom, ownOf, readRoles, readTheme, within } from '../web/note-theme-values.js';
+import { openRealScreen as open } from './note-screen-fixture.mjs';
+
+const css = fs.readFileSync(new URL('../web/note-theme.css', import.meta.url), 'utf8');
+
+test('the item wins over the role, the role over the theme, and the theme over the plain look', () => {
+  const theme = { theme: 'chalk', roles: {} };
+  assert.equal(lookFrom({ theme: null, roles: {} })['head.color'], 'ink');
+  assert.equal(lookFrom(theme)['head.color'], 'yellow');
+  const role = { theme: 'chalk', roles: { 'head.color': 'green' } };
+  assert.equal(lookFrom(role)['head.color'], 'green');
+  assert.equal(lookFrom(role, { 'head.color': 'pink' })['head.color'], 'pink');
+  assert.equal(lookFrom(role, { 'head.color': 'pink' })['head.size'], 1.25, 'the rest still follows the theme');
+});
+
+test('a note inside another follows it, until it has a theme of its own', () => {
+  const outer = { theme: 'chalk', roles: { 'body.size': 1.25 } };
+  assert.deepEqual(within(outer, { theme: null, roles: { 'head.color': 'pink' } }), {
+    theme: 'chalk',
+    roles: { 'body.size': 1.25, 'head.color': 'pink' },
+  });
+  assert.deepEqual(within(outer, { theme: 'notebook', roles: {} }), { theme: 'notebook', roles: {} });
+});
+
+test('only what can be read is used, and what a newer app stored is kept', () => {
+  const raw = { 'head.color': 'pink', 'head.size': 99, 'box.fill': 'url(x)', 'new.thing': 1, __proto__: { a: 1 } };
+  assert.deepEqual(readRoles(raw), { 'head.color': 'pink' });
+  assert.equal(readTheme('constructor'), null);
+  assert.deepEqual(ownOf({ properties_json: 'not json' }), {});
+  assert.deepEqual(changed(raw, { 'head.color': null })['new.thing'], 1);
+});
+
+/** How far apart two colours are, as WCAG counts it. */
+function contrast(a, b) {
+  const [x, y] = [a, b].map((rgb) => {
+    const [r, g, c] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * c + 0.05;
+  });
+  return Math.max(x, y) / Math.min(x, y);
+}
+const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+const mix = (a, b, part) => a.map((v, i) => v * part + b[i] * (1 - part));
+
+test('every colour can be read on every fill of every theme, in light and dark', () => {
+  const mission = fs.readFileSync(new URL('../web/mission-theme.css', import.meta.url), 'utf8');
+  const named = [...css.matchAll(/--look-(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)];
+  assert.equal(named.length, 5);
+  const grounds = Object.keys(THEMES).flatMap((id) => {
+    const rule = css.match(new RegExp(`\\.look-${id} \\{([^}]*)\\}`))?.[1];
+    if (!rule) return [];
+    const of = (name) => rgb(rule.match(new RegExp(`--tk-${name}: (#\\w{6})`))[1]);
+    return [{ id, isDark: rule.includes('color-scheme: dark'), of }];
+  });
+  assert.equal(grounds.length, 3, 'Lively has the colours of the app');
+  // The app's own light and dark themes. What one doesn't set comes from the first.
+  const [first, ...others] = [...mission.matchAll(/(?::root|html\[data-(?:light|dark)-theme='[\w-]+'\]) \{([^}]*)\}/g)];
+  for (const isDark of [false, true]) {
+    const end = isDark ? 'dark' : 'light';
+    for (const [name, rule] of [first, ...others.filter(([head]) => head.includes(`data-${end}-theme`))]) {
+      const find = (key, from) => from.match(new RegExp(`--tk-${key}-${end}: (#\\w{6})`))?.[1];
+      grounds.push({
+        id: `${end} ${name.split('{')[0]}`,
+        isDark,
+        of: (key) => rgb(find(key, rule) ?? find(key, first[1])),
+      });
+    }
+  }
+  assert.equal(grounds.length, 9);
+  for (const { id, isDark, of } of grounds) {
+    const colours = named.map(([, name, light, dark]) => [name, rgb(isDark ? dark : light)]);
+    for (const [fill, tint] of colours) {
+      const under = [of('base'), of('card'), mix(tint, of('card'), 0.09), mix(tint, of('card'), 0.28)];
+      for (const [name, colour] of [...colours, ['ink', of('ink')], ['muted', of('muted')], ['brand', of('brand')]]) {
+        // The densest part of a pattern is thinner than a letter, so it needs 3:1 and the ground 4.5:1.
+        for (const [i, ground] of under.entries()) {
+          const by = contrast(colour, ground);
+          assert.ok(by >= (i === 3 ? 3 : 4.5), `${id}: ${name} on ${fill} ${i}, ${by.toFixed(2)}`);
+        }
+      }
+    }
+  }
+});
+
+const at = (fx, id) => fx.all().find((el) => el.dataset.nodeId === id && /tk-(element|container)/.test(el.className));
+const scroll = (fx) => fx.all().find((el) => el.classList.contains('tk-note-scroll'));
+const places = (fx, id, note = 'garden') =>
+  fx.db.db.prepare('SELECT * FROM placements WHERE child_id = ? AND parent_id = ?').get(id, note);
+
+test('a theme covers the note, is stored beside it, and Undo takes it off', async (t) => {
+  const fx = await open(t);
+  const { rev } = fx.repo.getNode('garden');
+  await fx.click(fx.byKey('look-theme'));
+  await fx.click(fx.byKey('theme-chalk'));
+  assert.ok(scroll(fx).classList.contains('look-chalk'));
+  assert.equal(at(fx, 'diary').dataset.lookHeadColor, 'yellow');
+  assert.equal(at(fx, 'gate').dataset.lookHeadColor, 'yellow', 'also in a note inside it');
+  assert.ok(fx.isOpen('theme'), 'the panel stays for the next press');
+  await fx.click(fx.byKey('style-head.color-pink'));
+  assert.equal(at(fx, 'diary').dataset.lookHeadColor, 'pink');
+  assert.ok(fx.byKey('style-head.color-back'));
+  await fx.click(fx.byKey('style-head.color-yellow'));
+  assert.equal(at(fx, 'diary').dataset.lookHeadColor, 'yellow');
+  assert.equal(fx.byKey('style-head.color-back'), undefined, 'what the theme gives is not a change');
+  assert.equal(fx.repo.getNode('garden').rev, rev, 'the note itself is not changed');
+  for (let i = 0; i < 3; i++) await fx.pressKey('z');
+  assert.ok(!scroll(fx).classList.contains('has-theme'));
+  assert.equal(at(fx, 'diary').dataset.lookHeadColor, undefined);
+});
+
+test('a style is kept with the place of the item, beside its size', async (t) => {
+  const fx = await open(t);
+  const kept = JSON.stringify({ look: { across: 6 }, other: 1 });
+  fx.db.db.prepare("UPDATE placements SET properties_json = ? WHERE id = 'garden>diary'").run(kept);
+  await fx.ws.load();
+  await fx.select('diary');
+  await fx.click(fx.byKey('item-style'));
+  await fx.click(fx.byKey('style-box'));
+  assert.equal(fx.byKey('style-box.color-pink'), undefined, 'a fill colour shows once there is a fill');
+  await fx.click(fx.byKey('style-box.fill-dots'));
+  await fx.click(fx.byKey('style-box.color-pink'));
+  assert.equal(at(fx, 'diary').dataset.lookBoxFill, 'dots');
+  assert.equal(at(fx, 'jobs').dataset.lookBoxFill, undefined);
+  assert.deepEqual(JSON.parse(places(fx, 'diary').properties_json).style, { 'box.fill': 'dots', 'box.color': 'pink' });
+  await fx.click(fx.byKey('style-reset'));
+  assert.equal(at(fx, 'diary').dataset.lookBoxFill, undefined);
+  assert.equal(places(fx, 'diary').properties_json, kept);
+});
+
+test('the painter gives another item the same style, and takes off what the first one does not have', async (t) => {
+  const fx = await open(t, 'jobs');
+  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  const press = async (id) => {
+    host.dispatch('click', { type: 'click', target: at(fx, id) });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  };
+  await fx.select('gate');
+  await fx.click(fx.byKey('item-style'));
+  await fx.click(fx.byKey('style-head.size-1.6'));
+  await fx.select('seeds');
+  await fx.click(fx.byKey('item-style'));
+  await fx.click(fx.byKey('style-head'));
+  await fx.click(fx.byKey('style-head.color-green'));
+  await fx.click(fx.byKey('item-paint'));
+  assert.equal(fx.byKey('item-paint').getAttribute('aria-pressed'), 'true');
+  await press('gate');
+  assert.deepEqual(JSON.parse(places(fx, 'gate', 'jobs').properties_json).style, { 'head.color': 'green' });
+  assert.equal(fx.byKey('item-paint').getAttribute('aria-pressed'), 'false', 'it stops after one');
+  await fx.pressKey('z');
+  assert.deepEqual(JSON.parse(places(fx, 'gate', 'jobs').properties_json).style, { 'head.size': 1.6 }, 'in one step');
+  // Pressed twice, it stays on until Esc.
+  await fx.click(fx.byKey('item-paint'));
+  await fx.click(fx.byKey('item-paint'));
+  await press('gate');
+  assert.equal(fx.byKey('item-paint').getAttribute('aria-pressed'), 'true');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.byKey('item-paint').getAttribute('aria-pressed'), 'false');
+});
+
+test("an assistant's window can try a theme, and stores nothing", async (t) => {
+  const fx = await open(t, 'garden', { assistant: true });
+  await fx.click(fx.byKey('look-theme'));
+  await fx.click(fx.byKey('theme-notebook'));
+  assert.ok(scroll(fx).classList.contains('look-notebook'));
+  assert.equal(fx.db.db.prepare('SELECT COUNT(*) AS n FROM view_overrides').get().n, 0);
+  await fx.select('diary');
+  assert.equal(fx.byKey('item-style'), undefined);
+});

@@ -11,6 +11,7 @@ import { deleteWord, pressDelete, removeChoices } from './note-screen-remove.js'
 import { followSizer, showSizer } from './note-screen-sizer.js';
 import { markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
+import { styleButtons } from './note-theme-panel.js';
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
 function findShown({ ui, local }, id) {
@@ -94,6 +95,7 @@ export function placeItemBar(ctx, screen) {
           ),
         ]
       : []),
+    ...styleButtons(ctx, el),
     barButton(doc, {
       key: 'item-details',
       label: 'Details and tags',
@@ -120,6 +122,7 @@ export function placeItemBar(ctx, screen) {
   }
   placeBar(ctx, el);
   showSizer(ctx, el);
+  if (screen.panels.current() === 'style') screen.fill.style?.();
   nameGroup(ctx, node, el, naming === id);
   hintNoteKeys(ctx);
 }

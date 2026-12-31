@@ -90,6 +90,7 @@ function showMoves(ctx, screen) {
   const places = ids.map((id) => placeOf(local, holder, id));
   const what = { nodes, places, from: holder };
   ctx.sizeRow(body, 'pick', what);
+  if (what.places.length > 0) ctx.styleRow(body, what);
   const el = ctx.ui.treeHost.querySelector?.('.is-picked');
   ctx.miniRows(body, { el, what, key: 'pick', run: screen.run });
   moveRows(ctx, body, { nodes, places, from: holder, target: 'pick', run: screen.run });
