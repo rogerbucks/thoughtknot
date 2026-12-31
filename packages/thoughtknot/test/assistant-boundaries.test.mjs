@@ -13,6 +13,7 @@ import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { windowPass } from '../src/app-window.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
+import { HIDDEN } from '../src/embed-privacy.mjs';
 import { createField, deleteField, listFields } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
@@ -21,6 +22,7 @@ import { createStudioServer } from '../src/server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
 import { createWatcherFromTemplate } from '../src/watcher-config.mjs';
 import { runWatcher, saveWatcher } from '../src/watcher-engine.mjs';
+import { writeEmbed } from '../web/note-embed-line.js';
 import { dumpVault, fillVault } from './full-vault-fixture.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -1140,4 +1142,45 @@ test('a request to the local page without a signed-in session gets nothing and c
   }
   assert.equal(store.keyRing.isUnlocked(), true);
   assert.deepEqual(vaults(), before);
+});
+
+test('an assistant learns only that something is hidden where a text shows a note that it can not read', async (t) => {
+  const shown = (id, as = 'table') => writeEmbed({ id, as });
+  const app = openApp(t, { fill: fillPrivate });
+  const copy = '[Shown here: table](tk:copy/frozen-1?as=table)';
+  const note = ['Before', shown('tulips', 'card'), shown('only-private'), shown('never-there'), copy, 'After'].join(
+    '\n\n',
+  );
+  put(app.store, 'research', 'items', { id: 'report', kind: 'note', name: 'Report', note });
+  const isClean = (answer, what) => {
+    const text = JSON.stringify(answer);
+    assert.doesNotMatch(text, /only-private|never-there|frozen-1|as=table|Shown here: table/, what);
+    return text;
+  };
+  const reads = [
+    ['thoughtknot_get', { collection: 'items', id: 'report' }],
+    ['thoughtknot_list', { collection: 'items' }],
+    ['thoughtknot_search', { query: 'Report' }],
+    ['thoughtknot_app_snapshot', {}],
+    ['thoughtknot_core_request', { method: 'GET', path: '/api/core/research/nodes/report' }],
+    ['thoughtknot_core_query', { sql: 'SELECT id, content_json FROM nodes' }],
+  ];
+  for (const [name, args] of reads) isClean(await app.call(name, args), name);
+  const got = isClean(await app.call('thoughtknot_get', { collection: 'items', id: 'report' }));
+  assert.ok(got.includes(shown('tulips', 'card')), 'what it can read stays as it is');
+  assert.equal(got.split(HIDDEN).length > 3, true, 'each of the others says only that something is hidden');
+  assert.doesNotMatch(got, /Plant in May/, 'and nothing of the note itself is put in');
+
+  // What it was not shown can't be saved over.
+  const before = app.research();
+  const back = await app.call('thoughtknot_propose_note', { id: 'report', name: 'Report', note: `Mine\n\n${HIDDEN}` });
+  assert.equal(back.result.isError, true);
+  assert.deepEqual(app.research().nodes, before.nodes);
+
+  // A note that is deleted later is hidden from then on, and the user's own window still has every line.
+  app.store.delete('research', 'items', 'tulips');
+  assert.doesNotMatch(JSON.stringify(await app.call(...reads[0])), /tk:note/);
+  const pass = windowPass(path.join(app.dir, 'config'));
+  const own = JSON.stringify(await app.call(reads[0][0], { ...reads[0][1], window_pass: pass }));
+  for (const line of [shown('tulips', 'card'), shown('only-private'), copy]) assert.ok(own.includes(line));
 });
