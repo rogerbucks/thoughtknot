@@ -119,7 +119,8 @@ registerLayout('board', {
   },
 });
 
-/** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js`, `note-pivot.js` and `note-links.js`. */
+/** Drawn as a whole: `note-dates.js` for the first two, `note-tree.js`, `note-pivot.js`, `note-links.js`,
+ * `note-compare.js` and `note-measures.js`. */
 for (const [mode, label] of [
   ['calendar', 'Calendar'],
   ['schedule', 'Schedule'],
@@ -127,6 +128,11 @@ for (const [mode, label] of [
   ['pivot', 'Pivot'],
   ['mind', 'Mind map'],
   ['network', 'Network'],
+  ['compare', 'Side by side'],
+  ['scatter', 'Scatter'],
+  ['blocks', 'Blocks by size'],
+  ['dashboard', 'Dashboard'],
+  ['hill', 'Hill'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }
@@ -148,6 +154,7 @@ for (const [mode, label] of [
   ['cycle', 'Cycle'],
   ['fishbone', 'Cause and effect'],
   ['overlap', 'Overlap'],
+  ['bydate', 'By date'],
 ]) {
   registerLayout(mode, { label, compute: ({ placements }) => ({ mode, items: sortByOrder(placements) }) });
 }

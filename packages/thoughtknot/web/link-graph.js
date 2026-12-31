@@ -1,6 +1,8 @@
 // The links between the items of a note as branches and as a ring (#3649). It takes ids and arrows, `{ from, to }`, and
 // knows nothing of the screen.
 
+import { readMeasures } from './amounts.js';
+
 /** So many loops are named at most. */
 export const MOST_LOOPS = 5;
 
@@ -193,6 +195,21 @@ export function ringOf(ids, arrows) {
   }
   return { ring: [...seen], apart: ids.filter((id) => !beside.has(id)) };
 }
+
+/** How a hierarchy stands: which way it goes, and what is under what where the user chose that. */
+const tidyTree = (tree) => ({
+  way: ['down', 'across', 'outline'].includes(tree?.way) ? tree.way : 'down',
+  under: Object.fromEntries(
+    Object.entries(tree?.under ?? {}).filter(([, above]) => above === null || typeof above === 'string'),
+  ),
+});
+
+/** What a note keeps for the layouts that draw links or amounts. */
+export const readPictures = (raw) => ({
+  tree: tidyTree(raw.tree),
+  linked: readLinked(raw.linked),
+  measures: readMeasures(raw.measures),
+});
 
 /** What a note keeps about them: the item in the middle, if any, how many steps to go, and whether the rest is hidden. */
 export const readLinked = (raw) => ({

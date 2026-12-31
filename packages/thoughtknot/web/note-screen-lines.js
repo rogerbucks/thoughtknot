@@ -82,11 +82,14 @@ function lineFor(ctx, pair, line) {
   return g;
 }
 
+/** The drawing of the lines of this canvas, and not of a network or another canvas that shows on it. */
+const linesOn = (canvas) => [...canvas.children].find((el) => el.getAttribute?.('class') === 'tk-links');
+
 /** Draws the lines where they were found to go. */
 function paint(ctx, now, pairs, lines) {
   const svg = make(ctx.doc, 'svg', { class: 'tk-links', 'aria-hidden': 'true' });
   for (const pair of pairs) if (lines.has(pair.key)) svg.append(lineFor(ctx, pair, lines.get(pair.key)));
-  now.canvas.querySelector('.tk-links')?.remove();
+  linesOn(now.canvas)?.remove();
   // First, so that every item lies over it.
   now.canvas.insertBefore(svg, now.canvas.children[0] ?? null);
   listen(ctx, svg);
@@ -116,7 +119,7 @@ function route(ctx) {
   if (optionsOf(ctx, now.id).links.isOff || pairs.length === 0) {
     // It still has to say that there are too many, and what shows them.
     local.lines = isCut ? { key: null, id: now.id, found: new Map(), pairs, isCut } : null;
-    now.canvas.querySelector('.tk-links')?.remove();
+    linesOn(now.canvas)?.remove();
     return void drawn(ctx, now, new Map());
   }
   const key = JSON.stringify([now.id, [...now.boxes], pairs.map((pair) => [pair.key, pair.via])]);
@@ -166,7 +169,7 @@ export const linesOfChosen = (ctx) => void (ctx.local.lines?.isCut && route(ctx)
 function redraw(ctx, now, boxes, pairs, findWays = linesBetween) {
   const found = findWays(boxes, pairs);
   for (const pair of pairs) {
-    const g = [...(now.canvas.querySelector('.tk-links')?.children ?? [])].find((one) => keyOn(one) === pair.key);
+    const g = [...(linesOn(now.canvas)?.children ?? [])].find((one) => keyOn(one) === pair.key);
     const line = found.get(pair.key);
     if (!g || !line) continue;
     const { way, heads } = shapesOf(pair, line);
