@@ -117,7 +117,7 @@ export function assertFits(kind, size) {
 
 /** The item that this same file made before, when the page sends it again because the answer got lost, or null. */
 export function keptBefore({ store, zone, repo }, id, buf) {
-  const node = id ? repo.getNode(id) : null;
+  const node = id ? repo.getNode(id, { includeDeleted: true }) : null;
   if (!node) return null;
   const { original } = JSON.parse(node.representations || '{}');
   const was = isStoredFileRel(original) ? readStoredFile(store, zone, original) : null;
