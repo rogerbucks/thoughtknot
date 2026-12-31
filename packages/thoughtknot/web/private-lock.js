@@ -64,7 +64,7 @@ export function keepPrivateIn({
     },
     /** What the server says about the vault. */
     tell({ unlocked }) {
-      if (unlocked && why === 'locked') why = null;
+      if (unlocked) why = null;
       if (isInPage && !unlocked) why ??= 'locked';
       check();
     },
@@ -81,6 +81,7 @@ function showWords(doc, words) {
   const make = (tag, text = '') => Object.assign(doc.createElement(tag), { textContent: text });
   const dialog = make('dialog');
   dialog.className = 'host-dialog';
+  dialog.setAttribute('aria-labelledby', 'unsaved-words-title');
   const box = make('textarea');
   Object.assign(box, { value: words.join('\n\n'), readOnly: true, rows: 8, dir: 'auto' });
   box.setAttribute('aria-label', 'Words that are not saved');
@@ -93,7 +94,7 @@ function showWords(doc, words) {
   box.style.width = '100%';
   done.style.minHeight = '44px';
   dialog.append(
-    make('h3', 'Your private notes are closed'),
+    Object.assign(make('h3', 'Your private notes are closed'), { id: 'unsaved-words-title' }),
     make('p', 'These words from Research could not be saved. Copy what you still need.'),
     box,
     foot,

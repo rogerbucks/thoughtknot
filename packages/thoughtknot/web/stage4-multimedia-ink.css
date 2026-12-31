@@ -15,8 +15,9 @@
 }
 
 .tk-mm-image {
+  align-self: flex-start;
   max-width: 100%;
-  max-height: 220px;
+  max-height: min(480px, 60vh);
   object-fit: contain;
   border-radius: 6px;
   border: 1px solid rgba(148, 163, 184, 0.25);
@@ -30,8 +31,23 @@
 
 .tk-mm-media-el {
   width: 100%;
-  max-height: 200px;
+  max-height: min(480px, 60vh);
   border-radius: 6px;
+}
+
+audio.tk-mm-media-el {
+  max-width: 480px;
+}
+
+a.tk-mm-file-chip {
+  align-self: flex-start;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  color: var(--tk-ink);
+  background: var(--tk-well);
+  border-color: var(--tk-line);
 }
 
 .tk-mm-file-chip {
