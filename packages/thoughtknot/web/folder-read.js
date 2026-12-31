@@ -56,12 +56,16 @@ function valuesOf(front, names, isSpaced) {
 /** The title that a note has at its top, which its file could not be called or is not called. */
 function titleIn(front) {
   const own = /^title[ \t]*:[ \t]*(\S.*)$/im.exec(front)?.[1].trim() ?? '';
-  if (!own.startsWith('"')) return /^[|>&*!{[]/.test(own) ? '' : unquote(own);
+  if (/^[|>&*!{[#]/.test(own)) return '';
+  // What comes after a # is a remark and not a part of the title. In single quotes, two of them stand for one.
+  const [, double, single] = /^(?:("(?:[^"\\]|\\.)*")|'((?:[^']|'')*)')\s*(?:#.*)?$/.exec(own) ?? [];
+  if (single !== undefined) return single.replaceAll("''", "'");
   try {
-    return JSON.parse(own);
+    if (double) return JSON.parse(double);
   } catch {
-    return unquote(own);
+    return unquote(double);
   }
+  return own.replace(/\s+#.*$/, '');
 }
 
 /** The block at the top of a note that says what it is about, and the words after it. */
