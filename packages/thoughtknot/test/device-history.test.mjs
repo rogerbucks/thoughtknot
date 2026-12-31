@@ -96,6 +96,17 @@ test('a change made in another tab can be put back here, and what else that tab 
   assert.deepEqual(said(history.list()[0]), [['Text size', '130%', 'The usual']]);
 });
 
+test('a setting that another tab gave its usual value again stays so when this one puts something back', () => {
+  const { page, history } = open();
+  page.set('textSize', 1.3);
+  page.set('corners', 'round');
+  const { textSize: _gone, ...kept } = page.prefs.getPrefs();
+  page.storage.setItem('tk-studio:ui-prefs', JSON.stringify(kept));
+  assert.equal(history.putBack(history.list()[0].step), true);
+  const now = page.prefs.getPrefs();
+  assert.deepEqual([now.textSize, now.corners], [undefined, undefined]);
+});
+
 test('the page follows its settings before any note is read, also when it makes them late', (t) => {
   const page = makePage();
   const was = globalThis.window;

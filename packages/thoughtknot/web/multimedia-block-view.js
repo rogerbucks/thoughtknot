@@ -7,10 +7,11 @@ import { findDerivedNodesForMedia, renderDerivedMediaDrawer } from './altitude-a
 import { renderMarkdownBody } from './markdown-body.js';
 import { renderAttachedInkBadge } from './multimedia-ink-badge.js';
 import { drawSketch } from './note-sketch.js';
+import { UNIFIED_BLOCK_KINDS } from './block-kinds.js';
 import { firstWords, isOpenBlock } from './note-words.js';
 import { say, sayLocked } from './multimedia-block-words.js';
 
-export const UNIFIED_BLOCK_KINDS = Object.freeze(new Set(['note', 'text', 'comment', 'data', 'media']));
+export { UNIFIED_BLOCK_KINDS };
 const INTERNAL_PROP_KEYS = new Set(['tags', 'captured_via', 'mime', 'grouping_mode', 'scoped_grouping_id', 'ink_tool']);
 const DATA_META_KEYS = new Set(['type', 'privacy_tier', 'label', 'title', 'caption', 'fields', 'data', 'text']);
 
