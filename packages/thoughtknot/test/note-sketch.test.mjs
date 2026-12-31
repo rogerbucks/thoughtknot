@@ -60,12 +60,18 @@ test('it becomes a drawing where it is, in one step, and Undo makes it a sketch 
   const content = () =>
     JSON.parse(fx.db.db.prepare("SELECT content_json FROM nodes WHERE id = 'one'").get().content_json);
   const was = content();
+  await fx.press('more');
+  await fx.press('more-ink-all');
+  assert.equal(fx.byKey('sketch-edit'), undefined, 'not while drawings are hidden');
+  await fx.press('more-ink-all');
+  // The button is under the sketch, and its row is part of the room that is kept.
+  fx.byKey('sketch-edit').getBoundingClientRect = () => ({ left: 10, top: 80, width: 100, height: 44 });
   await fx.press('sketch-edit');
   await rest();
   const { ink_strokes: _lines, ...words } = was;
   const { sketch_room: room, ...now } = content();
   assert.deepEqual(now, words);
-  assert.ok(room > 0);
+  assert.equal(room, 104);
   const drawing = fx.ws.inner().local.ink.picked;
   const lines = fx.db.db.prepare('SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL').all(drawing);
   assert.equal(lines.length, 2);

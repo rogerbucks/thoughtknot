@@ -64,7 +64,7 @@ export function linesOn(root, target) {
 const effectsOn = (cues) =>
   cues
     .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
-    .filter(({ ink, cue }) => ink && !cue.target_stroke_id && !cue.target_span_id)
+    .filter(({ ink, cue }) => ink && !ink.item && !cue.target_stroke_id && !cue.target_span_id)
     .map(({ ink, cue }) => ({
       ...ink,
       id: cue.id,

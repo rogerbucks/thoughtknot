@@ -4,7 +4,7 @@ import { evaluateFocusFilter, normalizeFocusFilter } from './focus-filter.js';
 import { ALL_AREAS, areaLabel, pruneToFilter } from './research-scope.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 
-function legacyIdOf(node) {
+export function legacyIdOf(node) {
   if (node.properties_json && typeof node.properties_json === 'object') return node.properties_json._legacy_id;
   try {
     return JSON.parse(node.properties_json || '{}')?._legacy_id;

@@ -41,12 +41,17 @@ export async function createPrivateOnly(spaces, { name: rawName, passphrase, ses
   await askedForKey(async () => assertPassphrase(passphrase));
   await spaces.saveFirst.beforeOpening(sess, null);
   const { code } = createSpace({ ...spaces.app, name, kind: 'private' });
-  const recoveryKey = await spaces.run(code, async ({ store, coordinator }) => {
-    const made = await store.keyRing.initAsync(passphrase);
-    setPrivateName(coordinator.privateDb, name);
-    return made.recoveryKey;
-  });
-  return { code, recoveryKey };
+  try {
+    const recoveryKey = await spaces.run(code, async ({ store, coordinator }) => {
+      const made = await store.keyRing.initAsync(passphrase);
+      setPrivateName(coordinator.privateDb, name);
+      return made.recoveryKey;
+    });
+    return { code, recoveryKey };
+  } catch (err) {
+    spaces.removeUnfinished(code);
+    throw err;
+  }
 }
 
 /** The page asks for research notes in many places, and hears that there are none. Nothing is ever saved there. */

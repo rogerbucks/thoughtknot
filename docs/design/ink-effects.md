@@ -611,6 +611,14 @@ strokes and My order came after that. Several in one bar came last.
 - An effect that isn't understood in full does nothing and says so. So a newer version can add to `ink`, and an older app
   never plays a part's effect on the whole drawing.
 - A chosen drawing shows faintly where an effect hides it, but not while it plays or while presenting.
+- **Photos and words** have effects of their own: `item: true` in `ink`, with the item as the target, and `web/item-passes.js`
+  and `web/note-item-effects.js`. Appear, Dim and Disappear are for any item already, so these are called **Wipe in**, **Wipe
+  out** and **Go closer** for a photo, and **Word by word**, **Words go** and **Colour the words** for words. Edge is Wipe
+  (sharp), Soft wipe (faded) or Fade (even), as for ink.
+  Go closer (`kind: 'zoom'`, with `near` and `towards`) keeps the photo in its own box. Words are marked by the browser and
+  not changed. In a browser that can't mark words, the box is wiped, and words keep their colour.
+  A titled group, or any item with items in it, has Wipe in and Wipe out for all of it, with what is drawn on it.
+  An older app does nothing with these. A video can be wiped like a photo. Video and sound clips are not built yet.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first

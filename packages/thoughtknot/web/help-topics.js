@@ -375,9 +375,9 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Check what an assistant changed',
     also: 'review approve accept reject baseline waiting tracked changes two versions',
     steps: [
-      'Open your notes, and press Review. The button shows when a note you ticked was changed.',
+      'Open your notes, and press Review. The button shows when a change by an assistant waits for you.',
       'Read one change at a time, and press Keep or Undo it.',
-      'Until you decide, every other place that uses the note shows what you ticked.',
+      'Until you decide, every other place that uses the note shows it as it was before.',
     ],
     at: ['notes'],
     run: 'note.review',
@@ -533,6 +533,41 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'workspaces',
+    title: 'Keep the notes of a client apart',
+    also: 'workspace vault client confidential separate wall switch new assistant sign in',
+    steps: [
+      'Press the name at the top, then New workspace.',
+      'Notes, search and links of one never reach another. An assistant uses only the ones that you give it.',
+      'One sign-in opens all of them in this browser, so lock your screen when you walk away.',
+    ],
+    run: 'app.workspaces',
+    needs: 'app.workspaces',
+  },
+  {
+    id: 'spaceKey',
+    title: 'Open my workspaces on another Mac',
+    also: 'recovery key lost stolen new computer workspace save password manager',
+    steps: [
+      'Press the name at the top. While the key is not saved, a card there says Save the key.',
+      'Keep it in a password manager or on paper, away from this Mac.',
+      'It is for research notes. Private notes have a recovery key of their own, which you got when you set them up.',
+    ],
+    run: 'app.workspaces',
+    needs: 'app.workspaces',
+  },
+  {
+    id: 'moveNote',
+    title: 'Move a note to another workspace',
+    also: 'copy send transfer workspace vault client topic',
+    steps: [
+      'Open the note, and press More. On a phone, press Tools. Then press To another workspace.',
+      'Pick the workspace, then Copy or Move.',
+      'The copy is checked before anything goes in the Bin, and you can undo it there.',
+    ],
+    needs: 'app.workspaces',
+  },
+  {
     id: 'set-up-private',
     title: 'Set up a locked vault',
     also: 'private lock start new passphrase recovery key vault notes first',
@@ -565,10 +600,11 @@ const say = wordsFor('helpTopics', words);
 
 /** The topics in the user's language. `keys` has how the shortcuts are written on this keyboard. */
 export const readTopics = (keys) =>
-  HELP_TOPICS.map(({ id, steps, at = [], run = null }) => ({
+  HELP_TOPICS.map(({ id, steps, at = [], run = null, needs = null }) => ({
     id,
     at,
     run,
+    needs,
     title: say(`${id}Title`),
     words: say(`${id}Also`),
     steps: steps.map((_, i) => say(`${id}Step${i + 1}`, keys)),

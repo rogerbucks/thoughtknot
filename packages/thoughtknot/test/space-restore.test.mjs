@@ -25,6 +25,7 @@ import { lastGoodPath } from '../src/space-traces.mjs';
 import { adoptFirstSpace, changeAccess, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
 import { getLatestSchemaVersion, openEncryptedSqlite, openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
 import { applyMigrations, listMigrations } from '../src/sqlite-migrations.mjs';
+import { readWorkflow, setWorkflow } from '../src/workflow.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'src', 'backup-cli.mjs');
 
@@ -361,6 +362,33 @@ test('one that is up for repair and is whole is ready after a check, and a damag
   fs.writeFileSync(spacePaths(rootA).research, 'nothing');
   await assert.rejects(checkSpace(app, a), { code: 'needs_repair' });
   assert.equal(entryOf(a).state, 'repair');
+});
+
+test('a restore is never less strict than before, also of one that is archived or can not be read', async (t) => {
+  const { app, a, rootA, entryOf } = backedUp(t);
+  const [{ id: research }] = listSpaceBackups(app, a).research;
+  const flow = (fn) => {
+    const space = openSpace({ ...app, code: a, isArchivedToo: true, anyFormat: true });
+    try {
+      return fn(space.db);
+    } finally {
+      space.close();
+    }
+  };
+  assert.equal(flow(readWorkflow), 'straight');
+  assert.equal((await restoreSpace(app, a, { research })).isNowChecked, undefined);
+  assert.equal(flow(readWorkflow), 'straight', 'nothing else is made strict');
+
+  flow((db) => setWorkflow(db, 'check'));
+  changeSpaceState(app, a, { from: 'ready', to: 'archived' });
+  assert.equal((await restoreSpace(app, a, { research })).isNowChecked, false);
+  assert.deepEqual([entryOf(a).state, flow(readWorkflow)], ['archived', 'check']);
+
+  // The damage that the restore is for never stops it.
+  changeSpaceState(app, a, { from: 'archived', to: 'ready' });
+  fs.writeFileSync(spacePaths(rootA).research, 'nothing');
+  assert.equal((await restoreSpace(app, a, { research })).isNowChecked, true);
+  assert.deepEqual([entryOf(a).state, flow(readWorkflow)], ['ready', 'check']);
 });
 
 test('a list that is made again names every workspace that some file still knows', async (t) => {

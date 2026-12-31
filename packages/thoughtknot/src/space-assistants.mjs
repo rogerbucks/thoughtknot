@@ -3,7 +3,8 @@
 // passkey or access code again. What takes something away does not.
 import { CEILINGS, JOBS, STARTING_JOBS } from './ai-levels.mjs';
 import { askAgain, requireAgain } from './ask-again.mjs';
-import { Refusal } from './schema.mjs';
+import { clearExternalMcpHandlerCache } from './external-callers.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import {
   hasOkay,
@@ -19,6 +20,7 @@ import {
 } from './space-access.mjs';
 import { dropAsk, readAsks } from './space-asks.mjs';
 import { findSpace } from './space-list.mjs';
+import { nameOfOldToken, oldTokens, sayOldToken } from './space-old-tokens.mjs';
 import { changeAccess } from './spaces.mjs';
 
 const ROUTE = '/api/host/assistants';
@@ -26,8 +28,6 @@ const ROUTE = '/api/host/assistants';
 const SETTINGS = JOBS.filter((job) => job !== 'private' && job !== 'research');
 const MAIN_TOPIC = 'workspace-main';
 const ORDER = ['no', 'ask', 'yes'];
-/** Those that are one line for many. The user can't remove them, only turn them off. */
-const FOR_MANY = ['open', 'outside'];
 
 const jobsOf = ({ level, jobs }) =>
   Object.fromEntries(
@@ -50,18 +50,21 @@ const viewOf = (one) => ({
 });
 
 /** The questions that are open. Those that the user said yes to are not. */
-export const openAsks = (app, list) =>
+export const openAsks = (app, list, externalTokens) =>
   readAsks(app.configDir, list)
     .map((ask) => {
       const one = list.connections.find(({ id }) => id === ask.id);
-      return { ...ask, jobs: ask.jobs.filter((job) => !hasOkay(one, ask.code, job)) };
+      const jobs = ask.jobs.filter((job) => !hasOkay({ ...one, tokenMark: ask.mark }, ask.code, job));
+      // On the line for tokens from before, the card says which one asks.
+      return { ...ask, jobs, ...(ask.mark ? { name: nameOfOldToken(externalTokens, ask.mark) } : {}) };
     })
-    .filter((ask) => ask.jobs.length > 0);
+    .filter((ask) => ask.jobs.length > 0 && ask.name !== null);
 
-const viewAll = ({ app }, list) => ({
+const viewAll = ({ app }, list, externalTokens) => ({
   assistants: list.connections.map(viewOf),
   accepts: Object.fromEntries(list.spaces.map(({ code, levels }) => [code, levels])),
-  asks: openAsks(app, list),
+  asks: openAsks(app, list, externalTokens),
+  fromBefore: oldTokens(externalTokens, list),
 });
 
 const findOne = (list, id) => {
@@ -80,17 +83,37 @@ function give(list, id, { code, isAccepted }) {
 
 /** What the user can do with one connection. `isMore` says whether it gives the assistant something. */
 const ACTIONS = Object.freeze({
-  give: { isMore: () => true, run: give },
+  give: {
+    isMore: () => true,
+    run(list, id, body) {
+      // Its topics were picked in the workspace that it was made for, and mean something else in another one.
+      if (findOne(list, id).kind === 'token')
+        throw new Refusal('precondition', 'An outside assistant is for one workspace. Make a new one for this one.');
+      return give(list, id, body);
+    },
+  },
   take: { isMore: () => false, run: (list, id, { code }) => withSpaceTaken(list, id, findSpace(list, code).code) },
+  // Without topics of its own, one on this Mac would read all of a workspace, so it is trusted or it is off.
   level: {
     isMore: ({ level }, body) => body.level === 'trusted' && level !== 'trusted',
-    run: (list, id, { level }) => withLevel(list, id, level),
+    run(list, id, { level }) {
+      if (findOne(list, id).kind !== 'token')
+        throw new Refusal('precondition', 'This one is always trusted. If you do not trust it, turn it off.');
+      return withLevel(list, id, level);
+    },
   },
-  job: {
-    isMore: (one, { job, answer }) => ORDER.indexOf(answer) > ORDER.indexOf(jobsOf(one)[job]?.now ?? 'no'),
-    run(list, id, { job, answer }) {
-      if (!SETTINGS.includes(job)) throw new Refusal('schema', 'Pick what this connection may do.');
-      return withJobs(list, id, { ...findOne(list, id).jobs, [job]: answer });
+  // One or more kinds of work at once, so the user is asked who they are only once.
+  jobs: {
+    isMore: (one, { answers }) => {
+      const has = jobsOf(one);
+      return Object.entries(answers ?? {}).some(
+        ([job, answer]) => ORDER.indexOf(answer) > ORDER.indexOf(has[job]?.now ?? 'no'),
+      );
+    },
+    run(list, id, { answers }) {
+      if (!isPlainObject(answers) || !Object.keys(answers).every((job) => SETTINGS.includes(job)))
+        throw new Refusal('schema', 'Pick what this connection may do.');
+      return withJobs(list, id, { ...findOne(list, id).jobs, ...answers });
     },
   },
   on: { isMore: () => true, run: (list, id) => withConnectionOn(list, id, true) },
@@ -98,14 +121,15 @@ const ACTIONS = Object.freeze({
   remove: {
     isMore: () => false,
     run(list, id) {
-      if (FOR_MANY.includes(findOne(list, id).kind)) throw new Refusal('precondition', 'Turn this one off instead.');
+      // The plugin would not come back: the app makes its line only once.
+      if (findOne(list, id).kind !== 'token') throw new Refusal('precondition', 'Turn this one off instead.');
       return withoutConnection(list, id);
     },
   },
   // Only what it asked for, and only the kinds that are on the card that the user saw.
   allow: {
     isMore: () => true,
-    run: (list, id, { code, jobs }) => withOkay(list, id, { code, jobs }),
+    run: (list, id, { code, jobs, mark }) => withOkay(list, id, { code, jobs, mark }),
   },
   refuse: { isMore: () => false, run: null },
 });
@@ -113,19 +137,24 @@ const ACTIONS = Object.freeze({
 /** What the passkey is asked for: this request, to the letter. So an answer can't be used for something else. */
 const purposeOf = (id, action, body) => JSON.stringify([id, action, body]);
 
-function assertAsked({ app }, list, id, { code, jobs }) {
-  const ask = readAsks(app.configDir, list).find((one) => one.id === id && one.code === code);
+function assertAsked({ app }, list, id, { code, jobs, mark }) {
+  const isIt = (one) => one.id === id && one.code === code && one.mark === mark;
+  const ask = readAsks(app.configDir, list).find(isIt);
   const isSame = Array.isArray(jobs) && jobs.length > 0 && jobs.every((job) => ask?.jobs.includes(job));
   if (!isSame) throw new Refusal('conflict', 'It does not ask for this any more.');
 }
 
 /** The topics to pick from. The one that every note starts in has no record of its own until it is changed. */
 const topicsOf = (spaces, code) =>
-  spaces.run(code, ({ store }) => {
-    const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
-    const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
-    return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
-  });
+  spaces.run(
+    code,
+    ({ store }) => {
+      const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
+      const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
+      return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
+    },
+    { mayUpdate: true },
+  );
 
 /** Makes a token for an outside assistant, with one workspace. Its secret is in this answer and nowhere else. */
 function makeOne(app, body) {
@@ -141,7 +170,7 @@ function makeOne(app, body) {
 }
 
 export async function handleAssistantScreens(ctx) {
-  const { req, res, method, pathname, spaces } = ctx;
+  const { req, res, method, pathname, spaces, externalTokens, externalMcpHandlers } = ctx;
   if (pathname !== ROUTE && !pathname.startsWith(`${ROUTE}/`)) return false;
   if (!spaces) throw new Refusal('not_found', 'There is one workspace here.');
   if (spaces.fault) throw spaces.fault;
@@ -149,7 +178,7 @@ export async function handleAssistantScreens(ctx) {
   const list = spaces.list();
   const [id, action, ...rest] = pathname.slice(ROUTE.length + 1).split('/');
   if (method === 'GET' && !id) {
-    sendJson(res, 200, viewAll(spaces, list));
+    sendJson(res, 200, viewAll(spaces, list, externalTokens));
     return true;
   }
   if (method === 'GET' && id === 'topics' && rest.length === 0) {
@@ -167,7 +196,22 @@ export async function handleAssistantScreens(ctx) {
     }
     await requireAgain(ctx, what, proof);
     const { list: after, ...made } = makeOne(app, body);
-    sendJson(res, 201, { ...viewAll(spaces, after), ...made });
+    sendJson(res, 201, { ...viewAll(spaces, after, externalTokens), ...made });
+    return true;
+  }
+  if (id === 'before' && action === 'say') {
+    const change = (fn) => changeAccess(app, fn);
+    const after = isQuestion ? list : sayOldToken({ externalTokens, change }, list, body);
+    if (!isQuestion) clearExternalMcpHandlerCache(externalMcpHandlers, body.token);
+    sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
+    return true;
+  }
+  if (id === 'strangers' && action === 'stop') {
+    const { code, levels } = findSpace(list, body.code);
+    const left = levels.filter((level) => level !== 'untrusted');
+    const after = isQuestion ? list : changeAccess(app, (before) => withLevelsOf(before, code, left));
+    if (!isQuestion) for (const one of list.connections) clearExternalMcpHandlerCache(externalMcpHandlers, one.id);
+    sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;
   }
   if (!Object.hasOwn(ACTIONS, action ?? '')) throw new Refusal('not_found', 'Unknown API route.');
@@ -186,7 +230,9 @@ export async function handleAssistantScreens(ctx) {
     return run(now, id, body);
   };
   const after = run ? changeAccess(app, change) : list;
-  if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code);
-  sendJson(res, 200, viewAll(spaces, after));
+  if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code, body.mark);
+  // The tools of one that lost something stay ready for nobody.
+  clearExternalMcpHandlerCache(externalMcpHandlers, id);
+  sendJson(res, 200, viewAll(spaces, after, externalTokens));
   return true;
 }

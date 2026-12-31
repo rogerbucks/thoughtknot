@@ -2,7 +2,7 @@
 // and only the signed-in user changes it. An assistant is known by a secret that the app gave it, not by the name it
 // gives itself. Only a hash of the secret is kept.
 import crypto from 'node:crypto';
-import { ANSWERS, JOBS, LEVELS } from './ai-levels.mjs';
+import { ANSWERS, CEILINGS, JOBS, LEVELS } from './ai-levels.mjs';
 import { normalizeTtlDays } from './external-mcp-tokens.mjs';
 import { resolveMcpScope } from './mcp-scope.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -73,24 +73,28 @@ export function scopeOf({ id, scope }) {
   });
 }
 
-/** An OK for some kinds of work in one workspace, until a time. */
+/** An OK for some kinds of work in one workspace, until a time. `mark` says which token of the line "outside" it is for. */
 const isOkay = (one) =>
   isPlainObject(one) &&
+  (one.mark === undefined || HASH.test(one.mark)) &&
   isSpaceCode(one.code) &&
   isListOf(one.jobs, (job) => JOBS.includes(job)) &&
   typeof one.until === 'string' &&
   Number.isFinite(Date.parse(one.until));
 
 /** Whether the user said yes on a card to this kind of work, and it still counts. */
-export const hasOkay = ({ okays = [] }, code, job, now = Date.now()) =>
-  okays.some(({ code: where, jobs, until }) => {
+export const hasOkay = ({ okays = [], tokenMark }, code, job, now = Date.now()) =>
+  okays.some(({ code: where, jobs, until, mark }) => {
     const left = Date.parse(until) - now;
     // One that lasts longer than it can is from a clock that was wrong.
-    return where === code && jobs.includes(job) && left > 0 && left <= OKAY_MS;
+    return where === code && mark === tokenMark && jobs.includes(job) && left > 0 && left <= OKAY_MS;
   });
 
 function hasGoodLimits(one) {
-  if (one.kind === 'outside') return one.level === 'untrusted' && isListOf(one.before, (mark) => HASH.test(mark));
+  if (one.kind === 'outside') {
+    const areMarks = (list) => isListOf(list, (mark) => HASH.test(mark));
+    return one.level === 'untrusted' && areMarks(one.before) && (one.kept === undefined || areMarks(one.kept));
+  }
   if (one.kind !== 'token') return true;
   if (!isPlainObject(one.scope) || !(one.expiresAt === null || Number.isFinite(Date.parse(one.expiresAt))))
     return false;
@@ -126,8 +130,12 @@ export function areConnections(all) {
   );
 }
 
+/** The untrusted read only the topics that the user picked, and only a token has those. */
+const isTrustedOrLimited = ({ kind, level }) => level === 'trusted' || kind === 'token' || kind === 'outside';
+
 /** Whether a workspace takes this connection now. Its level is asked each time, because either side can change. */
 const takes = (entry, connection) =>
+  isTrustedOrLimited(connection) &&
   entry.state === 'ready' &&
   entry.holds.includes('research') &&
   entry.levels.includes(connection.level) &&
@@ -162,6 +170,15 @@ function changeOne(list, id, change) {
   const after = change(before);
   return { ...list, connections: list.connections.map((one) => (one === before ? after : one)) };
 }
+
+/** Takes away what no longer fits, so that it doesn't come back by itself when a workspace is opened to this level again. */
+const settled = (list) => {
+  const isAccepted = (level) => (code) => list.spaces.find((entry) => entry.code === code)?.levels.includes(level);
+  return list.connections.reduce((next, { id, level, spaces }) => {
+    const gone = spaces.filter((code) => !isAccepted(level)(code));
+    return gone.reduce((left, code) => withSpaceTaken(left, id, code), next);
+  }, list);
+};
 
 /**
  * Adds a connection without any workspace. The secret is given back once and is kept nowhere. A token also needs `scope`,
@@ -239,49 +256,89 @@ export const withSpaceTakenFromAll = (list, code) =>
 export function withLevel(list, id, level) {
   if (!isLevel(level)) throw new Refusal('schema', 'Pick how far you trust it.');
   // What the user said yes to on a card was said to an assistant that they trusted as before.
-  return changeOne(list, id, ({ okays: _okays, ...one }) => {
+  const next = changeOne(list, id, ({ okays: _okays, ...one }) => {
     if (one.kind === 'outside' && level !== 'untrusted') {
       throw new Refusal('precondition', 'Tokens from before stay untrusted. Make a new one instead.');
     }
-    return { ...one, level };
+    // What this level can't have must not come back when it is trusted again.
+    const jobs = Object.fromEntries(Object.entries(one.jobs).filter(([job, answer]) => !isAbove(level, job, answer)));
+    return { ...one, level, jobs };
   });
+  return settled(next);
+}
+
+const isAbove = (level, job, answer) => ANSWERS.indexOf(answer) > ANSWERS.indexOf(CEILINGS[level][job]);
+
+/**
+ * What the user said about a token from before that can still suggest notes without a card: 'keep', or 'ask' for a card each
+ * time. After 'ask' there is no way back, because that would give it more. `kept` marks those that they were asked about.
+ */
+export const withOldToken = (list, id, mark, answer) =>
+  changeOne(list, id, (one) => {
+    const isThere = one.kind === 'outside' && one.before.includes(mark);
+    if (!isThere) throw new Refusal('precondition', 'This one asks you each time already.');
+    const kept = (one.kept ?? []).filter((other) => other !== mark);
+    if (answer === 'keep') return { ...one, kept: [...kept, mark] };
+    if (answer !== 'ask') throw new Refusal('schema', 'Pick what this connection may do.');
+    return { ...one, kept, before: one.before.filter((other) => other !== mark) };
+  });
+
+/** Without any, the line has no list of them. */
+function withOkays({ okays: _before, ...one }, okays) {
+  return okays.length > 0 ? { ...one, okays } : one;
 }
 
 export function withJobs(list, id, jobs) {
   if (!areJobs(jobs)) throw new Refusal('schema', 'Pick what this connection may do.');
-  return changeOne(list, id, (one) => ({ ...one, jobs: { ...jobs } }));
+  return changeOne(list, id, (one) => {
+    if (Object.entries(jobs).some(([job, answer]) => isAbove(one.level, job, answer))) {
+      throw new Refusal('precondition', 'A connection that you trust this far can not do that.');
+    }
+    // An OK for an hour was for the answer from before, so it ends with that.
+    const isSame = (job) => (one.jobs[job] ?? null) === (jobs[job] ?? null);
+    const okays = (one.okays ?? [])
+      .map((okay) => ({ ...okay, jobs: okay.jobs.filter(isSame) }))
+      .filter((okay) => okay.jobs.length > 0);
+    return withOkays({ ...one, jobs: { ...jobs } }, okays);
+  });
 }
 
 /** Says yes for an hour to what a connection asked for in one workspace. Those that are over are cleared. */
-export function withOkay(list, id, { code, jobs, now = Date.now() }) {
+export function withOkay(list, id, { code, jobs, mark, now = Date.now() }) {
   if (!isListOf(jobs, (job) => JOBS.includes(job)) || jobs.length === 0) {
     throw new Refusal('schema', 'Pick what this connection may do.');
   }
   return changeOne(list, id, (one) => {
+    if ((one.kind === 'outside') !== (mark !== undefined)) throw new Refusal('schema', 'Pick which one this is for.');
     if (!one.spaces.includes(code)) throw new Refusal('not_found', 'This connection has no access any more.');
     const okays = (one.okays ?? []).filter(({ until }) => Date.parse(until) > now);
-    return { ...one, okays: [...okays, { code, jobs, until: new Date(now + OKAY_MS).toISOString() }] };
+    return {
+      ...one,
+      okays: [...okays, { code, jobs, ...(mark ? { mark } : {}), until: new Date(now + OKAY_MS).toISOString() }],
+    };
   });
 }
 
-export const withConnectionOn = (list, id, isOn) => changeOne(list, id, (one) => ({ ...one, isOn: isOn === true }));
+/** What was allowed for an hour doesn't come back with it. */
+export const withConnectionOn = (list, id, isOn) =>
+  changeOne(list, id, (one) => (isOn === true ? { ...one, isOn: true } : withOkays({ ...one, isOn: false }, [])));
 
 export function withoutConnection(list, id) {
   return { ...changeOne(list, id, (one) => one), connections: list.connections.filter((one) => one.id !== id) };
 }
 
 /**
- * Which levels a workspace takes, and the kinds of work where it is stricter. A connection that no longer fits keeps its
- * place in the list and gets nothing. Without `jobs` those stay as they are.
+ * Which levels a workspace takes, and the kinds of work where it is stricter. A connection that no longer fits loses it.
+ * Without `jobs` those stay as they are.
  */
 export function withLevelsOf(list, code, levels, jobs = null) {
   if (!areLevels(levels) || !areJobs(jobs ?? {}))
     throw new Refusal('schema', 'Pick which connections this workspace accepts.');
   if (!list.spaces.some((one) => one.code === code)) throw new Refusal('not_found', 'There is no such workspace.');
-  return {
+  return settled({
     ...list,
     spaces: list.spaces.map((one) =>
       one.code === code ? { ...one, levels: [...levels], jobs: { ...(jobs ?? one.jobs) } } : one,
     ),
-  };
+  });
 }

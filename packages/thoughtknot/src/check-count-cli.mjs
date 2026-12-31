@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { AppSettingsStore } from './app-settings.mjs';
 import { saysChecked } from './checked-records.mjs';
-import { isCopyMarkedPrivate } from './marked-private.mjs';
+import { isCopyMarkedPrivate, isMarkedPrivate } from './marked-private.mjs';
 import { resolveConfigDir, resolveDefaultVaultRoot } from './mcp-html.mjs';
 import { Refusal } from './schema.mjs';
 import { StudioSqliteCoordinator, hasLocalResearchSqlite } from './sqlite-mission-adapter.mjs';
@@ -63,24 +63,28 @@ export function countChecks(db) {
 }
 
 const NAMES = { nodes: 'notes', edges: 'links', placements: 'places', revisions: 'history' };
+const COPIES = 'frozen copies and other';
 
-/** Counts the rows that hold a private mark, by kind. The Bin and the history count too. The search index holds copies. */
+/** Counts the rows that hold a private mark, by kind. What is in the Bin has a count of its own. The search index holds copies. */
 function countMarked(db) {
   const found = {};
   const columns = db
     .prepare(
       `SELECT t.name AS "table", c.name AS "column" FROM sqlite_master t, pragma_table_info(t.name) c
-       WHERE t.type = 'table' AND t.sql NOT LIKE 'CREATE VIRTUAL%' AND c.name LIKE '%\\_json' ESCAPE '\\'`,
+       WHERE t.type = 'table' AND t.sql NOT LIKE 'CREATE VIRTUAL%'
+         AND (c.name LIKE '%\\_json' ESCAPE '\\' OR c.name IN ('representations', 'inspector_hint', 'deleted_at'))`,
     )
     .all();
   for (const table of new Set(columns.map((one) => one.table))) {
     const own = columns.filter((one) => one.table === table).map(({ column }) => `"${column}"`);
-    const rows = db.prepare(`SELECT ${own.join(', ')} FROM "${table}"`).raw();
-    let count = 0;
-    for (const row of rows.iterate())
-      if (row.some((text) => /privacy_tier|\\u/.test(text) && isCopyMarkedPrivate(text))) count += 1;
-    const name = NAMES[table] ?? 'copies and other';
-    if (count > 0) found[name] = (found[name] ?? 0) + count;
+    const name = NAMES[table] ?? COPIES;
+    // A copy keeps the columns of a note as texts inside its JSON. In a note itself such a text is only an example.
+    const isMarked = name === 'history' || name === COPIES ? isCopyMarkedPrivate : isMarkedPrivate;
+    for (const { deleted_at: gone, ...texts } of db.prepare(`SELECT ${own.join(', ')} FROM "${table}"`).iterate()) {
+      if (!Object.values(texts).some((text) => /privacy_tier|\\u/.test(text) && isMarked(text))) continue;
+      const kind = gone ? 'in the Bin' : name;
+      found[kind] = (found[kind] ?? 0) + 1;
+    }
   }
   return found;
 }

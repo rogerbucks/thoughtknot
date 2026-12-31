@@ -3,7 +3,7 @@
 // assistant sees it, and an export leaves it out (src/exit-hatch.mjs).
 import { LOOK_KEY } from './kept-look.mjs';
 import { Refusal } from './schema.mjs';
-import { CODE_KEY, LIST_SEEN_KEY, PRIVATE_NAME_KEY } from './space-files.mjs';
+import { CODE_KEY, COPIED, LIST_SEEN_KEY, PRIVATE_NAME_KEY } from './space-files.mjs';
 import { TYPING_KEY } from './typing-key.mjs';
 
 const START = 'draft/';
@@ -16,7 +16,9 @@ const HELD_MS = 150_000;
 const isDraftKey = (key) => key.startsWith(START);
 /** What the user is typing, how the app looks, and which workspace this is. An export leaves it out, and an import keeps what is there. */
 export const isOfThisCopy = (key) =>
-  [TYPING_KEY, CODE_KEY, PRIVATE_NAME_KEY, LIST_SEEN_KEY, LOOK_KEY].includes(key) || isDraftKey(key);
+  [TYPING_KEY, CODE_KEY, PRIVATE_NAME_KEY, LIST_SEEN_KEY, LOOK_KEY].includes(key) ||
+  key.startsWith(COPIED) ||
+  isDraftKey(key);
 
 const keyOf = (id) => {
   if (typeof id !== 'string' || !/^[^\p{Cc}]{1,300}$/u.test(id)) throw new Refusal('schema', 'A draft needs a name.');

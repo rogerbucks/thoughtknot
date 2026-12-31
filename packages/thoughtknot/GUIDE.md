@@ -99,6 +99,9 @@ ThoughtKnot enforces `Content != Placement != Layout`:
   `replace_ai_only` preserves human-created placements; and structured `stderr` audit logs omit secrets and record
   bodies. Always run third-party local clients in **MCP-only mode** (no shell or filesystem tools), because OS-level
   shell access sits outside any MCP server boundary.
+- **Workspaces share one sign-in in a browser:** the wall between workspaces is kept by the app, for its screens, search and
+  assistants. All of them have one address, so one sign-in opens all of them in that browser. For work next to pages or
+  extensions that you don't trust, use a browser profile of its own.
 - **Private `/mcp/external` Streamable HTTP & revocable Bearer tokens:** Instead of passing database encryption keys
   to external stdio subprocesses, connect clients to `POST /mcp/external` on the local ThoughtKnot server using
   per-client `tk_ext_...` Bearer tokens minted via `src/external-token-cli.mjs` (`mint`, `list`, `revoke`) or the

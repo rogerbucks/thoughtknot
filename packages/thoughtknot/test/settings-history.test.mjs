@@ -91,8 +91,12 @@ test('the language, the reminders and the way of working are put back in the sam
   setWorkflow(app.coordinator.researchDb, 'check');
   const [way] = await app.list();
   assert.deepEqual(said(way), [['When changes by assistants show', 'Straight away', 'After I check']]);
-  await app.back(way.step);
-  assert.equal(readWorkflow(app.coordinator.researchDb), 'straight');
+  // Less strict is for the window that asks who it is.
+  await Promise.resolve(app.back(way.step)).catch(() => {});
+  assert.equal(readWorkflow(app.coordinator.researchDb), 'check');
+  setWorkflow(app.coordinator.researchDb, 'straight');
+  await app.back((await app.list())[0].step);
+  assert.equal(readWorkflow(app.coordinator.researchDb), 'check');
 });
 
 test('one press in History puts the old setting back, and says why when it can not', async (t) => {
@@ -164,6 +168,13 @@ test('a save that fails half-way logs what it saved, and says that it failed', a
   assert.equal(app.srv.appSettings.getSecret('fastmailToken'), '');
   const keys = (await app.list('?words=fastmail')).map(({ label }) => label);
   assert.equal(keys.length, 2, 'the key that went is in the history');
+
+  app.srv.appSettings.listSecretStatus = () => {
+    throw new Error('unreadable');
+  };
+  const worse = await app.save({ settings: { stepInOnDoubleClick: false }, secrets: { 'not a name!': 'two' } });
+  assert.notEqual(worse.status, 200);
+  assert.deepEqual(said((await app.list())[0])[0].slice(1), ['On', 'Off'], 'also when the keys cannot be read');
 });
 
 test('what can be put back is, also when another value of the same save is not kept, and old rows stay whole', async (t) => {
@@ -175,9 +186,14 @@ test('what can be put back is, also when another value of the same save is not k
   assert.deepEqual([now.stepInOnDoubleClick, now.fastmailMailbox], [false, 'zz']);
   const labels = async () => (await app.list()).map(({ label }) => label);
   await app.save({ settings: { fastmailMailbox: 'zz-2' } });
+  const { setWorkflow } = await import('../src/workflow.mjs');
+  for (const way of ['check', 'straight', 'check']) setWorkflow(app.coordinator.researchDb, way);
+  const parts = async () => (await app.list()).map(said);
+  const saidBefore = await parts();
   const before = await labels();
   compactRevisions(app.coordinator.researchDb, { olderThanIso: '2099-01-01T00:00:00.000Z', keepNewest: 0 });
   assert.deepEqual(await labels(), before);
+  assert.deepEqual(await parts(), saidBefore, 'with each value, also of the way of working');
 });
 
 test('the key window and the Antigravity window write in the history too', async (t) => {

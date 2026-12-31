@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { ExternalMcpTokenStore } from '../src/external-mcp-tokens.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { hasOkay } from '../src/space-access.mjs';
 import { dropAsk, noteAsk, readAsks } from '../src/space-asks.mjs';
@@ -17,7 +18,7 @@ const ROUTE = '/api/host/assistants';
 const proof = { secret: ACCESS_CODE };
 
 /** The app with the first workspace and Client A, signed in. */
-async function start(t) {
+async function start(t, { onConfig = () => {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-assistants-'));
   const configDir = path.join(home, 'config');
   const app = {
@@ -25,6 +26,7 @@ async function start(t) {
     spacesRoot: path.join(home, 'spaces'),
     keyStore: new FileAppKey({ filePath: path.join(configDir, 'app.key') }),
   };
+  onConfig(configDir);
   const { server } = createStudioServer({
     vaultRoot: path.join(home, 'vault'),
     configDir,
@@ -87,18 +89,17 @@ test('giving an assistant more asks who it is again, and taking away does not', 
   assert.deepEqual(one(await ask(ROUTE), plugin.id).spaces, [first]);
   assert.deepEqual(one(await ask(`${at}/give`, { code: a, proof }), plugin.id).spaces, [first, a]);
 
-  assert.equal((await ask(`${at}/job`, { job: 'finance', answer: 'yes' })).json.code, 'ask_again');
-  assert.equal((await ask(`${at}/job`, { job: 'finance', answer: 'yes', proof })).status, 200);
-  const less = one(await ask(`${at}/job`, { job: 'finance', answer: 'no' }), plugin.id);
+  assert.equal((await ask(`${at}/jobs`, { answers: { finance: 'yes' } })).json.code, 'ask_again');
+  assert.equal((await ask(`${at}/jobs`, { answers: { finance: 'yes' }, proof })).status, 200);
+  const less = one(await ask(`${at}/jobs`, { answers: { finance: 'no' } }), plugin.id);
   assert.deepEqual(less.jobs.finance, { now: 'no', most: 'yes' });
-  assert.equal((await ask(`${at}/job`, { job: 'private', answer: 'yes', proof })).status, 400);
+  assert.equal((await ask(`${at}/jobs`, { answers: { private: 'yes' }, proof })).status, 400);
 
   assert.deepEqual(one(await ask(`${at}/take`, { code: a }), plugin.id).spaces, [first]);
   assert.equal(one(await ask(`${at}/off`, {}), plugin.id).isOn, false);
   assert.equal((await ask(`${at}/on`, {})).json.code, 'ask_again');
-  assert.equal(one(await ask(`${at}/level`, { level: 'untrusted' }), plugin.id).level, 'untrusted');
-  assert.equal((await ask(`${at}/level`, { level: 'trusted' })).json.code, 'ask_again');
-  assert.equal(one(await ask(`${at}/remove`, {}), plugin.id), undefined);
+  assert.equal((await ask(`${at}/level`, { level: 'untrusted' })).status, 428, 'it has no topics to be limited to');
+  assert.equal((await ask(`${at}/remove`, {})).status, 428, 'nothing on the screen would bring it back');
   const open = all.json.assistants.find(({ kind }) => kind === 'open');
   assert.equal((await ask(`${ROUTE}/${open.id}/remove`, {})).status, 428);
 });
@@ -122,8 +123,16 @@ test('an outside assistant is made for one workspace, and only the user lets a s
   assert.ok(made.json.accepts[a].includes('untrusted'));
   assert.doesNotMatch(JSON.stringify((await ask(ROUTE)).json), new RegExp(made.json.secret));
   assert.equal((await call(made.json.secret, 'thoughtknot_search', { query: 'x' })).isError, false);
+  // Its topics are of this workspace, so it never goes to another one.
+  const { code: other } = (await ask('/api/host/spaces', { name: 'Client B' })).json;
   await ask(`${ROUTE}/${made.json.id}/take`, { code: a });
+  assert.equal((await ask(`${ROUTE}/${made.json.id}/give`, { code: other, proof })).status, 428);
   assert.equal((await call(made.json.secret, 'thoughtknot_search', { query: 'x' })).isError, true);
+
+  const next = await ask(ROUTE, { ...about, name: 'Second', isAccepted: true, proof });
+  const stopped = await ask(`${ROUTE}/strangers/stop`, { code: a });
+  assert.deepEqual([stopped.json.accepts[a], one(stopped, next.json.id).spaces], [['trusted', 'secure'], []]);
+  assert.equal((await call(next.json.secret, 'thoughtknot_search', { query: 'x' })).isError, true);
 });
 
 test('what needs an OK makes one card, and the OK is for that work, for an hour', async (t) => {
@@ -148,9 +157,14 @@ test('what needs an OK makes one card, and the OK is for that work, for an hour'
   const done = await write();
   assert.equal(done.isError, false, done.text);
   assert.equal(fs.readdirSync(path.join(app.configDir, 'space-asks')).length, 0);
-  // Taking it away ends the OK too.
-  await ask(`${at}/take`, { code: first });
-  await ask(`${at}/give`, { code: first, proof });
+  // Any "no" ends the OK too, so it is not there again when the "no" is taken back.
+  const allow = () => ask(`${at}/allow`, { code: first, jobs: ['write'], proof });
+  await ask(`${at}/off`, {});
+  await ask(`${at}/on`, { proof });
+  assert.match((await write()).text, /needs the user's OK/);
+  await allow();
+  await ask(`${at}/jobs`, { answers: { write: 'no' } });
+  await ask(`${at}/jobs`, { answers: { write: 'ask' }, proof });
   assert.match((await write()).text, /needs the user's OK/);
   assert.deepEqual((await ask(`${at}/refuse`, { code: first })).json.asks, []);
 });
@@ -205,4 +219,54 @@ test('a card says nothing of its own, and an OK never lasts longer than it shoul
     [true, false, false],
   );
   assert.equal(hasOkay(okay(5), code, 'finance', now), false);
+});
+
+test('the user is asked once about each outside assistant from before that can suggest notes', async (t) => {
+  const secrets = {};
+  const { ask, call, first, a } = await start(t, {
+    onConfig(configDir) {
+      const tokens = new ExternalMcpTokenStore({ configDir });
+      for (const [clientId, allowPropose] of Object.entries({ kept: true, asks: true, gone: true, reads: false })) {
+        const about = { clientId, topics: ['workspace-main'], allowPropose };
+        secrets[clientId] = tokens.mintToken(about).token;
+      }
+    },
+  });
+  const asksIn = async (code) => (await ask('/api/host/spaces')).json.spaces.find((space) => space.code === code).asks;
+  const { fromBefore } = (await ask(ROUTE)).json;
+  const said = (view) => Object.fromEntries(view.tokens.map(({ name, answer }) => [name, answer]));
+  assert.deepEqual(said(fromBefore), { kept: null, asks: null, gone: null }, 'one that only reads is not asked about');
+  assert.deepEqual([await asksIn(first), await asksIn(a)], [3, 0]);
+
+  const say = (name, answer) =>
+    ask(`${ROUTE}/before/say`, { token: fromBefore.tokens.find((one) => one.name === name).id, answer });
+  const suggest = async (name) =>
+    call(secrets[name], 'thoughtknot_propose_note', { name: 'Water', body: 'Beans', topic: 'workspace-main' });
+  assert.equal((await say('kept', 'yes')).status, 400);
+  await say('kept', 'keep');
+  await say('asks', 'ask');
+  const { json } = await say('gone', 'off');
+  assert.deepEqual(said(json.fromBefore), { kept: 'keep', asks: 'ask' });
+  assert.equal(await asksIn(first), 0);
+  assert.equal((await say('asks', 'keep')).json.code, 'precondition', 'that would give it more');
+
+  assert.match((await suggest('kept')).text, /not checked/);
+  assert.match((await suggest('asks')).text, /OK/);
+  assert.equal((await suggest('gone')).status, 401);
+
+  // An OK is for the one on the card, not for all of them.
+  await say('kept', 'ask');
+  await suggest('kept');
+  const { asks, assistants } = (await ask(ROUTE)).json;
+  assert.deepEqual(asks.map(({ name }) => name).sort(), ['asks', 'kept']);
+  const { mark, id } = asks.find(({ name }) => name === 'kept');
+  assert.equal(assistants.find((each) => each.id === id).kind, 'outside');
+  const allow = (more) => ask(`${ROUTE}/${id}/allow`, { code: first, jobs: ['write'], ...more, proof });
+  assert.equal((await allow({})).status, 409);
+  assert.equal((await allow({ mark })).json.asks.length, 1);
+  assert.match((await suggest('kept')).text, /not checked/);
+  assert.match((await suggest('asks')).text, /OK/);
+
+  const minted = await ask('/api/host/external-tokens', { clientId: 'New', topics: ['workspace-main'] });
+  assert.equal(minted.status, 428, 'only the screen that asks who the user is makes a new one');
 });

@@ -185,6 +185,20 @@ function runOf(cues) {
   return { at, end, name: fx?.name ?? 'look', props };
 }
 
+/** Whether an item is still in this note, or in a note inside it. A drawing has no place of its own. */
+function isStillIn(db, noteId, id) {
+  const node = readRow(db, 'nodes', id);
+  if (!node || node.deleted_at) return false;
+  if (id === noteId || node.kind === 'ink') return true;
+  const around = `WITH RECURSIVE around(id) AS (SELECT ? UNION SELECT p.parent_id FROM placements p
+    JOIN around a ON p.child_id = a.id WHERE p.deleted_at IS NULL) SELECT 1 FROM around WHERE id = ?`;
+  if (db.prepare(around).get(id, noteId)) return true;
+  // The page of a topic also lists what is in no note.
+  const note = readRow(db, 'nodes', noteId);
+  const isTopic = note?.kind === 'topics' || parse(note?.properties_json || '{}')._legacy_collection === 'topics';
+  return isTopic && !db.prepare('SELECT 1 FROM placements WHERE child_id = ? AND deleted_at IS NULL').get(id);
+}
+
 function timingLooks(db, rows) {
   const changed = versionsOf(db, 'timeline_cues', rows);
   const ids = new Set(changed.map((one) => one.id));
@@ -204,7 +218,8 @@ function timingLooks(db, rows) {
       const title = target ? titleOf(db, target) : null;
       const [before, after] = [was, now].map((one) => runOf(one.get(id) ?? []));
       // It can be played only while the note still has it like this.
-      const isSame = after && canonicalJson(runOf(inNote.get(id) ?? [])) === canonicalJson(after);
+      const isMoving = after && after.end > after.at && (!target || isStillIn(db, track?.container_id, target));
+      const isSame = isMoving && canonicalJson(runOf(inNote.get(id) ?? [])) === canonicalJson(after);
       const play = isSame ? { note: track.container_id, see: target ?? null } : null;
       return { title, was: before, now: after, play };
     });

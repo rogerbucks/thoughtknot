@@ -122,6 +122,7 @@ test('a movement says when it ran before and after, also when it is new or gone'
     return [was, now].map((one) => one && [one.name, one.at, one.end]);
   };
   assert.deepEqual(partsOf(v, 'track')[0].now, 'Show');
+  assert.equal(partsOf(v, 'new')[0].look.items[0].play, null, 'it is not in the note any more');
   assert.deepEqual(span('new'), [null, ['slide', 0, 500]]);
   assert.deepEqual(
     span('later'),
@@ -147,6 +148,25 @@ test('a movement says when it ran before and after, also when it is new or gone'
   };
   assert.match(drawn('new'), /Before: Not there.*After: .*0:00.* to /);
   assert.match(drawn('gone'), /Before: .*0:04.* to .*After: Not there/);
+});
+
+test('a movement can be played only while its item is still in the note, and when it takes time', (t) => {
+  const { v } = garden(t);
+  user(() => {
+    const { id } = createTimelineTrack(v.db, { container_id: 'map', name: 'Show' }, step('track'));
+    const make = (name, more) => {
+      const props_json = { opacity: 1, fx: { v: 1, id: name, name: 'appear' } };
+      createTimelineCue(v.db, { track_id: id, target_node_id: 'rose', at_ms: 0, props_json, ...more }, step(name));
+    };
+    make('slow', { duration_ms: 500 });
+    make('now', { duration_ms: 0 });
+  });
+  const playOf = (name) => partsOf(v, name)[0].look.items[0].play;
+  assert.deepEqual([playOf('slow'), playOf('now')], [{ note: 'map', see: 'rose' }, null]);
+  v.db.db.prepare("UPDATE placements SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE child_id = 'rose'").run();
+  assert.equal(playOf('slow'), null);
+  v.db.db.prepare("UPDATE nodes SET kind = 'topics' WHERE id = 'map'").run();
+  assert.deepEqual(playOf('slow'), { note: 'map', see: 'rose' }, 'the page of a topic lists what is in no note');
 });
 
 test('the old place counts the items that were there then', (t) => {

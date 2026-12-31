@@ -165,6 +165,8 @@ export async function handleExternalTokenHostRoutes(ctx) {
     return true;
   }
   if (method === 'POST' && pathname === '/api/host/external-tokens') {
+    // With workspaces a new one gets one of them, and the screen for that asks who the user is.
+    if (ctx.spaces) throw new Refusal('precondition', 'Make a new outside assistant in the window Workspaces.');
     const body = await readJsonBody(req);
     if (!isPlainObject(body)) throw new Refusal('schema', 'Token payload must be a JSON object.');
     const minted = externalTokens.mintToken(body);

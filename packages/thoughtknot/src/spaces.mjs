@@ -9,7 +9,6 @@ import {
   CODE_KEY,
   FIRST_NAME,
   isRealFolder,
-  isSpaceCode,
   needsRepair,
   newSpaceCode,
   readSpaceFile,
@@ -215,34 +214,6 @@ export function createSpace({ name: rawName, kind, ...app }) {
   });
 }
 
-/**
- * At a start: removes what a crash left half made. Such a folder has the file .being-made and is not in the list, so
- * nobody ever opened it. Without a list nothing is removed.
- */
-export function clearHalfMadeSpaces(app) {
-  const { spacesRoot } = app;
-  return withListLock(app.configDir, () => {
-    const listed = new Set(requireSpaceList(app).spaces.map((s) => s.code));
-    if (!isRealFolder(spacesRoot)) return [];
-    const cleared = [];
-    for (const code of fs.readdirSync(spacesRoot)) {
-      if (!isSpaceCode(code)) continue;
-      const root = spaceRoot(spacesRoot, code);
-      if (!isRealFolder(root)) continue;
-      if (listed.has(code)) {
-        // It was finished just before a stop. The mark must not outlive the list, or the folder would look half made.
-        fs.rmSync(spacePaths(root).beingMade, { force: true });
-        continue;
-      }
-      // An empty folder is from a stop before the mark was there.
-      if (!fs.existsSync(spacePaths(root).beingMade) && fs.readdirSync(root).length > 0) continue;
-      fs.rmSync(root, { recursive: true });
-      cleared.push(code);
-    }
-    return cleared;
-  });
-}
-
 /** Runs something that opens the database, and turns "missing, damaged or wrong key" into a repair. */
 function openOrRepair(open) {
   try {
@@ -289,7 +260,7 @@ export function openSpace({ firstKeys, code, ...rest }) {
     // Read again now that it is held: a change of state waits for holds, so this answer stays true.
     const list = requireSpaceList(app);
     const entry = findSpace(list, code);
-    const states = isAlone ? ['updating'] : isArchivedToo ? ['ready', 'archived'] : ['ready'];
+    const states = isAlone ? ['updating', 'restoring'] : isArchivedToo ? ['ready', 'archived'] : ['ready'];
     if (!states.includes(entry.state)) {
       throw Object.assign(new Refusal('unavailable', "This workspace can't be opened now."), { state: entry.state });
     }
@@ -356,7 +327,12 @@ export function changeAccess(app, change) {
   for (const entry of after.spaces) {
     const old = before.spaces.find((one) => one.code === entry.code);
     if (entry.first || about(before, old) === about(after, entry)) continue;
-    tellSpace(app, entry.code);
+    try {
+      tellSpace(app, entry.code);
+    } catch (err) {
+      // The change itself is saved. This one learns the number when it is opened next.
+      app.onFault?.(err);
+    }
   }
   return after;
 }

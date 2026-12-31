@@ -67,10 +67,10 @@
         <span id="save-sign-slot"></span>
       </div>
       <div class="host-controls" data-tk-menu>
-        <label class="sr-only" for="zone-select">Research or private notes</label>
-        <select id="zone-select" aria-label="Research or private notes">
-          <option value="research">Research (Tier 2 · SQLCipher 4)</option>
-          <option value="private">Private (Tier 1 · AES-256-GCM)</option>
+        <label class="sr-only" for="zone-select" data-say="researchOrPrivate">Research or private notes</label>
+        <select id="zone-select" aria-label="Research or private notes" data-say-label="researchOrPrivate">
+          <option value="research" data-say="researchTier">Research (Tier 2 · SQLCipher 4)</option>
+          <option value="private" data-say="privateTier">Private (Tier 1 · AES-256-GCM)</option>
         </select>
         <button
           id="btnPalette"
@@ -78,75 +78,123 @@
           class="btn-secondary tk-palette-open"
           title="Search or do anything"
           aria-label="Search or do anything"
+          data-say-title="searchOrDo"
+          data-say-label="searchOrDo"
+          data-say="search"
         >
           🔍 Search
         </button>
-        <input id="search-input" type="search" placeholder="Search notes, OCR, goals…" aria-label="Search notes" />
-        <button id="btnHelp" type="button" class="btn-secondary" title="Help" aria-label="Help">❓ Help</button>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search notes, OCR, goals…"
+          aria-label="Search notes"
+          data-say-label="searchNotes"
+          data-say-hint="searchHint"
+        />
+        <button
+          id="btnHelp"
+          type="button"
+          class="btn-secondary"
+          title="Help"
+          aria-label="Help"
+          data-say-title="help"
+          data-say-label="help"
+          data-say="help"
+        >
+          ❓ Help
+        </button>
         <button id="btn-vault-lock" type="button" class="btn-secondary">🔒 Private Locked</button>
-        <button id="btn-settings" type="button" class="btn-secondary" title="Settings (⌘, / Ctrl+,)">
+        <button
+          id="btn-settings"
+          type="button"
+          class="btn-secondary"
+          title="Settings (⌘, / Ctrl+,)"
+          data-say-title="settingsKey"
+          data-say="settings"
+        >
           ⚙️ Settings
         </button>
-        <a id="link-unified-app" href="/app" class="btn-secondary">🏠 Open ThoughtKnot</a>
+        <a id="link-unified-app" href="/app" class="btn-secondary" data-say="openApp">🏠 Open ThoughtKnot</a>
         <button id="btn-confirms" type="button" class="btn-warn" hidden>✅ Confirm (0)</button>
         <button id="btn-auth" type="button" class="btn-secondary">🔑 Sign In</button>
       </div>
     </header>
 
     <main class="workspace">
-      <aside class="sidebar" aria-label="Topics and search">
+      <aside class="sidebar" aria-label="Topics and search" data-say-label="topicsAndSearch">
         <section>
           <div class="panel-head">
-            <h2>Topics</h2>
-            <button id="btn-new-topic" type="button" class="btn-tiny">+ New</button>
+            <h2 data-say="topics">Topics</h2>
+            <button id="btn-new-topic" type="button" class="btn-tiny" data-say="new">+ New</button>
           </div>
           <ul id="topic-list" class="nav-list"></ul>
         </section>
         <section>
           <div class="panel-head">
-            <h2>Search Hits</h2>
+            <h2 data-say="searchHits">Search Hits</h2>
           </div>
           <ul id="search-results" class="nav-list"></ul>
         </section>
       </aside>
 
-      <section class="stage" aria-label="Visual whiteboard">
-        <div class="canvas-toolbar" data-tk-menu role="toolbar" aria-label="Canvas tools">
-          <button id="btn-view-canvas" type="button" class="tool">💡 Ideate</button>
-          <button id="btn-view-publisher" type="button" class="tool">📰 Publisher Page</button>
-          <button id="btn-view-stage2" type="button" class="tool active">📝 Notes</button>
-          <button id="btn-view-research" type="button" class="tool">🔬 Research</button>
+      <section class="stage" aria-label="Visual whiteboard" data-say-label="whiteboard">
+        <div class="canvas-toolbar" data-tk-menu role="toolbar" aria-label="Canvas tools" data-say-label="canvasTools">
+          <button id="btn-view-canvas" type="button" class="tool" data-say="ideate">💡 Ideate</button>
+          <button id="btn-view-publisher" type="button" class="tool" data-say="publisherPage">📰 Publisher Page</button>
+          <button id="btn-view-stage2" type="button" class="tool active" data-say="notes">📝 Notes</button>
+          <button id="btn-view-research" type="button" class="tool" data-say="research">🔬 Research</button>
           <button id="btn-view-review" type="button" class="tool">💬 Review (0)</button>
-          <label class="inline-label">
+          <label class="inline-label" data-say="preset">
             🎛️ Preset
-            <select id="preset-select" aria-label="Publisher preset">
-              <option value="tufte-doc">Tufte Doc</option>
-              <option value="magazine-brief">Magazine Brief</option>
-              <option value="dashboard-grid">Dashboard Grid</option>
-              <option value="freeform-canvas">Freeform Canvas</option>
+            <select id="preset-select" aria-label="Publisher preset" data-say-label="publisherPreset">
+              <option value="tufte-doc" data-say="tufteDoc">Tufte Doc</option>
+              <option value="magazine-brief" data-say="magazineBrief">Magazine Brief</option>
+              <option value="dashboard-grid" data-say="dashboardGrid">Dashboard Grid</option>
+              <option value="freeform-canvas" data-say="freeformCanvas">Freeform Canvas</option>
             </select>
           </label>
-          <button id="tool-select" type="button" class="tool active">👆 Select</button>
-          <button id="tool-note" type="button" class="tool">➕ Note</button>
-          <button id="tool-connect" type="button" class="tool">🔗 Connect (From → To)</button>
-          <button id="tool-ink" type="button" class="tool" data-global-ink-tool="true" aria-pressed="false">
+          <button id="tool-select" type="button" class="tool active" data-say="select">👆 Select</button>
+          <button id="tool-note" type="button" class="tool" data-say="note">➕ Note</button>
+          <button id="tool-connect" type="button" class="tool" data-say="connectHow">🔗 Connect (From → To)</button>
+          <button
+            id="tool-ink"
+            type="button"
+            class="tool"
+            data-global-ink-tool="true"
+            aria-pressed="false"
+            data-say="inkReview"
+          >
             🖍️ Ink Review
           </button>
-          <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)">↩️ Undo</button>
-          <button id="btn-redo" type="button" class="tool" disabled title="Redo (Cmd/Ctrl+Shift+Z)">↪️ Redo</button>
-          <button id="btn-open-note" type="button" class="tool" hidden>📄 Open note</button>
-          <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden>🗑️ Delete Selected</button>
-          <label class="inline-label">
+          <button id="btn-undo" type="button" class="tool" disabled title="Undo (Cmd/Ctrl+Z)" data-say-title="undoKey">
+            ↩️ Undo
+          </button>
+          <button
+            id="btn-redo"
+            type="button"
+            class="tool"
+            disabled
+            title="Redo (Cmd/Ctrl+Shift+Z)"
+            data-say-title="redoKey"
+          >
+            ↪️ Redo
+          </button>
+          <button id="btn-open-note" type="button" class="tool" hidden data-say="openNote">📄 Open note</button>
+          <button id="btn-delete-selected" type="button" class="tool btn-danger" hidden data-say="deleteSelected">
+            🗑️ Delete Selected
+          </button>
+          <label class="inline-label" data-say="route">
             🔀 Route
             <select id="route-mode">
-              <option value="auto_orthogonal">Orthogonal</option>
-              <option value="auto_curved">Curved</option>
-              <option value="manual">Manual</option>
+              <option value="auto_orthogonal" data-say="orthogonal">Orthogonal</option>
+              <option value="auto_curved" data-say="curved">Curved</option>
+              <option value="manual" data-say="manual">Manual</option>
             </select>
           </label>
-          <button id="btn-ocr-ink" type="button" class="tool">🔤 OCR Ink (oMLX)</button>
-          <button id="btn-print-pdf" type="button" class="tool">🖨️ Print / PDF</button>
-          <button id="btn-rebuild" type="button" class="tool">🔄 Rebuild Index</button>
+          <button id="btn-ocr-ink" type="button" class="tool" data-say="ocr">🔤 OCR Ink (oMLX)</button>
+          <button id="btn-print-pdf" type="button" class="tool" data-say="printOrPdf">🖨️ Print / PDF</button>
+          <button id="btn-rebuild" type="button" class="tool" data-say="rebuildIndex">🔄 Rebuild Index</button>
         </div>
 
         <div id="canvas-wrap" class="canvas-wrap" tabindex="0">
@@ -158,20 +206,20 @@
         <div id="stage2-wrap" class="stage2-wrap" hidden></div>
         <div id="research-wrap" class="tk-research-wrap" hidden></div>
         <div id="review-wrap" class="review-wrap" hidden></div>
-        <div id="status-strip" class="status-strip" role="status" aria-live="polite">
+        <div id="status-strip" class="status-strip" role="status" aria-live="polite" data-say="signInFirst">
           Sign in to connect to your vault.
         </div>
       </section>
 
-      <aside class="inspector" aria-label="Details">
+      <aside class="inspector" aria-label="Details" data-say-label="details">
         <div class="panel-head tk-record-head">
-          <button id="btn-record-back" type="button" class="tk-record-back" hidden>Back</button>
-          <h2 id="inspector-title">Details</h2>
-          <button id="btn-close-details" type="button" class="btn-tiny tk-only-notes">Close</button>
+          <button id="btn-record-back" type="button" class="tk-record-back" hidden data-say="back">Back</button>
+          <h2 id="inspector-title" data-say="details">Details</h2>
+          <button id="btn-close-details" type="button" class="btn-tiny tk-only-notes" data-say="close">Close</button>
         </div>
         <p id="record-said" class="muted tk-record-said" role="status"></p>
         <div id="inspector-body" class="inspector-body">
-          <p class="muted">
+          <p class="muted" data-say="pickOne">
             Select a note or connector on the canvas to inspect its properties, spans, and trust status.
           </p>
         </div>
@@ -180,20 +228,20 @@
 
     <!-- Session Sign-In Dialog (sets HttpOnly SameSite=Strict cookie; no secret ever in HTML) -->
     <dialog id="auth-dialog" class="host-dialog" aria-labelledby="auth-dialog-title">
-      <h1 id="auth-dialog-title" class="tk-dialog-title">Sign In to ThoughtKnot</h1>
+      <h1 id="auth-dialog-title" class="tk-dialog-title" data-say="signInTitle">Sign In to ThoughtKnot</h1>
       <p id="auth-passkey-hint" class="recovery-box" hidden></p>
       <div id="auth-passkey-block" class="auth-passkey-block" hidden>
-        <button type="button" id="auth-passkey-btn" class="btn-primary auth-passkey-btn">
+        <button type="button" id="auth-passkey-btn" class="btn-primary auth-passkey-btn" data-say="signInPasskey">
           🔑 Sign in with Passkey
         </button>
       </div>
       <form method="dialog" id="auth-form" novalidate>
-        <p class="muted">
+        <p class="muted" data-say="signInHow">
           Use a saved Passkey (1Password, iCloud Keychain, or hardware key) or enter the host access code printed when
-          ThoughtKnot started (<code>THOUGHTKNOT_SESSION_SECRET</code>).
+          ThoughtKnot started (THOUGHTKNOT_SESSION_SECRET).
         </p>
         <label for="auth-username" class="settings-field">
-          <span class="settings-label">Passkey account (optional)</span>
+          <span class="settings-label" data-say="passkeyAccount">Passkey account (optional)</span>
           <input
             id="auth-username"
             name="username"
@@ -204,13 +252,13 @@
           />
         </label>
         <label for="auth-secret" class="settings-field">
-          <span class="settings-label">Access code</span>
+          <span class="settings-label" data-say="accessCode">Access code</span>
           <input id="auth-secret" name="password" type="password" autocomplete="current-password" />
         </label>
         <p id="auth-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
-          <button type="button" id="auth-cancel" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Sign In</button>
+          <button type="button" id="auth-cancel" class="btn-secondary" data-say="cancel">Cancel</button>
+          <button type="submit" class="btn-primary" data-say="signIn">Sign In</button>
         </div>
       </form>
     </dialog>
@@ -218,16 +266,18 @@
     <!-- Host-owned Unlock / Init Dialog -->
     <dialog id="vault-dialog" class="host-dialog">
       <form method="dialog" id="vault-form" novalidate>
-        <h3 id="vault-dialog-title">Unlock Private Vault</h3>
-        <p id="vault-dialog-hint" class="muted">Enter your passphrase to open your private notes.</p>
-        <label>
+        <h3 id="vault-dialog-title" data-say="unlockPrivate">Unlock Private Vault</h3>
+        <p id="vault-dialog-hint" class="muted" data-say="passphraseHow">
+          Enter your passphrase to open your private notes.
+        </p>
+        <label data-say="passphrase">
           Passphrase
           <input id="vault-passphrase" type="password" autocomplete="current-password" minlength="14" required />
         </label>
         <p id="vault-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
-          <button type="button" id="vault-cancel" class="btn-secondary">Cancel</button>
-          <button type="submit" id="vault-submit" class="btn-primary">Unlock</button>
+          <button type="button" id="vault-cancel" class="btn-secondary" data-say="cancel">Cancel</button>
+          <button type="submit" id="vault-submit" class="btn-primary" data-say="unlock">Unlock</button>
         </div>
       </form>
     </dialog>
@@ -235,14 +285,16 @@
     <!-- Host-owned Human Confirm Dialog (verifies exact record digest) -->
     <dialog id="confirm-dialog" class="host-dialog">
       <form method="dialog">
-        <h3>Confirm Official Record</h3>
-        <p class="muted">
-          Only a person may mark an item or connector as <strong>official</strong>. Review the queued change:
+        <h3 data-say="confirmTitle">Confirm Official Record</h3>
+        <p class="muted" data-say="confirmHowWeb">
+          Only a person may mark an item or connector as official. Review the queued change:
         </p>
         <pre id="confirm-preview" class="code-box"></pre>
         <div class="dialog-actions">
-          <button type="button" id="confirm-reject" class="btn-secondary">Cancel Change</button>
-          <button type="button" id="confirm-accept" class="btn-primary">Confirm Official</button>
+          <button type="button" id="confirm-reject" class="btn-secondary" data-say="cancelChange">Cancel Change</button>
+          <button type="button" id="confirm-accept" class="btn-primary" data-say="confirmOfficial">
+            Confirm Official
+          </button>
         </div>
       </form>
     </dialog>

@@ -116,8 +116,14 @@ test('the workspace has to accept how far a connection is trusted, whichever of 
   change((now) => withLevelsOf(now, a, ['secure']));
   assert.deepEqual(has(secret), []);
   change((now) => withLevelsOf(now, a, ['secure', 'trusted']));
+  assert.deepEqual(has(secret), [], 'it does not come back by itself');
+  change((now) => withJobs(withSpaceGiven(now, id, a), id, { upkeep: 'yes', write: 'yes' }));
   assert.deepEqual(has(secret), [a]);
   change((now) => withLevel(now, id, 'untrusted'));
+  assert.deepEqual(has(secret), []);
+  assert.throws(() => change((now) => withJobs(now, id, { write: 'yes' })), { code: 'precondition' });
+  const { connections } = change((now) => withLevel(now, id, 'trusted'));
+  assert.deepEqual(connections.find((one) => one.id === id).jobs, {}, 'nor does what it could do');
   assert.deepEqual(has(secret), []);
   for (const level of ['', 'Trusted', 'all', null, undefined]) {
     assert.throws(() => change((now) => withLevel(now, id, level)), { code: 'schema' });

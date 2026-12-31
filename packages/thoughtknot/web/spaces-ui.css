@@ -116,7 +116,8 @@
   padding-inline: 16px 8px;
 }
 
-.tk-space-head [hidden] {
+.tk-space-head [hidden],
+.tk-spaces [hidden] {
   display: none;
 }
 
@@ -198,6 +199,10 @@
 .tk-space-form {
   display: grid;
   gap: 16px;
+}
+
+.tk-space-label + .tk-space-label {
+  margin-block-start: 12px;
 }
 
 .tk-space-label {

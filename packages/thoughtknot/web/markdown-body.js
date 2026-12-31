@@ -30,6 +30,8 @@ export function renderMarkdownBody(doc, text, className = '', from = 0) {
       for (const table of el.querySelectorAll?.('[data-table-at]') || [])
         table.dataset.tableAt = from + Number(table.dataset.tableAt);
     }
+    // The gallery shows only some of them (web/note-read-layouts.css).
+    for (const part of el.children ?? []) part.className = [part.className, 'tk-md-part'].filter(Boolean).join(' ');
     el.className = [el.className, className].filter(Boolean).join(' ');
     return el;
   }

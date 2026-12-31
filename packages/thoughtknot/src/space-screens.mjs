@@ -1,11 +1,14 @@
 // What the screens ask about the workspaces themselves (#3553, step 6): their names, and making, changing, archiving and
 // restoring them. Only for the signed-in user of the browser. No tool of an assistant and no pane comes here.
 import path from 'node:path';
+import { askAgain, requireAgain } from './ask-again.mjs';
 import { Refusal } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
+import { openOldTokens } from './space-old-tokens.mjs';
+import { handleSpaceCopies } from './space-copy-routes.mjs';
 import { readBackupNotes } from './space-backup.mjs';
-import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
+import { archiveSpace, reopenSpace } from './space-care.mjs';
 import { faultOf, handleMend } from './space-mend.mjs';
 import { requireAppKey } from './space-keys.mjs';
 import { COLOURS, SYMBOLS, findSpace, rootOf } from './space-list.mjs';
@@ -50,12 +53,15 @@ function hasOtherKey(app, list, entry) {
 }
 
 /** All workspaces, for the signed-in user. */
-export function listForScreen({ app, list, openCodes = [], privateNames = [] }) {
+export function listForScreen({ app, list, openCodes = [], privateNames = [], externalTokens = null }) {
   const appKey = requireAppKey(app.keyStore, list.appKeyId);
   try {
     const names = new Map([...readSpaceNames(list, appKey), ...privateNames]);
     const notes = readBackupNotes(app.configDir);
-    const asks = openAsks(app, list);
+    const asks = [
+      ...openAsks(app, list, externalTokens),
+      ...(externalTokens ? openOldTokens(externalTokens, list) : []),
+    ];
     return {
       isOn: true,
       isKeySaved: isKeySaved(app, list),
@@ -85,10 +91,10 @@ const ACTIONS = Object.freeze({
   archive: ({ app, first }, code) =>
     void archiveSpace(app, code, { backupRoot: folderFor(app, code) ?? path.join(first.vaultRoot, 'backups') }),
   reopen: ({ app }, code) => void reopenSpace(app, code),
-  check: async ({ app }, code) => void (await checkSpace(app, code)),
-  restore: async ({ app }, code, { research = null, private: hidden = null }) => {
-    const { setAside } = await restoreSpace(app, code, { research, private: hidden });
-    return { hasOldFolder: Boolean(setAside) };
+  check: async (spaces, code) => void (await spaces.check(code)),
+  restore: async (spaces, code, { research = null, private: hidden = null }) => {
+    const done = await restoreSpace(spaces.app, code, { research, private: hidden });
+    return { hasOldFolder: Boolean(done.setAside), isNowChecked: done.isNowChecked === true };
   },
 });
 
@@ -111,7 +117,7 @@ export async function handleSpaceScreens(ctx) {
   const answer = (status = 200, more = {}) => {
     const list = spaces.list();
     const open = { openCodes: spaces.openPrivateCodes(), privateNames: readPrivateNames(spaces, list) };
-    sendJson(res, status, { ...listForScreen({ app, list, ...open }), ...more });
+    sendJson(res, status, { ...listForScreen({ app, list, ...open, externalTokens: ctx.externalTokens }), ...more });
   };
   if (await handleMend(ctx, answer)) return true;
   const fault = faultOf(spaces);
@@ -121,6 +127,7 @@ export async function handleSpaceScreens(ctx) {
     sendJson(res, 200, { isOn: true, spaces: [], fault: { part: fault.part, message: fault.message } });
     return true;
   }
+  if (await handleSpaceCopies(ctx)) return true;
   if (pathname === ROUTE && method === 'GET') {
     answer();
     return true;
@@ -145,7 +152,18 @@ export async function handleSpaceScreens(ctx) {
   if (method !== 'POST' || !Object.hasOwn(ACTIONS, action ?? '')) {
     throw new Refusal('not_found', 'Unknown API route.');
   }
-  const more = await ACTIONS[action](spaces, code, await readJsonBody(req));
+  const { proof, isQuestion, ...body } = await readJsonBody(req);
+  if (action === 'workflow') {
+    // Without the check, what an assistant changes shows everywhere at once, so that is one more thing given to it.
+    const isLess = body.workflow === 'straight' && (await withNotes(spaces, code, readWorkflow)) !== 'straight';
+    const what = `workflow ${code} straight`;
+    if (isQuestion) {
+      sendJson(res, 200, { again: isLess ? await askAgain(ctx, what) : null, isNeeded: isLess });
+      return true;
+    }
+    if (isLess) await requireAgain(ctx, what, proof);
+  }
+  const more = await ACTIONS[action](spaces, code, body);
   // Windows on it hear at once that it changed.
   spaces.look();
   answer(200, more);

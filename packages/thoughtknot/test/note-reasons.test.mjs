@@ -284,3 +284,19 @@ test('the note says beside a reason whether its words are in the source', async 
   await fx.ws.load();
   await until(() => /Found in jobs, which you have not checked yet/.test(fx.words(fx.side())));
 });
+
+test('a note without reasons does not ask how wide the screen is when it is drawn', async (t) => {
+  const fx = await open(t);
+  let asked = 0;
+  Object.defineProperty(fx.hostEl, 'clientWidth', { configurable: true, get: () => ((asked += 1), 1200) });
+  const timesAsked = async () => {
+    asked = 0;
+    await fx.ws.load();
+    await wait();
+    return asked;
+  };
+  const before = await timesAsked();
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, { content_json: { note: 'Water twice a week.' } });
+  await timesAsked();
+  assert.ok((await timesAsked()) < before, 'it would lay out the whole note each time');
+});
