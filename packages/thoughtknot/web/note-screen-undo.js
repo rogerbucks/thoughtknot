@@ -120,7 +120,8 @@ export function createDoors({ api, userApi }) {
   };
 }
 
-function describeDone(kind, out) {
+/** What Undo or Redo did, for the message after it. */
+export function describeDone(kind, out) {
   const words = [say(kind === 'undo' ? 'undone' : 'doneAgain', { label: out.label })];
   if (out.waiting > 0) words.push(say('waiting', { count: out.waiting }));
   if (out.stayed > 0) words.push(say('stayed', { count: out.stayed }));

@@ -1,14 +1,42 @@
 // Putting a field together with another one, such as Cost with cost (#3346). It says what will happen first. Where a note
 // has both and they differ, the user picks, and nothing is merged until every one of those has an answer.
 
-import { FIELD_KINDS, formulaOf } from './field-values.js';
+import { formulaOf } from './field-values.js';
+import { kindInside } from './field-words.js';
 import { inWords, whenReleased } from './note-fields-data.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFieldMerge', {
+  mergedIntoBin: {
+    one: 'Merged {name} into {name2} on {count} note. {name} is in the Bin.',
+    other: 'Merged {name} into {name2} on {count} notes. {name} is in the Bin.',
+  },
+  notes: { one: '{count} note', other: '{count} notes' },
+  empty: 'Empty',
+  valueFrom: '{value}, from {formula}',
+  inBin: '{name} (in the Bin)',
+  allFrom: 'All from {name}',
+  mergeWhere: 'Merge {name} into',
+  thereNoOther: 'There is no other field of the kind "{kind}". Change the kind of one of them first.',
+  mergeBoth: 'Merge {name} into {name2}',
+  whatSaysGoes: {
+    one: 'What {name} says on {count} note goes into {name2}. Then {name} goes to the Bin.',
+    other: 'What {name} says on {count} notes goes into {name2}. Then {name} goes to the Bin.',
+  },
+  bothWhichOne: { one: '{count} note has both. Which one stays?', other: '{count} notes have both. Which one stays?' },
+  stillPick: '{count} still to pick',
+  merge: 'Merge',
+  dont: "Don't merge",
+  mergeIntoAnother: 'Merge into another field',
+  mergeTwin: 'Merge into {name}',
+  hasSameName: 'it has the same name',
+});
 
 const LONG_MS = 10_000;
-const notes = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`;
 const urlOf = (ctx, id) => `${ctx.coreBase()}/fields/${encodeURIComponent(id)}/merge`;
 
 /** The field with the same name in other letters. Two of those are most often one field. */
@@ -46,7 +74,7 @@ async function merge(ctx, view, field, into) {
       const out = await ctx.userApi()(urlOf(ctx, into.id), { method: 'POST', body });
       view.close();
       await ctx.loadStage();
-      const message = `Merged ${field.name} into ${into.name} on ${notes(out.notes)}. ${field.name} is in the Bin.`;
+      const message = say('mergedIntoBin', { name: field.name, name2: into.name, count: out.notes });
       showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: LONG_MS });
     });
   } catch (err) {
@@ -58,14 +86,18 @@ async function merge(ctx, view, field, into) {
 }
 
 /** What one side of a clash says, such as `$9` or `$9, from =[Hours]*3`. */
-const words = (field, { value, formula }) =>
-  [inWords(field, value) || (formula ? '' : 'Empty'), formula].filter(Boolean).join(', from ');
+function words(field, { value, formula }) {
+  const text = inWords(field, value);
+  if (!formula) return text || say('empty');
+  return text ? say('valueFrom', { value: text, formula }) : formula;
+}
 
 function pickRow(ctx, view, field, into, clash) {
   const { doc } = ctx;
   const { picks, choices } = view.merge;
   const row = mk(doc, 'div', 'tk-f-clash');
-  const title = `${clash.title || 'Untitled'}${clash.is_deleted ? ' (in the Bin)' : ''}`;
+  const name = clash.title || untitled();
+  const title = clash.is_deleted ? say('inBin', { name }) : name;
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', title);
   row.append(mk(doc, 'span', 'tk-f-clash-on', title));
@@ -96,7 +128,9 @@ function pickAll(ctx, view, field, into) {
       for (const one of clashes) picks.set(one.node_id, keep);
       view.draw();
     };
-    row.append(barButton(doc, { key: `keep-all-${keep}`, label: `All from ${name}`, text: `All from ${name}`, run }));
+    row.append(
+      barButton(doc, { key: `keep-all-${keep}`, label: say('allFrom', { name }), text: say('allFrom', { name }), run }),
+    );
   }
   return row;
 }
@@ -106,13 +140,13 @@ export function renderMerge(ctx, view, field) {
   const { doc, local } = ctx;
   const box = mk(doc, 'div', 'tk-f-merge');
   if (!view.merge.intoId) {
-    box.append(menuHeading(doc, `Merge ${field.name} into`));
+    box.append(menuHeading(doc, say('mergeWhere', { name: field.name })));
     const list = local.fields.filter(canGoInto(field));
     const go = (into) => () => void look(ctx, view, field, into);
-    const row = (f) => menuRow(doc, { key: `into-${f.id}`, label: f.name, hint: notes(f.used), run: go(f) });
+    const row = (f) =>
+      menuRow(doc, { key: `into-${f.id}`, label: f.name, hint: say('notes', { count: f.used }), run: go(f) });
     box.append(...list.map(row));
-    const kind = FIELD_KINDS[field.kind].toLowerCase();
-    const none = `There is no other field of the kind "${kind}". Change the kind of one of them first.`;
+    const none = say('thereNoOther', { kind: kindInside(field.kind) });
     if (list.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', none));
     return box;
   }
@@ -120,17 +154,17 @@ export function renderMerge(ctx, view, field) {
   if (!into) return box;
   const { clashes, picks, notes: count } = view.merge;
   const left = clashes.filter((one) => !picks.has(one.node_id)).length;
-  box.append(menuHeading(doc, `Merge ${field.name} into ${into.name}`));
-  const what = `What ${field.name} says on ${notes(count)} goes into ${into.name}. Then ${field.name} goes to the Bin.`;
+  box.append(menuHeading(doc, say('mergeBoth', { name: field.name, name2: into.name })));
+  const what = say('whatSaysGoes', { name: field.name, count, name2: into.name });
   box.append(mk(doc, 'p', 'tk-nm-note', what));
   if (clashes.length > 0) {
-    const ask = `${notes(clashes.length)} ${clashes.length === 1 ? 'has' : 'have'} both. Which one stays?`;
+    const ask = say('bothWhichOne', { count: clashes.length });
     box.append(mk(doc, 'p', 'tk-f-clash-ask', ask));
     if (clashes.length > 1) box.append(pickAll(ctx, view, field, into));
     box.append(...clashes.map((one) => pickRow(ctx, view, field, into, one)));
   }
   const row = mk(doc, 'div', 'tk-fx-do');
-  const text = left > 0 ? `${left} still to pick` : 'Merge';
+  const text = left > 0 ? say('stillPick', { count: left }) : say('merge');
   const run = () => void merge(ctx, view, field, into);
   const yes = barButton(doc, { key: 'merge-yes', label: text, text, cls: 'is-main', run });
   yes.disabled = left > 0;
@@ -138,7 +172,7 @@ export function renderMerge(ctx, view, field) {
     view.merge = null;
     view.draw();
   };
-  row.append(yes, barButton(doc, { key: 'merge-no', label: "Don't merge", text: "Don't merge", run: stop }));
+  row.append(yes, barButton(doc, { key: 'merge-no', label: say('dont'), text: say('dont'), run: stop }));
   box.append(row);
   return box;
 }
@@ -152,11 +186,11 @@ export function mergeRows(ctx, view, field) {
     view.merge = {};
     view.draw();
   };
-  const rows = [menuRow(doc, { key: 'field-merge', label: 'Merge into another field', hint: null, run: other })];
+  const rows = [menuRow(doc, { key: 'field-merge', label: say('mergeIntoAnother'), hint: null, run: other })];
   if (twin) {
     const run = () => void look(ctx, view, field, twin);
-    const label = `Merge into ${twin.name}`;
-    rows.unshift(menuRow(doc, { key: 'field-merge-twin', label, hint: 'it has the same name', run }));
+    const label = say('mergeTwin', { name: twin.name });
+    rows.unshift(menuRow(doc, { key: 'field-merge-twin', label, hint: say('hasSameName'), run }));
   }
   return rows;
 }

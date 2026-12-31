@@ -4,7 +4,6 @@ import { cellOf, withCell } from './field-cells.js';
 import { answerFor, isOnNote, openBook, totalOver } from './field-answers.js';
 import {
   Mistake,
-  NOT_A,
   canHaveFields,
   currencyDigits,
   formulaOf,
@@ -14,11 +13,32 @@ import {
   readValue,
   takesFormula,
 } from './field-values.js';
+import { notFit } from './field-words.js';
 import { checkTotal, fieldsIn, isFormula, parseFormula } from './formula-parse.js';
 import { formulaShown, formulaTyped, numberShown, readLocal, signsOf } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFieldsData', {
+  goesRoundCircle: 'This goes round in a circle, because it needs its own answer.',
+  putField: 'Put a field in it, such as [Cost].',
+  cleared: '{name} was cleared.',
+  now: '{name} is now {value}.',
+  changedWhileYou: 'This was changed to "{value}" while you were typing.',
+  clearedWhileYou: 'This was cleared while you were typing.',
+  nothing: 'nothing',
+  alsoChangedSomewhere: '{name} was also changed somewhere else.',
+  use: 'Use "{short}"',
+  keep: 'Keep "{short}"',
+  notChanged: '{name} was not changed. {message}',
+  tookOff: 'Took {name} off {title}.',
+  tookOffThis: 'Took {name} off this note.',
+  days: { one: '{shown} day', other: '{shown} days' },
+  yes: 'Yes',
+  no: 'No',
+});
 
 export const propsOf = (node) => {
   try {
@@ -159,7 +179,7 @@ export function readTyped(ctx, field, typed) {
   }
   const read = readLocal(field, typed);
   const { empty, fits } = readValue(field, read.text);
-  if (!fits || read.isWrong) return { why: `"${text}" ${NOT_A[field.kind] ?? NOT_A.text}.${read.why ?? ''}` };
+  if (!fits || read.isWrong) return { why: `${notFit(field.kind, text)}${read.why ?? ''}` };
   return { value: empty ? null : read.text };
 }
 
@@ -174,16 +194,14 @@ export function tryFormula(ctx, node, field, typed) {
   return answer instanceof Mistake ? { why: answer.why } : { answer };
 }
 
-const LOOP = 'This goes round in a circle, because it needs its own answer.';
-
 /** Reads a formula for every note, and tries it on these until one has an answer. `node` is the one that has it. */
 export function tryEverywhere(ctx, nodes, field, typed) {
   let formula;
   try {
     formula = formulaTyped(typed, ctx.local.fields);
     const { own, inside } = fieldsIn(parseFormula(formula));
-    if (own.size + inside.size === 0) return { why: 'Put a field in it, such as [Cost].', isUnread: true };
-    if (own.has(field.id)) return { why: LOOP, isUnread: true };
+    if (own.size + inside.size === 0) return { why: say('putField'), isUnread: true };
+    if (own.has(field.id)) return { why: say('goesRoundCircle'), isUnread: true };
   } catch (err) {
     return { why: err.message, isUnread: true };
   }
@@ -245,8 +263,8 @@ function movedWords(ctx, id, field, before) {
     if (sameValue(other, was, now)) continue;
     if (isEmptyValue(now)) {
       blanksOf(ctx, id).add(other.id);
-      words.push(`${other.name} was cleared.`);
-    } else words.push(`${other.name} is now ${inWords(other, now)}.`);
+      words.push(say('cleared', { name: other.name }));
+    } else words.push(say('now', { name: other.name, value: inWords(other, now) }));
   }
   return words;
 }
@@ -254,7 +272,8 @@ function movedWords(ctx, id, field, before) {
 /** The value was changed somewhere else while the user was typing, so the user says which one to keep. */
 class Clash extends Error {
   constructor(field, now) {
-    super(`This was changed to "${typedWords(field, now) || 'nothing'}" while you were typing.`);
+    const value = typedWords(field, now);
+    super(value ? say('changedWhileYou', { value }) : say('clearedWhileYou'));
     this.now = now;
   }
 }
@@ -315,15 +334,15 @@ function askWhich(ctx, id, field, typed, { now }) {
   };
   const short = (raw) => {
     const text = typedWords(field, raw);
-    return text.length > 24 ? `${text.slice(0, 23)}…` : text || 'nothing';
+    return text.length > 24 ? `${text.slice(0, 23)}…` : text || say('nothing');
   };
   const toast = showUndoToast({
     doc: ctx.doc,
     hostEl: ctx.hostEl,
-    message: `${field.name} was also changed somewhere else.`,
+    message: say('alsoChangedSomewhere', { name: field.name }),
     more: [
-      { label: `Use "${short(typed)}"`, run: settle(() => void saveField(ctx, id, field, typed)) },
-      { label: `Keep "${short(now)}"`, run: settle(() => void ctx.renderStage()) },
+      { label: say('use', { short: short(typed) }), run: settle(() => void saveField(ctx, id, field, typed)) },
+      { label: say('keep', { short: short(now) }), run: settle(() => void ctx.renderStage()) },
     ],
     durationMs: 0,
   });
@@ -376,7 +395,7 @@ export const keepTyped = (ctx, node, field) =>
     try {
       await setValue(ctx, node.id, field, cellOf(propsOf(noteOf(ctx, node.id)), field).value);
     } catch (err) {
-      ctx.setStatus(`${field.name} was not changed. ${err.message}`);
+      ctx.setStatus(say('notChanged', { name: field.name, message: err.message }));
     }
     await ctx.loadStage();
   });
@@ -393,7 +412,9 @@ export async function takeOff(ctx, node, field) {
   if (isBlank) return;
   const words = movedWords(ctx, node.id, field, before);
   if (words.length > 0) ctx.renderStage();
-  const message = [`Took ${field.name} off ${node.title || 'this note'}.`, ...words].join(' ');
+  const { name } = field;
+  const took = node.title ? say('tookOff', { name, title: node.title }) : say('tookOffThis', { name });
+  const message = [took, ...words].join(' ');
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: 10_000 });
 }
 
@@ -405,9 +426,9 @@ export function inWords(field, raw) {
   if (field.kind === 'number') return region().number(text);
   if (field.kind === 'money') return region().money(text, field.settings.currency);
   if (field.kind === 'percent') return region().percentOf100(text);
-  if (field.kind === 'duration') return `${region().number(text)} ${text === '1' ? 'day' : 'days'}`;
+  if (field.kind === 'duration') return say('days', { count: Number(text), shown: region().number(text) });
   if (field.kind === 'date') return region().day(value);
-  if (field.kind === 'yesno') return value ? 'Yes' : 'No';
+  if (field.kind === 'yesno') return value ? say('yes') : say('no');
   if (field.kind === 'choice') return field.choices.find((c) => c.id === value).name;
   return text;
 }

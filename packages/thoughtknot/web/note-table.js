@@ -1,7 +1,8 @@
 // The table of a note (#3346). Each row is an item and each column a field, read and changed where it stands. The table is
 // one stop for Tab. Enter or an arrow goes in, Tab and the arrows go from cell to cell, and Escape comes back out.
 
-import { Mistake, NOT_A, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { Mistake, canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { thisIsNotFit } from './field-words.js';
 import { colourCell, colourRow, hitsFor } from './note-colours.js';
 import { drawFoot, groupRow } from './note-groups-view.js';
 import { drawerFor } from './note-looks.js';
@@ -19,7 +20,6 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTable', {
   yes: 'Yes',
-  this: 'This {why}.',
   addRow: 'Add a row',
   newRow: 'New row',
   table: 'Table',
@@ -46,7 +46,7 @@ function readCell(ctx, node, col) {
     text,
     isWorked: text !== '' && hasFormula(node, col),
     isWaiting: Boolean(waitingFormula(node, col)),
-    why: readValue(col, raw).fits ? '' : say('this', { why: NOT_A[col.kind] ?? NOT_A.text }),
+    why: readValue(col, raw).fits ? '' : thisIsNotFit(col.kind),
   };
 }
 

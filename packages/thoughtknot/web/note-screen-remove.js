@@ -46,7 +46,7 @@ const say = wordsFor('noteScreenRemove', {
 const SHOWN_MS = 10_000;
 
 /** Deleting a group keeps what is under it, so while it has items the button says what happens: it is ungrouped. */
-const ungroups = (local, node) =>
+export const ungroups = (local, node) =>
   isGroup(node) && local.placements.some((p) => !p.deleted_at && p.parent_id === node.id);
 export const deleteWord = (local, node) => (ungroups(local, node) ? say('ungroup') : say('delete'));
 

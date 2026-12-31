@@ -1,17 +1,66 @@
 // The panel of one field: its name, kind and choices, for every note at once, and taking it away (#3346). Only the user
 // can change what a field is, so an assistant's window leads to ThoughtKnot for that.
 
-import { FIELD_KINDS, formulaOf, isCurrency, takesFormula } from './field-values.js';
+import { formulaOf, isCurrency, takesFormula } from './field-values.js';
+import { kindInside, kindName, kindNames } from './field-words.js';
 import { usualCurrency } from './note-field-add.js';
-import { ANSWER_KINDS, openFieldFormula, openFormula } from './note-formula-jobs.js';
+import { answerKinds, openFieldFormula, openFormula } from './note-formula-jobs.js';
 import { mergeRows, renderMerge } from './note-field-merge.js';
 import { currencySign, hasFormula, noteOf, takeOff, whenReleased } from './note-fields-data.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { region } from './region.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { untitled } from './common-words.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('noteFieldSettings', {
+  notChanged: 'That was not changed. {message}',
+  on: '"{value}" on {title}',
+  notFit: {
+    one: '{count} value does not fit {kind}: {list}. It stays as it is, marked.',
+    other: '{count} values do not fit {kind}: {list}. They stay as they are, marked.',
+  },
+  others: 'others',
+  change: 'Change to {kind}',
+  keep: 'Keep {kind}',
+  choicesLowestFirst: 'Choices, lowest first',
+  choice: 'Choice {number}',
+  moveUp: 'Move {name} up',
+  up: 'Up',
+  remove: 'Remove {name}',
+  addChoice: 'Add a choice',
+  starts: 'Starts on',
+  ends: 'Ends on',
+  notLinked: 'Not linked',
+  deleted: 'Deleted {name}. It is in the Bin.',
+  deletedFrom: {
+    one: 'Deleted {name} from {count} note. It is in the Bin.',
+    other: 'Deleted {name} from {count} notes. It is in the Bin.',
+  },
+  fieldNoLonger: 'That field is no longer there.',
+  name: 'Name',
+  kind: 'Kind',
+  currencyHasThree: 'A currency has three letters, such as AUD.',
+  currencyShown: 'Currency, shown as {sign}',
+  workedOutEvery: 'Worked out on every note that has what the formula needs.',
+  used: { one: 'Used on {count} note.', other: 'Used on {count} notes.' },
+  usedAndChanged: {
+    one: 'Used on {count} note. The name and kind change on all of them.',
+    other: 'Used on {count} notes. The name and kind change on all of them.',
+  },
+  changeFormula: 'Change the formula',
+  everyNote: 'for every note',
+  workOutFormula: 'Work it out with a formula',
+  takeOff: 'Take off {title}',
+  takeOffThis: 'Take off this note',
+  noteOnly: 'this note only',
+  deleteEverywhere: 'Delete everywhere',
+  goesBin: 'goes to the Bin',
+  onlyYouCan: 'Only you can rename, change or delete a field, so that opens in ThoughtKnot.',
+});
 
 const LONG_MS = 10_000;
-const notes = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`;
 const at = (ctx, id) => `${ctx.coreBase()}/fields/${encodeURIComponent(id)}`;
 
 /** Runs a change and draws the panel again. What went wrong is said in the panel, where the user is looking. */
@@ -28,7 +77,7 @@ async function change(ctx, view, fn) {
     if (view.ask === ask) view.ask = null;
   } catch (err) {
     view.why = err.message;
-    if (!view.isOpen()) ctx.setStatus(`That was not changed. ${err.message}`);
+    if (!view.isOpen()) ctx.setStatus(say('notChanged', { message: err.message }));
   }
   view.draw();
 }
@@ -95,21 +144,20 @@ function renderAsk(ctx, view, field) {
   const { misfits, examples, kind, apply } = view.ask;
   const box = mk(doc, 'div', 'tk-f-ask');
   box.setAttribute('role', 'alert');
-  const few = examples.slice(0, 3).map((e) => `"${e.value}" on ${e.title || 'Untitled'}`);
-  const words = `${misfits} ${misfits === 1 ? 'value does' : 'values do'} not fit ${FIELD_KINDS[kind].toLowerCase()}`;
-  const stay = misfits === 1 ? 'It stays as it is, marked.' : 'They stay as they are, marked.';
+  const few = examples.slice(0, 3).map((e) => say('on', { value: e.value, title: e.title || untitled() }));
+  const list = region().list(misfits > few.length ? [...few, say('others')] : few);
   box.append(
-    mk(doc, 'p', '', `${words}: ${few.join(', ')}${misfits > few.length ? ' and others' : ''}. ${stay}`),
+    mk(doc, 'p', '', say('notFit', { count: misfits, kind: kindInside(kind), list })),
     barButton(doc, {
       key: 'kind-yes',
-      label: `Change to ${FIELD_KINDS[kind]}`,
-      text: `Change to ${FIELD_KINDS[kind]}`,
+      label: say('change', { kind: kindName(kind) }),
+      text: say('change', { kind: kindName(kind) }),
       run: () => void apply(),
     }),
     barButton(doc, {
       key: 'kind-no',
-      label: `Keep ${FIELD_KINDS[field.kind]}`,
-      text: `Keep ${FIELD_KINDS[field.kind]}`,
+      label: say('keep', { kind: kindName(field.kind) }),
+      text: say('keep', { kind: kindName(field.kind) }),
       run: () => {
         view.ask = null;
         view.draw();
@@ -126,20 +174,20 @@ function renderChoices(ctx, view, field) {
   const save = (next) =>
     void change(ctx, view, () => patchField(ctx, field, ({ choices }) => ({ choices: next(choices) })));
   const isIt = (one) => (c) => c.id === one.id;
-  box.append(menuHeading(doc, 'Choices, lowest first'));
+  box.append(menuHeading(doc, say('choicesLowestFirst')));
   for (const [i, one] of field.choices.entries()) {
     const row = mk(doc, 'div', 'tk-f-choice');
     const input = textRow(ctx, view, {
       key: `choice-${i}`,
-      label: `Choice ${i + 1}`,
+      label: say('choice', { number: i + 1 }),
       isBare: true,
       value: one.name,
       save: (name) => save((all) => all.map((c) => (isIt(one)(c) ? { ...c, name } : c))),
     });
     const up = barButton(doc, {
       key: `choice-up-${i}`,
-      label: `Move ${one.name} up`,
-      text: 'Up',
+      label: say('moveUp', { name: one.name }),
+      text: say('up'),
       run: () =>
         save((all) => {
           const was = all.findIndex(isIt(one));
@@ -149,7 +197,7 @@ function renderChoices(ctx, view, field) {
     up.disabled = i === 0;
     const drop = barButton(doc, {
       key: `choice-drop-${i}`,
-      label: `Remove ${one.name}`,
+      label: say('remove', { name: one.name }),
       iconName: 'close',
       run: () => save((all) => all.filter((c) => !isIt(one)(c))),
     });
@@ -162,7 +210,7 @@ function renderChoices(ctx, view, field) {
     const id = `${name.slice(0, 40)}-${Date.now().toString(36)}`;
     save((all) => [...all, isTaken(all) ? { id, name } : { name }]);
   };
-  box.append(textRow(ctx, view, { key: 'choice-new', label: 'Add a choice', value: '', save: add }));
+  box.append(textRow(ctx, view, { key: 'choice-new', label: say('addChoice'), value: '', save: add }));
   return box;
 }
 
@@ -173,13 +221,13 @@ function renderDates(ctx, view, field) {
   const dates = local.fields.filter((f) => f.kind === 'date' && !formulaOf(f));
   const now = view.dates ?? { start: field.settings.start ?? '', end: field.settings.end ?? '' };
   for (const [part, label] of [
-    ['start', 'Starts on'],
-    ['end', 'Ends on'],
+    ['start', say('starts')],
+    ['end', say('ends')],
   ]) {
     const row = mk(doc, 'label', 'tk-f-row');
     const pick = mk(doc, 'select', '');
     pick.dataset.k = `dates-${part}`;
-    for (const { id, name } of [{ id: '', name: 'Not linked' }, ...dates]) {
+    for (const { id, name } of [{ id: '', name: say('notLinked') }, ...dates]) {
       const option = mk(doc, 'option', '', name);
       option.value = id;
       option.selected = id === now[part];
@@ -206,8 +254,8 @@ async function deleteEverywhere(ctx, field) {
   const { doc, hostEl } = ctx;
   const out = await ctx.userApi()(at(ctx, field.id), { method: 'DELETE' });
   await ctx.loadStage();
-  const where = out.used > 0 ? ` from ${notes(out.used)}` : '';
-  const message = `Deleted ${field.name}${where}. It is in the Bin.`;
+  const { name } = field;
+  const message = out.used > 0 ? say('deletedFrom', { name, count: out.used }) : say('deleted', { name });
   showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: LONG_MS });
 }
 
@@ -225,7 +273,7 @@ function drawField(ctx, screen, view) {
   // Some browsers count being taken away as leaving, and that would save again, or save half a word.
   for (const input of body.querySelectorAll('input')) input.onblur = null;
   body.textContent = '';
-  if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', 'That field is no longer there.'));
+  if (!field || !node) return void body.append(mk(doc, 'p', 'tk-nm-note', say('fieldNoLonger')));
   const isUser = Boolean(ctx.userApi());
   if (isUser && view.merge) {
     body.append(renderMerge(ctx, view, field));
@@ -235,12 +283,12 @@ function drawField(ctx, screen, view) {
   const isWorked = Boolean(formulaOf(field));
   if (isUser) {
     const rename = (name) => void change(ctx, view, () => patchField(ctx, field, () => ({ name })));
-    body.append(textRow(ctx, view, { key: 'field-name', label: 'Name', value: field.name, save: rename }));
-    body.append(menuHeading(doc, 'Kind'));
+    body.append(textRow(ctx, view, { key: 'field-name', label: say('name'), value: field.name, save: rename }));
+    body.append(menuHeading(doc, say('kind')));
     const kinds = mk(doc, 'div', 'tk-f-kinds');
     kinds.setAttribute('role', 'group');
-    kinds.setAttribute('aria-label', 'Kind');
-    for (const [kind, label] of isWorked ? ANSWER_KINDS : Object.entries(FIELD_KINDS)) {
+    kinds.setAttribute('aria-label', say('kind'));
+    for (const [kind, label] of isWorked ? answerKinds() : kindNames()) {
       const run = () => void pickKind(ctx, view, field, kind);
       kinds.append(menuRow(doc, { key: `kind-${kind}`, label, checked: kind === field.kind, run }));
     }
@@ -253,38 +301,36 @@ function drawField(ctx, screen, view) {
           const patch = ({ settings }) => ({ settings: { ...settings, currency: code } });
           return void change(ctx, view, () => patchField(ctx, field, patch));
         }
-        view.why = 'A currency has three letters, such as AUD.';
+        view.why = say('currencyHasThree');
         return view.draw();
       };
-      const label = `Currency, shown as ${currencySign(currency)}`;
+      const label = say('currencyShown', { sign: currencySign(currency) });
       body.append(textRow(ctx, view, { key: 'field-currency', label, value: currency, save, upper: true }));
     }
     if (field.kind === 'choice') body.append(renderChoices(ctx, view, field));
     if (field.kind === 'duration' && !isWorked) body.append(renderDates(ctx, view, field));
   }
   if (view.why) body.append(renderWhy(doc, view.why));
-  const used = isWorked
-    ? 'Worked out on every note that has what the formula needs.'
-    : `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
-  body.append(mk(doc, 'p', 'tk-nm-note', used.trim()));
+  const used = isWorked ? say('workedOutEvery') : say(isUser ? 'usedAndChanged' : 'used', { count: field.used });
+  body.append(mk(doc, 'p', 'tk-nm-note', used));
   const run = (fn) => () => screen.run(fn);
   if (isWorked && isUser) {
     const go = () => openFieldFormula(ctx, { nodes: [node], fieldId: field.id, button: view.button });
-    body.append(menuRow(doc, { key: 'field-formula', label: 'Change the formula', hint: 'for every note', run: go }));
+    body.append(menuRow(doc, { key: 'field-formula', label: say('changeFormula'), hint: say('everyNote'), run: go }));
   } else if (!isWorked && takesFormula(field)) {
-    const label = hasFormula(node, field) ? 'Change the formula' : 'Work it out with a formula';
+    const label = hasFormula(node, field) ? say('changeFormula') : say('workOutFormula');
     const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
     body.append(menuRow(doc, { key: 'field-formula', label, hint: 'such as [Cost] * 3', run: go }));
   }
-  const off = `Take off ${node.title || 'this note'}`;
+  const off = node.title ? say('takeOff', { title: node.title }) : say('takeOffThis');
   const take = run(() => takeOff(ctx, node, field));
-  if (!isWorked) body.append(menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: take }));
+  if (!isWorked) body.append(menuRow(doc, { key: 'field-off', label: off, hint: say('noteOnly'), run: take }));
   if (isUser) {
     body.append(...mergeRows(ctx, view, field));
     const go = run(() => deleteEverywhere(ctx, field));
-    body.append(menuRow(doc, { key: 'field-delete', label: 'Delete everywhere', hint: 'goes to the Bin', run: go }));
+    body.append(menuRow(doc, { key: 'field-delete', label: say('deleteEverywhere'), hint: say('goesBin'), run: go }));
   } else {
-    const text = 'Only you can rename, change or delete a field, so that opens in ThoughtKnot.';
+    const text = say('onlyYouCan');
     renderElsewhere(doc, body, { text, url: ctx.checkUrl(node.id), key: 'field-elsewhere' });
   }
 }
