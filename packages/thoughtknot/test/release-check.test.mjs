@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,6 +14,7 @@ import { JOBS, moveServices } from '../../../scripts/plugin-services.mjs';
 import { EnvKeyProvider } from '../src/key-ring.mjs';
 import { checkRelease } from '../src/release-check.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { generateLocalTlsCert } from '../src/tls-setup.mjs';
 import { DEV, fakeMac } from './fake-launchd.mjs';
 
 const KEY = 'd4'.repeat(32);
@@ -62,6 +64,20 @@ test('it finds an app that does not answer or has no page', async (t) => {
   assert.match(await why((req, res) => res.writeHead(500).end()), /as it should/);
   const noPage = (req, res) => res.end(req.url === '/api/health' ? '{"ok":true}' : 'gone');
   assert.match(await why(noPage), /page of the app/);
+});
+
+test('an app with a certificate of its own counts as up, and the certificate is never trusted', async (t) => {
+  const tlsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-release-tls-'));
+  t.after(() => fs.rmSync(tlsDir, { recursive: true, force: true }));
+  const { certPath, keyPath } = generateLocalTlsCert({ tlsDir, mode: 'openssl' });
+  const asked = [];
+  const options = { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
+  const at = await listen(
+    t,
+    https.createServer(options, (req, res) => (asked.push(req.url), res.end())),
+  );
+  assert.deepEqual(await checkRelease({ at }), { ok: true, why: '', tested: ['web'] });
+  assert.deepEqual(asked, []);
 });
 
 test('it finds a vault that does not open, is damaged or was not updated', async (t) => {

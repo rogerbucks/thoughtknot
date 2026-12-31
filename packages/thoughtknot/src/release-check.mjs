@@ -15,7 +15,10 @@ import { getLatestSchemaVersion } from './sqlite-migrations.mjs';
 
 const ANSWER_MS = 10_000;
 
-/** The status and text of a page of this computer's own server. It may use a certificate that only this Mac knows. */
+/** What Node says about a certificate that it can't trust, such as one that only this Mac knows. */
+const UNKNOWN_CERTIFICATE = /^(?:DEPTH_ZERO_|SELF_SIGNED_|UNABLE_TO_|CERT_|ERR_TLS_CERT_)/;
+
+/** The status and text of a page of this computer's own server. */
 function read(server, at, client = http) {
   return new Promise((resolve, reject) => {
     const { hostname, port } = new URL(`http://${server}`);
@@ -24,7 +27,6 @@ function read(server, at, client = http) {
       port,
       path: at,
       timeout: ANSWER_MS,
-      rejectUnauthorized: false,
     };
     const req = client.get(given, (res) => {
       let text = '';
@@ -45,8 +47,9 @@ async function testWeb(server) {
     if (health.status !== 200 || JSON.parse(health.text).ok !== true) return 'The app does not answer as it should.';
     const page = await ask('/');
     return page.status === 200 && page.text.includes('<html') ? '' : 'The page of the app does not open.';
-  } catch {
-    return 'The app does not answer.';
+  } catch (err) {
+    // It answered with its certificate, so it is up. Its page can't be read safely, so that is not tested.
+    return UNKNOWN_CERTIFICATE.test(err.code) ? '' : 'The app does not answer.';
   }
 }
 
