@@ -48,9 +48,12 @@ function depthOf(root, el) {
   let deep = isWords ? Number(/tk-md-h(\d)/.exec(el.className)?.[1] ?? 1) : 0;
   for (let at = el.closest('.tk-container'); at && at !== root; at = at.parentElement?.closest('.tk-container'))
     deep += 1;
-  if (el.classList.contains('tk-g-head')) deep += 1;
-  // What stands under the heading of a field, such as a status, is one deeper.
-  else for (let at = el; at && at !== root; at = at.parentElement) if (isUnderField(at)) deep += 1;
+  // What stands under the heading of a field, such as a status, is one deeper. Such a heading is under those of the notes
+  // around its own.
+  const isField = el.classList.contains('tk-g-head');
+  if (isField) deep += 1;
+  for (let at = isField ? el.closest('.tk-container') : el; at && at !== root; at = at.parentElement)
+    if (isUnderField(at)) deep += 1;
   return Math.max(1, deep);
 }
 
