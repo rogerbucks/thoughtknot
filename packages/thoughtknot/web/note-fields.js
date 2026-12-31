@@ -92,13 +92,11 @@ function bindBox(ctx, node, field, { box, fit, isPick, isDate }, saved) {
   };
   box.onkeydown = (ev) => {
     if (ev.key === 'Escape') {
-      // Only out of the field. On its own, Escape would close the whole note.
+      // Only out of the field. On its own, Escape would close the whole note too.
       ev.preventDefault();
       ev.stopPropagation();
-      const wasTyped = fieldDrafts.delete(key);
-      box.value = saved;
+      // Leaving saves what was typed, so Escape never loses it.
       box.blur();
-      if (wasTyped) ctx.renderStage();
     } else if (ev.key === 'Enter' && !isPick) {
       ev.preventDefault();
       box.onblur?.(ev, { again: true });

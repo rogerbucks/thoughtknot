@@ -76,9 +76,19 @@ test('a value that does not fit is kept on screen with the reason, and nothing i
   assert.deepEqual(fx.props(), {});
   assert.equal(fx.box('Plot').value, 'abc');
   assert.equal(fx.why(), '"abc" is not a number.');
-  fx.box('Plot').onkeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
-  await settle();
-  assert.equal(fx.box('Plot').value, '');
+  const escape = async () => {
+    fx.box('Plot').onkeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+    await settle();
+  };
+  await escape();
+  assert.equal(fx.box('Plot').value, 'abc', 'Escape leaves the field and keeps what was typed');
+  assert.equal(fx.why(), '"abc" is not a number.');
+  const box = fx.box('Plot');
+  box.focus();
+  box.value = '7';
+  box.oninput();
+  await escape();
+  assert.deepEqual(fx.props(), { Plot: 7 }, 'Escape saves');
   assert.equal(fx.why(), undefined);
 });
 
