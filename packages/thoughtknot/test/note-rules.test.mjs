@@ -153,6 +153,11 @@ test('a filter hides items, says so above them, and is cleared with its cross', 
   assert.deepEqual(rows(fx), ['gate', 'seeds']);
 });
 
+test('the number in a name has no thousands in a rule', () => {
+  const code = { id: 'c', name: 'Code', kind: 'text', settings: {} };
+  assert.match(ruleWords({ field: code, part: 'number', op: 'over', value: '2027' }), / 2027$/);
+});
+
 test('a value of a filter is typed the user’s way, and kept in the plain form', async (t) => {
   t.after(() => useRegion({}, { languages: ['en-AU'] }));
   const fx = await openFiltered(t);

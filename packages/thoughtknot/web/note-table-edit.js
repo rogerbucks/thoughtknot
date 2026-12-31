@@ -15,7 +15,7 @@ import {
   textOf,
   whenReleased,
 } from './note-fields-data.js';
-import { readLocal, readingLine, readingOf } from './note-typed.js';
+import { howRead, readingLine } from './note-typed.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -211,9 +211,7 @@ function planPaste(table, start, copied) {
           set[cell.col.id] = read.value;
           plan.values.set(cell.node.id, set);
           plan.count += 1;
-          const isFirst = !plan.unsure && readLocal(cell.col, value).isUnsure;
-          const how = isFirst ? readingOf(cell.col, value) : '';
-          if (how) plan.unsure = `“${value.trim()}” was read as ${how}.`;
+          plan.unsure ||= howRead(cell.col, value);
         }
       }
     }

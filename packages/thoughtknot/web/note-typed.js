@@ -11,7 +11,7 @@ const MINUS = /[\u2212\u2010\u2011\u2013]/g;
 const MARKS = /[\u200e\u200f\u061c]/g;
 
 /** Digits of another script become 0 to 9. Those are what `\p{Nd}` holds, always ten in a row. */
-const withPlainDigits = (text) =>
+export const withPlainDigits = (text) =>
   text.replace(/\p{Nd}/gu, (one) => {
     if (one <= '9') return one;
     let zero = one.codePointAt(0);
@@ -158,10 +158,14 @@ const FIGURES = /^(\d{1,4})\s*[./\-\s]\s*(\d{1,2})\s*[./\-\s]\s*(\d{1,4})\.?$/;
 function readFigures(r, text) {
   const [, a, b, c] = FIGURES.exec(text) ?? [];
   if (!a) return null;
-  const isYearFirst = a.length > 2 || (r.dateOrder === 'ymd' && c.length < 3);
-  const year = isYearFirst && a.length < 3 ? a.padStart(2, '0') : isYearFirst ? a : c;
+  const isYearFirst = a.length > 2 || (r.dateOrder === 'ymd' && a.length === 2 && c.length < 3);
+  const year = isYearFirst ? a : c;
   if (isPartYear(r, year)) return null;
-  if (isYearFirst) return madeDay(r, fullYear(year), Number(b), Number(c));
+  if (isYearFirst) {
+    const made = madeDay(r, fullYear(year), Number(b), Number(c));
+    // 31/12/26 is 2031 where the year comes first, and the end of 2026 for whoever copied it from elsewhere.
+    return made && { ...made, isUnsure: a.length === 2 };
+  }
   const [x, y] = [Number(a), Number(b)];
   if (x > 12 && y > 12) return null;
   const isSure = x > 12 || y > 12 || x === y;
@@ -170,7 +174,8 @@ function readFigures(r, text) {
   const isDayFirst = isSure ? x > 12 || (x === y && y <= 12) : r.dateOrder === 'dmy';
   const [day, month] = isDayFirst ? [x, y] : [y, x];
   const made = madeDay(r, fullYear(c), month, day);
-  return made && { ...made, isUnsure: !isSure };
+  const isOtherWay = x !== y && r.dateOrder !== 'ymd' && isDayFirst !== (r.dateOrder === 'dmy');
+  return made && { ...made, isUnsure: !isSure, isOtherWay };
 }
 
 /** The stored form of a date as the user writes it, or null. `isUnsure` says that elsewhere it would mean another day. */
@@ -180,7 +185,12 @@ function readDay(typed, r) {
     .replace(/[日일]$/, '')
     .trim();
   const isOurs = r.calendar === 'gregory';
-  if (dayOf(text) !== null && (isOurs || isNear(Number(text.slice(0, 4))))) return { text };
+  if (dayOf(text) !== null) {
+    // 2026-12-31 is always read as it is stored. 2569-12-31 can be a year of the user's own calendar.
+    const year = Number(text.slice(0, 4));
+    const canBeTheirs = !isOurs && !isNear(year) && (YEARS_FROM[r.calendar]?.(year) ?? []).some(isNear);
+    if (!canBeTheirs) return { text };
+  }
   if (FIGURES.test(text)) return readFigures(r, text);
   // Another calendar can have a number in the name of a month, so what the app itself writes goes first there.
   const shown = () => (/\d\D+\d/.test(text) ? dayAsShown(r, typed) : null);
@@ -211,6 +221,10 @@ export function formulaShown(stored, fields) {
   return inFormula(shown, (part) => part.replaceAll(',', ';').replace(/(\d*)\.(\d+)/g, '$1,$2'));
 }
 
+/** What to know about the signs of a formula, where they differ from the usual ones. */
+export const formulaHint = () =>
+  isDecimalComma(region().signs) ? 'Put a semicolon between values, as in ROUND([Cost]; 2).' : '';
+
 /** What is stored for a formula as the user typed it. Throws when it can't be read. */
 export function formulaTyped(typed, fields) {
   // Arabic has its own digits, decimal sign, comma and semicolon, and none of them can mean anything else.
@@ -218,16 +232,22 @@ export function formulaTyped(typed, fields) {
   const arabic = { '٫': '.', '،': ',', '؛': isComma ? ';' : ',' };
   const text = inFormula(typed, (part) => withPlainDigits(part).replace(/[٫،؛]/g, (sign) => arabic[sign]));
   if (!isComma) return storedFormula(text, fields);
+  const found = { decimal: false, between: false };
   const plain = inFormula(text, (part, i) => {
     if (region().signs.group === '.' && /\d\.\d/.test(part))
       throw new FormulaError('Write decimals with a comma, as in 1,5, and leave out thousands.');
     // A comma after a number, a sign or an opening bracket belongs to a number. After a name or `)` it stands between two.
-    const commas = part.replace(/,(?=\d)/g, (_, from) => {
+    const commas = part.replace(/,/g, (_, from) => {
+      const next = part[from + 1] ?? '[';
       const before = part.slice(0, from).trimEnd().at(-1) ?? (i === 0 ? '=' : ')');
-      return before === ')' ? ',' : '.';
+      const isDecimal = /\d/.test(next) && before !== ')';
+      if (isDecimal) found.decimal = true;
+      else if (next !== ' ') found.between = true;
+      return isDecimal ? '.' : ',';
     });
     return commas.replaceAll(';', ',');
   });
+  if (found.decimal && found.between) throw new FormulaError(`A comma is for decimals here. ${formulaHint()}`);
   try {
     return storedFormula(plain, fields);
   } catch (err) {
@@ -248,7 +268,8 @@ export const signsOf = (field) => (currencyOf(field) ? region().moneySigns(curre
 const EXAMPLE = '1.5';
 /**
  * Reads a value of a field. `text` is its plain form, or the text itself where there is nothing to change. `why` says
- * what to do about one that can't be read. `isUnsure` marks one that means something else in another country.
+ * what to do about one that can't be read. `isUnsure` marks one that means something else in another country, and
+ * `isOtherWay` a date such as 5/13/2027 where the day comes first.
  */
 export function readLocal(field, typed) {
   const r = region();
@@ -276,6 +297,12 @@ export function readingOf(field, typed) {
   const { text, plain, isUnsure } = readLocal(field, typed);
   if (field.kind === 'date' && text !== typed.trim() && dayOf(text) !== null) return region().day(text, 'long');
   return isUnsure && plain ? numberShown(plain, signsOf(field)) : '';
+}
+
+/** The same in words, for the message after a paste. Empty when it could mean only one thing. */
+export function howRead(field, typed) {
+  const how = readLocal(field, typed).isUnsure ? readingOf(field, typed) : '';
+  return how && `“${typed.trim()}” was read as ${how}.`;
 }
 
 /** Whether the browser's own date box may write a date in another way than the app does. */

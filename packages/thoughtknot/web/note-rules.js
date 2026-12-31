@@ -210,8 +210,11 @@ export function ruleWords(rule) {
     if (!text) return '…';
     if (kind === 'choice') return field.choices.find((c) => c.id === text)?.name ?? '…';
     if (kind === 'month') return region().months()[Number(text) - 1] ?? '…';
-    if (kind === 'number')
-      return field.kind === 'money' ? region().money(text, field.settings?.currency) : region().number(text);
+    if (kind === 'number') {
+      if (field.kind === 'money') return region().money(text, field.settings?.currency);
+      // The number in words such as INV-2027 is part of a name, and has no thousands.
+      return region().number(text, { useGrouping: isNumberKind(field.kind) });
+    }
     return kind === 'date' ? shortDate(text) : text;
   };
   const about = part ? ` (${PARTS[field.kind].find(([one]) => one === part)[1].toLowerCase()})` : '';

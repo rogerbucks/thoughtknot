@@ -1,7 +1,7 @@
 // Dates and numbers typed in the user's own format, and stored in the plain one (#3468).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formulaShown, formulaTyped, readLocal, readingOf } from '../web/note-typed.js';
+import { formulaHint, formulaShown, formulaTyped, readLocal, readingOf } from '../web/note-typed.js';
 import { boxValue } from '../web/note-fields-data.js';
 import { readValue } from '../web/field-values.js';
 import { region, useRegion } from '../web/region.js';
@@ -95,6 +95,9 @@ test('a date is read in the order of the user, and in their calendar', () => {
   all(DATE, [
     ['2026年12月31日', '2026-12-31'],
     ['3/4/2027', null],
+    ['27/4/3', '2027-04-03?'],
+    ['31/12/26', '2031-12-26?'],
+    ['3/4/27', null],
   ]);
   live('th-TH', { calendar: 'buddhist' });
   all(DATE, [
@@ -191,10 +194,21 @@ test('a year of another calendar is not taken for one of ours', () => {
   ]);
   live('th-TH', { calendar: 'buddhist', dateOrder: 'ymd' });
   assert.equal(region().day('2026-12-31', 'figures'), '2569-12-31');
-  all(DATE, [
-    ['2569-12-31', '2026-12-31'],
-    ['1405-10-10', null],
-  ]);
+  all(DATE, [['2569-12-31', '2026-12-31']]);
+});
+
+test('a date from the browser’s own box is kept in any calendar, and a formula with commas of two kinds is refused', () => {
+  live('th-TH', { calendar: 'buddhist' });
+  all(DATE, [['1750-05-01', '1750-05-01']]);
+  live('de-DE');
+  const fields = [{ id: 'f1', name: 'Cost', kind: 'number' }];
+  for (const typed of ['=IF([Cost]="x",1,0)', '=IF([Cost],1,5)', '=SUM([Cost],[Cost],1,5)'])
+    assert.throws(() => formulaTyped(typed, fields), /Put a semicolon between values/, typed);
+  assert.equal(formulaTyped('=IF([Cost]="x";1,5;0)', fields), '=IF([f1]="x",1.5,0)');
+  assert.equal(formulaTyped('=ROUND([Cost],2)', fields), '=ROUND([f1],2)');
+  assert.match(formulaHint(), /semicolon/);
+  live('en-AU');
+  assert.equal(formulaHint(), '');
 });
 
 test('an amount is written in its box with the signs that it is read with', () => {

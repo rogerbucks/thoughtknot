@@ -75,8 +75,9 @@ which is all that the server, formulas and assistants know.
 | `3/4/2027` | 3 April or 4 March, by the user's date order. `2026-12-31` is always read |
 | `31/12/2569` with the Buddhist calendar | 31 December 2026 |
 | `3 de abril de 2027`, or any date copied from the app | 3 April 2027. The one exception is a Hebrew date with its numbers in letters |
+| `31/12/26` where the year comes first | 26 December 2031, and the app says so |
 | `3 April 202`, `10:11:12`, `10-11 April` | Refused |
-| `=ROUND([Cost]*1,5; 2)` | Where the comma is for decimals, a semicolon stands between values, as in spreadsheets |
+| `=ROUND([Cost]*1,5; 2)` | Where the comma is for decimals, a semicolon stands between values, as in spreadsheets. Commas of both kinds in one formula are refused |
 
 - Something that means another thing in another country shows how it is read beside the box, before it is saved. After a
   paste, the message gives the first one, with Undo.
@@ -84,6 +85,8 @@ which is all that the server, formulas and assistants know.
   use the money signs, and an amount that could be either shows how it is read.
 - An open box shows the user's own decimal sign and no thousands. One that is opened and left alone is not saved.
 - The browser's own date box follows the browser. When the app is set another way, the date stands beside it in words.
+- A new table that is pasted is read in the same way (`web/new-table-paste.js`). A column that can't all be read as one
+  kind stays text, and so does one with codes such as `0412`.
 - CSV files stay in the plain form.
 
 ## Telling an AI
