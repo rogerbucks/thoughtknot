@@ -6,8 +6,9 @@ import { howRead, readLocal, withPlainDigits } from './note-typed.js';
 
 const isBlank = (text) => text.trim() === '';
 const isDate = (text) => !readLocal({ kind: 'date' }, text).isWrong;
-/** 01 April 2027 starts with a 0 too, and is no code. */
-const hasCode = (texts) => texts.some((text) => isCode(withPlainDigits(text)) && !isDate(text));
+/** 01 April 2027 and 01/04/2027 start with a 0 too, and are no codes. 01 02 03 is one. */
+const hasCode = (texts) =>
+  texts.some((text) => isCode(withPlainDigits(text)) && (/^[\d\s]+$/.test(withPlainDigits(text)) || !isDate(text)));
 
 /** Reads copied cells as one kind. Gives null when one of them isn't that. `unsure` says how the first unclear one was read. */
 function readAll(field, texts) {

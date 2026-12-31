@@ -176,12 +176,29 @@ test('an amount in a filter is typed as in its own field, with a line that says 
   const fx = await openFiltered(t);
   useRegion({}, { languages: ['en-DE'] });
   await type(fx, 'filter-0-value', '12.50');
-  assert.match(JSON.stringify(saved(fx)), /"12\.50"/);
-  assert.equal(fx.byKey('filter-0-value').value, '12.50');
+  assert.match(JSON.stringify(saved(fx)), /"12\.5"/);
+  assert.equal(fx.byKey('filter-0-value').value, '12.5');
   const box = fx.byKey('filter-0-value');
   box.value = '1.250';
   box.oninput();
   assert.match(fx.panel('options'), /= 1\.250/);
+});
+
+test('a percentage in a filter is kept without its sign, so it can be changed as it is shown', async (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const fx = await openTable(t);
+  const { field } = await fx.api('/api/core/research/fields', {
+    method: 'POST',
+    body: { name: 'Rate', kind: 'percent' },
+  });
+  await fx.ws.load();
+  await settle();
+  useRegion({}, { languages: ['de-DE'] });
+  for (const key of ['options', 'options-filter', 'filter-add']) await press(fx, key);
+  await pick(fx, 'filter-0-field', field.id);
+  await type(fx, 'filter-0-value', '25,5 %');
+  assert.match(JSON.stringify(saved(fx)), /"25\.5"/);
+  assert.equal(fx.byKey('filter-0-value').value, '25,5');
 });
 
 test('several filters go together by all or by any', async (t) => {
