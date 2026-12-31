@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { placeRecord, quoteOf } from './core-repo-marks.mjs';
+import { placeRecord, quoteOf } from './core-repo-places.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';

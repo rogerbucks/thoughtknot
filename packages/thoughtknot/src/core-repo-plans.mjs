@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { notesOfPlan, placeRecord, plansIn } from './core-repo-marks.mjs';
+import { notesOfPlan, placeRecord, plansIn } from './core-repo-places.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { openTexts, toDosIn } from './to-do-checks.mjs';

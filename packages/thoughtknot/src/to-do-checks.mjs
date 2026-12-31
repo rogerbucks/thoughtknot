@@ -3,7 +3,7 @@
 import { readLines, seenIn } from '../web/note-screen-words-read.js';
 import { sameColumn } from './checked-records.mjs';
 import { toDoComments } from './core-repo-comments.mjs';
-import { plansIn } from './core-repo-marks.mjs';
+import { plansIn } from './core-repo-places.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 const FIELDS = ['note', 'text', 'summary', 'body'];
