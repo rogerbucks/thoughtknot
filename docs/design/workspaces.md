@@ -200,8 +200,8 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **An assistant isn't told that others exist.** Not by name, number, error, path, link, history, backup list, repair notice or
   time taken. One that it wasn't given and one that isn't there get the same answer.
 - **Each connection has a level,** and each workspace says which levels it accepts. Roger asked on 31 December 2026 to keep
-  secure, trusted and untrusted AI apart. The security work defines the levels and what each may do. A connection without a
-  level counts as untrusted. The user has to give the workspace **and** the workspace has to accept the level. Both are checked in the router,
+  secure, trusted and untrusted AI apart. [ai-levels.md](ai-levels.md) has the levels and what each may do. A connection is
+  trusted or untrusted, never secure. The user has to give the workspace **and** the workspace has to accept the level. Both are checked in the router,
   and both are in the sealed list. No level ever reaches private notes through a tool (rule 6).
 - **A new connection starts as untrusted and with no workspace.** A new workspace accepts secure and trusted connections, not
   untrusted ones, until the user says so. The first workspace accepts all three, because it had them before.
@@ -210,6 +210,10 @@ An assistant reaches a workspace only if the user gave it, and only its research
 - **Only the signed-in browser can change this,** and make, archive, copy or set the workflow of a workspace. The pane shows and
   switches between the ones that Antigravity was given. It says where the assistant last wrote, if that isn't the one on screen.
 - Until workflow is built (step 6), an assistant can only read in a new workspace.
+- **One door checks each message,** before anything is opened: who is calling, which workspaces it has, and whether it may do this
+  kind of work ([ai-levels.md](ai-levels.md)). It gives the message to the tools of one workspace. The door is built; assistants
+  are connected to it in the next part of step 3.
+- With several, the tools end in `_in`, such as `thoughtknot_search_in`, and `thoughtknot_workspaces` lists the workspaces.
 
 This is a check by the app. [GUIDE.md](../../packages/thoughtknot/GUIDE.md) says where every connection's limits end.
 

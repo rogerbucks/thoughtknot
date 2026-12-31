@@ -3,8 +3,9 @@
 // `app` is { configDir, spacesRoot, keyStore }: where the list and the folders are, and who keeps the app key.
 import fs from 'node:fs';
 import path from 'node:path';
+import { LEVELS } from './ai-levels.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { AI_LEVELS, areConnections, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
+import { areConnections, areJobs, areLevels, openConnection, withConnectionOn } from './space-access.mjs';
 import {
   LIST_SEEN_KEY,
   assertSpaceCode,
@@ -47,7 +48,8 @@ function isGoodEntry(entry) {
     entry.holds.length > 0 &&
     entry.holds.every((held) => SPACE_HOLDS.includes(held)) &&
     Number.isInteger(entry.restores) &&
-    areLevels(entry.levels)
+    areLevels(entry.levels) &&
+    areJobs(entry.jobs)
   );
 }
 
@@ -203,7 +205,8 @@ export function newSpaceEntry(list, { code, holds, name, first = false, root }) 
     lastBackupAt: null,
     dueAt: null,
     // The first one takes who it took before. A new one takes no outside assistant until the user says so.
-    levels: first ? [...AI_LEVELS] : AI_LEVELS.filter((level) => level !== 'untrusted'),
+    levels: first ? [...LEVELS] : LEVELS.filter((level) => level !== 'untrusted'),
+    jobs: {},
   };
 }
 

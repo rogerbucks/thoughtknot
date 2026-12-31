@@ -262,8 +262,8 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
  */
 export function changeAccess(app, change) {
   const { before, after } = saveAccess(app, change);
-  const about = (list, { code, levels }) =>
-    JSON.stringify([levels, list.connections.filter((one) => one.spaces.includes(code))]);
+  const about = (list, { code, levels, jobs }) =>
+    JSON.stringify([levels, jobs, list.connections.filter((one) => one.spaces.includes(code))]);
   for (const entry of after.spaces) {
     const old = before.spaces.find((one) => one.code === entry.code);
     if (entry.first || entry.state !== 'ready' || about(before, old) === about(after, entry)) continue;
