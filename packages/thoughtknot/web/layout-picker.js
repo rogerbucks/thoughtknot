@@ -203,6 +203,13 @@ const fits = (id, query) => {
   return query.split(/\s+/).every((word) => held.includes(word));
 };
 
+/** How near a name is to what was typed. A layout that is called that comes before one that only has it as another word. */
+const farFrom = (id, query) => {
+  const name = say(id).toLowerCase();
+  if (!query || name === query) return 0;
+  return name.startsWith(query) ? 1 : 2;
+};
+
 const AMOUNTS = new Set(['money', 'number']);
 const MOST = 4;
 /** A picture that is an item, or one in the words of a note. */
@@ -311,9 +318,14 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
         tiles([...why.keys()], 'suits', (id) => why.get(id)),
       );
     }
-    for (const [kind, all] of Object.entries(KINDS)) {
-      const left = all.filter((one) => (!picker.kind || picker.kind === kind) && (!query || fits(one, query)));
-      if (left.length > 0) picker.list.append(menuHeading(doc, say(kind)), tiles(left, 'layout'));
+    const far = (one) => farFrom(one, query);
+    const found = Object.entries(KINDS)
+      .filter(([kind]) => !picker.kind || picker.kind === kind)
+      .map(([kind, all]) => [kind, all.filter((one) => !query || fits(one, query)).sort((a, b) => far(a) - far(b))])
+      .filter(([, left]) => left.length > 0)
+      .sort(([, [a]], [, [b]]) => far(a) - far(b));
+    for (const [kind, left] of found) {
+      picker.list.append(menuHeading(doc, say(kind)), tiles(left, 'layout'));
     }
     if (!picker.first) picker.list.append(mk(doc, 'p', 'tk-nm-note', say('none')));
   };

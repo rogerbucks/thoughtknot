@@ -7,6 +7,7 @@ import { PEN, STRENGTH, canFill, colourOf, paintOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
 import { linesOn, pickInk, pickedLines, rowOf, saveEach, whenSaved } from './note-screen-ink-pick.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
+import { stopPainting } from './note-theme-painter.js';
 import { createPens } from './pen-list.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -501,6 +502,8 @@ export function bindPens(ctx, screen) {
   ctx.toggleDraw = (isOn, { picks = false } = {}) => {
     const { drawMode } = ctx.inkController.getState();
     if (isOn === drawMode) return;
+    // The painter takes every press, so the pen would draw nothing.
+    if (!drawMode) stopPainting(ctx);
     toggleDraw();
     if (!drawMode) return;
     if (picks) void pickNewest(ctx);

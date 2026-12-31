@@ -17,6 +17,7 @@ const say = wordsFor('noteThemePainter', {
   pressItemShould: 'Press the item that should look the same. A press beside the items stops, and so does Esc.',
 });
 
+const isHeading = (el) => el.classList.contains('tk-container-title');
 const TWICE_MS = 500;
 
 export const isPainting = ({ local }) => Boolean(local.painter);
@@ -59,6 +60,8 @@ export function togglePainter(ctx, { style }) {
     local.painter.stays = true;
     return void ctx.setStatus(say('pressEachItem'));
   }
+  // The pen takes every press too, so it is one or the other.
+  if (ctx.inkController?.getState().drawMode) ctx.toggleDraw(false);
   const press = (ev) => {
     const el = ev.target?.closest?.(ITEM);
     ev.preventDefault?.();
@@ -69,10 +72,15 @@ export function togglePainter(ctx, { style }) {
     else void paint(ctx, el);
   };
   const key = (ev) => {
-    if (ev.key !== 'Escape') return;
+    // Enter and Space on an item do what a press on it does. On a button they stay the button's own.
+    const el = ['Enter', ' '].includes(ev.key) ? ev.target?.closest?.(ITEM) : null;
+    // A group has the focus on its heading.
+    const on = el && (el === ev.target || (el.classList.contains('is-group') && isHeading(ev.target))) ? el : null;
+    if (ev.key !== 'Escape' && !on) return;
     ev.preventDefault();
     ev.stopPropagation();
-    stopPainting(ctx);
+    if (on && !on.classList.contains('is-root')) void paint(ctx, on);
+    else stopPainting(ctx);
   };
   const kinds = ['pointerdown', 'mousedown', 'click', 'dblclick'];
   for (const kind of kinds) ui.scroll.addEventListener(kind, press, true);
