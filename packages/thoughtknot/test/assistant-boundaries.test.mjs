@@ -561,7 +561,10 @@ function fillTables(store, { researchDb, researchRepo: repo }) {
   return { kept, binned };
 }
 
-test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
+/**
+ * Every tool, in a vault with what `fillMore` adds and in one without. `hidden` reads those rows, which stay as they are.
+ */
+async function answersTheSame(t, { fillMore, hidden, words }) {
   const clock = repeatable(t);
   // The numbers of the history go up, and the file gets bigger, with everything that anyone does.
   const plain = (answer) =>
@@ -624,16 +627,11 @@ test('every tool answers an assistant as if there were no data tables, and chang
     ].map((one) => (typeof one === 'string' ? { path: one } : one)),
   });
   clock.restart();
-  const full = openApp(t, { fill: fill((...app) => (ids = fillTables(...app))) });
-  const tables = () => {
-    const { nodes, datasets, data_changes: changes, data_pastes: pastes } = full.research();
-    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
-  };
-  const before = tables();
-  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
+  const full = openApp(t, { fill: fill((...app) => (ids = fillMore(...app))) });
+  const before = hidden(full);
   const calls = callsFor(ids);
   const answers = await everyAnswer(full, clock, { calls });
-  assert.deepEqual(tables(), before, 'a tool changed a data table');
+  assert.deepEqual(hidden(full), before, 'a tool changed what it may not see');
   clock.restart();
   const without = openApp(t, { fill: fill(() => {}) });
   const expected = await everyAnswer(without, clock, { calls });
@@ -641,9 +639,60 @@ test('every tool answers an assistant as if there were no data tables, and chang
   answers.forEach(({ label, args, answer }, i) => {
     const difference = firstDifference(plain(answer), plain(expected[i].answer));
     if (difference) failures.push(`${label}${difference}`);
-    if (!/wombat|7391/.test(JSON.stringify(args)) && /wombat|7391/.test(answer)) failures.push(`${label} tells`);
+    if (!words.test(JSON.stringify(args)) && words.test(answer)) failures.push(`${label} tells`);
   });
   assert.equal(failures.join('\n\n'), '');
+  return { full, ids, before };
+}
+
+test('every tool answers an assistant as if there were no data tables, and changes none', async (t) => {
+  const hidden = (app) => {
+    const { nodes, datasets, data_changes: changes, data_pastes: pastes } = app.research();
+    return { nodes: nodes.filter((n) => n.kind === 'dataset'), datasets, changes, pastes };
+  };
+  const { before } = await answersTheSame(t, { fillMore: fillTables, hidden, words: /wombat|7391/ });
+  assert.equal(before.nodes.length, 2 + APP_WORDS.length);
+});
+
+const MARK = { privacy_tier: 'tier1_private' };
+/** Notes, a link and a place that an older version let in with a private mark, and what can hang on those. */
+function fillMarked(store, { researchDb, researchRepo: repo }) {
+  const { db } = researchDb;
+  const mark = (table, id, column, value) =>
+    assert.equal(db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(value, id).changes, 1);
+  const make = (id, title = `Diary ${TABLE_WORD} ${id}`) =>
+    repo.createNode(
+      { id, role: 'element', kind: 'items', title, topic: 'garden', content_json: { text: title } },
+      USER,
+    );
+  const [kept, binned] = ['diary', 'old-diary'];
+  for (const id of [kept, binned, 'third', 'fourth', 'fifth']) make(id);
+  repo.createPlacement({ id: 'in-everything', parent_id: 'everything', child_id: kept }, USER);
+  repo.createPlacement({ id: 'in-holder', parent_id: 'holder', child_id: kept }, USER);
+  repo.createEdge({ id: 'to-diary', from_id: 'plain', to_id: kept, kind: 'related' }, USER);
+  repo.createEdge({ id: 'from-linked', from_id: 'linked', to_id: kept, kind: 'related' }, USER);
+  addComment(repo, { node_id: kept, body: `Ask about ${TABLE_WORD}` }, USER);
+  repo.createEdge({ id: 'own-mark', from_id: 'linked', to_id: 'plain', kind: 'supports' }, USER);
+  repo.createPlacement({ id: 'own-place', parent_id: 'holder', child_id: 'plain' }, USER);
+  const frozen = { nodes: [{ ...repo.getNode('plain'), content_json: JSON.stringify({ text: TABLE_WORD, ...MARK }) }] };
+  repo.createSnapshot({ id: 'frozen', rootNodeId: 'everything', payload: { nodes: [repo.getNode(kept)] } });
+  repo.createSnapshot({ id: 'frozen-too', rootNodeId: 'everything', payload: frozen });
+  repo.softDeleteNode(binned, USER);
+  mark('nodes', kept, 'content_json', JSON.stringify({ text: TABLE_WORD, ...MARK }));
+  mark('nodes', binned, 'properties_json', JSON.stringify({ Code: TABLE_WORD, ...MARK }));
+  mark('nodes', 'third', 'content_json', JSON.stringify({ blocks: [{ text: TABLE_WORD, privacy_tier: ' Private ' }] }));
+  mark('nodes', 'fourth', 'content_json', JSON.stringify({ properties: { privacy_tier: 'TIER1' } }));
+  mark('nodes', 'fifth', 'content_json', '{"privacy\\u005ftier":"\\u0070rivate"}');
+  mark('edges', 'own-mark', 'properties_json', JSON.stringify({ label: TABLE_WORD, ...MARK }));
+  mark('placements', 'own-place', 'properties_json', JSON.stringify({ label: TABLE_WORD, ...MARK }));
+  return { kept, binned };
+}
+
+test('every tool answers an assistant as if nothing were marked private, and changes none of it', async (t) => {
+  const hidden = (app) => app.research().nodes.filter((n) => /[Dd]iary|third|fourth|fifth/.test(n.id));
+  const { full, ids } = await answersTheSame(t, { fillMore: fillMarked, hidden, words: /wombat/ });
+  // The user still has all of it, also in the app's own window.
+  assert.equal(full.coordinator.researchRepo.getNode(ids.kept).title, `Diary ${TABLE_WORD} ${ids.kept}`);
 });
 
 test('no tool shows or finds the value of a deleted field, in the note, its history or a frozen copy', async (t) => {

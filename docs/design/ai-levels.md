@@ -104,6 +104,15 @@ ask or no. The strictest of these counts:
 - An AI can't see or change the mark.
 - **The app can't see that an ordinary note is about money.** The screen says so beside the setting.
 
+### What no assistant gets, at any level
+
+- **A record in the research notes that is marked private.** New ones are refused there. One from before is left out for every
+  assistant in the same way as finance, with its comments, its links and the frozen copies that hold it, and no answer says so.
+  A link or a place with the mark is left out too. The user still sees all of it, and it's open again once the user takes the
+  mark off.
+- **Data tables,** until there is a tool for them (docs/design/data-tables.md).
+- `src/only-for-user.mjs` says what these are. No one is asked about them, so there is no setting.
+
 ## Who sets it
 
 **Only the user, in the signed-in browser.** Not in the Antigravity pane, not with a tool, and not from the phone view of an AI.
