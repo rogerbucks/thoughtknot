@@ -93,6 +93,28 @@ test('Tour goes to each item and dims the others, and a press never opens or sel
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
 });
 
+test('Tour goes to an item in its own place, not to where the words of another item show it too', async (t) => {
+  const fx = await withMoments(t);
+  const { ui, doc } = fx.ws.inner();
+  const [jobs, diary] = ['jobs', 'diary'].map((id) =>
+    fx.all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root')),
+  );
+  const inWords = doc.createElement('div');
+  inWords.className = 'tk-embed';
+  const copy = doc.createElement('div');
+  copy.className = diary.className;
+  copy.dataset.nodeId = 'diary';
+  inWords.append(copy);
+  jobs.append(inWords);
+  const all = [...ui.treeHost.querySelectorAll('[data-node-id]')];
+  assert.ok(all.indexOf(copy) > -1 && all.indexOf(copy) < all.indexOf(diary), 'the copy comes first on the page');
+  fx.ws.inner().show.start('tour');
+  await fx.key('ArrowRight');
+  await fx.key('ArrowRight');
+  const isDim = (el) => el.classList.contains('is-show-dim');
+  assert.deepEqual([fx.at(), isDim(jobs), isDim(diary)], ['3 of 3', true, false]);
+});
+
 test('by itself it goes on after a while, can be paused, and starts again when it should', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.timers.reset();

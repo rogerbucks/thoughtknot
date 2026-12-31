@@ -3,12 +3,14 @@
 
 /** `base` is where that vault is, such as /api/core/research/. */
 export function unsavedIn(local, base) {
-  const { unsaved, drafts = [], fieldDrafts = [], formulaDrafts = [] } = local;
+  const { unsaved, drafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
   const all = [
     // Titles and text, and a line that was drawn, which has a name instead of words.
     ...[...unsaved].map(([key, it]) => [key, it.what ?? it.title]),
     ...[...fieldDrafts].map(([key, it]) => [key, it.text]),
     ...[...formulaDrafts].filter(([, words]) => words.trim() !== '='),
+    // The name of a moment or the words of a sound, while they are typed.
+    ...[...timelineTyping].flatMap(([key, it]) => (unsaved.has(key) ? [] : [[key, it.words]])),
     // Comments.
     ...drafts,
   ];

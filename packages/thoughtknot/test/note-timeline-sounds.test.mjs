@@ -306,3 +306,35 @@ test('a voice is recorded into the note where it was started, and a refused micr
   await recordVoice(mine, tl, () => {});
   assert.match(said.at(-1), /microphone is not allowed/);
 });
+
+test('in a note that repeats, one element plays the sound each time round, and goes when the sound does', async (t) => {
+  const { node, elements, tl } = await withTimeline(t);
+  const sound = {
+    id: 'bell',
+    nodeId: node.id,
+    at: 0,
+    from: 0,
+    to: 900,
+    volume: 1,
+    isOff: false,
+    kind: 'music',
+    words: '',
+  };
+  const data = { cues: [], moments: [{ at: 3000 }], sounds: [], inner: [{ how: 'loop', at: 0, long: 1000, data: { sounds: [sound] } }] }; // prettier-ignore
+  t.after(() => tl.sounds.show(null));
+  tl.sounds.show(data);
+  const heard = [];
+  for (const ms of [100, 1100, 2100]) {
+    tl.sounds.follow({ playing: true, ms });
+    tl.sounds.show(data);
+    // The item in the note has a player of its own, which stays silent.
+    heard.push(elements.flatMap((el, i) => (el.isOn ? [i] : [])).join());
+  }
+  assert.equal(heard[0].length, 1);
+  assert.deepEqual(heard, [heard[0], heard[0], heard[0]]);
+  tl.sounds.show(null);
+  assert.equal(
+    elements.some((el) => el.isOn),
+    false,
+  );
+});

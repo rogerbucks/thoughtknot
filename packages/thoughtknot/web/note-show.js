@@ -40,11 +40,13 @@ function stopsOf(ctx) {
   }));
 }
 
-const elementOf = ({ ui }, id) =>
+/** An item that is also shown in the words of another is meant in its own place. */
+const elementOf = (ctx, id) =>
   (id &&
-    [...(ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].find(
-      (el) => el.dataset.nodeId === id && el.getClientRects?.().length !== 0,
-    )) ||
+    (itemsOfNote(ctx).find((el) => el.dataset.nodeId === id) ??
+      [...(ctx.ui.treeHost.querySelectorAll?.('[data-node-id]') ?? [])].find(
+        (el) => el.dataset.nodeId === id && el.getClientRects?.().length !== 0,
+      ))) ||
   null;
 
 function createShow(ctx) {
@@ -183,6 +185,8 @@ function createShow(ctx) {
     if (how === 'moments') ctx.timeline.sounds.prime();
     if (local.selectedNodeId) ctx.selectItem?.(null);
     if (isDrawing(ctx)) ctx.toggleDraw();
+    // Only matches would leave out the other items without a word.
+    screen.find.close({ refocus: false });
     const was = [ui.scroll.scrollLeft, ui.scroll.scrollTop];
     Object.assign(show, { was, wasAt: player.currentTimeMs, noteId: local.activeContainerId });
     hostEl.classList.add('is-show');

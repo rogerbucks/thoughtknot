@@ -1,8 +1,19 @@
 // Putting items inside another note, and taking them up a level (#3369). A move takes the old place away and makes a new
 // one, so the item itself never changes. Each is one entry in the change log, and either all of it is saved or none.
-import { MAP_FIELDS, detectPlacementCycle } from './core-constraints.mjs';
+import { MAP_FIELDS } from './core-constraints.mjs';
 import { changeDrawing } from './core-repo-drawings.mjs';
-import { asShown, change, isNote, joinedTo, keptOf, nodeRow, readPlaces } from './core-repo-groups.mjs';
+import { assertMayFreeze } from './core-repo-frozen.mjs';
+import {
+  asShown,
+  change,
+  joinedTo,
+  keptOf,
+  named,
+  nodeRow,
+  openUp,
+  readPlaces,
+  refuseLoop,
+} from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { NOTE_OPTIONS } from './core-repo-note-options.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -10,25 +21,10 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_MOVED = 500;
 const MAX_ORDERED = 5000;
-const named = (node) => `"${node?.title || 'Untitled'}"`;
-
-/** A plain note becomes able to hold others when the first item is put in it. Its id, words, links and check stay. */
-function openUp(db, ctx, note) {
-  if (note.role === 'container') return note;
-  if (note.role !== 'element' || !isNote(note)) throw new Refusal('schema', `${named(note)} can’t hold other items.`);
-  change(db, ctx, 'nodes', note, { role: 'container', default_layout: note.default_layout ?? 'flow' });
-  return nodeRow(db, note.id);
-}
-
-function refuseLoop(db, note, childId) {
-  if (note.id === childId) throw new Refusal('schema', `${named(note)} can’t go inside itself.`);
-  if (!detectPlacementCycle(db, note.id, childId)) return;
-  const [inner, outer] = [named(note), named(nodeRow(db, childId))];
-  throw new Refusal('schema', `${inner} is inside ${outer}, so ${outer} can’t go inside it.`);
-}
 
 /** Adds one item to a note, as POST /placements does. The user can add to a plain note, and an assistant can't. */
 export function placeItem(repo, input, rawCtx) {
+  assertMayFreeze(rawCtx, { frozen_snapshot_id: null }, input?.frozen_snapshot_id);
   const ctx = { ...rawCtx, now: rawCtx.now || nowUtcZ() };
   return repo.studioDb.writeImmediate((db) => {
     const note = nodeRow(db, String(input?.parent_id));
