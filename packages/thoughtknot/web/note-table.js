@@ -13,7 +13,7 @@ import { CHECKED, NAME } from './note-rules.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
 import { canTakeItems } from './note-screen-used.js';
-import { clearCell, keyOf, openCell, pasteCells, startCell } from './note-table-edit.js';
+import { clearCell, keyOf, openCell, pasteCells, startCell, takesLetters } from './note-table-edit.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -95,6 +95,7 @@ function choose(table, cell) {
   cell.td.focus({ preventScroll: true });
   cell.td.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   local.pressed = cell.td;
+  local.newRowCol = null;
   local.lastCell = keyOf(cell);
   if (local.selectedNodeId !== cell.node.id) ctx.selectItem?.(cell.node.id);
 }
@@ -204,6 +205,10 @@ export const cellMoves = (table) => ({
   fill: (cell) => fillCell(table, cell),
   choose: (cell) => choose(table, cell),
   next: (cell, dx, dy, how) => cellAt(table, cell, dx, dy, how),
+  /** Out of the first row, to the heading of the column. */
+  goBefore: (col) => (table.toHead ? table.toHead(table.cols.indexOf(col)) : table.wrap.focus({ preventScroll: true })),
+  /** Past the last cell. A table that can take a row has a button for it, and any other table is left as with Escape. */
+  goAfter: (col) => (table.toNewRow ? table.toNewRow(col) : table.wrap.focus({ preventScroll: true })),
 });
 
 function drawRow(table, node) {
@@ -226,25 +231,71 @@ function drawRow(table, node) {
   return tr;
 }
 
-/** The button under the table. The new item gets the cursor in its name. */
+/**
+ * Makes a row, with the cursor in its name, or in the column that the user was filling. What is typed until its box is
+ * there goes into it. The table can be drawn again in the meantime, so all of this is kept beside it.
+ */
+async function makeRow(table, note, { col = NAME, text = '' } = {}) {
+  const { ctx, firstCopy } = table;
+  const { local } = ctx;
+  if (local.newRow) return;
+  const row = { text, edit: null };
+  local.newRow = row;
+  const after = (id) => {
+    const key = keyOf({ node: { id }, col, copy: firstCopy });
+    row.edit = { key, text: row.text, isNew: true, isTyped: row.text !== '' };
+    Object.assign(local, { cellEdit: row.edit, wantCell: key });
+    ctx.renderStage();
+  };
+  try {
+    await ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
+  } finally {
+    local.newRow = null;
+  }
+}
+
+/** Keys on the button for a new row. After Enter in the last row, typing goes on in a row that is made for it. */
+function onNewRowKey(table, note, ev) {
+  const { local } = table.ctx;
+  if (ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  // On a slow computer the row can be there for a moment before its box is.
+  const edit = local.newRow?.edit ?? (local.cellEdit?.isNew ? local.cellEdit : null);
+  const isWaiting = Boolean(local.newRow || edit);
+  const isPress = ['Enter', ' '].includes(ev.key);
+  // The Enter that led here can still be held down.
+  if (isPress && !isWaiting && !ev.repeat) return;
+  if (ev.key.length !== 1 && !isPress) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (ev.key === 'Enter' || (isPress && !isWaiting)) return;
+  if (!isWaiting) {
+    const col = table.cols.find((one) => one.id === local.newRowCol);
+    return void makeRow(table, note, { col: col && takesLetters(col) ? col : NAME, text: ev.key });
+  }
+  if (edit) Object.assign(edit, { text: edit.text + ev.key, isTyped: true });
+  else local.newRow.text += ev.key;
+}
+
+/** The button under the table. */
 function newRowButton(table, note) {
   const { ctx, firstCopy } = table;
   const { local } = ctx;
-  const after = (id) => {
-    const key = keyOf({ node: { id }, col: NAME, copy: firstCopy });
-    Object.assign(local, { cellEdit: { key, text: '', isNew: true }, wantCell: key });
-    ctx.renderStage();
-  };
   const isOpen = note.id === local.activeContainerId;
-  const run = () => ctx.screen.run(() => ctx.addThing('create_element', { kind: 'note', into: note.id }, after));
-  return barButton(ctx.doc, {
+  const button = barButton(ctx.doc, {
     key: isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`,
     label: say('addRow'),
     text: say('newRow'),
     iconName: 'add',
     cls: 'tk-t-new-row',
-    run,
+    run: () => makeRow(table, note),
   });
+  button.onkeydown = (ev) => onNewRowKey(table, note, ev);
+  table.toNewRow = (col) => {
+    local.newRowCol = col?.id ?? null;
+    button.focus();
+    button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
+  return button;
 }
 
 /** `firstCopy` keeps the cells apart from those of the same items in another table on the screen. */
