@@ -2255,8 +2255,7 @@
   window.__TK_OPEN_NOTES_OVERLAY__ = openNotesOverlay;
   // A link can name the note to open, and the spot in it.
   const linked = new URLSearchParams(window.location?.search || '');
-  // A link can name another set of notes one day, by a code. The same id can be there too, so that one is not opened here.
-  const linkedNote = linked.get('note') && (linked.has('in') ? 'in:other' : linked.get('note'));
+  const linkedNote = linked.get('note');
   if (linkedNote)
     window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
