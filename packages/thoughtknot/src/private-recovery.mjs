@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { unsealBuffer } from './crypto-vault.mjs';
 import { deriveSubkeys } from './key-ring.mjs';
-import { Refusal } from './schema.mjs';
 import { openEncryptedSqlite } from './sqlite-engine.mjs';
 
 function opensDatabase(dbPath, masterKey) {
@@ -36,15 +35,6 @@ function opensSealedFile(privateRoot, masterKey) {
       return false;
     }
   });
-}
-
-/** A wrong passphrase or key has a code of its own. With 'auth', both apps would ask the user to sign in again. */
-export async function askedForKey(run) {
-  try {
-    return await run();
-  } catch (err) {
-    throw err?.code === 'auth' ? new Refusal('wrong_key', err.message) : err;
-  }
 }
 
 export function recoverPrivateNotes({ keyRing, vaultRoot, privateRoot }, { recoveryKey, newPassphrase }) {
