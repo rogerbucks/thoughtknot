@@ -260,6 +260,7 @@ function swapFilesIn(vaultRoot, files, onKept = () => {}) {
         }
       }
       fs.rmSync(replaced, { recursive: true, force: true });
+      if (old.length) err.message += ' The vault is as it was before the restore.';
     } catch {
       err.message += ` The files from before are in ${replaced}.`;
     }
