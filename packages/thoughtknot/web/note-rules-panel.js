@@ -6,6 +6,7 @@ import { fieldsFor, whenReleased } from './note-fields-data.js';
 import {
   changeColours,
   changeFilter,
+  changeRule,
   changeSort,
   clearFilterOf,
   coloursOf,
@@ -27,13 +28,13 @@ function picker(doc, { key, label, value, options, save }) {
     option.selected = id === value;
     pick.append(option);
   }
-  pick.value = value;
+  pick.value = options.some(([id]) => id === value) ? value : '';
   pick.onchange = () => save(pick.value);
   return pick;
 }
 
 /** A box for a value of a rule. What is typed is taken when the box is left, and waits here while the panel is redrawn. */
-function valueBox(ctx, { key, kind, label, value, save }) {
+function valueBox(ctx, { key, draft, kind, label, value, save }) {
   const { doc, local } = ctx;
   const box = mk(doc, 'input', 'tk-nm-input tk-o-value');
   box.type = kind === 'date' ? 'date' : 'text';
@@ -42,7 +43,7 @@ function valueBox(ctx, { key, kind, label, value, save }) {
   box.autocomplete = 'off';
   box.dataset.k = key;
   box.setAttribute('aria-label', label);
-  box.value = local.ruleDraft?.key === key ? local.ruleDraft.text : value;
+  box.value = local.ruleDraft?.key === draft ? local.ruleDraft.text : value;
   let isTyped = false;
   const commit = async () => {
     const text = box.value.trim();
@@ -52,7 +53,7 @@ function valueBox(ctx, { key, kind, label, value, save }) {
     local.ruleDraft = null;
     save(text);
   };
-  box.oninput = () => (local.ruleDraft = { key, text: box.value });
+  box.oninput = () => (local.ruleDraft = { key: draft, text: box.value });
   box.onkeydown = (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
@@ -69,12 +70,12 @@ function valueBox(ctx, { key, kind, label, value, save }) {
 function valuePart(ctx, rule, { key, name, label, put }) {
   const kind = kindOf(rule.field, rule.part);
   const value = rule[name] ?? '';
-  const save = (next) => put({ ...rule, [name]: next });
+  const save = (next) => put({ [name]: next });
   const options = {
     choice: () => rule.field.choices.map((c) => [c.id, c.name]),
     month: () => MONTHS.map((month, i) => [String(i + 1), month]),
   }[kind]?.();
-  if (!options) return valueBox(ctx, { key, kind, label, value, save });
+  if (!options) return valueBox(ctx, { key, draft: `${rule.id}|${name}`, kind, label, value, save });
   return picker(ctx.doc, { key, label, value, options: [['', 'Choose'], ...options], save });
 }
 
@@ -85,9 +86,9 @@ function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
   const box = mk(doc, 'div', 'tk-o-box');
   const start = (next, nextPart) => {
     const isSame = next === field && kindOf(next, nextPart) === kindOf(field, part);
-    if (isSame) return put({ ...rule, part: nextPart });
+    if (isSame) return put({ part: nextPart });
     const [[first]] = opsFor(next, nextPart, { forColour });
-    return put({ ...rule, field: next, part: nextPart, op: first, value: '', to: '' });
+    return put({ field: next, part: nextPart, op: first, value: '', to: '' });
   };
   const head = mk(doc, 'div', 'tk-o-line');
   head.append(
@@ -118,7 +119,7 @@ function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
       label: 'What to look for',
       value: op,
       options: opsFor(field, part, { forColour }),
-      save: (next) => put({ ...rule, op: next }),
+      save: (next) => put({ op: next }),
     }),
   );
   const count = needs(rule);
@@ -130,8 +131,11 @@ function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
   box.append(head, line);
   const filled = [rule.value, rule.to].slice(0, count);
   if (count > 0 && filled.every(Boolean) && !testOf(rule, [])) {
-    const kind = kindOf(field, part) === 'number' && field.kind === 'text' ? 'number' : field.kind;
-    box.append(mk(doc, 'p', 'tk-t-why', `"${filled.join('" or "')}" ${NOT_A[kind] ?? NOT_A.text}.`));
+    const kind = kindOf(field, part);
+    const isPicked = kind === 'choice' || kind === 'month';
+    const why = NOT_A[kind === 'number' && field.kind !== 'text' ? field.kind : kind];
+    const words = isPicked ? 'That choice is not there any more.' : `"${filled.join('" or "')}" ${why}.`;
+    box.append(mk(doc, 'p', 'tk-t-why', words));
   }
   return box;
 }
@@ -145,7 +149,14 @@ function newRule(ctx, id, forColour) {
       ctx,
       ctx.local.nodes.filter((n) => inside.has(n.id)),
     )[0] ?? NAME;
-  return { field, part: null, op: opsFor(field, null, { forColour })[0][0], value: '', to: '' };
+  return {
+    id: crypto.randomUUID(),
+    field,
+    part: null,
+    op: opsFor(field, null, { forColour })[0][0],
+    value: '',
+    to: '',
+  };
 }
 
 export function fillFilter(ctx, note) {
@@ -155,8 +166,12 @@ export function fillFilter(ctx, note) {
   const { any, rules } = filterOf(ctx, note.id);
   const change = (fn) => void changeFilter(ctx, note.id, fn);
   for (const [i, rule] of rules.entries()) {
-    const put = (next) => change((now) => ({ ...now, rules: now.rules.with(i, next) }));
-    const remove = () => change((now) => ({ ...now, rules: now.rules.toSpliced(i, 1) }));
+    const put = (patch) =>
+      change((now) => {
+        const next = changeRule(now.rules, rule.id, patch);
+        return next && { ...now, rules: next };
+      });
+    const remove = () => put(null);
     box.append(ruleEditor(ctx, rule, { key: `filter-${i}`, fields: fieldsHere(ctx), forColour: false, put, remove }));
   }
   if (rules.length > 1) {
@@ -195,14 +210,14 @@ function colourLine(ctx, rule, { key, put, isTable }) {
       label: 'What to colour',
       value: on,
       options,
-      save: (next) => put({ ...rule, on: next }),
+      save: (next) => put({ on: next }),
     }),
   );
   const dots = mk(doc, 'div', 'tk-o-dots');
   dots.setAttribute('role', 'group');
   dots.setAttribute('aria-label', 'Colour');
   for (const [colour, [name, sign]] of Object.entries(COLOURS)) {
-    const run = () => put({ ...rule, colour });
+    const run = () => put({ colour });
     const dot = barButton(doc, {
       key: `${key}-${colour}`,
       label: name,
@@ -225,8 +240,8 @@ export function fillColours(ctx, note, isTable) {
   const change = (fn) => void changeColours(ctx, note.id, fn);
   for (const [i, rule] of rules.entries()) {
     const key = `colour-${i}`;
-    const put = (next) => change((all) => all.with(i, next));
-    const remove = () => change((all) => all.toSpliced(i, 1));
+    const put = (patch) => change((all) => changeRule(all, rule.id, patch));
+    const remove = () => put(null);
     const editor = ruleEditor(ctx, rule, { key, fields: fieldsHere(ctx), forColour: true, put, remove });
     editor.append(colourLine(ctx, rule, { key, put, isTable }));
     box.append(editor);

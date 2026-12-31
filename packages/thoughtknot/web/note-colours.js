@@ -55,11 +55,16 @@ function tint(el, { rule, strength }) {
 
 /** Colours the words that a rule looks for, wherever they are in this text. The text itself stays the same. */
 function tintWords(doc, el, hit) {
+  // An earlier rule has split it, so this one goes on in each part.
+  if (el.children.length > 0) {
+    for (const part of [...el.children]) tintWords(doc, part, hit);
+    return;
+  }
   const text = el.textContent;
   const want = hit.rule.value.trim().toLowerCase();
   // Some letters change length in lower case, and then the places would be wrong.
   const low = text.toLowerCase();
-  if (el.children.length > 0 || low.length !== text.length || !low.includes(want)) return;
+  if (low.length !== text.length || !low.includes(want)) return;
   el.textContent = '';
   let from = 0;
   for (let at = low.indexOf(want); at >= 0; at = low.indexOf(want, from)) {
@@ -92,19 +97,29 @@ export function colourRow(tr, hits) {
   if (last) tint(tr, last);
 }
 
+/** Puts the text of an element in one of its own, so that marks can stand beside it. */
+function wrapText(doc, el) {
+  const words = mk(doc, 'span', '', el.textContent);
+  el.textContent = '';
+  el.append(words);
+  return words;
+}
+
 function colourItem(doc, el, hits) {
   const isOwn = (one) => one.closest('[data-node-id]') === el;
   const find = (selector) => [...el.querySelectorAll(selector)].find(isOwn);
   const title = find('.tk-element-title, .tk-container-title');
   if (!title) return;
   const rows = [...el.querySelectorAll('.tk-mm-field-row')].filter(isOwn);
+  const wrapped = new Map();
   for (const hit of hits) {
     const { field } = hit.rule;
     const row = rows.find((one) => one.querySelector('.tk-mm-field-key')?.textContent === field.name);
     const value = field !== NAME && row?.querySelector('.tk-mm-field-val');
     if (hit.on !== 'row' && field === NAME) putOn(doc, title, title, hit);
     else if (hit.on !== 'row' && value) {
-      if (hit.on === 'words') tintWords(doc, value, hit);
+      if (!wrapped.has(value)) wrapped.set(value, wrapText(doc, value));
+      if (hit.on === 'words') tintWords(doc, wrapped.get(value), hit);
       else tint(row, hit);
       value.prepend(markOf(doc, hit));
     } else {

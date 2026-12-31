@@ -130,7 +130,10 @@ function wanted({ field, part }, text) {
   const kind = kindOf(field, part);
   if (kind === 'text') return words.toLowerCase();
   if (kind === 'month') return Number(words) >= 1 && Number(words) <= 12 ? Number(words) : null;
-  if (kind === 'choice') return field.choices.findIndex((c) => c.id === words);
+  if (kind === 'choice') {
+    const at = field.choices.findIndex((c) => c.id === words);
+    return at < 0 ? null : at;
+  }
   if (kind === 'date') return dayOf(words);
   const { fits, value } = readValue(field.kind === 'text' ? { kind: 'number' } : field, words);
   return fits ? value : null;

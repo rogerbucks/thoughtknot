@@ -267,6 +267,7 @@ export async function handleDropCapture(ctx, plan) {
       });
     }
   }
+  for (const id of createdIds) ctx.local?.newItems?.add(id);
   await loadStage();
   showUndoToast({
     doc,

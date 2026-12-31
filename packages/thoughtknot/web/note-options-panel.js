@@ -202,7 +202,8 @@ function fillSort(ctx, note, { eff }) {
   }
   for (const [i, rule] of rules.entries()) {
     const { name } = rule.field;
-    const put = (next) => change((all) => all.with(i, next));
+    // By its field, because the list can have changed since it was drawn.
+    const put = (next) => change((all) => all.map((one) => (one.field.id === rule.field.id ? next : one)));
     const row = mk(doc, 'div', 'tk-f-choice tk-o-rule');
     row.append(
       mk(doc, 'span', 'tk-o-name', i === 0 ? name : `then ${name}`),
@@ -214,7 +215,7 @@ function fillSort(ctx, note, { eff }) {
         key: `sort-off-${i}`,
         label: `Stop sorting by ${name}`,
         iconName: 'close',
-        run: () => change((all) => all.toSpliced(i, 1)),
+        run: () => change((all) => all.filter((one) => one.field.id !== rule.field.id)),
       }),
     );
     box.append(row);

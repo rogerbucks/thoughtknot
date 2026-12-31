@@ -65,6 +65,7 @@ export async function addExisting(ctx, node) {
     method: 'POST',
     body: { parent_id: parentId, child_id: node.id, order_idx: nextChildOrderIndex(local.placements, parentId) },
   });
+  local.newItems.add(node.id);
   await ctx.loadStage();
   showUndoToast({
     doc,

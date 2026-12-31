@@ -159,7 +159,10 @@ test('what a newer app keeps in the settings stays, and what can not be read is 
 /** The titles in the order that these rules ask for. */
 function ordered(fields, items, sort) {
   const rows = [{ id: 'o', target_container_id: 'n', deltas_json: { sort } }];
-  const ctx = { coreBase: () => '', local: { fields, noteOptions: rows, triedOptions: new Map(), itemsIn: new Map() } };
+  const ctx = {
+    coreBase: () => '',
+    local: { fields, noteOptions: rows, triedOptions: new Map(), newItems: new Set(), itemsIn: new Map() },
+  };
   const nodes = items.map(([title, props = {}], i) => ({ id: `i${i}`, title, properties_json: props }));
   const places = nodes.map((n, i) => ({ id: `p${i}`, child_id: n.id, order_idx: i }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -233,7 +236,10 @@ test('turning one sort off from its heading leaves the others', async (t) => {
 
 test('a sort also orders tabs, and leaves the highest number where it was', () => {
   const rows = [{ id: 'o', target_container_id: 'n', deltas_json: { sort: [{ field: 'name' }] } }];
-  const ctx = { coreBase: () => '', local: { fields: [], noteOptions: rows, triedOptions: new Map() } };
+  const ctx = {
+    coreBase: () => '',
+    local: { fields: [], noteOptions: rows, triedOptions: new Map(), newItems: new Set() },
+  };
   const byId = new Map(['c', 'a', 'b'].map((title) => [title, { id: title, title }]));
   const places = [
     { id: '1', child_id: 'c', order_idx: 0, tab_order: 7 },

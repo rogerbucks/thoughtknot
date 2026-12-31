@@ -29,7 +29,8 @@ const tidied = new WeakMap();
 
 /** What is stored, without anything that can't be read. */
 function tidy({ columns, widths, sort, filter, colours }) {
-  const rules = (list) => (Array.isArray(list) ? list.filter((one) => isId(one?.field)) : []);
+  const rules = (list) =>
+    Array.isArray(list) ? list.filter((one) => isId(one?.field)).map((one, i) => ({ id: `rule-${i}`, ...one })) : [];
   const wide = Object.entries(widths ?? {}).filter(([, w]) => Number.isFinite(w));
   return {
     columns: Array.isArray(columns) ? columns.filter(isId) : null,
@@ -57,6 +58,7 @@ export async function saveOptions(ctx, id, change) {
   const row = rowOf(ctx, id);
   const user = ctx.userApi();
   const patch = change(optionsOf(ctx, id));
+  if (!patch) return;
   if (!user || local.nodes.every((n) => n.id !== id)) {
     const was = local.triedOptions.get(triedKey(ctx, id)) ?? row;
     local.triedOptions.set(triedKey(ctx, id), { deltas_json: { ...parse(was?.deltas_json), ...patch } });
@@ -76,13 +78,19 @@ export async function saveOptions(ctx, id, change) {
 }
 
 /** Makes one change as one step of Undo, and leaves an open panel open. */
-export async function setOptions(ctx, id, change) {
-  try {
-    await ctx.asStep(() => saveOptions(ctx, id, change));
-  } catch (err) {
-    await ctx.loadStage();
-    ctx.setStatus(`That was not changed. ${err.message}`);
-  }
+export function setOptions(ctx, id, change) {
+  const { local } = ctx;
+  const save = async () => {
+    try {
+      await ctx.asStep(() => saveOptions(ctx, id, change));
+    } catch (err) {
+      await ctx.loadStage();
+      ctx.setStatus(`That was not changed. ${err.message}`);
+    }
+  };
+  // One after the other, so each change starts from what the one before it saved.
+  local.optionsSaved = local.optionsSaved.then(save);
+  return local.optionsSaved;
 }
 
 /** The columns of a table, without its name, which always comes first. */
@@ -140,15 +148,14 @@ export function filterOf(ctx, id) {
 
 export const coloursOf = (ctx, id) => known(withFields(ctx, optionsOf(ctx, id).colours), true);
 
-/** An item that was just made stays in sight until the user leaves it, also when a filter would hide it. */
-const isNew = ({ local }, id) =>
-  local.newItem === id && (local.selectedNodeId === id || Boolean(local.cellEdit?.key.startsWith(`cell-${id}|`)));
+/** Items that were just made or added stay in sight until another one is chosen, also when a filter would hide them. */
+const isNew = ({ local }, id) => local.newItems.has(id);
 
 /** Once another item is chosen, a new one goes where the filter and the sort put it. */
 export async function leaveNew(ctx, chosen) {
   const { local } = ctx;
-  if (!local.newItem || local.newItem === chosen) return;
-  local.newItem = null;
+  if (local.newItems.size === 0 || local.newItems.has(chosen)) return;
+  local.newItems.clear();
   const { sort, filter } = optionsOf(ctx, local.activeContainerId);
   if (sort.length === 0 && filter.rules.length === 0) return;
   await whenReleased(ctx);
@@ -203,6 +210,9 @@ function insideOf(id, placementsByParent) {
 export function arranged(ctx, { placementsByParent, nodesById }) {
   const { local } = ctx;
   local.itemsIn = new Map();
+  // Opening another note leaves them too.
+  if (local.arrangedIn !== local.activeContainerId) local.newItems.clear();
+  local.arrangedIn = local.activeContainerId;
   if (local.noteOptions.length === 0 && local.triedOptions.size === 0) return placementsByParent;
   const next = new Map(placementsByParent);
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
@@ -266,11 +276,21 @@ const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
 
 export const changeFilter = (ctx, id, change) =>
   setOptions(ctx, id, () => {
-    const { any, rules } = change(filterOf(ctx, id));
-    return { filter: { any, rules: rules.map(bare) } };
+    const next = change(filterOf(ctx, id));
+    return next && { filter: { any: next.any, rules: next.rules.map(bare) } };
   });
 
 export const clearFilterOf = (ctx, id) => changeFilter(ctx, id, () => ({ any: false, rules: [] }));
 
 export const changeColours = (ctx, id, change) =>
-  setOptions(ctx, id, () => ({ colours: change(coloursOf(ctx, id)).map(bare) }));
+  setOptions(ctx, id, () => {
+    const next = change(coloursOf(ctx, id));
+    return next && { colours: next.map(bare) };
+  });
+
+/** Changes one rule as it is by now, or takes it out. Null when it is gone, and then nothing is saved. */
+export function changeRule(rules, id, patch) {
+  const at = rules.findIndex((rule) => rule.id === id);
+  if (at < 0) return null;
+  return patch ? rules.with(at, { ...rules[at], ...patch }) : rules.toSpliced(at, 1);
+}

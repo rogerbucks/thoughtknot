@@ -58,7 +58,9 @@ export function createStage2LocalState() {
     noteOptions: [],
     columnFind: '',
     ruleDraft: null,
-    newItem: null,
+    newItems: new Set(),
+    arrangedIn: null,
+    optionsSaved: Promise.resolve(),
     itemsIn: new Map(),
     triedOptions: new Map(),
   };

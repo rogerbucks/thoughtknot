@@ -66,6 +66,7 @@ test('dates, choices and yes or no each have their own questions', () => {
   const sized = [['a', { size: 'l' }], ['b', { size: 'h' }], ['c']];
   assert.deepEqual(fits({ field: size, op: 'least', value: 'm' }, sized), ['b']);
   assert.deepEqual(fits({ field: size, op: 'isnot', value: 'h' }, sized), ['a', 'c']);
+  for (const op of ['is', 'isnot']) assert.equal(fits({ field: size, op, value: 'gone' }, sized), null);
   const checked = [['a', {}, { trust_status: 'official' }], ['b']];
   assert.deepEqual(fits({ field: CHECKED, op: 'yes' }, checked), ['a']);
   assert.deepEqual(fits({ field: CHECKED, op: 'no' }, checked), ['b']);
@@ -274,4 +275,90 @@ test('a map keeps its items where they were put, whatever the sort', async (t) =
   await press(fx, 'sort-way-0');
   assert.deepEqual(slots(), before);
   assert.ok(!fx.byKey('chip-sort'));
+});
+
+/** Types in a box and presses something else, as a pointer does: the box is left first, and saves once the press is over. */
+async function typeAndPress(fx, key, text, button) {
+  const box = fx.byKey(key);
+  const to = fx.byKey(button);
+  box.focus();
+  box.value = text;
+  box.oninput();
+  await fx.pressKey('', { type: 'pointerdown' });
+  box.onblur();
+  await fx.pressKey('', { type: 'pointerup' });
+  await fx.click(to);
+  await settle();
+}
+
+test('a value that is left by pressing a colour is saved, and so is the colour', async (t) => {
+  const fx = await openTable(t);
+  await press(fx, 'options');
+  await press(fx, 'options-colours');
+  await press(fx, 'colour-add');
+  await typeAndPress(fx, 'colour-0-value', '200', 'colour-0-blue');
+  const [{ colour, value }] = saved(fx).colours;
+  assert.deepEqual([colour, value], ['blue', '200']);
+});
+
+test('a filter that is removed while its value was typed stays away, and the others stay', async (t) => {
+  const fx = await openFiltered(t);
+  await press(fx, 'filter-add');
+  await pick(fx, 'filter-1-field', 'name');
+  await type(fx, 'filter-1-value', 'seed');
+  await typeAndPress(fx, 'filter-0-value', '7', 'filter-0-off');
+  assert.deepEqual(
+    saved(fx).filter.rules.map((rule) => [rule.field, rule.value]),
+    [['name', 'seed']],
+  );
+  assert.ok(!fx.all().some((el) => /not changed/.test(el._text)));
+  await typeAndPress(fx, 'filter-0-value', 'x', 'filter-0-off');
+  assert.deepEqual(saved(fx).filter.rules, []);
+});
+
+test('two rules about words both show, on a cell and on a card', async (t) => {
+  const fx = await openTable(t);
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, {
+    title: 'urgent roof',
+    properties_json: { Owner: 'Ann Lee' },
+  });
+  await fx.ws.load();
+  await press(fx, 'options');
+  await press(fx, 'options-colours');
+  const rules = [
+    ['name', 'urgent', 'words'],
+    ['name', 'roof', 'words'],
+    [fx.ids.Owner, 'ann', 'field'],
+    [fx.ids.Owner, 'lee', 'words'],
+  ];
+  for (const [i, [of, value, on]] of rules.entries()) {
+    await press(fx, 'colour-add');
+    await pick(fx, `colour-${i}-field`, of);
+    await type(fx, `colour-${i}-value`, value);
+    await pick(fx, `colour-${i}-on`, on);
+  }
+  const tinted = (el) => [...el.querySelectorAll('.tk-r-tint')].map((one) => one.textContent);
+  assert.deepEqual(tinted(fx.cell('gate', 'name')), ['urgent', 'roof']);
+  assert.deepEqual(tinted(fx.cell('gate', 'Owner')), ['Lee']);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'flow' });
+  await fx.ws.load();
+  await settle();
+  const card = fx.all().find((el) => el.dataset.nodeId === 'gate');
+  const found = tinted(card);
+  for (const word of ['urgent', 'roof', 'Lee']) assert.ok(found.includes(word), word);
+});
+
+test('something that is added to a filtered note stays in sight until another item is chosen', async (t) => {
+  const fx = await openFiltered(t);
+  await press(fx, 'add');
+  const input = fx.all().find((el) => el.tagName === 'INPUT' && el.closest('.tk-nm-add'));
+  input.value = 'diary';
+  input.oninput();
+  await fx.press('use-0');
+  await settle();
+  const added = rows(fx).filter((id) => id !== 'gate');
+  assert.equal(added.length, 1);
+  await fx.click(fx.cell('gate', 'name'));
+  await settle();
+  assert.deepEqual(rows(fx), ['gate']);
 });
