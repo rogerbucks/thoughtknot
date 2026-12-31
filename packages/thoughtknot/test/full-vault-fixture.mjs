@@ -328,6 +328,14 @@ function insertRows(db, rows) {
 /** The list of fields came with format 7, so an older vault has none to carry over. */
 export const addFieldRows = (db) => insertRows(db, { fields: fieldRows() });
 
+/** Which assistant, why and for what job came with format 8. */
+export const addWhoAndWhy = (db) =>
+  db
+    .prepare(
+      "UPDATE revisions SET agent_name = 'Grok', why = 'The guide says so.', job = 'Check the roses', from_rev = 6 WHERE rev_id = 11",
+    )
+    .run();
+
 /** Fills a vault that is already open. The rows with no home in an older format are added when the table exists. */
 export function fillVault(db, tier) {
   db.exec('CREATE TABLE ds_sheet (row_id INTEGER PRIMARY KEY, "c_1" REAL)');
@@ -336,6 +344,7 @@ export function fillVault(db, tier) {
     insertRows(db, { node_tags: [{ node_id: 'plain', tag: 'roses', created_at: DAY }] });
   }
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'fields'").get()) addFieldRows(db);
+  if (db.prepare("SELECT 1 FROM pragma_table_info('revisions') WHERE name = 'why'").get()) addWhoAndWhy(db);
 }
 
 /** Writes a vault exactly as the first version of the app left it, with a row in every table it had. */

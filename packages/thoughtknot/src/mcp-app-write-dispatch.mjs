@@ -2,6 +2,8 @@
 import { Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { assertValidTargetParent, upsertAutoItemPlacement } from './placement-auto.mjs';
 import { assertLiveMissionWrite, readLiveOrLocalGet } from './sqlcipher-adapter.mjs';
+import { placeItem } from './core-repo-move.mjs';
+import { resolveVaultNodeId } from './sqlite-vault-links.mjs';
 import { APP_WRITABLE_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 
 const okRes = (id, text, structuredContent) => ({
@@ -28,6 +30,20 @@ function assertLabelsFrom(before, record) {
       throw new Refusal('trust', `Only the user can mark something "${label}".`);
     }
   }
+}
+
+/** The plain note that the user puts an item in, if it is one. It opens up to hold the item, as on the note page. */
+function plainNoteFor(ctx, parentId) {
+  const repo = ctx.isAppWindow && ctx.store.isSqliteBacked ? ctx.store.coordinator?.researchRepo : null;
+  const db = repo?.studioDb.db;
+  const noteId = db ? resolveVaultNodeId(db, parentId) : null;
+  const row = noteId && db.prepare('SELECT role FROM nodes WHERE id = ?').get(noteId);
+  return row?.role === 'element' ? { repo, noteId } : null;
+}
+
+function putInPlainNote({ repo, noteId }, itemId, ctx) {
+  const childId = resolveVaultNodeId(repo.studioDb.db, `items/${itemId}`);
+  placeItem(repo, { parent_id: noteId, child_id: childId }, { actorKind: 'human', source: sourceOf(ctx) });
 }
 
 async function handleAppSaveTool(id, args, ctx) {
@@ -83,11 +99,13 @@ async function handleAppSaveTool(id, args, ctx) {
   }
   const explicitParentId =
     col === 'items' && (args.parent_id || rec.parent_id) ? String(args.parent_id || rec.parent_id) : null;
-  if (explicitParentId)
+  const plainNote = explicitParentId ? plainNoteFor(ctx, explicitParentId) : null;
+  if (explicitParentId && !plainNote)
     assertValidTargetParent(store, { zone: ZONE, parentId: explicitParentId, childId: String(rec.id) });
-  else if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
+  else if (!explicitParentId && col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
   store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: sourceOf(ctx) });
-  if (col === 'items' && (rec.topic || explicitParentId)) {
+  if (plainNote) putInPlainNote(plainNote, String(rec.id), ctx);
+  else if (col === 'items' && (rec.topic || explicitParentId)) {
     upsertAutoItemPlacement(store, {
       zone: ZONE,
       itemId: String(rec.id),
