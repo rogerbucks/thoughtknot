@@ -56,6 +56,13 @@ export function firstWords(node) {
   return FIELDS.find((name) => seen && isText(content[name])) ?? (blocks.length > 0 ? `b${blocks.length}` : 'note');
 }
 
+/** The words of every part that is shown. A block marked private in a research note is left out, as it is closed. */
+export function allWords(node) {
+  const blocks = blocksIn(safeObj(node?.content_json));
+  const open = blocks.map((block, i) => (isOpenBlock(node, block) ? `b${i}` : null)).filter(Boolean);
+  return [...new Set([...open, firstWords(node)])].map((key) => readWords(node, key)).filter(Boolean);
+}
+
 /**
  * Which part it is in a newer version of the note, where blocks may have been added, removed or moved. `saved` is what
  * the part held before. Null means that it can't be told, and then nothing may be written.

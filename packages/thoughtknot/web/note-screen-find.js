@@ -4,7 +4,7 @@
 import { ITEM } from './note-screen-pick.js';
 import { barButton, isMac, mk, withKeys } from './note-screen-menus.js';
 import { isBehind } from './note-screen-undo.js';
-import { firstWords, plainWords, readWords } from './note-words.js';
+import { allWords, plainWords } from './note-words.js';
 import { normalizeSearchParams } from './search-filter-ui.js';
 
 const ALL = 'tk-find';
@@ -40,7 +40,7 @@ export function itemsWithin({ nodes, placements }, rootId) {
 /** How many items have a match that the screen does not show: folded, in another tab, or filtered out. */
 export function countUnseen(local, rootId, seen, query, options) {
   const has = (text) => placesIn(text, query, options).length > 0;
-  const isFound = (n) => has(n.title || '') || has(plainWords(readWords(n, firstWords(n)) || '', Infinity));
+  const isFound = (n) => has(n.title || '') || allWords(n).some((words) => has(plainWords(words, Infinity)));
   return itemsWithin(local, rootId).filter((n) => !seen.has(n.id) && isFound(n)).length;
 }
 
@@ -89,17 +89,20 @@ function paint({ defaultView: view }, ranges, now) {
   put(NOW, now ? [now] : []);
 }
 
+const OUT = 'is-no-match';
+
 /** Hides the items without a match, or fades them on a map, where the others have to stay in their place. */
-function showOnly(ctx, isOn, ranges) {
-  const found = new Set(ranges.map(itemOf).filter(Boolean));
+function showOnly(ctx, isOn, ranges, wasOut) {
+  // An item that is being written in stays, also when its words no longer match.
+  const writing = [...(ctx.ui.treeHost.querySelectorAll?.('.tk-edit') ?? [])].map((el) => el.closest(ITEM));
+  const found = new Set([...ranges.map(itemOf), ...writing].filter(Boolean));
   const holding = new Set();
   for (const item of found) for (let el = item; el; el = el.parentElement?.closest(ITEM)) holding.add(el);
   let isChanged = false;
   for (const el of ctx.ui.treeHost.querySelectorAll?.(ITEM) ?? []) {
     const isOut = isOn && ranges.length > 0 && !holding.has(el) && !el.classList.contains('is-root');
-    if (el.classList.contains('is-no-match') === isOut) continue;
-    el.classList.toggle('is-no-match', isOut);
-    isChanged = true;
+    el.classList.toggle(OUT, isOut);
+    if (wasOut.has(el) !== isOut) isChanged = true;
   }
   return isChanged;
 }
@@ -145,8 +148,11 @@ export function createFind(ctx, screen) {
   /** Looks again. The match that the user was at stays the one, where it is still there. */
   const look = ({ isNew = false } = {}) => {
     const was = ranges[at];
+    // What the last search hid is shown first, or the new words would not be found in it.
+    const wasOut = new Set(ui.treeHost.querySelectorAll?.(`.${OUT}`) ?? []);
+    for (const el of wasOut) el.classList.remove(OUT);
     ranges = find.isOpen ? rangesIn(ui.treeHost, find.query, { capitals: find.capitals }) : [];
-    if (showOnly(ctx, find.isOpen && find.only, ranges)) ctx.drawMarks?.();
+    if (showOnly(ctx, find.isOpen && find.only, ranges, wasOut)) ctx.drawMarks?.();
     const same = was
       ? ranges.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset)
       : -1;
@@ -227,7 +233,8 @@ export function createFind(ctx, screen) {
   );
 
   const everywhere = () => {
-    const { query } = find;
+    // Words from a search that was closed are not carried along.
+    const query = find.isOpen ? find.query : '';
     close({ refocus: false });
     if (query.trim()) {
       local.searchParams = normalizeSearchParams({ ...local.searchParams, q: query });

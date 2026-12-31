@@ -85,7 +85,7 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
   words at that spot.
 - Paragraphs are as wide as the page. On the canvas they keep that width in one column, and what is below makes room.
 
-### Text is Markdown underneath _(Proposed)_
+### Text is Markdown underneath
 
 - The user sees formatted words, not Markdown signs. What they type (`# `, `- `, `[] `) formats as they type.
 - Markdown is what is stored, as it is today, so a note stays readable anywhere.
@@ -93,6 +93,33 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - **Nothing is lost.** What a version of the app does not know stays in the note as readable text, unchanged when saved.
 - A table with merged cells does not fit in Markdown. It is an object of its own, with a simpler Markdown copy for export.
   This is agreed with the tables work (#3346) before it is built.
+
+## Placing things between paragraphs
+
+Roger asked to put a view, a table and the like inside the text. The details are _Proposed_.
+
+- **Type `/`** to place a note, table, board, calendar, chart, map, saved filter, drawing or file. Typing on narrows the
+  list, and Enter picks. Add does the same.
+- **It shows the original, in a view of its own.** One table can be a chart in one note and a board in the next. The view
+  belongs to the place, and the values to the original.
+- **Live** to start with. A change made in it changes the original, and every other place that shows it. **Freeze a copy**
+  keeps it as it is, with its date. **Live** brings it back up to date.
+- **Stored as one short line** in the Markdown, which points to the original by its id. Where it is not supported, that
+  line stays as readable text.
+- **Exported** as a plain table, a picture or a link.
+- **No loops.** A note that would show itself shows one line that opens it.
+- If the original is deleted, its place says so and offers to bring it back.
+
+### Private things stay private
+
+This is a rule, not a proposal.
+
+- Private (Tier 1) content never reaches an assistant or a cloud tool through an embed. It sees only that something is
+  hidden, without a title, a kind or a count.
+- A frozen copy is as private as its original, and stays so if the original is deleted or made less private.
+- A saved filter shows an assistant only what that assistant may already see.
+- The stored line has an id and a view in it, and never a title or a value.
+- A test for each of these passes before embeds ship.
 
 ## To-dos and comments
 
@@ -211,14 +238,13 @@ last one that says something wins:
 
 Each part is its own issue, reaches TEST first, and lands in the Antigravity app and the browser app together.
 
-1. Typing straight on, and reading direction for each paragraph. Direction comes first because every later part draws text.
-2. Pens and roles: the role names, and storing only what was changed by hand (#3380, part 5).
-3. To-dos, then comments.
-4. Drawings as items, with List, Document and Canvas as views of one note.
-5. Size, turn and flip, with Writing and Lettering.
-6. Themes for a note, then moving styles.
-7. Top-to-bottom writing, footnotes, and tables with merged cells.
-8. Animate, with the link from the timeline to moving styles (#3402).
+| Ship | Parts                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| 2    | Search in a note (#3437)                                                                                               |
+| 3    | Typing (#3451), to-dos (#3452), comments (#3453), right to left (#3454), Canvas and Document, pens, roles and themes (#3380, part 5) |
+| 4    | Placing things between paragraphs (#3459), footnotes and merged cells (#3456), size, turn and flip (#3455)              |
+| 5    | Moving styles, and their link to the timeline (#3402)                                                                  |
+| 6    | Top to bottom (#3454)                                                                                                  |
 
 ## Still to settle
 
