@@ -141,6 +141,16 @@ test('a workspace for a client starts with "after I check", and only the signed-
   assert.equal((await straight()).json.code, 'ask_again', 'it lets more by unseen');
   assert.equal((await straight({ proof: { secret: ACCESS_CODE } })).status, 200);
   assert.deepEqual([await flow(first), await flow(client), await flow(own)], ['check', 'straight', 'straight']);
+  // History puts a setting back without asking who it is, so it can make this one stricter and not less strict.
+  const putBack = async (code) => {
+    const at = `/s/${code}/api/core/research/history`;
+    const { csrf } = (await ask(`/s/${code}/api/status`)).json;
+    const [{ step }] = (await ask(at)).json.changes;
+    return ask(`${at}/setting`, { step }, csrf);
+  };
+  assert.equal((await putBack(first)).json.code, 'precondition');
+  assert.equal((await putBack(client)).status, 200);
+  assert.deepEqual([await flow(first), await flow(client)], ['check', 'check']);
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'formal' })).json.code, 'schema');
   assert.equal((await ask(`${ROUTE}/${own}/workflow`, { workflow: 'check' }, 'wrong')).json.code, 'auth');
   assert.equal((await ask(`/s/${own}${ROUTE}/${own}/workflow`)).status, 404, 'not from inside a workspace');

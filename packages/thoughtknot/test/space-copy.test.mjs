@@ -286,6 +286,21 @@ test('a whole topic goes with its record, and a file is sealed with the key ther
   assert.deepEqual(left, [], 'a comment keeps no topic behind');
 });
 
+test('General goes without its own record, because every workspace has one', async (t) => {
+  const { first, a, inside, live, copies, copy } = await start(t);
+  const id = 'workspace-main';
+  for (const code of [first, a]) {
+    await inside(code, ({ store }) =>
+      store.save({ zone: 'research', collection: 'topics', id, record: { id, name: 'General' } }),
+    );
+  }
+  await inside(first, ({ repo }) => note(repo, 'In General'));
+  const { copyId } = (await copy(first, { topic: id }, { code: a })).json;
+  assert.equal((await copies(first, '/bin', { copyId })).json.isBinned, true);
+  const titles = async (code) => (await live(code)).map(({ title }) => title);
+  assert.deepEqual([await titles(first), await titles(a)], [['General'], ['General', 'In General']]);
+});
+
 test('private notes take a copy in while they are open, and never give one out', async (t) => {
   const { first, b, inside, live, copy, spaces } = await start(t);
   const { main } = await inside(first, fill);
