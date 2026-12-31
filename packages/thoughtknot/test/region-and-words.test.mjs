@@ -1,0 +1,148 @@
+// The user's language and formats (#3466), and the app's words by key (#3470).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { buildMcpAppHtml } from '../src/mcp-html.mjs';
+import { REGION_CHOICES, cleanRegion, makeRegion, region, useRegion } from '../web/region.js';
+import { addTranslation, shownLanguage, translationFaults, wordsFor } from '../web/words.js';
+
+const WEB = path.resolve(import.meta.dirname, '..', 'web');
+const on = (language, saved = {}) => makeRegion(saved, { languages: [language] });
+/** Formats use several kinds of space and hidden direction marks, and which ones differs between versions. */
+const plain = (text) => text.replace(/[\u200e\u200f\u061c]/g, '').replace(/\s/g, ' ');
+
+test('the formats start from the device', () => {
+  const australia = on('en-AU');
+  assert.equal(australia.day('2026-12-31', 'figures'), '31/12/2026');
+  assert.equal(australia.number(1234567.5), '1,234,567.5');
+  assert.equal(australia.money(1234.5, 'AUD'), '$1,234.50');
+  assert.equal(australia.currency, 'AUD');
+  assert.equal(australia.firstDay, 1);
+  assert.equal(on('en-US').day('2026-12-31', 'figures'), '12/31/2026');
+  assert.equal(on('en-US').firstDay, 7);
+  assert.equal(on('en-US').units, 'us');
+  assert.equal(on('de-DE').number(1234567.5), '1.234.567,5');
+  assert.equal(on('ar-EG').direction, 'rtl');
+  assert.equal(on('ja-JP').weekdays('short')[0], '日');
+  assert.equal(on('not a language!').region, 'GB');
+});
+
+test('each format can be changed alone, and the rest stay', () => {
+  const mixed = on('en-US', { dateOrder: 'dmy', clock: '24', numbers: '1.234,5', firstDay: '1', timeZone: 'UTC' });
+  assert.equal(mixed.day('2026-12-31', 'figures'), '31/12/2026');
+  assert.equal(mixed.day('2026-12-31'), '31 Dec 2026');
+  assert.equal(mixed.time('2026-12-31T17:05:00Z'), '17:05');
+  assert.equal(mixed.number(1234.5), '1.234,5');
+  assert.equal(mixed.money(1234.5, 'USD'), '$1.234,50');
+  assert.equal(mixed.weekdays('short')[0], 'Mon');
+  assert.equal(mixed.currency, 'USD');
+  assert.equal(on('en-AU', { dateOrder: 'ymd' }).day('2026-12-31', 'figures'), '2026-12-31');
+  assert.equal(on('en-AU', { language: 'de' }).region, 'AU', 'a language alone does not move the user');
+  for (const [key, choices] of Object.entries(REGION_CHOICES)) {
+    for (const choice of choices) assert.ok(on('en-AU', { [key]: choice }).moment('2026-12-31T17:05:00Z'), choice);
+  }
+});
+
+test('a number keeps all of its digits, and an amount keeps its own currency', () => {
+  const australia = on('en-AU');
+  assert.equal(australia.number('0.10'), '0.10');
+  assert.equal(australia.number('12345678901234567890.123456789'), '12,345,678,901,234,567,890.123456789');
+  assert.match(australia.money(5, 'JPY'), /JP|¥/, 'yen is never shown as dollars');
+  assert.doesNotMatch(australia.money(-0.2, 'AUD', { whole: true }), /-/);
+  assert.equal(plain(australia.money(5, 'no such')), '5');
+  assert.equal(australia.number('about 5'), 'about 5');
+});
+
+test('a stored day never moves with the time zone, and one that is not a day comes back as it was', () => {
+  for (const timeZone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+    assert.equal(on('en-AU', { timeZone }).day('2026-12-31'), '31 Dec 2026');
+  }
+  assert.equal(on('en-AU').day('2026-02-30'), '2026-02-30');
+  assert.equal(on('en-AU').day('soon'), 'soon');
+  assert.equal(on('en-AU').day(null), '');
+  assert.equal(on('en-AU').moment(null), '');
+});
+
+test('a saved setting that makes no sense is left out', () => {
+  const saved = { language: '??', region: 'Brisbane', clock: '25', timeZone: 'Mars/Base', currency: 'dollars', x: 1 };
+  assert.deepEqual(cleanRegion(saved), {});
+  assert.deepEqual(cleanRegion('text'), {});
+  assert.deepEqual(cleanRegion({ clock: '24', region: 'NZ' }), { clock: '24', region: 'NZ' });
+});
+
+test('words come in the user’s language, with its plurals, and fall back to English', (t) => {
+  t.after(() => useRegion({}));
+  const say = wordsFor('test', { items: { one: '{count} item', other: '{count} items' }, saved: 'Saved {when}' });
+  addTranslation('pl', {
+    'test.items': { one: '{count} rzecz', few: '{count} rzeczy', many: '{count} rzeczy', other: '{count} rzeczy' },
+  });
+  useRegion({ language: 'en-AU' });
+  assert.equal(say('items', { count: 1 }), '1 item');
+  assert.equal(say('items', { count: 1200 }), '1,200 items');
+  assert.equal(shownLanguage(), 'en-AU');
+  useRegion({ language: 'pl-PL' });
+  assert.equal(say('items', { count: 3 }), '3 rzeczy');
+  assert.equal(say('saved', { when: 'x' }), 'Saved x', 'no Polish words for this one yet');
+  assert.equal(shownLanguage(), 'pl');
+  useRegion({ language: 'fr-FR' });
+  assert.equal(shownLanguage(), 'en-GB', 'the page is still in English');
+  useRegion({ language: 'en-XA' });
+  assert.match(say('saved', { when: 'today' }), /^\[Šávéd today ·+\]$/);
+  useRegion({ language: 'ar-XB' });
+  assert.equal(region().direction, 'rtl');
+  assert.throws(() => say('nothing'), /have no "nothing"/);
+});
+
+test('a translation with a missing value or an unknown key is refused', () => {
+  wordsFor('check', { updated: 'Updated {when}', found: { one: '{count} item', other: '{count} items' } });
+  assert.deepEqual(translationFaults({ 'check.updated': 'Aktualisiert: {when}' }), []);
+  assert.equal(translationFaults({ 'check.updated': 'Aktualisiert' }).length, 1);
+  assert.equal(translationFaults({ 'check.gone': 'Weg' }).length, 1);
+  assert.equal(translationFaults({ 'check.found': '{count} Dinge' }).length, 1);
+  assert.equal(translationFaults({ 'check.found': { other: '{count} Dinge', some: '{count}' } }).length, 1);
+  assert.throws(() => addTranslation('de', { 'check.updated': 'Aktualisiert' }), /not added/);
+});
+
+test('the scripts of the Antigravity app get the same formats and words', () => {
+  const html = buildMcpAppHtml({ webDir: WEB });
+  assert.ok(!html.includes('{{LANGUAGE_JS}}'));
+  const start = html.indexOf('<script>', html.indexOf('__TK_REGION__') - 40_000);
+  const script = [...html.slice(start).matchAll(/<script>([\s\S]*?)<\/script>/g)].find((m) =>
+    m[1].includes('__TK_WORDS__'),
+  );
+  const page = vm.createContext({ Intl, console });
+  page.window = page;
+  page.globalThis = page;
+  page.navigator = { languages: ['de-DE'] };
+  vm.runInContext(script[1], page);
+  assert.equal(vm.runInContext('window.__TK_REGION__.region().number(1234.5)', page), '1.234,5');
+  assert.equal(
+    vm.runInContext("window.__TK_WORDS__.wordsFor('a', { b: 'Read {n}' })('b', { n: 1000 })", page),
+    'Read 1.000',
+  );
+});
+
+/** These still ask the browser themselves. A name leaves this list when its file changes to region.js. Add none. */
+const STILL_TO_CHANGE = new Set([
+  'field-values.js', // signs of a currency, for reading what was typed (#3468)
+  'drawn-words.js', // splits words, and shows none
+  'note-fields-data.js',
+  'note-groups.js',
+  'note-options.js',
+  'note-rules.js',
+  'note-screen-bin.js',
+  'note-screen-undo.js',
+  'note-screen-used.js',
+  'passkey-client.js',
+]);
+
+test('no other file writes dates or numbers by itself', () => {
+  const own = /\.toLocale(?:Date|Time)?String\(|\bIntl\.|\[\s*['"]Jan(?:uary)?['"]/;
+  const found = fs
+    .readdirSync(WEB)
+    .filter((name) => name.endsWith('.js') && !['region.js', 'words.js'].includes(name) && !STILL_TO_CHANGE.has(name))
+    .filter((name) => own.test(fs.readFileSync(path.join(WEB, name), 'utf8')));
+  assert.deepEqual(found, [], 'use region() from web/region.js: docs/design/language-and-region.md');
+});

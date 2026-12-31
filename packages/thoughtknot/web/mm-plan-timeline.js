@@ -4,7 +4,7 @@
 // Includes inline live blockers drawer, floating hover card, and wheel/swipe zoom.
 // Zero hardcoded personal data: driven from snap.derived or raw schedule records.
 (function () {
-  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthName = (index) => window.__TK_REGION__.region().months('short')[index % 12];
 
   const tlState = {
     viewStart: null,
@@ -43,14 +43,14 @@
       .split('-')
       .map(Number);
     if (!parts[0] || !parts[1]) return String(ym || '');
-    return `${MONTH_NAMES[(parts[1] - 1) % 12]} ${parts[0]}`;
+    return `${monthName(parts[1] - 1)} ${parts[0]}`;
   }
   function fmtFirmShort(d) {
     const parts = String(d || '')
       .split('-')
       .map(Number);
     if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
-      return `${parts[2]} ${MONTH_NAMES[(parts[1] - 1) % 12]}`;
+      return `${parts[2]} ${monthName(parts[1] - 1)}`;
     }
     return fmtYmShort(d);
   }
@@ -153,8 +153,8 @@
           eIdx: m,
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
-          label: `${MONTH_NAMES[mo]} ${yr}`,
-          title: `${MONTH_NAMES[mo]} ${yr} — click to focus this month`,
+          label: `${monthName(mo)} ${yr}`,
+          title: `${monthName(mo)} ${yr} — click to focus this month`,
           bandAlt: (m - sIdx) % 2 === 1,
           isYearEdge: mo === 0 && m > sIdx,
         });
@@ -169,7 +169,7 @@
         const widthPct = (months / span) * 100;
         const leftPct = ((segS - sIdx) / span) * 100;
         const label = months >= 2 || widthPct >= 6 ? String(y) : `'${String(y).slice(2)}`;
-        const rangeText = `${MONTH_NAMES[segS % 12]}–${MONTH_NAMES[segE % 12]} ${y}`;
+        const rangeText = `${monthName(segS)}–${monthName(segE)} ${y}`;
         majorSegs.push({
           sIdx: segS,
           eIdx: segE,
@@ -197,7 +197,7 @@
             leftPct: mLeft + (w * mW) / 4,
             widthPct: mW / 4,
             label: `W${w + 1}`,
-            title: `Week ${w + 1} · ${MONTH_NAMES[mo]} ${yr}`,
+            title: `Week ${w + 1} · ${monthName(mo)} ${yr}`,
             isYearEdge: w === 0 && m > sIdx,
             bandAlt: (m - sIdx) % 2 === 1,
           });
@@ -212,8 +212,8 @@
           eIdx: Math.min(fullEndIdx, m + 1),
           leftPct: ((m - sIdx) / span) * 100,
           widthPct: (1 / span) * 100,
-          label: MONTH_NAMES[mo],
-          title: `${MONTH_NAMES[mo]} ${yr} — click to zoom around ${MONTH_NAMES[mo]}`,
+          label: monthName(mo),
+          title: `${monthName(mo)} ${yr} — click to zoom around ${monthName(mo)}`,
           isYearEdge: mo === 0 && m > sIdx,
           bandAlt: Math.floor(mo / 3) % 2 === 1,
         });
@@ -229,9 +229,8 @@
         const widthPct = (months / span) * 100;
         const qNum = (q % 4) + 1;
         const yr = Math.floor(q / 4);
-        const label = months === 1 && widthPct < 4.5 ? MONTH_NAMES[qS % 12] : `Q${qNum}`;
-        const rangeText =
-          qS === qE ? `${MONTH_NAMES[qS % 12]} ${yr}` : `${MONTH_NAMES[qS % 12]}–${MONTH_NAMES[qE % 12]} ${yr}`;
+        const label = months === 1 && widthPct < 4.5 ? monthName(qS) : `Q${qNum}`;
+        const rangeText = qS === qE ? `${monthName(qS)} ${yr}` : `${monthName(qS)}–${monthName(qE)} ${yr}`;
         minorSegs.push({
           sIdx: qS,
           eIdx: qE,
@@ -254,7 +253,7 @@
         const widthPct = (months / span) * 100;
         const hNum = (h % 2) + 1;
         const yr = Math.floor(h / 2);
-        const rangeText = `${MONTH_NAMES[hS % 12]}–${MONTH_NAMES[hE % 12]} ${yr}`;
+        const rangeText = `${monthName(hS)}–${monthName(hE)} ${yr}`;
         minorSegs.push({
           sIdx: hS,
           eIdx: hE,
