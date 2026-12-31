@@ -166,23 +166,23 @@ export class SqliteVaultStore {
     return rows.map(rowToRecord);
   }
 
-  isLeftOut(zone, collection, id, source) {
+  isLeftOut(zone, collection, id, source, by = null) {
     const { studioDb: at } = this._requireRepo(zone);
-    return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source });
+    return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source, by });
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false }) {
+  save({ zone, collection, id, record, source = 'page', confirmedByHost = false, by = null }) {
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
     try {
       const checked = checkRecordSave({ collection, id, record, zone, source, stored, confirmedByHost });
       if (source === 'ai' && repeatsCheckedRecord(stored, checked, zone)) return { status: 'saved', record: stored };
       if (collection === 'relations') {
-        if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost })) return leftOut(checked);
+        if (!writeVaultEdge({ studioDb, id, checked, source, confirmedByHost, by })) return leftOut(checked);
       } else if (collection === 'placements') {
-        if (!writeVaultPlacement({ studioDb, id, checked, source })) return leftOut(checked);
+        if (!writeVaultPlacement({ studioDb, id, checked, source, by })) return leftOut(checked);
       } else {
-        if (this.isLeftOut(zone, collection, id, source)) return leftOut(checked);
+        if (this.isLeftOut(zone, collection, id, source, by)) return leftOut(checked);
         studioDb.writeImmediate((db) => {
           const joined = joinedTo(repo, db);
           let existing = this._findNode(studioDb, collection, id, true);
@@ -193,7 +193,7 @@ export class SqliteVaultStore {
             existing = this._findNode(studioDb, collection, id, true);
           }
           const at = { studioDb: joined.studioDb, repo: joined };
-          writeVaultNode({ ...at, existing, collection, id, checked, source, confirmedByHost });
+          writeVaultNode({ ...at, existing, collection, id, checked, source, confirmedByHost, by });
         });
       }
       this._emit({ type: 'save', zone, collection, id, rev: checked.rev ?? null });

@@ -1,13 +1,12 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
-import { attachContainerNav } from './container-nav-bar.js';
-import { computeContainerFitScale, measureContentSize } from './container-nav-bar-core.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
+import { offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { openList } from './note-screen-bin.js';
 import { backTo, canHoldItems } from './note-page.js';
-import { bindSizer } from './note-screen-size.js';
+import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
 import { followItem, placeItemBar } from './note-screen-item.js';
 import { bindWork } from './note-screen-bind.js';
@@ -26,53 +25,11 @@ import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from 
 import { renderSubline } from './note-screen-subline.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
+import { createZoom } from './note-screen-zoom.js';
+import { bindZoom } from './note-screen-zoom-moves.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function createZoom(ctx, ui, hostEl) {
-  let zoom = 1;
-  const content = () => ui.treeHost.querySelector?.('.tk-container-body') || null;
-  const apply = () => {
-    ui.treeHost.style.zoom = zoom === 1 ? '' : String(zoom);
-  };
-  const setZoom = (z) => {
-    zoom = z;
-    apply();
-    followItem(ctx);
-  };
-  const nav = attachContainerNav(hostEl, {
-    doc: ctx.doc,
-    placement: 'inline',
-    mountEl: ui.zoomHost,
-    viewportEl: ui.scroll,
-    contentEl: ui.treeHost,
-    label: 'Note',
-    onZoomChange: setZoom,
-    onFit: () => {
-      const vp = ui.scroll.getBoundingClientRect?.() || { width: 0, height: 0 };
-      const size = measureContentSize(content());
-      const fit = computeContainerFitScale({
-        viewportWidth: vp.width,
-        viewportHeight: vp.height,
-        contentWidth: size.width,
-        contentHeight: size.height,
-      });
-      ui.scroll.scrollLeft = 0;
-      ui.scroll.scrollTop = 0;
-      setZoom(fit);
-      nav.setZoom(fit);
-    },
-    hints: [
-      '⌘/Ctrl and scroll to zoom',
-      'Press the % to go back to 100%',
-      'Fit shows the whole note',
-      '/ opens the commands',
-      'Esc leaves full screen',
-    ],
-  });
-  return nav;
-}
 
 /** Builds the fixed parts of the screen once. The bars are drawn again on every change. */
 export function createNoteScreen(ctx, hostEl, host = {}) {
@@ -142,6 +99,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     field: panels.add('field', 'Field'),
     size: panels.add('size', 'Size'),
     space: panels.add('space', 'Spacing'),
+    zoom: panels.add('zoom', 'Zoom'),
     column: panels.add('column', 'Column'),
     total: panels.add('total', 'Total'),
     set: panels.add('set', 'Set a field'),
@@ -155,8 +113,6 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   body.more.appendChild(menuHeading(doc, 'Research groupings'));
   add('groupingsHost', 'tk-focus-host', body.more);
   add('hostMenu', 'tk-nm-part tk-only-wide', body.more);
-
-  ui.nav = createZoom(ctx, ui, hostEl);
 
   /** Closes the open panel, then does the job. A failure is shown in words. */
   const run = async (fn) => {
@@ -175,6 +131,9 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   };
   const canHoldHere = () => [canHoldItems, (n) => canTakeItems(ctx, n)].some((can) => can(screen.lastView?.activeNode));
   Object.assign(screen, { panels, body, run, moreButton, canHoldHere });
+  screen.zoom = createZoom(ctx, screen);
+  ui.nav = screen.zoom.nav;
+  bindZoom(ctx, screen.zoom);
   ctx.drawItemBar = () => placeItemBar(ctx, screen);
   ctx.openList = (key) => openList(ctx, screen, key);
   ctx.setDetails = (open) => {
@@ -183,6 +142,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     if (screen.lastView) ctx.renderStage();
   };
   bindUndoKeys(ctx);
+  offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
   ctx.closeDetails = () => ctx.setDetails(false);
   return screen;
@@ -336,6 +296,7 @@ function drawAdd(ctx, screen) {
 export function renderNoteScreen(ctx, screen, view) {
   const { doc, ui, local, hostEl } = ctx;
   screen.lastView = view;
+  screen.zoom.start(view);
   // The note it was opened from, when it is in that one, and otherwise the one above it.
   const above = [backTo(ctx, view.trail), view.trail.at(-2)].filter(Boolean);
   const placeIn = (note) => placesOf(local, view.activeNode.id).find((p) => p.parent_id === note.id);
@@ -355,7 +316,7 @@ export function renderNoteScreen(ctx, screen, view) {
       more: () => renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column', 'total', 'space'].includes(screen.panels.current()))
+    if (['options', 'column', 'total', 'space', 'zoom'].includes(screen.panels.current()))
       screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);

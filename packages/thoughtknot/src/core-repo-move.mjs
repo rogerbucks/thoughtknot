@@ -1,6 +1,7 @@
 // Putting items inside another note, and taking them up a level (#3369). A move takes the old place away and makes a new
 // one, so the item itself never changes. Each is one entry in the change log, and either all of it is saved or none.
 import { detectPlacementCycle } from './core-constraints.mjs';
+import { changeDrawing } from './core-repo-drawings.mjs';
 import { asShown, change, isNote, joinedTo, keptOf, nodeRow, readPlaces } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -8,6 +9,8 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 
 const MAX_MOVED = 500;
 const MAX_ORDERED = 5000;
+/** Whose options of a note the app keeps, as in `web/note-options.js`. */
+const OWNER = 'app:options';
 const named = (node) => `"${node?.title || 'Untitled'}"`;
 
 /** A plain note becomes able to hold others when the first item is put in it. Its id, words, links and check stay. */
@@ -101,10 +104,10 @@ function putAt(db, ctx, row, spot, isLanes) {
 }
 
 /** The note was sorted by a field, and now has an order of its own. The rest of its options stay. */
-function endSort(db, ctx, note, { id, rev } = {}) {
+function changeOptions(db, ctx, note, { id, rev } = {}, patch) {
   const row = db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(String(id));
   if (!row || row.rev !== rev || row.target_container_id !== note.id) throw changedSince();
-  const deltas = JSON.stringify({ ...JSON.parse(row.deltas_json), sort: [] });
+  const deltas = JSON.stringify({ ...JSON.parse(row.deltas_json), ...patch });
   change(db, ctx, 'view_overrides', row, { deltas_json: deltas, updated_at: ctx.now });
 }
 
@@ -168,11 +171,11 @@ function readSpot({ after = null, before = null, order = null }) {
   return { spot: { after, before }, order };
 }
 
-function readMoved({ places = [], items = [] }) {
+function readMoved({ places = [], items = [] }, most = MAX_MOVED) {
   const isList = Array.isArray(places) && Array.isArray(items) && items.every((id) => typeof id === 'string');
   if (!isList || places.length + items.length === 0) throw new Refusal('schema', 'places are required.');
-  if (places.length + items.length > MAX_MOVED) {
-    throw new Refusal('schema', `At most ${MAX_MOVED} items can be moved at once.`);
+  if (places.length + items.length > most) {
+    throw new Refusal('schema', `At most ${most} items can be moved at once.`);
   }
   return { places, items: [...new Set(items)] };
 }
@@ -182,16 +185,27 @@ function refusePlaced(db, note, items) {
   if (placesIn(db, note.id).some((p) => items.includes(p.child_id))) throw changedSince();
 }
 
+/** Where on a map items go, by their ids. */
+function readAt(at = null) {
+  if (at === null) return null;
+  const isSpot = (one) =>
+    isPlainObject(one) && ['x', 'y'].every((key) => Number.isFinite(one[key])) && isOnMap({ x: one.x, y: one.y });
+  if (!isPlainObject(at) || !Object.values(at).every(isSpot)) throw new Refusal('schema', 'at is not valid.');
+  return new Map(Object.entries(at).map(([id, { x, y }]) => [id, { x, y }]));
+}
+
 /**
  * Moves items of one note into another, in the order they show. With `keep` they stay where they were as well. `after`
  * or `before` is what to put them beside in the receiving note. Without it they go at the end. `items` are those that
- * have no place to take away, because an area lists them. `columns` says that the receiving note shows in columns.
+ * have no place to take away, because an area lists them. `columns` says that the receiving note shows in columns, and
+ * `at` says where on a map each item goes, by its id.
  */
 export function moveItems(repo, input, rawCtx) {
   const { from, to, keep = false, after } = input;
   const columns = typeof input.columns === 'boolean' ? input.columns : null;
   if (![from, to].every((id) => typeof id === 'string')) throw new Refusal('schema', 'from and to are required.');
   const { places, items } = readMoved(input);
+  const at = readAt(input.at);
   const { spot, order } = readSpot(typeof after === 'string' ? { ...input, after: { id: after } } : input);
   // Moving what the user has placed is for the user to do.
   assertActorAllowed(rawCtx.actorKind, { privileged: true });
@@ -214,7 +228,7 @@ export function moveItems(repo, input, rawCtx) {
     countAgain(db, ctx, target);
     // One that is there already is not doubled either. It goes to the spot that was asked for.
     const before = new Map(placesIn(db, to).map((p) => [p.child_id, p]));
-    const hasSpot = Boolean(spot.after || spot.before);
+    const hasSpot = Boolean(spot.after || spot.before || at);
     const moving = all.filter((one) => !before.has(one.child_id) || (hasSpot && !keep));
     const fresh = all.filter((one) => !before.has(one.child_id));
     if (keep && fresh.length === 0) throw new Refusal('schema', `They are in ${named(target)} already.`);
@@ -232,7 +246,10 @@ export function moveItems(repo, input, rawCtx) {
       );
     const now = new Map(placesIn(db, to).map((p) => [p.child_id, p]));
     const without = moving.map((one) => now.get(one.child_id)?.id).filter(Boolean);
-    const spots = makeRoom(db, ctx, target, spot, moving.length, { without, isLanes });
+    const spots = makeRoom(db, ctx, target, spot, moving.length, { without, isLanes }).map((one, i) => ({
+      ...one,
+      ...at?.get(moving[i].child_id),
+    }));
     const joined = joinedTo(repo, db);
     if (!keep) for (const row of rows) change(db, ctx, 'placements', row, { deleted_at: ctx.now }, 'delete');
     const made = moving.flatMap((one, i) => {
@@ -262,7 +279,7 @@ export function arrangeItems(repo, input, rawCtx) {
     if (!note) throw new Refusal('not_found', `Node not found: ${id}`);
     readPlaces(db, note, places);
     refusePlaced(db, note, items);
-    if (input.sorted) endSort(db, ctx, note, input.sorted);
+    if (input.sorted) changeOptions(db, ctx, note, input.sorted, { sort: [] });
     countAgain(db, ctx, note);
     if (order) keepOrder(repo, db, ctx, note, order, Boolean(columns));
     const live = placesIn(db, id);
@@ -275,31 +292,47 @@ export function arrangeItems(repo, input, rawCtx) {
   }).result;
 }
 
-/** What a size may change. */
-const SIZE_FIELDS = new Set(['col_span', 'row_span', 'properties_json']);
+/** What a size may change, and on a map the place too. Null is back to an automatic one. */
+const MAP_FIELDS = Object.freeze({ x: [0, 1e6], y: [0, 1e6], w: [1, 1e4], h: [1, 1e4] });
+const SIZE_FIELDS = new Set(['col_span', 'row_span', 'properties_json', ...Object.keys(MAP_FIELDS)]);
+
+const isOnMap = (patch) =>
+  Object.entries(MAP_FIELDS).every(([field, [least, most]]) => {
+    const n = patch[field] ?? null;
+    return n === null || (Number.isFinite(n) && n >= least && n <= most);
+  });
 
 function readSize(patch) {
   const { col_span: across = 1, row_span: down = 1, properties_json: props = {} } = patch ?? {};
   const isSpan = (n) => Number.isInteger(n) && n >= 1 && n <= 12;
   const isValid = isPlainObject(patch) && Object.keys(patch).every((key) => SIZE_FIELDS.has(key));
-  if (!isValid || !isSpan(across) || !isSpan(down) || !isPlainObject(props)) {
+  if (!isValid || !isOnMap(patch) || !isSpan(across) || !isSpan(down) || !isPlainObject(props)) {
     throw new Refusal('schema', 'The size is not valid.');
   }
   return { ...patch, ...(patch.properties_json ? { properties_json: JSON.stringify(props) } : {}) };
 }
 
+/** Keeps how much space is between the items of a note, beside its other options. `id` and `rev` are of the row it has. */
+function saveSpace(repo, db, ctx, note, { id = null, rev, v, space }) {
+  if (!Number.isFinite(space) || space <= 0 || space > 10) throw new Refusal('schema', 'The space is not valid.');
+  if (id !== null) return void changeOptions(db, ctx, note, { id, rev }, { space });
+  const input = { target_container_id: note.id, owner_id: OWNER, persistence: 'saved', deltas_json: { v, space } };
+  joinedTo(repo, db).createViewOverride(input, ctx);
+}
+
 /**
  * Gives items of one note a size, all of them or none. Each has its own `patch`, because other things are kept beside
- * the size. `items` have no place yet, because an area lists them, and get one to keep the size with: where they show
- * when `order` says so, and otherwise at the end.
+ * the size. On a map that includes where they are. `items` have no place yet, because an area lists them, and get one to
+ * keep the size with: where they show when `order` says so, and otherwise at the end. `drawings` move along, each as
+ * `changeDrawing` takes it, and `options` has the new space between the items.
  */
 export function resizeItems(repo, input, rawCtx) {
-  const { in: id, places = [], items = [], columns = false } = input;
+  const { in: id, places = [], items = [], drawings = [], options = null, columns = false } = input;
   if (typeof id !== 'string') throw new Refusal('schema', 'in is required.');
-  const isList = [places, items].every((list) => Array.isArray(list) && list.every(isPlainObject));
-  if (!isList) throw new Refusal('schema', 'places are required.');
+  const isList = [places, items, drawings].every((list) => Array.isArray(list) && list.every(isPlainObject));
+  if (!isList || (options !== null && !isPlainObject(options))) throw new Refusal('schema', 'places are required.');
   const loose = items.map((one) => one.item);
-  if (readMoved({ places, items: loose }).items.length !== loose.length) {
+  if (readMoved({ places, items: loose }, MAX_ORDERED).items.length !== loose.length) {
     throw new Refusal('schema', 'An item is listed twice.');
   }
   const { order } = readSpot({ order: input.order ?? null });
@@ -315,7 +348,12 @@ export function resizeItems(repo, input, rawCtx) {
       keepOrder(repo, db, ctx, note, order ?? loose.map((item) => ({ item })), Boolean(columns));
     }
     const live = placesIn(db, id);
-    for (const one of [...places, ...items]) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
+    // The last change names the step in Undo, so the one that the user changed goes last.
+    const isLast = (one) => input.last !== undefined && [one.id, one.item].includes(input.last);
+    const all = [...places, ...items].sort((a, b) => isLast(a) - isLast(b));
+    for (const one of all) change(db, ctx, 'placements', placeOf(live, one), readSize(one.patch));
+    for (const one of drawings) changeDrawing(joinedTo(repo, db), one, ctx);
+    if (options) saveSpace(repo, db, ctx, note, options);
     return { count: places.length + items.length };
   }).result;
 }

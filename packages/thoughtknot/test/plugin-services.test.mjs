@@ -67,6 +67,22 @@ test('moveServices never stops a running backup, and leaves a job that is off al
   assert.equal(mac.loaded.has(WATCHERS.label), false);
 });
 
+test('after restoring an older vault, a rollback also moves the jobs that are off, and leaves them off', (t) => {
+  const mac = fakeMac(t, { off: JOBS });
+  const [old, now] = [mac.release('v1'), mac.release('v2')];
+  const releasesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-pool-'));
+  t.after(() => fs.rmSync(releasesDir, { recursive: true, force: true }));
+  fs.symlinkSync(old, path.join(releasesDir, 'previous'));
+  fs.symlinkSync(now, path.join(releasesDir, 'current'));
+  const result = runRollback({ releasesDir, ctx: mac.ctx, vaultRestored: true });
+  assert.deepEqual(
+    result.services.map((s) => s.result),
+    JOBS.map(() => 'moved, still off'),
+  );
+  for (const job of JOBS) assert.match(fs.readFileSync(mac.file(job), 'utf8'), new RegExp(`${old}/${job.script}`));
+  assert.deepEqual([mac.calls, mac.loaded.size], [[], 0]);
+});
+
 test('moveServices never stops a backup that started while the web service was restarting', (t) => {
   const busy = [];
   let started = false;

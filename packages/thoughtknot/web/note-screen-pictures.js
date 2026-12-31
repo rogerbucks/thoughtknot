@@ -4,7 +4,6 @@ import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, pictureItem }
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
-import { ITEM } from './note-screen-pick.js';
 import { placesOf } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { linesOf } from './word-ink.js';
@@ -12,6 +11,7 @@ import { linesOf } from './word-ink.js';
 /** Strokes made this soon after each other, in milliseconds, and this close, in pixels, are one picture. */
 const SOON = 1200;
 const CLOSE = 60;
+const ITEM = '[data-node-id]';
 const SVG = 'http://www.w3.org/2000/svg';
 const count = (n) => `${n} ${n === 1 ? 'drawing' : 'drawings'}`;
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
@@ -59,7 +59,8 @@ function heldBy(local, el, pictures, as) {
     w: fixed?.kept.w ?? null,
     drawings: pictures.map(({ id, kept }) => ({
       id,
-      isFree: Boolean(kept.free),
+      // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
+      isFree: Boolean(kept.free) && Boolean(as),
       lines: linesOf(local.inkStrokes, id),
     })),
   };
@@ -131,7 +132,7 @@ export function shapeRow(ctx, body, { node, as, key, layoutMode, run }) {
   const its = picturesOf(local, node.id).filter(({ kept }) =>
     as === 'page' ? showsAsPage(local, node.id, kept, layoutMode) : kept.as === 'card',
   );
-  if (its.length === 0 || !ctx.userApi() || (as === 'page' && layoutMode === 'spatial')) return;
+  if (its.length === 0 || !ctx.userApi()) return;
   const free = its.every(({ kept }) => kept.free);
   const label = as === 'page' && canHoldItems(node) ? 'Let the items move freely' : 'Let it change shape';
   const flip = () => run(() => saveChange(ctx, its, !free).then(ctx.loadStage));

@@ -10,7 +10,14 @@ export const ALLOWED_CUE_PROPS = Object.freeze([
   'scale',
   'stroke_progress',
   'camera_viewport',
+  'dx',
+  'dy',
+  'spot',
 ]);
+
+/** What a number is while nothing has changed it. The other numbers start at 1. */
+const START = Object.freeze({ highlight: 0, stroke_progress: 0, dx: 0, dy: 0, spot: 0 });
+const PARTS_OF_ONE = new Set(['opacity', 'stroke_progress', 'highlight', 'spot']);
 
 export const PLAYBACK_SPEEDS = Object.freeze([0.5, 1, 1.5, 2]);
 
@@ -39,6 +46,8 @@ export function evalEasing(name, rawT) {
   if (name === 'linear') return t;
   if (name === 'ease-in') return t * t;
   if (name === 'ease-out') return 1 - (1 - t) * (1 - t);
+  // Goes a little too far and comes back.
+  if (name === 'bounce') return 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
   // Default: ease-in-out
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
@@ -48,11 +57,12 @@ function lerpNumber(a, b, p) {
 }
 
 function interpolateProp(prop, prevVal, nextVal, progress) {
-  if (progress >= 1) return nextVal;
-  if (progress <= 0) return prevVal !== undefined ? prevVal : nextVal;
-  if (prop === 'opacity' || prop === 'scale' || prop === 'stroke_progress') {
-    const start = typeof prevVal === 'number' ? prevVal : prop === 'stroke_progress' ? 0 : 1;
-    if (typeof nextVal === 'number') return Number(lerpNumber(start, nextVal, progress).toFixed(4));
+  if (progress === 1) return nextVal;
+  if (progress === 0) return prevVal !== undefined ? prevVal : nextVal;
+  if (typeof nextVal === 'number') {
+    const start = typeof prevVal === 'number' ? prevVal : Number(prevVal ?? START[prop] ?? 1);
+    const value = lerpNumber(start, nextVal, progress);
+    return Number((PARTS_OF_ONE.has(prop) ? Math.min(1, Math.max(0, value)) : value).toFixed(4));
   }
   if (prop === 'camera_viewport' && nextVal && typeof nextVal === 'object') {
     const base = prevVal && typeof prevVal === 'object' ? prevVal : { x: 0, y: 0, zoom: 1 };
@@ -78,20 +88,50 @@ export function listTimelineSteps(cues = []) {
   return [...byStep.values()].sort((a, b) => a.step_idx - b.step_idx);
 }
 
+/** Whether a cue sets something at once, with no time to change in. */
+const isSet = (cue) => !(Number(cue.duration_ms) > 0);
+
+const blankFor = (cue) => ({
+  target_node_id: cue.target_node_id,
+  target_stroke_id: cue.target_stroke_id ?? null,
+  target_span_id: cue.target_span_id ?? null,
+});
+
+/**
+ * An effect that begins with a look of its own, such as an item that is hidden and then appears, has that look from the
+ * very start. Only what an effect says first for an item counts, so one that is dimmed and later appears is not hidden.
+ */
+function startWithFirst(overrides, ordered, timeMs) {
+  const seen = new Set();
+  for (const cue of ordered) {
+    const props = parseCueProps(cue.props_json);
+    const key = cueTargetKey(cue);
+    for (const prop of ALLOWED_CUE_PROPS) {
+      if (!(prop in props) || seen.has(`${key}|${prop}`)) continue;
+      seen.add(`${key}|${prop}`);
+      if (!props.fx || Number(cue.duration_ms) > 0 || timeMs >= (Number(cue.at_ms) || 0)) continue;
+      overrides.set(key, { ...(overrides.get(key) || blankFor(cue)), [prop]: props[prop] });
+    }
+  }
+}
+
 /**
  * Evaluates non-destructive visual state overrides at `timeMs` (or up to `stepIdx` in step mode).
  * Returns `{ overrides: Map<targetKey, props>, cameraViewport, activeCueIds }`.
  */
-export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null } = {}) {
+export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null, isCalm = false } = {}) {
   const ordered = [...cues].sort(
     (a, b) =>
       (Number(a.at_ms) || 0) - (Number(b.at_ms) || 0) ||
       (a.step_idx ?? -1) - (b.step_idx ?? -1) ||
+      // How an item starts out comes before what it changes to, whatever their ids are.
+      Number(isSet(b)) - Number(isSet(a)) ||
       String(a.id || '').localeCompare(String(b.id || '')),
   );
   const overrides = new Map();
   const activeCueIds = [];
   let cameraViewport = null;
+  if (stepIdx === null || stepIdx === undefined) startWithFirst(overrides, ordered, timeMs);
 
   for (const cue of ordered) {
     const start = Number(cue.at_ms) || 0;
@@ -104,15 +144,14 @@ export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null } = {
       progress = 1;
     } else {
       if (timeMs < start) continue;
-      progress = dur === 0 ? 1 : evalEasing(cue.easing || 'ease-in-out', (timeMs - start) / dur);
+      const part = dur === 0 ? 1 : Math.min(1, (timeMs - start) / dur);
+      // With less motion on, a change is there at once.
+      if (isCalm) progress = 1;
+      else progress = part === 1 ? 1 : evalEasing(cue.easing || 'ease-in-out', part);
     }
 
     const key = cueTargetKey(cue);
-    const prev = overrides.get(key) || {
-      target_node_id: cue.target_node_id,
-      target_stroke_id: cue.target_stroke_id ?? null,
-      target_span_id: cue.target_span_id ?? null,
-    };
+    const prev = overrides.get(key) || blankFor(cue);
     const next = { ...prev };
     const props = parseCueProps(cue.props_json);
     for (const prop of ALLOWED_CUE_PROPS) {
@@ -121,7 +160,7 @@ export function evaluateTimelineAt(cues = [], timeMs = 0, { stepIdx = null } = {
       if (prop === 'camera_viewport') cameraViewport = next[prop];
     }
     overrides.set(key, next);
-    if (progress > 0 && progress < 1) activeCueIds.push(cue.id);
+    if (stepIdx === null && timeMs < start + dur) activeCueIds.push(cue.id);
   }
 
   return { overrides, cameraViewport, activeCueIds };
@@ -230,12 +269,20 @@ export class TimelinePlayer {
     this.currentTimeMs = 0;
     this.speed = 1;
     this.activeStepIdx = null;
+    /** How long it lasts, when that is not until its last effect. */
+    this.lengthMs = null;
+    /** Times to stop at and wait, such as each moment when it runs on clicks. */
+    this.stops = [];
+    /** A time to stop at once, for showing one effect. */
+    this.until = null;
+    this.isCalm = false;
     this._listeners = new Set();
     this._raf = null;
     this._lastTs = null;
   }
 
   get durationMs() {
+    if (this.lengthMs !== null) return this.lengthMs;
     const cueEnd = this.cues.reduce((m, c) => Math.max(m, (Number(c.at_ms) || 0) + (Number(c.duration_ms) || 0)), 0);
     return Math.max(Number(this.track?.duration_ms) || 0, cueEnd);
   }
@@ -251,7 +298,10 @@ export class TimelinePlayer {
   }
 
   snapshot() {
-    const evaluation = evaluateTimelineAt(this.cues, this.currentTimeMs, { stepIdx: this.activeStepIdx });
+    const evaluation = evaluateTimelineAt(this.cues, this.currentTimeMs, {
+      stepIdx: this.activeStepIdx,
+      isCalm: this.isCalm,
+    });
     return {
       playing: this.playing,
       currentTimeMs: this.currentTimeMs,
@@ -290,14 +340,19 @@ export class TimelinePlayer {
   tick(dtMs) {
     if (!this.playing) return;
     this.activeStepIdx = null;
-    if (this.audioEl && !this.audioEl.paused && Number.isFinite(this.audioEl.currentTime)) {
-      this.currentTimeMs = Math.round(this.audioEl.currentTime * 1000);
-    } else {
-      this.currentTimeMs = Math.min(this.durationMs, this.currentTimeMs + dtMs * this.speed);
-    }
-    if (this.durationMs > 0 && this.currentTimeMs >= this.durationMs) {
+    const from = this.currentTimeMs;
+    const hasSound = this.audioEl && !this.audioEl.paused && Number.isFinite(this.audioEl.currentTime);
+    const to = hasSound
+      ? Math.round(this.audioEl.currentTime * 1000)
+      : Math.min(this.durationMs, from + dtMs * this.speed);
+    const ends = [...this.stops, this.until ?? Infinity].filter((at) => at > from && at <= to);
+    this.currentTimeMs = Math.min(to, ...ends);
+    if (ends.length > 0 || (this.durationMs > 0 && this.currentTimeMs >= this.durationMs)) {
       this.playing = false;
+      this.until = null;
       this.audioEl?.pause?.();
+      // The sound can be a little past the stop by now, and it goes on from where this stopped.
+      if (hasSound && ends.length > 0) this.audioEl.currentTime = this.currentTimeMs / 1000;
     }
     this._emit();
   }
@@ -327,6 +382,7 @@ export class TimelinePlayer {
 
   pause() {
     this.playing = false;
+    this.until = null;
     if (this._raf !== null) {
       this.cancelSchedule(this._raf);
       this._raf = null;

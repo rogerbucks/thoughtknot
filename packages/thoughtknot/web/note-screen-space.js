@@ -3,6 +3,7 @@
 import { SIZED, keepSizes } from './item-size.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { SPACE, optionsOf, setOptions } from './note-options.js';
+import { mapFor, spaceMap } from './note-screen-map.js';
 
 const CHOICES = Object.freeze([
   [0.5, 'Close'],
@@ -20,12 +21,15 @@ export function showSizes(ctx) {
     show(body, optionsOf(ctx, body.parentElement?.dataset.nodeId).space);
   }
   keepSizes(treeHost);
+  // A note that shows whole is fitted again, now that all of it is there.
+  ctx.screen?.zoom?.again();
 }
 
 function fillSpace(ctx, body, note) {
   const { doc, ui } = ctx;
   const { space } = optionsOf(ctx, note.id);
-  const save = (value) => setOptions(ctx, note.id, () => ({ space: value }));
+  const isMap = Boolean(mapFor(ctx, note.id));
+  const save = (value) => (isMap ? spaceMap(ctx, note, value) : setOptions(ctx, note.id, () => ({ space: value })));
   const seg = mk(doc, 'div', 'tk-nm-seg is-spaces');
   for (const [value, label] of CHOICES) {
     seg.append(menuRow(doc, { key: `space-${value}`, label, checked: space === value, run: () => save(value) }));
@@ -54,6 +58,8 @@ export function spaceRow(ctx, body, { note, key, button }) {
     (el) => el.dataset.nodeId === note.id,
   );
   if (!frame || !SIZED.some((mode) => frame.classList.contains(`layout-${mode}`))) return;
+  // On a map the places of the items change, and those are for the user to change.
+  if (frame.classList.contains('layout-spatial') && !ctx.userApi()) return;
   const { space } = optionsOf(ctx, note.id);
   const hint = CHOICES.find(([value]) => value === space)?.[1].toLowerCase() ?? `${Math.round(space * 100)}%`;
   const run = () => {

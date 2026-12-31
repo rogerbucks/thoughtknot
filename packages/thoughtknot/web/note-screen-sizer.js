@@ -1,0 +1,158 @@
+// The corner of the selected item (#3398). Dragging it changes the size, and a press shows the sizes to choose from.
+
+import {
+  ACROSS,
+  HEIGHT,
+  acrossIn,
+  boxOf,
+  heightIn,
+  isSmall,
+  lookOf,
+  naturalHeight,
+  placeFor,
+  sizePatch,
+  slotOf,
+  stopTrying,
+  trySizes,
+} from './item-size.js';
+import { drawLines } from './note-screen-map-drag.js';
+import { mapSizeAt } from './note-screen-map-size.js';
+import { mk } from './note-screen-menus.js';
+import { CHOICES, gapOf, openSizes, placeNow, saveSize, scaleOf, sizable, sizeRow } from './note-screen-size.js';
+
+/** How close to the height of the contents a drag goes back to fitting them, and how far a press may slip. */
+const NEAR = 10;
+const SLIP = 5;
+
+/** Puts the corner on the selected item, or hides it. */
+export function showSizer(ctx, el) {
+  const { ui } = ctx;
+  if (!ui.sizer) return;
+  const it = sizable(ctx, el);
+  ui.sizer.hidden = !it;
+  ctx.local.sizing = it;
+  if (!it) return;
+  const name = it.what.nodes[0].title || 'Untitled';
+  ui.sizer.setAttribute('aria-label', `Size of ${name}. Drag the corner, or press to choose`);
+  ui.sizer.title = 'Drag to change the size, or press to choose';
+  ui.sizer.classList.toggle('is-down', !['grid', 'spatial'].includes(it.mode));
+  followSizer(ctx);
+}
+
+/** Keeps the corner on its item while the note is scrolled. */
+export function followSizer(ctx) {
+  const { ui, hostEl, local } = ctx;
+  if (!ui.sizer || ui.sizer.hidden || !local.sizing) return;
+  const at = boxOf(local.sizing.el);
+  const view = ui.scroll.getBoundingClientRect();
+  const host = hostEl.getBoundingClientRect();
+  const isOut = at.bottom < view.top + 8 || at.bottom > view.bottom + 8;
+  ui.sizer.style.visibility = isOut ? 'hidden' : '';
+  // All of it stays on the screen, or a phone would scroll sideways.
+  ui.sizer.style.left = `${Math.round(Math.min(at.right - host.left - 24, host.width - 44))}px`;
+  ui.sizer.style.top = `${Math.round(at.bottom - host.top - 24)}px`;
+}
+
+/** What a drag of the corner asks for. */
+function sizeAt(ctx, drag, ev) {
+  const { it, from, look } = drag;
+  if (it.mode === 'spatial') return mapSizeAt(ctx, drag, ev);
+  const { clientX: x, clientY: y } = ev;
+  const { tier, mode, body } = it;
+  const { scale, width, height, fits } = from;
+  const change = {};
+  if (mode === 'grid' && Math.abs(x - from.x) > SLIP) {
+    const gap = gapOf(body);
+    const part = (body.clientWidth + gap) / ACROSS;
+    const want = (width + (x - from.x)) / scale;
+    const far = (n) => Math.abs(n * part - gap - want);
+    const across = CHOICES[tier].reduce((best, n) => (far(n) < far(best) ? n : best));
+    if (across !== acrossIn(look, tier)) change.across = across;
+  }
+  if (Math.abs(y - from.y) > SLIP && !isSmall(it.el)) {
+    const want = Math.round(Math.max(HEIGHT.least, Math.min((height + (y - from.y)) / scale, HEIGHT.most)));
+    const next = Math.abs(want - fits) < NEAR ? null : want;
+    if (next !== heightIn(look, tier)) change.height = next;
+  }
+  return change;
+}
+
+/** The corner of the selected item. Dragging it changes the size, and a press shows the sizes to choose from. */
+export function bindSizer(ctx) {
+  const { doc, ui, hostEl, local } = ctx;
+  const b = mk(doc, 'button', 'tk-sizer');
+  Object.assign(b, { type: 'button', hidden: true });
+  Object.assign(b.dataset, { k: 'item-size-corner', panel: 'size' });
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.setAttribute('aria-expanded', 'false');
+  ui.sizer = b;
+  // For the menu of several items, which this module needs itself.
+  ctx.sizeRow = (...given) => sizeRow(ctx, ...given);
+  hostEl.appendChild(b);
+  let drag = null;
+  const show = (change) => {
+    const { it, place } = drag;
+    trySizes([[slotOf(it.el), { ...place, ...sizePatch(place, change, it.tier === 'narrow') }]]);
+    followSizer(ctx);
+  };
+  const end = () => {
+    const was = drag;
+    drag = null;
+    hostEl.classList.remove('is-sizing');
+    drawLines(ctx, null);
+    return was;
+  };
+  /** Nothing can be measured on an item that was drawn again meanwhile, so a drag of it ends without a change. */
+  const isGone = () => drag.it.el.isConnected === false && Boolean(end());
+  b.onclick = (ev) => {
+    ev?.stopPropagation?.();
+    const it = sizable(ctx, local.sizing?.el);
+    if (it && !b.wasDragged) openSizes(ctx, it, b);
+    b.wasDragged = false;
+  };
+  b.addEventListener('pointerdown', (ev) => {
+    // A window that was made larger or smaller since can have another amount of room.
+    const it = !ev.button && !drag ? sizable(ctx, local.sizing?.el) : null;
+    if (!it) return;
+    // What an area only lists has no place that is stored, and its box still says which item it is.
+    const own = placeFor(slotOf(it.el));
+    // An item can be in the note twice, and then the one that is held is the one to change.
+    const place = own?.rev ? own : { ...own, ...placeNow(ctx, it.what.from, it.what.nodes[0].id) };
+    const { width, height } = boxOf(it.el);
+    const from = { x: ev.clientX, y: ev.clientY, width, height, scale: scaleOf(it.el), fits: naturalHeight(it.el) };
+    b.wasDragged = false;
+    drag = { id: ev.pointerId, it, place, look: lookOf(place), from, change: {} };
+    b.setPointerCapture?.(ev.pointerId);
+  });
+  b.addEventListener('pointermove', (ev) => {
+    if (drag?.id !== ev.pointerId || isGone()) return;
+    if (!b.wasDragged && Math.hypot(ev.clientX - drag.from.x, ev.clientY - drag.from.y) <= SLIP) return;
+    b.wasDragged = true;
+    hostEl.classList.add('is-sizing');
+    drag.change = sizeAt(ctx, drag, ev);
+    show(drag.change);
+  });
+  b.addEventListener('pointerup', (ev) => {
+    if (drag?.id !== ev.pointerId || isGone()) return;
+    const { it, change } = end();
+    if (Object.keys(change).length > 0) void ctx.screen.run(() => saveSize(ctx, it, change));
+  });
+  const stop = () => {
+    if (!drag) return;
+    stopTrying(slotOf(drag.it.el), drag.place);
+    followSizer(ctx);
+    end();
+  };
+  b.addEventListener('pointercancel', (ev) => drag?.id === ev.pointerId && stop());
+  // Nothing else may act on Escape while the corner is held, such as closing the screen.
+  doc.addEventListener?.(
+    'keydown',
+    (ev) => {
+      if (!drag || ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      stop();
+    },
+    true,
+  );
+}

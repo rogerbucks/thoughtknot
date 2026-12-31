@@ -12,6 +12,13 @@ const VALID_PINNED = new Set(['official', 'frozen']);
 /** Undo reaches back through this many rows of the change log, so tidying it leaves those whole. */
 export const UNDO_REACH = 20_000;
 
+/**
+ * Whose name the log has for the user's own window in Antigravity. It may do no more than an assistant, so its changes
+ * are of the kind 'ai', and this tells them apart.
+ */
+export const APP_WINDOW = 'app-window';
+export const isByAppWindow = (actorId) => String(actorId).split('/')[0] === APP_WINDOW;
+
 const PURGEABLE_TABLES = Object.freeze({
   nodes: 'id',
   edges: 'id',

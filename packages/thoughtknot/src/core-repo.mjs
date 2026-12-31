@@ -116,7 +116,7 @@ export class CoreRepository {
     };
 
     if (ctx.actorKind === 'ai') agreeWithRowOnWrite(row, row);
-    validateNodeFields(row, { actorKind: ctx.actorKind });
+    validateNodeFields(row, { actorKind: ctx.actorKind, source: ctx.source });
     if (trustStatus === 'official') {
       const expected = computeConfirmDigest(row);
       if (!ctx.confirmDigest || assertHex64(ctx.confirmDigest, 'confirmDigest') !== expected) {
@@ -220,7 +220,7 @@ export class CoreRepository {
       updated_at: ctx.now,
       rev: existing.rev + 1,
     };
-    validateNodeFields(next, { actorKind: ctx.actorKind, before: existing });
+    validateNodeFields(next, { actorKind: ctx.actorKind, before: existing, source: ctx.source });
     const diffs = computeFieldDiffs(existing, next, Object.keys(updates));
     const setCols = [...Object.keys(updates), 'updated_by_kind', 'updated_at'];
     const isOfficial = updates.trust_status === 'official' && existing.trust_status !== 'official';

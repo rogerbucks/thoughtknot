@@ -3,6 +3,7 @@
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { openExport } from './note-export.js';
 import { sizeRow } from './note-screen-size.js';
+import { magnetRow } from './note-screen-map.js';
 import { spaceRow } from './note-screen-space.js';
 import { canHoldItems } from './note-page.js';
 import { toggleOne } from './note-screen-check.js';
@@ -159,17 +160,20 @@ export function renderMoreTop(ctx, body, view) {
   };
   toggle('more-ink-here', 'Show drawings in this note', here, flip, unseen);
 
-  const zoom = mk(doc, 'div', 'tk-nm-seg tk-nm-zoom');
+  const zoom = mk(doc, 'div', 'tk-nm-seg');
   zoom.setAttribute('role', 'group');
   zoom.setAttribute('aria-label', 'Zoom');
   for (const [key, label, name] of [
     ['zoomOut', '−', 'Zoom out'],
-    ['zoomPct', '100%', 'Zoom to 100%'],
+    ['zoomPct', nav?.buttons.zoomPct.textContent, 'Zoom options'],
     ['zoomIn', '+', 'Zoom in'],
-    ['fit', 'Fit', 'Fit it all in'],
+    ['fit', 'Fit', 'Fit everything'],
     ['fullscreen', '⤢', 'Full screen'],
   ]) {
-    const press = () => nav?.buttons[key].onclick?.({ stopPropagation() {} });
+    const press = () =>
+      key === 'zoomPct'
+        ? ctx.screen.panels.open('zoom', ctx.screen.moreButton())
+        : nav?.buttons[key].onclick?.({ stopPropagation() {} });
     // Full screen closes this menu, so the next Escape leaves full screen.
     const b = menuRow(doc, { key: `more-${key}`, label, run: () => (key === 'fullscreen' ? run(press) : press()) });
     b.setAttribute('aria-label', name);
@@ -184,6 +188,7 @@ export function renderMoreTop(ctx, body, view) {
       body.appendChild(menuRow(doc, { key: 'note-edit', label: 'Edit the words', run: write }));
     }
     spaceRow(ctx, body, { note: activeNode, key: 'note-space', button: ctx.screen.moreButton });
+    magnetRow(ctx, body, { note: activeNode, key: 'note-magnets' });
     allMiniRows(ctx, body, { note: activeNode, run });
     marksRow(ctx, body, activeNode, 'note-marks');
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
@@ -231,6 +236,7 @@ export function renderItemPanel(ctx, body, { node, placement, place = placement,
   miniRows(ctx, body, { el: ctx.ui.treeHost.querySelector?.('.is-selected'), key: 'item', run });
   const button = () => ctx.ui.itemBar.querySelector('[aria-expanded="true"]');
   if (node.role === 'container') spaceRow(ctx, body, { note: node, key: 'item-space', button });
+  magnetRow(ctx, body, { note: node, key: 'item-magnets' });
   if (placement && eff.layout_mode === 'tabs') {
     body.appendChild(
       menuRow(doc, {

@@ -11,6 +11,7 @@ import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { AppSettingsStore } from '../src/app-settings.mjs';
+import { windowPass } from '../src/app-window.mjs';
 import { setFieldValues } from '../src/core-repo-field-values.mjs';
 import { createField, deleteField, listFields } from '../src/core-repo-fields.mjs';
 import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
@@ -1062,13 +1063,15 @@ test('no tool can empty the bin, or undo as the user', async (t) => {
   }
 
   // Bringing back an older version of a checked note never brings back the check.
+  const pass = windowPass(path.join(app.dir, 'config'));
   await app.call('thoughtknot_app_save', {
+    window_pass: pass,
     collection: 'items',
     record: { ...app.store.get('research', 'items', 'roses'), rev: 5, note: 'Changed' },
   });
   const version = app.store.list('research', 'journal').find((v) => v.recordId === 'roses');
   assert.equal(version.before.trust_status, 'official');
-  await app.call('thoughtknot_app_restore', { versionId: version.id });
+  await app.call('thoughtknot_app_restore', { versionId: version.id, window_pass: pass });
   assert.equal(app.store.get('research', 'items', 'roses').note, 'Prune in July');
   assert.equal(rowOf(app, 'roses').trust_status, 'not checked');
 });

@@ -47,6 +47,8 @@ export const RISKY = {
   ],
   'AI write tools': [
     `${SRC}mcp-*`,
+    `${SRC}app-window.mjs`,
+    `${SRC}assistant-store.mjs`,
     `${SRC}watcher-mcp.mjs`,
     `${SRC}publisher-mcp.mjs`,
     `${SRC}workback-mcp.mjs`,
@@ -63,6 +65,8 @@ export const RISKY = {
     `${WEB}note-screen*`,
     `${WEB}item-size.js`,
     `${WEB}item-fold.js`,
+    `${WEB}item-map.js`,
+    `${WEB}item-place.js`,
     `${WEB}note-field*`,
     `${WEB}note-table*`,
     `${WEB}note-options*`,
@@ -73,6 +77,7 @@ export const RISKY = {
     `${WEB}note-many.js`,
     `${WEB}note-totals.js`,
     `${WEB}note-formula*`,
+    `${WEB}timeline-engine.js`,
     `${WEB}note-column.js`,
     `${WEB}note-export.js`,
     `${WEB}note-words.js`,
@@ -81,6 +86,8 @@ export const RISKY = {
     `${WEB}drawn-words.js`,
   ],
   'backup and restore': [`${SRC}vault-backup.mjs`, `${SRC}backup-*`],
+  // It can run anything a screen offers, deleting included (#3425).
+  'the list of actions': [`${WEB}app-actions.js`],
 };
 
 const matches = (path, entry) => (/[/*]$/.test(entry) ? path.startsWith(entry.replace(/\*$/, '')) : path === entry);

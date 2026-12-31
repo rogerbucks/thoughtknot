@@ -49,8 +49,8 @@ export function assertLensNoData(role, contentJson) {
 }
 
 /** Validates node enum, required-string, cross-field, and AI automation constraints before writing to SQLite. */
-export function validateNodeFields(row, { actorKind = null, before = null } = {}) {
-  assertNodeAutomationAllowed(actorKind, before, row);
+export function validateNodeFields(row, { actorKind = null, before = null, source = null } = {}) {
+  assertNodeAutomationAllowed(actorKind, before, row, source);
   assertEnum(row.role, NODE_ROLES, 'role');
   assertNonEmptyString(row.kind, 'kind');
   assertNonEmptyString(row.topic, 'topic');

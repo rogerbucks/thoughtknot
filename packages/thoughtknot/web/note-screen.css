@@ -222,6 +222,13 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* Two fingers zoom the note, and not the whole app. */
+  touch-action: pan-x pan-y;
+}
+
+.tk-note-screen.is-panning .tk-note-scroll,
+.tk-note-screen.is-panning .tk-note-scroll * {
+  cursor: grabbing;
 }
 
 .tk-nm:focus,
@@ -477,6 +484,47 @@
   border-radius: 2px;
   background: var(--tk-brand);
   pointer-events: none;
+}
+
+/* What an item on a map lines up with, and the gaps that are the same (#3398) */
+.tk-map-lines > span {
+  position: absolute;
+  z-index: 39;
+  box-sizing: border-box;
+  background: var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-map-lines > .is-gap::before,
+.tk-map-lines > .is-gap::after {
+  position: absolute;
+  left: -4px;
+  width: 9px;
+  height: 1px;
+  background: inherit;
+  content: '';
+}
+
+.tk-map-lines > .is-gap::before {
+  top: 0;
+}
+
+.tk-map-lines > .is-gap::after {
+  bottom: 0;
+}
+
+.tk-map-lines > .is-gap.is-flat::before,
+.tk-map-lines > .is-gap.is-flat::after {
+  top: -4px;
+  bottom: auto;
+  left: 0;
+  width: 1px;
+  height: 9px;
+}
+
+.tk-map-lines > .is-gap.is-flat::after {
+  right: 0;
+  left: auto;
 }
 
 .tk-drag-hint {
@@ -1037,7 +1085,10 @@
   }
 
   .tk-note-tools,
-  .tk-note-zoom,
+  /* The buttons only show while there is a zoom to end. The others are in Tools. */
+  .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+  .tk-note-zoom .tk-cnav-fs,
+  .tk-note-zoom .tk-cnav-info,
   .tk-note-floats,
   .tk-note-path,
   .tk-only-wide,
@@ -1047,6 +1098,16 @@
 
   .tk-only-phone {
     display: block;
+  }
+
+  .tk-note-zoom {
+    left: 10px;
+    bottom: 84px;
+  }
+
+  .tk-note-zoom .tk-cnav-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .tk-note-sub {
