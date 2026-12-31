@@ -122,6 +122,7 @@ export async function openRealScreen(t, at = 'garden', { assistant = false, brid
     db,
     repo,
     doc,
+    hostEl,
     all,
     pressKey,
     point,

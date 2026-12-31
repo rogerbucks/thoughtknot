@@ -112,12 +112,12 @@ function picture(el, drawings, { left, top, size: now }) {
   svg.setAttribute('class', 'tk-kept-ink');
   svg.setAttribute('aria-hidden', 'true');
   for (const { id, isFree, lines } of drawings) {
-    for (const { points, color, width, size } of lines) {
+    for (const { id: part, points, color, width, size } of lines) {
       const line = doc.createElementNS(SVG, 'polyline');
       line.setAttribute('points', pointsOf(points, isFree ? now : size, left, top));
       line.setAttribute('stroke', color);
       line.setAttribute('stroke-width', String(width));
-      line.dataset.drawing = id;
+      Object.assign(line.dataset, { drawing: id, line: part });
       svg.append(line);
     }
   }

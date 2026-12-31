@@ -28,7 +28,16 @@ import { showRules } from './note-colours.js';
 import { readOptions } from './note-options.js';
 import { isTyping } from './note-screen-edit.js';
 import { readMarks } from './note-screen-highlights.js';
-import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen, withDrawings } from './note-screen-ink.js';
+import {
+  bindInk,
+  drawAllPictures,
+  hiddenInk,
+  looseLinks,
+  readInk,
+  waitsForPen,
+  withDrawings,
+  withInkLinks,
+} from './note-screen-ink.js';
 import { placeItemBar } from './note-screen-item.js';
 import { mk } from './note-screen-menus.js';
 import { createDoors } from './note-screen-undo.js';
@@ -223,7 +232,7 @@ async function loadStage(ctx) {
       api(`${coreBase()}/placements?limit=2000`),
       api(`${coreBase()}/edges?limit=1000`),
       api(`${coreBase()}/view-overrides?limit=200`),
-      api(`${coreBase()}/ink-strokes?limit=1000`),
+      readInk(ctx),
       api(`${coreBase()}/timelines?limit=200`),
       api(`${coreBase()}/timeline-cues?limit=1000`),
       api(`${coreBase()}/tags?limit=200`),
@@ -235,9 +244,9 @@ async function loadStage(ctx) {
     Object.assign(local, {
       nodes: await withDrawings(ctx, n.nodes || [], 1000),
       placements: p.placements || [],
-      edges: e.edges || [],
+      edges: await withInkLinks(ctx, e.edges || [], 1000),
       viewOverrides: v.view_overrides || [],
-      inkStrokes: i.ink_strokes || [],
+      inkStrokes: i,
       timelines: t.timelines || [],
       timelineCues: c.cues || [],
       tags: tg.tags || [],

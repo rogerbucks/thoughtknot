@@ -131,7 +131,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     changes: panels.add('changes', 'Recent changes'),
     pick: panels.add('pick', 'Changed since'),
     used: panels.add('used', 'Where it is used'),
-    marks: panels.add('marks', 'Highlights'),
+    marks: panels.add('marks', 'Highlights and drawings'),
     'add-field': panels.add('add-field', 'Add a field'),
     field: panels.add('field', 'Field'),
     column: panels.add('column', 'Column'),

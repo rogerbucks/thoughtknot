@@ -139,7 +139,7 @@ function normalizeInkStrokes(inkNodeId, rawStrokes, last = 0) {
  * How what a picture is on keeps its shape: `as` an item or a page, as wide as `w`, and for a page the `layout` it had.
  * `thin` is a page with its items under each other, as a grid has on a phone.
  */
-function readKept(kept) {
+export function readKept(kept) {
   if (kept === undefined || kept === null) return null;
   const isRight =
     isPlainObject(kept) &&
@@ -148,10 +148,11 @@ function readKept(kept) {
     kept.w > 0 &&
     kept.w <= MAX_KEPT_WIDTH &&
     (kept.layout === undefined || /^[a-z_]{1,40}$/.test(kept.layout)) &&
+    (kept.tab === undefined || (typeof kept.tab === 'string' && kept.tab !== '' && kept.tab.length <= 200)) &&
     (kept.thin === undefined || typeof kept.thin === 'boolean');
   if (!isRight) throw new Refusal('schema', 'kept must say what the drawing is on, and how wide that is.');
-  const { as, w, layout, thin } = kept;
-  return { as, w, ...(layout ? { layout } : {}), ...(thin ? { thin } : {}) };
+  const { as, w, layout, tab, thin } = kept;
+  return { as, w, ...(layout ? { layout } : {}), ...(tab ? { tab } : {}), ...(thin ? { thin } : {}) };
 }
 
 /** A picture is drawn in the measure of what it is on, so a line can only be added to it there. */
@@ -234,7 +235,7 @@ export function createObjectAttachedInk(studioDb, repo, input = {}, rawCtx = {})
   }).result;
 }
 
-function putOnWords(repo, target, drawing, on, ctx) {
+export function putOnWords(repo, target, drawing, on, ctx) {
   if (!isPlainObject(on)) throw new Refusal('schema', 'on must be an object.');
   const { drawings } = saveMarks(
     repo,

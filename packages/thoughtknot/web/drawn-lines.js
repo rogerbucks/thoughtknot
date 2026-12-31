@@ -1,0 +1,136 @@
+// The lines of drawings as they are on the screen, and what a press, an eraser and a handle do to them (#3382). A line
+// is `{ drawing, id, points, width, scale }`: its points are places on the screen, and `scale` is how much bigger than
+// its own pixels it shows.
+
+const { min, max, hypot } = Math;
+/** The least points of a line that are looked at between two of its own, in pixels. */
+const STEP = 3;
+
+const numbers = (text) =>
+  (text.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).reduce((all, n, i) => {
+    if (i % 2 === 0) all.push([Number(n)]);
+    else all.at(-1).push(Number(n));
+    return all;
+  }, []);
+
+/** One line that is drawn in `svg`. Old drawings are drawn in a square of 1 by 1 that is stretched over the note. */
+function readLine(el, at) {
+  const { drawing, line: id } = el.dataset;
+  const { left, top, x, y, scale } = at;
+  const points = numbers(el.getAttribute('points')).map(([a, b]) => [left + a * x, top + b * y]);
+  return { el, drawing, id, points, scale, width: Number(el.getAttribute('stroke-width')) };
+}
+
+function whereIs(svg) {
+  const { left, top, width, height } = svg.getBoundingClientRect();
+  if (svg.hasAttribute('viewBox')) return { left, top, x: width, y: height, scale: 1 };
+  const scale = width / (svg.parentElement.clientWidth || width) || 1;
+  return { left, top, x: scale, y: scale, scale };
+}
+
+/** Every line on the screen that can be picked. One on words that wrap is drawn for each line of words. */
+export function readLines(svgs, isWanted = () => true) {
+  return svgs.flatMap((svg) => {
+    const its = [...svg.querySelectorAll('polyline')].filter((el) => el.dataset.drawing && isWanted(el));
+    const at = its.length > 0 ? whereIs(svg) : null;
+    return its.map((el) => readLine(el, at));
+  });
+}
+
+export function boxOf(lines) {
+  const all = lines.flatMap(({ points }) => points);
+  const [xs, ys] = [0, 1].map((n) => all.map((at) => at[n]));
+  const [least, most] = [min, max].map((fn) => (list) => list.reduce((a, b) => fn(a, b)));
+  return { left: least(xs), top: least(ys), right: most(xs), bottom: most(ys) };
+}
+
+function farFrom([x, y], [ax, ay], [bx, by]) {
+  const [dx, dy] = [bx - ax, by - ay];
+  const part = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return hypot(x - ax - part * dx, y - ay - part * dy);
+}
+
+/** How far a line is from a place, up to its edge. */
+const distance = ({ points, width, scale }, at) =>
+  points.slice(1).reduce((least, to, i) => min(least, farFrom(at, points[i], to)), Infinity) - (width * scale) / 2;
+
+/** The line under a press. Of two, the nearest one. */
+export function lineAt(lines, at, reach) {
+  const all = lines.map((line) => ({ line, far: distance(line, at) })).filter(({ far }) => far <= reach);
+  return all.sort((a, b) => a.far - b.far)[0]?.line ?? null;
+}
+
+/**
+ * What is left of a line after an eraser went over it: its parts, each with the points it had, and with a new end where
+ * it was cut. Null when nothing of it was touched.
+ */
+export function rubOut({ points, width, scale }, path, reach) {
+  const isGone = (at) => path.some((spot) => hypot(at[0] - spot[0], at[1] - spot[1]) < reach + (width * scale) / 2);
+  const parts = [];
+  let part = null;
+  let touched = false;
+  const see = (at, isOwn) => {
+    if (isGone(at)) {
+      touched = true;
+      if (part) parts.push(part.end ? [...part.points, part.end] : part.points);
+      part = null;
+      return;
+    }
+    part ??= { points: isOwn ? [] : [at], end: null };
+    if (isOwn) part.points.push(at);
+    part.end = isOwn ? null : at;
+  };
+  see(points[0], true);
+  for (let i = 1; i < points.length; i += 1) {
+    const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
+    const n = Math.ceil(hypot(bx - ax, by - ay) / STEP);
+    for (let k = 1; k < n; k += 1) see([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n], false);
+    see(points[i], true);
+  }
+  if (part) parts.push(part.end ? [...part.points, part.end] : part.points);
+  return touched ? parts.filter((one) => one.length > 1) : null;
+}
+
+export const moved = (lines, dx, dy) =>
+  lines.map((line) => ({ ...line, points: line.points.map(([x, y]) => [x + dx, y + dy]) }));
+
+/** Makes lines bigger or smaller from the corner at the top left. */
+export function sized(lines, by) {
+  const { left, top } = boxOf(lines);
+  const to = ([x, y]) => [left + (x - left) * by, top + (y - top) * by];
+  return lines.map((line) => ({ ...line, points: line.points.map(to), width: line.width * Math.sqrt(by) }));
+}
+
+/** Whether an eraser is near a line at all, which is quick to see. */
+function isNear(line, path, reach) {
+  const [on, by] = [boxOf([line]), boxOf([{ points: path }])];
+  const far = reach + (line.width * line.scale) / 2;
+  return on.left < by.right + far && on.right > by.left - far && on.top < by.bottom + far && on.bottom > by.top - far;
+}
+
+/**
+ * Goes on with an eraser. Each of `cuts` is a line with what is left of it so far, and no parts when it was not touched.
+ * Says whether anything went.
+ */
+export function rubMore(cuts, path, reach) {
+  let went = false;
+  for (const cut of cuts) {
+    const was = cut.parts ?? [cut.line.points];
+    let isCut = false;
+    const now = was.flatMap((points) => {
+      const one = { ...cut.line, points };
+      const left = isNear(one, path, reach) ? rubOut(one, path, reach) : null;
+      isCut ||= Boolean(left);
+      return left ?? [points];
+    });
+    if (isCut) cut.parts = now;
+    went ||= isCut;
+  }
+  return went;
+}
+
+/** How much bigger lines get when the corner at the bottom right goes by `dx` and `dy`, along the way it points. */
+export function growth({ left, top, right, bottom }, dx, dy) {
+  const [w, h] = [max(1, right - left), max(1, bottom - top)];
+  return max(0.2, min(6, 1 + (dx * w + dy * h) / (w * w + h * h)));
+}

@@ -142,6 +142,8 @@ export function renderInkOverlay({ doc = globalThis.document, svgEl, visibleStro
     poly.setAttribute('stroke-linecap', 'round');
     poly.setAttribute('stroke-linejoin', 'round');
     poly.setAttribute('vector-effect', 'non-scaling-stroke');
+    poly.setAttribute('data-drawing', stroke.ink_node_id);
+    poly.setAttribute('data-line', stroke.stroke_id);
     svgEl.appendChild(poly);
   }
 }
@@ -220,16 +222,21 @@ export function updateNodeBlocks(api, coreBase, nodeId, body) {
   return api(`${coreBase}/nodes/${encodeURIComponent(nodeId)}/blocks`, { method: 'POST', body });
 }
 
+/** How far a pen or a finger may slip in a press on a button, in pixels. */
+const SLIP = 5;
+
 /** Binds pointer events so Global Ink Review anchors strokes to cards/containers. */
 export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerId, getSpace, canStart = () => true }) {
   if (!surfaceEl || typeof surfaceEl.addEventListener !== 'function') return () => {};
   let pen = null;
+  let from = null;
   const onDown = (ev) => {
     if (!inkController?.getState().drawMode) return;
     ev.preventDefault?.();
     // A second finger or a palm is not the pen.
     if (pen !== null || !canStart(ev)) return;
     pen = ev.pointerId ?? 0;
+    from = [ev.clientX ?? 0, ev.clientY ?? 0];
     inkController.beginStroke({
       targetEl: ev.target,
       surfaceEl,
@@ -241,8 +248,9 @@ export function bindInkSurfacePointers({ surfaceEl, inkController, getContainerI
   };
   const isPen = (ev) => pen !== null && (ev.pointerId ?? pen) === pen;
   const onMove = (ev) => {
-    // So that letting go outside the note also ends the stroke. A press that never moves is still one on a button.
-    if (isPen(ev) && !surfaceEl.hasPointerCapture?.(pen)) surfaceEl.setPointerCapture?.(pen);
+    // So that letting go outside the note also ends the stroke. A press that hardly moves is still one on a button.
+    const isStroke = isPen(ev) && Math.hypot((ev.clientX ?? 0) - from[0], (ev.clientY ?? 0) - from[1]) >= SLIP;
+    if (isStroke && !surfaceEl.hasPointerCapture?.(pen)) surfaceEl.setPointerCapture?.(pen);
     if (isPen(ev) && inkController?.getState().drawMode) inkController.appendPoint(ev.clientX ?? 0, ev.clientY ?? 0);
   };
   const onUp = (ev) => {

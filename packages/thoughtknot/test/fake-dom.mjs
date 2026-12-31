@@ -107,10 +107,12 @@ export function makeFakeDoc() {
       setAttribute(k, v) {
         el.attrs[k] = String(v);
         if (k === 'class') el.className = String(v);
+        if (k.startsWith('data-')) el.dataset[k.slice(5).replace(/-(.)/g, (_, c) => c.toUpperCase())] = String(v);
       },
       getAttribute(k) {
         return el.attrs[k] ?? null;
       },
+      hasAttribute: (k) => k in el.attrs,
       removeAttribute(k) {
         delete el.attrs[k];
       },

@@ -241,6 +241,7 @@ async function handleInkAndSnapshotRoutes({ req, res, method, rest, url, studioD
       inkNodeId: url.searchParams.get('ink_node_id'),
       page: url.searchParams.get('page'),
       limit: url.searchParams.get('limit'),
+      offset: url.searchParams.get('offset'),
     });
     return (void sendJson(res, 200, { count: ink_strokes.length, ink_strokes }), true);
   }
