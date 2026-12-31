@@ -34,6 +34,8 @@ const ICONS = Object.freeze({
   steps: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c0-2 3-2 3 0 0 1-3 2.5-3 3.5h3',
   group: 'M4 5h16M8 10.5h12M8 15h12M8 19.5h12',
   play: 'M7 5l12 7-12 7z',
+  present: 'M4 5h16v11H4zM12 16v4M8 20h8M10 8l5 2.5-5 2.5z',
+  restart: 'M5 12a7 7 0 1 0 2.5-5.4L5 9M5 4v5h5',
   pause: 'M8 5v14M16 5v14',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });

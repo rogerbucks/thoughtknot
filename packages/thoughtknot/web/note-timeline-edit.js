@@ -110,9 +110,19 @@ function renderMoment(ctx, tl, moment) {
     }));
   const name = mk(doc, 'input', 'tk-tl-input');
   name.dataset.k = 'tl-moment-name';
-  name.value = moment.name;
+  // The panel can be drawn again while the user types, and what was typed by then goes on in the new box.
+  name.value = tl.typed?.id === moment.id ? tl.typed.name : moment.name;
+  name.oninput = () => (tl.typed = { id: moment.id, name: name.value });
+  let known = moment.name;
+  const done = () => {
+    if (tl.isDrawing || name.value === known) return;
+    known = name.value;
+    tl.typed = null;
+    void save({ name: name.value.trim() || 'Moment' });
+  };
   name.setAttribute('aria-label', 'Name of this moment');
-  name.onchange = () => void save({ name: name.value.trim() || 'Moment' });
+  name.onchange = done;
+  name.onblur = done;
   name.onkeydown = (ev) => {
     if (ev.key === 'Enter') name.blur();
   };
