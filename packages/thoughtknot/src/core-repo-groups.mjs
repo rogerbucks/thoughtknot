@@ -3,7 +3,7 @@
 // was inside moves up to where it was.
 import crypto from 'node:crypto';
 import { computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
-import { validateNodeFields } from './core-constraints.mjs';
+import { detectPlacementCycle, validateNodeFields } from './core-constraints.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -62,6 +62,24 @@ export function readPlaces(db, parent, places) {
     return row;
   });
   return asShown(parent, rows);
+}
+
+export const named = (node) => `"${node?.title || 'Untitled'}"`;
+
+/** A note can't go inside itself, also not by way of the notes in it. */
+export function refuseLoop(db, note, childId) {
+  if (note.id === childId) throw new Refusal('schema', `${named(note)} can’t go inside itself.`);
+  if (!detectPlacementCycle(db, note.id, childId)) return;
+  const [inner, outer] = [named(note), named(nodeRow(db, childId))];
+  throw new Refusal('schema', `${inner} is inside ${outer}, so ${outer} can’t go inside it.`);
+}
+
+/** A plain note becomes able to hold others when the first item is put in it. Its id, words, links and check stay. */
+export function openUp(db, ctx, note) {
+  if (note.role === 'container') return note;
+  if (note.role !== 'element' || !isNote(note)) throw new Refusal('schema', `${named(note)} can’t hold other items.`);
+  change(db, ctx, 'nodes', note, { role: 'container', default_layout: note.default_layout ?? 'flow' });
+  return nodeRow(db, note.id);
 }
 
 /** What a place keeps when its item moves to another note. */

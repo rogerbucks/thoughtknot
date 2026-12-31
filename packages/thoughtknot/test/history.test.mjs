@@ -112,6 +112,8 @@ test('an assistant can not change what is frozen', async (t) => {
   for (const copy of [null, 'two']) assert.equal(await patch(copy), false);
   assert.equal(place().frozen_snapshot_id, 'one');
   assert.equal(await patch('one', { x: 5 }), true, 'and it can still move it');
+  const again = { id: 'p-2', parent_id: 'box', child_id: 'roses', frozen_snapshot_id: 'two' };
+  assert.equal((await v.ask('POST', '/placements', again)).structuredContent.ok, false);
   updatePlacement(v.db, place().id, place().rev, { frozen_snapshot_id: null }, ME);
   assert.equal(place().frozen_snapshot_id, null);
 });
