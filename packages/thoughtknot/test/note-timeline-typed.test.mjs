@@ -231,13 +231,12 @@ test('Escape closes the timeline while a name or the words of a sound are typed,
 
   const other = await withSpeech(t);
   type(other, 'tl-sound-words', 'Good morning');
-  // The panel is drawn again meanwhile, and what is typed stays in its box and is not saved yet.
+  // The panel of the timeline is drawn again meanwhile, and these words are still being typed.
   other.ws.inner().timeline.redraw();
-  assert.equal(other.byKey('tl-sound-words').value, 'Good morning');
+  await wait(50);
   assert.notEqual(wordsIn(other), 'Good morning');
-  other.ws.inner().screen.panels.close();
   await other.pressKey('Escape', { ctrlKey: false });
-  other.byKey('tl-sound-words')?.onblur();
+  assert.equal(other.isOpen('sounds'), false);
   await until(() => wordsIn(other) === 'Good morning' && sign(other) === 'Saved', 'the words are saved');
 });
 

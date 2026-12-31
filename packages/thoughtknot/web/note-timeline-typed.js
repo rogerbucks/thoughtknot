@@ -140,13 +140,20 @@ async function saveTyped(ctx, one) {
 const openBoxes = new WeakMap();
 const boxesOf = (tl) => openBoxes.get(tl) ?? openBoxes.set(tl, new Map()).get(tl);
 
+/** Whether the box is still there to type in. A panel that closes stays on the page, out of sight. */
+function isThere({ hostEl }, box) {
+  if (![...hostEl.querySelectorAll(`[data-k="${box.dataset.k}"]`)].includes(box)) return false;
+  for (let el = box; el && el !== hostEl; el = el.parentElement) if (el.hidden) return false;
+  return true;
+}
+
 /**
  * Saves what was typed in a box that is gone, as when Escape closes the timeline. Not every browser says that such a box
  * was left. Runs after the panel is drawn, because the same box is often back by then, with the words in it.
  */
-export function saveGone({ hostEl }, tl) {
+export function saveGone(ctx, tl) {
   for (const [key, { box, done }] of [...boxesOf(tl)]) {
-    if ([...hostEl.querySelectorAll(`[data-k="${box.dataset.k}"]`)].includes(box)) continue;
+    if (isThere(ctx, box)) continue;
     boxesOf(tl).delete(key);
     void done();
   }
