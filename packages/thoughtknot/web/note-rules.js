@@ -2,7 +2,7 @@
 // field by its id. One that is not filled in yet does nothing.
 
 import { compareNumbers } from './exact-decimals.js';
-import { dateOf, dayOf, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { dateOf, dayOf, exactNumber, isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { rawOf } from './note-fields-data.js';
 
 export const NAME = Object.freeze({ id: 'name', name: 'Name', kind: 'text' });
@@ -43,7 +43,8 @@ export function keyFor(node, field, part = null) {
   if (field.kind === 'choice') return { rank: 0, value: field.choices.findIndex((c) => c.id === value) };
   if (isNumberKind(field.kind)) return { rank: 0, value, isExact: true };
   if (part === 'number') {
-    const found = numberIn(value);
+    // 1.5 and 1.50 are one number.
+    const found = exactNumber(numberIn(value));
     return found === null ? { rank: 1, value, isText: true } : { rank: 0, value: found, isExact: true };
   }
   return { rank: 0, value: part === 'word' ? value.trim().split(/\s+/)[0] : value, isText: true };

@@ -89,6 +89,11 @@ test('groups come in their own order, with nothing last', () => {
 
 test('few numbers stand under their own value, and many under bands', () => {
   const few = groupsOf({ field: cost, part: null }, make('cost', [5, 20, 5]));
+  const texts = groupsOf({ field: owner, part: 'number' }, make('owner', ['1.5 kg', '1.50 kg', '007', '7']));
+  assert.deepEqual(names(texts), [
+    ['1.5', 'n0,n1'],
+    ['7', 'n2,n3'],
+  ]);
   assert.deepEqual(names(few), [
     ['$5', 'n0,n2'],
     ['$20', 'n1'],
@@ -179,6 +184,8 @@ test('rows stand under headings that fold, and the totals still count what is fo
   await press(fx, 'new-row');
   assert.equal(rows(fx).length, 2, 'a new row opens its group');
   assert.deepEqual(fx.inside('jobs').slice(0, 2), ['gate', 'seeds']);
+  await press(fx, 'group-jobs|');
+  assert.equal(rows(fx).length, 0, 'and it can still be folded');
   await press(fx, 'chip-group-off');
   assert.equal(rows(fx).length, 3);
 });
@@ -225,4 +232,18 @@ test('the arrows reach the totals', async (t) => {
   assert.ok(fx.doc.activeElement === fx.byKey(`total-jobs|${fx.ids.Cost}`));
   await fx.key(at, 'ArrowUp');
   assert.ok(fx.isAt('seeds', 'Due'));
+});
+
+test('pasting over both rows of one item keeps the first, and says so', async (t) => {
+  const fx = await openTable(t);
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, {
+    properties_json: { ...fx.props('gate'), tags: ['x', 'y'] },
+  });
+  await fx.ws.load();
+  await groupBy(fx, 'tags');
+  await fx.paste(fx.cell('gate', 'Owner'), 'Bo\nCy\nDee');
+  assert.deepEqual([fx.props('gate').Owner, fx.props('seeds').Owner], ['Bo', 'Dee']);
+  assert.ok(fx.all().some((el) => /Pasted 2 cells\. 1 cell skipped/.test(el._text)));
+  await fx.paste(fx.cell('gate', 'name'), 'One\nTwo\nThree');
+  assert.deepEqual([fx.repo.getNode('gate').title, fx.repo.getNode('seeds').title], ['One', 'Three']);
 });

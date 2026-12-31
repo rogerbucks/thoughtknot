@@ -25,7 +25,11 @@ function foldButton(ctx, noteId, group) {
   b.onclick = (ev) => {
     ev?.stopPropagation?.();
     if (group.isFolded) local.foldedGroups.delete(group.id);
-    else local.foldedGroups.add(group.id);
+    else {
+      local.foldedGroups.add(group.id);
+      // A new item keeps its group open only until the user folds it.
+      for (const { id } of group.nodes) local.newItems.delete(id);
+    }
     ctx.renderStage();
   };
   return b;
