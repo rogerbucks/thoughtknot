@@ -2,6 +2,7 @@
 // and the older screens all use it, so they never say different things.
 
 import { createFormKeeper } from './kept-form.js';
+import { createKeptLook } from './kept-look.js';
 import { createKeptTyping } from './kept-typing.js';
 import { createOwnTyping } from './own-typing.js';
 import { createSaveSign, explain } from './save-sign.js';
@@ -55,6 +56,10 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     getZone,
     confirm: (what) => ask(doc, what),
   });
+  const look = createKeptLook({
+    api: bridge ?? ((...given) => userApi()(...given)),
+    prefs: () => globalThis.window?.__TK_UI_PREFS__,
+  });
   let isLost = false;
   /** The reason can be read once. There are no words to go back to, so then it is over. */
   const readWhy = () => {
@@ -68,6 +73,7 @@ export function createPageKeeping({ doc, userApi, bridge = null, getZone, ping, 
     saving,
     kept,
     forms,
+    look,
     makeSign: () => createSaveSign({ doc, saving, tell, onPress: () => forms.showWaiting() || readWhy() }),
     /** Runs a change that has no form, such as a delete, and lets the sign say so when it was not saved. */
     async change(run) {

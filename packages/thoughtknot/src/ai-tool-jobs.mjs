@@ -44,7 +44,7 @@ const plain = (sent) => {
 /** Where a request says a type, and a query that is one text, such as `kind:contracts`. */
 const TYPE_KEY = /(?:^|[._])(?:kinds?|types?|collections?|mission_store)$/i;
 const IN_QUERY = new RegExp(
-  `\\b(?:kinds?|types?|collections?)\\b["'\\s]*(?::|=|\\bin\\b)[^:=]*${FINANCE_NAME.source}`,
+  `\\b(?:kinds?|types?|collections?)\\b["'\\s]*(?:[:=~]|\\bin\\b)[^:=]*${FINANCE_NAME.source}`,
   'i',
 );
 

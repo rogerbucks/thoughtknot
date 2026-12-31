@@ -29,8 +29,10 @@ const say = wordsFor('history', {
   label: 'History',
   layout: 'Layout',
   loading: 'Getting the history.',
+  inWindow: 'In the Antigravity window',
   look: 'Only the look or the place changed.',
   me: 'You',
+  named: '{who} (an assistant)',
   more: 'Show older changes',
   moreNotes: { one: 'And on {count} more note.', other: 'And on {count} more notes.' },
   moreParts: { one: 'And {count} more part.', other: 'And {count} more parts.' },
@@ -56,8 +58,12 @@ const say = wordsFor('history', {
 
 const WAIT_MS = 300;
 
-/** Who made a change, by name when it is known. */
-export const whoMade = ({ by, who }) => who || say(by === 'me' ? 'me' : by === 'app' ? 'app' : 'assistant');
+/** Who made a change. An assistant can pick its own name, so it always says that it is one. */
+export function whoMade({ by, who }) {
+  if (by === 'window') return say('inWindow');
+  if (by === 'me' || by === 'app') return say(by);
+  return who ? say('named', { who }) : say('assistant');
+}
 
 /** A value of a field the way the user writes it, such as money with its sign. */
 const valueIn = (field, raw) => (raw === null || raw === undefined ? '' : inWords(field, raw));
@@ -118,7 +124,7 @@ function drawOpened(ctx, state, one) {
   const box = mk(doc, 'div', 'tk-hist-more');
   box.id = `tk-hist-${state.open.replace(/[^a-z0-9]/gi, '-')}`;
   box.append(...drawParts(doc, one), mk(doc, 'p', 'tk-nm-note', one.why ? say('why', one) : say('noReason')));
-  if (one.by === 'me' && !one.why) box.lastChild.remove();
+  if (['me', 'window'].includes(one.by) && !one.why) box.lastChild.remove();
   if (one.beside) box.append(mk(doc, 'p', 'tk-nm-note', say('beside')));
   if (one.job) box.append(mk(doc, 'p', 'tk-nm-note', say('forJob', one)));
   const kind = one.undone ? 'redo' : 'undo';
@@ -182,6 +188,7 @@ function choices(ctx, state, { title, field, options }) {
 const WHO = [
   [null, 'all'],
   ['me', 'me'],
+  ['window', 'inWindow'],
   ['assistant', 'assistants'],
 ];
 const KINDS = [[null, 'all'], ...['words', 'layout', 'drawing', 'field', 'movement'].map((one) => [one, one])];

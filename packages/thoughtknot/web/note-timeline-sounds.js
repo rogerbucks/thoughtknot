@@ -8,6 +8,7 @@ import { lengthOf, newId, withSound, withoutSound } from './note-timeline-data.j
 import { clock } from './note-timeline-fx.js';
 import { createSounds, heardFor } from './note-timeline-sound.js';
 import { addFiles, lasts, lengthOfFile, placeOf, recordVoice } from './note-timeline-sound-add.js';
+import { wordsBox } from './note-timeline-typed.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -30,7 +31,6 @@ const say = wordsFor('timeline-sounds', {
   here: 'At the playhead',
   earlier: 'Start earlier',
   later: 'Start later',
-  words: 'Words to show while it plays',
   remove: 'Take off',
   removed: '"{name}" taken off the timeline. It is still in the note.',
   added: '"{name}" plays from {at}.',
@@ -190,15 +190,7 @@ function renderSettings(ctx, tl, sound) {
       save: (to) => setSound(tl, id, ({ from }) => ({ to: Math.max(to, from + 100) })),
     }),
   );
-  if (sound.kind === 'speech') {
-    const label = mk(doc, 'label', 'tk-tl-words-in', say('words'));
-    const words = mk(doc, 'textarea', 'tk-nm-input');
-    Object.assign(words, { value: sound.words, rows: 3, dir: 'auto' });
-    words.dataset.k = 'tl-sound-words';
-    words.onchange = () => void set({ words: words.value.trim() });
-    label.append(words);
-    box.append(label);
-  }
+  if (sound.kind === 'speech') box.append(wordsBox(ctx, tl, sound));
   return box;
 }
 

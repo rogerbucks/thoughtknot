@@ -18,6 +18,9 @@ const planFor = (files) =>
   buildCapturePlan({ containerId: 'garden', defaultTopic: 'garden', items: extractCaptureItems({ files }) });
 const rest = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+/** Long enough for the next press to be one of its own. */
+const waitABit = (t) => t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+
 /** A page with a body, and a window that remembers whether closing it asks first. */
 function makePage(doc = makeFakeDoc()) {
   doc.body = doc.createElement('body');
@@ -91,8 +94,15 @@ test('a dropped file that is refused is not kept, one that got no answer is, and
   await capture(ctx, planFor([voice()]), ctx.coreBase(), { isOnly: true });
   page.button('drop').onclick();
   assert.match(page.words(), /Yes, throw it away/, 'one press by accident loses nothing');
+  // The second click of a double-click lands on that button too.
+  page.button('drop').onclick({ detail: 2 });
+  page.button('drop').onclick({ detail: 1 });
   assert.equal(unsent.isBusy(), true);
-  page.button('drop').onclick();
+  let isStopped = false;
+  page.button('drop').onkeydown({ key: 'Enter', repeat: true, preventDefault: () => (isStopped = true) });
+  assert.equal(isStopped, true, 'and so does a key that is held down');
+  waitABit(t);
+  page.button('drop').onclick({ detail: 1 });
   assert.equal(unsent.isBusy(), false);
 });
 
@@ -192,7 +202,7 @@ test('it stands in an open dialog, because nothing behind one can be pressed, an
   assert.deepEqual([isIn(dialog), isIn(doc.body)], [false, true]);
 });
 
-test('with two of them each button is about its own one, and a copy that may have failed changes nothing', async () => {
+test('with two of them each button is about its own one, and a copy that may have failed changes nothing', async (t) => {
   const { doc, words, buttons } = makePage();
   const files = createUnsent();
   const again = async () => {};
@@ -201,6 +211,7 @@ test('with two of them each button is about its own one, and a copy that may hav
   buttons('drop')[1].onclick();
   assert.equal(doc.activeElement === buttons('drop')[1], true);
   assert.equal(buttons('drop')[0] === first, true, 'the other one is not drawn again');
+  waitABit(t);
   buttons('drop')[1].onclick();
   assert.match(words(), /One\.webm/);
   assert.doesNotMatch(words(), /Two\.webm/);
@@ -216,6 +227,7 @@ test('with two of them each button is about its own one, and a copy that may hav
   assert.match(words(), /went to the downloads/);
   buttons('drop')[0].onclick();
   assert.equal(files.isBusy(), true);
+  t.mock.timers.tick(1000);
   buttons('drop')[0].onclick();
   assert.equal(files.isBusy(), false);
 });
@@ -254,7 +266,7 @@ test('a recording keeps Private awake, and one that ends by itself is kept until
     userApi: () => door,
     inOwnStep: () => door,
   });
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
   await recordVoice(ctx, ctx.timeline, () => {});
   assert.equal(page.asksFirst(), true);
   t.mock.timers.tick(45_000);
@@ -266,6 +278,7 @@ test('a recording keeps Private awake, and one that ends by itself is kept until
   assert.equal(asked.length, 5, 'and then no more');
   assert.match(page.words(), /My voice.*is not stored yet\. Private is locked/);
   page.button('drop').onclick();
+  t.mock.timers.tick(1000);
   page.button('drop').onclick();
   assert.equal(unsent.isBusy(), false);
 });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { canOpenAfter, formatsIn } from '../../../scripts/plugin-formats.mjs';
+import { canOpenAfter, findStepBetween, formatsIn } from '../../../scripts/plugin-formats.mjs';
 import { formatVaultMove, runInstall, runRollback } from '../../../scripts/plugin-release.mjs';
 import { sayGoingBack } from '../../../scripts/plugin-spaces.mjs';
 
@@ -82,6 +82,30 @@ test('a version that can open the updated vault goes in first, and going back th
   assert.match(formatVaultMove(result), /To keep a way back, 1\.0\.0-.* was installed first/);
   h.rollback();
   assert.equal(h.link('current'), 'last before');
+});
+
+test('the way back is found however many versions came after it, and through merges', (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-long-'));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const git = (args, input) => execFileSync('git', ['-C', repo, ...args], { input, encoding: 'utf8' }).trim();
+  git(['init', '-q']);
+  const file = (name, text) => `M 100644 inline ${SRC}/${name}\ndata ${text.length}\n${text}\n`;
+  let mark = 0;
+  const commit = (more = '', branch = 'main') =>
+    `commit refs/heads/${branch}\nmark :${++mark}\ncommitter t <t@example.com> ${mark} +0000\ndata 0\n${more}\n`;
+  const knows = file('sqlite-migrations.mjs', "const KEY = 'oldest_reader_version';");
+  const history = [
+    commit(knows + file('migrations/001_init.sql', FIRST['001_init.sql'])),
+    commit(),
+    // The update is made on a side branch, and comes in with a merge.
+    commit(`from :2\n${file('migrations/002_more.sql', ADDS['002_more.sql'])}`, 'side'),
+    commit(`merge :3\n${file('migrations/002_more.sql', ADDS['002_more.sql'])}`),
+    ...Array.from({ length: 600 }, () => commit()),
+  ];
+  git(['fast-import', '--quiet'], history.join(''));
+  const old = { latest: 1, readsMark: false, migrations: [{ version: 1, oldest: 1 }] };
+  const next = { latest: 2, readsMark: true, migrations: [...old.migrations, { version: 2, oldest: 1 }] };
+  assert.equal(findStepBetween(repo, old, next, 'main'), git(['rev-parse', 'main~601']));
 });
 
 test('nothing extra is installed when the current release can open the updated vault', (t) => {
