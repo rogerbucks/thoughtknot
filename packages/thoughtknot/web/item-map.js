@@ -79,10 +79,10 @@ function pullsOf(me, others, way, page) {
   return found;
 }
 
-const nearest = (pulls, now, near) =>
+const nearest = (pulls, now, near, isAnywhere) =>
   pulls
     .map((one) => ({ ...one, off: abs(one.to - now) }))
-    .filter(({ off, to }) => off <= near && to >= 0)
+    .filter(({ off, to }) => off <= near && (isAnywhere || to >= 0))
     .sort((a, b) => a.rank - b.rank || a.off - b.off)[0] ?? null;
 
 /** The line that shows what an item lined up with, and the gaps that are the same. */
@@ -102,11 +102,11 @@ function linesFor(pull, me, way) {
 
 /**
  * Lines up an item that is being moved. `page` is how wide the map shows, for its centre, and `near` how close a line
- * has to be.
+ * has to be. Nothing on a map goes over its left or top, but a drawing can, which is `isAnywhere`.
  */
-export function pullTo(me, others, { page = 0, near = 6 } = {}) {
-  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near);
-  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near);
+export function pullTo(me, others, { page = 0, near = 6, isAnywhere = false } = {}) {
+  const x = nearest(pullsOf(me, others, ACROSS, page), me.l, near, isAnywhere);
+  const y = nearest(pullsOf(me, others, DOWN, 0), me.t, near, isAnywhere);
   const at = boxAt(x?.to ?? me.l, y?.to ?? me.t, me.r - me.l, me.b - me.t);
   return { box: at, lines: [...linesFor(x, at, ACROSS), ...linesFor(y, at, DOWN)] };
 }
@@ -165,6 +165,12 @@ export function makeWay(boxes, others) {
     if (more === 0) return now;
     by += more;
   }
+}
+
+/** The same to the right, for items that were lined up above each other. */
+export function makeWayAcross(boxes, others) {
+  const turn = ({ l, t, r, b }) => ({ l: t, t: l, r: b, b: r });
+  return makeWay(boxes.map(turn), others.map(turn)).map(turn);
 }
 
 /** One step in a direction, for items that go together. What is in the way is passed. Null when there is no room. */
