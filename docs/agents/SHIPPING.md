@@ -31,7 +31,9 @@ week of fixes only.
 - **The ship leaves on time.** A late feature goes into the next ship. It never delays this one.
 - **Unfinished work stays switched off.** What is merged but not ready can't be seen or reached, and changes nothing stored.
 - **Serious faults go first,** before new features.
-- **There is always a way back** to the version before.
+- **There is always a way back.** One command goes back one version. If a ship changes the vault's format, the install
+  first adds a version that can still open the vault, so going back lands on that one, which may not be the version you
+  had. If there is no such version, the install stops. Every install also makes a backup first.
 - **From Ship 8, checks run by themselves:** Mac and Safari (#3535), speed (#3538), and a health check after each install (#3536).
 
 TEST can move every day. PROD moves only on Roger's OK, with a version that has passed.
