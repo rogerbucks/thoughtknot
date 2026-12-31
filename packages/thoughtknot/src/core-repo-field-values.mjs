@@ -1,5 +1,15 @@
 // Setting the values of fields on notes, for one note or for many at once (#3346).
-import { NOT_A, canHaveFields, isEmptyValue, linkDates, readValue, storedValue } from '../web/field-values.js';
+import {
+  NOT_A,
+  canHaveFields,
+  isEmptyValue,
+  linkDates,
+  readValue,
+  storedValue,
+  takesFormula,
+} from '../web/field-values.js';
+import { isFormula } from '../web/formula-parse.js';
+import { fieldsOfFormula, readFormula, refuseLoops } from './core-repo-formulas.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { fieldCtx, listFields, rowFor } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -21,6 +31,8 @@ function readSet(set, byId) {
       if (raw !== null && !['string', 'number', 'boolean'].includes(typeof raw)) {
         throw new Refusal('schema', `"${field.name}" can hold text, a number, or yes or no.`);
       }
+      const text = typeof raw === 'string' ? raw.trim() : '';
+      if (takesFormula(field) && isFormula(text)) return [id, readFormula(text, [...byId.values()])];
       const read = readValue(field, raw);
       if (!read.fits) throw new Refusal('schema', `"${read.value}" ${NOT_A[field.kind] ?? NOT_A.text}.`);
       return [id, read.empty ? null : storedValue(field, read)];
@@ -36,6 +48,12 @@ function moveLinked(props, values, byId) {
     const all = Object.entries(parts);
     if (!all.every(([k, f]) => f?.kind === (k === 'duration' ? 'duration' : 'date'))) continue;
     if (!all.some(([, f]) => values.has(f.id))) continue;
+    // These work each other out already.
+    const formula = all.find(([, f]) => isFormula(values.get(f.id)));
+    if (formula) {
+      const names = all.map(([, f]) => f.name).join(', ');
+      throw new Refusal('schema', `${names} work each other out, so ${formula[1].name} can not hold a formula.`);
+    }
     const was = Object.fromEntries(all.map(([k, f]) => [k, props[f.key] ?? null]));
     if (all.some(([k, f]) => !values.has(f.id) && !readValue(f, was[k]).fits)) continue;
     for (const [k, f] of all) was[k] = readValue(f, was[k]).fits ? readValue(f, was[k]).value : null;
@@ -81,6 +99,7 @@ export function setFieldValues(repo, { changes }, rawCtx) {
     const fields = listFields(db);
     const byId = new Map(fields.map((f) => [f.id, f]));
     const written = new Set();
+    const formulas = [];
     const nodes = changes.map(({ node_id: id, expected_rev: rev, set }) => {
       const node = joined.getNode(id);
       if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
@@ -99,13 +118,23 @@ export function setFieldValues(repo, { changes }, rawCtx) {
         const field = byId.get(fieldId);
         // The same value typed in another way, such as 5 over "5", is not a change.
         const [was, now] = [readValue(field, props[field.key]), readValue(field, value)];
-        if (was.fits && was.value === now.value) values.delete(fieldId);
+        const isSame = isFormula(value) ? props[field.key] === value : was.fits && was.value === now.value;
+        if (isSame) values.delete(fieldId);
         else written.add(fieldId);
       }
       if (values.size === 0) return node;
       const patch = { properties_json: put(props, values, byId), ...withCopy(node.content_json, values, byId) };
-      return joined.updateNode(id, rev, patch, ctx);
+      const saved = joined.updateNode(id, rev, patch, ctx);
+      for (const [fieldId, value] of values) {
+        if (takesFormula(byId.get(fieldId)) && isFormula(value))
+          formulas.push({ node: saved, field: byId.get(fieldId) });
+      }
+      return saved;
     });
+    if (formulas.length > 0) refuseLoops(db, fields, formulas);
+    for (const { node, field } of formulas) {
+      for (const id of fieldsOfFormula(parse(node.properties_json)[field.key])) written.add(id);
+    }
     // From here on the field keeps its kind, whatever is stored under its key later.
     for (const id of written) rowFor(db, ctx, id, fields);
     return { nodes };

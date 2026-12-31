@@ -1,9 +1,10 @@
 // The panel of one field: its name, kind and choices, for every note at once, and taking it away (#3346). Only the user
 // can change what a field is, so an assistant's window leads to ThoughtKnot for that.
 
-import { FIELD_KINDS, isCurrency } from './field-values.js';
+import { FIELD_KINDS, isCurrency, takesFormula } from './field-values.js';
 import { usualCurrency } from './note-field-add.js';
-import { currencySign, noteOf, takeOff, whenReleased } from './note-fields-data.js';
+import { openFormula } from './note-formula-panel.js';
+import { currencySign, hasFormula, noteOf, takeOff, whenReleased } from './note-fields-data.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -256,6 +257,11 @@ function drawField(ctx, screen, view) {
   const used = `Used on ${notes(field.used)}. ${isUser ? 'The name and kind change on all of them.' : ''}`;
   body.append(mk(doc, 'p', 'tk-nm-note', used.trim()));
   const run = (fn) => () => screen.run(fn);
+  if (takesFormula(field)) {
+    const label = hasFormula(node, field) ? 'Change the formula' : 'Work it out with a formula';
+    const go = () => openFormula(ctx, { nodeId: node.id, fieldId: field.id, button: view.button });
+    body.append(menuRow(doc, { key: 'field-formula', label, hint: 'such as [Cost] * 3', run: go }));
+  }
   const off = `Take off ${node.title || 'this note'}`;
   body.append(
     menuRow(doc, { key: 'field-off', label: off, hint: 'this note only', run: run(() => takeOff(ctx, node, field)) }),
@@ -271,7 +277,7 @@ function drawField(ctx, screen, view) {
 
 /** Opens the panel under the name of the field, or closes it when it is open there. */
 export function openFieldPanel(ctx, screen, { nodeId, fieldId, button }) {
-  const view = { nodeId, fieldId, ask: null, why: '', dates: null, typed: new Map() };
+  const view = { nodeId, fieldId, button, ask: null, why: '', dates: null, typed: new Map() };
   view.isOpen = () => screen.panels.current() === 'field' && ctx.local.openField === fieldId;
   view.draw = () => {
     if (!view.isOpen()) return;

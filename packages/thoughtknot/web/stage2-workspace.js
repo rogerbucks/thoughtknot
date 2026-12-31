@@ -246,6 +246,7 @@ async function loadStage(ctx) {
     Object.assign(local, {
       nodes: await withDrawings(ctx, n.nodes || [], 1000),
       placements: p.placements || [],
+      isCut: { nodes: n.nodes?.length >= 1000, placements: p.placements?.length >= 2000 },
       edges: await withInkLinks(ctx, e.edges || [], 1000),
       viewOverrides: v.view_overrides || [],
       inkStrokes: i,

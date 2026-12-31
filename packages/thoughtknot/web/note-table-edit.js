@@ -1,8 +1,9 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
-import { canHaveFields, isEmptyValue, isNumberKind, readValue } from './field-values.js';
+import { canHaveFields, isNumberKind, readValue, takesFormula } from './field-values.js';
 import { makeBox } from './note-fields.js';
-import { draftKey, noteOf, rawOf, saveField, shownValue, whenReleased } from './note-fields-data.js';
+import { formulaButton } from './note-formula-panel.js';
+import { draftKey, hasFormula, noteOf, rawOf, readTyped, saveField, textOf, whenReleased } from './note-fields-data.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 
@@ -19,11 +20,12 @@ export function openCell(table, cell) {
   const { doc, local } = ctx;
   const { td, node, col } = cell;
   const edit = local.cellEdit;
-  const value = isName(col) ? node.title || '' : shownValue(col, rawOf(node, col));
+  const value = isName(col) ? node.title || '' : textOf(ctx, node, col);
   const draft = isName(col) ? null : local.fieldDrafts.get(draftKey(ctx, node, col));
   const fits = isName(col) || readValue(col, rawOf(node, col)).fits;
-  // A date that was typed over, or that can't be read as one, is put right as text.
-  const isText = isName(col) || (col.kind === 'date' && (edit.isTyped || draft?.why));
+  // A formula is text. So is a date that was typed over, or that can't be read as one.
+  const isWorked = !isName(col) && (hasFormula(node, col) || (takesFormula(col) && edit.text?.startsWith('=')));
+  const isText = isName(col) || isWorked || (col.kind === 'date' && (edit.isTyped || draft?.why));
   const { box, isPick, isDate, isLong } = makeBox(doc, isText ? { kind: 'text' } : col, value, fits);
   // What the box makes of the value, so that only what is typed counts as a change.
   const stored = box.value;
@@ -51,6 +53,17 @@ export function openCell(table, cell) {
     if (next) table.choose(next);
     if (!isSame) void save(ctx, cell, typed, stored);
   };
+  if (!isName(col) && takesFormula(col)) {
+    const leave = () => {
+      isDone = true;
+      box.onblur = null;
+      local.cellEdit = null;
+      table.fill(cell);
+      table.choose(cell);
+      return box.value;
+    };
+    td.append(formulaButton(ctx, { node, field: col, leave, anchor: td }));
+  }
   box.oninput = () => (edit.text = box.value);
   // Some browsers tell of a change at every arrow key, so a choice made with keys waits for Enter, Tab or leaving.
   let isByKey = false;
@@ -86,12 +99,13 @@ export function startCell(table, cell, letter = null) {
   }
   const isPick = ['choice', 'yesno'].includes(cell.col.kind);
   // A letter doesn't say which choice is meant, so it only opens the list.
-  const isTyped = letter !== null && !isPick;
+  const isTyped = letter !== null && (!isPick || (letter === '=' && takesFormula(cell.col)));
   local.cellEdit = { key: keyOf(cell), text: isTyped ? letter : null, isTyped };
   table.fill(cell);
   const box = cell.td.querySelector('.tk-t-box');
   box.focus();
-  if (!isPick && box.type !== 'date') box.setSelectionRange?.(isTyped ? box.value.length : 0, box.value.length);
+  if (box.tagName !== 'SELECT' && box.type !== 'date')
+    box.setSelectionRange?.(isTyped ? box.value.length : 0, box.value.length);
 }
 
 async function save(ctx, { node, col }, typed, stored) {
@@ -111,7 +125,7 @@ export function clearCell(table, cell) {
   if (isName(cell.col)) return void ctx.setStatus('An item keeps its name. Type a new one over it.');
   const hadDraft = ctx.local.fieldDrafts.delete(draftKey(ctx, cell.node, cell.col));
   if (hadDraft) table.fill(cell);
-  void save(ctx, cell, '', shownValue(cell.col, rawOf(cell.node, cell.col)));
+  void save(ctx, cell, '', textOf(ctx, cell.node, cell.col));
 }
 
 /** The rows and cells of copied text. A cell in quotes can hold a new line, a tab, or two quotes for one. */
@@ -131,7 +145,8 @@ export function readCells(text) {
 const THOUSANDS = /\d{1,3}(?:,\d{3})+(?![\d,])/;
 /** What a pasted value means. A choice goes by the name it has now, and not by one it had before. */
 function readPasted(col, text) {
-  if (isNumberKind(col.kind)) return text.replace(THOUSANDS, (n) => n.replaceAll(',', ''));
+  if (isNumberKind(col.kind) && !text.trim().startsWith('='))
+    return text.replace(THOUSANDS, (n) => n.replaceAll(',', ''));
   const name = text.trim().toLowerCase();
   return (col.kind === 'choice' && col.choices.find((c) => c.name.toLowerCase() === name)?.id) || text;
 }
@@ -155,10 +170,11 @@ function planPaste(table, start, copied) {
       } else {
         done.add(one);
         const value = readPasted(cell.col, text);
-        if (!readValue(cell.col, value).fits) plan.refused += 1;
+        const read = readTyped(table.ctx, cell.col, value);
+        if (read.why) plan.refused += 1;
         else {
           const set = plan.values.get(cell.node.id) ?? {};
-          set[cell.col.id] = isEmptyValue(value) ? null : value;
+          set[cell.col.id] = read.value;
           plan.values.set(cell.node.id, set);
           plan.count += 1;
         }

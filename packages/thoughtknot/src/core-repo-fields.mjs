@@ -2,7 +2,8 @@
 // changes. The list says what each key is called and how its values are read, so renaming a field, or changing its kind,
 // touches no note. A key that has no row is still a field: it gets its row the first time something is changed about it.
 import crypto from 'node:crypto';
-import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue } from '../web/field-values.js';
+import { FIELD_KINDS, guessKind, isCurrency, isEmptyValue, readValue, takesFormula } from '../web/field-values.js';
+import { isFormula, shownFormula } from '../web/formula-parse.js';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
 import { HAS_FIELDS, comeBack, putValuesBack, takeValuesAway } from './core-repo-fields-kept.mjs';
 import { logRevision } from './core-revisions.mjs';
@@ -261,7 +262,7 @@ const valuesOf = (db, key) =>
 
 const choicesIn = (values) => {
   const texts = values
-    .filter(({ value }) => typeof value !== 'object')
+    .filter(({ value }) => typeof value !== 'object' && !isFormula(value))
     .map(({ value }) => String(value).trim())
     .filter((text) => text.length <= MAX_CHOICE);
   const byWord = new Map(texts.map((text) => [text.toLowerCase(), text]));
@@ -276,8 +277,13 @@ export function tryKind(db, id, { kind, currency = null }) {
   const values = valuesOf(db, field.key);
   const choices = kind === 'choice' && field.choices.length === 0 ? readChoices(choicesIn(values)) : field.choices;
   const as = { kind, choices, settings: { ...field.settings, ...(currency ? { currency } : {}) } };
-  const misfits = values.filter(({ value }) => !readValue(as, value).fits);
-  const examples = misfits.slice(0, 5).map((m) => ({ node_id: m.id, title: m.title, value: String(m.value) }));
+  // A formula goes on working in every kind that takes one. In the others it would only be text.
+  const wasFormula = (value) => takesFormula(field) && isFormula(value);
+  const fits = (value) => (wasFormula(value) ? takesFormula(as) : readValue(as, value).fits);
+  const misfits = values.filter(({ value }) => !fits(value));
+  const fields = listFields(db);
+  const said = (value) => (wasFormula(value) ? shownFormula(value, fields) : String(value));
+  const examples = misfits.slice(0, 5).map((m) => ({ node_id: m.id, title: m.title, value: said(m.value) }));
   return { used: values.length, misfits: misfits.length, examples, choices };
 }
 

@@ -4,7 +4,7 @@
 
 import { compareNumbers } from './exact-decimals.js';
 import { isNumberKind } from './field-values.js';
-import { fieldsFor, whenReleased } from './note-fields-data.js';
+import { fieldsFor, openNotes, whenReleased } from './note-fields-data.js';
 import { GROUPED_LAYOUTS, TAGS, groupsOf, partsFor } from './note-groups.js';
 import { CHECKED, NAME, PARTS, keyFor, testOf } from './note-rules.js';
 import { resolveEffectiveView } from './view-overrides.js';
@@ -232,6 +232,7 @@ function insideOf(id, placementsByParent) {
 /** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
 export function arranged(ctx, { placementsByParent, nodesById }) {
   const { local } = ctx;
+  openNotes(ctx);
   local.itemsIn = new Map();
   // Opening another note leaves them too.
   if (local.arrangedIn !== local.activeContainerId) local.newItems.clear();

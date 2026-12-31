@@ -1,7 +1,7 @@
 // Totals under the columns of a table and beside the headings of groups (#3346). They cover the items that show.
 
 import { compareNumbers, over, plus } from './exact-decimals.js';
-import { canHaveFields, dateOf, isCurrency, isNumberKind, readValue } from './field-values.js';
+import { canHaveFields, currencyDigits, dateOf, isNumberKind, readValue } from './field-values.js';
 import { inWords } from './note-fields-data.js';
 import { CHECKED, keyFor } from './note-rules.js';
 
@@ -27,10 +27,7 @@ export function totalKind(totals, field) {
 }
 
 function digitsFor(field, values) {
-  if (field.kind === 'money' && isCurrency(field.settings.currency)) {
-    const { currency } = field.settings;
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
-  }
+  if (field.kind === 'money') return currencyDigits(field.settings.currency);
   return Math.max(2, ...values.map((x) => x.split('.')[1]?.length ?? 0));
 }
 
