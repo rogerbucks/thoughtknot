@@ -40,11 +40,11 @@ export const RISKY = {
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
     `${SRC}media-files.mjs`,
+    `${SRC}folder-load*`,
     // The list of workspaces, their keys and the wall between them (#3553).
     `${SRC}space-*`,
     `${SRC}spaces.mjs`,
     `${SRC}server-spaces.mjs`,
-    `${SRC}space-access.mjs`,
     `${SRC}private-lifecycle.mjs`,
     `${SRC}app-settings.mjs`,
     `${SRC}tls-setup.mjs`,
@@ -105,6 +105,8 @@ export const RISKY = {
     `${WEB}note-page.js`,
     // Which layout the note opens in, kept as soon as it is picked.
     `${WEB}note-layout-keep.js`,
+    // Moves many items at once.
+    `${WEB}note-screen-map-tidy.js`,
     `${WEB}note-tree.js`,
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,

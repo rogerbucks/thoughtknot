@@ -17,7 +17,8 @@ import { FileAppKey } from '../src/space-keys.mjs';
 import { changeSpaceState, listPath, runAlone } from '../src/space-list.mjs';
 import { spacePaths } from '../src/space-files.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
-import { createSpace } from '../src/spaces.mjs';
+import { withLevelsOf } from '../src/space-access.mjs';
+import { changeAccess, createSpace } from '../src/spaces.mjs';
 
 const KEY = crypto.randomBytes(32).toString('hex');
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -239,6 +240,7 @@ test('what a new workspace has no part for yet is refused, and it says so', asyn
     ['POST', '/api/host/vault/init'],
     ['POST', '/api/core/research/files?topic=workspace-main'],
     ['GET', '/api/core/research/files/a'],
+    ['POST', '/api/core/research/loads/check'],
     ['POST', '/api/host/import'],
     ['POST', '/api/zones/research/intake/run'],
     ['GET', '/api/zones/research/watchers'],
@@ -298,6 +300,21 @@ test('with a damaged list the app starts, and no notes are shown or made', async
   }
   assert.equal((await ask('/api/status')).status, 200);
   assert.equal(fs.readFileSync(listPath(path.join(home, 'config')), 'utf8'), '{}');
+});
+
+test('a list from an older copy of the settings is refused while the app runs', async (t) => {
+  const { app, ask, spaces, page, first } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  const a = await page(code);
+  assert.equal((await a.write('One')).status, 201);
+  const older = fs.readFileSync(listPath(app.configDir));
+  // Nothing is asked in between, so this shows that the change itself told the first database.
+  changeAccess(spaces.app, (list) => withLevelsOf(list, code, ['secure']));
+  fs.writeFileSync(listPath(app.configDir), older);
+  for (const here of [code, first]) {
+    const res = await ask(`/s/${here}/api/core/research/nodes`);
+    assert.deepEqual([res.status, res.json.code], [503, 'needs_repair']);
+  }
 });
 
 test('an address from before opens the first workspace, and links from a new one name it', async (t) => {
@@ -514,6 +531,7 @@ test('files in a new workspace are encrypted, and no tool answers with words of 
   const inPrivate = await p.at('/api/zones/private/references/capture', { method: 'POST', body });
   assert.equal(inPrivate.status, 201, inPrivate.text);
   assert.equal((await p.at('/api/core/private/files/a')).json.code, 'unavailable', 'kept files come in a later step');
+  assert.equal((await p.at('/api/core/private/loads')).json.code, 'unavailable', 'and so does loading a folder');
   assert.ok(fs.readdirSync(path.join(p.files.root, 'private'), { recursive: true }).length > 1);
 
   const files = fs.readdirSync(app.spacesRoot, { recursive: true }).map((file) => path.join(app.spacesRoot, file));

@@ -3,7 +3,7 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
-import { isShownInWords, placeAround } from './note-embed-line.js';
+import { isFixed, isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, slotOf } from './item-size.js';
 import { dayGrabbed } from './note-dates.js';
@@ -30,7 +30,7 @@ const HINT = 'Drag between items, or hold over a note';
 export function whatIsAt(ctx, el) {
   const { local } = ctx;
   // Its place is a line of the words, which moves with them.
-  if (isShownInWords(el)) return null;
+  if (isShownInWords(el) || isFixed(el)) return null;
   const from = holderOf(el);
   const id = el.dataset.nodeId;
   const { picked } = local;

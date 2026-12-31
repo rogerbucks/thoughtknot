@@ -10,6 +10,7 @@ import { NEAR, drawLines } from './note-screen-map-drag.js';
 import { linesOn, pickedDrawings, pickedLines, saveLines, whenSaved } from './note-screen-ink-pick.js';
 import { panelButton } from './note-screen-menus.js';
 import { refill } from './note-pens.js';
+import { turnRows } from './note-turn.js';
 
 const PANEL = 'align';
 
@@ -53,6 +54,7 @@ function fill(ctx) {
   const run = (how) => void (full ? alignLines(full, how) : alignPicked(ctx, how));
   refill(ctx, PANEL, (body) => {
     alignRows(ctx.doc, body, { key: 'align', count: lines || pickedDrawings(ctx.local.ink).length, run });
+    turnRows(ctx, body);
   });
   full?.makeRoom(ctx.screen.body[PANEL]);
 }

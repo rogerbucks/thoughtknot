@@ -98,6 +98,9 @@ test('a long chain and a great many places end in lines too', async (t) => {
   const fx = await open(t, [line('gate'), ...Array.from({ length: 45 }, () => line('allotment'))], {
     before: (fx) => (fx.write('gate', line('seeds')), fx.write('seeds', line('jobs'))),
   });
+  // Once it is known what they show, they are drawn in the order of the page.
+  await fx.ws.load();
+  await wait();
   const shown = fx.boxes().map((el) => el.dataset.nodeId);
   assert.deepEqual(shown.slice(0, 2), ['gate', 'seeds']);
   assert.ok(!shown.includes('jobs'));
@@ -251,6 +254,7 @@ test('one line can be drawn for the editor, which says whose words they are', as
   const ctx = fx.ws.inner();
   assert.equal(drawEmbed(ctx, 'Only words.'), null);
   const el = drawEmbed(ctx, line('jobs', 'table'), { within: 'diary' });
+  await wait();
   assert.match(fx.words(el), /\$420\.50/);
   assert.match(drawEmbed(ctx, line('diary'), { within: 'diary' }).children[0].dataset.k, /embed-link-diary/);
 });
@@ -385,6 +389,14 @@ test('a calendar, a schedule and a hierarchy stand in the words, with the colour
   await wait();
   assert.equal(fx.props('gate').Due, '2027-02-10');
   assert.match(fx.words(days()[9]), /gate/);
+});
+
+test('a pivot stands in the words with its numbers, without the choices of the note itself', async (t) => {
+  const fx = await open(t, [line('jobs', 'pivot')]);
+  const [box] = fx.boxes();
+  assert.equal(box.attrs['aria-label'], 'jobs, shown as a pivot');
+  assert.match(fx.words(box), /420/);
+  assert.equal(box.querySelectorAll('select').length, 0, 'its choices are in the note itself');
 });
 
 test('a map and a drawing stand in the words, and a drawing opens the note that it is in', async (t) => {

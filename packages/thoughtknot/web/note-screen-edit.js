@@ -3,6 +3,7 @@
 
 import { placeOfSpot } from './drawn-words.js';
 import { piecesOf } from './markdown-body.js';
+import { isFixed } from './note-embed-line.js';
 import {
   bindBoxMarks,
   marksToSave,
@@ -263,8 +264,9 @@ export async function startEditing(ctx, id, { key = null, el = null, at = null, 
     if (!(await local.closing.closed) || local.editing) return false;
   }
   const node = nodeOf(local, id);
-  if (!canEditWords(ctx, node)) {
-    ctx.setStatus("The words of this can't be changed here.");
+  if (!canEditWords(ctx, node) || isFixed(el)) {
+    const why = isFixed(el) ? 'This is a dated version. Open the note to change it.' : null;
+    ctx.setStatus(why ?? "The words of this can't be changed here.");
     return false;
   }
   // If the part is gone, the words go in one of their own, so nothing is written over.
@@ -432,11 +434,23 @@ export function bindEditing(ctx) {
     const el = drawn.closest(ITEM);
     const id = el?.dataset.nodeId;
     const isOpen = id === local.activeContainerId;
-    if (!isOpen && local.selectedNodeId !== id) return;
+    if ((!isOpen && local.selectedNodeId !== id) || isFixed(el)) return;
     if (!canEditWords(ctx, nodeOf(local, id)) || String(doc.getSelection?.() ?? '')) return;
     const at = spotOf(doc, drawn, ev);
-    const go = () => void startEditing(ctx, id, { key: drawn.dataset.words, el, at });
+    const part = drawn.dataset.words;
+    // A table opens by itself, so that it is not typed as signs (#3456).
+    const go = () =>
+      ctx.pressTable({ target: ev.target, noteId: id, part }) || void startEditing(ctx, id, { key: part, el, at });
     waiting = setTimeout(go, isOpen ? 0 : DOUBLE_MS);
+  });
+  on(ui.treeHost, 'keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.isComposing || ev.target.dataset?.tableAt === undefined || isFixed(ev.target)) return;
+    const drawn = ev.target.closest('[data-words]');
+    const id = drawn?.closest(ITEM)?.dataset.nodeId;
+    if (!canEditWords(ctx, nodeOf(local, id))) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ctx.pressTable({ target: ev.target, noteId: id, part: drawn.dataset.words });
   });
   on(hostEl, 'keydown', (ev) => {
     const { editing } = local;

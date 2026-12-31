@@ -46,6 +46,12 @@ export function normalizeTag(raw) {
   return cleaned;
 }
 
+/** Tags for an item that is new, in the open transaction. Its properties have them already. */
+export function tagNew(db, nodeId, tags, now) {
+  const add = db.prepare('INSERT OR IGNORE INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)');
+  for (const tag of tags) add.run(nodeId, tag, now);
+}
+
 /** Lists all distinct tags across non-deleted nodes with usage counts, filtered by optional query prefix/substring. */
 export function listAllTags(studioDb, { q = '', limit = 100 } = {}) {
   const cap = Math.min(Math.max(1, Number(limit) || 100), 500);

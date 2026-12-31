@@ -100,6 +100,7 @@ test('the "/" list: arrows and Enter choose, Escape closes, and the words keep t
   assert.equal(first.update('jobs table'), true);
   press(first, 'ArrowDown');
   press(first, 'Enter');
+  await wait();
   assert.deepEqual(got, [line('jobs', 'table')]);
   assert.equal(first.isOpen(), false);
   const second = menu();
@@ -119,7 +120,7 @@ test('each note is listed once until something is typed, in its usual view', asy
   assert.equal(all.find(({ node }) => node.id === 'jobs').as, 'table');
   assert.equal(all.find(({ node }) => node.id === 'gate').as, 'card');
   const views = () => placesToShow(fx.ws.inner(), 'diary', 'jobs').map(({ as }) => as);
-  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'map', 'chart']);
+  assert.deepEqual(views(), ['table', 'card', 'board', 'calendar', 'schedule', 'pivot', 'map', 'chart']);
   await fx.api('/api/core/research/edges', {
     method: 'POST',
     body: { from_id: 'gate', to_id: 'seeds', kind: 'related' },
@@ -130,9 +131,17 @@ test('each note is listed once until something is typed, in its usual view', asy
   local.fields = local.fields.filter(({ kind }) => kind !== 'date');
   assert.deepEqual(
     views(),
-    ['table', 'card', 'board', 'hierarchy', 'map', 'chart'],
+    ['table', 'card', 'board', 'hierarchy', 'pivot', 'map', 'chart'],
     'without dates there is no calendar',
   );
+  const { id } = fx.repo.createNode({
+    ...{ role: 'element', kind: 'media', title: 'North wall', topic: 'garden' },
+    content_json: { mime: 'image/png', size: 9 },
+  });
+  await fx.ws.load();
+  const named = (query) => placesToShow(fx.ws.inner(), 'diary', query).map(({ node }) => node.id);
+  assert.deepEqual(named('photo'), [id], 'a kept file is found by what it is');
+  assert.ok(!named('video').includes(id));
 });
 
 test('a "/" opens the list at the start of a word, and not in an address, code or a table', () => {
@@ -175,11 +184,26 @@ test('while typing, "/" takes itself out of the words when something is chosen, 
   assert.equal(press('Enter'), false, 'and then for the words again');
   type('/');
   type('/jobs table');
+  await wait();
   press('Enter');
   assert.equal(box.value, line('jobs', 'table'));
   type('/');
   type('/no such thing');
   assert.equal(slash.isOpen(), false);
+  // A table for text comes after the usual one, and opens as soon as it is in the words (#3456).
+  let opened = null;
+  Object.assign(ctx.local, { editing: { key: 'note' } });
+  Object.assign(ctx, { stopEditing: async () => {}, openTextTable: async (place) => (opened = place) });
+  type('/');
+  type('/table');
+  const offered = fx.keys('slash-');
+  assert.ok(offered.indexOf('slash-new-table') < offered.indexOf('slash-text-table'));
+  type('/text');
+  press('Enter');
+  await wait();
+  assert.match(box.value, /^\| {2}\| {2}\|\n\| --- \| --- \|/);
+  assert.deepEqual(opened, { noteId: 'diary', part: 'note', at: 0, isNew: true });
+  ctx.local.editing = null;
   type('a /', 'insertFromPaste');
   assert.equal(slash.isOpen(), false, 'pasted words open nothing');
   type('/');

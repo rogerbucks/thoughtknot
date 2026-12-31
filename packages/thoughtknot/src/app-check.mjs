@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJob } from './background-jobs.mjs';
+import { measureSpace } from './backup-plan.mjs';
 import { sha256File } from './backup-restore.mjs';
 import { isPrivateKeyMissing } from './crypto-vault.mjs';
 import { openFeedFile } from './feed-file.mjs';
@@ -54,6 +55,15 @@ function testBackup(id, tier, { folders, vaultRoot, nowMs, isReal, isHidden }) {
   if (nowMs - madeAt > OLD_MS) return lacking('old', { at });
   const isSameDisk = fs.statSync(newest.root).dev === fs.statSync(vaultRoot).dev;
   return { ...ok(id, { at }), ...(isSameDisk ? { why: 'same-disk' } : {}) };
+}
+
+/** The room on the disk of the backups, for the ones of a whole year. */
+function testSpace(id, { vaultRoot, researchDb, folder }) {
+  if (folder && !fs.existsSync(folder)) return fix(id, 'gone');
+  const own = path.join(vaultRoot, 'backups');
+  const backupRoot = folder || (fs.existsSync(own) ? own : vaultRoot);
+  const { year, free, isLow } = measureSpace({ vaultRoot, backupRoot, researchDb });
+  return isLow ? fix(id, 'low', { year, free }) : ok(id, { year, free });
 }
 
 const watcherStates = (store) =>
@@ -140,6 +150,10 @@ export function createAppCheck({
           return answer.state === 'fix' && isPrivateKeyMissing(vaultRoot) ? fix('privateBackup', 'no-key') : answer;
         }),
       );
+    }
+    if (isReal && !isHidden) {
+      const disk = { vaultRoot, researchDb: coordinator?.researchDb, folder: backupJob?.backupRoot };
+      checks.push(attempt('space', () => testSpace('space', disk)));
     }
     let [isNeeded, isExplained] = [true, false];
     checks.push(

@@ -11,6 +11,7 @@ import {
   requireSpaceFor,
   spacesFor,
   withConnectionOn,
+  withJobs,
   withLevel,
   withLevelsOf,
   withNewConnection,
@@ -19,10 +20,12 @@ import {
   withoutConnection,
 } from '../src/space-access.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
-import { changeAccess, changeSpaceState, listPath, readSpaceList } from '../src/space-list.mjs';
+import { changeSpaceState, listPath, readSpaceList } from '../src/space-list.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
-import { adoptFirstSpace, createSpace, openSpace } from '../src/spaces.mjs';
+import { adoptFirstSpace, changeAccess, createSpace, openSpace } from '../src/spaces.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
+
+const findOne = (all, id) => all.find((one) => one.id === id);
 
 /** The first workspace, one for client A and one for client B. */
 function three(t) {
@@ -104,25 +107,39 @@ test('the workspace has to accept how far a connection is trusted, whichever of 
   assert.throws(() => change((now) => withSpaceGiven(now, id, a)), { code: 'precondition' }, 'it starts as untrusted');
   change((now) => withSpaceGiven(now, id, first));
   assert.deepEqual(has(secret), [first], 'the first one takes who it took before');
-  assert.throws(() => change((now) => withSpaceGiven(withLevel(now, id, 'secure'), id, b)), /one workspace/);
+  assert.throws(() => change((now) => withSpaceGiven(withLevel(now, id, 'trusted'), id, b)), /one workspace/);
 
   change((now) => withSpaceGiven(withLevel(withSpaceTaken(now, id, first), id, 'trusted'), id, a));
   assert.deepEqual(has(secret), [a]);
   change((now) => withLevelsOf(now, a, ['secure']));
   assert.deepEqual(has(secret), []);
-  change((now) => withLevel(now, id, 'secure'));
+  change((now) => withLevelsOf(now, a, ['secure', 'trusted']));
   assert.deepEqual(has(secret), [a]);
   change((now) => withLevel(now, id, 'untrusted'));
   assert.deepEqual(has(secret), []);
-  for (const level of ['', 'Secure', 'all', null, undefined]) {
+  for (const level of ['', 'Trusted', 'all', null, undefined]) {
     assert.throws(() => change((now) => withLevel(now, id, level)), { code: 'schema' });
     assert.throws(() => change((now) => withLevelsOf(now, a, [level])), { code: 'schema' });
   }
 });
 
+test('one from outside is never secure, and a setting that is not known is refused', (t) => {
+  const { a, list, change, connect } = three(t);
+  const { id } = connect({ kind: 'plugin', name: 'Claude', level: 'trusted' }, a);
+  assert.throws(() => change((now) => withLevel(now, id, 'secure')), { code: 'schema' });
+  for (const jobs of [null, [], { cooking: 'yes' }, { finance: 'maybe' }]) {
+    assert.throws(() => change((now) => withJobs(now, id, jobs)), { code: 'schema' });
+    if (jobs) assert.throws(() => change((now) => withLevelsOf(now, a, ['trusted'], jobs)), { code: 'schema' });
+  }
+  change((now) => withLevelsOf(withJobs(now, id, { finance: 'yes' }), a, ['trusted'], { write: 'no' }));
+  assert.deepEqual(findOne(list().connections, id).jobs, { finance: 'yes' });
+  change((now) => withLevelsOf(now, a, ['secure', 'trusted']));
+  assert.deepEqual(list().spaces.find((one) => one.code === a).jobs, { write: 'no' }, 'they stay when not named');
+});
+
 test('one with only private notes, or that is not ready, is given to nobody', (t) => {
   const { app, a, list, connect, has } = three(t);
-  const { id, secret } = connect({ kind: 'plugin', name: 'Antigravity', level: 'secure' }, a);
+  const { id, secret } = connect({ kind: 'plugin', name: 'Antigravity', level: 'trusted' }, a);
   const onlyPrivate = { ...list(), spaces: list().spaces.map((s) => ({ ...s, holds: ['private'] })) };
   assert.throws(() => withSpaceGiven(onlyPrivate, id, a), { code: 'precondition' });
   assert.deepEqual(spacesFor(onlyPrivate, findConnection(onlyPrivate, secret)), []);
@@ -136,18 +153,43 @@ test('an older copy of the list is refused, so access that was taken back stays 
   const older = fs.readFileSync(listPath(app.configDir));
   change((now) => withSpaceTaken(now, id, a));
   const newest = list().number;
-  openSpace({ ...app, code: a, mayUpdate: true }).close();
-  start();
 
   fs.writeFileSync(listPath(app.configDir), older);
   assert.deepEqual(has(secret), [a], 'its seal is good');
-  assert.throws(start, { code: 'needs_repair', part: 'list' });
   assert.throws(() => openSpace({ ...app, code: a, readonly: true }), { code: 'needs_repair', part: 'list' });
 
-  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db });
+  // Here the first one was put back too, so only the other workspace knows.
+  assert.throws(() => rebuildSpaceList({ ...app, vaultRoot, db }), { code: 'already_exists' });
+  const { list: again } = rebuildSpaceList({ ...app, vaultRoot, db, isOlder: true });
   assert.ok(again.number > newest);
   assert.equal(has(secret), null);
   assert.equal(has(null), null);
   start();
   openSpace({ ...app, code: a }).close();
+});
+
+test('the first database is told at once, and only when it is the right one', (t) => {
+  const { app, vaultRoot, db, a, start } = three(t);
+  const older = fs.readFileSync(listPath(app.configDir));
+  changeAccess({ ...app, db }, (now) => withLevelsOf(now, a, ['secure']));
+  fs.writeFileSync(listPath(app.configDir), older);
+  assert.throws(start, { code: 'needs_repair', part: 'list' });
+  const { list } = rebuildSpaceList({ ...app, vaultRoot, db });
+
+  const before = db.meta().space_list_seen;
+  changeAccess(app, (now) => withLevelsOf(now, a, ['secure']));
+  assert.throws(() => adoptFirstSpace({ ...app, vaultRoot: '/elsewhere', db }), { part: 'place' });
+  assert.equal(db.meta().space_list_seen, before);
+  assert.equal(before, String(list.number));
+});
+
+test('a busy database does not undo or stop a change of access', (t) => {
+  const { app, db, a, list, change } = three(t);
+  const busy = () => {
+    throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+  };
+  const asBusy = { meta: () => db.meta(), writeImmediate: busy };
+  changeAccess({ ...app, db: asBusy }, (now) => withLevelsOf(now, a, ['secure']));
+  assert.deepEqual(list().spaces.find((one) => one.code === a).levels, ['secure']);
+  change((now) => withLevelsOf(now, a, ['trusted']));
 });

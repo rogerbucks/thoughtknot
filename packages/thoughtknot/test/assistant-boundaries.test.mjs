@@ -1171,7 +1171,8 @@ test('a request to the local page without a signed-in session gets nothing and c
 test('an assistant learns only that something is hidden where a text shows a note that it can not read', async (t) => {
   const shown = (id, as = 'table') => writeEmbed({ id, as });
   const app = openApp(t, { fill: fillPrivate });
-  const copy = '[Shown here: table](tk:kept/kept-1?as=table)';
+  // A dated copy stays hidden, also of a note that it may read now, because the copy can hold what was private then.
+  const copy = writeEmbed({ id: 'tulips', as: 'table', kept: 'kept-1' });
   const note = ['Before', shown('tulips', 'card'), shown('only-private'), shown('never-there'), copy, 'After'].join(
     '\n\n',
   );

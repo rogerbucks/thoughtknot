@@ -33,6 +33,7 @@ import {
   validateDeclarativeQuery,
 } from './core-repo-helpers.mjs';
 import { keepComment, keepFromBin } from './core-repo-comments.mjs';
+import { keepOrigin } from './core-repo-origin.mjs';
 import { keepPlaces } from './core-repo-places.mjs';
 import { partAfter } from './core-repo-parts.mjs';
 import { NODE_EDITABLE_FIELDS, NODE_SUBSTANTIVE_FIELDS, validateContentMediaBlocks } from './core-security.mjs';
@@ -228,6 +229,7 @@ export class CoreRepository {
       assertLensNoData(existing.role, updates.content_json);
       validateContentMediaBlocks(updates.content_json, this.privacyTier, validateMediaBlocks);
     }
+    keepOrigin(existing, updates);
     keepComment(existing, updates, ctx);
     if (ctx.actorKind !== 'human') refuseTicks(existing, updates);
     const isSame = ctx.actorKind === 'human' ? sameButTicks : sameColumn;

@@ -46,7 +46,7 @@ function makeId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
+async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName }) {
   if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
   const method = msg.method || '';
   const id = msg.id;
@@ -114,7 +114,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn) {
     const { starts, rest: args } = takeStarts(params.name, rest);
     const isAppWindow = !ctx.scope?.isExternal && (isSignedIn || isWindowPass(ctx.appSettings?.configDir, pass));
     // The name that the user gave a connection comes before the one that the assistant gives itself.
-    const name = ctx.scope?.clientId || ctx.caller.name;
+    const name = givenName || ctx.scope?.clientId || ctx.caller.name;
     const who = isAppWindow ? { kind: 'window' } : { kind: 'assistant', name, why, job, starts };
     const answer = await writingAs(who, async () =>
       saySaved(
@@ -347,8 +347,8 @@ export function createStudioMcpHandler({
     forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
   };
   /** `isSignedIn` is for the local page, whose user has signed in, so it needs no pass. */
-  const handleRequest = async (msg, { isSignedIn = false } = {}) => {
-    const answer = await handleMcpRequest(msg, ctx, loadBridgeJs, isSignedIn);
+  const handleRequest = async (msg, { isSignedIn = false, givenName = null } = {}) => {
+    const answer = await handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName });
     const db = activeCoordinator?.researchDb;
     if (msg?.method !== 'tools/call') return answer;
     return sayWhatItCovers(db?.isOpen() ? freshAnswers(db.db, hideDeletedFields(db.db, answer)) : answer);

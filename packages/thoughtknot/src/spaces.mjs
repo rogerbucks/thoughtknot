@@ -31,6 +31,7 @@ import {
   newSpaceEntry,
   readSpaceList,
   requireSpaceList,
+  saveAccess,
   rootOf,
   startSpaceList,
 } from './space-list.mjs';
@@ -78,13 +79,13 @@ export function adoptFirstSpace({ vaultRoot, db, ...app }) {
   return withListLock(app.configDir, () => {
     const marked = db.meta()[CODE_KEY] ?? null;
     const list = readSpaceList(app);
-    if (list) checkListNumber(list, db, { mayNote: true });
     if (!list && marked) throw needsRepair('list', 'The list of workspaces is missing.');
     const first = list?.spaces.find((s) => s.first);
     if (list && !first) throw needsRepair('list', 'The first workspace is not in the list.');
     if (first) {
       if (first.root !== root) throw needsRepair('place', 'The app was given another folder than the one in the list.');
       if (marked && marked !== first.code) throw needsRepair('code', 'These are the notes of another workspace.');
+      checkListNumber(list, db, { mayNote: true });
       if (!marked) writeCode(db, first.code);
       return first;
     }
@@ -253,4 +254,25 @@ export function openSpace({ firstKeys, code, readonly = false, mayUpdate = false
   } finally {
     masterKey?.fill(0);
   }
+}
+
+/**
+ * Changes who may use what, for the signed-in user. `change` is one of the functions in space-access.mjs. Every workspace
+ * that it is about is told the number of the new list, so an older copy can't give back what was taken away.
+ */
+export function changeAccess(app, change) {
+  const { before, after } = saveAccess(app, change);
+  const about = (list, { code, levels, jobs }) =>
+    JSON.stringify([levels, jobs, list.connections.filter((one) => one.spaces.includes(code))]);
+  for (const entry of after.spaces) {
+    const old = before.spaces.find((one) => one.code === entry.code);
+    if (entry.first || entry.state !== 'ready' || about(before, old) === about(after, entry)) continue;
+    try {
+      openSpace({ ...app, code: entry.code, mayUpdate: true }).close();
+    } catch (err) {
+      // The change itself is saved. One that is busy or needs repair learns the number when it is opened next.
+      if (!(err instanceof Refusal)) throw err;
+    }
+  }
+  return after;
 }
