@@ -44,7 +44,7 @@ class PluginDoor {
       onAsk: (ask) => noteAsk(app.configDir, ask),
     });
     this.given = this.whatIsGiven();
-    this.timer = setInterval(() => this.look(), options.lookEveryMs ?? LOOK_EVERY_MS);
+    this.timer = setInterval(() => this.lookSafely(), options.lookEveryMs ?? LOOK_EVERY_MS);
     this.timer.unref();
   }
 
@@ -181,6 +181,15 @@ class PluginDoor {
     if (given === this.given) return;
     this.given = given;
     if (this.hello) this.options.onToolsChanged?.();
+  }
+
+  /** A fault here must not stop the plugin. The next message meets it too, and gets the answer. */
+  lookSafely() {
+    try {
+      this.look();
+    } catch (err) {
+      this.options.problems?.record('looking after the workspaces', err);
+    }
   }
 
   async handleRequest(msg) {

@@ -93,10 +93,10 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
     return { code, csrf, at, write, tool };
   };
   /** Live updates of one workspace, as they come in. */
-  const listen = (code) =>
+  const listen = (code, by = '') =>
     new Promise((resolve) => {
       const seen = { text: '', isEnded: false };
-      const req = http.get(`${base}/s/${code}/api/events`, { headers: { cookie } }, (res) => {
+      const req = http.get(`${base}/s/${code}/api/events${by && `?by=${by}`}`, { headers: { cookie } }, (res) => {
         res.on('data', (part) => {
           seen.text += part;
           resolve(seen);
@@ -104,6 +104,7 @@ async function start(t, { isOn = true, home = fs.mkdtempSync(path.join(os.tmpdir
         res.on('close', () => (seen.isEnded = true));
       });
       req.on('error', () => (seen.isEnded = true));
+      seen.close = () => req.destroy();
     });
   return { ...made, app, home, ask, page, listen, stop, appCsrf: signedIn.json.csrf, first: spaces?.firstCode };
 }
@@ -416,6 +417,34 @@ test('one that another program needs alone is let go, and opens again after', as
   tryAlone(app.configDir, code)();
 });
 
+test('what a stopped job left shut opens again after a while, without a new start of the app', async (t) => {
+  const { app, page, first, spaces } = await start(t);
+  const { code } = createSpace({ ...app, name: 'Client A', kind: 'client' });
+  for (const one of [first, code]) changeSpaceState(app, one, { from: 'ready', to: 'updating' });
+  const [mine, client] = [await page(first), await page(code)];
+  spaces.look();
+  assert.equal((await client.at('/api/core/research/nodes')).status, 503, 'it may only just have started');
+  assert.equal(spaces.busySince.size, 2);
+  for (const one of spaces.busySince.keys()) spaces.busySince.set(one, 0);
+  spaces.look();
+  for (const one of [mine, client]) assert.equal((await one.at('/api/core/research/nodes')).status, 200);
+  assert.equal(tryAlone(app.configDir, first), null, 'the first one is still held');
+
+  // The first one is open here, so the check looks at it as it is.
+  changeSpaceState(app, first, { from: 'ready', to: 'repair' });
+  assert.equal(spaces.isFirstOn(), false);
+  await spaces.check(first);
+  assert.equal(spaces.isFirstOn(), true);
+});
+
+test('what runs by itself is quiet when the list can not be read', async (t) => {
+  const { app, spaces } = await start(t);
+  fs.writeFileSync(listPath(app.configDir), '{}');
+  assert.equal(spaces.isFirstOn(), false);
+  spaces.remind();
+  spaces.look();
+});
+
 test('one that nobody uses is closed, and one with an open window is not', async (t) => {
   const { app, page, listen, spaces } = await start(t);
   const a = await page(createSpace({ ...app, name: 'Client A', kind: 'client' }).code);
@@ -690,6 +719,23 @@ test('windows with open private notes save first, and one that does not answer i
   assert.ok(other.text.includes('save-now'));
   assert.equal((await b.unlock()).status, 200);
   assert.equal((await a.read()).status, 403);
+});
+
+test('a window that goes away without an answer has not saved, and no other one answers for it', async (t) => {
+  const on = await start(t);
+  const a = await withPrivate(on, 'Mine', 'mangoalpha');
+  const b = await withPrivate(on, 'Other', 'mangobravo');
+  const [one, two] = [await on.listen(b.code, 'one'), await on.listen(b.code, 'two')];
+  on.spaces.saveFirst.waitMs = 400;
+  const opening = a.unlock();
+  await until(() => /save-now/.test(one.text), 'the window was not asked');
+  const id = /"save-now","id":"([^"]+)"/.exec(one.text)[1];
+  const saved = (by) => b.at('/api/host/vault/saved', { method: 'POST', body: { id, by } });
+  await saved('one');
+  await saved('somebody');
+  two.close();
+  assert.equal((await opening).status, 409);
+  assert.equal((await b.read()).status, 200);
 });
 
 test('a workspace opens its private notes with the recovery key, also without its key file', async (t) => {

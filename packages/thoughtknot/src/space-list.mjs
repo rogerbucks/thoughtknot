@@ -210,6 +210,15 @@ export function addToSpaceList(app, entry) {
   return saveList(app, { ...list, spaces: [...list.spaces, entry] });
 }
 
+/** Takes out one that was only just made. Inside withListLock. */
+export function takeOutOfSpaceList(app, code) {
+  const list = requireSpaceList(app);
+  return saveList(app, {
+    ...withSpaceTakenFromAll(list, code),
+    spaces: list.spaces.filter((one) => one.code !== code),
+  });
+}
+
 /** Changes how one workspace looks in the list: `name` (sealed), `colour` or `symbol`. Inside withListLock. */
 export function saveLook(app, code, look) {
   const list = requireSpaceList(app);
@@ -313,22 +322,26 @@ export async function runAlone(app, code, { during, waitMs }, job) {
 }
 
 /**
- * At a start: a workspace that says it is being updated or restored, with nobody doing it, was left by a crash. It is as it
+ * A workspace that says it is being updated or restored, with nobody doing it, was left by a crash. It is as it
  * was before, or as it is after: an update is one save in the database, and a restore swaps whole folders. Opening it
- * checks it again. Only one without a folder needs repair. Returns the codes.
+ * checks it again. Only one without a folder needs repair. Returns the codes. One that can't be settled now stays shut, and
+ * doesn't stop the others: `onFault` hears why. `isDue` leaves out one that may only just have started.
  */
-export function settleSpaceStates(app) {
+export function settleSpaceStates(app, { onFault = () => {}, isDue = () => true } = {}) {
   const left = [];
   for (const { code, first, state, was = 'repair' } of requireSpaceList(app).spaces) {
-    if (!DURING.includes(state)) continue;
-    const release = tryAlone(app.configDir, code);
-    if (!release) continue;
+    if (!DURING.includes(state) || !isDue(code)) continue;
+    let release = null;
     try {
+      release = tryAlone(app.configDir, code);
+      if (!release) continue;
       const isWhole = first || mendSwap(app.spacesRoot, code);
       changeSpaceState(app, code, { from: state, to: isWhole ? was : 'repair' });
       left.push(code);
+    } catch (err) {
+      onFault(err);
     } finally {
-      release();
+      release?.();
     }
   }
   return left;

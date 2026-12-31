@@ -21,13 +21,11 @@ const PKS = Object.freeze({
 /** An id for each row that is free there. A note keeps its own when nothing there has it, also not in the Bin. */
 export function newIds(db, rows) {
   const ids = new Map();
-  const nodeThere = db.prepare(
-    `SELECT 1 FROM nodes WHERE id IN (@id, @legacy, @long) OR json_extract(properties_json, '$._legacy_id') = @legacy LIMIT 1`,
-  );
+  const known = knownIn(db);
   for (const node of rows.nodes) {
     const legacy = legacyIdOf(node);
     const long = `vs-${rowCollection(node)}-${legacy}`.slice(0, 127);
-    const isTaken = nodeThere.get({ id: node.id, legacy, long });
+    const isTaken = [node.id, legacy, long].some((id) => known.has(id));
     const next = isTaken ? crypto.randomUUID() : null;
     ids.set(legacy, next ?? legacy);
     ids.set(node.id, next ?? node.id);

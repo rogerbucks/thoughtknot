@@ -8,6 +8,7 @@ import { checkSpace } from './space-care.mjs';
 import {
   isRealFolder,
   isSpaceCode,
+  needsRepair,
   readJsonIfThere,
   readSpaceFile,
   spacePaths,
@@ -84,16 +85,29 @@ export function keyIdIn(root) {
   }
 }
 
+/** The name in the folder. After a stop it can be sealed with the new key already. */
+function nameIn(sealed, code, keys) {
+  for (const key of keys) {
+    try {
+      return openSpaceName(key, code, sealed);
+    } catch {
+      // The other key, then.
+    }
+  }
+  throw needsRepair('about', 'The name of this workspace is damaged.');
+}
+
 /**
- * Wraps the key of one workspace again, with the app key of this Mac. Returns its name, sealed with that one too. The old
- * wrap is replaced last, so after a stop the old key still opens it.
+ * Wraps the key of one workspace again, with the app key of this Mac. `saveName` gets its name, sealed with that one too.
+ * The old wrap is replaced last, so after a stop the old key still opens it and all of this can be done again.
  */
-export function wrapAgain(root, code, oldKey, appKey) {
+export function wrapAgain(root, code, oldKey, appKey, saveName = () => {}) {
   const masterKey = readSpaceKey(root, code, oldKey);
   try {
     const old = readSpaceFile(root).name;
     // One with only private notes has its name in those.
-    const name = old === undefined ? undefined : sealSpaceName(appKey, code, openSpaceName(oldKey, code, old));
+    const name = old === undefined ? undefined : sealSpaceName(appKey, code, nameIn(old, code, [oldKey, appKey]));
+    saveName(name);
     wrapSpaceKey(root, code, appKey, masterKey);
     return name;
   } finally {
@@ -123,8 +137,8 @@ async function openWaiting(app, oldKey) {
   for (const entry of waiting) {
     withListLock(app.configDir, () =>
       withAppKey(app, (appKey) => {
-        const name = wrapAgain(rootOf(entry, app.spacesRoot), entry.code, oldKey, appKey);
-        saveLook(app, entry.code, { name });
+        const saveName = (name) => void saveLook(app, entry.code, { name });
+        wrapAgain(rootOf(entry, app.spacesRoot), entry.code, oldKey, appKey, saveName);
       }),
     );
   }

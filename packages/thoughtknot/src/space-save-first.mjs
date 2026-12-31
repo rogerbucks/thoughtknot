@@ -19,21 +19,27 @@ export class SaveFirst {
     this.asked = new Map();
   }
 
-  /** Resolves with whether every window on it has saved. One that is closed meanwhile is not waited for. */
+  /**
+   * Resolves with whether every window that is on it now has saved. One that goes away without an answer has not: what was
+   * typed there may be lost. A page from before windows had a name is only counted.
+   */
   _ask({ store, sseClients }) {
     if (sseClients.size === 0) return true;
     const id = crypto.randomUUID();
     const windows = new Set();
+    const named = new Set([...sseClients].map((res) => res.windowName).filter(Boolean));
+    const unnamed = [...sseClients].filter((res) => !res.windowName).length;
+    const hasAll = () =>
+      [...named].every((name) => windows.has(name)) &&
+      [...windows].filter((name) => !named.has(name)).length >= unnamed;
     return new Promise((resolve) => {
       const end = (hasSaved) => {
         clearTimeout(timer);
-        clearInterval(look);
         this.waiting.delete(id);
         resolve(hasSaved);
       };
-      const check = () => windows.size >= sseClients.size && end(true);
+      const check = () => hasAll() && end(true);
       const timer = setTimeout(() => end(false), this.waitMs);
-      const look = setInterval(check, 100);
       this.waiting.set(id, { store, said: (by) => (windows.add(by), check()) });
       for (const res of sseClients)
         if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'save-now', id })}\n\n`);

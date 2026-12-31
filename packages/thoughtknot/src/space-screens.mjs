@@ -8,7 +8,7 @@ import { handleAssistantScreens, openAsks } from './space-assistants.mjs';
 import { openOldTokens } from './space-old-tokens.mjs';
 import { handleSpaceCopies } from './space-copy-routes.mjs';
 import { readBackupNotes } from './space-backup.mjs';
-import { archiveSpace, checkSpace, reopenSpace } from './space-care.mjs';
+import { archiveSpace, reopenSpace } from './space-care.mjs';
 import { faultOf, handleMend } from './space-mend.mjs';
 import { requireAppKey } from './space-keys.mjs';
 import { COLOURS, SYMBOLS, findSpace, rootOf } from './space-list.mjs';
@@ -91,7 +91,7 @@ const ACTIONS = Object.freeze({
   archive: ({ app, first }, code) =>
     void archiveSpace(app, code, { backupRoot: folderFor(app, code) ?? path.join(first.vaultRoot, 'backups') }),
   reopen: ({ app }, code) => void reopenSpace(app, code),
-  check: async ({ app }, code) => void (await checkSpace(app, code)),
+  check: async (spaces, code) => void (await spaces.check(code)),
   restore: async ({ app }, code, { research = null, private: hidden = null }) => {
     const { setAside } = await restoreSpace(app, code, { research, private: hidden });
     return { hasOldFolder: Boolean(setAside) };

@@ -9,7 +9,6 @@ import {
   CODE_KEY,
   FIRST_NAME,
   isRealFolder,
-  isSpaceCode,
   needsRepair,
   newSpaceCode,
   readSpaceFile,
@@ -212,34 +211,6 @@ export function createSpace({ name: rawName, kind, ...app }) {
     } finally {
       appKey.fill(0);
     }
-  });
-}
-
-/**
- * At a start: removes what a crash left half made. Such a folder has the file .being-made and is not in the list, so
- * nobody ever opened it. Without a list nothing is removed.
- */
-export function clearHalfMadeSpaces(app) {
-  const { spacesRoot } = app;
-  return withListLock(app.configDir, () => {
-    const listed = new Set(requireSpaceList(app).spaces.map((s) => s.code));
-    if (!isRealFolder(spacesRoot)) return [];
-    const cleared = [];
-    for (const code of fs.readdirSync(spacesRoot)) {
-      if (!isSpaceCode(code)) continue;
-      const root = spaceRoot(spacesRoot, code);
-      if (!isRealFolder(root)) continue;
-      if (listed.has(code)) {
-        // It was finished just before a stop. The mark must not outlive the list, or the folder would look half made.
-        fs.rmSync(spacePaths(root).beingMade, { force: true });
-        continue;
-      }
-      // An empty folder is from a stop before the mark was there.
-      if (!fs.existsSync(spacePaths(root).beingMade) && fs.readdirSync(root).length > 0) continue;
-      fs.rmSync(root, { recursive: true });
-      cleared.push(code);
-    }
-    return cleared;
   });
 }
 

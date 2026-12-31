@@ -26,6 +26,12 @@ export const updateSpace = (app, code, { waitMs } = {}) =>
     }),
   );
 
+/** Refuses when the database itself is damaged. */
+export function assertWhole({ db }) {
+  if (db.pragma('integrity_check', { simple: true }) !== 'ok')
+    throw new Refusal('corrupt', 'The notes of this workspace are damaged. Put a backup in their place.');
+}
+
 /** For one that is up for repair: when its notes open and are whole, it is ready again. */
 export const checkSpace = (app, code, { waitMs } = {}) =>
   runAlone(app, code, { during: 'updating', waitMs }, () =>
@@ -33,9 +39,7 @@ export const checkSpace = (app, code, { waitMs } = {}) =>
       if (!findSpace(requireSpaceList(app), code).first) mendSwap(app.spacesRoot, code);
       const space = openSpace({ ...app, code, isAlone: true, readonly: true, anyFormat: true });
       try {
-        if (space.db.db.pragma('integrity_check', { simple: true }) !== 'ok') {
-          throw new Refusal('corrupt', 'The notes of this workspace are damaged. Put a backup in their place.');
-        }
+        assertWhole(space.db);
       } finally {
         space.close();
       }

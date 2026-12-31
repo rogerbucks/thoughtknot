@@ -3,18 +3,22 @@
 import fs from 'node:fs';
 import { Refusal } from './schema.mjs';
 import { endAll, makeBundle } from './space-bundle.mjs';
-import { updateSpace } from './space-care.mjs';
+import { assertWhole, checkSpace, updateSpace } from './space-care.mjs';
 import { CODE_KEY, isSpaceCode, needsRepair } from './space-files.mjs';
 import { SpaceReminders } from './space-jobs.mjs';
 import { SpaceListReader } from './space-list-reader.mjs';
-import { checkListNumber, findSpace, listPath, settleSpaceStates } from './space-list.mjs';
+import { changeSpaceState, checkListNumber, findSpace, listPath, settleSpaceStates } from './space-list.mjs';
 import { holdSpace } from './space-locks.mjs';
+import { clearHalfMadeSpaces, removeUnfinishedSpace } from './space-half-made.mjs';
+import { faultOf } from './space-mend.mjs';
 import { SaveFirst } from './space-save-first.mjs';
-import { adoptFirstSpace, clearHalfMadeSpaces, openSpace } from './spaces.mjs';
+import { adoptFirstSpace, openSpace } from './spaces.mjs';
 
 const CLOSE_AFTER_MS = 10 * 60 * 1000;
 const LOOK_EVERY_MS = 1000;
 const START_AGAIN_MS = 10_000;
+/** Longer than any job waits for the others, so one that is only waiting is never taken for one that stopped. */
+const SETTLE_AFTER_MS = 2 * 60 * 1000;
 
 const noSpace = () => new Refusal('not_found', 'There is no workspace at this address.');
 
@@ -28,6 +32,9 @@ export class SpaceBundles {
     this.open = new Map();
     this.updates = new Map();
     this.isFirstShut = false;
+    /** Since when each one says that something needs it alone. */
+    this.busySince = new Map();
+    this.onFault = (err) => shared.problems?.record('looking after a workspace', err);
     this.reader = new SpaceListReader(this.app, (list) => checkListNumber(list, this.app.db, { mayNote: true }));
     this.reminders = new SpaceReminders(this.app, {
       openParts: (code) => this.open.get(code)?.parts,
@@ -73,8 +80,8 @@ export class SpaceBundles {
   _start() {
     const { app, first } = this;
     adoptFirstSpace({ ...app, vaultRoot: first.vaultRoot, db: first.coordinator.researchDb });
-    clearHalfMadeSpaces(app);
-    settleSpaceStates(app);
+    clearHalfMadeSpaces(app, { onFault: this.onFault });
+    settleSpaceStates(app, { onFault: this.onFault });
     this.firstCode = this.list().spaces.find((s) => s.first).code;
     this._releaseFirst = holdSpace(app.configDir, this.firstCode);
   }
@@ -146,13 +153,18 @@ export class SpaceBundles {
 
   /** Whether the first workspace is in use, so not archived or shut. */
   isFirstOn() {
-    if (this.fault) return false;
-    return findSpace(this.list(), this.firstCode).state === 'ready';
+    try {
+      return !this.fault && findSpace(this.list(), this.firstCode).state === 'ready';
+    } catch (err) {
+      // It is asked by jobs that run by themselves. What is wrong with the list is said where the user is.
+      if (err instanceof Refusal) return false;
+      throw err;
+    }
   }
 
   /** Tells the user on this Mac what is due in the other workspaces. */
   remind() {
-    if (!this.fault) this.reminders.check(this.list());
+    if (faultOf(this) === null) this.reminders.check(this.list());
   }
 
   /** Private notes with the code of another workspace came here by a mixed-up copy. Those from before have no code. */
@@ -214,6 +226,7 @@ export class SpaceBundles {
       // Without a good list nothing stays open. The next request says why.
     }
     this._shutFirst(list);
+    if (list) this._settle(list);
     for (const [code, bundle] of this.open) {
       const entry = list?.spaces.find((s) => s.code === code);
       const { sseClients, store } = bundle.parts;
@@ -221,6 +234,48 @@ export class SpaceBundles {
       const isOld = isIdle && Date.now() - bundle.usedAt >= this.closeAfterMs;
       if (isOld || entry?.state !== 'ready' || entry.restores !== bundle.restores) this._drop(code, bundle);
     }
+  }
+
+  /** A program that stopped half way in an update or a restore leaves a workspace shut. After a while it opens again. */
+  _settle(list) {
+    const now = Date.now();
+    const busy = list.spaces.filter(({ state }) => ['updating', 'restoring'].includes(state)).map(({ code }) => code);
+    for (const code of this.busySince.keys()) if (!busy.includes(code)) this.busySince.delete(code);
+    for (const code of busy) if (!this.busySince.has(code)) this.busySince.set(code, now);
+    const isDue = (code) => now - this.busySince.get(code) >= SETTLE_AFTER_MS;
+    const due = busy.filter(isDue);
+    if (due.length === 0) return;
+    // Whether or not it worked, the next try is a while later.
+    for (const code of due) this.busySince.delete(code);
+    // This server holds the first one itself. No other job can have it meanwhile, so letting go for a moment is safe.
+    const isFirstDue = due.includes(this.firstCode);
+    if (isFirstDue) {
+      this._releaseFirst?.();
+      this._releaseFirst = null;
+    }
+    try {
+      settleSpaceStates(this.app, { onFault: this.onFault, isDue: (code) => due.includes(code) });
+    } finally {
+      if (isFirstDue) this._releaseFirst = holdSpace(this.app.configDir, this.firstCode);
+    }
+  }
+
+  /** Never throws: what went wrong while making it is what the user hears. */
+  removeUnfinished(code) {
+    try {
+      const open = this.open.get(code);
+      if (open) this._drop(code, open);
+      removeUnfinishedSpace(this.app, code);
+    } catch (err) {
+      this.onFault(err);
+    }
+  }
+
+  /** Looks whether one that is up for repair is well again. The first one is open here, so it is looked at as it is. */
+  async check(code) {
+    if (code !== this.firstCode) return checkSpace(this.app, code);
+    assertWhole(this.first.coordinator.researchDb);
+    return changeSpaceState(this.app, code, { from: 'repair', to: 'ready' });
   }
 
   _lookSafely() {
@@ -237,7 +292,13 @@ export class SpaceBundles {
 
   close() {
     clearInterval(this._timer);
-    for (const [code, bundle] of this.open) this._drop(code, bundle);
+    for (const [code, bundle] of this.open) {
+      try {
+        this._drop(code, bundle);
+      } catch (err) {
+        this.onFault(err);
+      }
+    }
     this._releaseFirst?.();
   }
 }
