@@ -21,6 +21,13 @@ const KINDS = {
     now: (timeline, id) => timeline?.moments.find((m) => m.id === id)?.name,
     change: ({ moments }, id, name) => ({ set: { moments: moments.map((m) => (m.id === id ? { ...m, name } : m)) } }),
   },
+  group: {
+    clean: (name) => name.trim(),
+    now: (timeline, id) => (timeline?.groups.has(id) ? (timeline.groups.get(id).name ?? '') : undefined),
+    change: ({ deltas }, id, name) => ({
+      set: { groups: deltas.groups.map((one) => (one?.id === id ? { ...one, name } : one)) },
+    }),
+  },
   sound: {
     clean: (words) => words.trim(),
     now: (timeline, id) => timeline?.sounds.find((one) => one.id === id)?.words,
@@ -28,7 +35,7 @@ const KINDS = {
   },
 };
 
-// `one` says what the words are for: `what` is 'moment' or 'sound', `id` which one, and `note` whose timeline it is on.
+// `one` says what the words are for: `what` is 'moment', 'group' or 'sound', `id` which one, and `note` whose timeline it is on.
 const nameOf = ({ note, what, id }) => `timeline/${note}/${what}/${id}`;
 const keyOf = (one) => `${one.base}/${nameOf(one)}`;
 const zoneOf = ({ base }) => base.split('/').at(-1);

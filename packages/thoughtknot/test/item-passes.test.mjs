@@ -6,6 +6,7 @@ import { joinBars, joinable, missingIn, splitBar } from '../web/ink-bars.js';
 import { isInkEffect, readInkEffect } from '../web/ink-effect.js';
 import { cellOf, closerAt, maskFor, planItems, showsAt, tonesAt, zoomFor } from '../web/item-passes.js';
 import { kindOfItem, showItems } from '../web/note-item-effects.js';
+import { showInk } from '../web/note-ink-effects.js';
 import { hexOf } from '../web/note-sketch-edit.js';
 import { effectsIn } from '../web/note-timeline-data.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -28,8 +29,12 @@ test('a photo is wiped in from a side, and all of it shows at the end', () => {
   const half = showsAt(plan, 1500);
   assert.deepEqual([half[0], half[25], half[35], half[59]], [1, 1, 0, 0]);
   assert.equal(showsAt(plan, 2000), null);
-  assert.match(maskFor(half), /^linear-gradient\(to right, rgb\(0 0 0 \/ 1\) 0%.* rgb\(0 0 0 \/ 0\) 100%\)$/);
-  assert.match(maskFor(half, 0.25), /rgb\(0 0 0 \/ 0\.25\) 100%\)$/);
+  const side = (n) => `calc(600px + (100% - 1200px) * ${n})`;
+  assert.equal(
+    maskFor(half),
+    `linear-gradient(to right, rgb(0 0 0 / 1) ${side(0)}, rgb(0 0 0 / 1) ${side(0.5)}, rgb(0 0 0 / 0) ${side(0.5)}, rgb(0 0 0 / 0) ${side(1)})`,
+  );
+  assert.match(maskFor(half, 0.25), /rgb\(0 0 0 \/ 0\.25\) calc/);
 });
 
 test('words get a colour one by one', () => {
@@ -42,13 +47,25 @@ test('words get a colour one by one', () => {
   assert.deepEqual([0, 1, 2].map((n) => cellOf(n, 3)), [10, 30, 50]); // prettier-ignore
 });
 
+test('a second colour takes the place of the first halfway', () => {
+  const its = (id, color, at_ms) => cue({ kind: 'style', color, edge: 'even', pace: 'steady' }, { id, at_ms });
+  const plan = planOf([its('a', 'pink', 0), its('b', 'blue', 2000)]);
+  const at = (ms) => tonesAt(plan, ms)[7].tone;
+  assert.deepEqual([at(1500), at(2400), at(2600)], ['pink', 'pink', 'blue']);
+});
+
 test('a photo is gone closer to inside its own box', () => {
   const plan = planOf([cue({ kind: 'zoom', near: 2, towards: 'left', pace: 'steady' })]);
   assert.equal(closerAt(plan, 1000), null);
   assert.deepEqual(closerAt(plan, 1500), { by: 1.5, x: 0.25, y: 0.5 });
   assert.deepEqual(closerAt(plan, 5000), { by: 2, x: 0, y: 0.5 });
-  const { clipPath, transformOrigin, scale } = zoomFor({ by: 2, x: 0, y: 0.5 });
-  assert.deepEqual([scale, transformOrigin, clipPath], ['2', '0% 50%', 'inset(25% 50% 25% 0%)']);
+  const { clipPath, transform } = zoomFor({ by: 2, x: 0, y: 0.5 });
+  assert.deepEqual([transform, clipPath], ['translate(50%, 0%) scale(2)', 'inset(25% 50% 25% 0%)']);
+  assert.equal(
+    zoomFor({ by: 2, x: 0, y: 0.5 }, [true]).clipPath,
+    'inset(25% 0% 25% 50%)',
+    'its other side when flipped',
+  );
 });
 
 test('only what fits a photo or words can be stored', () => {
@@ -151,6 +168,25 @@ test('words come and get a colour one by one, also those of a title, and the box
   assert.deepEqual(marked(), { 'tk-tl-pink': 'A new gate by the pond' });
   showItems(root, state, {});
   assert.deepEqual(marked(), {});
+});
+
+test('a photo goes closer on the page, and the ink on it has none of that', () => {
+  const doc = makeFakeDoc();
+  const [root, el, img] = ['div', 'div', 'img'].map((tag) => doc.createElement(tag));
+  el.dataset.nodeId = 'x';
+  el.append(img);
+  root.append(el);
+  const line = doc.createElement('polyline');
+  Object.assign(line.dataset, { drawing: 'd', line: 'l' });
+  line.setAttribute('points', '0,0 10,0');
+  el.append(line);
+  const state = {};
+  const cues = [cue({ kind: 'zoom', near: 2 }), cue({ kind: 'off' }, { id: 'b' })];
+  showItems(root, state, { runs: [{ cues, ms: 2000 }] });
+  assert.match(img.style.transform, /scale\(2\)/);
+  assert.equal(showInk(root, {}, { cues, ms: 2000 }).size, 0);
+  showItems(root, state, {});
+  assert.equal(img.style.transform, '');
 });
 
 test('a box with items in it is wiped as a whole', async (t) => {

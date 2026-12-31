@@ -5,6 +5,7 @@ import { readInkEffect } from './ink-effect.js';
 import { edgesOf, openEdge, shutEdge } from './ink-edges.js';
 import { copyLine, fillFor, fillOn, penOn } from './ink-line.js';
 import { asDrawn } from './ink-order.js';
+import { groupBox, linesOf, shifted } from './group-boxes.js';
 import { boxRound } from './kept-ink.js';
 import { cellsOf, planMorphs, shapeNow } from './ink-morphs.js';
 import { moveAt, planMoves } from './ink-moves.js';
@@ -122,14 +123,20 @@ export const placesOf = (line) =>
 /** The same move for a drawing that is stretched. */
 const stretch = ([a, b, c, d, e, f], [w, h]) => [a, (b * w) / h, (c * h) / w, d, e / w, f / h];
 
+/** The box of a group for each of its lines, in the pixels of the picture that the line is in. */
+const boxesFor = (spot, lines, keys) =>
+  spot && new Map(lines.map((line) => [keys.get(line), shifted(spot.box, spot.origins.get(line.closest('svg')))]));
+
 /** Works the effects out again when they, or the lines they are on, are not the ones from before. */
-function planFor(root, state, { cues, parts, isCalm }) {
-  if (state.cues !== cues || state.parts !== parts) {
-    Object.assign(state, { cues, parts, effects: effectsOn(cues), plan: null });
+function planFor(root, state, { cues, parts, groups, isCalm }) {
+  if (state.cues !== cues || state.parts !== parts || state.groups !== groups) {
+    Object.assign(state, { cues, parts, groups, effects: effectsOn(cues), plan: null });
   }
   if (state.effects.length === 0) return null;
-  const strokes = state.effects.map(({ target, part }) =>
-    linesOn(root, target)
+  const groupOf = ({ group }) => groups?.get(group) ?? { of: [] };
+  const strokes = state.effects.map(({ target, part, group }, i) =>
+    // The lines of a group take their turns together, wherever they are.
+    (group ? [asDrawn(linesOf(root, groupOf(state.effects[i])))] : linesOn(root, target))
       .map((lines) => only(lines, part, parts))
       .filter((lines) => lines.length > 0),
   );
@@ -137,8 +144,15 @@ function planFor(root, state, { cues, parts, isCalm }) {
   const goals = state.effects.map((one, i) => strokes[i].map((lines) => goalOf(root, one, lines, parts)));
   const texts = new Map([...strokes.flat(2), ...goals.flat(2)].map((line) => [line, line.getAttribute('points')]));
   const units = new Map([...texts.keys()].map((line) => [line, unitOf(line)]));
+  const spots = new Map();
+  for (const one of state.effects) {
+    if (!one.group || spots.has(one.group)) continue;
+    spots.set(one.group, groupBox(root, groupOf(one), placesOf));
+  }
+  const spotKey = JSON.stringify([...spots.values()].map((one) => one && [one.box, [...one.origins.values()]]));
   const isSame =
     state.plan &&
+    state.spotKey === spotKey &&
     state.isCalm === isCalm &&
     texts.size === state.texts.size &&
     [...texts].every(([line, text]) => state.texts.get(line) === text) &&
@@ -168,7 +182,8 @@ function planFor(root, state, { cues, parts, isCalm }) {
       ...one,
       ...(one.color !== undefined && { color: color(one.color) }),
       goal: goals[i][place].map((line) => ({ points: inPixels(line, texts, units), color: inkOf(root, line) })),
-      group: JSON.stringify([one.target, one.part ?? null, place]),
+      group: one.group ?? JSON.stringify([one.target, one.part ?? null, place]),
+      about: one.group ? boxesFor(spots.get(one.group), lines, keys) : null,
       ...strokesOf(one, [...new Set(lines.map((line) => keys.get(line)))], parts),
     })),
   );
@@ -191,7 +206,7 @@ function planFor(root, state, { cues, parts, isCalm }) {
     morphs: planMorphs(effects, lengths, points),
     hidden: new Set(goals.flat(2).filter((line) => !own.has(line))),
   };
-  Object.assign(state, { isCalm, texts, units, keys, plan, own: new Map() });
+  Object.assign(state, { isCalm, spotKey, texts, units, keys, plan, own: new Map() });
   return plan;
 }
 
@@ -340,10 +355,10 @@ function openFor(root, state, moving) {
 export function showInk(
   root,
   state,
-  { cues = null, parts = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {},
+  { cues = null, parts = null, groups = null, ms = 0, isCalm = false, wholeId = null, faintId = null } = {},
 ) {
   state.shown ??= new Map();
-  const plan = cues && planFor(root, state, { cues, parts, isCalm });
+  const plan = cues && planFor(root, state, { cues, parts, groups, isCalm });
   const lines = plan ? [...state.texts.keys()] : [];
   for (const [line, { group }] of state.shown) {
     if (lines.includes(line) && line.isConnected !== false) continue;

@@ -69,6 +69,8 @@ export function isInkEffect(raw) {
   if (v !== VERSION || !INK_EFFECT.kind.includes(kind)) return false;
   // Only a photo is gone closer to, and an item has other ways to move.
   if (kind === 'zoom' ? !more.item : more.item && GOES.includes(kind)) return false;
+  // A group goes and shows as a whole, and has no shape of its own.
+  if (more.group !== undefined && (more.item || more.part || ['morph', 'zoom'].includes(kind))) return false;
   if (more.item && !Object.keys(more).every((key) => ON_ITEM.includes(key))) return false;
   return Object.entries(more).every(([key, value]) => {
     if (ONLY_STYLE.includes(key) && kind !== 'style') return false;
@@ -78,7 +80,8 @@ export function isInkEffect(raw) {
     if (key === 'item') return value === true;
     if ([...GOES, 'zoom'].includes(kind) ? ONLY_EDGE.includes(key) : value === 'springy') return false;
     if (Object.hasOwn(INK_EFFECT, key)) return INK_EFFECT[key].includes(value);
-    if (key === 'part' || key === 'to') return typeof value === 'string' && value.length > 0 && value.length <= 100;
+    if (['part', 'to', 'group'].includes(key))
+      return typeof value === 'string' && value.length > 0 && value.length <= 100;
     if (key === 'path') return isWay(value);
     if (key === 'follows') return isFollow(value);
     if (key === 'repeat') return Number.isInteger(value) && value >= 1 && value <= MOST_RUNS;

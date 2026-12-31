@@ -619,6 +619,15 @@ strokes and My order came after that. Several in one bar came last.
   not changed. In a browser that can't mark words, the box is wiped, and words keep their colour.
   A titled group, or any item with items in it, has Wipe in and Wipe out for all of it, with what is drawn on it.
   An older app does nothing with these. A video can be wiped like a photo. Video and sound clips are not built yet.
+- **Groups** on the main timeline: `{ id, name, of }` in the list `groups` of the note's `app:timeline` row, with `of` the ids
+  of whole drawings and items, and `ink.group` in an effect (`web/ink-groups.js`, `web/note-ink-groups.js`). The target of
+  such an effect is the note. **Group with…** in the timeline puts things in, and **What is in it** changes that.
+  A group can have Draw on, Rub out, Restyle, Move and the ready-made effects. A Move goes round one middle, also when what
+  is in it has pictures of its own (`web/group-boxes.js`). Lines take their turns, and an item uses the whole time.
+  What is chosen on the page stands for its group, unless **Only …** is pressed. **Ungroup** keeps the effects, and the row
+  of the group stays in Details for as long as it has any.
+  What is split off a drawing joins its group. A drawing on an item of the group goes with that item.
+  Not built yet: single lines or other groups in a group, and a group with its own timeline.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first
