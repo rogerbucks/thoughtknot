@@ -2,6 +2,7 @@
 // time, with one thing to do: put the old one back.
 
 import { drawLook, saysLook } from './note-change-looks.js';
+import { drawDataOf } from './note-data-bin.js';
 import { inWords } from './note-fields-data.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
 import { go } from './note-screen-undo.js';
@@ -45,6 +46,7 @@ const say = wordsFor('history', {
   ofThis: 'History of this',
   old: 'This is too old to put back from here. Open the note to change it.',
   open: 'Open {title}',
+  table: 'Tables',
   today: 'Today',
   undone: 'Taken back.',
   sameOther: { one: 'It stays the same on {count} note.', other: 'It stays the same on {count} notes.' },
@@ -123,7 +125,9 @@ function drawOpened(ctx, state, one) {
   const { doc, screen } = ctx;
   const box = mk(doc, 'div', 'tk-hist-more');
   box.id = `tk-hist-${state.open.replace(/[^a-z0-9]/gi, '-')}`;
-  box.append(...drawParts(doc, one), mk(doc, 'p', 'tk-nm-note', one.why ? say('why', one) : say('noReason')));
+  box.append(...drawParts(doc, one));
+  if (one.tables) box.append(drawDataOf(ctx, one.step));
+  box.append(mk(doc, 'p', 'tk-nm-note', one.why ? say('why', one) : say('noReason')));
   if (['me', 'window'].includes(one.by) && !one.why) box.lastChild.remove();
   if (one.beside) box.append(mk(doc, 'p', 'tk-nm-note', say('beside')));
   if (one.job) box.append(mk(doc, 'p', 'tk-nm-note', say('forJob', one)));
@@ -191,7 +195,7 @@ const WHO = [
   ['window', 'inWindow'],
   ['assistant', 'assistants'],
 ];
-const KINDS = [[null, 'all'], ...['words', 'layout', 'drawing', 'field', 'movement'].map((one) => [one, one])];
+const KINDS = [[null, 'all'], ...['words', 'layout', 'drawing', 'field', 'table', 'movement'].map((one) => [one, one])];
 
 /** The search box stays the same one while the list under it changes, so typing goes on. */
 function drawTop(ctx, state) {

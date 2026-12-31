@@ -37,8 +37,12 @@ export function keepJobs(db, jobs) {
   ).run(TO_DO, JSON.stringify(jobs));
 }
 
-/** Whether a whole table is being removed for good. Its note is still there until the last of it is gone. */
-export const isGoing = (db, id) => allJobs(jobsIn(db)).some((job) => job.whole && job.id === id);
+/** The whole tables that are being removed for good. Their notes are still there until the last of them is gone. */
+export const goingTables = (db) =>
+  allJobs(jobsIn(db))
+    .filter((job) => job.whole)
+    .map((job) => job.id);
+export const isGoing = (db, id) => goingTables(db).includes(id);
 /** The rows with this mark or an earlier one are gone, also while their values are still being cleared. */
 export const goneUpTo = (db, id) => allJobs(jobsIn(db)).find((job) => !job.whole && job.id === id)?.up_to ?? 0;
 export const isEmptying = (db) => isMore(jobsIn(db));
@@ -137,6 +141,42 @@ function changedSince(db, id, asAt) {
   return since.map((diff) => JSON.parse(diff).counts ?? {}).some((c) => c.rows_removed > 0 || c.columns_removed > 0);
 }
 
+/** Without the rules, such as those of a filter, that are about one of these columns. Kept JSON can be text in JSON. */
+function withoutRules(value, cols) {
+  if (typeof value === 'string' && /^[[{]/.test(value)) {
+    try {
+      return JSON.stringify(withoutRules(JSON.parse(value), cols));
+    } catch {
+      return value;
+    }
+  }
+  if (Array.isArray(value))
+    return value.filter((one) => !(isPlainObject(one) && cols.has(one.field))).map((one) => withoutRules(one, cols));
+  // What another rule looks for is the user's own words, also when they look like JSON.
+  if (!isPlainObject(value) || Object.hasOwn(value, 'field')) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, withoutRules(one, cols)]));
+}
+
+/** What the user filtered a column by can be a value of it, so it goes with the column, from the change log too. */
+function dropRules(db, id, cols) {
+  const gone = new Set(cols);
+  const of = '(SELECT id FROM view_overrides WHERE target_container_id = ?)';
+  const clean = (read, save) => {
+    for (const { key, text } of db.prepare(read).all(id)) {
+      const next = withoutRules(text, gone);
+      if (next !== JSON.stringify(JSON.parse(text))) db.prepare(save).run(next, key);
+    }
+  };
+  clean(
+    'SELECT id AS key, deltas_json AS text FROM view_overrides WHERE target_container_id = ?',
+    'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?',
+  );
+  clean(
+    `SELECT rev_id AS key, diff_json AS text FROM revisions WHERE table_name = 'view_overrides' AND record_id IN ${of}`,
+    'UPDATE revisions SET diff_json = ? WHERE rev_id = ?',
+  );
+}
+
 const BLANK = Object.freeze({ header: '', settings: {}, choices: [], hidden_by: 0 });
 
 /** Marks the rows and columns that were in the Bin at `asAt`, and these whole tables. Returns how many rows and columns go. */
@@ -168,6 +208,7 @@ export function markGoing(db, { asAt: said, whole = [] }, log) {
       JSON.stringify(columns),
       id,
     );
+    if (goes.length > 0) dropRules(db, id, goes.map((c) => c.col)); // prettier-ignore
     const was = jobs.tables.find((job) => job.id === id);
     const cols = [...new Set([...(was?.columns ?? []), ...goes.map((c) => c.col)])];
     jobs.tables = jobs.tables.filter((job) => job !== was);

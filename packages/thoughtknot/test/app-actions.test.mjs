@@ -75,11 +75,12 @@ test('the list runs only what can be done now', async () => {
 test('every action of the note screen has its control, and no two share a key', async (t) => {
   const fx = await open(t);
   await fx.select('diary');
-  // These are there only for a table, for an item in a note with an order, in the Antigravity app, with
+  // These are there only for a table, for a data table, for an item in a note with an order, in the Antigravity app, with
   // reminders, on a wide screen, while the timeline is open, and for a drawing that is picked.
   const sometimes = new Set([
     'add-note',
     'more-export',
+    'item-export',
     'item-order-earlier',
     'item-order-later',
     'item-pick',

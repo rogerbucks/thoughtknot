@@ -6,13 +6,25 @@ import { lastEntry, shownColumns } from './core-data-log.mjs';
 import { dataTable } from './core-data-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { groupsOf } from '../web/note-groups.js';
+import { currencyDigits, exactNumber, isNumberKind } from '../web/field-values.js';
+import { inWords } from '../web/note-fields-data.js';
 import { keyFor, opsFor, partsOf, testOf } from '../web/note-rules.js';
+import { withPlainDigits } from '../web/note-typed.js';
 import { compareKeys } from '../web/note-sort.js';
 import { totalOf, totalsFor } from '../web/note-totals.js';
 import { cleanRegion, inRegion } from '../web/region.js';
 
 const MOST_MS = 5000;
-const MOST = Object.freeze({ page: 1000, filters: 20, sort: 5, totals: 128, groups: 1000, kept: 4, asked: 100_000 });
+const MOST = Object.freeze({
+  page: 1000,
+  words: 200,
+  filters: 20,
+  sort: 5,
+  totals: 128,
+  groups: 1000,
+  kept: 4,
+  asked: 100_000,
+});
 
 const list = (raw, most, what) => {
   if (raw === undefined || raw === null) return [];
@@ -36,7 +48,15 @@ const asField = ({ id, name, kind, currency, choices }) => ({
   choices,
 });
 
-const ASKED = new Set('columns filters match sort group totals after from limit region'.split(' '));
+const ASKED = new Set('columns filters match sort group totals after from limit region words'.split(' '));
+
+const plainWords = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+/** The words that the user looks for in every column that shows, or null. */
+function readWords(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'string' && raw.length <= MOST.words) return plainWords(raw) || null;
+  throw new Refusal('schema', `words must be a text of ${MOST.words} characters at most.`);
+}
 
 /** What was asked, checked against the columns of this table that show. */
 function readQuery(raw, columns) {
@@ -85,6 +105,7 @@ function readQuery(raw, columns) {
     sort: list(raw.sort, MOST.sort, 'sort').map(by),
     group: raw.group ? by(raw.group) : null,
     isAny: raw.match === 'any',
+    words: readWords(raw.words),
     show: show.map((id) => fieldOf(id).id),
     after: place(raw.after, 'after'),
     from: place(raw.from, 'from'),
@@ -135,6 +156,49 @@ function filtered(rows, { filters, isAny }, tick) {
   return rows.filter((row) => (tick(), passes(row)));
 }
 
+/**
+ * Whether a number, as it shows, can have the words at all. Writing 200,000 of them out takes seconds, and most are ruled
+ * out by their digits. What shows has the digits of what is stored, and at most more zeros at the end.
+ */
+function canHave(field, words) {
+  if (!isNumberKind(field.kind)) return () => true;
+  const digits = withPlainDigits(words).replace(/\D/g, '').replace(/0+$/, '');
+  const most = field.kind === 'money' ? currencyDigits(field.settings.currency) : 2;
+  if (digits) {
+    const isRounded = (value) => value.includes('.') && value.length - value.indexOf('.') - 1 > most;
+    const plain = (value) => String(exactNumber(value.replace('%', '').trim()) ?? value).replace(/\D/g, '');
+    return (value) => plain(value).includes(digits) || isRounded(value);
+  }
+  // Signs alone, such as a comma, stand in some of them.
+  if (/^[\p{P}\s]+$/u.test(words)) return () => true;
+  // Without a digit it is a sign, a currency or the word for days, which all of them have or none.
+  const isIn = ['1', '2', '-2'].some((one) => plainWords(inWords(field, one)).includes(words));
+  return () => isIn || /\d/.test(withPlainDigits(words));
+}
+
+/** Whether a value has the words: as it shows, or as it is stored. One value is often in many rows, and is looked at once. */
+function hasWords(field, words) {
+  const known = new Map();
+  const isPossible = canHave(field, words);
+  return (value) => {
+    if (value === null || value === undefined) return false;
+    if (field.kind === 'text') return plainWords(value).includes(words);
+    if (!known.has(value)) {
+      if (known.size >= MOST.asked) known.clear();
+      const isStored = field.kind !== 'choice' && plainWords(value).includes(words);
+      known.set(value, isStored || (isPossible(value) && plainWords(inWords(field, value)).includes(words)));
+    }
+    return known.get(value);
+  };
+}
+
+/** The rows with the words in any column. */
+function searched(rows, words, columns, tick) {
+  if (!words) return rows;
+  const tests = columns.map((c) => [c.id, hasWords(asField(c), words)]);
+  return rows.filter(({ properties_json: values }) => (tick(), tests.some(([id, test]) => test(values[id]))));
+}
+
 function sorted(rows, sort, tick) {
   if (sort.length === 0) return rows;
   const keyed = rows.map((row) => (tick(), [row, sort.map(({ field, part }) => keyFor(row, field, part))]));
@@ -159,10 +223,12 @@ const totalsOf = (rows, totals, tick) =>
 /** Works out which rows show in which order, and what they come to. It keeps row numbers, totals and the names of groups. */
 function workOut(db, data, query) {
   const tick = clockOf();
-  const { filters, sort, totals, group } = query;
+  const { filters, sort, totals, group, words } = query;
+  const columns = shownColumns(data.columns);
   const needed = new Set([...filters, ...sort, ...totals, ...(group ? [group] : [])].map(({ field }) => field.id));
+  if (words) for (const { id } of columns) needed.add(id);
   const all = rowsFor(db, data, needed, tick);
-  const rows = sorted(filtered(all, query, tick), sort, tick);
+  const rows = sorted(searched(filtered(all, query, tick), words, columns, tick), sort, tick);
   const out = { all: all.length, count: rows.length, totals: totalsOf(rows, totals, tick), groups: null };
   if (!group) return { ...out, order: Float64Array.from(rows, (row) => row.id) };
   tick(true);
@@ -186,8 +252,9 @@ function workedOut(studioDb, data, query, asked) {
   if (!orders.has(studioDb)) orders.set(studioDb, new Map());
   const kept = orders.get(studioDb);
   // Only what counts of what was asked, so that this stays small.
-  const plain = JSON.stringify([query.filters, query.sort, query.group, query.totals, query.isAny], (key, value) =>
-    key === 'field' ? value.id : value,
+  const plain = JSON.stringify(
+    [query.filters, query.sort, query.group, query.totals, query.isAny, query.words],
+    (key, value) => (key === 'field' ? value.id : value),
   );
   if (plain.length > MOST.asked) throw new Refusal('schema', 'The filters are too long.');
   const region = isPlainObject(asked.region) ? cleanRegion(asked.region) : null;
