@@ -4,7 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { managesServices, runInstall, runRollback } from '../../../scripts/plugin-release.mjs';
+import {
+  formatSummary,
+  managesServices,
+  runInstall,
+  runRollback,
+  runStatus,
+} from '../../../scripts/plugin-release.mjs';
 import { JOBS, inspectServices, moveServices, serviceVault } from '../../../scripts/plugin-services.mjs';
 import { DEV, fakeMac, withLaunchScript } from './fake-launchd.mjs';
 
@@ -247,6 +253,17 @@ test('a launch script goes back as it was when the release does not start', (t) 
     /did not come up on the new release\. The old release is back/,
   );
   assert.equal(fs.readFileSync(script, 'utf8'), before);
+});
+
+test('the status says which vault PROD writes to, and changes nothing', (t) => {
+  const status = (line, options) => {
+    const { mac } = withLaunchScript(t, line, options);
+    const result = runStatus({ releasesDir: path.join(os.tmpdir(), 'tk-no-pool'), ctx: mac.ctx });
+    assert.deepEqual(mac.calls, []);
+    return formatSummary(result);
+  };
+  assert.match(status('export THOUGHTKNOT_VAULT_ROOT=/data/live'), /PROD writes to the vault \/data\/live\./);
+  assert.match(status(''), /vault .*\.thoughtknot\/vault\./);
 });
 
 test('serviceVault finds the live vault, and refuses to guess', (t) => {
