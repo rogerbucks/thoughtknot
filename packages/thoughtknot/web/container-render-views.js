@@ -62,6 +62,8 @@ export function renderExpander(doc, { node, isShut, toggle }) {
   button.type = 'button';
   button.setAttribute('aria-expanded', String(!isShut));
   button.setAttribute('aria-label', `What is in ${node.title || 'Untitled'}`);
+  // The name of the note stands beside it, so Accessibility view writes no words there.
+  button.dataset.tkNoWords = '';
   if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
   button.onclick = (ev) => {
     ev.stopPropagation();

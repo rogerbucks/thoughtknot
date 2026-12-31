@@ -175,8 +175,14 @@ export function followItem(ctx) {
   ctx.followMark?.();
 }
 
-/** The bar can grow after it got its place, as when Accessibility view writes names beside the icons. */
+/**
+ * The bar of an item can grow after it got its place, as when Accessibility view writes names beside the icons. The bar
+ * of the note grows with bigger words, and a message has its place under it.
+ */
 export function watchBar(ctx) {
   const { ResizeObserver: Watch } = globalThis;
-  if (Watch) new Watch(() => followItem(ctx)).observe(ctx.ui.itemBar);
+  if (!Watch) return;
+  const { itemBar, toolbar } = ctx.ui;
+  new Watch(() => followItem(ctx)).observe(itemBar);
+  new Watch(() => ctx.hostEl.style.setProperty('--note-bar', `${toolbar.offsetHeight || 60}px`)).observe(toolbar);
 }
