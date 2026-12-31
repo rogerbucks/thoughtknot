@@ -29,10 +29,7 @@
 
   function fmtMoney(val, currency) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
-    const n = Number(val);
-    const sym = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
-    const sign = n < 0 ? '-' : '';
-    return `${sign}${sym}${Math.round(Math.abs(n)).toLocaleString('en-AU')}`;
+    return window.__TK_REGION__.region().money(val, currency || 'AUD', { whole: true });
   }
   function fmtSignedMoney(val, currency) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';

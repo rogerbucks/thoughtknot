@@ -17,7 +17,7 @@ import {
   renderStage2Unavailable,
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
-import { buildScopedMaps, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
+import { buildScopedMaps, sayIfNotOpen, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { ALL_AREAS } from './research-scope.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
 import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
@@ -262,6 +262,7 @@ async function loadStage(ctx) {
     });
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
     renderStage(ctx);
+    sayIfNotOpen(ctx);
   } catch (err) {
     if (isStage2UnavailableError(err)) {
       local.renderer?.cancel();

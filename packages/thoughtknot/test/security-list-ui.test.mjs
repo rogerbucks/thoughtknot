@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { setImmediate } from 'node:timers';
 import vm from 'node:vm';
+import '../web/words.js';
 
 const WEB = path.resolve(import.meta.dirname, '..', 'web');
 
@@ -36,7 +37,7 @@ function makeEl(tag) {
 }
 
 function loadUi() {
-  const window = {};
+  const window = { __TK_REGION__: globalThis.__TK_REGION__, __TK_WORDS__: globalThis.__TK_WORDS__ };
   const quietTimer = () => ({ unref() {} });
   const sandbox = { window, document: { createElement: makeEl }, setTimeout: quietTimer, clearTimeout: () => {} };
   for (const file of ['mm-feeds.js', 'mm-references.js']) {

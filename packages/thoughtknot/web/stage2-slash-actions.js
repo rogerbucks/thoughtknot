@@ -3,6 +3,7 @@
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
 import { ALL_AREAS, ALL_AREAS_LABEL, hasNoArea, isAllAreas } from './research-scope.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 
 function starterContent(kind) {
   if (kind === 'media')
@@ -94,6 +95,16 @@ export function pickRootNodeId(nodes = [], preferredTopic = '') {
   return fallback?.id || null;
 }
 
+/** Says why the note that was asked for is not on screen. In the screen itself, because it can lie over the status line. */
+export function sayIfNotOpen({ local, doc, hostEl }) {
+  if (!local.cannotOpen) return;
+  local.cannotOpen = false;
+  const message = local.isCut?.nodes
+    ? "That note can't be opened yet: the notes screen only holds the newest 1,000 records. It is safe."
+    : 'That note is not here. It may be in the Bin.';
+  showUndoToast({ doc, hostEl, message, durationMs: 10_000 });
+}
+
 /** Syncs local Stage 2 root/active container when preferredTopic changes or a container focus is queued. */
 export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   const topic = String(preferredTopic || '').trim();
@@ -110,6 +121,7 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
     const targetId = local.pendingFocusContainerId;
     local.pendingFocusContainerId = null;
     const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
+    local.cannotOpen = !target;
     if (target) {
       local.activeContainerId = target.id;
       local.activeOverride = null;

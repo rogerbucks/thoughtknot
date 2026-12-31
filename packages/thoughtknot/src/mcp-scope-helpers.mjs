@@ -162,7 +162,7 @@ function refAllowed(ref, scope) {
   return isCollectionAllowed(scope, prefix);
 }
 
-function lookupNodeMeta(store, ref) {
+export function lookupNodeMeta(store, ref) {
   if (!store || typeof ref !== 'string' || !ref) return null;
   const db = store?.coordinator?.researchDb;
   if (db?.isOpen?.()) {

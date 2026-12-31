@@ -116,6 +116,7 @@
 
       const z = Math.max(0.5, Math.min(1.5, Math.round(Number(prefs.uiZoom || 1) * 10) / 10));
       prefs.uiZoom = z;
+      window.__TK_ACCESS__?.apply(prefs);
       s.setProperty('--mm-ui-zoom', String(z));
       s.setProperty('--mm-ui-zoom-inv', String(Math.round((1 / z) * 1000) / 1000));
       const zLbl = document.getElementById('zoomResetBtn');
@@ -334,6 +335,25 @@
       keywords: 'theme mode dark light auto color scheme appearance night day',
     });
     hostEl.appendChild(modeCard);
+
+    const access = window.__TK_ACCESS__?.settingsCards(uiPrefs, () => renderAppearanceSection(doc, hostEl));
+    if (access) {
+      tagSearchable(access.text, {
+        tabId: 'appearance',
+        section: 'Accessibility',
+        label: 'Text size',
+        hint: 'Make words bigger, up to 200%',
+        keywords: 'font larger bigger words read eyes vision accessibility',
+      });
+      tagSearchable(access.access, {
+        tabId: 'appearance',
+        section: 'Accessibility',
+        label: 'Accessibility view',
+        hint: 'Stronger contrast, focus ring, bigger buttons, words beside icons',
+        keywords: 'wcag a11y contrast focus target icon labels vision motor keyboard',
+      });
+      hostEl.append(access.text, access.access);
+    }
 
     const pairsCard = mk(doc, 'div', 'tk-settings-card');
     pairsCard.appendChild(mk(doc, 'h3', 'tk-settings-card-title', 'Quick Theme Pairs'));
