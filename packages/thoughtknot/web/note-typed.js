@@ -2,9 +2,9 @@
 // stored, and writes the plain form the way they would type it (#3468). Only the browser does this. The server, formulas
 // and assistants use the plain form alone.
 
-import { dateOf, dayOf, isNumberKind } from './field-values.js';
-import { FormulaError, shownFormula, storedFormula } from './formula-parse.js';
-import { region } from './region.js';
+import { dateOf, dayOf, isCurrency, isNumberKind, takesFormula } from './field-values.js';
+import { FormulaError, isFormula, shownFormula, storedFormula } from './formula-parse.js';
+import { region, wordsIn } from './region.js';
 
 const SPACES = /[\s\u00a0\u2009\u202f]/;
 const MINUS = /[\u2212\u2010\u2011\u2013]/g;
@@ -19,8 +19,8 @@ const withPlainDigits = (text) =>
     return String(one.codePointAt(0) - zero);
   });
 
-const isGroup = (sign, group) =>
-  sign === group || (SPACES.test(group) && SPACES.test(sign)) || (/['’]/.test(group) && /['’]/.test(sign));
+/** A space can only stand between thousands, so it is read everywhere. */
+const isGroup = (sign, group) => sign === group || SPACES.test(sign) || (/['’]/.test(group) && /['’]/.test(sign));
 
 /** A plain number for one in the user's format, or null. `isUnsure` says that elsewhere it would mean something else. */
 function plainNumber(typed, signs) {
@@ -61,6 +61,8 @@ const fullYear = (text) => {
   const year = Math.floor(now / 100) * 100 + Number(text);
   return year > now + 30 ? year - 100 : year;
 };
+/** Two digits say a century only in our own calendar. */
+const isShortYear = (r, text) => text.length < 3 && r.calendar !== 'gregory';
 const plainDay = (y, m, d) => {
   const text = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return dayOf(text) === null ? null : text;
@@ -84,47 +86,53 @@ function dayInCalendar(r, y, m, d) {
   return null;
 }
 
-const wordsOf = (text) => text.toLowerCase().replace(/\.$/, '');
-function monthNamed(r, word) {
-  for (const style of ['long', 'short']) {
-    const at = r.months(style).findIndex((name) => wordsOf(name) === wordsOf(word));
-    if (at >= 0) return at + 1;
-  }
-  return null;
+/** A date with the month in words, such as `3 April 2027` or `3 de abril de 2027`. */
+function dayInWords(r, text) {
+  const { months, others } = r.dateWords();
+  const words = wordsIn(text).filter((word) => months.has(word) || !others.has(word));
+  const numbers = text.match(/\d+/g) ?? [];
+  if (words.length === 0 && numbers.length === 3) return numbers.join('/');
+  if (words.length !== 1 || numbers.length !== 2) return null;
+  const [y, d] = numbers[0].length > 2 ? numbers : numbers.toReversed();
+  if (isShortYear(r, y)) return null;
+  const month = months.get(words[0]);
+  if (month) return madeDay(r, fullYear(y), month, Number(d));
+  // The month's name on its own can differ, and someone with another calendar also knows the months of ours.
+  const names = ['long', 'short'].map((style) => r.months(style).flatMap(wordsIn));
+  const at = Math.max(...names.map((list) => list.indexOf(words[0])));
+  const made = at < 0 ? null : plainDay(fullYear(y), at + 1, Number(d));
+  return made && { text: made };
+}
+
+const FIGURES = /^(\d{1,4})\s*[./\-\s]\s*(\d{1,2})\s*[./\-\s]\s*(\d{1,4})\.?$/;
+function readFigures(r, text) {
+  const [, a, b, c] = FIGURES.exec(text) ?? [];
+  if (!a) return null;
+  if (isShortYear(r, a) && isShortYear(r, c)) return null;
+  if (a.length > 2) return madeDay(r, Number(a), Number(b), Number(c));
+  if (c.length === 3 || (c.length === 1 && r.dateOrder !== 'ymd')) return null;
+  if (r.dateOrder === 'ymd' && c.length < 4) return madeDay(r, fullYear(a.padStart(2, '0')), Number(b), Number(c));
+  const [x, y] = [Number(a), Number(b)];
+  if (x > 12 && y > 12) return null;
+  const isSure = x > 12 || y > 12 || x === y;
+  // A place that writes the year first says nothing about the other two.
+  if (r.dateOrder === 'ymd' && !isSure) return null;
+  const isDayFirst = isSure ? x > 12 || (x === y && y <= 12) : r.dateOrder === 'dmy';
+  const [day, month] = isDayFirst ? [x, y] : [y, x];
+  const made = madeDay(r, fullYear(c), month, day);
+  return made && { ...made, isUnsure: !isSure };
 }
 
 /** The stored form of a date as the user writes it, or null. `isUnsure` says that elsewhere it would mean another day. */
 function readDay(typed, r) {
   const text = withPlainDigits(typed.replace(MARKS, ''))
-    .replace(/(\d)\s*[年月]\s*(?=\d)/g, '$1/')
-    .replace(/日$/, '')
+    .replace(/(\d)\s*[年月년월]\s*(?=\d)/g, '$1/')
+    .replace(/[日일]$/, '')
     .trim();
   if (dayOf(text) !== null) return { text };
-  const figures = /^(\d{1,4})\s*[./\-\s]\s*(\d{1,2})\s*[./\-\s]\s*(\d{1,4})\.?$/.exec(text);
-  if (figures) {
-    const [, a, b, c] = figures;
-    if (a.length > 2) return madeDay(r, Number(a), Number(b), Number(c));
-    if (c.length === 3 || (c.length === 1 && r.dateOrder !== 'ymd')) return null;
-    if (r.dateOrder === 'ymd' && c.length < 4) return madeDay(r, fullYear(a.padStart(2, '0')), Number(b), Number(c));
-    const [x, y] = [Number(a), Number(b)];
-    if (x > 12 && y > 12) return null;
-    const isSure = x > 12 || y > 12 || x === y;
-    // A place that writes the year first says nothing about the other two.
-    if (r.dateOrder === 'ymd' && !isSure) return null;
-    const isDayFirst = isSure ? x > 12 || (x === y && y <= 12) : r.dateOrder === 'dmy';
-    const [day, month] = isDayFirst ? [x, y] : [y, x];
-    const made = madeDay(r, fullYear(c), month, day);
-    return made && { ...made, isUnsure: !isSure };
-  }
-  const parts = text.split(/[\s,./-]+/).filter(Boolean);
-  const names = parts.filter((part) => /\p{L}/u.test(part));
-  const numbers = parts.filter((part) => /^\d+$/.test(part));
-  const month = names.length === 1 && parts.length === 3 ? monthNamed(r, names[0]) : null;
-  if (!month || numbers.length !== 2) return null;
-  const [first, last] = numbers;
-  const [y, d] = first.length > 2 ? [first, last] : [last, first];
-  const made = plainDay(fullYear(y), month, Number(d));
-  return made && { text: made };
+  if (FIGURES.test(text)) return readFigures(r, text);
+  const read = dayInWords(r, text);
+  return typeof read === 'string' ? readFigures(r, read) : read;
 }
 
 function madeDay(r, y, m, d) {
@@ -186,16 +194,20 @@ export function readLocal(field, typed) {
   if (field.kind === 'date') return readDay(typed, r) ?? { text: typed, isWrong: true };
   if (!isNumberKind(field.kind)) return { text: typed };
   // The sign can hold letters that differ by country, such as AU$, and what is stored has no sign at all.
-  const sign = field.kind === 'money' ? r.currencySign(field.settings?.currency) : '';
-  const bare = sign ? typed.replace(sign, '') : typed;
-  const read = readNumber(bare, r.signs);
+  const currency = field.kind === 'money' && isCurrency(field.settings?.currency) ? field.settings.currency : '';
+  const without = currency ? typed.replace(r.currencySign(currency), '') : typed;
+  // A$5 without its $ is not an amount any more, so then the whole of it is read.
+  const bare = /[\p{L}\p{Sc}]/u.test(without) ? typed : without;
+  const signs = currency ? r.moneySigns(currency) : r.signs;
+  const read = readNumber(bare, signs);
   if (read) return read;
-  const why = isDecimalComma(r.signs) ? ` Write decimals as in ${numberShown(EXAMPLE)}.` : '';
+  const why = isDecimalComma(signs) ? ` Write decimals as in ${numberShown(EXAMPLE)}.` : '';
   return { text: typed, isWrong: true, why };
 }
 
 /** How something that could mean two things was read, to show beside it before it is saved. */
 export function readingOf(field, typed) {
+  if (takesFormula(field) && isFormula(typed.trim())) return '';
   const { text, plain, isUnsure } = readLocal(field, typed);
   if (field.kind === 'date' && text !== typed.trim() && dayOf(text) !== null) return region().day(text, 'long');
   return isUnsure && plain ? numberShown(plain) : '';

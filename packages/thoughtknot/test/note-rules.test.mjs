@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
 import { NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
-import { region } from '../web/region.js';
+import { region, useRegion } from '../web/region.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const field = (id, kind, more = {}) => ({ id, key: id, name: id, kind, choices: [], settings: {}, ...more });
@@ -151,6 +151,19 @@ test('a filter hides items, says so above them, and is cleared with its cross', 
   assert.deepEqual(rows(fx), [], 'Undo brings the filter back');
   await press(fx, 'chip-filter-off');
   assert.deepEqual(rows(fx), ['gate', 'seeds']);
+});
+
+test('a value of a filter is typed the user’s way, and kept in the plain form', async (t) => {
+  t.after(() => useRegion({}, { languages: ['en-AU'] }));
+  const fx = await openFiltered(t);
+  useRegion({}, { languages: ['de-DE'] });
+  await type(fx, 'filter-0-value', '1.420,5');
+  assert.deepEqual(rows(fx), []);
+  assert.match(JSON.stringify(saved(fx)), /"1420\.5"/);
+  assert.equal(fx.byKey('filter-0-value').value, '1420,5');
+  await type(fx, 'filter-0-value', '1.5');
+  assert.match(JSON.stringify(saved(fx)), /"1420\.5"/, 'one that can’t be read for sure changes nothing');
+  assert.match(fx.said(), /"1\.5" is not a number\. Write decimals as in 1,5\./);
 });
 
 test('several filters go together by all or by any', async (t) => {

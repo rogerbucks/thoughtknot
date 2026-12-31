@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formulaShown, formulaTyped, readLocal, readingOf } from '../web/note-typed.js';
-import { useRegion } from '../web/region.js';
+import { readValue } from '../web/field-values.js';
+import { region, useRegion } from '../web/region.js';
 import { openTable, settle } from './note-table-fixture.mjs';
 
 const NUMBER = { kind: 'number' };
@@ -40,6 +41,22 @@ test('a number is read by the signs of the user, and one that means something el
     ['1,5', null],
     ['1e5', '1e5'],
   ]);
+  all(money('AUD'), [
+    ['A$5', 'A$5'],
+    ['A$1,200.50', 'A$1200.50'],
+    ['$5', '5'],
+    ['AUD 5', 'AUD 5'],
+  ]);
+  for (const typed of ['A$5', 'AUD 5', '-A$5'])
+    assert.ok(readValue(money('AUD'), readLocal(money('AUD'), typed).text).fits);
+  live('en-ZA');
+  all(money('ZAR'), [
+    ['ZAR 5', 'ZAR 5'],
+    ['R5', '5'],
+  ]);
+  live('de-AT');
+  all(money('EUR'), [['€ 1.234,5', '1234.5']]);
+  all(NUMBER, [['1 234,5', '1234.5']]);
   live('fr-FR');
   all(NUMBER, [
     ['1 234,5', '1234.5'],
@@ -67,6 +84,8 @@ test('a date is read in the order of the user, and in their calendar', () => {
   ]);
   assert.equal(readingOf(DATE, '3/4/2027'), '3 April 2027');
   assert.equal(readingOf(DATE, '2027-04-03'), '');
+  assert.equal(readingOf(NUMBER, '1,234'), '1234');
+  assert.equal(readingOf(NUMBER, '=ROUND(1,234)'), '', 'a formula is not a number');
   live('en-US');
   all(DATE, [['3/4/2027', '2027-03-04?']]);
   live('de-DE');
@@ -78,11 +97,34 @@ test('a date is read in the order of the user, and in their calendar', () => {
   ]);
   live('th-TH', { calendar: 'buddhist' });
   all(DATE, [
+    // 2569 or 1969? Nothing is guessed.
+    ['31/12/69', null],
+    ['31 ธันวาคม 2569', '2026-12-31'],
     ['31/12/2569', '2026-12-31'],
     ['31/12/2026', '2026-12-31'],
   ]);
   live('en-GB', { calendar: 'persian' });
-  all(DATE, [['10/10/1405', '2026-12-31']]);
+  all(DATE, [
+    ['10/10/1405', '2026-12-31'],
+    ['10/10/05', null],
+    ['31 December 2026', '2026-12-31'],
+  ]);
+});
+
+test('a date can be typed back in the words that the app shows it in', () => {
+  for (const language of 'en-AU en-US de es pt-BR fr it nl pl ru uk cs fi sv tr el hu ko-KR ja-JP zh-CN th-TH fa-IR hi-IN id vi'.split(
+    ' ',
+  )) {
+    live(language);
+    for (const day of ['2027-04-03', '2026-12-31', '2027-05-20']) {
+      for (const style of ['long', 'medium'])
+        assert.equal(
+          read(DATE, region().day(day, style))?.replace('?', ''),
+          day,
+          `${language}: ${region().day(day, style)}`,
+        );
+    }
+  }
 });
 
 test('where a comma is the decimal sign, a formula has semicolons between its values', () => {

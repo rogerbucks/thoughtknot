@@ -90,6 +90,10 @@ const instantOf = (at) => {
   return at === null || at === undefined || at === '' || Number.isNaN(date.getTime()) ? null : date;
 };
 
+/** The words in a date, small and without the full stop of a short one. Thai has some with a stop inside. */
+export const wordsIn = (text) =>
+  (text.toLowerCase().match(/\p{L}[\p{L}\p{M}’'.]*/gu) ?? []).map((word) => word.replace(/\.+$/, ''));
+
 const decimalsIn = (value) => Math.min(/^-?\d*\.(\d+)$/.exec(String(value))?.[1].length ?? 0, 100);
 
 /** The user's language and formats, with the functions that write them. */
@@ -118,10 +122,17 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return made.get(key);
   };
 
-  const signs = () => {
-    const parts = kept(Intl.NumberFormat, {}).formatToParts(1234567.5);
+  const signsIn = (options) => {
+    const parts = kept(Intl.NumberFormat, options).formatToParts(1234567.5);
     const own = (type) => parts.find((p) => p.type === type)?.value;
     return { group: group ?? own('group') ?? ',', point: point ?? own('decimal') };
+  };
+
+  const inPlainFigures = (at) => {
+    const name = new Intl.Locale(tag, { numberingSystem: 'latn' }).toString();
+    const shape = { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' };
+    const parts = kept(Intl.DateTimeFormat, shape, name).formatToParts(at);
+    return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
   };
 
   /** Which of day, month and year comes first where this user writes a date in figures. */
@@ -214,14 +225,28 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     direction: RIGHT_TO_LEFT.has(spoken.maximize().script) ? 'rtl' : 'ltr',
     firstDay,
     dateOrder: set.dateOrder ?? orderOf(),
-    /** The signs between thousands and before decimals. */
-    signs: Object.freeze(signs()),
+    /** The signs between thousands and before decimals. Austria, for one, writes money with other ones. */
+    signs: Object.freeze(signsIn({})),
+    moneySigns: (currency) => signsIn({ style: 'currency', currency }),
     /** The numbers of a stored day in the user's calendar, in plain digits. */
-    dateNumbers: (iso) => {
-      const name = new Intl.Locale(tag, { numberingSystem: 'latn' }).toString();
-      const shape = { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' };
-      const parts = kept(Intl.DateTimeFormat, shape, name).formatToParts(dayAt(iso));
-      return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+    dateNumbers: (iso) => inPlainFigures(dayAt(iso)),
+    /** The words in the dates that this app writes: each month with its number, and small words such as `de`. */
+    dateWords: () => {
+      const [months, others] = [new Map(), new Set()];
+      for (let i = 0; i < 38; i += 1) {
+        const at = new Date(Date.UTC(2027, 0, 5 + i * 10));
+        const { month: number } = inPlainFigures(at);
+        for (const month of ['long', 'short']) {
+          const shape = { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' };
+          for (const { type, value } of kept(Intl.DateTimeFormat, shape).formatToParts(at)) {
+            const words = wordsIn(value);
+            const isName = type === 'month' && words.length === 1 && !/\p{Nd}/u.test(value);
+            if (isName) months.set(words[0], number);
+            else for (const word of words) others.add(word);
+          }
+        }
+      }
+      return { months, others };
     },
     units: set.units ?? unitsOf(country),
     currency: set.currency ?? MONEY[country] ?? '',
