@@ -9,7 +9,6 @@ import { createWelcome } from './app-welcome.js';
 import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
 import { lessAction, startLess } from './less-on-screen.js';
-import { icon } from './note-screen-menus.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
@@ -341,7 +340,6 @@ export function startShell(host, list = appActions) {
   }
   const button = doc.getElementById('btnPalette');
   if (button) {
-    button.prepend(icon(doc, 'search'));
     button.append(drawKeys(doc, 'mod+k'));
     button.setAttribute('aria-keyshortcuts', 'Meta+K Control+K');
     button.onclick = () => palette.open();
