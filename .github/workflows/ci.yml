@@ -41,12 +41,8 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
 
-  # The suite on the newest Node version, and side by side on the lowest one that package.json supports.
-  test-node:
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [26, 24]
+  # The suite on the lowest Node version that package.json supports. It runs beside `test`, which waits for its result.
+  test-lowest-node:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,26 +51,47 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm test
-      - if: matrix.node == 26
-        run: npm --workspace packages/thoughtknot run test:ui-smoke
 
-  # The one name the ruleset on main requires. It passes only when every version above passed. It always runs, because
-  # GitHub counts a skipped required check as a pass.
+  # The suite on the newest Node version. This is the name the ruleset on main requires, so its last step passes only
+  # when test-lowest-node passed too. A separate job that needed both would have to report a failure each time a newer
+  # push cancels this run (#3385), and a skipped one would count as a pass.
   test:
-    needs: test-node
-    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
     steps:
-      - env:
-          RESULT: ${{ needs.test-node.result }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm --workspace packages/thoughtknot run test:ui-smoke
+      - name: Pass only when the suite passed on the lowest Node version too
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
         run: |
-          echo "the suite on both Node versions: $RESULT"
-          [ "$RESULT" = success ]
+          # the two jobs take about as long as each other, so this rarely waits; the job's time limit ends it
+          while true; do
+            result=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.name == "test-lowest-node") | .conclusion // "running"') || result=unreadable
+            echo "test-lowest-node: ${result:-not listed yet}"
+            case "$result" in
+              success) exit 0 ;;
+              running | unreadable | '') sleep 5 ;;
+              *) exit 1 ;;
+            esac
+          done
 
   code-scan:
     runs-on: ubuntu-latest

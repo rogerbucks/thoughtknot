@@ -45,8 +45,8 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 
 - `lint`: `npm ci`, `npm audit signatures`, `npm run format:check`, `npm run lint`,
   `node scripts/check-classification.mjs --all`, and `node scripts/check-data-guard.mjs --all`.
-- `test-node`: `npm ci` and `npm test`, side by side on Node 26 and on Node 24, the lowest supported version. `test`
-  passes only when both do, and is the name the ruleset requires.
+- `test`: `npm ci` and `npm test` on Node 26. `test-lowest-node` does the same beside it on Node 24, the lowest supported
+  version, and `test` passes only when both do.
 - `code-scan`: CodeQL analysis (`javascript-typescript, actions`) checked by `scripts/code-scan.mjs`.
 - `public-readiness`: `node scripts/check-classification.mjs --all` and `node scripts/check-data-guard.mjs --all`.
 
