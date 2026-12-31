@@ -8,6 +8,7 @@ import path from 'node:path';
 import { DATASET_TABLE_RE, buildDatasetSchema, canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
 import { Refusal } from './schema.mjs';
 import { assertWholeSchemaKnown, getLatestSchemaVersion } from './sqlite-migrations.mjs';
+import { TYPING_KEY } from './typing-key.mjs';
 
 export const BUNDLE_FORMAT_VERSION = 2;
 
@@ -117,7 +118,7 @@ export function exportCanonicalBundle(studioDb, outDir, { blobStore = null } = {
     let rows = studioDb.db.prepare(`SELECT * FROM ${name} ORDER BY ${orderBy}`).all();
     if (name === 'vault_meta') {
       // Exclude volatile change_seq watermark so dbA -> bundle -> dbB achieves exact hash parity.
-      rows = rows.filter((r) => r.key !== 'change_seq');
+      rows = rows.filter((r) => r.key !== 'change_seq' && r.key !== TYPING_KEY);
     }
     const content = rows.map((r) => `${canonicalJson(r)}\n`).join('');
     const buf = Buffer.from(content, 'utf8');
@@ -261,10 +262,11 @@ function verifyAndReadBundleFiles(absIn, manifest, blobStore, optionalMissingTab
 /** A vault keeps its own format details, because its tables stay as they are whatever format the bundle came from. */
 const describesFormat = (key) =>
   key === 'schema_version' || key === 'oldest_reader_version' || key.startsWith('migration_checksum_');
+const staysHere = (key) => describesFormat(key) || key === TYPING_KEY;
 
 function clearImportedMeta(db) {
   for (const { key } of db.prepare('SELECT key FROM vault_meta').all()) {
-    if (key !== 'change_seq' && !describesFormat(key)) db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
+    if (key !== 'change_seq' && !staysHere(key)) db.prepare('DELETE FROM vault_meta WHERE key = ?').run(key);
   }
 }
 
@@ -314,7 +316,7 @@ export function importCanonicalBundle(bundleDir, studioDb, { blobStore = null } 
 
     // Insert core tables in FK-safe topological order.
     for (const { name } of CANONICAL_TABLES) {
-      const rows = (parsedTables.get(name) || []).filter((r) => name !== 'vault_meta' || !describesFormat(r.key));
+      const rows = (parsedTables.get(name) || []).filter((r) => name !== 'vault_meta' || !staysHere(r.key));
       if (rows.length === 0) continue;
       const cols = Object.keys(rows[0]);
       const placeholders = cols.map(() => '?').join(', ');

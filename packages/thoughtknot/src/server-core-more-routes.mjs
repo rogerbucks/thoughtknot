@@ -5,6 +5,7 @@ import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
+import { handleCoreTypingRoutes } from './server-core-typing-routes.mjs';
 
 export const MORE_ROUTES = Object.freeze([
   handleCoreRevisionRoutes,
@@ -13,4 +14,5 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreMarkRoutes,
   handleCoreFieldRoutes,
   handleCoreSlice5Routes,
+  handleCoreTypingRoutes,
 ]);
