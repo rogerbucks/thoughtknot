@@ -285,6 +285,16 @@ export const HELP_TOPICS = Object.freeze([
     ],
     run: 'app.settings',
   },
+  {
+    id: 'forgot',
+    title: 'I forgot a passphrase',
+    also: 'recovery key lost password reset locked unlock vault',
+    steps: [
+      'In the browser app, press Unlock Private, then Use the recovery key.',
+      'Give the recovery key from when you set up private notes, and a new passphrase.',
+      'Without the passphrase and the recovery key, nobody can open them.',
+    ],
+  },
 ]);
 
 const words = Object.fromEntries(

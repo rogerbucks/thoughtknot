@@ -41,6 +41,7 @@ export const STAGE2_JS_ENTRIES = Object.freeze([
   'ink-anywhere.js',
   'app-shell-actions.js',
   'language-settings.js',
+  'private-recover.js',
   'stage2-workspace.js',
 ]);
 
