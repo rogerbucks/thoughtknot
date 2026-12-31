@@ -194,7 +194,8 @@
 
   function renderCiteBar(src, { targets, callTool, onSnapshot, setStatus, onRerender }) {
     const row = mk('div', 'mm-icon-group');
-    row.style.cssText = 'margin-top:8px;padding:8px;border-radius:8px;background:var(--tk-well);';
+    row.style.cssText =
+      'margin-top:8px;padding:8px;border-radius:calc(8px * var(--tk-corner, 1));background:var(--tk-well);';
     const sel = mk('select');
     for (const t of targets) {
       const o = mk('option', '', `${t.domain === 'research' ? '🔬' : '🎯'} ${t.collection}: ${t.label}`);

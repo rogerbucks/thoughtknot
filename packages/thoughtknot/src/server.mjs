@@ -375,8 +375,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     store.lockPrivate();
     server.close(() => process.exit(0));
   };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, shutdown);
 
   server.listen(port, host, () => {
     console.log(`ThoughtKnot listening on ${protocol}://${host}:${port} (vault: ${vaultRoot})`);
