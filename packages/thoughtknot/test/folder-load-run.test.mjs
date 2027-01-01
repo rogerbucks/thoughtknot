@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { createRun, undoLoad } from '../web/folder-load-run.js';
 import { createFolderLoad } from '../web/folder-load.js';
+import { unsent } from '../web/unsent-files.js';
 import { createKeptTyping } from '../web/kept-typing.js';
 import { typedOn } from '../web/typed-on.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -236,4 +237,10 @@ test('the window says that the original files of a private load stay readable, b
   all().find((el) => el.textContent === 'Load 1 file').onclick(); // prettier-ignore
   await until(/files are accounted for/);
   assert.match(said(), /keep those: your folder has the only copy/);
+  // Private locks by itself: the names of the folder and its files leave the window, which shuts.
+  assert.match(said(), /Empty\.pdf/);
+  unsent.privateIs(false);
+  t.after(() => unsent.privateIs(true));
+  assert.equal(said(), '');
+  assert.ok(!doc.body.querySelector('dialog').open);
 });

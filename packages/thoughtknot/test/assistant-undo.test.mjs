@@ -453,3 +453,19 @@ test('a frozen copy does not show an assistant what the user has deleted since',
   assert.doesNotMatch(after, /Zebra|Quagga|shed>rake/);
   assert.match(after, /spade/);
 });
+
+test('an assistant is not told which notes the user wrote', async (t) => {
+  const vault = openVault(t);
+  const record = { id: 'mine', name: 'Mine', note: 'By hand', topic: 'garden' };
+  vault.store.save({ zone: 'research', collection: 'items', id: 'mine', record });
+  const isMarked = (value) => /is_own_note|seen_by_user/.test(JSON.stringify(value));
+  assert.ok(isMarked(vault.store.list('research', 'items')), 'the user’s own list says it');
+  for (const call of [
+    ['thoughtknot_list', { collection: 'items' }],
+    ['open_thoughtknot', {}],
+  ]) {
+    const answer = await vault.call(...call);
+    assert.match(JSON.stringify(answer), /By hand|Mine/);
+    assert.equal(isMarked(answer), false, call[0]);
+  }
+});
