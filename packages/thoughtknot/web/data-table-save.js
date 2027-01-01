@@ -105,7 +105,9 @@ export const signKey = (model, row, field) => `${model.base}/${model.id}/${draft
 export const draftOf = (model, row, field) => model.drafts.get(draftKey(row, field.id));
 
 export function dropDraft(ctx, model, row, field) {
-  if (model.drafts.delete(draftKey(row, field.id))) ctx.saving?.saved(signKey(model, row, field));
+  if (!model.drafts.delete(draftKey(row, field.id))) return;
+  ctx.saving?.saved(signKey(model, row, field));
+  twinsToo(ctx, model, (_, one) => tell(one));
 }
 
 /**
@@ -159,7 +161,8 @@ export const isNumber = ({ kind }) => isNumberKind(kind);
 /** Shows the new value at once, wherever that row is on the screen. */
 function show(model, row, field, value) {
   model.touched += 1;
-  for (const rows of model.pages.values()) {
+  const before = [...model.last.values()].map(({ rows }) => rows);
+  for (const rows of [...model.pages.values(), ...before]) {
     const one = rows.find((it) => it.row === row);
     if (one) one[field.id] = value;
   }

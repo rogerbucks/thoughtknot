@@ -139,6 +139,9 @@ test('a table of more than a page is added up whole', async (t) => {
   assert.match(fx.said(), /2,500\.00|2500\.00|2,500/);
   const board = await openView(t, 'board', { rows });
   assert.match(board.said(), /first 500 of 2,500 rows/);
+  // It is still said when the table tells its views of something and no row is another.
+  for (const model of board.ws.inner().local.dataTables.values()) for (const view of model.views) view.draw();
+  assert.match(board.said(), /first 500 of 2,500 rows/);
   // Of a part, a number of rows or a sum would be wrong.
   assert.doesNotMatch(heads(board).join(), /[0-9]/);
 });

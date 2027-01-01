@@ -284,9 +284,12 @@ function drawAll(view, { isTold = false } = {}) {
   }
   if (!got && !model.why && body.children.length === 0) body.append(line(say('reading')));
   want(model);
-  if (!got || (isTold && got === view.got)) return;
-  view.got = got;
+  if (!got) return;
+  const isSame = got.key === view.drawnKey;
+  // Only its name is kept: the rows go when the vault is left.
+  view.drawnKey = got.key;
   state.append(...aboutRows(view, got).map(line));
+  if (isTold && isSame) return;
   const { count, all } = got;
   const [was] = body.querySelectorAll(SCROLLERS);
   const at = was && { scrollLeft: was.scrollLeft, scrollTop: was.scrollTop };
