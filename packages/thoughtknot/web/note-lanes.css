@@ -108,6 +108,12 @@
   min-height: 96px;
 }
 
+/* The one that the + button puts the next note in. */
+.tk-lane.is-for-new {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}
+
 /* The lane for what has no value is there to take it off, so an empty one shows only while an item is in the hand. */
 .tk-lane.is-empty.is-rest:not(.is-dragging *, :only-child) {
   display: none;

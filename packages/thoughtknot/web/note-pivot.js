@@ -42,10 +42,10 @@ const ITEMS = 'items';
 const MOST = { down: 100, across: 30 };
 const TOTAL = '*';
 
-const keyOf = ({ field, part }) => (part ? `${field.id}|${part}` : field.id);
+export const axisKey = ({ field, part }) => (part ? `${field.id}|${part}` : field.id);
 
 /** What the items can be put in groups by, each date also by month alone. Rows of a data table have no tags or ticks. */
-function axesFor(fields, hasOwn) {
+export function axesFor(fields, hasOwn) {
   const parts = (field) => (field.kind === 'date' ? partsFor(field) : [[null, null]]);
   return (hasOwn ? [TAGS, ...fields, CHECKED] : fields).flatMap(
     (field) =>
@@ -58,7 +58,7 @@ export function pivotOf(ctx, id, nodes) {
   const kept = optionsOf(ctx, id).pivot;
   const fields = fieldsFor(ctx, nodes.filter(canHaveFields));
   const axes = axesFor(fields, !ctx.rowsOf);
-  const find = (key) => axes.find((axis) => keyOf(axis) === key);
+  const find = (key) => axes.find((axis) => axisKey(axis) === key);
   const choices = axes.filter(({ field }) => field.kind === 'choice');
   const isFew = ({ field }) => ['choice', 'yesno', 'date'].includes(field.kind);
   const down = find(kept.down) ?? choices[0] ?? (ctx.rowsOf && axes.find(isFew)) ?? axes[0];
@@ -108,8 +108,8 @@ export function pivotRows(pivot, nodes) {
 }
 
 function pickersFor({ axes, fields, down, across, of, how, hows }) {
-  const list = axes.map((axis) => [keyOf(axis), axis.name]);
-  const by = { down: keyOf(down), across: across ? keyOf(across) : NONE };
+  const list = axes.map((axis) => [axisKey(axis), axis.name]);
+  const by = { down: axisKey(down), across: across ? axisKey(across) : NONE };
   return [
     { key: 'down', label: say('down'), value: by.down, options: list },
     { key: 'across', label: say('across'), value: by.across, options: [[NONE, say('nothing')], ...list] },
@@ -166,7 +166,7 @@ export function renderPivot(ctx, note, { items: places }, nodesById) {
     if (pivot.across)
       callbacks.onSwap = () => {
         local.pivotAt.delete(key);
-        set({ down: keyOf(pivot.across), across: keyOf(pivot.down) });
+        set({ down: axisKey(pivot.across), across: axisKey(pivot.down) });
       };
   }
   const data = { label: labelFor(pivot), corner: pivot.down.name, pickers: pickersFor(pivot), hasTotals: true };

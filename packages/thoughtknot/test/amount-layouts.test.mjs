@@ -64,9 +64,17 @@ test('points that would cover each other share a place', () => {
 });
 
 test('what is stored is read without anything strange', () => {
-  assert.deepEqual(readMeasures(null), { across: null, up: null, size: null, hill: null, items: null });
+  assert.deepEqual(readMeasures(null), {
+    across: null,
+    up: null,
+    size: null,
+    hill: null,
+    by: null,
+    how: null,
+    items: null,
+  });
   assert.deepEqual(readMeasures({ across: 3, size: 'f', items: [1, 'a', 'b', 'c', 'd', 'e'] }), {
-    ...{ across: null, up: null, size: 'f', hill: null },
+    ...{ across: null, up: null, size: 'f', hill: null, by: null, how: null },
     items: ['a', 'b', 'c', 'd'],
   });
   assert.deepEqual(comparedOf(['z', 'c'], ['a', 'b', 'c']), ['a', 'b', 'c'], 'one that is left is not enough');

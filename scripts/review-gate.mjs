@@ -139,6 +139,9 @@ export const RISKY = {
     `${WEB}note-tree.js`,
     // Links two items, and takes a link away.
     `${WEB}note-links.js`,
+    // Makes a note in a lane, and moves the rows of a data table.
+    `${WEB}note-new-button.js`,
+    `${WEB}data-table-drag.js`,
     // Sets how far an item is, and changes fields side by side.
     `${WEB}note-measures.js`,
     `${WEB}note-lane-rows.js`,

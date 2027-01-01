@@ -145,7 +145,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Give the items in a note a number field, such as a cost.',
       'Press Layout and choose Dashboard, Scatter or Blocks by size.',
-      'Below the layouts, choose which number it goes by.',
+      'Below the layouts, choose which number it goes by. For a data table, "A bar for" adds up each group.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -226,9 +226,9 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Sort things into lanes on a board',
     also: 'kanban lanes status stage drag move tasks to do doing done trello plan',
     steps: [
-      'Open a note that holds other notes, press Layout and choose Board.',
+      'In a note that holds others, press Layout, then Board. Options, then Group, chooses the lanes.',
       'Drag an item to another lane. Its field or tag changes with it.',
-      'To choose what the lanes are, press Options, then Group.',
+      'To start a note in a lane, press the lane or an item in it, then the + button.',
     ],
     at: ['notes'],
     run: 'layout',

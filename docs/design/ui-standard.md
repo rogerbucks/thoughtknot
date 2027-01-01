@@ -245,6 +245,20 @@ longer than 385 lines. Files from before are not checked, so a fix there always 
 A part that is really new gets a line in this table, and one under "shared parts" in `scripts/review-gate.mjs`. An exception
 needs Roger's yes, and goes in the test with the number of its issue.
 
+**What each colour means.** It is the same on every screen, and never the only sign.
+
+| Name | Means |
+| --- | --- |
+| `brand` | What can be pressed or is chosen, and the bars of a chart |
+| `sys` | What the app or an assistant says or does |
+| `ok` | Done, or checked |
+| `warn` | Look at this. It is waiting, late or not certain |
+| `risk` | Wrong, blocked, or can't be undone |
+
+- In every theme, words in these colours have 4.5:1 on the page, a card and a well, and on a panel tinted with the same colour: up to
+  16% over a card, or 10% over a well. A test checks each theme, so a new theme has to pass it too.
+- On something that may lie on a well, such as a badge, the tint is at most 9%.
+
 - Words in a note take their size and colour from the note's theme, not from this table.
 - Use start and end in styles, not left and right.
 - Every change reaches the Antigravity app and the browser app in the same pull request.
