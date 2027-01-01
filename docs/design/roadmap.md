@@ -132,9 +132,8 @@ Not in the order: erasing something for good, with its copies and history, is an
 
 ### The `/app` functions, in order
 
-Roger, 1 January 2027: move all the older `/app` screens to the main site, with the views and functions that are missing, **one area per ship**. Then Strategy is the start page, and the user can choose their own default start note, page or container. Which area goes in which ship is not settled. Number 8b above had agreed
-that the app opens on Strategy in the first ship after Ship 4. **Whether Strategy still moves first is open,** and Roger has been
-asked.
+Roger, 1 January 2027: move all the older `/app` screens to the main site, with the views and functions that are missing, **one area per ship**. Then Strategy is the start page, and the user can choose their own default start note, page or container. **Strategy is the first area to move,** so that the app can open on it sooner (Roger, 1 January). Which ship each of the
+other areas goes in is not settled.
 
 They follow Ship 4, as number 14 above, except that saved views are number 11. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
 rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-from-shared-parts).
