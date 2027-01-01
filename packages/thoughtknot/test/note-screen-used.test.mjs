@@ -260,6 +260,11 @@ test('the round + button makes a note where the user is, and says where', async 
   assert.equal(plus().title, 'New note in "garden"');
   await fx.pressOn(fx.all().find((el) => el.dataset.nodeId === 'gate'));
   assert.equal(plus().title, 'New note in "jobs"', 'the one around what is selected');
+  for (const id of ['gate', 'seeds']) {
+    const el = fx.all().find((one) => one.dataset.nodeId === id);
+    el.closest('.tk-tree-host').dispatch('click', { target: el, shiftKey: true });
+  }
+  assert.equal(plus().title, 'New note in "jobs"', 'and around several picked ones');
   const before = fx.inside('jobs').length;
   await fx.press('new-note');
   assert.equal(fx.inside('jobs').length, before + 1);

@@ -14,7 +14,7 @@ export function newNotePlace(ctx) {
   const { local } = ctx;
   const nodeOf = (id) => (id ? findBy(local.nodes, 'id', id)[0] : null);
   const selected = nodeOf(local.selectedNodeId);
-  const near = selected ? [selected, nodeOf(local.selectedIn)] : [];
+  const near = selected ? [selected, nodeOf(local.selectedIn)] : [nodeOf(local.picked?.holder)];
   const into = near.find((n) => n?.role === 'container' && canTakeItems(ctx, n));
   return into ?? whereToAdd(local);
 }

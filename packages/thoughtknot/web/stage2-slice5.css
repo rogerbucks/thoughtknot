@@ -84,6 +84,11 @@
   color: var(--tk-muted);
 }
 
+html[data-tk-access] .tk-ql-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .tk-ql-why {
   margin: 0 0 4px;
   color: var(--tk-muted);
