@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { layoutName, suggest } from '../web/layout-picker.js';
 import { groupsOf } from '../web/note-groups.js';
-import { CONTAINER_LAYOUTS } from '../src/mcp-container-tools-schema.mjs';
+import { LAYOUTS } from '../web/layout-list.js';
 import { hasLayout } from '../web/layout-registry.js';
 import { planSlides } from '../web/note-show-plan.js';
 import { headingsIn } from '../web/note-show-slides.js';
@@ -284,7 +284,7 @@ test('every layout can be drawn, and assistants can use it', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   const all = tiles(fx, 'layout-');
   for (const mode of all) assert.ok(hasLayout(mode), mode);
-  assert.deepEqual([...CONTAINER_LAYOUTS].sort(), all.sort());
+  assert.deepEqual([...LAYOUTS].sort(), all.sort());
   assert.equal(layoutName('from-a-newer-app'), 'List');
 });
 

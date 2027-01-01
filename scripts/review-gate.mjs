@@ -156,6 +156,14 @@ export const RISKY = {
     `${WEB}moving-marks.js`,
     `${WEB}drawn-words.js`,
   ],
+  // A fault in one of these shows on every screen (#3854). The table in docs/design/ui-standard.md, section 3, names them.
+  'shared parts': [
+    `${WEB}window-parts.js`,
+    `${WEB}step-window.js`,
+    `${WEB}mm-chrome.js`,
+    `${WEB}words.js`,
+    `${WEB}region.js`,
+  ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],
   'backup and restore': [

@@ -1,7 +1,8 @@
 // A window that takes the user through a job in steps: a choice, a list, the work, and how it ended. Loading a folder
 // (#3589) and saving a copy of everything (#3590) use it. Each step takes the place of the one before.
 
-import { icon, mk } from './note-screen-menus.js';
+import { mk } from './note-screen-menus.js';
+import { buttonRow, createWindow, windowButton } from './window-parts.js';
 
 /** How long the number that shows how far the work is stays at least. */
 const DRAW_MS = 200;
@@ -9,25 +10,14 @@ const DRAW_MS = 200;
 /** `title` and `close` are words. `onOpen` shows the first step. */
 export function createStepWindow({ doc, title: name, close: closeWord, onOpen, onClose = () => {} }) {
   let ui = null;
-  let opener = null;
   /** What Close does now. While there is work, that is to stop it first. */
   let busy = null;
   /** The last number of the work, while it waits to be shown. */
   let drawing = null;
 
-  const button = (label, cls, act) => {
-    const b = mk(doc, 'button', cls, label);
-    b.type = 'button';
-    b.onclick = act;
-    return b;
-  };
-  const row = (...buttons) => {
-    const el = mk(doc, 'div', 'tk-help-do');
-    el.append(...buttons.filter(Boolean));
-    return el;
-  };
+  const row = (...buttons) => buttonRow(doc, ...buttons);
   const text = (words, cls = '') => mk(doc, 'p', cls, words);
-  const plain = (label, act) => button(label, 'tk-less-btn', act);
+  const plain = (label, act) => windowButton(doc, label, act);
   const tell = (words) => void (ui.said.textContent = words);
 
   /** Shows one step. The title keeps the focus, so that a screen reader says where the user is. */
@@ -37,7 +27,7 @@ export function createStepWindow({ doc, title: name, close: closeWord, onOpen, o
     drawing = null;
     tell('');
     ui.step.replaceChildren(...parts.filter(Boolean));
-    if (ui.dialog.open) ui.title.focus();
+    if (ui.win.isOpen()) ui.title.focus();
   };
 
   /** Shows how far the work is. `words({ at, of })` says it, and what this returns takes the next number. */
@@ -88,32 +78,27 @@ export function createStepWindow({ doc, title: name, close: closeWord, onOpen, o
   };
 
   const build = () => {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-load');
-    dialog.setAttribute('aria-label', name);
-    const shut = button('', 'tk-palette-close', () => (busy ? busy() : dialog.close()));
-    shut.setAttribute('aria-label', closeWord);
-    shut.append(icon(doc, 'close'));
-    const title = mk(doc, 'h2', 'tk-help-title', name);
-    title.tabIndex = -1;
+    const win = createWindow({
+      doc,
+      look: 'tk-load',
+      name,
+      closeWord,
+      closesOutside: false,
+      stays: () => {
+        if (!busy) return false;
+        busy();
+        return true;
+      },
+      onClose: () => void onClose(),
+    });
+    const title = win.title(name);
     const said = mk(doc, 'p', 'tk-load-said');
     said.setAttribute('role', 'status');
     const step = mk(doc, 'div', 'tk-load-step');
     const body = mk(doc, 'div', 'tk-help-body');
     body.append(title, step, said);
-    dialog.append(shut, body);
-    dialog.addEventListener('cancel', (ev) => {
-      if (!busy) return;
-      ev.preventDefault();
-      busy();
-    });
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => {
-      onClose();
-      if (opener?.isConnected) opener.focus?.();
-    });
-    doc.body.append(dialog);
-    ui = { dialog, title, step, said };
+    win.dialog.append(win.shut, body);
+    ui = { win, title, step, said };
   };
 
   return {
@@ -123,22 +108,18 @@ export function createStepWindow({ doc, title: name, close: closeWord, onOpen, o
     tell,
     row,
     text,
-    main: (label, act) => button(label, 'tk-less-btn is-main', act),
+    main: (label, act) => windowButton(doc, label, act, { look: 'main' }),
     plain,
-    isOpen: () => Boolean(ui?.dialog.open),
+    isOpen: () => Boolean(ui?.win.isOpen()),
     open() {
       if (!ui) build();
-      if (ui.dialog.open) return;
-      opener = doc.activeElement;
-      ui.dialog.showModal();
+      if (ui.win.isOpen()) return;
+      ui.win.open();
       onOpen();
       ui.title.focus();
     },
-    close: () => ui.dialog.close(),
+    close: () => ui.win.close(),
     /** Closes it to go somewhere else, so the focus does not go back to where it was opened. */
-    leave() {
-      opener = null;
-      ui.dialog.close();
-    },
+    leave: () => ui.win.leave(),
   };
 }

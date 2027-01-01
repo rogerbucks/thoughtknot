@@ -557,7 +557,7 @@ test('006_container_roles.sql upgrades v5 research and private DBs idempotently 
 
 test('inlined registry exposes role helpers and touched src files obey line-cap and sink invariants', () => {
   const html = buildMcpAppHtml();
-  const start = html.indexOf('<script>\n    (function () {\n// Declarative built-in catalog');
+  const start = html.lastIndexOf('<script>', html.indexOf('window.__TK_TYPE_REGISTRY__ = {'));
   assert.ok(start >= 0);
   const scriptSrc = html.slice(html.indexOf('>', start) + 1, html.indexOf('</script>', start));
   const sandbox = { window: {} };

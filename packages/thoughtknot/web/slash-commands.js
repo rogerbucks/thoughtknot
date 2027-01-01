@@ -13,10 +13,10 @@ const say = wordsFor('slashPalette', {
 const sayCommand = wordsFor('slashCommands', {
   spatial: 'Switch layout to Canvas',
   columns: 'Switch layout to Columns',
-  grid: 'Switch layout to 2D Grid',
-  flow: 'Switch layout to Flow',
+  grid: 'Switch layout to Grid',
+  flow: 'Switch layout to List',
   tabs: 'Switch layout to Tabs',
-  table: 'Switch layout to Editable Table',
+  table: 'Switch layout to Table',
   chart: 'Switch layout to Chart',
   'autolayout-hierarchy': 'Tidy up the canvas: from the top down',
   'autolayout-cluster': 'Tidy up the canvas: linked items together',

@@ -1,42 +1,8 @@
 // MCP tool schemas and enum constants for Tier 2 container and placement proposals (#3263).
+import { LAYOUTS } from '../web/layout-list.js';
 import { REASONS_SCHEMA } from './reasons.mjs';
 
 export const CONTAINER_KINDS = Object.freeze(['container', 'topic', 'page', 'note', 'section', 'mission', 'grouping']);
-export const CONTAINER_LAYOUTS = Object.freeze([
-  'flow',
-  'spatial',
-  'columns',
-  'grid',
-  'tabs',
-  'table',
-  'chart',
-  'board',
-  'calendar',
-  'schedule',
-  'hierarchy',
-  'pivot',
-  'document',
-  'main',
-  'gallery',
-  'fold',
-  'checklist',
-  'flashcards',
-  'steps',
-  'boxes',
-  'matrix',
-  'pyramid',
-  'cycle',
-  'fishbone',
-  'overlap',
-  'mind',
-  'network',
-  'compare',
-  'scatter',
-  'blocks',
-  'dashboard',
-  'bydate',
-  'hill',
-]);
 export const CONTAINER_CHROME = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
 export const PLACEMENT_MODES = Object.freeze(['upsert', 'replace_ai_only']);
@@ -87,7 +53,7 @@ export const CONTAINER_MCP_TOOLS = Object.freeze([
         },
         default_layout: {
           type: 'string',
-          enum: CONTAINER_LAYOUTS,
+          enum: LAYOUTS,
           description: 'Default layout mode (defaults to "spatial" for topic, "flow" otherwise).',
         },
         default_chrome: { type: 'string', enum: CONTAINER_CHROME, description: 'Optional container chrome style.' },
@@ -123,7 +89,7 @@ export const CONTAINER_MCP_TOOLS = Object.freeze([
         },
         default_layout: {
           type: 'string',
-          enum: CONTAINER_LAYOUTS,
+          enum: LAYOUTS,
           description: 'Optional layout mode when promoteParent promotes a note element (default "flow").',
         },
         mode: {

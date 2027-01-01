@@ -44,7 +44,11 @@ follow the names in Ship 4.
 | Document | Dokument | مستند | ドキュメント | 文档 |
 | Grid | Raster | شبكة | グリッド | 网格 |
 | Board | Tafel | لوحة | ボード | 看板 |
-| Layout | Ansicht | تخطيط | レイアウト | 布局 |
+| Layout | Layout | تخطيط | レイアウト | 布局 |
+| View | Ansicht | طريقة عرض | ビュー | 视图 |
+| Screen | Bildschirm | شاشة | 画面 | 屏幕 |
+| Panel | Feld am Rand | لوحة جانبية | パネル | 面板 |
+| Window | Fenster | نافذة | ウィンドウ | 窗口 |
 | Theme | Design | مظهر | テーマ | 主题 |
 | Slide | Folie | شريحة | スライド | 幻灯片 |
 | Workspace | Arbeitsbereich | مساحة عمل | ワークスペース | 工作区 |

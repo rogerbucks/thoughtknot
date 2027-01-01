@@ -2,6 +2,8 @@
 // Zero external dependencies, zero innerHTML, strictly DOM-safe textContent rendering (#3264).
 
 import { itemCount } from './common-words.js';
+import { LAYOUTS } from './layout-list.js';
+import { layoutName } from './layout-picker.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('containersUi', {
@@ -23,16 +25,6 @@ const say = wordsFor('containersUi', {
   convert: 'Convert to Container / Add Element',
   add: 'Add Element',
 });
-const sayLayout = wordsFor('containerLayouts', {
-  flow: 'Flow',
-  spatial: 'Canvas',
-  map: 'Canvas',
-  columns: 'Columns',
-  grid: 'Grid',
-  tabs: 'Tabs',
-  table: 'Table',
-  chart: 'Chart',
-});
 const sayKind = wordsFor('containerKinds', {
   container: 'Container',
   page: 'Page',
@@ -41,7 +33,6 @@ const sayKind = wordsFor('containerKinds', {
   note: 'Composite Note',
 });
 
-const LAYOUTS = ['flow', 'columns', 'grid', 'tabs', 'spatial', 'table', 'chart'];
 /** The lists of older records, by what one of them is. */
 const KIND_OF_LIST = Object.freeze({ containers: 'container', pages: 'page', sections: 'section', items: 'note' });
 const kindName = (kind, collection) =>
@@ -54,12 +45,12 @@ function mk(doc, tag, cls, text) {
   return n;
 }
 
-export function formatContainerLayoutLabel(rawLayout) {
-  const key = String(rawLayout || 'flow')
+/** The name of a stored layout. Canvas was once stored as `map`. */
+export function formatContainerLayoutLabel(stored) {
+  const key = String(stored || 'flow')
     .trim()
     .toLowerCase();
-  if (sayLayout.has(key || 'flow')) return sayLayout(key || 'flow');
-  return key.charAt(0).toUpperCase() + key.slice(1);
+  return layoutName(key === 'map' ? 'spatial' : key);
 }
 
 function matchesTopic(rec, activeTopic) {
@@ -321,7 +312,7 @@ export function renderNoteContainerActions({
     layoutSel = mk(doc, 'select', 'tk-container-layout-select');
     layoutSel.setAttribute('aria-label', say('layoutMode'));
     for (const val of LAYOUTS) {
-      const opt = mk(doc, 'option', '', sayLayout(val));
+      const opt = mk(doc, 'option', '', layoutName(val));
       opt.value = val;
       opt.selected = val === (rec?.default_layout || 'flow');
       layoutSel.appendChild(opt);

@@ -42,7 +42,9 @@ test('every name that comes with the data has words, and English shows it as bef
     ],
     [dataName, gates.flatMap((one) => [one.gate, one.budget_note])],
   ];
-  const stored = BUILTIN_TYPES.flatMap((type) => type.fields.flatMap((field) => field.enum ?? []));
+  // A layout has its name from the list of layouts (test/one-word.test.mjs).
+  const choices = BUILTIN_TYPES.flatMap((type) => type.fields).filter((field) => field.key !== 'default_layout');
+  const stored = choices.flatMap((field) => field.enum ?? []);
   const isMoney = (value) => /^[A-Z]{3}$/.test(value);
   for (const [nameOf, names] of known) {
     assert.ok(names.length > 0);

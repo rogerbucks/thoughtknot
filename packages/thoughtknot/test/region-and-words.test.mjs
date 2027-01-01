@@ -155,10 +155,10 @@ test('Burmese keeps the ordinary calendar, because Node 24 stops at any other', 
 test('an action is in one group in every language, and its words follow the language', (t) => {
   t.after(() => useRegion({}, { languages: ['en-AU'] }));
   const action = lessAction();
-  assert.deepEqual([action.group, groupName(action.group), action.label], ['View', 'View', 'Less on screen']);
+  assert.deepEqual([action.group, groupName(action.group), action.label], ['View', 'How it looks', 'Less on screen']);
   useRegion({}, { languages: ['en-XA'] });
   assert.equal(action.group, 'View');
-  assert.match(groupName(action.group), /^\[Víéw/);
+  assert.match(groupName(action.group), /^\[Hów/);
   assert.match(action.label, /^\[Léšš/);
   assert.equal(groupName('Sort by'), 'Sort by');
 });
@@ -250,7 +250,7 @@ test('the page starts from the right only where its words do', (t) => {
 test('a slash command is typed the same in every language, and says what it does in the language of the user', (t) => {
   t.after(() => useRegion({}, { languages: ['en-AU'] }));
   const label = (typed) => commandLabel(parseSlashCommand(typed));
-  assert.deepEqual([label('/grid'), label('/span 3x2')], ['Switch layout to 2D Grid', 'Grid span 3×2']);
+  assert.deepEqual([label('/grid'), label('/span 3x2')], ['Switch layout to Grid', 'Grid span 3×2']);
   useRegion({}, { languages: ['en-XA'] });
   assert.match(label('/grid'), /^\[Šwítçh/);
   assert.ok(filterSlashCommands('šwítçh').length > 5, 'what is shown can be searched for');

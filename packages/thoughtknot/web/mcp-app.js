@@ -65,7 +65,7 @@
     tableRecords: 'Table of records',
     curatedPage: 'Curated Page',
     pickPage: 'Curated Publisher page',
-    livePage: 'Live View (auto)',
+    livePage: 'As it is now',
     privatePart: '🔒 Private dependency — open in Local PWA',
     owner: 'Owner: {owner}',
     inkPoints: { one: 'Canvas Ink ({count} pt)', other: 'Canvas Ink ({count} pts)' },
@@ -2059,6 +2059,11 @@
     } else if (field.type === 'select') {
       control = mk('select');
       const opts = Array.isArray(field.enum) ? field.enum.slice() : [];
+      const names = {
+        trust_status: formatTrustLabel,
+        default_layout: window.__TK_CONTAINERS_UI__?.formatContainerLayoutLabel,
+      };
+      const nameOf = names[field.key] ?? choiceName;
       if (val !== undefined && val !== null && val !== '' && !opts.includes(String(val))) {
         opts.unshift(String(val));
       }
@@ -2068,7 +2073,7 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : choiceName(opt));
+        const o = mk('option', '', nameOf(opt));
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
