@@ -12,8 +12,8 @@ import { showLinks } from './note-screen-lines.js';
 import { showSizes } from './note-screen-space.js';
 import { afterItems } from './note-timeline.js';
 
-/** What goes by where the items are, once all of them are there or went somewhere else. */
-export function afterPlaces(ctx) {
+/** What goes by where the items are, once all of them are there, or `onlyMoved` and are the same as before. */
+export function afterPlaces(ctx, { onlyMoved = false } = {}) {
   showSizes(ctx);
   // Lines can need room before the start as well, so the view is held after them.
   showLinks(ctx);
@@ -21,7 +21,7 @@ export function afterPlaces(ctx) {
   showOrder(ctx);
   drawMinimap(ctx);
   afterItems(ctx);
-  placeItemBar(ctx, ctx.screen);
+  placeItemBar(ctx, ctx.screen, { onlyMoved });
   arrive(ctx);
   arriveAtSpot(ctx);
   glide(ctx);

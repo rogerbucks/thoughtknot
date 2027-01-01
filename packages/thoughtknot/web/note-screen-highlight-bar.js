@@ -293,11 +293,11 @@ function makeHandle(ctx, side) {
 }
 
 /** Draws the highlights, and the bar for the one that is picked. */
-function draw(ctx, done) {
+function draw(ctx, done, onlyMoved) {
   const { doc, local, ui, hostEl } = ctx;
   const { hl } = local;
   offerTicks(ctx);
-  showWays(ctx);
+  if (!onlyMoved) showWays(ctx);
   drawPins(ctx);
   ctx.drawReasons();
   drawAllMarks(ctx, done, (el, id, part) => drawInkOn(ctx, el, inkIn(local, id, part)));
@@ -348,7 +348,8 @@ export function bindHighlights(ctx) {
   hostEl.appendChild(ui.markBar);
   ui.markEnds = { start: makeHandle(ctx, 'start'), end: makeHandle(ctx, 'end') };
   const done = new WeakSet();
-  ctx.drawMarks = () => draw(ctx, done);
+  // After items only moved, each is read from the same side as before.
+  ctx.drawMarks = ({ onlyMoved = false } = {}) => draw(ctx, done, onlyMoved);
   ctx.followMark = () => follow(ctx);
   bindMarks(ctx);
 }

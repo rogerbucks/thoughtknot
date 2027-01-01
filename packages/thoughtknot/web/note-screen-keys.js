@@ -38,10 +38,31 @@ export const isShut = (el) => ['tk-map-preview', 'tk-mini'].some((name) => el.cl
 
 const isAt = (at, el) => at?.id === el.dataset.nodeId && at.holder === holderOf(el) && at.line === lineAt(el);
 
-/** Makes the items one stop for Tab, after they are drawn, and puts the focus back on the one that had it. */
-export function arrangeStops(ctx) {
-  const { doc, local } = ctx;
+/** The item that Tab comes to already, when it still is the one that it should. */
+const stopNow = ({ local }, all) => {
+  const now = all.find((el) => stopOf(el).tabIndex === 0);
+  // A move hides nothing, and to measure that would make the browser lay out the page again.
+  const isRight = now && [null, undefined, now.dataset.nodeId].includes(local.selectedNodeId);
+  return isRight && isAt(local.stop, now) ? now : null;
+};
+
+/**
+ * Makes the items one stop for Tab, after they are drawn, and puts the focus back on the one that had it. After they
+ * only moved they are the same ones in the same order (#3962).
+ */
+export function arrangeStops(ctx, { onlyMoved = false } = {}) {
   const all = itemsIn(ctx);
+  const now = (onlyMoved && stopNow(ctx, all)) || chooseStop(ctx, all);
+  const { doc, local } = ctx;
+  const { stop } = local;
+  if (!now || !stop?.isFocused || !isAt(stop, now)) return;
+  // Around this screen the focus is on nothing the user chose, such as the window it is shown in.
+  const at = doc.activeElement;
+  if (at && at !== doc.body && at !== ctx.ui.scroll && ctx.hostEl.contains?.(at)) return;
+  stopOf(now).focus({ preventScroll: true });
+}
+
+function chooseStop({ local }, all) {
   const seen = all.filter((el) => !isHidden(el));
   const chosen = seen.filter((el) => el.dataset.nodeId === local.selectedNodeId);
   const now =
@@ -59,12 +80,7 @@ export function arrangeStops(ctx) {
       if (inner.closest(ITEM) === el && inner !== stopOf(el)) inner.tabIndex = el === now ? 0 : -1;
     }
   }
-  const { stop } = local;
-  if (!now || !stop?.isFocused || !isAt(stop, now)) return;
-  // Around this screen the focus is on nothing the user chose, such as the window it is shown in.
-  const at = doc.activeElement;
-  if (at && at !== doc.body && at !== ctx.ui.scroll && ctx.hostEl.contains?.(at)) return;
-  stopOf(now).focus({ preventScroll: true });
+  return now;
 }
 
 /** Puts the focus on the item that Tab comes to. In a table that is the cell. */

@@ -414,3 +414,34 @@ test('two things that were read are the same only when all of them is', () => {
     assert.equal(isSame(one, other), false);
   assert.equal(isSame(Promise.resolve(1), Promise.resolve(1)), false);
 });
+
+test('after a move no item is looked at for its links, its way of reading or the stop for Tab', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  await fx.move('jobs', 0, 200);
+  const items = () => [...fx.ctx.ui.treeHost.querySelectorAll('[data-node-id]')];
+  const stops = () => items().map((el) => [el.dataset.nodeId, el.tabIndex]);
+  const was = stops();
+  assert.equal(was.filter(([, n]) => n === 0).length, 1);
+  const sides = items().map((el) => el.getAttribute('dir'));
+  let asked = 0;
+  for (const el of items()) {
+    const { getAttribute } = el;
+    el.getAttribute = (name) => ((asked += name === 'dir'), getAttribute.call(el, name));
+  }
+  assert.equal(await fx.move('jobs', 0, 200), true);
+  assert.equal(asked, 0);
+  assert.deepEqual(stops(), was);
+  // Another item that is chosen gets the stop all the same.
+  ctx.local.selectedNodeId = 'diary';
+  await fx.move('jobs', 0, 200);
+  assert.deepEqual(
+    stops().filter(([, n]) => n === 0),
+    [['diary', 0]],
+  );
+  ctx.renderStage();
+  assert.deepEqual(
+    items().map((el) => el.getAttribute('dir')),
+    sides,
+  );
+});
