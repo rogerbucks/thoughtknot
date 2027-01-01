@@ -306,16 +306,16 @@ export function bindDragging(ctx) {
       const [left, top] = shown;
       holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
     };
-    // On a canvas nothing else moves when it is let go, so it is measured before the page has to be laid out again.
-    const isOnMap = Boolean(go) && go === onMap?.choice.run;
-    if (isOnMap) holdNow();
+    // What moves on a canvas is at once where it goes, so nothing has to glide there.
+    const show = go && go === onMap?.choice.run ? onMap.choice.show : null;
+    if (show) ctx.local.glide = null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
     hostEl.querySelector('.tk-map-lines')?.remove();
-    linesAlong(ctx, isOnMap ? (onMap.choice.show?.() ?? null) : null);
-    if (!isOnMap) holdNow();
+    linesAlong(ctx, show ? show() : null);
+    if (!show) holdNow();
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');
     for (const el of shut) el.classList.remove('stays-shut');

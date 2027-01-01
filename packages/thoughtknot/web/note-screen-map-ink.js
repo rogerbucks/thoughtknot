@@ -26,7 +26,7 @@ const pointsOf = ({ points, size }, [dx, dy]) => points.map(([x, y]) => [x * siz
 export function ringsOn(ctx, frame, layout, { remembered = false } = {}) {
   const { edges, nodes, inkStrokes } = ctx.local;
   const canvas = layout === 'spatial' ? canvasIn(frame) : null;
-  // What is read is never changed, only read again, so the same lists say the same.
+  // Lists that were read again are others. Where a move changes rows in them, `takeMoved` lets go of all of this.
   const of = [edges, nodes, inkStrokes, frame === frameOf(ctx.ui)];
   const was = canvas?.found.get(remembered);
   if (was && of.every((one, i) => one === was.of[i])) return was.rings;

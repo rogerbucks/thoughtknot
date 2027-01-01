@@ -59,7 +59,10 @@ export const itemsIn = (root) =>
     return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h, corner } }];
   });
 
-const known = new WeakMap();
+let known = new WeakMap();
+
+/** For when rows that were read are changed in place, because what was worked out from them can't tell. */
+export const forgetCanvases = () => void (known = new WeakMap());
 
 /**
  * The items of a canvas as `itemsIn` gives them, and what else was worked out from them, in `found`. Both are kept until

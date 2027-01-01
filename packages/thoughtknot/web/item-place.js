@@ -149,6 +149,9 @@ export function showAt(slot, { l, t }) {
   shown.add(slot);
 }
 
+/** Whether it shows where it was let go, and has not got its place there yet. */
+export const isOnItsWay = (slot) => shown.has(slot);
+
 export function showBack(slots) {
   for (const slot of slots) if (shown.delete(slot)) slot.style.translate = '';
 }

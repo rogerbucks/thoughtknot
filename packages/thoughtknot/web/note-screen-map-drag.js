@@ -2,11 +2,12 @@
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
 import { boxAt, freeSpots, pullTo } from './item-map.js';
-import { leftOutOn, showAt, showBack, spotOf } from './item-place.js';
+import { isOnItsWay, leftOutOn, showAt, showBack, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
+import { showWaiting } from './note-screen-hold.js';
 import { linesAlong } from './note-screen-lines.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
@@ -69,7 +70,10 @@ function startOf(ctx, what, { note, body }, el) {
   const lead = found.moving.find((slot) => slot.contains(el));
   // The magnets don't pull to what a filter leaves out, because nobody can see why.
   const seen = found.others.filter((box) => !box.isLeftOut);
-  return lead ? { ...found, seen, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) } : null;
+  const isLate = found.moving.some(isOnItsWay);
+  return lead
+    ? { ...found, isOnItsWay: isLate, seen, boxes: found.moving.map(spotOf), lead: spotOf(lead), key: keyOf(lead) }
+    : null;
 }
 
 /** What letting go on a map does, with the lines to show and where the item would be on the screen. */
@@ -105,12 +109,16 @@ export function dropOnMap(ctx, what, drag, under) {
     what.nodes.map((n) => n.id),
     known.moving.map(idIn),
   );
+  // One that was still on its way from here to another place when it was picked up has to be saved here again.
+  const stays = isSame && dx === 0 && dy === 0 && !known.isOnItsWay;
   const choice = isSame
     ? {
         say: words(also ? 'moveHereAlso' : 'moveHere', { also }),
         run: async () => {
           try {
             await painted();
+            // The drop before this one can have been saved while this one was held, and then the items have other versions.
+            showWaiting(ctx);
             await moveOnMap(ctx, what, spotsNow);
           } finally {
             showBack(known.moving);
@@ -137,7 +145,7 @@ export function dropOnMap(ctx, what, drag, under) {
   const shown = [at.left + (lead.l + dx) * zoom, at.top + (lead.t + dy) * zoom];
   return {
     // Back in its own place nothing is saved or drawn again, so nothing may be shown as on its way either.
-    choice: isSame && dx === 0 && dy === 0 ? { say: choice.say, run: () => {} } : choice,
+    choice: stays ? { say: choice.say, run: () => {} } : choice,
     lines,
     at,
     shown,

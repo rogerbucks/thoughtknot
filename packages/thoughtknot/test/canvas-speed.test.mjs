@@ -186,3 +186,36 @@ test('an item that is let go in its own place shows nothing as on its way', asyn
   assert.equal(choice.show, undefined);
   assert.equal(choice.run(), undefined);
 });
+
+test('letting go through the real handlers shows it at once, and putting it back before the save is saved too', async (t) => {
+  const { fx, ctx, slot, top } = await letGo(t);
+  await ctx.screen.run(() =>
+    moveOnMap(ctx, { nodes: ctx.local.nodes.filter(({ id }) => id === 'jobs'), from: 'garden' }, (moving) =>
+      moving.map(spotOf),
+    ),
+  );
+  const body = mapFor(ctx, 'garden');
+  const now = [...body.children].find((one) => placeFor(one)?.child_id === 'jobs');
+  const el = now.children.find((one) => one.dataset.nodeId);
+  Object.assign(body, {
+    offsetWidth: 1000,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
+  });
+  assert.ok(slot);
+  ctx.ui.treeHost.animate = () => {};
+  const at = { clientX: 20, clientY: 20, ctrlKey: false };
+  await fx.point('pointerdown', el, at);
+  await fx.point('pointermove', el, { ...at, clientY: 320 });
+  const going = fx.point('pointerup', el, { ...at, clientY: 320 });
+  assert.match(now.style.translate, /^-?\d+px -?\d+px$/);
+  assert.equal(ctx.local.glide ?? null, null, 'it is there, so it does not glide there');
+  await going;
+  // While it is on its way, its old place is another place.
+  showAt(now, { l: spotOf(now).l, t: spotOf(now).t + 300 });
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  const { l, t: y } = spotOf(now);
+  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, y] } };
+  const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
+  assert.equal(typeof choice.show, 'function');
+  assert.ok(top >= 0);
+});
