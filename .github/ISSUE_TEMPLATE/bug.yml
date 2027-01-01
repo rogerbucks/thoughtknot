@@ -1,7 +1,13 @@
 name: Something is wrong
-description: ThoughtKnot draws, reads or saves something wrongly, or stops working.
-labels: [bug]
+description: ThoughtKnot shows, saves or does something wrongly, or stops working.
+labels: [bug, from-the-app]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public, and it shows your GitHub name.** Leave out anything private: no names, titles or words from your notes.
+
+        Did private notes show, or did you find a way in? **Stop here** and [report it in private](https://github.com/rogerbucks/thoughtknot/security/advisories/new) instead.
   - type: textarea
     id: what
     attributes:
@@ -9,17 +15,22 @@ body:
       description: What you did, what you expected, and what you saw instead.
     validations:
       required: true
-  - type: textarea
-    id: block
+  - type: dropdown
+    id: effect
     attributes:
-      label: The graph block
-      description: The smallest graph block that shows it. Leave out anything private.
-      render: markdown
+      label: What it does to you
+      options:
+        - I lost words or other work
+        - I can't do what I came to do
+        - It is annoying, but I can carry on
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: ThoughtKnot version
-      placeholder: 0.5.0
+      description: It is at the top of the app.
+      placeholder: 0.10.0
     validations:
       required: true
   - type: dropdown
@@ -27,10 +38,25 @@ body:
     attributes:
       label: Where
       options:
-        - Obsidian on desktop
-        - Obsidian on a phone or tablet
-        - The JavaScript library
-        - The Python library
+        - In a browser on a computer
+        - In a browser on a phone or tablet
+        - In the Antigravity app
+        - Through an AI assistant
         - Somewhere else
     validations:
       required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Where you were, such as Settings, a note or the timeline. Not the title of a note.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again
+      description: With made-up notes, if you can. This helps the most.
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem report
+      description: Press Copy problem report in the app, and paste it here. It holds no words from your notes.
