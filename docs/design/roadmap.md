@@ -89,31 +89,49 @@ than TEST, because serious faults are fixed first, and then these dates move too
 
 No dates yet. Features keep shipping after Ship 5.
 
-- Split view: two notes side by side, only when the user asks. Then tabs and up to four panes. Full docking is an idea to
+- Split view: two notes side by side, only when the user asks. It takes the place of Compare Split in
+  Publish. Then tabs and up to four panes. Full docking is an idea to
   decide on after those (#3674)
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
-- Linked data sources: a table that reads from a spreadsheet, a file or a web feed (#3580)
+- Linked data sources: a table that reads from a spreadsheet, a file or a web feed. The Security list on `/app`
+  becomes one of them (#3580)
 - A locked and an unlocked view: private notes stay locked, and research notes can still link to them. The link is kept only
   with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
 - A local AI that reads private notes, only while they are unlocked and once the user turns it on. It is tried on Roger's Mac
   first (#3584)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
-- Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
-  it. The other `/app` screens follow, so that the browser has one front door, the main page. Section 9
-  of #3349 lists each function on `/app`, and what would carry it (#3349)
-- A RAID log: risks, assumptions, issues and dependencies in one place, after Ship 4 and together with Governance as notes
-  (#3838)
+- The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)
 - More for drawings: My shapes, linking from an arrow, searchable handwriting (#3501)
 - English written from top to bottom (#3454)
 
+### The `/app` functions, in order
+
+They follow Ship 4. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
+rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-from-shared-parts).
+
+| Order | What | Needs first |
+|---|---|---|
+| 1 | **Live search:** a note that fills itself from a saved search | |
+| 2 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
+| 3 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, colour in a pivot, rows on a board (#3840) | |
+| 4 | **Governance:** decisions, risks, issues, glossary, people, and the RAID log of risks, assumptions, issues and dependencies (#3838) | 1. Gates and tolerances need 2 |
+| 5 | **Finance:** cash flow, balance, contracts, budget and spend. Each AI has its own setting for finances, and only the user changes it | 2 and 3 |
+| 6 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 1 to 3 |
+| 7 | **Strategy:** portfolio map, hill, outcome scores, situations, connection map, and the what-if sandbox | 1 to 3 |
+| 8 | **Dashboard** | 4 to 7, because it gathers from them |
+| 9 | **References:** the source library, with capture and cite | 1 |
+| 10 | **Watchers:** results as notes, settings and schedules in Settings | 1 |
+| 11 | **Publish:** its presets, next to presenting and export | |
+
 ## Waiting for Roger
 
 Not decided. Build what does not depend on the answer, and keep the choice easy to change.
 
 - The website's host, before anything goes online (#3561).
+- When #3349 starts: what to drop from `/app`, because it is doubled or unused. The list is in its section 9. Nothing goes before then.
