@@ -101,7 +101,7 @@ test('backup-cli supports external --backup-dir, verify/restore subcommands, and
   const dstVault = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-r2-cli-dst-'));
   const cliPath = path.join(SRC_DIR, 'backup-cli.mjs');
   const keyHex = TEST_KEY;
-  const env = { ...process.env, THOUGHTKNOT_RESEARCH_KEY: keyHex, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' };
+  const env = { ...process.env, HOME: srcVault, THOUGHTKNOT_RESEARCH_KEY: keyHex, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' };
 
   try {
     const dbPath = path.join(srcVault, 'research.sqlite');

@@ -168,6 +168,7 @@ function switchServices(opts, targetDir, backupWith) {
   if (!opts.ctx && !managesServices({ ...opts, noRestart: false })) return { services: [], backup: null };
   const ctx = opts.ctx || launchdContext();
   const settled = settleInterruptedMove(ctx, { home: opts.home });
+  const serviceEnv = opts.home ? { ...(opts.env || process.env), HOME: opts.home } : opts.env;
   let vaultRoot = '';
   const backup = () => {
     if (opts.vaultRestored) return { skipped: 'the vault was just restored', snapshots: [] };
@@ -176,7 +177,7 @@ function switchServices(opts, targetDir, backupWith) {
       backupVault(backupWith, {
         vaultRoot,
         backupDir: opts.backupDir,
-        env: opts.env,
+        env: serviceEnv,
         withoutSpaces: opts.withoutSpaces,
       }) || {
         skipped: 'there is no vault yet',
@@ -194,7 +195,7 @@ function switchServices(opts, targetDir, backupWith) {
       : moveServices(targetDir, ctx, backup, {
           evenOff: opts.vaultRestored,
           wake: readJsonOpt(stoppedFile(releasesDir))?.jobs ?? [],
-          check: (at) => checkInstalled(targetDir, { vaultRoot: liveVault(ctx), at, env: opts.env }),
+          check: (at) => checkInstalled(targetDir, { vaultRoot: liveVault(ctx), at, env: serviceEnv }),
           canGoBack: (folder) => canGoBackTo(folder, targetDir),
         });
     if (!opts.noRestart) fs.rmSync(stoppedFile(releasesDir), { force: true });
