@@ -75,6 +75,27 @@ export function assertCopyOf(app, copy, code) {
   if (manifest.space?.code !== code) throw new Refusal('conflict', 'This is a backup of another workspace.');
 }
 
+/**
+ * For another Mac, where nothing can be picked by hand: the newest copy that passes the check. `olderThan` says that a
+ * newer one was passed over, and is when the one that was taken was made.
+ */
+export function goodOf(app, dir, half, code) {
+  const all = listVaultBackups(dir, { tier: TIERS[half] }).snapshots;
+  let failed = null;
+  for (const [at, { name, createdAt }] of all.entries()) {
+    const copy = path.join(dir, name);
+    if (wasOpened(copy) === false) continue;
+    try {
+      assertCopyOf(app, copy, code);
+      return { name, olderThan: at > 0 ? createdAt : null };
+    } catch (err) {
+      failed ??= err;
+    }
+  }
+  if (failed) throw failed;
+  return { name: null, olderThan: null };
+}
+
 /** One with only private notes has the other half as well: the app remembers things in it. */
 const halvesOf = (entry) => ['research', ...entry.holds.filter((half) => half !== 'research')];
 

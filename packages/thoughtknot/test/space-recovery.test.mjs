@@ -364,3 +364,26 @@ test('another Mac gets a workspace with only private notes, and its name once th
   assert.equal((await viewOf()).name, 'Mangosteen matters');
   assert.match(JSON.stringify((await here('/api/core/private/nodes')).json), /Figs/);
 });
+
+test('another Mac gets the older copy of a workspace when the newest is broken, and is told when it was made', async (t) => {
+  const old = await mac(t);
+  const a = await make(old, 'Client A');
+  const backupRoot = path.join(old.home, 'backups');
+  const backUp = (day) =>
+    backUpSpaces(old.app, { firstRoot: old.vaultRoot, backupRoot, now: new Date(Date.UTC(2027, 0, day)) });
+  await old.write(a, 'heron');
+  backUp(1);
+  const dir = path.join(backupRoot, 'spaces', a);
+  const [older] = fs.readdirSync(dir);
+  await old.write(a, 'ibis');
+  backUp(2);
+  const newest = fs.readdirSync(dir).find((name) => name !== older);
+  fs.writeFileSync(path.join(dir, newest, 'research.sqlite'), 'nothing');
+
+  const fresh = await mac(t);
+  await make(fresh, 'Client B');
+  const key = sayAppKey(old.app.keyStore.find());
+  const said = bringWorkspaces({ app: fresh.app, backupRoot, terminal: terminalWith(key) });
+  assert.match(said, /newest copy of its research notes did not pass the check\. The one from 2027-01-01 00:00 UTC/);
+  assert.deepEqual(titlesIn(fresh.app, a), ['heron']);
+});
