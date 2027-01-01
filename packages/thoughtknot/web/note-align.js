@@ -6,6 +6,7 @@ import { alignBy } from './item-align.js';
 import { pullTo } from './item-map.js';
 import { alignRows, alignWords as say, messageFor } from './note-align-rows.js';
 import { optionsOf } from './note-options.js';
+import { bindMerge } from './note-ink-merge.js';
 import { orderRows } from './note-ink-order.js';
 import { NEAR, drawLines } from './note-screen-map-drag.js';
 import { linesOn, pickedDrawings, pickedLines, saveLines, whenSaved } from './note-screen-ink-pick.js';
@@ -64,7 +65,9 @@ function fill(ctx) {
 export const alignButton = (ctx, key) =>
   panelButton(ctx.screen, ctx.doc, key, PANEL, { label: say('button'), iconName: 'align' });
 
+/** The two panels that are about several drawings together. */
 export function bindAlign(ctx, screen) {
+  bindMerge(ctx, screen);
   screen.fill[PANEL] = () => fill(ctx);
   // The choices are shown again when something else is picked, as the look is.
   const { inkStyleAgain } = ctx;

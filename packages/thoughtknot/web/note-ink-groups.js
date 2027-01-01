@@ -100,7 +100,10 @@ function renderMembers(ctx, tl, { id, group }) {
             const left = new Set(after.has(timed.id) && !after.get(timed.id).apart ? withInside(after, timed.id) : []);
             // Effects on a group that is no more stay with what is left of it.
             const isLeft = (each) => left.has(each) || after.get(each)?.of.every((its) => left.has(its));
-            const ids = withInside(now.groups, timed.id).filter((each) => !isLeft(each));
+            // One that was ungrouped before can still have effects on that time.
+            const apart = [...now.groups.values()].filter((each) => each.apart).map((each) => each.id);
+            const ids =
+              left.size > 0 ? [...withInside(now.groups, timed.id), ...apart].filter((each) => !isLeft(each)) : null;
             return { set: { groups }, cues: { update: goOutside(now, timed.id, { now: tl.now(), ids }) } };
           }
           const groups = withMember(deltas.groups, { id, add: one.id, newId });

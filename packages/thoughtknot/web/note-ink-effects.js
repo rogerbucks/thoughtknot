@@ -12,6 +12,7 @@ import { moveAt, planMoves } from './ink-moves.js';
 import { isJointed, swung } from './ink-joints.js';
 import { between, poseAt } from './ink-frames.js';
 import { boxAround, clearPoses, posesOf } from './note-ink-poses.js';
+import { withoutJumps } from './ink-rings.js';
 import { CELLS, MOTION, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
 import { colourOf } from './ink-style.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -343,7 +344,9 @@ function showDrawing(line, { pieces, strength, mask, share, faint, points = null
     group.appendChild(el);
   }
   group.appendChild(copies);
-  for (const [from, to, { color, isOwn, width }] of pieces) {
+  const isWhole = ([from, to]) => from === 0 && to === 1;
+  const jumps = penOn(line).inside && !pieces.every(isWhole) ? withoutJumps(readPoints(text)) : null;
+  for (const [from, to, { color, isOwn, width }] of jumps ? pieces.flatMap(jumps) : pieces) {
     copyLine(line, 'is-tl-part', {
       points: from === 0 && to === 1 ? text : pieceOf(text, from, to),
       color: isOwn ? null : cssOf(hasGrain ? inSteps(color) : color),

@@ -2,6 +2,7 @@
 // is `{ drawing, id, points, width, scale }`: its points are places on the screen, and `scale` is how much bigger than
 // its own pixels it shows.
 
+import { HOLED, holed, ringsOf } from './ink-rings.js';
 import { isFilled } from './ink-style.js';
 import { onScreen, turnedAround, zoomAround } from './item-turn.js';
 
@@ -159,13 +160,27 @@ function isNear(line, path, reach) {
 }
 
 /**
- * Goes on with an eraser. Each of `cuts` is a line with what is left of it so far, and no parts when it was not touched.
- * Says whether anything went.
+ * What is left of a shape with holes. While its outline is whole, the whole holes stay in it. Without that, a hole is only
+ * a line, so it is cut in two: one that goes round would be filled.
+ */
+function partsLeft(rings, left) {
+  const [outline, ...holes] = rings.map((ring) => left.includes(ring));
+  const whole = rings.slice(1).filter((_, i) => holes[i]);
+  const others = left.filter((ring) => !rings.includes(ring));
+  if (outline) return [holed([rings[0], ...whole]), ...others];
+  const halves = ([...ring]) => [ring.slice(0, (ring.length >> 1) + 1), ring.slice(ring.length >> 1)];
+  return [...others, ...whole.flatMap(halves)];
+}
+
+/**
+ * Goes on with an eraser. Each of `cuts` is a line with its pen and what is left of it so far, and no parts when it was not
+ * touched. Says whether anything went.
  */
 export function rubMore(cuts, path, reach) {
   let went = false;
   for (const cut of cuts) {
-    const was = cut.parts ?? [cut.line.points];
+    if (cut.line.pen?.inside === HOLED) cut.rings ??= ringsOf(cut.line.points, cut.line.pen);
+    const was = cut.left ?? cut.rings ?? [cut.line.points];
     let isCut = false;
     const now = was.flatMap((points) => {
       const one = { ...cut.line, points };
@@ -173,7 +188,7 @@ export function rubMore(cuts, path, reach) {
       isCut ||= Boolean(left);
       return left ?? [points];
     });
-    if (isCut) cut.parts = now;
+    if (isCut) Object.assign(cut, { left: now, parts: cut.rings ? partsLeft(cut.rings, now) : now });
     went ||= isCut;
   }
   return went;

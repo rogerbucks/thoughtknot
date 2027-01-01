@@ -34,7 +34,7 @@ section 7. Roles and themes are in [note-page.md](note-page.md). Tidy, Paint and
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Width, colour, strength, line, tip, texture and ends                                             | Under the words, and a brush that gets thicker when pressed harder                       |
 | As I draw, for new lines on the note                                                             | As I draw for a line that is added in the full view                                      |
-| Split with a loop or a press, picking several drawings, Join, Line up and magnets, Turn and flip | Merging closed shapes                                                                    |
+| Split with a loop or a press, picking several drawings, Join, Line up and magnets, Turn and flip, Merge shapes | Merging some lines of one drawing                                                                    |
 | Saved pens, kept on each device                                                                  | Pens shared by devices, or chosen by a theme                                             |
 | Style for a selected drawing, or for one line in the full view                                   | Double-click opens the panel too. For now it opens the full view, and Style is one press |
 | The newest drawing is selected when the user presses Stop                                        | Selected when the pen lifts, joining near lines, Keep apart, and locking                 |
@@ -122,6 +122,28 @@ Keys 1 to 9 choose a pen while drawing.
 - A drawing that has an effect on the whole of it, or that is in more than one note, can't be joined to another. The app
   says why.
 - While several are picked, they move, change style and are deleted together. Tidy, Split, Erase and Full view wait for one.
+
+## Merge shapes
+
+Pick two or more closed shapes, press **Merge**, then one of these. A drawing with two closed lines has the button too.
+
+| Choice            | What is left                                                               | It looks like     |
+| ----------------- | -------------------------------------------------------------------------- | ----------------- |
+| Union             | One shape from all of them                                                 | The one at the back |
+| Fragment          | The pieces that they cut each other into, each a drawing of its own        | The front one there |
+| Overlap only      | Where all of them overlap                                                  | The one in front  |
+| Cut out           | The one at the back, without what is under the ones in front of it         | The one at the back |
+| Leave out overlap | All of them, without where two overlap                                     | The one at the back |
+
+- It is only ever done by a press. Undo brings back the first lines with their ids, as one step.
+- Lines that are open stay as they are. A drawing with frames can't be merged.
+- The panel says so first when the timeline uses one of the drawings. Effects on a part go on with what is made from it.
+- Pieces under 12 square pixels, or thinner than about one, are left out. So is a hole under 6.
+- **A shape with holes is one line**, so it moves, turns and is saved as any other (`web/ink-rings.js`). Its pen has
+  `inside: 'holes'`, and its points go from the outline straight to each hole and back. An app that does not know this
+  shows that way as a line. The eraser and Tidy treat each ring by itself. Split takes it as a whole.
+- The sums are in `web/ink-merge.js`, without a library. The server takes the first lines off and puts the new ones in, all
+  or nothing (`src/core-repo-ink-merge.mjs`).
 
 ## Line up and magnets
 

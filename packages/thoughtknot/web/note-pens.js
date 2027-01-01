@@ -487,7 +487,7 @@ function fillInk(ctx) {
       pens.append(button);
     }
     const draw = () => {
-      penFrom(ctx).change({ ...looks[0], pen: { ...PLAIN, ...looks[0].pen } });
+      penFrom(ctx).change({ ...looks[0], pen: { ...PLAIN, ...looks[0].pen, inside: 'whole' } });
       screen.panels.close({ refocus: false });
       local.ink.full?.close();
       ctx.toggleDraw(true);
@@ -504,7 +504,8 @@ function fillInk(ctx) {
 
 /** Every choice of the plain pen, so that what another pen has is taken off. */
 const PLAIN = Object.freeze({
-  ...Object.fromEntries(Object.entries(PEN).map(([key, choices]) => [key, choices[0]])),
+  // Holes are a part of the line, and not of how it looks.
+  ...Object.fromEntries(Object.entries(PEN).flatMap(([key, choices]) => (key === 'inside' ? [] : [[key, choices[0]]]))),
   strength: 1,
 });
 

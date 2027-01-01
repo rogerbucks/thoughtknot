@@ -152,6 +152,20 @@ test('in the panel a group goes in a group, and each of them can be chosen', asy
   assert.deepEqual([tl.data.groups.has(inner), clocks()['new-well']], [false, null]);
   await press('more-undo');
   assert.equal(clocks()['new-well'], outer);
+  // Effects on a group that is taken apart stay on that time, and come back from it with the last of the timed one.
+  await press('tl-group-1');
+  await press('tl-fx-move');
+  await press('tl-ungroup');
+  const onInner = () => clockOf(tl.data.all.find((one) => one.props_json.includes(inner)));
+  assert.equal(onInner(), outer);
+  await fx.select('new-pond');
+  await press('tl-group-all');
+  for (const id of ['new-well', 'new-gate']) {
+    if (!fx.byKey(`tl-in-${id}`)) await press('tl-group-change');
+    await press(`tl-in-${id}`);
+  }
+  assert.deepEqual([tl.data.groups.get(outer).apart, onInner()], [true, null]);
+  for (let i = 0; i < 4; i += 1) await press('more-undo');
   await time(undefined);
   await fx.select('new-well');
   await press('tl-group-1');
