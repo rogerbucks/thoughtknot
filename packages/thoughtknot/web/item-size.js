@@ -390,6 +390,8 @@ export function keepSizes(root) {
     new ResizeObserver((seen) => {
       const maps = new Set();
       for (const { target } of seen) {
+        // Drawn again meanwhile.
+        if (!target.isConnected) continue;
         const isBody = target.classList.contains('tk-container-body');
         const isMap = isBody && isMapBody(target);
         if (isBody && !isMap && tierOf(target.parentElement, rooms.get(target)) !== target.dataset.room)

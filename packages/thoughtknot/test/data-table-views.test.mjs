@@ -1,0 +1,180 @@
+// A data table in the words of a note as a board, a calendar, a schedule, a pivot or a chart (#3542), on the real routes.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openData } from './data-table-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
+
+const core = '/api/core/research';
+
+/** A note that shows the table "Plants" in one of these views. */
+async function openView(t, as, { kept = '', options = null, before = async () => {}, ...more } = {}) {
+  const was = globalThis.window;
+  t.after(() => (globalThis.window = was));
+  globalThis.window = { ...PAGE_WORDS };
+  await import(`../web/mm-markdown.js?views=${Math.random()}`);
+  const fx = await openData(t, { at: 'table', ...more });
+  fx.doc.createTextNode = (text) => Object.assign(fx.doc.createElement('#text'), { textContent: text });
+  const view = { target_container_id: fx.id, owner_id: 'app:options', deltas_json: { v: 1, ...options } };
+  if (options) await fx.api(`${core}/view-overrides`, { method: 'POST', body: view });
+  const copy = kept ? (await fx.api(`${core}/places/freeze`, { method: 'POST', body: { note: fx.id } })).kept : null;
+  await before(fx);
+  const words = `[Shown here: x](tk:note/${fx.id}?as=${as}${copy ? `&kept=${copy}` : ''})`;
+  const body = { role: 'element', kind: 'note', title: 'Plan', topic: 'garden', content_json: { note: words } };
+  const { node } = await fx.api(`${core}/nodes`, { method: 'POST', body });
+  await fx.ws.load();
+  await fx.ws.focusContainer(node.id);
+  const has = (cls) => fx.all().filter((el) => el.classList?.contains(cls));
+  const wrap = () => has('tk-dtv').at(-1);
+  const isRead = () => wrap() && !/Reading the rows/.test(fx.words(wrap()));
+  for (let n = 0; n < 40 && !isRead(); n += 1) await fx.settle();
+  const said = () => fx.words(wrap());
+  const item = (name) => fx.all(wrap()).find((el) => el.dataset.k?.startsWith('data-item-') && fx.words(el).includes(name)); // prettier-ignore
+  const choose = async (key, value) => {
+    const box = fx.all(wrap()).find((el) => el.dataset.k === `pivot-${key}`);
+    box.value = value;
+    box.onchange();
+    for (let n = 0; n < 4; n += 1) await fx.settle();
+  };
+  const stored = async () => {
+    const { view_overrides: rows } = await fx.api(
+      `${core}/view-overrides?owner_id=app:options&target_container_id=${fx.id}`,
+    );
+    return typeof rows[0]?.deltas_json === 'string' ? JSON.parse(rows[0].deltas_json) : rows[0]?.deltas_json;
+  };
+  return Object.assign(fx, { has, wrap, said, item, choose, stored });
+}
+const heads = (fx) => fx.has('tk-g-head').map((el) => fx.words(el).replace(/\s+/g, ' ').trim());
+
+test('a board puts the rows in lanes by a column with choices, and its rows are no notes', async (t) => {
+  const fx = await openView(t, 'board');
+  const [north, south] = heads(fx);
+  assert.match(north, /North 2/);
+  assert.match(south, /South 1/);
+  assert.match(fx.words(fx.item('Rose')), /Price: .*12\.50/);
+  assert.ok(fx.all(fx.wrap()).every((el) => el.dataset.nodeId === undefined));
+  assert.equal(fx.item('Rose').getAttribute('role'), 'button');
+});
+
+test('a press on a row opens it, and a change there moves it to another lane and into the history', async (t) => {
+  const fx = await openView(t, 'board');
+  await fx.tap(fx.item('Rose'));
+  assert.match(fx.panel('data-row'), /Plant.*Price.*Bed/);
+  assert.doesNotMatch(fx.panel('data-row'), /Hold Shift/);
+  const box = fx.all().find((el) => el.dataset.k === 'data-value-1-c_4');
+  const [, south] = (await fx.api(`${core}/data/read`, { method: 'POST', body: { table: fx.id } })).columns[3].choices;
+  box.value = south.id;
+  box.onchange();
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.match(heads(fx)[1], /South 2/);
+  assert.equal((await fx.read())[0].c_4, south.id);
+  await fx.pressKey('z');
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.match(heads(fx)[1], /South 1/);
+});
+
+test('each view sorts and filters as the table does, and says how many rows that leaves', async (t) => {
+  const filter = { rules: [{ id: 'a', field: 'c_1', op: 'has', value: 'e' }] };
+  const fx = await openView(t, 'chart', { options: { filter, sort: [{ id: 'b', field: 'c_2', down: false }] } });
+  assert.match(fx.said(), /2 of 3 rows/);
+  assert.deepEqual(fx.has('tk-chart-label').map((el) => el._text), ['Fern', 'Rose']); // prettier-ignore
+  await fx.tap(fx.has('tk-chart-bar-row')[0]);
+  const box = fx.all().find((el) => el.dataset.k?.startsWith('data-value-'));
+  assert.equal(box.value, 'Fern');
+});
+
+test('a calendar and a schedule go by a column with dates, and rows without one stand apart', async (t) => {
+  const fx = await openView(t, 'schedule');
+  assert.match(fx.words(fx.has('tk-sch-time')[0]), /Fern.*Rose/);
+  assert.match(fx.words(fx.has('tk-tray')[0]), /Mint/);
+  const calendar = await openView(t, 'calendar');
+  assert.ok(calendar.has('tk-cal')[0]);
+  assert.match(calendar.words(calendar.has('tk-tray')[0]), /Mint/);
+});
+
+test('a pivot adds up by the chosen columns, and the choice is kept with the table', async (t) => {
+  const fx = await openView(t, 'pivot');
+  assert.match(fx.said(), /North.*15\.70.*South.*4/);
+  assert.doesNotMatch(fx.said(), /Tags/);
+  await fx.choose('of', 'items');
+  assert.equal((await fx.stored()).pivot.of, 'items');
+  const number = fx.has('tk-pv-number')[0];
+  await fx.tap(number);
+  assert.match(fx.words(fx.has('tk-pv-open')[0]), /2 items in this number.*Rose.*Mint/);
+  await fx.tap(fx.item('Mint'));
+  assert.match(fx.panel('data-row'), /Plant/);
+});
+
+test('a view says which column is missing, and an empty table says so', async (t) => {
+  const columns = [{ name: 'Plant', kind: 'text' }];
+  const needs = { board: /list to choose from/, calendar: /column with dates/, chart: /column with numbers/ };
+  for (const [as, words] of Object.entries(needs)) {
+    const fx = await openView(t, as, { columns, rows: [['Rose']] });
+    assert.match(fx.said(), words);
+  }
+  const empty = await openView(t, 'board', { rows: [] });
+  assert.match(empty.said(), /no rows in this table yet/);
+});
+
+test('a frozen view shows the rows and the choices of then, and nothing in it can be changed', async (t) => {
+  const before = async (fx) => {
+    const columns = [{ id: 'c_1', kind_rev: 1 }];
+    const rows = [{ row: 1, set: ['Tulip'], was: ['Rose'] }];
+    await fx.ask([{ op: 'change_rows', table: fx.id, columns, rows }]);
+    const { view_overrides: [own] } = await fx.api(`${core}/view-overrides?owner_id=app:options&target_container_id=${fx.id}`); // prettier-ignore
+    const patch = { deltas_json: { v: 1, pivot: { down: 'c_4' } } };
+    await fx.api(`${core}/view-overrides/${own.id}`, { method: 'PATCH', body: { expected_rev: own.rev, patch } });
+  };
+  const fx = await openView(t, 'pivot', { kept: true, options: { pivot: { down: 'c_1' } }, before });
+  assert.match(fx.said(), /Rose/);
+  assert.doesNotMatch(fx.said(), /Tulip/);
+  assert.equal(fx.all(fx.wrap()).some((el) => el.dataset.k?.startsWith('pivot-down')), false); // prettier-ignore
+  await fx.tap(fx.has('tk-pv-number')[0]);
+  await fx.tap(fx.item('Fern'));
+  assert.equal(fx.all().some((el) => el.dataset.k?.startsWith('data-value-')), false); // prettier-ignore
+});
+
+test('a table of more than a page is added up whole', async (t) => {
+  const rows = Array.from({ length: 2500 }, (_, i) => [`Plant ${i}`, '1', null, i % 2 ? 'North' : 'South']);
+  const fx = await openView(t, 'pivot', { rows });
+  assert.match(fx.said(), /2,500\.00|2500\.00|2,500/);
+  const board = await openView(t, 'board', { rows });
+  assert.match(board.said(), /first 500 of 2,500 rows/);
+  // Of a part, a number of rows or a sum would be wrong.
+  assert.doesNotMatch(heads(board).join(), /[0-9]/);
+});
+
+test('a press opens the row that was pressed, also while newer rows are on their way', async (t) => {
+  const rows = Array.from({ length: 1500 }, (_, i) => [`Plant ${String(i).padStart(4, '0')}`, '1', null, 'North']);
+  const sort = [{ id: 'a', field: 'c_1', down: false }];
+  const fx = await openView(t, 'board', { rows, options: { sort } });
+  const [model] = [...fx.ws.inner().local.dataTables.values()].filter((one) => one.isWhole);
+  // The pages of later are in, and the board still shows those of before.
+  model.pages.set(0, [{ row: 9999, c_1: 'Aloe' }, ...model.pages.get(0).slice(0, 999)]);
+  model.turn += 1;
+  await fx.tap(fx.item('Plant 0005'));
+  assert.ok(fx.all().some((el) => el.dataset.k === 'data-value-6-c_1' && el.value === 'Plant 0005'));
+});
+
+test('a value that is refused is marked on its row, and in the table too', async (t) => {
+  const fx = await openView(t, 'board');
+  await fx.tap(fx.item('Rose'));
+  const { api } = fx.ws.inner();
+  fx.ws.inner().api = (url, how) => (url.endsWith('/data/change') ? Promise.reject(new Error('No.')) : api(url, how));
+  const box = fx.all().find((el) => el.dataset.k === 'data-value-1-c_2');
+  box.value = '99';
+  box.oninput();
+  box.onblur();
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.match(fx.words(fx.item('Rose')), /12\.50.*Not saved yet/);
+  fx.ws.inner().api = api;
+  await fx.ws.focusContainer(fx.id);
+  await fx.settle();
+  assert.match(fx.words(fx.cell(0, 'Price')), /99/);
+});
+
+test('Delete on a row of a view does nothing to the table', async (t) => {
+  const fx = await openView(t, 'board');
+  let isStopped = false;
+  fx.wrap().onkeydown({ key: 'Delete', target: fx.item('Rose'), stopPropagation: () => (isStopped = true) });
+  assert.ok(isStopped);
+});

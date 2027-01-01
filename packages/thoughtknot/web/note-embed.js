@@ -13,6 +13,7 @@ import { isLive, placeShows, screenOf } from './note-embed-places.js';
 import { lineOf } from './note-embed-put.js';
 import { inWords, isShort, rawOf } from './note-fields-data.js';
 import { renderDataTable } from './data-table.js';
+import { DATA_VIEWS, renderDataView } from './data-table-views.js';
 import { colourItem, hitsFor, showRules } from './note-colours.js';
 import { renderDates, showDays } from './note-dates.js';
 import { showDocument } from './note-document.js';
@@ -218,7 +219,15 @@ const drawData = ({ ctx, node, nth, isFixed, got }) => [
   renderDataTable(ctx, node, { nth: `in-${nth}`, readOnly: isFixed, kept: got?.kept ?? null }),
 ];
 
+const drawRowsAs =
+  (as) =>
+  ({ ctx, node, nth, isFixed, got }) => [
+    renderDataView(ctx, node, { as, nth: `in-${nth}`, isFixed, kept: got?.kept ?? null, drawChart }),
+  ];
+
 const DATA = { name: 'asData', iconName: 'table', draw: drawData };
+/** How a place shows a data table: itself, unless the line names one of the other views. */
+const dataAs = (as) => (DATA_VIEWS.includes(as) ? { ...VIEWS[as], draw: drawRowsAs(as) } : DATA);
 const DRAWING = { name: 'asDrawing', iconName: 'pen', draw: drawDrawing };
 
 /** Since when a place stands still, and the way to what is newer. */
@@ -264,7 +273,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const node = isFixed ? nodesById.get(given.id) : given;
   // One of a very long list of notes is not read with what is in it.
   const isLoaded = nodesById.has(node.id);
-  const own = { ink: DRAWING, dataset: DATA }[node.kind];
+  const own = { ink: DRAWING, dataset: dataAs(as) }[node.kind];
   const view = own ?? ((isLoaded && VIEWS[as]) || VIEWS.card);
   const stored = local.placements.filter((p) => p.parent_id === node.id && !p.deleted_at && nodesById.has(p.child_id));
   // The note may also be drawn as an item here, in another layout, and then its own places are the ones to keep.
@@ -295,7 +304,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   // A table and a pivot say it themselves.
   if (view !== VIEWS.table && view !== VIEWS.pivot && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
   // An item that is dragged asks for its lanes later.
-  if (as === 'board') keepLanesOf(box, local.itemsIn.get(node.id));
+  if (as === 'board' && !own) keepLanesOf(box, local.itemsIn.get(node.id));
   if (before) local.itemsIn.set(node.id, before);
   else local.itemsIn.delete(node.id);
   box.onclick = (ev) => {

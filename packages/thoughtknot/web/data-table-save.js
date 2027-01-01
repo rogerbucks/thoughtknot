@@ -7,7 +7,7 @@ import { howRead, readLocal } from './note-typed.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isOffline } from './save-state.js';
-import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
+import { again, announce, nowOf, readHead, reload, takeLinks, tell, twinsToo, waysOf } from './data-table-model.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { asNames, hasRef, isAllRefs, isLinkIn, isRef, linkWords, partsOf } from './row-links.js';
@@ -49,8 +49,8 @@ function othersToo(ctx, requests) {
   const isRenamed = !requests.every(isOnlyCells);
   for (const one of all) {
     const isLinked = one.fields.some(({ link }) => link && ids.has(link.table));
-    // The table itself is read again by whoever changed it, unless it links to its own rows.
-    if ((one.id !== own && ids.has(one.id)) || (isRenamed && isLinked)) reload(ctx, one);
+    // The table itself is read again by whoever changed it, unless it links to its own rows. A board or chart of it isn't.
+    if (((one.id !== own || one.isWhole) && ids.has(one.id)) || (isRenamed && isLinked)) again(ctx, one);
   }
 }
 
@@ -87,6 +87,7 @@ export async function change(ctx, model, requests, message = null) {
   try {
     const out = await ctx.asStep(() => send(ctx, model.base, requests));
     reload(ctx, model);
+    if (model.isWhole) twinsToo(ctx, model);
     await ctx.readSteps(ctx);
     const words = typeof message === 'function' ? message(out.answers) : message;
     if (words) sayDone(ctx, words, undoable(out));
@@ -157,6 +158,7 @@ export const isNumber = ({ kind }) => isNumberKind(kind);
 
 /** Shows the new value at once, wherever that row is on the screen. */
 function show(model, row, field, value) {
+  model.touched += 1;
   for (const rows of model.pages.values()) {
     const one = rows.find((it) => it.row === row);
     if (one) one[field.id] = value;
@@ -269,7 +271,10 @@ export async function saveCell(ctx, model, cell) {
       reload(ctx, model);
     const { why } = clash?.result === 'ask' ? draftOf(model, row, field) : readCell(field, value);
     if (why && before.length === 0) announce(model, `${field.name}: ${why}`);
-    await addUpAgain(ctx, model, field);
+    if (model.isWhole) {
+      reload(ctx, model);
+      twinsToo(ctx, model);
+    } else await addUpAgain(ctx, model, field);
     await ctx.readSteps(ctx);
   } catch (err) {
     const isWaiting = isOffline(err) || isBusy(err);
@@ -279,6 +284,8 @@ export async function saveCell(ctx, model, cell) {
     if (!isWaiting && /column/i.test(err.message)) reload(ctx, model);
   }
   tell(model);
+  // A value that waits shows in the other places of the table too.
+  twinsToo(ctx, model, (_, one) => tell(one));
 }
 
 /** What could not be sent while nothing answered goes again, with the same number, so it counts once. */

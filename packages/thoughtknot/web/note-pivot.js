@@ -44,10 +44,10 @@ const TOTAL = '*';
 
 const keyOf = ({ field, part }) => (part ? `${field.id}|${part}` : field.id);
 
-/** What the items can be put in groups by, each date also by month alone. */
-function axesFor(fields) {
+/** What the items can be put in groups by, each date also by month alone. Rows of a data table have no tags or ticks. */
+function axesFor(fields, hasOwn) {
   const parts = (field) => (field.kind === 'date' ? partsFor(field) : [[null, null]]);
-  return [TAGS, ...fields, CHECKED].flatMap(
+  return (hasOwn ? [TAGS, ...fields, CHECKED] : fields).flatMap(
     (field) =>
     parts(field).map(([part, name]) => ({ field, part, name: name ? say('part', { name: field.name, part: name }) : field.name })), // prettier-ignore
   );
@@ -57,11 +57,12 @@ function axesFor(fields) {
 export function pivotOf(ctx, id, nodes) {
   const kept = optionsOf(ctx, id).pivot;
   const fields = fieldsFor(ctx, nodes.filter(canHaveFields));
-  const axes = axesFor(fields);
+  const axes = axesFor(fields, !ctx.rowsOf);
   const find = (key) => axes.find((axis) => keyOf(axis) === key);
   const choices = axes.filter(({ field }) => field.kind === 'choice');
-  const down = find(kept.down) ?? choices[0] ?? axes[0];
-  const usual = choices.find((axis) => axis !== down) ?? axes.at(-1);
+  const isFew = ({ field }) => ['choice', 'yesno', 'date'].includes(field.kind);
+  const down = find(kept.down) ?? choices[0] ?? (ctx.rowsOf && axes.find(isFew)) ?? axes[0];
+  const usual = choices.find((axis) => axis !== down) ?? (ctx.rowsOf ? down : axes.at(-1));
   const across = kept.across === NONE ? null : (find(kept.across) ?? (usual === down ? null : usual));
   const amounts = fields.filter(({ kind }) => isNumberKind(kind));
   const usualOf = amounts.find(({ kind }) => kind === 'money') ?? amounts[0] ?? null;
@@ -158,7 +159,8 @@ export function renderPivot(ctx, note, { items: places }, nodesById) {
   };
   // Only the open note has the choices above it. One inside another shows its numbers.
   if (note.id === local.activeContainerId) {
-    const set = (change) => void setOptions(ctx, note.id, ({ pivot: kept }) => ({ pivot: { ...kept, ...change } }));
+    const set = (change) =>
+      void setOptions(ctx.rowsOf ?? ctx, note.id, ({ pivot: kept }) => ({ pivot: { ...kept, ...change } }));
     // Another field has other numbers behind it.
     callbacks.onSet = (name, value) => (local.pivotAt.delete(key), set({ [name]: value }));
     if (pivot.across)

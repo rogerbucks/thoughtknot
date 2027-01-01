@@ -222,14 +222,16 @@ function valueLine(view, row, field) {
   return line;
 }
 
-export function openRow(view, button) {
+/** The rows that are marked, or the one at `place` in a view that isn't the table: `{ row, at }`. */
+export function openRow(view, button, place = null) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  const range = [Math.min(...model.range), Math.max(...model.range)];
+  const range = place ? [place.at, place.at] : [Math.min(...model.range), Math.max(...model.range)];
   const count = range[1] - range[0] + 1;
   // Rows can move while the panel is open, so it stays with the row that was pressed.
-  const id = rowAt(model, range[0])?.row;
-  const find = () => [...model.pages.values()].flat().find((one) => one.row === id);
+  const id = place?.row ?? rowAt(model, range[0])?.row;
+  const isIt = (one) => one.row === id;
+  const find = () => [...model.pages.values()].flat().find(isIt) ?? view.rows?.().find(isIt);
   const kept = { used: null, notes: [] };
   const fill = (body) => {
     if (count > 1) body.append(mk(doc, 'p', 'tk-nm-note', say('many', { count })));
@@ -247,7 +249,7 @@ export function openRow(view, button) {
     if (view.isFixed) return;
     const run = () => void remove(view, { id, range, body });
     body.append(menuRow(doc, { key: 'data-rows-off', label: say('remove', { count }), run }));
-    if (count === 1) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
+    if (count === 1 && !model.isWhole) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
   };
   openPanel(view, 'data-row', button, fill, { isFresh: count > 1 });
 }
