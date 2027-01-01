@@ -272,11 +272,16 @@ function makeRoom(body) {
 export const canvasOf = (note) =>
   [...(note?.children ?? [])].find((one) => one.classList?.contains('layout-body-spatial')) ?? null;
 
-/** Whether the canvas can get smaller when one of these items goes away from where it is. */
-export function isAtEdge(body, slots) {
-  const all = spots.get(body) ?? [];
-  const [right, low] = ['r', 'b'].map((way) => max(...all.map((box) => box[way])));
-  return slots.some((slot) => boxes.get(slot)?.r === right || boxes.get(slot)?.b === low);
+/**
+ * Whether the canvas can get smaller when these items move. It can when one of them goes the furthest, or a line does,
+ * which can go along with them, and when there is room before the start.
+ */
+export function canShrink(body, moving) {
+  if (roomBefore(body).some((room) => room > 0)) return true;
+  const note = body.parentElement;
+  const stays = [...body.children].filter((slot) => boxes.has(slot) && !moving.includes(slot)).map(spotOf);
+  const all = [...(spots.get(body) ?? []), ...(reaches.get(note) ?? []), ...(led.get(note) ?? [])];
+  return ['r', 'b'].some((way) => max(0, ...all.map((box) => box[way])) > max(0, ...stays.map((box) => box[way])));
 }
 
 /** How far the start of a canvas is moved to the right and down, for what is left of it or above it. */

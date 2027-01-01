@@ -189,7 +189,8 @@ export function describeDone(kind, out) {
 export async function refresh(ctx) {
   holdPlaces(ctx);
   takeAll(ctx);
-  await ctx.loadStage();
+  // Where it only moved something back, only that is drawn (#3962).
+  await ctx.loadStage({ moved: true });
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;

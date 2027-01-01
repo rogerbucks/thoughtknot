@@ -66,7 +66,9 @@ function isMovedInk([was, now]) {
   const [a, b] = [was, now].map((row) => {
     const { kept, ...rest } = propsOf(row);
     const { on, start, ...shape } = kept;
-    return { ...rest, kept: shape, hasItems: Boolean(on), hasStart: Boolean(start) };
+    // On a canvas it can come over an item, or go away from all of them, and it is drawn in the same way.
+    const isOnCanvas = kept.as === 'page' && kept.layout === 'spatial';
+    return { ...rest, kept: shape, hasItems: isOnCanvas || Boolean(on), hasStart: Boolean(start) };
   });
   return isSame(a, b);
 }

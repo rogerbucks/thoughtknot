@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listPlacements } from '../src/core-repo-crud.mjs';
-import { spotOf } from '../web/item-place.js';
+import { canShrink, reachOnMap, spotOf } from '../web/item-place.js';
 import { placeFor, trySizes } from '../web/item-size.js';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { isSame, onlyMoved } from '../web/note-moved.js';
@@ -82,12 +82,77 @@ test('moving an item draws no item again, and the next move starts from where it
   await fx.pressKey('z');
   await rest();
   assert.deepEqual(isRight(fx, 'jobs').slice(0, 2), [40, 440], 'Undo');
+  assert.ok(fx.slotOf('diary') === other, 'which only moves it back');
   // Drawn as a whole, it says the same.
   assert.equal(await fx.move('jobs', 0, 80), true);
   const [was, kept] = [where(fx, 'jobs'), fx.slotOf('diary')];
   fx.ctx.renderStage();
   assert.ok(fx.slotOf('diary') !== kept);
   assert.deepEqual(where(fx, 'jobs'), was);
+});
+
+test('the view stays where it is when the canvas gets smaller', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  const { scroll } = ctx.ui;
+  assert.equal(await fx.move('jobs', 0, 2000), true);
+  Object.assign(scroll, { scrollLeft: 0, scrollTop: 1500 });
+  // A browser scrolls back as soon as there is less to scroll.
+  const canvas = mapFor(ctx, 'garden');
+  canvas.style = new Proxy(canvas.style, {
+    set: (style, key, value) => {
+      if (key === 'minHeight' && parseFloat(value) < parseFloat(style.minHeight)) scroll.scrollTop = 0;
+      return Reflect.set(style, key, value);
+    },
+  });
+  assert.equal(await fx.move('jobs', 0, -1900), true);
+  assert.equal(scroll.scrollTop, 1500);
+  // Only that makes the browser say where the view is. One that stays inside it is no reason.
+  const slots = ['jobs', 'diary'].map(fx.slotOf);
+  assert.equal(canShrink(canvas, slots.slice(0, 1)), true, 'the lowest one');
+  reachOnMap(canvas, [{ l: 0, t: 0, r: 5000, b: 5000 }]);
+  assert.equal(canShrink(canvas, slots.slice(1)), true, 'a line goes further than all of them');
+  reachOnMap(canvas, []);
+});
+
+test('a drawing that moved is drawn again, and the others in the same picture stay', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  const inks = [];
+  for (const y of [0.5, 0.6, 0.7]) {
+    const kept = { as: 'page', w: 1000, layout: 'spatial', sized: true, start: [0, 0] };
+    const strokes = [{ path_json: [[0.5, y], [0.55, y], [0.6, y]], color: '#1a1a1a', width: 3, ref_w: 1000, ref_h: 500 }]; // prettier-ignore
+    const body = { target_id: 'garden', anchor_space: 'container', strokes, kept };
+    inks.push((await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body })).ink_node.id);
+  }
+  await fx.ws.load();
+  const lines = () => fx.all().filter((el) => el.tagName?.toLowerCase() === 'polyline' && inks.includes(el.dataset.drawing)); // prettier-ignore
+  const was = lines();
+  assert.deepEqual(was.map((el) => el.dataset.drawing), inks); // prettier-ignore
+  const [row] = (await fx.api(`${HERE}/ink-strokes?ink_node_id=${inks[1]}`)).ink_strokes;
+  const path = JSON.parse(row.path_json).map(([x, y]) => [x + 0.1, y]);
+  const change = { drawing: inks[1], whole: true, lines: [{ id: row.stroke_id, rev: row.rev, path }] };
+  await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body: change });
+  await ctx.loadStage({ moved: true });
+  const now = lines();
+  assert.deepEqual(now.map((el) => el.dataset.drawing), inks, 'in the same order'); // prettier-ignore
+  assert.deepEqual(now.map((el, i) => el === was[i]), [true, false, true]); // prettier-ignore
+  // One that something was done to, such as hiding it while it is dragged, is as it should be again.
+  now[0].style.visibility = 'hidden';
+  const [next] = (await fx.api(`${HERE}/ink-strokes?ink_node_id=${inks[1]}`)).ink_strokes;
+  change.lines = [{ id: next.stroke_id, rev: next.rev, path: path.map(([x, y]) => [x + 0.1, y]) }];
+  await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body: change });
+  await ctx.loadStage({ moved: true });
+  assert.ok(lines().every((el) => !el.style.visibility) && lines()[2] === was[2]);
+  // It comes over an item, which says so in what is stored of it, and nothing else.
+  const all = Object.fromEntries(ctx.lists.map((name) => [name, structuredClone(ctx.local[name])]));
+  const ink = all.nodes.find(({ id }) => id === inks[1]);
+  const { kept, ...props } = JSON.parse(ink.properties_json);
+  const store = (more) => (ink.properties_json = JSON.stringify({ ...props, kept: { ...kept, ...more } }));
+  store({ on: [{ id: 'jobs', x: 40, y: 40 }] });
+  assert.equal(onlyMoved(ctx, all).inks.length, 1);
+  store({ w: 500 });
+  assert.equal(onlyMoved(ctx, all), null);
 });
 
 test('anything else that changed meanwhile draws all of it', async (t) => {
