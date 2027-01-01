@@ -142,10 +142,11 @@ Claude's proposal, not reviewed by Roger. It follows Ship 4 and moves no ship. W
 | Order | What | Why there |
 |---|---|---|
 | 1 | **Data from,** with views that have a name and one filter for a page (#3841) | Everything else reads its data this way |
-| 2 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
-| 3 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 2 |
-| 4 | **Understand a table:** a summary of each column, and a check for missing and odd values (#3845) | Small, and needs only 1. It can come sooner |
-| 5 | **Ask your data** in plain words (#3846) | Needs 1 to 3, trust levels for AI, and a privacy review. Private data only with an AI on this device |
+| 2 | **One set of properties** for notes, containers, pages and rows: a design first, then built in parts with 3 to 5 (#3847) | So that formulas, colours and checks are built once |
+| 3 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
+| 4 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 3 |
+| 5 | **Understand a table:** a summary of each column, and a check for missing and odd values (#3845) | Small, and needs only 1. It can come sooner |
+| 6 | **Ask your data** in plain words (#3846) | Needs 1, 3 and 4, trust levels for AI, and a privacy review. Private data only with an AI on this device |
 
 Linked sources (#3580), Automations (#3576), the transformation engine (#3842) and the user's own engines (#3843) come after these.
 

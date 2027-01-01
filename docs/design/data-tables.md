@@ -209,7 +209,8 @@ agreed to.
 | **Ask**        | Nothing                                                                                     | A question in plain words that sets the controls. Private data only with an AI on this device (#3846)                 |
 | **Take out**   | CSV with the rows that the filter leaves. A note as a picture or PDF                        | One chart as a picture, the numbers of a pivot as a file (#3840)                                                      |
 
-Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
+Notes and data tables share their kinds of value, filters and totals. Sharing the rest, such as one description of a property for
+both, is #3847, to be designed before #3844. Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
 
 ## History
 
