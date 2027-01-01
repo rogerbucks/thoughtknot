@@ -1,6 +1,7 @@
 // The line under the toolbar of the note screen: what is on, such as a filter or a sort, and how to turn it off (#3346).
 
 import { canHoldItems, renderUnsaved } from './note-page.js';
+import { researchLine } from './note-research.js';
 import { renderChips } from './note-rules-panel.js';
 import { linesAway } from './note-screen-lines-away.js';
 import { lostMarks } from './note-screen-highlights.js';
@@ -47,6 +48,7 @@ export function renderSubline(ctx, view) {
   ui.subline.textContent = '';
   const parts = [
     ...notLoaded(ctx, activeNode),
+    ...researchLine(ctx, activeNode),
     ...renderChips(ctx, view),
     ...renderUnsaved(ctx),
     ...lostMarks(ctx, activeNode),

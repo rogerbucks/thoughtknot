@@ -8,7 +8,8 @@ import { compactRevisions, logRevision } from '../src/core-revisions.mjs';
 import { evidenceOf } from '../src/evidence.mjs';
 import { leaveOutHidden, withoutReasons } from '../src/reasons.mjs';
 import { needResearch, startedAgain } from '../src/research-shape.mjs';
-import { hasSteps, isMine, setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
+import { isMyStep } from '../src/research-mine.mjs';
+import { hasSteps, setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
 import { writingAs } from '../src/who-writes.mjs';
 import { ME, lastStep, openVault, user } from './baseline-vault.mjs';
 
@@ -198,7 +199,7 @@ test('tidying the history keeps each change of a step', (t) => {
 test("a step that an older app let someone else write is not taken for the user's", (t) => {
   const v = steps(t);
   v.settled('rain');
-  assert.equal(isMine(v.db.db, v.now('rain')), true);
+  assert.equal(isMyStep(v.db.db, v.now('rain')), true);
   const was = v.now('rain').content_json;
   const after = JSON.stringify({ ...JSON.parse(was), research: { step: 'thesis' } });
   v.db.db.exec('DROP TRIGGER tk_research_set');
@@ -215,6 +216,53 @@ test("a step that an older app let someone else write is not taken for the user'
     source: 'mcp',
   });
   assert.equal(v.step('rain'), null);
+});
+
+test('the window beside an assistant is not the user, and what it wrote with an older app stays hidden', (t) => {
+  const v = steps(t);
+  const write = (id, actorId) => {
+    v.add(id);
+    const was = v.now(id).content_json;
+    const result = [{ is: 'supported', why: 'x', statement: id, at: '2027-01-01T00:00:00.000Z' }];
+    const after = JSON.stringify({ ...JSON.parse(was), research: { step: 'hypothesis', result } });
+    writingAs({ kind: 'copy' }, () => v.db.db.prepare('UPDATE nodes SET content_json = ? WHERE id = ?').run(after, id));
+    const diff = [{ op: 'replace', path: '/content_json', before: was, after }];
+    const by = { actorKind: 'human', actorId, source: 'mcp_app' };
+    logRevision(v.db.db, { tableName: 'nodes', recordId: id, recordRev: 1, op: 'update', diff, ...by });
+  };
+  write('pane', 'app-window');
+  write('browser', 'app-window/:signed-in');
+  assert.deepEqual([v.step('pane'), v.step('browser').state], [null, 'supported']);
+  // Nor does it become the user's when they set the step themselves.
+  v.set('pane', { step: 'hypothesis', refute: 'A dry June' });
+  assert.deepEqual([v.step('pane').state, v.step('pane').result], ['untested', null]);
+});
+
+test('a likelihood for a new statement stays when something beside it changes', async (t) => {
+  const v = steps(t);
+  v.settled('rain');
+  await v.change('rain', { title: 'It never rains' });
+  v.set('rain', { likelihood: { is: 'unlikely', why: 'It rained' } });
+  v.set('rain', { refute: 'A wet June' });
+  assert.equal(v.step('rain').likelihood.is, 'unlikely');
+});
+
+test('a note that comes back from the Bin, or that gets another role, keeps its step', async (t) => {
+  const v = steps(t);
+  await v.tool('thoughtknot_propose_note', { id: 'rain', topic: 'garden', name: 'rain', note: 'May' });
+  v.settled('rain');
+  const save = (more) => {
+    const { research: _left, ...record } = { ...v.store.get('research', 'items', 'rain'), ...more };
+    record.rev += 1;
+    const given = { zone: 'research', collection: 'items', id: 'rain', record, source: 'host' };
+    writingAs({ kind: 'tool' }, () => v.store.save(given));
+    return [v.now('rain').role, v.step('rain')?.state];
+  };
+  const was = v.now('rain').role;
+  const record = v.store.get('research', 'items', 'rain');
+  user(() => v.repo.softDeleteNode('rain', ME));
+  assert.deepEqual(save(record), [was, 'supported']);
+  assert.deepEqual(save({ role: 'container' }), ['container', 'supported']);
 });
 
 test('a step is no evidence and no words of the note, and a copy starts again', (t) => {

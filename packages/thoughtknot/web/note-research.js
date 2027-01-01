@@ -1,0 +1,233 @@
+// Evidence for and against a note, and what it rests on (#3573), on the note screen: a short count under the title, and a
+// panel with each one and its reason. Only the user, where they signed in, makes these links or stands behind one.
+
+import { untitled } from './common-words.js';
+import { chooseItem } from './note-links.js';
+import { saveMany } from './note-many.js';
+import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { goToItem, isItem } from './note-screen-used.js';
+import { region } from './region.js';
+import { wordsFor } from './words.js';
+
+const say = wordsFor('research', {
+  evidence: 'Evidence',
+  for: '{count} for',
+  against: '{count} against',
+  rests: 'rests on {count}',
+  toCheck: '{count} to check',
+  againstThis: 'Against this',
+  forThis: 'For this',
+  restsOn: 'This rests on',
+  isFor: 'This is evidence for',
+  isAgainst: 'This is evidence against',
+  holdsUp: 'Rests on this',
+  none: 'Nothing is joined to this note yet.',
+  addFor: 'Add evidence for this',
+  addAgainst: 'Add evidence against this',
+  addRests: 'Add what this rests on',
+  why: 'Why?',
+  whyFor: 'How does {name} support this?',
+  whyAgainst: 'How does {name} contradict this?',
+  whyRests: 'Why does this rest on {name}?',
+  save: 'Save',
+  back: 'Back',
+  keep: 'I agree',
+  keepFor: 'I agree with the link to {name}',
+  edit: 'Edit the reason',
+  editFor: 'Edit the reason of the link to {name}',
+  remove: 'Take away',
+  removeFor: 'Take away the link to {name}',
+  waiting: 'Suggested. It does not count until you agree.',
+  noWhy: 'No reason was given.',
+  inBrowser: 'To add or change evidence, open this note in your own browser.',
+  saved: 'The link to {name} was saved.',
+  removed: 'The link to {name} was taken away.',
+});
+
+/** How each kind shows from each end, in the order of the panel. What disagrees comes first. */
+const GROUPS = [
+  { kind: 'contradicts', isFrom: false, title: 'againstThis', ask: 'whyAgainst', add: 'addAgainst' },
+  { kind: 'supports', isFrom: false, title: 'forThis', ask: 'whyFor', add: 'addFor' },
+  { kind: 'rests_on', isFrom: true, title: 'restsOn', ask: 'whyRests', add: 'addRests' },
+  { kind: 'contradicts', isFrom: true, title: 'isAgainst' },
+  { kind: 'supports', isFrom: true, title: 'isFor' },
+  { kind: 'rests_on', isFrom: false, title: 'holdsUp' },
+];
+const LONGEST = 4000;
+const nameOf = (note) => note.title || untitled();
+const isOf = (group) => (one) => one.kind === group.kind && one.isFrom === group.isFrom;
+
+/** What is known of the note on the screen, or null while that is not read, or while the steps are off. */
+function known({ local }, note) {
+  const { of, found } = local.research ?? {};
+  return of === note.id && found?.isOn ? found : null;
+}
+
+/** Reads it once for each time that the notes are read, and then draws the line under the title again. */
+async function ask(ctx, note) {
+  const { local } = ctx;
+  if (!ctx.userApi() || note._virtual || (local.research?.of === note.id && local.research.nodes === local.nodes))
+    return;
+  const had = local.research?.of === note.id ? local.research.found : null;
+  const mine = { of: note.id, nodes: local.nodes, found: had };
+  local.research = mine;
+  const found = await ctx
+    .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
+    .catch(() => null);
+  if (local.research !== mine) return;
+  mine.found = found;
+  if (!found?.isOn && !had) return;
+  ctx.screen.drawSubline?.();
+}
+
+const count = (key, n) => say(key, { count: region().number(n) });
+
+/** The count under the title. It opens the panel. */
+export function researchLine(ctx, note) {
+  void ask(ctx, note);
+  const found = known(ctx, note);
+  if (!found || found.links.length === 0) return [];
+  const mine = found.links.filter((one) => one.isMine);
+  const of = (at) => mine.filter(isOf(GROUPS[at])).length;
+  const [against, agree, rests] = [of(0), of(1), of(2)];
+  const waiting = found.links.length - mine.length;
+  const parts = [
+    ...(agree + against > 0 ? [count('for', agree), count('against', against)] : []),
+    ...(rests > 0 ? [count('rests', rests)] : []),
+    ...(waiting > 0 ? [count('toCheck', waiting)] : []),
+  ];
+  const text = parts.join(' · ') || say('evidence');
+  const run = (b) => openResearch(ctx, note, b);
+  const label = `${say('evidence')}: ${text}`;
+  const button = barButton(ctx.doc, { key: 'research', label, text, menu: true, run, cls: 'tk-research-line' });
+  button.dataset.panel = 'research';
+  return [button];
+}
+
+/** The row in More, which is the way in for a note without any evidence. */
+export function researchRow(ctx, body, note) {
+  if (!known(ctx, note)) return;
+  const run = () => openResearch(ctx, note, ctx.screen.moreButton());
+  body.appendChild(menuRow(ctx.doc, { key: 'note-research', label: say('evidence'), run }));
+}
+
+/** Saves one change, as one step that Undo takes back. */
+function save(ctx, send, message) {
+  return ctx.screen.run(() => saveMany(ctx, send, message));
+}
+const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/research/links${at}`, { method: 'POST', body });
+
+/** Asks for the reason. What was typed stays until it is saved, also when the panel is closed. */
+function askWhy(ctx, note, { group, other, link = null }) {
+  const { doc, screen, local } = ctx;
+  const body = screen.body.research;
+  const drafts = (local.researchDrafts ??= new Map());
+  const key = [note.id, group.kind, group.isFrom, other.id].join(' ');
+  body.textContent = '';
+  const label = mk(doc, 'label', 'tk-why-field');
+  const box = mk(doc, 'textarea', 'tk-nm-input');
+  Object.assign(box, { value: drafts.get(key) ?? link?.why ?? '', rows: 4, maxLength: LONGEST });
+  box.setAttribute('dir', 'auto');
+  box.dataset.k = 'research-why';
+  label.append(mk(doc, 'span', '', group.ask ? say(group.ask, { name: nameOf(other) }) : say('why')), box);
+  const press = () => {
+    const why = box.value.trim();
+    const [from, to] = group.isFrom ? [note.id, other.id] : [other.id, note.id];
+    const send = async () => {
+      if (link) await post(ctx, '/keep', { id: link.id, rev: link.rev, why });
+      else await post(ctx, '', { kind: group.kind, from, to, why });
+      drafts.delete(key);
+    };
+    return save(ctx, send, say('saved', { name: nameOf(other) }));
+  };
+  const go = barButton(doc, {
+    key: 'research-save',
+    label: say('save'),
+    text: say('save'),
+    cls: 'is-main',
+    run: press,
+  });
+  const back = barButton(doc, {
+    key: 'research-back',
+    label: say('back'),
+    text: say('back'),
+    run: () => draw(ctx, note),
+  });
+  const sync = () => (go.disabled = !box.value.trim());
+  box.addEventListener('input', () => {
+    drafts.set(key, box.value);
+    sync();
+  });
+  sync();
+  const row = mk(doc, 'div', 'tk-research-do');
+  row.append(go, back);
+  body.append(label, row);
+  box.focus?.();
+}
+
+function choose(ctx, note, group) {
+  const taken = new Set(
+    known(ctx, note)
+      .links.filter(isOf(group))
+      .map((one) => one.note.id),
+  );
+  const can = ctx.local.nodes.filter((one) => isItem(one) && one.id !== note.id && !taken.has(one.id));
+  const run = (other) => askWhy(ctx, note, { group, other });
+  chooseItem(ctx, ctx.screen.body.research, { title: say(group.add), key: 'research-to', can, run });
+}
+
+function drawOne(ctx, note, group, one) {
+  const { doc } = ctx;
+  const name = nameOf(one.note);
+  const box = mk(doc, 'div', `tk-why-one tk-research-one${one.isMine ? '' : ' is-waiting'}`);
+  const open = mk(doc, 'button', 'tk-why-for', name);
+  Object.assign(open, { type: 'button', dir: 'auto' });
+  open.dataset.k = `research-open-${one.id}`;
+  open.onclick = () => {
+    ctx.screen.panels.close({ refocus: false });
+    goToItem(ctx, one.note.id);
+  };
+  const why = mk(doc, 'p', '', one.why || say('noWhy'));
+  why.dir = 'auto';
+  box.append(open, why);
+  if (!one.isMine) box.append(mk(doc, 'p', 'tk-nm-note', say('waiting')));
+  if (!known(ctx, note).canChange) return box;
+  const row = mk(doc, 'div', 'tk-research-do');
+  const button = (key, run) => {
+    const given = { key: `research-${key}-${one.id}`, label: say(`${key}For`, { name }), text: say(key), run };
+    row.append(barButton(doc, given));
+  };
+  const edit = () => askWhy(ctx, note, { group, other: one.note, link: one });
+  // Without a reason there is nothing to agree with yet, so it asks for one.
+  const agree = () => save(ctx, () => post(ctx, '/keep', { id: one.id, rev: one.rev }), say('saved', { name }));
+  if (!one.isMine) button('keep', one.why ? agree : edit);
+  button('edit', edit);
+  const at = `${ctx.coreBase()}/edges/${encodeURIComponent(one.id)}`;
+  button('remove', () => save(ctx, () => ctx.userApi()(at, { method: 'DELETE' }), say('removed', { name })));
+  box.append(row);
+  return box;
+}
+
+function draw(ctx, note) {
+  const { doc, screen } = ctx;
+  const found = known(ctx, note);
+  const body = screen.body.research;
+  body.textContent = '';
+  if (!found) return;
+  for (const group of GROUPS) {
+    const these = found.links.filter(isOf(group));
+    if (these.length > 0) body.append(menuHeading(doc, say(group.title)));
+    body.append(...these.map((one) => drawOne(ctx, note, group, one)));
+  }
+  if (found.links.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('none')));
+  if (!found.canChange) return void body.append(mk(doc, 'p', 'tk-nm-note', say('inBrowser')));
+  for (const group of GROUPS.filter(({ add }) => add))
+    body.append(
+      menuRow(doc, { key: `research-${group.add}`, label: say(group.add), run: () => choose(ctx, note, group) }),
+    );
+}
+
+export function openResearch(ctx, note, anchor) {
+  draw(ctx, note);
+  ctx.screen.panels.open('research', anchor);
+}

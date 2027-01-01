@@ -362,6 +362,7 @@ export function renderNoteScreen(ctx, screen, view) {
   screen.nameParts();
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
+    screen.drawSubline = () => keepFocus(doc, hostEl, () => renderSubline(ctx, view));
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
     const drawLayouts = () => renderLayoutPanel(ctx, screen.body.layout, { ...view, run: screen.run });
