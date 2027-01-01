@@ -62,6 +62,13 @@ export function assertHasView(db, noteId, deltas) {
   throw new Refusal('not_found', 'The view is not there any more.');
 }
 
+/** A draft stays with its view. One of no view would never go, and a view could get two. */
+export function assertSameView(row, deltas) {
+  if (row.owner_id !== DRAFT_OWNER || deltas === undefined) return;
+  const of = typeof deltas === 'string' ? readOf(deltas) : deltas?.of;
+  if (of !== readOf(row.deltas_json)) throw new Refusal('schema', 'A draft stays with its view.');
+}
+
 /** The draft that goes along when a view is removed. */
 export const goesWithView = (db, row) =>
   row.owner_id === VIEW_OWNER ? draftOf(db, row.target_container_id, row.id) : undefined;

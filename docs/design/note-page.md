@@ -51,11 +51,10 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 | Inside another note | One line, a card with its first lines, or all of it. Opening it goes into the note itself             |
 | Opened              | List, Document or Canvas, beside the note's other layouts (Board, Calendar, Table and so on in #3337) |
 
-- A note opens in the view that was used last, on every device: the one that is picked is kept with the note at once, and
-  Undo goes back (Roger, 31 December 2026). A new note opens as a Document.
-  **This is how it works today, and it changes with saved views (#3851).** Roger decided on 1 January 2027 that a view doesn't save
-  itself while the user explores. A change of the look is then a draft that is kept by itself, so nothing is lost, and the saved
-  view stays as it was. Words, values and drawings are still saved at once.
+- A note opens in the view that was used last, on every device. A new note opens as a Document.
+- **A view doesn't save itself while the user explores** (Roger, 1 January 2027, #3851). A change of the look, a picked layout
+  too, is a draft that is kept by itself, so nothing is lost, and the saved view stays as it was until Save view. Words, values
+  and drawings are saved at once. In a note with nothing in it, a picked layout is saved at once: there is nothing to explore.
 - Its name is its first heading, or its first words when it has none. Moving other things on the canvas never renames it.
 - A nested note shown in full inside another shows the notes in it as one line each, so nothing nests without end.
 

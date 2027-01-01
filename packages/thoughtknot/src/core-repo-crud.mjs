@@ -17,7 +17,7 @@ import { assertMayFreeze } from './core-repo-frozen.mjs';
 import { keepMarkOut } from './marked-private.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
-import { goesWithView } from './user-views.mjs';
+import { assertSameView, goesWithView } from './user-views.mjs';
 
 const PLACEMENT_EDITABLE = new Set([
   'x',
@@ -277,6 +277,7 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   const updates = pickPatch(patch, VIEW_OVERRIDE_EDITABLE, 'view_overrides');
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: updates.persistence === 'saved' });
   if ('deltas_json' in updates) updates.deltas_json = optionsToSave(studioDb.db, existing.deltas_json, updates.deltas_json); // prettier-ignore
+  assertSameView(existing, updates.deltas_json);
   keepMarkOut(studioDb, { properties_json: updates.deltas_json }, { properties_json: existing.deltas_json });
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };

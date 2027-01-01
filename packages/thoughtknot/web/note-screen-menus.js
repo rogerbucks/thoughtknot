@@ -196,7 +196,10 @@ export function keepFocus(doc, hostEl, draw) {
   const active = doc.activeElement;
   const key = active?.dataset?.k && hostEl.contains?.(active) ? active.dataset.k : null;
   const out = draw();
-  if (key && active.isConnected === false) findKey(hostEl, key)?.focus?.();
+  // A box that took the focus while it was drawn, such as the name of a new view, keeps it.
+  const now = doc.activeElement;
+  const isTaken = now && now !== active && now !== hostEl && hostEl.contains?.(now);
+  if (key && active.isConnected === false && !isTaken) findKey(hostEl, key)?.focus?.();
   return out;
 }
 

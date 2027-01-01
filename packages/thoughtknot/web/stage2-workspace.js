@@ -45,16 +45,15 @@ import { afterPlaces } from './note-after-places.js';
 import { beginDrawn, endDrawn, onlyMoved, takeMoved } from './note-moved.js';
 import { drawThese } from './note-screen-pictures.js';
 import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
+import { setOptions } from './note-options.js';
+import { holdOthers } from './note-views-held.js';
+import { drawLeftOut } from './note-left-out.js';
+import { canHaveViews, shownNote } from './note-views.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, showTimeline } from './note-timeline.js';
 import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
 import { buildQuickLookSummary, computeBreadcrumbTrail, createQuickLookController } from './uxin-nav-and-preview.js';
-import {
-  buildUpdateDefaultPatch,
-  createCalmModeOverride,
-  renderViewOverrideBar,
-  resolveEffectiveView,
-} from './view-overrides.js';
+import { createCalmModeOverride, resolveEffectiveView } from './view-overrides.js';
 import { say } from './stage2-workspace-words.js';
 
 /** The bars with no note in them, for an empty vault and until the first notes arrive. */
@@ -65,7 +64,7 @@ function renderEmptyScreen(ctx) {
 
 /** Draws the open note. `moved` is what moved on it when nothing else changed, and then its items stay (#3942). */
 function renderStage(ctx, moved = null) {
-  const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
+  const { doc, hostEl, ui, local, getStepInSetting } = ctx;
   // What is not drawn now is not drawn by a move either.
   const was = local.drawn;
   local.drawn = null;
@@ -89,27 +88,7 @@ function renderStage(ctx, moved = null) {
     [...[...placementsByParent.values()].flat(), ...wayToOthers(nodesById)],
     nodesById,
   );
-  const savedOverrides = local.viewOverrides.filter((v) => v.target_container_id === activeNode.id);
-  renderViewOverrideBar({
-    doc,
-    targetEl: ui.overrideHost,
-    container: activeNode,
-    activeOverride: local.activeOverride,
-    savedOverrides,
-    canEditDefault: !activeNode._virtual,
-    callbacks: {
-      onReset: () => ctx.setOverride(null),
-      onSelectSaved: (id) => ctx.setOverride(savedOverrides.find((v) => v.id === id) || null),
-      onSaveMyView: async (payload) => {
-        if (activeNode._virtual) return void setStatus(say('openFirst'));
-        await api(`${coreBase()}/view-overrides`, { method: 'POST', body: payload });
-        await loadStage(ctx);
-        setStatus(say('savedView', { name: payload.name }));
-      },
-      onUpdateDefault: (patch) => saveDefaultView(ctx, activeNode, patch),
-    },
-  });
-  const eff = resolveEffectiveView(activeNode, local.activeOverride);
+  const eff = resolveEffectiveView(shownNote(ctx, activeNode), local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
   const edges = looseLinks(local);
   keepPenFor(ctx, activeNode, eff);
@@ -133,7 +112,6 @@ function renderStage(ctx, moved = null) {
     onNavigate: (id) => ctx.openNote(id, { back: true }),
     onEditTitle: (...title) => void ctx.saveTitle(...title),
     onClearFilter: () => clearFilter(ctx),
-    onKeepView: () => void saveDefaultView(ctx, activeNode, buildUpdateDefaultPatch(activeNode, local.activeOverride)),
   });
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
@@ -181,6 +159,7 @@ function renderStage(ctx, moved = null) {
         });
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
         drawInNotes(ctx);
+        drawLeftOut(ctx);
         drawAllPictures(ctx, eff.layout_mode);
         afterPlaces(ctx);
         endDrawn(ctx, drawn);
@@ -189,16 +168,6 @@ function renderStage(ctx, moved = null) {
   });
   local.viewWas = null;
   renderInspectorPanel(ctx, nodesById, activeNode);
-}
-
-async function saveDefaultView(ctx, node, patch) {
-  await ctx.api(`${ctx.coreBase()}/nodes/${encodeURIComponent(node.id)}`, {
-    method: 'PATCH',
-    body: { expected_rev: node.rev, patch },
-  });
-  ctx.local.activeOverride = null;
-  await loadStage(ctx);
-  ctx.setStatus(say('opensThisWay', { name: node.title || say('thisNote') }));
 }
 
 function areaNameOf(ctx) {
@@ -220,6 +189,7 @@ async function loadStage(ctx, { moved = false } = {}) {
     Object.assign(all, await readPlacesAgain(ctx));
     if (isLate()) return;
     ctx.shown = turn;
+    holdOthers(ctx, all);
     const only = moved ? onlyMoved(ctx, all) : null;
     ctx.lists = Object.keys(all);
     Object.assign(local, all);
@@ -314,9 +284,19 @@ export function createStage2Workspace({
         ...(local.activeOverride || { target_container_id: local.activeContainerId, owner_id: 'reader', name: '' }),
         ...patch,
       }),
+    /** Changes how the open note looks. What nobody can keep, such as all topics together, only shows that way for now. */
+    changeLook: (patch) => {
+      const { activeContainerId: id } = local;
+      if (ctx.userApi() && canHaveViews(ctx, id)) return setOptions(ctx, id, () => patch);
+      const { layout, ...rest } = patch;
+      return ctx.applyTemporaryOverride({ ...rest, ...(layout ? { layout_mode: layout } : {}) });
+    },
     toggleCalmMode: () => {
       const eff = resolveEffectiveView(
-        local.nodes.find((n) => n.id === local.activeContainerId),
+        shownNote(
+          ctx,
+          local.nodes.find((n) => n.id === local.activeContainerId),
+        ),
         local.activeOverride,
       );
       const { activeContainerId: id, activeOverride: now, beforeCalm: was } = local;
