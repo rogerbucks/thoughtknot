@@ -231,3 +231,6 @@ export function renderFacts(doc, node) {
   }
   return list.children.length > 0 ? list : null;
 }
+
+/** The other records of a topic as a place to go back to. They are no note, so they are not among the notes. */
+export const othersPlace = (id) => (isOthers(id) ? { id, title: othersTitle(id) } : null);

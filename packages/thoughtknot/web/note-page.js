@@ -7,7 +7,7 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
-import { isOthers, onlyOthers, othersTitle, renderFacts } from './other-records.js';
+import { onlyOthers, othersPlace, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -265,9 +265,7 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   const step = local.steps.at(-1);
   if (step && step.to === local.activeContainerId) {
     if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
-    const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
-    // From the other records of a topic, which are no note.
-    if (isOthers(step.from)) return { id: step.from, title: othersTitle(step.from) };
+    const from = othersPlace(step.from) ?? local.nodes.find((n) => n.id === step.from && !n.deleted_at);
     if (from) return { id: from.id, title: from.title || untitled() };
   }
   // It was opened from another screen, so going back goes there.
