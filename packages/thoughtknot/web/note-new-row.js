@@ -7,6 +7,7 @@ import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { keyOf, saveNew, takesLetters } from './note-table-edit.js';
 import { isOffline } from './save-state.js';
+import { whereToAdd } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteNewRow', {
@@ -23,7 +24,8 @@ const LOOK_MS = 500;
 
 /*
  * Each row that is not stored yet is a line: its `text`, its column, and the `id` that its row has or will have, so that
- * trying again never makes two. The one in the box is a draft, in `local.rowDrafts`. The others of a note are its queue:
+ * trying again never makes two. `into` is the note that it goes in, from when its box opened: a view can show another note
+ * (#3841), and another view can be open by the time that it is saved. The one in the box is a draft, in `local.rowDrafts`. The others of a note are its queue:
  * on their way in `local.newRows`, or held in `local.unsaved` when they could not be saved.
  */
 const queueName = ({ noteId }) => `rows/${noteId}`;
@@ -33,7 +35,14 @@ const zoneOf = ({ base }) => base.split('/').at(-1);
 const isBlank = ({ text }) => !text.trim();
 const newId = () =>
   `node-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (one) => one.toString(16).padStart(2, '0')).join('')}`;
-const newLine = (col, text = '') => ({ text, col: col.id, id: newId(), isMade: false, isNamed: true });
+const newLine = (col, text = '', into = null) => ({
+  text,
+  col: col.id,
+  id: newId(),
+  isMade: false,
+  isNamed: true,
+  into,
+});
 
 const queueOf = ({ local }, at) => local.newRows?.get(keyIn(at)) ?? local.unsaved.get(keyIn(at))?.row ?? null;
 
@@ -156,9 +165,10 @@ async function tryAgain(ctx, row) {
 async function store(ctx, row, line) {
   const col = colOf(ctx, line.col);
   const make = async () => {
-    if (!noteOf(ctx, row.noteId)) throw new Error(say('gone'));
+    if (!noteOf(ctx, line.into ?? row.noteId)) throw new Error(say('gone'));
     const title = col === NAME ? line.text.trim() : undefined;
-    const action = { kind: 'note', into: row.noteId, id: line.id, title, isQuiet: true };
+    const to = { into: line.into ?? row.noteId, isSet: Boolean(line.into) };
+    const action = { kind: 'note', ...to, id: line.id, title, isQuiet: true };
     await ctx.addThing('create_element', action, () => (line.isMade = true));
     if (!line.isMade) throw new Error(say('noAnswer'));
   };
@@ -236,7 +246,7 @@ function goOn({ doc, ui }, { next }) {
 async function finish(ctx, draft, { closes = true, next = null } = {}) {
   const { local, saving } = ctx;
   const { line } = draft;
-  draft.line = newLine(colOf(ctx, line.col));
+  draft.line = newLine(colOf(ctx, line.col), '', line.into);
   if (closes && local.rowDrafts?.get(draft.noteId) === draft) local.rowDrafts.delete(draft.noteId);
   if (isBlank(line)) return void keepDraft(ctx, draft);
   const row = queueOf(ctx, draft) ?? { base: draft.base, noteId: draft.noteId, lines: [] };
@@ -332,6 +342,7 @@ export function newRowButton(table, note) {
   const { doc, local } = ctx;
   const isOpen = note.id === local.activeContainerId;
   const at = { base: ctx.coreBase(), noteId: note.id };
+  const into = whereToAdd(local, note.id)?.id ?? null;
   table.newRowKey = isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`;
   const holder = mk(doc, 'span', 'tk-t-new');
   const waiting = mk(doc, 'span', 'tk-t-typed');
@@ -342,9 +353,13 @@ export function newRowButton(table, note) {
     const chosen = table.cols.find((one) => one.id === local.newRowCol);
     local.rowDrafts ??= new Map();
     let draft = local.rowDrafts.get(note.id);
-    if (draft?.key !== table.newRowKey || !draft.box?.isConnected) {
+    if (draft?.key !== table.newRowKey || draft.line.into !== into || !draft.box?.isConnected) {
       if (draft) leave(ctx, draft);
-      draft = { ...at, key: table.newRowKey, line: newLine(chosen && takesLetters(chosen) ? chosen : NAME, text) };
+      draft = {
+        ...at,
+        key: table.newRowKey,
+        line: newLine(chosen && takesLetters(chosen) ? chosen : NAME, text, into),
+      };
       local.rowDrafts.set(note.id, draft);
       drawBox(table, draft, holder, button);
       if (text) draft.box.oninput();
@@ -371,7 +386,8 @@ export function newRowButton(table, note) {
     if (isLetter) open(ev.key);
   };
   const now = local.rowDrafts?.get(note.id);
-  if (now?.key === table.newRowKey && now.base === at.base) drawBox(table, now, holder, button);
+  if (now?.key === table.newRowKey && now.base === at.base && now.line.into === into)
+    drawBox(table, now, holder, button);
   table.toNewRow = (col) => {
     local.newRowCol = col?.id ?? null;
     open();

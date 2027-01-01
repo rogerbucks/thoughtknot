@@ -171,7 +171,7 @@ function renderNamed(ctx, list, name, run) {
   const { doc, local } = ctx;
   const parentId = whereToAdd(local)?.id ?? local.activeContainerId;
   const row = (props) => list.appendChild(menuRow(doc, props));
-  const usable = isAllAreas(parentId) ? [] : listExistingToAdd(local, parentId, name);
+  const usable = isAllAreas(local.activeContainerId) ? [] : listExistingToAdd(local, parentId, name);
   const same = namesakes(local, name);
   const canUse = same.filter((n) => usable.includes(n));
   const isHere = (n) => local.placements.some((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === n.id);

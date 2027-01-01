@@ -288,12 +288,12 @@ function findRealPlacement(local, parentId, childId) {
   );
 }
 
-/** The note that something new goes in: the open one, or `into`. */
-export function whereToAdd(local, into = null) {
+/** The note that something new goes in: the open one, or `into`. With `isSet` that was worked out before, and it stays. */
+export function whereToAdd(local, into = null, isSet = false) {
   // A view that shows the items of another note takes a new one in there (#3841).
   const { activeContainerId: open } = local;
   const wanted = into || open || local.rootNodeId;
-  const opened = wanted === open && showsOthers(local, wanted) ? local.dataFrom.id : wanted;
+  const opened = !isSet && wanted === open && showsOthers(local, wanted) ? local.dataFrom.id : wanted;
   const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
@@ -306,7 +306,7 @@ export function whereToAdd(local, into = null) {
  */
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const activeContainer = whereToAdd(local, action.into);
+  const activeContainer = whereToAdd(local, action.into, action.isSet);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = title || newTitle(kind);

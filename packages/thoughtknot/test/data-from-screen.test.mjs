@@ -230,3 +230,32 @@ test('a new note in a lane of such a view gets the value of the lane, in the not
   const tags = fx.db.db.prepare('SELECT tag FROM node_tags WHERE node_id = ?').pluck().all(id);
   assert.deepEqual(tags, ['blue']);
 });
+
+test('a row that is typed just before another view opens goes in the note that was showing then', async (t) => {
+  const fx = await start(t);
+  await fx.choose('jobs');
+  const { pickLayout } = await import('../web/note-layout-keep.js');
+  const { showView } = await import('../web/note-view-jobs.js');
+  const ctx = fx.ws.inner();
+  pickLayout(ctx, 'table');
+  await untilQuiet();
+  const titles = (id) => held(fx, id).map((one) => fx.repo.getNode(one).title);
+  /** Types a row, and opens another view before the press that leaves the box is over. */
+  const typeAndGo = async (words, to) => {
+    await fx.pressKeyed('new-row');
+    const box = fx.byKey('box-new-row');
+    box.value = words;
+    box.oninput();
+    box.onblur();
+    showView(ctx, to);
+    await untilQuiet();
+    await new Promise((go) => setTimeout(go, 100));
+    await untilQuiet();
+  };
+  await typeAndGo('For jobs', 'first');
+  assert.deepEqual([titles('jobs').includes('For jobs'), titles('plan')], [true, ['own']]);
+  pickLayout(ctx, 'table');
+  await untilQuiet();
+  await typeAndGo('For plan', rows(fx, 'app:view')[0].id);
+  assert.deepEqual([titles('jobs').includes('For plan'), titles('plan')], [false, ['own', 'For plan']]);
+});
