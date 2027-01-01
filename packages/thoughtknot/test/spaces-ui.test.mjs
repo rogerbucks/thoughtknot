@@ -5,6 +5,7 @@ import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { showSpaceName, spaceTag } from '../web/space-name.js';
 import { keepPrivateIn } from '../web/private-lock.js';
+import { moveRows } from '../web/note-screen-move.js';
 import { copyRowFor } from '../web/spaces-copy.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -263,12 +264,13 @@ async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given 
 }
 
 test('letting an assistant in asks who it is, says what it means, and stopping changes nothing', async () => {
-  const { press, submit, read, field, sent } = await withAssistants({ accepts: [] });
+  const { press, submit, read, field, sent, doc } = await withAssistants({ accepts: [] });
   await press('Change Client A');
   await press('Assistants');
   assert.match(read(), /No assistant can use this workspace/);
   await press('Let it in: Antigravity');
   assert.match(read(), /takes only assistants that you trust.*carry words from one to the other/);
+  assert.notEqual(doc.activeElement?.textContent, 'Let it in', 'Enter pressed twice gives nothing');
   await press('Let it in');
   assert.match(read(), /Is it you\?/);
   await press('Back');
@@ -577,6 +579,19 @@ test('the row is not there beside an assistant, for private notes, or with one w
     copyRowFor({ ...ctx, doc: one.doc }, [{ id: 'topic-here', kind: 'topics' }]),
     'a topic can start a new one',
   );
+});
+
+test('the panel is shut before the window for another workspace opens, so Escape is the window’s', async () => {
+  const page = await opened({ copies: copying({}) });
+  page.dialog.close();
+  const done = [];
+  const ctx = { doc: page.doc, userApi: () => ({}), coreBase: () => '/api/core/research' };
+  ctx.panels = { close: () => done.push(page.dialog.open ? 'late' : 'panel shut') };
+  const body = page.doc.createElement('div');
+  moveRows(ctx, body, { target: 'item', nodes: [{ id: 'topic-here', kind: 'topics' }] });
+  await body.querySelectorAll('button')[0].onclick();
+  await tick();
+  assert.deepEqual(done, ['panel shut']);
 });
 
 test('an outside assistant from before is one card, and the answer needs no code', async () => {
