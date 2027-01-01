@@ -78,17 +78,36 @@ test('a date is grouped by month and year, and by the month alone', async (t) =>
   assert.match(lines(fx)[0], /\[January 2 /);
 });
 
-test('a row stays in its place while its group is changed, and a new row comes in the last group', async (t) => {
+test('a row stays in its place while its group is changed, until the user leaves the table', async (t) => {
+  const columns = [
+    { name: 'Plant', kind: 'text' },
+    { name: 'Price', kind: 'money', currency: 'AUD' },
+    { name: 'Bed', kind: 'text' },
+  ];
+  const rows = ROWS.map(([plant, price, , bed]) => [plant, price, bed]);
+  const fx = await openData(t, { rows, columns });
+  await order(fx, 'group-by-c_3');
+  const before = ['Rose', 'Mint', 'Fern', 'Sage', 'Moss'];
+  assert.deepEqual(fx.column('Plant'), before);
+  await fx.type(0, 'Bed', 'South');
+  assert.deepEqual(fx.column('Plant'), before);
+  // Saving another cell reads the totals again, and that moves nothing either.
+  await fx.type(0, 'Price', '20');
+  assert.deepEqual(fx.column('Plant'), before);
+  assert.match(lines(fx)[0], /North 2/);
+  fx.table().dispatch('focusout', { relatedTarget: null });
+  await settle();
+  assert.deepEqual(fx.column('Plant'), ['Mint', 'Rose', 'Fern', 'Sage', 'Moss']);
+  assert.match(lines(fx)[0], /North 1/);
+});
+
+test('a new row comes in the last group, ready to type in', async (t) => {
   const fx = await openData(t, { rows: ROWS });
-  await order(fx, 'group-by-c_1');
   await order(fx, 'group-by-c_4');
-  await fx.type(0, 'Plant', 'Thyme');
-  assert.match(lines(fx)[0], /North.*2/);
   await fx.tap(fx.bar('data-add-row-'));
   await settle();
-  const seen = lines(fx);
-  assert.match(seen.at(-3), /No Bed.*2/);
-  assert.equal(fx.box(5, 'Plant') !== null, true);
+  assert.match(lines(fx).at(-3), /No Bed 2/);
+  assert.notEqual(fx.box(5, 'Plant'), null);
 });
 
 test('a column that makes too many groups says so, and can be let go', async (t) => {

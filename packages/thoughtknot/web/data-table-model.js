@@ -307,6 +307,8 @@ export async function readHead(ctx, model) {
   if (!out || turn !== model.turn) return;
   // Somebody added or removed rows meanwhile, or moved one to another group, so those on the screen may be elsewhere.
   const placesOf = (groups = []) => JSON.stringify(groups.map(({ key, from }) => [key, from]));
+  // While the user is still in the table, its rows and their headings stay where they are.
+  if (model.isBehind) out.groups = model.groups;
   const isMoved = placesOf(out.groups) !== placesOf(model.groups);
   if (isMoved || out.all !== model.all || out.count !== model.count) reload(ctx, model);
   else takeHead(model, out);
