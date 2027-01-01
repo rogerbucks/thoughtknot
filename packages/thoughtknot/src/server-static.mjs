@@ -135,6 +135,19 @@ export function scriptHashes(html) {
     .join(' ');
 }
 
+/** A test copy says so from the first moment, also before anybody has signed in. web/app-version.js adds the ship later. */
+function markTest(html) {
+  if (process.env.THOUGHTKNOT_TEST_COPY !== '1') return html;
+  return html
+    .replace('<title>ThoughtKnot</title>', '<title>TEST · ThoughtKnot</title>')
+    .replace(/<span [^>]*id="app-?version-?badge"[^>]*><\/span>/i, (span) =>
+      span
+        .replace('class="mm-badge"', 'class="mm-badge tk-test-flag"')
+        .replace(' hidden', '')
+        .replace('></', '>TEST</'),
+    );
+}
+
 export function serveStaticOrStudio(method, pathname, res) {
   if (method !== 'GET') return false;
   if (pathname === '/lib/router.mjs') {
@@ -156,9 +169,11 @@ export function serveStaticOrStudio(method, pathname, res) {
       '  <meta name="apple-mobile-web-app-title" content="ThoughtKnot" />',
     ].join('\n');
     // The browser gets the fonts from the app itself. Antigravity can't, so there they are in the page.
-    const html = buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS, isServed: true }).replace(
-      '</head>',
-      () => `${pwaHeadTags}\n</head>`,
+    const html = markTest(
+      buildMcpAppHtml({ mcpBridgeJs: HTTP_BRIDGE_JS, isServed: true }).replace(
+        '</head>',
+        () => `${pwaHeadTags}\n</head>`,
+      ),
     );
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
@@ -190,6 +205,8 @@ export function serveStaticOrStudio(method, pathname, res) {
     'content-security-policy':
       "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
   });
-  res.end(ext === '.css' ? applyLook(fs.readFileSync(filePath, 'utf8')) : fs.readFileSync(filePath));
+  if (ext === '.css') res.end(applyLook(fs.readFileSync(filePath, 'utf8')));
+  else if (rel === 'index.html') res.end(markTest(fs.readFileSync(filePath, 'utf8')));
+  else res.end(fs.readFileSync(filePath));
   return true;
 }

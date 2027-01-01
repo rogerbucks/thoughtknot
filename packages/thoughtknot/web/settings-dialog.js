@@ -1531,7 +1531,7 @@
         id: 'settings-vault-root',
         label: say('vaultRootFolder3'),
         value: cfg.vaultRoot || '',
-        placeholder: '~/.thoughtknot/vault',
+        placeholder: window.__TK_VERSION__?.isTest() ? '~/.thoughtknot-test/vault' : '~/.thoughtknot/vault',
         hint: say('pathWhereYour'),
       });
       tagSearchable(fVault.wrap, {

@@ -3004,6 +3004,8 @@ function showSurface({ skipStage2Load = false } = {}) {
   markNoteScreen();
   quickButtons?.show();
   document.body.classList.toggle('is-publisher-page', isPub);
+  // The canvas is under these screens, so its tools would do nothing that can be seen.
+  document.body.classList.toggle('is-off-canvas', isPub || isResearch || isReview);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
