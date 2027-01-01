@@ -2,6 +2,7 @@
 // ordinary one: what is typed in it is kept as any other typing (#3497), and a row is made at Enter or on leaving.
 // The one rule: words are let go of only after the server has said that they are stored.
 
+import { isGivenTitle } from './common-words.js';
 import { noteOf, whenReleased } from './note-fields-data.js';
 import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -39,6 +40,13 @@ const queueOf = ({ local }, at) => local.newRows?.get(keyIn(at)) ?? local.unsave
 
 /** Its column can be deleted by now. Then the words go in the name, so they are not lost and hold up no other row. */
 const colOf = ({ local }, id) => local.fields.find((field) => field.id === id) ?? NAME;
+
+/** The rows that are not stored yet stand beside the button, also when the table is not drawn again. */
+function showQueue(ctx, at, more = []) {
+  const here = ctx.ui.treeHost.querySelectorAll?.('.tk-t-typed') ?? [];
+  const text = (queueOf(ctx, at)?.lines ?? []).map((line) => line.text).join(' · ');
+  for (const el of [...here, ...more]) if (el.dataset.noteId === at.noteId) el.textContent = text;
+}
 
 /** Closing the page asks first while anything waits here. */
 function watchClosing(ctx) {
@@ -119,7 +127,10 @@ export function restoreRows(ctx, base, { note, lines }, name) {
   const at = { base, noteId: note };
   const row = queueOf(ctx, at) ?? { ...at, lines: [] };
   // The app can have closed just when a line went from the box to the queue, and then it is in both.
-  const more = lines.filter((line) => !row.lines.some((one) => one.id === line.id));
+  const more = lines
+    .filter((line) => !line.id || !row.lines.some((one) => one.id === line.id))
+    // An earlier version kept lines that had none yet.
+    .map((line) => ({ ...line, id: line.id ?? newId() }));
   // The one in the box was the last.
   row.lines = name === draftName(at) ? [...row.lines, ...more] : [...more, ...row.lines];
   if (!row.isGoing) hold(ctx, row);
@@ -160,7 +171,10 @@ async function store(ctx, row, line) {
     await ctx.screen.run(() => make().catch(note), { stays: true });
     if (failed || !line.isMade) throw failed ?? new Error(say('noAnswer'));
   }
-  if (col !== NAME) await saveNew(ctx, { node: { id: line.id }, col }, line.text);
+  // An earlier version made the row first, and gave it its name after that.
+  const title = noteOf(ctx, line.id)?.title;
+  const isNamed = col === NAME && !(line.text.trim() !== title && isGivenTitle(title));
+  if (!isNamed) await saveNew(ctx, { node: { id: line.id }, col }, line.text);
 }
 
 /** Makes a row for each line, one after the other. A line leaves the queue only once it is stored. */
@@ -181,6 +195,7 @@ async function makeRows(ctx, row) {
     }
     row.lines = row.lines.filter((one) => one !== line);
     void keepQueue(ctx, row);
+    if (isHere()) showQueue(ctx, row);
     goOn(ctx, line);
     keepInSight(ctx, row);
   }
@@ -274,7 +289,7 @@ function drawBox(table, draft, holder, button) {
   const next = (more) => {
     box.value = '';
     void finish(ctx, draft, more);
-    table.showQueue();
+    showQueue(ctx, draft);
   };
   for (const type of ['onclick', 'ondblclick']) box[type] = (ev) => ev.stopPropagation();
   box.oninput = () => {
@@ -318,11 +333,9 @@ export function newRowButton(table, note) {
   table.newRowKey = isOpen ? 'new-row' : `new-row-${note.id}|${firstCopy}`;
   const holder = mk(doc, 'span', 'tk-t-new');
   const waiting = mk(doc, 'span', 'tk-t-typed');
+  waiting.dataset.noteId = note.id;
   holder.append(waiting);
-  table.showQueue = () => {
-    waiting.textContent = (queueOf(ctx, at)?.lines ?? []).map((line) => line.text).join(' · ');
-  };
-  table.showQueue();
+  showQueue(ctx, at, [waiting]);
   const open = (text = '') => {
     const chosen = table.cols.find((one) => one.id === local.newRowCol);
     local.rowDrafts ??= new Map();
