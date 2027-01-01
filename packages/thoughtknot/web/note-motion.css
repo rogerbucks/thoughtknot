@@ -80,6 +80,13 @@
   initial-value: 0px;
 }
 
+/* How far they go before they look the same again. What is in the item has its own. */
+@property --tk-slide-most {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 20px;
+}
+
 /* Items. What runs round or pulses is drawn over the item, so that its words and the timeline's effects stay as they are. */
 .tk-note-screen [data-look-box-move] {
   --move-long: 1.6s;
@@ -154,6 +161,10 @@
   animation: tk-box-dots calc(var(--move-long) * 1.5) linear infinite;
 }
 
+.tk-note-middle.is-in-motion [data-look-box-move='drift'][data-look-box-fill='dots'] {
+  --tk-slide-most: 12px;
+}
+
 .tk-note-middle.is-in-motion [data-look-box-move='drift'][data-look-box-fill='grid'] {
   --tk-slide-most: 14px;
 }
@@ -176,13 +187,13 @@
 
 @keyframes tk-box-stripes {
   to {
-    --tk-slide: var(--tk-slide-most, 20px);
+    --tk-slide: var(--tk-slide-most);
   }
 }
 
 @keyframes tk-box-dots {
   to {
-    background-position: var(--tk-slide-most, 12px) 0;
+    background-position: var(--tk-slide-most) 0;
   }
 }
 
@@ -227,6 +238,6 @@
 
   .tk-note-middle.is-in-motion :is(.is-ink-flow, .is-ink-arrow, .is-ink-wobble, .is-ink-pulse, [data-look-box-move]),
   .tk-note-middle.is-in-motion [data-look-box-move]::after {
-    animation-name: none;
+    animation-name: none !important;
   }
 }

@@ -135,7 +135,19 @@ test('it moves only in the note that is open, and never in print', () => {
   const starts = [...css.matchAll(/([^{}]*)\{[^{}]*animation(?:-name)?: tk-/g)].map(([, by]) => by.trim());
   assert.equal(starts.length, 8);
   for (const by of starts) assert.match(by, /\.tk-note-middle\.is-in-motion\s/);
-  assert.match(css, /@media print \{[\s\S]*animation-name: none/);
+  assert.match(css, /@media print \{[\s\S]*animation-name: none !important/);
+  // What stops all movement for a device that asks for that leaves it to the button here.
+  const names = [...css.matchAll(/is-in-motion\s+(\.is-ink-\w+|\[data-look-box-move='\w+'\])/g)].map(
+    ([, name]) => name,
+  );
+  assert.equal(new Set(names).size, 7);
+  for (const file of ['ui-access.css', 'styles.css']) {
+    const all = fs.readFileSync(new URL(`../web/${file}`, import.meta.url), 'utf8');
+    const rules = [...all.matchAll(/([^{}]*)\{[^{}]*animation: none !important/g)].map(([, by]) => by);
+    assert.ok(rules.length > 0, file);
+    for (const by of rules.flatMap((one) => one.split(/,\s*(?=:not|\*)/)))
+      for (const name of names) assert.ok(by.includes(name), `${file} ${name} ${by}`);
+  }
 });
 
 test('an item moves with its style, a role or the note can set that, and the pause button is there for it', async (t) => {
