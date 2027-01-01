@@ -107,7 +107,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, call
     };
     return b;
   };
-  const open = () => callbacks.onOpen?.(id);
+  const open = () => callbacks.onOpen?.(id, { isButton: true });
   if (mode === 'chip') {
     const chip = button('tk-map-chip', `🗺️ ${name}`, open);
     Object.assign(chip.dataset, { quicklookType: 'map_chip', quicklookId: id });
@@ -131,7 +131,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, call
   };
   box.ondblclick = (ev) => {
     ev?.stopPropagation?.();
-    if (!ev?.target?.closest?.('button')) open();
+    if (!ev?.target?.closest?.('button')) callbacks.onOpen?.(id);
   };
   return box;
 }

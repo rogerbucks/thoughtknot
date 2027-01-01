@@ -234,9 +234,9 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       if (!ctx.inkController?.getState().drawMode) ctx.selectItem(id);
     },
     countIn: (id) => itemsIn(ctx, id).length,
-    onOpen: (id) => {
+    onOpen: (id, { isButton = false } = {}) => {
       // While several are picked, two quick presses pick one and let it go.
-      if (!local.picked && !ctx.inkController?.getState().drawMode) ctx.openNote(id);
+      if ((isButton || !local.picked) && !ctx.inkController?.getState().drawMode) ctx.openNote(id);
     },
     onJumpToNode: (id) => selectAndInspect(id),
     onSelectTab: (cid, tabId) => {
