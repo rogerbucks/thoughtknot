@@ -59,7 +59,7 @@ export function bindBand(ctx, isEmpty) {
     if (!shown) {
       shown = mk(doc, 'div', 'tk-band');
       shown.setAttribute('aria-hidden', 'true');
-      doc.body.append(shown);
+      (doc.body ?? hostEl).append(shown);
     }
     const { left, top, width, height } = boxTo(ev);
     Object.assign(shown.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
@@ -70,6 +70,8 @@ export function bindBand(ctx, isEmpty) {
     const box = boxTo(ev);
     end();
     if (isMoved) pickIn(ctx, box, ev.shiftKey || ev.ctrlKey || ev.metaKey);
+    // The click comes at once, if it comes here at all.
+    setTimeout(() => (isMoved = false));
   });
   doc.addEventListener?.('pointercancel', end);
   doc.addEventListener?.(

@@ -214,3 +214,7 @@ export function measureDrawnSize(layers) {
   }
   return width && height ? { width: width + AFTER, height: height + AFTER } : { width: 0, height: 0 };
 }
+
+/** Where to scroll to after a zoom from `from` to `to`, so that what is at `point` of the view stays there. */
+export const scrollAfterZoom = ({ scroll, point, from, to }) =>
+  scroll.map((n, i) => ((n + point[i]) * to) / from - point[i]);

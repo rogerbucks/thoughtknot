@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bindViewPan } from '../web/view-pan.js';
-import { measureDrawnSize } from '../web/container-nav-bar-core.js';
+import { measureDrawnSize, scrollAfterZoom } from '../web/container-nav-bar-core.js';
+import { bindBand } from '../web/note-screen-band.js';
 
 /** A view that can be scrolled, and the page round it, which only keep what listens. */
 function fakeView() {
@@ -63,4 +64,67 @@ test('fit goes by what is drawn, and not by the size of the layers', () => {
     height: 524,
   });
   assert.deepEqual(measureDrawnSize([{ children: [] }]), { width: 0, height: 0 });
+});
+
+/** A note with two items on it, as far as the selection box looks. */
+function fakeNote() {
+  const heard = {};
+  const listen = (name, fn) => (heard[name] ??= []).push(fn);
+  const item = (id, left) => ({
+    dataset: { nodeId: id },
+    parentElement: { closest: () => ({ dataset: { nodeId: 'open' } }) },
+    getBoundingClientRect: () => ({ left, top: 10, right: left + 100, bottom: 60 }),
+  });
+  const items = [item('a', 10), item('b', 200)];
+  const made = () => ({ style: {}, setAttribute() {}, remove() {} });
+  const ctx = {
+    doc: { addEventListener: listen, createElement: made },
+    hostEl: { append() {}, getClientRects: () => [1] },
+    ui: {
+      treeHost: { querySelectorAll: () => items },
+      scroll: {
+        clientWidth: 500,
+        clientHeight: 500,
+        addEventListener: listen,
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      },
+    },
+    local: { activeContainerId: 'open', placements: items.map((el) => ({ child_id: el.dataset.nodeId, parent_id: 'open' })) }, // prettier-ignore
+    userApi: () => true,
+    drawItemBar() {},
+  };
+  const send = (name, more = {}) => {
+    const ev = { target: { matches: () => true }, pointerId: 1, pointerType: 'mouse', button: 0, ...more };
+    ev.preventDefault = () => (ev.isTaken = true);
+    ev.stopPropagation = () => (ev.isStopped = true);
+    for (const fn of heard[name] ?? []) fn(ev);
+    return ev;
+  };
+  const drag = (from, to, more = {}) => {
+    send('pointerdown', { clientX: from[0], clientY: from[1] });
+    send('pointermove', { clientX: to[0], clientY: to[1] });
+    send('pointerup', { clientX: to[0], clientY: to[1], ...more });
+    return send('click');
+  };
+  bindBand(ctx, '.empty');
+  return { ctx, send, drag };
+}
+
+test('a box on empty space selects what it touches, Shift adds to it, and Escape gives it up', () => {
+  const { ctx, send, drag } = fakeNote();
+  assert.equal(drag([0, 0], [150, 100]).isStopped, true, 'letting go is not a press on the note');
+  assert.deepEqual(ctx.local.picked.ids, ['a']);
+  drag([180, 0], [250, 100], { shiftKey: true });
+  assert.deepEqual(ctx.local.picked.ids, ['a', 'b']);
+  assert.equal(send('pointerdown', { clientX: 0, clientY: 0 }).isTaken, true, 'no words are selected');
+  send('pointermove', { clientX: 400, clientY: 100 });
+  send('keydown', { key: 'Escape' });
+  send('pointerup', { clientX: 400, clientY: 100 });
+  assert.deepEqual(ctx.local.picked.ids, ['a', 'b']);
+  assert.equal(send('click').isStopped, undefined, 'a press alone goes on to the note');
+});
+
+test('zooming with the pointer keeps what is under it there', () => {
+  assert.deepEqual(scrollAfterZoom({ scroll: [100, 50], point: [200, 100], from: 1, to: 2 }), [400, 200]);
+  assert.deepEqual(scrollAfterZoom({ scroll: [400, 200], point: [200, 100], from: 2, to: 1 }), [100, 50]);
 });

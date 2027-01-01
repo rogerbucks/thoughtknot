@@ -3,17 +3,29 @@
 
 const { hypot } = Math;
 const SLIP = 4;
-/** What keeps the right button, the middle button and Space for itself. */
+/** What keeps the right button, the middle button and Space for itself, so that its menu opens too. */
 const OWN =
-  'input, textarea, select, button, a, video, audio, summary, [contenteditable]:not([contenteditable="false"])';
+  'input, textarea, select, button, a, img, video, audio, summary, [contenteditable]:not([contenteditable="false"])';
 
 const isOwn = (target) => Boolean(target?.closest?.(OWN));
+
+/** Whether the right button is on words that are selected, which have Copy in their menu. */
+function isOnSelection(doc, { clientX, clientY }) {
+  const chosen = doc.getSelection?.();
+  if (!chosen || chosen.isCollapsed) return false;
+  return Array.from({ length: chosen.rangeCount }, (_, i) => chosen.getRangeAt(i)).some((range) =>
+    [...range.getClientRects()].some(
+      (box) => clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom,
+    ),
+  );
+}
 
 export function bindViewPan(view, { doc = view?.ownerDocument, mark = view } = {}) {
   if (!view?.addEventListener || !doc?.addEventListener) return () => {};
   let from = null;
   let isSpace = false;
   let isMoved = false;
+  let isClickDue = false;
   const bound = [];
   const on = (at, name, fn, capture) => {
     at.addEventListener?.(name, fn, capture);
@@ -33,15 +45,24 @@ export function bindViewPan(view, { doc = view?.ownerDocument, mark = view } = {
     'pointerdown',
     (ev) => {
       isMoved = false;
+      isClickDue = false;
       const isOther = ev.button === 1 || ev.button === 2;
       if (ev.pointerType !== 'mouse' || !(isOther || (ev.button === 0 && isSpace)) || isOwn(ev.target)) return;
+      if (ev.button === 2 && isOnSelection(doc, ev)) return;
       const box = view.getBoundingClientRect();
       // The scrollbars are a part of it too.
       if (ev.clientX > box.left + view.clientWidth || ev.clientY > box.top + view.clientHeight) return;
       // Nothing under the pointer is drawn on, dragged or selected.
       ev.preventDefault();
       ev.stopPropagation();
-      from = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, left: view.scrollLeft, top: view.scrollTop };
+      from = {
+        id: ev.pointerId,
+        button: ev.button,
+        x: ev.clientX,
+        y: ev.clientY,
+        left: view.scrollLeft,
+        top: view.scrollTop,
+      };
     },
     true,
   );
@@ -50,21 +71,33 @@ export function bindViewPan(view, { doc = view?.ownerDocument, mark = view } = {
     const [dx, dy] = [ev.clientX - from.x, ev.clientY - from.y];
     if (!isMoved && hypot(dx, dy) < SLIP) return;
     isMoved = true;
+    // Only the left button ends in a click, which is then not a press on anything.
+    isClickDue = from.button === 0;
     mark.classList?.add('is-panning');
     Object.assign(view, { scrollLeft: from.left - dx, scrollTop: from.top - dy });
   });
-  on(doc, 'pointerup', (ev) => from?.id === ev.pointerId && end());
+  on(doc, 'pointerup', (ev) => {
+    if (from?.id !== ev.pointerId) return;
+    end();
+    // The click comes at once, if it comes here at all.
+    setTimeout(() => (isClickDue = false));
+  });
   on(doc, 'pointercancel', end);
   // A Mac opens the menu as the button goes down, which would end the drag before it starts. A menu from the keyboard
   // or from a long press is not from button 2.
-  on(view, 'contextmenu', (ev) => ev.button === 2 && !isOwn(ev.target) && ev.preventDefault(), true);
+  on(
+    view,
+    'contextmenu',
+    (ev) => ev.button === 2 && !isOwn(ev.target) && !isOnSelection(doc, ev) && ev.preventDefault(),
+    true,
+  );
   // Letting go after Space and drag is not a press on what is under it.
   on(
     view,
     'click',
     (ev) => {
-      if (!isMoved) return;
-      isMoved = false;
+      if (!isClickDue) return;
+      isClickDue = false;
       ev.preventDefault();
       ev.stopPropagation();
     },

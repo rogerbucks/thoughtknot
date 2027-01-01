@@ -184,6 +184,9 @@
       background-image: radial-gradient(var(--tk-border) 1px, transparent 1px);
       background-size: 22px 22px;
     }
+    /* A drag on the canvas is never a drag over words. */
+    #stage { user-select: none; -webkit-user-select: none; }
+    #stage :is(input, textarea) { user-select: text; -webkit-user-select: text; }
     .layer { position: absolute; inset: 0; width: 2000px; height: 1200px; }
     #edges { pointer-events: none; z-index: 2; }
     #nodes { pointer-events: none; z-index: 3; }

@@ -259,10 +259,12 @@ button:disabled {
   touch-action: none;
   /* A drag on the canvas is never a drag over words. */
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .canvas-wrap :is(input, textarea) {
   user-select: text;
+  -webkit-user-select: text;
 }
 
 .canvas-wrap.is-panning,

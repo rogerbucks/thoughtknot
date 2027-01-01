@@ -8,6 +8,7 @@ import {
   hasNativePopover,
   measureContentSize,
   measureDrawnSize,
+  scrollAfterZoom,
   mk,
   positionPopoverFallback,
   stepZoom,
@@ -345,12 +346,12 @@ export function attachContainerNav(containerEl, options = {}) {
     ev.stopPropagation();
     // What is under the pointer stays under it.
     const box = viewportEl.getBoundingClientRect?.() || { left: 0, top: 0 };
-    const [x, y] = [(ev.clientX || 0) - box.left, (ev.clientY || 0) - box.top];
-    const was = zoom;
-    const at = [(viewportEl.scrollLeft || 0) + x, (viewportEl.scrollTop || 0) + y];
+    const point = [(ev.clientX || 0) - box.left, (ev.clientY || 0) - box.top];
+    const scroll = [viewportEl.scrollLeft || 0, viewportEl.scrollTop || 0];
+    const from = zoom;
     applyScale(stepZoom(zoom, ev.deltaY < 0 ? 'in' : 'out', 1.1, options.minZoom, options.maxZoom));
-    viewportEl.scrollLeft = (at[0] * zoom) / was - x;
-    viewportEl.scrollTop = (at[1] * zoom) / was - y;
+    const [left, top] = scrollAfterZoom({ scroll, point, from, to: zoom });
+    Object.assign(viewportEl, { scrollLeft: left, scrollTop: top });
   };
   viewportEl.addEventListener?.('wheel', onWheel, { passive: false });
   const stopPan = options.pan ? bindViewPan(viewportEl, { doc }) : null;
