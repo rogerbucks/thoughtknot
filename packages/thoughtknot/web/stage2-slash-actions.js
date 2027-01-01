@@ -4,7 +4,7 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
-import { showsOthers } from './note-views.js';
+import { showsOthers, showsRows } from './note-views.js';
 import { addOthers, areaOfOthers, isOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -293,7 +293,9 @@ export function whereToAdd(local, into = null, isSet = false) {
   // A view that shows the items of another note takes a new one in there (#3841).
   const { activeContainerId: open } = local;
   const wanted = into || open || local.rootNodeId;
-  const opened = !isSet && wanted === open && showsOthers(local, wanted) ? local.dataFrom.id : wanted;
+  // The rows of a data table take no items, so there it goes in the note itself.
+  const isElsewhere = !isSet && wanted === open && showsOthers(local, wanted) && !showsRows({ local }, { id: wanted });
+  const opened = isElsewhere ? local.dataFrom.id : wanted;
   const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);

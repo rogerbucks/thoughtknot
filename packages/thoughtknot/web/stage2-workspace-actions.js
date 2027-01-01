@@ -16,7 +16,7 @@ import { arranged, itemsIn, leaveNew, optionsOf } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderDataTable } from './data-table.js';
 import { DATA_VIEWS } from './data-table-views.js';
-import { shownNote } from './note-views.js';
+import { optionsHome, shownNote } from './note-views.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { renderRowOf } from './data-table-note.js';
 import { renderNoteTable } from './note-table.js';
@@ -279,7 +279,8 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     drawTile: (node) => drawTile(ctx, node, treeOf(ctx).kidsOf(node.id).length, callbacks),
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     renderData: (node, how) => {
-      const as = node.id === local.activeContainerId ? layoutNow(ctx, node) : null;
+      const isOpen = optionsHome(ctx, node.id) === local.activeContainerId;
+      const as = isOpen ? layoutNow(ctx, nodesById.get(local.activeContainerId)) : null;
       return DATA_VIEWS.includes(as) ? ctx.drawRowsAs(node, as) : renderDataTable(ctx, node, how);
     },
     renderRowOf: (node) => renderRowOf(ctx, node),

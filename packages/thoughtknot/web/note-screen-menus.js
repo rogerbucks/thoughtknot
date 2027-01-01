@@ -201,7 +201,7 @@ export function renderElsewhere(doc, body, { text, url, key }) {
   body.append(link, mk(doc, 'p', 'tk-nm-note tk-nc-url', url));
 }
 
-const FOCUSABLE = 'button:not([disabled]), input, select, [tabindex="0"]';
+const FOCUSABLE = 'button:not([disabled]):not([hidden]), input, select, [tabindex="0"]';
 
 function findKey(root, key) {
   // A key can have quotes of its own, such as that of a number in a pivot.

@@ -13,13 +13,13 @@ const readAs = (raw) => {
 };
 const sourceIn = (raw) => readAs(raw)?.from ?? null;
 
-/** It holds items, and they are its own: a topic only lists, and a data table has its own screen. */
+/** It holds items, and they are its own, or it is a data table with its rows. A topic only lists. */
 const canBeSource = (db, id) =>
   Boolean(
     db
       .prepare(
-        `SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL AND role = 'container'
-           AND kind NOT IN ('dataset', 'topics', 'grouping')`,
+        `SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL
+           AND (kind = 'dataset' OR (role = 'container' AND kind NOT IN ('topics', 'grouping')))`,
       )
       .get(id),
   );
@@ -47,23 +47,53 @@ function showedOne(value, ids) {
   return Boolean(value) && typeof value === 'object' && Object.values(value).some((one) => showedOne(one, ids));
 }
 
+const IS_VIEW = `owner_id IN ('${VIEW_OWNER}', '${DRAFT_OWNER}')`;
+
+/** The views and drafts that showed one of these at some time, by their history. */
+function everShowed(db, ids) {
+  const history = db
+    .prepare("SELECT record_id AS id, diff_json FROM revisions WHERE table_name = 'view_overrides'")
+    .all();
+  return new Set(
+    history
+      .filter((one) => one.diff_json?.includes('from') && showedOne(readAs(one.diff_json), ids))
+      .map(({ id }) => id),
+  );
+}
+
+/**
+ * The rows that have rules about the columns of this data table: `now`, and `ever`, where only their history can. A draft says
+ * which source it has only when that is another one than its view has.
+ */
+export function rulesAbout(db, table) {
+  const rows = db.prepare(`SELECT id, deltas_json, deleted_at FROM view_overrides WHERE ${IS_VIEW}`).all();
+  const isOver = new Set(rows.flatMap((row) => (row.deleted_at ? [row.id] : [])));
+  const read = new Map(rows.map(({ id, deltas_json: raw }) => [id, readAs(raw) ?? {}]));
+  const sourceOf = (one) => ('from' in one ? one.from : (read.get(one.of)?.from ?? null));
+  const showed = everShowed(db, new Set([table]));
+  const didShow = (one, id) => showed.has(id) || showed.has(one.of);
+  // A draft that was saved has no source of its own, and its view can have another one since.
+  const isNow = (one, id) => sourceOf(one) === table || (isOver.has(id) && didShow(one, id));
+  const ids = (test) => [...read].flatMap(([id, one]) => (test(one, id) ? [id] : []));
+  return {
+    now: ids(isNow),
+    ever: ids((one, id) => isNow(one, id) || didShow(one, id)),
+  };
+}
+
 /**
  * A view of something that is gone for good goes for good with it: its filter and its name can repeat what was in there. One
  * that shows something else by now stays, without the history in which it did.
  */
 export function dropSourced(db, ids) {
   const gone = new Set(ids);
-  const which = `owner_id IN ('${VIEW_OWNER}', '${DRAFT_OWNER}')`;
   const rows = db
     .prepare(
       `SELECT v.id, v.deltas_json, v.deleted_at, n.deleted_at AS note_gone FROM view_overrides v
-       LEFT JOIN nodes n ON n.id = v.target_container_id WHERE v.${which}`,
+       LEFT JOIN nodes n ON n.id = v.target_container_id WHERE v.${IS_VIEW}`,
     )
     .all();
-  const history = db
-    .prepare("SELECT record_id AS id, diff_json FROM revisions WHERE table_name = 'view_overrides'")
-    .all();
-  const showed = new Set(history.filter((one) => one.diff_json?.includes('from') && showedOne(readAs(one.diff_json), gone)).map(({ id }) => id)); // prettier-ignore
+  const showed = everShowed(db, gone);
   // One that is in the Bin with its note comes back with that, so it stays too.
   const waits = (row) => row.deleted_at && row.note_gone;
   // A draft that was saved or put back says nothing of the source, and its view can have another one since.

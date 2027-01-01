@@ -1,6 +1,7 @@
 // What emptying the Bin takes out of the settings and the views of notes, and out of their history.
 import { isPlainObject } from './schema.mjs';
 import { USER_VIEWS_SQL } from './user-views.mjs';
+import { rulesAbout } from './core-view-source.mjs';
 
 /** Without the rules, such as those of a filter, that are about one of these columns. Kept JSON can be text in JSON. */
 function withoutRules(value, cols) {
@@ -21,11 +22,12 @@ function withoutRules(value, cols) {
 /** What the user filtered a column by can be a value of it, so it goes with the column, from the change log too. */
 export function dropRules(db, id, cols) {
   const gone = new Set(cols);
-  // A field can be in the views of any note, and a column only in those of its own table.
-  const where = id === null ? '? IS NULL' : 'target_container_id = ?';
+  // A field can be in the views of any note, and a column only in those of its own table, or in one that shows that table.
+  const about = id === null ? { now: [], ever: [] } : rulesAbout(db, id);
+  const where = '(@id IS NULL OR target_container_id = @id OR id IN (SELECT value FROM json_each(@about)))';
   const of = `(SELECT id FROM view_overrides WHERE ${where})`;
-  const clean = (read, save) => {
-    for (const { key, text } of db.prepare(read).all(id)) {
+  const clean = (read, save, ids) => {
+    for (const { key, text } of db.prepare(read).all({ id, about: JSON.stringify(ids) })) {
       if (!cols.some((one) => text.includes(one))) continue;
       const next = withoutRules(text, gone);
       if (next !== JSON.stringify(JSON.parse(text))) db.prepare(save).run(next, key);
@@ -34,10 +36,12 @@ export function dropRules(db, id, cols) {
   clean(
     `SELECT id AS key, deltas_json AS text FROM view_overrides WHERE ${where}`,
     'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?',
+    about.now,
   );
   clean(
     `SELECT rev_id AS key, diff_json AS text FROM revisions WHERE table_name = 'view_overrides' AND record_id IN ${of}`,
     'UPDATE revisions SET diff_json = ? WHERE rev_id = ?',
+    about.ever,
   );
 }
 

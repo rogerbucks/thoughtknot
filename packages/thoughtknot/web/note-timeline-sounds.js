@@ -64,7 +64,7 @@ const mimeOf = (node) => {
 };
 
 /** What can be put on the timeline: sounds and videos in the open note that have a file, and are not on it yet. */
-function inTheNote(ctx, tl) {
+export function inTheNote(ctx, tl) {
   const { local } = ctx;
   const on = new Set(tl.data.sounds.map((one) => one.nodeId));
   const here = new Set(placesShown(local, tl.noteId).map((p) => p.child_id));

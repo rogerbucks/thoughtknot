@@ -10,8 +10,8 @@ const rows = (fx, owner) =>
     .map((row) => ({ ...row, deltas: JSON.parse(row.deltas_json) }));
 const filter = (value) => ({ any: false, rules: [{ id: 'rule-0', field: 'c_1', part: null, op: 'has', value, to: null }] }); // prettier-ignore
 
-async function start(t) {
-  const fx = await openData(t, { at: 'table' });
+async function start(t, more = {}) {
+  const fx = await openData(t, { at: 'table', ...more });
   const press = async (key) => {
     assert.ok(fx.byKey(key), `there is a button ${key}`);
     await fx.press(key);
@@ -113,4 +113,24 @@ test('a filter that is changed just before another tab opens stays with its own 
   const [{ deltas }, ...more] = rows(fx, 'app:draft');
   assert.deepEqual([deltas.filter.rules[0].value, deltas.sort[0].down, more.length], ['Mint', false, 0]);
   assert.equal(rows(fx, 'app:options').length, 0);
+});
+
+test('a row that is dragged to another day leaves nothing to save on its tab', async (t) => {
+  const columns = [
+    { name: 'Job', kind: 'text' },
+    { name: 'From', kind: 'date' },
+    { name: 'Until', kind: 'date' },
+  ];
+  const fx = await start(t, { columns, rows: [['Dig', '2026-03-02', '2026-03-04']] });
+  await fx.add('calendar');
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  const item = fx.all().find((el) => el.dataset.k?.startsWith('data-item-'));
+  const day = fx.all().find((el) => el.classList.contains('tk-day') && el.children[0].dataset.group === '2026-03-10');
+  await fx.point('pointerdown', item);
+  await fx.point('pointermove', day, { clientX: 40, clientY: 40 });
+  await fx.point('pointerup', day, { clientX: 40, clientY: 40 });
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.equal((await fx.read())[0].c_2, '2026-03-10');
+  assert.equal(rows(fx, 'app:draft').length, 0);
+  assert.equal(rows(fx, 'app:view')[0].deltas.dates.start, 'c_2');
 });

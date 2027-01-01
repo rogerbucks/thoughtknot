@@ -18,6 +18,7 @@ import { inWords, propsOf } from './note-fields-data.js';
 import { headGroups } from './note-groups-view.js';
 import { measuresOf } from './note-measures.js';
 import { arrangeNote, groupsIn, optionsOf, setOptions } from './note-options.js';
+import { optionsHome } from './note-views.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
 import { isLinkIn } from './row-links.js';
@@ -340,7 +341,7 @@ export function renderDataView(ctx, node, { as, nth = 0, isFixed = false, kept =
   live.setAttribute('role', 'status');
   wrap.tabIndex = -1;
   // On its own screen the filter and the order are above it, as they are above the table.
-  const isOpen = ctx.local.activeContainerId === node.id && !kept;
+  const isOpen = ctx.local.activeContainerId === optionsHome(ctx, node.id) && !kept;
   wrap.append(...(isOpen ? [bar] : []), live, state, body);
   const view = {
     ctx,

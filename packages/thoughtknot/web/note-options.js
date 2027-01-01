@@ -22,7 +22,9 @@ import {
   viewAt,
   openViewId,
   parse,
+  optionsHome,
   shownNote,
+  showsRows,
   sourceOf,
   splitChange,
 } from './note-views.js';
@@ -116,7 +118,8 @@ const triedIn = (ctx, id) =>
 export const readKeptOptions = (raw) => tidy(parse(raw));
 
 /** The settings of a note, as its open view has them. `columns` is null while it shows every field its items have. */
-export function optionsOf(ctx, id) {
+export function optionsOf(ctx, of) {
+  const id = optionsHome(ctx, of);
   const { triedOptions: tried } = ctx.local;
   const from = (tried.size > 0 && tried.get(triedIn(ctx, id))?.deltas_json) || deltasNow(ctx, id, rowOf(ctx, id));
   if (!tidied.has(from)) tidied.set(from, tidy(from));
@@ -170,13 +173,14 @@ export async function saveOptions(ctx, id, change, { isFound = false, at = madeI
   await ctx.loadStage();
 }
 
-/** Makes one change as one step of Undo, and leaves an open panel open. */
-export function setOptions(ctx, id, change) {
+/** Makes one change as one step of Undo, and leaves an open panel open. `isFound` is as above. */
+export function setOptions(ctx, of, change, { isFound = false } = {}) {
+  const id = optionsHome(ctx, of);
   const { local } = ctx;
   const at = madeIn(ctx, id);
   const save = async (isAgain = false) => {
     try {
-      await ctx.asStep(() => saveOptions(ctx, id, change, { at }));
+      await ctx.asStep(() => saveOptions(ctx, id, change, { at, isFound }));
     } catch (err) {
       takeAll(ctx);
       await ctx.loadStage();
@@ -350,7 +354,20 @@ function withSource(ctx, placementsByParent) {
   const id = local.activeContainerId;
   local.dataFrom = local.views && canHaveViews(ctx, id) ? sourceOf(ctx, id) : null;
   if (!local.dataFrom?.isHere) return placementsByParent;
-  const places = (placementsByParent.get(local.dataFrom.id) ?? [])
+  const { id: from } = local.dataFrom;
+  if (showsRows(ctx, { id })) {
+    // A data table is there as a whole, in the one place that the note has then. Its rows are no items.
+    const whole = {
+      id: `virtual-root-from-${from}`,
+      parent_id: id,
+      child_id: from,
+      order_idx: 0,
+      rev: 0,
+      _virtual: true,
+    };
+    return new Map(placementsByParent).set(id, [whole]);
+  }
+  const places = (placementsByParent.get(from) ?? [])
     .filter((p) => p.child_id !== id)
     .map((p) => ({ ...p, id: `virtual-root-from-${p.id}`, parent_id: id, rev: 0, _virtual: true }));
   return new Map(placementsByParent).set(id, places);
@@ -370,7 +387,8 @@ export function arranged(ctx, { placementsByParent: stored, nodesById }) {
   const next = new Map(placementsByParent);
   for (const id of insideOf(local.activeContainerId, placementsByParent)) {
     const places = placementsByParent.get(id);
-    if (!places) continue;
+    // What is set for the rows of a table is not for the table.
+    if (!places || (id === local.activeContainerId && showsRows(ctx, { id }))) continue;
     const override = id === local.activeContainerId ? local.activeOverride : null;
     const layout = resolveEffectiveView(shownNote(ctx, nodesById.get(id)), override).layout_mode;
     const shown = arrangeNote(ctx, id, { places, nodesById, layout });

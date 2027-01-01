@@ -5,7 +5,7 @@ import { layoutName } from './layout-picker.js';
 import { filterOf, groupOf, setOptions } from './note-options.js';
 import { ruleWords, testOf } from './note-rules.js';
 import { undoThis } from './note-screen-undo.js';
-import { draftRow, openView, openViewId, parse, setOpenView, viewAt, viewsOf } from './note-views.js';
+import { draftRow, openView, openViewId, parse, setOpenView, viewAt, viewsOf, withFrom } from './note-views.js';
 import { takeAll } from './note-views-held.js';
 import { asNew, change, keepInView, keepLast, make, remove } from './note-views-save.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -129,7 +129,8 @@ export const addView = (ctx, layout) =>
  */
 export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
   const id = noteOf(ctx);
-  if (!isNew && !openView(ctx, id).isFirst) return setOptions(ctx, id, () => ({ from }));
+  const now = openView(ctx, id);
+  if (!isNew && !now.isFirst) return setOptions(ctx, id, () => withFrom(ctx, id, viewAt(ctx, id, now.id) ?? now, from));
   if (from === null) return Promise.resolve();
   return job(ctx, async () => {
     const views = viewsOf(ctx, id);
