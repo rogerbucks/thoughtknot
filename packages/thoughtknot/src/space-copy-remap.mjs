@@ -199,8 +199,11 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
   const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
   // What the user made of it in the other workspace is no result here.
-  const fresh = (value) =>
-    isPlainObject(value?.research) ? { ...value, research: startedAgain(value.research) } : value;
+  const fresh = (value) => {
+    if (!isPlainObject(value)) return value;
+    const { research_suggested: _suggested, ...kept } = value;
+    return isPlainObject(kept.research) ? { ...kept, research: startedAgain(kept.research) } : kept;
+  };
   const withFields = (given) => {
     const value = fresh(given);
     return isPlainObject(value?.properties) ? { ...value, properties: withKeysThere(value.properties, fields) } : value;

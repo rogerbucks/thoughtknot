@@ -191,6 +191,7 @@ function partOf(ctx, note, found) {
     save: (send, message) => saveStep(ctx, note, send, message),
     post: send,
     change: (change) => send('step', { id: note.id, rev: found.rev, change }),
+    suggested: (given) => send('suggested', { id: note.id, rev: found.rev, ...given }),
     revise: (message) => revise(ctx, note, message),
     redraw: () => draw(ctx, note),
     drawLink: (one) =>

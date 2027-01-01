@@ -233,7 +233,9 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
   copies.
 - **`research` is no evidence.** Like `reasons`, it is left out of the words of a source and of search, and a text in it that names a hidden note
   goes as a whole.
-- **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user.
+- **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user. It holds a step,
+  what would refute it, a result, a likelihood or what evidence is missing, and the user takes or drops each part. At most 50
+  notes can hold one at a time. That limit is for the workspace, not yet for each connection.
 - **An older version has no guard.** So the app looks in the log for who wrote the part. When that was not the user, it is shown as a suggestion.
 - **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges, until the challenged note itself is emptied out of it.
 - **Parked until an event** waits for one of two things that the app can see: the note is used in a new decision, or the evidence changes.

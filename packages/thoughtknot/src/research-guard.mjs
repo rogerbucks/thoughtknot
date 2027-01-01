@@ -1,7 +1,7 @@
 // Keeps `research` in a note to the user (#3573): what it is a step of, and what they made of it. Many routes write to a
 // note, so this watches the table itself, and a route can't forget it. The triggers belong to the open connection.
 import { isDeepStrictEqual } from 'node:util';
-import { needResearch } from './research-shape.mjs';
+import { MOST_SUGGESTED, SUGGESTED, needResearch } from './research-shape.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { whoWrites } from './who-writes.mjs';
 
@@ -70,14 +70,23 @@ export function putBackText(stored, text) {
   return next === given ? text : JSON.stringify(next);
 }
 
-function check(before, after) {
+/** Anyone may suggest. A new suggestion by someone else waits its turn once many notes hold one. */
+function checkSuggested(before, after, others) {
+  const [was, now] = [before, after].map((raw) => parse(raw)[SUGGESTED]);
+  if (now === undefined || was !== undefined || others < MOST_SUGGESTED) return;
+  throw new Refusal('forbidden', `${MOST_SUGGESTED} notes already hold a suggestion. The user looks at those first.`);
+}
+
+function check(before, after, others) {
   if (whoWrites().kind === 'copy') return 0;
+  if (!isByMe()) checkSuggested(before, after, others);
   const [was, now] = [before, after].map(heldIn);
   if (isDeepStrictEqual(was, now)) return 0;
   if (!isByMe()) {
     throw new Refusal(
       'forbidden',
-      'Only the user can set or change the research step of a note, in the browser where they signed in. Leave "research" as it is.',
+      'Only the user can set or change the research step of a note, in the browser where they signed in. Leave "research" ' +
+        `as it is. Put a suggestion in "${SUGGESTED}": {"step", "refute", "result": {"is", "why"}, "likelihood": {"is", "why"}, "missing"}.`,
     );
   }
   if (now !== undefined) needResearch(now);
@@ -114,11 +123,14 @@ export function guardResearch(db) {
   db.function('tk_research_link', (before, after, isSame, isHidden) =>
     checkLink({ before, after, isSame: isSame === 1, isHidden: isHidden === 1 }),
   );
+  // The others are counted only when a suggestion is being saved.
+  const others = `CASE WHEN instr(NEW.content_json, '${SUGGESTED}') = 0 THEN 0 ELSE (SELECT count(*) FROM main.nodes
+    WHERE deleted_at IS NULL AND id <> NEW.id AND instr(content_json, '"${SUGGESTED}"') > 0) END`;
   db.exec(`CREATE TEMP TRIGGER tk_research_new BEFORE INSERT ON main.nodes
-      BEGIN SELECT tk_research(NULL, NEW.content_json); END;
+      BEGIN SELECT tk_research(NULL, NEW.content_json, ${others}); END;
     CREATE TEMP TRIGGER tk_research_set BEFORE UPDATE OF content_json ON main.nodes
       WHEN NEW.content_json IS NOT OLD.content_json
-      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json); END;
+      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json, ${others}); END;
     CREATE TEMP TRIGGER tk_research_link_new BEFORE INSERT ON main.edges
       BEGIN SELECT tk_research_link(NULL, NEW.properties_json, 0, 0); END;
     CREATE TEMP TRIGGER tk_research_link_set BEFORE UPDATE ON main.edges

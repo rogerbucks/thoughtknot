@@ -16,6 +16,7 @@ import {
 import { keepAsItIs } from './research-recheck.mjs';
 import { revise, settle } from './research-settle.mjs';
 import { hasSteps, setSteps } from './research-steps.mjs';
+import { useSuggestion } from './research-suggest.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -26,6 +27,7 @@ const CHANGES = {
   '/research/revise': revise,
   '/research/answer': answerChallenge,
   '/research/recheck': keepAsItIs,
+  '/research/suggested': useSuggestion,
 };
 
 /** What private notes say of a research note. These are asked for in Private, and saved there. */

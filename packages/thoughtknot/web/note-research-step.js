@@ -58,6 +58,16 @@ const say = wordsFor('researchStep', {
   withdraw: 'Withdraw',
   withdrawAsk: 'Why do you withdraw it?',
   reopen: 'Open it again',
+  suggestion: 'Suggested, and not yours until you take it over',
+  suggestStep: 'Make it a {what}',
+  suggestRefute: 'What would refute it: {what}',
+  suggestResult: 'Result: {what}. {why}',
+  suggestLikelihood: 'Likelihood: {what}. {why}',
+  suggestMissing: 'Evidence still missing: {what}',
+  takeOver: 'Use it',
+  takeOverFor: 'Use it: {what}',
+  drop: 'Dismiss',
+  dropFor: 'Dismiss: {what}',
   changesResearch:
     'A private note speaks about this. These buttons change the research note, which assistants can read.',
   revise: 'Revise in a new note',
@@ -271,10 +281,43 @@ function confidenceWords({ level, why, title = '' }) {
  * Draws the step of a note, or asks what the note is. `it` has the screen, the note, what was read of it, the panel's body,
  * and how to save, to change the step and to draw the panel again.
  */
+const SUGGESTS = {
+  step: (value) => say('suggestStep', { what: say(value) }),
+  refute: (value) => say('suggestRefute', { what: value }),
+  result: ({ is, why }) => say('suggestResult', { what: say(is), why }),
+  likelihood: ({ is, why }) => say('suggestLikelihood', { what: say(is), why }),
+  missing: (value) => say('suggestMissing', { what: value }),
+};
+
+/** What an assistant suggests, part by part, each with its own answer. */
+function drawSuggested(it) {
+  const { ctx, body, found } = it;
+  const { doc } = ctx;
+  if (!found.suggested) return;
+  body.append(mk(doc, 'p', 'tk-nm-note', say('suggestion')));
+  for (const [part, value] of Object.entries(found.suggested)) {
+    const what = SUGGESTS[part](value);
+    const box = mk(doc, 'div', 'tk-research-part');
+    const line = mk(doc, 'p', '', what);
+    line.dir = 'auto';
+    const row = mk(doc, 'div', 'tk-research-do');
+    const answer = (key, use) => {
+      const run = () => it.save(() => it.suggested({ part, use }), say('saved'));
+      const label = say(`${key}For`, { what });
+      row.append(barButton(doc, { key: `research-${key}-${part}`, label, text: say(key), run }));
+    };
+    if (part !== 'missing') answer('takeOver', true);
+    answer('drop', false);
+    box.append(line, row);
+    body.append(box);
+  }
+}
+
 export function drawStep(it) {
   const { ctx, body, found } = it;
   const { doc } = ctx;
   const { step } = found;
+  drawSuggested(it);
   if (!step) return found.canChange ? chooseStep(it) : undefined;
   const { result } = step;
   const isOfNow = result?.isOfNow;
