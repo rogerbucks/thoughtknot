@@ -226,7 +226,8 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 - **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.
 - **The user who takes the link itself away has looked at the challenge,** so that closes it. Deleting a note never does.
 - **Settling or withdrawing a note with a reason** answers what was open on it, because both sides were on the screen. The answer goes with the
-  result: once Undo takes that back, the challenge is open again.
+  result: once Undo takes that back, the challenge is open again. A reason taken over from an assistant's suggestion answers
+  nothing: the user didn't write it, and a challenge may be newer than it.
 - **"Keep it" is an entry too,** with the note, the cause and the version of the cause. Recheck shows while a cause has none.
 - **Assistants never read the entries.** They are left out of every list of changes, search and the log. The screen gets them from routes for the
   user only. An assistant can see that a note is challenged only through research links that it may read.

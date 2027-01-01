@@ -185,6 +185,17 @@ test('an answer is asked for again when the statement, the evidence or a decisio
   assert.throws(() => user(() => answerChallenge(v.repo, old)), /changed while you were reading/);
 });
 
+test('the day to look again is the user’s own day, not the UTC one', (t) => {
+  const zone = process.env.TZ;
+  t.after(() => (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)));
+  process.env.TZ = 'Australia/Brisbane';
+  const v = open(t, 'claim', 'doubt');
+  v.join('contradicts', 'doubt', 'claim');
+  // Already the 2nd in Brisbane, and still the 1st by UTC.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T20:00:00Z') });
+  assert.equal(v.answer('claim', { kind: 'later', until: '2027-01-02' }).back, 'day');
+});
+
 test('settling a note with a reason answers what was open, and evidence for a refuted one opens it again', (t) => {
   const v = open(t, 'claim', 'doubt', 'buds');
   v.set('claim', { step: 'hypothesis' });
