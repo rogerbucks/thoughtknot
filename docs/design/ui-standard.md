@@ -236,6 +236,7 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 
 Accessibility view is judged with the setting **on**. With it off, a reviewer checks only the "Always on" column. These are
 serious faults: words lost at 200%, a task that needs a mouse, a control with no name, or movement that ignores the device.
+They are fixed first in the next ship. They hold PROD only when they are also in [What holds PROD](../agents/SHIPPING.md#what-holds-prod).
 Older screens that miss section 3 are listed, and do not hold up a ship.
 
 From Ship 4, Solution, Software, UX, Design and First-time user also check new and changed screens against the
