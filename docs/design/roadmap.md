@@ -165,7 +165,9 @@ Roger decides if it moves to Sara. Sara builds the rest, after Ship 4. What is t
 | 1 | **Group by, and sort by several columns,** on the screen of a data table (part of #3840) | Small. The server can do it already |
 | 2 | **Charts by group,** such as spend for each supplier (part of #3840) | A quick gain that needs nothing else |
 | 3 | **Understand a table:** a summary of each column, and a check for missing, doubled and odd values (#3845) | It uses the totals and filters that both kinds of table share |
+| 3b, place proposed, not agreed yet | **Show one row, or picked rows, in another note** (part of #3870) | Roger asked for it. It needs no saved views, but a privacy review before any code |
 | 4 | **Saved views** (#3851), then **Data from** and one filter for a page (#3841) | What comes later reads its data this way |
+| With 4, place proposed, not agreed yet | **Show a saved view, or rows by a rule, in another note** (rest of #3870) | It needs the settings of 4, and the same privacy review |
 | 5 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas and colours are built once |
 | 6 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
 | 7 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
