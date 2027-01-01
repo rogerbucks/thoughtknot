@@ -2,6 +2,7 @@
 // the loading. Nothing is stored before the user agrees to the list. See docs/design/folder-load.md.
 
 import { createRun, undoLoad } from './folder-load-run.js';
+import { unsent } from './unsent-files.js';
 import { mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { createStepWindow } from './step-window.js';
@@ -124,6 +125,15 @@ export function createFolderLoad({
     onClose: () => (run = null),
   });
   const { show, main, plain, row, text, tell, open } = win;
+
+  // The window lists names of private folders and files, so it empties and shuts when Private locks.
+  unsent.onPrivateClosed(() => {
+    if (zone !== 'private') return;
+    zone = null;
+    run?.stop();
+    show();
+    if (win.isOpen()) win.close();
+  });
 
   /** One line of a list with a number, which opens to show the names. */
   const group = (key, paths, hint = null) => {

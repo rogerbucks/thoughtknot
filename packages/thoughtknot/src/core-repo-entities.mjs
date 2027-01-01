@@ -267,6 +267,7 @@ export function createInkStrokeBatch(studioDb, strokes, ctx) {
 export function createViewOverrideRecord(studioDb, input, ctx, how = {}) {
   const ownerId = input.owner_id || 'default';
   assertMayWriteView(ctx.actorKind, ownerId, { ...how, isSaved: input.persistence === 'saved' });
+  keepMarkOut(studioDb, { properties_json: input.deltas_json });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
     const joined = joinOptions(db, ctx, input, ownerId);

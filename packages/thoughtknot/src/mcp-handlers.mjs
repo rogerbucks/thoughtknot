@@ -9,6 +9,7 @@ import { COVERS, endWith } from './answer-lines.mjs';
 import { AppSettingsStore } from './app-settings.mjs';
 import { storeForAssistant } from './assistant-store.mjs';
 import { isWindowPass, withWindowPass } from './app-window.mjs';
+import { withoutListMarks } from './own-notes.mjs';
 import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
@@ -127,7 +128,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs, { isSignedIn, givenName 
         whoWrites(),
       ),
     );
-    return isAppWindow ? answer : tellStyle(leaveOut(answer), ctx.appSettings);
+    return isAppWindow ? answer : tellStyle(withoutListMarks(leaveOut(answer)), ctx.appSettings);
   }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
