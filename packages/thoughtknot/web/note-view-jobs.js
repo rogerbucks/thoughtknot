@@ -16,6 +16,10 @@ const say = wordsFor('noteViewJobs', {
   made: '“{name}” is a new view.',
   isBack: '“{name}” is back as it was saved.',
   removed: '“{name}” was removed.',
+  removedAll: {
+    one: '“{name}” was removed, also from {count} other place.',
+    other: '“{name}” was removed, also from {count} other places.',
+  },
   failed: 'That view was not changed. {why}',
   by: '{what}, by {name}',
   more: '{name} {nth}',
@@ -31,7 +35,7 @@ const noteOf = (ctx) => ctx.local.activeContainerId;
  * Does one job after what is still being saved, and then draws what there is now. It is done to the view that was open when
  * the user asked for it, or to the one that is named, because another one can be open once it is its turn.
  */
-function job(ctx, fn, viewId = null) {
+export function job(ctx, fn, viewId = null) {
   const { local } = ctx;
   const id = noteOf(ctx);
   const at = viewId ?? openViewId(ctx, id);
@@ -56,7 +60,7 @@ function job(ctx, fn, viewId = null) {
   return local.optionsSaved;
 }
 
-function opens(ctx, id, viewId = null) {
+export function opens(ctx, id, viewId = null) {
   const { local } = ctx;
   if (viewId) setOpenView(ctx, id, viewId);
   local.newItems.clear();
@@ -128,22 +132,25 @@ export const saveView = (ctx) =>
     return say('saved', { name: nameOf(viewAt(ctx, id, view.id)) });
   });
 
+/** The name that is filled in for what a view shows now. */
+export const nameToKeep = (ctx, id, view) => freeName(ctx, id, nameNow(ctx, id, view, { ...view.look, ...view.draft }));
+
+/** Makes a view of what shows now, and gives its row. The one it was tried in goes back to what was saved. */
+export async function keepAsNew(ctx, id, view, wanted) {
+  const name = freeName(ctx, id, wanted);
+  const icon = view.icon ? { icon: view.icon } : {};
+  const look = { ...view.look, ...view.draft, ...icon };
+  const row = await make(ctx, id, 'app:view', { v: 1, ...look, at: after(viewsOf(ctx, id), view) }, { name });
+  await putOff(ctx, id, view.id);
+  return row;
+}
+
 /** Makes a view of what shows now, beside the one it was tried in. That one goes back to what was saved. */
 export const saveAsNew = (ctx) =>
   job(ctx, async (id, view) => {
-    const look = { ...view.look, ...view.draft };
-    const name = freeName(ctx, id, nameNow(ctx, id, view, look));
-    const icon = view.icon ? { icon: view.icon } : {};
-    const row = await make(
-      ctx,
-      id,
-      'app:view',
-      { v: 1, ...look, ...icon, at: after(viewsOf(ctx, id), view) },
-      { name },
-    );
-    await putOff(ctx, id, view.id);
+    const row = await keepAsNew(ctx, id, view, nameToKeep(ctx, id, view));
     opensNew(ctx, id, row);
-    return say('made', { name });
+    return say('made', { name: row.name });
   });
 
 export const putBack = (ctx) =>
@@ -197,19 +204,28 @@ export function moveAfter(ctx, viewId, afterId) {
   return moveView(ctx, viewId, others.findIndex((one) => one.id === afterId) + 1);
 }
 
+/** In how many levels a view is saved as well. It goes from them with the view. */
+export const savedCount = ({ local }, { id }) =>
+  (local.savedHere ?? []).filter(
+    (row) =>
+      parse(row.deltas_json).of === id && local.nodes.some((n) => n.id === row.target_container_id && !n.deleted_at),
+  ).length;
+
 export const removeView = (ctx) =>
   job(ctx, async (id, view) => {
     if (view.isFirst) return null;
     const views = viewsOf(ctx, id);
+    const count = savedCount(ctx, view);
+    const done = say(count > 0 ? 'removedAll' : 'removed', { name: nameOf(view), count });
     const beside = views[views.findIndex((one) => one.id === view.id) - 1] ?? views[1];
     if (openViewId(ctx, id) !== view.id) {
       await remove(ctx, view.row);
-      return say('removed', { name: nameOf(view) });
+      return done;
     }
     // The one beside it shows while this one is gone, so Undo opens this one again.
     setOpenView(ctx, id, beside.id);
     setOpenView(ctx, id, view.id);
     await remove(ctx, view.row);
     opens(ctx, id);
-    return say('removed', { name: nameOf(view) });
+    return done;
   });

@@ -218,6 +218,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'save-this',
+    title: 'Save something where you need it',
+    also: 'save this saved here pointer shortcut bookmark keep higher level topic picture file table view',
+    steps: [
+      'Press the three dots on a tab or beside a note in the side bar, then Save this. An item has it under More.',
+      'Type a name, and choose where to keep it.',
+      'It is listed there in the side bar. It shows what is there now, and is not a copy.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

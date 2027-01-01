@@ -9,6 +9,8 @@ import { canMove } from './note-screen-move.js';
 import { isFromRight } from './note-way.js';
 import { isOthers } from './other-records.js';
 import { region } from './region.js';
+import { isOpenNow, isSaved, renameSaved, savedIn } from './saved-here.js';
+import { viewSign } from './note-tabs.js';
 import { keepSide, openRows, readKept } from './side-bar-keep.js';
 import { bindRowDrag } from './side-bar-drag.js';
 import { makeGroup, nameRow, whatIn } from './side-bar-jobs.js';
@@ -35,6 +37,8 @@ const say = wordsFor('sideBar', {
   newGroup: 'New group',
   name: 'Name',
   none: 'Nothing here yet',
+  saved: 'Saved here: {name}',
+  savedView: 'Saved here: {name}, in {note}',
 });
 /** Two presses this close together on the name of a group rename it. */
 const TWICE_MS = 400;
@@ -140,14 +144,14 @@ function pressGroup(ctx, { id, path, isOpen }) {
   setOpen(ctx, id, !isOpen);
 }
 
-function boxFor(ctx, { id, path, node }) {
+function boxFor(ctx, { id, path, node, saved }) {
   const { side, doc } = ctx;
   // Another window can give it another name while this one is typed.
-  const was = node.title ?? '';
+  const was = saved ? saved.title : (node.title ?? '');
   const end = (text) => {
     side.naming = null;
     drawSideBar(ctx);
-    if (text !== null) nameRow(ctx, id, text, was);
+    if (text !== null) (saved ? renameSaved : nameRow)(ctx, id, text, was);
   };
   const after = () => findRow(side.list, path)?.querySelector('.tk-side-name')?.focus();
   const { isPressed } = side;
@@ -157,6 +161,20 @@ function boxFor(ctx, { id, path, node }) {
 
 const findRow = (list, path) => [...list.querySelectorAll('.tk-side-row')].find((el) => el.dataset.path === path);
 
+/** The name of something that is saved at this level, with the note that it is in. */
+function savedName(ctx, { path, saved }) {
+  const { doc } = ctx;
+  const { title, where, view, to, of } = saved;
+  const label = say(view ? 'savedView' : 'saved', { name: title, note: where });
+  const run = () => goTo(ctx, to, { view: of });
+  const more = view ? {} : { iconName: 'saved' };
+  const name = barButton(doc, { key: `side-${path}`, label, text: title, cls: 'tk-side-name is-saved', run, ...more });
+  if (view) name.prepend(viewSign(doc, view));
+  if (where !== title) name.querySelector('.tk-nb-text')?.append(mk(doc, 'small', '', where));
+  if (isOpenNow(ctx, saved)) name.setAttribute('aria-current', 'true');
+  return name;
+}
+
 function rowOf(ctx, row, { isStop, isNaming }) {
   const { doc } = ctx;
   const { id, path, depth, title, node, isOpen, count, isHere } = row;
@@ -165,11 +183,13 @@ function rowOf(ctx, row, { isStop, isNaming }) {
   item.style.setProperty?.('--depth', depth);
   const isGroup = isHeading(node);
   const label = count === null ? title : say('count', { name: title, count });
-  const name = barButton(doc, {
-    ...{ key: `side-${path}`, label, text: title, cls: isGroup ? 'tk-side-name is-heading' : 'tk-side-name' },
-    iconName: isGroup ? (isOpen ? 'opened' : 'closed') : signOf(node),
-    run: () => (isGroup ? pressGroup(ctx, row) : goTo(ctx, id)),
-  });
+  const plain = () =>
+    barButton(doc, {
+      ...{ key: `side-${path}`, label, text: title, cls: isGroup ? 'tk-side-name is-heading' : 'tk-side-name' },
+      iconName: isGroup ? (isOpen ? 'opened' : 'closed') : signOf(node),
+      run: () => (isGroup ? pressGroup(ctx, row) : goTo(ctx, id)),
+    });
+  const name = row.saved ? savedName(ctx, row) : plain();
   if (isGroup) name.setAttribute('aria-expanded', String(isOpen));
   if (isHere) name.setAttribute('aria-current', 'page');
   if (count !== null) name.append(mk(doc, 'span', 'tk-side-count', region().number(count)));
@@ -180,7 +200,7 @@ function rowOf(ctx, row, { isStop, isNaming }) {
     return item;
   }
   item.append(name);
-  const of = { id, path, startNaming: (one) => startNaming(ctx, one, path) };
+  const of = { id, path, saved: row.saved, startNaming: (one) => startNaming(ctx, one, path) };
   if (hasMenu(ctx, row)) item.append(dotsFor(ctx, of, { key: `side-more-${path}`, name: title }));
   // One row at a time takes the Tab key. The arrow keys go to the others.
   for (const el of item.querySelectorAll('button')) el.tabIndex = isStop ? 0 : -1;
@@ -208,12 +228,20 @@ function drawTree(ctx) {
   const openId = local.activeContainerId;
   // A name that is being typed stays where it is, unless what it names is gone.
   const box = list.querySelector('.tk-side-box');
-  if (!local.nodes.some((n) => n.id === side.naming)) side.naming = null;
+  const { naming } = side;
+  if (!isSaved(naming) && !local.nodes.some((n) => n.id === naming)) side.naming = null;
   if (side.naming && box && doc.activeElement === box) return;
   const tree = treeOf(ctx);
   openWay(ctx, tree, openId);
   const { most, show } = side;
-  const { head, rows, isCut } = rowsOf(tree, { show, openId, topic: local.rootNodeId, setOpen: openRows(ctx), most });
+  const { head, rows, isCut } = rowsOf(tree, {
+    show,
+    openId,
+    topic: local.rootNodeId,
+    setOpen: openRows(ctx),
+    most,
+    savedIn: (id) => savedIn(ctx, id),
+  });
   const top = list.scrollTop;
   list.textContent = '';
   list.setAttribute('aria-label', say('bar'));
@@ -305,7 +333,8 @@ function onKey(ctx, ev) {
   const jobs = {
     ArrowDown: () => go(rows[nth + 1]),
     ArrowUp: () => go(rows[nth - 1]),
-    F2: () => canMove(ctx, whatIn(ctx, path).nodes) && startNaming(ctx, id, path),
+    F2: () =>
+      (isSaved(id) ? Boolean(ctx.userApi()) : canMove(ctx, whatIn(ctx, path).nodes)) && startNaming(ctx, id, path),
     Home: () => go(rows[0]),
     End: () => go(rows.at(-1)),
     [inward]: () =>

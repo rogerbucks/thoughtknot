@@ -4,7 +4,8 @@
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { barButton, icon, menuRow, mk } from './note-screen-menus.js';
 import { bindTabDrag } from './note-tab-drag.js';
-import { addView, moveView, nameOf, removeView, saveAsNew, setIcon, showView } from './note-view-jobs.js';
+import { saveViewRow } from './save-this.js';
+import { addView, moveView, nameOf, removeView, saveAsNew, savedCount, setIcon, showView } from './note-view-jobs.js';
 import { nameView, viewSign } from './note-tabs.js';
 import { oneSign } from './region.js';
 import { pinFor, togglePin } from './side-bar-pins.js';
@@ -18,6 +19,7 @@ const say = wordsFor('noteViewPanels', {
   moveLeft: 'Move left',
   moveRight: 'Move right',
   remove: 'Remove',
+  alsoIn: { one: 'it is saved in {count} other place too', other: 'it is saved in {count} other places too' },
   pin: 'Pin to the side bar',
   unpin: 'Take it off the side bar',
   how: 'How should it look?',
@@ -35,22 +37,25 @@ function fillMenu(ctx, body) {
   const view = openView(ctx, id);
   const views = viewsOf(ctx, id);
   const at = views.indexOf(views.find((one) => one.id === view.id));
-  const row = (key, label, run, disabled = false) =>
-    menuRow(doc, { key, label, disabled, run: () => (screen.panels.close(), void run()) });
+  const row = (key, label, run, disabled = false, hint = null) =>
+    menuRow(doc, { key, label, hint, disabled, run: () => (screen.panels.close(), void run()) });
   const button = () => ui.tabRow.querySelector?.('[data-k="view-menu"]');
   // The row reads from the right in some languages, and then the next one is at the left.
   const isTurned = doc.defaultView?.getComputedStyle?.(ui.tabRow).direction === 'rtl';
   const [left, right] = isTurned ? [at + 1, at - 1] : [at - 1, at + 1];
+  const count = savedCount(ctx, view);
+  const usedIn = count > 0 ? say('alsoIn', { count }) : null;
   const isOut = (to) => to < 0 || to >= views.length;
   body.textContent = '';
   body.append(
     row('view-rename', say('rename'), () => nameView(ctx, view.id)),
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
     row('view-copy', say('saveNew'), () => saveAsNew(ctx)),
+    saveViewRow(ctx, body, () => screen.panels.close()),
     row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),
     row('view-left', say('moveLeft'), () => moveView(ctx, view.id, left), isOut(left)),
     row('view-right', say('moveRight'), () => moveView(ctx, view.id, right), isOut(right)),
-    ...(view.isFirst ? [] : [row('view-remove', say('remove'), () => removeView(ctx))]),
+    ...(view.isFirst ? [] : [row('view-remove', say('remove'), () => removeView(ctx), false, usedIn)]),
   );
 }
 

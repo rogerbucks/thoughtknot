@@ -16,6 +16,8 @@ import {
   stepsOf,
   whatIn,
 } from './side-bar-jobs.js';
+import { saveThingRows } from './save-this.js';
+import { takeOff } from './saved-here.js';
 import { movePin, pinFor, pinsOf, togglePin } from './side-bar-pins.js';
 import { titleIn, treeOf } from './side-bar-tree.js';
 import { wordsFor } from './words.js';
@@ -31,6 +33,8 @@ const say = wordsFor('sideMenu', {
   aNewGroup: 'A new group',
   pin: 'Pin to the side bar',
   unpin: 'Take it off the side bar',
+  takeOff: 'Take it off this list',
+  asItWas: 'the thing itself stays',
   removeGroup: 'Remove the group, keep its notes',
   inPlaces: { one: 'it goes from {count} place', other: 'it goes from all {count} places' },
   move: 'Move {name} to',
@@ -84,12 +88,13 @@ export function dotsFor(ctx, of, { key, name }) {
 }
 
 /** Whether a row has a menu. All topics, the records of a topic and what is in no topic are not notes. */
-export const hasMenu = (ctx, { node }) => Boolean(ctx.userApi()) && Boolean(node) && !node._virtual;
+export const hasMenu = (ctx, { node, saved }) => Boolean(ctx.userApi()) && Boolean(saved || (node && !node._virtual));
 
 function fill(ctx, of) {
   const { side } = ctx;
   side.menu.textContent = '';
   if (of.pin) fillPin(ctx, of.pin);
+  else if (of.saved) fillSaved(ctx, of);
   else fillRow(ctx, of);
 }
 
@@ -110,6 +115,12 @@ function fillPin(ctx, pin) {
   row('side-m-pin', say('unpin'), () => togglePin(ctx, pin.id, pin.of));
 }
 
+function fillSaved(ctx, { id, saved, startNaming }) {
+  const row = lineFor(ctx);
+  row('side-m-rename', say('rename'), () => startNaming(id));
+  row('side-m-off', say('takeOff'), () => takeOff(ctx, saved), { hint: say('asItWas') });
+}
+
 function fillRow(ctx, { id, path, startNaming }) {
   const { side } = ctx;
   const row = lineFor(ctx);
@@ -128,6 +139,8 @@ function fillRow(ctx, { id, path, startNaming }) {
   }
   if (isGroup(node))
     return row('side-m-remove', say('removeGroup'), () => removeGroup(ctx, id), { hint: usedIn(ctx, id) });
+  const from = path.split('/').at(-2) ?? null;
+  side.menu.append(...saveThingRows(ctx, side.menu, { node, from, close: () => side.panels.close() }));
   row('side-m-pin', say(pinFor(ctx, id) ? 'unpin' : 'pin'), () => togglePin(ctx, id));
 }
 

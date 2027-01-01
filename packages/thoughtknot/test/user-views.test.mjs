@@ -13,6 +13,7 @@ import { purgeUserViews } from '../src/core-repo-view-rules.mjs';
 import { createField, deleteField } from '../src/core-repo-fields.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { undoStep } from '../src/core-repo-undo.mjs';
+import { closeEphemeralSurface, sweepEphemeralSurfaces } from '../src/ephemeral-surfaces.mjs';
 import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
 import { keepLastView, readLastViews } from '../src/last-views.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
@@ -348,4 +349,145 @@ test('no assistant finds a pin or can make one, it is no change of the note, and
   assert.throws(() => fx.make('app:pin', { v: 1, of: null }, {}, { actorKind: 'ai', actorId: 'grok' }));
   assert.ok(!JSON.stringify(listHistory(fx.studioDb, {})).includes(pin.id));
   assert.deepEqual(collect(fx.studioDb.db, { ids: ['jobs'] }).rows.view_overrides, []);
+});
+
+const pointer = (fx, to, of = null, more = {}) =>
+  fx.make('app:pointer', { v: 1, to, of, at: 1 }, { target_container_id: 'house', name: 'Zebra bills', ...more });
+/** Jobs, with a view, is in House. */
+function withHouse(t) {
+  const fx = start(t);
+  fx.note('house', 'House');
+  return { fx, ...withViews(fx) };
+}
+
+test('a pointer goes to something that is there, is one of its kind, and keeps what it goes to', (t) => {
+  const { fx, view } = withHouse(t);
+  const first = pointer(fx, 'jobs', view.id);
+  const one = pointer(fx, 'jobs', view.id);
+  assert.equal(one.id, first.id, 'the same one again');
+  assert.notEqual(pointer(fx, 'jobs').id, one.id, 'the note itself is another one');
+  assert.equal(pointer(fx, 'jobs', 'first').owner_id, 'app:pointer');
+  for (const [to, of] of [['no-such-note'], ['house'], [null], [7], ['jobs', 'no-such-view'], ['house', view.id]])
+    assert.throws(() => pointer(fx, to, of), { code: 'not_found' }, `${to} ${of}`);
+  // The view is one of Jobs, and not of the level that the pointer is at.
+  fx.note('other', 'Other');
+  assert.throws(() => pointer(fx, 'other', view.id), { code: 'not_found' });
+  const to = (deltas) => () => updateViewOverride(fx.studioDb, one.id, one.rev, { deltas_json: deltas }, ME);
+  assert.throws(to({ v: 1, to: 'other', of: view.id }), { code: 'schema' });
+  assert.throws(to({ v: 1, to: 'jobs', of: null }), { code: 'schema' });
+  assert.equal(JSON.parse(to({ v: 1, to: 'jobs', of: view.id, at: 5 })().deltas_json).at, 5);
+});
+
+test('a pointer goes with its view from every level, and one Undo brings all of it back', (t) => {
+  const { fx, view } = withHouse(t);
+  fx.note('street', 'Street');
+  pointer(fx, 'jobs', view.id);
+  pointer(fx, 'jobs', view.id, { target_container_id: 'street' });
+  pointer(fx, 'jobs');
+  softDeleteViewOverride(fx.studioDb, view.id, ME);
+  assert.deepEqual(
+    fx.live('app:pointer').map((row) => JSON.parse(row.deltas_json).of),
+    [null],
+  );
+  const step = fx.studioDb.db.prepare('SELECT tx_id FROM revisions ORDER BY rev_id DESC LIMIT 1').pluck().get();
+  undoStep(fx.studioDb, { step }, ME);
+  assert.equal(fx.live('app:pointer').length, 3);
+  assert.equal(fx.live('app:view').length, 1);
+});
+
+test('no assistant finds a pointer or can make one, it is no change of a note, and a copy has none', async (t) => {
+  const { fx, view } = withHouse(t);
+  const ids = [pointer(fx, 'jobs', view.id).id, pointer(fx, 'jobs').id];
+  const places = ['/view-overrides', '/view-overrides?owner_id=app:pointer', '/revisions?limit=500', '/history'];
+  for (const at of [...places, '/steps', '/nodes/house', '/nodes/jobs']) {
+    const text = JSON.stringify(await fx.core(at));
+    assert.doesNotMatch(text, WORDS, at);
+    for (const id of ids) assert.ok(!text.includes(id), at);
+  }
+  const body = { target_container_id: 'house', owner_id: 'app:pointer', deltas_json: { v: 1, to: 'jobs', of: null } };
+  assert.ok(isRefused(await fx.core('/view-overrides', { method: 'POST', body })));
+  assert.ok(isRefused(await fx.inWindow('/view-overrides', { method: 'POST', body })));
+  assert.doesNotMatch(JSON.stringify(listHistory(fx.studioDb, {})), /Zebra bills/);
+  assert.deepEqual(collect(fx.studioDb.db, { ids: ['house'] }).rows.view_overrides, []);
+  assert.equal(fx.live('app:pointer').length, 2);
+});
+
+test('the window beside an assistant shows a pointer, but none to what is left out', async (t) => {
+  const { fx, view } = withHouse(t);
+  fx.repo.createNode({ id: 'lease', role: 'element', kind: 'contracts', title: 'Quokka', topic: 'garden' }, ME);
+  const named = fx.make('app:view', { v: 1, tree: { under: { lease: 'x' } } }, { name: 'By id' });
+  const shown = pointer(fx, 'jobs', view.id);
+  const hidden = [pointer(fx, 'lease', null, { name: 'Bill' }), pointer(fx, 'jobs', named.id, { name: 'Other' })];
+  const list = async (more) => JSON.stringify(await fx.inWindow('/view-overrides?owner_id=app:pointer', more));
+  const text = await list({ leaveOut: ['finance'] });
+  assert.ok(text.includes(shown.id));
+  for (const { id } of hidden) assert.ok(!text.includes(id));
+  const all = await list();
+  for (const { id } of hidden) assert.ok(all.includes(id));
+});
+
+test('a pointer goes for good with what it goes to, and nothing of it stays in the change log', (t) => {
+  const { fx } = withHouse(t);
+  const { studioDb, repo } = fx;
+  // An id with a digit, as the app makes them: those are taken out of all options too.
+  fx.note('rent-7', 'Rent');
+  const { id } = pointer(fx, 'rent-7', null, { name: 'Zebra rent' });
+  repo.softDeleteNode('rent-7', repo.getNode('rent-7').rev, ME);
+  assert.equal(fx.live('app:pointer').length, 1, 'it waits for the note to be put back');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-pointer-bin-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const asAt = studioDb.db.prepare('SELECT MAX(rev_id) FROM revisions').pluck().get();
+  emptyBin(studioDb, { asAt, zoneDir: dir, blobsDir: path.join(dir, 'blobs') }, ME);
+  for (const table of ['view_overrides', 'revisions'])
+    assert.doesNotMatch(
+      JSON.stringify(studioDb.db.prepare(`SELECT * FROM ${table}`).all()),
+      new RegExp(`Zebra rent|${id}`),
+      table,
+    );
+});
+
+const lastStep = (fx) =>
+  fx.studioDb.db.prepare('SELECT tx_id FROM revisions ORDER BY rev_id DESC LIMIT 1').pluck().get();
+
+test('a removed view comes back also when a level that it was saved in is gone', (t) => {
+  const { fx, view } = withHouse(t);
+  fx.note('street', 'Street');
+  pointer(fx, 'jobs', view.id);
+  pointer(fx, 'jobs', view.id, { target_container_id: 'street' });
+  softDeleteViewOverride(fx.studioDb, view.id, ME);
+  const step = lastStep(fx);
+  fx.repo.softDeleteNode('house', fx.repo.getNode('house').rev, ME);
+  undoStep(fx.studioDb, { step }, ME);
+  assert.equal(fx.live('app:view').length, 1);
+  assert.deepEqual(
+    fx.live('app:pointer').map((row) => row.target_container_id),
+    ['street'],
+  );
+});
+
+test('a pointer that was taken off does not come back to a view that is gone', (t) => {
+  const { fx, view } = withHouse(t);
+  const { id } = pointer(fx, 'jobs', view.id);
+  softDeleteViewOverride(fx.studioDb, id, ME);
+  const step = lastStep(fx);
+  softDeleteViewOverride(fx.studioDb, view.id, ME);
+  const out = undoStep(fx.studioDb, { step }, ME);
+  assert.equal(out.status, 'stuck');
+  assert.match(out.why, /no longer there/);
+  assert.equal(fx.live('app:pointer').length, 0);
+});
+
+test('a temporary note that was saved at a level is kept, as one that is pinned', (t) => {
+  const { fx } = withHouse(t);
+  const [day0, day31] = ['2027-01-01T00:00:00.000Z', '2027-02-01T00:00:00.000Z'];
+  for (const id of ['draft-1', 'draft-2']) {
+    fx.note(id, id, { persistence: 'ephemeral' });
+    closeEphemeralSurface(fx.studioDb, { table: 'nodes', id, now: day0 });
+  }
+  pointer(fx, 'draft-1');
+  sweepEphemeralSurfaces(fx.studioDb, { now: day31 });
+  assert.deepEqual(
+    ['draft-1', 'draft-2'].map((id) => fx.repo.getNode(id)?.persistence),
+    ['saved', undefined],
+  );
 });

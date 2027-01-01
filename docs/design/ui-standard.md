@@ -15,16 +15,16 @@ their own in `docs/design/note-page.md`, and colours are being reviewed in #3380
 Roger set the first two on 1 January 2027, and accepted the rest the same day. **Ship reviews check them from Ship 4.** An issue
 number means that the app does not do it yet.
 
-| Principle | What it asks of a screen | Who can check it |
-|---|---|---|
-| **1. Show what to do next** | An empty screen has one line and one action, for everyone. Never a pop-up, and never two (#3859) | A test, then a person |
-| **2. Exploring is safe** | Everything can be undone, also after closing (#3863). Trying a look changes nothing that is saved (#3851). Only a step that can't be undone asks first | A test |
-| **3. Trouble comes with a way out** | Say what happened, what is safe, and the one thing to do (#3864) | A person |
-| **4. See it before you choose it** | Show the user's own notes in the choice, where it can be done | A person |
-| **5. Know where you are, and how to get back** | The place is named, and Back returns to the same place | A test |
-| **6. Plain words only** | Words from section 2c, and no inner names (#3864) | A test for known words, then a person |
-| **7. Don't ask what the app can work out** | Fill in the likely answer, and let the user change it | A person |
-| **8. Offer, never nag** | "Not now" is remembered. The app never guesses that someone needs help | A person |
+| Principle                                      | What it asks of a screen                                                                                                                               | Who can check it                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| **1. Show what to do next**                    | An empty screen has one line and one action, for everyone. Never a pop-up, and never two (#3859)                                                       | A test, then a person                 |
+| **2. Exploring is safe**                       | Everything can be undone, also after closing (#3863). Trying a look changes nothing that is saved (#3851). Only a step that can't be undone asks first | A test                                |
+| **3. Trouble comes with a way out**            | Say what happened, what is safe, and the one thing to do (#3864)                                                                                       | A person                              |
+| **4. See it before you choose it**             | Show the user's own notes in the choice, where it can be done                                                                                          | A person                              |
+| **5. Know where you are, and how to get back** | The place is named, and Back returns to the same place                                                                                                 | A test                                |
+| **6. Plain words only**                        | Words from section 2c, and no inner names (#3864)                                                                                                      | A test for known words, then a person |
+| **7. Don't ask what the app can work out**     | Fill in the likely answer, and let the user change it                                                                                                  | A person                              |
+| **8. Offer, never nag**                        | "Not now" is remembered. The app never guesses that someone needs help                                                                                 | A person                              |
 
 **For the code behind it:**
 
@@ -41,16 +41,16 @@ number means that the app does not do it yet.
 Roger's rule: WCAG is an option, not the default, where possible. So what nobody sees is always on. What changes the look
 is a setting, **Settings › Appearance › Accessibility view**, which is off for a new user.
 
-| Always on, for everyone                                              | Only in Accessibility view                    |
-| -------------------------------------------------------------------- | --------------------------------------------- |
-| Every control has a name that a screen reader can say                | Stronger colours: 7:1 for words, 4.5:1 for edges |
-| Everything works from the keyboard, with the focus in plain sight    | A thicker focus ring                          |
-| Every drag has a button that does the same                           | Buttons at least 44 px each way               |
-| Less movement when the device asks for it                            | Words beside icons                            |
-| Text size, and the size set on the device                            |                                               |
-| Colour is never the only sign of a meaning                           |                                               |
-| Every theme has 4.5:1 for words and 3:1 for lines that are drawn | |
-| Nothing flashes more than three times a second                       |                                               |
+| Always on, for everyone                                           | Only in Accessibility view                       |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| Every control has a name that a screen reader can say             | Stronger colours: 7:1 for words, 4.5:1 for edges |
+| Everything works from the keyboard, with the focus in plain sight | A thicker focus ring                             |
+| Every drag has a button that does the same                        | Buttons at least 44 px each way                  |
+| Less movement when the device asks for it                         | Words beside icons                               |
+| Text size, and the size set on the device                         |                                                  |
+| Colour is never the only sign of a meaning                        |                                                  |
+| Every theme has 4.5:1 for words and 3:1 for lines that are drawn  |                                                  |
+| Nothing flashes more than three times a second                    |                                                  |
 
 - Never take away accessibility that the app already has in order to make it part of the setting.
 - When the device asks for more contrast, the app offers Accessibility view once. It never turns it on by itself.
@@ -94,11 +94,11 @@ own words (#3847).
 
 Agreed with Roger on 31 December 2026.
 
-| Word              | Means                                                                                     |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| **Workspace**     | A walled-off group with its own files, key and backup, such as one for each client        |
+| Word              | Means                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------ |
+| **Workspace**     | A walled-off group with its own files, key and backup, such as one for each client         |
 | **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
-| **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
+| **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it             |
 
 **What is in them, and how it is shown**
 
@@ -106,19 +106,20 @@ Agreed with Roger on 1 January 2027 (#3860). Labels, help and the other language
 in the code changes only when its file is changed anyway. The names of the tools for assistants don't change. Calm view, Full view
 and Accessibility view are names of their own.
 
-| Word       | Means                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| **Note**   | The main thing. It holds anything, other notes too                                          |
-| **Record** | Something with a kind of its own that is no note, such as a plan, a risk or a bill (#3931) |
-| **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
-| **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
-| **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
-| **Tab**    | How a view looks on the screen. The saved thing is still a View                              |
-| **Side bar** | The bar that says where to go: topics, groups and notes. Never a filter or a link          |
-| **Pinned** | A note or a view that the user keeps at the top of the side bar. A pin only goes there          |
-| **Screen** | A place in the menu, such as Review                                                         |
-| **Panel**  | A small box beside what you pressed                                                         |
-| **Window** | A box in front of everything, for a job in steps                                            |
+| Word           | Means                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| **Note**       | The main thing. It holds anything, other notes too                                         |
+| **Record**     | Something with a kind of its own that is no note, such as a plan, a risk or a bill (#3931) |
+| **Property**   | A named value, such as Cost. The same on a note and in a table (#3847)                     |
+| **Layout**     | The shape: Table, Board, Calendar, Canvas, Document                                        |
+| **View**       | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu  |
+| **Tab**        | How a view looks on the screen. The saved thing is still a View                            |
+| **Side bar**   | The bar that says where to go: topics, groups and notes. Never a filter or a link          |
+| **Pinned**     | A note or a view that the user keeps at the top of the side bar. A pin only goes there     |
+| **Saved here** | What the user saved at a level above its own. It goes to the thing, and is never a copy    |
+| **Screen**     | A place in the menu, such as Review                                                        |
+| **Panel**      | A small box beside what you pressed                                                        |
+| **Window**     | A box in front of everything, for a job in steps                                           |
 
 Some screens still say Area for a topic (#3553). Change the label when you work on such a screen.
 A new screen says Topic, never Area.
@@ -175,12 +176,12 @@ An exception needs Roger's yes, with the reason in the issue. The first example 
 
 Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse, a finger and a pen.
 
-| The user | What happens | Issue |
-|---|---|---|
-| Presses once | The item is selected and can be edited in place. It doesn't open | #3835 |
-| Presses twice, or presses Enter | It opens, front and centre | #3835, #3675 |
-| Presses outside | It lets go, and what was typed is saved | #3848 |
-| Wants to move it | The screen shows that it can be moved, and how | #3848, #3849 |
+| The user                        | What happens                                                     | Issue        |
+| ------------------------------- | ---------------------------------------------------------------- | ------------ |
+| Presses once                    | The item is selected and can be edited in place. It doesn't open | #3835        |
+| Presses twice, or presses Enter | It opens, front and centre                                       | #3835, #3675 |
+| Presses outside                 | It lets go, and what was typed is saved                          | #3848        |
+| Wants to move it                | The screen shows that it can be moved, and how                   | #3848, #3849 |
 
 - **Nothing that appears by itself covers a button.** It says why it shows, and has a way to close it (#3848).
 - **A link to a note and an attached file have signs of their own.** The paperclip is for files only (#3853).
@@ -192,11 +193,11 @@ An issue that is still open is agreed and not in the app yet.
 
 Decided by Roger, 2 January 2027 (#3936).
 
-| To | Do this |
-|---|---|
-| Select several | Drag a box on empty space. Shift or ⌘ adds to it |
-| Move the view | Two fingers, right-drag, middle-drag, or Space and drag |
-| Zoom | Pinch, or ⌘/Ctrl and scroll. What is under the pointer stays there |
+| To             | Do this                                                            |
+| -------------- | ------------------------------------------------------------------ |
+| Select several | Drag a box on empty space. Shift or ⌘ adds to it                   |
+| Move the view  | Two fingers, right-drag, middle-drag, or Space and drag            |
+| Zoom           | Pinch, or ⌘/Ctrl and scroll. What is under the pointer stays there |
 
 A drag on a background never selects words. On a note, one finger moves the view.
 
@@ -220,12 +221,12 @@ Roger's two rules for the whole app, 1 January 2027 (#3868, #3870). The app does
 
 **2. Every prompt that removes or changes several things at once answers "What and why?", and lets the user check.**
 
-| The prompt | So that |
-|---|---|
-| Names what is affected. A count alone is not enough | The user knows what it is |
-| Gives the reason as a plain fact, never "probably" | The user can check it |
-| Can show the exact place | The user sees it in context |
-| Lets the user go straight on | Checking is a choice, not a step |
+| The prompt                                          | So that                          |
+| --------------------------------------------------- | -------------------------------- |
+| Names what is affected. A count alone is not enough | The user knows what it is        |
+| Gives the reason as a plain fact, never "probably"  | The user can check it            |
+| Can show the exact place                            | The user sees it in context      |
+| Lets the user go straight on                        | Checking is a choice, not a step |
 
 The worked example is removing a row that notes show (#3870). Erasing copies, history and dated versions (#3874) is only an
 idea, and is not agreed.
@@ -234,39 +235,40 @@ idea, and is not agreed.
 
 Use these before you make a new one. Older screens move over when they are next changed.
 
-| Part     | Use                                                                                          |
-| -------- | -------------------------------------------------------------------------------------------- |
-| Colours  | Only the `--tk-…` names in `web/mission-theme.css`. A new meaning gets a new name there       |
-| Text     | 12 px small, 14 px normal, 18 px heading. The base look shows 90% of that. A field is 16 px on a phone |
-| Space    | 4, 8, 12, 16 or 24 px                                                                        |
-| Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows. The base look shows 60% of that   |
-| Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
-| Menus    | A real menu. Never a `<select>` that runs a command                                          |
+| Part      | Use                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Colours   | Only the `--tk-…` names in `web/mission-theme.css`. A new meaning gets a new name there                                  |
+| Text      | 12 px small, 14 px normal, 18 px heading. The base look shows 90% of that. A field is 16 px on a phone                   |
+| Space     | 4, 8, 12, 16 or 24 px                                                                                                    |
+| Corners   | 6 px small, 10 px for buttons and cards, 14 px for windows. The base look shows 60% of that                              |
+| Buttons   | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name                                |
+| Menus     | A real menu. Never a `<select>` that runs a command                                                                      |
 | Undo list | What, where and when of each change, the next one first (`web/undo-list.js`). Picking a line takes the ones above it too |
-| Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
-| Opening  | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place |
+| Messages  | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone                                  |
+| Opening   | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place                     |
 
 **Where each part is.** A new screen file is put together from these (#3854). Each is there once.
 
-| Part                     | Take it from             | Use it for                                                                  |
-| ------------------------ | ------------------------ | --------------------------------------------------------------------------- |
-| Window                   | `web/window-parts.js`    | `createWindow`: a box in front of everything, for a job                     |
-| Button in a window       | `web/window-parts.js`    | `windowButton`, and `buttonRow` for the buttons under a step                |
-| Window with steps        | `web/step-window.js`     | `createStepWindow`: a choice, a list, the work, and how it ended            |
-| Question, and yes or no  | `web/mm-chrome.js`       | `__TK_PROMPT__` and `__TK_CONFIRM__`                                        |
-| Button in a bar          | `web/note-screen-menus.js` | `barButton`, and `panelButton` for one that opens a panel                 |
-| Panel or menu            | `web/note-screen-menus.js` | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone      |
-| Icon                     | `web/note-screen-menus.js` | `icon`                                                                    |
-| A row that can be pressed | `web/mm-chrome.js`      | `__TK_A11Y__.makeActivatable`                                               |
-| Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
-| Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
-| Side bar                 | `web/side-bar.js`        | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js` |
-| Zoom between levels      | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now |
-| Bar on a phone           | `web/note-phone.js`      | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js` |
-| Box for another name     | `web/name-box.js`        | `nameBox`, where the name stands. Enter saves, and Escape does not         |
-| Tabs of views            | `web/note-tabs.js`       | The views of one thing (#3851). What each holds is read in `web/note-views.js` |
-| Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
-| Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |
+| Part                      | Take it from                | Use it for                                                                                                        |
+| ------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Window                    | `web/window-parts.js`       | `createWindow`: a box in front of everything, for a job                                                           |
+| Button in a window        | `web/window-parts.js`       | `windowButton`, and `buttonRow` for the buttons under a step                                                      |
+| Window with steps         | `web/step-window.js`        | `createStepWindow`: a choice, a list, the work, and how it ended                                                  |
+| Question, and yes or no   | `web/mm-chrome.js`          | `__TK_PROMPT__` and `__TK_CONFIRM__`                                                                              |
+| Button in a bar           | `web/note-screen-menus.js`  | `barButton`, and `panelButton` for one that opens a panel                                                         |
+| Panel or menu             | `web/note-screen-menus.js`  | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone                                              |
+| Icon                      | `web/note-screen-menus.js`  | `icon`                                                                                                            |
+| A row that can be pressed | `web/mm-chrome.js`          | `__TK_A11Y__.makeActivatable`                                                                                     |
+| Words of the screen       | `web/words.js`              | `wordsFor`, in every language                                                                                     |
+| Dates, numbers and money  | `web/region.js`             | `region()`                                                                                                        |
+| Side bar                  | `web/side-bar.js`           | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js`    |
+| Save this                 | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js` |
+| Zoom between levels       | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now         |
+| Bar on a phone            | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                |
+| Box for another name      | `web/name-box.js`           | `nameBox`, where the name stands. Enter saves, and Escape does not                                                |
+| Tabs of views             | `web/note-tabs.js`          | The views of one thing (#3851). What each holds is read in `web/note-views.js`                                    |
+| Saving sign               | `web/save-sign.js`          | What is saved, and what is not                                                                                    |
+| Form with a Save button   | `web/kept-form.js`          | `forms.open`, which keeps what is typed                                                                           |
 
 `test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
 longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
@@ -275,13 +277,13 @@ needs Roger's yes, and goes in the test with the number of its issue.
 
 **What each colour means.** It is the same on every screen, and never the only sign.
 
-| Name | Means |
-| --- | --- |
+| Name    | Means                                                     |
+| ------- | --------------------------------------------------------- |
 | `brand` | What can be pressed or is chosen, and the bars of a chart |
-| `sys` | What the app or an assistant says or does |
-| `ok` | Done, or checked |
-| `warn` | Look at this. It is waiting, late or not certain |
-| `risk` | Wrong, blocked, or can't be undone |
+| `sys`   | What the app or an assistant says or does                 |
+| `ok`    | Done, or checked                                          |
+| `warn`  | Look at this. It is waiting, late or not certain          |
+| `risk`  | Wrong, blocked, or can't be undone                        |
 
 - In every theme, words in these colours have 4.5:1 on the page, a card and a well, and on a panel tinted with the same colour: up to
   16% over a card, or 10% over a well. A test checks each theme, so a new theme has to pass it too.
@@ -295,13 +297,13 @@ needs Roger's yes, and goes in the test with the number of its issue.
 
 Every screen that can be typed in shows the same sign, beside its title (`web/save-sign.js`, #3497).
 
-| Sign      | Means                                                                                        |
-| --------- | -------------------------------------------------------------------------------------------- |
-| Saved     | Nothing is waiting                                                                           |
-| Saving    | Typed, not stored yet                                                                        |
-| Offline   | ThoughtKnot does not answer. Typing is kept, and is saved when it answers                    |
-| Not saved yet | A form has typing in it. It is kept, and is saved when the user presses Save       |
-| Not saved | ThoughtKnot refused it. The words stay on screen with the reason                             |
+| Sign          | Means                                                                        |
+| ------------- | ---------------------------------------------------------------------------- |
+| Saved         | Nothing is waiting                                                           |
+| Saving        | Typed, not stored yet                                                        |
+| Offline       | ThoughtKnot does not answer. Typing is kept, and is saved when it answers    |
+| Not saved yet | A form has typing in it. It is kept, and is saved when the user presses Save |
+| Not saved     | ThoughtKnot refused it. The words stay on screen with the reason             |
 
 - Kept typing is locked with a key that stays in the vault (`web/kept-typing.js`), so no note is readable in the browser.
 - A new form with a Save button uses `forms.open` (`web/kept-form.js`), which keeps, puts back and sends again.

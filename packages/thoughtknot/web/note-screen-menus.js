@@ -74,6 +74,7 @@ const ICONS = Object.freeze({
   oneTopic: 'M4 7h12M8 12h12',
   allTopics: 'M4 5h12M4 10h12M4 15h12',
   everything: 'M4 4h12M8 8.5h12M8 13h12M4 17.5h12',
+  saved: 'M7 4h10v16l-5-4-5 4z',
   pin: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5',
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 });
