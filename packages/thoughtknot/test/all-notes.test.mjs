@@ -87,3 +87,47 @@ test('a note with an old layout lists titles too, and each can be closed again',
   await fx.click(arrow(fx, 'gate'));
   assert.equal(arrow(fx, 'gate').getAttribute('aria-expanded'), 'false');
 });
+
+const isShut = (fx, id) => titled(fx, id)[0].classList.contains('is-folded');
+
+test('what is opened among the titles stays apart from what is closed in all the text', async (t) => {
+  const fx = await openAll(t);
+  await fx.click(arrow(fx, 'garden'));
+  await fx.press('all-full-text');
+  await rest();
+  assert.equal(isShut(fx, 'garden'), false);
+  assert.ok(fx.words(fx.hostEl).includes(SECRET));
+  await fx.click(arrow(fx, 'garden'));
+  assert.equal(isShut(fx, 'garden'), true);
+  fx.ws.inner().setOverride(null);
+  await rest();
+  assert.equal(isShut(fx, 'garden'), false, 'it is as it was left among the titles');
+});
+
+test('Open all opens and Fold all closes, also what a filter or a new note had opened', async (t) => {
+  const fx = await openAll(t);
+  fx.repo.updateNode('gate', 1, { properties_json: { tags: ['iron'] } });
+  // A second match at the top, because one row by itself has no such buttons.
+  fx.repo.updateNode('shed', 1, { properties_json: { tags: ['iron'] } });
+  await fx.ws.load();
+  const both = async () => {
+    for (const [key, is] of [
+      ['openAll-*', false],
+      ['foldAll-*', true],
+      ['openAll-*', false],
+    ]) {
+      await fx.press(key);
+      assert.equal(isShut(fx, 'garden'), is, key);
+    }
+  };
+  fx.ws.inner().local.newItems.add('gate');
+  fx.ws.inner().renderStage();
+  await rest();
+  await both();
+  fx.ws.inner().local.setInAll.clear();
+  fx.ws.inner().local.openInAll.clear();
+  fx.ws.inner().onFilterByTag('iron');
+  await rest();
+  assert.equal(isShut(fx, 'garden'), false);
+  await both();
+});

@@ -73,8 +73,8 @@ function openWays(local) {
   }
   // Only the title of what was looked for has to show. A new note is open, to be typed in.
   if (!local.newItems.has(local.bringIntoView)) ways.delete(local.bringIntoView);
-  for (const path of local.collapsedIds)
-    if (ways.has(local.childAt.get(placeIdIn(path)))) local.collapsedIds.delete(path);
+  for (const path of local.setInAll?.keys() ?? [])
+    if (ways.has(local.childAt.get(placeIdIn(path)))) local.setInAll.delete(path);
   local.openInAll = new Set([...(local.openInAll ?? []), ...ways]);
 }
 
@@ -98,8 +98,19 @@ export function shutInAll(local, { nodesById, placementsByParent, isFiltered }) 
     if (local.openInAll?.has(id)) return false;
     return !(isFiltered && nodesById.get(id)?.role === 'container');
   };
-  return { has: (path) => local.collapsedIds.has(path) !== startsShut(path) };
+  local.isShutInAll = (path) => (local.setInAll?.has(path) ? !local.setInAll.get(path) : startsShut(path));
+  return { has: local.isShutInAll };
 }
+
+/**
+ * Opens or closes items of the list of titles for now. This is kept apart from `collapsedIds`, which says what differs
+ * from how the other layouts start, so that a topic that is opened here is not closed in them.
+ */
+export function setOpenInAll(local, paths, isOpen) {
+  local.setInAll ??= new Map();
+  for (const path of paths) local.setInAll.set(path, isOpen);
+}
+export const toggleInAll = (local, path) => setOpenInAll(local, [path], local.isShutInAll(path));
 
 /** How many items each note holds, at any depth. An item that is in two places inside counts once. */
 export function countInside(placementsByParent, id) {

@@ -2,7 +2,7 @@
 // a list, with all that belongs to them: a gallery and a main item with others beside it are only styles, a fold-out list
 // starts with every item closed, and a checklist does too and has a tick before each.
 
-import { fullTextButton } from './all-notes.js';
+import { fullTextButton, isTitlesOnly, setOpenInAll } from './all-notes.js';
 import { placeFor } from './item-size.js';
 import { dressCards } from './note-cards.js';
 import { canBeDone, isDone, isWorkedOut, setDone } from './note-done.js';
@@ -37,7 +37,8 @@ function dressFolds(ctx, frame, bar) {
   const all = (key, isOpen) => {
     const run = () => {
       // An item that is closed to start with is in this list while it is open.
-      for (const path of paths) local.collapsedIds[isOpen ? 'add' : 'delete'](path);
+      if (isTitlesOnly(local)) setOpenInAll(local, paths, isOpen);
+      else for (const path of paths) local.collapsedIds[isOpen ? 'add' : 'delete'](path);
       ctx.renderStage();
     };
     bar.append(barButton(doc, { key: `${key}-${frame.dataset.nodeId}`, label: say(key), text: say(key), run }));
