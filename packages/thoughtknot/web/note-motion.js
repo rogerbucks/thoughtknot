@@ -19,6 +19,8 @@ function show(ctx) {
   local.isStill ??= isCalm(ctx);
   ui.middle.classList.toggle('is-in-motion', !local.isStill);
   ui.motionHost.hidden = moversIn(ui.stageBody).length === 0;
+  // The command palette offers the button that is there, so without anything that moves there is none.
+  if (ui.motionHost.hidden) return void (ui.motionHost.textContent = '');
   const key = local.isStill ? 'play' : 'pause';
   const had = ui.motionHost.querySelector?.('[data-k="motion"]');
   if (had?.dataset.does === key && had.title === say(key)) return;

@@ -12,7 +12,7 @@ import { moveAt, planMoves } from './ink-moves.js';
 import { isJointed, swung } from './ink-joints.js';
 import { between, poseAt } from './ink-frames.js';
 import { boxAround, clearPoses, posesOf } from './note-ink-poses.js';
-import { CELLS, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
+import { CELLS, MOTION, planPasses, showingAt, stretchesOf, styleAt } from './ink-passes.js';
 import { colourOf } from './ink-style.js';
 import { parseCueProps } from './timeline-engine.js';
 
@@ -68,7 +68,7 @@ export function linesOn(root, target) {
 const effectsOn = (cues) =>
   cues
     .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
-    .filter(({ ink, cue }) => ink && !ink.item && !cue.target_stroke_id && !cue.target_span_id)
+    .filter(({ ink, cue }) => ink && ink.kind !== MOTION && !ink.item && !cue.target_stroke_id && !cue.target_span_id)
     .map(({ ink, cue }) => ({
       ...ink,
       id: cue.id,
@@ -194,6 +194,7 @@ function planFor(root, state, { cues, parts, groups, poses, isCalm }) {
       goal: goals[i][place].map((line) => ({ points: inPixels(line, texts, units), color: inkOf(root, line) })),
       group: one.group ?? JSON.stringify([one.target, one.part ?? null, place]),
       about: one.group ? boxesFor(spots.get(one.group), lines, keys) : null,
+      holds: groupOf(one).of.length,
       ...strokesOf(one, [...new Set(lines.map((line) => keys.get(line)))], parts),
     })),
     // A frame goes round the same middle as the first one, or it would shake.
@@ -209,6 +210,7 @@ function planFor(root, state, { cues, parts, groups, poses, isCalm }) {
           goal: [],
           group: JSON.stringify([one.group ?? one.target, one.part ?? null, place, at]),
           about: new Map(lines.map((line) => [line, box])),
+          holds: groupOf(one).of.length,
           ...strokesOf(one, lines, parts),
         };
       }),

@@ -3,7 +3,7 @@
 // group whose time it runs on, and its start counts from the start of that. The rules are in docs/design/ink-effects.md.
 
 import { isFollow, takesIn } from './ink-effect.js';
-import { groupOf } from './ink-groups.js';
+import { groupsRound, insideGroup } from './ink-groups.js';
 import { parseCueProps } from './timeline-engine.js';
 
 /** The same ways as for a note inside a note, without taking a turn: an effect can start after another one. */
@@ -135,7 +135,7 @@ function together(all, more) {
  * The changes that take what is in a group onto its own time, at the same moments. `from` is when that begins. Something
  * that begins before the group did makes the group begin then, and what was in it already comes that much later.
  */
-export function goInside({ all, groups }, id, ids = groups.get(id).of) {
+export function goInside({ all, groups }, id, ids = insideGroup(groups, id)) {
   const group = groups.get(id);
   const own = ownOf(group);
   const cues = all.filter(isOn(null, ids));
@@ -159,6 +159,10 @@ export function goOutside({ all, groups }, id, { now = 0, ids = null } = {}) {
 
 /** The group whose time new effects on this item go on, or null. */
 export const clockFor = (groups, id) => {
-  const group = groupOf(groups, id);
-  return ownOf(group) ? group.id : null;
+  const group = groupsRound(groups, id).find(ownOf);
+  return group ? group.id : null;
 };
+
+/** Whether a group can have its own time. One that is inside another one with its own time, or the other way round, can't. */
+export const canHaveClock = (groups, id) =>
+  clockFor(groups, id) === null && !insideGroup(groups, id).some((one) => one !== id && ownOf(groups.get(one)));

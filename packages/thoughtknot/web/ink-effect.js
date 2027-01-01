@@ -1,14 +1,16 @@
 // An effect on ink as it is stored (#3402): `ink` in the look of a change on a timeline. The rules are in
 // docs/design/ink-effects.md. Only what was chosen is stored, and the rest is as the design rules start it.
 
-import { FLIP, GOES, STARTS_AS, lastsFor } from './ink-passes.js';
+import { FLIP, GOES, MOTION, STARTS_AS, lastsFor } from './ink-passes.js';
 import { PEN } from './ink-style.js';
 
 const VERSION = 1;
 
 /** The names are with what shows them. */
 export const INK_EFFECT = Object.freeze({
-  kind: ['on', 'off', 'style', 'move', 'morph', 'zoom', FLIP],
+  kind: ['on', 'off', 'style', 'move', 'morph', 'zoom', FLIP, MOTION],
+  // What a timeline does to what moves by itself.
+  does: ['start', 'stop', 'slow', 'medium', 'fast'],
   // Which way the frames of a flip-book go. There and back is `back`.
   way: ['forward', 'back'],
   // Whether a longer bar plays slower, or more rounds.
@@ -62,9 +64,10 @@ const ONLY_MORPH = ['shape', 'to', 'here'];
 const ONLY_ZOOM = ['near', 'towards'];
 /** A flip is always of a part, because that is what has the frames. */
 const ONLY_FLIP = ['way', 'speed', 'smooth'];
+const ON_MOTION = ['does', 'item', 'part', 'group', 'clock', 'follows'];
 const ON_FLIP = [...ONLY_FLIP, 'part', 'clock', 'repeat', 'back', 'follows'];
 /** What an effect on the photo or the words of an item can have. `item` says that it is about those, and not about ink. */
-const ON_ITEM = ['item', 'clock', 'edge', 'from', 'pace', 'repeat', 'back', 'follows', 'color', ...ONLY_ZOOM];
+const ON_ITEM = ['item', 'does', 'clock', 'edge', 'from', 'pace', 'repeat', 'back', 'follows', 'color', ...ONLY_ZOOM];
 /** What is about an edge that goes along the ink. One that takes the ink somewhere has none. */
 const ONLY_EDGE = [...ONLY_STYLE, 'edge', 'from', 'amount'];
 
@@ -76,6 +79,8 @@ export function isInkEffect(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
   const { v, kind, ...more } = raw;
   if (v !== VERSION || !INK_EFFECT.kind.includes(kind)) return false;
+  if (kind === MOTION ? !(more.does && Object.keys(more).every((key) => ON_MOTION.includes(key))) : more.does)
+    return false;
   // Only a photo is gone closer to, and an item has other ways to move.
   if (kind === 'zoom' ? !more.item : more.item && GOES.includes(kind)) return false;
   // A group goes and shows as a whole, and has no shape of its own.
@@ -110,7 +115,7 @@ export function readInkEffect(raw) {
   const more =
     own.kind === 'move'
       ? { dx: 0, dy: 0, size: 1, turn: 0 }
-      : ['morph', FLIP].includes(own.kind)
+      : ['morph', FLIP, MOTION].includes(own.kind)
         ? {}
         : own.kind === 'zoom'
           ? { near: 1.8, towards: 'middle' }

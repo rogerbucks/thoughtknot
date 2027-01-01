@@ -311,7 +311,16 @@ Pulse, with a speed, and a direction for Flow and Arrows. The Flow pen is one of
 the item pulses. It is `box.move` and `box.pace`, so a theme, the Boxes of a note, and one item can set it, in that order.
 What runs or pulses is drawn over the edge of the item. Its words stay as they are, and so do the effects of a timeline.
 
-Not built yet: a theme that comes with movement, and a timeline that starts, stops or changes a moving style.
+**On a timeline**, something that moves has Start moving, Stop moving and Change its speed (`web/note-motion-time.js`). It is an
+effect of the kind `motion` with `does`: `start`, `stop`, `slow`, `medium` or `fast`.
+
+- It can be on a drawing, some of its lines, an item with the lines on it, or a group.
+- Before a Start that comes first, it stands still. After that, each change holds until the next one.
+- It goes on from where it was, so nothing jumps. The speed is never more than three times in a second.
+- It happens at once, so the length of its bar changes nothing.
+- While the timeline is closed, all moves as its style says.
+
+Not built yet: a theme that comes with movement.
 
 ## Build order
 

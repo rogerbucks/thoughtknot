@@ -77,7 +77,9 @@ export function bindGroupTime(ctx, tl, chosen) {
     if (!tl.main || tl.main.days || !ctx.local.timelineOpen || ctx.show?.isOn()) return goTo(null);
     const item = chosen(ctx);
     if (!item) return false;
-    if (tl.chosenItem()?.isGroup) return goTo(null);
+    const now = tl.chosenItem();
+    // What is done to a group is on the timeline that the group itself is on.
+    if (now?.isGroup) return goTo(clockFor(tl.main.groups, now.id));
     // What was joined with something outside can still have its effects in here.
     const isHere = tl.open && tl.data.cues.some((cue) => cue.target_node_id === item.id);
     return goTo(clockFor(tl.main.groups, item.id) ?? (isHere ? tl.open : null));
