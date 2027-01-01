@@ -6,6 +6,7 @@ import { chooseItem } from './note-links.js';
 import { saveMany } from './note-many.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { goToItem, isItem } from './note-screen-used.js';
+import { ABOUT, aboutRows, drawCounted, homeOf, privateDoor, showsPrivate } from './note-research-private.js';
 import { drawAnswered, drawMarks, markWords } from './note-research-marks.js';
 import { drawStep, stepWords } from './note-research-step.js';
 import { region } from './region.js';
@@ -73,14 +74,17 @@ function known({ local }, note) {
 function ask(ctx, note) {
   const { local } = ctx;
   if (!ctx.userApi() || note._virtual) return undefined;
-  if (local.research?.of === note.id && local.research.nodes === local.nodes) return local.research.read;
+  const isPrivate = showsPrivate(ctx);
+  const isSame = local.research?.isPrivate === isPrivate && local.research.nodes === local.nodes;
+  if (local.research?.of === note.id && isSame) return local.research.read;
   const had = local.research?.of === note.id ? local.research.found : null;
-  const mine = { of: note.id, nodes: local.nodes, found: had };
+  const mine = { of: note.id, nodes: local.nodes, found: had, isPrivate };
   local.research = mine;
   const read = async () => {
-    const found = await ctx
-      .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
-      .catch(() => null);
+    const get = (at) => ctx.userApi()(`${at}?note=${encodeURIComponent(note.id)}`);
+    const plain = () => get(`${ctx.coreBase()}/research`).catch(() => null);
+    // The private vault can have locked since the page last heard of it.
+    const found = await (isPrivate ? get(ABOUT).catch(plain) : plain());
     if (local.research !== mine) return;
     mine.found = found;
     if (!isShown(found) && !had) return;
@@ -163,11 +167,27 @@ function revise(ctx, note, message) {
   });
 }
 
+/** The newest entry of each private challenge on the screen, because a result with a reason answers them. */
+const privatelyOpen = ({ challenges }) => challenges.filter((one) => one.isPrivate).map((one) => one.rev);
+
 /** What the parts of the panel need: what is known, and how to save and draw again. */
 function partOf(ctx, note, found) {
   const send = (at, body) => ctx.userApi()(`${ctx.coreBase()}/research/${at}`, { method: 'POST', body });
+  const again = async () => {
+    // What is known is asked for again, and shows until the answer is there.
+    if (ctx.local.research?.of === note.id) ctx.local.research.nodes = null;
+    await ask(ctx, note);
+    if (ctx.local.research?.of !== note.id) return;
+    draw(ctx, note);
+    ctx.screen.body.research.querySelector?.('button')?.focus?.();
+  };
+  const door = privateDoor(ctx, { again });
   return {
     ...{ ctx, note, found, body: ctx.screen.body.research, drafts: (ctx.local.researchDrafts ??= new Map()) },
+    private: {
+      ...door,
+      change: (change) => door.post('step', { note: note.id, rev: found.rev, seen: privatelyOpen(found), change }),
+    },
     save: (send, message) => saveStep(ctx, note, send, message),
     post: send,
     change: (change) => send('step', { id: note.id, rev: found.rev, change }),
@@ -184,10 +204,12 @@ function partOf(ctx, note, found) {
 }
 
 /** Asks for the reason. What was typed stays until it is saved, also when the panel is closed. */
-function askWhy(ctx, note, { group, other, link = null }) {
-  const { doc, screen, local } = ctx;
+function askWhy(ctx, note, { group, other, link = null, about = null }) {
+  const { doc, screen } = ctx;
   const body = screen.body.research;
-  const drafts = (local.researchDrafts ??= new Map());
+  const it = partOf(ctx, note, known(ctx, note));
+  const isPrivate = Boolean(link?.isPrivate);
+  const drafts = isPrivate ? it.private.drafts : it.drafts;
   const key = [note.id, group.kind, group.isFrom, other.id].join(' ');
   body.textContent = '';
   const label = mk(doc, 'label', 'tk-why-field');
@@ -200,11 +222,13 @@ function askWhy(ctx, note, { group, other, link = null }) {
     const why = box.value.trim();
     const [from, to] = group.isFrom ? [note.id, other.id] : [other.id, note.id];
     const send = async () => {
-      if (link) await post(ctx, '/keep', { id: link.id, rev: link.rev, why });
+      if (isPrivate) await it.private.keep({ id: link.id, rev: link.rev, why });
+      else if (about) await it.private.post('links', { kind: group.kind, from: note.id, about, why });
+      else if (link) await post(ctx, '/keep', { id: link.id, rev: link.rev, why });
       else await post(ctx, '', { kind: group.kind, from, to, why });
       drafts.delete(key);
     };
-    return save(ctx, send, say('saved', { name: nameOf(other) }));
+    return isPrivate ? it.private.save(send) : save(ctx, send, say('saved', { name: nameOf(other) }));
   };
   const go = barButton(doc, {
     key: 'research-save',
@@ -249,13 +273,16 @@ function drawOne(ctx, note, group, one) {
   const open = mk(doc, 'button', 'tk-why-for', name);
   Object.assign(open, { type: 'button', dir: 'auto' });
   open.dataset.k = `research-open-${one.id}`;
+  const home = homeOf(ctx, one);
+  open.disabled = home?.go === null;
   open.onclick = () => {
     ctx.screen.panels.close({ refocus: false });
-    goToItem(ctx, one.note.id);
+    if (home) home.go();
+    else goToItem(ctx, one.note.id);
   };
   const why = mk(doc, 'p', '', one.why || say('noWhy'));
   why.dir = 'auto';
-  box.append(open, why);
+  box.append(open, ...(home ? [mk(doc, 'p', 'tk-nm-note tk-research-home', home.words)] : []), why);
   if (!one.isMine) box.append(mk(doc, 'p', 'tk-nm-note', say('waiting')));
   if (!known(ctx, note).canChange) return box;
   const row = mk(doc, 'div', 'tk-research-do');
@@ -265,11 +292,15 @@ function drawOne(ctx, note, group, one) {
   };
   const edit = () => askWhy(ctx, note, { group, other: one.note, link: one });
   // Without a reason there is nothing to agree with yet, so it asks for one.
-  const agree = () => save(ctx, () => post(ctx, '/keep', { id: one.id, rev: one.rev }), say('saved', { name }));
+  const agreed = { id: one.id, rev: one.rev };
+  const door = one.isPrivate ? partOf(ctx, note, known(ctx, note)).private : null;
+  const keep = () => save(ctx, () => post(ctx, '/keep', agreed), say('saved', { name }));
+  const agree = door ? () => door.save(() => door.keep(agreed)) : keep;
   if (!one.isMine) button('keep', one.why ? agree : edit);
   button('edit', edit);
   const at = `${ctx.coreBase()}/edges/${encodeURIComponent(one.id)}`;
-  button('remove', () => save(ctx, () => ctx.userApi()(at, { method: 'DELETE' }), say('removed', { name })));
+  const remove = () => save(ctx, () => ctx.userApi()(at, { method: 'DELETE' }), say('removed', { name }));
+  button('remove', door ? () => door.save(() => door.remove(one.id)) : remove);
   box.append(row);
   return box;
 }
@@ -293,11 +324,16 @@ function draw(ctx, note) {
   }
   if (found.links.length === 0 && found.isOn) body.append(mk(doc, 'p', 'tk-nm-note', say('none')));
   drawAnswered(it);
+  drawCounted(it);
   if (!found.canChange) return void body.append(mk(doc, 'p', 'tk-nm-note', say('inBrowser')));
   for (const group of GROUPS.filter(({ add }) => add && found.isOn))
     body.append(
       menuRow(doc, { key: `research-${group.add}`, label: say(group.add), run: () => choose(ctx, note, group) }),
     );
+  aboutRows(it, (kind, other) => {
+    const group = GROUPS.find((one) => one.kind === kind && !one.isFrom);
+    askWhy(ctx, note, { group: { ...group, isFrom: true, ask: null }, other, about: other.id });
+  });
 }
 
 export function openResearch(ctx, note, anchor) {

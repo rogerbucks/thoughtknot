@@ -162,6 +162,8 @@ as in [workspaces.md](workspaces.md).
 - **Everything about it is saved in the private vault:** the challenge, its answer, its reminder, and any change of state,
   likelihood or rationale that the user makes for a private reason. The app asks "Is the reason private?" when a private challenge is
   open. The browser lays these over the research note.
+- Hold, Mark as checked, Revise and Open it again save in Research without that question. The app says there that
+  assistants can read the research note.
 - **The research note doesn't change at all:** not its row, version number, date, history or baselines. So an assistant, an export, a
   log or a site has nothing to filter, and nothing that hints at a gap.
 - Marks and confidence are worked out twice: with private notes for the user's screen, and from research notes alone for everything
@@ -171,6 +173,11 @@ as in [workspaces.md](workspaces.md).
 - If the research note is gone, the private side says "The note this was about is gone", to the user only.
 - After a restore, and at each unlock, the app compares the two sides and shows the user what no longer matches. It drops nothing.
 - While private notes are locked, the browser always says "Private notes are locked and not counted", whether or not any apply.
+- In the app beside an assistant it says "Private notes are not counted here", always.
+- What rests on a research note that a private one speaks against is to be looked at again too. That is answered in Private, apart from
+  what research notes say, and waits in the review of Private.
+- Nothing private is ever in a copy to another workspace. Before one, the app says how many notes that speak against it stay behind,
+  counted from research notes alone.
 
 ## The switch for each workspace _(Proposed)_
 

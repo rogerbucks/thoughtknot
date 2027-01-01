@@ -210,6 +210,13 @@ function whatStays(db, ids) {
          AND json_extract(content_json, '$.itemId') ${LIST}`,
       ids,
     ),
+    /** Evidence against what goes, in notes that stay. */
+    against: count(
+      db,
+      `SELECT COUNT(DISTINCT from_id) AS n FROM edges WHERE deleted_at IS NULL AND kind = 'contradicts'
+         AND to_id ${LIST} AND NOT (from_id ${LIST})`,
+      ids,
+    ),
   };
 }
 

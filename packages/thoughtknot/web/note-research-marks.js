@@ -1,6 +1,7 @@
 // What speaks against a note and is not answered yet, and what it rests on that failed (#3573), at the top of its Evidence
 // panel. These show also while the research steps are off, because a warning must not be hidden.
 
+import { homeOf } from './note-research-private.js';
 import { field } from './note-research-step.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { goToItem } from './note-screen-used.js';
@@ -76,8 +77,9 @@ function acts(doc, body, go, back) {
   return row.children[0];
 }
 
-function askKeep(it) {
-  const { ctx, body, found, drafts, note } = it;
+function askKeep(it, { causes: these, door }) {
+  const { ctx, body, note } = it;
+  const { drafts } = door;
   const { doc } = ctx;
   const key = ['recheck', note.id].join(' ');
   body.textContent = '';
@@ -85,11 +87,11 @@ function askKeep(it) {
   const { label, box } = field(doc, say('whyKeep'), { value: drafts.get(key) ?? '', key: 'research-mark-why' });
   body.append(label);
   const send = async () => {
-    const causes = found.recheck.map((one) => `${one.id} ${one.version}`);
-    await it.post('recheck', { note: note.id, why: box.value.trim(), causes });
+    const causes = these.map((one) => `${one.id} ${one.version}`);
+    await door.post('recheck', { note: note.id, why: box.value.trim(), causes });
     drafts.delete(key);
   };
-  const go = acts(doc, body, () => it.save(send, say('saved')), it.redraw);
+  const go = acts(doc, body, () => door.save(send, say('saved')), it.redraw);
   const sync = () => (go.disabled = !box.value.trim());
   box.addEventListener('input', () => {
     drafts.set(key, box.value);
@@ -99,8 +101,13 @@ function askKeep(it) {
   box.focus?.();
 }
 
+/** Where the answer goes: what a private note says is answered in Private. */
+const doorOf = (it, one) => (one.isPrivate ? it.private : it);
+
 function askAnswer(it, one) {
-  const { ctx, body, drafts, note } = it;
+  const { ctx, body, note } = it;
+  const door = doorOf(it, one);
+  const { drafts } = door;
   const { doc } = ctx;
   const key = ['answer', note.id, one.id].join(' ');
   const given = drafts.get(key) ?? { tests: [], kind: null, why: '', until: '' };
@@ -156,10 +163,19 @@ function askAnswer(it, one) {
   }
   const send = async () => {
     const { kind, why, tests, until } = given;
-    await it.post('answer', { note: note.id, id: one.id, seen: one.rev, kind, why, tests, until: until || null });
+    await door.post('answer', {
+      note: note.id,
+      rev: it.found.rev,
+      id: one.id,
+      seen: one.rev,
+      kind,
+      why,
+      tests,
+      until: until || null,
+    });
     drafts.delete(key);
   };
-  const go = acts(doc, body, () => it.save(send, say('saved')), it.redraw);
+  const go = acts(doc, body, () => door.save(send, say('saved')), it.redraw);
   const sync = () => (go.disabled = !given.kind || (given.kind === 'keep' && !given.why.trim()));
   box.addEventListener('input', () => {
     given.why = box.value;
@@ -188,6 +204,7 @@ function drawOne(it, one) {
     p.dir = 'auto';
     box.append(p);
   };
+  const home = homeOf(ctx, one);
   const name = mk(doc, one.from ? 'button' : 'p', 'tk-why-for', one.source);
   name.dir = 'auto';
   if (one.from) {
@@ -195,10 +212,12 @@ function drawOne(it, one) {
     name.dataset.k = `research-from-${one.id}`;
     name.onclick = () => {
       ctx.screen.panels.close({ refocus: false });
-      goToItem(ctx, one.from);
+      if (home) home.go();
+      else goToItem(ctx, one.from);
     };
   }
   box.append(name);
+  if (home) line(home.words);
   line(one.why || say('noWhy'), '');
   if (!one.from) line(say('gone'));
   if (one.statement !== note.title) line(say('about', { statement: one.statement }));
@@ -238,17 +257,31 @@ export function drawMarks(it) {
     });
     body.append(box);
   }
-  if (found.recheck.length === 0) return;
+  const isPrivate = (one) => Boolean(one.isPrivate);
+  drawRecheck(it, { causes: found.recheck.filter((one) => !isPrivate(one)), door: it, key: 'keep-it' });
+  drawRecheck(it, { causes: found.recheck.filter(isPrivate), door: it.private, key: 'keep-private' });
+}
+
+function drawRecheck(it, { causes, door, key }) {
+  const { ctx, body, found } = it;
+  const { doc } = ctx;
+  if (causes.length === 0) return;
   body.append(menuHeading(doc, say('recheckTitle')));
-  for (const { title, why } of found.recheck) {
+  for (const { title, why, isPrivate } of causes) {
     const line = mk(doc, 'p', 'tk-research-state', say(why === 'challenged' ? 'isChallenged' : why, { title }));
     line.dir = 'auto';
     body.append(line);
+    if (isPrivate) body.append(mk(doc, 'p', 'tk-nm-note', homeOf(ctx, { isPrivate }).words));
   }
   if (!found.canChange) return;
   const row = mk(doc, 'div', 'tk-research-do');
   row.append(
-    barButton(doc, { key: 'research-keep-it', label: say('keepIt'), text: say('keepIt'), run: () => askKeep(it) }),
+    barButton(doc, {
+      key: `research-${key}`,
+      label: say('keepIt'),
+      text: say('keepIt'),
+      run: () => askKeep(it, { causes, door }),
+    }),
   );
   body.append(row);
 }
@@ -270,8 +303,12 @@ export function drawAnswered(it) {
     const line = mk(doc, 'p', 'tk-nm-note', said.filter(Boolean).join('. '));
     line.dir = 'auto';
     box.append(line);
+    const door = doorOf(it, one);
     const run = () =>
-      it.save(() => it.post('answer', { note: note.id, id: one.id, seen: one.rev, kind: 'again' }), say('saved'));
+      door.save(
+        () => door.post('answer', { note: note.id, rev: it.found.rev, id: one.id, seen: one.rev, kind: 'again' }),
+        say('saved'),
+      );
     button(it, box, { key: 'again', id: one.id, title: one.source, run });
     more.append(box);
   }

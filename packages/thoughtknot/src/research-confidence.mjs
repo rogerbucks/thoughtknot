@@ -24,7 +24,11 @@ export function confidenceOf(db, node, links, stepOf, open) {
     (one) => (one.kind === 'supports' && !one.isFrom) || (one.kind === 'rests_on' && one.isFrom),
   );
   const parts = [
-    ...behind.map(({ note }) => ({ why: 'note', title: note.title, level: sureOf(read.get(note.id), stepOf) })),
+    // A private note is in the other vault, so how sure it is comes with it.
+    ...behind.map(({ note, sure }) => ({
+      ...{ why: 'note', title: note.title },
+      level: sure ?? sureOf(read.get(note.id), stepOf),
+    })),
     ...Object.values(evidenceOf(db, node)).map(({ sure }) => ({ why: 'reason', level: sure })),
   ];
   const isAgainst = open.length > 0 || counts.some((one) => one.kind === 'contradicts' && !one.isFrom);

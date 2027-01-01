@@ -27,6 +27,8 @@ const isArea = (node) =>
 /** 'note' is always listed. 'part' never is: a titled group, or one line drawn on the canvas. 'element' depends. */
 export function sortOf(node) {
   const kind = lower(node.kind);
+  // It only stands for a research note that private ones speak about (#3573).
+  if (read(node.properties_json).research_stand_in) return 'part';
   if (kind === 'section') return node.role === 'element' ? 'element' : 'part';
   // The canvas saves each line as an item of its own.
   if (['items', 'boardels'].includes(kind) && lower(read(node.content_json).kind) === 'ink') return 'part';
