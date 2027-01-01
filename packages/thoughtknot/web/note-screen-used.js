@@ -2,15 +2,14 @@
 // label and two items may have the same one.
 
 import { findBy } from './list-index.js';
-import { embedIdsIn, isShownInWords } from './note-embed-line.js';
+import { embedIdsIn } from './note-embed-line.js';
 import { fromTables } from './row-link-lines.js';
 import { LINK_FIELD, ROW_LINK } from './row-links.js';
-import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
-import { quoted, untitled } from './common-words.js';
+import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('noteScreenUsed', {
+export const say = wordsFor('noteScreenUsed', {
   leftOut: 'This view leaves that item out. It shows until you choose another one.',
   isPart: 'You have more notes or links than are checked here, so some may be missing.',
   within: 'in {note}',
@@ -44,6 +43,7 @@ const say = wordsFor('noteScreenUsed', {
     other: '{count} other items are called "{title}". Both names can stay.',
   },
   show: 'Show',
+  showMore: 'Show more',
 });
 
 /** Links that the app draws for itself. They are not something the user linked. */
@@ -54,8 +54,7 @@ export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
 export const allLinks = (local) => [...local.edges.filter(isLink), ...fromTables(local)];
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
-const MOST_NAMES = 5;
-const titleOf = (node) => node?.title || untitled();
+export const titleOf = (node) => node?.title || untitled();
 const nameOf = (text) =>
   String(text ?? '')
     .trim()
@@ -204,7 +203,7 @@ export function usesOf(local, id) {
   return { shownIn, inText, linksTo, linkedFrom, linked, count };
 }
 
-function inWords({ shownIn, inText, linked }) {
+export function inWords({ shownIn, inText, linked }) {
   const words = [];
   if (shownIn.length > 1) words.push(say('shown', { count: shownIn.length }));
   if (inText.length > 0) words.push(say('words', { count: inText.length }));
@@ -257,123 +256,6 @@ export function goToItem(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   }
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
-}
-
-function lineFor(ctx, { key, title, hint, here = false, run }) {
-  const row = mk(ctx.doc, 'button', 'tk-nm-row tk-used-row');
-  row.type = 'button';
-  row.dataset.k = key;
-  row.append(mk(ctx.doc, 'span', 'tk-bin-title', title), mk(ctx.doc, 'span', 'tk-bin-hint', hint));
-  if (here) row.setAttribute('aria-current', 'true');
-  row.onclick = () => {
-    ctx.screen.panels.close({ refocus: false });
-    run();
-  };
-  return row;
-}
-
-/** Lists every place and link of an item. Each line goes there. */
-export function openUsed(ctx, node, anchor) {
-  const { doc, local, screen } = ctx;
-  const body = screen.body.used;
-  const { shownIn, inText, linksTo, linkedFrom, linked } = usesOf(local, node.id);
-  body.textContent = '';
-  body.append(mk(doc, 'p', 'tk-nm-note', quoted(node)));
-  const section = (heading, lines) => {
-    if (lines.length > 0) body.append(menuHeading(doc, heading), ...lines);
-  };
-  section(
-    say('shownIn', { count: shownIn.length }),
-    shownIn.map((holder) => {
-      const here = holder.id === local.activeContainerId;
-      const path = pathOf(local, holder);
-      const hint = here ? say('youHere') : path === titleOf(holder) ? say('top') : path;
-      return lineFor(ctx, {
-        key: `used-in-${holder.id}`,
-        title: titleOf(holder),
-        hint,
-        here,
-        run: () => goToItem(ctx, node.id, holder),
-      });
-    }),
-  );
-  section(
-    say('wordsOf', { count: inText.length }),
-    inText.map((holder) => {
-      const here = holder.id === local.activeContainerId;
-      const hint = here ? say('youHere') : (whereItIs(local, holder.id) ?? '');
-      const run = () => ctx.openNote(holder.id);
-      return lineFor(ctx, { key: `used-text-${holder.id}`, title: titleOf(holder), hint, here, run });
-    }),
-  );
-  const linkLines = (links, way) =>
-    links.map((link, i) =>
-      lineFor(ctx, {
-        key: `used-${way}-${i}`,
-        title: titleOf(link.node),
-        hint: [String(link.kind || 'related').replaceAll('_', ' '), whereItIs(local, link.node.id)]
-          .filter(Boolean)
-          .join(', '),
-        run: () => goToItem(ctx, link.node.id),
-      }),
-    );
-  section(say('linksTo'), linkLines(linksTo, 'to'));
-  section(say('linkedFrom'), linkLines(linkedFrom, 'from'));
-  if (linked === 0)
-    body.append(mk(doc, 'p', 'tk-nm-note', partNote(local) ? say('noLinksFound') : say('nothingLinksYet')));
-  const part = partNote(local);
-  if (part) body.append(mk(doc, 'p', 'tk-nm-note', part));
-  screen.panels.open('used', anchor);
-}
-
-/** The row in a menu that opens the list. */
-export function usedRow(ctx, node, key) {
-  const uses = usesOf(ctx.local, node.id);
-  const run = () => openUsed(ctx, node, ctx.screen.moreButton());
-  return menuRow(ctx.doc, { key, label: say('whereUsed'), hint: inWords(uses) || say('onlyHere'), run });
-}
-
-/** The other notes that an item has links with, in both directions, or is shown in the words of. Each is counted once. */
-const linkedTo = ({ linksTo, linkedFrom, inText }) => [
-  ...new Map([...linksTo, ...linkedFrom].map((l) => [l.node.id, l.node]).concat(inText.map((n) => [n.id, n]))).values(),
-];
-
-/** What the sign says: the notes it is linked with, or else in how many notes it shows. With their names, for the tooltip. */
-function signOf(uses) {
-  const linked = linkedTo(uses);
-  const notes = linked.length > 0 ? linked : uses.shownIn;
-  const words = say(linked.length > 0 ? 'linkedNotes' : 'inNotes', { count: notes.length });
-  const names = region().list(notes.slice(0, MOST_NAMES).map(titleOf));
-  return { count: notes.length, words, title: say('named', { uses: words, names }) };
-}
-
-/** A small count on each item that is in another note too or has links. */
-export function markUsed(ctx) {
-  const { doc, local, ui } = ctx;
-  for (const old of ui.treeHost.querySelectorAll?.('.tk-used') || []) old.remove?.();
-  for (const el of ui.treeHost.querySelectorAll?.('[data-node-id]') || []) {
-    const id = el.dataset.nodeId;
-    const head = [...(el.children || [])].find((c) => /tk-(?:element|container)-head/.test(c.className || ''));
-    const node = head && id !== local.activeContainerId ? findBy(local.nodes, 'id', id)[0] : null;
-    if (!isItem(node) || isShownInWords(el)) continue;
-    const uses = usesOf(local, id);
-    if (uses.count === 0) continue;
-    const sign = signOf(uses);
-    const where = say('whereIsUsed', { title: titleOf(node), uses: inWords(uses) });
-    const button = barButton(doc, {
-      key: `used-${id}`,
-      label: `${sign.title}. ${where}`,
-      text: '',
-      iconName: 'joined',
-      cls: 'tk-used',
-      menu: true,
-      run: (b) => openUsed(ctx, node, b),
-    });
-    button.title = sign.title;
-    button.append(mk(doc, 'span', 'tk-used-words', sign.words), mk(doc, 'span', 'tk-used-count', String(sign.count)));
-    Object.assign(button.dataset, { panel: 'used', each: '1' });
-    head.appendChild(button);
-  }
 }
 
 /** Says once for each note that is opened that a change to it shows in the other notes too. */

@@ -119,3 +119,20 @@ test("an assistant's window offers no new view", async (t) => {
   const fx = await start(t, 'jobs', { assistant: true });
   assert.ok(fx.byKey('p-layout') && !fx.byKey('p-view'));
 });
+
+test('the number of linked notes is beside the name of the note, and opens the first of them', async (t) => {
+  const fx = await start(t, 'jobs');
+  assert.ok(!fx.byKey('linked'), 'none is no button');
+  for (let nth = 0; nth < 35; nth += 1) {
+    fx.repo.createNode({ id: `n${nth}`, role: 'container', kind: 'note', title: `N ${nth}`, topic: 'garden' });
+    fx.repo.createEdge({ from_id: 'jobs', to_id: `n${nth}`, kind: 'related' }, ME);
+  }
+  await fx.ws.load();
+  assert.match(fx.words(fx.byKey('linked')), /35/);
+  await fx.go('linked');
+  assert.ok(fx.byKey('used-to-29') && !fx.byKey('used-to-30'));
+  await fx.go('used-more-to');
+  assert.ok(fx.byKey('used-to-34') && !fx.byKey('used-more-to'));
+  await fx.go('used-to-34');
+  assert.equal(fx.ws.getActiveContainerId(), 'n34');
+});

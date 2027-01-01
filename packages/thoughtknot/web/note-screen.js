@@ -31,6 +31,7 @@ import { bindUndoKeys } from './note-screen-undo.js';
 import { createPresenting, presentButton } from './note-show.js';
 import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
+import { linkedButton } from './note-used-list.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
 import { bindAlign } from './note-align.js';
@@ -233,6 +234,8 @@ function renderTopBar(ctx, screen, view) {
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const pin = commentPin(ctx, view.activeNode.id);
   if (pin) where.append(pin);
+  const linked = linkedButton(ctx, view.activeNode);
+  if (linked) where.append(linked);
   const waiting = reviewButton(ctx);
   if (waiting) where.append(waiting);
   const right = mk(doc, 'div', 'tk-note-tools');

@@ -6,6 +6,7 @@
 import { untitled } from './common-words.js';
 import { mk, menuHeading, menuRow } from './note-screen-menus.js';
 import { usesOf } from './note-screen-used.js';
+import { linkedTo } from './note-used-list.js';
 import { region } from './region.js';
 import { showWhole } from './side-bar-size.js';
 import { isHeading, titleIn, treeOf, wayDown } from './side-bar-tree.js';
@@ -36,14 +37,6 @@ export function besideOf(tree, id, first) {
   if (!holder) return { group: null, ids: [] };
   const ids = tree.kidsOf(holder).filter((one) => one !== id && !isHeading(tree.nodesById.get(one)));
   return { group: isHeading(tree.nodesById.get(holder)) ? holder : null, ids };
-}
-
-/** What is linked to the open note, in both directions, and the notes that show it in their words. Each is there once. */
-export function linkedTo(ctx, id) {
-  const { inText, linksTo, linkedFrom } = usesOf(ctx.local, id);
-  const { nodesById } = treeOf(ctx);
-  const ids = new Set([...linksTo, ...linkedFrom].map((link) => link.node.id).concat(inText.map((node) => node.id)));
-  return [...ids].filter((one) => one !== id && nodesById.has(one));
 }
 
 function fillNavigate(ctx, screen) {
@@ -84,7 +77,9 @@ function fillNavigate(ctx, screen) {
   const { group, ids } = besideOf(tree, open, rootNodeId);
   section(group ? say('besideIn', { group: titleIn(tree, group) }) : say('beside'), rows('beside', ids));
   section(say('inside'), insideRows({ doc, tree, rows }, open));
-  const linked = linkedTo(ctx, open);
+  const linked = linkedTo(usesOf(local, open))
+    .map((node) => node.id)
+    .filter((id) => id !== open && tree.nodesById.has(id));
   if (linked.length > 0) {
     const key = 'nav-linked';
     const run = () => ((state.isOpen = !state.isOpen), again(key));
