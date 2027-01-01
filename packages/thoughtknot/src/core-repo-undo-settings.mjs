@@ -3,7 +3,7 @@
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { mergeObject, parse } from './core-repo-undo-merge.mjs';
 import { isPlainObject } from './schema.mjs';
-import { DRAFT_OWNER, FIRST_OWNER, draftOf } from './user-views.mjs';
+import { DRAFT_OWNER, FIRST_OWNER, PIN_OWNER, onlyOneOf } from './user-views.mjs';
 
 /**
  * The settings that are one choice, taken whole. The parts of any other are each set by themselves, such as the width of
@@ -12,10 +12,12 @@ import { DRAFT_OWNER, FIRST_OWNER, draftOf } from './user-views.mjs';
 const WHOLE = new Set(['group', 'filter', 'matrix']);
 const partsOf = (one, other) =>
   Object.keys(one).filter((key) => !WHOLE.has(key) && isPlainObject(one[key]) && isPlainObject(other[key]));
-const OWNERS = new Set(['app:options', 'app:timeline', DRAFT_OWNER, FIRST_OWNER]);
+const OWNERS = new Set(['app:options', 'app:timeline', DRAFT_OWNER, FIRST_OWNER, PIN_OWNER]);
 
-/** Whether a row holds the settings of a note, of its timeline, or what was tried on one view. There is one of each. */
+/** Whether a row holds the settings of a note, of its timeline, what was tried on one view, or a pin. There is one of each. */
 export const hasSettings = (row) => OWNERS.has(row.owner_id);
+/** Whether its first setting made the row, and others came later. A pin is one thing, and goes whole. */
+export const hasFirst = (row) => hasSettings(row) && row.owner_id !== PIN_OWNER;
 
 /**
  * The settings of a note without the ones it began with. Those that have changed since are added to `out`. Null when
@@ -55,9 +57,9 @@ function isNewer(db, row, other) {
  * a setting, the row that was written last wins.
  */
 export function withOther(db, row) {
-  const isDraft = row.owner_id === DRAFT_OWNER;
-  const other = isDraft
-    ? draftOf(db, row.target_container_id, parse(row.deltas_json)?.of)
+  const hasView = [DRAFT_OWNER, PIN_OWNER].includes(row.owner_id);
+  const other = hasView
+    ? onlyOneOf(db, row.target_container_id, row.owner_id, parse(row.deltas_json))
     : db
         .prepare(
           `SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND id <> ? AND deleted_at IS NULL

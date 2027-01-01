@@ -1,6 +1,7 @@
 // The tabs of a note, one for each of its views (#3851), and the line that says when the open one was changed. On a wide screen
 // they are under the title, and on a phone at the foot. What does not fit is under "more", and the open one always shows.
 
+import { nameBox, watchPress } from './name-box.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
 import { layoutPicture } from './layout-picker.js';
 import { canHaveViews, draftRow, openView, viewsOf } from './note-views.js';
@@ -47,9 +48,7 @@ export function bindTabs(ctx, add) {
     const tab = ev.target.closest?.('[data-view]');
     if (tab && ctx.userApi()) nameView(ctx, tab.dataset.view);
   });
-  const press = (is) => () => void (ui.tabs.isPressed = is);
-  ui.tabs.addEventListener?.('mousedown', press(true), true);
-  ctx.doc.defaultView?.addEventListener?.('mouseup', press(false));
+  ui.tabs.isPressed = watchPress(ctx.doc, ui.tabs);
   bindTabDrag(ctx, ui.tabRow, { isAcross: true });
 }
 
@@ -59,35 +58,15 @@ export function nameView(ctx, viewId) {
   renderTabs(ctx);
 }
 
-function nameBox(ctx, view) {
-  const { doc, local } = ctx;
-  const box = mk(doc, 'input', 'tk-view-name');
-  Object.assign(box, { type: 'text', maxLength: 80, autocomplete: 'off', value: nameOf(view) });
-  box.dataset.k = 'view-name';
-  box.setAttribute('aria-label', say('name'));
-  let isOver = false;
-  const end = (isKept) => {
-    if (isOver) return;
-    isOver = true;
-    local.namingView = null;
-    const text = box.value;
+function boxFor(ctx, view) {
+  const end = (text) => {
+    ctx.local.namingView = null;
     renderTabs(ctx);
-    if (isKept) void renameView(ctx, view.id, text);
+    if (text !== null) void renameView(ctx, view.id, text);
   };
-  box.onkeydown = (ev) => {
-    if (ev.isComposing || !['Enter', 'Escape'].includes(ev.key)) return;
-    ev.preventDefault?.();
-    ev.stopPropagation?.();
-    end(ev.key === 'Enter');
-    ctx.ui.tabRow.querySelector?.('.is-open .tk-view-tab')?.focus?.();
-  };
-  // A press on another button takes the focus first. Drawing the tabs again waits until that press is done, or the button
-  // would be gone before it is let go.
-  box.onblur = () => {
-    if (!ctx.ui.tabs.isPressed) return end(true);
-    doc.defaultView.addEventListener('mouseup', () => setTimeout(() => end(true)), { once: true });
-  };
-  return box;
+  const after = () => ctx.ui.tabRow.querySelector?.('.is-open .tk-view-tab')?.focus?.();
+  const { isPressed } = ctx.ui.tabs;
+  return nameBox(ctx.doc, { key: 'view-name', label: say('name'), value: nameOf(view), isPressed, end, after });
 }
 
 function tabOf(ctx, view, { isOpen, canChange }) {
@@ -95,7 +74,7 @@ function tabOf(ctx, view, { isOpen, canChange }) {
   const tab = mk(doc, 'div', `tk-view${isOpen ? ' is-open' : ''}`);
   tab.dataset.view = view.id;
   if (isOpen && canChange && local.namingView === view.id) {
-    tab.append(viewSign(doc, view), nameBox(ctx, view));
+    tab.append(viewSign(doc, view), boxFor(ctx, view));
     return tab;
   }
   const name = nameOf(view);

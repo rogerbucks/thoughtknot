@@ -21,6 +21,7 @@ const LISTS = {
   'app:view': 'views',
   'app:draft': 'viewDrafts',
   'app:first': 'firstTabs',
+  'app:pin': 'pins',
 };
 const at = (ctx, row) => `${ctx.coreBase()}/view-overrides/${encodeURIComponent(row.id)}`;
 

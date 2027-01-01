@@ -7,17 +7,22 @@ export const VIEW_OWNER = 'app:view';
 export const DRAFT_OWNER = 'app:draft';
 /** The name, the sign and the place of the first tab. What it shows is in the options of the note. */
 export const FIRST_OWNER = 'app:first';
+/** What the user pinned to the side bar: the note, or one view of it. `of` is null for the note itself. */
+export const PIN_OWNER = 'app:pin';
 /** Where the view that each note had open last is kept (last-views.mjs). */
 export const LAST_VIEWS = 'last_views';
-/** What a draft of the first tab is of. */
+/** What a draft or a pin of the first tab is of. */
 export const FIRST = 'first';
 
-const OWNERS = [VIEW_OWNER, DRAFT_OWNER, FIRST_OWNER];
+const OWNERS = [VIEW_OWNER, DRAFT_OWNER, FIRST_OWNER, PIN_OWNER];
 export const isUserView = (ownerId) => OWNERS.includes(ownerId);
 const quoted = (list) => list.map((one) => `'${one}'`).join(', ');
 export const USER_VIEWS_SQL = quoted(OWNERS);
 
-/** Kinds of "left out" for leave-out.mjs: every assistant goes without all of them, and its window without the drafts. */
+/**
+ * Kinds of "left out" for leave-out.mjs: every assistant goes without all of them, and its window without the drafts. The
+ * user looks at that window, so it shows the views and the pins.
+ */
 export const VIEWS = 'user_views';
 export const DRAFTS = 'user_drafts';
 const OWNERS_OF = { [VIEWS]: OWNERS, [DRAFTS]: [DRAFT_OWNER] };
@@ -38,40 +43,44 @@ const readOf = (raw) => {
   }
 };
 
-/** The live draft of one view of a note. */
-export const draftOf = (db, noteId, of) =>
+/** The live draft or pin of one view of a note. */
+const ownOf = (db, noteId, owner, of) =>
   db
     .prepare('SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL')
-    .all(noteId, DRAFT_OWNER)
+    .all(noteId, owner)
     .find((row) => readOf(row.deltas_json) === of);
 
 /** The row that a new one goes in, because there can be one only. */
 export function onlyOneOf(db, noteId, owner, deltas) {
-  if (owner === DRAFT_OWNER) return draftOf(db, noteId, deltas?.of);
+  if (owner === DRAFT_OWNER || owner === PIN_OWNER) return ownOf(db, noteId, owner, deltas?.of ?? null);
   if (owner !== FIRST_OWNER) return null;
   const own = 'SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
   return db.prepare(own).get(noteId, owner);
 }
 
-/** A draft is of the first tab, or of a view that the same note has. */
-export function assertHasView(db, noteId, deltas) {
+/** A draft is of the first tab, or of a view that the same note has. So is a pin, unless it is of the note itself. */
+export function assertHasView(db, noteId, owner, deltas) {
+  if (owner !== DRAFT_OWNER && owner !== PIN_OWNER) return;
   const of = deltas?.of;
+  if (owner === PIN_OWNER && (of ?? null) === null) return;
   const has =
     'SELECT 1 FROM view_overrides WHERE id = ? AND target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
   if (of === FIRST || (typeof of === 'string' && db.prepare(has).get(of, noteId, VIEW_OWNER))) return;
   throw new Refusal('not_found', 'The view is not there any more.');
 }
 
-/** A draft stays with its view. One of no view would never go, and a view could get two. */
+/** A draft stays with its view, and so does a pin. One of no view would never go, and a view could get two. */
 export function assertSameView(row, deltas) {
-  if (row.owner_id !== DRAFT_OWNER || deltas === undefined) return;
-  const of = typeof deltas === 'string' ? readOf(deltas) : deltas?.of;
-  if (of !== readOf(row.deltas_json)) throw new Refusal('schema', 'A draft stays with its view.');
+  if (![DRAFT_OWNER, PIN_OWNER].includes(row.owner_id) || deltas === undefined) return;
+  const of = typeof deltas === 'string' ? readOf(deltas) : (deltas?.of ?? null);
+  if (of !== readOf(row.deltas_json)) throw new Refusal('schema', 'A draft or a pin stays with its view.');
 }
 
-/** The draft that goes along when a view is removed. */
+/** The draft and the pin that go along when a view is removed. */
 export const goesWithView = (db, row) =>
-  row.owner_id === VIEW_OWNER ? draftOf(db, row.target_container_id, row.id) : undefined;
+  row.owner_id === VIEW_OWNER
+    ? [DRAFT_OWNER, PIN_OWNER].flatMap((owner) => ownOf(db, row.target_container_id, owner, row.id) ?? [])
+    : [];
 
 /** Words that are in a name or in a setting, such as what the user filters by. */
 function wordsIn(value, found = []) {
@@ -96,6 +105,11 @@ export function listUserViews(db, jobs, { refs = new Set(), fields = [], titles 
     const isNamed = () => namesOne(row.deltas_json, ids) || wordsIn([row.name, JSON.parse(row.deltas_json)]).some((word) => told.some((title) => word.includes(title))); // prettier-ignore
     if (owners.has(row.owner_id) || (ids.size + told.length > 0 && isNamed())) add.run(row.id);
   }
+  // A pin would still tell of the view that it is of.
+  db.prepare(
+    `INSERT OR IGNORE INTO temp.left_out_views SELECT id FROM main.view_overrides WHERE owner_id = '${PIN_OWNER}'
+      AND json_extract(deltas_json, '$.of') IN (SELECT id FROM temp.left_out_views)`,
+  ).run();
 }
 
 /** The rows beside notes that one call asks for. */

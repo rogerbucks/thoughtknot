@@ -7,6 +7,7 @@ import { bindTabDrag } from './note-tab-drag.js';
 import { addView, moveView, nameOf, removeView, saveAsNew, setIcon, showView } from './note-view-jobs.js';
 import { nameView, viewSign } from './note-tabs.js';
 import { oneSign } from './region.js';
+import { pinFor, togglePin } from './side-bar-pins.js';
 import { canHaveViews, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
@@ -17,6 +18,8 @@ const say = wordsFor('noteViewPanels', {
   moveLeft: 'Move left',
   moveRight: 'Move right',
   remove: 'Remove',
+  pin: 'Pin to the side bar',
+  unpin: 'Take it off the side bar',
   how: 'How should it look?',
   changed: 'changed',
   drag: 'Move “{name}”',
@@ -44,6 +47,7 @@ function fillMenu(ctx, body) {
     row('view-rename', say('rename'), () => nameView(ctx, view.id)),
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
     row('view-copy', say('saveNew'), () => saveAsNew(ctx)),
+    row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),
     row('view-left', say('moveLeft'), () => moveView(ctx, view.id, left), isOut(left)),
     row('view-right', say('moveRight'), () => moveView(ctx, view.id, right), isOut(right)),
     ...(view.isFirst ? [] : [row('view-remove', say('remove'), () => removeView(ctx))]),

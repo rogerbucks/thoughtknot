@@ -77,6 +77,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'groups',
+    title: 'Group and pin notes in the side bar',
+    also: 'group section rename move order sort drag pin pinned favourite favorite star bookmark side bar',
+    steps: [
+      'Press New group under the topic, and type its name.',
+      'Drag a note onto a group, or press the three dots beside it, then Move to.',
+      'The three dots also have Rename, Move up, Move down and Pin to the side bar.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'views',
     title: 'Save a view, and switch between them',
     also: 'view views tab tabs saved save layout filter sort draft change put back rename icon emoji hidden',
