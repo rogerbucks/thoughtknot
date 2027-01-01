@@ -375,3 +375,24 @@ test('words that are not saved are shown before the page waits for a recording',
   await rest();
   assert.equal(view.reloads, 1);
 });
+
+test('when the user stays on the emptied page, a button on it starts it again', async () => {
+  const view = makeView();
+  watch(view, { waitMs: 1 }).signedOut();
+  await rest(30);
+  const [button] = view.document.body.children;
+  assert.deepEqual([view.shown(), button.textContent, view.reloads], [['button'], 'Reload the page', 1]);
+  button.onclick();
+  assert.equal(view.reloads, 2);
+});
+
+test('the typed and not added to-dos of one vault can be asked for alone', () => {
+  const local = {
+    unsaved: new Map([['/api/core/private/a', { title: 'A title' }]]),
+    toDoDrafts: new Map([['/api/core/research/b', 'Dig']]),
+  };
+  const toDos = () => unsavedIn(local, '/api/core/private/', 'toDoDrafts');
+  assert.deepEqual(toDos(), []);
+  local.toDoDrafts.set('/api/core/private/c', 'Ring the bank');
+  assert.deepEqual(toDos(), ['Ring the bank']);
+});

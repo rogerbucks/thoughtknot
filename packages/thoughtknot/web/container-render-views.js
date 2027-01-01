@@ -167,10 +167,12 @@ export function renderTableLayout(doc, layoutData, { callbacks }) {
 export function renderChartLayout(doc, layoutData, { callbacks }) {
   const wrap = mk(doc, 'div', 'tk-layout-chart');
   const list = mk(doc, 'div', 'tk-chart-bars');
+  if (layoutData.points.every((pt) => !pt.nodeId)) list.setAttribute('role', 'list');
   for (const pt of layoutData.points) {
-    const row = mk(doc, 'button', 'tk-chart-bar-row');
-    row.dataset.names = pt.nodeId;
-    row.type = 'button';
+    // A bar for a group of items leads nowhere, so there is nothing to press.
+    const row = mk(doc, pt.nodeId ? 'button' : 'div', 'tk-chart-bar-row');
+    if (pt.nodeId) Object.assign(row, { type: 'button' }).dataset.names = pt.nodeId;
+    else row.setAttribute('role', 'listitem');
     const part = (Math.abs(pt.value) / layoutData.maxVal) * 100;
     const pct = part > 0 ? Math.max(1, Math.round(part)) : 0;
     row.appendChild(mk(doc, 'span', 'tk-chart-label', pt.label));
@@ -181,7 +183,7 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
     // A bar is not the item itself, so it leads to it.
-    row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
+    if (pt.nodeId) row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
     list.appendChild(row);
   }
   wrap.appendChild(list);

@@ -15,6 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
+import { showVersion } from './app-version.js';
 import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
@@ -47,6 +48,7 @@ import { allResearch, whyFailed } from './common-words.js';
 import { region } from './region.js';
 
 const say = wordsFor('app', {
+  privateNotShown: 'Your private vault is ready, but Private did not open. Reload the page, then choose Private.',
   undoCount: '↩️ Undo ({number})',
   undo: '↩️ Undo',
   redoCount: '↪️ Redo ({number})',
@@ -59,8 +61,6 @@ const say = wordsFor('app', {
   signOut: '🚪 Sign Out',
   privateTier: 'Private · Tier 1',
   researchTier: 'Research · Tier 2',
-  testMark: 'v{version} · TEST, sample notes',
-  devMark: 'v{version} · dev',
   testTitle: 'TEST · ThoughtKnot',
   lockPrivate: '🔒 Lock Private Now',
   openPrivate: '🔓 Unlock Private',
@@ -613,20 +613,8 @@ async function refreshStatus() {
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
   showBar();
-  if (el.appVersionBadge && st.runtime && st.runtime.version) {
-    const rt = st.runtime;
-    const isTest = rt.mode === 'test';
-    const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
-    el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
-    el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-    if (isTest) document.title = say('testTitle');
-    const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
-    if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
-    if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
-    tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
-    el.appVersionBadge.title = tip.join(' · ');
-    el.appVersionBadge.hidden = false;
-  }
+  showVersion(el.appVersionBadge, st.runtime);
+  if (st.runtime?.mode === 'test') document.title = say('testTitle');
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
   showBar();
@@ -2070,7 +2058,11 @@ function showZone(nextZone, { isStill = false } = {}) {
   updateHistoryButtons();
   renderAll();
   const isLoaded = loadZone();
-  zoneLoaded = isLoaded.catch(() => {});
+  // Whether the notes came, for whoever has to know.
+  zoneLoaded = isLoaded.then(
+    () => true,
+    () => false,
+  );
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
@@ -2332,7 +2324,10 @@ if (el.authPasskeyBtn) {
   };
 }
 
-async function signOut() {
+async function signOut({ isSure = false } = {}) {
+  // Private words are not shown once signed out, so a to-do that was typed and not added is asked about first.
+  if (!isSure && stage2Workspace?.unsavedIn('/api/core/private/', 'toDoDrafts').length)
+    return void unsent.askToDrop(document, () => signOut({ isSure: true }));
   // Everything goes from the screen at the press. What was typed or recorded is saved first.
   const uncover = unsent.cover(document, 'signOut');
   await stage2Workspace?.leaveVault();
@@ -2395,7 +2390,9 @@ async function openNewPrivate() {
   el.zoneSelect.value = 'private';
   await el.zoneSelect.onchange();
   // What the set-up says comes after what this says.
-  await zoneLoaded;
+  // A server that stopped in between leaves no private notes on the screen, and "you are in Private" would not be true.
+  const isShown = await zoneLoaded;
+  if (!isShown || state.zone !== 'private') throw new Error(say('privateNotShown'));
 }
 
 /** The note screen waits on its own for a vault that was locked. */

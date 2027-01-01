@@ -204,7 +204,7 @@ agreed to.
 | -------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | **Find**       | Filters with all or any, sorting by up to five columns, rows under headings by the values of a column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, folding a group away (#3840) |
 | **Calculate**  | Totals under a column: sum, average, middle, lowest, highest, counts                        | Formula columns, which notes have. Values from a linked table, this period against last, running totals (#3844)       |
-| **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row                       | Bars for a group, weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
+| **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row or group              | Weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
 | **Understand** | Values that don't fit are marked, counted and left out of totals. A filter finds empty ones | A summary of each column, and a check for missing, doubled and odd values (#3845)                                     |
 | **Trust**      | History of each change, a place Frozen with its date, and the rows behind a pivot number    | Where the data came from, and a single figure in a sentence (#3841)                                                   |
 | **Ask**        | Nothing                                                                                     | A question in plain words that sets the controls. Private data only with an AI on this device (#3846)                 |
@@ -574,7 +574,7 @@ Each screen comes to the browser and the Antigravity app together.
   it, such as `?as=board`, and the menu of the place offers all six. `web/data-table-views.js` draws the five that are new.
 - **The layouts of notes draw them.** The rows are made into items of a small screen of their own, with the columns as its
   fields, and the code for notes draws that. So a view of a table and one of notes look and count the same.
-- A row is no note, so it can't be chosen, dragged or linked there. Pressing one opens the panel that its number in the table
+- A row is no note, so it can't be chosen or linked there. Pressing one opens the panel that its number in the table
   opens, and a change in it is a normal request with its own line in the history.
 - The choices (lanes, dates, what a pivot adds up, which number the bars show) stand above the view. They are kept in the
   options of the table, as its sort and filter are, so each place of the table has the same. A Frozen place keeps those of
@@ -584,9 +584,16 @@ Each screen comes to the browser and the Antigravity app together.
   and a calendar need all rows: up to 20,000, and above that they say that the table needs a filter.
 - A view reads the rows apart from the table itself (`isWhole` in `web/data-table-model.js`), and each reads again when a
   change is made in the other (`twinsToo`). Values that wait to be saved are one list for both.
-- **Not built:** dragging a row to another lane or day; these views on the page of the table itself; bars for a group, such as
-  the sum for each bed; a pivot over more than 20,000 rows, which the server could add up; rows of a table in a formula
-  of a note.
+- **A row is dragged to another lane of a board, or to another day of a calendar or a schedule.** The gesture is that of notes
+  (`web/note-screen-drag.js`), and `web/data-table-drag.js` says what letting go does. It is one request and one step of Undo.
+  Where a second column says when it ends, that date goes along. A cell that has changed since, or that holds a value
+  that waits to be saved, is left alone and the user is told. The panel of the row does the same without dragging.
+- **A chart can have a bar for each group,** such as the sum for each bed. "A bar for" above the chart picks the column, a date
+  also by month, and "Work out" how its number is made, or how many rows there are. `web/data-table-bars.js` asks the server for the groups with their
+  totals, so they cover all rows that the filter leaves. Dates, choices and numbers keep their own order, and words stand from the
+  largest to the smallest. 100 groups show. The choice is kept as `by` and `how` in `measures`.
+- **Not built:** these views on the page of the table itself; pressing the bar of a group to see its rows; a pivot over more than
+  20,000 rows, which the server could add up; rows of a table in a formula of a note.
 - Known: in a pivot, two linked rows with the same name count as one group.
 - Traps: nothing drawn for a row may keep `data-node-id`, or the screen takes it for a note. What a link says is changed into
   plain words before the layouts see it. A new option that a view keeps must be named in `optionsOf` in

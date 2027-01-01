@@ -589,23 +589,6 @@ textarea {
   box-shadow: none;
 }
 
-.filter-trigger-btn {
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
-  background: color-mix(in srgb, var(--tk-card) 93%, transparent);
-  backdrop-filter: blur(10px);
-  color: var(--tk-ink);
-  font-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
-}
-
 .floating-filter-bar:not(.is-collapsed) .filter-trigger-btn {
   display: none;
 }
@@ -1624,7 +1607,7 @@ button.proof-row-btn.is-selected {
 }
 
 .today-divider-row td {
-  background: color-mix(in srgb, var(--mm-brand) 12%, var(--mm-well)) !important;
+  background: color-mix(in srgb, var(--mm-brand) 9%, var(--mm-well)) !important;
   color: var(--mm-brand);
   font-family: var(--mm-mono);
   font-size: 10.5px;
@@ -3329,7 +3312,7 @@ dialog::backdrop {
 .mm-badge.working {
   color: var(--tk-sys);
   border-color: var(--tk-sys);
-  background: color-mix(in srgb, var(--tk-sys) 12%, transparent);
+  background: color-mix(in srgb, var(--tk-sys) 9%, transparent);
 }
 
 /* Note Context & Provenance Card + Compact Review Inbox Context Chips (#3244) */

@@ -9,6 +9,28 @@ scope: how notes are picked, checked and turned into web pages, what never goes 
 
 The user picks notes and the app makes a website from them. Visitors read a separate copy. They never reach the vault or the Mac. For when it ships, see the [roadmap](roadmap.md).
 
+## Moved later, and a demo (Roger, 1 January 2027)
+
+**The website moves later in the queue. The current functionality comes first.** The new place is proposed, not agreed: see the
+[roadmap](roadmap.md). Nothing to build now. Roger's words, in full:
+
+> OK ... let's move readonly website to later in the queue. Not needed right now. We need to get the current functionality requirements completed first.
+> Also for the "readonly" website... it should have test data that the user can play with.
+> It should clearly be labelled demo and require the user to acknowledge that no personal data should be entered etc.
+> Other than that, all functionality relating to the user interface should be there. There should be multiple vaults etc, but easy for the user to access via an "emulated login" or similar.
+
+| The demo must | |
+|---|---|
+| Hold test data that the visitor can play with | Made-up data only |
+| Be clearly labelled as a demo | |
+| Ask the visitor to acknowledge that no personal data should be entered | Before it can be used |
+| Have all the functionality of the user interface | |
+| Have several vaults (workspaces), each easy to get into through an "emulated login" or similar | No real sign-in |
+
+**To settle before any build** (Claude's reading, not confirmed): this asks for a demo of the app that a visitor can use, not only
+pages to read. "Visitors only read" below was agreed for a site made from chosen notes. Whether the demo replaces that site or
+stands beside it is open.
+
 ```text
 On the Mac                                                On the web
 Pick notes  ->  Check and build  ->  Preview  -> Publish -> Read-only site

@@ -340,3 +340,41 @@ test('Undo of a layout also shows in a calm view', async (t) => {
   await rest(80);
   assert.deepEqual([screen.lastView.eff.layout_mode, screen.lastView.eff.calmMode], [was, true]);
 });
+
+test('the + button puts a new note in the lane of the selected item, or in the lane that was pressed', async (t) => {
+  const fx = await openBoard(t);
+  const plus = () => fx.byKey('new-note').title;
+  const press = async (el) => {
+    el.closest('.tk-note-scroll').dispatch('click', { target: el });
+    await rest();
+  };
+  const inJobs = () =>
+    fx.ws
+      .inner()
+      .local.placements.filter((p) => p.parent_id === 'jobs' && !p.deleted_at)
+      .map((p) => p.child_id);
+  assert.equal(plus(), 'New note in "jobs"');
+  await fx.select('gate');
+  assert.equal(plus(), 'New note in "jobs", in the lane "To do"');
+  await fx.select('seeds');
+  assert.equal(plus(), 'New note in "jobs"', 'nothing to set for what has no stage');
+  fx.ws.inner().selectItem(null);
+  await press(fx.lane('Doing'));
+  assert.equal(plus(), 'New note in "jobs", in the lane "Doing"', 'an empty lane can be pressed');
+  assert.ok(fx.lane('Doing').classList.contains('is-for-new'));
+  const before = inJobs();
+  await fx.press('new-note');
+  await rest(150);
+  const [made, ...others] = inJobs().filter((id) => !before.includes(id));
+  assert.equal(others.length, 0);
+  assert.equal(fx.valueOf(made), fx.stage.choices[1].id);
+  assert.equal(fx.ws.inner().local.activeContainerId, made, 'it opens');
+  assert.ok(
+    fx.all().some((el) => /tk-write-here|tk-edit-box/.test(el.className)),
+    'ready to type in, also with a value',
+  );
+  fx.doc.activeElement = null;
+  await fx.pressKey('z');
+  await rest(150);
+  assert.deepEqual(inJobs(), before, 'one Undo takes back the note and its lane');
+});

@@ -19,7 +19,7 @@ import { readSpaceKey, sealSpaceName, openSpaceName } from './space-keys.mjs';
 import { SPACE_HOLDS, addToSpaceList, newSpaceEntry, requireSpaceList } from './space-list.mjs';
 import { withListLock } from './space-locks.mjs';
 import { withAppKey, wrapAgain } from './space-recovery.mjs';
-import { assertCopyOf, bestOf } from './space-restore.mjs';
+import { goodOf } from './space-restore.mjs';
 import { clearSwap, newFolderOf } from './space-swap.mjs';
 import { assertRealSpacesRoot, freeName } from './spaces.mjs';
 import { openResearchDb } from './sqlite-engine.mjs';
@@ -43,7 +43,11 @@ function forgetList(root, code, appKey) {
 function bringOne(app, code, dir, oldKey) {
   const there = { ...app, keyStore: { find: () => Buffer.from(oldKey) } };
   const made = newFolderOf(app.spacesRoot, code);
-  const copies = { research: bestOf(dir, 'research'), private: bestOf(dir, 'private') };
+  const found = { research: goodOf(there, dir, 'research', code), private: goodOf(there, dir, 'private', code) };
+  const copies = { research: found.research.name, private: found.private.name };
+  const older = Object.entries(found).flatMap(([half, { olderThan }]) =>
+    olderThan ? [{ half, made: olderThan }] : [],
+  );
   if (!copies.research) throw new Refusal('not_found', 'there is no good copy of its research notes');
   const [research, hidden] = [copies.research, copies.private].map((name) => name && path.join(dir, name));
   clearSwap(app.spacesRoot, code);
@@ -51,7 +55,6 @@ function bringOne(app, code, dir, oldKey) {
   fs.mkdirSync(made, { mode: 0o700 });
   try {
     for (const copy of [research, hidden].filter(Boolean)) {
-      assertCopyOf(there, copy, code);
       restoreVaultBackup(copy, made, { overwrite: true, keyProvider: keyInside(copy, there) });
     }
     return withListLock(app.configDir, () =>
@@ -81,7 +84,7 @@ function bringOne(app, code, dir, oldKey) {
           throw err;
         }
         fs.rmSync(spacePaths(root).beingMade, { force: true });
-        return { code, ok: true, hasPrivate: Boolean(hidden), createdFrom: path.basename(research) };
+        return { code, ok: true, hasPrivate: Boolean(hidden), createdFrom: path.basename(research), older };
       }),
     );
   } finally {

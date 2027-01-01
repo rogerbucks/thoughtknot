@@ -10,8 +10,6 @@
     expiresOn: 'expires {date}',
     allStores: 'All Stores',
     working: 'Working · Trusted',
-    testMark: 'v{version} · TEST, sample notes',
-    devMark: 'v{version} · dev',
     testTitle: 'TEST · ThoughtKnot',
     setupNeeded: '⚠ Setup Required',
     setupNeededHow: 'Setup & Repair required before opening your notes',
@@ -691,20 +689,8 @@
     state.appSettingsStatus = snap.appSettingsStatus || null;
     state.setupStatus = snap.setupStatus || null;
     state.runtime = snap.runtime && typeof snap.runtime === 'object' ? snap.runtime : null;
-    if (el.appVersionBadge && state.runtime && state.runtime.version) {
-      const rt = state.runtime;
-      const isTest = rt.mode === 'test';
-      const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
-      el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
-      el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-      if (isTest) document.title = say('testTitle');
-      const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
-      if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
-      if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
-      tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
-      el.appVersionBadge.title = tip.join(' · ');
-      el.appVersionBadge.hidden = false;
-    }
+    window.__TK_STAGE2_MODULES__?.['./app-version.js']?.showVersion(el.appVersionBadge, state.runtime);
+    if (state.runtime?.mode === 'test') document.title = say('testTitle');
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
@@ -3736,8 +3722,11 @@
     // Saving asks for the sign-in too, and not only the button.
     window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
-      const signOut = async () => {
+      const signOut = async ({ isSure = false } = {}) => {
         const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
+        // As in the browser app: a private to-do that was typed and not added is asked about first.
+        if (!isSure && stage2Host?.getNotes?.()?.unsavedIn?.('/api/core/private/', 'toDoDrafts').length)
+          return void files?.unsent.askToDrop(document, () => signOut({ isSure: true }));
         // The notes go out of sight at the press, however long storing takes.
         const uncover = files?.unsent.cover(document, 'signOut');
         const notes = stage2Host?.getNotes?.();

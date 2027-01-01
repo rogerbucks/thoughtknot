@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { renderExpander } from '../web/container-render-views.js';
 import { watchBar } from '../web/note-screen-item.js';
+import { icon } from '../web/note-screen-menus.js';
 import { draw, splitSign } from '../web/plain-signs.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
@@ -212,6 +213,24 @@ function drawIn(el, doc, data) {
   return { icon: el.children.find((n) => n.className === 'tk-sign'), text: text(el) };
 }
 
+test('the round buttons have the same drawing as in Notes, never an emoji, whatever Icons is set to', () => {
+  const doc = makeFakeDoc();
+  doc.createTextNode = (data) => ({ data });
+  for (const [cls, sign, name] of [
+    ['fab-circle-btn', '✏️', 'pen'],
+    ['fab-circle-btn', '➕', 'add'],
+    ['fab-circle-btn', '❓', 'help'],
+    ['filter-trigger-btn', '🔍', 'search'],
+  ]) {
+    const button = doc.createElement('button');
+    button.className = cls;
+    const drawn = drawIn(button, doc, sign);
+    assert.equal(drawn.icon, undefined, 'no emoji that a setting could bring back');
+    const svg = button.children.find((n) => n.getAttribute?.('class') === 'tk-i');
+    assert.equal(svg.firstChild.getAttribute('d'), icon(doc, name).firstChild.getAttribute('d'));
+  }
+});
+
 test('a button gets a plain icon and keeps its text', () => {
   const doc = makeFakeDoc();
   doc.createTextNode = (data) => ({ data });
@@ -376,6 +395,47 @@ test('in every theme, tabs, the open screen and the hint in an empty box can be 
   }
 });
 
+/** One colour laid thinly over another, as the style files do with `color-mix`. */
+const over = (top, under, part) => {
+  const of = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [a, b] = [of(top), of(under)];
+  const both = a.map((x, i) => Math.round(x * part + b[i] * (1 - part)));
+  return `#${both.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+};
+
+test('in every theme, words in a colour with a meaning can be read, also on a panel tinted with it', () => {
+  const css = read('mission-theme.css');
+  const usual = colours(/:root \{[\s\S]*?\n\}/.exec(css)[0]);
+  const ofApp = [...css.matchAll(/html\[data-(light|dark)-theme='([\w-]+)'\] \{([\s\S]*?)\n\}/g)].map((m) =>
+    m.slice(1),
+  );
+  const ofNotes = [...css.matchAll(/\n\.(look-[\w-]+) \{([^}]*--tk-base: [^}]*)\}/g)].map(([, name, body]) => [
+    name,
+    colours(body),
+  ]);
+  // One that leaves out a colour has that of the app.
+  const isWhole = ([, its]) => ['card', 'well', 'brand', 'sys', 'ok', 'warn', 'risk'].every((key) => its[key]);
+  assert.ok(ofNotes.filter(isWhole).length >= 3);
+  const inApp = [['light', 'blue-white', ''], ['dark', 'midnight-slate', ''], ...ofApp].map(([side, name, own]) => {
+    const all = { ...usual, ...colours(own) };
+    const keys = ['base', 'card', 'well', 'brand', 'sys', 'ok', 'warn', 'risk'];
+    return [name, Object.fromEntries(keys.map((key) => [key, all[`${key}-${side}`]]))];
+  });
+  for (const [name, theme] of [...inApp, ...ofNotes.filter(isWhole)]) {
+    for (const word of ['brand', 'sys', 'ok', 'warn', 'risk']) {
+      const backs = {
+        ...{ base: theme.base, card: theme.card, well: theme.well },
+        'its tint': over(theme[word], theme.card, 0.16),
+        'its tint on a well': over(theme[word], theme.well, 0.1),
+      };
+      for (const [back, colour] of Object.entries(backs)) {
+        const got = contrast(theme[word], colour);
+        assert.ok(got >= 4.5, `${name}: ${word} on ${back} is ${got.toFixed(2)}:1`);
+      }
+    }
+  }
+});
+
 // Colours written in a style file instead of taken from the theme. They ignore themes and Accessibility view, so each
 // count may only go down. A style file that is not here may have none. note-timeline.css comes with #3345.
 const FIXED_COLOURS = {
@@ -391,7 +451,7 @@ const FIXED_COLOURS = {
   'stage2.css': 13,
   'stage3-search-groupings.css': 6,
   'stage4-multimedia-ink.css': 4,
-  'styles.css': 19,
+  'styles.css': 13,
 };
 
 test('a message has its place under the bar of the note, however high bigger words make that bar', () => {
