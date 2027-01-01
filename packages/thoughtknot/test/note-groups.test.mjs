@@ -6,7 +6,7 @@ import { TAGS, groupsOf } from '../web/note-groups.js';
 import { CHECKED } from '../web/note-rules.js';
 import { region } from '../web/region.js';
 import { totalKind, totalOf, totalsFor } from '../web/note-totals.js';
-import { openTable, settle } from './note-table-fixture.mjs';
+import { addRow, openTable, settle } from './note-table-fixture.mjs';
 
 test('sums are exact, and halves are rounded away from zero', () => {
   assert.equal(plus('0.1', '0.2'), '0.3');
@@ -141,7 +141,7 @@ test('a table adds up its money, and another total is chosen under the column', 
   const fx = await openTable(t);
   const key = `total-jobs|${fx.ids.Cost}`;
   assert.deepEqual(words(fx, key), ['Sum', '$420.50']);
-  await fx.type('seeds', 'Cost', '100');
+  await fx.type('seeds', 'Cost', '100', 'Escape');
   assert.deepEqual(words(fx, key), ['Sum', '$520.50']);
   const { rev } = fx.repo.getNode('jobs');
   await press(fx, key);
@@ -196,7 +196,7 @@ test('rows stand under headings that fold, and the totals still count what is fo
   await press(fx, 'group-jobs|');
   assert.deepEqual(rows(fx), []);
   assert.ok(!fx.all().some((el) => /Nothing is in this note/.test(el._text)));
-  await press(fx, 'new-row');
+  await addRow(fx, 'Paint');
   assert.equal(rows(fx).length, 2, 'a new row opens its group');
   assert.deepEqual(fx.inside('jobs').slice(0, 2), ['gate', 'seeds']);
   await press(fx, 'group-jobs|');

@@ -133,14 +133,15 @@ test('copied text is read as rows and cells', () => {
 test('a new row starts in its name', async (t) => {
   const fx = await open(t);
   await fx.press('new-row');
-  await settle();
-  const id = fx.inside('jobs').at(-1);
-  assert.equal(fx.inside('jobs').length, 3);
-  const box = fx.box(id, 'name');
+  const box = fx.byKey('box-new-row');
   assert.ok(fx.doc.activeElement === box);
+  assert.equal(box.placeholder, 'Name');
+  assert.equal(fx.inside('jobs').length, 2, 'no row is made until something is typed');
   box.value = 'Paint';
   box.oninput();
   await fx.key(box, 'Tab');
+  await settle();
+  const id = fx.inside('jobs').at(-1);
   assert.equal(fx.repo.getNode(id).title, 'Paint');
   assert.ok(fx.isAt(id, 'Cost'));
 });
@@ -792,47 +793,58 @@ const typeOn = (fx, ...keys) => {
     const el = fx.doc.activeElement;
     let isTaken = false;
     el.onkeydown?.({ key, target: el, preventDefault: () => (isTaken = true), stopPropagation() {} });
+    // The box that the first letter opened has it already.
     if (!isTaken && el.tagName === 'INPUT') {
-      el.value += key;
+      el.value = key === 'Backspace' ? el.value.slice(0, -1) : el.value + key;
       el.oninput();
     }
   }
 };
-const isOnNewRow = (fx) => fx.doc.activeElement.dataset.k === 'new-row';
+/** As in a browser: a box that is left hears of it. */
+const leaveFor = async (fx, el) => {
+  const box = fx.doc.activeElement;
+  el.focus();
+  box.onblur?.();
+  await new Promise((go) => setTimeout(go, 5));
+};
+const isOnNewRow = (fx) => fx.doc.activeElement.dataset.k === 'box-new-row';
 
 test('Enter in the last row goes on to a new row, and what is typed next never replaces a filled cell', async (t) => {
   const fx = await open(t);
   await fx.type('seeds', 'name', '2 litres');
   assert.ok(isOnNewRow(fx));
-  assert.equal(fx.inside('jobs').length, 2, 'no row is made until something is typed');
   typeOn(fx, 'B', 'r', 'e', 'a', 'd', ' ', '2');
-  await wait(400);
-  const id = fx.inside('jobs').at(-1);
-  assert.equal(fx.inside('jobs').length, 3);
-  assert.equal(fx.box(id, 'name').value, 'Bread 2');
-  assert.ok(fx.doc.activeElement === fx.box(id, 'name'));
-  await fx.key(fx.box(id, 'name'), 'Enter');
+  await settle();
+  assert.equal(fx.inside('jobs').length, 2, 'no row is made before Enter');
+  assert.equal(fx.doc.activeElement.value, 'Bread 2');
+  typeOn(fx, 'Enter');
+  await settle();
   assert.equal(fx.repo.getNode('seeds').title, '2 litres');
-  assert.equal(fx.repo.getNode(id).title, 'Bread 2');
+  assert.equal(fx.repo.getNode(fx.inside('jobs').at(-1)).title, 'Bread 2');
   assert.ok(isOnNewRow(fx));
+  assert.equal(fx.doc.activeElement.value, '');
+  const beside = () => fx.all().find((el) => el.classList.contains('tk-t-typed'))._text;
+  assert.equal(beside(), '', 'a stored row does not wait any more');
+  slow(fx);
+  typeOn(fx, 'E', 'g', 'g', 'Enter');
+  assert.equal(beside(), 'Egg');
+  await wait(300);
+  assert.equal(beside(), '');
 });
 
 test('a new row goes on in the column that was being filled, or in its name', async (t) => {
   const fx = await open(t);
   await fx.type('seeds', 'Owner', 'Bo');
-  typeOn(fx, 'C', 'y');
-  await wait(400);
+  typeOn(fx, 'C', 'y', 'Escape');
+  await settle();
   const id = fx.inside('jobs').at(-1);
-  await fx.key(fx.box(id, 'Owner'), 'Tab');
   assert.equal(fx.props('seeds').Owner, 'Bo');
   assert.equal(fx.props(id).Owner, 'Cy');
-  // Tab reads on from the start of the next row.
-  await fx.type(id, 'Owner', 'Di', 'Enter');
-  assert.ok(isOnNewRow(fx));
+  assert.equal(fx.doc.activeElement.dataset.k, 'new-row');
   fx.cell('gate', 'Owner').focus();
+  await fx.click(fx.cell('gate', 'Owner'));
   await fx.press('new-row');
-  await settle();
-  assert.ok(fx.doc.activeElement === fx.box(fx.inside('jobs').at(-1), 'name'));
+  assert.equal(fx.doc.activeElement.placeholder, 'Name');
 });
 
 test('Shift and Enter in the first row goes to the heading, and a held Enter makes no rows', async (t) => {
@@ -842,6 +854,8 @@ test('Shift and Enter in the first row goes to the heading, and a held Enter mak
   await fx.key(fx.box('gate', 'Owner'), 'Enter', { shiftKey: true });
   assert.equal(fx.doc.activeElement.dataset.k, `head-jobs|${fx.ids.Owner}`);
   await fx.type('seeds', 'Owner', 'Bo');
+  assert.equal(await fx.key(fx.doc.activeElement, 'Enter', { repeat: true }), true);
+  await fx.key(fx.doc.activeElement, 'Escape');
   assert.equal(await fx.key(fx.doc.activeElement, 'Enter', { repeat: true }), true);
   assert.equal(await fx.key(fx.doc.activeElement, 'Enter'), false, 'a press of its own works as on any button');
   assert.equal(fx.inside('jobs').length, 2);
@@ -853,8 +867,9 @@ test('after Enter in the last row, no key is about that row any more', async (t)
   await fx.type('seeds', 'Owner', 'Bo');
   assert.ok(isOnNewRow(fx));
   isLetGo();
+  await fx.key(fx.doc.activeElement, 'Escape');
   for (const key of ['Backspace', 'Delete'])
-    assert.equal(await fx.key(fx.doc.activeElement, key), true, `${key} goes no further`);
+    assert.equal(await fx.key(fx.byKey('new-row'), key), true, `${key} goes no further`);
   assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds']);
   fx.cell('gate', 'Owner').focus();
   await fx.key(fx.cell('gate', 'Owner'), 'Enter');
@@ -870,17 +885,17 @@ const wait = async (ms = 700) => {
   await settle();
 };
 
-test('typing on while a row is being made starts a row at each Enter, and Backspace takes off a letter', async (t) => {
+test('on a slow server each Enter makes a row, and typing goes on in the box', async (t) => {
   const fx = await open(t);
   const before = titles(fx);
   await fx.type('seeds', 'name', 'Seeds');
   slow(fx);
   typeOn(fx, 'A', 'l', 'p', 'h', 'x', 'Backspace', 'a', 'Enter', 'Enter', 'B', 'e', 't', 'a', 'Enter', 'C', 'y');
   await wait();
-  assert.deepEqual(titles(fx).slice(before.length, -1), ['Alpha', 'Beta']);
-  const last = fx.inside('jobs').at(-1);
-  assert.equal(fx.box(last, 'name').value, 'Cy');
-  await fx.key(fx.box(last, 'name'), 'Enter');
+  assert.deepEqual(titles(fx).slice(before.length), ['Alpha', 'Beta']);
+  assert.ok(isOnNewRow(fx));
+  assert.equal(fx.doc.activeElement.value, 'Cy');
+  typeOn(fx, 'Enter');
   await wait(200);
   assert.deepEqual(titles(fx).slice(before.length), ['Alpha', 'Beta', 'Cy']);
 });
@@ -889,33 +904,13 @@ test('an Enter at the end makes no empty row, also in another column', async (t)
   const fx = await open(t);
   await fx.type('seeds', 'Owner', 'Bo');
   slow(fx);
-  typeOn(fx, 'D', 'i', 'Enter');
+  typeOn(fx, 'D', 'i', 'Enter', 'Enter');
   await wait();
   const [, , id, ...more] = fx.inside('jobs');
   assert.equal(more.length, 0);
   assert.equal(fx.props(id).Owner, 'Di');
   assert.ok(isOnNewRow(fx));
-  typeOn(fx, 'E', 'd');
-  await wait();
-  assert.equal(fx.box(fx.inside('jobs').at(-1), 'Owner').value, 'Ed');
-});
-
-test('Enter saves a row whose box is not there yet, and goes on', async (t) => {
-  const fx = await open(t);
-  await fx.press('new-row');
-  await settle();
-  const id = fx.inside('jobs').at(-1);
-  // As on a slow computer: the row is made, and the focus is still on the button.
-  const { local } = fx.ws.inner();
-  fx.box(id, 'name').onblur = null;
-  local.cellEdit = { ...local.cellEdit, text: 'Alpha', isTyped: true };
-  fx.byKey('new-row').focus();
-  typeOn(fx, 'Enter', 'B');
-  await wait(300);
-  assert.equal(fx.repo.getNode(id).title, 'Alpha');
-  const next = fx.inside('jobs').at(-1);
-  assert.notEqual(next, id);
-  assert.equal(fx.box(next, 'name').value, 'B');
+  assert.equal(fx.doc.activeElement.placeholder, 'Owner');
 });
 
 const waitingLines = (fx) => [...fx.ws.inner().local.unsaved.values()].map((one) => one.title);
@@ -955,7 +950,7 @@ test('lines that could not be saved are shown, and Try again makes a row for eac
     await new Promise((go) => setTimeout(go, 20));
     if (method !== 'GET') throw new Error('The disk is full.');
   };
-  typeOn(fx, 'A', 'b', 'Enter', 'C', 'd');
+  typeOn(fx, 'A', 'b', 'Enter', 'C', 'd', 'Enter');
   await wait(300);
   assert.deepEqual(waitingLines(fx), ['Ab\nCd']);
   assert.equal(fx.inside('jobs').length, 2);
@@ -973,7 +968,7 @@ test('a cell that is pressed while rows are being saved stays chosen, and keeps 
   await fx.type('seeds', 'name', 'Seeds');
   slow(fx);
   typeOn(fx, 'A', 'b', 'Enter', 'C', 'd');
-  fx.cell('gate', 'Owner').focus();
+  await leaveFor(fx, fx.cell('gate', 'Owner'));
   await fx.key(fx.cell('gate', 'Owner'), 'F2');
   fx.box('gate', 'Owner').value = 'Zed';
   fx.box('gate', 'Owner').oninput();
@@ -1007,16 +1002,17 @@ test('without a server the letters go on in one row, and it is saved once when t
   const fx = await open(t);
   fx.before = down;
   await fx.press('new-row');
-  fx.byKey('new-row').focus();
   for (const letter of 'Buy') {
     typeOn(fx, letter);
-    await wait(350);
+    await wait(100);
   }
-  typeOn(fx, ...' milk');
+  typeOn(fx, ...' milk', 'Enter');
+  await wait(50);
   assert.deepEqual(waitingLines(fx), ['Buy milk']);
   assert.match(fx.words(fx.hostEl), /Buy milk/);
+  assert.ok(isOnNewRow(fx));
   assert.equal(signOf(fx), 'Offline');
-  typeOn(fx, 'Enter', 'E', 'g', 'x', 'Backspace', 'g', 'Enter');
+  typeOn(fx, 'E', 'g', 'x', 'Backspace', 'g', 'Enter');
   assert.deepEqual(waitingLines(fx), ['Buy milk\nEgg']);
   assert.equal(fx.inside('jobs').length, 2);
   fx.before = null;
@@ -1039,7 +1035,7 @@ test('rows that wait are still there after the app was closed, each in its colum
     typeOn(fx, 'D', 'i', 'Enter', 'E', 'd');
     await wait(400);
     await close(fx);
-    assert.ok(![...Object.values(fx.storage)].some((one) => /Di|Ed/.test(String(one))), 'only as a secret');
+    assert.ok(![...fx.storage.kept.values()].some((one) => /"(?:Di|Ed)"/.test(one)), 'only as a secret');
     const next = await openRealScreen(t, 'jobs', { from: fx });
     await untilSaved(next);
     await wait(400);
@@ -1114,7 +1110,8 @@ test('when the session has ended the whole word is kept, and it is saved after s
   };
   fx.byKey('new-row').focus();
   typeOn(fx, 'M', 'i', 'l', 'k');
-  await wait(400);
+  await leaveFor(fx, fx.cell('gate', 'Owner'));
+  await wait(100);
   assert.deepEqual(waitingLines(fx), ['Milk']);
   fx.cell('gate', 'Owner').focus();
   fx.before = null;
@@ -1123,24 +1120,24 @@ test('when the session has ended the whole word is kept, and it is saved after s
   assert.deepEqual(titles(fx).slice(2), ['Milk']);
 });
 
-test('letters after a visit elsewhere start another row, and Discard lets go of all of them', async (t) => {
+test('Discard lets go of the rows that wait, and not of what is in the box', async (t) => {
   const fx = await open(t);
   fx.before = down;
   fx.byKey('new-row').focus();
   typeOn(fx, 'A', 'b');
-  await wait(400);
-  fx.cell('gate', 'Owner').focus();
-  fx.byKey('new-row').onblur();
-  await wait(20);
-  fx.byKey('new-row').focus();
+  await leaveFor(fx, fx.byKey('new-row'));
+  await wait(50);
   typeOn(fx, 'C', 'd');
-  assert.deepEqual(waitingLines(fx), ['Ab\nCd']);
+  assert.deepEqual(waitingLines(fx), ['Ab']);
   await fx.click(fx.all().find((el) => el.dataset.k?.startsWith('unsaved-drop-rows-')));
+  assert.equal(fx.byKey('box-new-row').value, 'Cd');
   fx.before = null;
   await fx.ws.load();
   await untilSaved(fx);
   assert.equal(fx.inside('jobs').length, 2);
-  assert.deepEqual(waitingLines(fx), []);
+  typeOn(fx, 'Enter');
+  await wait(100);
+  assert.deepEqual(titles(fx).slice(2), ['Cd']);
 });
 
 test('closing the page asks first while a row waits, and not after', async (t) => {
@@ -1157,9 +1154,9 @@ test('closing the page asks first while a row waits, and not after', async (t) =
   fx.byKey('new-row').focus();
   typeOn(fx, 'A');
   assert.ok(isAsking(), 'from the first letter on');
-  await wait(400);
+  await leaveFor(fx, fx.cell('gate', 'Owner'));
+  await wait(50);
   assert.ok(isAsking());
-  fx.cell('gate', 'Owner').focus();
   fx.before = null;
   await fx.ws.load();
   await untilSaved(fx);
@@ -1184,18 +1181,9 @@ test('a letter that is taken off again makes no row, and the sign says Saved', a
   const fx = await open(t);
   fx.byKey('new-row').focus();
   typeOn(fx, 'A', 'Backspace');
-  fx.cell('gate', 'Owner').focus();
+  await leaveFor(fx, fx.cell('gate', 'Owner'));
   await wait(400);
   assert.equal(fx.inside('jobs').length, 2);
-  assert.equal(signOf(fx), 'Saved');
-  slow(fx, 200);
-  fx.byKey('new-row').focus();
-  typeOn(fx, 'B');
-  // Its row is being made now.
-  await new Promise((go) => setTimeout(go, 400));
-  typeOn(fx, 'Backspace');
-  fx.cell('gate', 'Owner').focus();
-  await wait(1200);
   assert.equal(signOf(fx), 'Saved');
 });
 
@@ -1211,7 +1199,136 @@ test('letters typed after the app opens again start a row of their own', async (
   next.before = (method) => method !== 'GET' && !isOpen && down(method);
   await untilWaits(next);
   next.byKey('new-row').focus();
-  typeOn(next, 'C', 'd');
+  typeOn(next, 'C', 'd', 'Enter');
   assert.deepEqual(waitingLines(next), ['Ab\nCd']);
   isOpen = true;
+});
+
+test('words in the box are stored when another note opens, also when the box never hears that it was left', async (t) => {
+  for (const isHeard of [true, false]) {
+    const fx = await open(t);
+    fx.byKey('new-row').focus();
+    typeOn(fx, 'M', 'i', 'l', 'k');
+    if (isHeard) await leaveFor(fx, fx.cell('gate', 'name'));
+    // In this page only what was taken away itself knows that it is gone, and not what was in it.
+    else Object.defineProperty(fx.byKey('box-new-row'), 'isConnected', { value: false });
+    await fx.ws.focusContainer('diary');
+    await wait(isHeard ? 100 : 1300);
+    assert.deepEqual(titles(fx).slice(2), ['Milk']);
+    await wait(50);
+    assert.equal(signOf(fx), 'Saved');
+  }
+});
+
+test('half a word in the box survives the table being drawn again', async (t) => {
+  const fx = await open(t);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'M', 'i');
+  await fx.ws.load();
+  await wait(100);
+  assert.ok(isOnNewRow(fx));
+  typeOn(fx, 'l', 'k', 'Enter');
+  await wait(100);
+  assert.deepEqual(titles(fx).slice(2), ['Milk']);
+});
+
+test('without a server each row goes in the column that it was typed in', async (t) => {
+  const fx = await open(t);
+  fx.before = down;
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A', 'b', 'Enter', 'Escape');
+  await wait(50);
+  fx.cell('seeds', 'Owner').focus();
+  await fx.key(fx.cell('seeds', 'Owner'), 'F2');
+  await fx.key(fx.box('seeds', 'Owner'), 'Enter');
+  typeOn(fx, 'B', 'o', 'Enter', 'Escape');
+  fx.before = null;
+  await fx.ws.load();
+  await untilSaved(fx);
+  const [one, two] = fx.inside('jobs').slice(2);
+  assert.equal(fx.repo.getNode(one).title, 'Ab');
+  assert.equal(fx.props(two).Owner, 'Bo');
+});
+
+test('rows that an earlier version kept are stored too', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({
+    id: 'made',
+    role: 'element',
+    kind: 'note',
+    topic: 'garden',
+    title: 'New Note',
+    content_json: {},
+  });
+  fx.repo.createPlacement({ parent_id: 'jobs', child_id: 'made', order_idx: 5 });
+  const lines = [
+    { text: 'Ab', col: 'name', id: 'made', isMade: true },
+    { text: 'Bo', col: fx.ids.Owner, id: null, isMade: false },
+    { text: 'Cy', col: fx.ids.Owner, id: null, isMade: false },
+  ];
+  await fx.ws.inner().keep('research', 'rows/jobs', { kind: 'rows', note: 'jobs', lines });
+  await close(fx);
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  await wait();
+  const [made, ...more] = next.inside('jobs').slice(2);
+  assert.equal(next.repo.getNode(made).title, 'Ab');
+  assert.deepEqual(
+    more.map((id) => JSON.parse(next.repo.getNode(id).properties_json).Owner),
+    ['Bo', 'Cy'],
+  );
+  assert.deepEqual(waitingLines(next), []);
+});
+
+test('a value of a new row never turns up in the other vault, whenever that one is opened', async (t) => {
+  for (const ms of [0, 60, 130, 200, 270]) {
+    const fx = await open(t);
+    await fx.type('seeds', 'Owner', 'Bo');
+    slow(fx, 80);
+    typeOn(fx, 'S', 'e', 'c', 'r', 'e', 't', 'Enter');
+    await new Promise((go) => setTimeout(go, ms));
+    await fx.ws.leaveVault({ maxMs: 0 });
+    fx.zone = 'private';
+    fx.ws.enterVault();
+    await wait(400);
+    const { local } = fx.ws.inner();
+    assert.doesNotMatch(fx.words(fx.hostEl), /Secret/, `after ${ms}`);
+    assert.ok(![...local.unsaved.keys(), ...local.fieldDrafts.keys()].some((key) => key.includes('/private/')));
+    assert.ok(![...fx.storage.kept.keys()].some((key) => key.includes('tk-kept/private/')));
+    fx.before = null;
+    fx.zone = 'research';
+    fx.ws.enterVault();
+    await fx.ws.load();
+    await untilSaved(fx);
+    await wait(100);
+    const added = fx.inside('jobs').slice(2);
+    assert.deepEqual(
+      added.map((id) => fx.props(id).Owner),
+      ['Secret'],
+      `after ${ms}`,
+    );
+  }
+});
+
+test('with nothing in the box, Undo is about the row before it, and with words it is about them', async (t) => {
+  const fx = await open(t);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A');
+  const press = (more) => {
+    let isStopped = false;
+    const el = fx.doc.activeElement;
+    el.onkeydown({ key: 'z', target: el, preventDefault() {}, stopPropagation: () => (isStopped = true), ...more });
+    return isStopped;
+  };
+  assert.equal(press({ ctrlKey: true }), true);
+  assert.ok(isOnNewRow(fx));
+  typeOn(fx, 'Enter');
+  await wait(100);
+  for (const more of [{ ctrlKey: true }, { metaKey: true, shiftKey: true, key: 'Z' }]) {
+    fx.byKey('box-new-row').focus();
+    assert.equal(press(more), false, 'the app hears of it');
+    assert.equal(fx.doc.activeElement.dataset.k, 'new-row');
+  }
+  await fx.pressKey('z');
+  await settle();
+  assert.equal(fx.inside('jobs').length, 2);
 });

@@ -10,7 +10,7 @@ import { drawEmbed } from '../web/note-embed.js';
 import { openPlaceMenu, tableAsked } from '../web/note-embed-menu.js';
 import { makeTable } from '../src/core-repo-tables.mjs';
 import { handleTableToolCall } from '../src/table-mcp.mjs';
-import { openTable, settle } from './note-table-fixture.mjs';
+import { addRow, openTable, settle } from './note-table-fixture.mjs';
 
 const HERE = '/api/core/research';
 const wait = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -93,7 +93,7 @@ test('Add makes a table in the open note with one press, ready to type in, and o
   );
   assert.equal(JSON.parse(views[0].deltas_json).columns.length, 2);
   assert.equal(fx.byKey(`new-row-${table.id}|0`) !== undefined, true, 'rows are added where it stands');
-  await fx.press(`new-row-${table.id}|0`);
+  await addRow(fx, 'Milk', `new-row-${table.id}|0`);
   assert.equal(inside(fx, table.id).length, 2);
   for (const el of fx.all().filter((one) => one.classList.contains('tk-t-box')))
     await el.onkeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { dateOf, dayOf } from '../web/field-values.js';
 import { NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
 import { region, useRegion } from '../web/region.js';
-import { openTable, settle } from './note-table-fixture.mjs';
+import { addRow as addTo, openTable, settle } from './note-table-fixture.mjs';
 
 const field = (id, kind, more = {}) => ({ id, key: id, name: id, kind, choices: [], settings: {}, ...more });
 const cost = field('cost', 'money', { settings: { currency: 'AUD' } });
@@ -240,13 +240,12 @@ test('half a value survives the panel being drawn again', async (t) => {
 
 test('a new row stays in sight until it is left, although the filter would hide it', async (t) => {
   const fx = await openFiltered(t);
-  await press(fx, 'new-row');
+  await addTo(fx, 'Paint');
   const made = rows(fx).find((id) => id !== 'gate');
   assert.ok(made);
   await fx.ws.load();
   await settle();
   assert.ok(rows(fx).includes(made));
-  await fx.key(fx.byKey(`box-cell-${made}|name`), 'Escape');
   await fx.click(fx.cell('gate', 'name'));
   await settle();
   assert.deepEqual(rows(fx), ['gate']);
@@ -256,12 +255,8 @@ test('a filter goes for rows that were just made too, and a total leaves out the
   const fx = await openTable(t);
   const addRow = async (name, cost) => {
     const before = rows(fx);
-    await press(fx, 'new-row');
+    await addTo(fx, name);
     const id = rows(fx).find((one) => !before.includes(one));
-    const box = fx.byKey(`box-cell-${id}|name`);
-    box.value = name;
-    box.oninput();
-    await fx.key(box, 'Escape');
     await fx.type(id, 'Cost', cost, 'Escape');
     return id;
   };
