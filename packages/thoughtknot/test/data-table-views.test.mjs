@@ -235,3 +235,101 @@ test('a value that waits is listed once, also when the table and a view of it bo
   ]);
   assert.deepEqual(unsavedIn({ unsaved: new Map(), dataTables }, '/api/core/research/'), ['Tulip']);
 });
+
+const drag = async (fx, el, to, x = 40) => {
+  await fx.point('pointerdown', el);
+  await fx.point('pointermove', to, { clientX: x, clientY: 40 });
+  const label = fx.all().find((one) => one.className === 'tk-drag-say')?._text;
+  await fx.point('pointerup', to, { clientX: x, clientY: 40 });
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  return label;
+};
+const laneOf = (fx, name) => fx.has('tk-lane').find((el) => el.attrs['aria-label'] === name);
+
+test('a row is dragged to another lane, as one step that Undo takes back', async (t) => {
+  const fx = await openView(t, 'board');
+  const south = (await fx.read())[1].c_4;
+  assert.equal(await drag(fx, fx.item('Rose'), laneOf(fx, 'South')), 'Set Bed to South');
+  assert.equal((await fx.read())[0].c_4, south);
+  assert.match(heads(fx)[1], /South 2/);
+  assert.doesNotMatch(fx.panel('data-row'), /Plant/, 'letting go is no press');
+  await fx.pressKey('z');
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.match(heads(fx)[0], /North 2/);
+  assert.equal(
+    await drag(fx, fx.item('Rose'), laneOf(fx, 'North')),
+    'Drag to another lane',
+    'its own lane does nothing',
+  );
+});
+
+test('a row is dragged to another day, and its end goes along', async (t) => {
+  const columns = [
+    { name: 'Job', kind: 'text' },
+    { name: 'From', kind: 'date' },
+    { name: 'Until', kind: 'date' },
+  ];
+  const rows = [['Dig', '2026-03-02', '2026-03-04']];
+  const options = { dates: { start: 'c_2', end: 'c_3' } };
+  const fx = await openView(t, 'calendar', { columns, rows, options });
+  const day = fx.has('tk-day').find((el) => el.children[0].dataset.group === '2026-03-10');
+  assert.match(await drag(fx, fx.item('Dig'), day), /^Set From to .*10/);
+  const [row] = await fx.read();
+  assert.deepEqual([row.c_2, row.c_3], ['2026-03-10', '2026-03-12']);
+  await fx.pressKey('z');
+  for (let n = 0; n < 4; n += 1) await fx.settle();
+  assert.equal((await fx.read())[0].c_3, '2026-03-04', 'both go back in one step');
+});
+
+test('a row is not moved over a change from somewhere else, and not in a frozen view', async (t) => {
+  const fx = await openView(t, 'board');
+  const [rose, fern] = await fx.read();
+  const columns = [{ id: 'c_4', kind_rev: 1 }];
+  await fx.ask([{ op: 'change_rows', table: fx.id, columns, rows: [{ row: 1, set: [null], was: [rose.c_4] }] }]);
+  await drag(fx, fx.item('Rose'), laneOf(fx, 'South'));
+  assert.equal((await fx.read())[0].c_4 ?? null, null);
+  assert.match(fx.words(fx.has('tk-undo-toast')[0]), /Bed says "nothing" since/);
+  const kept = await openView(t, 'board', { kept: true });
+  await drag(kept, kept.item('Rose'), laneOf(kept, 'South'));
+  assert.notEqual((await kept.read())[0].c_4, fern.c_4);
+});
+
+test('a chart has a bar for each group, added up over all rows', async (t) => {
+  const plants = Array.from({ length: 150 }, (_, i) => [`Plant ${i}`, '2', null, i < 10 ? 'South' : 'North']);
+  const fx = await openView(t, 'chart', { rows: [...plants, ['Loose', '5', '2026-01-15', null], ['Odd', 'x', null, 'North']] }); // prettier-ignore
+  const bars = () => fx.has('tk-chart-bar-row').map((el) => el.children.map((one) => one._text ?? '').join('|'));
+  const until = async (test) => {
+    for (let n = 0; n < 30 && !test(); n += 1) await fx.settle();
+  };
+  assert.match(fx.said(), /first 100 of 152 rows/);
+  await fx.choose('by', 'c_4');
+  await until(() => bars().length === 3);
+  assert.deepEqual(bars().map((one) => one.replace(/A?\$/, '')), ['North||280', 'South||20', 'No Bed||5']); // prettier-ignore
+  assert.doesNotMatch(fx.said(), /first 100/, 'they cover all rows');
+  assert.match(fx.said(), /1 row has a Price that does not fit/);
+  assert.ok(
+    fx.has('tk-chart-bar-row').every((el) => el.tagName !== 'BUTTON'),
+    'there is no row to open',
+  );
+  await fx.choose('how', 'rows');
+  await until(() => /141/.test(fx.said()));
+  assert.deepEqual(bars(), ['North||141', 'South||10', 'No Bed||1']);
+  assert.deepEqual([(await fx.stored()).measures.by, (await fx.stored()).measures.how], ['c_4', 'rows']);
+  await fx.choose('by', '');
+  assert.equal(bars().length, 100, 'a bar for each row again');
+});
+
+test('groups by words stand from the largest to the smallest, and a table without numbers counts its rows', async (t) => {
+  const columns = [{ name: 'Supplier', kind: 'text' }];
+  const fx = await openView(t, 'chart', { columns, rows: [['Ann'], ['Bo'], ['Bo'], [null]], options: { measures: { by: 'c_1' } } }); // prettier-ignore
+  for (let n = 0; n < 30 && fx.has('tk-chart-bar-row').length === 0; n += 1) await fx.settle();
+  assert.deepEqual(fx.has('tk-chart-label').map((el) => el._text), ['Bo', 'Ann', 'No Supplier']); // prettier-ignore
+});
+
+test('a frozen chart keeps its groups of then', async (t) => {
+  const before = (fx) =>
+    fx.ask([{ op: 'change_rows', table: fx.id, columns: [{ id: 'c_2', kind_rev: 1 }], rows: [{ row: 1, set: ['99'], was: ['12.5'] }] }]); // prettier-ignore
+  const fx = await openView(t, 'chart', { kept: true, options: { measures: { by: 'c_4', size: 'c_2', how: 'sum' } }, before }); // prettier-ignore
+  for (let n = 0; n < 30 && fx.has('tk-chart-bar-row').length === 0; n += 1) await fx.settle();
+  assert.match(fx.said(), /North.*15\.70/);
+});

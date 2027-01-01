@@ -1607,7 +1607,7 @@ button.proof-row-btn.is-selected {
 }
 
 .today-divider-row td {
-  background: color-mix(in srgb, var(--mm-brand) 12%, var(--mm-well)) !important;
+  background: color-mix(in srgb, var(--mm-brand) 9%, var(--mm-well)) !important;
   color: var(--mm-brand);
   font-family: var(--mm-mono);
   font-size: 10.5px;
@@ -3312,7 +3312,7 @@ dialog::backdrop {
 .mm-badge.working {
   color: var(--tk-sys);
   border-color: var(--tk-sys);
-  background: color-mix(in srgb, var(--tk-sys) 12%, transparent);
+  background: color-mix(in srgb, var(--tk-sys) 9%, transparent);
 }
 
 /* Note Context & Provenance Card + Compact Review Inbox Context Chips (#3244) */

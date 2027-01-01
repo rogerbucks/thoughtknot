@@ -199,8 +199,8 @@ test('Phase C2 live regressions: BRIDGE_JS loads before APP_JS and styles.css us
   assert.match(styles, /--card-selected:\s*var\(--tk-brand\)/);
   assert.equal(styles.includes('#0b1220'), false);
   assert.equal(styles.includes('#1e293b'), false);
-  assert.match(styles, /\.btn-primary\s*\{[^}]*color:\s*#fff;/);
-  assert.match(styles, /\.btn-warn\s*\{[^}]*color:\s*#fff;/);
+  assert.match(styles, /\.btn-primary\s*\{[^}]*background:\s*var\(--tk-brand\);[^}]*color:\s*var\(--tk-on-brand\);/);
+  assert.match(styles, /\.btn-warn\s*\{[^}]*background:\s*var\(--tk-warn\);[^}]*color:\s*var\(--tk-card\);/);
   assert.match(styles, /\.btn-danger\s*\{[^}]*color:\s*#fff;/);
 });
 
