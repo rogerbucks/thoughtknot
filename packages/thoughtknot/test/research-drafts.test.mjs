@@ -5,7 +5,7 @@ import { createOwnTyping } from '../web/own-typing.js';
 import { bringDraftsBack, draftsAt, forgetDrafts } from '../web/research-drafts.js';
 
 const BASE = '/api/core/private/about/';
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A window whose kept typing is a map, as web/kept-typing.js is for one browser. */
 function open() {
