@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { challengesOf } from '../src/research-challenges.mjs';
+import { researchCards } from '../src/research-review.mjs';
 import { MOST_SUGGESTED, readSuggestion } from '../src/research-shape.mjs';
 import { joinSteps, readResearch } from '../src/research-links.mjs';
 import { setSteps } from '../src/research-steps.mjs';
@@ -135,4 +136,19 @@ test('a result that was taken over from a suggestion answers no challenge', asyn
     challengesOf(v.db.db, 'claim').map((one) => one.state),
     ['open'],
   );
+});
+
+test('Review lists the notes that hold a suggestion, until it is taken or dropped', async (t) => {
+  const v = open(t);
+  await v.suggest('claim', { step: 'thesis' });
+  const cards = () => researchCards(v.db.db).filter((one) => one.kind === 'suggestion');
+  assert.deepEqual(
+    cards().map((one) => one.note.id),
+    ['claim'],
+  );
+  user(() => setSteps(v.db, false));
+  assert.deepEqual(cards(), []);
+  user(() => setSteps(v.db, true));
+  v.use('step', false);
+  assert.deepEqual(cards(), []);
 });

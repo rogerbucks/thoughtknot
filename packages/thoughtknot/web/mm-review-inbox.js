@@ -2130,7 +2130,7 @@
     const { changes = [], count = 0 } = await readChanges().catch(() => ({}));
     if (count === 0) return;
     // A warning can come from what the user wrote, so it is not called a change by an assistant.
-    const isWarned = changes.some(({ kind }) => kind === 'challenge' || kind === 'recheck');
+    const isWarned = changes.some(({ kind }) => kind === 'challenge' || kind === 'recheck' || kind === 'suggestion');
     const b = mk('button', 'mm-icon-btn active', say(isWarned ? 'look' : 'review', { count }));
     b.type = 'button';
     b.onclick = () => openChange(changes[0]);

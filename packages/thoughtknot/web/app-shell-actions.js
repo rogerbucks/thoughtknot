@@ -13,6 +13,7 @@ import { lessAction, startLess } from './less-on-screen.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
+import { createResearchOverview } from './research-overview.js';
 import { createResearchSwitch } from './research-switch.js';
 import { startSpaces } from './spaces-ui.js';
 import { isMac, withKeys } from './note-screen-menus.js';
@@ -321,6 +322,8 @@ export function startShell(host, list = appActions) {
     reminders.start();
   }
   const remind = reminders ? [remindersAction(() => reminders.open())] : [];
+  // Where the user is signed in. Beside an assistant the steps can't be read as a whole.
+  const steps = host.research?.ask ? [createResearchOverview({ doc, ask: host.research.ask, openNote }).action] : [];
   if (globalThis.window && host.research)
     globalThis.window.__TK_RESEARCH__ = createResearchSwitch({ doc, host: host.research, setStatus });
   const screenNow = () =>
@@ -334,6 +337,7 @@ export function startShell(host, list = appActions) {
   list.set('shell', [
     ...(spaces ? [spaces.action] : []),
     ...remind,
+    ...steps,
     ...own,
     folderLoad.action,
     copyAll.action,

@@ -13,6 +13,7 @@ import {
   settlePrivately,
   standBehindPrivately,
 } from './research-private.mjs';
+import { readOverview } from './research-overview.mjs';
 import { keepAsItIs } from './research-recheck.mjs';
 import { revise, settle } from './research-settle.mjs';
 import { hasSteps, setSteps } from './research-steps.mjs';
@@ -74,6 +75,9 @@ export async function handleCoreResearchRoutes({
 }) {
   if (!rest.startsWith('/research')) return false;
   if (rest === '/research/switch' && vault.zone === 'research') return handleSwitch({ req, res, method, studioDb });
+  if (method === 'GET' && rest === '/research/overview' && vault.zone === 'research') {
+    return (void sendJson(res, 200, readOverview(studioDb)), true);
+  }
   const both = bothOf(vault);
   const note = url.searchParams.get('note') ?? '';
   if (method === 'GET' && rest === '/research/about' && both) {
