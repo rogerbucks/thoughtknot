@@ -5,8 +5,11 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { updateEdge } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { isByMe, needMe } from './research-guard.mjs';
-import { confidenceOf } from './research-confidence.mjs';
+import { hasMarks } from './research-challenge-guard.mjs';
+import { challengesOf } from './research-challenges.mjs';
+import { LEVELS, confidenceOf, sureOf } from './research-confidence.mjs';
 import { earlierOf, isMyLink } from './research-mine.mjs';
+import { recheckIn } from './research-recheck.mjs';
 import { hasSteps, needSteps, stepOf } from './research-steps.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -36,32 +39,47 @@ export function linksOf({ db }, id) {
   });
 }
 
+const isThere = (db, id) => (db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id) ? id : null);
+
 const isFor = (one) => one.isMine && !one.isFrom && one.kind !== 'rests_on';
 
 /** What the screen shows of a note. Only what the user stands behind counts as evidence. */
 export function readResearch(studioDb, id) {
   const node = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
-  if (!hasSteps(studioDb)) return { isOn: false };
-  const links = linksOf(studioDb, id);
+  // A warning shows also with the steps off.
+  const all = challengesOf(studioDb.db, id);
+  const recheck = recheckIn(studioDb.db)(id);
+  const marks = { challenges: all.map(({ from, ...one }) => ({ ...one, from: isThere(studioDb.db, from) })), recheck };
+  const isOn = hasSteps(studioDb);
+  if (!isOn && !all.length && !recheck.length) return { isOn: false };
+  const read = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ?');
+  const strength = ({ note }) => LEVELS.indexOf(sureOf(read.get(note.id), (one) => stepOf(studioDb, one)));
+  // What is best founded comes first, so the strongest evidence against the note is not at the end of a list.
+  const links = linksOf(studioDb, id).sort((a, b) => strength(b) - strength(a));
   const step = stepOf(studioDb, node, { hasEvidence: links.some(isFor) });
-  const all = { isOn: true, canChange: isByMe(), rev: node.rev, step, links };
-  if (!step) return all;
-  const confidence = confidenceOf(studioDb.db, node, links, (one) => stepOf(studioDb, one));
-  return { ...all, confidence, earlier: earlierOf(studioDb.db, node) };
+  const shown = { isOn, canChange: isByMe(), rev: node.rev, step, links, ...marks };
+  if (!step) return shown;
+  const open = all.filter((one) => one.state === 'open');
+  const confidence = confidenceOf(studioDb.db, node, links, (one) => stepOf(studioDb, one), open);
+  return { ...shown, confidence, earlier: earlierOf(studioDb.db, node) };
 }
 
-/** Whether `to` rests on `from` already, with others in between or not. */
+/** Whether `to` rests on `from` already, with others in between or not. A suggestion doesn't count until the user agrees. */
 function wouldLoop(db, from, to) {
-  const next = db
-    .prepare(`SELECT to_id FROM edges WHERE from_id = ? AND kind = 'rests_on' AND deleted_at IS NULL`)
-    .pluck();
+  const next = db.prepare(`SELECT * FROM edges WHERE from_id = ? AND kind = 'rests_on' AND deleted_at IS NULL`);
   const seen = new Set([to]);
   for (const id of seen) {
     if (id === from) return true;
-    for (const one of next.all(id)) seen.add(one);
+    for (const edge of next.all(id)) if (isMyLink(db, edge)) seen.add(edge.to_id);
   }
   return false;
+}
+
+function needNoLoop(db, { kind, from, to }) {
+  if (kind === 'rests_on' && wouldLoop(db, from, to)) {
+    throw new Refusal('schema', 'That note rests on this one already, so this one can’t rest on it.');
+  }
 }
 
 function needWhy(why) {
@@ -70,15 +88,22 @@ function needWhy(why) {
   return why.trim();
 }
 
-/** Stands behind a link that is there, such as one that an assistant made, with this reason or with the one it has. */
+/**
+ * Stands behind a link that is there, such as one that an assistant made, with this reason or with the one it has. A
+ * warning shows also with the steps off, and so does what answers it.
+ */
 export function standBehind(repo, { id, rev, why }, ctx = {}) {
   needMe();
-  needSteps(repo.studioDb);
-  const edge = repo.studioDb.db.prepare(`SELECT * FROM edges WHERE id = ? AND ${OF_THESE}`).get(id);
-  if (!edge) throw new Refusal('not_found', 'That link is no longer there.');
-  const props = propsOf(edge);
-  const next = { ...props, why: needWhy(why ?? props.why), research: { at: nowUtcZ() } };
-  return updateEdge(repo.studioDb, id, rev, { properties_json: next }, { ...ctx, isRevStated: true });
+  if (!hasMarks(repo.studioDb.db)) needSteps(repo.studioDb);
+  return repo.studioDb.writeImmediate((db) => {
+    const edge = db.prepare(`SELECT * FROM edges WHERE id = ? AND ${OF_THESE}`).get(id);
+    if (!edge) throw new Refusal('not_found', 'That link is no longer there.');
+    needNoLoop(db, { kind: edge.kind, from: edge.from_id, to: edge.to_id });
+    const props = propsOf(edge);
+    const next = { ...props, why: needWhy(why ?? props.why), research: { at: nowUtcZ() } };
+    const { studioDb } = joinedTo(repo, db);
+    return updateEdge(studioDb, id, rev, { properties_json: next }, { ...ctx, isRevStated: true });
+  }).result;
 }
 
 /** Joins two notes, with the reason. */
@@ -89,9 +114,7 @@ export function joinSteps(repo, { kind, from, to, why }, ctx = {}) {
   const reason = needWhy(why);
   if (from === to) throw new Refusal('schema', 'A note can’t be evidence for itself, or rest on itself.');
   return repo.studioDb.writeImmediate((db) => {
-    if (kind === 'rests_on' && wouldLoop(db, from, to)) {
-      throw new Refusal('schema', 'That note rests on this one already, so this one can’t rest on it.');
-    }
+    needNoLoop(db, { kind, from, to });
     const joined = joinedTo(repo, db);
     const old = db.prepare(`SELECT * FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND ${OF_THESE}`);
     const edge = old.get(from, to, kind);

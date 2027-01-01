@@ -315,7 +315,7 @@ function recentRows(db) {
     .prepare(
       `SELECT rev_id, tx_id, table_name, record_id, recorded_at, actor_kind, actor_id,
               CASE WHEN table_name = '${STEPS}' THEN diff_json END AS diff_json
-       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND NOT ${isPartOfRow('tx_id')} AND table_name NOT IN ('clashes', 'reviews', 'exports', 'workflow', 'settings')
+       FROM revisions WHERE rev_id > ? AND tx_id NOT LIKE '${LINKED}%' AND NOT ${isPartOfRow('tx_id')} AND table_name NOT IN ('clashes', 'reviews', 'challenges', 'exports', 'workflow', 'settings')
          AND NOT (table_name = 'datasets' AND op = 'batch' AND COALESCE(json_extract(diff_json, '$.still'), 0) = 1)
        ORDER BY rev_id ASC`,
     )

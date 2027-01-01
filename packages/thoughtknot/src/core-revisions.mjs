@@ -308,8 +308,6 @@ export function purgeNodes(db, nodeIds, log) {
   purgeRows('timeline_cues', `target_node_id ${IN_IDS} OR track_id IN (${theirTracks})`);
   purgeRows('timeline_tracks', `container_id ${IN_IDS}`);
   purgeRows('ink_strokes', `ink_node_id ${IN_IDS}`);
-  // New strokes are logged together, under the drawing they are in.
-  run(`DELETE FROM revisions WHERE table_name = 'ink_strokes' AND record_id ${IN_IDS}`);
   // The words that a drawing was on are kept under the note, and go with the drawing.
   const paths = ['ink.drawing', 'comment.comment', 'plan.plan'];
   const isOf = paths.map((at) => ` OR json_extract(locator_json, '$.${at}') ${IN_IDS}`).join('');
@@ -318,6 +316,8 @@ export function purgeNodes(db, nodeIds, log) {
   run(`DELETE FROM node_goals WHERE node_id ${IN_IDS}`);
   purgeRows('placements', `parent_id ${IN_IDS} OR child_id ${IN_IDS}`);
   purgeRows('edges', `from_id ${IN_IDS} OR to_id ${IN_IDS}`);
+  // New strokes are logged under the drawing they are in, and what speaks against a note under that note.
+  run(`DELETE FROM revisions WHERE table_name IN ('ink_strokes', 'challenges') AND record_id ${IN_IDS}`);
   purgeRows('view_overrides', `target_container_id ${IN_IDS}`);
   purgeRows('snapshots', `root_node_id ${IN_IDS}`);
   const before = run(`DELETE FROM revisions WHERE table_name IN ('nodes', 'clashes') AND record_id ${IN_IDS}`);

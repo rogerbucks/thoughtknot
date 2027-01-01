@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { guardBaselines, settleBaselines } from './baseline-guard.mjs';
+import { forgetUnsaved, guardBaselines, settleBaselines } from './baseline-guard.mjs';
 import { rebuildOldTables } from './core-data-store.mjs';
 import { deriveSubkeys, parseHexKey } from './key-ring.mjs';
 import { Refusal } from './schema.mjs';
@@ -199,6 +199,7 @@ export class StudioSqliteDb {
       return { result, changeSeq };
     } catch (err) {
       if (this.db.inTransaction) this.db.exec('ROLLBACK');
+      forgetUnsaved(this.db);
       throw err;
     }
   }

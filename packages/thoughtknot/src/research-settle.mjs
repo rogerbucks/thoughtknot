@@ -6,6 +6,7 @@ import { nowUtcZ } from './core-repo-helpers.mjs';
 import { writersOfReasons } from './core-repo-reasons.mjs';
 import { reasonsIn } from './reasons.mjs';
 import { isMarkedPrivate } from './marked-private.mjs';
+import { answerAll } from './research-challenges.mjs';
 import { needMe } from './research-guard.mjs';
 import { joinSteps, linksOf } from './research-links.mjs';
 import { isMyLink } from './research-mine.mjs';
@@ -32,6 +33,7 @@ export function settle(repo, { id, rev, change }, ctx = {}) {
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
     const node = setResearch(joined, { id, rev, change }, ctx);
+    if (change.result?.why) answerAll(db, id, change.result);
     if (stepOf(joined.studioDb, node)?.state !== 'held' || !change.result) return node;
     // One Undo takes back both.
     checkAgain(db, id, ctx, ctx.txId ? { entry: ctx.txId } : {});
@@ -59,11 +61,14 @@ function takeEvidence(repo, db, { from, to }, ctx) {
 }
 
 const PLACE = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order', 'frozen_snapshot_id'];
-/** What is in the older one is in the new draft too, in the same places. An item can be in several notes. */
+/**
+ * What the user put in the older one is in the new draft too, in the same places. An item can be in several notes. One that
+ * an assistant put there would pass for the user's own choice, so it stays where it is.
+ */
 function takeItems(repo, db, { from, to }, ctx) {
   const rows = db.prepare(
     `SELECT p.* FROM placements p JOIN nodes n ON n.id = p.child_id AND n.deleted_at IS NULL
-     WHERE p.parent_id = ? AND p.deleted_at IS NULL ORDER BY p.order_idx, p.rowid`,
+     WHERE p.parent_id = ? AND p.deleted_at IS NULL AND p.created_by_kind <> 'ai' ORDER BY p.order_idx, p.rowid`,
   );
   for (const row of rows.all(from)) {
     const place = Object.fromEntries(PLACE.map((name) => [name, row[name]]));

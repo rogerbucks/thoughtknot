@@ -217,6 +217,18 @@
   font-size: 14px;
 }
 
+/* It can say a lot, so on a phone it takes a second line. */
+.tk-note-sub .tk-research-line {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.tk-note-sub .tk-research-line .tk-nb-text {
+  white-space: normal;
+}
+
 .tk-note-changed:not(:first-child) {
   margin-inline-start: 16px;
 }
@@ -2891,6 +2903,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.tk-research-do button:disabled {
+  opacity: 0.5;
 }
 
 .tk-research-state,

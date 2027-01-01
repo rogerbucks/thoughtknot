@@ -168,11 +168,14 @@ export function checkAgain(db, noteId, rawCtx, { entry = newEntry('check', noteI
 /** The items whose check came from this note's tick, and still stands. */
 export function listChecksOf(studioDb, noteId, db = studioDb.db) {
   const prefix = entryPrefix('check', noteId);
-  return db
+  // Holding a thesis checks it in the same step, and that is its own tick too.
+  const isOwn = latestCheck(db, noteId)?.tx_id.startsWith('step/') && liveNode(db, noteId)?.trust_status === 'official';
+  const others = db
     .prepare(`SELECT DISTINCT record_id AS id FROM revisions WHERE table_name = 'nodes' AND tx_id >= ? AND tx_id < ?`)
     .all(prefix, `${prefix}~`)
     .map((r) => r.id)
     .filter((id) => liveNode(db, id)?.trust_status === 'official' && latestCheck(db, id)?.tx_id.startsWith(prefix));
+  return isOwn ? [noteId, ...others] : others;
 }
 
 /**

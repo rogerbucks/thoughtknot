@@ -53,6 +53,11 @@ const asStep = (value) => {
   return [is && is[0].toUpperCase() + is.slice(1), one?.why].filter(Boolean).join('. ');
 };
 
+const ofStatement = (value) => {
+  const words = asStep(value);
+  return value?.[0]?.statement ? `${words} (${value[0].statement})` : words;
+};
+
 /** Leaves out the paragraphs before and after that both have, so a long note shows only where it changed. */
 function trimmed(was, now) {
   const [a, b] = [was, now].map((text) => text.split(/(?<=\n)/));
@@ -77,7 +82,11 @@ function partOf(column, { path, was, now }) {
   const [key] = path;
   if (column === 'content_json' && key === 'research' && STEP[path[1]]) {
     const words = ['refute', 'limits'].includes(path[1]) ? asWords : asStep;
-    return { name: STEP[path[1]], ...trimmed(words(was), words(now)), isLook: false };
+    const name = STEP[path[1]];
+    const sides = trimmed(words(was), words(now));
+    // The same again, of a statement that changed since.
+    if (!sides.was && !sides.now) Object.assign(sides, { was: ofStatement(was), now: ofStatement(now) });
+    return { name, ...sides, isLook: false };
   }
   const isReason = column === 'content_json' && key === 'reasons';
   const isLook = !isReason && path.some((one) => LOOKS.test(one));
