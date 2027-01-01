@@ -1,11 +1,12 @@
 // "Keep it as it is now" (#3851): a frozen copy of a note with its date (#3457), saved at a level as any pointer is. The note
 // itself goes on changing. The copy is made and read as that of a frozen place in the words of a note, and opens in a panel.
 
-import { EMBED_VIEWS, writeEmbed } from './note-embed-line.js';
+import { writeEmbed } from './note-embed-line.js';
+import { layoutHere } from './note-embed-view.js';
 import { drawEmbed } from './note-embed.js';
 import { keepCopy } from './note-embed-places.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
-import { deltasOf, isOf, viewsOf } from './note-views.js';
+import { deltasOf, lookingLike, viewsOf } from './note-views.js';
 import { isShort } from './note-fields-data.js';
 import { isGroup } from './note-screen-used.js';
 import { region } from './region.js';
@@ -39,9 +40,8 @@ function looseIn({ local }, id) {
 function shownAs({ local }, id, { layout, loose }) {
   const inIt = new Set(local.placements.filter((p) => p.parent_id === id && !p.deleted_at).map((p) => p.child_id));
   const hasGroups = local.nodes.some((node) => inIt.has(node.id) && isGroup(node));
-  const as = layout === 'spatial' && !hasGroups && loose.length === 0 ? 'map' : layout;
-  if (EMBED_VIEWS.includes(as)) return as;
-  return inIt.size + loose.length > 0 ? 'table' : 'card';
+  const isApart = layout === 'spatial' && (hasGroups || loose.length > 0);
+  return layoutHere(isApart ? 'table' : layout, inIt.size + loose.length > 0);
 }
 
 /** Makes the copy, and gives what a pointer keeps of it: the copy, its date, and how the view showed it. */
@@ -58,8 +58,7 @@ export async function copyNow(ctx, id, view = viewsOf(ctx, id)[0]) {
 
 /** The screen with the filter and the order that the copy was made with, and with no note open that could bring its own. */
 function screenThen(ctx, { to, look }) {
-  const own = { target_container_id: to, owner_id: 'app:options', deltas_json: look ?? {} };
-  const noteOptions = [...ctx.local.noteOptions.filter((row) => !isOf(to)(row)), own];
+  const noteOptions = lookingLike(ctx, to, look ?? {});
   // Going on to a note leaves the copy.
   const openNote = (...args) => (ctx.screen.panels.close({ refocus: false }), ctx.openNote(...args));
   // What comes late is for the looks of the whole screen, and that still has its own note.

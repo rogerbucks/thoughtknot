@@ -515,3 +515,11 @@ test('a dated copy is of the note that it says, and stays while something names 
   for (const row of fx.live('app:pointer')) softDeleteViewOverride(fx.studioDb, row.id, ME);
   assert.ok(namedCopies(fx.studioDb.db).has(kept), 'Undo can bring it back');
 });
+
+test('the number of a place is a small whole number, of a saved view', (t) => {
+  const { fx } = withHouse(t);
+  const at = { target_container_id: 'house', name: null };
+  for (const more of [{ n: -1 }, { n: 1.5 }, { n: '1' }, { n: 1000 }])
+    assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: 'first', ...more }, at), { code: 'schema' });
+  assert.throws(() => fx.make('app:pointer', { v: 1, to: 'jobs', of: null, n: 1 }, at), { code: 'schema' });
+});

@@ -25,6 +25,10 @@ import { markPictures } from './markdown-body.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { measuresOf } from './note-measures.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
+import { layoutHere, viewHere } from './note-embed-view.js';
+import { nameOf as viewName } from './note-view-jobs.js';
+import { goTo } from './side-bar-way.js';
+import { lookingLike } from './note-views.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
@@ -83,6 +87,8 @@ const say = wordsFor('embed', {
   waiting: 'This is how it was on {when}. Later changes wait for you in the note itself.',
   waitingInside: 'This is how it was before newer changes. They wait for you in the notes themselves.',
   unseen: 'An assistant made this note. It shows here after you check it, in Review.',
+  ofView: '{title}: {view}',
+  openToChange: 'This is a saved view. Open it to change something.',
   noCopy: 'The dated copy that was shown here is gone. Its menu can show the note as it is now.',
 });
 
@@ -244,14 +250,17 @@ function drawDate(ctx, el, node, { frozen_at: at, is_newer: isNewer, stays }) {
   return parts;
 }
 
-function drawHead(ctx, node, { iconName, left }) {
+function drawHead(ctx, node, { iconName, left, saved, run }) {
   const { doc } = ctx;
   const title = nameOf(node);
   const head = mk(doc, 'div', 'tk-embed-head tk-element-head');
   const open = { key: `embed-open-${node.id}`, label: say('open', { title }), iconName: 'open' };
-  head.append(icon(doc, iconName), mk(doc, 'span', 'tk-embed-title', title));
+  head.append(
+    icon(doc, iconName),
+    mk(doc, 'span', 'tk-embed-title', saved ? say('ofView', { title, view: viewName(saved) }) : title),
+  );
   if (left && left.left < left.all) head.append(mk(doc, 'span', 'tk-embed-left', say('left', left)));
-  head.append(barButton(doc, { ...open, run: () => ctx.openNote(node.id) }));
+  head.append(barButton(doc, { ...open, run }));
   return head;
 }
 
@@ -267,9 +276,12 @@ function colour(ctx, node, box, nodesById) {
 }
 
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
-function drawOriginal(real, given, { el, as, nth, nodesById: now, got, hasWords }) {
-  const isFixed = Boolean(got) && !isLive(got);
+function drawOriginal(real, given, { el, as: asked, nth, nodesById: now, got, saved = null, hasWords = false }) {
+  const isFixed = Boolean(saved) || (Boolean(got) && !isLive(got));
   const ctx = isFixed ? screenOf(real, got) : real;
+  if (saved) ctx.local.noteOptions = lookingLike(real, given.id, saved.look);
+  const as = saved ? layoutHere(saved.look.layout, got.items.length > 0) : asked;
+  const open = () => (saved ? goTo(real, given.id, { view: saved.id }) : ctx.openNote(given.id));
   const { doc, local } = ctx;
   const nodesById = isFixed ? new Map(local.nodes.map((n) => [n.id, n])) : now;
   const node = isFixed ? nodesById.get(given.id) : given;
@@ -293,7 +305,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got, hasWords 
   const shown = view.draw(job);
   const words = hasWords && !own && view !== VIEWS.card ? drawWords(job) : null;
   if (words?.children.length > 0) shown.unshift(words);
-  const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
+  const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id), saved, run: open });
   if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));
   box.append(head, ...shown);
   colour(ctx, node, box, nodesById);
@@ -305,6 +317,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got, hasWords 
     box.querySelector('[data-k="dates-add"]')?.remove();
     const since = got.baseline_at ? say('waiting', { when: dayOf(got.baseline_at) }) : say('waitingInside');
     if (got.is_waiting) box.append(note(ctx, since));
+    if (saved) box.append(note(ctx, say('openToChange')));
   }
   // A table and a pivot say it themselves.
   if (view !== VIEWS.table && view !== VIEWS.pivot && isShort(ctx, node.id)) box.append(note(ctx, say('short')));
@@ -320,7 +333,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got, hasWords 
   };
   box.ondblclick = (ev) => {
     ev.stopPropagation();
-    if (!ev.target?.closest?.('a, button, input, textarea, select')) ctx.openNote(node.id);
+    if (!ev.target?.closest?.('a, button, input, textarea, select')) open();
   };
   return box;
 }
@@ -394,7 +407,8 @@ function finishLate({ wholeScreen, ...own }) {
 function fill(run, el, nth) {
   const { ctx, within } = run;
   const { local } = ctx;
-  const { embedId: id, embedAs: as, embedKept: kept = null } = el.dataset;
+  const { embedId: id, embedAs: as, embedN: n, embedKept: kept = null } = el.dataset;
+  const noteId = el.closest('[data-words]')?.closest(ITEM)?.dataset.nodeId;
   run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
   const { nodesById } = run;
   const show = (node, got = null) => {
@@ -402,7 +416,8 @@ function fill(run, el, nth) {
     const isLine = isInFixed(el) || around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST;
     if (isLine) return put(el, drawLink(ctx, node));
     run.count += 1;
-    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got, hasWords: run.wordsIn === el }));
+    const saved = got && noteId ? viewHere(ctx, { noteId, id, n: n ? Number(n) : 0 }) : null;
+    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got, saved, hasWords: run.wordsIn === el }));
     for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
   };
   /** Runs `take` with the answer, now when it is known and otherwise when it comes. */

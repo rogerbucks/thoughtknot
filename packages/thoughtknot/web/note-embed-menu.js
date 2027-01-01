@@ -5,7 +5,8 @@ import { makeTable, renderNewTable, startTable, tablesLike } from './new-table.j
 import { readEmbed, writeEmbed } from './note-embed-line.js';
 import { isNumberKind } from './field-values.js';
 import { startIn, startsOn } from './note-embed-places.js';
-import { addEmbed, followAgain, freezePlace, lineOf, showAs, takeOutOfWords } from './note-embed-put.js';
+import { addEmbed, followAgain, freezePlace, lineOf } from './note-embed-put.js';
+import { showAsKept, takeOutHere, viewHere, viewRows } from './note-embed-view.js';
 import { readEverything } from './note-load.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
 import { openSince } from './note-since.js';
@@ -224,9 +225,12 @@ export function embedRows(ctx, body, { el, node, run }) {
   if (!line) return;
   const views = viewsOf(ctx, node, holdersIn(local), line.as);
   const now = views.includes(line.as) ? line.as : views[0];
+  const saved = viewHere(ctx, line);
+  viewRows(ctx, body, { line, now: saved, run });
   for (const as of views.length > 1 ? views : []) {
-    const go = () => as !== now && run(() => showAs(ctx, line, as));
-    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: as === now, run: go }));
+    const isNow = as === now && !saved;
+    const go = () => !isNow && run(() => showAsKept(ctx, line, as));
+    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: isNow, run: go }));
   }
   for (const [key, act] of line.kept
     ? [
@@ -238,7 +242,7 @@ export function embedRows(ctx, body, { el, node, run }) {
     const go = () => (act === openSince ? void openSince(ctx, line) : run(() => act(ctx, line)));
     body.append(menuRow(doc, { key: `embed-${key}`, label: say(key), hint: say(`${key}Hint`), run: go }));
   }
-  const takeOut = () => run(() => takeOutOfWords(ctx, line));
+  const takeOut = () => run(() => takeOutHere(ctx, line));
   body.append(menuRow(doc, { key: 'embed-out', label: say('takeOut'), hint: say('original'), run: takeOut }));
 }
 
