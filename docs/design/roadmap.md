@@ -156,8 +156,8 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 ### Data for analysis, in order
 
-Agreed by Roger on 1 January 2027: the quickest gains first. It moves no ship. Claude builds 1 once Ship 3 is through its checks, and it
-goes to Sara if Claude's usage reaches 10% first. Sara builds the rest, after Ship 4. What is there today is in the
+Agreed by Roger on 1 January 2027: the quickest gains first. It moves no ship. Claude builds 1 once Ship 3 is through its checks, and
+Roger decides if it moves to Sara. Sara builds the rest, after Ship 4. What is there today is in the
 [data design](data-tables.md#for-analysis-what-is-there-and-what-is-not).
 
 | Order | What | Why there |
