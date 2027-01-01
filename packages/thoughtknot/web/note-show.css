@@ -57,7 +57,15 @@
 
 .is-show .is-show-out,
 .is-show
-  :is([data-k='new-row'], [data-k='add-column'], .tk-altitude-pill, .tk-expander, .tk-slot-add, [data-k='add-field']) {
+  :is(
+    [data-k='new-row'],
+    .tk-t-new,
+    [data-k='add-column'],
+    .tk-altitude-pill,
+    .tk-expander,
+    .tk-slot-add,
+    [data-k='add-field']
+  ) {
   display: none;
 }
 
