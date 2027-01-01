@@ -4,6 +4,7 @@ import { LANGUAGE_TOOL, languageSettings } from './language-settings.mjs';
 import { readSettings, saveSettings } from './reminders.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { isSettings, savingSettings, settingParts, valuesOf } from './settings-log.mjs';
+import { hasSteps, setSteps } from './research-steps.mjs';
 import { readWorkflow, setWorkflow } from './workflow.mjs';
 
 const readApp = (appSettings) => () => appSettings.getSettings();
@@ -67,6 +68,10 @@ const KINDS = {
   reminders: {
     read: ({ studioDb }) => readSettings(studioDb.db),
     save: ({ studioDb }, set) => saveReminderSettings(studioDb, set),
+  },
+  research: {
+    read: ({ studioDb }) => ({ isOn: hasSteps(studioDb) }),
+    save: ({ studioDb }, { isOn }) => setSteps(studioDb, isOn),
   },
   workflow: {
     read: ({ studioDb }) => ({ value: readWorkflow(studioDb) }),

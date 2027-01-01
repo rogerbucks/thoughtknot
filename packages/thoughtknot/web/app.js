@@ -3232,6 +3232,7 @@ startShell({
   zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),
+  research: { ask: (at, options) => api(at, options) },
   reminders: {
     // A private reminder is asked for only while the private notes are open anyway.
     vaults: () => (state.privateStatus.unlocked ? ['research', 'private'] : ['research']),

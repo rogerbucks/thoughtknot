@@ -47,9 +47,13 @@ export function privateDoor(ctx, { again }) {
     save: (run) =>
       screen.run(
         async () => {
-          await run();
-          ctx.setStatus(say('saved'));
-          await again();
+          try {
+            await run();
+            ctx.setStatus(say('saved'));
+          } finally {
+            // Also after a refusal, so that the next try is made with what is there now.
+            await again();
+          }
         },
         { stays: true },
       ),
@@ -117,7 +121,8 @@ export function drawPrivateStep(it, nameOf) {
 }
 
 /** Asks whether the reason is private, when a private note speaks of this one. It starts as yes, which gives nothing away. */
-export const canBePrivate = ({ found }) => Boolean(found.privateStep) || privateIn(found).length > 0;
+export const canBePrivate = ({ found }) =>
+  Boolean(found.privateStep?.result || found.privateStep?.likelihood) || privateIn(found).length > 0;
 export function privateRow(doc, given, changed) {
   const row = menuRow(doc, {
     key: 'research-private',

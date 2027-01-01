@@ -1,7 +1,7 @@
 // Keeps `research` in a note to the user (#3573): what it is a step of, and what they made of it. Many routes write to a
 // note, so this watches the table itself, and a route can't forget it. The triggers belong to the open connection.
 import { isDeepStrictEqual } from 'node:util';
-import { needResearch } from './research-shape.mjs';
+import { MOST_SUGGESTED, SUGGESTED, isWholeSuggestion, needResearch } from './research-shape.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { whoWrites } from './who-writes.mjs';
 
@@ -70,14 +70,32 @@ export function putBackText(stored, text) {
   return next === given ? text : JSON.stringify(next);
 }
 
-function check(before, after) {
+/** What a note holds as a suggestion, or undefined. */
+export const suggestedIn = (raw) => parse(raw)[SUGGESTED];
+
+/** Anyone may suggest. A new suggestion by someone else waits its turn once many notes hold one. */
+function checkSuggested(before, after, others, isOn) {
+  const [was, now] = [before, after].map(suggestedIn);
+  if (now === undefined || isDeepStrictEqual(was, now)) return;
+  if (!isWholeSuggestion(now)) {
+    throw new Refusal('schema', `"${SUGGESTED}" holds a step, "refute", "result", "likelihood" or "missing", as text.`);
+  }
+  // With the steps off the user would not see it, and it would still take one of the places.
+  if (!isOn) throw new Refusal('forbidden', 'Research steps are off in this workspace. Leave the suggestion out.');
+  if (was !== undefined || others < MOST_SUGGESTED) return;
+  throw new Refusal('forbidden', `${MOST_SUGGESTED} notes already hold a suggestion. The user looks at those first.`);
+}
+
+function check(before, after, others, isOn) {
   if (whoWrites().kind === 'copy') return 0;
+  if (!isByMe()) checkSuggested(before, after, others, isOn === 1);
   const [was, now] = [before, after].map(heldIn);
   if (isDeepStrictEqual(was, now)) return 0;
   if (!isByMe()) {
     throw new Refusal(
       'forbidden',
-      'Only the user can set or change the research step of a note, in the browser where they signed in. Leave "research" as it is.',
+      'Only the user can set or change the research step of a note, in the browser where they signed in. Leave "research" ' +
+        `as it is. Put a suggestion in "${SUGGESTED}": {"step", "refute", "result": {"is", "why"}, "likelihood": {"is", "why"}, "missing"}.`,
     );
   }
   if (now !== undefined) needResearch(now);
@@ -114,11 +132,18 @@ export function guardResearch(db) {
   db.function('tk_research_link', (before, after, isSame, isHidden) =>
     checkLink({ before, after, isSame: isSame === 1, isHidden: isHidden === 1 }),
   );
+  // The others are counted only when a note gets its first suggestion, so no other save reads every note.
+  const has = (row) => `CASE WHEN json_valid(${row}.content_json)
+    THEN json_type(${row}.content_json, '$.${SUGGESTED}') IS 'object' ELSE 0 END`;
+  const count = `(SELECT count(*) FROM main.nodes WHERE deleted_at IS NULL AND id <> NEW.id
+    AND CASE WHEN json_valid(content_json) THEN json_type(content_json, '$.${SUGGESTED}') END = 'object')`;
+  const others = (isNew) => `CASE WHEN ${isNew} THEN ${count} ELSE 0 END`;
+  const isOn = `(SELECT value FROM main.vault_meta WHERE key = 'research_steps') IS 'on'`;
   db.exec(`CREATE TEMP TRIGGER tk_research_new BEFORE INSERT ON main.nodes
-      BEGIN SELECT tk_research(NULL, NEW.content_json); END;
+      BEGIN SELECT tk_research(NULL, NEW.content_json, ${others(has('NEW'))}, ${isOn}); END;
     CREATE TEMP TRIGGER tk_research_set BEFORE UPDATE OF content_json ON main.nodes
       WHEN NEW.content_json IS NOT OLD.content_json
-      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json); END;
+      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json, ${others(`(${has('NEW')}) AND NOT (${has('OLD')})`)}, ${isOn}); END;
     CREATE TEMP TRIGGER tk_research_link_new BEFORE INSERT ON main.edges
       BEGIN SELECT tk_research_link(NULL, NEW.properties_json, 0, 0); END;
     CREATE TEMP TRIGGER tk_research_link_set BEFORE UPDATE ON main.edges
