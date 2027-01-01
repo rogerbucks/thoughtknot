@@ -45,7 +45,7 @@ label:
 ## Wiki
 
 Edit the `wiki/` folder, never the wiki on GitHub. It is published from `main` within six hours of a merge, or at once
-by running the Wiki workflow. It never deletes a page on GitHub.
+by running the Wiki workflow. A page that is not in the folder is removed from the wiki.
 
 ## Pull requests
 

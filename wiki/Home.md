@@ -26,8 +26,3 @@ ThoughtKnot is still being built, by one person. There is no ready-made installe
 | Know how security problems are handled | [Security response](https://github.com/rogerbucks/thoughtknot/blob/main/docs/security-response.md) |
 | Ask something | [Discussions](https://github.com/rogerbucks/thoughtknot/discussions) |
 | Change it | [CONTRIBUTING](https://github.com/rogerbucks/thoughtknot/blob/main/CONTRIBUTING.md) |
-
-## Older pages
-
-**Every other page of this wiki describes an earlier ThoughtKnot,** an Obsidian plug-in and its libraries, which is retired.
-They are kept for now, and nothing in them is a guide to today's app.
