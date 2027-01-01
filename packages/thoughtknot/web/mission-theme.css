@@ -21,9 +21,9 @@
   --tk-muted-light: #486581;
   --tk-brand-light: #1d4ed8;
   --tk-on-brand-light: #ffffff;
-  --tk-sys-light: #0f766e;
-  --tk-ok-light: #047857;
-  --tk-warn-light: #b45309;
+  --tk-sys-light: #0e6e66;
+  --tk-ok-light: #047051;
+  --tk-warn-light: #9e4908;
   --tk-risk-light: #be123c;
   --tk-on-risk-light: #ffffff;
   --tk-note-bg-light: #fef9e7;
@@ -168,7 +168,11 @@ html[data-light-theme='warm-linen'] {
   --tk-border-light: #d8ccba;
   --tk-ink-light: #26231f;
   --tk-muted-light: #5c554b;
-  --tk-brand-light: #0f766e;
+  --tk-brand-light: #0d6861;
+  --tk-sys-light: #0d6861;
+  --tk-ok-light: #046a4d;
+  --tk-warn-light: #954507;
+  --tk-risk-light: #b51139;
 }
 
 html[data-dark-theme='near-black'] {
@@ -185,6 +189,7 @@ html[data-dark-theme='deep-forest'] {
   --tk-well-dark: #1f312c;
   --tk-border-dark: #2f4740;
   --tk-brand-dark: #5eead4;
+  --tk-risk-dark: #fb8194;
 }
 
 /* Chosen in the app, also when the device itself is dark. */
