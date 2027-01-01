@@ -138,12 +138,6 @@ export const wayToOthers = (nodesById) =>
     .filter((id) => isOthers(id) && id === othersOf(areaOfOthers(id)))
     .map((id) => ({ parent_id: areaOfOthers(id), child_id: id }));
 
-/** How many other records a topic has, by the maps that the screen is drawn from. */
-export function countOthers(placementsByParent, areaId) {
-  const kinds = placementsByParent?.get(othersOf(areaId)) ?? [];
-  return kinds.reduce((sum, { child_id: kind }) => sum + (placementsByParent.get(kind)?.length ?? 0), 0);
-}
-
 /** What the button of a topic needs to open its other records, or null where there are none. */
 export function othersButton(ctx, node, count) {
   if (!count) return null;

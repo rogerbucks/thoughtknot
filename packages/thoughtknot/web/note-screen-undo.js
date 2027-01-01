@@ -2,6 +2,7 @@
 
 import { holdPlaces } from './note-screen-glide.js';
 import { menuRow, mk } from './note-screen-menus.js';
+import { isOthers } from './other-records.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
@@ -190,6 +191,8 @@ export async function refresh(ctx) {
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;
+  // The list of other records is not stored, and it closes by itself when nothing is left in it.
+  if (isOthers(local.activeContainerId)) return;
   if (local.activeContainerId && !local.nodes.some((n) => n.id === local.activeContainerId)) {
     ctx.openNote(ctx.backTo()?.id || local.rootNodeId, { back: true });
   }
