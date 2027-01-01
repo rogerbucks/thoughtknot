@@ -2334,33 +2334,33 @@ if (el.authPasskeyBtn) {
   };
 }
 
-el.btnAuth.onclick = async () => {
-  if (state.authenticated) {
-    // Everything goes from the screen at the press. What was typed or recorded is saved first.
-    const uncover = unsent.cover(document, 'signOut');
-    await stage2Workspace?.leaveVault();
-    await unsent.finish(STORE_FIRST_MS);
-    await changes.allSent();
-    try {
-      await api('/api/auth/logout', { method: 'POST' });
-    } catch (err) {
-      // Still signed in, and the page says so. It is over when the server says that the session had ended.
-      if (state.authenticated) {
-        setStatus(err.message);
-        return void uncover.failed(err, () => el.btnAuth.onclick());
-      }
+async function signOut() {
+  // Everything goes from the screen at the press. What was typed or recorded is saved first.
+  const uncover = unsent.cover(document, 'signOut');
+  await stage2Workspace?.leaveVault();
+  await unsent.finish(STORE_FIRST_MS);
+  await changes.allSent();
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch (err) {
+    // Still signed in, and the page says so. It is over when the server says that the session had ended.
+    if (state.authenticated) {
+      setStatus(err.message);
+      return void uncover.failed(err, signOut);
     }
-    state.authenticated = false;
-    markNoteScreen();
-    space.signedIn('');
-    if (state.events) state.events.close();
-    el.btnAuth.textContent = say('signIn');
-    unsent.privateIs(false);
-    // This empties the page and starts it again. Words that could not be saved are shown on it first.
-    privateNotes.signedOut();
-    uncover();
-    return;
   }
+  state.authenticated = false;
+  markNoteScreen();
+  space.signedIn('');
+  if (state.events) state.events.close();
+  el.btnAuth.textContent = say('signIn');
+  unsent.privateIs(false);
+  // This empties the page and starts it again. Words that could not be saved are shown on it first.
+  privateNotes.signedOut();
+  uncover();
+}
+el.btnAuth.onclick = async () => {
+  if (state.authenticated) return void (await signOut());
   openAuthDialog();
 };
 
@@ -2416,31 +2416,32 @@ const privateSetup = createPrivateSetup({
 });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
-el.btnVaultLock.onclick = async () => {
-  if (state.privateStatus.unlocked) {
-    // What was recorded or typed just before the press is saved first.
-    setStatus(say('lockingPrivate'));
-    const uncover = coverPrivate('lock');
-    try {
-      await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
-      await changes.allSent();
-      await api('/api/host/vault/lock', { method: 'POST' });
-      keeping?.forget('private');
-      setStatus(say('lockedPrivate'));
-      await loadZone();
-    } catch (err) {
-      await refreshStatus().catch(() => {});
-      setStatus(err.message);
-      if (!state.authenticated || !state.privateStatus.unlocked) return void uncover();
-      // It is still open, and the page says so.
-      const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
-      return void cover.failed(err, () => el.btnVaultLock.onclick());
-    }
-    uncover();
-    // Its reminders go from the screen with it.
-    void window.__TK_REMINDERS__?.refresh();
-    return;
+/** `isAgain` is when the page was covered already, and stays so in Research too. */
+async function lockPrivate({ isAgain = false } = {}) {
+  // What was recorded or typed just before the press is saved first.
+  setStatus(say('lockingPrivate'));
+  const uncover = isAgain ? unsent.cover(document, 'lock') : coverPrivate('lock');
+  try {
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
+    await changes.allSent();
+    await api('/api/host/vault/lock', { method: 'POST' });
+    keeping?.forget('private');
+    setStatus(say('lockedPrivate'));
+    await loadZone();
+  } catch (err) {
+    await refreshStatus().catch(() => {});
+    setStatus(err.message);
+    if (!state.authenticated || !state.privateStatus.unlocked) return void uncover();
+    // It is still open, and the page says so.
+    const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
+    return void cover.failed(err, () => lockPrivate({ isAgain: true }));
   }
+  uncover();
+  // Its reminders go from the screen with it.
+  void window.__TK_REMINDERS__?.refresh();
+}
+el.btnVaultLock.onclick = async () => {
+  if (state.privateStatus.unlocked) return void (await lockPrivate());
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
   if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });

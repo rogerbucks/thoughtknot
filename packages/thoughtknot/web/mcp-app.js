@@ -3719,39 +3719,39 @@
     // Saving asks for the sign-in too, and not only the button.
     window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
-      el.hostAuthBtn.onclick = async () => {
-        if (hostState.signedIn) {
-          const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
-          // The notes go out of sight at the press, however long storing takes.
-          const uncover = files?.unsent.cover(document, 'signOut');
-          const notes = stage2Host?.getNotes?.();
-          await notes?.leaveVault();
-          await files?.unsent.finish(20_000);
-          try {
-            await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true });
-          } catch (err) {
-            // Still signed in, and the page says so, unless the session had ended already.
-            if (err.code !== 'auth') {
-              setStatus(err.message);
-              return void uncover?.failed(err, () => el.hostAuthBtn.onclick());
-            }
+      const signOut = async () => {
+        const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
+        // The notes go out of sight at the press, however long storing takes.
+        const uncover = files?.unsent.cover(document, 'signOut');
+        const notes = stage2Host?.getNotes?.();
+        await notes?.leaveVault();
+        await files?.unsent.finish(20_000);
+        try {
+          await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true });
+        } catch (err) {
+          // Still signed in, and the page says so, unless the session had ended already.
+          if (err.code !== 'auth') {
+            setStatus(err.message);
+            return void uncover?.failed(err, signOut);
           }
-          hostState.signedIn = false;
-          hostState.privateStatus = { initialised: false, unlocked: false };
-          window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
-          hostState.pendingConfirms = [];
-          clearSessionData();
-          // The open note goes as well, and is read again after the next sign-in.
-          stage2Host?.closeNotesOverlay();
-          notes?.enterVault();
-          areNotesRead = false;
-          isSignedOut = true;
-          renderHostBar();
-          renderAll();
-          uncover?.();
-          setStatus(say('signedOut'));
-          return;
         }
+        hostState.signedIn = false;
+        hostState.privateStatus = { initialised: false, unlocked: false };
+        window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
+        hostState.pendingConfirms = [];
+        clearSessionData();
+        // The open note goes as well, and is read again after the next sign-in.
+        stage2Host?.closeNotesOverlay();
+        notes?.enterVault();
+        areNotesRead = false;
+        isSignedOut = true;
+        renderHostBar();
+        renderAll();
+        uncover?.();
+        setStatus(say('signedOut'));
+      };
+      el.hostAuthBtn.onclick = async () => {
+        if (hostState.signedIn) return void (await signOut());
         if (window.__TK_PASSKEYS__?.openNativeAuthDialog) {
           try {
             await window.__TK_PASSKEYS__.openNativeAuthDialog();
@@ -3786,22 +3786,29 @@
     });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
     if (el.hostVaultBtn) {
-      el.hostVaultBtn.onclick = async () => {
-        if (hostState.privateStatus.unlocked) {
-          // A recording is stored first, or stays in the page to send again.
-          const unsent = window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent;
-          await unsent?.finish(20_000, { isPrivate: true });
-          try {
-            await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
-          } catch (err) {
-            setStatus(err.message);
-            if (err.code === 'auth') return;
-            return void unsent?.cover(document, 'lock').failed(err, () => el.hostVaultBtn.onclick());
-          }
+      // `isAgain` is when the page was covered already. Nothing private is ever on this page.
+      const lockPrivate = async ({ isAgain = false } = {}) => {
+        // A recording is stored first, or stays in the page to send again.
+        const unsent = window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent;
+        let uncover = isAgain ? unsent?.cover(document, 'lock') : null;
+        await unsent?.finish(20_000, { isPrivate: true });
+        try {
+          await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
           setStatus(say('lockedPrivate'));
-          await refreshHostStatus();
-          return;
+        } catch (err) {
+          setStatus(err.message);
+          // It can be locked all the same, or the session can have ended.
+          const now = await window.__tkHostApi('/api/status', { skipAuthPrompt: true }).catch((no) => no);
+          if (now.code !== 'auth' && now.privateVault?.unlocked !== false) {
+            uncover ??= unsent?.cover(document, 'lock');
+            return void uncover?.failed(err, () => lockPrivate({ isAgain: true }));
+          }
         }
+        uncover?.();
+        await refreshHostStatus();
+      };
+      el.hostVaultBtn.onclick = async () => {
+        if (hostState.privateStatus.unlocked) return void (await lockPrivate());
         // The file may have been put back since the last look.
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (!hostState.signedIn) return void setStatus(say('signInAgain'));
