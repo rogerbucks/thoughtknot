@@ -98,6 +98,21 @@ the old ones alone before then. A new screen says Topic, never Area.
   vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
 - When neither works, Settings says that the choices go back when the window closes.
 
+## 2g. New functions are put together from shared parts
+
+Roger's rule, 1 January 2027: a new function is made from the parts that the app already has. When a part can't do it, **extend
+that part in a general way, so that every function gains.** Don't build a screen for one function only.
+
+The parts are kinds of note, fields, links, layouts, saved views, data tables, Review and History, and the controls in section 3.
+
+**Answer three questions in the issue of each new feature, before any code:**
+
+1. Which parts that exist does it use?
+2. What is missing?
+3. How is what is missing made general, and what else gains from it?
+
+An exception needs Roger's yes, with the reason in the issue. The first example is the RAID log, #3838.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
