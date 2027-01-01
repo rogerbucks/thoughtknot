@@ -112,11 +112,26 @@ export function setOpenInAll(local, paths, isOpen) {
 }
 export const toggleInAll = (local, path) => setOpenInAll(local, [path], local.isShutInAll(path));
 
-/** How many items each note holds, at any depth. An item that is in two places inside counts once. */
-export function countInside(placementsByParent, id) {
+/** What a note holds, at any depth. An item that is in two places inside is there once. */
+export function insideIn(placementsByParent, id) {
   const seen = new Set([id]);
   for (const one of seen) for (const p of placementsByParent.get(one) ?? []) if (!p.deleted_at) seen.add(p.child_id);
-  return seen.size - 1;
+  seen.delete(id);
+  return seen;
+}
+export const countInside = (placementsByParent, id) => insideIn(placementsByParent, id).size;
+
+/** The button that was pressed is drawn again, so the keyboard goes on from the new one, or from `next` in its place. */
+export function keepFocus({ doc, local }, key, next = key) {
+  if (doc.activeElement?.dataset?.k === key) local.focusNext = next;
+}
+/** Once everything is drawn. */
+export function focusKept({ hostEl, local }) {
+  const key = local.focusNext;
+  local.focusNext = null;
+  if (!key) return;
+  const all = [...(hostEl.querySelectorAll?.('[data-k]') ?? [])];
+  all.find((el) => el.dataset.k === key)?.focus?.({ preventScroll: true });
 }
 
 /** The button above the titles that shows everything in full. Reset, or the layout button, goes back. */
@@ -124,5 +139,8 @@ export const fullTextButton = (ctx) => ({
   key: 'all-full-text',
   label: say('fullTextHint'),
   text: say('fullText'),
-  run: () => ctx.applyTemporaryOverride({ layout_mode: 'flow' }),
+  run: () => {
+    keepFocus(ctx, 'all-full-text', 'reset-view');
+    ctx.applyTemporaryOverride({ layout_mode: 'flow' });
+  },
 });

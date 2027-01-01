@@ -104,6 +104,15 @@ html[data-tk-device-letters] {
   --tk-corner: var(--tk-button-corner);
 }
 
+/* The flag on every screen of a copy that is not for real notes (web/app-version.js). */
+.mm-badge.tk-test-flag {
+  border-color: var(--tk-warn);
+  background: var(--tk-warn);
+  color: var(--tk-card);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* A plain icon in the place of an emoji (web/plain-signs.js). */
 .tk-sign {
   display: inline-block;

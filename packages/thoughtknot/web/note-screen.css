@@ -2489,7 +2489,8 @@
   font-size: 14px;
 }
 
-.tk-note-screen .tk-slot > .tk-element .tk-expander {
+.tk-note-screen .tk-slot > .tk-element .tk-expander,
+.tk-note-screen .layout-body-fold > .tk-slot > .tk-container:not(.is-group) > .tk-container-head > .tk-expander {
   min-width: 44px;
   min-height: 44px;
   margin-block: -10px;

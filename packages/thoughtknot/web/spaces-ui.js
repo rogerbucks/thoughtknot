@@ -285,7 +285,9 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     }
     fill();
     const foot = mk(doc, 'div', 'tk-help-do');
-    foot.append(button(say('add'), 'tk-less-btn is-main', drawNew));
+    // One main button at a time: a card that asks for something has it.
+    const asks = cards.some((card) => card.querySelector('.is-main'));
+    foot.append(button(say('add'), asks ? 'tk-less-btn' : 'tk-less-btn is-main', drawNew));
     show(say('title'), null, ...cards, find, list, mk(doc, 'p', 'tk-space-hint', say('walls')), foot);
     (find ?? ui.body.querySelector('[aria-current], .tk-space-open'))?.focus();
     return undefined;
@@ -438,17 +440,14 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
     if (one.needsKey) more.append(button(keys.typeIt(), 'tk-less-btn', () => keys.drawType(() => drawOne(code))));
     if (isShut) more.append(button(say('reopen'), 'tk-less-btn', act('reopen', 'reopened')));
     else if (one.state === 'ready') more.append(button(say('archive'), 'tk-less-btn', act('archive', 'archivedNow')));
-    show(
-      name,
-      drawAll,
-      form(
-        [isHidden ? mk(doc, 'p', 'tk-space-hint', say('lockedName')) : label, colour.box, symbol.box],
-        save,
-        say('save'),
-      ),
-      more,
-      isShut ? null : mk(doc, 'p', 'tk-space-hint', say('archiveHint')),
+    const settings = form(
+      [isHidden ? mk(doc, 'p', 'tk-space-hint', say('lockedName')) : label, colour.box, symbol.box],
+      save,
+      say('save'),
     );
+    // One that needs a look has that as its main button.
+    if (more.querySelector('.is-main')) settings.querySelector('.is-main').className = 'tk-less-btn';
+    show(name, drawAll, settings, more, isShut ? null : mk(doc, 'p', 'tk-space-hint', say('archiveHint')));
     (isHidden ? ui.back : input).focus();
     return undefined;
   }

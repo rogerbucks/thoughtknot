@@ -10,8 +10,6 @@
     expiresOn: 'expires {date}',
     allStores: 'All Stores',
     working: 'Working · Trusted',
-    testMark: 'v{version} · TEST, sample notes',
-    devMark: 'v{version} · dev',
     testTitle: 'TEST · ThoughtKnot',
     setupNeeded: '⚠ Setup Required',
     setupNeededHow: 'Setup & Repair required before opening your notes',
@@ -691,20 +689,8 @@
     state.appSettingsStatus = snap.appSettingsStatus || null;
     state.setupStatus = snap.setupStatus || null;
     state.runtime = snap.runtime && typeof snap.runtime === 'object' ? snap.runtime : null;
-    if (el.appVersionBadge && state.runtime && state.runtime.version) {
-      const rt = state.runtime;
-      const isTest = rt.mode === 'test';
-      const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
-      el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
-      el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-      if (isTest) document.title = say('testTitle');
-      const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
-      if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
-      if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
-      tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
-      el.appVersionBadge.title = tip.join(' · ');
-      el.appVersionBadge.hidden = false;
-    }
+    window.__TK_STAGE2_MODULES__?.['./app-version.js']?.showVersion(el.appVersionBadge, state.runtime);
+    if (state.runtime?.mode === 'test') document.title = say('testTitle');
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
@@ -2771,7 +2757,7 @@
     // Private notes are never in this app, so their reminders are not either.
     research: {
       ask: typeof window.__tkHostApi === 'function' ? (at, options) => window.__tkHostApi(at, options) : null,
-      changed: () => stage2Host?.readAgain(),
+      changed: () => stage2Host?.reloadIfActive(),
     },
     reminders: {
       isInside: typeof window.__tkHostApi !== 'function',

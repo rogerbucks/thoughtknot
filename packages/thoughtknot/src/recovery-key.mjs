@@ -130,6 +130,13 @@ export function bringWorkspaces({ app, backupRoot, terminal }) {
     const words = [
       `${good} of ${lines.length} workspaces were brought here. No assistant can use them until you say so.`,
       ...lines.filter((one) => !one.ok).map(({ code, reason }) => `  ${code}: ${reason}`),
+      ...lines.flatMap(({ code, older = [] }) =>
+        older.map(
+          ({ half, made }) =>
+            `  ${code}: the newest copy of its ${half} notes did not pass the check. The one from ` +
+            `${made.slice(0, 16).replace('T', ' ')} UTC was brought, without what was written after it.`,
+        ),
+      ),
     ].join('\n');
     if (bad.length) throw new Refusal('unavailable', words);
     return words;

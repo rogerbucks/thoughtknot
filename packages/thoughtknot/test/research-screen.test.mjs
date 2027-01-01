@@ -329,3 +329,29 @@ test('what was typed in a form is there again after a look at Private and back',
   await fx.press('research-settle');
   assert.equal(fx.byKey('research-text').value, 'It rained all June');
 });
+
+test('an old draft of a reason says when the saved words changed since it was begun', async (t) => {
+  const { fx, write } = await open(t);
+  await fx.press('more');
+  await fx.press('note-research');
+  await fx.press('research-addFor');
+  await fx.press('research-to-seeds');
+  await write('They grew');
+  const [link] = linksOf(fx.db, 'garden');
+  const edit = async () => {
+    await fx.press('research');
+    await fx.press(`research-edit-${link.id}`);
+  };
+  await edit();
+  Object.assign(fx.byKey('research-why'), { value: 'They all grew' }).dispatch('input', {});
+  await fx.press('research-close');
+  writingAs({ kind: 'owner' }, () =>
+    fx.db.db
+      .prepare('UPDATE edges SET properties_json = ?, rev = rev + 1 WHERE id = ?')
+      .run(JSON.stringify({ why: 'Half of them grew' }), link.id),
+  );
+  await again(fx);
+  await edit();
+  assert.equal(fx.byKey('research-why').value, 'They all grew');
+  assert.match(shown(fx), /saved words changed since you began typing: “Half of them grew”/);
+});

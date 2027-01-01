@@ -1,6 +1,10 @@
 // Search inside the open note (#3437): every match is marked, counted and stepped through. The marks are drawn over the
 // words by the browser, so the words, the highlights and the caret stay as they are, and nothing is stored.
 
+import { insideIn } from './all-notes.js';
+import { isAllAreas } from './research-scope.js';
+import { buildMaps } from './stage2-scope.js';
+import { buildScopedMaps } from './stage2-slash-actions.js';
 import { openPalette } from './app-palette.js';
 import { drawDataFind } from './data-table-find.js';
 import { findBy } from './list-index.js';
@@ -56,7 +60,14 @@ function finderOf(query, { capitals = false } = {}) {
 export const placesIn = (text, query, options) => finderOf(query, options)(text);
 
 /** Every item in a note, also inside the notes in it. */
-export function itemsWithin({ nodes, placements }, rootId) {
+export function itemsWithin(local, rootId) {
+  const { nodes, placements } = local;
+  // The list of everything is not stored as a note.
+  if (isAllAreas(rootId)) {
+    const { nodesById, placementsByParent } = buildMaps(local);
+    const all = insideIn(buildScopedMaps(local, nodesById, placementsByParent).placementsByParent, rootId);
+    return nodes.filter((n) => all.has(n.id) && !n.deleted_at);
+  }
   const inside = new Set();
   const next = [rootId];
   while (next.length > 0) {

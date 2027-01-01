@@ -330,3 +330,8 @@ html[data-tk-big-text] .tk-space-head .tk-palette-close {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* Without an edge, what can be done with a workspace reads as plain text. */
+.tk-spaces .tk-help-do .tk-less-btn:not(.is-main) {
+  border-color: var(--tk-border);
+}

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { renderExpander } from '../web/container-render-views.js';
 import { watchBar } from '../web/note-screen-item.js';
+import { icon } from '../web/note-screen-menus.js';
 import { draw, splitSign } from '../web/plain-signs.js';
 import { makeFakeDoc } from './fake-dom.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
@@ -211,6 +212,24 @@ function drawIn(el, doc, data) {
   const text = (n) => n.data ?? (n.children.length ? n.children.map(text).join('') : n.textContent);
   return { icon: el.children.find((n) => n.className === 'tk-sign'), text: text(el) };
 }
+
+test('the round buttons have the same drawing as in Notes, never an emoji, whatever Icons is set to', () => {
+  const doc = makeFakeDoc();
+  doc.createTextNode = (data) => ({ data });
+  for (const [cls, sign, name] of [
+    ['fab-circle-btn', '✏️', 'pen'],
+    ['fab-circle-btn', '➕', 'add'],
+    ['fab-circle-btn', '❓', 'help'],
+    ['filter-trigger-btn', '🔍', 'search'],
+  ]) {
+    const button = doc.createElement('button');
+    button.className = cls;
+    const drawn = drawIn(button, doc, sign);
+    assert.equal(drawn.icon, undefined, 'no emoji that a setting could bring back');
+    const svg = button.children.find((n) => n.getAttribute?.('class') === 'tk-i');
+    assert.equal(svg.firstChild.getAttribute('d'), icon(doc, name).firstChild.getAttribute('d'));
+  }
+});
 
 test('a button gets a plain icon and keeps its text', () => {
   const doc = makeFakeDoc();

@@ -1,6 +1,6 @@
 // Unified Stage 2–4 workspace + cross-screen Ink Review host controller for ThoughtKnot.
-// Wires bundled Stage 2–4 UI into the MCP App & /app shell over the Tier 2-only thoughtknot_core_request tool.
-// Zero innerHTML; graceful boardels fallback when SQLite3MC Core returns 503/unavailable.
+// Wires bundled Stage 2–4 UI into the MCP App & /app shell over the Tier 2-only thoughtknot_core_request tool. Zero
+// innerHTML; graceful boardels fallback when SQLite3MC Core returns 503/unavailable.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('drawOver', {
     count: { one: '{count} saved ink note', other: '{count} saved ink notes' },
@@ -18,7 +18,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const refusal = (message, status, code) => Object.assign(new Error(message), { status, code });
-
+  const why = (sc) => sc?.error && (window.__TK_WHY__?.(sc, sc.status) ?? sc.error);
   function createMcpCoreApi(callTool) {
     return async function mcpCoreApi(url, { method = 'GET', body } = {}) {
       const raw = String(url || '');
@@ -33,7 +33,7 @@
       });
       const sc = res?.structuredContent;
       if (!sc || sc.ok === false) {
-        throw refusal(sc?.error || say('failed'), sc?.status || 500, sc?.code || 'error');
+        throw refusal(why(sc) || say('failed'), sc?.status || 500, sc?.code || 'error');
       }
       return sc.data;
     };

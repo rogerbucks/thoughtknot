@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { challengesOf } from '../src/research-challenges.mjs';
+import { listReview } from '../src/core-repo-review.mjs';
 import { researchCards } from '../src/research-review.mjs';
 import { MOST_SUGGESTED, readSuggestion } from '../src/research-shape.mjs';
 import { joinSteps, readResearch } from '../src/research-links.mjs';
@@ -151,4 +152,15 @@ test('Review lists the notes that hold a suggestion, until it is taken or droppe
   user(() => setSteps(v.db, true));
   v.use('step', false);
   assert.deepEqual(cards(), []);
+});
+
+test('in Review a suggestion comes after what has changed, so that many of them push nothing off the list', async (t) => {
+  const v = open(t);
+  v.tick('claim');
+  v.add('other');
+  await v.suggest('other', { step: 'thesis' });
+  await v.change('claim', { title: 'A new title' });
+  const kinds = user(() => listReview(v.db)).changes.map((one) => one.kind);
+  assert.equal(kinds.at(-1), 'suggestion');
+  assert.ok(kinds.length > 1);
 });

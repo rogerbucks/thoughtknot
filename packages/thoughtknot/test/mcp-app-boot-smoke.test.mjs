@@ -15,11 +15,12 @@ import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import { createSaveNow } from '../web/save-now.js';
 import * as privateLock from '../web/private-lock.js';
-import { allResearch } from '../web/common-words.js';
+import { allResearch, whyFailed } from '../web/common-words.js';
 import * as newCards from '../web/new-cards.js';
 import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
+import { showVersion } from '../web/app-version.js';
 import { createUnsent } from '../web/unsent-files.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
@@ -579,11 +580,11 @@ test('beside an assistant, a link opens the named note, uses the set address, an
   assert.deepEqual(opened, ['it1']);
   assert.equal(options.host.checkUrl('a b'), 'http://localhost:9100/app?note=a%20b');
 
-  snap.runtime = { version: '1.0.1', appAddress: '' };
+  snap.runtime = { version: '1.0.1', mode: 'test', ship: 4, appAddress: '' };
   passes.length = 0;
   await options.host.onChecked();
   assert.deepEqual([...new Set(passes)], [windowPass(configDir)], 'the window says that it is the user’s');
-  assert.match(byId.get('appVersionBadge').textContent, /1\.0\.1/);
+  assert.equal(byId.get('appVersionBadge').textContent, 'TEST · Ship 4');
   assert.equal(options.host.checkUrl('a'), '');
 });
 
@@ -637,14 +638,14 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, choiceName, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, whyFailed, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
   ctx.listPlaceableElements = () => [];
   ctx.renderNoteContainerActions = () => makeFakeElement();
-  Object.assign(ctx, privateLock, { unsent: createUnsent() });
+  Object.assign(ctx, privateLock, { unsent: createUnsent(), showVersion });
   ctx.buildLivePublisherModel = () => ({});
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};

@@ -15,6 +15,7 @@ import {
   renderNoteContainerActions,
 } from './containers-ui.js';
 import { afterPrivate, changesOnTheirWay, keepPrivateIn, watchWork } from './private-lock.js';
+import { showVersion } from './app-version.js';
 import { unsent } from './unsent-files.js';
 import { buildCuratedPublisherModel, buildLivePublisherModel, renderPublisherPage } from './publisher-view.js';
 import {
@@ -43,7 +44,7 @@ import { createPrivateSetup } from './private-setup.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
 import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
-import { allResearch } from './common-words.js';
+import { allResearch, whyFailed } from './common-words.js';
 import { region } from './region.js';
 
 const say = wordsFor('app', {
@@ -59,8 +60,6 @@ const say = wordsFor('app', {
   signOut: '🚪 Sign Out',
   privateTier: 'Private · Tier 1',
   researchTier: 'Research · Tier 2',
-  testMark: 'v{version} · TEST, sample notes',
-  devMark: 'v{version} · dev',
   testTitle: 'TEST · ThoughtKnot',
   lockPrivate: '🔒 Lock Private Now',
   openPrivate: '🔓 Unlock Private',
@@ -438,6 +437,8 @@ const privateNotes = keepPrivateIn({
   letGo: (zone) => {
     newCards.forget(zone);
     stage2Workspace?.privateClosed();
+    // Also after a lock from elsewhere: what was typed there is taken up again at the next unlock, not typed over.
+    if (zone) keeping?.forget(zone);
     if (!zone) unsent.uncoverAll(document);
   },
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -486,7 +487,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
     if (el.authDialog.isConnected !== false) openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(whyFailed(data, res.status));
     window.__TK_PROBLEMS__?.saw(data, method !== 'GET');
     err.status = res.status;
     err.code = data.code || '';
@@ -611,20 +612,8 @@ async function refreshStatus() {
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
   showBar();
-  if (el.appVersionBadge && st.runtime && st.runtime.version) {
-    const rt = st.runtime;
-    const isTest = rt.mode === 'test';
-    const mark = isTest ? 'testMark' : rt.mode === 'dev' ? 'devMark' : null;
-    el.appVersionBadge.textContent = mark ? say(mark, { version: rt.version }) : `v${rt.version}`;
-    el.appVersionBadge.className = mark ? 'mm-badge warn' : 'mm-badge';
-    if (isTest) document.title = say('testTitle');
-    const tip = [`v${rt.version}`, `mode: ${rt.mode || 'release'}`];
-    if (rt.releaseTag) tip.push(`release: ${rt.releaseTag}`);
-    if (rt.commit) tip.push(`commit: ${String(rt.commit).slice(0, 7)}`);
-    tip.push(`hot-reload: ${rt.hotReload ? 'ON' : 'OFF'}`);
-    el.appVersionBadge.title = tip.join(' · ');
-    el.appVersionBadge.hidden = false;
-  }
+  showVersion(el.appVersionBadge, st.runtime);
+  if (st.runtime?.mode === 'test') document.title = say('testTitle');
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
   showBar();
