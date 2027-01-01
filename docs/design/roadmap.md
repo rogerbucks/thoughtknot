@@ -140,6 +140,8 @@ No dates yet. Features keep shipping after Ship 5.
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
+- Boards and KPIs: one structure for a person's own view and a board pack, with a template for each kind of organisation.
+  Wanted by Roger, not yet designed (#3885)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)
@@ -180,7 +182,7 @@ builds the rest, after Ship 4. What is there today is in the
 | 3b, place proposed, not agreed yet | **Show one row, or picked rows, in another note,** and decide what those notes keep when the row is removed (part of #3870) | Roger asked for it. It needs no saved views, but a privacy review before any code |
 | 4 | **Saved views** (#3851), then **Data from** and one filter for a page (#3841) | What comes later reads its data this way |
 | With 4, place proposed, not agreed yet | **Show a saved view, or rows by a rule, in another note** (rest of #3870) | It needs the settings of 4, and the same privacy review |
-| 5 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas and colours are built once |
+| 5 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847). With it, the base of boards and KPIs: Goal, Measure with a target, unit and period, Owner, and Driver link (#3885) | Needs workspaces, and a privacy review before any code. Then formulas and colours are built once |
 | 6 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
 | 7 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
 | 8 | **Ask your data** in plain words (#3846) | Needs most of the above, trust levels for AI, and a privacy review. Private data only with an AI on this device |
