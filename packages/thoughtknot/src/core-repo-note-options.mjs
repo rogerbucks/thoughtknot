@@ -4,6 +4,7 @@ import { assertCanHoldView } from './core-constraints.mjs';
 import { computeFieldDiffs } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { Refusal } from './schema.mjs';
+import { isUserView, onlyOneOf } from './user-views.mjs';
 
 /** Whose options of a note the app keeps, as in `web/note-options.js`. */
 export const NOTE_OPTIONS = 'app:options';
@@ -63,8 +64,10 @@ function addOptions(db, ctx, row, more) {
  * first setting in another window meanwhile. An assistant is told to change the row that is there.
  */
 export function joinOptions(db, ctx, { target_container_id: noteId, deltas_json: deltas }, owner) {
-  const row = owner === NOTE_OPTIONS && ctx.actorKind === 'human' ? optionsRow(db, noteId) : null;
+  const given = isUserView(owner) ? readDeltas(deltas) : null;
+  const own = () => (owner === NOTE_OPTIONS ? optionsRow(db, noteId) : onlyOneOf(db, noteId, owner, given));
+  const row = ctx.actorKind === 'human' ? own() : null;
   if (row) return addOptions(db, ctx, row, deltas);
-  assertCanHoldView(db, noteId, owner);
+  assertCanHoldView(db, noteId, owner, given);
   return null;
 }

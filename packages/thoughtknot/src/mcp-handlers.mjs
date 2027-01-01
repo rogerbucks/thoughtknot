@@ -14,7 +14,7 @@ import { freshAnswers } from './core-repo-formulas.mjs';
 import { hideEmbeds } from './embed-privacy.mjs';
 import { hideDeletedFields } from './field-privacy.mjs';
 import { CAN_LEAVE_OUT, answerWithout, isAboutTheApp, sayLeftOut, withoutCounts } from './leave-out.mjs';
-import { isOnlyForUser, onlyForUser } from './only-for-user.mjs';
+import { isOnlyForUser, notForWindow, onlyForUser } from './only-for-user.mjs';
 import { tellStyle } from './language-settings.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { createAppCheck } from './app-check.mjs';
@@ -299,9 +299,10 @@ export function createStudioMcpHandler({
     forAssistant: { ...base, ...actingOn(storeForAssistant(store)) },
   };
   const canLeaveOut = store.isSqliteBacked ? CAN_LEAVE_OUT : [];
-  const notForAssistants = (msg) => {
+  const notForThem = (msg, isWindow) => {
     const db = activeCoordinator?.researchDb;
-    return db?.isOpen() ? onlyForUser(db, msg.params?.arguments) : [];
+    if (!db?.isOpen()) return [];
+    return isWindow ? notForWindow(db) : onlyForUser(db, msg.params?.arguments);
   };
   /** The same call with the tools on a connection that `leaveOut` isn't in. */
   const callWithout = (msg, { leaveOut, givenName, isWindow }) => {
@@ -341,7 +342,7 @@ export function createStudioMcpHandler({
     const isUser = isSignedIn || isWindow;
     if (isCall) {
       if (!leaveOut.every((job) => canLeaveOut.includes(job))) throw new Refusal('forbidden', 'This is not available.');
-      const without = isUser ? leaveOut : [...leaveOut, ...notForAssistants(msg)];
+      const without = isSignedIn ? leaveOut : [...leaveOut, ...notForThem(msg, isWindow)];
       if (without.length > 0 && (!isWindow || !isAboutTheApp(msg.params.name))) {
         const answer = await callWithout(msg, { leaveOut: without, givenName, isWindow });
         return sayLeftOut(endWith(answer, COVERS), leaveOut);

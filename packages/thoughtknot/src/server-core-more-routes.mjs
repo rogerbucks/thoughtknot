@@ -17,6 +17,7 @@ import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
 import { handleCoreStepRoutes } from './server-core-step-routes.mjs';
 import { handleCoreToDoRoutes } from './server-core-to-do-routes.mjs';
+import { handleCoreLastViewRoutes } from './last-views.mjs';
 import { handleCoreTypingRoutes } from './server-core-typing-routes.mjs';
 
 export const MORE_ROUTES = Object.freeze([
@@ -38,6 +39,7 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreExportRoutes,
   handleCoreSlice5Routes,
   handleCoreTypingRoutes,
+  handleCoreLastViewRoutes,
   handleCoreReminderRoutes,
 ]);
 
