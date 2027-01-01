@@ -6,6 +6,7 @@ import { nowUtcZ } from './core-repo-helpers.mjs';
 import { writersOfReasons } from './core-repo-reasons.mjs';
 import { reasonsIn } from './reasons.mjs';
 import { isMarkedPrivate } from './marked-private.mjs';
+import { answerAll } from './research-challenges.mjs';
 import { needMe } from './research-guard.mjs';
 import { joinSteps, linksOf } from './research-links.mjs';
 import { isMyLink } from './research-mine.mjs';
@@ -32,6 +33,7 @@ export function settle(repo, { id, rev, change }, ctx = {}) {
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
     const node = setResearch(joined, { id, rev, change }, ctx);
+    if (change.result?.why) answerAll(db, id, change.result);
     if (stepOf(joined.studioDb, node)?.state !== 'held' || !change.result) return node;
     // One Undo takes back both.
     checkAgain(db, id, ctx, ctx.txId ? { entry: ctx.txId } : {});

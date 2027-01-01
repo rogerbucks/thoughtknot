@@ -2893,6 +2893,10 @@
   gap: 6px;
 }
 
+.tk-research-do button:disabled {
+  opacity: 0.5;
+}
+
 .tk-research-state,
 .tk-research-state + .tk-why-words,
 .tk-research-part p {

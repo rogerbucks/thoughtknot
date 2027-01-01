@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { sameColumn } from './checked-records.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { forgetChallenges, guardChallenges, settleChallenges } from './research-challenge-guard.mjs';
 import { guardResearch } from './research-guard.mjs';
 import { isPlainObject } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
@@ -305,6 +306,7 @@ const watched = new WeakMap();
 export function settleBaselines(db) {
   const touched = watched.get(db);
   if (!touched) return;
+  settleChallenges(db);
   if (whoWrites().kind === 'copy') catchUp(db, touched);
   for (const id of touched) for (const sql of SETTLE) db.prepare(sql).run({ id });
   touched.clear();
@@ -314,9 +316,16 @@ export function settleBaselines(db) {
   ).run();
 }
 
+/** The change was not saved after all. */
+export function forgetUnsaved(db) {
+  watched.get(db)?.clear();
+  forgetChallenges(db);
+}
+
 /** Puts the watch on an open vault. Every connection that can write needs its own. */
 export function guardBaselines(db) {
   guardResearch(db);
+  guardChallenges(db);
   const touched = new Set();
   watched.set(db, touched);
   // While a copy is loaded, a note is half there, and says nothing yet.

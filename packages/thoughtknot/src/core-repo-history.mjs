@@ -35,7 +35,7 @@ const WHO = Object.freeze({
  * its own of what an assistant changed (`journal`), which nobody wrote.
  */
 const SHOWN =
-  "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'" +
+  "r.table_name NOT IN ('steps', 'clashes', 'reviews', 'challenges', 'snapshots') AND r.op <> 'purge' AND r.tx_id NOT LIKE 'link/%'" +
   ` AND NOT ${isPartOfRow('r.tx_id')}` +
   " AND NOT (r.table_name = 'nodes' AND EXISTS" +
   " (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))" +

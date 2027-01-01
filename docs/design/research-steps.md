@@ -209,8 +209,10 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 - **Links have the same guard.** Only the user changes or removes a supports, contradicts or rests-on link that they made or accepted. One
   by an assistant counts for nothing until the user has looked. Anyone may still delete a note, and its links go with it. A note that is deleted does not clear the Recheck that it caused.
 - **A challenge is opened by the link itself,** in the same step, by a trigger on the table of links. So no route can forget it. Links from
-  before this ship get theirs when the vault is opened.
+  before get theirs when the user turns the steps on. Until then there are none.
 - **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.
+- **The user who takes the link itself away has looked at the challenge,** so that closes it. Deleting a note never does.
+- **Settling or withdrawing a note with a reason** answers what was open on it, because both sides were on the screen.
 - **"Keep it" is an entry too,** with the note, the cause and the version of the cause. Recheck shows while a cause has none.
 - **Assistants never read the entries.** They are left out of every list of changes, search and the log. The screen gets them from routes for the
   user only. An assistant can see that a note is challenged only through research links that it may read.
@@ -220,7 +222,7 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
   goes as a whole.
 - **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user.
 - **An older version has no guard.** So the app looks in the log for who wrote the part. When that was not the user, it is shown as a suggestion.
-- **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges.
+- **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges, until the challenged note itself is emptied out of it.
 - **Parked until an event** waits for one of two things that the app can see: the note is used in a new decision, or the evidence changes.
 - **Private:** the same entries and the same part, in the private vault, on a stand-in for the research note. They are laid over it in the
   signed-in browser only.

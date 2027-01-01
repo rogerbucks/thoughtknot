@@ -87,7 +87,8 @@ const dayOf = (at) => region().dayOfInstant(at);
 /** The step and where it stands, for the line under the title. */
 export const stepWords = ({ step }) => (step ? [say(step.step), say(step.state)] : []);
 
-function field(doc, name, { value = '', key }) {
+/** A box for some lines of text, with its name. */
+export function field(doc, name, { value = '', key }) {
   const label = mk(doc, 'label', 'tk-why-field');
   const box = mk(doc, 'textarea', 'tk-nm-input');
   Object.assign(box, { value, rows: 4, maxLength: LONGEST });

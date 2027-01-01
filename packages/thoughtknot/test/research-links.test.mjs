@@ -129,3 +129,18 @@ test('with the steps off nothing shows and nothing can be joined, and an assista
   assert.deepEqual(readResearch(v.db, 'rain'), { isOn: false });
   assert.throws(() => v.join('supports', 'rain', 'gauge'), /are off/);
 });
+
+test('a suggestion makes no loop until the user agrees, and then it can’t make one', (t) => {
+  const v = openVault(t);
+  user(() => setSteps(v.db, true));
+  for (const id of ['a', 'b']) v.add(id);
+  const suggested = writingAs({ kind: 'assistant', name: 'Sara' }, () =>
+    v.repo.createEdge(
+      { from_id: 'b', to_id: 'a', kind: 'rests_on', properties_json: { why: 'So' } },
+      { actorKind: 'ai', actorId: 'mcp' },
+    ),
+  );
+  user(() => joinSteps(v.repo, { kind: 'rests_on', from: 'a', to: 'b', why: 'It does' }));
+  const agree = () => user(() => standBehind(v.repo, { id: suggested.id, rev: suggested.rev }));
+  assert.throws(agree, /rests on this one already/);
+});
