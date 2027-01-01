@@ -62,9 +62,9 @@ function keepLast(ctx, id) {
   void user(`${ctx.coreBase()}/last-views`, { method: 'POST', body }).catch(() => {});
 }
 
-function opens(ctx, id, viewId) {
+function opens(ctx, id, viewId = null) {
   const { local } = ctx;
-  setOpenView(ctx, id, viewId);
+  if (viewId) setOpenView(ctx, id, viewId);
   local.newItems.clear();
   Object.assign(local, { changedRow: null, activeOverride: null });
   keepLast(ctx, id);
@@ -193,7 +193,10 @@ export const removeView = (ctx) =>
     if (view.isFirst) return null;
     const views = viewsOf(ctx, id);
     const beside = views[views.indexOf(view) - 1] ?? views[1];
+    // The one beside it shows while this one is gone, so Undo opens this one again.
+    setOpenView(ctx, id, beside.id);
+    setOpenView(ctx, id, view.id);
     await remove(ctx, view.row);
-    opens(ctx, id, beside.id);
+    opens(ctx, id);
     return say('removed', { name: nameOf(view) });
   });

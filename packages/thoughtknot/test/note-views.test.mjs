@@ -49,8 +49,11 @@ async function open(t, options) {
     fx.byKey('filter-0-field').value = 'name';
     fx.byKey('filter-0-field').onchange();
     await settle();
-    fx.byKey('filter-0-value').value = text;
-    fx.byKey('filter-0-value').onchange();
+    const box = fx.byKey('filter-0-value');
+    box.focus();
+    box.value = text;
+    box.oninput();
+    box.onkeydown({ key: 'Enter', preventDefault() {} });
     await settle();
   };
   /** Types a name in the tab that waits for one. */
@@ -62,7 +65,9 @@ async function open(t, options) {
   };
   fx.add = async (mode, name) => {
     await fx.press('view-add');
-    await fx.press(`layout-${mode}`);
+    const menu = fx.all().find((el) => el.classList.contains('tk-nm-add-view'));
+    await fx.click(fx.all(menu).find((el) => el.dataset.k === `layout-${mode}`));
+    await settle();
     if (name) await fx.name(name);
   };
   return fx;
@@ -123,7 +128,13 @@ test('Save as new view keeps both: the new one with the change, and the old one 
   await fx.name('Only the gate');
   assert.deepEqual([tabs(fx), rows(fx)], [['Table', '[Only the gate]'], ['gate']]);
   await fx.press('view-first');
-  assert.deepEqual([tabs(fx), rows(fx)], [['[Table]', 'Only the gate'], ['gate', 'seeds']]);
+  assert.deepEqual(
+    [tabs(fx), rows(fx)],
+    [
+      ['[Table]', 'Only the gate'],
+      ['gate', 'seeds'],
+    ],
+  );
   await fx.press(`view-${views(fx)[0].id}`);
   assert.deepEqual(rows(fx), ['gate']);
 });
@@ -220,7 +231,13 @@ test('a change stays on its tab while another one is open, and the note opens wi
   await fx.add('table', 'Mine');
   await fx.only('seeds');
   await fx.press('view-first');
-  assert.deepEqual([tabs(fx), rows(fx)], [['[Table]', 'Mine•'], ['gate', 'seeds']]);
+  assert.deepEqual(
+    [tabs(fx), rows(fx)],
+    [
+      ['[Table]', 'Mine•'],
+      ['gate', 'seeds'],
+    ],
+  );
   await fx.press(`view-${views(fx)[0].id}`);
   assert.deepEqual([tabs(fx), rows(fx)], [['Table', '[Mine•]'], ['seeds']]);
   const other = await openRealScreen(t, 'jobs', { from: fx });
