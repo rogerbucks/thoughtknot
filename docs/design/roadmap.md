@@ -65,7 +65,7 @@ old numbers.**
 | 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language before it goes to PROD (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
 | Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
-| 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Every table, column and row that is added or removed is in History | Freezing a place on a dated copy, and the remaining steps in the design |
+| 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History | Dragging a row to another lane or day, a bar for each group, the assistants' tool after its privacy review, and changing a note table into a data table |
 | 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built, and switched off until Ship 4. Screens then call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) | Switching them on |
 | 4, AI trust levels (#3584, [design](ai-levels.md)) | The user sets how far each AI is trusted, for each kind of work. Built, and switched on together with Workspaces | The Finance mark on a topic, and who was allowed what in History. A privacy review of its own. The local AI that reads private notes is later, without a date |
 | 4, research steps (#3573, [design](research-steps.md)) | The switch, and links that support or contradict a note, with a reason. Switched off until all parts are in | Hypothesis, finding and thesis, likelihood and confidence, then Challenged notes that come back to the user |
@@ -133,6 +133,21 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 | 10 | **References:** the source library, with capture and cite | 2 |
 | 11 | **Watchers:** results as notes, settings and schedules in Settings | 2 |
 | 12 | **Publish:** its presets, next to presenting and export | |
+
+### Data for analysis, proposed order
+
+Claude's proposal, not reviewed by Roger. It follows Ship 4 and moves no ship. What is there today is in the
+[data design](data-tables.md#for-analysis-what-is-there-and-what-is-not).
+
+| Order | What | Why there |
+|---|---|---|
+| 1 | **Data from,** with views that have a name and one filter for a page (#3841) | Everything else reads its data this way |
+| 2 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
+| 3 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 2 |
+| 4 | **Understand a table:** a summary of each column, and a check for missing and odd values (#3845) | Small, and needs only 1. It can come sooner |
+| 5 | **Ask your data** in plain words (#3846) | Needs 1 to 3, trust levels for AI, and a privacy review. Private data only with an AI on this device |
+
+Linked sources (#3580), Automations (#3576), the transformation engine (#3842) and the user's own engines (#3843) come after these.
 
 ## Waiting for Roger
 
