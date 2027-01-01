@@ -1,5 +1,6 @@
 // A note opens in the note screen, front and centre, and never in a panel at the side (#3675). A record that is no note,
 // and every field of a note, open as a page over the screen they came from. This is what both apps share.
+import { recordAt } from './other-records.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('recordPage', {
@@ -9,7 +10,7 @@ const say = wordsFor('recordPage', {
   lastScreen: 'the last screen',
 });
 
-export { say as recordWords };
+export { say as recordWords, recordAt };
 
 /** Whether this record can be opened in the note screen. `read` asks for it there, and fails when it has no such note. */
 export async function isNote(collection, rec, read) {

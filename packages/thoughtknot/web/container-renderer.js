@@ -21,7 +21,7 @@ import { getLayout } from './layout-registry.js';
 import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
 import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
-import { NO_TOPIC, countInside } from './all-notes.js';
+import { countInside, isOnlyRow } from './all-notes.js';
 import { itemCount, untitled } from './common-words.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
@@ -245,14 +245,14 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   const placeId = placementPath.slice(placementPath.lastIndexOf('/') + 1);
   head.appendChild(renderExpander(doc, { node, isShut: collapsed, toggle, placeId }));
   // It is no note, so there is nothing to select or to open.
-  if (nodeId === NO_TOPIC) head.onclick = (ev) => (ev.stopPropagation(), toggle());
+  if (isOnlyRow(nodeId) && depth > 0) head.onclick = (ev) => (ev.stopPropagation(), toggle());
   const title = mk(doc, group ? 'h3' : 'span', 'tk-container-title', node.title || node.id);
   if (group) asGroupHeading(title, { depth, select: () => callbacks.onSelect?.(node.id) });
   else if (!readOnly && !node._virtual && (!stepInOnDoubleClick || steppedIn)) {
     typeTitle(title, node, callbacks);
   }
   head.appendChild(title);
-  const isCounted = ctx.isTitles && depth > 0;
+  const isCounted = depth > 0 && (ctx.isTitles || isOnlyRow(nodeId));
   const cAlt = isCounted
     ? mk(doc, 'span', 'tk-held-count', itemCount(countInside(placementsByParent, nodeId)))
     : renderAltitudeBadge(doc, levelOf(ctx, nodeId));
