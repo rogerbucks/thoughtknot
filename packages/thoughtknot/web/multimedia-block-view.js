@@ -381,5 +381,8 @@ export function renderUnifiedMultimediaBody({
     container.appendChild(renderDerivedMediaDrawer({ doc, mediaNode: node, derivedItems, callbacks }));
   }
 
+  // A picture and nothing else. The gallery puts that above the name.
+  const only = container.children?.length === 1 ? container.children[0] : null;
+  if (only?.className === 'tk-mm-figure') container.className += ' is-figure';
   return container;
 }

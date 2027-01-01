@@ -18,7 +18,7 @@ import {
 import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
-import { changesOn } from '../web/note-screen-map.js';
+import { changesOn, groupsOn, mapFor } from '../web/note-screen-map.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -766,4 +766,38 @@ test('the column stays as wide as it was under a drawing, also while drawings ar
   fx.ws.inner().local.inkVisibility.globalVisible = false;
   await fx.ws.load();
   assert.equal(wide(), '512px');
+});
+
+test('which items go together is worked out once for a canvas, and not for each item on it', async (t) => {
+  const fx = await open(t);
+  for (let i = 0; i < 12; i += 1) {
+    fx.repo.createNode({ id: `plant-${i}`, role: 'element', kind: 'note', title: `Plant ${i}`, topic: 'garden' });
+    fx.repo.createPlacement({
+      parent_id: 'garden',
+      child_id: `plant-${i}`,
+      order_idx: 20 + i,
+      x: 40,
+      y: 900 + i * 200,
+    });
+  }
+  // Round the first two, and from before drawings remembered their items, so its lines are looked at.
+  const path_json = [[0.04, 0.05], [0.6, 0.05], [0.6, 0.4], [0.04, 0.4], [0.04, 0.05]]; // prettier-ignore
+  const body = {
+    ...{
+      target_id: 'garden',
+      anchor_space: 'container',
+      kept: { as: 'page', w: 1000, layout: 'spatial', sized: true },
+    },
+    strokes: [{ path_json, color: '#111111', width: 2, ref_w: 1000, ref_h: 400 }],
+  };
+  await fx.api(`${HERE}/ink/annotate?by=device-of-the-mac`, { method: 'POST', body });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const strokes = ctx.local.inkStrokes;
+  let reads = 0;
+  Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, get: () => ((reads += 1), strokes) });
+  const groups = groupsOn(ctx, mapFor(ctx, 'garden'));
+  Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, writable: true, value: strokes });
+  assert.deepEqual([groups.length, groups.filter(({ slots }) => slots.length === 2).length], [13, 1]);
+  assert.ok(reads < 5, `the lines are read ${reads} times, for 14 items`);
 });

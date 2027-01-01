@@ -392,8 +392,8 @@ export function drawLines(ctx, lines) {
   const { ui } = ctx;
   if (!ui.liveInk && lines.length === 0) return;
   const layer = liveLayer(ctx);
+  const at = lines.length > 0 ? ui.stageBody.getBoundingClientRect() : null;
   for (const el of [...layer.querySelectorAll('.is-draft')]) el.remove();
-  const at = ui.stageBody.getBoundingClientRect();
   for (const { el, points, width, scale } of lines) {
     const text = points.map(([x, y]) => `${(x - at.left).toFixed(1)},${(y - at.top).toFixed(1)}`).join(' ');
     const look = { color: el.getAttribute('stroke'), width: width * scale, pen: penOn(el) };

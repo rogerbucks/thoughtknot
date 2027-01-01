@@ -46,40 +46,40 @@
   min-width: 0;
 }
 
-.layout-body-gallery > .tk-slot > .tk-element:not(:has([contenteditable='true']:focus, textarea:focus)) {
+.layout-body-gallery > .tk-slot > .tk-element:not(.is-typing-in) {
   display: flex;
   flex-direction: column;
   overflow-wrap: anywhere;
 
-  & > .tk-mm-unified:has(> .tk-mm-figure:only-child) {
+  /* The app names what has a picture, in `markPictures`. With :has() here the browser works out the styles of every item on
+     every screen again at each change anywhere, such as each step of a drag on a canvas (#3764, #3940). */
+  & > .tk-mm-unified.is-figure {
     order: -1;
     margin: 0 0 8px;
   }
 
-  & .tk-md:has(img) {
+  & .tk-md.has-picture {
     display: contents;
   }
 
-  /* Each part is named by its class. With only :has() here the browser works out the styles of the whole page again at each
-     change of a text, anywhere. */
-  & .tk-md:has(img) > .tk-md-part:has(img) {
+  & .tk-md.has-picture > .tk-md-part.has-picture {
     order: -1;
     margin: 0 0 8px;
   }
 
-  & .tk-md:has(img) > .tk-md-part:has(img) ~ .tk-md-part:has(img),
-  & .tk-md:has(img) > .tk-md-part:not(:has(img)) ~ .tk-md-part:not(:has(img)) {
+  & .tk-md.has-picture > .tk-md-part.has-picture ~ .tk-md-part.has-picture,
+  & .tk-md.has-picture > .tk-md-part:not(.has-picture) ~ .tk-md-part:not(.has-picture) {
     display: none;
   }
 
-  & .tk-md > .tk-md-part:not(:has(img)) {
+  & .tk-md > .tk-md-part:not(.has-picture) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
   }
 
-  & .tk-md:not(:has(img)) > .tk-md-part:nth-child(n + 4) {
+  & .tk-md:not(.has-picture) > .tk-md-part:nth-child(n + 4) {
     display: none;
   }
 
