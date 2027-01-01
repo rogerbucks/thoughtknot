@@ -589,23 +589,6 @@ textarea {
   box-shadow: none;
 }
 
-.filter-trigger-btn {
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
-  background: color-mix(in srgb, var(--tk-card) 93%, transparent);
-  backdrop-filter: blur(10px);
-  color: var(--tk-ink);
-  font-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
-}
-
 .floating-filter-bar:not(.is-collapsed) .filter-trigger-btn {
   display: none;
 }

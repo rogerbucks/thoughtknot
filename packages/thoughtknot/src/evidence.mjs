@@ -98,9 +98,9 @@ function textsIn(value, out = []) {
 }
 
 /** What a source says. Its own reasons are what someone thinks of it, and no words of the source. */
-export function wordsOf(node) {
+export function wordsOf(node, { skip = NOT_WORDS } = {}) {
   // An assistant can change these and the check stays, so what is in them is not what the user checked.
-  const content = Object.entries(parse(withoutReasons(node.content_json))).filter(([k]) => !NOT_WORDS.includes(k));
+  const content = Object.entries(parse(withoutReasons(node.content_json))).filter(([k]) => !skip.includes(k));
   return textsIn([node.title ?? '', Object.fromEntries(content)])
     .map(plain)
     .join('\n');

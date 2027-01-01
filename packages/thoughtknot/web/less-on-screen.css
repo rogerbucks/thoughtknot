@@ -15,7 +15,6 @@
 
 /* The page around the notes. Sign in, a vault to unlock, a change to confirm and a warning always stay. */
 [data-tk-less='on'] .mm-nav-tabs,
-[data-tk-less='on'] #appVersionBadge,
 [data-tk-less='on'] #btnReview,
 [data-tk-less='on'] #btnAttach,
 [data-tk-less='on'] #themeMenuBtn:not(:has(#settingsAlertDot:not([hidden]))),
@@ -33,7 +32,6 @@
 }
 
 /* The browser app. */
-[data-tk-less='on'] #app-version-badge,
 [data-tk-less='on'] #zone-select,
 [data-tk-less='on'] #btn-settings,
 [data-tk-less='on'] #link-unified-app,

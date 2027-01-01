@@ -178,6 +178,14 @@ function prepareVersion(repo, testHome, commit) {
   return dir;
 }
 
+/** The app says which ship it is. The same version may have been opened before by its commit, or under another number. */
+function nameShip(versionDir, number) {
+  const file = path.join(versionDir, 'release.json');
+  if (!number || !fs.existsSync(file)) return;
+  const release = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...release, ship: Number(number) }));
+}
+
 /** Stops the test copy that is running, if any. The number in the file may belong to another program by now. */
 export async function stopTest(testHome) {
   const file = path.join(testHome, 'running.pid');
@@ -257,6 +265,7 @@ export async function runTry(argv, given = {}) {
   const commit = findVersion(repo, opts.version);
   prepareHome(testHome);
   const versionDir = prepare(repo, testHome, commit);
+  nameShip(versionDir, shipNumber(opts.version));
   await stopTest(testHome);
   const vault = path.join(testHome, 'vault');
   let kept = '';

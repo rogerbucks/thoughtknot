@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backupVault } from './plugin-backup.mjs';
 import { checkInstalled } from './plugin-check.mjs';
-import { findShip } from './ships.mjs';
+import { findShip, shipNumber } from './ships.mjs';
 import { canOpenAfter, exportCommit, findStepBetween, formatsIn } from './plugin-formats.mjs';
 import { moveScratchVault, settleInterruptedMove } from './plugin-vault-move.mjs';
 import { assertAccessMayReturn, sayGoingBack, whatGoingBackChanges } from './plugin-spaces.mjs';
@@ -263,7 +263,15 @@ function installWithWayBack(opts, repo) {
   try {
     exportCommit(repo, commit, stepDir);
     // The vault moves once, with the new release.
-    const stepOpts = { ...opts, sourceDir: stepDir, commit, tag: '', copyNodeModules: false, keepVault: true };
+    const stepOpts = {
+      ...opts,
+      sourceDir: stepDir,
+      commit,
+      ship: '',
+      tag: '',
+      copyNodeModules: false,
+      keepVault: true,
+    };
     const { releaseId, settled } = installOne(stepOpts);
     try {
       return { ...installOne(opts), step: { releaseId, settled } };
@@ -331,7 +339,8 @@ function installOne(opts) {
       if (fs.existsSync(path.join(sourceDir, f))) fs.copyFileSync(path.join(sourceDir, f), path.join(stagingDir, f));
     }
     const depsMode = installDeps({ ...opts, sourceDir, stagingDir, quietOutput: opts.json || opts.quiet });
-    const release = { version, tag: releaseId, commit, installedAt: new Date().toISOString() };
+    const ship = Number(shipNumber(opts.ship || '')) || undefined;
+    const release = { version, tag: releaseId, commit, ship, installedAt: new Date().toISOString() };
     fs.writeFileSync(path.join(stagingDir, 'release.json'), JSON.stringify(release, null, 2) + '\n', 'utf8');
     fs.renameSync(stagingDir, finalDir);
     unused = finalDir;

@@ -9,6 +9,7 @@ const say = wordsFor('privateLock', {
   closed: 'Your private notes are closed',
   signedOut: 'You are signed out',
   copy: 'These words from Research could not be saved. Copy what you still need.',
+  reload: 'Reload the page',
 });
 /** Why they are closed. */
 const sayWhy = wordsFor('privateClosed', {
@@ -66,6 +67,8 @@ export function keepPrivateIn({
     if (words.length > 0) await showWords(view.document, words, why);
     await isStored;
     view.location.reload();
+    // The browser may ask before it leaves. If the user stays, the emptied page needs a way on.
+    setTimeout(() => offerReload(view), waitMs);
   }
 
   function check() {
@@ -106,6 +109,17 @@ export function keepPrivateIn({
       if (!isGoing) void startAgain();
     },
   };
+}
+
+/** One button on the emptied page, which starts it again. */
+function offerReload(view) {
+  const doc = view.document;
+  const button = Object.assign(doc.createElement('button'), { type: 'button', textContent: say('reload') });
+  Object.assign(button, { className: 'btn-primary', onclick: () => view.location.reload() });
+  button.style.margin = '24px';
+  button.style.minHeight = '44px';
+  doc.body.append(button);
+  button.focus?.();
 }
 
 /** The words that could not be saved, for the user to copy. Resolves when they are done. */

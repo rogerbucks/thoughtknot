@@ -25,6 +25,9 @@ const say = wordsFor('unsent-files', {
   signOut: 'Signing out. What is on its way is stored first.',
   lockFailed: 'Private is still open. {why}',
   signOutFailed: 'You are still signed in. {why}',
+  unadded: 'A new to-do is typed and not added.',
+  unaddedFailed: 'A new private to-do that you typed was not added. Signing out loses it.',
+  signOutAnyway: 'Sign out anyway',
   noAnswer: 'ThoughtKnot did not answer.',
   showNotes: 'Show my notes',
 });
@@ -300,13 +303,13 @@ export function createUnsent() {
         tellPrivate();
       };
       /** The notes stay covered, and the user chooses: `again` does it once more. */
-      const failed = (err, again) => {
+      const failed = (err, again, { label = say('again'), isRisky = false } = {}) => {
         const button = (label, look, run) => {
           const one = mk(doc, 'button', `tk-less-btn${look}`, label);
           return Object.assign(one, { type: 'button', onclick: run });
         };
         const words = say(`${why}Failed`, { why: err?.status ? err.message : say('noAnswer') });
-        const retry = button(say('again'), ' is-main', () => {
+        const retry = button(label, ' is-main', () => {
           // Covered again before this one goes.
           void again();
           uncover();
@@ -326,9 +329,14 @@ export function createUnsent() {
         el.addEventListener('keydown', (ev) => ev.stopPropagation());
         el.textContent = '';
         el.append(box);
-        retry.focus?.();
+        // Where going on loses something, a key that is still held from Sign Out must land on the way back.
+        (isRisky ? show : retry).focus?.();
       };
       return Object.assign(uncover, { failed });
+    },
+    /** Before a Sign Out that loses something typed. `goOn` runs only if the user says so. */
+    askToDrop(doc, goOn) {
+      this.cover(doc, 'unadded').failed(null, goOn, { label: say('signOutAnyway'), isRisky: true });
     },
     /** The page is emptied, with every cover on it, and what comes next has to be seen. */
     uncoverAll(doc) {

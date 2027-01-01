@@ -64,7 +64,7 @@ test('a ship stays the version that was named, while main moves on', (t) => {
   assert.equal(findVersion(p.repo, 'ship-1'), p.first);
   assert.equal(findVersion(p.repo, ''), newest);
   const { release } = p.install({ ship: '1' });
-  assert.deepEqual([release.version, release.commit], ['1.0.0', p.first.slice(0, 9)]);
+  assert.deepEqual([release.version, release.commit, release.ship], ['1.0.0', p.first.slice(0, 9), 1]);
   assert.throws(() => p.install({ ship: '2' }), /There is no Ship 2 yet/);
 });
 

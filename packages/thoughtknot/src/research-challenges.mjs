@@ -58,6 +58,12 @@ function seenNow(db, { note, from, why }, about = null) {
   return { statement: statement ?? null, words, why, decisions };
 }
 
+/** Answers saved by an earlier version took in every key of the source. Such an answer still stands. */
+function isWordsThen(db, { from }, saved) {
+  const source = read(db, from);
+  return Boolean(source) && saved === sha256Canonical([wordsOf(source, { skip: [] })]);
+}
+
 /** When the user gave the result that the note has now. */
 const resultAt = (db, note) => heldIn(read(db, note)?.content_json)?.result?.[0]?.at ?? null;
 
@@ -67,7 +73,8 @@ function cameBack(db, challenge, { saw, until, ...answer }, about) {
   const now = seenNow(db, challenge, about);
   if (now.statement !== saw.statement) return 'statement';
   // Evidence that is gone says nothing new.
-  if ((now.words !== null && now.words !== saw.words) || now.why !== saw.why) return 'evidence';
+  const isReworded = now.words !== null && now.words !== saw.words && !isWordsThen(db, challenge, saw.words);
+  if (isReworded || now.why !== saw.why) return 'evidence';
   if (now.decisions.some((id) => !saw.decisions.includes(id))) return 'decision';
   return answer.kind === 'later' && until && until <= today() ? 'day' : null;
 }
