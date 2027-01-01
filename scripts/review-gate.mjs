@@ -167,6 +167,8 @@ export const RISKY = {
     `${WEB}region.js`,
     `${WEB}side-bar*`,
     `${WEB}name-box.js`,
+    `${WEB}note-phone.js`,
+    `${WEB}note-navigate.js`,
     `${WEB}note-tabs.js`,
     `${WEB}note-view*`,
   ],

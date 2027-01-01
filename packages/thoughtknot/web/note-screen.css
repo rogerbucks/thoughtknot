@@ -1093,19 +1093,6 @@
   color: var(--tk-brand);
 }
 
-.tk-note-screen .tk-note-phone [data-k='p-pen'] .tk-i {
-  box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  margin-block: -3px;
-  padding: 2px;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  background:
-    linear-gradient(var(--tk-card), var(--tk-card)) padding-box,
-    var(--tk-pen-ring) border-box;
-}
-
 .tk-note-screen .tk-nb-round[data-k='pen'][aria-pressed='true'] {
   background:
     linear-gradient(var(--tk-brand), var(--tk-brand)) padding-box,
@@ -1440,7 +1427,7 @@
   .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
   .tk-note-zoom .tk-cnav-fs,
   .tk-note-zoom .tk-cnav-info,
-  .tk-note-floats,
+  .tk-note-floats > [data-k='search'],
   .tk-note-path,
   .tk-only-wide,
   .tk-minimap-host {
@@ -1511,9 +1498,49 @@
     bottom: calc(var(--note-mark-bar, 74px) + 10px);
   }
 
-  .has-item .tk-note-phone,
-  .has-mark .tk-note-phone {
+  /* The pen and the + stand right above whatever is at the foot, and take no room themselves. */
+  .tk-note-screen > .tk-note-floats {
+    position: relative;
+    inset: auto;
+    order: 1;
+    flex: none;
+    align-self: flex-end;
+    align-items: flex-end;
+    height: 0;
+    margin: 0;
+    margin-inline-end: 12px;
+    bottom: 12px;
+  }
+
+  .tk-note-screen > .tk-timeline-host {
+    order: 2;
+  }
+
+  /* The foot is for one thing at a time: an item, a highlight, the pens or the words that are typed. */
+  :is(.has-item, .has-mark, .has-pens) > .tk-note-phone,
+  :is(.has-item, .has-mark) > .tk-note-floats,
+  .tk-note-screen:has(.tk-edit) > :is(.tk-note-phone, .tk-views, .tk-note-floats) {
     display: none;
+  }
+
+  .tk-nav-here {
+    margin: 0;
+    padding: 10px 14px;
+    font-weight: 650;
+  }
+
+  .tk-nav-here > small {
+    display: block;
+    color: var(--tk-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .tk-nav-line {
+    width: 100%;
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--tk-border);
   }
 
   .tk-note-item {

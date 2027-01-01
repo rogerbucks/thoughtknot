@@ -80,13 +80,15 @@ async function makeNote(ctx) {
   }
 }
 
+export const makeNewNote = (ctx, screen) => screen.run(() => makeNote(ctx));
+
 export const newNoteButton = (ctx, screen) =>
   barButton(ctx.doc, {
     key: 'new-note',
     label: labelOf(ctx),
     iconName: 'add',
     cls: 'tk-nb-round tk-nb-new',
-    run: () => void screen.run(() => makeNote(ctx)),
+    run: () => void makeNewNote(ctx, screen),
   });
 
 /** Another item or lane is chosen, so a new note can go somewhere else. */

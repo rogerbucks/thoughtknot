@@ -103,7 +103,7 @@ test('every control of the old bars has a place in the note screen', async () =>
   const fx = await openScreen('c-jobs');
   const wanted = [
     ['title', 'back', 'close', 'layout', 'options', 'more', 'add', 'pen', 'search'],
-    ['p-menu', 'p-pen', 'p-add', 'p-search', 'p-more', 'p-layout', 'p-options'],
+    ['p-navigate', 'p-pen', 'p-note', 'p-add', 'p-search', 'p-more', 'p-layout', 'p-options'],
     ['add-note', 'add-text', 'add-holder', 'add-media', 'add-data', 'add-map', 'add-tab', 'add-have'],
     listLayouts().map((l) => `layout-${l.mode}`),
     ['look-boxed', 'look-calm', 'more-details', 'more-timeline', 'more-ink-all', 'more-ink-here'],
@@ -198,7 +198,8 @@ test('Add opens on its first list again after the chooser was left', async () =>
 test('an empty vault, and one that is still opening, have every button', async () => {
   const fx = await openScreen('c-jobs', { nodes: [], load: false });
   for (const when of ['opening', 'empty']) {
-    for (const key of ['add', 'add-note', 'close', 'p-menu', 'm-host-0']) assert.ok(fx.byKey(key), `${key} ${when}`);
+    for (const key of ['add', 'add-note', 'close', 'p-navigate', 'm-host-0'])
+      assert.ok(fx.byKey(key), `${key} ${when}`);
     await fx.ws.load();
   }
 });

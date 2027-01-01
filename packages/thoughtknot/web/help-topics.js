@@ -77,6 +77,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'navigate',
+    title: 'Get around on a phone',
+    also: 'navigate back up above beside inside linked tree pins tools search foot bottom bar mobile iphone',
+    steps: [
+      'Press Navigate at the foot of the screen.',
+      'Press the note you want: above, beside or inside this one, or linked to it.',
+      'For everything, press Full tree and pins.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'groups',
     title: 'Group and pin notes in the side bar',
     also: 'group section rename move order sort drag pin pinned favourite favorite star bookmark side bar',

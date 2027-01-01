@@ -223,7 +223,8 @@
   }
 
   .has-item .tk-views,
-  .has-mark .tk-views {
+  .has-mark .tk-views,
+  .has-pens .tk-views {
     display: none;
   }
 }

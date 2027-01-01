@@ -102,6 +102,9 @@ export function bindEdge(ctx, again) {
     if (had !== goes) return;
     const key = had === bar ? 'side-unfold' : 'side-fold';
     [...(had === bar ? strip : bar).querySelectorAll('button')].find((el) => el.dataset.k === key)?.focus();
+    // A phone has no strip. There it was opened from Navigate.
+    if (had === bar && bar.contains(doc.activeElement) === false && !strip.contains(doc.activeElement))
+      side.main.querySelector?.('[data-k="p-navigate"]')?.focus();
   };
   Object.assign(side, { toggle });
   side.main.addEventListener('pointerdown', () => {
@@ -114,6 +117,13 @@ export function bindEdge(ctx, again) {
     ev.preventDefault();
     toggle();
   });
+}
+
+/** Opens the whole bar over the note, from a phone, which has no strip. */
+export function showWhole(ctx) {
+  const { side } = ctx;
+  if (isAway(ctx)) side.toggle();
+  [...side.bar.querySelectorAll('button')].find((el) => el.dataset.k === 'side-fold')?.focus();
 }
 
 const keys = () => (isMac() ? ['Meta+\\', say('mac')] : ['Control+\\', say('other')]);

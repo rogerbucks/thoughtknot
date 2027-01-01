@@ -19,9 +19,13 @@ export const say = wordsFor('noteScreen', {
   add: 'Add',
   close: 'Close',
   draw: 'Draw',
-  stop: 'Stop',
   stopDrawing: 'Stop drawing',
-  menu: 'Menu',
+  navigate: 'Navigate',
+  newNote: 'New note',
+  newView: 'New view',
+  addOther: 'Something else',
+  addHas: 'words, a photo, a table',
+  thisNote: 'This note',
   search: 'Search',
 });
 
