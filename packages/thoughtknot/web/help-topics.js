@@ -240,6 +240,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'data-from',
+    title: 'Show what is in another note',
+    also: 'data from source view other note same items twice report dashboard linked table reference',
+    steps: [
+      'Press + beside the tabs, then Data from, and choose the note.',
+      'It opens as a new view. Its layout, filter and order are its own.',
+      'The items stay where they are. What you add here goes in there.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

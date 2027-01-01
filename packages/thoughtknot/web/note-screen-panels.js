@@ -52,6 +52,7 @@ import { linesSwitch } from './note-screen-line-panel.js';
 import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { quoted } from './common-words.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenPanels', {
@@ -106,9 +107,7 @@ export { layoutName };
 
 export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   const { doc, local } = ctx;
-  const inside = new Set(
-    local.placements.filter((p) => p.parent_id === activeNode.id && !p.deleted_at).map((p) => p.child_id),
-  );
+  const inside = new Set(placesShown(local, activeNode.id).map((p) => p.child_id));
   const more = renderLayoutPicker(ctx, body, {
     mode: eff.layout_mode,
     nodes: local.nodes.filter((node) => inside.has(node.id)),

@@ -408,7 +408,7 @@ function fill(run, el, nth) {
   const { ctx, within } = run;
   const { local } = ctx;
   const { embedId: id, embedAs: as, embedN: n, embedKept: kept = null } = el.dataset;
-  const noteId = el.closest('[data-words]')?.closest(ITEM)?.dataset.nodeId;
+  const noteId = el.closest('[data-words]')?.closest(ITEM)?.dataset.nodeId ?? within;
   run.nodesById ??= new Map(local.nodes.filter((n) => !n.deleted_at).map((n) => [n.id, n]));
   const { nodesById } = run;
   const show = (node, got = null) => {

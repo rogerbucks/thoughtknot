@@ -4,7 +4,8 @@
 import { canMove, choiceOf, choicePatch, keptWith } from './note-show-plan.js';
 import { clearSlide } from './note-show-slides.js';
 import { menuHeading, menuRow } from './note-screen-menus.js';
-import { placeIn, putInOrder, whenDrawn } from './note-screen-order.js';
+import { putInOrder, whenDrawn } from './note-screen-order.js';
+import { placeOf } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -66,7 +67,7 @@ async function saveChoice(ctx, places, change, message) {
 function fillItem(ctx, { from, id }) {
   const { doc, screen } = ctx;
   const body = screen.body.slides;
-  const place = placeIn(ctx.local, from, id);
+  const place = placeOf(ctx.local, from, id);
   body.textContent = '';
   if (!place) return;
   const { starts, skip } = choiceOf(place);
@@ -99,7 +100,7 @@ function fillItem(ctx, { from, id }) {
 /** The row in the menu of an item. */
 export function slideRow(ctx, body, { node, from, button }) {
   const { doc, screen, local } = ctx;
-  const place = placeIn(local, from, node.id);
+  const place = placeOf(local, from, node.id);
   if (!place || !ctx.userApi()) return;
   const { starts, skip } = choiceOf(place);
   const hint = skip ? say('skipped') : { 1: say('startsOne'), [-1]: say('staysHint') }[starts];

@@ -23,6 +23,7 @@ import {
   openViewId,
   parse,
   shownNote,
+  sourceOf,
   splitChange,
 } from './note-views.js';
 import { takeAll } from './note-views-held.js';
@@ -125,8 +126,9 @@ export function optionsOf(ctx, id) {
 /** Whether two looks say the same for one setting, also where one of them leaves it out. */
 function isSame(key, one, other) {
   if (IN_NOTE[key]) return (one[key] ?? IN_NOTE[key][1]) === (other[key] ?? IN_NOTE[key][1]);
+  if (key === 'from') return (one[key] ?? null) === (other[key] ?? null);
   if (key === 'treeWay') return (one[key] ?? 'down') === (other[key] ?? 'down');
-  const [a, b] = [one, other].map((look) => JSON.stringify(tidy(look)[key] ?? look[key]));
+  const [a, b] = [one, other].map((look) => JSON.stringify(tidy(look)[key] ?? look[key] ?? null));
   return a === b;
 }
 
@@ -157,8 +159,12 @@ export async function saveOptions(ctx, id, change, { isFound = false, at = madeI
     return void ctx.renderStage();
   }
   if (view) {
-    const { look, own } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
-    await keepBeside(ctx, id, own);
+    const { look, own, ofItems } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
+    const source = sourceOf(ctx, id, view);
+    const holder = source?.isHere ? source.id : id;
+    if (holder !== id) await readOwnRow(ctx, holder);
+    await keepBeside(ctx, id, holder === id ? { ...own, ...ofItems } : own);
+    if (holder !== id) await keepBeside(ctx, holder, ofItems);
     if (Object.keys(look).length > 0) await keepLook(ctx, id, view.id, look, { isSame, isFound });
   } else await keepBeside(ctx, id, patch);
   await ctx.loadStage();
@@ -186,8 +192,7 @@ export function setOptions(ctx, id, change) {
 }
 
 /** The columns of a table, without its name, which always comes first. */
-export function columnsOf(ctx, note, nodes) {
-  const { columns } = optionsOf(ctx, note.id);
+export function columnsOf(ctx, note, nodes, { columns } = optionsOf(ctx, note.id)) {
   if (!columns) return [...fieldsFor(ctx, nodes), CHECKED];
   const byId = new Map([...ctx.local.fields, CHECKED].map((f) => [f.id, f]));
   return [...new Set(columns)].map((id) => byId.get(id)).filter(Boolean);
@@ -205,19 +210,20 @@ function withFields(ctx, rules, more = []) {
     });
 }
 
-export const sortOf = (ctx, id) =>
-  withFields(ctx, optionsOf(ctx, id).sort, [PLACE]).map(({ field, part, down }) => ({
+// A change reads the settings that it is made in, which are no longer those of the open view when the user went on.
+export const sortOf = (ctx, id, { sort } = optionsOf(ctx, id)) =>
+  withFields(ctx, sort, [PLACE]).map(({ field, part, down }) => ({
     field,
     part,
     down: down === true,
   }));
 
-export function filterOf(ctx, id) {
-  const { any, rules } = optionsOf(ctx, id).filter;
+export function filterOf(ctx, id, { filter } = optionsOf(ctx, id)) {
+  const { any, rules } = filter;
   return { any, rules: withFields(ctx, rules) };
 }
 
-export const coloursOf = (ctx, id) => withFields(ctx, optionsOf(ctx, id).colours);
+export const coloursOf = (ctx, id, { colours } = optionsOf(ctx, id)) => withFields(ctx, colours);
 
 /** What the items are grouped by, or null. */
 export function groupOf(ctx, id) {
@@ -335,9 +341,25 @@ function insideOf(id, placementsByParent) {
   return found;
 }
 
-/** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
-export function arranged(ctx, { placementsByParent, nodesById }) {
+/**
+ * The items of another note, where the open view shows those (#3841). They are only shown here: the places are not stored, and
+ * so nothing that moves an item can take one of them along.
+ */
+function withSource(ctx, placementsByParent) {
   const { local } = ctx;
+  const id = local.activeContainerId;
+  local.dataFrom = local.views && canHaveViews(ctx, id) ? sourceOf(ctx, id) : null;
+  if (!local.dataFrom?.isHere) return placementsByParent;
+  const places = (placementsByParent.get(local.dataFrom.id) ?? [])
+    .filter((p) => p.child_id !== id)
+    .map((p) => ({ ...p, id: `virtual-root-from-${p.id}`, parent_id: id, rev: 0, _virtual: true }));
+  return new Map(placementsByParent).set(id, places);
+}
+
+/** What is drawn: each note filtered and sorted as it asks. A map keeps its items where they were put. */
+export function arranged(ctx, { placementsByParent: stored, nodesById }) {
+  const { local } = ctx;
+  const placementsByParent = withSource(ctx, stored);
   openNotes(ctx);
   local.itemsIn = new Map();
   // Opening another note leaves them too.
@@ -411,7 +433,7 @@ const only = (rules) => rules.map(({ field, part, down }) => ({ field: field.id,
 /** Changes the list of rules. What is no longer there goes at the same time. */
 export function changeSort(ctx, id, change) {
   holdNone(ctx);
-  return setOptions(ctx, id, () => ({ sort: only(change(sortOf(ctx, id))) }));
+  return setOptions(ctx, id, (kept) => ({ sort: only(change(sortOf(ctx, id, kept))) }));
 }
 
 /** From a heading. A field that is sorted by already is turned round or let go, and any other takes over. */
@@ -424,7 +446,7 @@ export const sortBy = (ctx, id, field, down) =>
 
 /** Changes which columns there are and their order. The first change settles the ones that are there now. */
 export const changeColumns = (ctx, note, nodes, change) =>
-  setOptions(ctx, note.id, () => ({ columns: change(columnsOf(ctx, note, nodes).map((f) => f.id)) }));
+  setOptions(ctx, note.id, (kept) => ({ columns: change(columnsOf(ctx, note, nodes, kept).map((f) => f.id)) }));
 
 export const setWidth = (ctx, id, column, width) =>
   setOptions(ctx, id, ({ widths }) => {
@@ -457,8 +479,8 @@ export const bare = ({ field, ...rest }) => ({ ...rest, field: field.id });
 
 export function changeFilter(ctx, id, change) {
   holdNone(ctx);
-  return setOptions(ctx, id, () => {
-    const next = change(filterOf(ctx, id));
+  return setOptions(ctx, id, (kept) => {
+    const next = change(filterOf(ctx, id, kept));
     return next && { filter: { any: next.any, rules: next.rules.map(bare) } };
   });
 }
@@ -466,8 +488,8 @@ export function changeFilter(ctx, id, change) {
 export const clearFilterOf = (ctx, id) => changeFilter(ctx, id, () => ({ any: false, rules: [] }));
 
 export const changeColours = (ctx, id, change) =>
-  setOptions(ctx, id, () => {
-    const next = change(coloursOf(ctx, id));
+  setOptions(ctx, id, (kept) => {
+    const next = change(coloursOf(ctx, id, kept));
     return next && { colours: next.map(bare) };
   });
 

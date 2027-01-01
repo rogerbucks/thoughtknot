@@ -12,7 +12,11 @@ const LOOK = new Set([
   ...['layout', 'chrome', 'nesting_style', 'calm_mode'],
   ...['columns', 'widths', 'looks', 'sort', 'filter', 'colours', 'totals', 'group', 'space'],
   ...['lanes', 'dates', 'pivot', 'matrix', 'isFunnel', 'overlap', 'linked', 'measures', 'hasNumbers', 'treeWay'],
+  // The note whose items it shows, where that is another one (#3841).
+  'from',
 ]);
+/** What a note keeps that is about its items, and so goes with them. */
+const OF_ITEMS = ['tree', 'links', 'known', 'space', 'boxes'];
 /** What a note keeps in itself and not beside it, each under the name it has there. */
 export const IN_NOTE = Object.freeze({
   layout: ['default_layout', 'flow'],
@@ -35,6 +39,7 @@ export const lookIn = (deltas) => {
   if (deltas.tree?.way && !look.treeWay) look.treeWay = deltas.tree.way;
   return look;
 };
+const withoutKeys = (all, keys) => pick(all, (key) => !keys.includes(key));
 const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
 
 const MOST = 1000;
@@ -73,6 +78,22 @@ export function canHaveViews({ local }, id) {
   return Boolean(note) && !note._virtual && note.role !== 'element' && note.kind !== 'dataset';
 }
 
+/** A topic lists what belongs to it, and that has no place in it. */
+const isTopic = (note) => note?.kind === 'topics' || Boolean(parse(note?.properties_json)._legacy_collection);
+
+/** Whether a view of `id` can show what is in this note: it is here, and holds items of its own. */
+export const canShowFrom = (ctx, from, id) =>
+  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || n.kind === 'grouping')); // prettier-ignore
+
+/** Whether the open note shows the items of another one. They have no place here, so none can be given one here. */
+export const showsOthers = ({ dataFrom }, id) => Boolean(dataFrom?.isHere) && dataFrom.note === id;
+
+/** The live places of the items that a note shows, which are those of another one where its view says so. */
+export const placesShown = ({ placements, dataFrom }, id) => {
+  const holder = showsOthers({ dataFrom }, id) ? dataFrom.id : id;
+  return placements.filter((p) => p.parent_id === holder && !p.deleted_at);
+};
+
 /** The options of all notes, with this look for one of them: a place or a dated copy shows that note so. */
 export const lookingLike = ({ local }, id, look) => [
   ...local.noteOptions.filter((row) => row.target_container_id !== id),
@@ -86,8 +107,10 @@ export const draftRow = ({ local }, id, of) =>
 /** A view from before there were tabs. It held a layout and borders, and becomes one like the others once it is used. */
 const oldViews = ({ local }, id) =>
   local.viewOverrides.filter((row) => isOf(id)(row) && row.persistence === 'saved' && !/^app:/.test(row.owner_id));
+/** The note itself always shows its own items, whatever was written beside it. */
+const ownLook = (look) => pick(look, (key) => LOOK.has(key) && key !== 'from');
 const oldLook = ({ layout_mode: layout, chrome, nesting_style, deltas_json: deltas }) =>
-  pick({ ...lookIn(parse(deltas)), ...pick({ layout, chrome, nesting_style }, Boolean) }, (key) => LOOK.has(key));
+  ownLook({ ...lookIn(parse(deltas)), ...pick({ layout, chrome, nesting_style }, Boolean) });
 
 /** How a note is kept: what its first tab shows. */
 function firstLook({ local }, id) {
@@ -95,7 +118,7 @@ function firstLook({ local }, id) {
   const inNote = Object.entries(IN_NOTE).flatMap(([key, [field]]) => (note?.[field] ? [[key, note[field]]] : []));
   return {
     layout: 'flow',
-    ...lookIn(parse(local.noteOptions.find(isOf(id))?.deltas_json)),
+    ...ownLook(lookIn(parse(local.noteOptions.find(isOf(id))?.deltas_json))),
     ...Object.fromEntries(inNote),
   };
 }
@@ -191,16 +214,25 @@ export function deltasNow(ctx, id, row) {
   if (id !== local.activeContainerId || !local.views) return readRow(row);
   const was = composed.get(local);
   if (was && PARTS.every((key) => local[key] === was.from[key])) return was.deltas;
-  const deltas = isPlain(ctx, id) ? readRow(row) : compose(openView(ctx, id), readRow(row));
+  const deltas = isPlain(ctx, id) ? readRow(row) : compose(ctx, id, openView(ctx, id), readRow(row));
   composed.set(local, { from: Object.fromEntries(PARTS.map((key) => [key, local[key]])), deltas });
   return deltas;
 }
 
 /** What a view shows with, over what the note keeps for all of them. */
-export const deltasOf = (ctx, id, view) => compose(view, readRow(ctx.local.noteOptions.find(isOf(id))));
+export const deltasOf = (ctx, id, view) => compose(ctx, id, view, readRow(ctx.local.noteOptions.find(isOf(id))));
 
-function compose({ look, draft }, kept) {
-  const now = { ...look, ...draft };
+/** The note that a view shows the items of, or null for its own. `isHere` is false when that one can't be shown now. */
+export function sourceOf(ctx, id, view = openView(ctx, id)) {
+  const from = { ...view?.look, ...view?.draft }.from ?? null;
+  return from === null ? null : { note: id, id: from, isHere: canShowFrom(ctx, from, id) };
+}
+
+function compose(ctx, id, view, own) {
+  const now = { ...view.look, ...view.draft };
+  const source = sourceOf(ctx, id, view);
+  const theirs = source?.isHere ? readRow(ctx.local.noteOptions.find(isOf(source.id))) : null;
+  const kept = theirs ? { ...withoutKeys(own, OF_ITEMS), ...pick(theirs, (key) => OF_ITEMS.includes(key)) } : own; // prettier-ignore
   const deltas = { ...withoutLook(kept), ...now };
   // A view that says nothing about it goes down, also when the first one goes another way.
   if (now.treeWay || kept.tree) deltas.tree = { ...kept.tree, way: now.treeWay ?? 'down' };
@@ -221,10 +253,9 @@ export function shownNote(ctx, note) {
 
 /** Nothing is in it yet, so there is nothing that a draft would keep as it was. */
 export function isBlank({ local }, id) {
-  const note = local.nodes.find((n) => n.id === id);
-  // A topic lists what belongs to it, and that has no place in it.
-  const isTopic = note?.kind === 'topics' || parse(note?.properties_json)._legacy_collection;
-  return !isTopic && !local.placements.some((p) => p.parent_id === id && !p.deleted_at);
+  return (
+    !isTopic(local.nodes.find((n) => n.id === id)) && !local.placements.some((p) => p.parent_id === id && !p.deleted_at)
+  );
 }
 
 /** Parts a change in what goes with the view and what goes with the note. `now` is how the note shows. */
@@ -237,5 +268,6 @@ export function splitChange(change, now, layout) {
     own.space = look.space;
     delete look.space;
   }
-  return { look, own };
+  // What is about the items goes with the note that they are in.
+  return { look, own: withoutKeys(own, OF_ITEMS), ofItems: pick(own, (key) => OF_ITEMS.includes(key)) };
 }

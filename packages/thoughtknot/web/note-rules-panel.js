@@ -27,6 +27,7 @@ import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { hiddenButton } from './note-left-out.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRulesPanel', {
@@ -233,7 +234,7 @@ export function ruleEditor(ctx, rule, { key, fields, forColour, put, remove }) {
 const fieldsHere = ({ local }) => [NAME, ...local.fields, CHECKED];
 /** A new rule starts with the first field that is in use, because most rules are about those. */
 function newRule(ctx, id, forColour) {
-  const inside = new Set(ctx.local.placements.filter((p) => p.parent_id === id).map((p) => p.child_id));
+  const inside = new Set(placesShown(ctx.local, id).map((p) => p.child_id));
   const field =
     fieldsFor(
       ctx,

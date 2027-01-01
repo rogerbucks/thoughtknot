@@ -5,6 +5,7 @@ import { canvasOf, holdBlocks } from './item-place.js';
 import { SIZED, keepSizes, placeAgain } from './item-size.js';
 import { followItems } from './kept-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { showsOthers } from './note-views.js';
 import { SPACE, optionsOf, setOptions } from './note-options.js';
 import { isMap, mapFor, spaceMap } from './note-screen-map.js';
 import { blocksOn } from './note-screen-map-ink.js';
@@ -96,7 +97,7 @@ export function spaceRow(ctx, body, { note, key, button }) {
   );
   if (!frame || !SIZED.some((mode) => frame.classList.contains(`layout-${mode}`))) return;
   // On a map the places of the items change, and those are for the user to change.
-  if (frame.classList.contains('layout-spatial') && !ctx.userApi()) return;
+  if (frame.classList.contains('layout-spatial') && (!ctx.userApi() || showsOthers(ctx.local, note.id))) return;
   const { space } = optionsOf(ctx, note.id);
   const known = CHOICES.find(([value]) => value === space);
   const hint = known ? say(known[1]).toLowerCase() : `${Math.round(space * 100)}%`;

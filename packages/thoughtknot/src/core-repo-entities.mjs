@@ -16,6 +16,7 @@ import { logRevision } from './core-revisions.mjs';
 import { keepMarkOut } from './marked-private.mjs';
 import { Refusal, validateSpan } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { assertSource } from './core-view-source.mjs';
 
 function logNew(db, ctx, tableName, recordId, row) {
   logRevision(db, {
@@ -270,6 +271,7 @@ export function createViewOverrideRecord(studioDb, input, ctx, how = {}) {
   keepMarkOut(studioDb, { properties_json: input.deltas_json });
   const id = input.id || `vo-${crypto.randomUUID()}`;
   return studioDb.writeImmediate((db) => {
+    assertSource(db, { noteId: input.target_container_id, ownerId, deltas: input.deltas_json });
     const joined = joinOptions(db, ctx, input, ownerId);
     if (joined) return joined;
     db.prepare(

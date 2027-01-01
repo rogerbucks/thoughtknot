@@ -5,6 +5,7 @@ import { boxAt, freeSpots, pullTo } from './item-map.js';
 import { isOnItsWay, leftOutOn, showAt, showBack, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
+import { showsOthers } from './note-views.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
 import { showWaiting } from './note-screen-hold.js';
@@ -51,7 +52,7 @@ function mapUnder(ctx, what, under) {
     else if (found && ids.includes(nodeId)) return null;
   }
   const note = found && ctx.local.nodes.find((n) => n.id === found.dataset.nodeId);
-  const body = note && !turnedAround(found) && bodyOf(found);
+  const body = note && !showsOthers(ctx.local, note.id) && !turnedAround(found) && bodyOf(found);
   return body && (note.id === what.from || canTakeItems(ctx, note)) ? { note, body } : null;
 }
 

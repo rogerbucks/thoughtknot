@@ -8,6 +8,7 @@ import { TAGS, groupsOf, partsFor } from './note-groups.js';
 import { countedIn, optionsOf, setOptions } from './note-options.js';
 import { CHECKED } from './note-rules.js';
 import { totalOf, totalsFor } from './note-totals.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 import { region } from './region.js';
 
@@ -136,7 +137,7 @@ function notesFor({ down, across, of, how }, nodes, [rows, columns]) {
   ].filter(Boolean);
 }
 
-const hasNone = (local, id) => !local.placements.some((p) => p.parent_id === id && !p.deleted_at);
+const hasNone = (local, id) => placesShown(local, id).length === 0;
 
 export function renderPivot(ctx, note, { items: places }, nodesById) {
   const { doc, local } = ctx;

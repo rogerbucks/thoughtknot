@@ -12,6 +12,7 @@ import {
   openViewId,
   parse,
   setOpenView,
+  sourceOf,
   viewAt,
 } from './note-views.js';
 
@@ -136,7 +137,9 @@ export async function keepInView(ctx, id, given, look) {
  */
 export async function keepLook(ctx, id, viewId, look, { isSame, isFound = false }) {
   const given = viewAt(ctx, id, viewId);
-  if (!given.draft && (isFound || isBlank(ctx, id))) return keepInView(ctx, id, given, look);
+  const source = sourceOf(ctx, id, given);
+  if (!given.draft && (isFound || isBlank(ctx, source?.isHere ? source.id : id)))
+    return keepInView(ctx, id, given, look);
   const view = await asNew(ctx, id, given);
   const next = { ...view.draft, ...look };
   for (const key of Object.keys(next)) if (isSame(key, next, view.look)) delete next[key];

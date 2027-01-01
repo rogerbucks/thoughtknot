@@ -15,6 +15,7 @@ import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { isFromRight } from './note-way.js';
 import { totalOf } from './note-totals.js';
 import { region } from './region.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-measures', {
@@ -84,7 +85,7 @@ function numbersFor(ctx, nodes) {
 function nodesIn({ local }, id) {
   const all = itemsIn({ local }, id);
   if (all.length > 0) return all;
-  const ids = new Set(local.placements.filter((p) => p.parent_id === id && !p.deleted_at).map((p) => p.child_id));
+  const ids = new Set(placesShown(local, id).map((p) => p.child_id));
   return local.nodes.filter((node) => ids.has(node.id));
 }
 

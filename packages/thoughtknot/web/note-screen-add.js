@@ -11,7 +11,7 @@ import { undoThis } from './note-screen-undo.js';
 import { namesakes, partNote, tellApart, whereItIs } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { isAllAreas } from './research-scope.js';
-import { createSlashHandlers, isMirroredTopicNode } from './stage2-slash-actions.js';
+import { createSlashHandlers, isMirroredTopicNode, whereToAdd } from './stage2-slash-actions.js';
 import { tidyMap } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { sortOf } from './whats-listed.js';
@@ -116,7 +116,7 @@ export async function createThing(ctx, type, action, after = null) {
 
 export async function addExisting(ctx, node) {
   const { local, api, coreBase, doc, hostEl } = ctx;
-  const parentId = local.activeContainerId;
+  const parentId = whereToAdd(local).id;
   const elsewhere = whereItIs(local, node.id);
   await api(`${coreBase()}/placements`, {
     method: 'POST',
@@ -144,7 +144,7 @@ function renderChooser(ctx, body, run) {
   const list = mk(doc, 'div', 'tk-nm-list');
   const draw = () => {
     list.textContent = '';
-    const found = listExistingToAdd(local, local.activeContainerId, input.value);
+    const found = listExistingToAdd(local, whereToAdd(local)?.id, input.value);
     if (found.length === 0) list.appendChild(mk(doc, 'p', 'tk-nm-note', say('nothingElseAdd')));
     for (const n of found.slice(0, MAX_LISTED)) {
       list.appendChild(
@@ -169,7 +169,7 @@ function renderChooser(ctx, body, run) {
 /** What to offer for a typed name: the ones that have it first, then a new one, then others that contain it. */
 function renderNamed(ctx, list, name, run) {
   const { doc, local } = ctx;
-  const parentId = local.activeContainerId;
+  const parentId = whereToAdd(local)?.id ?? local.activeContainerId;
   const row = (props) => list.appendChild(menuRow(doc, props));
   const usable = isAllAreas(parentId) ? [] : listExistingToAdd(local, parentId, name);
   const same = namesakes(local, name);

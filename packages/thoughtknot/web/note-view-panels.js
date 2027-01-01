@@ -1,6 +1,7 @@
 // The menus of the tabs (#3851): what can be done with the open view, all views in a list, the layouts for a new one, and the
 // emoji that can stand in place of the picture of the layout.
 
+import { bindDataFrom, dataFromRow } from './data-from.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { barButton, icon, menuRow, mk } from './note-screen-menus.js';
 import { bindTabDrag } from './note-tab-drag.js';
@@ -50,6 +51,7 @@ function fillMenu(ctx, body) {
   body.append(
     row('view-rename', say('rename'), () => nameView(ctx, view.id)),
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
+    dataFromRow(ctx, button),
     row('view-copy', say('saveNew'), () => saveAsNew(ctx)),
     saveViewRow(ctx, body, () => screen.panels.close()),
     row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),
@@ -117,7 +119,8 @@ function fillAdd(ctx, body) {
   const inside = new Set(
     local.placements.filter((p) => p.parent_id === local.activeContainerId && !p.deleted_at).map((p) => p.child_id),
   );
-  if (!body.children.length) body.append(mk(doc, 'p', 'tk-nm-note', say('how')));
+  const button = () => ctx.ui.tabRow.querySelector?.('[data-k="view-add"]');
+  if (!body.children.length) body.append(dataFromRow(ctx, button), mk(doc, 'p', 'tk-nm-note', say('how')));
   renderLayoutPicker(ctx, body, {
     mode: null,
     nodes: local.nodes.filter((node) => inside.has(node.id)),
@@ -138,5 +141,6 @@ export function bindViewPanels(ctx, screen) {
     'view-icon': when(() => fillIcons(ctx, body['view-icon'])),
     'add-view': when(() => fillAdd(ctx, body['add-view'])),
   });
+  bindDataFrom(ctx, screen);
   bindTabDrag(ctx, body.views, { isAcross: false, handle: '.tk-view-grip' });
 }

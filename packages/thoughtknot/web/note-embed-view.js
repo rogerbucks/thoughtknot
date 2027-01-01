@@ -34,7 +34,7 @@ export function viewHere(ctx, place) {
   if (!ctx.userApi() || !canHaveViews(ctx, place.id)) return null;
   const [row] = rowsOf(ctx, place);
   const of = row && parse(row.deltas_json).of;
-  return (of && viewsOf(ctx, place.id).find((view) => view.id === of)) || null;
+  return (of && viewsOf(ctx, place.id).find((view) => view.id === of && !view.look.from)) || null;
 }
 
 const dropView = async (ctx, line) => {
@@ -96,7 +96,7 @@ export async function takeOutHere(ctx, line) {
 /** The saved views of the note, in the menu of the place that shows it. */
 export function viewRows(ctx, body, { line, now, run }) {
   if (!ctx.userApi() || !canHaveViews(ctx, line.id)) return;
-  const views = viewsOf(ctx, line.id).filter((view) => !view.isFirst && !view.isOld);
+  const views = viewsOf(ctx, line.id).filter((view) => !view.isFirst && !view.isOld && !view.look.from);
   if (views.length === 0) return;
   body.append(menuHeading(ctx.doc, say('heading')));
   for (const view of views) {

@@ -3,7 +3,8 @@
 
 import { isSkipped, pagesOf, planSlides } from './note-show-plan.js';
 import { slotOf } from './item-size.js';
-import { itemsOf, placeIn } from './note-screen-order.js';
+import { itemsOf } from './note-screen-order.js';
+import { placeOf } from './note-screen-pick.js';
 import { isGroup, isLink } from './note-screen-used.js';
 import { isDrawing } from './note-show-keys.js';
 import { FOOT, TITLE, isPhone, moveTo, placesOf } from './note-show-view.js';
@@ -56,7 +57,7 @@ function readNote(ctx, frame, isTabs = false) {
     const { y, h } = boxFor(ctx, els);
     return { els, top: y, bottom: y + h };
   };
-  const items = itemsOf(frame).map((el) => ({ el, node: nodeOf(el), place: placeIn(local, id, el.dataset.nodeId) }));
+  const items = itemsOf(frame).map((el) => ({ el, node: nodeOf(el), place: placeOf(local, id, el.dataset.nodeId) }));
   const cols = new Set(items.map(({ place }) => place?.col ?? 0));
   const isLanes = modeOf(frame) === 'columns' && cols.size > 1;
   const units = items.map(({ el, node, place }) => ({
