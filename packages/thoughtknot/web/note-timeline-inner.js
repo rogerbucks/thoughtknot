@@ -320,6 +320,7 @@ export function createInner(ctx, tl, makeSounds) {
         .map(({ one: { cues, data }, at }) => ({
           cues,
           groups: data.groups,
+          parts: data.parts,
           ms: timesAt(data, at, { isCalm: tl.isCalm() }),
         })),
     /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */

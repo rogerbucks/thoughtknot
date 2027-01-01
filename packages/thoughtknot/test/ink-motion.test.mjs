@@ -75,6 +75,7 @@ test('each way to move draws its own, and the line in the page stays as it is', 
 test('one button pauses all of it, and is only there when something moves', async (t) => {
   const still = await open(t, {});
   assert.ok(still.by('tk-note-still')[0].hidden);
+  assert.equal(still.byKey('motion'), undefined, 'and then the command palette has none either');
   const fx = await open(t, { move: 'flow' });
   assert.deepEqual([fx.by('tk-note-still')[0].hidden, fx.isGoing()], [false, true]);
   await fx.press('motion');
@@ -173,4 +174,25 @@ test('an item moves with its style, a role or the note can set that, and the pau
   await fx.press('style-box.move-still');
   await rest();
   assert.equal(fx.byKey('style-box.pace-fast'), undefined);
+});
+
+test('a timeline can start and stop what moves, and offers it only for that', async (t) => {
+  const fx = await openRealScreen(t, 'jobs');
+  const place = fx.db.db.prepare("SELECT * FROM placements WHERE child_id = 'gate'").get();
+  const props = JSON.parse(place.properties_json || '{}');
+  await fx.api(`${HERE}/placements/${place.id}`, { method: 'PATCH', body: { expected_rev: place.rev, patch: { properties_json: { ...props, style: { 'box.move': 'pulse' } } } } }); // prettier-ignore
+  await fx.ws.load();
+  await fx.press('add');
+  await fx.press('add-timeline');
+  await rest();
+  const other = fx.all().find((el) => el.dataset.nodeId && !['gate', 'jobs'].includes(el.dataset.nodeId))
+    .dataset.nodeId;
+  await fx.select(other);
+  assert.deepEqual([Boolean(fx.byKey('tl-fx-appear')), Boolean(fx.byKey('tl-fx-starts'))], [true, false]);
+  await fx.select('gate');
+  await fx.press('tl-fx-starts');
+  await rest();
+  const [row] = fx.db.db.prepare('SELECT * FROM timeline_cues').all();
+  assert.equal(row.target_node_id, 'gate');
+  assert.deepEqual(JSON.parse(row.props_json).ink, { v: 1, kind: 'motion', does: 'start', item: true });
 });

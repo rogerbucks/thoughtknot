@@ -91,15 +91,16 @@ part of the whole.
 
 ## The effects
 
-| Effect  | What it does                           | Own settings                                                                                                   |
-| ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Draw on | The strokes appear                     | Edge (Sharp, Faded, Even), how much (10% to 100%)                                                              |
-| Rub out | The strokes go                         | The same                                                                                                       |
-| Restyle | Colour, thickness and strength change  | Colour or "its own colour", thickness (0.5× to 5×), strength (10% to 100%), Edge                               |
-| Move    | The part slides, changes size or turns | Slide, size (10% to 400%), turn, straight or along a drawn path, face the path                                 |
-| Morph   | The part turns into another shape      | Circle, square, star, heart, tick, or another part of the drawing. For another part: goes there, or stays here |
-| Flip    | Plays the part's frames                | Speed, rounds, direction, Smooth. Only for a part with frames, which can't also Morph                          |
-| Zoom    | Goes closer inside a photo or a video  | How close (110% to 500%), and towards the middle, left, right, top or bottom                                   |
+| Effect  | What it does                                         | Own settings                                                                                                   |
+| ------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Draw on | The strokes appear                                   | Edge (Sharp, Faded, Even), how much (10% to 100%)                                                              |
+| Rub out | The strokes go                                       | The same                                                                                                       |
+| Restyle | Colour, thickness and strength change                | Colour or "its own colour", thickness (0.5× to 5×), strength (10% to 100%), Edge                               |
+| Move    | The part slides, changes size or turns               | Slide, size (10% to 400%), turn, straight or along a drawn path, face the path                                 |
+| Morph   | The part turns into another shape                    | Circle, square, star, heart, tick, or another part of the drawing. For another part: goes there, or stays here |
+| Flip    | Plays the part's frames                              | Speed, rounds, direction, Smooth. Only for a part with frames, which can't also Morph                          |
+| Zoom    | Goes closer inside a photo or a video                | How close (110% to 500%), and towards the middle, left, right, top or bottom                                   |
+| Motion  | Starts, stops or changes the speed of a moving style | Starts, Stops, slowly, medium, fast. The rules are in [note-page.md](note-page.md), Movement                   |
 
 ### Settings every effect has
 
@@ -635,7 +636,11 @@ strokes and My order came after that. Several in one bar came last.
   What is chosen on the page stands for its group, unless **Only …** is pressed. **Ungroup** keeps the effects, and the row
   of the group stays in Details for as long as it has any.
   What is split off a drawing joins its group. A drawing on an item of the group goes with that item.
-  Not built yet: single lines or other groups in a group.
+  **A group in a group:** `of` can have ids of groups too. A press on the page stands for the one round all of it, and the
+  panel has a button for each group in it, and **Only …**. Something in another group goes in with all of that group.
+  Taking one apart leaves what was in it in the group round it. Only one of them can have a timeline of its own, and all that is
+  in that one runs on it. An older app leaves the groups inside out of what the larger one does.
+  Not built yet: single lines in a group.
 - **A group with its own timeline** (`web/group-clocks.js`, `web/note-group-time.js`, `web/note-group-clock.js`): `own` in the
   group is `{ how, at, rounds, pause, rate }`, with `how` as for a note inside a note: `follow` (once), `loop` or `press`.
   An effect on ink has the id of the group in `ink.clock`, and an older app does nothing with it. Any other look, such as

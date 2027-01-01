@@ -1,6 +1,6 @@
 ---
 title: 'Research steps: from question to thesis'
-status: agreed with Roger on 31 December 2026 as Ship 11. The parts marked Proposed are open. Being built
+status: agreed with Roger on 31 December 2026 as Ship 11, now Ship 4. The parts marked Proposed are open. Being built
 issue: '#3573, #3457, #3509, #3553'
 scope: the research words, their states, likelihood, confidence and rationale, evidence that contradicts, assistants, privacy, and the switch for each workspace
 ---
@@ -16,7 +16,7 @@ see the [roadmap](roadmap.md).
 |---|---|
 | Use the standard research words | Roger |
 | Include confidence, how likely a statement is to be supported or refuted, and the rationale | Roger |
-| All of it is Ship 11 | Roger |
+| All of it is Ship 4, which was Ship 11 before 1 January 2027 | Roger |
 | Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
 
 ## The words
@@ -54,7 +54,8 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 | Draft | Held | The user | A baseline |
 | Held | Withdrawn | The user, with a reason | The last baseline and the evidence against it |
 
-- **Revising** makes a new Draft linked to the older version. The older one stays Held until the new one is, and is then Withdrawn.
+- **Revising** makes a new Draft linked to the older version. It starts with the words, and with the user's own evidence for and
+  against and their own reasons. What an assistant added stays with the older one. The older one stays Held until the new one is, and is then Withdrawn.
 - A thesis rests on findings or hypotheses. A finding can rest on a hypothesis.
 - The app never says "proved" or "disproved", because
   [science neither proves nor disproves](https://undsci.berkeley.edu/understanding-science-101/the-core-of-science-relating-evidence-and-ideas/).
@@ -87,7 +88,7 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 
 - The ranges follow [ICD 203](https://archive.dni.gov/files/documents/ICD/ICD-203.pdf), with the two narrowest bands at each end
   joined. It says not to combine the two ideas in one sentence, so they show as two labels.
-- A likelihood needs a rationale. "Not judged yet" is always allowed. Once a hypothesis is settled, the last one is in History only.
+- A likelihood needs a rationale. "Not judged yet" is always allowed. Once it is settled, the last one is under Earlier and in History.
 - New evidence never moves a likelihood by itself. Each change keeps the older one, its date and its reason. Tidying the history
   never merges these changes, or changes to "What would refute it".
 - Confidence follows the weakest part that matters.
@@ -131,7 +132,7 @@ the user which evidence against it is left out, on the user's own screen. A copi
 
 ### What the code does today (31 December 2026)
 
-A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 5). A note that the user trusts is listed there with
+A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 2). A note that the user trusts is listed there with
 what disagrees with it, and its check and score stay. The screens have no button that makes a `contradicts` link.
 
 ## Assistants

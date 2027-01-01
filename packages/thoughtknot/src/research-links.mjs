@@ -5,7 +5,8 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { updateEdge } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { isByMe, needMe } from './research-guard.mjs';
-import { isMyLink } from './research-mine.mjs';
+import { confidenceOf } from './research-confidence.mjs';
+import { earlierOf, isMyLink } from './research-mine.mjs';
 import { hasSteps, needSteps, stepOf } from './research-steps.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -35,14 +36,19 @@ export function linksOf({ db }, id) {
   });
 }
 
+const isFor = (one) => one.isMine && !one.isFrom && one.kind !== 'rests_on';
+
 /** What the screen shows of a note. Only what the user stands behind counts as evidence. */
 export function readResearch(studioDb, id) {
   const node = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
   if (!hasSteps(studioDb)) return { isOn: false };
   const links = linksOf(studioDb, id);
-  const hasEvidence = links.some((one) => one.isMine && !one.isFrom && one.kind !== 'rests_on');
-  return { isOn: true, canChange: isByMe(), step: stepOf(studioDb, node, { hasEvidence }), links };
+  const step = stepOf(studioDb, node, { hasEvidence: links.some(isFor) });
+  const all = { isOn: true, canChange: isByMe(), rev: node.rev, step, links };
+  if (!step) return all;
+  const confidence = confidenceOf(studioDb.db, node, links, (one) => stepOf(studioDb, one));
+  return { ...all, confidence, earlier: earlierOf(studioDb.db, node) };
 }
 
 /** Whether `to` rests on `from` already, with others in between or not. */

@@ -27,12 +27,15 @@ export const STARTS_AS = Object.freeze({
   move: { order: 'once', pace: 'smooth' },
   morph: { order: 'once', pace: 'smooth', shape: 'circle' },
   zoom: { order: 'once', pace: 'smooth' },
+  motion: {},
   flip: { order: 'once', pace: 'steady', way: 'forward', smooth: false },
 });
 /** Those that take ink somewhere else. The others are passes. */
 export const GOES = Object.freeze(['move', 'morph']);
 /** It says which frame shows, and changes no line. */
 export const FLIP = 'flip';
+/** It starts, stops or changes the speed of what moves by itself, and changes no line either. */
+export const MOTION = 'motion';
 const REST = Object.freeze({ amount: 1, repeat: 1, isBack: false, pause: 0, width: 1, strength: 1, color: null });
 const filled = (effect) => ({ ...REST, ...STARTS_AS[effect.kind], ...effect });
 

@@ -36,7 +36,7 @@ const ROUND = Object.freeze({
   pulse: { slow: 4000, medium: 2500, fast: 1400 },
 });
 /** Nothing comes by more than three times in a second. */
-const SOONEST = 340;
+export const SOONEST = 340;
 const MOST_ARROWS = 16;
 /** So that a line that is drawn again goes on from where it was. */
 const DAY = 86_400_000;
@@ -44,12 +44,18 @@ const DAY = 86_400_000;
 const make = (doc, name) => doc.createElementNS(SVG_NS, name);
 const round = (n) => Math.round(n * 10) / 10;
 
+/** When each was made, for a timeline that holds it. */
+const made = new WeakMap();
+export const madeAt = (el) => made.get(el);
+
 /** Starts it as if it had been going all along. `part` is how much of a round it is ahead of the others. */
 function run(el, name, ms, part = 0) {
   el.classList.add(name);
   const long = Math.max(SOONEST, Math.round(ms));
   el.style.animationDuration = `${long}ms`;
-  const since = (Date.now() % DAY) % long;
+  const now = Date.now();
+  made.set(el, now);
+  const since = (now % DAY) % long;
   el.style.animationDelay = `${-Math.round(since + part * long)}ms`;
 }
 

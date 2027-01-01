@@ -51,7 +51,8 @@ function changed(before, change, statement) {
   else delete next.limits;
   // How likely it is says nothing any more once the user has settled it.
   const isSettled = next.step === 'hypothesis' && next.result?.[0].statement === statement;
-  if (isSettled && !change.likelihood) delete next.likelihood;
+  const isWithdrawn = next.result?.[0].is === 'withdrawn';
+  if ((isSettled || isWithdrawn) && !change.likelihood) delete next.likelihood;
   return next;
 }
 

@@ -337,7 +337,7 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 - It is one setting of a workspace, and leaves room for others beside it, such as steps for research.
 - Changing it decides nothing. What waits keeps waiting. Each change of workflow is in History. "Straight away" asks for
   the passkey or the access code, because what an assistant changes then shows without a check.
-- The first workspace starts with "Use straight away", which is what the app does from Ship 5.
+- The first workspace starts with "Use straight away", which is what the app does from Ship 2.
 
 ## Backup, restore and updates _(Proposed)_
 
@@ -364,7 +364,7 @@ itself,** marked not checked, with Undo. What can wait is every other place that
   job. This is for the workspaces beside the first one.
 - An export doesn't say which workspace it is from, and an import keeps the code that is there.
 - Each restore raises a number in the list. Every program compares it before each call, and throws its bundle away if it changed. So nothing is saved in a folder that was set aside.
-- A backup from before Ship 10 has no code. The app asks which one it is of, and shows its date and number of notes.
+- A backup from before Ship 4 has no code. The app asks which one it is of, and shows its date and number of notes.
 - **A release backs up every workspace first,** as one set for each install. If one fails, the install stops and names its code, and
   `--without-workspace CODE` goes on without it. That one isn't updated until it has a good backup.
 - **A workspace is updated when the user first opens it in the browser,** each by itself, and never by an assistant or a job. The
@@ -373,7 +373,7 @@ itself,** marked not checked, with Undo. What can wait is every other place that
 - The backup and watcher jobs keep the arguments that they have. The new version finds the list by itself, so the jobs still
   work after going back.
 
-**After going back to a version from before Ship 10**
+**After going back to a version from before Ship 4**
 
 | | What the older app does |
 |---|---|
@@ -459,7 +459,7 @@ If time runs out, step 7 goes to the next ship first. What slips gets its own re
   isn't in the test fails it.
 - An assistant with one workspace gets the same answers, to the letter, before and after a second is made.
 - Back up, clear the Keychain and the folder, and restore with only the recovery key. Private notes too (#3568).
-- The version before Ship 10 started on settings from after it, where it also saves a setting.
+- The version before Ship 4 started on settings from after it, where it also saves a setting.
 - A missing folder, database, key file and list. None of them makes a new one.
 - A crash after each step of making, copying and restoring.
 
