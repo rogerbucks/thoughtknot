@@ -84,7 +84,13 @@ at a time. The app offers it to everyone in the same words, and never because of
 A new feature that someone can miss gets a topic in `web/help-topics.js` in the same pull request: a title in the words
 people use, two or three short steps, and other words they may type. Help opens from every screen and needs no connection.
 
-## 2c. Words for places
+## 2c. Glossary: one word for each thing
+
+This is the one place for what the app's words mean. A new word is added here first, in the same pull request as the screen that
+uses it. Its translations go in [key-words.md](key-words.md). The glossary inside the app is another thing: it holds the user's
+own words (#3847).
+
+**Places**
 
 Agreed with Roger on 31 December 2026.
 
@@ -94,10 +100,14 @@ Agreed with Roger on 31 December 2026.
 | **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
 | **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
 
+**What is in them, and how it is shown**
+
 Agreed with Roger on 1 January 2027. Labels, help and the other languages change after Ship 4 (#3860).
 
 | Word       | Means                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------- |
+| **Note**   | The main thing. It holds anything, other notes too                                          |
+| **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
 | **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
 | **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
 | **Screen** | A place in the menu, such as Review                                                         |
