@@ -798,7 +798,8 @@ test('which items go together is worked out once for a canvas, and not for each 
   const strokes = ctx.local.inkStrokes;
   let reads = 0;
   Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, get: () => ((reads += 1), strokes) });
-  assert.deepEqual([blocksOn(ctx, frameOf(ctx.ui)), reads], [[], 1], 'only which drawings there are, and no lines');
+  // Once to see whether they are still the same ones, and once for which drawings there are. No lines are looked at.
+  assert.deepEqual([blocksOn(ctx, frameOf(ctx.ui)), reads], [[], 2]);
   reads = 0;
   const groups = groupsOn(ctx, mapFor(ctx, 'garden'));
   Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, writable: true, value: strokes });

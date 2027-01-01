@@ -5,8 +5,13 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { placeFor } from '../web/item-size.js';
+import { boxAt, pullTo } from '../web/item-map.js';
+import { showAt, showBack, spotOf } from '../web/item-place.js';
 import { onItems } from '../web/kept-ink.js';
-import { mapFor } from '../web/note-screen-map.js';
+import { ringsOn } from '../web/note-screen-map-ink.js';
+import { dropOnMap } from '../web/note-screen-map-drag.js';
+import { mapFor, moveOnMap } from '../web/note-screen-map.js';
+import { frameOf } from '../web/note-screen-pictures.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const WEB = new URL('../web/', import.meta.url);
@@ -66,4 +71,151 @@ test('what is under a dragged item stays shut until it is let go, and no words a
   await fx.point('pointercancel', diary);
   assert.deepEqual([jobs, diary].map(isShut), [false, false]);
   assert.equal(await selects(), true);
+});
+
+test('the magnets look only at what is beside an item, and not at all pairs on the canvas', () => {
+  const readsFor = (count) => {
+    let reads = 0;
+    const counted = (box) =>
+      new Proxy(box, {
+        get: (one, key) => {
+          reads += 1;
+          return one[key];
+        },
+      });
+    const others = Array.from({ length: count }, (_, i) =>
+      counted(boxAt((i % 12) * 300, Math.floor(i / 12) * 220, 240, 140)),
+    );
+    const first = pullTo(boxAt(303, 1000, 240, 140), others);
+    assert.equal(first.box.l, 300);
+    const atStart = reads;
+    reads = 0;
+    pullTo(boxAt(304, 1000, 240, 140), others);
+    return { atStart, step: reads };
+  };
+  const [few, many] = [readsFor(240), readsFor(960)];
+  // Four times as many items may cost a little more than four times as much. All pairs would be sixteen times.
+  assert.ok(many.atStart < few.atStart * 6, `${few.atStart} and ${many.atStart}`);
+  assert.ok(many.step < few.step * 5, `${few.step} and ${many.step}`);
+});
+
+test('what lies on what is worked out once, and again after something moved', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const rings = () => ringsOn(ctx, frameOf(ctx.ui), 'spatial');
+  const was = rings();
+  // Without a drawing there is nothing to look for.
+  assert.deepEqual(was, { items: [], rings: [] });
+  assert.ok(rings() === was);
+  const by = (moving) => moving.map(() => boxAt(700, 900, 200, 100));
+  const jobs = ctx.local.nodes.find(({ id }) => id === 'jobs');
+  await ctx.screen.run(() => moveOnMap(ctx, { nodes: [jobs], from: 'garden' }, by));
+  assert.ok(rings() !== was);
+});
+
+/** Lets go of an item `down` pixels further down, as the user does, and gives what was ready to be done. */
+async function letGo(t, down = 300) {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const body = mapFor(ctx, 'garden');
+  const slot = [...body.children].find((one) => placeFor(one)?.child_id === 'jobs');
+  const el = slot.children.find((one) => one.dataset.nodeId);
+  const { l, t: top } = spotOf(slot);
+  Object.assign(body, {
+    offsetWidth: 1000,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
+  });
+  ctx.ui.scroll.contains = ctx.ui.treeHost.contains = () => true;
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, top + down] } };
+  const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
+  return { fx, ctx, slot, top, choice };
+}
+
+test('an item shows where it was let go before it is saved, and has no second shift after that', async (t) => {
+  const { ctx, slot, top, choice } = await letGo(t);
+  const moved = choice.show();
+  assert.equal(slot.style.translate, '0px 300px');
+  assert.equal(moved.get('jobs').t, top + 300);
+  assert.equal(ctx.ui.itemBar.style.visibility, 'hidden');
+  await ctx.screen.run(choice.run);
+  assert.equal(slot.style.translate, '');
+  assert.equal(ctx.ui.itemBar.style.visibility, '');
+  const now = [...mapFor(ctx, 'garden').children].find((one) => placeFor(one)?.child_id === 'jobs');
+  assert.equal(spotOf(now).t, top + 300);
+});
+
+test('an item that could not be saved goes back to where it was', async (t) => {
+  const { ctx, slot, top, choice } = await letGo(t);
+  choice.show();
+  const api = ctx.userApi;
+  ctx.userApi = () => async () => {
+    throw new Error('No connection');
+  };
+  await ctx.screen.run(choice.run);
+  ctx.userApi = api;
+  assert.equal(slot.style.translate, '');
+  assert.equal(spotOf(slot).t, top);
+  // One that is not shown elsewhere is left alone, such as one that a key moves.
+  slot.style.translate = '5px 0px';
+  showBack([slot]);
+  assert.equal(slot.style.translate, '5px 0px');
+  showAt(slot, { l: 0, t: 0 });
+  showBack([slot]);
+  assert.equal(slot.style.translate, '');
+});
+
+test('after a move the closed More menu is filled when a row of it is asked for', async (t) => {
+  const { ctx, choice } = await letGo(t);
+  // The first one gives all items a place, so all of it is drawn.
+  await ctx.screen.run(choice.run);
+  assert.equal(ctx.screen.isMoreOld, false);
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  await ctx.screen.run(() => moveOnMap(ctx, { nodes, from: 'garden' }, () => [boxAt(700, 900, 200, 100)]));
+  assert.equal(ctx.screen.isMoreOld, true);
+  ctx.screen.fill.more();
+  assert.equal(ctx.screen.isMoreOld, false);
+});
+
+test('an item that is let go in its own place shows nothing as on its way', async (t) => {
+  const { choice } = await letGo(t, 0);
+  assert.equal(choice.show, undefined);
+  assert.equal(choice.run(), undefined);
+});
+
+test('letting go through the real handlers shows it at once, and putting it back before the save is saved too', async (t) => {
+  const { fx, ctx, slot, top } = await letGo(t);
+  await ctx.screen.run(() =>
+    moveOnMap(ctx, { nodes: ctx.local.nodes.filter(({ id }) => id === 'jobs'), from: 'garden' }, (moving) =>
+      moving.map(spotOf),
+    ),
+  );
+  const body = mapFor(ctx, 'garden');
+  const now = [...body.children].find((one) => placeFor(one)?.child_id === 'jobs');
+  const el = now.children.find((one) => one.dataset.nodeId);
+  Object.assign(body, {
+    offsetWidth: 1000,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
+  });
+  assert.ok(slot);
+  ctx.ui.treeHost.animate = () => {};
+  const at = { clientX: 20, clientY: 20, ctrlKey: false };
+  await fx.point('pointerdown', el, at);
+  await fx.point('pointermove', el, { ...at, clientY: 320 });
+  const going = fx.point('pointerup', el, { ...at, clientY: 320 });
+  assert.match(now.style.translate, /^-?\d+px -?\d+px$/);
+  assert.equal(ctx.local.glide ?? null, null, 'it is there, so it does not glide there');
+  await going;
+  // While it is on its way, its old place is another place.
+  showAt(now, { l: spotOf(now).l, t: spotOf(now).t + 300 });
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  const { l, t: y } = spotOf(now);
+  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, y] } };
+  const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
+  assert.equal(typeof choice.show, 'function');
+  assert.ok(top >= 0);
 });

@@ -7,6 +7,7 @@ import { arrive } from './note-page.js';
 import { drawMinimap, holdView, showOrder } from './note-screen-canvas.js';
 import { glide } from './note-screen-glide.js';
 import { placeItemBar } from './note-screen-item.js';
+import { readyRings } from './note-screen-map-ink.js';
 import { showLinks } from './note-screen-lines.js';
 import { showSizes } from './note-screen-space.js';
 import { afterItems } from './note-timeline.js';
@@ -26,4 +27,5 @@ export function afterPlaces(ctx) {
   glide(ctx);
   focusKept(ctx);
   ctx.lookForMotion?.();
+  readyRings(ctx);
 }

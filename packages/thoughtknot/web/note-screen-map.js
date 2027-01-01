@@ -80,9 +80,10 @@ export async function mapNow(ctx, id) {
  * the user changed come last, in the order of `own`, because the last one names the step.
  */
 export function changesOn(ctx, body, own) {
+  const stored = new Map(ctx.local.placements.flatMap((p) => (p.deleted_at ? [] : [[p.id, p]])));
   const rows = slotsOf(body).flatMap((slot) => {
     const { id, rev, child_id: item } = placeFor(slot);
-    const place = storedFor(ctx, slot);
+    const place = stored.get(id);
     const { l, t } = spotOf(slot);
     const isKept = place && place.x === l && place.y === t;
     const key = keyOf(slot);

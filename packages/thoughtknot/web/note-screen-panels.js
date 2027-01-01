@@ -215,8 +215,13 @@ function historyRows(ctx, body, { node, target, run }) {
   }
 }
 
+/** The More menu is long, so after a move, and while it is shut, it waits until somebody asks for a row of it (#3962). */
+export const freshenMore = (screen, { stays }) =>
+  void (stays && screen.panels.current() !== 'more' ? (screen.isMoreOld = true) : screen.fill.more());
+
 export function renderMoreTop(ctx, body, view) {
   const { doc, local } = ctx;
+  ctx.screen.isMoreOld = false;
   const { run, activeNode, nav, commands } = view;
   body.textContent = '';
   const toggle = (key, label, checked, fn, hint = null) =>

@@ -2,6 +2,7 @@
 // again would take longest of all. It is for a save that says it only moves things, and even then only when everything
 // that was read is the same as what the items were drawn from, apart from where things are. Anything else draws all of it.
 
+import { forgetCanvases } from './ink-on-items.js';
 import { canvasOf } from './item-place.js';
 import { isTrying, placeFor } from './item-size.js';
 import { keptOf } from './kept-ink.js';
@@ -122,4 +123,5 @@ export function takeMoved({ local }, { read }, { places, lines, inks }) {
     if (rows.length > 0) read[name].sort((a, b) => order.get(idOf(a)) - order.get(idOf(b)));
   }
   Object.assign(local, read);
+  forgetCanvases();
 }

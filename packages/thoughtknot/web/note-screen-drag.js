@@ -105,8 +105,7 @@ function copyOf(ctx, el, { x, y, byButton }) {
   // From the Move button, which can be far from the item, it comes to the pointer.
   const by = byButton ? [24, 14] : [Math.min(x - left, across - 16), y - top];
   const start = [x - by[0], top];
-  const go = ([toX, toY]) => {
-    const at = ctx.hostEl.getBoundingClientRect();
+  const go = ([toX, toY], at = ctx.hostEl.getBoundingClientRect()) => {
     box.style.transform = `translate(${(toX - at.left) / zoom}px, ${(toY - at.top) / zoom}px)`;
   };
   go(start);
@@ -151,6 +150,8 @@ export function bindDragging(ctx) {
   const draw = () => {
     const { chip, label, hint, line, copy, held, target, choice, spot, at, onMap, x, y } = drag;
     const isReady = held && Boolean(choice?.run);
+    // Measured before anything changes, or the browser has to lay out the page again at every step.
+    const box = hostEl.getBoundingClientRect();
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     const now = chosen();
     const isOnMap = Boolean(now) && now === onMap?.choice;
@@ -168,15 +169,17 @@ export function bindDragging(ctx) {
     hint.textContent = now && !isReady && choice?.run ? say('hold', { what: choice.say }) : '';
     drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
-    drawLines(ctx, isOnMap ? onMap : null);
+    drawLines(ctx, isOnMap ? onMap : null, box);
     linesAlong(ctx, isOnMap ? onMap.moved : null);
     drag.shown = isOnMap ? onMap.shown : copy?.place(x, y);
-    copy?.go(drag.shown);
-    const box = hostEl.getBoundingClientRect();
-    const left = Math.min(x - box.left + 14, box.width - chip.offsetWidth - 8);
+    copy?.go(drag.shown, box);
+    const words = `${label.textContent}\n${hint.textContent}\n${Boolean(now?.run)}`;
+    if (drag.size?.words !== words) drag.size = { words, w: chip.offsetWidth, h: chip.offsetHeight };
+    const { w, h } = drag.size;
+    const left = Math.min(x - box.left + 14, box.width - w - 8);
     // Above a finger, which would hide it, and below a mouse pointer.
-    const below = y - box.top + (drag.isTouch ? -chip.offsetHeight - 28 : 18);
-    const top = Math.min(below, box.height - chip.offsetHeight - 8);
+    const below = y - box.top + (drag.isTouch ? -h - 28 : 18);
+    const top = Math.min(below, box.height - h - 8);
     Object.assign(chip.style, { left: `${Math.max(8, left)}px`, top: `${Math.max(8, top)}px` });
   };
 
@@ -251,10 +254,11 @@ export function bindDragging(ctx) {
     line.hidden = true;
     const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, copyAt) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
+    const opens = ui.treeHost.querySelector('.is-empty') !== null;
     // Places that only show while something is dragged, such as empty days, leave it under the finger.
-    const { top } = el.getBoundingClientRect();
+    const top = opens && el.getBoundingClientRect().top;
     hostEl.classList.add('is-dragging');
-    ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
+    if (opens) ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = what.aim
       ? [el]
@@ -295,18 +299,23 @@ export function bindDragging(ctx) {
     if (held?.wasOn) held.el.draggable = true;
     press = null;
     if (!drag) return;
-    const { timer, frame, chip, line, copy, lifted, shut, what, shown } = drag;
+    const { timer, frame, chip, line, copy, lifted, shut, what, shown, onMap } = drag;
     const go = isKept ? chosen()?.run : null;
+    const holdNow = () => {
+      if (!go || !copy || what.aim) return;
+      const [left, top] = shown;
+      holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
+    };
+    // What moves on a canvas is at once where it goes, so nothing has to glide there.
+    const show = go && go === onMap?.choice.run ? onMap.choice.show : null;
+    if (show) ctx.local.glide = null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
-    drawLines(ctx, null);
-    linesAlong(ctx, null);
-    if (go && copy && !what.aim) {
-      const [left, top] = shown;
-      holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
-    }
+    hostEl.querySelector('.tk-map-lines')?.remove();
+    linesAlong(ctx, show ? show() : null);
+    if (!show) holdNow();
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');
     for (const el of shut) el.classList.remove('stays-shut');

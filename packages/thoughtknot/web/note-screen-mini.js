@@ -104,7 +104,8 @@ export function allMiniRows(ctx, body, { note, run }) {
   const frame = ui.treeHost.querySelector?.('.is-root');
   const els = frame ? itemsOf(frame).filter((el) => sizable(ctx, el)) : [];
   if (els.length === 0) return;
-  const nodes = els.map((el) => local.nodes.find((n) => n.id === el.dataset.nodeId)).filter(Boolean);
+  const byId = new Map(local.nodes.map((node) => [node.id, node]));
+  const nodes = els.map((el) => byId.get(el.dataset.nodeId)).filter(Boolean);
   const it = { ...sizable(ctx, els[0]), what: { nodes, places: [], from: note.id } };
   rowsFor(ctx, body, it, { key: 'all', run, words: [say('minimiseEverything'), say('showEverythingFull')] });
 }

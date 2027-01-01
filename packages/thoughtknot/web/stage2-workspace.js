@@ -106,6 +106,7 @@ function renderStage(ctx, moved = null) {
     hasOwnInk: (id) => showsOwnInk(nodesById.get(id), eff.layout_mode),
   });
   renderNoteScreen(ctx, ctx.screen, {
+    stays,
     activeNode,
     trail,
     eff,
