@@ -356,7 +356,7 @@ async function createSlashNode(ctx, action, role, { title = null, tabOrder = fal
 
 /** Builds the full action handler map for Stage 2 slash commands. */
 export function createSlashHandlers(ctx, applyAutoLayout) {
-  const { local, api, coreBase, setStatus, loadStage, renderStage, applyTemporaryOverride, toggleCalmMode } = ctx;
+  const { local, api, coreBase, setStatus, loadStage, renderStage, toggleCalmMode } = ctx;
   const activeNode = () => local.nodes.find((n) => n.id === (local.selectedNodeId || local.activeContainerId));
   // Some jobs are the user's alone, and an assistant's window has no way to ask for them.
   const asUser = (url, opts) => {
@@ -366,8 +366,8 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
   };
   return {
     set_layout: (a) => pickLayout(ctx, a.layout_mode),
-    set_chrome: (a) => applyTemporaryOverride({ chrome: a.chrome }),
-    set_nesting: (a) => applyTemporaryOverride({ nesting_style: a.nesting_style }),
+    set_chrome: (a) => ctx.changeLook({ chrome: a.chrome }),
+    set_nesting: (a) => ctx.changeLook({ nesting_style: a.nesting_style }),
     auto_layout: (a) => applyAutoLayout(ctx, a.kind),
     toggle_calm: () => toggleCalmMode(),
     toggle_ink: () => {

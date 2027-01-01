@@ -14,6 +14,19 @@ import { readGround, readRoles, readTheme, readTones } from './note-theme-values
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
+import {
+  IN_NOTE,
+  canHaveViews,
+  deltasNow,
+  deltasOf,
+  viewAt,
+  openViewId,
+  parse,
+  shownNote,
+  splitChange,
+} from './note-views.js';
+import { takeAll } from './note-views-held.js';
+import { keepBeside, keepLook, readOwnRow } from './note-views-save.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { wordsFor } from './words.js';
 
@@ -28,24 +41,9 @@ export const WIDTH = Object.freeze({ least: 64, most: 800, usual: 160, step: 40 
 /** How much space there is between items, as a part of the usual. */
 export const SPACE = Object.freeze({ least: 0.5, most: 3 });
 
-const parse = (raw) => {
-  try {
-    return (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};
-  } catch {
-    return {};
-  }
-};
-
 export async function readOptions(ctx) {
   const out = await ctx.api(`${ctx.coreBase()}/view-overrides?owner_id=${encodeURIComponent(OWNER)}&limit=1000`);
   return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER);
-}
-
-/** The options of one note, straight from the server. */
-async function storedRows(ctx, id) {
-  const of = `target_container_id=${encodeURIComponent(id)}&owner_id=${encodeURIComponent(OWNER)}`;
-  const out = await ctx.api(`${ctx.coreBase()}/view-overrides?${of}&limit=1`);
-  return (out?.view_overrides || []).filter((row) => row.owner_id === OWNER && row.target_container_id === id);
 }
 
 const isId = (x) => typeof x === 'string' && x !== '';
@@ -107,55 +105,78 @@ export const sortedBy = (ctx, id) => {
 /** What to send to save the space between the items of a note, in the same change as where they go. */
 export const spaceRow = (ctx, id, space) => ({ ...sortedBy(ctx, id), v: VERSION, space });
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
+/** What is tried on a view in a window that can't save it stays with that view. */
+const triedIn = (ctx, id) =>
+  ctx.local.views && id === ctx.local.activeContainerId
+    ? `${triedKey(ctx, id)}|${openViewId(ctx, id)}`
+    : triedKey(ctx, id);
 
 /** Settings that were kept with something, such as a frozen table. */
 export const readKeptOptions = (raw) => tidy(parse(raw));
 
-/** The settings of a note. `columns` is null while it shows every field its items have. */
+/** The settings of a note, as its open view has them. `columns` is null while it shows every field its items have. */
 export function optionsOf(ctx, id) {
-  const from = ctx.local.triedOptions.get(triedKey(ctx, id)) ?? rowOf(ctx, id);
-  if (!from) return tidy({});
-  if (!tidied.has(from)) tidied.set(from, tidy(parse(from.deltas_json)));
+  const { triedOptions: tried } = ctx.local;
+  const from = (tried.size > 0 && tried.get(triedIn(ctx, id))?.deltas_json) || deltasNow(ctx, id, rowOf(ctx, id));
+  if (!tidied.has(from)) tidied.set(from, tidy(from));
   return tidied.get(from);
 }
 
-/** Changes the settings of a note. An assistant's window can only try them, because the note is the user's. */
-export async function saveOptions(ctx, id, change) {
+/** Whether two looks say the same for one setting, also where one of them leaves it out. */
+function isSame(key, one, other) {
+  if (IN_NOTE[key]) return (one[key] ?? IN_NOTE[key][1]) === (other[key] ?? IN_NOTE[key][1]);
+  if (key === 'treeWay') return (one[key] ?? 'down') === (other[key] ?? 'down');
+  const [a, b] = [one, other].map((look) => JSON.stringify(tidy(look)[key] ?? look[key]));
+  return a === b;
+}
+
+/**
+ * The view that a change is made in, or null for a note that shows as it is kept. It is asked for before anything is waited
+ * for, because the user can open another view or another note before the change is saved.
+ */
+const madeIn = (ctx, id) =>
+  id === ctx.local.activeContainerId && ctx.local.views && canHaveViews(ctx, id) ? openViewId(ctx, id) : null;
+
+/**
+ * Changes the settings of a note. How it looks is a draft of the open view, and the rest is kept at once. An assistant's
+ * window can only try them, because the note is the user's. `isFound` is for what a layout chose by itself (keepLook).
+ */
+export async function saveOptions(ctx, id, change, { isFound = false, at = madeIn(ctx, id) } = {}) {
   const { local } = ctx;
   const user = ctx.userApi();
-  // Another window may have saved the first options of this note since, and a very long list is cut.
-  if (user && !rowOf(ctx, id)) local.noteOptions = [...local.noteOptions, ...(await storedRows(ctx, id))];
-  const row = rowOf(ctx, id);
-  const patch = change(optionsOf(ctx, id));
+  if (user) await readOwnRow(ctx, id);
+  const view = user && at ? viewAt(ctx, id, at) : null;
+  // It was removed meanwhile, and the change with it.
+  if (user && at && !view) return;
+  const now = view ? tidy(deltasOf(ctx, id, view)) : optionsOf(ctx, id);
+  const patch = change(now);
   if (!patch) return;
   if (!user || local.nodes.every((n) => n.id !== id)) {
-    const was = local.triedOptions.get(triedKey(ctx, id)) ?? row;
-    local.triedOptions.set(triedKey(ctx, id), { deltas_json: { ...parse(was?.deltas_json), ...patch } });
+    const was = local.triedOptions.get(triedIn(ctx, id))?.deltas_json ?? deltasNow(ctx, id, rowOf(ctx, id));
+    local.triedOptions.set(triedIn(ctx, id), { deltas_json: { ...was, ...patch } });
     return void ctx.renderStage();
   }
-  // What a newer app keeps in here stays.
-  const deltas = { v: VERSION, ...parse(row?.deltas_json), ...patch };
-  const url = `${ctx.coreBase()}/view-overrides`;
-  if (row) {
-    const body = { expected_rev: row.rev, patch: { deltas_json: deltas } };
-    await user(`${url}/${encodeURIComponent(row.id)}`, { method: 'PATCH', body });
-  } else {
-    const body = { target_container_id: id, owner_id: OWNER, persistence: 'saved', deltas_json: deltas };
-    await user(url, { method: 'POST', body });
-  }
+  if (view) {
+    const { look, own } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
+    await keepBeside(ctx, id, own);
+    if (Object.keys(look).length > 0) await keepLook(ctx, id, view.id, look, { isSame, isFound });
+  } else await keepBeside(ctx, id, patch);
   await ctx.loadStage();
 }
 
 /** Makes one change as one step of Undo, and leaves an open panel open. */
 export function setOptions(ctx, id, change) {
   const { local } = ctx;
+  const at = madeIn(ctx, id);
   const save = async (isAgain = false) => {
     try {
-      await ctx.asStep(() => saveOptions(ctx, id, change));
+      await ctx.asStep(() => saveOptions(ctx, id, change, { at }));
     } catch (err) {
+      takeAll(ctx);
       await ctx.loadStage();
-      // Another window changed them since. This change is made again on what is there now, once.
-      if ((err.status === 409 || err.code === 'conflict') && !isAgain) return save(true);
+      // Another window changed them since, or saved the draft. This change is made again on what is there now, once.
+      const isOld = err.status === 409 || ['conflict', 'not_found'].includes(err.code);
+      if (isOld && !isAgain) return save(true);
       ctx.setStatus(say('notChanged', { message: err.message }));
     }
   };
@@ -329,7 +350,7 @@ export function arranged(ctx, { placementsByParent, nodesById }) {
     const places = placementsByParent.get(id);
     if (!places) continue;
     const override = id === local.activeContainerId ? local.activeOverride : null;
-    const layout = resolveEffectiveView(nodesById.get(id), override).layout_mode;
+    const layout = resolveEffectiveView(shownNote(ctx, nodesById.get(id)), override).layout_mode;
     const shown = arrangeNote(ctx, id, { places, nodesById, layout });
     next.set(id, shown);
     const isShown = new Set((layout === 'spatial' ? shown : places).map((p) => p.id));

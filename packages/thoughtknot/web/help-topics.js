@@ -60,7 +60,19 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes.',
       'Press Layout, the button that says List, Grid or Canvas. On a phone, press Tools first.',
-      'Choose one. The note keeps it, and Undo goes back to the one before.',
+      'Choose one. It is kept for you as a change, until you press Save view or Put it back.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
+    id: 'views',
+    title: 'Save a view, and switch between them',
+    also: 'view views tab tabs saved save layout filter sort draft change put back rename icon emoji hidden',
+    steps: [
+      'Each tab of a note is a view: the same notes, with their own layout, filter and sort. Press + to add one.',
+      'Change what you like. It is kept for you, and the saved view stays as it was.',
+      'Press Save view to keep the change, Save as new view to keep both, or Put it back to drop it.',
     ],
     at: ['notes'],
     run: 'layout',

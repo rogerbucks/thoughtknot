@@ -96,6 +96,10 @@ function makeFakeDoc() {
         el.children.push(c);
         return c;
       },
+      prepend(...nodes) {
+        nodes.forEach((n) => el.appendChild(n));
+        el.children.unshift(...el.children.splice(-nodes.length));
+      },
       append(...nodes) {
         nodes.forEach((n) => el.appendChild(n));
       },

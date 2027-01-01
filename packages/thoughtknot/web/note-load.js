@@ -2,6 +2,7 @@
 
 import { givePens } from './ink-pens.js';
 import { readOptions } from './note-options.js';
+import { readViews } from './note-views.js';
 import { readComments } from './note-screen-comments.js';
 import { readMarks } from './note-screen-highlights.js';
 import { readInk } from './note-screen-ink.js';
@@ -27,7 +28,7 @@ export async function readEverything(ctx) {
   const coreBase = () => base;
   const from = { ...ctx, coreBase };
   local.isLong ??= {};
-  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, comments, timelines] =
+  const [nodes, placements, edges, views, inkStrokes, tags, fields, noteOptions, marks, comments, timelines, ownViews] =
     await Promise.all([
       readList(from, 'nodes', 1000, '&fingerprints=true'),
       readList(from, 'placements', 2000),
@@ -40,6 +41,7 @@ export async function readEverything(ctx) {
       readMarks(ctx),
       readComments(from),
       readTimelines(from),
+      readViews(ctx),
       ctx.readSteps(ctx),
     ]);
   return {
@@ -55,5 +57,6 @@ export async function readEverything(ctx) {
     marks,
     comments,
     ...timelines,
+    ...ownViews,
   };
 }

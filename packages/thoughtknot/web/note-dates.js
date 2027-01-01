@@ -231,7 +231,8 @@ function startAt(node, dates, day) {
 /** A note that chose its date by itself keeps it once it is used, or a move could make it go by another one. */
 async function keepDates(ctx, id, start) {
   const { dates } = optionsOf(ctx, id);
-  if (dates.start !== start.id) await saveOptions(ctx, id, () => ({ dates: { ...dates, start: start.id } }));
+  if (dates.start !== start.id)
+    await saveOptions(ctx, id, () => ({ dates: { ...dates, start: start.id } }), { isFound: true });
 }
 
 /** What letting go on a day does, in words. `run` is null when it can't go there, and then `say` tells why. */
