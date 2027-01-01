@@ -39,7 +39,7 @@ function fillCell(view, td, i, row, field) {
     return void openBox(view, td, { i, row, field });
   }
   const draft = row && draftOf(model, row.row, field);
-  const shown = row ? readCell(field, draft ? draft.value : row[field.id]) : { text: '…' };
+  const shown = row ? readCell(field, draft ? draft.value : row[field.id], view.isFixed) : { text: '…' };
   const why = draft?.why ?? shown.why;
   td.append(mk(ctx.doc, 'span', 'tk-t-text', shown.text));
   td.title = [shown.text, why].filter(Boolean).join('\n');
@@ -301,9 +301,9 @@ function watchSize(view) {
 }
 
 /** `nth` tells several places of one table on a screen apart. */
-export function renderDataTable(ctx, node, { readOnly = false, nth = 0 } = {}) {
+export function renderDataTable(ctx, node, { readOnly = false, nth = 0, kept = null } = {}) {
   const { doc } = ctx;
-  const model = modelOf(ctx, node.id);
+  const model = modelOf(ctx, node.id, kept);
   const wrap = mk(doc, 'div', 'tk-table tk-dt');
   const parts = ['tk-dt-bar', 'tk-dt-states', 'tk-dt-why', 'tk-t-scroll tk-dt-scroll'];
   const [bar, state, live, scroll] = parts.map((cls) => mk(doc, 'div', cls));

@@ -17,6 +17,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
   noRow: 'No row in {table} has this name, or more than one has it. Press Enter in the cell to pick one.',
+  noRowThen: 'No row in {table} had this name, or more than one had it.',
   noRowOf: 'No row in {table} is called "{name}", or more than one.',
   added: 'Added {name} to {table}.',
   notSaved: 'Not saved. {why}',
@@ -128,12 +129,12 @@ export function toStore(field, typed) {
 }
 
 /** What a cell shows, and why when that doesn't fit its column. */
-export function readCell(field, raw) {
+export function readCell(field, raw, isFixed = false) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
   const noRow = () => {
     const table = field.link.title || untitled();
     const name = partsOf(raw).filter((one) => !isRef(one)).join(', '); // prettier-ignore
-    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say('noRow', { table }) };
+    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say(isFixed ? 'noRowThen' : 'noRow', { table }) };
   };
   if (isLinkIn(field, raw))
     return { text: linkWords(field.links, raw), ...(field.kind === 'link' && !isAllRefs(raw) ? noRow() : {}) };

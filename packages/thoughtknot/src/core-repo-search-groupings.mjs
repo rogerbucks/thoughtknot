@@ -6,6 +6,8 @@ import { resolveQueryFieldExpr } from './core-repo-helpers.mjs';
 import { gather, keepWanted, oneByOne, picksPieces } from '../web/whats-listed.js';
 import { maybePiece, readHolders } from './core-repo-listed.mjs';
 import { collectNodeTagMap, evaluateFocusFilterDb, normalizeTag } from './core-repo-tags-focus.mjs';
+import { whoWrites } from './who-writes.mjs';
+import { onlyReadable } from './search-readable.mjs';
 import { Refusal } from './schema.mjs';
 import { extractSearchableText } from './type-registry.mjs';
 import { sanitizeFtsQuery } from './vault-fts.mjs';
@@ -128,22 +130,49 @@ function buildSearchWhere(filter, needle, activeFields, flat) {
   return { whereSql: where.join(' AND '), params };
 }
 
+/**
+ * As many rows as one search looks at, and one more when there are. An assistant finds a note only by what it can read of
+ * it (`search-readable.mjs`), so for one the others are left out before they are counted.
+ */
+function readableRows(studioDb, found, needle) {
+  const words = whoWrites().leaveOut && needle ? sanitizeFtsQuery(needle) : '';
+  const rows = [];
+  let some = [];
+  const take = () => {
+    const ok = new Set(words ? onlyReadable(some, words) : some);
+    const tags = ok.size < some.length ? collectNodeTagMap(studioDb, some) : null;
+    const hasTag = ({ id }) =>
+      [...(tags.get(id) ?? [])].some((tag) => tag.toLowerCase().includes(needle.toLowerCase()));
+    rows.push(...some.filter((row) => ok.has(row) || hasTag(row)));
+    some = [];
+  };
+  for (const row of found) {
+    some.push(row);
+    if (rows.length + some.length > SCAN_CAP) take();
+    if (rows.length > SCAN_CAP) break;
+  }
+  take();
+  return rows.slice(0, SCAN_CAP + 1);
+}
+
 /** Every item with the words in it, newest first. */
 function findMatches(studioDb, { opts, normKinds, needle, activeFields, caseSensitive, flat }) {
   const filter = buildFilterWhere(opts, normKinds);
   const { whereSql, params } = buildSearchWhere(filter, needle, activeFields, flat);
   // A drawing can hold hundreds of pieces, so notes are read first and pieces never crowd them out.
-  const rows = studioDb.db
-    .prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY ${maybePiece()}, updated_at DESC LIMIT ?`)
-    .all(...params, SCAN_CAP + 1);
+  const found = studioDb.db.prepare(`SELECT * FROM nodes WHERE ${whereSql} ORDER BY ${maybePiece()}, updated_at DESC`);
+  const rows = readableRows(studioDb, found.iterate(...params), needle);
   const scanTruncated = rows.length > SCAN_CAP;
   const read = rows.slice(0, SCAN_CAP).sort((a, b) => (a.updated_at < b.updated_at) - (a.updated_at > b.updated_at));
   const tagMap = collectNodeTagMap(studioDb, read);
   const matches = [];
+  const { leaveOut } = whoWrites();
   for (const node of read) {
     const nodeTags = tagMap.get(node.id) || new Set();
     const hit = matchesQuery(node, needle, { caseSensitive, fields: activeFields, nodeTags });
-    if (hit.matched) matches.push({ node, fields: hit.matchedFields });
+    if (!hit.matched) continue;
+    const again = leaveOut && needle ? matchesQuery(leaveOut(node), needle, { caseSensitive, fields: activeFields, nodeTags }) : hit; // prettier-ignore
+    if (again.matched) matches.push({ node, fields: again.matchedFields });
   }
   return { matches, scanTruncated };
 }

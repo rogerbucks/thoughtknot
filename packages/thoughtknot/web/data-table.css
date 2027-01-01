@@ -166,12 +166,13 @@
   border: 0;
 }
 
-.tk-dt-t tfoot td {
+.tk-t.tk-dt-t tfoot td {
   padding: 0;
   vertical-align: top;
 }
 
 .tk-note-screen .tk-dt-total {
+  display: flex;
   flex-direction: column;
   gap: 0;
   align-items: flex-start;
@@ -252,6 +253,10 @@
 
   .tk-dt-t :is(.tk-t-cell, .tk-t-head, .tk-dt-total) {
     padding-inline: 8px !important;
+  }
+
+  .tk-t.tk-dt-t th > .tk-t-title {
+    padding-inline: 8px;
   }
 }
 

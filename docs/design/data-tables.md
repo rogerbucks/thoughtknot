@@ -217,7 +217,7 @@ This is the rule of #3521, for cells.
   clashes included. What was removed after the user opened the Bin stays.
 - **What a Frozen place or a baseline still shows is kept** when the Bin is emptied, and the Bin says how many. This is the rule
   that notes have today.
-- A baseline of a data table is a point in its history with a fingerprint. An assistant that reads one doesn't get rows or
+- A dated copy of a data table is a whole one, packed, with a fingerprint. An assistant that reads one doesn't get rows or
   columns that were removed since.
 
 ## How a data table is stored _(Proposed)_
@@ -291,7 +291,8 @@ says so.
 | 4    | Link columns, and the Map of a set                                                                  | Yes              |
 | 4b   | Several links in one cell                                                                           | Yes              |
 | 4c   | A link as a field of a note                                                                         | Yes              |
-| 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints             | Yes              |
+| 5a   | Follows and Frozen, with dated copies                                                               | Yes              |
+| 5b   | As a source for layouts, such as a chart or a board                                                 | Yes              |
 | 6    | The assistant's tool with its limits per hour and per day, after its privacy review                 | Yes              |
 | 7    | Changing over a whole table                                                                         | Yes              |
 
@@ -494,13 +495,39 @@ Each screen comes to the browser and the Antigravity app together.
 - Known: the field is not a column in a table of notes, and can't be sorted, filtered, grouped or used in a formula. A baseline
   does not hold it. A copy of a note in another workspace doesn't have it. A field holds 200 rows at most.
 
+### How step 5a is built
+
+- **A Frozen place holds a dated copy of the whole table**, not a point in its history: the rows and columns that showed, the
+  choices, and what each link said. `src/core-data-copies.mjs` makes, reads and compares them. The plan was a point in the
+  history. Then emptying the Bin would have to know what each place needs, and an older app would take it away.
+- So this needs no update of the vault, and an older app that empties the Bin leaves a copy as it is. A table of 100,000 rows of
+  10 columns takes about 4 MB and a third of a second. Packing is done before the vault is held.
+- A copy is kept in `data_changes` as a checkpoint with a number below zero, so the history, Undo and the sizes take no notice
+  of it. It is exported, and goes with its table. Two copies of a table that is the same are kept once.
+- It is read by the same code as the table of now, so it can be searched, sorted, filtered and added up. The sort, filter
+  and totals are those of then. Nothing in it can be changed, and saving it as a file saves what it shows.
+- **What changed?** says how many rows were added or removed, how many values changed with the first eight, and which columns.
+  Up to 5,000 rows, a change that was undone counts as none, and another name for a linked row counts as one. A longer table
+  goes by its last change.
+- **Emptying the Bin removes each copy that no note names any more**, also one in an older version of a note. Undo of taking out
+  such a place then says that the copy is gone. What was made, taken out or replaced in the last ten minutes stays, because a
+  place is frozen first and named in the note after that. The change log tells when a copy was last named.
+- Without an emptying, a copy goes a day after its place was taken out or updated, when the user next opens the Bin.
+- The Bin says when copies keep something that goes, such as the name of a linked row, and when copies go with their table.
+- A copy is checked against its fingerprint when it is read. One that is damaged counts as gone, and holds up nothing else.
+- A place that Follows shows the table as it is. Only the user can change a data table until step 6, and the user's own changes
+  count at once.
+- Known: a copy doesn't hold the notes of rows. A table that is an item in a frozen note isn't held. A copy of a note in
+  another workspace loses the place, as it does the table.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
 - A choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
 - Step 6: when an assistant undoes adding a row, it isn't told of links from notes to that row. Now it is told how many.
-- Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
+- Step 6: while an assistant's change waits for the user, other places show the table without it. Emptying the Bin then keeps
+  what those places show.
 - An assistant that removes what another assistant changed is told so.
 - A unique column is checked by `change_rows` and `put_back_rows` too.
 - Changing over a table is one entry for all notes of its rows.
@@ -509,7 +536,6 @@ From the reviewers, for the step that each belongs to.
 - **Change** after a paste keeps, or asks about, cells that were edited since. The kept pasted text is cleaned when the Bin is
   emptied or rows are removed for good.
 - Changing over also changes links in rows and notes that are in the Bin.
-- Step 5 raises the oldest app that can open the vault, because an older one doesn't know what a Frozen place still needs.
 
 ## Reviews
 

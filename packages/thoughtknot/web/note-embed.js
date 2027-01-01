@@ -61,7 +61,6 @@ const say = wordsFor('embed', {
   asMap: '{title}, shown as a map',
   asDrawing: '{title}, a drawing',
   asData: '{title}, a data table',
-  dataNow: 'A data table has no dated copy yet. Open it to see it as it is now.',
   bare: 'This drawing has no lines.',
   drawnOn: 'The drawings on this map show when the note is open.',
   held: { one: '{count} item in it', other: '{count} items in it' },
@@ -214,9 +213,9 @@ const VIEWS = {
   chart: { name: 'asChart', iconName: 'chart', draw: drawChart },
 };
 
-/** The rows are read as they are now, so a place that stands still can't show them as they were. */
-const drawData = ({ ctx, node, nth, isFixed }) => [
-  isFixed ? note(ctx, say('dataNow')) : renderDataTable(ctx, node, { nth: `in-${nth}` }),
+/** The rows come from the server: those of now, or those of the dated copy that the place is frozen on. */
+const drawData = ({ ctx, node, nth, isFixed, got }) => [
+  renderDataTable(ctx, node, { nth: `in-${nth}`, readOnly: isFixed, kept: got?.kept ?? null }),
 ];
 
 const DATA = { name: 'asData', iconName: 'table', draw: drawData };
@@ -279,7 +278,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
   ctx.selectItem = selectItem;
   if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem });
-  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed });
+  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got });
   const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
   if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));
   box.append(head, ...shown);
