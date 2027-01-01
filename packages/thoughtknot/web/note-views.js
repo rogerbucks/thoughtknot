@@ -37,16 +37,26 @@ export const lookIn = (deltas) => {
 };
 const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
 
-/** Reads them all in one go. An assistant's window gets the saved ones, and a server that is older has none. */
+const MOST = 1000;
+async function readRows(read, url) {
+  const byId = new Map();
+  for (let offset = 0; ; offset += MOST) {
+    const rows = (await read(`${url}&limit=${MOST}&offset=${offset}`))?.view_overrides ?? [];
+    for (const row of rows) byId.set(row.id, row);
+    if (rows.length < MOST) return [...byId.values()];
+  }
+}
+
+/** Reads them all, in parts. An assistant's window gets the saved ones, and a server that is older has none. */
 export async function readViews(ctx) {
   const user = ctx.userApi();
   const { local } = ctx;
   const base = ctx.coreBase();
   const owners = Object.values(OWNER).join(',');
-  const rows = (user ?? ctx.api)(`${base}/view-overrides?owner_id=${owners}&limit=1000`);
+  const rows = readRows(user ?? ctx.api, `${base}/view-overrides?owner_id=${owners}`);
   const last = local.lastViews ?? (user ? user(`${base}/last-views`).then((out) => out?.last_views) : null);
   const [found, lastViews] = await Promise.all([user ? rows : rows.catch(() => null), last]);
-  const of = (owner) => (found?.view_overrides ?? []).filter((row) => row.owner_id === owner);
+  const of = (owner) => (found ?? []).filter((row) => row.owner_id === owner);
   return {
     views: of(OWNER.view),
     viewDrafts: of(OWNER.draft),
@@ -131,6 +141,12 @@ export function openViewId(ctx, id) {
   return tried.find(isThere) ?? FIRST;
 }
 
+/** The view that a change was made in, also when another one is open by now. Null when it is gone. */
+export function viewAt(ctx, id, viewId) {
+  const now = ctx.local.renewed?.get(viewId) ?? viewId;
+  return viewsOf(ctx, id).find((view) => view.id === now) ?? null;
+}
+
 export function openView(ctx, id) {
   const open = openViewId(ctx, id);
   return viewsOf(ctx, id).find((view) => view.id === open);
@@ -172,10 +188,14 @@ export function deltasNow(ctx, id, row) {
   return deltas;
 }
 
+/** What a view shows with, over what the note keeps for all of them. */
+export const deltasOf = (ctx, id, view) => compose(view, readRow(ctx.local.noteOptions.find(isOf(id))));
+
 function compose({ look, draft }, kept) {
   const now = { ...look, ...draft };
   const deltas = { ...withoutLook(kept), ...now };
-  if (now.treeWay) deltas.tree = { ...kept.tree, way: now.treeWay };
+  // A view that says nothing about it goes down, also when the first one goes another way.
+  if (now.treeWay || kept.tree) deltas.tree = { ...kept.tree, way: now.treeWay ?? 'down' };
   // On a canvas the space is where the items are, and that is the same in every view.
   if (now.layout === 'spatial') deltas.space = kept.space;
   return deltas;

@@ -47,6 +47,9 @@ export function bindTabs(ctx, add) {
     const tab = ev.target.closest?.('[data-view]');
     if (tab && ctx.userApi()) nameView(ctx, tab.dataset.view);
   });
+  const press = (is) => () => void (ui.tabs.isPressed = is);
+  ui.tabs.addEventListener?.('mousedown', press(true), true);
+  ctx.doc.defaultView?.addEventListener?.('mouseup', press(false));
   bindTabDrag(ctx, ui.tabRow, { isAcross: true });
 }
 
@@ -78,7 +81,12 @@ function nameBox(ctx, view) {
     end(ev.key === 'Enter');
     ctx.ui.tabRow.querySelector?.('.is-open .tk-view-tab')?.focus?.();
   };
-  box.onblur = () => end(true);
+  // A press on another button takes the focus first. Drawing the tabs again waits until that press is done, or the button
+  // would be gone before it is let go.
+  box.onblur = () => {
+    if (!ctx.ui.tabs.isPressed) return end(true);
+    doc.defaultView.addEventListener('mouseup', () => setTimeout(() => end(true)), { once: true });
+  };
   return box;
 }
 

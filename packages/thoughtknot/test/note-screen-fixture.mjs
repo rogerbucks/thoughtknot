@@ -116,7 +116,10 @@ export async function openRealScreen(
       // Throwing in it is an answer that gets lost on the way back.
       await fx.after?.(method);
       const answer = JSON.parse(text || '{}');
-      if (status >= 400) throw new Error(answer.error?.message || answer.message || String(answer.error));
+      if (status >= 400) {
+        const err = new Error(answer.error?.message || answer.message || String(answer.error));
+        throw Object.assign(err, { status, code: answer.code ?? answer.error?.code });
+      }
       return url.pathname.endsWith('/bin') ? { ...answer, backups: ['~/copies'] } : answer;
     };
     return async (...given) => {

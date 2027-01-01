@@ -14,7 +14,17 @@ import { readGround, readRoles, readTheme, readTones } from './note-theme-values
 import { CHECKED, NAME, partsOf, testOf } from './note-rules.js';
 import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
-import { IN_NOTE, canHaveViews, deltasNow, openViewId, parse, shownNote, splitChange } from './note-views.js';
+import {
+  IN_NOTE,
+  canHaveViews,
+  deltasNow,
+  deltasOf,
+  viewAt,
+  openViewId,
+  parse,
+  shownNote,
+  splitChange,
+} from './note-views.js';
 import { takeAll } from './note-views-held.js';
 import { keepBeside, keepLook, readOwnRow } from './note-views-save.js';
 import { resolveEffectiveView } from './view-overrides.js';
@@ -121,14 +131,24 @@ function isSame(key, one, other) {
 }
 
 /**
+ * The view that a change is made in, or null for a note that shows as it is kept. It is asked for before anything is waited
+ * for, because the user can open another view or another note before the change is saved.
+ */
+const madeIn = (ctx, id) =>
+  id === ctx.local.activeContainerId && ctx.local.views && canHaveViews(ctx, id) ? openViewId(ctx, id) : null;
+
+/**
  * Changes the settings of a note. How it looks is a draft of the open view, and the rest is kept at once. An assistant's
  * window can only try them, because the note is the user's. `isFound` is for what a layout chose by itself (keepLook).
  */
-export async function saveOptions(ctx, id, change, { isFound = false } = {}) {
+export async function saveOptions(ctx, id, change, { isFound = false, at = madeIn(ctx, id) } = {}) {
   const { local } = ctx;
   const user = ctx.userApi();
   if (user) await readOwnRow(ctx, id);
-  const now = optionsOf(ctx, id);
+  const view = user && at ? viewAt(ctx, id, at) : null;
+  // It was removed meanwhile, and the change with it.
+  if (user && at && !view) return;
+  const now = view ? tidy(deltasOf(ctx, id, view)) : optionsOf(ctx, id);
   const patch = change(now);
   if (!patch) return;
   if (!user || local.nodes.every((n) => n.id !== id)) {
@@ -136,11 +156,10 @@ export async function saveOptions(ctx, id, change, { isFound = false } = {}) {
     local.triedOptions.set(triedIn(ctx, id), { deltas_json: { ...was, ...patch } });
     return void ctx.renderStage();
   }
-  if (id === local.activeContainerId && local.views && canHaveViews(ctx, id)) {
-    const { layout } = deltasNow(ctx, id, rowOf(ctx, id));
-    const { look, own } = splitChange(patch, now, layout ?? local.nodes.find((n) => n.id === id).default_layout);
+  if (view) {
+    const { look, own } = splitChange(patch, now, deltasOf(ctx, id, view).layout);
     await keepBeside(ctx, id, own);
-    if (Object.keys(look).length > 0) await keepLook(ctx, id, look, { isSame, isFound });
+    if (Object.keys(look).length > 0) await keepLook(ctx, id, view.id, look, { isSame, isFound });
   } else await keepBeside(ctx, id, patch);
   await ctx.loadStage();
 }
@@ -148,14 +167,16 @@ export async function saveOptions(ctx, id, change, { isFound = false } = {}) {
 /** Makes one change as one step of Undo, and leaves an open panel open. */
 export function setOptions(ctx, id, change) {
   const { local } = ctx;
+  const at = madeIn(ctx, id);
   const save = async (isAgain = false) => {
     try {
-      await ctx.asStep(() => saveOptions(ctx, id, change));
+      await ctx.asStep(() => saveOptions(ctx, id, change, { at }));
     } catch (err) {
       takeAll(ctx);
       await ctx.loadStage();
-      // Another window changed them since. This change is made again on what is there now, once.
-      if ((err.status === 409 || err.code === 'conflict') && !isAgain) return save(true);
+      // Another window changed them since, or saved the draft. This change is made again on what is there now, once.
+      const isOld = err.status === 409 || ['conflict', 'not_found'].includes(err.code);
+      if (isOld && !isAgain) return save(true);
       ctx.setStatus(say('notChanged', { message: err.message }));
     }
   };

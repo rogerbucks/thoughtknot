@@ -1,7 +1,19 @@
 // Keeps the views of a note (#3851). What changes how a note looks goes in a draft of the open view, until the user saves it.
 // What a note keeps for all its views goes beside the note at once, as it always did.
 
-import { IN_NOTE, draftRow, isBlank, isOf, lookIn, openView, parse, setOpenView } from './note-views.js';
+import {
+  FIRST,
+  IN_NOTE,
+  draftRow,
+  isBlank,
+  isOf,
+  lookIn,
+  openView,
+  openViewId,
+  parse,
+  setOpenView,
+  viewAt,
+} from './note-views.js';
 
 const VERSION = 1;
 const LISTS = {
@@ -60,12 +72,28 @@ export async function keepBeside(ctx, id, patch) {
   await (row ? change(ctx, row, { deltas_json: deltas }) : make(ctx, id, 'app:options', deltas));
 }
 
+/** Remembers which view is open, so that the note opens with it on every device. */
+export function keepLast(ctx, id) {
+  const user = ctx.userApi();
+  if (!user) return;
+  const { id: view } = openView(ctx, id);
+  const body = { note: id, view: view === FIRST ? null : view };
+  // It is no change of the note, so a failure says nothing. The next one that is opened is told again.
+  void user(`${ctx.coreBase()}/last-views`, { method: 'POST', body }).catch(() => {});
+}
+
 /** A view from before there were tabs becomes one like the others. */
 async function renew(ctx, id, view) {
   const row = await make(ctx, id, 'app:view', { v: VERSION, at: view.at, ...view.look }, { name: view.name });
+  const isOpen = openViewId(ctx, id) === view.id;
   await remove(ctx, view.row);
   ctx.local.viewOverrides = ctx.local.viewOverrides.filter((one) => one.id !== view.row.id);
-  setOpenView(ctx, id, row.id);
+  // What was pressed before this was done still names the old one.
+  (ctx.local.renewed ??= new Map()).set(view.id, row.id);
+  if (isOpen) {
+    setOpenView(ctx, id, row.id);
+    keepLast(ctx, id);
+  }
   return { ...view, id: row.id, row, isOld: false };
 }
 /** The view as it can be changed. */
@@ -100,12 +128,12 @@ export async function keepInView(ctx, id, given, look) {
 }
 
 /**
- * Keeps a change of how the note looks. It goes in the draft of the open view. What is set as it was saved leaves the
+ * Keeps a change of how the note looks. It goes in the draft of the view that it was made in. What is set as it was saved leaves the
  * draft again, and an empty one goes. `isSame` says whether two looks have the same for one setting.
  * `isFound` is for what the layout chose by itself and keeps from the first use on: nobody changed how that looks.
  */
-export async function keepLook(ctx, id, look, { isSame, isFound = false }) {
-  const given = openView(ctx, id);
+export async function keepLook(ctx, id, viewId, look, { isSame, isFound = false }) {
+  const given = viewAt(ctx, id, viewId);
   if (!given.draft && (isFound || isBlank(ctx, id))) return keepInView(ctx, id, given, look);
   const view = await asNew(ctx, id, given);
   const next = { ...view.draft, ...look };

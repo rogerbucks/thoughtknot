@@ -377,3 +377,110 @@ test("an assistant's window shows the saved views and can only try one", async (
   assert.equal(draftIn(fx), null);
   assert.equal(said(window).trim(), '');
 });
+
+/** Makes the next reading or saving wait, and returns what lets it go on. */
+function hold(fx) {
+  let go;
+  const waits = new Promise((done) => (go = done));
+  fx.ws.inner().local.optionsSaved = waits;
+  return go;
+}
+
+test('what is pressed or changed goes to the view it was done in, also when another tab is opened before it is saved', async (t) => {
+  const fx = await open(t);
+  await fx.add('table', 'B');
+  const { id: b } = views(fx)[0];
+  await fx.only('seeds');
+  const { setOptions } = await import('../web/note-options.js');
+  const { putBack, showView } = await import('../web/note-view-jobs.js');
+  const ctx = fx.ws.inner();
+  await fx.press('view-first');
+  let go = hold(fx);
+  void setOptions(ctx, 'jobs', () => ({ sort: [{ field: 'name', part: null, isDown: true }] }));
+  showView(ctx, b);
+  go();
+  await settle();
+  const drafts = () => live(fx, 'app:draft').map((row) => JSON.parse(row.deltas_json));
+  const of = (id) => drafts().find((one) => one.of === id);
+  assert.deepEqual([of('first').sort.length, of(b).sort], [1, undefined]);
+  await fx.press('view-first');
+  go = hold(fx);
+  void putBack(ctx);
+  showView(ctx, b);
+  go();
+  await settle();
+  assert.deepEqual([of('first'), of(b).filter.rules.length], [undefined, 1]);
+});
+
+test('a layout that is picked just before another note opens is kept as a change', async (t) => {
+  const fx = await open(t);
+  const go = hold(fx);
+  const { pickLayout } = await import('../web/note-layout-keep.js');
+  pickLayout(fx.ws.inner(), 'grid');
+  const left = fx.ws.focusContainer('garden');
+  go();
+  await left;
+  await settle();
+  assert.equal(draftIn(fx).layout, 'grid');
+  assert.equal(live(fx, 'app:options').length, 0);
+});
+
+test('a change is kept when another window saved the same change first', async (t) => {
+  const fx = await open(t);
+  await fx.only('gate');
+  const other = await openRealScreen(t, 'jobs', { from: fx });
+  await fx.press('view-save');
+  const { setOptions } = await import('../web/note-options.js');
+  await setOptions(other.ws.inner(), 'jobs', () => ({ space: 2 }));
+  await settle();
+  assert.equal(draftIn(fx).space, 2);
+  assert.deepEqual([rows(other), tabs(other)], [['gate'], ['[Table•]']]);
+});
+
+test('the name of a first tab is kept when another window gave it an icon first', async (t) => {
+  const fx = await open(t);
+  const other = await openRealScreen(t, 'jobs', { from: fx });
+  const { renameView, setIcon } = await import('../web/note-view-jobs.js');
+  await setIcon(fx.ws.inner(), '🔨');
+  await renameView(other.ws.inner(), 'first', 'Invoices');
+  await settle();
+  const [row] = live(fx, 'app:first');
+  assert.deepEqual([row.name, JSON.parse(row.deltas_json).icon], ['Invoices', '🔨']);
+});
+
+test('a second view of a tree can go down when the first one goes another way', async (t) => {
+  const fx = await open(t);
+  const { optionsOf, setOptions } = await import('../web/note-options.js');
+  const ctx = fx.ws.inner();
+  const way = (to) => setOptions(ctx, 'jobs', ({ tree }) => ({ tree: { ...tree, way: to } }));
+  await way('right');
+  await fx.press('view-save');
+  await fx.add('hierarchy', 'Down');
+  assert.equal(optionsOf(ctx, 'jobs').tree.way, 'down');
+  await way('right');
+  assert.equal(optionsOf(ctx, 'jobs').tree.way, 'right');
+  await way('down');
+  assert.deepEqual([optionsOf(ctx, 'jobs').tree.way, draftIn(fx)], ['down', null]);
+});
+
+test('every view is read, also with more of them than fit in one answer', async () => {
+  const { readViews } = await import('../web/note-views.js');
+  const all = Array.from({ length: 2300 }, (_, i) => ({ id: `v${i}`, owner_id: 'app:view' }));
+  const user = async (url) => {
+    const at = new URL(url, 'http://x').searchParams;
+    return { view_overrides: all.slice(Number(at.get('offset')), Number(at.get('offset')) + Number(at.get('limit'))) };
+  };
+  const ctx = { userApi: () => user, api: user, coreBase: () => '', local: { lastViews: {} } };
+  assert.equal((await readViews(ctx)).views.length, 2300);
+});
+
+test('a tab that is dragged past tabs out of sight comes right after the one it was dropped behind', async (t) => {
+  const fx = await open(t);
+  for (const name of ['B', 'C', 'D']) await fx.add('grid', name);
+  const { moveAfter } = await import('../web/note-view-jobs.js');
+  const ids = Object.fromEntries(views(fx).map((row) => [row.name, row.id]));
+  await moveAfter(fx.ws.inner(), 'first', ids.D);
+  assert.deepEqual(tabs(fx), ['B', 'C', '[D]', 'Table']);
+  await moveAfter(fx.ws.inner(), ids.C, null);
+  assert.deepEqual(tabs(fx), ['C', 'B', '[D]', 'Table']);
+});
