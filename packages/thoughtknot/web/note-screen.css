@@ -2236,6 +2236,11 @@
   box-sizing: border-box;
 }
 
+/* The border of an item goes round what is drawn on it. One that is folded, or has a height of its own, keeps that. */
+.tk-slot:not(.is-mini, .has-height, .layout-body-spatial > :not(.is-fit)) > .has-kept-ink:not(.is-folded) {
+  min-height: var(--tk-ink-low, 0);
+}
+
 .holds-shape.is-wide {
   min-height: var(--tk-ink-foot, 0);
   overflow-x: auto;
