@@ -109,17 +109,15 @@ test('a plain note opens from its bar, on the same screen, with its tags, fields
   assert.ok(!text.includes('_legacy_id'), "the app's own keys are not fields");
 });
 
-test('a double-click opens a plain note, but not in its title or while drawing', async () => {
+test('a double-click opens a plain note, also on its title, but not while drawing', async () => {
   const fx = await open('garden');
   const el = fx.item('diary');
   const title = fx.all(el).find((x) => x.classList.contains('tk-element-title'));
-  el.ondblclick({ target: title, stopPropagation() {} });
-  assert.equal(fx.ws.getActiveContainerId(), 'garden');
   fx.ws.toggleInkDrawMode(true);
   fx.item('diary').ondblclick({ target: el, stopPropagation() {} });
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
   fx.ws.toggleInkDrawMode(false);
-  fx.item('diary').ondblclick({ target: el, stopPropagation() {} });
+  fx.item('diary').ondblclick({ target: title, stopPropagation() {} });
   assert.equal(fx.ws.getActiveContainerId(), 'diary');
 });
 
@@ -152,6 +150,7 @@ test('Back goes to the note this one was opened from, even when another note hol
   const fx = await open('garden', { nodes, placements });
   const seen = [];
   await fx.press(fx.item('shed'));
+  await fx.press(fx.byKey('item-open'));
   await fx.press(fx.item('tools'));
   await fx.press(fx.byKey('item-open'));
   for (let i = 0; i < 2; i += 1) {

@@ -132,14 +132,11 @@
 
 .tk-altitude-pill {
   font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.3));
+  padding: 1px 4px;
   color: var(--tk-muted, #cbd5e1);
 }
 
 .tk-altitude-pill.is-explicit {
-  border-color: var(--tk-brand, rgba(56, 189, 248, 0.55));
   color: var(--tk-brand, #7dd3fc);
 }
 

@@ -12,7 +12,7 @@ import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
 import { litPicked } from './note-links.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
-import { markUsed } from './note-screen-used.js';
+import { isGroup, markUsed } from './note-screen-used.js';
 import { editRow } from './note-table.js';
 import { styleButtons } from './note-theme-panel.js';
 import { wordsFor } from './words.js';
@@ -129,8 +129,9 @@ function drawBar(ctx, screen) {
         iconName: 'open',
         run: () => ctx.openNote(id),
       }),
-      'Control+Enter Meta+Enter',
-      isMac() ? say('enter') : 'Ctrl+Enter',
+      ...(el.tagName === 'TR' || isGroup(node)
+        ? ['Control+Enter Meta+Enter', isMac() ? say('enter') : 'Ctrl+Enter']
+        : ['Enter']),
     ),
     ...(ctx.canEditWords(node) && !isFixed(el) && !isShut(el)
       ? [
@@ -142,7 +143,7 @@ function drawBar(ctx, screen) {
               iconName: 'edit',
               run: () => (el.tagName === 'TR' ? editRow(el) : ctx.editWords(id, { el })),
             }),
-            'Enter',
+            el.tagName === 'TR' || isGroup(node) ? 'Enter' : 'F2',
           ),
         ]
       : []),

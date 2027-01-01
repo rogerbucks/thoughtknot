@@ -2,6 +2,7 @@
 
 import { renderAltitudeBadge, resolveAltitudeForNode } from './altitude-and-media-ui.js';
 import {
+  isOnControl,
   placeSpatialSlot,
   renderChartLayout,
   renderContainerLeadBody,
@@ -275,10 +276,11 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     ev.stopPropagation();
     callbacks.onSelect?.(node.id);
   };
-  if (stepInOnDoubleClick && !readOnly) {
+  if (stepInOnDoubleClick ? !readOnly : depth > 0) {
     frame.ondblclick = (ev) => {
       ev.stopPropagation();
-      callbacks.onStepIn?.(node.id);
+      if (stepInOnDoubleClick) callbacks.onStepIn?.(node.id);
+      else if (!group && !node._virtual && !isOnControl(ev)) callbacks.onOpen?.(node.id);
     };
   }
   if (!collapsed) (depth === 0 || group ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
