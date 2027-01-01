@@ -99,7 +99,7 @@ agreed place keeps its order against other agreed places in the same run of work
 |---|---|---|
 | 1 | **Roger's first day with Ship 3 in PROD:** the Publisher page, buttons on every view, one way to search, and Private setup in Settings (#3884) | Agreed |
 | 2 | **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
-| 3 | **Finish Ship 3:** video and sound clips (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
+| 3 | **Finish Ship 3:** the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
 | 4 | Faults and smaller pieces from Ship 3 (#3877), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
 | 5 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
 | 6 | **Ship 5:** a read-only public website from chosen notes (#3561) | Agreed |
@@ -116,14 +116,15 @@ agreed place keeps its order against other agreed places in the same run of work
 | 17 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
 | 18 | **Diary view,** what was done each day. After the data work (#3852) | Proposed |
 | 19 | **Smoother use:** Undo that lasts (#3863), messages that say what to do next (#3864), who can see a note, after a privacy review (#3862), a check on the layers (#3861), and which person an AI worked for (#3888) | Proposed |
-| 20 | **Linked data sources** (#3580), **Automations** (#3576), the **transformation engine** (#3842), then **your own engines** (#3843). After the data work | Agreed |
+| 20 | **Linked data sources** (#3580), **Automations** (#3576), then the **transformation engine** (#3842). After the data work | Agreed |
 | 21 | **Privacy layers:** Restricted, Private and Research. Private data may go to an accepted cloud tool, with a yes each time. The user can override, undo and purge, and each override is logged. Private data stays closed until this is built and reviewed (#3868) | Proposed |
 | 22 | **A locked and an unlocked view** (#3581), and a **local AI** that reads private notes while unlocked (#3584). Each needs a security review | Proposed |
 | 23 | **Where a workspace is kept, shared and published** (#3875), settled together with the website | Proposed |
 | 24 | **Several people,** each with their own sign-in (#3521) | Proposed |
 | 25 | **Handwriting into notes** (#2097), and **boards and KPIs** (#3885, a want with no design yet) | Proposed |
-| 26 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), a smaller history (#3500), "Try a version" (#3457), and more for drawings (#3501) | Proposed |
-| 27 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
+| 26 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), and a smaller history (#3500) | Proposed |
+| 27 | **Can wait:** video and sound clips in animation (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), more for drawings such as My shapes and searchable handwriting (#3501), your own data and workflow engines (#3843), and "Try a version" (#3457) | Agreed |
+| 28 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
 
 Not in the order: erasing something for good, with its copies and history, is an idea that is **not agreed** (#3874).
 
