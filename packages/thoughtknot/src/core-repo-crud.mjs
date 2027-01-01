@@ -17,6 +17,7 @@ import { assertMayFreeze } from './core-repo-frozen.mjs';
 import { keepMarkOut } from './marked-private.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { goesWithView } from './user-views.mjs';
 
 const PLACEMENT_EDITABLE = new Set([
   'x',
@@ -263,30 +264,15 @@ export function softDeleteEdge(studioDb, id, rawCtx = {}) {
   }).result;
 }
 
-export function listViewOverrides(
-  studioDb,
-  { targetContainerId = null, ownerId = null, named = null, limit = 200, offset = 0 } = {},
-) {
-  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
-  // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
-  const clauses = ['deleted_at IS NULL', ownerId ? 'owner_id = ?' : "owner_id NOT LIKE 'app:%'"];
-  const params = ownerId ? [ownerId] : [];
-  if (targetContainerId) {
-    clauses.push('target_container_id = ?');
-    params.push(targetContainerId);
-  }
-  if (named && clauses.push('instr(name, ?) = 1')) params.push(named);
-  return studioDb.db
-    .prepare(
-      `SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ? OFFSET ?`,
-    )
-    .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
+function liveView({ db }, id) {
+  const row = db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
+  if (row) return row;
+  throw new Refusal('not_found', `View override not found: ${id}`);
 }
 
 export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
-  const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
-  if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
+  const existing = liveView(studioDb, id);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
   const updates = pickPatch(patch, VIEW_OVERRIDE_EDITABLE, 'view_overrides');
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: updates.persistence === 'saved' });
@@ -313,17 +299,16 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
 
 export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
-  const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
-  if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
+  const existing = liveView(studioDb, id);
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: existing.persistence === 'saved' });
   return studioDb.writeImmediate((db) => {
-    db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(
-      ctx.now,
-      ctx.now,
-      id,
-    );
-    const after = { ...existing, deleted_at: ctx.now, rev: existing.rev + 1 };
-    logChange(db, ctx, 'view_overrides', id, { op: 'delete', before: existing, after, fields: ['deleted_at'] });
+    const hide = db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?');
+    // What was tried on a view goes with it, and Undo brings back both.
+    for (const row of [existing, goesWithView(db, existing)].filter(Boolean)) {
+      hide.run(ctx.now, ctx.now, row.id);
+      const change = { before: row, after: { ...row, deleted_at: ctx.now, rev: row.rev + 1 }, fields: ['deleted_at'] };
+      logChange(db, ctx, 'view_overrides', row.id, { op: 'delete', ...change });
+    }
     return { id, deleted_at: ctx.now };
   }).result;
 }

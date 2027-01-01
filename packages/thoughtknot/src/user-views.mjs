@@ -1,0 +1,116 @@
+// The saved views of a note, and what the user tries on one before it is saved (#3851). Each is a row of its own beside the
+// note. They are only for the user: no assistant is told of one, or of how many there are, and none can change one.
+import { Refusal } from './schema.mjs';
+
+export const VIEW_OWNER = 'app:view';
+/** What the user changed in a view and did not save. There is one at most for each view. */
+export const DRAFT_OWNER = 'app:draft';
+/** The name, the sign and the place of the first tab. What it shows is in the options of the note. */
+export const FIRST_OWNER = 'app:first';
+/** Where the view that each note had open last is kept (last-views.mjs). */
+export const LAST_VIEWS = 'last_views';
+/** What a draft of the first tab is of. */
+export const FIRST = 'first';
+
+const OWNERS = [VIEW_OWNER, DRAFT_OWNER, FIRST_OWNER];
+export const isUserView = (ownerId) => OWNERS.includes(ownerId);
+const quoted = (list) => list.map((one) => `'${one}'`).join(', ');
+export const USER_VIEWS_SQL = quoted(OWNERS);
+
+/** Kinds of "left out" for leave-out.mjs: every assistant goes without all of them, and its window without the drafts. */
+export const VIEWS = 'user_views';
+export const DRAFTS = 'user_drafts';
+const OWNERS_OF = { [VIEWS]: OWNERS, [DRAFTS]: [DRAFT_OWNER] };
+export const isViewJob = (job) => Object.hasOwn(OWNERS_OF, job);
+
+/** What to leave out, for an assistant or for its window. Nothing in a vault where the user has none of them. */
+export function viewJobs({ db }, { isWindow }) {
+  const job = isWindow ? DRAFTS : VIEWS;
+  const has = db.prepare(`SELECT EXISTS (SELECT 1 FROM view_overrides WHERE owner_id IN (${quoted(OWNERS_OF[job])}))`);
+  return has.pluck().get() ? [job] : [];
+}
+
+const readOf = (raw) => {
+  try {
+    return JSON.parse(raw)?.of ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** The live draft of one view of a note. */
+export const draftOf = (db, noteId, of) =>
+  db
+    .prepare('SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL')
+    .all(noteId, DRAFT_OWNER)
+    .find((row) => readOf(row.deltas_json) === of);
+
+/** The row that a new one goes in, because there can be one only. */
+export function onlyOneOf(db, noteId, owner, deltas) {
+  if (owner === DRAFT_OWNER) return draftOf(db, noteId, deltas?.of);
+  if (owner !== FIRST_OWNER) return null;
+  const own = 'SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
+  return db.prepare(own).get(noteId, owner);
+}
+
+/** A draft is of the first tab, or of a view that the same note has. */
+export function assertHasView(db, noteId, deltas) {
+  const of = deltas?.of;
+  const has =
+    'SELECT 1 FROM view_overrides WHERE id = ? AND target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
+  if (of === FIRST || (typeof of === 'string' && db.prepare(has).get(of, noteId, VIEW_OWNER))) return;
+  throw new Refusal('not_found', 'The view is not there any more.');
+}
+
+/** The draft that goes along when a view is removed. */
+export const goesWithView = (db, row) =>
+  row.owner_id === VIEW_OWNER ? draftOf(db, row.target_container_id, row.id) : undefined;
+
+/** Words that are in a name or in a setting, such as what the user filters by. */
+function wordsIn(value, found = []) {
+  if (typeof value === 'string') found.push(value.toLowerCase());
+  else if (value && typeof value === 'object') for (const one of Object.values(value)) wordsIn(one, found);
+  return found;
+}
+
+/**
+ * Lists the views that this call goes without. Where another kind of work is left out as well, a view that names a part of
+ * it goes whole: by an id, by a field, or by the title of such a note. The name of the view could repeat it.
+ */
+export function listUserViews(db, jobs, { refs = new Set(), fields = [], titles = [], namesOne }) {
+  const add = db.prepare('INSERT OR IGNORE INTO temp.left_out_views VALUES (?)');
+  const owners = new Set(jobs.filter(isViewJob).flatMap((job) => OWNERS_OF[job]));
+  const ids = new Set([...refs, ...fields]);
+  const told = titles.map((title) => title.trim().toLowerCase()).filter(Boolean);
+  const all = db.prepare(
+    `SELECT id, owner_id, name, deltas_json FROM main.view_overrides WHERE owner_id IN (${USER_VIEWS_SQL})`,
+  );
+  for (const row of all.all()) {
+    const isNamed = () => namesOne(row.deltas_json, ids) || wordsIn([row.name, JSON.parse(row.deltas_json)]).some((word) => told.some((title) => word.includes(title))); // prettier-ignore
+    if (owners.has(row.owner_id) || (ids.size + told.length > 0 && isNamed())) add.run(row.id);
+  }
+}
+
+/** The rows beside notes that one call asks for. */
+export function listViewOverrides(
+  studioDb,
+  { targetContainerId = null, ownerId = null, named = null, limit = 200, offset = 0 } = {},
+) {
+  const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
+  // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
+  // It can name a few, with a comma between them.
+  const owners = ownerId ? ownerId.split(',').slice(0, 10) : [];
+  const asked = `owner_id IN (${owners.map(() => '?').join(', ')})`;
+  const clauses = ['deleted_at IS NULL', ownerId ? asked : "owner_id NOT LIKE 'app:%'"];
+  const params = [...owners];
+  if (targetContainerId) {
+    clauses.push('target_container_id = ?');
+    params.push(targetContainerId);
+  }
+  if (named && clauses.push('instr(name, ?) = 1')) params.push(named);
+  return studioDb.db
+    .prepare(
+      `SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ? OFFSET ?`,
+    )
+    .all(...params, cap, Math.max(0, Math.trunc(Number(offset)) || 0));
+}
