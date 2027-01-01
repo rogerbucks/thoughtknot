@@ -208,7 +208,7 @@ test('the key window and the Antigravity window write in the history too', async
     1,
     CHANGE_FASTMAIL_KEY_TOOL,
     {},
-    { appSettings, coordinator, secretPrompt },
+    { isAppWindow: true, appSettings, coordinator, secretPrompt },
   );
   assert.equal(said.result.structuredContent.state, 'saved', JSON.stringify(said));
   handleLanguageTool(1, LANGUAGE_TOOL, { region: { clock: '24' } }, { isAppWindow: true, appSettings, coordinator });

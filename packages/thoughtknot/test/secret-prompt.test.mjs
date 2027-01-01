@@ -75,7 +75,12 @@ test('the MCP tool is app-only, ignores a key passed as an argument, and never r
   const store = makeStore(t);
   const spoof = ['spoofed', 'key', 'value'].join('-');
   const secretPrompt = { platform: 'darwin', execFileImpl: answer(`key:${NEW_KEY}\n`) };
-  const res = await dispatchToolCall(1, TOOL, { key: spoof, token: spoof }, { appSettings: store, secretPrompt });
+  const res = await dispatchToolCall(
+    1,
+    TOOL,
+    { key: spoof, token: spoof },
+    { appSettings: store, secretPrompt, isAppWindow: true },
+  );
   assert.equal(res.result.structuredContent.ok, true);
   assert.equal(store.getSecret('fastmailToken'), NEW_KEY);
   assert.equal(JSON.stringify(res).includes(NEW_KEY), false);
@@ -84,4 +89,39 @@ test('the MCP tool is app-only, ignores a key passed as an argument, and never r
   assert.deepEqual(tool._meta.ui.visibility, ['app']);
   assert.deepEqual(tool.inputSchema.properties, {});
   assert.ok(buildMcpAppHtml().includes(TOOL));
+});
+
+test('an assistant that calls the tool is refused, and no window opens', async (t) => {
+  const store = makeStore(t);
+  let opened = 0;
+  const secretPrompt = {
+    platform: 'darwin',
+    execFileImpl: (_cmd, _args, _opts, done) => {
+      opened += 1;
+      done(null, `key:${NEW_KEY}\n`, '');
+    },
+  };
+  const res = await dispatchToolCall(1, TOOL, {}, { appSettings: store, secretPrompt });
+  assert.equal(res.result.isError, true);
+  assert.match(JSON.stringify(res), /Only the user can change this key/);
+  assert.equal(opened, 0);
+  assert.equal(store.getSecret('fastmailToken'), OLD_KEY);
+});
+
+test('a test run never opens the real window, also when nothing stands in for it', async (t) => {
+  const store = makeStore(t);
+  // A stand-in on the PATH, so that this test can't open the window on a Mac either if the guard breaks.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-key-bin-'));
+  const before = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = before;
+    fs.rmSync(bin, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(bin, 'osascript'), `#!/bin/sh\necho "key:${NEW_KEY}"\n`, { mode: 0o755 });
+  process.env.PATH = bin;
+  const asUser = { appSettings: store, isAppWindow: true, secretPrompt: { platform: 'darwin' } };
+  const res = await dispatchToolCall(1, TOOL, {}, asUser);
+  assert.equal(res.result.isError, true);
+  assert.match(JSON.stringify(res), /A test run never opens the key window/);
+  assert.equal(store.getSecret('fastmailToken'), OLD_KEY);
 });

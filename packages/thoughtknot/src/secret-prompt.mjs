@@ -1,6 +1,8 @@
 // App-only "Change key" flow for the Fastmail token.
 // The local MCP process opens a native macOS window with hidden entry and seals the answer straight into
 // secrets.sealed.json. The tool takes no key argument and never returns, logs or echoes the key.
+// A key is only ever asked for after the user presses Add key or Change key in Settings. So an assistant is refused,
+// and a test run can't open the real window.
 import { execFile } from 'node:child_process';
 import { Refusal } from './schema.mjs';
 import { savingSettings } from './settings-log.mjs';
@@ -13,7 +15,7 @@ const KEY_RE = /^[\x21-\x7e]{8,512}$/;
 
 const PROMPT_SCRIPT = [
   'activate',
-  `set r to display dialog "Paste the new Fastmail API token. It is encrypted on this Mac and never sent to AI." & return & return & "This window closes after ${PROMPT_SECONDS} seconds." with title "ThoughtKnot: change Fastmail key" default answer "" with hidden answer buttons {"Cancel", "Save"} default button "Save" cancel button "Cancel" giving up after ${PROMPT_SECONDS}`,
+  `set r to display dialog "Paste the new Fastmail API token. It is encrypted on this Mac and never sent to AI." & return & return & "You see this because Add key or Change key was pressed in ThoughtKnot Settings. If that was not you, press Cancel." & return & return & "This window closes after ${PROMPT_SECONDS} seconds." with title "ThoughtKnot: change Fastmail key" default answer "" with hidden answer buttons {"Cancel", "Save"} default button "Save" cancel button "Cancel" giving up after ${PROMPT_SECONDS}`,
   'if gave up of r then return "timeout"',
   'return "key:" & text returned of r',
 ];
@@ -44,6 +46,10 @@ export async function changeFastmailKey({
   platform = process.platform,
 } = {}) {
   if (!appSettings) throw new Refusal('unavailable', 'App settings store is not configured.');
+  // Node sets this in every test file, and what a test starts gets it too.
+  if (execFileImpl === execFile && process.env.NODE_TEST_CONTEXT) {
+    throw new Refusal('unavailable', 'A test run never opens the key window.');
+  }
   if (platform !== 'darwin') {
     throw new Refusal('unavailable', 'Changing the Fastmail key here needs macOS. Your saved key is unchanged.');
   }
@@ -85,6 +91,9 @@ export async function changeFastmailKey({
 
 export async function handleChangeFastmailKeyTool(id, toolName, _args, ctx) {
   if (toolName !== CHANGE_FASTMAIL_KEY_TOOL) return null;
+  if (!ctx.isAppWindow) {
+    throw new Refusal('forbidden', 'Only the user can change this key, with Change key in Settings of the app.');
+  }
   const res = await changeFastmailKey({
     appSettings: ctx.appSettings,
     studioDb: ctx.coordinator?.researchDb,
