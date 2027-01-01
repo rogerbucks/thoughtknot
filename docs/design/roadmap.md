@@ -92,6 +92,8 @@ than TEST, because serious faults are fixed first, and then these dates move too
 
 No dates yet. Features keep shipping after Ship 5.
 
+- A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
+  the research steps (#3573) are finished (#3855)
 - From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
   drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
   Ship 4, if there is room

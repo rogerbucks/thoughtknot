@@ -32,6 +32,10 @@ see the [roadmap](roadmap.md).
 A decision comes after the thesis and rests on it. Assumption, limitation and method are labels or lines on these notes, not
 kinds of their own. Literature review, replication and peer review are for later.
 
+**Planned right after these steps: the discussion paper (#3855).** Roger asked for it on 1 January 2027. A thesis argues one position. A
+discussion paper weighs several options before a decision, and keeps the ones that were turned down with their reasons. It can also
+be used outside research, so it has to work with the steps switched off.
+
 ## What a new user sees _(Proposed)_
 
 A new hypothesis shows its statement and two buttons: **Add evidence for** and **Add evidence against**. The rest appears when it
