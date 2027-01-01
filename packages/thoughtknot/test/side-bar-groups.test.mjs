@@ -290,3 +290,31 @@ test('a view from before there were tabs can be pinned', async (t) => {
   await fx.pressKeyed('view-pin');
   assert.deepEqual(pins(fx), ['Focus, in jobs']);
 });
+
+const keyOn = (fx, el, name) =>
+  fx
+    .all()
+    .find((one) => one.classList.contains('tk-side-tree'))
+    .dispatch('keydown', { key: name, target: el });
+
+test('F2 names what the menu can rename, in the row it was pressed in, and never a topic', async (t) => {
+  const fx = await start(t);
+  const { side } = fx.ws.inner();
+  await fx.pressKeyed('side-show-all');
+  keyOn(fx, fx.byKey('side-*/garden'), 'F2');
+  assert.equal(side.naming, null);
+  const rows = tree(fx).filter((line) => line.trim() === 'diary').length;
+  assert.ok(rows > 1, 'the diary shows in two places');
+  const path = '*/garden/allotment/diary';
+  keyOn(fx, fx.byKey(`side-${path}`), 'F2');
+  assert.equal(fx.byKey('side-name').closest('.tk-side-row').dataset.path, path);
+});
+
+test('leaving a name as it was does not undo a name that another window gave it meanwhile', async (t) => {
+  const fx = await start(t);
+  await fx.menu('garden/beds', 'side-m-rename');
+  fx.repo.updateNode('beds', fx.repo.getNode('beds').rev, { title: 'Borders' });
+  await fx.ws.load();
+  await fx.name('Beds');
+  assert.equal(fx.repo.getNode('beds').title, 'Borders');
+});

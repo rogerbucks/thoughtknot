@@ -5,12 +5,13 @@ import { allResearch } from './common-words.js';
 import { openPalette } from './app-palette.js';
 import { nameBox, watchPress } from './name-box.js';
 import { barButton, keepFocus, mk } from './note-screen-menus.js';
+import { canMove } from './note-screen-move.js';
 import { isFromRight } from './note-way.js';
 import { isOthers } from './other-records.js';
 import { region } from './region.js';
 import { keepSide, openRows, readKept } from './side-bar-keep.js';
 import { bindRowDrag } from './side-bar-drag.js';
-import { makeGroup, nameRow } from './side-bar-jobs.js';
+import { makeGroup, nameRow, whatIn } from './side-bar-jobs.js';
 import { bindMenu, dotsFor, hasMenu, nameMenu } from './side-bar-menu.js';
 import { drawPins } from './side-bar-pins.js';
 import { bindEdge, drawFold, foldButton } from './side-bar-size.js';
@@ -124,31 +125,33 @@ function arrowOf(ctx, { id, path, title, isOpen }) {
 }
 
 /** Lets the user type another name in the row. */
-export function startNaming(ctx, id) {
-  ctx.side.naming = id;
+export function startNaming(ctx, id, path = null) {
+  Object.assign(ctx.side, { naming: id, namingAt: path });
   drawSideBar(ctx);
 }
 
 /** The first press on the name of a group opens or closes it. A second one right after it puts that back, and renames it. */
-function pressGroup(ctx, { id, isOpen }) {
+function pressGroup(ctx, { id, path, isOpen }) {
   const { side } = ctx;
   const { pressed } = side;
   const isTwice = pressed?.id === id && Date.now() - pressed.at < TWICE_MS && Boolean(ctx.userApi());
   side.pressed = isTwice ? null : { id, at: Date.now() };
-  if (isTwice) side.naming = id;
+  if (isTwice) Object.assign(side, { naming: id, namingAt: path });
   setOpen(ctx, id, !isOpen);
 }
 
 function boxFor(ctx, { id, path, node }) {
   const { side, doc } = ctx;
+  // Another window can give it another name while this one is typed.
+  const was = node.title ?? '';
   const end = (text) => {
     side.naming = null;
     drawSideBar(ctx);
-    if (text !== null) nameRow(ctx, id, text);
+    if (text !== null) nameRow(ctx, id, text, was);
   };
   const after = () => findRow(side.list, path)?.querySelector('.tk-side-name')?.focus();
   const { isPressed } = side;
-  const more = { label: say('name'), value: node.title ?? '', cls: 'tk-side-box', most: 300 };
+  const more = { label: say('name'), value: was, cls: 'tk-side-box', most: 300 };
   return nameBox(doc, { key: 'side-name', ...more, isPressed, end, after });
 }
 
@@ -177,7 +180,7 @@ function rowOf(ctx, row, { isStop, isNaming }) {
     return item;
   }
   item.append(name);
-  const of = { id, path, startNaming: (one) => startNaming(ctx, one) };
+  const of = { id, path, startNaming: (one) => startNaming(ctx, one, path) };
   if (hasMenu(ctx, row)) item.append(dotsFor(ctx, of, { key: `side-more-${path}`, name: title }));
   // One row at a time takes the Tab key. The arrow keys go to the others.
   for (const el of item.querySelectorAll('button')) el.tabIndex = isStop ? 0 : -1;
@@ -221,7 +224,9 @@ function drawTree(ctx) {
   if (isHead) name.setAttribute('aria-current', 'page');
   const all = mk(doc, 'ul', 'tk-side-list');
   const stop = rows.find((row) => row.isHere) ?? rows[0];
-  const named = rows.find((row) => row.id === side.naming);
+  // It can show in several places, and the box goes in the row that was pressed.
+  const sames = rows.filter((row) => row.id === side.naming);
+  const named = sames.find((row) => row.path === side.namingAt) ?? sames[0];
   // One that is not in sight can't be named, and must not take the keyboard later.
   if (!named) side.naming = null;
   all.append(...rows.map((row) => rowOf(ctx, row, { isStop: row === stop, isNaming: row === named })));
@@ -300,7 +305,7 @@ function onKey(ctx, ev) {
   const jobs = {
     ArrowDown: () => go(rows[nth + 1]),
     ArrowUp: () => go(rows[nth - 1]),
-    F2: () => at.querySelector('.tk-side-dots') && startNaming(ctx, id),
+    F2: () => canMove(ctx, whatIn(ctx, path).nodes) && startNaming(ctx, id, path),
     Home: () => go(rows[0]),
     End: () => go(rows.at(-1)),
     [inward]: () =>

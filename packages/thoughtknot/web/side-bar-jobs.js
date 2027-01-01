@@ -154,14 +154,15 @@ export const makeGroup = (ctx, holder, path = null) =>
     }
     openRows(ctx).set(holder, true);
     keepSide(ctx);
-    ctx.side.naming = id;
+    Object.assign(ctx.side, { naming: id, namingAt: null });
   });
 
 /** Takes the group away. What is in it moves up to where the group was. */
 export const removeGroup = (ctx, id) => ctx.screen.run(() => deleteItem(ctx, nodeOf(ctx, id)));
 
-export const nameRow = (ctx, id, text) => {
+/** `was` is the name that the user started from. */
+export const nameRow = (ctx, id, text, was) => {
   const node = nodeOf(ctx, id);
   const next = text.trim();
-  if (node && next && next !== (node.title || untitled())) void ctx.saveTitle(id, next, node.title ?? '');
+  if (node && next && next !== (was || untitled())) void ctx.saveTitle(id, next, was);
 };
