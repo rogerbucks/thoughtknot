@@ -3,7 +3,7 @@
 // changes it afterwards, and it outlives the link and the note that the evidence came from. Only entries by the user say
 // how it stands. No assistant reads these.
 import { startsAs } from './baseline-places.mjs';
-import { nowUtcZ, sha256Canonical } from './core-repo-helpers.mjs';
+import { sha256Canonical } from './core-repo-helpers.mjs';
 import { wordsOf } from './evidence.mjs';
 import { CHALLENGES, hasMarks, logChallenge } from './research-challenge-guard.mjs';
 import { heldIn, needMe } from './research-guard.mjs';
@@ -14,6 +14,13 @@ import { BY_ME } from './who-writes.mjs';
 /** Any one of these means that it could change a decision, so then it can't wait. */
 export const TESTS = Object.freeze(['flips', 'size', 'undo', 'depends']);
 const MOST_LETTERS = 4000;
+
+/** The day where the app runs, which is the user's. The user picks a day to look again by their own calendar. */
+const today = () => {
+  const at = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+};
 
 const read = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
 
@@ -62,7 +69,7 @@ function cameBack(db, challenge, { saw, until, ...answer }, about) {
   // Evidence that is gone says nothing new.
   if ((now.words !== null && now.words !== saw.words) || now.why !== saw.why) return 'evidence';
   if (now.decisions.some((id) => !saw.decisions.includes(id))) return 'decision';
-  return answer.kind === 'later' && until && until <= nowUtcZ().slice(0, 10) ? 'day' : null;
+  return answer.kind === 'later' && until && until <= today() ? 'day' : null;
 }
 
 /** One challenge as it stands: 'check' until the user looked at it, 'open', 'answered', or 'gone' once they took it away. */

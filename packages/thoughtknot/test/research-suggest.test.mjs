@@ -2,8 +2,9 @@
 // What an assistant suggests for a step (#3573): it counts for nothing until the user takes it over.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { challengesOf } from '../src/research-challenges.mjs';
 import { MOST_SUGGESTED, readSuggestion } from '../src/research-shape.mjs';
-import { readResearch } from '../src/research-links.mjs';
+import { joinSteps, readResearch } from '../src/research-links.mjs';
 import { setSteps } from '../src/research-steps.mjs';
 import { useSuggestion } from '../src/research-suggest.mjs';
 import { writingAs } from '../src/who-writes.mjs';
@@ -114,4 +115,24 @@ test('with the steps off nothing can be suggested, and the limit counts a real s
   }
   await v.change('claim', { content_json: { text: 'research_suggested', more: { research_suggested: 1 } } });
   await assert.rejects(v.suggest('claim', { step: 'finding' }), /already hold a suggestion/);
+});
+
+test('an assistant that leaves a waiting suggestion out of what it saves does not remove it', async (t) => {
+  const v = open(t);
+  await v.suggest('claim', { step: 'thesis' });
+  await v.change('claim', { content_json: { text: 'New words' } });
+  assert.deepEqual(v.content(), { text: 'New words', research_suggested: { step: 'thesis' } });
+});
+
+test('a result that was taken over from a suggestion answers no challenge', async (t) => {
+  const v = open(t);
+  await v.suggest('claim', { step: 'hypothesis', result: { is: 'supported', why: 'It rained' } });
+  v.use('step');
+  v.add('dry');
+  user(() => joinSteps(v.repo, { kind: 'contradicts', from: 'dry', to: 'claim', why: 'No rain' }, BY_ME));
+  v.use('result');
+  assert.deepEqual(
+    challengesOf(v.db.db, 'claim').map((one) => one.state),
+    ['open'],
+  );
 });
