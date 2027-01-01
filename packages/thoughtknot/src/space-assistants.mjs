@@ -1,9 +1,10 @@
 // What the screens ask about assistants (#3553, step 6): which one may use which workspace, how far it is trusted, and the
 // cards for what it asked. Only for the signed-in user of the browser. What gives an assistant more asks for the user's
 // passkey or access code again. What takes something away does not.
-import { CEILINGS, JOBS, STARTING_JOBS } from './ai-levels.mjs';
+import { SETTINGS, jobsOf, logAccess } from './access-log.mjs';
 import { askAgain, requireAgain } from './ask-again.mjs';
 import { clearExternalMcpHandlerCache } from './external-callers.mjs';
+import { MAIN_TOPIC, readFinanceTopics, setFinanceTopics } from './finance-topics.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import {
@@ -24,19 +25,7 @@ import { nameOfOldToken, oldTokens, sayOldToken } from './space-old-tokens.mjs';
 import { changeAccess } from './spaces.mjs';
 
 const ROUTE = '/api/host/assistants';
-/** The kinds of work that a connection from outside can ever get, except to read, which is what giving it means. */
-const SETTINGS = JOBS.filter((job) => job !== 'private' && job !== 'research');
-const MAIN_TOPIC = 'workspace-main';
 const ORDER = ['no', 'ask', 'yes'];
-
-const jobsOf = ({ level, jobs }) =>
-  Object.fromEntries(
-    SETTINGS.map((job) => {
-      const most = CEILINGS[level][job];
-      const now = jobs[job] ?? STARTING_JOBS[level][job];
-      return [job, { now: ORDER[Math.min(ORDER.indexOf(now), ORDER.indexOf(most))], most }];
-    }),
-  );
 
 const viewOf = (one) => ({
   id: one.id,
@@ -144,23 +133,48 @@ function assertAsked({ app }, list, id, { code, jobs, mark }) {
   if (!isSame) throw new Refusal('conflict', 'It does not ask for this any more.');
 }
 
+const ownTopics = ({ store }) =>
+  store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
+
 /** The topics to pick from. The one that every note starts in has no record of its own until it is changed. */
 const topicsOf = (spaces, code) =>
   spaces.run(
     code,
-    ({ store }) => {
-      const found = store.list('research', 'topics').map(({ id, title, name }) => ({ id, title: title || name || id }));
+    (parts) => {
+      const marked = readFinanceTopics(parts.coordinator.researchDb);
+      const found = ownTopics(parts).map((one) => ({ ...one, isFinance: marked.includes(one.id) }));
       const hasMain = found.some(({ id }) => id === MAIN_TOPIC);
-      return hasMain ? found : [{ id: MAIN_TOPIC, title: null }, ...found];
+      return hasMain ? found : [{ id: MAIN_TOPIC, title: null, isFinance: false }, ...found];
     },
     { mayUpdate: true },
   );
 
+const markFinance = (spaces, code, ids) =>
+  spaces.run(code, (parts) => setFinanceTopics(parts.coordinator.researchDb, ids, ownTopics(parts)), {
+    mayUpdate: true,
+  });
+
+const logOf = (spaces) => ({
+  run: (code, fn) => spaces.run(code, ({ coordinator }) => fn(coordinator.researchDb), { mayUpdate: true }),
+  onFault: spaces.app.onFault,
+});
+
+/** Changes the sealed list, and writes in the history of each workspace what that changed there. */
+async function changeAndLog(spaces, change) {
+  let was = null;
+  const after = changeAccess(spaces.app, (before) => {
+    was = before;
+    return change(before);
+  });
+  await logAccess(logOf(spaces), was, after);
+  return after;
+}
+
 /** Makes a token for an outside assistant, with one workspace. Its secret is in this answer and nowhere else. */
-function makeOne(app, body) {
+async function makeOne(spaces, body) {
   const { name, level = 'untrusted', topics, days = 30, code } = body;
   let made = null;
-  const list = changeAccess(app, (before) => {
+  const list = await changeAndLog(spaces, (before) => {
     // What it may do is asked for each kind of work, so it is not also limited here.
     const scope = { topics, allowPropose: true };
     made = withNewConnection(before, { kind: 'token', name, level, scope, ttlDays: days });
@@ -195,13 +209,15 @@ export async function handleAssistantScreens(ctx) {
       return true;
     }
     await requireAgain(ctx, what, proof);
-    const { list: after, ...made } = makeOne(app, body);
+    const { list: after, ...made } = await makeOne(spaces, body);
     sendJson(res, 201, { ...viewAll(spaces, after, externalTokens), ...made });
     return true;
   }
   if (id === 'before' && action === 'say') {
-    const change = (fn) => changeAccess(app, fn);
-    const after = isQuestion ? list : sayOldToken({ externalTokens, change }, list, body);
+    let change = null;
+    const keep = { externalTokens, change: (fn) => (change = changeAccess(app, fn)) };
+    const after = isQuestion ? list : sayOldToken(keep, list, body);
+    if (change) await logAccess(logOf(spaces), list, change);
     if (!isQuestion) clearExternalMcpHandlerCache(externalMcpHandlers, body.token);
     sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;
@@ -209,9 +225,26 @@ export async function handleAssistantScreens(ctx) {
   if (id === 'strangers' && action === 'stop') {
     const { code, levels } = findSpace(list, body.code);
     const left = levels.filter((level) => level !== 'untrusted');
-    const after = isQuestion ? list : changeAccess(app, (before) => withLevelsOf(before, code, left));
+    const after = isQuestion ? list : await changeAndLog(spaces, (before) => withLevelsOf(before, code, left));
     if (!isQuestion) for (const one of list.connections) clearExternalMcpHandlerCache(externalMcpHandlers, one.id);
     sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
+    return true;
+  }
+  if (id === 'finance-topics') {
+    const { code } = findSpace(list, action);
+    const ids = Array.isArray(body.topics) ? body.topics : [];
+    // A topic that loses its mark is open to every assistant that may read here.
+    const isLess = (await topicsOf(spaces, code)).some((one) => one.isFinance && !ids.includes(one.id));
+    const what = purposeOf(id, code, body);
+    if (isQuestion) {
+      sendJson(res, 200, { again: isLess ? await askAgain(ctx, what) : null, isNeeded: isLess });
+      return true;
+    }
+    if (isLess) await requireAgain(ctx, what, proof);
+    await markFinance(spaces, code, body.topics);
+    // What was read for one of them stays ready for nobody.
+    for (const one of list.connections) clearExternalMcpHandlerCache(externalMcpHandlers, one.id);
+    sendJson(res, 200, viewAll(spaces, list, externalTokens));
     return true;
   }
   if (!Object.hasOwn(ACTIONS, action ?? '')) throw new Refusal('not_found', 'Unknown API route.');
@@ -229,7 +262,7 @@ export async function handleAssistantScreens(ctx) {
     if (!needsProof && isMore(findOne(now, id), body)) throw new Refusal('conflict', 'It was just changed. Try again.');
     return run(now, id, body);
   };
-  const after = run ? changeAccess(app, change) : list;
+  const after = run ? await changeAndLog(spaces, change) : list;
   if (action === 'allow' || action === 'refuse') dropAsk(app.configDir, id, findSpace(list, body.code).code, body.mark);
   // The tools of one that lost something stay ready for nobody.
   clearExternalMcpHandlerCache(externalMcpHandlers, id);

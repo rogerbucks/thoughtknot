@@ -4,6 +4,7 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
+import { FINANCE_TOPICS, isInFinanceTopic } from './finance-topics.mjs';
 import { guardOptions, listKept, listOptions, optionColumns } from './leave-out-options.mjs';
 import { guardUntold } from './letting-go.mjs';
 import {
@@ -53,8 +54,7 @@ const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', 
 /** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
 export const ROWS = Object.freeze({
   // An old import kept versions of records in here.
-  vault_meta:
-    "key NOT LIKE 'backup_history%' AND key <> 'data_emptying' AND key NOT IN (SELECT key FROM temp.left_out_kept)",
+  vault_meta: `key NOT LIKE 'backup_history%' AND key NOT IN ('data_emptying', '${FINANCE_TOPICS}') AND key NOT IN (SELECT key FROM temp.left_out_kept)`,
   nodes: isIn('id'),
   edges: `${isIn('from_id')} AND ${isIn('to_id')} AND ${isTie}`,
   placements: `${isIn('parent_id')} AND ${isIn('child_id')} AND ${isTie}`,
@@ -188,6 +188,8 @@ function makeLists(db, jobs, from) {
   }
   if (types.length > untold.length) {
     addTypes(types);
+    if (jobs.includes('finance'))
+      db.exec(`INSERT OR IGNORE INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isInFinanceTopic('n')}`);
     addWhatBelongs(db, types);
   }
   const refs = readRefs(db, { isByRow: true });
@@ -286,8 +288,11 @@ export function guardChanges(db, jobs, from = null) {
   const refuse = (name, when, table, test) =>
     db.exec(`CREATE TEMP TRIGGER "left_out_${table}_${name}" BEFORE ${when} ON main."${table}"
       WHEN ${test} BEGIN SELECT refuse_left_out(); END`);
-  refuse('add', 'INSERT', 'nodes', isOfType('NEW', types));
-  refuse('change', 'UPDATE', 'nodes', `${unlessGoing(isOut('OLD.id'), ['OLD.id'])} OR ${isOfType('NEW', types)}`);
+  const isNewOne = jobs.includes('finance')
+    ? `(${isOfType('NEW', types)} OR ${isInFinanceTopic('NEW')})`
+    : isOfType('NEW', types);
+  refuse('add', 'INSERT', 'nodes', isNewOne);
+  refuse('change', 'UPDATE', 'nodes', `${unlessGoing(isOut('OLD.id'), ['OLD.id'])} OR ${isNewOne}`);
   refuse('remove', 'DELETE', 'nodes', isOut('OLD.id'));
   // A comment or a link that is a record says in its words what it is on.
   const isOnOne = `LOWER(NEW.kind) IN (${quoted(ABOUT_ANOTHER.filter((kind) => kind !== 'journal'))})

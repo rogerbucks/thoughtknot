@@ -96,6 +96,16 @@ function write(db, group, diff) {
 }
 
 /**
+ * What the user chose in the window with all workspaces. It is only to read: it can give an assistant more, so it is changed
+ * back in that window, which asks who it is. Each one of `choices` has a path, a name, and what it was and became in words.
+ */
+const ONLY_TO_READ = Object.freeze(['assistants', 'finance_topics']);
+export function logChoices(db, group, choices) {
+  if (!ONLY_TO_READ.includes(group)) throw new Error(`Unknown choices: ${group}`);
+  write(db, group, choices);
+}
+
+/**
  * Saves settings and writes in the log what that changed. `read` gives them as they are, `save` saves them and `keys` are
  * the names of the keys that it saves or clears, or with `isFailed` those that it got to before it failed. With no notes open there is no log, and they are saved all the same.
  */
@@ -165,7 +175,8 @@ export function settingsLabel(rows) {
 
 /** What each setting was and became, or null when the log has none of that. One that is hidden is left out. */
 export function valuesOf(rows) {
-  const all = rows.filter(isSettings).flatMap((row) => {
+  const canGoBack = (row) => isSettings(row) && !ONLY_TO_READ.includes(row.record_id);
+  const all = rows.filter(canGoBack).flatMap((row) => {
     const group = row.table_name === SETTINGS ? row.record_id : row.table_name;
     return diffOf(row).map((one) => ({ ...one, group, key: one.path.slice(1) }));
   });
