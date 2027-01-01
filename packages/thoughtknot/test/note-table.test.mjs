@@ -1036,7 +1036,7 @@ test('rows that wait are still there after the app was closed, each in its colum
     typeOn(fx, 'D', 'i', 'Enter', 'E', 'd');
     await wait(400);
     await close(fx);
-    assert.ok(![...Object.values(fx.storage)].some((one) => /Di|Ed/.test(String(one))), 'only as a secret');
+    assert.ok(![...fx.storage.kept.values()].some((one) => /"(?:Di|Ed)"/.test(one)), 'only as a secret');
     const next = await openRealScreen(t, 'jobs', { from: fx });
     await untilSaved(next);
     await wait(400);
@@ -1278,4 +1278,58 @@ test('rows that an earlier version kept are stored too', async (t) => {
     ['Bo', 'Cy'],
   );
   assert.deepEqual(waitingLines(next), []);
+});
+
+test('a value of a new row never turns up in the other vault, whenever that one is opened', async (t) => {
+  for (const ms of [0, 60, 130, 200, 270]) {
+    const fx = await open(t);
+    await fx.type('seeds', 'Owner', 'Bo');
+    slow(fx, 80);
+    typeOn(fx, 'S', 'e', 'c', 'r', 'e', 't', 'Enter');
+    await new Promise((go) => setTimeout(go, ms));
+    await fx.ws.leaveVault({ maxMs: 0 });
+    fx.zone = 'private';
+    fx.ws.enterVault();
+    await wait(400);
+    const { local } = fx.ws.inner();
+    assert.doesNotMatch(fx.words(fx.hostEl), /Secret/, `after ${ms}`);
+    assert.ok(![...local.unsaved.keys(), ...local.fieldDrafts.keys()].some((key) => key.includes('/private/')));
+    assert.ok(![...fx.storage.kept.keys()].some((key) => key.includes('tk-kept/private/')));
+    fx.before = null;
+    fx.zone = 'research';
+    fx.ws.enterVault();
+    await fx.ws.load();
+    await untilSaved(fx);
+    await wait(100);
+    const added = fx.inside('jobs').slice(2);
+    assert.deepEqual(
+      added.map((id) => fx.props(id).Owner),
+      ['Secret'],
+      `after ${ms}`,
+    );
+  }
+});
+
+test('with nothing in the box, Undo is about the row before it, and with words it is about them', async (t) => {
+  const fx = await open(t);
+  fx.byKey('new-row').focus();
+  typeOn(fx, 'A');
+  const press = (more) => {
+    let isStopped = false;
+    const el = fx.doc.activeElement;
+    el.onkeydown({ key: 'z', target: el, preventDefault() {}, stopPropagation: () => (isStopped = true), ...more });
+    return isStopped;
+  };
+  assert.equal(press({ ctrlKey: true }), true);
+  assert.ok(isOnNewRow(fx));
+  typeOn(fx, 'Enter');
+  await wait(100);
+  for (const more of [{ ctrlKey: true }, { metaKey: true, shiftKey: true, key: 'Z' }]) {
+    fx.byKey('box-new-row').focus();
+    assert.equal(press(more), false, 'the app hears of it');
+    assert.equal(fx.doc.activeElement.dataset.k, 'new-row');
+  }
+  await fx.pressKey('z');
+  await settle();
+  assert.equal(fx.inside('jobs').length, 2);
 });
