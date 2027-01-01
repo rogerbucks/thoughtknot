@@ -168,6 +168,8 @@ export async function openRealScreen(
   for (const name of ['load', 'focusContainer']) {
     const run = ws[name];
     ws[name] = async (...given) => {
+      // What a test changes in the vault itself shows, as after Show. With `fx.isOther` another window did it.
+      ws.inner().local.takesAll = !fx.isOther;
       await run(...given);
       await drawn();
     };

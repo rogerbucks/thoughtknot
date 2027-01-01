@@ -36,7 +36,6 @@ const say = wordsFor('noteOptionsPanel', {
   look: 'Look',
   options: 'Options',
   areaKindTag: 'By topic, kind or tag, for now',
-  savedViews: 'Saved views',
   findFieldName: 'Find a field, or name a new one',
   newFieldWhat: 'New field: {name}. What kind?',
   formula: 'Formula',
@@ -120,8 +119,6 @@ export function buildOptions(ctx, body, add) {
   parts.filter.append(menuHeading(doc, say('areaKindTag')));
   add('filterHost', 'tk-focus-host', parts.filter);
   add('lookHost', 'tk-nm-part', parts.look);
-  parts.look.append(menuHeading(doc, say('savedViews')));
-  add('overrideHost', 'tk-override-host', parts.look);
   ui.showOptions = show;
   show('fields');
 }

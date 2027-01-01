@@ -5,7 +5,7 @@ import { dateOf, dayOf } from '../web/field-values.js';
 import { notFit } from '../web/field-words.js';
 import { NAME, CHECKED, opsFor, ruleWords, shadesOf, testOf } from '../web/note-rules.js';
 import { region, useRegion } from '../web/region.js';
-import { addRow as addTo, openTable, settle } from './note-table-fixture.mjs';
+import { addRow as addTo, draftIn, openTable, settle } from './note-table-fixture.mjs';
 
 const field = (id, kind, more = {}) => ({ id, key: id, name: id, kind, choices: [], settings: {}, ...more });
 const cost = field('cost', 'money', { settings: { currency: 'AUD' } });
@@ -131,9 +131,7 @@ const type = async (fx, key, text) => {
   await settle();
 };
 const saved = (fx) =>
-  JSON.parse(
-    fx.db.db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:options'").get().deltas_json,
-  );
+  JSON.parse(fx.db.db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:draft'").get().deltas_json);
 
 /** The table with a filter that only lets through a cost over 100. */
 async function openFiltered(t) {
@@ -355,6 +353,8 @@ test('on cards the colours show too, and a note inside says that its own filter 
   await press(fx, 'options-colours');
   await press(fx, 'colour-add');
   await type(fx, 'colour-0-value', '100');
+  // In the note above, a note shows as it is saved.
+  await press(fx, 'view-save');
   fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { default_layout: 'flow' });
   await fx.ws.load();
   await settle();
@@ -423,7 +423,7 @@ test('a filter that is removed while its value was typed stays away, and the oth
   );
   assert.ok(!fx.all().some((el) => /not changed/.test(el._text)));
   await typeAndPress(fx, 'filter-0-value', 'x', 'filter-0-off');
-  assert.deepEqual(saved(fx).filter.rules, []);
+  assert.equal(draftIn(fx), null, 'as it was saved, so there is no change left to keep');
 });
 
 test('two rules about words both show, on a cell and on a card', async (t) => {

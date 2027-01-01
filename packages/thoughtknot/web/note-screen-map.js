@@ -5,6 +5,7 @@
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
 import { insetOf, leftOutOn, restOf, sizeInColumn, spotOf } from './item-place.js';
 import { placeFor, sizePatch } from './item-size.js';
+import { takeAll } from './note-views-held.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, behindOn, inkBody, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -316,6 +317,7 @@ export function spaceMap(ctx, note, space) {
     });
     holdPlaces(ctx);
     const options = spaceRow(ctx, note.id, space);
+    takeAll(ctx);
     await saveOnMap(ctx, body, own, { message: say('changedSpaceBetween'), options });
   });
 }

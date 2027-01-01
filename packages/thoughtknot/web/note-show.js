@@ -4,6 +4,7 @@
 import { barButton, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { fitKept } from './kept-ink.js';
 import { bindShow, isAway, isDrawing } from './note-show-keys.js';
+import { shownNote } from './note-views.js';
 import { resolveEffectiveView } from './view-overrides.js';
 import { aimAt, isSmallWhole, itemsOfNote, leaveOut, letGo, lightUp } from './note-show-view.js';
 import { clearSlide, readSlides, showSlide } from './note-show-slides.js';
@@ -229,7 +230,10 @@ function createShow(ctx) {
   /** Tabs show one at a time, so for slides all of them are put on the page. */
   const unfold = () => {
     const { layout_mode: mode } = resolveEffectiveView(
-      local.nodes.find((n) => n.id === show.noteId),
+      shownNote(
+        ctx,
+        local.nodes.find((n) => n.id === show.noteId),
+      ),
       local.activeOverride,
     );
     const needsAll = show.how === 'slides';

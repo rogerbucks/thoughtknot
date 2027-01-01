@@ -98,8 +98,11 @@ export function listViewOverrides(
 ) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
   // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
-  const clauses = ['deleted_at IS NULL', ownerId ? 'owner_id = ?' : "owner_id NOT LIKE 'app:%'"];
-  const params = ownerId ? [ownerId] : [];
+  // It can name a few, with a comma between them.
+  const owners = ownerId ? ownerId.split(',').slice(0, 10) : [];
+  const asked = `owner_id IN (${owners.map(() => '?').join(', ')})`;
+  const clauses = ['deleted_at IS NULL', ownerId ? asked : "owner_id NOT LIKE 'app:%'"];
+  const params = [...owners];
   if (targetContainerId) {
     clauses.push('target_container_id = ?');
     params.push(targetContainerId);

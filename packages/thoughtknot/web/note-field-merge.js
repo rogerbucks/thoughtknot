@@ -1,6 +1,7 @@
 // Putting a field together with another one, such as Cost with cost (#3346). It says what will happen first. Where a note
 // has both and they differ, the user picks, and nothing is merged until every one of those has an answer.
 
+import { takeAll } from './note-views-held.js';
 import { formulaOf } from './field-values.js';
 import { kindInside } from './field-words.js';
 import { inWords, whenReleased } from './note-fields-data.js';
@@ -73,6 +74,7 @@ async function merge(ctx, view, field, into) {
       const body = { from: field.id, picks: answers };
       const out = await ctx.userApi()(urlOf(ctx, into.id), { method: 'POST', body });
       view.close();
+      takeAll(ctx);
       await ctx.loadStage();
       const message = say('mergedIntoBin', { name: field.name, name2: into.name, count: out.notes });
       showUndoToast({ doc, hostEl, message, onUndo: undoThis(ctx), durationMs: LONG_MS });
