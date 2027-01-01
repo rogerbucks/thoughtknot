@@ -265,7 +265,7 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /unsent\.cover\(document, 'signOut'\);\s+await stage2Workspace\?\.leaveVault\(\);/);
   assert.match(app, /await changes\.allSent\(\);\s+try \{\s+await api\('\/api\/auth\/logout'/);
   assert.match(app, /privateNotes\.signedOut\(\);\s+uncover\(\);/);
-  assert.match(app, /if \(state\.authenticated\) \{\s+uncover\(\);\s+return void setStatus\(err\.message\);/);
+  assert.match(app, /if \(state\.authenticated\) \{\s+setStatus\(err\.message\);\s+return void uncover\.failed\(/);
   assert.match(app, /unsaved: \(\) => \[[^\]]*isAtWork\.typedWords\(\)/);
   assert.match(
     app,

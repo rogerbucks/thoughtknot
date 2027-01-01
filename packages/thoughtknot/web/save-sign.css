@@ -195,7 +195,25 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
   text-align: center;
 }
 
-body[data-tk-covered] > :not(.tk-closing, .tk-unsent),
-body[data-tk-covered] > :not(.tk-closing, .tk-unsent) * {
+.tk-closing-ask {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 28rem;
+}
+
+.tk-closing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.tk-closing-row > button {
+  min-block-size: 44px;
+}
+
+/* The window to sign in again lies over the cover, because the session can end while the cover asks something. */
+body[data-tk-covered] > :not(.tk-closing, .tk-unsent, #auth-dialog, #tk-auth-dialog),
+body[data-tk-covered] > :not(.tk-closing, .tk-unsent, #auth-dialog, #tk-auth-dialog) * {
   visibility: hidden !important;
 }
