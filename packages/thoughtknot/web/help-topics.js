@@ -134,6 +134,7 @@ export const HELP_TOPICS = Object.freeze([
       'Give the items in a note a number field, such as a cost.',
       'Press Layout and choose Dashboard, Scatter or Blocks by size.',
       'Below the layouts, choose which number it goes by.',
+      'In a chart of a data table, "A bar for" adds up the rows of each group, such as each supplier.',
     ],
     at: ['notes'],
     run: 'layout',

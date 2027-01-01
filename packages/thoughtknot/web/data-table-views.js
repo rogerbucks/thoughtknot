@@ -2,6 +2,7 @@
 // items of a small screen of their own, so the layouts of notes draw them as they draw notes. The table stays the one place
 // where they are kept: pressing a row opens the same panel as its number in the table does.
 
+import { barsBy, drawGroups, pickBy } from './data-table-bars.js';
 import { letRowsMove } from './data-table-drag.js';
 import { lookAgain, modelOf, reload, waysOf } from './data-table-model.js';
 import { openRow } from './data-table-row.js';
@@ -223,8 +224,15 @@ function drawPivot(ctx, { node, places, nodesById }) {
   return isBare ? say('needsValue') : [renderPivot(ctx, node, { items: places }, nodesById)];
 }
 
-function drawBars(ctx, { node, places, nodesById, pick, drawChart }) {
+function drawBars(ctx, { view, node, places, nodesById, pick, drawChart }) {
   const numbers = ctx.local.fields.filter(({ kind }) => isNumberKind(kind));
+  const axis = barsBy(ctx, chartOf(ctx, node));
+  view.hasGroups = axis !== null;
+  pickBy(ctx, axis, pick);
+  if (axis) {
+    const size = measuresOf(ctx, node.id, [...nodesById.values()]).size ?? numbers[0] ?? null;
+    return drawGroups(view, ctx, { axis, size, how: chartOf(ctx, node).how, numbers, pick });
+  }
   if (numbers.length === 0) return say('needsNumber');
   const { size } = measuresOf(ctx, node.id, [...nodesById.values()]);
   if (!size) return say('needsValue');
@@ -239,6 +247,8 @@ function drawBars(ctx, { node, places, nodesById, pick, drawChart }) {
   // The list above says which number it is, where there is one.
   return ctx.local.activeContainerId ? drawn.slice(-1) : drawn;
 }
+
+const chartOf = (ctx, node) => optionsOf(ctx, node.id).measures;
 
 const DRAWS = { board: drawBoard, calendar: drawDated, schedule: drawDated, pivot: drawPivot, chart: drawBars };
 
@@ -255,7 +265,7 @@ function drawRows(view, got) {
     changes[key] = change;
   };
   const nodesById = new Map(items.map((item) => [item.id, item]));
-  const job = { node, as, places: screen.local.placements, nodesById, pick };
+  const job = { view, node, as, places: screen.local.placements, nodesById, pick };
   Object.assign(job, { drawChart: view.drawChart, isCut: got.count > got.rows.length });
   const drawn = DRAWS[as](screen, job);
   const parts = typeof drawn === 'string' ? [mk(ctx.doc, 'p', 'tk-embed-say', drawn)] : drawn;
@@ -276,7 +286,7 @@ function aboutRows(view, { count, all }) {
   const isFiltered = waysOf(ctx, model).filter.rules.length > 0 && count < all;
   return [
     isFiltered && count > 0 && say('some', { count, all }),
-    count > MOST[as] && !IS_WHOLE[as] && say('first', { shown: MOST[as], count }),
+    count > MOST[as] && !IS_WHOLE[as] && !view.hasGroups && say('first', { shown: MOST[as], count }),
   ].filter(Boolean);
 }
 
@@ -299,8 +309,8 @@ function drawAll(view, { isTold = false } = {}) {
   const isSame = got.key === view.drawnKey;
   // Only its name is kept: the rows go when the vault is left.
   view.drawnKey = got.key;
-  state.append(...aboutRows(view, got).map(line));
-  if (isTold && isSame) return;
+  const about = () => state.append(...aboutRows(view, got).map(line));
+  if (isTold && isSame) return void about();
   const { count, all } = got;
   const [was] = body.querySelectorAll(SCROLLERS);
   const at = was && { scrollLeft: was.scrollLeft, scrollTop: was.scrollTop };
@@ -311,6 +321,8 @@ function drawAll(view, { isTold = false } = {}) {
     else body.append(...drawRows(view, got));
     markRows(view, body);
   });
+  // Once it is drawn, because bars for groups cover all rows.
+  about();
   const [now] = body.querySelectorAll(SCROLLERS);
   if (now && at) Object.assign(now, at);
 }

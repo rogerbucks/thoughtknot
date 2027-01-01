@@ -293,3 +293,43 @@ test('a row is not moved over a change from somewhere else, and not in a frozen 
   await drag(kept, kept.item('Rose'), laneOf(kept, 'South'));
   assert.notEqual((await kept.read())[0].c_4, fern.c_4);
 });
+
+test('a chart has a bar for each group, added up over all rows', async (t) => {
+  const plants = Array.from({ length: 150 }, (_, i) => [`Plant ${i}`, '2', null, i < 10 ? 'South' : 'North']);
+  const fx = await openView(t, 'chart', { rows: [...plants, ['Loose', '5', '2026-01-15', null], ['Odd', 'x', null, 'North']] }); // prettier-ignore
+  const bars = () => fx.has('tk-chart-bar-row').map((el) => el.children.map((one) => one._text ?? '').join('|'));
+  const until = async (test) => {
+    for (let n = 0; n < 30 && !test(); n += 1) await fx.settle();
+  };
+  assert.match(fx.said(), /first 100 of 152 rows/);
+  await fx.choose('by', 'c_4');
+  await until(() => bars().length === 3);
+  assert.deepEqual(bars().map((one) => one.replace(/A?\$/, '')), ['North||280', 'South||20', 'No Bed||5']); // prettier-ignore
+  assert.doesNotMatch(fx.said(), /first 100/, 'they cover all rows');
+  assert.match(fx.said(), /1 row has a Price that does not fit/);
+  assert.ok(
+    fx.has('tk-chart-bar-row').every((el) => el.tagName !== 'BUTTON'),
+    'there is no row to open',
+  );
+  await fx.choose('how', 'rows');
+  await until(() => /141/.test(fx.said()));
+  assert.deepEqual(bars(), ['North||141', 'South||10', 'No Bed||1']);
+  assert.deepEqual([(await fx.stored()).measures.by, (await fx.stored()).measures.how], ['c_4', 'rows']);
+  await fx.choose('by', '');
+  assert.equal(bars().length, 100, 'a bar for each row again');
+});
+
+test('groups by words stand from the largest to the smallest, and a table without numbers counts its rows', async (t) => {
+  const columns = [{ name: 'Supplier', kind: 'text' }];
+  const fx = await openView(t, 'chart', { columns, rows: [['Ann'], ['Bo'], ['Bo'], [null]], options: { measures: { by: 'c_1' } } }); // prettier-ignore
+  for (let n = 0; n < 30 && fx.has('tk-chart-bar-row').length === 0; n += 1) await fx.settle();
+  assert.deepEqual(fx.has('tk-chart-label').map((el) => el._text), ['Bo', 'Ann', 'No Supplier']); // prettier-ignore
+});
+
+test('a frozen chart keeps its groups of then', async (t) => {
+  const before = (fx) =>
+    fx.ask([{ op: 'change_rows', table: fx.id, columns: [{ id: 'c_2', kind_rev: 1 }], rows: [{ row: 1, set: ['99'], was: ['12.5'] }] }]); // prettier-ignore
+  const fx = await openView(t, 'chart', { kept: true, options: { measures: { by: 'c_4', size: 'c_2', how: 'sum' } }, before }); // prettier-ignore
+  for (let n = 0; n < 30 && fx.has('tk-chart-bar-row').length === 0; n += 1) await fx.settle();
+  assert.match(fx.said(), /North.*15\.70/);
+});
