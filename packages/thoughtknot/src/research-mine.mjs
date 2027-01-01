@@ -40,7 +40,9 @@ export function earlierOf(db, node, most = 20) {
   const ones = (held) =>
     ['result', 'likelihood', 'refute'].flatMap((part) => (held?.[part] ?? []).map((one) => ({ part, ...one })));
   const keyOf = ({ part, at, is, text }) => `${part} ${at} ${is ?? text}`;
-  const seen = new Set(ones(heldIn(node.content_json)).map(keyOf));
+  // A likelihood of an earlier statement shows nowhere else any more.
+  const isShown = ({ part, statement }) => part !== 'likelihood' || statement === node.title;
+  const seen = new Set(ones(heldIn(node.content_json)).filter(isShown).map(keyOf));
   const found = [];
   for (const row of rows.iterate(node.id)) {
     for (const one of ones(heldIn(contentSides(row)?.[1]))) {

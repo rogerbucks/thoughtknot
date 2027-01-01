@@ -27,8 +27,9 @@ export function confidenceOf(db, node, links, stepOf) {
     ...behind.map(({ note }) => ({ why: 'note', title: note.title, level: sureOf(read.get(note.id), stepOf) })),
     ...Object.values(evidenceOf(db, node)).map(({ sure }) => ({ why: 'reason', level: sure })),
   ];
-  if (parts.length === 0) return { level: 'low', why: 'nothing' };
-  if (counts.some((one) => one.kind === 'contradicts' && !one.isFrom)) parts.push({ why: 'against', level: 'medium' });
+  const isAgainst = counts.some((one) => one.kind === 'contradicts' && !one.isFrom);
+  if (parts.length === 0) return { level: 'low', why: isAgainst ? 'against' : 'nothing' };
+  if (isAgainst) parts.push({ why: 'against', level: 'medium' });
   const weakest = LEVELS.map((level) => parts.find((one) => one.level === level)).find(Boolean);
   return weakest.level === 'high' ? { level: 'high', why: 'all' } : weakest;
 }

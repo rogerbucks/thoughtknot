@@ -3,7 +3,10 @@
 import { checkAgain } from './core-repo-checks.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
+import { writersOfReasons } from './core-repo-reasons.mjs';
+import { reasonsIn } from './reasons.mjs';
 import { needMe } from './research-guard.mjs';
+import { joinSteps, linksOf } from './research-links.mjs';
 import { isMyLink } from './research-mine.mjs';
 import { needSteps, setResearch, stepOf } from './research-steps.mjs';
 import { Refusal } from './schema.mjs';
@@ -29,10 +32,29 @@ export function settle(repo, { id, rev, change }, ctx = {}) {
     const joined = joinedTo(repo, db);
     const node = setResearch(joined, { id, rev, change }, ctx);
     if (stepOf(joined.studioDb, node)?.state !== 'held' || !change.result) return node;
-    checkAgain(db, id, ctx);
+    // One Undo takes back both.
+    checkAgain(db, id, ctx, ctx.txId ? { entry: ctx.txId } : {});
     withdrawEarlier(joined, db, node, ctx);
     return joined.getNode(id);
   }).result;
+}
+
+/** Where a note can keep its words, with what is among them. */
+const WORDS = ['text', 'note', 'body', 'summary', 'blocks'];
+
+/** The reasons that the user wrote. In a new note, one by an assistant would pass for theirs, so it stays where it is. */
+function myReasons(db, node) {
+  const writers = writersOfReasons(db, node);
+  const mine = Object.entries(reasonsIn(node.content_json)).filter(([id]) => writers[id]?.by === 'me');
+  return mine.length > 0 ? { reasons: Object.fromEntries(mine) } : {};
+}
+
+/** The new draft starts with the evidence that the user stands behind, for and against, and with what the thesis rests on. */
+function takeEvidence(repo, db, { from, to }, ctx) {
+  for (const { kind, isFrom, note, why, isMine } of linksOf(repo.studioDb, from)) {
+    if (!isMine || isFrom !== (kind === 'rests_on')) continue;
+    joinSteps(repo, { kind, why, from: isFrom ? to : note.id, to: isFrom ? note.id : to }, ctx);
+  }
 }
 
 /** Starts a new draft of a thesis. The one it is made from stays held until the new one is. */
@@ -45,15 +67,17 @@ export function revise(repo, { id }, ctx = {}) {
     if (!old) throw new Refusal('not_found', `Node not found: ${id}`);
     if (stepOf(joined.studioDb, old)?.state !== 'held')
       throw new Refusal('schema', 'Only a thesis that you hold is revised.');
-    const { text, note, body } = JSON.parse(old.content_json || '{}');
-    const words = Object.fromEntries(Object.entries({ text, note, body }).filter(([, one]) => one !== undefined));
+    const content = JSON.parse(old.content_json || '{}');
+    const words = Object.fromEntries(WORDS.filter((name) => content[name] !== undefined).map((n) => [n, content[n]]));
+    const reasons = myReasons(db, old);
     const { role, kind, topic, title } = old;
     const made = joined.createNode(
-      { role, kind, topic, title, content_json: { ...words, research: { step: 'thesis' } } },
+      { role, kind, topic, title, content_json: { ...words, ...reasons, research: { step: 'thesis' } } },
       ctx,
     );
     const properties_json = { why: 'A newer version of this thesis.', research: { at: nowUtcZ() } };
     joined.createEdge({ from_id: made.id, to_id: id, kind: REVISES, properties_json }, ctx);
+    takeEvidence(joined, db, { from: id, to: made.id }, ctx);
     return made;
   }).result;
 }

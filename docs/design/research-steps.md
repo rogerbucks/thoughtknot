@@ -54,7 +54,8 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 | Draft | Held | The user | A baseline |
 | Held | Withdrawn | The user, with a reason | The last baseline and the evidence against it |
 
-- **Revising** makes a new Draft linked to the older version. The older one stays Held until the new one is, and is then Withdrawn.
+- **Revising** makes a new Draft linked to the older version. It starts with the words, and with the user's own evidence for and
+  against and their own reasons. What an assistant added stays with the older one. The older one stays Held until the new one is, and is then Withdrawn.
 - A thesis rests on findings or hypotheses. A finding can rest on a hypothesis.
 - The app never says "proved" or "disproved", because
   [science neither proves nor disproves](https://undsci.berkeley.edu/understanding-science-101/the-core-of-science-relating-evidence-and-ideas/).

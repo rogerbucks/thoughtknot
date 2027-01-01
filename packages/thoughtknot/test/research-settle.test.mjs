@@ -2,7 +2,9 @@
 // What the user makes of a step (#3573), what follows from it, and how sure the app is of the evidence.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { softDeleteEdge } from '../src/core-repo-crud.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
+import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { joinSteps, readResearch } from '../src/research-links.mjs';
 import { revise, settle } from '../src/research-settle.mjs';
 import { setSteps } from '../src/research-steps.mjs';
@@ -45,10 +47,57 @@ test('a thesis is revised in a new note, and the older one is withdrawn once the
     assert.throws(() => writingAs({ kind: 'window' }, go), /Only you/);
 });
 
+test('a new draft starts with all the words, and with the evidence and reasons of the user', (t) => {
+  const v = open(t, 'gauge', 'doubt', 'base', 'hint');
+  const blocks = [
+    { type: 'rich_text', text: 'All the words' },
+    { type: 'image', src: 'a.png' },
+  ];
+  const content_json = { summary: 'In short', blocks, reasons: { mine: { why: 'I measured it', at: '2027-01-01' } } };
+  v.add('plan', { content_json });
+  v.set('plan', { step: 'thesis', result: { is: 'held' } });
+  v.join('supports', 'gauge', 'plan');
+  v.join('contradicts', 'doubt', 'plan');
+  v.join('rests_on', 'plan', 'base');
+  writingAs({ kind: 'assistant', name: 'Sara' }, () =>
+    v.repo.createEdge({ from_id: 'hint', to_id: 'plan', kind: 'supports' }, { actorKind: 'ai', actorId: 'mcp' }),
+  );
+  const { id } = user(() => revise(v.repo, { id: 'plan' }, BY_ME));
+  const { research, ...words } = JSON.parse(v.repo.getNode(id).content_json);
+  assert.deepEqual([words, research.step], [content_json, 'thesis']);
+  const links = (note) => v.read(note).links.map(({ kind, note: other }) => `${kind} ${other.id}`);
+  assert.deepEqual(
+    links(id)
+      .filter((one) => !one.startsWith('revises'))
+      .sort(),
+    ['contradicts doubt', 'rests_on base', 'supports gauge'],
+  );
+  assert.equal(links('plan').length, 4, 'the older one keeps its own');
+});
+
+test('undoing that a thesis is held takes its check back too', (t) => {
+  const v = open(t, 'plan');
+  const ctx = { ...ME, actorId: 'human/mac' };
+  const trust = () => v.repo.getNode('plan').trust_status;
+  v.set('plan', { step: 'thesis' });
+  const step = (name, fn) => user(() => fn({ ...ctx, txId: `step/${name}` }));
+  const hold = { id: 'plan', rev: v.repo.getNode('plan').rev, change: { result: { is: 'held' } } };
+  step('hold', (one) => settle(v.repo, hold, one));
+  assert.deepEqual([v.state('plan'), trust()], ['held', 'official']);
+  assert.equal(user(() => undoStep(v.db, { step: 'step/hold' }, ctx)).status, 'done');
+  assert.deepEqual([v.state('plan'), trust()], ['draft', 'not checked']);
+  assert.equal(user(() => redoStep(v.db, { step: 'step/hold' }, ctx)).status, 'done');
+  assert.deepEqual([v.state('plan'), trust()], ['held', 'official']);
+});
+
 test('the app is as sure as the weakest part, and never high with something against it', (t) => {
   const v = open(t, 'claim', 'gauge', 'diary', 'guess', 'doubt');
   v.set('claim', { step: 'hypothesis' });
   assert.deepEqual(v.level('claim'), { level: 'low', why: 'nothing' });
+  v.join('contradicts', 'diary', 'claim');
+  assert.deepEqual(v.level('claim'), { level: 'low', why: 'against' }, 'there is evidence, and it is against it');
+  const [against] = v.read('claim').links;
+  user(() => softDeleteEdge(v.db, against.id));
   v.join('supports', 'gauge', 'claim');
   assert.deepEqual(v.level('claim'), { level: 'medium', why: 'note', title: 'gauge' });
   v.set('gauge', { step: 'finding', result: { is: 'checked' } });
@@ -76,6 +125,22 @@ test('earlier likelihoods and results stay, with their reasons, and the history 
       ['likelihood', 'very_unlikely'],
       ['likelihood', 'likely'],
     ],
+  );
+  v.add('plan');
+  v.set('plan', { step: 'thesis', likelihood: { is: 'likely', why: 'It paid before' } });
+  v.set('plan', { result: { is: 'withdrawn', why: 'Too dear' } });
+  assert.deepEqual(
+    v.read('plan').earlier.map(({ is }) => is),
+    ['likely'],
+    'how likely a withdrawn thesis was',
+  );
+  v.add('frost');
+  v.set('frost', { step: 'hypothesis', likelihood: { is: 'unlikely', why: 'A warm spring' } });
+  user(() => v.repo.updateNode('frost', v.repo.getNode('frost').rev, { title: 'Frost in May' }, BY_ME));
+  assert.deepEqual(
+    v.read('frost').earlier.map(({ is }) => is),
+    ['unlikely'],
+    'and one of an earlier statement',
   );
   v.set('rain', { refute: 'A dry June' });
   v.set('rain', { refute: 'A dry July' });

@@ -64,7 +64,8 @@ const say = wordsFor('researchStep', {
   save: 'Save',
   back: 'Back',
   saved: 'Saved.',
-  revised: 'The new draft is open. The older one is held until you hold this one.',
+  revised:
+    'The new draft is open, with your words and evidence. What an assistant added stays with the older one, which is held until you hold this one.',
   low: 'Confidence: low.',
   medium: 'Confidence: medium.',
   high: 'Confidence: high.',
