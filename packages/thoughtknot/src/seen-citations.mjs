@@ -1,7 +1,7 @@
 // Whether the user has seen what is cited on a note, so that Review only lists what came later (#3770). While a note waits
 // in Review, its citations are counted on it. Once the user accepted it, took it off or put it off until later, only a
 // citation that an assistant added or changed since is new to them. The change log knows, and nothing about it is stored.
-import { WRITTEN_BY_USER } from './who-writes.mjs';
+import { BY_USER as OF_USER, WRITTEN_BY_USER } from './who-writes.mjs';
 
 /**
  * The user, also where they made something official: only they can confirm that. It is saved as `host`, which is no door
@@ -40,9 +40,9 @@ export const isDecision = (diff) =>
   partsOf(diff).some(({ path, before, after }) => path === '/content_json' && reviewIn(before) !== reviewIn(after));
 
 /**
- * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'own'` when its source is theirs too, `'linked'` when
- * they decided about the note after that, `'decided'` when its note stopped waiting
- * since, or null. When the user never decided about the note, it counts from when anything else, such as a rule, trusted
+ * Tells of the row of a citation whether the user has seen it: `'made'` by them, `'own'` when its source is theirs too,
+ * `'linked'` when they decided about the note after that, `'decided'` when its note stopped waiting since, `'changed'`
+ * when an assistant changed the source after that decision, so that only the source is new, or null. When the user never decided about the note, it counts from when anything else, such as a rule, trusted
  * it. So a note that was trusted long ago does not bring all of its sources to Review at once. When the user copies notes
  * to another workspace, one step brings a note and then its citations, so those came with it.
  */
@@ -59,6 +59,10 @@ export function seenCitations(db) {
   );
   const others = db.prepare(
     `SELECT 1 FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ? AND NOT ${SAVED_BY_USER} LIMIT 1`,
+  );
+  const rewritten = db.prepare(
+    `SELECT MAX(r.rev_id) AS rev FROM revisions r
+     WHERE r.table_name = 'nodes' AND r.record_id = ? AND r.op = 'update' AND r.diff_json <> '[]' AND NOT ${OF_USER}`,
   );
   const decided = new Map();
   const readDecision = (noteId) => {
@@ -79,17 +83,19 @@ export function seenCitations(db) {
     if (!decided.has(noteId)) decided.set(noteId, readDecision(noteId));
     return decided.get(noteId);
   };
+  const isRewritten = (sourceId, noteId) => (rewritten.get(sourceId).rev ?? 0) > decisionOf(noteId).rev;
   return ({ id, kind, from_id: noteId, to_id: sourceId }) => {
     if (kind !== 'cites') return null;
     const { theirs, changes: count, madeAt, cameIn } = history.get(id);
     if (theirs === null && madeAt !== null) {
       if (!others.get(sourceId)) return 'own';
-      return decisionOf(noteId).rev > madeAt ? 'linked' : 'made';
+      return decisionOf(noteId).rev > madeAt && !isRewritten(sourceId, noteId) ? 'linked' : 'made';
     }
     // One from an older vault came without a log. It was there before anything that the log tells of.
-    if (count === 0) return 'decided';
+    const seen = () => (isRewritten(sourceId, noteId) ? 'changed' : 'decided');
+    if (count === 0) return seen();
     const { rev, step } = decisionOf(noteId);
     const cameWithNote = cameIn !== null && cameIn === step && theirs === madeAt;
-    return cameWithNote || rev > (theirs ?? 0) ? 'decided' : null;
+    return cameWithNote || rev > (theirs ?? 0) ? seen() : null;
   };
 }
