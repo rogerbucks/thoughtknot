@@ -59,7 +59,7 @@ will not take action against you.
 
 ## How the project deals with a problem
 
-The steps, the ranks and the response times we aim for are on the [Security response](https://github.com/rogerbucks/thoughtknot/wiki/Security-response) page.
+The steps, the ranks and the response times we aim for are on the [Security response](docs/security-response.md) page.
 
 ## How the project keeps itself safe
 
