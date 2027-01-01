@@ -68,6 +68,27 @@ test('no more than so many notes can hold a suggestion of an assistant', async (
   await v.suggest('n0', { step: 'thesis' });
 });
 
+test('taking a suggestion over or dropping it leaves the user’s own tick', async (t) => {
+  const v = open(t);
+  v.tick('claim');
+  await v.suggest('claim', { step: 'thesis', result: { is: 'held', why: 'So' }, missing: 'A dry month' });
+  const trust = () => v.repo.getNode('claim').trust_status;
+  assert.equal(trust(), 'official', 'a suggestion changes none of the words');
+  v.use('missing', false);
+  assert.equal(trust(), 'official');
+  v.use('step');
+  v.use('result');
+  assert.equal(trust(), 'official');
+});
+
+test('a suggestion that the user could not see is refused, and no note content breaks the panel', async (t) => {
+  const v = open(t);
+  for (const bad of [null, {}, { step: ['hypothesis'] }, { step: 'finding', note: 'junk' }])
+    await assert.rejects(v.suggest('claim', bad), /holds a step/);
+  await v.ask('PATCH', '/nodes/claim', { expected_rev: v.repo.getNode('claim').rev, patch: { content_json: 'null' } });
+  assert.equal(v.read().suggested, null);
+});
+
 test('what can’t be read is left out', () => {
   assert.equal(readSuggestion({ step: 'proof', likelihood: { is: 'likely' } }), null);
   assert.deepEqual(readSuggestion({ refute: 'A dry June', more: 1 }), { refute: 'A dry June' });

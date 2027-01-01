@@ -36,7 +36,8 @@ export function createResearchSwitch({ doc, host, setStatus }) {
         box.checked = (await host.ask(AT, options)).isOn;
         box.disabled = false;
       } catch (err) {
-        box.checked = !box.checked;
+        // Only a change that was refused is taken back. A read that failed leaves the box as it was, and shut.
+        if (options) box.checked = !box.checked;
         setStatus(err.message);
       }
     };

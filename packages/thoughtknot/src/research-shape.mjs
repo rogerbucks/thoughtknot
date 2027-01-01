@@ -35,7 +35,7 @@ function needVerdict(value, name, { allowed, isPlain = [] }) {
 
 /** Refuses what is not whole. */
 export function needResearch(research) {
-  if (!isPlainObject(research) || !Object.hasOwn(STEPS, research.step)) {
+  if (!isPlainObject(research) || typeof research.step !== 'string' || !Object.hasOwn(STEPS, research.step)) {
     throw bad(`A step must be one of: ${Object.keys(STEPS).join(', ')}.`);
   }
   const { step, refute, limits, result, likelihood, ...more } = research;
@@ -69,7 +69,7 @@ const VERDICTS = Object.values(STEPS).flatMap(({ results }) => results);
 export function readSuggestion(given) {
   if (!isPlainObject(given)) return null;
   const fits = {
-    step: (value) => Object.hasOwn(STEPS, value),
+    step: (value) => typeof value === 'string' && Object.hasOwn(STEPS, value),
     refute: isText,
     result: (value) => isVerdict(value, VERDICTS),
     likelihood: (value) => isVerdict(value, LIKELIHOODS),
@@ -78,6 +78,12 @@ export function readSuggestion(given) {
   const parts = SUGGESTABLE.filter((part) => Object.hasOwn(given, part) && fits[part](given[part]));
   const plain = (value) => (isPlainObject(value) ? { is: value.is, why: value.why } : value);
   return parts.length > 0 ? Object.fromEntries(parts.map((part) => [part, plain(given[part])])) : null;
+}
+
+/** Whether all of a suggestion can be read, so that the user sees each part and can take it away. */
+export function isWholeSuggestion(given) {
+  const read = readSuggestion(given);
+  return read !== null && Object.keys(given).every((part) => Object.hasOwn(read, part));
 }
 
 /** For a copy in another workspace: the step and its lines, and nothing that the user judged there. */

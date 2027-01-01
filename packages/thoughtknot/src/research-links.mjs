@@ -4,13 +4,13 @@
 import { joinedTo } from './core-repo-groups.mjs';
 import { updateEdge } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { isByMe, needMe } from './research-guard.mjs';
+import { isByMe, needMe, suggestedIn } from './research-guard.mjs';
 import { hasMarks } from './research-challenge-guard.mjs';
 import { challengesOf } from './research-challenges.mjs';
 import { LEVELS, confidenceOf, sureOf } from './research-confidence.mjs';
 import { earlierOf, isMyLink } from './research-mine.mjs';
 import { recheckIn } from './research-recheck.mjs';
-import { SUGGESTED, readSuggestion } from './research-shape.mjs';
+import { readSuggestion } from './research-shape.mjs';
 import { hasSteps, needSteps, stepOf } from './research-steps.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -67,7 +67,7 @@ export function readResearch(studioDb, id, also = null) {
   const step = stepOf(studioDb, node, { hasEvidence: shownLinks.some(isFor) });
   const shown = { isOn, canChange: isByMe(), rev: node.rev, step, links: shownLinks, ...marks };
   // A suggestion shows only where it can be taken over, and with the steps on.
-  if (isOn && shown.canChange) shown.suggested = readSuggestion(JSON.parse(node.content_json || '{}')[SUGGESTED]);
+  if (isOn && shown.canChange) shown.suggested = readSuggestion(suggestedIn(node.content_json));
   if (!step) return shown;
   const open = all.filter((one) => one.state === 'open');
   const confidence = confidenceOf(db, node, shownLinks, (one) => stepOf(studioDb, one), open);
