@@ -13,7 +13,7 @@ import { tidyFirst } from './note-tidy.js';
 import { openFull } from './note-screen-ink-full.js';
 import {
   letGoOfInk,
-  linesOn,
+  linesIn,
   pickInk,
   pickedLines,
   remove,
@@ -108,13 +108,15 @@ export function inkRows(ctx, body, node) {
 export function drawingsIn(ctx, node) {
   const { local } = ctx;
   if (!ctx.userApi() || !ctx.ui.inkBox) return [];
+  // Looked up once for all of them, and nothing is measured (#3942).
+  const onScreen = new Set(linesIn(ctx).map((el) => el.dataset.drawing));
   const words = (local.marks ?? []).filter((one) => one.drawing && one.place && one.node_id === node.id);
   // Also those from before a drawing kept its shape.
   const isInk = (id) => local.nodes.some((one) => one.id === id && one.kind === 'ink' && !one.deleted_at);
   const isPicture = ({ kind, to_id: to, from_id: id, deleted_at: gone }) =>
     kind === 'annotates' && to === node.id && !gone && isInk(id) && !words.some((one) => one.drawing === id);
   const pictures = [...new Set(local.edges.filter(isPicture).map((edge) => edge.from_id))].filter(
-    (id) => linesOn(ctx, id).length > 0,
+    (id) => onScreen.has(id),
   );
   return [
     ...words.map((one) => ({ id: one.drawing, label: say('onWords', { words: plainWords(one.words, 40) }) })),
@@ -122,5 +124,5 @@ export function drawingsIn(ctx, node) {
       id,
       label: pictures.length > 1 ? say('pictureNumber', { number: i + 1 }) : say('picture'),
     })),
-  ].filter(({ id }) => linesOn(ctx, id).length > 0);
+  ].filter(({ id }) => onScreen.has(id));
 }

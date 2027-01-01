@@ -19,6 +19,9 @@ import { leftOutOn, spotOf } from '../web/item-place.js';
 import { stopTrying, trySizes } from '../web/item-size.js';
 import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn, groupsOn, mapFor } from '../web/note-screen-map.js';
+import { blocksOn } from '../web/note-screen-map-ink.js';
+import { frameOf } from '../web/note-screen-pictures.js';
+import { showSizes } from '../web/note-screen-space.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -796,8 +799,48 @@ test('which items go together is worked out once for a canvas, and not for each 
   const strokes = ctx.local.inkStrokes;
   let reads = 0;
   Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, get: () => ((reads += 1), strokes) });
+  assert.deepEqual([blocksOn(ctx, frameOf(ctx.ui)), reads], [[], 1], 'only which drawings there are, and no lines');
+  reads = 0;
   const groups = groupsOn(ctx, mapFor(ctx, 'garden'));
   Object.defineProperty(ctx.local, 'inkStrokes', { configurable: true, writable: true, value: strokes });
   assert.deepEqual([groups.length, groups.filter(({ slots }) => slots.length === 2).length], [13, 1]);
   assert.ok(reads < 5, `the lines are read ${reads} times, for 14 items`);
+});
+
+test('drawing a canvas measures the page once for all items without a place, and styles it once', async (t) => {
+  const fx = await open(t);
+  for (let i = 0; i < 12; i += 1) {
+    fx.repo.createNode({ id: `plant-${i}`, role: 'element', kind: 'note', title: `Plant ${i}`, topic: 'garden' });
+    fx.repo.createPlacement({ parent_id: 'garden', child_id: `plant-${i}`, order_idx: 20 + i });
+  }
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const bodyNow = () => fx.all().find((el) => el.classList.contains('layout-body-spatial'));
+  const was = bodyNow();
+  // Once one item has its size, the next measure would lay out the whole page again.
+  const isBegun = () => bodyNow().children.some((slot) => slot.classList.contains('is-fit'));
+  const seen = [];
+  Object.defineProperty(ctx.ui.scroll, 'clientWidth', {
+    configurable: true,
+    get: () => (bodyNow() && bodyNow() !== was && seen.push(isBegun()), 600),
+  });
+  const spaces = [];
+  const make = fx.doc.createElement;
+  fx.doc.createElement = (...given) => {
+    const el = make(...given);
+    const kept = new Map();
+    el.style.getPropertyValue = (name) => kept.get(name) ?? '';
+    el.style.setProperty = (name, value) => {
+      if (name === '--tk-space') spaces.push([value, Boolean(el.parentElement)]);
+      kept.set(name, value);
+    };
+    return el;
+  };
+  ctx.renderStage();
+  fx.doc.createElement = make;
+  assert.ok(seen.length >= 12, 'the column goes by the page');
+  assert.ok(!seen.slice(0, 12).includes(true), 'nothing was written before all of it was measured');
+  const bodies = fx.all().filter((el) => el.classList.contains('tk-container-body'));
+  const once = bodies.map(() => ['1', false]);
+  assert.deepEqual(spaces, once, 'the space of each note is set before it is on the screen, and not again after');
 });

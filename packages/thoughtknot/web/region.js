@@ -69,16 +69,25 @@ export function clockAt(instant, zone) {
   return { day: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }
 
-/** A language and the ones it can borrow words from, nearest first: `zh-CN` is `zh-Hans`, and never `zh-Hant`. */
+const steps = new Map();
+/**
+ * A language and the ones it can borrow words from, nearest first: `zh-CN` is `zh-Hans`, and never `zh-Hant`. Every word on
+ * a screen asks for it, so it is worked out once for each language (#3942).
+ */
 export function languageSteps(language) {
+  if (!steps.has(language)) steps.set(language, Object.freeze(stepsOf(language)));
+  return steps.get(language);
+}
+
+function stepsOf(language) {
   const locale = localeOf(language);
   if (!locale) return [];
   const { baseName } = locale;
   const parts = baseName.split('-');
-  const steps = parts.map((_part, i) => parts.slice(0, parts.length - i).join('-'));
+  const all = parts.map((_part, i) => parts.slice(0, parts.length - i).join('-'));
   const { script } = locale.maximize();
-  if (script && !locale.script) steps.splice(-1, 0, `${locale.language}-${script}`);
-  return [...new Set(steps)];
+  if (script && !locale.script) all.splice(-1, 0, `${locale.language}-${script}`);
+  return [...new Set(all)];
 }
 
 /** The saved settings with everything that is not a real choice left out, so an old or damaged file still opens. */

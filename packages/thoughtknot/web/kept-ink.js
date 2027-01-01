@@ -210,13 +210,13 @@ function measure(one) {
 }
 
 /** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
-const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
+const goesOver = ({ one: { drawings }, left, top, size, shifts }) =>
   drawings.some(({ lines, isFree }, i) =>
     lines.some(({ points, size: own }) => {
       const at = around(points);
       const by = isFree ? size : own;
       const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
-      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const { width: w, height: h } = size;
       return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
     }),
   );
@@ -227,13 +227,13 @@ const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
  */
 function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
   const isShut = el.classList.contains('is-folded') || Boolean(el.parentElement?.classList.contains('is-mini'));
-  const isFar = drawings.some(({ lines, isFree }, i) =>
+  // With the height from before the drawing was added, or the page would be laid out again for it.
+  const isFar = ({ lines, isFree }, i) =>
     lines.some(
       ({ points, size: own }) =>
-        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > el.offsetHeight + ROUND,
-    ),
-  );
-  svg?.classList.toggle('is-cut', isShut && isFar);
+        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > size.height + ROUND,
+    );
+  svg?.classList.toggle('is-cut', isShut && drawings.some(isFar));
 }
 
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */

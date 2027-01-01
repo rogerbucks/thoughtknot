@@ -20,6 +20,7 @@ test('a language takes its words from its nearest relative, and the two ways to 
   assert.ok(languageSteps('zh-CN').includes('zh-Hans'));
   assert.ok(!languageSteps('zh-TW').includes('zh-Hans'));
   assert.deepEqual(languageSteps('../../secrets'), []);
+  assert.equal(languageSteps('de-AT'), languageSteps('de-AT'), 'worked out once, because every word asks for it');
   assert.equal(translationFor('zh-SG').language, 'zh-Hans');
   assert.equal(translationFor('zh-TW'), null);
   assert.equal(translationFor('../package'), null);
