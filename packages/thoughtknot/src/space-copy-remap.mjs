@@ -197,7 +197,13 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
   };
   const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
-  const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
+  /** The topics that a note is filed under belong to the other workspace. Here it is filed where it goes. */
+  const filedHere = (value) => {
+    const filed = isPlainObject(value) && isPlainObject(value.classification) ? value.classification : null;
+    if (!Array.isArray(filed?.topics) || filed.topics.length === 0) return value;
+    return { ...value, classification: { ...filed, topics: [topic] } };
+  };
+  const props = (text) => json(text, (value) => filedHere(inTopic(withKeysThere(value, fields))));
   // What the user made of it in the other workspace is no result here.
   const fresh = (value) => {
     if (!isPlainObject(value)) return value;
@@ -208,7 +214,7 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     const value = fresh(given);
     return isPlainObject(value?.properties) ? { ...value, properties: withKeysThere(value.properties, fields) } : value;
   };
-  const content = (text) => json(text, (value) => withFields(inTopic(value)));
+  const content = (text) => json(text, (value) => filedHere(withFields(inTopic(value))));
   /** A note in a dated copy has the same fields as the note itself. Its values can be kept as text there. */
   const inText = (value, change) => {
     const inner = readInner(value);
