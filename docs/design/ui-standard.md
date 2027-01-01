@@ -182,6 +182,27 @@ An issue that is still open is agreed and not in the app yet.
   vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
 - When neither works, Settings says that the choices go back when the window closes.
 
+## 2j. Removing things
+
+Roger's two rules for the whole app, 1 January 2027 (#3868, #3870). The app does not do all of this yet.
+
+**1. "Always to the bin. Empty the bin to purge."**
+
+- What is removed goes to the Bin first. Nothing skips it.
+- Emptying the Bin, all of it or things picked in it, is the only way to purge.
+
+**2. Every prompt that removes or changes several things at once answers "What and why?", and lets the user check.**
+
+| The prompt | So that |
+|---|---|
+| Names what is affected. A count alone is not enough | The user knows what it is |
+| Gives the reason as a plain fact, never "probably" | The user can check it |
+| Can show the exact place | The user sees it in context |
+| Lets the user go straight on | Checking is a choice, not a step |
+
+The worked example is removing a row that notes show (#3870). Erasing copies, history and dated versions (#3874) is only an
+idea, and is not agreed.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
