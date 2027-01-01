@@ -29,6 +29,7 @@ put to him in full, or came later. Nothing here changes a stored note.
 | A blank note is ready to type in, at page width. The same words also show on an endless canvas       | Roger                       |
 | To-dos and comments go inside a note, to mark what to think through or fix                           | Roger                       |
 | A note opens in the view that was used last                                                          | Roger, on Claude's proposal |
+| Every layout links to default properties, and the user can change which ones                         | Roger                       |
 | Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later     | Roger                       |
 | Anything in a note can be sized and turned, notes inside it too                                      | Roger                       |
 
@@ -74,6 +75,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - Every object has a place in the **reading order**. Until the user sets it, it is worked out from the canvas: top to
   bottom, then left to right. Changing it never moves anything on the canvas. Screen readers and Document use it.
 - Every layout keeps the reading order, and treats every kind of object alike.
+- **Every layout links to default properties, and the user can change which property or properties it links to.** Lanes of a board
+  are Status until the user picks Owner. A layout that needs none, such as Document, says nothing about it. #3841 lists what
+  each layout links to, and which ones can't be changed yet.
 
 - **Lines** go between linked items, dashed until the link is checked. They go round items with square corners, and the
   user can lead one another way by dragging it or from its panel. Linked items that are not on the canvas are offered, and

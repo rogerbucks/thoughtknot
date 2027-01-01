@@ -121,7 +121,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
