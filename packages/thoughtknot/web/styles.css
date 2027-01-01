@@ -695,13 +695,11 @@ dialog::backdrop {
     padding: 8px 10px;
     gap: 8px;
   }
-  /* One row that slides, in place of four. */
+  /* As many rows as it takes, so that every button is in sight. */
   .host-controls {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
   }
-  .host-controls > * {
+  :is(.host-controls, .host-home) > * {
     flex: 0 0 auto;
   }
   .sidebar .nav-list {
