@@ -5,7 +5,7 @@ import { mergeShapes, MERGES, penFor } from './ink-merge.js';
 import { penOn } from './ink-line.js';
 import { canFill } from './ink-style.js';
 import { inDrawnOrder } from './note-ink-join.js';
-import { bodyFor, linesOn, pickedDrawings, pickedLines, save, whenSaved } from './note-screen-ink-pick.js';
+import { bodyFor, linesIn, pickedDrawings, pickedLines, save, whenSaved } from './note-screen-ink-pick.js';
 import { menuRow, mk, panelButton } from './note-screen-menus.js';
 import { refill } from './note-pens.js';
 import { wordsFor } from './words.js';
@@ -37,7 +37,7 @@ const NEW = 'new/';
 
 /** The closed lines of what is picked, from the back to the front. */
 function shapesIn(ctx, lines = pickedLines(ctx)) {
-  const order = new Map(linesOn(ctx).map(({ el }, i) => [el, i]));
+  const order = new Map(linesIn(ctx).map((el, i) => [el, i]));
   return lines.filter(({ points }) => canFill(points)).sort((a, b) => order.get(a.el) - order.get(b.el));
 }
 

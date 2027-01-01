@@ -1,6 +1,7 @@
 // Requirements: container_layouts, storage_contract
 // The layouts for arranging and reading: Main and side, Gallery, Fold-out list, Checklist and Flashcards (#3631).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { CONTAINER_MCP_TOOLS } from '../src/mcp-container-tools-schema.mjs';
 import { suggest } from '../web/layout-picker.js';
@@ -367,4 +368,32 @@ test('each checklist keeps what is typed in it', async (t) => {
   await fx.ws.focusContainer('garden');
   await rest();
   assert.equal(fx.byKey('done-add').value, 'Order mulch');
+});
+
+test('the gallery’s styles name what they are about, because :has() there makes each change on any screen slow', () => {
+  const css = fs.readFileSync(new URL('../web/note-read-layouts.css', import.meta.url), 'utf8');
+  const [rule] = /^\.layout-body-gallery > \.tk-slot > \.tk-element:not\(\.is-typing-in\) \{[^]*?^\}/m.exec(css) ?? [];
+  assert.ok(rule?.includes('.tk-md-part.has-picture'));
+  assert.doesNotMatch(rule.replace(/\/\*[^]*?\*\//g, ''), /:has\(/);
+});
+
+test('an item that has a picture and nothing else says so, and so does one that is typed in, for the gallery', async (t) => {
+  const fx = await openIn(t, 'gallery');
+  const content_json = { blocks: [{ id: 'one', type: 'image', src: 'https://example.com/rose.png' }] };
+  fx.repo.createNode({ id: 'rose', role: 'element', kind: 'note', title: 'Rose', topic: 'garden', content_json });
+  fx.repo.createPlacement({ id: 'garden>rose', parent_id: 'garden', child_id: 'rose', order_idx: 30 });
+  await fx.ws.load();
+  await rest();
+  const count = (id) => fx.all(fx.slot(id)).filter((el) => el.classList.contains('is-figure')).length;
+  assert.deepEqual([count('rose'), count('beans')], [1, 0]);
+
+  const host = fx.all().find((el) => el.classList.contains('tk-tree-host'));
+  const card = fx.slot('beans').children.find((el) => el.classList.contains('tk-element'));
+  const box = card.appendChild(fx.doc.createElement('textarea'));
+  Object.assign(box, { matches: () => true });
+  Object.assign(host, { contains: () => true });
+  host.dispatch('focusin', { target: box });
+  assert.deepEqual(fx.has('is-typing-in'), [card]);
+  host.dispatch('focusout', { target: box });
+  assert.deepEqual(fx.has('is-typing-in'), []);
 });

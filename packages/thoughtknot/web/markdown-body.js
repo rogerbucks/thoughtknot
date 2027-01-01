@@ -8,6 +8,22 @@ export const piecesOf = (el) => drawn.get(el) || [];
 export const keepPieces = (el, pieces) => void drawn.set(el, pieces);
 
 /**
+ * Names the parts of a body that have a picture in them, and the body itself, for the gallery (web/note-read-layouts.css).
+ * `el` is the body, or something in it that was filled later. A body can be shown in the words of another one.
+ */
+export function markPictures(el) {
+  for (let body = el.closest?.('.tk-md'); body; body = body.parentElement?.closest('.tk-md')) {
+    let has = false;
+    for (const part of body.children) {
+      const isIn = Boolean(part.querySelector('img'));
+      part.classList.toggle('has-picture', isIn);
+      has ||= isIn;
+    }
+    body.classList.toggle('has-picture', has);
+  }
+}
+
+/**
  * Builds a note body element from Markdown. Never parses HTML: raw tags in the text stay visible as text. `from` is where
  * the text starts in the words as they are stored, when blank space before it is left out.
  */
