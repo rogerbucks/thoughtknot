@@ -1423,8 +1423,8 @@
   }
 
   .tk-note-tools,
-  /* The buttons only show while there is a zoom to end. The others are in Tools. */
-  .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+  /* The buttons only show while there is a zoom to end, and in Overview. The others are in Tools. */
+  .tk-note-screen:not(.is-note-zoomed, .is-overview) .tk-note-zoom,
   .tk-note-zoom .tk-cnav-fs,
   .tk-note-zoom .tk-cnav-info,
   .tk-note-floats > [data-k='search'],
@@ -1446,9 +1446,19 @@
     margin-inline-start: auto;
   }
 
-  .tk-note-zoom {
-    inset-inline-start: 10px;
-    bottom: 84px;
+  /* It stands right above whatever is at the foot, as the pen and the + do. */
+  .tk-note-screen > .tk-note-zoom {
+    position: relative;
+    inset: auto;
+    order: 1;
+    display: flex;
+    flex: none;
+    align-self: flex-start;
+    align-items: flex-end;
+    height: 0;
+    margin: 0;
+    margin-inline-start: 10px;
+    bottom: 12px;
   }
 
   .tk-note-zoom .tk-cnav-btn {

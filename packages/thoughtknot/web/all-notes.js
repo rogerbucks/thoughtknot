@@ -28,7 +28,12 @@ export const isTitlesOnly = (local) => isAllAreas(local.activeContainerId) && la
 export const isOnlyRow = (id) => id === NO_TOPIC || isOthers(id);
 
 /** The layout that the user chose for the list stays until the app is opened again, also after a look in a note. */
-export const viewKeptFor = (local, id) => (isAllAreas(id) ? (local.viewOfAll ?? null) : null);
+export const viewKeptFor = (local, id) => {
+  // Zooming out came here (`note-overview-zoom.js`). That shows so only for now.
+  if (local.zoomed?.id === id)
+    return { target_container_id: id, owner_id: 'reader', name: '', layout_mode: 'overview' };
+  return isAllAreas(id) ? (local.viewOfAll ?? null) : null;
+};
 export const keepView = (local, view) => {
   if (isAllAreas(local.activeContainerId)) local.viewOfAll = view;
 };
@@ -36,7 +41,7 @@ export const keepView = (local, view) => {
 /** The top of the list. What no topic lists goes in a row of its own, unless there are no topics. */
 export function placeAll(local, { nodes, placements, areas, strays, link }) {
   const title = { role: 'container', kind: 'all_areas', default_layout: FIRST_LAYOUT, _virtual: true };
-  const isSplit = isTitlesOnly(local) && areas.length > 0 && strays.length > 0;
+  const isSplit = (isTitlesOnly(local) || layoutOfAll(local) === 'overview') && areas.length > 0 && strays.length > 0;
   if (!isSplit) return void placements.set(ALL_AREAS, [...areas, ...strays].map(link));
   const rest = { ...title, id: NO_TOPIC, title: say('noTopic') };
   nodes.set(NO_TOPIC, rest);

@@ -17,7 +17,7 @@ const as = (how, modes) => modes.split(' ').map((mode) => [mode, how]);
 export const SHOWS = new Map([
   ...as('chosen', 'table compare'),
   ...as('cards', 'flow columns grid main gallery tabs document flashcards board steps bydate spatial boxes'),
-  ...as('names', 'fold checklist cycle matrix pyramid fishbone overlap mind network hierarchy'),
+  ...as('names', 'fold checklist cycle matrix pyramid fishbone overlap mind network hierarchy overview'),
   ...as('some', 'calendar schedule hill dashboard pivot chart scatter blocks'),
 ]);
 export const howShown = (mode) => SHOWS.get(mode ?? 'flow') ?? null;

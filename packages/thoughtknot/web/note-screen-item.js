@@ -14,6 +14,7 @@ import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
 import { litPicked } from './note-links.js';
+import { litOverview } from './note-overview.js';
 import { followSizer, showSizer } from './note-screen-sizer.js';
 import { isGroup } from './note-screen-used.js';
 import { markUsed } from './note-used-list.js';
@@ -106,6 +107,7 @@ function drawBar(ctx, screen, onlyMoved) {
   ctx.drawMarks?.({ onlyMoved });
   if (!onlyMoved) markUsed(ctx);
   litPicked(ctx);
+  litOverview(ctx);
   arrangeStops(ctx, { onlyMoved });
   const view = screen.lastView;
   const naming = local.nameNext;

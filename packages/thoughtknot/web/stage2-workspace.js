@@ -266,7 +266,7 @@ export function createStage2Workspace({
       placeItemBar(ctx, ctx.screen);
       afterChoosing(ctx);
     },
-    openNote: (id, { back = false } = {}) => (endLine(ctx), openNote(ctx, id, back)),
+    openNote: (id, { back = false, zoomed } = {}) => (endLine(ctx), openNote(ctx, id, back, zoomed)),
     backTo: (trail) => backTo(ctx, trail),
     saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),

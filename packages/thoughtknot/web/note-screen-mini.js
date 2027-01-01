@@ -4,6 +4,7 @@
 import { isTitlesOnly, shutInAll, titleLayouts } from './all-notes.js';
 import { FOLDED, SIZED, lookOf } from './item-size.js';
 import { menuRow } from './note-screen-menus.js';
+import { OVERVIEW, boxLayouts } from './note-overview.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
 import { saveSize, sizable } from './note-screen-size.js';
@@ -32,7 +33,7 @@ export function layoutsNow(ctx, activeNode, nodesById = new Map()) {
   const own = Object.fromEntries(Object.entries(local.activeOverride ?? {}).filter(([, value]) => value !== null));
   if (shown !== activeNode) now.set(activeNode.id, { layout_mode, chrome, nesting_style, ...own });
   else if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
-  return now;
+  return (now.get(activeNode.id)?.layout_mode ?? layout_mode) === OVERVIEW ? boxLayouts(nodesById, now) : now;
 }
 
 /** Which items show as only their title: those that are kept so, except where the arrow says otherwise for now. */

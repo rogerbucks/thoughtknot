@@ -56,6 +56,8 @@ export function createStage2LocalState() {
     /** The spot that an opened link names, until the note is drawn. */
     wantSpot: null,
     activeOverride: null,
+    // The level that zooming out came to, and where from: `{ id, from: { id, zoomed } }`.
+    zoomed: null,
     activeTabByContainer: new Map(),
     collapsedIds: new Set(),
     unrolledMirrorPaths: new Set(),
