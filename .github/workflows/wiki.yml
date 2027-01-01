@@ -1,4 +1,5 @@
 # Copies the wiki/ folder to the GitHub wiki when it changes on main, so the wiki is edited by pull request like everything else.
+# A merge the bot makes starts no workflow, so it also looks four times a day, and does nothing when the wiki is up to date.
 # It never deletes a page. The pages that are only on GitHub are about the retired version, and Roger decides when they go.
 # GitHub makes a wiki's repository only once someone has saved a first page on the Wiki tab. Until then this fails and says so.
 name: Wiki
@@ -7,6 +8,8 @@ on:
   push:
     branches: [main]
     paths: [wiki/**, .github/workflows/wiki.yml]
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:

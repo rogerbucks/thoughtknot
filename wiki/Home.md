@@ -18,13 +18,14 @@ ThoughtKnot is still being built, by one person. There is no ready-made installe
 
 | You want to | Go to |
 |---|---|
-| Set it up, or see how it works inside | [The technical guide](https://github.com/rogerbucks/thoughtknot/blob/main/packages/thoughtknot/GUIDE.md) |
+| Set it up | [README, under Developing](https://github.com/rogerbucks/thoughtknot#developing) |
+| See how it works inside | [The technical guide](https://github.com/rogerbucks/thoughtknot/blob/main/packages/thoughtknot/GUIDE.md) |
 | See what is ready and what comes next | [The roadmap](https://github.com/rogerbucks/thoughtknot/blob/main/docs/design/roadmap.md) |
 | Know what it keeps and sends | [Privacy](https://thoughtknot.app/privacy.html) |
 | Report a security problem | [The security policy](https://github.com/rogerbucks/thoughtknot/security/policy). Not in public, please |
 | Know how security problems are handled | [Security response](https://github.com/rogerbucks/thoughtknot/blob/main/docs/security-response.md) |
 | Ask something | [Discussions](https://github.com/rogerbucks/thoughtknot/discussions) |
-| Build it or change it | [README](https://github.com/rogerbucks/thoughtknot#readme) and [CONTRIBUTING](https://github.com/rogerbucks/thoughtknot/blob/main/CONTRIBUTING.md) |
+| Change it | [CONTRIBUTING](https://github.com/rogerbucks/thoughtknot/blob/main/CONTRIBUTING.md) |
 
 ## Older pages
 
