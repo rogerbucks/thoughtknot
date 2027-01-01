@@ -431,6 +431,8 @@ async function runEphemeralSmoke() {
   fs.mkdirSync(vaultRoot, { recursive: true });
   fs.mkdirSync(configDir, { recursive: true });
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
+  // Never read or make a key in the real Keychain of a Mac for a vault that is thrown away.
+  process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
   const { server } = createStudioServer({ vaultRoot, configDir, autoLockMs: 0, researchKeyHex });
   const failures = [];
   const checks = [];

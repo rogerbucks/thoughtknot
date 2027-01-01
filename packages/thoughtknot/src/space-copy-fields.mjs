@@ -168,19 +168,26 @@ const isTwin = (field, twin, ids) => {
   return (mine ? swapIds(mine, ids) : null) === (theirs ?? null);
 };
 
-/** Also one that an earlier copy had to give a number, such as "Cost (2)". Else each copy would make one more. */
+const numbered = (name, n) => `${name.slice(0, NAME_WITH_NUMBER)} (${n})`;
+
+/**
+ * Also one that an earlier copy had to give a number, such as "Cost (2)". Else each copy would make one more. Only numbers
+ * that `freeName` would have given count, so a field such as "Revenue (2024)" is not taken for "Revenue".
+ */
 function twinOf(field, there, ids) {
-  const short = field.name.slice(0, NAME_WITH_NUMBER);
-  const isNumbered = ({ name }) => / \(\d+\)$/.test(name) && same(name.replace(/ \(\d+\)$/, ''), short);
-  const named = [...there.filter((one) => same(one.name, field.name)), ...there.filter(isNumbered)];
-  return named.find((one) => isTwin(field, one, ids)) ?? null;
+  const named = (name) => there.filter((one) => same(one.name, name));
+  const found = named(field.name);
+  if (found.length === 0) return null;
+  for (let n = 2, more = named(numbered(field.name, n)); more.length > 0; n += 1, more = named(numbered(field.name, n)))
+    found.push(...more);
+  return found.find((one) => isTwin(field, one, ids)) ?? null;
 }
 
 function freeName(name, there) {
   const isTaken = (one) => there.some((field) => same(field.name, one));
   if (!isTaken(name)) return name;
   for (let n = 2; ; n += 1) {
-    const next = `${name.slice(0, NAME_WITH_NUMBER)} (${n})`;
+    const next = numbered(name, n);
     if (!isTaken(next)) return next;
   }
 }

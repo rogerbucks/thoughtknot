@@ -286,6 +286,11 @@ test('Antigravity follows the version of the page, and --stop takes it out', asy
     assert.match(runs(), new RegExp(p.first));
     await run(newer);
     assert.match(runs(), new RegExp(newer));
+    const testHome = path.join(home, '.thoughtknot-test');
+    await run(newer, '--fresh');
+    const kept = fs.readdirSync(testHome).find((name) => name.startsWith('vault-before-'));
+    const aside = fs.readdirSync(path.join(testHome, kept, 'other-workspaces'));
+    for (const name of ['spaces.json', 'app.key']) assert.ok(aside.includes(name), name);
     assert.match((await run('--stop')).text, /out of Antigravity too/);
     assert.equal(fs.existsSync(plugin), false);
   } finally {

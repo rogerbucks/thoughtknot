@@ -152,6 +152,8 @@ function main(argv) {
       ...withoutGitHookEnv(process.env),
       NODE_OPTIONS: withHeapLimit(process.env.NODE_OPTIONS),
       THOUGHTKNOT_RUNNING_FILE: listFile,
+      // a test that starts the app must never read or make a key in the real Keychain of a Mac
+      THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
     },
   });
   const started = Date.now();
