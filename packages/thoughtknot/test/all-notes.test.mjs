@@ -77,3 +77,13 @@ test('a filter opens what holds a match', async (t) => {
   await rest();
   assert.deepEqual([titled(fx, 'gate').length, titled(fx, 'seeds').length], [1, 0]);
 });
+
+test('a note with an old layout lists titles too, and each can be closed again', async (t) => {
+  const fx = await openAll(t);
+  fx.repo.updateNode('jobs', 1, { default_layout: 'list' });
+  await fx.ws.load();
+  for (const id of ['garden', 'jobs', 'gate']) await fx.click(arrow(fx, id));
+  assert.equal(arrow(fx, 'gate').getAttribute('aria-expanded'), 'true');
+  await fx.click(arrow(fx, 'gate'));
+  assert.equal(arrow(fx, 'gate').getAttribute('aria-expanded'), 'false');
+});

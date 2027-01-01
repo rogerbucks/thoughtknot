@@ -3,6 +3,7 @@
 // small one. The same list in full is one press away, and there the browser draws a note when it comes in sight.
 
 import { FOLDED, SIZED } from './item-size.js';
+import { hasLayout } from './layout-registry.js';
 import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { wordsFor } from './words.js';
 
@@ -44,12 +45,14 @@ export function placeAll(local, { nodes, placements, areas, strays, link }) {
 
 const LISTS = new Set(['tabs', 'gallery', 'flashcards', ...SIZED, ...FOLDED]);
 LISTS.delete('spatial');
+/** An old or unknown layout shows as a list. */
+const isList = (mode) => LISTS.has(mode) || !hasLayout(mode);
 
 /** In the list of titles, a note that holds others lists their titles too. A table or a map shows as it is. */
 export function titleLayouts(nodesById) {
   const now = new Map();
   for (const node of nodesById.values()) {
-    if (node.role === 'container' && LISTS.has(node.default_layout || 'flow'))
+    if (node.role === 'container' && isList(node.default_layout || 'flow'))
       now.set(node.id, { layout_mode: FIRST_LAYOUT });
   }
   return now;
