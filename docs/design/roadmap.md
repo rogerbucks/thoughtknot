@@ -92,11 +92,16 @@ than TEST, because serious faults are fixed first, and then these dates move too
 
 No dates yet. Features keep shipping after Ship 5.
 
+- A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
+  the research steps (#3573) are finished. Each one has an adversarial review, with its points as comments (#3855)
 - From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
   drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
   Ship 4, if there is room
 - A diary view: what was done each day, with the small changes under a headline. It works without AI, and AI can write the headline.
   After the data work below (#3852)
+- Tell us: the user sends a request, a change or a bug to GitHub from where they are, sees exactly what goes, and nothing private is in
+  it. Reports are sorted when each ship is planned. It needs a privacy review before any code. Any ship after Ship 4 with room, and
+  before anyone but Roger uses the app (#3858)
 - Split view: two notes side by side, only when the user asks. It takes the place of Compare Split in
   Publish. Then tabs and up to four panes. Full docking is an idea to
   decide on after those (#3674)
@@ -129,7 +134,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Saved views** first: explore freely, and save a view under a name when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
