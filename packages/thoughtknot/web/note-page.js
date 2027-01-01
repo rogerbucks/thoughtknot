@@ -114,8 +114,11 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
+  // A note that was just made in a lane has a value already, and is still there to be written in.
+  const isJustMade = ctx.local.justMade === activeNode.id;
   const isMore = (el) =>
-    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) || el.querySelector('input, select, textarea');
+    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) ||
+    (!isJustMade && el.querySelector('input, select, textarea'));
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const line = (text) => box.appendChild(mk(doc, 'p', '', text));

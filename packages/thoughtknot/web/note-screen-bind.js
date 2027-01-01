@@ -2,6 +2,7 @@
 // because each of these hears of a press before the next one does.
 
 import { watchPresses } from './note-fields-data.js';
+import { bindLanePress } from './note-new-button.js';
 import { bindComments } from './note-screen-comments.js';
 import { bindEscape } from './note-escape.js';
 import { bindDragging } from './note-screen-drag.js';
@@ -75,6 +76,8 @@ function letGoOutside(ctx) {
 }
 
 export function bindWork(ctx) {
+  // Before what is selected is let go of, because the + button is named again then.
+  bindLanePress(ctx);
   letGoOutside(ctx);
   dropSecondPress(ctx);
   selectBeforeTyping(ctx);

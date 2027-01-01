@@ -3723,7 +3723,7 @@
     if (el.hostAuthBtn) {
       const signOut = async ({ isSure = false } = {}) => {
         const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
-        // As in the browser app: a private to-do that was typed and not added is asked about first.
+        // The same check as in the browser app. This window writes only Research so far, so it finds nothing here.
         if (!isSure && stage2Host?.getNotes?.()?.unsavedIn?.('/api/core/private/', 'toDoDrafts').length)
           return void files?.unsent.askToDrop(document, () => signOut({ isSure: true }));
         // The notes go out of sight at the press, however long storing takes.

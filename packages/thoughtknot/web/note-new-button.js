@@ -1,13 +1,26 @@
 // The round + button beside the pen. It makes a note where the user is, and says where that is (#3853).
+import { dropInLane, laneOf } from './note-group-drop.js';
+import { groupsIn } from './note-options.js';
 import { createThing } from './note-screen-add.js';
 import { barButton } from './note-screen-menus.js';
+import { undoThis } from './note-screen-undo.js';
 import { canTakeItems } from './note-screen-used.js';
 import { quoted } from './common-words.js';
 import { findBy } from './list-index.js';
 import { whereToAdd } from './stage2-slash-actions.js';
+import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
-const say = wordsFor('noteNewButton', { newIn: 'New note in {note}', newNote: 'New note' });
+const say = wordsFor('noteNewButton', {
+  newIn: 'New note in {note}',
+  newInLane: 'New note in {note}, in the lane "{lane}"',
+  newNote: 'New note',
+  addedInLane: 'Added in the lane "{lane}".',
+});
+
+/** What a new note is before it is there: one without any value. */
+const BLANK = Object.freeze({ id: '', role: 'element', kind: 'note', properties_json: '{}' });
+const ITEM = '[data-node-id]';
 
 /** The note or group a new note goes in: the selected one if it holds others, the one around what is selected, or the open one. */
 export function newNotePlace(ctx) {
@@ -19,10 +32,53 @@ export function newNotePlace(ctx) {
   return into ?? whereToAdd(local);
 }
 
+/** A board of its own, and not one that is shown in the words of a note. */
+const isOnBoard = (el) =>
+  Boolean(el?.closest('.tk-lane')?.closest('.layout-body-board')) && !el.closest('.tk-embed-box');
+
+/** The lane of this board that a new note goes in: the one of the selected item, or else the one that was pressed. */
+function laneIn(ctx, note) {
+  const { local, ui } = ctx;
+  let key = local.laneAt?.note === note ? local.laneAt.key : null;
+  if (local.selectedNodeId && local.selectedNodeId !== note) {
+    const el = ui.treeHost.querySelector?.('.is-selected');
+    key = isOnBoard(el) ? laneOf(note, el) : null;
+  }
+  // What has no value yet is in the last lane by itself.
+  if (!key) return null;
+  const group = groupsIn(ctx, note)?.find((one) => one.key === key);
+  // A lane that an item can't be dragged to can't get a new one either.
+  return group && setLane(ctx, note, group, BLANK)?.run ? group : null;
+}
+
+const setLane = (ctx, note, group, node) => dropInLane(ctx, { from: note, nodes: [node], lane: '' }, { group }, true);
+
 const labelOf = (ctx) => {
   const place = newNotePlace(ctx);
-  return place ? say('newIn', { note: quoted(place) }) : say('newNote');
+  if (!place) return say('newNote');
+  const lane = laneIn(ctx, place.id);
+  return lane ? say('newInLane', { note: quoted(place), lane: lane.name }) : say('newIn', { note: quoted(place) });
 };
+
+async function makeNote(ctx) {
+  const into = newNotePlace(ctx)?.id;
+  const lane = into ? laneIn(ctx, into) : null;
+  let made = null;
+  await createThing(ctx, 'create_element', { kind: 'note', into }, (id) => (made = id));
+  if (!made) return;
+  try {
+    const node = lane && findBy(ctx.local.nodes, 'id', made)[0];
+    if (node) {
+      await setLane(ctx, into, lane, node).run();
+      const { doc, hostEl } = ctx;
+      showUndoToast({ doc, hostEl, message: say('addedInLane', { lane: lane.name }), onUndo: undoThis(ctx) });
+    }
+  } finally {
+    // It is there, also when its lane could not be set.
+    ctx.local.justMade = made;
+    ctx.openNote(made);
+  }
+}
 
 export const newNoteButton = (ctx, screen) =>
   barButton(ctx.doc, {
@@ -30,17 +86,40 @@ export const newNoteButton = (ctx, screen) =>
     label: labelOf(ctx),
     iconName: 'add',
     cls: 'tk-nb-round tk-nb-new',
-    run: () => {
-      const into = newNotePlace(ctx)?.id;
-      void screen.run(() => createThing(ctx, 'create_element', { kind: 'note', into }, (id) => ctx.openNote(id)));
-    },
+    run: () => void screen.run(() => makeNote(ctx)),
   });
 
-/** Another item is selected, so a new note can go somewhere else. */
+/** Another item or lane is chosen, so a new note can go somewhere else. */
 export function nameNewNote(ctx) {
-  const button = ctx.ui.floats?.querySelector?.('[data-k="new-note"]');
+  const { local, ui } = ctx;
+  for (const el of ui.treeHost.querySelectorAll?.('.tk-lane.is-for-new') ?? []) el.classList.remove('is-for-new');
+  const button = ui.floats?.querySelector?.('[data-k="new-note"]');
   if (!button) return;
   const label = labelOf(ctx);
   button.title = label;
   button.setAttribute('aria-label', label);
+  const at = local.laneAt;
+  // The open note can be what is selected, and then no item is.
+  if (!at || (local.selectedNodeId && local.selectedNodeId !== at.note)) return;
+  if (newNotePlace(ctx)?.id !== at.note || !laneIn(ctx, at.note)) return;
+  for (const el of ui.treeHost.querySelectorAll?.('.tk-lane') ?? [])
+    if (el.dataset.lane === at.key && isOnBoard(el) && el.closest(ITEM)?.dataset.nodeId === at.note)
+      el.classList.add('is-for-new');
+}
+
+/** A press on a lane of a board, and not on an item in it, makes it the one for the next note. An empty lane has no item to select. */
+export function bindLanePress(ctx) {
+  const { ui, local } = ctx;
+  ui.scroll.addEventListener?.(
+    'click',
+    (ev) => {
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ctx.inkController?.getState().drawMode) return;
+      const lane = ev.target?.closest?.('.tk-lane');
+      const note = lane?.closest(ITEM);
+      const isLane = note && isOnBoard(lane) && ev.target.closest(ITEM) === note;
+      local.laneAt = isLane ? { note: note.dataset.nodeId, key: lane.dataset.lane } : null;
+      nameNewNote(ctx);
+    },
+    true,
+  );
 }
