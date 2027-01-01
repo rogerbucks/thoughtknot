@@ -209,6 +209,10 @@
   padding: 24px;
 }
 
+.layout-body-flashcards > .tk-slot > .has-kept-ink[data-node-id] {
+  min-height: max(240px, var(--tk-ink-low, 0px));
+}
+
 .layout-body-flashcards > .tk-slot.is-front > [data-node-id] {
   display: grid;
   place-content: center;

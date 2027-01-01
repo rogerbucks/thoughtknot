@@ -15,6 +15,8 @@ const { min, max, hypot } = Math;
 const READABLE = 12;
 const WORDS = '.tk-md';
 const GROWS = ['load', 'loadedmetadata', 'toggle'];
+/** The room under the lowest line of an item, in pixels. */
+const UNDER = 8;
 /** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
 const SLIP = 20;
 
@@ -179,6 +181,20 @@ function showWhole({ el, w, room, least, drawings }, shifts) {
   slot.style.setProperty?.('--tk-ink-foot', `${Math.ceil(max(0, ...lows) * least + more)}px`);
 }
 
+/**
+ * An item is as high as the lowest line on it, so that its border goes round its drawings (#3849). Only what shows is
+ * higher, and nothing is stored. A drawing that changes shape with its item would get longer with it, so that one is left,
+ * and so is an item with a height of its own (note-screen.css).
+ */
+function holdLines({ el, w, drawings }) {
+  if (!w || el.classList.contains('is-root')) return;
+  const lows = drawings.flatMap(({ isFree, lines }) =>
+    isFree ? [] : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
+  );
+  // Also when there is none, because it would take the one of the note around it.
+  el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(0, ...lows))}px`);
+}
+
 /** Where the lines of what is held for one go, and how large it is. */
 function measure(one) {
   const { el } = one;
@@ -289,6 +305,7 @@ export function drawKeptInk(all, again = null) {
     one.el.classList.add('has-kept-ink');
     if (one.w) slot.classList.add('holds-shape');
   }
+  for (const one of its) holdLines(one);
   draw(its);
   for (const one of its) one.again = again;
   // What is in an item can get higher while the item doesn't. Then it scrolls, and has to cut off again.

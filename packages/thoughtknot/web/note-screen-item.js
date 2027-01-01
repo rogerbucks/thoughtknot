@@ -95,7 +95,7 @@ function moveButton(ctx, screen, { node, place, from, inWords, el }) {
     moveRows(ctx, body, { nodes: [node], places, from, target: 'move', run: screen.run });
   };
   // It can stay open after a choice, and then it has to show that one.
-  if (screen.panels.current() === 'move') screen.fill.move();
+  if (screen.panels.current() === 'move') keepFocus(doc, body, screen.fill.move);
   return [panelButton(screen, doc, 'item-move', 'move', { label: say('moveIt'), text: say('move'), iconName: 'move' })];
 }
 
