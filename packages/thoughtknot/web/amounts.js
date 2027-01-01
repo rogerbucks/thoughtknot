@@ -106,8 +106,13 @@ export const stepAt = (part) => min(100, max(0, round((part * 100) / 5) * 5));
 
 const isId = (x) => typeof x === 'string' && x !== '';
 export const MOST_COMPARED = 4;
-/** What a note keeps for these layouts: the fields they go by, and which items stand side by side. */
+/**
+ * What a note keeps for these layouts: the fields they go by, and which items stand side by side. In a chart of a data table,
+ * `by` is what each bar stands for, and `how` is how its number is worked out.
+ */
 export const readMeasures = (raw) => ({
-  ...Object.fromEntries(['across', 'up', 'size', 'hill'].map((key) => [key, isId(raw?.[key]) ? raw[key] : null])),
+  ...Object.fromEntries(
+    ['across', 'up', 'size', 'hill', 'by', 'how'].map((key) => [key, isId(raw?.[key]) ? raw[key] : null]),
+  ),
   items: Array.isArray(raw?.items) ? raw.items.filter(isId).slice(0, MOST_COMPARED) : null,
 });

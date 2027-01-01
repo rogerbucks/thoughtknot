@@ -46,11 +46,20 @@ async function withTimeline(t, { seconds = 30 } = {}) {
   const items = extractCaptureItems({ files: [file] });
   const [node] = await capture(ctx, buildCapturePlan({ containerId: 'garden', defaultTopic: 'garden', items }));
   const sounds = () => timelineOf(ctx, 'garden').sounds;
-  return { fx, ctx, node, sounds, elements, tl: ctx.timeline };
+  // What is saved is known at once, and what plays and the panel follow when the items have been drawn.
+  const tl = ctx.timeline;
+  const { show } = tl.sounds;
+  let drawn = null;
+  tl.sounds.show = (data) => {
+    show(data);
+    drawn = data;
+  };
+  const untilDrawn = (isSo) => until(() => drawn?.sounds.some(isSo));
+  return { fx, ctx, node, sounds, elements, tl, untilDrawn };
 }
 
 test('a sound goes on at the playhead, is set and moved, and each change is one step of Undo', async (t) => {
-  const { fx, ctx, node, sounds, tl } = await withTimeline(t);
+  const { fx, ctx, node, sounds, tl, untilDrawn } = await withTimeline(t);
   tl.jump(2000);
   await addSound(ctx, tl, node);
   const [one] = sounds();
@@ -58,20 +67,20 @@ test('a sound goes on at the playhead, is set and moved, and each change is one 
   assert.match(fx.said(), /"Bell" plays from 0:02/);
   await fx.press('tl-sounds');
   await fx.press('tl-kind-speech');
-  await until(() => sounds()[0].kind === 'speech');
+  await untilDrawn((one) => one.kind === 'speech');
   const words = fx.byKey('tl-sound-words');
   words.value = ' Good morning ';
   words.onchange();
-  await until(() => sounds()[0].words === 'Good morning');
+  await untilDrawn((one) => one.words === 'Good morning');
   await fx.press('tl-sound-later');
-  await until(() => sounds()[0].at === 2500);
+  await untilDrawn((one) => one.at === 2500);
   const from = fx.byKey('tl-sound-from');
   from.value = '29950';
   from.onchange();
-  await until(() => sounds()[0].from > 0);
+  await untilDrawn((one) => one.from > 0);
   assert.equal(sounds()[0].from, 29_900, 'something is left to hear');
   await fx.press(`tl-sound-on-${one.id}`);
-  await until(() => sounds()[0].isOff);
+  await untilDrawn((one) => one.isOff);
   await fx.press(`tl-sound-off-${one.id}`);
   await until(() => sounds().length === 0);
   assert.equal((await fx.api(`${HERE}/timelines`)).timelines.length, 1);
@@ -85,10 +94,11 @@ test('a sound goes on at the playhead, is set and moved, and each change is one 
 });
 
 test('its words are shown while it plays, and all of it stops with the timeline and goes off with it', async (t) => {
-  const { fx, ctx, node, sounds, elements, tl } = await withTimeline(t);
+  const { fx, ctx, node, sounds, elements, tl, untilDrawn } = await withTimeline(t);
   await addSound(ctx, tl, node, 'speech');
   const [{ id }] = sounds();
   await tl.change((now) => ({ set: { sounds: { [id]: { ...now.deltas.sounds[id], words: 'Hello' } } } }));
+  await untilDrawn((one) => one.words === 'Hello');
   tl.play();
   tl.player.tick(500);
   const shown = () => fx.all().find((el) => el.className === 'tk-tl-words');
@@ -103,8 +113,9 @@ test('its words are shown while it plays, and all of it stops with the timeline 
 });
 
 test('the sound stops when another screen takes its place, and pauses with a presentation that waits', async (t) => {
-  const { fx, ctx, node, elements, tl } = await withTimeline(t);
+  const { fx, ctx, node, elements, tl, untilDrawn } = await withTimeline(t);
   await addSound(ctx, tl, node, 'music');
+  await untilDrawn((one) => one.kind === 'music');
   const heard = () => elements.filter((el) => el.isOn).length;
   tl.play();
   tl.player.tick(500);
@@ -139,16 +150,22 @@ test('the sound stops when another screen takes its place, and pauses with a pre
 });
 
 test('the panel keeps the keyboard where it was, and says when a device sets the loudness itself', async (t) => {
-  const { fx, ctx, node, tl } = await withTimeline(t);
+  const { fx, ctx, node, tl, untilDrawn } = await withTimeline(t);
   await addSound(ctx, tl, node, 'music');
+  await untilDrawn((one) => one.kind === 'music');
+  // Each slider knows whether it is still in the panel, because the panel can be drawn more than once.
+  const plain = ctx.doc.createElement;
+  ctx.doc.createElement = (tag) => {
+    const el = plain(tag);
+    if (tag === 'input') Object.defineProperty(el, 'isConnected', { get: () => fx.all().includes(el) });
+    return el;
+  };
   await fx.press('tl-sounds');
   const slider = fx.byKey('tl-sound-volume');
-  Object.defineProperty(slider, 'isConnected', { get: () => fx.byKey('tl-sound-volume') === slider });
   slider.focus();
   slider.value = '50';
   slider.onchange();
-  // The new value is stored a moment before the panel is drawn again, so wait for both.
-  await until(() => tl.data.sounds[0].volume === 0.5 && fx.byKey('tl-sound-volume') !== slider);
+  await untilDrawn((one) => one.volume === 0.5);
   const now = fx.byKey('tl-sound-volume');
   assert.deepEqual([now === slider, ctx.doc.activeElement?.dataset.k], [false, 'tl-sound-volume']);
   assert.equal(now.disabled, false);
