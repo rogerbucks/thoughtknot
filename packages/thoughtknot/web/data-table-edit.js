@@ -26,6 +26,7 @@ import { hasRef, isRef } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataEdit', {
+  end: 'The table ends here, so nothing was changed. Press Enter to change this cell, or add a row.',
   half: '{name} was not changed, because the date was not complete.',
   pasted: { one: 'Pasted {count} cell.', other: 'Pasted {count} cells.' },
   added: { one: '{count} row was added for it.', other: '{count} rows were added for it.' },
@@ -61,6 +62,7 @@ export function startBox(view, i, field, letter = null) {
   const { model } = view;
   const row = rowAt(model, i);
   if (!row) return;
+  if (letter !== null && model.at?.isEnd) return void view.ctx.setStatus(say('end'));
   // What was being typed in another cell is saved first, also when that cell isn't on the screen now.
   model.edit?.finish?.();
   // A letter doesn't say which choice is meant, so it only opens the list.
@@ -125,6 +127,12 @@ export function openBox(view, td, { i, row, field }) {
       { isOpen: true },
     );
   };
+  // With no row to go on to it stays here, and typing must not take the place of what was just saved.
+  const move = (to, x) => {
+    if (to >= 0 && to < model.count) return view.go(to, x);
+    view.go(i, model.fields.indexOf(field));
+    return model.at && (model.at.isEnd = true);
+  };
   const finish = (next = null, { again = false, isEscape = false } = {}) => {
     if (isDone) return;
     isDone = true;
@@ -136,7 +144,7 @@ export function openBox(view, td, { i, row, field }) {
     const wait = pick?.leave?.();
     if (!wait) return void use(next, { again, isEscape });
     view.fill(i, field);
-    if (next) view.go(...next);
+    if (next) move(...next);
     void wait.then(() => use(null, { again, isEscape }));
   };
   const use = (next, { again, isEscape }) => {
@@ -148,7 +156,7 @@ export function openBox(view, td, { i, row, field }) {
     const out = pick ? (fromPick(pick) ?? { value: raw }) : toStore(field, box.value);
     noteNames(model, out);
     view.fill(i, field);
-    if (next) view.go(...next);
+    if (next) move(...next);
     const leave = () => void leaveCell(ctx, model, row.row, field);
     if (isKept) return leave();
     // Typing in a link is looking for a row, so Escape leaves all as it was.
@@ -324,6 +332,7 @@ export async function pasteOver(view, ev) {
   ev.preventDefault();
   ev.stopPropagation();
   if (!text) return;
+  if (model.at.isEnd) return void ctx.setStatus(say('end'));
   const copied = readCells(text).map((line) => (own ? line : line.map(withoutMark)));
   const long = copied.flat().find((one) => one.length > LONGEST);
   if (long) return void ctx.setStatus(say('tooLong', { most: LONGEST, count: long.length }));

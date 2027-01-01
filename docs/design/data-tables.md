@@ -404,6 +404,8 @@ Each screen comes to the browser and the Antigravity app together.
 - When another vault is opened, the rows are let go. Only words that are not saved stay, with the table they belong to.
 - Words in a cell that are not saved yet are kept in the browser too, sealed, as with any other typing. When the app opens again,
   what was on its way is saved by itself, and what was refused or still being typed is back in its cell with the reason.
+- Enter in the last row stays in that cell. Typing or pasting there then changes nothing and says so, until Enter opens the cell
+  again, so that a fast typist can't replace what was just saved.
 - A call that changed nothing is not in the History and offers no Undo.
 - `GET /history/tables` gives the first 30 cells of a step for each table, for History. Only the user can ask.
 - A choice in words, from when the column was text, gets its id when that choice is renamed, and not before, so that adding a
