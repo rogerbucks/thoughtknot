@@ -8,12 +8,15 @@ import { canLink, copyLink, reviewSpot } from './note-link.js';
 import { writerLine } from './note-reasons-view.js';
 import { nameOfPart, reasonsFor, reasonsOf } from './note-reasons.js';
 import { barButton, menuRow, mk, renderElsewhere } from './note-screen-menus.js';
+import { openResearch } from './note-research.js';
 import { go, refresh } from './note-screen-undo.js';
 import { region } from './region.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('review', {
+  answer: 'Look at both sides',
+  answerIt: 'You answer this in the note, where the evidence for and against it is.',
   all: 'See everything that waits',
   allDone: 'Nothing is waiting for you.',
   also: { one: 'Also changes {count} other note.', other: 'Also changes {count} other notes.' },
@@ -231,9 +234,27 @@ export function drawKnown(ctx, one, { reasons, isOld, ofNew, shown } = knownOf(o
   return [...boxes, ...(reasons.length > 1 ? drawConfidence(doc, reasons.map(foundFor)) : [])];
 }
 
+/** These are answered in the note, and not here. */
+const IN_NOTE = new Set(['challenge', 'recheck']);
+function drawInNote(ctx, one) {
+  const { doc, screen, local } = ctx;
+  const acts = mk(doc, 'div', 'tk-rev-acts');
+  const open = async () => {
+    if (local.activeContainerId === one.note.id) return openResearch(ctx, one.note, screen.moreButton());
+    local.wantResearch = one.note.id;
+    return ctx.openNote(one.note.id);
+  };
+  acts.append(button(doc, 'answer', say('answer'), () => void screen.run(open), 'is-main'));
+  const note = (text) => mk(doc, 'p', 'tk-nm-note', text);
+  const lines = one.causes ? one.causes.map(note) : [one.why, one.who && madeBy(one)].filter(Boolean).map(note);
+  const how = mk(doc, 'p', 'tk-nm-note', say('answerIt'));
+  return [mk(doc, 'p', 'tk-rev-title', one.label), ...lines, how, acts];
+}
+
 function drawChange(ctx, state, one) {
   const { doc } = ctx;
   if (one.kind === 'clash') return drawClash(ctx, state, one);
+  if (IN_NOTE.has(one.kind)) return drawInNote(ctx, one);
   const acts = mk(doc, 'div', 'tk-rev-acts tk-since-acts');
   acts.append(button(doc, 'keep', say('keep'), () => void keep(ctx, state, [one]), 'is-main'));
   if (one.can_undo) acts.append(button(doc, 'undo', say('no'), () => void takeBack(ctx, state, one)));
@@ -317,7 +338,7 @@ function draw(ctx, state) {
     const at = changes.indexOf(one) + 1;
     if (count > 1 && !isTogether) body.append(mk(doc, 'p', 'tk-rev-count', say('of', { at, count })));
     body.append(...(isTogether ? drawSmall(ctx, state, small) : drawChange(ctx, state, one)));
-    if (one.kind !== 'clash') body.append(mk(doc, 'p', 'tk-nm-note', say('until')));
+    if (one.kind !== 'clash' && !IN_NOTE.has(one.kind)) body.append(mk(doc, 'p', 'tk-nm-note', say('until')));
     body.append(drawMore(ctx, state, one));
   }
   body.scrollTop = 0;

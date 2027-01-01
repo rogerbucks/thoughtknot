@@ -37,7 +37,8 @@ function moveBetween(grid, ev, isTurned) {
   }
 }
 
-function drawPickers(make, pickers, { onSet, onSwap }) {
+/** Lists to choose from, above what is drawn. `make` makes an element with a class and words. */
+export function drawPickers(make, pickers, { onSet, onSwap }) {
   const bar = make('div', 'tk-pv-bar');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', say('pickers'));

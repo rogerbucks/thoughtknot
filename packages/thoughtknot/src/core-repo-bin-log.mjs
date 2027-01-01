@@ -11,7 +11,7 @@ export const WITHOUT_BIN = [
   `tx_id NOT LIKE '${PUT_BACK}%'`,
   `tx_id NOT LIKE '${EMPTIED}%'`,
   // Which change was undone names the change, and that can be a deletion.
-  "table_name NOT IN ('steps', 'clashes', 'reviews', 'exports', 'workflow', 'settings')",
+  "table_name NOT IN ('steps', 'clashes', 'reviews', 'challenges', 'exports', 'workflow', 'settings')",
   `NOT (tx_id LIKE 'undo/%' AND diff_json LIKE '%"/deleted_at"%')`,
   ...[NODES, ...PARTS].map((part) => live(part.table, part.pk)),
   live('fields', 'id'),

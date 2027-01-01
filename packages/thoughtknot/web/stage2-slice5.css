@@ -54,9 +54,10 @@
 /* UXIN B: Quick-Look Popover */
 .tk-quicklook-popover {
   position: fixed;
-  inset-inline-end: 24px;
-  bottom: 24px;
-  width: min(340px, 88vw);
+  top: 0;
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: min(340px, 88vw);
   z-index: 70;
   padding: 10px 12px;
   border-radius: 10px;
@@ -72,6 +73,26 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
+}
+
+.tk-ql-close {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tk-muted);
+}
+
+html[data-tk-access] .tk-ql-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.tk-ql-why {
+  margin: 0 0 4px;
+  color: var(--tk-muted);
+  font-size: 12px;
 }
 
 .tk-ql-list {
@@ -132,14 +153,11 @@
 
 .tk-altitude-pill {
   font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.3));
+  padding: 1px 4px;
   color: var(--tk-muted, #cbd5e1);
 }
 
 .tk-altitude-pill.is-explicit {
-  border-color: var(--tk-brand, rgba(56, 189, 248, 0.55));
   color: var(--tk-brand, #7dd3fc);
 }
 

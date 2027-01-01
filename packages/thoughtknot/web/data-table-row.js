@@ -3,11 +3,13 @@
 
 import { askIn, noteButton, whatGoes } from './data-table-note.js';
 import { rowAt, rowsSeen } from './data-table-model.js';
+import { keepCell, leaveCell } from './data-table-keep.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
 import { change, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
+import { isHalfDate } from './note-fields-data.js';
 import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, noteNames, stays } from './data-table-pick.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
@@ -130,7 +132,7 @@ function valueLine(view, row, field) {
   line.append(mk(doc, 'span', '', field.name));
   const draft = draftOf(model, row.row, field);
   const raw = draft ? draft.value : row[field.id];
-  const { text, why } = readCell(field, raw);
+  const { text, why } = readCell(field, raw, view.isFixed);
   const refs = refsIn(raw);
   const states = refs.map((ref) => field.links?.get(ref)?.state);
   const there = field.kind === 'link' ? refs.filter((_, i) => !states[i]) : [];
@@ -147,8 +149,17 @@ function valueLine(view, row, field) {
     if (pick)
       pick.onChange = () => {
         box.dataset.typed = '1';
-        ctx.saving?.typed(signKey(model, row.row, field));
+        isTyping();
       };
+    const wasThere = () => (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+    const leave = () => void leaveCell(ctx, model, row.row, field);
+    const isTyping = () => {
+      ctx.saving?.typed(signKey(model, row.row, field));
+      const typed = isHalfDate(box) ? null : pick ? fromPick(pick) : toStore(field, box.value);
+      if (!typed) return;
+      const { value, before, added } = typed;
+      keepCell(ctx, model, { row: row.row, field, was: wasThere(), value, before, added }, { isOpen: true });
+    };
     const save = () => {
       pick?.close();
       const wait = pick?.leave?.();
@@ -158,11 +169,11 @@ function valueLine(view, row, field) {
     let added = null;
     const saveNow = () => {
       box.dataset.typed = '';
-      if (box.value === stored && !pick?.picked) return;
+      if (box.value === stored && !pick?.picked) return leave();
       const use = (out) => {
         noteNames(model, out);
         if (out.unsure) ctx.setStatus(out.unsure);
-        const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+        const was = wasThere();
         // Leaving the box after Enter would add the row again.
         const isAgain = Boolean(out.before) && added === out.value;
         added = out.before ? out.value : null;
@@ -176,13 +187,16 @@ function valueLine(view, row, field) {
             before: out.before,
             added: out.added,
           });
-        else if (pick?.picked && !draft) ctx.saving?.saved(signKey(model, row.row, field));
+        else leave();
       };
-      if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
-      else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
+      if (pick && stays(ctx, field, raw, pick, use)) {
+        box.value = stored;
+        leave();
+      } else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
     };
     box.oninput = () => {
       box.dataset.typed = '1';
+      isTyping();
       pick?.typed();
     };
     if (pick) {
@@ -222,14 +236,16 @@ function valueLine(view, row, field) {
   return line;
 }
 
-export function openRow(view, button) {
+/** The rows that are marked, or the one at `place` in a view that isn't the table: `{ row, at }`. */
+export function openRow(view, button, place = null) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  const range = [Math.min(...model.range), Math.max(...model.range)];
+  const range = place ? [place.at, place.at] : [Math.min(...model.range), Math.max(...model.range)];
   const count = range[1] - range[0] + 1;
   // Rows can move while the panel is open, so it stays with the row that was pressed.
-  const id = rowAt(model, range[0])?.row;
-  const find = () => [...model.pages.values()].flat().find((one) => one.row === id);
+  const id = place?.row ?? rowAt(model, range[0])?.row;
+  const isIt = (one) => one.row === id;
+  const find = () => [...model.pages.values()].flat().find(isIt) ?? view.rows?.().find(isIt);
   const kept = { used: null, notes: [] };
   const fill = (body) => {
     if (count > 1) body.append(mk(doc, 'p', 'tk-nm-note', say('many', { count })));
@@ -239,12 +255,15 @@ export function openRow(view, button) {
       body.append(mk(doc, 'p', 'tk-nm-note', say('row', { n: region().number(range[0] + 1) })));
       const note = noteButton(view, row);
       if (note) body.append(note);
-      body.append(...model.fields.map((field) => valueLine(view, row, field)), usesOf(view, row, kept));
+      body.append(
+        ...model.fields.map((field) => valueLine(view, row, field)),
+        ...(model.kept ? [] : [usesOf(view, row, kept)]),
+      );
     }
     if (view.isFixed) return;
     const run = () => void remove(view, { id, range, body });
     body.append(menuRow(doc, { key: 'data-rows-off', label: say('remove', { count }), run }));
-    if (count === 1) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
+    if (count === 1 && !model.isWhole) body.append(mk(doc, 'p', 'tk-nm-note', say('hint')));
   };
   openPanel(view, 'data-row', button, fill, { isFresh: count > 1 });
 }

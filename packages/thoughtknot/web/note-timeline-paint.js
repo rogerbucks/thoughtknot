@@ -3,6 +3,7 @@
 import { showInk } from './note-ink-effects.js';
 import { showPicked } from './note-ink-parts.js';
 import { dayAt, dayLooks } from './note-timeline-dates.js';
+import { showMotion } from './note-motion-time.js';
 import { showItems } from './note-item-effects.js';
 import { withDrag } from './note-timeline-fine.js';
 import { forgetWants, keepInSight } from './note-timeline-ink.js';
@@ -54,10 +55,11 @@ export function bindPaint(ctx, tl) {
     const more = { inkId: tl.inkId, lit: ctx.show?.lit, skip };
     showLooks(treeHost, isInner ? tl.inner.looks(own, ms) : null, tl.shown, more);
     const runs = [
-      ...(own && !tl.data.days ? [{ cues: tl.playing(), groups: tl.data.groups, ms: when }] : []),
+      ...(own && !tl.data.days ? [{ cues: tl.playing(), groups: tl.data.groups, parts: tl.data.parts, ms: when }] : []),
       ...(isInner ? tl.inner.running(ms) : []),
     ];
     showItems(treeHost, tl.items, { runs, isCalm: ink.isCalm, faintId: isStill ? local.selectedNodeId : null });
+    showMotion(stageBody, tl.motion, runs);
     showPicked(ctx, Boolean(isShown && isStill && local.timelineOpen));
     if (isOn) moveHeads(ctx, tl);
     tl.marks.place();

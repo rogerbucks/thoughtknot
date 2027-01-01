@@ -3,6 +3,7 @@
 import { announce, isNarrowed, nowOf, reload, rowWhenHere, waysOf } from './data-table-model.js';
 import { openColumn, openColumns, openNewColumn } from './data-table-column.js';
 import { clearFilter, filterKey, openFilter } from './data-table-filter.js';
+import { openOrder, orderKey } from './data-table-order.js';
 import { aboutWords, allRowsButton, lookFor } from './data-table-find.js';
 import { startBox } from './data-table-edit.js';
 import { isNumber, lostRows, lostWords, nameColumn, sayDone, send } from './data-table-save.js';
@@ -18,7 +19,11 @@ const say = wordsFor('dataParts', {
   addColumn: 'Add a column',
   columns: 'Columns',
   allColumns: 'All columns',
-  sortedBy: '{rows}, {name} {how}',
+  sortedBy: '{name} {how}',
+  nth: '{how}, {n} of {count}',
+  inGroups: { one: 'in {count} group', other: 'in {count} groups' },
+  order: 'Sort, group',
+  ordering: 'Sort, group: {count}',
   filter: 'Filter',
   filtering: { one: 'Filter, {count} rule', other: 'Filter, {count} rules' },
   rows: { one: '{count} row', other: '{count} rows' },
@@ -162,27 +167,32 @@ function dialogButton(doc, panel, props) {
 
 /** What a sort or a filter did, for who can't see it. */
 function aboutRows({ ctx, model }) {
-  const [rule] = waysOf(ctx, model).sort;
-  const rows = countOf(model);
-  return rule ? say('sortedBy', { rows, name: rule.field.name, how: say(rule.down ? 'down' : 'up') }) : rows;
+  const { sort, group } = waysOf(ctx, model);
+  const sorts = sort.map(({ field, down }) => say('sortedBy', { name: field.name, how: say(down ? 'down' : 'up') }));
+  return [countOf(model), ...(group ? [say('inGroups', { count: model.groups.length })] : []), ...sorts].join(', ');
 }
 
 const countOf = ({ count, all }) => (count === all ? say('rows', { count: all }) : say('some', { count, all }));
 
-/** How many rows there are, the filter, and a new row. */
+/** How many rows there are, the filter, the order, and a new row. */
 export function drawBar(view) {
   const { ctx, model, bar, isFixed } = view;
   const { doc } = ctx;
   if (!model.fields) return void (bar.hidden = true);
   bar.hidden = false;
-  const rules = waysOf(ctx, model).filter.rules.length;
+  const { filter: filters, sort, group } = waysOf(ctx, model);
+  const rules = filters.rules.length;
+  const orders = sort.length + (group ? 1 : 0);
   const { count, all } = model;
-  drawOnce(view, bar, [rules, count, all, model.fields.length > 0], () => {
+  drawOnce(view, bar, [rules, orders, count, all, model.fields.length > 0], () => {
     bar.append(mk(doc, 'span', 'tk-dt-count', countOf(model)));
     if (isFixed) return;
     const words = rules > 0 ? say('filtering', { count: rules }) : say('filter');
     const filter = { key: filterKey(view), label: words, text: words, iconName: 'options' };
     bar.append(dialogButton(doc, 'data-filter', { ...filter, run: (el) => openFilter(view, el) }));
+    const ordered = orders > 0 ? say('ordering', { count: orders }) : say('order');
+    const order = { key: orderKey(view), label: ordered, text: ordered, iconName: 'group' };
+    bar.append(dialogButton(doc, 'data-order', { ...order, run: (el) => openOrder(view, el) }));
     const all = { key: `data-columns-${model.id}|${view.nth}`, label: say('allColumns'), text: say('columns') };
     const columns = dialogButton(doc, 'data-column', { ...all, run: (el) => openColumns(view, el) });
     columns.classList.add('tk-dt-narrow');
@@ -241,8 +251,10 @@ export function drawHead(view) {
     else scaled += width;
     th.setAttribute('scope', 'col');
     th.setAttribute('aria-colindex', String(x + 2));
-    const rule = sort[0]?.field.id === field.id ? sort[0] : null;
-    if (rule) th.setAttribute('aria-sort', rule.down ? 'descending' : 'ascending');
+    const nth = sort.findIndex((one) => one.field.id === field.id);
+    const rule = sort[nth];
+    // Only one heading at a time can say it.
+    if (nth === 0) th.setAttribute('aria-sort', rule.down ? 'descending' : 'ascending');
     if (isFixed) th.append(mk(doc, 'span', 'tk-t-title', field.name));
     else {
       const button = mk(doc, 'button', 'tk-t-head');
@@ -250,12 +262,15 @@ export function drawHead(view) {
       Object.assign(button.dataset, { k: colKey(view, field.id), panel: 'data-column', each: '1' });
       button.tabIndex = -1;
       button.title = field.name;
-      const sorted = rule ? `, ${say(rule.down ? 'down' : 'up')}` : '';
+      const how = rule && say(rule.down ? 'down' : 'up');
+      const isOne = sort.length === 1;
+      const sorted = rule ? `, ${isOne ? how : say('nth', { how, n: nth + 1, count: sort.length })}` : '';
       button.setAttribute('aria-label', say('head', { name: field.name }) + sorted);
       button.setAttribute('aria-haspopup', 'dialog');
       button.setAttribute('aria-expanded', 'false');
       button.append(mk(doc, 'span', 'tk-t-title', field.name));
       if (rule) button.append(icon(doc, rule.down ? 'down' : 'up'));
+      if (rule && !isOne) button.append(mk(doc, 'span', 'tk-dt-nth', region().number(nth + 1)));
       button.onclick = (ev) => {
         ev.stopPropagation();
         openColumn(view, field.id, button);
@@ -305,8 +320,11 @@ export function drawFoot(view) {
         const left = total.left_out > 0 ? `, ${say('leftOut', { count: total.left_out })}` : '';
         const label = say('totalOf', { total: name, name: field.name, text: total.text }) + left;
         const words = [mk(doc, 'span', 'tk-dt-kind', name + left), mk(doc, 'span', 'tk-dt-sum', total.text)];
-        if (isFixed) td.append(...words);
-        else {
+        if (isFixed) {
+          const both = mk(doc, 'div', 'tk-dt-total');
+          both.append(...words);
+          td.append(both);
+        } else {
           const key = `data-foot-${model.id}|${view.nth}|${field.id}`;
           const button = dialogButton(doc, 'data-column', { key, label, run: (el) => openColumn(view, field.id, el) });
           button.classList.add('tk-dt-total');

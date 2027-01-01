@@ -16,6 +16,7 @@ import {
   wasClash,
 } from './data-table-choices.js';
 import { addRule, filterKey, openFilter, openPanel, seg } from './data-table-filter.js';
+import { sortByOne } from './data-table-order.js';
 import { askMatch, askTable } from './data-table-link-column.js';
 import { untitled } from './common-words.js';
 import { bigSend, valuesOf } from './data-table-big.js';
@@ -64,13 +65,6 @@ const say = wordsFor('dataColumn', {
 });
 
 const WIDTH = Object.freeze({ least: 64, most: 800, usual: 160, step: 40 });
-
-export const setSort = ({ ctx, model }, field, down) => {
-  const [now] = waysOf(ctx, model).sort;
-  // Pressing the one that is on lets it go.
-  const isOn = now?.field.id === field.id && (now.down === true) === down;
-  return setOptions(ctx, model.id, () => ({ sort: isOn ? [] : [{ field: field.id, part: null, down }] }));
-};
 
 const setTotal = ({ ctx, model }, field, kind) =>
   setOptions(ctx, model.id, ({ totals }) => ({ totals: { ...totals, [field.id]: kind ?? 'none' } }));
@@ -292,10 +286,10 @@ export function openColumn(view, id, button, how = {}) {
     const { sort, totals } = waysOf(ctx, model);
     const rename = (to, was) => setColumn(view, field, [{ what: 'name', to, was }], say('renamed', { name: to }));
     body.append(saveBox(doc, { key: 'data-name', label: say('name'), value: field.name, save: rename }));
-    for (const [i, label] of directions(field).entries()) {
-      const rule = sort[0]?.field.id === id ? sort[0] : null;
+    for (const [i, label] of directions(field, sort.find((one) => one.field.id === id)?.part).entries()) {
+      const rule = sort.find((one) => one.field.id === id);
       const checked = Boolean(rule) && (rule.down === true) === (i === 1);
-      const run = () => void setSort(view, field, i === 1);
+      const run = () => void sortByOne(view, field, i === 1);
       const row = menuRow(doc, { key: `data-sort-${i}`, label, checked, run });
       // Not the name, because on a phone that would bring up the keyboard.
       if (i === 0) row.dataset.first = '1';

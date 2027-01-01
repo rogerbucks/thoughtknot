@@ -7,7 +7,8 @@ import { howRead, readLocal } from './note-typed.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isOffline } from './save-state.js';
-import { announce, nowOf, readHead, reload, takeLinks, tell, waysOf } from './data-table-model.js';
+import { again, announce, nowOf, readHead, reload, takeLinks, tell, twinsToo, waysOf } from './data-table-model.js';
+import { keepCell, unkeepCell } from './data-table-keep.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { asNames, hasRef, isAllRefs, isLinkIn, isRef, linkWords, partsOf } from './row-links.js';
@@ -17,6 +18,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('dataSave', {
   not: 'This {why}.',
   noRow: 'No row in {table} has this name, or more than one has it. Press Enter in the cell to pick one.',
+  noRowThen: 'No row in {table} had this name, or more than one had it.',
   noRowOf: 'No row in {table} is called "{name}", or more than one.',
   added: 'Added {name} to {table}.',
   notSaved: 'Not saved. {why}',
@@ -48,8 +50,8 @@ function othersToo(ctx, requests) {
   const isRenamed = !requests.every(isOnlyCells);
   for (const one of all) {
     const isLinked = one.fields.some(({ link }) => link && ids.has(link.table));
-    // The table itself is read again by whoever changed it, unless it links to its own rows.
-    if ((one.id !== own && ids.has(one.id)) || (isRenamed && isLinked)) reload(ctx, one);
+    // The table itself is read again by whoever changed it, unless it links to its own rows. A board or chart of it isn't.
+    if (((one.id !== own || one.isWhole) && ids.has(one.id)) || (isRenamed && isLinked)) again(ctx, one);
   }
 }
 
@@ -86,6 +88,7 @@ export async function change(ctx, model, requests, message = null) {
   try {
     const out = await ctx.asStep(() => send(ctx, model.base, requests));
     reload(ctx, model);
+    if (model.isWhole) twinsToo(ctx, model);
     await ctx.readSteps(ctx);
     const words = typeof message === 'function' ? message(out.answers) : message;
     if (words) sayDone(ctx, words, undoable(out));
@@ -103,7 +106,10 @@ export const signKey = (model, row, field) => `${model.base}/${model.id}/${draft
 export const draftOf = (model, row, field) => model.drafts.get(draftKey(row, field.id));
 
 export function dropDraft(ctx, model, row, field) {
-  if (model.drafts.delete(draftKey(row, field.id))) ctx.saving?.saved(signKey(model, row, field));
+  if (!model.drafts.delete(draftKey(row, field.id))) return;
+  ctx.saving?.saved(signKey(model, row, field));
+  unkeepCell(ctx, model, { row, field });
+  twinsToo(ctx, model, (_, one) => tell(one));
 }
 
 /**
@@ -128,12 +134,12 @@ export function toStore(field, typed) {
 }
 
 /** What a cell shows, and why when that doesn't fit its column. */
-export function readCell(field, raw) {
+export function readCell(field, raw, isFixed = false) {
   if (raw === null || raw === undefined || raw === '') return { text: '' };
   const noRow = () => {
     const table = field.link.title || untitled();
     const name = partsOf(raw).filter((one) => !isRef(one)).join(', '); // prettier-ignore
-    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say('noRow', { table }) };
+    return { why: hasRef(raw) ? say('noRowOf', { table, name }) : say(isFixed ? 'noRowThen' : 'noRow', { table }) };
   };
   if (isLinkIn(field, raw))
     return { text: linkWords(field.links, raw), ...(field.kind === 'link' && !isAllRefs(raw) ? noRow() : {}) };
@@ -156,7 +162,9 @@ export const isNumber = ({ kind }) => isNumberKind(kind);
 
 /** Shows the new value at once, wherever that row is on the screen. */
 function show(model, row, field, value) {
-  for (const rows of model.pages.values()) {
+  model.touched += 1;
+  const before = [...model.last.values()].map(({ rows }) => rows);
+  for (const rows of [...model.pages.values(), ...before]) {
     const one = rows.find((it) => it.row === row);
     if (one) one[field.id] = value;
   }
@@ -178,6 +186,7 @@ export function lostRows(ctx, model, view) {
     const let_ = () => {
       model.lost = model.lost.filter((one) => one !== cell);
       ctx.saving?.saved(signKey(model, row, field));
+      unkeepCell(ctx, model, cell);
       tell(model);
     };
     const putBack = async () => {
@@ -192,7 +201,9 @@ export function lostRows(ctx, model, view) {
         // The cell was changed as well before its row went, so the words wait in it, as with any cell.
         const now = clash.now ?? null;
         const why = clashWords(field, now);
-        model.drafts.set(draftKey(row, field.id), { ...cell, id: ctx.newStep(), why, now, isClash: true });
+        const draft = { ...cell, id: ctx.newStep(), why, now, isClash: true };
+        model.drafts.set(draftKey(row, field.id), draft);
+        keepCell(ctx, model, draft);
         announce(model, `${field.name}: ${why}`);
       }
       let_();
@@ -210,8 +221,8 @@ export function lostRows(ctx, model, view) {
 
 /** The totals and counts after a change that moves no row. The order stays while the user goes on typing. */
 async function addUpAgain(ctx, model, field) {
-  const { sort, filter } = waysOf(ctx, model);
-  const isMoved = [...sort, ...filter.rules].some((rule) => rule.field.id === field.id);
+  const { sort, filter, group } = waysOf(ctx, model);
+  const isMoved = [...sort, ...filter.rules, ...(group ? [group] : [])].some((rule) => rule.field.id === field.id);
   if (isMoved || model.words) return void (model.isBehind = true);
   await readHead(ctx, model);
 }
@@ -238,10 +249,14 @@ export async function saveCell(ctx, model, cell) {
     model.answered += 1;
   };
   ctx.saving?.typed(sign);
+  // Until the server has it, also when the page is closed before the answer.
+  keepCell(ctx, model, { row, field, was, value, before, added, id });
   tell(model);
   const keep = (why, more = {}) => {
     show(model, row, field, more.now === undefined ? was : more.now);
-    model.drafts.set(draftKey(row, field.id), { ...cell, id, why, ...more });
+    const draft = { ...cell, id, why, isWaiting: false, isClash: false, ...more };
+    model.drafts.set(draftKey(row, field.id), draft);
+    keepCell(ctx, model, draft);
   };
   try {
     const columns = [nameColumn(field)];
@@ -252,6 +267,7 @@ export async function saveCell(ctx, model, cell) {
     takeLinks(model, links);
     if (removed.length + missing.length > 0) {
       model.lost.push({ row, field, was, value });
+      keepCell(ctx, model, { row, field, was, value }, { isLost: true });
       tell(model);
       return void reload(ctx, model);
     }
@@ -262,13 +278,17 @@ export async function saveCell(ctx, model, cell) {
     if (clash?.result === 'ask') {
       const now = clash.now ?? null;
       keep(clashWords(field, now), { now, isClash: true });
-    } else if (clash) ctx.setStatus(say('yours'));
+    } else unkeepCell(ctx, model, cell);
+    if (clash && clash.result !== 'ask') ctx.setStatus(say('yours'));
     // Only the server knows whether words are the name of a row.
     if (field.kind === 'link' && clash?.result !== 'ask' && (merged.length > 0 || !isAllRefs(value)))
       reload(ctx, model);
     const { why } = clash?.result === 'ask' ? draftOf(model, row, field) : readCell(field, value);
     if (why && before.length === 0) announce(model, `${field.name}: ${why}`);
-    await addUpAgain(ctx, model, field);
+    if (model.isWhole) {
+      reload(ctx, model);
+      twinsToo(ctx, model);
+    } else await addUpAgain(ctx, model, field);
     await ctx.readSteps(ctx);
   } catch (err) {
     const isWaiting = isOffline(err) || isBusy(err);
@@ -278,6 +298,8 @@ export async function saveCell(ctx, model, cell) {
     if (!isWaiting && /column/i.test(err.message)) reload(ctx, model);
   }
   tell(model);
+  // A value that waits shows in the other places of the table too.
+  twinsToo(ctx, model, (_, one) => tell(one));
 }
 
 /** What could not be sent while nothing answered goes again, with the same number, so it counts once. */

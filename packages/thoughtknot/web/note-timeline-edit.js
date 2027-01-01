@@ -26,6 +26,7 @@ import {
   nameOfEffect,
   paceNames,
 } from './note-timeline-fx.js';
+import { isMoving } from './note-motion-time.js';
 import { kindOfItem } from './note-item-effects.js';
 import { renderInkBar } from './note-ink-bar.js';
 import { bookOf, flipButton, flipFor, stretched } from './note-ink-flip.js';
@@ -243,6 +244,9 @@ async function addEffect(ctx, tl, item, name) {
   const make = (now) => {
     const book = EFFECTS[name].hasFrames ? bookOf(ctx, item.id) : null;
     const made = makeEffect(now, name, item.id, at, lines, book && flipFor(book));
+    // What moves of an item is its box, and the lines on it.
+    if (EFFECTS[name].needsMotion && !item.isInk && !item.isGroup)
+      for (const one of made) one.props_json.ink.item = true;
     // The frames say themselves which lines they are of.
     const { create, ...more } = item.isGroup
       ? onGroup(tl, item.id, made)
@@ -383,11 +387,16 @@ function renderItem(ctx, tl, item) {
   const its = item.isInk || item.isGroup ? null : kindOfItem(ctx.ui.treeHost, item.id);
   const ready = mk(doc, 'div', 'tk-tl-choices');
   const book = item.isInk ? bookOf(ctx, item.id) : null;
+  const canMove = isMoving(ctx.ui.stageBody, item, tl.data.groups);
   for (const [name, effect] of Object.entries(EFFECTS)) {
-    if (item.isGroup && (!effect.needsInk || effect.hasShape || effect.hasFrames)) continue;
+    if (effect.needsMotion && !canMove) continue;
+    if (item.isGroup && !effect.needsMotion && (!effect.needsInk || effect.hasShape || effect.hasFrames)) continue;
     // What has frames has no other shapes, and the frames of what has none can't play.
     if (book ? effect.hasShape : effect.hasFrames) continue;
-    if (effect.needsInk ? !hasInk : item.isInk || (effect.isFor && !effect.isFor.includes(its))) continue;
+    if (
+      effect.needsInk ? !hasInk : (!effect.needsMotion && item.isInk) || (effect.isFor && !effect.isFor.includes(its))
+    )
+      continue;
     const run = () => void addEffect(ctx, tl, item, name);
     (effect.isReady ? ready : buttons).append(
       barButton(doc, { key: `tl-fx-${name}`, label: effectName(name), text: effectName(name), cls: 'tk-tl-fx', run }),

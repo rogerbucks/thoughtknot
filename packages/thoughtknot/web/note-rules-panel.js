@@ -349,6 +349,29 @@ export function fillColours(ctx, note, isTable) {
   box.append(mk(doc, 'p', 'tk-nm-note', say('eachColourHas')));
 }
 
+/** What something is grouped by, and what else it can be. `set` gets a field and which part of it counts, or null. */
+export function groupRules({ doc }, { now, fields, set, none = say('noGroups') }) {
+  const box = [];
+  const parts = now ? partsFor(now.field) : [];
+  if (parts.length > 0) {
+    const seg = mk(doc, 'div', 'tk-nm-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', say('whichPartOf', { name: now.field.name }));
+    for (const [part, label] of parts) {
+      const run = () => set({ field: now.field, part });
+      seg.append(menuRow(doc, { key: `group-part-${part ?? 'all'}`, label, checked: now.part === part, run }));
+    }
+    box.push(seg);
+  }
+  box.push(menuRow(doc, { key: 'group-none', label: none, checked: !now, run: () => set(null) }));
+  for (const field of fields) {
+    const checked = now?.field === field;
+    const run = () => set(checked ? null : { field });
+    box.push(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
+  }
+  return box;
+}
+
 export function fillGroup(ctx, note, layout) {
   const { doc, ui, local } = ctx;
   const box = ui.groupPart;
@@ -359,30 +382,14 @@ export function fillGroup(ctx, note, layout) {
   if (!GROUPED_LAYOUTS.includes(layout)) {
     box.append(mk(doc, 'p', 'tk-nm-note', say('groupsShowTable')));
   }
-  const parts = now ? partsFor(now.field) : [];
-  if (parts.length > 0) {
-    const seg = mk(doc, 'div', 'tk-nm-seg');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', say('whichPartOf', { name: now.field.name }));
-    for (const [part, label] of parts) {
-      const run = () => void setGroup(ctx, note.id, { field: now.field, part });
-      seg.append(menuRow(doc, { key: `group-part-${part ?? 'all'}`, label, checked: now.part === part, run }));
-    }
-    box.append(seg);
-  }
   box.append(
-    menuRow(doc, {
-      key: 'group-none',
-      label: layout === 'board' ? say('automatic') : say('noGroups'),
-      checked: !now,
-      run: () => void setGroup(ctx, note.id, null),
+    ...groupRules(ctx, {
+      now,
+      fields: [TAGS, ...local.fields, CHECKED],
+      set: (group) => void setGroup(ctx, note.id, group),
+      ...(layout === 'board' ? { none: say('automatic') } : {}),
     }),
   );
-  for (const field of [TAGS, ...local.fields, CHECKED]) {
-    const checked = now?.field === field;
-    const run = () => void setGroup(ctx, note.id, checked ? null : { field });
-    box.append(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
-  }
 }
 
 function chip(ctx, { tab, text, label, clear, panel = 'options' }) {

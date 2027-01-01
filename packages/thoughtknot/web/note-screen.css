@@ -217,6 +217,18 @@
   font-size: 14px;
 }
 
+/* It can say a lot, so on a phone it takes a second line. */
+.tk-note-sub .tk-research-line {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.tk-note-sub .tk-research-line .tk-nb-text {
+  white-space: normal;
+}
+
 .tk-note-changed:not(:first-child) {
   margin-inline-start: 16px;
 }
@@ -456,6 +468,17 @@
 }
 
 /* An item that is being dragged onto a note (#3369) */
+/* A hand says that the selected item can be moved. On its words the pointer still selects text. */
+.tk-note-screen.can-move:not(.is-dragging) .is-selected,
+.tk-note-screen.can-move:not(.is-dragging) .is-selected > :is(.tk-container-head, .tk-element-head) {
+  cursor: grab;
+}
+
+.tk-note-item [data-k='item-move'] {
+  cursor: grab;
+  touch-action: none;
+}
+
 .tk-note-screen.is-dragging {
   cursor: grabbing;
   user-select: none;
@@ -1042,7 +1065,37 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
 }
 
-.tk-note-screen .tk-nb-round[aria-pressed='true'] {
+/* A ring in the colours of the pens (#3853). The sign stays on the colour of a card, so it can be read in every theme. */
+.tk-note-screen .tk-nb-round[data-k='pen'] {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(var(--tk-card), var(--tk-card)) padding-box,
+    var(--tk-pen-ring) border-box;
+  color: var(--tk-brand);
+}
+
+.tk-note-screen .tk-note-phone [data-k='p-pen'] .tk-i {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-block: -3px;
+  padding: 2px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--tk-card), var(--tk-card)) padding-box,
+    var(--tk-pen-ring) border-box;
+}
+
+.tk-note-screen .tk-nb-round[data-k='pen'][aria-pressed='true'] {
+  background:
+    linear-gradient(var(--tk-brand), var(--tk-brand)) padding-box,
+    var(--tk-pen-ring) border-box;
+  color: var(--tk-on-brand);
+}
+
+.tk-note-screen .tk-nb-round:is([aria-pressed='true']:not([data-k='pen']), .tk-nb-new) {
+  border-color: var(--tk-brand);
   background: var(--tk-brand);
   color: var(--tk-on-brand);
 }
@@ -1864,33 +1917,26 @@
 }
 
 .is-note-screen .workspace {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+}
+
+/* The areas stay where they are on the other screens, so that nothing at the top moves. */
+.is-note-screen .sidebar {
+  flex: 0 0 240px;
+}
+
+.is-note-screen .stage {
+  flex: 1;
 }
 
 .is-note-screen .status-strip,
-.is-note-screen .sidebar,
 .is-note-screen .inspector {
   display: none;
 }
 
-.is-note-screen .workspace:has(#search-results > li) {
-  grid-template-columns: 240px minmax(0, 1fr);
-}
-
-.is-note-screen .workspace:has(#search-results > li) .sidebar {
-  display: block;
-}
-
-.is-note-screen.is-note-details .workspace {
-  grid-template-columns: minmax(0, 1fr) 320px;
-}
-
-.is-note-screen.is-note-details .workspace:has(#search-results > li) {
-  grid-template-columns: 240px minmax(0, 1fr) 320px;
-}
-
 .is-note-screen.is-note-details .inspector {
   display: block;
+  flex: 0 0 320px;
 }
 
 @media (max-width: 960px) {
@@ -1899,8 +1945,12 @@
     overflow: hidden;
   }
 
-  .is-note-screen .workspace {
-    grid-template-rows: minmax(0, 1fr);
+  .is-note-screen .workspace:not(:has(#search-results > li)) .sidebar {
+    display: none;
+  }
+
+  .is-note-screen .sidebar {
+    max-height: none;
   }
 
   .is-note-screen.is-note-details .inspector {
@@ -1910,10 +1960,6 @@
     max-height: 70%;
     border-top: 1px solid var(--border);
     border-radius: 18px 18px 0 0;
-  }
-
-  .is-note-screen.is-note-details .workspace {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1925,9 +1971,14 @@
 }
 
 /* These had fixed dark colours, unreadable in light mode. */
+/* The names of the values are quiet and the values stand out, with a line above them in place of a filled box. */
 .tk-note-screen .tk-mm-fields {
-  background: var(--tk-well);
-  border-color: var(--tk-border);
+  margin-top: 8px;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: none;
 }
 
 .tk-note-screen :is(.tk-mm-field-key, .tk-expander) {
@@ -1936,6 +1987,11 @@
 
 .tk-note-screen :is(.tk-mm-field-val, .tk-tag-chip) {
   color: var(--tk-ink);
+}
+
+.tk-note-screen .tk-mm-field-val {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Tracked changes (#3457): struck through and underlined, so colour is never the only sign. */
@@ -2093,8 +2149,44 @@
 }
 
 .tk-nb.tk-used .tk-i {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+}
+
+/* With a mouse the browser shows the names. This is for the keyboard. */
+.tk-nb.tk-used:focus-visible::before {
+  content: attr(title);
+  position: absolute;
+  z-index: 6;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--tk-ink);
+  color: var(--tk-card);
+  text-align: start;
+  white-space: normal;
+}
+
+/* The words of it show where there is room for them beside the title. */
+:is(.tk-container-head, .tk-element-head):has(> .tk-used) {
+  container: tk-head / inline-size;
+}
+
+.tk-used-words {
+  display: none;
+}
+
+@container tk-head (min-width: 360px) {
+  .tk-used-words {
+    display: inline;
+  }
+
+  .tk-used-words + .tk-used-count {
+    display: none;
+  }
 }
 
 .tk-note-screen .tk-used-row {
@@ -2144,6 +2236,13 @@
   box-sizing: border-box;
 }
 
+/* The border of an item goes round what is drawn on it. One that is folded, or has a height of its own, keeps that. */
+/* It gives way to a layout with a least height of its own. */
+:where(.tk-slot:not(.is-mini, .has-height, .layout-body-spatial > :not(.is-fit)))
+  > .has-kept-ink:where(:not(.is-folded)) {
+  min-height: var(--tk-ink-low, 0);
+}
+
 .holds-shape.is-wide {
   min-height: var(--tk-ink-foot, 0);
   overflow-x: auto;
@@ -2169,6 +2268,11 @@
 /* One with a flat tip or a brush is a filled shape, which has no dashes. */
 .tk-live-ink g.is-unsaved {
   opacity: 0.45;
+}
+
+/* Below a closed item. What goes over its sides or its top stays. */
+.tk-kept-ink.is-cut {
+  clip-path: inset(-100vmax -100vmax 0 -100vmax);
 }
 
 .tk-kept-ink polyline,
@@ -2386,12 +2490,12 @@
 /* Search inside the note (#3437) */
 .tk-find {
   position: absolute;
-  inset-inline-end: 128px;
+  inset-inline-end: 184px;
   bottom: 16px;
   z-index: 32;
   display: flex;
   align-items: center;
-  max-width: calc(100% - 144px);
+  max-width: calc(100% - 200px);
   padding: 3px;
   border: 1px solid var(--tk-border);
   border-radius: 24px;
@@ -2891,4 +2995,28 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.tk-research-do button:disabled {
+  opacity: 0.5;
+}
+
+.tk-research-state,
+.tk-research-state + .tk-why-words,
+.tk-research-part p {
+  margin: 4px 10px;
+  font-size: 13px;
+}
+
+.tk-research-state {
+  font-weight: 600;
+}
+
+.tk-research-part {
+  margin-block: 10px;
+}
+
+.tk-research-earlier {
+  margin: 4px 0;
+  padding-inline-start: 20px;
 }

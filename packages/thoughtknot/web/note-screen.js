@@ -7,6 +7,7 @@ import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
 import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
+import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
 import { openReview, reviewButton } from './note-review.js';
 import { backTo, canHoldItems } from './note-page.js';
@@ -271,7 +272,6 @@ function renderTopBar(ctx, screen, view) {
 function renderFloats(ctx, screen) {
   const { doc, ui } = ctx;
   const drawing = Boolean(ctx.inkController?.getState().drawMode);
-  // One of the two is open at a time.
   if (drawing) screen.find.close({ refocus: false });
   const pen = {
     label: say(drawing ? 'stopDrawing' : 'draw'),
@@ -282,6 +282,7 @@ function renderFloats(ctx, screen) {
   ui.floats.textContent = '';
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
+    ...(screen.canHoldHere() ? [newNoteButton(ctx, screen)] : []),
     findButton(ctx, screen, { key: 'search', cls: 'tk-nb-round' }),
   );
   drawPenBar(ctx);

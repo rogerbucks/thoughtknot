@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { logChange } from './core-repo-crud.mjs';
 import { frontsOf, keepFronts, keepStack, placeNow, stackOf } from './core-repo-ink-fronts.mjs';
 import { assertNotApart, moveFrames } from './core-repo-ink-frames.mjs';
+import { mergedIn } from './core-repo-ink-merge.mjs';
 import { moveFirsts } from './core-repo-ink-first.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
 import { moveInGroups, partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
@@ -154,8 +155,10 @@ export function takeIn(db, joined, ctx, drawing, others) {
   keepStack(joined, db, drawing, stack, ctx);
 }
 
-/** What Undo calls it when lines went to another drawing, with the row that says it. */
+/** What Undo calls it when lines went to another drawing, or became another shape, with the row that says it. */
 export function regrouped(rows) {
+  const merged = mergedIn(rows);
+  if (merged) return [merged, 'Merged shapes on'];
   const line = rows.find(
     (row) => row.table_name === 'ink_strokes' && row.op === 'update' && row.diff_json.includes('"/ink_node_id"'),
   );

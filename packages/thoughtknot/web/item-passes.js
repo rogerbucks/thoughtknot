@@ -3,7 +3,7 @@
 // docs/design/ink-effects.md, "Photos, text, video and sound". The same time always gives the same picture.
 
 import { readInkEffect } from './ink-effect.js';
-import { CELLS, phaseAt, planPasses, showingAt, styleAt } from './ink-passes.js';
+import { CELLS, MOTION, phaseAt, planPasses, showingAt, styleAt } from './ink-passes.js';
 import { parseCueProps } from './timeline-engine.js';
 
 const ONE = 'item';
@@ -29,7 +29,8 @@ const TOWARDS = Object.freeze({
 export function planItems(cues, { isCalm = false, itemsIn = () => [] } = {}) {
   const all = cues
     .map((cue) => ({ cue, ink: readInkEffect(parseCueProps(cue.props_json).ink) }))
-    .filter(({ ink }) => ink?.item || (ink?.group && ink.kind !== 'move'))
+    .filter(({ ink }) => ink && ink.kind !== MOTION)
+    .filter(({ ink }) => ink.item || (ink.group && ink.kind !== 'move'))
     .flatMap(({ cue, ink }) =>
       (ink.group ? itemsIn(ink.group) : [cue.target_node_id]).map((target) => ({
         ...ink,

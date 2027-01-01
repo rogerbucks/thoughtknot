@@ -15,6 +15,7 @@ import { logRevision } from './core-revisions.mjs';
 import { evidenceOf } from './evidence.mjs';
 import { writersOfReasons } from './core-repo-reasons.mjs';
 import { reasonsIn } from './reasons.mjs';
+import { researchCards } from './research-review.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
 /** The entries of the log that say what the user decided about a change. */
@@ -25,7 +26,7 @@ const MOST_AT_ONCE = 500;
 /** Loading or undoing a folder is the user's own doing (#3589). */
 const OTHERS = `r.actor_kind <> 'human' AND r.actor_id <> 'app-window' AND r.actor_id NOT LIKE 'app-window/%'
   AND NOT (r.actor_kind = 'importer' AND r.actor_id = 'folder-load')
-  AND r.tx_id NOT LIKE 'undo/%' AND r.table_name NOT IN ('steps', 'clashes', 'reviews', 'exports', 'workflow', 'settings')`;
+  AND r.tx_id NOT LIKE 'undo/%' AND r.table_name NOT IN ('steps', 'clashes', 'reviews', 'challenges', 'exports', 'workflow', 'settings')`;
 const OF_NOTE = `((r.table_name = 'nodes' AND r.record_id = @id)
   OR (r.table_name = 'placements' AND r.record_id IN (SELECT p.id FROM placements p WHERE p.parent_id = @id))
   OR (r.table_name = 'ink_strokes' AND (r.record_id = @id
@@ -178,7 +179,7 @@ function readWaiting(db, { isCount = false } = {}) {
 /** What waits for the user, the most important first. The order stays the same while nothing changes. */
 export function listReview(studioDb) {
   const { db } = studioDb;
-  const read = db.transaction(() => readWaiting(db).cards);
+  const read = db.transaction(() => [...readWaiting(db).cards, ...researchCards(db)]);
   const all = read.deferred();
   const order = (a, b) => a.weight - b.weight || a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
   const cards = all.sort(order).map(({ weight, ...card }) => ({ ...card, is_small: weight === 4 }));
@@ -192,7 +193,8 @@ export function listReview(studioDb) {
   return { count: cards.length, small: cards.filter((one) => one.is_small).length, changes };
 }
 
-export const countReview = ({ db }) => db.transaction(() => readWaiting(db, { isCount: true })).deferred();
+export const countReview = ({ db }) =>
+  db.transaction(() => readWaiting(db, { isCount: true }) + researchCards(db).length).deferred();
 
 const isUser = (ctx) => ctx.actorKind === 'human';
 function needUser(ctx) {

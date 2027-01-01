@@ -1,5 +1,6 @@
 // Choosing what to show in the words of a note (#3459): from Add, after typing "/", and in the menu of what is shown.
 
+import { DATA_VIEWS } from './data-table-views.js';
 import { makeTable, renderNewTable, startTable, tablesLike } from './new-table.js';
 import { readEmbed, writeEmbed } from './note-embed-line.js';
 import { isNumberKind } from './field-values.js';
@@ -108,6 +109,8 @@ function holdersIn({ placements, edges }) {
  * dates, links or numbers are left out where there are none.
  */
 function viewsOf({ local }, node, { holders, linked }, now = null) {
+  // Its columns are on the server, so a view that needs another one says so.
+  if (node.kind === 'dataset') return ['table', ...DATA_VIEWS];
   if (!holders.has(node.id)) return ['card'];
   const layout = node.default_layout === 'spatial' ? 'map' : node.default_layout;
   const usual = layout !== 'chart' && Object.hasOwn(VIEWS, layout ?? '') ? layout : 'card';
@@ -220,9 +223,10 @@ export function embedRows(ctx, body, { el, node, run }) {
   const line = lineOf(ctx, el);
   if (!line) return;
   const views = viewsOf(ctx, node, holdersIn(local), line.as);
+  const now = views.includes(line.as) ? line.as : views[0];
   for (const as of views.length > 1 ? views : []) {
-    const go = () => as !== line.as && run(() => showAs(ctx, line, as));
-    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: as === line.as, run: go }));
+    const go = () => as !== now && run(() => showAs(ctx, line, as));
+    body.append(menuRow(doc, { key: `embed-as-${as}`, label: say(VIEWS[as][1]), checked: as === now, run: go }));
   }
   for (const [key, act] of line.kept
     ? [

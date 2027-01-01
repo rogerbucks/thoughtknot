@@ -2,6 +2,7 @@
 // and what the user made of it. It is kept in the note itself, as `research`, so it has the same history, baseline and Undo.
 // Only the user can change it. research-guard.mjs sees to that, whichever way a change comes in.
 import { nowUtcZ } from './core-repo-helpers.mjs';
+import { openMissing } from './research-challenge-guard.mjs';
 import { heldIn, needMe } from './research-guard.mjs';
 import { isMyStep } from './research-mine.mjs';
 import { LIKELIHOODS, STEPS, needResearch } from './research-shape.mjs';
@@ -29,6 +30,7 @@ export function setSteps(studioDb, isOn) {
       )
       .run(SWITCH, isOn ? 'on' : 'off'),
   );
+  studioDb.writeImmediate((db) => openMissing(db));
 }
 
 const PARTS = ['step', 'refute', 'limits', 'result', 'likelihood'];
@@ -51,7 +53,8 @@ function changed(before, change, statement) {
   else delete next.limits;
   // How likely it is says nothing any more once the user has settled it.
   const isSettled = next.step === 'hypothesis' && next.result?.[0].statement === statement;
-  if (isSettled && !change.likelihood) delete next.likelihood;
+  const isWithdrawn = next.result?.[0].is === 'withdrawn';
+  if ((isSettled || isWithdrawn) && !change.likelihood) delete next.likelihood;
   return next;
 }
 

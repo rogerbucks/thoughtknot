@@ -47,7 +47,7 @@ function longOnes({ local, ui }, words) {
   const isHere = (view) => view.wrap.isConnected && ui.treeHost.contains(view.wrap);
   return [...(local.dataTables?.values() ?? [])].flatMap((model) => {
     const view = [...model.views].find(isHere);
-    if (!view || !model.fields || model.words === words) return [];
+    if (!view || model.isWhole || !model.fields || model.words === words) return [];
     // Only the rows with other words show now, and these can be in the rest.
     return model.words || model.count > view.rowEls.size || view.wide() < model.fields.length ? [view] : [];
   });

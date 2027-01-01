@@ -1,6 +1,8 @@
 // Typing on the note screen that is not saved yet (#3497): it is kept until it is, also when the connection drops or the
 // app closes, and it is saved later without asking. Only when the same words changed somewhere else does the user choose.
 
+import { restoreCell, saveCells } from './data-table-keep.js';
+import { readCell, saveCell } from './data-table-save.js';
 import { createKeptTyping } from './kept-typing.js';
 import { carryOn, renameAfter } from './note-screen-edit.js';
 import { restoreRows } from './note-new-row.js';
@@ -109,6 +111,9 @@ async function bringBack(ctx, base) {
         why: say('waiting'),
         drop: () => ctx.titleIsSaved(data.id, zone),
       });
+    } else if (data.kind === 'cell') {
+      restoreCell(ctx, data, (field, value) => readCell(field, value).text);
+      continue;
     } else if (data.kind === 'timeline') {
       restoreTyped(ctx, base, data, say('waiting'));
     } else if (data.kind === 'rows') {
@@ -218,6 +223,9 @@ async function saveWaiting(ctx, base) {
     await saveField(ctx, id, field, draft.text, draft.from ?? null);
     count += Number(!local.fieldDrafts.has(key));
   }
+  const cells = await saveCells(ctx, base, saveCell);
+  count += cells.count;
+  tried += cells.tried;
   if (ctx.coreBase() !== base) return;
   // What was refused is on the screen from now on, with the reason.
   if (count === 0) return void (tried > 0 && ctx.renderStage());

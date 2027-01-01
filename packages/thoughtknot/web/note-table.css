@@ -271,7 +271,7 @@
   padding: 0 4px;
 }
 
-.tk-nm-options .tk-f-choice {
+:is(.tk-nm-options, .tk-nm-data-order) .tk-f-choice {
   align-items: center;
 }
 

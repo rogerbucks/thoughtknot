@@ -291,7 +291,7 @@ function drawSide(ctx) {
   const link = barButton(doc, {
     key: 'why-together',
     label: say('together'),
-    iconName: 'link',
+    iconName: 'joined',
     pressed: isLinked(ctx),
     run: () => {
       keep(ctx, APART, isLinked(ctx) ? 'yes' : 'no');

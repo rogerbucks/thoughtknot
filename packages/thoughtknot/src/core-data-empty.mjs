@@ -1,6 +1,7 @@
 // What is in the Bin of data tables (#3542): single rows and columns, and whole tables. Emptying marks all that goes in one
 // transaction, and from then on nothing brings it back. `core-data-clean.mjs` then takes the values away.
 export { dropUnusedFields } from './core-data-note-links.mjs';
+import { dropUnusedCopies } from './core-data-copies-kept.mjs';
 import { dataTable, isEmptied, isShown } from './core-data-store.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -22,14 +23,16 @@ export function jobsIn(db) {
   const isJob = (job) => isPlainObject(job) && typeof job.id === 'string' && Number.isSafeInteger(job.up_to);
   const list = (raw) => (Array.isArray(raw) ? raw.filter(isJob) : []);
   const isTime = typeof kept.pastes === 'string' && !Number.isNaN(Date.parse(kept.pastes));
-  return { tables: list(kept.tables), aside: list(kept.aside), pastes: isTime ? kept.pastes : null };
+  const isCopy = (one) => isPlainObject(one) && typeof one.id === 'string' && Number.isSafeInteger(one.number);
+  const copies = Array.isArray(kept.copies) ? kept.copies.filter(isCopy) : [];
+  return { tables: list(kept.tables), aside: list(kept.aside), copies, pastes: isTime ? kept.pastes : null };
 }
 
 const allJobs = ({ tables, aside }) => [...tables, ...aside];
-export const isMore = ({ tables, pastes }) => tables.length > 0 || pastes !== null;
+export const isMore = ({ tables, copies, pastes }) => tables.length + copies.length > 0 || pastes !== null;
 
 export function keepJobs(db, jobs) {
-  if (allJobs(jobs).length === 0 && jobs.pastes === null) {
+  if (allJobs(jobs).length + jobs.copies.length === 0 && jobs.pastes === null) {
     db.prepare('DELETE FROM vault_meta WHERE key = ?').run(TO_DO);
     return;
   }
@@ -208,6 +211,7 @@ export function markGoing(db, { asAt: said, whole = [] }, log) {
     out.rows += rows;
     out.columns += goes.length;
   }
+  jobs.copies = dropUnusedCopies(db);
   jobs.pastes = log.recordedAt;
   keepJobs(db, jobs);
   return out;

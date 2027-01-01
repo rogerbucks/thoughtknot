@@ -90,6 +90,32 @@ test('a new row is at the end and ready to type in', async (t) => {
   assert.deepEqual(fx.column('Plant'), ['Rose', 'Fern', 'Mint', 'Sage']);
 });
 
+test('typing after Enter in the last row does not replace what was just saved', async (t) => {
+  const fx = await openData(t);
+  await fx.type(2, 'Plant', 'ONE');
+  await fx.key(fx.cell(2, 'Plant'), 'T');
+  assert.equal(fx.box(2, 'Plant') ?? null, null);
+  assert.match(fx.said(), /The table ends here/);
+  await fx.key(fx.cell(2, 'Plant'), 'Enter');
+  assert.equal(fx.box(2, 'Plant').value, 'ONE');
+  await fx.key(fx.box(2, 'Plant'), 'Escape');
+  // Tab after the last cell, and Shift and Enter in the first row, have nowhere to go either.
+  await fx.key(fx.cell(2, 'Bed'), 'F2');
+  await fx.key(fx.box(2, 'Bed'), 'Tab');
+  await fx.key(fx.cell(2, 'Plant'), 'T');
+  await fx.key(fx.cell(0, 'Plant'), 'F2');
+  await fx.key(fx.box(0, 'Plant'), 'Enter', { shiftKey: true });
+  await fx.key(fx.cell(0, 'Plant'), 'T');
+  assert.deepEqual(
+    (await fx.read()).map((row) => row.c_1),
+    ['Rose', 'Fern', 'ONE'],
+  );
+  // In any other row, Enter goes down and typing starts there.
+  await fx.type(0, 'Plant', 'Lily');
+  await fx.key(fx.cell(1, 'Plant'), 'T');
+  assert.equal(fx.box(1, 'Plant').value, 'T');
+});
+
 test('a column is added, renamed, changed to another kind and removed', async (t) => {
   const fx = await openData(t);
   await fx.tap(fx.bar('data-add-column-'));

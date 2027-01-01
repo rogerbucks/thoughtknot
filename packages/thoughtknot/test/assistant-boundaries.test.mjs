@@ -1703,6 +1703,14 @@ test('an assistant learns only that something is hidden where a text shows a not
     assert.doesNotMatch(text, /only\W*private|as=|table\W+tk/, query);
   }
   assert.match(JSON.stringify(await app.call('thoughtknot_search', { query: 'zebra' })), /\[zebra\]/);
+  // Nor does it find a note by what is hidden in it.
+  for (const q of ['only-private', 'never-th', 'kept=', 'kept-1', 'as=table']) {
+    const text = JSON.stringify(
+      await app.call('thoughtknot_core_request', { path: `/search?q=${encodeURIComponent(q)}` }),
+    );
+    assert.doesNotMatch(text, /Report|Aardvark/, q);
+    assert.match(text, /\\"count\\":0|"count":0/, q);
+  }
 
   // What it was not shown can't be saved over.
   const report = () => app.research().nodes.find((n) => n.id === 'report');

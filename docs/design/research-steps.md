@@ -1,6 +1,6 @@
 ---
 title: 'Research steps: from question to thesis'
-status: agreed with Roger on 31 December 2026 as Ship 11. The parts marked Proposed are open. Being built
+status: agreed with Roger on 31 December 2026 as Ship 11, now Ship 4. The parts marked Proposed are open. Being built
 issue: '#3573, #3457, #3509, #3553'
 scope: the research words, their states, likelihood, confidence and rationale, evidence that contradicts, assistants, privacy, and the switch for each workspace
 ---
@@ -16,7 +16,7 @@ see the [roadmap](roadmap.md).
 |---|---|
 | Use the standard research words | Roger |
 | Include confidence, how likely a statement is to be supported or refuted, and the rationale | Roger |
-| All of it is Ship 11 | Roger |
+| All of it is Ship 4, which was Ship 11 before 1 January 2027 | Roger |
 | Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
 
 ## The words
@@ -31,6 +31,11 @@ see the [roadmap](roadmap.md).
 
 A decision comes after the thesis and rests on it. Assumption, limitation and method are labels or lines on these notes, not
 kinds of their own. Literature review, replication and peer review are for later.
+
+**Planned right after these steps: the discussion paper (#3855).** Roger asked for it on 1 January 2027. A thesis argues one position. A
+discussion paper weighs several options before a decision, and keeps the ones that were turned down with their reasons. It can also
+be used outside research, so it has to work with the steps switched off. Each one has an adversarial review (Roger). Its points are
+challenges as on this page, shown as comments, so that there is only one kind of challenge.
 
 ## What a new user sees _(Proposed)_
 
@@ -54,7 +59,8 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 | Draft | Held | The user | A baseline |
 | Held | Withdrawn | The user, with a reason | The last baseline and the evidence against it |
 
-- **Revising** makes a new Draft linked to the older version. The older one stays Held until the new one is, and is then Withdrawn.
+- **Revising** makes a new Draft linked to the older version. It starts with the words, and with the user's own evidence for and
+  against and their own reasons. What an assistant added stays with the older one. The older one stays Held until the new one is, and is then Withdrawn.
 - A thesis rests on findings or hypotheses. A finding can rest on a hypothesis.
 - The app never says "proved" or "disproved", because
   [science neither proves nor disproves](https://undsci.berkeley.edu/understanding-science-101/the-core-of-science-relating-evidence-and-ideas/).
@@ -87,7 +93,7 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 
 - The ranges follow [ICD 203](https://archive.dni.gov/files/documents/ICD/ICD-203.pdf), with the two narrowest bands at each end
   joined. It says not to combine the two ideas in one sentence, so they show as two labels.
-- A likelihood needs a rationale. "Not judged yet" is always allowed. Once a hypothesis is settled, the last one is in History only.
+- A likelihood needs a rationale. "Not judged yet" is always allowed. Once it is settled, the last one is under Earlier and in History.
 - New evidence never moves a likelihood by itself. Each change keeps the older one, its date and its reason. Tidying the history
   never merges these changes, or changes to "What would refute it".
 - Confidence follows the weakest part that matters.
@@ -131,7 +137,7 @@ the user which evidence against it is left out, on the user's own screen. A copi
 
 ### What the code does today (31 December 2026)
 
-A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 5). A note that the user trusts is listed there with
+A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 2). A note that the user trusts is listed there with
 what disagrees with it, and its check and score stay. The screens have no button that makes a `contradicts` link.
 
 ## Assistants
@@ -208,8 +214,11 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 - **Links have the same guard.** Only the user changes or removes a supports, contradicts or rests-on link that they made or accepted. One
   by an assistant counts for nothing until the user has looked. Anyone may still delete a note, and its links go with it. A note that is deleted does not clear the Recheck that it caused.
 - **A challenge is opened by the link itself,** in the same step, by a trigger on the table of links. So no route can forget it. Links from
-  before this ship get theirs when the vault is opened.
+  before get theirs when the user turns the steps on. Until then there are none.
 - **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.
+- **The user who takes the link itself away has looked at the challenge,** so that closes it. Deleting a note never does.
+- **Settling or withdrawing a note with a reason** answers what was open on it, because both sides were on the screen. The answer goes with the
+  result: once Undo takes that back, the challenge is open again.
 - **"Keep it" is an entry too,** with the note, the cause and the version of the cause. Recheck shows while a cause has none.
 - **Assistants never read the entries.** They are left out of every list of changes, search and the log. The screen gets them from routes for the
   user only. An assistant can see that a note is challenged only through research links that it may read.
@@ -219,7 +228,7 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
   goes as a whole.
 - **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user.
 - **An older version has no guard.** So the app looks in the log for who wrote the part. When that was not the user, it is shown as a suggestion.
-- **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges.
+- **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges, until the challenged note itself is emptied out of it.
 - **Parked until an event** waits for one of two things that the app can see: the note is used in a new decision, or the evidence changes.
 - **Private:** the same entries and the same part, in the private vault, on a stand-in for the research note. They are laid over it in the
   signed-in browser only.

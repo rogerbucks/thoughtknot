@@ -262,6 +262,12 @@ test('UXIN A (Minimap + Breadcrumbs) and UXIN B (Quick-Look Preview for collapse
   assert.equal(ctrl.isOpen(), true);
   ctrl.toggle('map_chip', 'B');
   assert.equal(ctrl.isOpen(), false);
+  // It says why it shows, and can be closed.
+  ctrl.show('collapsed_container', 'B');
+  const said = (cls) => [...ctrl.popover.querySelectorAll(cls)].at(-1);
+  assert.equal(said('.tk-ql-why').textContent, 'This is closed. Inside it:');
+  said('.tk-ql-close').onclick();
+  assert.equal(ctrl.isOpen(), false);
 });
 
 test('UXIN C (Drop-to-Capture + Undo Toast), UXIN E (Tear-Off Tabs), Altitude Bands, Derived Media Drawer & external_ref Card', () => {

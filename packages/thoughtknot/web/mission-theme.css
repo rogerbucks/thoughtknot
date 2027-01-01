@@ -64,6 +64,8 @@
   --tk-on-risk: var(--tk-on-risk-light);
   --tk-note-bg: var(--tk-note-bg-light);
   --tk-note-border: var(--tk-note-border-light);
+  /* The colours of the pens, round the button that starts drawing (#3853). */
+  --tk-pen-ring: conic-gradient(from 200deg, #facc15, #22c55e, #3b82f6, #ec4899, #f97316, #facc15);
 
   /* Map legacy Studio CSS vars cleanly onto Mission Map tokens */
   --bg: var(--tk-base);

@@ -97,7 +97,7 @@ function textsIn(value, out = []) {
 }
 
 /** What a source says. Its own reasons are what someone thinks of it, and no words of the source. */
-const wordsOf = (node) =>
+export const wordsOf = (node) =>
   textsIn([node.title ?? '', parse(withoutReasons(node.content_json))])
     .map(plain)
     .join('\n');

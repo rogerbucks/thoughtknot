@@ -23,6 +23,10 @@ Please report it in private. Do not open a public issue, discussion or pull requ
 Only the maintainer sees your report. If you cannot use GitHub, open an issue that asks for a private way to talk. Leave
 out every detail of the problem.
 
+**Not sure if it counts?** Report it in private if private notes could be seen by someone else, by an AI tool or on another
+device, or if someone could get in, or change notes, without a yes from their owner. It can be made public later, and
+a public report can't be taken back.
+
 ## What happens next
 
 - **Within 7 days:** you hear back that your report has arrived.
@@ -55,7 +59,7 @@ will not take action against you.
 
 ## How the project deals with a problem
 
-The steps, the ranks and the response times we aim for are on the [Security response](https://github.com/rogerbucks/thoughtknot/wiki/Security-response) page.
+The steps, the ranks and the response times we aim for are on the [Security response](docs/security-response.md) page.
 
 ## How the project keeps itself safe
 

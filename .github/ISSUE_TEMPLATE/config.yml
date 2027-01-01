@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a question or share an idea
+  - name: Private notes showed, or a security problem
+    url: https://github.com/rogerbucks/thoughtknot/security/advisories/new
+    about: Report it in private. Only the maintainer sees it.
+  - name: Ask a question
     url: https://github.com/rogerbucks/thoughtknot/discussions
-    about: Questions, ideas and show-and-tell go in Discussions.
+    about: Questions and show-and-tell go in Discussions.
   - name: See the plan
-    url: https://github.com/rogerbucks/thoughtknot/wiki/Roadmap
-    about: The roadmap, made from the repository on every push.
+    url: https://github.com/rogerbucks/thoughtknot/blob/main/docs/design/roadmap.md
+    about: What each version holds, and what comes later.

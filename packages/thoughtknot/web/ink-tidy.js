@@ -1,6 +1,7 @@
 // Makes a rough drawing neat (#3400). Every line keeps its id, its place in the order, the way it was drawn and its number
 // of points, so whatever belongs to a line still fits. Rules: docs/design/ink-effects.md, "Tidying".
 
+import { holed, ringsOf } from './ink-rings.js';
 import { lengthOf } from './ink-style.js';
 
 /** The options, each with how much of it there is at first. */
@@ -278,6 +279,15 @@ function lineUp(lines) {
   return out;
 }
 
+/** Of a shape with holes, each ring is made neat by itself, and still ends where it starts. */
+const eachRing =
+  (make) =>
+  ({ points, pen }) => {
+    const rings = ringsOf(points, pen);
+    if (rings.length === 1) return make(points);
+    return holed(rings.map((ring) => make(ring).map((at, i, all) => (i === all.length - 1 ? all[0] : at))));
+  };
+
 /**
  * The picked lines after one option. Each has an `id`, `points` and `width`, in pixels. `all` are the lines around them,
  * which can be joined to. `amount` goes from 0, which changes nothing, to 1.
@@ -291,9 +301,9 @@ export function tidy(option, picked, { all = picked, amount = TIDY[option], isWi
   }
   const placed = option === 'lineUp' ? lineUp(picked) : null;
   const make = {
-    smooth: (line) => smooth(line.points),
-    straighten: (line) => straighten(line.points),
-    shape: (line) => shapeOf(line.points).points,
+    smooth: eachRing(smooth),
+    straighten: eachRing(straighten),
+    shape: eachRing((points) => shapeOf(points).points),
     join: (line) => join(line, picked, all, isWide),
     lineUp: (line) => placed.get(line.id) ?? line.points,
   }[option];

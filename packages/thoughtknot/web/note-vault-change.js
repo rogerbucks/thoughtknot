@@ -106,6 +106,8 @@ function enterVault(ctx, drawBars) {
   local.renderer?.cancel();
   screen.panels.close({ refocus: false });
   clearLocal(ctx);
+  // The panel of a row would keep that row.
+  delete screen.fill['data-row'];
   // The words of comments belong to the notes that are gone, though the list itself is a part of the screen.
   Object.assign(local, { comments: [], commenting: null });
   ctx.steps = {};

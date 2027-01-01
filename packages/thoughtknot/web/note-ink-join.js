@@ -31,23 +31,30 @@ export function pickAlso(ctx, drawing) {
   ctx.drawMarks();
 }
 
-/** Makes one drawing of the ones that are picked. The one that was drawn first takes the others in. */
+/**
+ * The picked drawings in the order that they were drawn. The first one takes the others in. `angle` is for its lines:
+ * drawings that are turned in different ways have no angle together, and one they share stays.
+ */
+export function inDrawnOrder(ctx) {
+  const its = pickedDrawings(ctx.local.ink);
+  // Those that came with one import have the same time, and then it goes by where they are.
+  const madeAt = (id) => ctx.local.nodes.find((node) => node.id === id)?.created_at ?? '';
+  const order = [...new Set(linesOn(ctx).map(({ drawing }) => drawing))]
+    .filter((id) => its.includes(id))
+    .sort((a, b) => Date.parse(madeAt(a)) - Date.parse(madeAt(b)) || 0);
+  const angles = new Set(its.map((id) => turnOf(ctx.local.nodes.find((node) => node.id === id))));
+  const [into, ...take] = order;
+  return { order, into, take, angle: angles.size > 1 ? { turn: 0 } : {} };
+}
+
+/** Makes one drawing of the ones that are picked. */
 export const joinPicked = (ctx) =>
   whenSaved(ctx, () => {
     const { ink } = ctx.local;
     if (ink.also.length === 0) return null;
     const lines = pickedLines(ctx);
-    const its = pickedDrawings(ink);
-    // Those that came with one import have the same time, and then it goes by where they are.
-    const madeAt = (id) => ctx.local.nodes.find((node) => node.id === id)?.created_at ?? '';
-    const order = [...new Set(linesOn(ctx).map(({ drawing }) => drawing))]
-      .filter((id) => its.includes(id))
-      .sort((a, b) => Date.parse(madeAt(a)) - Date.parse(madeAt(b)) || 0);
-    const [into, ...take] = order;
+    const { order, into, take, angle } = inDrawnOrder(ctx);
     lines.sort((a, b) => order.indexOf(a.drawing) - order.indexOf(b.drawing));
-    // Drawings that are turned in different ways have no angle together. One they share stays.
-    const angles = new Set(its.map((id) => turnOf(ctx.local.nodes.find((node) => node.id === id))));
-    const angle = angles.size > 1 ? { turn: 0 } : {};
     const body = bodyFor(
       ctx,
       lines.map((line) => ({ ...line, ...angle, drawing: into })),

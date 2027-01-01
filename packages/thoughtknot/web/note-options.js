@@ -108,6 +108,9 @@ export const sortedBy = (ctx, id) => {
 export const spaceRow = (ctx, id, space) => ({ ...sortedBy(ctx, id), v: VERSION, space });
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
+/** Settings that were kept with something, such as a frozen table. */
+export const readKeptOptions = (raw) => tidy(parse(raw));
+
 /** The settings of a note. `columns` is null while it shows every field its items have. */
 export function optionsOf(ctx, id) {
   const from = ctx.local.triedOptions.get(triedKey(ctx, id)) ?? rowOf(ctx, id);

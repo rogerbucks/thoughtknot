@@ -2,6 +2,7 @@
 // this table and is never database code. Values are compared and added with the same code as fields on notes, so a filter or
 // a total says the same in both, with exact decimals.
 import { RowNames, linksIn, targetOf } from './core-data-links.mjs';
+import { openCopy, rowsOfCopy } from './core-data-copies.mjs';
 import { lastEntry, shownColumns } from './core-data-log.mjs';
 import { dataTable } from './core-data-store.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -50,7 +51,7 @@ const asField = ({ id, name, kind, currency, choices }) => ({
   choices,
 });
 
-const ASKED = new Set('columns filters match sort group totals after from limit region words'.split(' '));
+const ASKED = new Set('columns filters match sort group totals after from limit region words kept'.split(' '));
 
 const plainWords = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
 /** The words that the user looks for in every column that shows, or null. */
@@ -133,14 +134,11 @@ const NOTE = '(SELECT id FROM nodes WHERE id = note_id AND deleted_at IS NULL) A
 const cells = (ids) => ['row_id AS row', ...ids].join(', ');
 
 /** Every row that shows, with only the values that are needed to work something out. */
-function rowsFor(db, data, ids, tick) {
+function rowsFor(data, ids, tick) {
+  const { names } = data;
   const wanted = data.columns.filter((c) => ids.has(c.col));
-  const names = new RowNames(db);
   const rows = [];
-  const read = db.prepare(
-    `SELECT ${cells(wanted.map((c) => c.col))} FROM ${data.table} WHERE hidden_by IS NULL ORDER BY row_id`,
-  );
-  for (const values of read.iterate()) {
+  for (const values of data.all(wanted.map((c) => c.col))) {
     tick();
     for (const c of wanted) {
       const value = values[c.col];
@@ -229,13 +227,13 @@ const totalsOf = (rows, totals, tick) =>
   });
 
 /** Works out which rows show in which order, and what they come to. It keeps row numbers, totals and the names of groups. */
-function workOut(db, data, query) {
+function workOut(data, query) {
   const tick = clockOf();
   const { filters, sort, totals, group, words } = query;
-  const columns = shownColumns(data.columns);
+  const columns = data.shown;
   const needed = new Set([...filters, ...sort, ...totals, ...(group ? [group] : [])].map(({ field }) => field.id));
   if (words) for (const { id } of columns) needed.add(id);
-  const all = rowsFor(db, data, needed, tick);
+  const all = rowsFor(data, needed, tick);
   const rows = sorted(searched(filtered(all, query, tick), words, columns, tick), sort, tick);
   const out = { all: all.length, count: rows.length, totals: totalsOf(rows, totals, tick), groups: null };
   if (!group) return { ...out, order: Float64Array.from(rows, (row) => row.id) };
@@ -267,8 +265,15 @@ function workedOut(studioDb, data, query, asked) {
   if (plain.length > MOST.asked) throw new Refusal('schema', 'The filters are too long.');
   const region = isPlainObject(asked.region) ? cleanRegion(asked.region) : null;
   // The number goes up with every change of the vault, by any program. Some filters go by the day.
-  const key = JSON.stringify([data.id, studioDb.changeSeq(), new Date().toDateString(), region, plain]);
-  const found = kept.get(key) ?? workOut(studioDb.db, data, query);
+  const key = JSON.stringify([
+    data.id,
+    asked.kept ?? null,
+    studioDb.changeSeq(),
+    new Date().toDateString(),
+    region,
+    plain,
+  ]);
+  const found = kept.get(key) ?? workOut(data, query);
   kept.delete(key);
   kept.set(key, found);
   if (kept.size > MOST.kept) kept.delete(kept.keys().next().value);
@@ -282,11 +287,10 @@ function startOf({ order }, { after, from }) {
   return at < 0 ? (from ?? 0) : at + 1;
 }
 
-function pageOf(db, names, data, show, ids) {
+function pageOf(data, show, ids) {
+  const { names } = data;
   const wanted = data.columns.filter((c) => show.includes(c.col));
-  const rows = db
-    .prepare(`SELECT ${cells(show)}, ${NOTE} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
-    .all(JSON.stringify(ids));
+  const rows = data.some(show, ids);
   for (const row of rows) for (const c of wanted) row[c.col] = names.read(c, row[c.col]);
   for (const row of rows) if (row.note === null) delete row.note;
   const byId = new Map(rows.map((row) => [row.row, row]));
@@ -294,29 +298,52 @@ function pageOf(db, names, data, show, ids) {
   return { rows: ids.map((id) => byId.get(id)), ...links };
 }
 
+/** The table as it is now, for reading. */
+function tableNow(db, id, title) {
+  const data = dataTable(db, id);
+  const names = new RowNames(db);
+  const shown = shownColumns(data.columns).map((c) => ({ ...c, ...targetOf(names, { kind: c.kind, settings: c }) }));
+  const all = (cols) =>
+    db.prepare(`SELECT ${cells(cols)} FROM ${data.table} WHERE hidden_by IS NULL ORDER BY row_id`).iterate();
+  const some = (cols, ids) =>
+    db
+      .prepare(`SELECT ${cells(cols)}, ${NOTE} FROM ${data.table} WHERE row_id IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify(ids));
+  return { id, title, names, shown, columns: data.columns, asAt: lastEntry(db, id), all, some };
+}
+
+/** The table as a frozen place shows it. Its rows have no note here, because a note is not held. */
+function tableThen(studioDb, id, kept) {
+  const copy = typeof kept === 'string' ? openCopy(studioDb, id, kept) : null;
+  if (!copy) throw new Refusal('not_found', 'That dated copy is gone.');
+  return { ...copy, all: (cols) => rowsOfCopy(copy, cols), some: (cols, ids) => [...rowsOfCopy(copy, cols, ids)] };
+}
+
 function readNow(studioDb, id, asked) {
   const { db } = studioDb;
-  const data = dataTable(db, id);
-  const node = data && db.prepare('SELECT title, deleted_at FROM nodes WHERE id = ?').get(id);
+  const node = db
+    .prepare('SELECT title, deleted_at FROM nodes JOIN datasets ON dataset_id = id WHERE dataset_id = ?')
+    .get(id);
   if (node?.deleted_at !== null) throw new Refusal('not_found', `Table not found: ${id}`);
-  const columns = shownColumns(data.columns);
-  const query = readQuery(asked, columns);
+  const { kept = null } = isPlainObject(asked) ? asked : {};
+  const data = kept === null ? tableNow(db, id, node.title) : tableThen(studioDb, id, kept);
+  const query = readQuery(asked, data.shown);
   const found = workedOut(studioDb, data, query, asked);
   const from = startOf(found, query);
   const ids = [...found.order.subarray(from, from + query.limit)];
   const { all, count, groups, totals } = found;
-  const names = new RowNames(db);
   return {
-    ...{ table: id, title: node.title, as_at: lastEntry(db, id) },
-    columns: columns.map((c) => ({ ...c, ...targetOf(names, { kind: c.kind, settings: c }) })),
+    ...{ table: id, title: data.title, as_at: data.asAt, columns: data.shown },
+    ...(data.options ? { options: data.options } : {}),
+    ...(data.at ? { frozen_at: data.at } : {}),
     ...{ all, count, from, totals, ...(groups ? { groups } : {}) },
-    ...pageOf(db, names, data, query.show, ids),
+    ...pageOf(data, query.show, ids),
   };
 }
 
 /**
  * A page of the rows that show. `all` is how many the table has, `count` how many pass the filters, and `from` the place of
- * the first one on this page. All of it is from one moment. `region` is how the user writes dates and numbers, and sorts.
+ * the first one on this page. All of it is from one moment, and with `kept` from the dated copy of a frozen place. `region` is how the user writes dates and numbers, and sorts.
  */
 export function readData(studioDb, id, asked = {}) {
   const read = () => studioDb.db.transaction(() => readNow(studioDb, id, asked)).deferred();

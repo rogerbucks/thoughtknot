@@ -44,6 +44,7 @@ test('Put here is the user’s own move, also on a page where the ordinary door 
 test('Delete moves the contents up, names the note they went to, and Undo returns all of it', async (t) => {
   const fx = await open(t);
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-delete');
   assert.deepEqual(fx.inside('garden'), ['gate', 'seeds', 'diary']);
   assert.match(fx.said(), /Deleted "jobs"\. What was in it is now in "garden"\./);
@@ -73,6 +74,7 @@ test('an item in several notes asks first, with Take out before Delete everywher
 test('deleting the open note goes back to where it was opened from, and Undo opens it again', async (t) => {
   const fx = await open(t);
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-delete');
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
   await fx.click(fx.toastButton('Undo'));
@@ -85,6 +87,7 @@ test('the Bin says where each item was and puts it back', async (t) => {
   await fx.press('more-bin');
   assert.match(fx.panel('bin'), /The Bin is empty\./);
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-delete');
   await fx.press('more-bin');
   assert.match(fx.panel('bin'), /jobs.*From garden\. Deleted .*Held 2 items\./s);
@@ -103,6 +106,7 @@ test('emptying the Bin needs a second press on another button, and says what sti
   await fx.press('more-bin');
   assert.equal(fx.byKey('bin-empty'), undefined, 'nothing to empty');
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-delete');
   await fx.press('more-bin');
   await fx.press('bin-empty');
@@ -124,6 +128,7 @@ test('emptying the Bin needs a second press on another button, and says what sti
 test('beside an assistant, items can go but the Bin and Undo of a delete are only in ThoughtKnot', async (t) => {
   const fx = await open(t, 'garden', { assistant: true });
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-delete');
   assert.equal(listBin(fx.db).items[0].deleted_by, 'ai');
   assert.equal(fx.toastButton('Undo'), undefined);
@@ -138,6 +143,7 @@ test('beside an assistant, items can go but the Bin and Undo of a delete are onl
 test('the open note can be taken out of the note it was reached through', async (t) => {
   const fx = await open(t);
   await fx.select('jobs');
+  await fx.press('item-open');
   await fx.press('note-take-out');
   assert.deepEqual([fx.inside('garden'), fx.inside('jobs')], [['diary'], ['gate', 'seeds']]);
   assert.equal(fx.ws.getActiveContainerId(), 'garden');
@@ -157,6 +163,7 @@ test('an area offers no Delete of itself, and says why an item of its own can no
   const fx = await open(t, 'garden', { area: true });
   assert.equal(fx.byKey('note-delete'), undefined);
   await fx.select('jobs');
+  await fx.press('item-open');
   assert.ok(fx.byKey('note-take-out').disabled);
   assert.ok(fx.byKey('note-delete'));
 });

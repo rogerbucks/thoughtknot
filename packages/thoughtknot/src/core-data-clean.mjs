@@ -1,5 +1,6 @@
 // Takes away the values of what was removed for good from data tables (#3542): from the tables and from their history, a
 // little at a time, so that the vault is never held for long. It carries on after a restart.
+import { clearCopy } from './core-data-copies-kept.mjs';
 import { isDamage, isEmptying, isMore, jobsIn, keepJobs, readable } from './core-data-empty.mjs';
 import { oldPastes } from './core-data-paste.mjs';
 import { isEmptied, isInRanges, joinRanges } from './core-data-store.mjs';
@@ -180,6 +181,15 @@ function work(db) {
   const isTime = () => Date.now() < end;
   const jobs = jobsIn(db);
   const [job] = jobs.tables;
+  while (jobs.copies.length > 0 && isTime()) {
+    const [{ id, number }] = jobs.copies;
+    if (!clearCopy(db, { id, number }))
+      jobs.copies = jobs.copies.filter((one) => one.id !== id || one.number !== number);
+  }
+  if (jobs.copies.length > 0) {
+    keepJobs(db, jobs);
+    return { more: true };
+  }
   if (!job) {
     while (jobs.pastes !== null && isTime()) if (!oldPastes(db, jobs.pastes)) jobs.pastes = null;
   } else {

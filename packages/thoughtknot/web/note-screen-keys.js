@@ -1,6 +1,6 @@
 // Moving between the items of a note with the keyboard (#3374). The items are one stop for Tab, which goes to the
 // selected one, or else the first. Left and Right go through every item in reading order, and Up and Down to the one
-// above or below. Enter changes the words, and Ctrl or Command with Enter opens the item. Alt with Up or Down moves it,
+// above or below. Enter opens the item, and F2 changes its words. Alt with Up or Down moves it,
 // and on a map Alt with any of the arrows.
 
 import { lineAt } from './note-embed-line.js';
@@ -16,7 +16,6 @@ import { turnKey } from './note-turn-rows.js';
 import { isBehind } from './note-screen-undo.js';
 import { isGroup } from './note-screen-used.js';
 import { keyIn } from './note-way.js';
-import { firstWords, readWords } from './note-words.js';
 
 const INNER = 'a, button, summary, select, input, textarea, audio, video, [contenteditable]';
 const STEPS = Object.freeze({ ArrowRight: 1, ArrowLeft: -1 });
@@ -31,7 +30,7 @@ const itemsIn = (ctx) =>
 const isHidden = (el) => el.getClientRects?.().length === 0;
 
 /** What takes the focus for an item. A group is reached by its heading, as it has no frame of its own. */
-const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
+export const stopOf = (el) => (el.classList.contains('is-group') && el.querySelector('.tk-container-title')) || el;
 
 /** A map in a note, and an item that shows only its name, has no words to change here. */
 export const isShut = (el) => ['tk-map-preview', 'tk-mini'].some((name) => el.classList.contains(name)) || isSmall(el);
@@ -128,11 +127,8 @@ export function bindKeys(ctx) {
     // Its heading is changed where it is.
     if (isGroup(node) && !isOpen) return false;
     if (ctx.inkController?.getState().drawMode) return true;
-    // What has no words to change here, such as a photo or a map, opens. F2 writes the first ones.
-    const isPhoto = node?.kind === 'media' && !readWords(node, firstWords(node)).trim();
-    if (!isOpen && !isShut(el) && ctx.canEditWords(node) && !(isPhoto && ev.key === 'Enter'))
-      void ctx.editWords(id, { el });
-    else if (ev.key === 'Enter') ctx.openNote(id);
+    if (ev.key === 'Enter') ctx.openNote(id);
+    else if (!isShut(el) && ctx.canEditWords(node)) void ctx.editWords(id, { el });
     return true;
   };
 

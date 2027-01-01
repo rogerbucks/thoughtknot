@@ -17,6 +17,7 @@ export function createStage2LocalState() {
     placements: [],
     edges: [],
     viewOverrides: [],
+    dataTables: new Map(),
     inkStrokes: [],
     ink: {
       queue: Promise.resolve(),
