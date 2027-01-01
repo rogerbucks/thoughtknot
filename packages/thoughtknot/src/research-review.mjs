@@ -38,7 +38,7 @@ function suggestionCards(db) {
         job: null,
         at: updated_at,
         // After what has changed: it counts for nothing until taken, and 50 of them would push the rest off the list.
-        weight: 3.5,
+        weight: 4.5,
       },
     ];
   });

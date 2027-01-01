@@ -437,6 +437,8 @@ const privateNotes = keepPrivateIn({
   letGo: (zone) => {
     newCards.forget(zone);
     stage2Workspace?.privateClosed();
+    // Also when it locked by itself: what is kept is then taken up again after the next unlock.
+    stage2Workspace?.forgetKey('private');
     if (!zone) unsent.uncoverAll(document);
   },
   isAtWork: () => unsent.isBusy() || isAtWork(),

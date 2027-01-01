@@ -290,9 +290,11 @@ test('what was typed in a form of the steps is there after the app is opened aga
 });
 
 test('when Private locks, what was typed for it leaves the memory of the page, and the rest stays', () => {
-  const ctx = { local: {}, screen: {} };
+  const kept = [];
+  const ctx = { local: {}, screen: {}, keep: async (zone) => void kept.push(zone) };
   draftsAt(ctx, '/api/core/private/about/').set('a', { text: 'Private reason' });
   draftsAt(ctx, '/api/core/research/').set('b', 'Open reason');
+  assert.deepEqual(kept, ['private', 'research'], 'each is kept with the key of its own vault');
   privateClosed(ctx);
   assert.deepEqual([...ctx.local.researchDrafts.values()], ['Open reason']);
 });
