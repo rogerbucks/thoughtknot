@@ -213,8 +213,10 @@ function whatStays(db, ids) {
     /** Evidence against what goes, in notes that stay. */
     against: count(
       db,
-      `SELECT COUNT(DISTINCT from_id) AS n FROM edges WHERE deleted_at IS NULL AND kind = 'contradicts'
-         AND to_id ${LIST} AND NOT (from_id ${LIST})`,
+      `SELECT COUNT(DISTINCT e.from_id) AS n FROM edges e JOIN nodes t ON t.id = e.to_id WHERE e.deleted_at IS NULL
+         AND (e.kind = 'contradicts' OR (e.kind = 'supports'
+           AND json_extract(t.content_json, '$.research.result[0].is') = 'refuted'))
+         AND e.to_id ${LIST} AND NOT (e.from_id ${LIST})`,
       ids,
     ),
   };

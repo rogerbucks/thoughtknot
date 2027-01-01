@@ -126,7 +126,7 @@ export function answerChallenge(repo, given, { about = null } = {}) {
   return repo.studioDb.writeImmediate((db) => {
     const one = challengesOf(db, String(note), about).find((it) => it.id === id);
     if (!one) throw new Refusal('not_found', 'That is no longer there.');
-    const now = about?.rev ?? read(db, String(note)).rev;
+    const now = about?.rev ?? read(db, String(note))?.rev;
     if (one.rev !== seen || (given.rev !== undefined && given.rev !== now))
       throw new Refusal('conflict', 'This changed while you were reading it. Look again.');
     const { link, from, source, statement, why } = one;

@@ -95,8 +95,14 @@ export function standBehindPrivately(both, given, ctx = {}) {
   needMe();
   return both.privateRepo.studioDb.writeImmediate((db) => {
     const whyOf = (edge) => JSON.parse(edge?.properties_json || '{}').why;
-    const before = whyOf(db.prepare('SELECT * FROM edges WHERE id = ?').get(String(given.id)));
-    const edge = standBehind(joinedTo(both.privateRepo, db), given, ctx);
+    const repo = joinedTo(both.privateRepo, db);
+    const old = db.prepare('SELECT * FROM edges WHERE id = ?').get(String(given.id));
+    const before = whyOf(old);
+    // The stand-in has the title of now before anything is logged under it.
+    const own = old && live(db, old.to_id);
+    const title = own && live(both.research.db, targetOf(own))?.title;
+    if (title && title !== own.title) repo.updateNode(own.id, own.rev, { title }, { ...ctx, isRevStated: true });
+    const edge = standBehind(repo, given, ctx);
     const about = live(both.research.db, targetOf(live(db, edge.to_id)));
     if (about && before !== whyOf(edge)) openForRefuted(db, edge, about);
     return edge;
