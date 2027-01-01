@@ -136,7 +136,8 @@ export function dropOnMap(ctx, what, drag, under) {
   const moved = isSame ? new Map(known.moving.map((slot, i) => [idIn(slot), wanted[i]])) : null;
   const shown = [at.left + (lead.l + dx) * zoom, at.top + (lead.t + dy) * zoom];
   return {
-    choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice,
+    // Back in its own place nothing is saved or drawn again, so nothing may be shown as on its way either.
+    choice: isSame && dx === 0 && dy === 0 ? { say: choice.say, run: () => {} } : choice,
     lines,
     at,
     shown,

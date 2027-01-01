@@ -115,8 +115,8 @@ test('what lies on what is worked out once, and again after something moved', as
   assert.ok(rings() !== was);
 });
 
-/** Lets go of an item 300 pixels further down, as the user does, and gives what was ready to be done. */
-async function letGo(t) {
+/** Lets go of an item `down` pixels further down, as the user does, and gives what was ready to be done. */
+async function letGo(t, down = 300) {
   const fx = await openRealScreen(t, 'garden');
   fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
   await fx.ws.load();
@@ -131,7 +131,7 @@ async function letGo(t) {
   });
   ctx.ui.scroll.contains = ctx.ui.treeHost.contains = () => true;
   const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
-  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, top + 300] } };
+  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, top + down] } };
   const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
   return { fx, ctx, slot, top, choice };
 }
@@ -179,4 +179,10 @@ test('after a move the closed More menu is filled when a row of it is asked for'
   assert.equal(ctx.screen.isMoreOld, true);
   ctx.screen.fill.more();
   assert.equal(ctx.screen.isMoreOld, false);
+});
+
+test('an item that is let go in its own place shows nothing as on its way', async (t) => {
+  const { choice } = await letGo(t, 0);
+  assert.equal(choice.show, undefined);
+  assert.equal(choice.run(), undefined);
 });
