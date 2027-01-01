@@ -18,6 +18,7 @@ const START = [
   { id: 'arrow', color: INK_COLORS.pink, width: 4, pen: { tone: 'pink', end: 'end' } },
   { id: 'dashed', color: INK_COLORS.blue, width: 3, pen: { tone: 'blue', dash: 'dash' } },
   { id: 'brush', color: INK_COLORS.green, width: 12, pen: { tone: 'green', tip: 'brush' } },
+  { id: 'flow', color: INK_COLORS.blue, width: 4, pen: { tone: 'violet', move: 'flow' } },
 ];
 
 /** One pen that can be used, or null. */

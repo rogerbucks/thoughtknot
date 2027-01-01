@@ -1,0 +1,232 @@
+/* The moving styles of lines and items (#3402). They move only in the note that is open, and the button there pauses them all. */
+
+.is-ink-flow,
+.is-ink-arrow,
+.is-ink-wobble,
+.is-ink-pulse {
+  animation-name: none;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+/* Only the line itself shows while it stands still. */
+.is-ink-take.is-again {
+  opacity: 0;
+}
+
+.tk-note-middle.is-in-motion .is-ink-flow {
+  animation-name: tk-ink-flow;
+}
+
+.tk-note-middle.is-in-motion .is-ink-arrow {
+  animation-name: tk-ink-arrow;
+}
+
+.tk-note-middle.is-in-motion .is-ink-wobble {
+  animation-name: tk-ink-take;
+  animation-timing-function: step-end;
+}
+
+.tk-note-middle.is-in-motion .is-ink-pulse {
+  animation-name: tk-ink-pulse;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes tk-ink-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tk-ink-arrow {
+  from {
+    offset-distance: 0%;
+  }
+
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes tk-ink-take {
+  0% {
+    opacity: 1;
+  }
+
+  33.33% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tk-ink-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* How far the stripes are along. As a length of its own it can go smoothly from one to the next. */
+@property --tk-slide {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Items. What runs round or pulses is drawn over the item, so that its words and the timeline's effects stay as they are. */
+.tk-note-screen [data-look-box-move] {
+  --move-long: 1.6s;
+}
+
+.tk-note-screen [data-look-box-pace='slow'] {
+  --move-long: 3.2s;
+}
+
+.tk-note-screen [data-look-box-pace='fast'] {
+  --move-long: 0.8s;
+}
+
+.tk-note-screen
+  :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded)):is(
+    [data-look-box-move='border'],
+    [data-look-box-move='pulse']
+  ) {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
+.tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded))[data-look-box-move='border']::after {
+  --dash: linear-gradient(90deg, var(--look-tint) 60%, transparent 60%);
+  --down: linear-gradient(180deg, var(--look-tint) 60%, transparent 60%);
+
+  background-image: var(--dash), var(--down), var(--dash), var(--down);
+  background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
+  background-size:
+    20px 2px,
+    2px 20px,
+    20px 2px,
+    2px 20px;
+  background-position:
+    0 0,
+    100% 0,
+    0 100%,
+    0 0;
+}
+
+.tk-note-screen :is(.tk-element, .tk-container:not(.is-root, .chrome-unbounded))[data-look-box-move='pulse']::after {
+  box-shadow: inset 0 0 0 3px var(--look-tint);
+  opacity: 0;
+}
+
+.tk-note-middle.is-in-motion [data-look-box-move='border']::after {
+  animation: tk-box-border var(--move-long) linear infinite;
+}
+
+.tk-note-middle.is-in-motion [data-look-box-move='pulse']::after {
+  animation: tk-box-pulse calc(var(--move-long) * 1.5) ease-in-out infinite;
+}
+
+.tk-note-middle.is-in-motion
+  [data-look-box-move='drift']:is([data-look-box-fill='stripes'], [data-look-box-fill='hatch']) {
+  animation: tk-box-stripes calc(var(--move-long) * 1.5) linear infinite;
+}
+
+.tk-note-middle.is-in-motion [data-look-box-move='drift'][data-look-box-fill='hatch'] {
+  --tk-slide-most: 7px;
+}
+
+.tk-note-middle.is-in-motion [data-look-box-move='drift']:is([data-look-box-fill='dots'], [data-look-box-fill='grid']) {
+  animation: tk-box-dots calc(var(--move-long) * 1.5) linear infinite;
+}
+
+.tk-note-middle.is-in-motion [data-look-box-move='drift'][data-look-box-fill='grid'] {
+  --tk-slide-most: 14px;
+}
+
+@keyframes tk-box-border {
+  to {
+    background-position:
+      20px 0,
+      100% 20px,
+      -20px 100%,
+      0 -20px;
+  }
+}
+
+@keyframes tk-box-pulse {
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes tk-box-stripes {
+  to {
+    --tk-slide: var(--tk-slide-most, 20px);
+  }
+}
+
+@keyframes tk-box-dots {
+  to {
+    background-position: var(--tk-slide-most, 12px) 0;
+  }
+}
+
+/* Without this they would all be in the corner. */
+@supports not (offset-path: path('M0 0L1 1')) {
+  .is-ink-arrow {
+    display: none;
+  }
+}
+
+.tk-note-middle {
+  position: relative;
+}
+
+.tk-note-still {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 16px;
+  z-index: 28;
+}
+
+.has-reasons .tk-note-still {
+  margin-inline-end: 340px;
+}
+
+.tk-note-still[hidden] {
+  display: none;
+}
+
+.tk-note-still .tk-nb {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--tk-border);
+  border-radius: 22px;
+  background: var(--tk-card);
+}
+
+@media print {
+  .tk-note-still {
+    display: none;
+  }
+
+  .tk-note-middle.is-in-motion :is(.is-ink-flow, .is-ink-arrow, .is-ink-wobble, .is-ink-pulse, [data-look-box-move]),
+  .tk-note-middle.is-in-motion [data-look-box-move]::after {
+    animation-name: none;
+  }
+}

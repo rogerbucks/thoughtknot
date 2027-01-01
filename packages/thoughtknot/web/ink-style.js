@@ -15,6 +15,10 @@ export const PEN = Object.freeze({
   fill: ['none', 'sky', 'grass', 'soil', 'sunny', 'rose', 'lilac', 'grey', 'paper'],
   /** A line with a fill can do without itself. */
   rim: ['shown', 'hidden'],
+  /** How it moves by itself (#3402), how fast, and which way along the line. */
+  move: ['still', 'flow', 'arrows', 'wobble', 'pulse'],
+  pace: ['medium', 'slow', 'fast'],
+  course: ['on', 'back'],
 });
 /** The paint of a fill, as CSS. */
 export const paintOf = (fill) => `var(--look-paint-${fill})`;
