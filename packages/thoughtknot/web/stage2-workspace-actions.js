@@ -218,12 +218,11 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     renderInspector(nodesById, activeNode);
     leaveNew(ctx, id);
   };
+  // One press selects, and a double press or Enter opens. What goes somewhere, such as Jump, opens with one.
   const selectAndInspect = (id, { open = true } = {}) => {
     const node = nodesById.get(id);
     if (node?._virtual || ctx.inkController?.getState().drawMode) return;
-    // A group is part of the note it is in, so pressing it selects it as any item does.
-    const opens = node?.role === 'container' && (open || !isGroup(node));
-    if (opens && id !== local.activeContainerId) return void ctx.openNote(id);
+    if (open && node?.role === 'container' && id !== local.activeContainerId) return void ctx.openNote(id);
     ctx.selectItem(id);
   };
   return {

@@ -261,10 +261,10 @@ export function renderLeafElement(
   if (allowDirectEdit) {
     el.tabIndex = 0;
     el.setAttribute('aria-label', node.title || untitled());
+  }
+  if (!stepInOnDoubleClick || steppedIn) {
     el.ondblclick = (ev) => {
-      // In the title, a double-click picks a word to change.
-      const onControl = ev.target?.closest?.('button, a, summary, input, audio, video');
-      if (onControl || ev.target === titleEl) return;
+      if (ev.target?.closest?.('button, a, summary, input, audio, video')) return;
       ev.stopPropagation();
       callbacks.onOpen?.(node.id);
     };
