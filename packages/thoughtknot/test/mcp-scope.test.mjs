@@ -431,7 +431,7 @@ test('external-research enforces fail-closed vault-id, zero ambient config, read
   // Subprocess CLI refuses missing --topics and mismatched --expect-vault-id cleanly with exit 1.
   const cliNoTopics = spawnSync(process.execPath, [MCP_SERVER_PATH, '--profile', 'external-research'], {
     encoding: 'utf8',
-    env: { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' },
+    env: { ...process.env, HOME: dir, THOUGHTKNOT_DISABLE_KEYCHAIN: '1' },
   });
   assert.equal(cliNoTopics.status, 1);
   assert.match(cliNoTopics.stderr, /--topics/);
@@ -449,7 +449,10 @@ test('external-research enforces fail-closed vault-id, zero ambient config, read
       '--expect-vault-id',
       'wrong-id',
     ],
-    { encoding: 'utf8', env: { ...process.env, THOUGHTKNOT_DISABLE_KEYCHAIN: '1', THOUGHTKNOT_RESEARCH_KEY: keyHex } },
+    {
+      encoding: 'utf8',
+      env: { ...process.env, HOME: dir, THOUGHTKNOT_DISABLE_KEYCHAIN: '1', THOUGHTKNOT_RESEARCH_KEY: keyHex },
+    },
   );
   assert.equal(cliBadId.status, 1);
   assert.match(cliBadId.stderr, /Vault identity mismatch/);

@@ -165,7 +165,7 @@ test('Tier 1 private backup supports both unlocked snapshot and locked closed-ci
 });
 
 test('restoring over a vault keeps what it replaces, and puts it back when a step fails (#3435)', (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-restore-over-'));
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-restore-over-')));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const keyProvider = new EnvKeyProvider({ keyHex: TEST_KEY });
   const [live, vault, snap] = ['live', 'vault', 'snap'].map((name) => path.join(tmp, name));

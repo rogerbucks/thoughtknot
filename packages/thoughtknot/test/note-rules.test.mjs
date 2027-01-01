@@ -184,8 +184,16 @@ test('a value of a filter is typed the user’s way, and kept in the plain form'
 
 test('an amount in a filter is typed as in its own field, with a line that says how it is read', async (t) => {
   t.after(() => useRegion({}, { languages: ['en-AU'] }));
-  const fx = await openFiltered(t);
+  const fx = await openTable(t);
+  const { field } = await fx.api('/api/core/research/fields', {
+    method: 'POST',
+    body: { name: 'Euro', kind: 'money', settings: { currency: 'EUR' } },
+  });
+  await fx.ws.load();
+  await settle();
   useRegion({}, { languages: ['en-DE'] });
+  for (const key of ['options', 'options-filter', 'filter-add']) await press(fx, key);
+  await pick(fx, 'filter-0-field', field.id);
   await type(fx, 'filter-0-value', '12.50');
   assert.match(JSON.stringify(saved(fx)), /"12\.5"/);
   assert.equal(fx.byKey('filter-0-value').value, '12.5');

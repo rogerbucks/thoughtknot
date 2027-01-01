@@ -25,7 +25,7 @@ const MIGRATIONS = 'packages/thoughtknot/src/migrations';
 
 /** `origin` is GitHub, and `repo` is the folder on the Mac. */
 function project(t) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-ships-'));
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tk-ships-')));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const [origin, repo] = [path.join(tmp, 'origin'), path.join(tmp, 'repo')];
   const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', encoding: 'utf8' }).trim();
