@@ -30,6 +30,7 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteFields', {
   notSet: 'Not set',
+  noChoices: 'No choices yet. Add them under the name of the column or field.',
   notChoice: '"{value}" is not a choice',
   yes: 'Yes',
   no: 'No',
@@ -62,10 +63,13 @@ function choiceBox(doc, options, value, misfit) {
     one.value = id;
     one.selected = id === value;
     box.append(one);
+    return one;
   };
   option('', say('notSet'));
   if (misfit) option(value, say('notChoice', { value }));
   for (const { id, name } of options) option(id, name);
+  // It only tells where they come from, so it can't be picked.
+  if (options.length === 0) option('none', say('noChoices')).disabled = true;
   box.value = value;
   return box;
 }

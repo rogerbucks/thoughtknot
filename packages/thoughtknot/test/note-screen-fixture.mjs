@@ -142,6 +142,8 @@ export async function openRealScreen(
     first.add(fn);
     all.splice(all.filter((one) => first.has(one)).length, 0, fn);
   };
+  // The window hears of a key before anything on the page does.
+  Object.assign(doc.defaultView, { addEventListener: (type, fn) => (first.add(fn), (heard[type] ??= []).unshift(fn)) });
   const hostEl = doc.createElement('div');
   hostEl.getClientRects = () => [{}];
   const inspectorEl = doc.createElement('div');

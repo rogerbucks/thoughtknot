@@ -109,6 +109,7 @@ and Accessibility view are names of their own.
 | Word       | Means                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------- |
 | **Note**   | The main thing. It holds anything, other notes too                                          |
+| **Record** | Something with a kind of its own that is no note, such as a plan, a risk or a bill (#3931) |
 | **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
 | **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
 | **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |

@@ -5,6 +5,7 @@ import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { drawSketch } from './note-sketch.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { editTitle } from './note-screen-menus.js';
+import { isOthers, renderFacts } from './other-records.js';
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
@@ -257,6 +258,9 @@ export function renderLeafElement(
       words.dataset.words = field;
       el.appendChild(words);
     }
+    // Among the other records of a topic there is room for them. On a card in a note, they show once it is opened.
+    const facts = isOthers(placement?.parent_id) ? renderFacts(doc, node) : null;
+    if (facts) el.appendChild(facts);
     const sketch = drawSketch(doc, node);
     if (sketch) el.appendChild(sketch);
   }

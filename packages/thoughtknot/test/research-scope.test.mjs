@@ -78,7 +78,7 @@ function show(local, filter, activeId = local.activeContainerId) {
   const raw = buildMaps(local);
   const maps = buildScopedMaps(local, raw.nodesById, raw.placementsByParent);
   const evaluation = evaluateFocusFilter({ nodes: local.nodes, placements: local.placements, filter });
-  const out = pruneToFilter({ activeId, ...maps, evaluation, countable: (n) => n.kind !== 'topics' });
+  const out = pruneToFilter({ activeId, ...maps, evaluation, countable: (n) => !n._virtual && n.kind !== 'topics' });
   const drawn = new Set();
   const seen = new Set();
   const walk = (id) => {
@@ -130,13 +130,17 @@ test('an opened page leaves out other areas while an area is chosen, and shows t
   assert.deepEqual(show(makeLocal(ALL_AREAS), null, 'g-page').drawn, ['c1', 'g1']);
 });
 
-test('All research lists every area, and never counts internal records', () => {
+test('All research lists every area with its other records, and never counts what the app keeps for itself', () => {
   const local = makeLocal(ALL_AREAS);
   assert.equal(pickRootNodeId(local.nodes, ALL_AREAS), ALL_AREAS);
   const out = show(local, null);
-  assert.deepEqual(out.drawn, ['c1', 'c2', 'g-page', 'g1', 'g2']);
-  assert.equal(out.visibleCount, 5);
-  assert.equal(out.totalCount, 5);
+  // A bill is listed (#3931). A watcher is a setting, and the two rows that hold the bill are not counted.
+  assert.deepEqual(
+    out.drawn.filter((id) => !id.startsWith('*others:')),
+    ['c1', 'c2', 'g-page', 'g1', 'g2', 'spend-1'],
+  );
+  assert.equal(out.visibleCount, 6);
+  assert.equal(out.totalCount, 6);
 });
 
 test('changing area moves to that area, and opening a page keeps the way back to it', () => {

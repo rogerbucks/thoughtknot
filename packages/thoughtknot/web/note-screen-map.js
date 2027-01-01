@@ -7,7 +7,7 @@ import { insetOf, leftOutOn, restOf, sizeInColumn, spotOf } from './item-place.j
 import { placeFor, sizePatch } from './item-size.js';
 import { takeAll } from './note-views-held.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
-import { alongWith, behindOn, inkBody, keptTogether } from './note-screen-map-ink.js';
+import { alongWith, behindOn, inkBody, keptTogether, ringsOn } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { holdPlaces } from './note-screen-glide.js';
 import { undoThis } from './note-screen-undo.js';
@@ -136,11 +136,16 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
   showUndoToast({ ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) }, message });
 }
 
-/** The items that move when these do, because a drawing over several keeps those together, and the boxes of all others. */
+/** Whether an item moves when these do, because a drawing over several keeps those together. */
+function movesWith(ctx, body, ids, found) {
+  const { slots: held } = keptTogether(ctx, body.parentElement, ids, 'spatial', found);
+  return (slot) => held.has(slot) || ids.includes(idIn(slot));
+}
+
+/** The items that move when these do, and the boxes of all others. */
 export function movingOn(ctx, body, ids) {
   const slots = slotsOf(body);
-  const { slots: held } = keptTogether(ctx, body.parentElement, ids, 'spatial');
-  const isMoving = (slot) => held.has(slot) || ids.includes(idIn(slot));
+  const isMoving = movesWith(ctx, body, ids);
   const others = slots.filter((slot) => !isMoving(slot)).map(spotOf);
   return { moving: slots.filter(isMoving), others: [...others, ...leftOutOn(body)] };
 }
@@ -272,9 +277,11 @@ export function groupsOn(ctx, body) {
   const slots = slotsOf(body);
   const groups = [];
   const done = new Set();
+  // Once for all of them. For each item again, a full canvas takes half a second (#3940).
+  const found = ringsOn(ctx, body.parentElement, 'spatial');
   for (const slot of slots) {
     if (done.has(slot)) continue;
-    const { moving } = movingOn(ctx, body, [idIn(slot)]);
+    const moving = slots.filter(movesWith(ctx, body, [idIn(slot)], found));
     for (const one of moving) done.add(one);
     groups.push({ slots: moving });
   }

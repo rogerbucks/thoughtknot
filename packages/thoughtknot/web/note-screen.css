@@ -3030,3 +3030,28 @@
   margin: 4px 0;
   padding-inline-start: 20px;
 }
+
+/* What a record that is no note says beside its words, such as how bad a risk is (#3931). */
+.tk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+.tk-fact {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tk-fact dt {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-fact dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
