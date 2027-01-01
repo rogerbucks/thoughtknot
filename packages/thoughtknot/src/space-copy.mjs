@@ -6,7 +6,8 @@ import { hideNode, showNode } from './core-repo-bin.mjs';
 import { bringIn } from './core-repo-bring-in.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
-import { financeAmong, markCopiedTopic, readFinanceTopics } from './finance-topics.mjs';
+import { markCopiedTopic, readFinanceTopics } from './finance-topics.mjs';
+import { financeAmong } from './leave-out-views.mjs';
 import { bringFields, readFields, wordsInFormulas } from './space-copy-fields.mjs';
 import { assertFilesThere, copyFiles } from './space-copy-files.mjs';
 import { GENERAL, collect, printOf, topicNode, topicsIn, whatCanGo } from './space-copy-read.mjs';
@@ -153,8 +154,9 @@ function writeCopy(from, to, found, { copyId, files, topic }) {
 }
 
 /**
- * What is in a Finance topic (#3584) is not copied to where an AI without Finance would read it. A whole topic takes its mark
- * with it. Anything else goes only into a topic that is marked there. It throws, so nothing of the copy is kept.
+ * What counts as finance (#3584) is not copied to where an AI without Finance would read it. A whole topic takes its mark
+ * with it, and a record takes what is in it. Anything else goes only into a topic that is marked there. It throws, so
+ * nothing of the copy is kept.
  */
 function keepFinance(from, db, found, ids) {
   const money = financeAmong(from, found.ids);
@@ -165,7 +167,7 @@ function keepFinance(from, db, found, ids) {
   if (financeAmong(db, there).length < there.length) {
     throw new Refusal(
       'precondition',
-      'Some of this is in a Finance topic. Copy the whole topic, or pick a topic there that is marked as Finance.',
+      'Some of this counts as finance. Copy all of what it is part of, or pick a Finance topic there.',
     );
   }
 }

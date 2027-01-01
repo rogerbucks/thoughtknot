@@ -41,12 +41,6 @@ export function markCopiedTopic(db, id) {
   logChoices(db, FINANCE_TOPICS, [{ path: `/${id}`, name: `Finance topic: ${title}`, before: 'No', after: 'Yes' }]);
 }
 
-/** Which of the items with these ids are in a marked topic. */
-export function financeAmong(db, ids) {
-  const sql = `SELECT n.id FROM main.nodes n WHERE n.id IN (SELECT value FROM json_each(?)) AND ${isInFinanceTopic('n')}`;
-  return db.prepare(sql).pluck().all(JSON.stringify(ids));
-}
-
 /**
  * A backup from before a mark must not show the topic to an AI again. Gives what adds the marks of the notes that are there
  * now to those that take their place. Notes that can't be read now don't stop a restore: it can be what the restore is for.

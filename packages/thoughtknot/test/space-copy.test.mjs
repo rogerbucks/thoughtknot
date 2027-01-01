@@ -21,7 +21,8 @@ import { challengesOf } from '../src/research-challenges.mjs';
 import { joinSteps } from '../src/research-links.mjs';
 import { setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
 import { createStudioServer } from '../src/server.mjs';
-import { addFinanceTopics, financeAmong, readFinanceTopics } from '../src/finance-topics.mjs';
+import { addFinanceTopics, readFinanceTopics } from '../src/finance-topics.mjs';
+import { financeAmong } from '../src/leave-out-views.mjs';
 import { withoutChoices } from '../src/space-copy-fields.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { createSpace } from '../src/spaces.mjs';
@@ -907,7 +908,7 @@ test('what is in a Finance topic is not copied to where its mark would be lost (
   });
   const loose = await copy(a, { ids }, { code: b });
   assert.equal(loose.status, 428, JSON.stringify(loose.json));
-  assert.match(loose.json.error, /Finance topic/);
+  assert.match(loose.json.error, /counts as finance/);
   assert.deepEqual(await live(b), []);
 
   const whole = await copy(a, { topic: 'money' }, { code: b });
@@ -916,5 +917,27 @@ test('what is in a Finance topic is not copied to where its mark would be lost (
     const pay = db.prepare("SELECT id, topic FROM nodes WHERE title = 'Salary'").get();
     assert.deepEqual(readFinanceTopics({ db }), [pay.topic]);
     assert.deepEqual(financeAmong(db, [pay.id]), [pay.id]);
+  });
+});
+
+test('what is only inside a finance record is not copied out of it (#3584)', async (t) => {
+  const { a, b, inside, live, copy } = await start(t);
+  const ids = await inside(a, ({ repo }) => {
+    repo.createNode({ id: 'lease', role: 'container', kind: 'contracts', title: 'Lease', topic: 'workspace-main' });
+    const pay = note(repo, 'Rent terms');
+    repo.createPlacement({ id: 'in-lease', parent_id: 'lease', child_id: pay.id, order_idx: 1 });
+    return [pay.id];
+  });
+  const loose = await copy(a, { ids }, { code: b });
+  assert.equal(loose.status, 428, JSON.stringify(loose.json));
+  assert.match(loose.json.error, /counts as finance/);
+  assert.deepEqual(await live(b), []);
+
+  const whole = await copy(a, { ids: ['lease'] }, { code: b });
+  assert.equal(whole.status, 201, JSON.stringify(whole.json));
+  await inside(b, ({ db }) => {
+    const there = db.prepare('SELECT id FROM nodes WHERE deleted_at IS NULL').pluck().all();
+    assert.equal(there.length, 2);
+    assert.deepEqual(financeAmong(db, there).sort(), there.sort());
   });
 });

@@ -1,6 +1,7 @@
 // How good the evidence of a note is (#3457). An assistant gives the exact words of its source. The app looks for them in
 // the copy that is saved here, and works out the confidence itself. What an assistant says of its own certainty is no
 // part of it. Nothing is stored, so when a source changes, what rested on it reads differently at once.
+import { NOT_WORDS } from './checked-records.mjs';
 import { reasonsIn, withoutReasons } from './reasons.mjs';
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 
@@ -97,10 +98,13 @@ function textsIn(value, out = []) {
 }
 
 /** What a source says. Its own reasons are what someone thinks of it, and no words of the source. */
-export const wordsOf = (node) =>
-  textsIn([node.title ?? '', parse(withoutReasons(node.content_json))])
+export function wordsOf(node) {
+  // An assistant can change these and the check stays, so what is in them is not what the user checked.
+  const content = Object.entries(parse(withoutReasons(node.content_json))).filter(([k]) => !NOT_WORDS.includes(k));
+  return textsIn([node.title ?? '', Object.fromEntries(content)])
     .map(plain)
     .join('\n');
+}
 
 /** A source as it is now, and as the user last checked it, when that was done. */
 function sourceAt(db, id) {

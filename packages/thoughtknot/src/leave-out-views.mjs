@@ -131,6 +131,22 @@ function addWhatBelongs(db, types) {
   } while (add.map((statement) => statement.run().changes).some((count) => count > 0));
 }
 
+/**
+ * Which of these an AI without Finance does not see, for a copy (#3584). It can be asked inside a write.
+ */
+export function financeAmong(db, ids) {
+  db.exec(`CREATE TEMP TABLE left_out (id TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TEMP TABLE left_out_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID`);
+  try {
+    db.exec(`INSERT INTO temp.left_out SELECT id FROM main.nodes n
+      WHERE ${isOfType('n', TYPES.finance)} OR ${isInFinanceTopic('n')}`);
+    addWhatBelongs(db, TYPES.finance);
+    return db.prepare(`${OUT} WHERE id IN (SELECT value FROM json_each(?))`).pluck().all(JSON.stringify(ids));
+  } finally {
+    db.exec('DROP TABLE temp.left_out; DROP TABLE temp.left_out_refs');
+  }
+}
+
 const LISTS = Object.freeze({
   left_out: ['id'],
   left_out_refs: ['ref'],

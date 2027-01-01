@@ -10,6 +10,8 @@ const COLUMN_COPIES = ['role', 'default_layout', 'default_chrome', 'nesting_styl
 /** What the user makes of a note in research. Only they can write it, and it changes none of the words that they checked. */
 const ABOUT = ['research', 'research_suggested'];
 const NOT_CONTENT = [...POSITION, ...COLUMN_COPIES, ...ABOUT];
+/** What changes without taking a check away. So none of it counts as words that a checked note says. */
+export const NOT_WORDS = Object.freeze([...NOT_CONTENT, ...BOOKKEEPING]);
 
 const isEmpty = (v) =>
   v === undefined ||
