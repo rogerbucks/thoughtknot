@@ -1159,6 +1159,11 @@
     };
 
     const generalHost = mk(doc, 'div', 'tk-settings-panel');
+    const version = window.__TK_VERSION__?.card(doc);
+    if (version) {
+      tagSearchable(version, { tabId: 'general', section: say('help'), ...window.__TK_VERSION__.words() });
+      tabPanels.get('general').append(version);
+    }
     tabPanels.get('general').append(generalHost, buildShortcutsCard(doc));
 
     const vaultHost = mk(doc, 'div', 'tk-settings-panel');
