@@ -22,13 +22,17 @@ const AT_ONCE = 1000;
 const TRIES = 3;
 
 /** What will be in the file, and what will not, in words. */
-export async function aboutData(ctx, id) {
-  const model = modelOf(ctx, id);
+export async function aboutData(ctx, id, kept = null) {
+  const model = modelOf(ctx, id, kept);
   await readHead(ctx, model);
   if (model.why) throw new Error(model.why);
   const { fields, count, all } = model;
   const what = say('what', { rows: say('rows', { count }), columns: say('columns', { count: fields.length }) });
-  return { what, left: [all > count && say('hidden', { count: all - count }), say('rest')].filter(Boolean) };
+  return {
+    what,
+    frozenAt: model.frozenAt ?? null,
+    left: [all > count && say('hidden', { count: all - count }), say('rest')].filter(Boolean),
+  };
 }
 
 /** Every row that the filter leaves, or null when somebody changed the table while it was read. */
@@ -47,8 +51,8 @@ async function readAll(ctx, model) {
   }
 }
 
-export async function dataAsCsv(ctx, id) {
-  const model = modelOf(ctx, id);
+export async function dataAsCsv(ctx, id, kept = null) {
+  const model = modelOf(ctx, id, kept);
   for (let n = 0; n < TRIES; n += 1) {
     const found = await readAll(ctx, model);
     if (!found) {

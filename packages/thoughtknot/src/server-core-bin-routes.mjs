@@ -1,6 +1,9 @@
 // HTTP routes for the bin (#3359). An assistant is refused on all of them, so it never learns what the bin holds.
 import path from 'node:path';
 import { foldersWithBackups } from './backup-folders.mjs';
+import { copiesLost } from './core-data-copies-kept.mjs';
+import { copiesOfBin } from './core-data-copies.mjs';
+import { dropOldCopies } from './core-data-empty.mjs';
 import { emptyBin, frozenCopiesOfBin, goOnEmptying, removeWaitingFiles } from './core-repo-bin-empty.mjs';
 import { listBin, listNotInAnyNote } from './core-repo-bin-lists.mjs';
 import { listFields } from './core-repo-fields.mjs';
@@ -13,10 +16,13 @@ import { assertActorAllowed } from './sqlite-engine.mjs';
 /** The list, with what the user needs to know before emptying it. Files left from last time are tried again. */
 function readBin(studioDb, limit) {
   removeWaitingFiles(studioDb, foldersOf(studioDb));
+  dropOldCopies(studioDb);
   goOnEmptying(studioDb);
   const backups = foldersWithBackups(path.dirname(path.resolve(studioDb.db.name)));
   const fields = listFields(studioDb.db, { deleted: true });
-  return { ...listBin(studioDb, { limit }), fields, backups, frozen_copies: frozenCopiesOfBin(studioDb.db) };
+  const frozen = frozenCopiesOfBin(studioDb.db) + copiesOfBin(studioDb);
+  const list = listBin(studioDb, { limit });
+  return { ...list, fields, backups, frozen_copies: frozen, lost_copies: copiesLost(studioDb.db) };
 }
 
 export async function handleCoreBinRoutes({ req, res, method, rest, url, studioDb, actorCtxFrom }) {

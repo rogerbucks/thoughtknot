@@ -1,6 +1,7 @@
 // What is in the Bin of data tables (#3542): single rows and columns, and whole tables. Emptying marks all that goes in one
 // transaction, and from then on nothing brings it back. `core-data-clean.mjs` then takes the values away.
 export { dropUnusedFields } from './core-data-note-links.mjs';
+import { dropOldCopies as dropOld, dropUnusedCopies, hasOldCopies } from './core-data-copies-kept.mjs';
 import { dataTable, isEmptied, isShown } from './core-data-store.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { isPlainObject } from './schema.mjs';
@@ -22,20 +23,33 @@ export function jobsIn(db) {
   const isJob = (job) => isPlainObject(job) && typeof job.id === 'string' && Number.isSafeInteger(job.up_to);
   const list = (raw) => (Array.isArray(raw) ? raw.filter(isJob) : []);
   const isTime = typeof kept.pastes === 'string' && !Number.isNaN(Date.parse(kept.pastes));
-  return { tables: list(kept.tables), aside: list(kept.aside), pastes: isTime ? kept.pastes : null };
+  const isCopy = (one) => isPlainObject(one) && typeof one.id === 'string' && Number.isSafeInteger(one.number);
+  const copies = Array.isArray(kept.copies) ? kept.copies.filter(isCopy) : [];
+  return { tables: list(kept.tables), aside: list(kept.aside), copies, pastes: isTime ? kept.pastes : null };
 }
 
 const allJobs = ({ tables, aside }) => [...tables, ...aside];
-export const isMore = ({ tables, pastes }) => tables.length > 0 || pastes !== null;
+export const isMore = ({ tables, copies, pastes }) => tables.length + copies.length > 0 || pastes !== null;
 
 export function keepJobs(db, jobs) {
-  if (allJobs(jobs).length === 0 && jobs.pastes === null) {
+  if (allJobs(jobs).length + jobs.copies.length === 0 && jobs.pastes === null) {
     db.prepare('DELETE FROM vault_meta WHERE key = ?').run(TO_DO);
     return;
   }
   db.prepare(
     'INSERT INTO vault_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
   ).run(TO_DO, JSON.stringify(jobs));
+}
+
+/** Copies of tables that no place has shown for a day. They go when the user looks in the Bin, as it may have nothing else. */
+export function dropOldCopies(studioDb) {
+  try {
+    // Most times there are none, and then nothing is written.
+    if (!hasOldCopies(studioDb.db)) return;
+    studioDb.writeImmediate((db) => keepJobs(db, { ...jobsIn(db), copies: dropOld(db) }));
+  } catch {
+    // Another program has the vault. Then it is for the next time.
+  }
 }
 
 /** The whole tables that are being removed for good. Their notes are still there until the last of them is gone. */
@@ -208,6 +222,7 @@ export function markGoing(db, { asAt: said, whole = [] }, log) {
     out.rows += rows;
     out.columns += goes.length;
   }
+  jobs.copies = dropUnusedCopies(db);
   jobs.pastes = log.recordedAt;
   keepJobs(db, jobs);
   return out;

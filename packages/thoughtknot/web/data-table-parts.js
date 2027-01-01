@@ -305,8 +305,11 @@ export function drawFoot(view) {
         const left = total.left_out > 0 ? `, ${say('leftOut', { count: total.left_out })}` : '';
         const label = say('totalOf', { total: name, name: field.name, text: total.text }) + left;
         const words = [mk(doc, 'span', 'tk-dt-kind', name + left), mk(doc, 'span', 'tk-dt-sum', total.text)];
-        if (isFixed) td.append(...words);
-        else {
+        if (isFixed) {
+          const both = mk(doc, 'div', 'tk-dt-total');
+          both.append(...words);
+          td.append(both);
+        } else {
           const key = `data-foot-${model.id}|${view.nth}|${field.id}`;
           const button = dialogButton(doc, 'data-column', { key, label, run: (el) => openColumn(view, field.id, el) });
           button.classList.add('tk-dt-total');

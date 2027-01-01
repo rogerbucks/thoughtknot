@@ -7,6 +7,7 @@ import { filterOf, itemsIn } from './note-options.js';
 import { NAME } from './note-rules.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { aboutData, dataAsCsv } from './data-table-export.js';
+import { region } from './region.js';
 import { tableText } from './table-text.js';
 import { wordsFor } from './words.js';
 
@@ -21,6 +22,7 @@ const say = wordsFor('noteExport', {
   insideItems: 'what is inside the items',
   neverIn: 'the text of the items, pictures, drawings, links, totals and colours',
   table: 'Table',
+  then: 'The table as it was on {when}.',
   notProtected:
     'This note is private, and the file will not be protected. Anyone, or any assistant, who can read your files can read it. Keep it out of folders that an assistant works in.',
   notInFile: 'Not in the file:',
@@ -124,11 +126,20 @@ function shownFile(ctx) {
   return { title: note.title, what, left: leftOut(ctx, table), make: () => tableText(table) };
 }
 
-const dataFile = async (ctx, node) => ({
-  ...(await aboutData(ctx, node.id)),
-  title: node.title,
-  make: () => dataAsCsv(ctx, node.id),
-});
+/** The day here, as on the screen, in figures that sort. */
+function dayIn(at) {
+  const day = new Date(at);
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
+/** `kept` names the dated copy that a frozen place shows. */
+async function dataFile(ctx, node, kept) {
+  const { frozenAt, ...about } = await aboutData(ctx, node.id, kept);
+  const file = { ...about, title: node.title, make: () => dataAsCsv(ctx, node.id, kept) };
+  if (!frozenAt) return file;
+  const what = `${say('then', { when: region().dayOfInstant(frozenAt) })} ${about.what}`;
+  return { ...file, what, title: `${node.title}, ${dayIn(frozenAt)}` };
+}
 
 function drawExport(ctx, file) {
   const { doc, screen } = ctx;
@@ -166,10 +177,10 @@ export function openExport(ctx, button) {
 }
 
 /** The same for a data table (#3542), whose rows are read when the file is made. */
-export async function openDataExport(ctx, node, button) {
+export async function openDataExport(ctx, node, button, kept = null) {
   const { screen } = ctx;
   try {
-    const file = await dataFile(ctx, node);
+    const file = await dataFile(ctx, node, kept);
     screen.fill.export = () => drawExport(ctx, file);
     screen.panels.open('export', button);
   } catch (err) {
@@ -177,8 +188,8 @@ export async function openDataExport(ctx, node, button) {
   }
 }
 
-export function dataExportRow(ctx, body, { node, key, button }) {
+export function dataExportRow(ctx, body, { node, key, button, kept = null }) {
   if (node.kind !== 'dataset' || !ctx.userApi()) return;
-  const run = () => void openDataExport(ctx, node, button());
+  const run = () => void openDataExport(ctx, node, button(), kept);
   body.append(menuRow(ctx.doc, { key, label: say('saveTable'), hint: 'CSV', run }));
 }

@@ -2,7 +2,7 @@
 // in several places, and all of them share one of these. The rows stay on the server, which sorts, filters and adds up.
 
 import { cleanRegion, region } from './region.js';
-import { optionsOf } from './note-options.js';
+import { optionsOf, readKeptOptions } from './note-options.js';
 import { partsOf, testOf } from './note-rules.js';
 import { totalKind } from './note-totals.js';
 import { wordsFor } from './words.js';
@@ -42,13 +42,14 @@ export function regionToSend() {
   return cleanRegion({ language, region: country, ...set });
 }
 
-export function modelOf(ctx, id) {
+/** `kept` names a dated copy of the table, which a frozen place shows. It is read in the same way and never changes. */
+export function modelOf(ctx, id, kept = null) {
   const { local } = ctx;
-  const key = `${ctx.coreBase()}/${id}`;
+  const key = `${ctx.coreBase()}/${id}${kept ? `/${kept}` : ''}`;
   const all = (local.dataTables ??= new Map());
   if (!all.has(key)) {
     all.set(key, {
-      ...{ id, base: ctx.coreBase(), title: '', fields: null, all: 0, count: 0, totals: [], asAt: null },
+      ...{ id, kept, base: ctx.coreBase(), title: '', fields: null, all: 0, count: 0, totals: [], asAt: null },
       ...{ pages: new Map(), links: new Map(), views: new Set(), drafts: new Map(), why: null },
       // `turn` goes up when what is shown is out of date, and `fresh` is the turn that the pages are from.
       ...{ turn: 1, fresh: 0, asked: new Set(), want: [0, 1], query: null, shown: ctx.shown, version: 0 },
@@ -93,9 +94,11 @@ function withFields(model, rules) {
   });
 }
 
-/** How the user has this table: sorted, filtered and added up. It is kept with the table, as for any note. */
+/** How the user has this table: sorted, filtered and added up. It is kept with the table, and a dated copy has its own. */
 export function waysOf(ctx, model) {
-  const { sort, filter, totals, widths } = optionsOf(ctx, model.id);
+  const { sort, filter, totals, widths } = model.kept
+    ? (model.options ?? readKeptOptions({}))
+    : optionsOf(ctx, model.id);
   const kinds = (model.fields ?? []).map((f) => [f.id, totalKind(totals, f)]).filter(([, kind]) => kind);
   return {
     sort: withFields(model, sort),
@@ -125,7 +128,11 @@ export function queryOf(ctx, model) {
 export const isNarrowed = (ctx, model) => Boolean(model.words) || waysOf(ctx, model).filter.rules.length > 0;
 
 export async function askRows(ctx, model, asked) {
-  const out = await ctx.ask(`${model.base}/data/read`, { table: model.id, ...asked });
+  const out = await ctx.ask(`${model.base}/data/read`, {
+    table: model.id,
+    ...(model.kept ? { kept: model.kept } : {}),
+    ...asked,
+  });
   takeLinks(model, out.links);
   return out;
 }
@@ -171,6 +178,7 @@ function takeHead(model, out) {
     ...{ title: out.title, asAt: out.as_at, all: out.all, count: out.count, totals: out.totals },
     fields: out.columns.map((one) => asField(one, model.links)),
     why: null,
+    ...(model.kept ? { options: readKeptOptions(out.options), frozenAt: out.frozen_at } : {}),
   });
 }
 

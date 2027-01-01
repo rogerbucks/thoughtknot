@@ -362,7 +362,9 @@ export function renderItemPanel(
   remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
   linkRow(ctx, body, { node, key: 'item-link', run });
-  dataExportRow(ctx, body, { node, key: 'item-export', button });
+  // A frozen place saves what it shows.
+  const kept = inWords ? ctx.ui.treeHost.querySelector?.('.is-selected')?.parentElement?.dataset.embedKept : null;
+  dataExportRow(ctx, body, { node, key: 'item-export', button, kept });
   const inNote = place?.parent_id || ctx.local.activeContainerId;
   // It is a line of the words, so moving or deleting it here would do that to the original.
   if (!inWords) {

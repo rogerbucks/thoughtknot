@@ -130,7 +130,7 @@ function valueLine(view, row, field) {
   line.append(mk(doc, 'span', '', field.name));
   const draft = draftOf(model, row.row, field);
   const raw = draft ? draft.value : row[field.id];
-  const { text, why } = readCell(field, raw);
+  const { text, why } = readCell(field, raw, view.isFixed);
   const refs = refsIn(raw);
   const states = refs.map((ref) => field.links?.get(ref)?.state);
   const there = field.kind === 'link' ? refs.filter((_, i) => !states[i]) : [];
@@ -239,7 +239,10 @@ export function openRow(view, button) {
       body.append(mk(doc, 'p', 'tk-nm-note', say('row', { n: region().number(range[0] + 1) })));
       const note = noteButton(view, row);
       if (note) body.append(note);
-      body.append(...model.fields.map((field) => valueLine(view, row, field)), usesOf(view, row, kept));
+      body.append(
+        ...model.fields.map((field) => valueLine(view, row, field)),
+        ...(model.kept ? [] : [usesOf(view, row, kept)]),
+      );
     }
     if (view.isFixed) return;
     const run = () => void remove(view, { id, range, body });
