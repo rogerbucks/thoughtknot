@@ -118,7 +118,19 @@ test('the pens go above the round buttons when those have words', async (t) => {
   assert.ok(!fx.hostEl.classList.contains('has-wide-floats'));
 });
 
-test('what is closed cuts its drawings off', () => {
-  const css = fs.readFileSync(new URL('../web/note-screen.css', import.meta.url), 'utf8');
-  assert.match(css, /:is\(\.is-folded, \.tk-slot\.is-mini > \*\) > \.tk-kept-ink \{\s*overflow: hidden;/);
+test('a closed item cuts off what hung far below it, and keeps a ring drawn round it', () => {
+  const size = { width: 200, height: 300 };
+  for (const [className, low, isCut] of [
+    ['is-folded', 0.9, true],
+    ['is-folded', 0.4, false],
+    ['', 0.9, false],
+  ]) {
+    const { el, svg } = make();
+    svg.remove();
+    el.className = className;
+    Object.assign(el, { offsetHeight: 100, clientLeft: 0, clientTop: 0 });
+    const lines = [{ id: 'l', points: [[-0.05, -0.05], [1.05, low]], size, width: 2 }]; // prettier-ignore
+    drawKeptInk([{ el, w: null, drawings: [{ id: 'd', lines, isFree: false }] }]);
+    assert.equal(el.querySelector('.tk-kept-ink').classList.contains('is-cut'), isCut, `${className} ${low}`);
+  }
 });

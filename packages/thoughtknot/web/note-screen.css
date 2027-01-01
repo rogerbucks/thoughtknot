@@ -2270,9 +2270,9 @@
   opacity: 0.45;
 }
 
-/* What is closed, or only a title, cuts its drawings off at its own edge. */
-:is(.is-folded, .tk-slot.is-mini > *) > .tk-kept-ink {
-  overflow: hidden;
+/* Below a closed item. What goes over its sides or its top stays. */
+.tk-kept-ink.is-cut {
+  clip-path: inset(-100vmax -100vmax 0 -100vmax);
 }
 
 .tk-kept-ink polyline,

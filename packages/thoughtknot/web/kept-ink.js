@@ -19,6 +19,8 @@ const GROWS = ['load', 'loadedmetadata', 'toggle'];
 const UNDER = 8;
 /** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
 const SLIP = 20;
+/** How far below a closed item a ring drawn round it can reach, in pixels. */
+const ROUND = 32;
 
 /** What is stored with a drawing about the shape of what it is on, or null for one from before that was kept. */
 export function keptOf(node) {
@@ -219,6 +221,21 @@ const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
     }),
   );
 
+/**
+ * A closed item shows no drawing below its border (#3849): what was drawn on it while it was open is cut off there. A ring
+ * drawn round it closed reaches only a little further, and stays whole.
+ */
+function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
+  const isShut = el.classList.contains('is-folded') || Boolean(el.parentElement?.classList.contains('is-mini'));
+  const isFar = drawings.some(({ lines, isFree }, i) =>
+    lines.some(
+      ({ points, size: own }) =>
+        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > el.offsetHeight + ROUND,
+    ),
+  );
+  svg?.classList.toggle('is-cut', isShut && isFar);
+}
+
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
 function makeReach({ el, drawings }, shifts) {
   const body = canvasOf(el);
@@ -282,6 +299,7 @@ function draw(all) {
     one.el.append(next);
     Object.assign(one, { key, svg: next });
   }
+  for (const at of measured) cutWhenShut(at);
   openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
 }
 
