@@ -114,8 +114,8 @@ Agreed with Roger on 1 January 2027. Labels, help and the other languages change
 | **Panel**  | A small box beside what you pressed                                                         |
 | **Window** | A box in front of everything, for a job in steps                                            |
 
-Until Ship 4 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
-the old ones alone before then. A new screen says Topic, never Area.
+Some screens still say Area for a topic (#3553). Change the label when you work on such a screen.
+A new screen says Topic, never Area.
 
 ## 2d. Corners
 

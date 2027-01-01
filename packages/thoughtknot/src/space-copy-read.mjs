@@ -199,6 +199,14 @@ const count = (db, sql, ids) => all(db, sql, ids)[0].n;
 /** What stays behind, in numbers for the screen. */
 function whatStays(db, ids) {
   return {
+    // What the user judged in research starts again in the copy, so its result, likelihood and reasons stay.
+    judged: count(
+      db,
+      `SELECT COUNT(*) AS n FROM nodes WHERE id ${LIST} AND json_valid(content_json)
+         AND (json_extract(content_json, '$.research.result') IS NOT NULL
+              OR json_extract(content_json, '$.research.likelihood') IS NOT NULL)`,
+      ids,
+    ),
     links: count(
       db,
       `SELECT COUNT(*) AS n FROM edges WHERE deleted_at IS NULL AND (from_id ${LIST}) <> (to_id ${LIST})`,

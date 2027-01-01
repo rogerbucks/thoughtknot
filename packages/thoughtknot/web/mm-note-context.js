@@ -8,7 +8,7 @@
     workBackProposal: 'Work-back proposal',
     intake: 'Intake',
     human: 'Human',
-    workspace: 'Workspace',
+    workspace: 'In the app',
     ai: 'AI',
     mcp: 'MCP',
     fastmail: 'Fastmail',
