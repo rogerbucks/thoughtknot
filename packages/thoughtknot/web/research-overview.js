@@ -46,7 +46,8 @@ export function createResearchOverview({ doc, ask, openNote }) {
     const label = [note.title || say('untitled'), ...marks.filter(Boolean)].join(' · ');
     const button = plain(label, () => {
       win.leave();
-      void openNote(note.id);
+      // These are research notes, also when Private is open.
+      void openNote(note.id, 'research');
     });
     button.dir = 'auto';
     return button;

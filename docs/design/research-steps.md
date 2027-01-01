@@ -187,7 +187,8 @@ are used. They are separate: one is about approval, the other about the stages o
 - It is off to start. With it on, Add offers the words, and one view shows the steps. It opens from the Search window as
   "Research steps": theses, then findings, then hypotheses, and what rests on something that failed. A press opens the note.
 - The steps guide and never block. Any note can be written without them, and joined to them later.
-- Turning it off hides the kinds, the states, likelihood and the view. It deletes and changes nothing.
+- Turning it off hides the kinds, the states and likelihood, and the view then only says that the steps are off. It deletes
+  and changes nothing.
 - **Challenged and Recheck always show, on or off.** They belong to Review, and hiding a warning would be a fault.
 - Only the signed-in browser can change it.
 
