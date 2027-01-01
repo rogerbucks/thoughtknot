@@ -8,6 +8,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { isOffline } from './save-state.js';
 import { again, announce, nowOf, readHead, reload, takeLinks, tell, twinsToo, waysOf } from './data-table-model.js';
+import { keepCell, unkeepCell } from './data-table-keep.js';
 import { readTableLinks } from './data-table-map.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { asNames, hasRef, isAllRefs, isLinkIn, isRef, linkWords, partsOf } from './row-links.js';
@@ -107,6 +108,7 @@ export const draftOf = (model, row, field) => model.drafts.get(draftKey(row, fie
 export function dropDraft(ctx, model, row, field) {
   if (!model.drafts.delete(draftKey(row, field.id))) return;
   ctx.saving?.saved(signKey(model, row, field));
+  unkeepCell(ctx, model, { row, field });
   twinsToo(ctx, model, (_, one) => tell(one));
 }
 
@@ -184,6 +186,7 @@ export function lostRows(ctx, model, view) {
     const let_ = () => {
       model.lost = model.lost.filter((one) => one !== cell);
       ctx.saving?.saved(signKey(model, row, field));
+      unkeepCell(ctx, model, cell);
       tell(model);
     };
     const putBack = async () => {
@@ -198,7 +201,9 @@ export function lostRows(ctx, model, view) {
         // The cell was changed as well before its row went, so the words wait in it, as with any cell.
         const now = clash.now ?? null;
         const why = clashWords(field, now);
-        model.drafts.set(draftKey(row, field.id), { ...cell, id: ctx.newStep(), why, now, isClash: true });
+        const draft = { ...cell, id: ctx.newStep(), why, now, isClash: true };
+        model.drafts.set(draftKey(row, field.id), draft);
+        keepCell(ctx, model, draft);
         announce(model, `${field.name}: ${why}`);
       }
       let_();
@@ -244,10 +249,14 @@ export async function saveCell(ctx, model, cell) {
     model.answered += 1;
   };
   ctx.saving?.typed(sign);
+  // Until the server has it, also when the page is closed before the answer.
+  keepCell(ctx, model, { row, field, was, value, before, added, id });
   tell(model);
   const keep = (why, more = {}) => {
     show(model, row, field, more.now === undefined ? was : more.now);
-    model.drafts.set(draftKey(row, field.id), { ...cell, id, why, ...more });
+    const draft = { ...cell, id, why, isWaiting: false, isClash: false, ...more };
+    model.drafts.set(draftKey(row, field.id), draft);
+    keepCell(ctx, model, draft);
   };
   try {
     const columns = [nameColumn(field)];
@@ -258,6 +267,7 @@ export async function saveCell(ctx, model, cell) {
     takeLinks(model, links);
     if (removed.length + missing.length > 0) {
       model.lost.push({ row, field, was, value });
+      keepCell(ctx, model, { row, field, was, value }, { isLost: true });
       tell(model);
       return void reload(ctx, model);
     }
@@ -268,7 +278,8 @@ export async function saveCell(ctx, model, cell) {
     if (clash?.result === 'ask') {
       const now = clash.now ?? null;
       keep(clashWords(field, now), { now, isClash: true });
-    } else if (clash) ctx.setStatus(say('yours'));
+    } else unkeepCell(ctx, model, cell);
+    if (clash && clash.result !== 'ask') ctx.setStatus(say('yours'));
     // Only the server knows whether words are the name of a row.
     if (field.kind === 'link' && clash?.result !== 'ask' && (merged.length > 0 || !isAllRefs(value)))
       reload(ctx, model);

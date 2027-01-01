@@ -6,6 +6,7 @@ import { isHalfDate } from './note-fields-data.js';
 import { readingLine } from './note-typed.js';
 import { readCells } from './note-table-edit.js';
 import { isNarrowed, rowAt, rowsSeen, tell, waysOf } from './data-table-model.js';
+import { keepCell, leaveCell } from './data-table-keep.js';
 import {
   change,
   draftOf,
@@ -25,6 +26,7 @@ import { hasRef, isRef } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataEdit', {
+  end: 'The table ends here, so nothing was changed. Press Enter to change this cell, or add a row.',
   half: '{name} was not changed, because the date was not complete.',
   pasted: { one: 'Pasted {count} cell.', other: 'Pasted {count} cells.' },
   added: { one: '{count} row was added for it.', other: '{count} rows were added for it.' },
@@ -60,6 +62,7 @@ export function startBox(view, i, field, letter = null) {
   const { model } = view;
   const row = rowAt(model, i);
   if (!row) return;
+  if (letter !== null && model.at?.isEnd) return void view.ctx.setStatus(say('end'));
   // What was being typed in another cell is saved first, also when that cell isn't on the screen now.
   model.edit?.finish?.();
   // A letter doesn't say which choice is meant, so it only opens the list.
@@ -93,7 +96,7 @@ export function openBox(view, td, { i, row, field }) {
       Object.assign(edit, { chosen: pick.chosen, text: pick.box.value });
       // The cell can have been drawn again while a row was looked up.
       if (edit.pick !== pick) Object.assign(edit.pick, { chosen: pick.chosen, picked: pick.picked });
-      ctx.saving?.typed(signKey(model, row.row, field));
+      isTyping();
     };
   }
   const { box, isDate, isLong } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, value, fits || empty);
@@ -111,6 +114,25 @@ export function openBox(view, td, { i, row, field }) {
   const reading = pick || isPick(field) || field.kind === 'text' ? null : readingLine(doc, field, box);
   if (reading) td.append(reading.line);
   let isDone = false;
+  const isTyping = () => {
+    ctx.saving?.typed(signKey(model, row.row, field));
+    // Half a date is no date yet.
+    const typed = isDate && isHalfDate(box) ? null : pick ? fromPick(pick) : toStore(field, box.value);
+    if (!typed) return;
+    const { value: to, before, added } = typed;
+    keepCell(
+      ctx,
+      model,
+      { row: row.row, field, was: edit.was.raw ?? null, value: to, before, added },
+      { isOpen: true },
+    );
+  };
+  // With no row to go on to it stays here, and typing must not take the place of what was just saved.
+  const move = (to, x) => {
+    if (to >= 0 && to < model.count) return view.go(to, x);
+    view.go(i, model.fields.indexOf(field));
+    return model.at && (model.at.isEnd = true);
+  };
   const finish = (next = null, { again = false, isEscape = false } = {}) => {
     if (isDone) return;
     isDone = true;
@@ -122,7 +144,7 @@ export function openBox(view, td, { i, row, field }) {
     const wait = pick?.leave?.();
     if (!wait) return void use(next, { again, isEscape });
     view.fill(i, field);
-    if (next) view.go(...next);
+    if (next) move(...next);
     void wait.then(() => use(null, { again, isEscape }));
   };
   const use = (next, { again, isEscape }) => {
@@ -134,21 +156,21 @@ export function openBox(view, td, { i, row, field }) {
     const out = pick ? (fromPick(pick) ?? { value: raw }) : toStore(field, box.value);
     noteNames(model, out);
     view.fill(i, field);
-    if (next) view.go(...next);
-    const letGo = () => ctx.saving?.saved(signKey(model, row.row, field));
-    if (isKept) return void (draft || letGo());
+    if (next) move(...next);
+    const leave = () => void leaveCell(ctx, model, row.row, field);
+    if (isKept) return leave();
     // Typing in a link is looking for a row, so Escape leaves all as it was.
     const isBack = isEscape && isRef(raw) && !pick?.picked;
     const useRow = ({ value, names }) => {
       noteNames(model, { names });
       if (value !== raw) void saveCell(ctx, model, { row: row.row, field, was: edit.was.raw ?? null, value });
     };
-    if (pick && (isBack || stays(ctx, field, raw, pick, useRow))) return void (draft || letGo());
+    if (pick && (isBack || stays(ctx, field, raw, pick, useRow))) return leave();
     if (out.unsure) ctx.setStatus(out.unsure);
     const { raw: was } = edit.was;
     if (out.value === (was ?? null) && !out.before) {
       model.drafts.delete(`${row.row}/${field.id}`);
-      letGo();
+      leave();
       return void view.fill(i, field);
     }
     void saveCell(ctx, model, {
@@ -163,7 +185,7 @@ export function openBox(view, td, { i, row, field }) {
   edit.finish = finish;
   box.oninput = () => {
     edit.text = box.value;
-    ctx.saving?.typed(signKey(model, row.row, field));
+    isTyping();
     reading?.show();
     pick?.typed();
   };
@@ -310,6 +332,7 @@ export async function pasteOver(view, ev) {
   ev.preventDefault();
   ev.stopPropagation();
   if (!text) return;
+  if (model.at.isEnd) return void ctx.setStatus(say('end'));
   const copied = readCells(text).map((line) => (own ? line : line.map(withoutMark)));
   const long = copied.flat().find((one) => one.length > LONGEST);
   if (long) return void ctx.setStatus(say('tooLong', { most: LONGEST, count: long.length }));
@@ -351,6 +374,9 @@ export async function pasteOver(view, ev) {
   // Words that were typed in a row that is gone now stay above the table, as when they are saved by themselves.
   const typed = gone.map(([row, field]) => draftOf(model, row, field)).filter(Boolean);
   model.lost.push(...typed.map(({ row, field, was, value }) => ({ row, field, was, value })));
-  for (const { row, field } of typed) model.drafts.delete(`${row}/${field.id}`);
+  for (const { row, field, was, value } of typed) {
+    model.drafts.delete(`${row}/${field.id}`);
+    keepCell(ctx, model, { row, field, was, value }, { isLost: true });
+  }
   letGo(ctx, model, plan.over);
 }

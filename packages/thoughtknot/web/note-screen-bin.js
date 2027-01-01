@@ -65,6 +65,10 @@ const say = wordsFor('noteScreenBin', {
     one: 'A note shows a frozen copy of a table that is in the Bin. That copy goes too.',
     other: 'Notes show {count} frozen copies of tables that are in the Bin. Those copies go too.',
   },
+  old: {
+    one: 'A frozen copy of a table that no note shows any more goes too. Undo can’t bring it back after that.',
+    other: '{count} frozen copies of tables that no note shows any more go too. Undo can’t bring them back after that.',
+  },
   olderOnesNot: { one: '{count} older one not shown.', other: '{count} older ones not shown.' },
 });
 
@@ -191,11 +195,8 @@ export function describeEmptied(out) {
 }
 
 /** The one thing that can’t be undone, so the first press only asks, and the second is on another button. */
-function emptyRow(
-  ctx,
-  screen,
-  { count, as_at, fields = [], parts = [], links = 0, backups = [], frozen_copies: frozen = 0, lost_copies: lost = 0 },
-) {
+function emptyRow(ctx, screen, { count, as_at, fields = [], parts = [], links = 0, backups = [], ...copies }) {
+  const { frozen_copies: frozen = 0, lost_copies: lost = 0, old_copies: old = 0 } = copies;
   const { doc, hostEl } = ctx;
   const all = both(count, fields.length, sizeOfParts(parts));
   const box = mk(doc, 'div', 'tk-bin-empty');
@@ -225,6 +226,7 @@ function emptyRow(
     if (links > 0) note.push(linksLost(links));
     if (frozen > 0) note.push(say('frozen'));
     if (lost > 0) note.push(say('lost', { count: lost }));
+    if (old > 0) note.push(say('old', { count: old }));
     const sure = say('removeGood', { what: all });
     const keep = barButton(doc, { key: 'bin-empty-keep', label: say('keepThem'), text: say('keepThem'), run: start });
     box.append(

@@ -402,13 +402,17 @@ Each screen comes to the browser and the Antigravity app together.
   and as they are stored. That is not a filter: the user's own filter stays, and "Show all rows again" ends it.
 - When a message or button goes, the focus goes to the table, the row or the search. A message stays while the focus is in it.
 - When another vault is opened, the rows are let go. Only words that are not saved stay, with the table they belong to.
+- Words in a cell that are not saved yet are kept in the browser too, sealed, as with any other typing. When the app opens again,
+  what was on its way is saved by itself, and what was refused or still being typed is back in its cell with the reason.
+- Enter in the last row stays in that cell. Typing or pasting there then changes nothing and says so, until Enter opens the cell
+  again, so that a fast typist can't replace what was just saved.
 - A call that changed nothing is not in the History and offers no Undo.
 - `GET /history/tables` gives the first 30 cells of a step for each table, for History. Only the user can ask.
 - A choice in words, from when the column was text, gets its id when that choice is renamed, and not before, so that adding a
   choice changes no cell. Rows in the Bin keep the words.
 - "Save the table as a file" has the rows that the filter leaves. "Save a copy of everything" has all of them.
 - Not there yet: grouping on the screen, "Fill down" for merged cells, adding to a table that looks the same, an empty data
-  table on purpose, and words that were typed but not saved when the app closes. On a wide screen, the zoom box can cover the
+  table on purpose. On a wide screen, the zoom box can cover the
   start of a totals row until the note is scrolled.
 - Known and small: words such as `'@home' and more` from another program lose their first quote. A phone number that starts
   with + gets a mark in other programs. Two devices that move the same choice are asked to choose between two equal names.
@@ -553,7 +557,7 @@ Each screen comes to the browser and the Antigravity app together.
 - **Emptying the Bin removes each copy that no note names any more**, also one in an older version of a note. Undo of taking out
   such a place then says that the copy is gone. What was made, taken out or replaced in the last ten minutes stays, because a
   place is frozen first and named in the note after that. The change log tells when a copy was last named.
-- Without an emptying, a copy goes a day after its place was taken out or updated, when the user next opens the Bin.
+- Only an emptying removes them, and its question says how many go. Looking in the Bin removes nothing.
 - The Bin says when copies keep something that goes, such as the name of a linked row, and when copies go with their table.
 - A copy is checked against its fingerprint when it is read. One that is damaged counts as gone, and holds up nothing else.
 - A place that Follows shows the table as it is. Only the user can change a data table until step 6, and the user's own changes

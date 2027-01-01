@@ -12,8 +12,6 @@ export const copiesOf = (db, id) =>
     .all(id);
 /** A place is frozen first and then named in the note, and one that was just taken out can come back with Undo. */
 const NEW_MS = 10 * 60 * 1000;
-/** Without an emptying, a copy stays for Undo for a day after its place was taken out. */
-const OLD_MS = 24 * 60 * 60 * 1000;
 const NAMED = /[?&]kept=([\w.:-]+)/g;
 /** The dated copies that a line in some note still names, also in a note that is in the Bin or frozen itself. */
 export function namedCopies(db) {
@@ -98,13 +96,8 @@ function going(db) {
 export const numbersGoing = (db, id) =>
   going(db).flatMap((one) => (one?.id === id && Number.isSafeInteger(one.number) ? [one.number] : []));
 
-/** Whether there are copies that no place has shown for a day. They go without an emptying. */
-export const hasOldCopies = (db) => {
-  const { records, values } = unusedCopies(db, OLD_MS);
-  // An older app can have dropped the list of what is still to be cleared.
-  return records.length > 0 || values.some(({ id, number }) => !numbersGoing(db, id).includes(number));
-};
-export const dropOldCopies = (db) => dropUnusedCopies(db, OLD_MS);
+/** How many dated copies that no place shows go when the Bin is emptied. Only that removes them, so Undo has them until then. */
+export const copiesUnused = (db) => unusedCopies(db, NEW_MS).records.length;
 
 /** How many copies that a place shows go with their table, which is in the Bin. */
 export function copiesLost(db) {
