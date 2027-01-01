@@ -145,6 +145,7 @@ async function tryAgain(ctx, row) {
     hold(ctx, row, { why: err.message });
     return false;
   }
+  if (ctx.coreBase() !== row.base) return false;
   // A row that was made and is in the Bin by now. What was typed for it still gets one.
   for (const line of row.lines)
     if (line.isMade && !noteOf(ctx, line.id)) Object.assign(line, { id: newId(), isMade: false });
@@ -169,6 +170,8 @@ async function store(ctx, row, line) {
     };
     await ctx.screen.run(() => make().catch(note), { stays: true });
     if (failed || !line.isMade) throw failed ?? new Error(say('noAnswer'));
+    // The user can be in the other vault by now, and the value must not turn up there. It goes on waiting in its own.
+    if (ctx.coreBase() !== row.base) throw new Error('');
   }
   // The name went along with the row. An earlier version made the row first, and gave it its name after that.
   const title = noteOf(ctx, line.id)?.title;
