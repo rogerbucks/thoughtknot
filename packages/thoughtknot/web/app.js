@@ -62,7 +62,7 @@ const say = wordsFor('app', {
   redoFailed: 'Redo failed: {reason}',
   undidSeveral: { one: 'Undid {count} change.', other: 'Undid {count} changes.' },
   redidSeveral: { one: 'Redid {count} change.', other: 'Redid {count} changes.' },
-  stoppedAt: '{done} It stopped at: {label}.',
+  stoppedAt: '{done} It stopped at: {label}. {why}',
   signOut: '🚪 Sign Out',
   privateTier: 'Private · Tier 1',
   researchTier: 'Research · Tier 2',
@@ -536,25 +536,26 @@ async function deleteRecord(collection, id) {
   return answer;
 }
 
-/** Takes the next change, and gives whether that worked. */
+/** Takes the next change, and gives why that failed, or an empty text. */
 async function runStep(kind) {
   // Those of this vault, also when the user goes to the other one meanwhile.
   const { undoStack, redoStack } = state;
   const isUndo = kind === 'undo';
   const [from, to] = isUndo ? [undoStack, redoStack] : [redoStack, undoStack];
   const entry = from.pop();
-  if (!entry) return false;
+  if (!entry) return '';
   try {
     await entry[kind]();
     to.push(entry);
     updateHistoryButtons();
     await loadTopicData();
     setStatus(say(isUndo ? 'undid' : 'redid', { label: entry.label }));
-    return true;
+    return '';
   } catch (err) {
     updateHistoryButtons();
-    setStatus(say(isUndo ? 'undoFailed' : 'redoFailed', { reason: err.message }));
-    return false;
+    const why = say(isUndo ? 'undoFailed' : 'redoFailed', { reason: err.message });
+    setStatus(why);
+    return why;
   }
 }
 const runUndo = () => runStep('undo');
@@ -566,13 +567,16 @@ async function takeSeveral(kind, count) {
   const stack = stackNow();
   const entries = stack.slice(-count).reverse();
   let done = 0;
+  let why = '';
   for (const entry of entries) {
-    if (stackNow() !== stack || stack.at(-1) !== entry || !(await runStep(kind))) break;
+    if (stackNow() !== stack || stack.at(-1) !== entry) break;
+    why = await runStep(kind);
+    if (why) break;
     done += 1;
   }
   if (count === 1) return;
   const words = say(kind === 'undo' ? 'undidSeveral' : 'redidSeveral', { count: done });
-  setStatus(done === entries.length ? words : say('stoppedAt', { done: words, label: entries[done].label }));
+  setStatus(done === entries.length ? words : say('stoppedAt', { done: words, label: entries[done].label, why }));
 }
 
 function makeId(prefix) {

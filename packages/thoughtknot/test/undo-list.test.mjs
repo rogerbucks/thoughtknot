@@ -3,6 +3,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shortLine } from '../web/short-line.js';
+import { region } from '../web/region.js';
+import { drawSteps } from '../web/undo-list.js';
+import { createUndoMenus } from '../web/whiteboard-undo.js';
+import { listPlacements } from '../src/core-repo-crud.mjs';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
@@ -24,6 +29,11 @@ test('only the line that changed is shown, from just before the change', () => {
   const long = 'a'.repeat(100);
   assert.deepEqual(shortLine(`${long}x`, `${long}y`), { was: `…${'a'.repeat(20)}x`, now: `…${'a'.repeat(20)}y` });
   assert.deepEqual(shortLine('', 'new'), { was: '', now: 'new' });
+  // A line that came or went, at the end, at the start and after an empty one.
+  assert.deepEqual(shortLine('Paint', 'Paint\nSand'), { was: '', now: 'Sand' });
+  assert.deepEqual(shortLine('a\nb', 'a'), { was: 'b', now: '' });
+  assert.deepEqual(shortLine('a', 'b\na'), { was: '', now: 'b' });
+  assert.deepEqual(shortLine('Paint', 'Paint\n\nSand'), { was: '', now: 'Sand' });
 });
 
 test('a pick takes that change and the newer ones, and one press brings them back', async (t) => {
@@ -96,4 +106,45 @@ test('the list has the words that changed, and an assistant gets only its own ch
   assert.deepEqual([mine.where, mine.line.now], ['jobs', 'Sow in May']);
   await fx.api(`${HERE}/nodes/seeds?by=${fx.device}`, { method: 'DELETE' });
   assert.deepEqual(await own(), []);
+});
+
+test('a move is listed under the note that the item went to', async (t) => {
+  const fx = await open(t);
+  const [{ id, rev }] = listPlacements(fx.db, { parentId: 'jobs' }).filter((one) => one.child_id === 'gate');
+  const body = { from: 'jobs', to: 'allotment', places: [{ id, rev }] };
+  await fx.api(`${HERE}/groups/move?by=${fx.device}`, { method: 'POST', body });
+  const [line] = (await list(fx)).undo.lines;
+  assert.match(line.label, /^Moved "gate"/);
+  assert.equal(line.where, 'allotment');
+});
+
+const textOf = (el) => [el._text, ...el.children.map(textOf)].join(' ');
+
+test('a change of another day says which day', () => {
+  const draw = (at) => textOf(drawSteps(makeFakeDoc(), { kind: 'undo', lines: [{ label: 'x', at }], run() {} }));
+  const old = '2026-03-04T05:06:00.000Z';
+  const now = new Date().toISOString();
+  assert.ok(draw(old).includes(region().moment(old)));
+  assert.ok(draw(now).includes(region().time(now)) && !draw(now).includes(region().moment(now)));
+});
+
+test('the arrows of the whiteboard open their own list, and are off when it is empty', () => {
+  const doc = makeFakeDoc();
+  const hostEl = doc.createElement('div');
+  const arrows = { undo: doc.createElement('button'), redo: doc.createElement('button') };
+  const stacks = { undo: [{ label: 'Older' }, { label: 'Newer' }], redo: [] };
+  const taken = [];
+  const take = (...given) => taken.push(given);
+  const menus = createUndoMenus({ doc, hostEl, arrows, stacks: () => stacks, take });
+  menus.sync();
+  assert.deepEqual([arrows.undo.disabled, arrows.redo.disabled], [false, true]);
+  arrows.undo.onclick();
+  const every = (el) => [el, ...el.children.flatMap(every)];
+  const rows = every(hostEl).filter((el) => el.dataset.k?.startsWith('undo-to-'));
+  assert.deepEqual(
+    rows.map((el) => /Older|Newer/.exec(textOf(el))[0]),
+    ['Newer', 'Older'],
+  );
+  rows[1].onclick();
+  assert.deepEqual(taken, [['undo', 2]]);
 });

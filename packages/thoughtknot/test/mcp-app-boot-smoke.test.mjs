@@ -641,7 +641,10 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, whyFailed, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
-  ctx.createUndoMenus = () => ({ sync() {} });
+  ctx.createUndoMenus = (options) => {
+    seen.undo = options;
+    return { sync() {} };
+  };
   ctx.shortLine = shortLine;
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
@@ -1461,6 +1464,44 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
   await calls.newCards.sendAgain();
   assert.equal(state.items[1].name, 'Typed offline');
   assert.equal(calls.newCards.isBusy(), false);
+});
+
+test('the whiteboard takes several changes at once, keeps the names, and says why it stopped (#3938)', async () => {
+  const kept = new Map();
+  let refused = null;
+  const respond = async (url, { method = 'GET', body } = {}) => {
+    const id = String(url).split('/').at(-1).split('?')[0];
+    if (method === 'DELETE' && id === refused) throw new Error('no answer');
+    if (method === 'DELETE') kept.delete(id);
+    if (method === 'PUT') kept.set(id, JSON.parse(body));
+    const records = String(url).includes('/items') ? [...kept.values()] : [];
+    return { ok: true, status: 200, json: async () => ({ records, zones: [], items: [] }) };
+  };
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, calls, undo } = await bootWebApp(html, respond);
+  Object.assign(state, { authenticated: true, items: [], activeTopic: 'made-up' });
+  for (const name of ['One', 'Two', 'Three']) {
+    await calls.createNoteAt(100, 100);
+    const { names } = calls.newCards;
+    const title = makeFakeElement();
+    names.place(names.of().id, title);
+    title.children[0].value = name;
+    names.end();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const labels = (kind) => Array.from(undo.stacks()[kind], (one) => one.label);
+  const named = () => [...kept.values()].map((one) => one.name);
+  assert.deepEqual(labels('undo'), ['Create note "One"', 'Create note "Two"', 'Create note "Three"']);
+  await undo.take('undo', 2);
+  assert.deepEqual(named(), ['One']);
+  assert.match(byId.get('status-strip').textContent, /Undid 2 changes\./);
+  assert.deepEqual(labels('redo'), ['Create note "Three"', 'Create note "Two"']);
+  await undo.take('redo', 2);
+  assert.deepEqual(named(), ['One', 'Two', 'Three']);
+  refused = [...kept.keys()][1];
+  await undo.take('undo', 3);
+  assert.deepEqual(named(), ['One', 'Two']);
+  assert.match(byId.get('status-strip').textContent, /Undid 1 change\. It stopped at: Create note "Two"\. .*no answer/);
 });
 
 test('Antigravity app: finance that was left out says so, and does not look empty (#3584)', async () => {

@@ -27,7 +27,10 @@ function lineOf(db, ctx, rows) {
 
 /** The note that a change is in: where it put something, or else where the note that it names is. */
 function placeOf(db, rows, node) {
-  const placed = rows.filter((r) => r.table_name === 'placements').map((r) => readRow(db, 'placements', r.record_id));
+  // A move takes an item out of one note and puts it in another, and the one that it went to counts.
+  const isNew = (r) => Number(r.op === 'insert');
+  const places = rows.filter((r) => r.table_name === 'placements').sort((a, b) => isNew(b) - isNew(a));
+  const placed = places.map((r) => readRow(db, 'placements', r.record_id));
   const own = placed.find((one) => one && (!node || one.child_id === node.id) && isThere(db, one.parent_id));
   const all = node?.role
     ? db.prepare('SELECT parent_id FROM placements WHERE child_id = ? AND deleted_at IS NULL ORDER BY order_idx, id')

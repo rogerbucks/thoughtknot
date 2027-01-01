@@ -15,12 +15,18 @@ const say = wordsFor('undoList', {
 });
 const countOf = (kind, count) => say(kind === 'undo' ? 'undoCount' : 'redoCount', { count });
 
+/** The time alone for a change of today, and the day with it for an older one. */
+const whenOf = (at) => {
+  const { today, time, moment } = region();
+  return today(new Date(at)) === today() ? time(at) : moment(at);
+};
+
 /** One change in words: what, then where and when, then the line that changed. */
 function drawWords(doc, { label, where, at, line }) {
   const words = mk(doc, 'span', 'tk-step-words');
   const what = mk(doc, 'span', 'tk-step-what', label);
   what.dir = 'auto';
-  const place = [where && say('where', { name: where }), at && region().time(at)].filter(Boolean).join(' · ');
+  const place = [where && say('where', { name: where }), at && whenOf(at)].filter(Boolean).join(' · ');
   words.append(what);
   if (place) words.append(mk(doc, 'span', 'tk-step-where', place));
   if (line) words.append(drawTracked(doc, line.was, line.now, { tag: 'span' }));
