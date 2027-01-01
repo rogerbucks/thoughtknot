@@ -39,14 +39,17 @@ function changesOfOne(was, now, code) {
   if (!has) return had ? out : [];
   const [jobs, before] = [jobsOf(now), was ? jobsOf(was) : null];
   const level = (one) => (one ? LEVEL[one.level] : '');
-  out.push(line('level', 'how far you trust it', level(was), level(now)));
+  out.push(line('level', 'how far you trust it', had ? level(was) : '', level(now)));
   for (const job of SETTINGS) {
     const since = had ? SAID[before[job].now] : '';
     out.push(line(job, WORK[job], since, SAID[jobs[job].now]));
   }
-  const known = (was?.okays ?? []).map((okay) => JSON.stringify(okay));
-  for (const okay of (now.okays ?? []).filter((each) => each.code === code && !known.includes(JSON.stringify(each)))) {
-    for (const job of okay.jobs) out.push(line(`okay-${job}`, WORK[job] ?? 'read', SAID.ask, 'Yes, for one hour'));
+  // Job by job: an OK that lost one kind of work is not a new yes for the others.
+  const oneByOne = (one) => (one?.okays ?? []).flatMap((okay) => okay.jobs.map((job) => ({ ...okay, jobs: job })));
+  const keyOf = ({ code: at, mark, until, jobs }) => JSON.stringify([at, mark, until, jobs]);
+  const known = new Set(oneByOne(was).map(keyOf));
+  for (const okay of oneByOne(now).filter((each) => each.code === code && !known.has(keyOf(each)))) {
+    out.push(line(`okay-${okay.jobs}`, WORK[okay.jobs] ?? 'read', SAID.ask, 'Yes, for one hour'));
   }
   if (kind === 'outside' && was && was.before.length > now.before.length) {
     out.push(line('before', 'one of them can suggest notes without asking', SAID.yes, SAID.no));
