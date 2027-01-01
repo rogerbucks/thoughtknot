@@ -363,7 +363,7 @@ test('private notes take a copy in while they are open, and never give one out',
 });
 
 test('a hypothesis starts again in the other workspace, also in a frozen copy', async (t) => {
-  const { first, a, inside, copy } = await start(t);
+  const { first, a, inside, copies, copy } = await start(t);
   const made = await inside(first, (tools) => {
     const { repo, studioDb } = tools;
     const all = fill(tools);
@@ -391,6 +391,8 @@ test('a hypothesis starts again in the other workspace, also in a frozen copy', 
     });
     return all;
   });
+  const look = await copies(first, '/look', { ids: [made.main.id] });
+  assert.equal(look.json.stays.judged, 1, 'the screen can say that the result stays behind');
   const { openId } = (await copy(first, { ids: [made.main.id] }, { code: a })).json;
   await inside(a, ({ db, repo, studioDb }) => {
     const place = db.prepare('SELECT * FROM placements WHERE parent_id = ?').get(openId);

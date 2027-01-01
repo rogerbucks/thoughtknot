@@ -20,7 +20,7 @@ import { archiveSpace, checkSpace, reopenSpace, updateSpace } from '../src/space
 import { changeSpaceState, findSpace, listPath, requireSpaceList, settleSpaceStates } from '../src/space-list.mjs';
 import { holdSpace } from '../src/space-locks.mjs';
 import { rebuildSpaceList } from '../src/space-rebuild.mjs';
-import { listSpaceBackups, restoreSpace } from '../src/space-restore.mjs';
+import { listSpaceBackups, restoreSpace, bestOf } from '../src/space-restore.mjs';
 import { listSetAside } from '../src/space-swap.mjs';
 import { lastGoodPath } from '../src/space-traces.mjs';
 import { adoptFirstSpace, changeAccess, createSpace, openSpace, writeCode } from '../src/spaces.mjs';
@@ -221,6 +221,9 @@ test('a copy of private notes is complete, and counts as opened after the next u
     withPrivate((hidden) => addNote(hidden, `day ${day}`));
     backUp(day);
   }
+  // The newest is taken for a half that is gone, also when an older one was opened and it was not.
+  assert.equal(bestOf(dir, 'private'), copies()[0].id);
+  assert.equal(copies()[0].isOpened, false);
   pruneTierSnapshots(dir, 'tier1_private', 1, wasOpened);
   assert.ok(copies().some((one) => one.id === opened.id));
 

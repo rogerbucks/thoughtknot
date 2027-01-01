@@ -36,6 +36,10 @@ const say = wordsFor('workspace-copy', {
   linksBecome: 'In the copy, a link to a note that stays here becomes plain words.',
   links: { one: '{count} link', other: '{count} links' },
   comments: { one: '{count} comment', other: '{count} comments' },
+  judged: {
+    one: 'your result and likelihood on {count} research note, with their reasons',
+    other: 'your results and likelihoods on {count} research notes, with their reasons',
+  },
   fresh: 'New workspace',
   freshHint:
     'For research notes. No assistant can use it until you say so. It is made now, and then you pick what to do.',
@@ -250,7 +254,12 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       counted('items', goes.items),
       counted('files', goes.files),
     ]);
-    const staysWords = joined([counted('links', stays.links), counted('comments', stays.comments), say('older')]);
+    const staysWords = joined([
+      counted('judged', stays.judged),
+      counted('links', stays.links),
+      counted('comments', stays.comments),
+      say('older'),
+    ]);
     const left = text('');
     left.setAttribute('role', 'status');
     // The same choices are the same copy, also when the answer to the first try got lost.

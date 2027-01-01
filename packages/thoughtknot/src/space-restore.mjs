@@ -61,11 +61,13 @@ function pickCopy(dir, half, id) {
   return path.join(dir, id);
 }
 
-/** For a half that is gone: the newest copy that was opened, or else the newest that nobody tried. Never a damaged one. */
+/**
+ * For a half that is gone: the newest copy that is not known to be damaged. An older one that was opened is no better, and
+ * taking it would leave out what was written since, without a word. The copy is checked before it is put back.
+ */
 export function bestOf(dir, half) {
   const all = listVaultBackups(dir, { tier: TIERS[half] }).snapshots.map(({ name }) => name);
-  const isOpened = (name) => wasOpened(path.join(dir, name));
-  return all.find((name) => isOpened(name) === true) ?? all.find((name) => isOpened(name) === null) ?? null;
+  return all.find((name) => wasOpened(path.join(dir, name)) !== false) ?? null;
 }
 
 export function assertCopyOf(app, copy, code) {
