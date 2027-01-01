@@ -41,6 +41,7 @@
     <link rel="stylesheet" href="/note-pens.css" />
     <link rel="stylesheet" href="/note-motion.css" />
     <link rel="stylesheet" href="/app-palette.css" />
+    <link rel="stylesheet" href="/quick-buttons.css" />
     <link rel="stylesheet" href="/save-sign.css" />
     <link rel="stylesheet" href="/app-help.css" />
     <link rel="stylesheet" href="/less-on-screen.css" />
@@ -74,26 +75,6 @@
           <option value="private" data-say="privateTier">Private (Tier 1 · AES-256-GCM)</option>
         </select>
         <button
-          id="btnPalette"
-          type="button"
-          class="btn-secondary tk-palette-open"
-          title="Search or do anything"
-          aria-label="Search or do anything"
-          data-say-title="searchOrDo"
-          data-say-label="searchOrDo"
-          data-say="search"
-        >
-          🔍 Search
-        </button>
-        <input
-          id="search-input"
-          type="search"
-          placeholder="Search notes, OCR, goals…"
-          aria-label="Search notes"
-          data-say-label="searchNotes"
-          data-say-hint="searchHint"
-        />
-        <button
           id="btnHelp"
           type="button"
           class="btn-secondary"
@@ -123,19 +104,13 @@
     </header>
 
     <main class="workspace">
-      <aside class="sidebar" aria-label="Topics and search" data-say-label="topicsAndSearch">
+      <aside class="sidebar" aria-label="Topics" data-say-label="topics">
         <section>
           <div class="panel-head">
             <h2 data-say="topics">Topics</h2>
             <button id="btn-new-topic" type="button" class="btn-tiny" data-say="new">+ New</button>
           </div>
           <ul id="topic-list" class="nav-list"></ul>
-        </section>
-        <section>
-          <div class="panel-head">
-            <h2 data-say="searchHits">Search Hits</h2>
-          </div>
-          <ul id="search-results" class="nav-list"></ul>
         </section>
       </aside>
 
@@ -207,6 +182,49 @@
         <div id="stage2-wrap" class="stage2-wrap" hidden></div>
         <div id="research-wrap" class="tk-research-wrap" hidden></div>
         <div id="review-wrap" class="review-wrap" hidden></div>
+        <div
+          id="floatingActionStack"
+          class="floating-action-stack"
+          role="toolbar"
+          aria-label="Quick tools"
+          data-say-label="quickTools"
+          hidden
+        >
+          <button
+            id="btnFloatingInk"
+            class="fab-circle-btn"
+            type="button"
+            aria-pressed="false"
+            title="Draw on the whiteboard"
+            aria-label="Draw on the whiteboard"
+            data-say-title="drawOnWhiteboard"
+            data-say-label="drawOnWhiteboard"
+          >
+            ✏️
+          </button>
+          <button
+            id="btnFloatingNote"
+            class="fab-circle-btn"
+            type="button"
+            title="New Note"
+            aria-label="New Note"
+            data-say-title="newNote"
+            data-say-label="newNote"
+          >
+            ➕
+          </button>
+          <button
+            id="btnFloatingSearch"
+            class="fab-circle-btn"
+            type="button"
+            title="Search or do anything"
+            aria-label="Search or do anything"
+            data-say-title="searchOrDo"
+            data-say-label="searchOrDo"
+          >
+            🔍
+          </button>
+        </div>
         <div id="status-strip" class="status-strip" role="status" aria-live="polite" data-say="signInFirst">
           Sign in to connect to your vault.
         </div>

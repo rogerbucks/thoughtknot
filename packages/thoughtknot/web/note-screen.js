@@ -14,7 +14,7 @@ import { backTo, canHoldItems } from './note-page.js';
 import { recordWords } from './record-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
-import { createFind, findButton } from './note-screen-find.js';
+import { createFind, searchButton } from './note-screen-find.js';
 import { followItem, placeItemBar, watchBar } from './note-screen-item.js';
 import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
@@ -283,7 +283,7 @@ function renderFloats(ctx, screen) {
   ui.floats.append(
     barButton(doc, { key: 'pen', cls: 'tk-nb-round', ...pen }),
     ...(screen.canHoldHere() ? [newNoteButton(ctx, screen)] : []),
-    findButton(ctx, screen, { key: 'search', cls: 'tk-nb-round' }),
+    searchButton(ctx, screen),
   );
   drawPenBar(ctx);
   ui.phoneBar.textContent = '';

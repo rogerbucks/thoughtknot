@@ -258,7 +258,7 @@ export function createPalette({
     draw();
     if (isWaiting && rows.length === 0) ui.said.textContent = say('lookingYourNotes');
     for (const later of asked.filter(isLater)) {
-      const more = await later.catch(() => []);
+      const more = (await later.catch(() => [])).filter((one) => !rows.some((each) => each.id === one.id));
       if (mine !== turn || !isOpen()) continue;
       const found = search.rank(more, query, context);
       if (found.length === 0) continue;
@@ -349,4 +349,6 @@ export function createPalette({
 let palette = null;
 /** The palette of this page, for a button on any screen. It answers false where there is none. */
 export const openPalette = (id) => palette?.open(id) ?? false;
+/** For when the notes it searched are no longer the open ones. */
+export const closePalette = () => palette?.close();
 export const usePalette = (one) => (palette = one);

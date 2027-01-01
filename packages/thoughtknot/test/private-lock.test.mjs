@@ -277,10 +277,7 @@ test('the browser app tells it of every read, change and end, and clears Private
   assert.match(app, /await changes\.allSent\(\);\s+try \{\s+await api\('\/api\/auth\/logout'/);
   assert.match(app, /privateNotes\.signedOut\(\);\s+uncover\(\);/);
   assert.match(app, /if \(state\.authenticated\) \{\s+setStatus\(err\.message\);\s+return void uncover\.failed\(/);
-  assert.match(
-    app,
-    /closeRecordPage\(\);\s+[^\n]*\s+el\.searchInput\.value = '';\s+el\.searchResults\.textContent = '';/,
-  );
+  assert.match(app, /if \(prevZone === nextZone\) return;\s+closeRecordPage\(\);\s+closePalette\(\);/);
   assert.match(
     app,
     /publisherWrap\?\.replaceChildren\(\);\s+void Promise\.allSettled\(\[isLoaded, stage2Workspace\?\.load\(\)\]\)/,

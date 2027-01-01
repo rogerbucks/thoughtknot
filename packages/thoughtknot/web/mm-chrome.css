@@ -561,62 +561,6 @@ textarea {
   color: var(--tk-on-brand);
 }
 
-/* Unified Bottom-Right Floating Action Stack (New Note, Ink Review, Search) */
-.floating-action-stack {
-  position: fixed;
-  bottom: 18px;
-  inset-inline-end: 20px;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.fab-circle-btn {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));
-  background: color-mix(in srgb, var(--tk-card) 93%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--tk-ink);
-  font-size: 17px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.2),
-    0 2px 6px rgba(15, 23, 42, 0.1);
-  transition:
-    border-color 0.14s,
-    background 0.14s,
-    transform 0.12s;
-}
-
-.fab-circle-btn:hover {
-  border-color: var(--tk-brand);
-  background: var(--tk-well);
-  transform: translateY(-1px);
-}
-
-.fab-circle-btn:focus-visible,
-.filter-trigger-btn:focus-visible {
-  outline: 2px solid var(--tk-brand);
-  outline-offset: 2px;
-}
-
-.fab-circle-btn.active,
-.fab-circle-btn[aria-pressed='true'] {
-  background: var(--tk-brand);
-  border-color: var(--tk-brand);
-  color: var(--tk-on-brand);
-}
-
 /* Floating Cross-Tab Filter Bar (Frosted Glass Pill collapsing to 44x44 circle) */
 .floating-filter-bar {
   position: relative;
@@ -646,8 +590,8 @@ textarea {
 }
 
 .filter-trigger-btn {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--tk-brand) 52%, var(--tk-border));

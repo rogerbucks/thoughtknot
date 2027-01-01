@@ -1945,7 +1945,7 @@
     overflow: hidden;
   }
 
-  .is-note-screen .workspace:not(:has(#search-results > li)) .sidebar {
+  .is-note-screen .sidebar {
     display: none;
   }
 

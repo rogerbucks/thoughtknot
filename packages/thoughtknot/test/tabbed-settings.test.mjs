@@ -696,6 +696,41 @@ test('Settings dialog hides obsolete SQLCipher daemon controls in default embedd
   assert.ok(roConn.textContent.includes('Embedded SQLCipher 4'));
 });
 
+test('Security offers to set up private notes only until that is done, and not over unsaved changes', async () => {
+  const env = createFakeDom();
+  const dialog = env.doc.createElement('dialog');
+  let started = 0;
+  let setUp = () => (started += 1);
+  const ctrl = loadSettingsDialogInVm(env).createSettingsDialog({
+    dialog,
+    hostApi: async () => ({ locked: false, source: 'keychain', hasSealedFile: true, settings: {} }),
+    getPrivateSetup: () => setUp,
+  });
+  const button = () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Set up Private');
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  ctrl.open({ tab: 'security' });
+  await settle();
+  const field = dialog.querySelectorAll('input').find((i) => i.placeholder?.includes('thoughtknot-cert.pem'));
+  field.value = '/made/up.pem';
+  field.dispatch('input');
+  button().dispatch('click');
+  assert.equal(started, 0);
+  assert.equal(dialog.open, true);
+  assert.ok(dialog.textContent.includes('Save your changes first.'));
+
+  ctrl.close();
+  ctrl.open({ tab: 'security' });
+  await settle();
+  button().dispatch('click');
+  assert.equal(started, 1);
+  assert.equal(dialog.open, false);
+
+  setUp = null;
+  ctrl.open({ tab: 'security' });
+  await settle();
+  assert.equal(button(), undefined);
+});
+
 test('the page loads the word lists before the scripts that use them, and app.js after those', () => {
   const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script ([^>]*)src="\/([^"]+)"/g)].map(([, how, file]) => ({ how, file }));

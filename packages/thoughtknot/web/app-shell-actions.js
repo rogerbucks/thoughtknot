@@ -3,7 +3,7 @@
 
 import { appActions, isPress } from './app-actions.js';
 import { createHelp, helpWords } from './app-help.js';
-import { createPalette, drawKeys, usePalette } from './app-palette.js';
+import { createPalette, nameKeys, usePalette } from './app-palette.js';
 import { hintKeys, isOnShow, startShortcuts } from './app-shortcuts.js';
 import { createWelcome } from './app-welcome.js';
 import { createExportAll } from './export-all.js';
@@ -14,8 +14,9 @@ import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
 import { startSpaces } from './spaces-ui.js';
+import { isMac, withKeys } from './note-screen-menus.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
-import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
+import { actionSource, hereSource, isNote, noteSource, recordSource } from './palette-sources.js';
 import { GROUPS } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -362,12 +363,14 @@ export function startShell(host, list = appActions) {
     return openNote(id);
   };
   palette.addSource(noteSource({ read: readNotes, open: openFound }));
+  if (host.searchRecords) palette.addSource(recordSource({ search: host.searchRecords, open: host.openFound }));
   palette.addSource(
     hereSource({
-      nameOf: () => (isOverNotes() ? say('note') : say('screen')),
+      // Not every screen can look for words in itself.
+      nameOf: () => (isOverNotes() ? say('note') : list.can('app.find') ? say('screen') : null),
       look: async (words) => {
         const why = await list.run(isOverNotes() ? 'note.search' : 'app.find');
-        const box = doc.querySelector(isOverNotes() ? '.tk-find-words' : '#filterInput, #search-input');
+        const box = doc.querySelector(isOverNotes() ? '.tk-find-words' : '#filterInput');
         if (!box) return why;
         box.value = words;
         box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -396,11 +399,9 @@ export function startShell(host, list = appActions) {
     const el = buttonOf(buttons);
     if (el && !keys?.[0].startsWith('mod+')) hintKeys(el, keys);
   }
-  const button = doc.getElementById('btnPalette');
-  if (button) {
-    button.append(drawKeys(doc, 'mod+k'));
-    button.setAttribute('aria-keyshortcuts', 'Meta+K Control+K');
-    button.onclick = () => palette.open();
+  for (const id of ['btnFloatingSearch', 'filterTriggerBtn']) {
+    const button = doc.getElementById(id);
+    if (button) withKeys(button, 'Meta+K Control+K', nameKeys('mod+k')[0].join(isMac() ? '' : '+'));
   }
   return palette;
 }

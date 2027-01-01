@@ -119,7 +119,11 @@ test('the page follows its settings before any note is read, also when it makes 
   page.set('textSize', 1.3);
   assert.equal(own.list().length, 1);
   const app = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
-  assert.match(app, /\nbindSettingsScreen\(.*\);\nkeeping\.look\.watch\(\);/, 'right after the settings are made');
+  assert.match(
+    app,
+    /\nbindSettingsScreen\(\{[^;]*\}\);\nkeeping\.look\.watch\(\);/,
+    'right after the settings are made',
+  );
 });
 
 test('it keeps the newest 200, and a window or a list that keeps nothing does no harm', () => {

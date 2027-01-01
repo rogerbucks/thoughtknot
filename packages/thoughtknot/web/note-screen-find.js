@@ -1,6 +1,7 @@
 // Search inside the open note (#3437): every match is marked, counted and stepped through. The marks are drawn over the
 // words by the browser, so the words, the highlights and the caret stay as they are, and nothing is stored.
 
+import { openPalette } from './app-palette.js';
 import { drawDataFind } from './data-table-find.js';
 import { findBy } from './list-index.js';
 import { ITEM } from './note-screen-pick.js';
@@ -12,6 +13,7 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenFind', {
   searchNote: 'Search this note',
+  searchAll: 'Search or do anything',
   at: '{at} of {count}',
   none: 'No match',
   hidden: { one: '+{count} hidden', other: '+{count} hidden' },
@@ -355,13 +357,17 @@ export function createFind(ctx, screen) {
 }
 
 /** The button that opens it. */
-export function findButton(ctx, screen, props) {
-  const b = barButton(ctx.doc, {
-    label: say('searchNote'),
+/** The round button searches everything. Only where the app has no palette, it looks in this note. */
+export const searchButton = (ctx, screen) => {
+  const run = () => openPalette() || screen.find.toggle();
+  const label = say('searchAll');
+  const props = {
+    key: 'search',
+    label,
     iconName: 'search',
+    cls: 'tk-nb-round',
     pressed: Boolean(ctx.local.find?.isOpen),
-    run: () => screen.find.toggle(),
-    ...props,
-  });
-  return withKeys(b, isMac() ? 'Meta+F' : 'Control+F', isMac() ? '⌘F' : 'Ctrl+F');
-}
+    run,
+  };
+  return withKeys(barButton(ctx.doc, props), 'Meta+K Control+K', isMac() ? '⌘K' : 'Ctrl+K');
+};
