@@ -6,6 +6,7 @@ name: Project status sync
 #   "Awaiting Feedback", `in-progress` -> "In Progress"), then immediately removes the trigger
 #   labels once the Status update succeeds (keeps them as fallback if the board lacks the option
 #   or `PROJECT_TOKEN` is missing).
+# - Adds a card in "Todo" for a new report from a user (the forms set the label `from-the-app`, which stays on).
 # - Auto-promotes linked issues to "In Progress" (and clears trigger labels) when a PR referencing
 #   `Closes/Fixes/Resolves/Part of #N` opens, reopens, is edited, or becomes ready for review.
 # - Removes leftover trigger labels and sets Status to "Done" when an issue is closed.
@@ -94,6 +95,9 @@ jobs:
             desiredStatus = TRIGGER_STATUS_BY_LABEL[labelName].status;
             fallbackStatus = TRIGGER_STATUS_BY_LABEL[labelName].fallbackStatus;
             triggeredByLabel = true;
+            if (process.env.ISSUE_NUMBER) issueNumbers.add(Number(process.env.ISSUE_NUMBER));
+          } else if (eventName === 'issues' && action === 'labeled' && labelName === 'from-the-app') {
+            desiredStatus = 'Todo';
             if (process.env.ISSUE_NUMBER) issueNumbers.add(Number(process.env.ISSUE_NUMBER));
           } else if (eventName === 'issues' && action === 'closed') {
             desiredStatus = 'Done';
