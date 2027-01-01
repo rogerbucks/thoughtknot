@@ -348,9 +348,3 @@ export function focusKey({ ui }, ...keys) {
     .find(Boolean)
     ?.focus?.({ preventScroll: true });
 }
-
-/** The More menu is long, so after a move, and while it is shut, it waits until somebody asks for a row of it (#3962). */
-export function freshenMore(screen, { stays }) {
-  screen.isMoreOld = true;
-  if (!stays || screen.panels.current() === 'more') screen.fill.more();
-}
