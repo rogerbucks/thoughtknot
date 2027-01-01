@@ -14,6 +14,8 @@ import { FORMULAS } from '../web/field-cells.js';
 import { Mistake, canHaveFields, formulaOf } from '../web/field-values.js';
 
 const MOST_PLACES = 200;
+const MOST_LOOSE = 2000;
+const isGroup = (node) => node?.kind === 'section' && node.role === 'container';
 const parse = (text) => JSON.parse(text || '{}');
 
 const hasFormulas = (node) => String(node.properties_json).includes(FORMULAS);
@@ -96,9 +98,36 @@ const tickOf = (live, base) => ({
   tickedRev: base?.ticked_rev_id ?? 0,
 });
 
-const itemsOf = (db, root) =>
+/** The note as it is open in front of the user, also with changes that wait for them. */
+function openNow(db, id) {
+  const node = rowOf(db, id);
+  return node && !node.deleted_at ? { node, places: placesIn(db, id) } : null;
+}
+
+/**
+ * The places in an open note: its own, those of notes that a topic lists without one (`loose`), and those in its groups,
+ * however deep. What is in a group is a part of the note that it is in.
+ */
+function placesOpen(db, root, loose) {
+  const places = [...root.places];
+  const has = new Set(places.map((place) => place.child_id));
+  const last = Math.max(-1, ...places.map((place) => place.order_idx ?? 0));
+  const row = { parent_id: root.node.id, col_span: 1, row_span: 1, rev: 0 };
+  for (const [i, id] of [...new Set(loose)].filter((one) => !has.has(one)).entries()) {
+    places.push({ ...row, id: `loose-${id}`, child_id: id, order_idx: last + 1 + i });
+  }
+  const seen = new Set([root.node.id]);
+  for (const { child_id: id } of places) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (isGroup(rowOf(db, id))) places.push(...placesIn(db, id));
+  }
+  return places;
+}
+
+const itemsOf = (db, root, read = versionOf) =>
   root.places.flatMap((place) => {
-    const item = versionOf(db, place.child_id, root);
+    const item = read(db, place.child_id, root);
     const { node, strokes = null, isWaiting = false, asAt = null } = item ?? {};
     return item ? [{ place, node, strokes, isWaiting, asAt }] : [];
   });
@@ -107,15 +136,15 @@ const itemsOf = (db, root) =>
  * Works out the formulas from what places may show, so a sum never holds a change that waits for the user. `answers` has
  * those of the fields that are worked out on every note, which no note holds, by the id of the note and of the field.
  */
-function withFreshAnswers(db, shown) {
+function withFreshAnswers(db, shown, read) {
   const fields = listFields(db);
   const everywhere = fields.filter(formulaOf);
   const all = [shown, ...shown.items].map((one) => one.node).filter(canHaveFields);
   const nodes = everywhere.length > 0 ? all : all.filter(hasFormulas);
   if (nodes.length === 0) return { ...shown, answers: {} };
   const insideOf = (node) => {
-    const root = versionOf(db, node.id);
-    return root ? itemsOf(db, root).flatMap((one) => (canHaveFields(one.node) ? [one.node] : [])) : null;
+    const root = read(db, node.id);
+    return root ? itemsOf(db, root, read).flatMap((one) => (canHaveFields(one.node) ? [one.node] : [])) : null;
   };
   const book = { fields, readProps: (node) => parse(node.properties_json), insideOf };
   const notes = new Map(nodes.map((node) => [node.id, { node, props: book.readProps(node) }]));
@@ -141,15 +170,16 @@ function withFreshAnswers(db, shown) {
   return { ...fresh(shown), items: shown.items.map(fresh), answers: Object.fromEntries(list) };
 }
 
-/** A note as a place draws it: its words and fields, and what is inside it, in order. */
-export function drawn(db, id) {
-  const root = versionOf(db, id);
+/** A note as a place draws it: its words and fields, and what is inside it, in order. `loose` is for one as it is open. */
+export function drawn(db, id, loose = null) {
+  const read = loose ? openNow : versionOf;
+  const root = read(db, id);
   if (!root) return null;
-  const items = itemsOf(db, root);
+  const items = itemsOf(db, loose ? { ...root, places: placesOpen(db, root, loose) } : root, read);
   const isRootWaiting = Boolean(root.isWaiting);
   const isWaiting = isRootWaiting || items.some((one) => one.isWaiting);
   const data = root.node.kind === 'dataset' ? { data: dataNow(db, id) } : {};
-  return withFreshAnswers(db, { ...root, ...data, items, isWaiting, isRootWaiting });
+  return withFreshAnswers(db, { ...root, ...data, items, isWaiting, isRootWaiting }, read);
 }
 
 export function frozen(db, noteId, copyId) {
@@ -159,10 +189,35 @@ export function frozen(db, noteId, copyId) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const node = byId.get(noteId);
   if (!node || (node.kind === 'dataset' && !data)) return null;
-  const items = placements
-    .filter((place) => place.parent_id === noteId && byId.has(place.child_id))
-    .map((place) => ({ place, node: byId.get(place.child_id), strokes: strokes[place.child_id] ?? null }));
-  return { node, items, strokes: strokes[noteId] ?? null, answers, data, frozenAt: copy.recorded_at };
+  const itemsIn = (id) =>
+    placements
+      .filter((place) => place.parent_id === id && byId.has(place.child_id))
+      .map((place) => ({ place, node: byId.get(place.child_id), strokes: strokes[place.child_id] ?? null }));
+  const items = itemsIn(noteId);
+  return {
+    node,
+    items,
+    inside: inGroups(items, itemsIn),
+    strokes: strokes[noteId] ?? null,
+    answers,
+    data,
+    frozenAt: copy.recorded_at,
+  };
+}
+
+/** The items with those of each group after it, as one list, or null where no group holds any. */
+function inGroups(items, itemsIn) {
+  const all = [];
+  const seen = new Set();
+  const add = (one) => {
+    all.push(one);
+    if (!isGroup(one.node) || seen.has(one.node.id)) return;
+    seen.add(one.node.id);
+    itemsIn(one.node.id).forEach(add);
+  };
+  items.forEach(add);
+  if (all.length === items.length) return null;
+  return all.map((one, i) => ({ ...one, place: { ...one.place, order_idx: i } }));
 }
 
 const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
@@ -228,7 +283,7 @@ function show(db, { note, kept = null }) {
       stays: isNewer && isStaying(db, { note, kept, newest: now }),
       node: copy.node,
       strokes: copy.strokes,
-      items: itemsOut(copy.items),
+      items: itemsOut(copy.inside ?? copy.items),
       answers: copy.answers,
     };
   }
@@ -266,11 +321,17 @@ export function showPlaces(studioDb, { places, inside = null }) {
   return read.deferred();
 }
 
-/** Makes a dated copy of what a place would show now. It is what a frozen place names, also after an update. */
-export function freezePlace(studioDb, { note, seen = null }, ctx) {
+/**
+ * Makes a dated copy of what a place would show now. It is what a frozen place names, also after an update. With `open` it is
+ * of the note as the user has it open, with the notes in `open` that a topic lists without a place.
+ */
+export function freezePlace(studioDb, { note, seen = null, open = null }, ctx) {
+  if (open !== null && !(Array.isArray(open) && open.length <= MOST_LOOSE && open.every(isSafeId))) {
+    throw new Refusal('schema', `open must be a list of at most ${MOST_LOOSE} notes.`);
+  }
   // The rows of a long table are read and packed before, so that nothing waits for it to be saved.
   const ready = isSafeId(note) ? makeCopy(studioDb.db, note) : null;
-  return studioDb.writeImmediate((db) => copyOf(db, { note, seen }, ctx, { ready })).result;
+  return studioDb.writeImmediate((db) => copyOf(db, { note, seen, open }, ctx, { ready })).result;
 }
 
 /** How the user had a table sorted, filtered, grouped and added up, and as a board or a chart, which a frozen place keeps too. */
@@ -287,9 +348,9 @@ function optionsOf(db, id) {
 }
 
 /** `isMark` is for remembering what the user saw, which needs no rows of a data table. */
-export function copyOf(db, { note: noteId, seen }, ctx, { ready = null, isMark = false } = {}) {
+export function copyOf(db, { note: noteId, seen, open = null }, ctx, { ready = null, isMark = false } = {}) {
   if (!isSafeId(noteId)) throw new Refusal('schema', 'A note is required.');
-  const newest = drawn(db, noteId);
+  const newest = drawn(db, noteId, open);
   if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
   if (seen && seen !== seenOf(db, newest)) throw new Refusal('precondition', 'It changed again. Look at it once more.');
   const all = withStrokes(db, newest);

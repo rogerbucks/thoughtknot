@@ -168,6 +168,7 @@ export const RISKY = {
     `${WEB}side-bar*`,
     `${WEB}save-this.js`,
     `${WEB}saved-here.js`,
+    `${WEB}kept-copy.js`,
     `${WEB}name-box.js`,
     `${WEB}note-overview-zoom.js`,
     `${WEB}note-phone.js`,

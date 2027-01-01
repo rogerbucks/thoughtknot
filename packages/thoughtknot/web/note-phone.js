@@ -6,6 +6,7 @@ import { openPalette } from './app-palette.js';
 import { layoutName } from './layout-picker.js';
 import { everythingButton } from './less-on-screen.js';
 import { makeNewNote } from './note-new-button.js';
+import { bindKept } from './kept-copy.js';
 import { bindNavigate } from './note-navigate.js';
 import { canHoldItems } from './note-page.js';
 import { barButton, menuHeading, menuRow, panelButton } from './note-screen-menus.js';
@@ -14,6 +15,7 @@ import { canHaveViews } from './note-views.js';
 
 export function bindPhone(ctx, screen) {
   bindNavigate(ctx, screen);
+  bindKept(ctx, screen);
 }
 
 /** The three buttons. They are the same in every note, so that each stays in its place. */

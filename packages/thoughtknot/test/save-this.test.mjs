@@ -2,6 +2,8 @@
 // the real routes behind it, so each test also reads what was kept.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { copyOf, showPlaces } from '../src/baseline-places.mjs';
+import { computeConfirmDigest } from '../src/core-repo-helpers.mjs';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -252,4 +254,196 @@ test('when the level is gone by then, the new tab is there and the message says 
   assert.equal(live(fx, 'app:view').length, 2);
   await fx.undo();
   assert.deepEqual([live(fx, 'app:view').length, live(fx, 'app:draft').length], [1, 1]);
+});
+
+test('a view that is kept as it is now has its date, and does not change with the note', async (t) => {
+  const fx = await start(t);
+  const view = await fx.addView('By date', { layout: 'table' });
+  await fx.open('jobs');
+  await fx.pressKeyed(`view-${view.id}`);
+  await fx.pressKeyed('view-menu');
+  await fx.pressKeyed('save-this');
+  await fx.pressKeyed('save-at-garden');
+  fx.name('Before the change');
+  await fx.pressKeyed('save-copy');
+  assert.deepEqual(levels(fx), ['jobs', 'garden*']);
+  await fx.pressKeyed('save-this-go');
+  const [{ target_container_id: at, name, deltas }] = live(fx, 'app:pointer');
+  assert.deepEqual([at, name, deltas.to, deltas.of, deltas.as], ['garden', 'Before the change', 'jobs', null, 'table']);
+  assert.ok(deltas.kept && deltas.on && deltas.look);
+  fx.repo.updateNode('gate', fx.repo.getNode('gate').rev, { title: 'Quite another name' }, ME);
+  await fx.ws.load();
+  const [label] = saved(fx);
+  assert.match(label, /^Saved here: Before the change\. Frozen, /);
+  await fx.pressSaved(label);
+  await untilQuiet();
+  const text = fx.panel('kept');
+  assert.match(text, /gate/);
+  assert.doesNotMatch(text, /Quite another name/);
+  await fx.pressKeyed('kept-now');
+  assert.equal(fx.ws.inner().local.activeContainerId, 'jobs');
+  // Nothing of it stays behind in the closed panel.
+  assert.equal(fx.ws.inner().screen.body.kept.children.length, 0);
+});
+
+test('a dated copy can stand in the note itself, and two of them are two', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  for (const text of ['One', 'Two']) {
+    await fx.pressKeyed('view-menu');
+    await fx.pressKeyed('save-this');
+    await fx.pressKeyed('save-copy');
+    fx.name(text);
+    await fx.pressKeyed('save-this-go');
+  }
+  assert.deepEqual(
+    pointers(fx).map(([at, name]) => [at, name]),
+    [
+      ['jobs', 'One'],
+      ['jobs', 'Two'],
+    ],
+  );
+  await fx.undo();
+  assert.equal(pointers(fx).length, 1);
+});
+
+test('the window beside an assistant lists no dated copies', async (t) => {
+  const fx = await start(t, { assistant: true });
+  const { ws, repo } = fx;
+  const { kept } = copyOf(fx.db.db, { note: 'gate' }, { source: 'host', actorId: 'human', txId: 'copy-1' });
+  const body = { target_container_id: 'garden', owner_id: 'app:pointer', persistence: 'saved' };
+  const at = (name, more) =>
+    repo.createViewOverride({ ...body, name, deltas_json: { v: 1, to: 'gate', of: null, at: 1, ...more } }, ME);
+  at('Live');
+  at('Then', { kept, on: '2027-01-01T00:00:00.000Z', as: 'card' });
+  await ws.load();
+  assert.deepEqual(saved(fx), ['Saved here: Live']);
+});
+
+/** What a copy of this note holds, as its place gets it. */
+const copied = (fx, at = 0) => {
+  const { to, kept } = live(fx, 'app:pointer')[at].deltas;
+  return showPlaces(fx.db, { places: [{ note: to, kept }] }).places[0].items.map((one) => one.node.title);
+};
+const keepIt = async (fx, name) => {
+  await fx.pressKeyed('view-menu');
+  await fx.pressKeyed('save-this');
+  await fx.pressKeyed('save-copy');
+  fx.name(name);
+  await fx.pressKeyed('save-this-go');
+};
+
+test('a dated copy is of what is on the screen: what waits for a check, groups, and notes without a place', async (t) => {
+  const fx = await start(t);
+  const { repo } = fx;
+  const at = { topic: repo.getNode('gate').topic, domain_id: repo.getNode('gate').domain_id };
+  repo.createNode({ id: 'grp', title: 'Group', kind: 'section', role: 'container', ...at }, ME);
+  repo.createNode({ id: 'deep', title: 'Deep one', kind: 'note', role: 'element', ...at }, ME);
+  repo.createNode({ id: 'loose', title: 'Loose one', kind: 'note', role: 'container', ...at }, ME);
+  repo.createPlacement({ id: 'p-grp', parent_id: 'garden', child_id: 'grp', order_idx: 50 }, ME);
+  repo.createPlacement({ id: 'p-deep', parent_id: 'grp', child_id: 'deep', order_idx: 0 }, ME);
+  const confirmDigest = computeConfirmDigest(repo.getNode('deep'));
+  repo.updateNode('deep', repo.getNode('deep').rev, { trust_status: 'official' }, { ...ME, confirmDigest });
+  const AI = { ...ME, source: 'mcp', actorKind: 'ai', actorId: 'helper', txId: 'ai-1' };
+  repo.updateNode('deep', repo.getNode('deep').rev, { title: 'Deep, by the assistant' }, AI);
+  await fx.ws.load();
+  await fx.open('garden');
+  await keepIt(fx, 'All');
+  const titles = copied(fx);
+  for (const one of ['Group', 'Deep, by the assistant', 'Loose one']) assert.ok(titles.includes(one), one);
+  assert.equal(titles.indexOf('Deep, by the assistant'), titles.indexOf('Group') + 1, 'after its group');
+});
+
+test('a second copy opens over the first, and going on to a note leaves it', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  await keepIt(fx, 'One');
+  await keepIt(fx, 'Two');
+  const [one, two] = saved(fx);
+  await fx.pressSaved(one);
+  await untilQuiet();
+  await fx.pressSaved(two);
+  await untilQuiet();
+  assert.match(fx.panel('kept'), /Two[\s\S]*gate/);
+  await fx.pressKeyed('embed-open-jobs');
+  assert.equal(fx.ws.inner().screen.panels.current(), null);
+  await fx.pressSaved(one);
+  await fx.open('gate');
+  assert.equal(fx.ws.inner().screen.panels.current(), null, 'by any other way too');
+});
+
+test('a dated copy has the words of the note above its items, as they were', async (t) => {
+  const fx = await start(t);
+  const words = (note) => fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { content_json: { note } }, ME);
+  words('Do these first');
+  await fx.ws.load();
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  await keepIt(fx, 'With words');
+  words('Quite other words');
+  await fx.ws.load();
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.match(fx.panel('kept'), /Do these first[\s\S]*gate/);
+  assert.doesNotMatch(fx.panel('kept'), /Quite other words/);
+});
+
+test('a dated copy keeps the filter and the order that it was made with', async (t) => {
+  const fx = await start(t);
+  const at = { topic: 'garden', kind: 'note', role: 'element' };
+  for (const [i, id] of ['apple', 'pear', 'apricot'].entries()) {
+    fx.repo.createNode({ id, title: id, ...at }, ME);
+    fx.repo.createPlacement({ parent_id: 'jobs', child_id: id, order_idx: 20 + i }, ME);
+  }
+  await fx.ws.load();
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  const { setOptions } = await import('../web/note-options.js');
+  const rule = { id: 'rule-0', field: 'name', part: null, op: 'has', value: 'ap', to: null };
+  const how = { filter: { any: false, rules: [rule] }, sort: [{ field: 'name', part: null, down: true }] };
+  await setOptions(fx.ws.inner(), 'jobs', () => how);
+  await untilQuiet();
+  await keepIt(fx, 'Only ap');
+  const { putBack } = await import('../web/note-view-jobs.js');
+  await putBack(fx.ws.inner());
+  await untilQuiet();
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.match(fx.panel('kept'), /apricot[\s\S]*apple/);
+  assert.doesNotMatch(fx.panel('kept'), /pear|gate/);
+});
+
+test('saving a thing where a dated copy of it is kept makes a live one, and leaves the copy its name', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  const { saveAt } = await import('../web/saved-here.js');
+  const save = async (name, isCopy = false) => {
+    await saveAt(fx.ws.inner(), 'garden', { to: 'jobs', of: null, name, isCopy });
+    await untilQuiet();
+  };
+  await save('As it was', true);
+  await save('Live');
+  await save('Live again');
+  const all = live(fx, 'app:pointer').map((row) => [row.name, Boolean(row.deltas.kept)]);
+  assert.deepEqual(all.sort(), [
+    ['As it was', true],
+    ['Live again', false],
+  ]);
+});
+
+test('opening a dated copy leaves the looks of the open note alone', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  await keepIt(fx, 'One');
+  const { setOptions } = await import('../web/note-options.js');
+  await setOptions(fx.ws.inner(), 'jobs', () => ({ theme: 'chalk' }));
+  await untilQuiet();
+  const look = () => fx.ws.inner().ui.scroll.className;
+  const before = look();
+  assert.match(before, /has-theme/);
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.equal(look(), before);
 });

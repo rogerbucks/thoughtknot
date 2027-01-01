@@ -3,6 +3,7 @@
 // user alone: no assistant hears of one, though the app beside an assistant shows them, as it shows the views.
 
 import { untitled } from './common-words.js';
+import { copyNow, frozenOn } from './kept-copy.js';
 import { nameOf } from './note-view-jobs.js';
 import { openViewId, parse, viewsOf } from './note-views.js';
 import { change, make, remove } from './note-views-save.js';
@@ -25,19 +26,20 @@ export function savedIn(ctx, level) {
   return (ctx.local.savedHere ?? [])
     .flatMap((row) => {
       if (row.target_container_id !== level) return [];
-      const { to, of = null, at = 0 } = parse(row.deltas_json);
-      if (!tree.nodesById.has(to)) return [];
+      const { to, of = null, at = 0, kept = null, on, as, look } = parse(row.deltas_json);
+      // Only the user gets a dated copy, and the app beside an assistant does not.
+      if (!tree.nodesById.has(to) || (kept && !ctx.userApi())) return [];
       const view = of ? viewsOf(ctx, to).find((one) => one.id === of) : null;
       if (of && !view) return [];
       const own = titleIn(tree, to);
-      return [{ id: `${MARK}${row.id}`, row, to, of, at, view, title: row.name || (view ? nameOf(view) : own) || untitled(), where: own }]; // prettier-ignore
+      return [{ id: `${MARK}${row.id}`, row, to, of, at, view, title: row.name || (view ? nameOf(view) : own) || untitled(), where: kept ? frozenOn(on) : own, ...(kept ? { kept, as, look } : {}) }]; // prettier-ignore
     })
     .sort((a, b) => a.at - b.at || (a.row.id < b.row.id ? -1 : 1));
 }
 
 /** Whether what a pointer goes to is what is open now. */
-export const isOpenNow = (ctx, { to, of }) =>
-  to === ctx.local.activeContainerId && (!of || of === openViewId(ctx, to)) && !ctx.local.zoomed;
+export const isOpenNow = (ctx, { to, of, kept }) =>
+  !kept && to === ctx.local.activeContainerId && (!of || of === openViewId(ctx, to)) && !ctx.local.zoomed;
 
 /**
  * The levels that can hold a thing, the nearest one first: what it is in, and every note and topic above that. `from` is the
@@ -54,10 +56,10 @@ export function levelsFor(ctx, id, from = null) {
   return way.filter(isLevel).reverse();
 }
 
-/** Keeps a pointer at a level. The same thing saved there again gets the new name, and no second row. */
+/** Keeps a pointer at a level. The same thing saved there again gets the new name, and no second row. A dated copy is not it. */
 export async function keepAt(ctx, level, { to, of = null, name }) {
   const was = savedIn(ctx, level);
-  const same = was.find((one) => one.to === to && one.of === of);
+  const same = was.find((one) => !one.kept && one.to === to && one.of === of);
   if (same) await change(ctx, same.row, { name });
   else {
     const at = Math.max(0, ...was.map((one) => one.at)) + 1;
@@ -66,7 +68,15 @@ export async function keepAt(ctx, level, { to, of = null, name }) {
   return say('kept', { name, level: titleIn(treeOf(ctx), level) });
 }
 
-export const saveAt = (ctx, level, what) => sideJob(ctx, () => keepAt(ctx, level, what));
+/** Keeps a dated copy at a level, as `view` shows it, or as the note is kept. Each one is a row of its own. */
+export async function keepCopyAt(ctx, level, { to, name, view }) {
+  const copy = await copyNow(ctx, to, view);
+  const at = Math.max(0, ...savedIn(ctx, level).map((one) => one.at)) + 1;
+  await make(ctx, level, OWNER, { v: 1, to, of: null, at, ...copy }, { name });
+  return say('kept', { name, level: titleIn(treeOf(ctx), level) });
+}
+
+export const saveAt = (ctx, level, what) => sideJob(ctx, () => (what.isCopy ? keepCopyAt : keepAt)(ctx, level, what));
 
 export const takeOff = (ctx, { row, title }) =>
   sideJob(ctx, async () => {

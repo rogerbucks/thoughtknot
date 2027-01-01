@@ -176,3 +176,11 @@
   color: var(--tk-muted);
   font-size: 12px;
 }
+
+/* A dated copy that was saved (#3851) has the room of the note, and is no small menu. */
+.tk-nm-kept {
+  inset: 12px;
+  width: auto;
+  max-width: 960px;
+  margin-inline: auto;
+}

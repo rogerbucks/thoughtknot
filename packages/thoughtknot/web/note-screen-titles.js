@@ -16,6 +16,7 @@ export const PANELS = Object.freeze({
   move: 'Move',
   navigate: 'Navigate',
   screens: 'Other screens',
+  kept: 'Kept as it was',
   check: 'Check',
   remove: 'Delete',
   bin: 'Bin',

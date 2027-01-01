@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { windowPass } from '../src/app-window.mjs';
+import { freezePlace } from '../src/baseline-places.mjs';
+import { namedCopies } from '../src/core-data-copies-kept.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { softDeleteViewOverride, updateViewOverride } from '../src/core-repo-crud.mjs';
 import { mergeFields } from '../src/core-repo-field-merge.mjs';
@@ -490,4 +492,26 @@ test('a temporary note that was saved at a level is kept, as one that is pinned'
     ['draft-1', 'draft-2'].map((id) => fx.repo.getNode(id)?.persistence),
     ['saved', undefined],
   );
+});
+
+test('a dated copy is of the note that it says, and stays while something names it', (t) => {
+  const { fx } = withHouse(t);
+  const { kept } = freezePlace(fx.studioDb, { note: 'jobs' }, ME);
+  const make = (to, more = {}) =>
+    fx.make(
+      'app:pointer',
+      { v: 1, to, of: null, kept, at: 1, ...more },
+      { target_container_id: 'house', name: 'Zebra then' },
+    );
+  assert.throws(() => make('jobs', { kept: 'no-such-copy' }), { code: 'not_found' });
+  fx.note('other', 'Other');
+  assert.throws(() => make('other'), { code: 'not_found' }, 'a copy of another note');
+  const own = { v: 1, to: 'jobs', of: null, at: 1 };
+  assert.throws(() => fx.make('app:pointer', own), { code: 'not_found' }, 'a note does not point to itself');
+  assert.ok(fx.make('app:pointer', { ...own, kept }).id, 'but it can hold a copy of itself');
+  const { id } = make('jobs');
+  assert.notEqual(pointer(fx, 'jobs').id, id, 'the live one is another');
+  assert.ok(namedCopies(fx.studioDb.db).has(kept));
+  for (const row of fx.live('app:pointer')) softDeleteViewOverride(fx.studioDb, row.id, ME);
+  assert.ok(namedCopies(fx.studioDb.db).has(kept), 'Undo can bring it back');
 });

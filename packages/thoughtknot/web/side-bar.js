@@ -10,6 +10,7 @@ import { isFromRight } from './note-way.js';
 import { isOthers } from './other-records.js';
 import { region } from './region.js';
 import { isOpenNow, isSaved, renameSaved, savedIn } from './saved-here.js';
+import { openSaved } from './kept-copy.js';
 import { viewSign } from './note-tabs.js';
 import { keepSide, openRows, readKept } from './side-bar-keep.js';
 import { bindRowDrag } from './side-bar-drag.js';
@@ -39,6 +40,7 @@ const say = wordsFor('sideBar', {
   none: 'Nothing here yet',
   saved: 'Saved here: {name}',
   savedView: 'Saved here: {name}, in {note}',
+  savedCopy: 'Saved here: {name}. {note}',
 });
 /** Two presses this close together on the name of a group rename it. */
 const TWICE_MS = 400;
@@ -164,10 +166,10 @@ const findRow = (list, path) => [...list.querySelectorAll('.tk-side-row')].find(
 /** The name of something that is saved at this level, with the note that it is in. */
 function savedName(ctx, { path, saved }) {
   const { doc } = ctx;
-  const { title, where, view, to, of } = saved;
-  const label = say(view ? 'savedView' : 'saved', { name: title, note: where });
-  const run = () => goTo(ctx, to, { view: of });
-  const more = view ? {} : { iconName: 'saved' };
+  const { title, where, view, kept } = saved;
+  const label = say(kept ? 'savedCopy' : view ? 'savedView' : 'saved', { name: title, note: where });
+  const run = () => openSaved(ctx, saved);
+  const more = view ? {} : { iconName: kept ? 'kept' : 'saved' };
   const name = barButton(doc, { key: `side-${path}`, label, text: title, cls: 'tk-side-name is-saved', run, ...more });
   if (view) name.prepend(viewSign(doc, view));
   if (where !== title) name.querySelector('.tk-nb-text')?.append(mk(doc, 'small', '', where));

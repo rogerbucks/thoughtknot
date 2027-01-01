@@ -11,7 +11,8 @@ export const FIRST_OWNER = 'app:first';
 export const PIN_OWNER = 'app:pin';
 /**
  * What the user saved at a level above its own (#3851): a pointer at that level, and never a copy. `to` is the note, picture or
- * table that it goes to, and `of` the view of it, or null for the thing itself.
+ * table that it goes to, and `of` the view of it, or null for the thing itself. `kept` is a dated copy of it, where the
+ * user wanted it as it was.
  */
 export const POINTER_OWNER = 'app:pointer';
 /** What is in the list of the user and is no change of the note it is beside. */
@@ -51,8 +52,8 @@ const readOf = (raw, key = 'of') => {
 };
 /** What a row is of, as one text. Two rows of one note with the same are the same draft, pin or pointer. */
 const readKey = (raw) => {
-  const { of = null, to = null } = raw && typeof raw === 'object' ? raw : { of: readOf(raw), to: readOf(raw, 'to') };
-  return JSON.stringify([to, of]);
+  const read = (key) => (raw && typeof raw === 'object' ? raw[key] : readOf(raw, key)) ?? null;
+  return JSON.stringify(['to', 'of', 'kept'].map(read));
 };
 const isOfView = (owner) => [DRAFT_OWNER, PIN_OWNER, POINTER_OWNER].includes(owner);
 
@@ -62,6 +63,11 @@ const ownOf = (db, noteId, owner, key) =>
     .prepare('SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL')
     .all(noteId, owner)
     .find((row) => readKey(row.deltas_json) === key);
+
+/** Whether this is a dated copy of that note. */
+const isCopyOf = (db, kept, to) =>
+  typeof kept === 'string' &&
+  Boolean(db.prepare('SELECT 1 FROM snapshots WHERE id = ? AND root_node_id = ?').get(kept, to));
 
 export const isNoteLive = (db, id) =>
   Boolean(db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id));
@@ -81,8 +87,10 @@ export function onlyOneOf(db, noteId, owner, deltas) {
 export function assertHasView(db, noteId, owner, deltas) {
   if (!isOfView(owner)) return;
   const isPointer = owner === POINTER_OWNER;
-  const { of = null, to = null } = deltas ?? {};
-  if (isPointer && (typeof to !== 'string' || to === noteId || !isNoteLive(db, to)))
+  const { of = null, to = null, kept = null } = deltas ?? {};
+  // A note can hold a dated copy of itself.
+  const isNowhere = typeof to !== 'string' || (to === noteId && kept === null) || !isNoteLive(db, to);
+  if (isPointer && (isNowhere || (kept !== null && !isCopyOf(db, kept, to))))
     throw new Refusal('not_found', 'What you want to save is not there any more.');
   if (owner !== DRAFT_OWNER && of === null) return;
   const has =
@@ -93,7 +101,8 @@ export function assertHasView(db, noteId, owner, deltas) {
 
 /** Whether what a pointer goes to is there. */
 export function goesToLive(db, { deltas_json: raw }) {
-  const [of, to] = [readOf(raw), readOf(raw, 'to')];
+  const [of, to, kept] = ['of', 'to', 'kept'].map((key) => readOf(raw, key));
+  if (kept !== null && !isCopyOf(db, kept, to)) return false;
   const has = 'SELECT 1 FROM view_overrides WHERE id = ? AND deleted_at IS NULL';
   return isNoteLive(db, to) && (of === null || of === FIRST || Boolean(db.prepare(has).get(of)));
 }

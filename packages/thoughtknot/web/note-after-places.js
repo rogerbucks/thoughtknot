@@ -47,7 +47,7 @@ function arriveHere(ctx) {
   readyRings(ctx);
 }
 
-const REFILLED = ['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground', 'views', 'navigate'];
+const REFILLED = ['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground', 'views', 'navigate', 'kept'];
 /** Fills the open panel again, where what it shows can be different now. */
 export const fillOpen = ({ panels, fill }) => REFILLED.includes(panels.current()) && fill[panels.current()]();
 

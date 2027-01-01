@@ -249,26 +249,26 @@ Use these before you make a new one. Older screens move over when they are next 
 
 **Where each part is.** A new screen file is put together from these (#3854). Each is there once.
 
-| Part                      | Take it from                | Use it for                                                                                                        |
-| ------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Window                    | `web/window-parts.js`       | `createWindow`: a box in front of everything, for a job                                                           |
-| Button in a window        | `web/window-parts.js`       | `windowButton`, and `buttonRow` for the buttons under a step                                                      |
-| Window with steps         | `web/step-window.js`        | `createStepWindow`: a choice, a list, the work, and how it ended                                                  |
-| Question, and yes or no   | `web/mm-chrome.js`          | `__TK_PROMPT__` and `__TK_CONFIRM__`                                                                              |
-| Button in a bar           | `web/note-screen-menus.js`  | `barButton`, and `panelButton` for one that opens a panel                                                         |
-| Panel or menu             | `web/note-screen-menus.js`  | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone                                              |
-| Icon                      | `web/note-screen-menus.js`  | `icon`                                                                                                            |
-| A row that can be pressed | `web/mm-chrome.js`          | `__TK_A11Y__.makeActivatable`                                                                                     |
-| Words of the screen       | `web/words.js`              | `wordsFor`, in every language                                                                                     |
-| Dates, numbers and money  | `web/region.js`             | `region()`                                                                                                        |
-| Side bar                  | `web/side-bar.js`           | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js`    |
-| Save this                 | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js` |
-| Zoom between levels       | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now         |
-| Bar on a phone            | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                |
-| Box for another name      | `web/name-box.js`           | `nameBox`, where the name stands. Enter saves, and Escape does not                                                |
-| Tabs of views             | `web/note-tabs.js`          | The views of one thing (#3851). What each holds is read in `web/note-views.js`                                    |
-| Saving sign               | `web/save-sign.js`          | What is saved, and what is not                                                                                    |
-| Form with a Save button   | `web/kept-form.js`          | `forms.open`, which keeps what is typed                                                                           |
+| Part                      | Take it from                | Use it for                                                                                                                                                        |
+| ------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Window                    | `web/window-parts.js`       | `createWindow`: a box in front of everything, for a job                                                                                                           |
+| Button in a window        | `web/window-parts.js`       | `windowButton`, and `buttonRow` for the buttons under a step                                                                                                      |
+| Window with steps         | `web/step-window.js`        | `createStepWindow`: a choice, a list, the work, and how it ended                                                                                                  |
+| Question, and yes or no   | `web/mm-chrome.js`          | `__TK_PROMPT__` and `__TK_CONFIRM__`                                                                                                                              |
+| Button in a bar           | `web/note-screen-menus.js`  | `barButton`, and `panelButton` for one that opens a panel                                                                                                         |
+| Panel or menu             | `web/note-screen-menus.js`  | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone                                                                                              |
+| Icon                      | `web/note-screen-menus.js`  | `icon`                                                                                                                                                            |
+| A row that can be pressed | `web/mm-chrome.js`          | `__TK_A11Y__.makeActivatable`                                                                                                                                     |
+| Words of the screen       | `web/words.js`              | `wordsFor`, in every language                                                                                                                                     |
+| Dates, numbers and money  | `web/region.js`             | `region()`                                                                                                                                                        |
+| Side bar                  | `web/side-bar.js`           | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js`                                                    |
+| Save this                 | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js`, and a dated copy opens with `web/kept-copy.js` |
+| Zoom between levels       | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now                                                         |
+| Bar on a phone            | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                                                                |
+| Box for another name      | `web/name-box.js`           | `nameBox`, where the name stands. Enter saves, and Escape does not                                                                                                |
+| Tabs of views             | `web/note-tabs.js`          | The views of one thing (#3851). What each holds is read in `web/note-views.js`                                                                                    |
+| Saving sign               | `web/save-sign.js`          | What is saved, and what is not                                                                                                                                    |
+| Form with a Save button   | `web/kept-form.js`          | `forms.open`, which keeps what is typed                                                                                                                           |
 
 `test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
 longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
