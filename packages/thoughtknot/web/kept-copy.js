@@ -62,7 +62,13 @@ function screenThen(ctx, { to, look }) {
   const noteOptions = [...ctx.local.noteOptions.filter((row) => !isOf(to)(row)), own];
   // Going on to a note leaves the copy.
   const openNote = (...args) => (ctx.screen.panels.close({ refocus: false }), ctx.openNote(...args));
-  return { ...ctx, openNote, local: { ...ctx.local, noteOptions, activeContainerId: null, selectedNodeId: null } };
+  // What comes late is for the looks of the whole screen, and that still has its own note.
+  return {
+    ...ctx,
+    openNote,
+    wholeScreen: ctx,
+    local: { ...ctx.local, noteOptions, activeContainerId: null, selectedNodeId: null },
+  };
 }
 
 export function bindKept(ctx, screen) {

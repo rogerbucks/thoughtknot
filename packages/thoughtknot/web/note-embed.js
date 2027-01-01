@@ -376,7 +376,8 @@ function put(el, ...parts) {
 }
 
 /** What came after the rest of the screen gets its looks and sizes too. Those that come together are done at once. */
-function finishLate(ctx) {
+function finishLate({ wholeScreen, ...own }) {
+  const ctx = wholeScreen ?? own;
   const { local } = ctx;
   local.lateInWords ??= Promise.resolve().then(() => {
     local.lateInWords = null;

@@ -413,3 +413,37 @@ test('a dated copy keeps the filter and the order that it was made with', async 
   assert.match(fx.panel('kept'), /apricot[\s\S]*apple/);
   assert.doesNotMatch(fx.panel('kept'), /pear|gate/);
 });
+
+test('saving a thing where a dated copy of it is kept makes a live one, and leaves the copy its name', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  const { saveAt } = await import('../web/saved-here.js');
+  const save = async (name, isCopy = false) => {
+    await saveAt(fx.ws.inner(), 'garden', { to: 'jobs', of: null, name, isCopy });
+    await untilQuiet();
+  };
+  await save('As it was', true);
+  await save('Live');
+  await save('Live again');
+  const all = live(fx, 'app:pointer').map((row) => [row.name, Boolean(row.deltas.kept)]);
+  assert.deepEqual(all.sort(), [
+    ['As it was', true],
+    ['Live again', false],
+  ]);
+});
+
+test('opening a dated copy leaves the looks of the open note alone', async (t) => {
+  const fx = await start(t);
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  await keepIt(fx, 'One');
+  const { setOptions } = await import('../web/note-options.js');
+  await setOptions(fx.ws.inner(), 'jobs', () => ({ theme: 'chalk' }));
+  await untilQuiet();
+  const look = () => fx.ws.inner().ui.scroll.className;
+  const before = look();
+  assert.match(before, /has-theme/);
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.equal(look(), before);
+});

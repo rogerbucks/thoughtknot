@@ -56,10 +56,10 @@ export function levelsFor(ctx, id, from = null) {
   return way.filter(isLevel).reverse();
 }
 
-/** Keeps a pointer at a level. The same thing saved there again gets the new name, and no second row. */
+/** Keeps a pointer at a level. The same thing saved there again gets the new name, and no second row. A dated copy is not it. */
 export async function keepAt(ctx, level, { to, of = null, name }) {
   const was = savedIn(ctx, level);
-  const same = was.find((one) => one.to === to && one.of === of);
+  const same = was.find((one) => !one.kept && one.to === to && one.of === of);
   if (same) await change(ctx, same.row, { name });
   else {
     const at = Math.max(0, ...was.map((one) => one.at)) + 1;
