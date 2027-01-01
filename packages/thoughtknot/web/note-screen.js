@@ -10,7 +10,7 @@ import { createThing, renderAddPanel } from './note-screen-add.js';
 import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
 import { openReview, reviewButton } from './note-review.js';
-import { backTo, canHoldItems } from './note-page.js';
+import { canHoldItems } from './note-page.js';
 import { recordWords } from './record-page.js';
 import { bindSizer } from './note-screen-sizer.js';
 import { miniRows } from './note-screen-mini.js';
@@ -218,7 +218,7 @@ function renderTopBar(ctx, screen, view) {
   const { trail, eff, onNavigate } = view;
   const { host } = screen;
   ui.toolbar.textContent = '';
-  const up = backTo(ctx, trail);
+  const up = ctx.backTo(trail);
   if (up) {
     const run = up.run ? () => leaving(ctx, up.run) : () => onNavigate(up.id);
     const label = recordWords('backTo', { title: up.title });
@@ -355,7 +355,7 @@ export function renderNoteScreen(ctx, screen, view) {
   screen.lastView = view;
   screen.zoom.start(view);
   // The note it was opened from, when it is in that one, and otherwise the one above it.
-  const above = [backTo(ctx, view.trail), view.trail.at(-2)].filter(Boolean);
+  const above = [ctx.backTo(view.trail), view.trail.at(-2)].filter(Boolean);
   const placeIn = (note) => placesOf(local, view.activeNode.id).find((p) => p.parent_id === note.id);
   const placedIn = above.find(placeIn) || view.trail.at(-2) || null;
   const place = placedIn && placeIn(placedIn);

@@ -3216,6 +3216,12 @@ const stage2Workspace = el.stage2Wrap
         saving: keeping.saving,
         kept: keeping.kept,
         isPanelTaken: () => Boolean(state.isRecordPage),
+        onNewTopic: () => el.btnNewTopic.click(),
+        // Settings, Help and Sign out stand at the foot of it.
+        onSide: (width) => {
+          document.documentElement.style.setProperty('--left-bar', `${width}px`);
+          document.body.classList.toggle('is-left-bar-away', width === 0);
+        },
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
         // What private notes say of a research note (#3573) shows only in this app, while they are open.
         privateNotes: {

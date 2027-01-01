@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { isNote, recordWords, showAsPage } from '../web/record-page.js';
-import { backTo, openNote } from '../web/note-page.js';
+import { openNote } from '../web/note-page.js';
+import { backTo } from '../web/note-steps.js';
 
 const web = (name) => fs.readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
 

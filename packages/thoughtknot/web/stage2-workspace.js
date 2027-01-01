@@ -21,7 +21,9 @@ import { privateClosed } from './note-research-private.js';
 import { ALL_AREAS } from './research-scope.js';
 import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
-import { acceptDrops, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { acceptDrops, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { backTo } from './note-steps.js';
+import { bindSideBar, createSideBar, drawSideBar } from './side-bar.js';
 import { capture } from './note-files.js';
 import { renderInspectorPanel } from './note-details.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
@@ -60,6 +62,7 @@ import { say } from './stage2-workspace-words.js';
 function renderEmptyScreen(ctx) {
   const activeNode = { id: ALL_AREAS, title: say('notes'), _virtual: true };
   renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
+  drawSideBar(ctx);
 }
 
 /** Draws the open note. `moved` is what moved on it when nothing else changed, and then its items stay (#3942). */
@@ -113,6 +116,7 @@ function renderStage(ctx, moved = null) {
     onEditTitle: (...title) => void ctx.saveTitle(...title),
     onClearFilter: () => clearFilter(ctx),
   });
+  drawSideBar(ctx);
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
   if (stays) {
@@ -218,7 +222,7 @@ async function loadStage(ctx, { moved = false } = {}) {
 
 export function createStage2Workspace({
   doc = globalThis.document,
-  hostEl,
+  hostEl: frameEl,
   inspectorEl,
   getZone,
   getTopic = () => '',
@@ -231,6 +235,7 @@ export function createStage2Workspace({
 }) {
   const local = createStage2LocalState();
   const ui = {};
+  const { main: hostEl, parts } = createSideBar(doc, frameEl);
   const findUser = host.userApi || (() => api);
   // Anything small will do, to see whether there is an answer.
   const ping = () => (findUser() ?? api)(`/api/core/${encodeURIComponent(getZone())}/tags?limit=1`);
@@ -265,7 +270,7 @@ export function createStage2Workspace({
       afterChoosing(ctx);
     },
     openNote: (id, { back = false } = {}) => (endLine(ctx), openNote(ctx, id, back)),
-    backTo: () => backTo(ctx),
+    backTo: (trail) => backTo(ctx, trail),
     saveTitle: (...title) => saveTitle(ctx, ...title),
     toggleDraw: () => (ctx.inkController.toggleDrawMode(), renderStage(ctx)),
     onFilterByTag: (tag) => (
@@ -305,6 +310,7 @@ export function createStage2Workspace({
       ctx.setOverride(createCalmModeOverride(id));
     },
   };
+  bindSideBar(ctx, parts);
   ctx.screen = createNoteScreen(ctx, hostEl, host);
   ctx.lines = { open: (key, anchor) => openLine(ctx, key, anchor), changed: () => lineChanged(ctx) };
   bindInk(ctx);
