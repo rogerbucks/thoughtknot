@@ -287,6 +287,16 @@ export function settle(boxes) {
   return out;
 }
 
+/**
+ * The same as `settle`, for when it was done before: `was` has the boxes that went in then, where none had to make way.
+ * With none of the changed ones over another that is so again, and it is known without looking at all pairs (#3962).
+ */
+export function isSettled(boxes, was) {
+  if (was?.length !== boxes.length) return false;
+  const moved = boxes.filter((box, i) => ['l', 't', 'r', 'b'].some((side) => box[side] !== was[i][side]));
+  return moved.length < 100 && moved.every((box) => boxes.every((o) => o === box || !clash(box, o)));
+}
+
 /** Makes the gaps between items `by` times as large. The items keep their sizes, and those in a line stay in it. */
 export function spread(boxes, by) {
   const along = (lo, hi) => {

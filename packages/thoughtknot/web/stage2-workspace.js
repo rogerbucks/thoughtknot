@@ -43,9 +43,8 @@ import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
 import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
-import { afterPlaces } from './note-after-places.js';
-import { beginDrawn, endDrawn, onlyMoved, takeMoved } from './note-moved.js';
-import { drawThese } from './note-screen-pictures.js';
+import { afterPlaces, drawMoved } from './note-after-places.js';
+import { beginDrawn, endDrawn, onlyMoved } from './note-moved.js';
 import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { setOptions } from './note-options.js';
 import { holdOthers } from './note-views-held.js';
@@ -73,12 +72,15 @@ function renderStage(ctx, moved = null) {
   local.drawn = null;
   if (isTyping(ctx) || waitsForPen(ctx)) return;
   const stays = Boolean(moved) && was?.note === local.activeContainerId;
-  if (!stays) ctx.readsItself = false;
-  setStage2ChromeHidden(ui, false);
+  if (!stays) {
+    ctx.readsItself = false;
+    setStage2ChromeHidden(ui, false);
+  }
   ctx.quickLook?.hide();
   // A field that stays on the screen still saves when the user leaves it.
   if (!stays || !was.frame.contains(doc.activeElement)) holdField(ctx);
   local.renderer?.cancel();
+  if (stays) return drawMoved(ctx, was, moved);
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
@@ -106,7 +108,6 @@ function renderStage(ctx, moved = null) {
     hasOwnInk: (id) => showsOwnInk(nodesById.get(id), eff.layout_mode),
   });
   renderNoteScreen(ctx, ctx.screen, {
-    stays,
     activeNode,
     trail,
     eff,
@@ -120,14 +121,8 @@ function renderStage(ctx, moved = null) {
   drawSideBar(ctx);
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
-  if (stays) {
-    drawThese(ctx, moved.pictures);
-    takeMoved(ctx, was, moved);
-    afterPlaces(ctx, { onlyMoved: true });
-    Object.assign(local, { viewWas: null, drawn: was });
-    return renderInspectorPanel(ctx, nodesById, activeNode);
-  }
-  const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id });
+  const showDetails = () => renderInspectorPanel(ctx, nodesById, activeNode);
+  const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id, showDetails });
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -172,7 +167,7 @@ function renderStage(ctx, moved = null) {
     },
   });
   local.viewWas = null;
-  renderInspectorPanel(ctx, nodesById, activeNode);
+  showDetails();
 }
 
 function areaNameOf(ctx) {
@@ -208,6 +203,7 @@ async function loadStage(ctx, { moved = false } = {}) {
     if (isOffline(err) && local.nodes.length > 0) return;
     if (isStage2UnavailableError(err)) {
       local.renderer?.cancel();
+      local.drawn = null;
       setStage2ChromeHidden(ctx.ui, true);
       renderStage2Unavailable({
         doc: ctx.doc,

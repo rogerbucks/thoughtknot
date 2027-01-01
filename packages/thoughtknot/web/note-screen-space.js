@@ -1,8 +1,8 @@
 // How much room there is between the items of a note (#3398). It is one of the note's own options.
 
 import { isShownInWords } from './note-embed-line.js';
-import { holdBlocks } from './item-place.js';
-import { SIZED, keepSizes } from './item-size.js';
+import { canvasOf, holdBlocks } from './item-place.js';
+import { SIZED, keepSizes, placeAgain } from './item-size.js';
 import { followItems } from './kept-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { SPACE, optionsOf, setOptions } from './note-options.js';
@@ -34,6 +34,16 @@ const show = (body, space) => {
   if (body.style.getPropertyValue?.('--tk-space') !== String(space))
     body.style.setProperty?.('--tk-space', String(space));
 };
+
+/** Puts what moved on the open canvas in its place. Everything keeps its size and its space (#3962). */
+export function showMoved(ctx, { inks }) {
+  const root = frameOf(ctx.ui);
+  // Which items are under one drawing changes only with that.
+  if (inks.length > 0) holdBlocks(root, blocksOn(ctx, root));
+  // This draws what goes along with them too.
+  placeAgain(canvasOf(root));
+  ctx.screen?.zoom?.again();
+}
 
 /** Gives every note on the screen its own space, and every item its size. */
 export function showSizes(ctx) {
