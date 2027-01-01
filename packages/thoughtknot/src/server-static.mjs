@@ -69,7 +69,7 @@ const HTTP_BRIDGE_JS = `${fs.readFileSync(path.join(WEB_DIR, 'space-address.js')
         await signInWithModal();
         return window.__tkHostApi(url, opts, _retryDepth + 1);
       }
-      if (!r.ok) throw Object.assign(new Error(data.error || data.message || ('HTTP ' + r.status)), { status: r.status, code: data.code || '' });
+      if (!r.ok) throw Object.assign(new Error((data.error && window.__TK_WHY__ ? window.__TK_WHY__(data, r.status) : data.error) || data.message || ('HTTP ' + r.status)), { status: r.status, code: data.code || '' });
       return data;
     };
     window.addEventListener('DOMContentLoaded', () => {

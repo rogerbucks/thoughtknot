@@ -15,7 +15,7 @@ import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
 import { createSaveNow } from '../web/save-now.js';
 import * as privateLock from '../web/private-lock.js';
-import { allResearch } from '../web/common-words.js';
+import { allResearch, whyFailed } from '../web/common-words.js';
 import * as newCards from '../web/new-cards.js';
 import { wordsFor } from '../web/words.js';
 import * as recordPage from '../web/record-page.js';
@@ -637,7 +637,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, choiceName, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, whyFailed, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
