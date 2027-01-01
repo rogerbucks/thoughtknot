@@ -198,7 +198,6 @@
     signIn: '🔑 Sign In',
     privateUnlocked: '🔓 Private Unlocked',
     unlockPrivate: '🔓 Unlock Private',
-    setUpPrivate: '🔒 Set up Private',
     confirms: '✅ Confirm ({number})',
     signedOut: 'Signed out.',
     lockedPrivate: 'Private vault locked (key and in-memory search index cleared).',
@@ -3628,6 +3627,8 @@
       : { ok: false, message: `${out.message} ${check.message}` };
   }
 
+  /** Gives what opens the setting up of private notes, or null when there is nothing to set up. */
+  let openPrivateSetup = () => null;
   function initSettingsDialog() {
     if (!el.settingsDialog || !window.__TK_SETTINGS_DIALOG__?.createSettingsDialog) return;
     const hostApi = typeof window.__tkHostApi === 'function' ? (url, opts) => window.__tkHostApi(url, opts) : null;
@@ -3644,6 +3645,7 @@
       },
       getReadOnlyStatus: () => state.appSettingsStatus,
       changeFastmailKey: hostApi ? null : changeFastmailKey,
+      getPrivateSetup: () => openPrivateSetup(),
       onSignInRequest:
         hostApi && window.__TK_PASSKEYS__?.openNativeAuthDialog
           ? async () => {
@@ -3672,16 +3674,21 @@
       el.hostVaultError.textContent = msg || '';
       el.hostVaultError.hidden = !msg;
     };
+    /** There are no private notes yet, and there can be. */
+    const canSetUpPrivate = () => {
+      const { isOff, unlocked, initialised, keyMissing } = hostState.privateStatus;
+      return hostState.signedIn && !(isOff || unlocked || initialised || keyMissing);
+    };
+    openPrivateSetup = () => (canSetUpPrivate() ? () => el.hostVaultBtn?.onclick() : null);
     const renderHostBar = () => {
       if (el.hostAuthBtn) el.hostAuthBtn.textContent = hostState.signedIn ? say('signOut') : say('signIn');
       if (el.hostVaultBtn) {
-        el.hostVaultBtn.hidden = !hostState.signedIn || hostState.privateStatus.isOff === true;
+        // Setting it up is in Settings (#3884).
+        el.hostVaultBtn.hidden = !hostState.signedIn || hostState.privateStatus.isOff === true || canSetUpPrivate();
         if (hostState.signedIn) {
           el.hostVaultBtn.textContent = hostState.privateStatus.unlocked
             ? say('privateUnlocked')
-            : hostState.privateStatus.initialised || hostState.privateStatus.keyMissing
-              ? say('unlockPrivate')
-              : say('setUpPrivate');
+            : say('unlockPrivate');
         }
       }
       if (el.hostConfirmsBtn) {

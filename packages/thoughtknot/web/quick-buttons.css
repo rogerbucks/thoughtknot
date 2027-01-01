@@ -1,0 +1,105 @@
+/* The round buttons at the bottom right of every screen: pen, new note and search (#3884). They look as they do in Notes,
+   which draws its own (.tk-note-floats). */
+.floating-action-stack {
+  position: fixed;
+  bottom: 16px;
+  inset-inline-end: 16px;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.fab-circle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--tk-brand) 55%, var(--tk-border));
+  border-radius: 50%;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
+}
+
+.fab-circle-btn:hover {
+  border-color: var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.fab-circle-btn:focus-visible,
+.filter-trigger-btn:focus-visible {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: 2px;
+}
+
+#btnFloatingNote {
+  border-color: var(--tk-brand);
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+}
+
+/* A ring in the colours of the pens. The sign stays on the colour of a card, so it can be read in every theme. */
+#btnFloatingInk {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(var(--tk-card), var(--tk-card)) padding-box,
+    var(--tk-pen-ring) border-box;
+  color: var(--tk-brand);
+}
+
+#btnFloatingInk[aria-pressed='true'] {
+  background:
+    linear-gradient(var(--tk-brand), var(--tk-brand)) padding-box,
+    var(--tk-pen-ring) border-box;
+  color: var(--tk-on-brand);
+}
+
+/* The browser app. Notes has these buttons in its own corner. */
+.workspace > .stage {
+  position: relative;
+}
+
+.stage > .floating-action-stack {
+  position: absolute;
+}
+
+.is-note-screen .stage > .floating-action-stack {
+  display: none;
+}
+
+/* Room to scroll the last words out from under them. */
+.stage > :is(.publisher-wrap, .tk-research-wrap, .review-wrap),
+.mm-wrap {
+  padding-block-end: 80px;
+}
+
+@media (max-width: 960px) {
+  .stage > .floating-action-stack {
+    position: fixed;
+    bottom: calc(40px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 700px) {
+  /* The box to look for words on the screen needs the whole width. */
+  .floating-action-stack:has(> .floating-filter-bar:not(.is-collapsed)) > .fab-circle-btn {
+    display: none;
+  }
+
+  /* Over the bar with the next step. */
+  [data-tk-less] .floating-action-stack {
+    bottom: 148px;
+  }
+}
+
+@media print {
+  .floating-action-stack {
+    display: none !important;
+  }
+}

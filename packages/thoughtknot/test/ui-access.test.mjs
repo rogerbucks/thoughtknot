@@ -280,7 +280,6 @@ test('each item in the menus has its own emoji and words, and one screen has the
     ['btn-settings', 'themeMenuBtn'],
     ['btn-print-pdf', 'btnPrint'],
     ['btn-auth', 'hostAuthBtn'],
-    ['btnPalette', 'btnPalette'],
     ['btnHelp', 'btnHelp'],
   ])
     assert.equal(splitSign(main.get(one).words).sign, splitSign(app.get(other).words).sign, one);

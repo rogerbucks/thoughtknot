@@ -572,7 +572,7 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Set up a locked vault',
     also: 'private lock start new passphrase recovery key vault notes first',
     steps: [
-      'Press Set up Private at the top.',
+      'Open Settings, then Security, and press Set up Private.',
       'Choose a passphrase, and type it twice.',
       'Save the recovery key in your password manager. You see it only this once.',
     ],

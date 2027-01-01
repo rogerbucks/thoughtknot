@@ -649,6 +649,8 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.renderPublisherPage = () => {};
   ctx.bindSettingsScreen = () => {};
   ctx.startShell = () => {};
+  ctx.closePalette = () => {};
+  ctx.createQuickButtons = () => ({ show() {} });
   ctx.createPageKeeping = createPageKeeping;
   ctx.createSaveNow = createSaveNow;
   ctx.sayWhatLocks = async () => {};
@@ -868,13 +870,11 @@ test('leaving Private for Research loads the notes again, and their details do n
     options.inspectorEl.textContent = 'From the notes';
   };
   Object.assign(state, { zone: 'private', surface: 'research', selectedReviewRecord: { id: 'p1' } });
-  Object.assign(byId.get('search-input'), { value: 'a private word' });
   byId.get('zone-select').value = 'research';
   byId.get('zone-select').onchange();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(loads, 1);
   assert.equal(state.selectedReviewRecord, null);
-  assert.equal(byId.get('search-input').value, '');
   assert.notEqual(options.inspectorEl.textContent, 'From the notes');
 });
 
@@ -892,11 +892,9 @@ test('each change of vault empties the note screen first, and then loads the not
   workspace.enterVault = () => seen.push(`enters ${options.getZone()}`);
   workspace.load = async () => seen.push(`loads ${options.getZone()}`);
   for (const zone of ['private', 'research']) {
-    Object.assign(byId.get('search-input'), { value: 'seeds' });
     byId.get('zone-select').value = zone;
     byId.get('zone-select').onchange();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(byId.get('search-input').value, '');
   }
   assert.deepEqual(seen, [
     ...['leaves research', 'enters private', 'loads private'],
@@ -1021,19 +1019,20 @@ test('another language changes the top bar and the text of the page at once, in 
   assert.match(cancel.getAttribute('title'), /^\[Çáñçél/);
 });
 
-test('a workspace without private notes offers no Private button, in both apps', async () => {
+test('a workspace without private notes offers no Private button, and one still to set up has it in Settings, in both apps', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
-  for (const isOff of [true, false]) {
-    const status = { records: [], region: {}, privateVault: { initialised: false, unlocked: false, isOff } };
+  for (const { isOff, initialised } of [{ isOff: true }, { isOff: false }, { isOff: false, initialised: true }]) {
+    const privateVault = { initialised: initialised === true, unlocked: false, isOff };
+    const status = { records: [], region: {}, privateVault };
     const answer = async () => ({ ok: true, status: 200, json: async () => status });
     const { byId } = await bootWebApp(indexHtml, answer, { first: answer, language: { connect: async () => {} } });
-    assert.equal(byId.get('btn-vault-lock').hidden, isOff);
+    assert.equal(byId.get('btn-vault-lock').hidden, !initialised);
     byId.get('zone-select').value = 'private';
     byId.get('zone-select').onchange();
     await new Promise((resolve) => setTimeout(resolve, 20));
     const says = byId.get('status-strip').textContent;
-    assert.match(says, isOff ? /has no private notes/ : /not set up yet/);
+    assert.match(says, isOff ? /has no private notes/ : initialised ? /is locked/ : /not set up yet\. Open Settings/);
 
     const pane = createFakeBrowserContext(html, {
       bridgeGlobals: {
@@ -1045,7 +1044,7 @@ test('a workspace without private notes offers no Private button, in both apps',
       new vm.Script(src, { filename: `mcp-app-private-${i}.js` }).runInContext(pane.ctx),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(pane.byId.get('hostVaultBtn').hidden, isOff);
+    assert.equal(pane.byId.get('hostVaultBtn').hidden, !initialised);
   }
 });
 

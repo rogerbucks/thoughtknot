@@ -7,7 +7,7 @@ depends on it: the data, the web app and the MCP server are ThoughtKnot's own.
 
 | Job                    | Another MCP client (Claude, Grok, any other)               | Web app                                  |
 | ---------------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| Search                 | `thoughtknot_search`                                       | Search box                               |
+| Search                 | `thoughtknot_search`                                       | Round search button                      |
 | Read a record          | `thoughtknot_get`                                          | Open the record                          |
 | Propose a note         | `thoughtknot_propose_note`                                 | Gap: a person can write one, an AI can't |
 | Review what AIs saved  | Not allowed, on purpose                                    | Review Inbox                             |

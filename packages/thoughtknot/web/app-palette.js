@@ -21,6 +21,7 @@ const say = wordsFor('appPalette', {
   do: 'do it',
   shut: 'close',
   nothingNameTry: 'Nothing by that name. Try fewer words.',
+  notAllSearched: 'Not everything was searched: {message}',
   lookingYourNotes: 'Looking in your notes…',
   backEverything: '{title}. Back to everything',
   back: 'Back',
@@ -257,18 +258,25 @@ export function createPalette({
     rows = shown;
     draw();
     if (isWaiting && rows.length === 0) ui.said.textContent = say('lookingYourNotes');
+    let failed = null;
     for (const later of asked.filter(isLater)) {
-      const more = await later.catch(() => []);
+      const found = await later.catch((err) => {
+        failed = err;
+        return [];
+      });
+      const more = found.filter((one) => !rows.some((each) => each.id === one.id));
       if (mine !== turn || !isOpen()) continue;
-      const found = search.rank(more, query, context);
-      if (found.length === 0) continue;
-      rows = [...rows, ...found.slice(0, SHOWN)];
+      const ranked = search.rank(more, query, context);
+      if (ranked.length === 0) continue;
+      rows = [...rows, ...ranked.slice(0, SHOWN)];
       draw();
     }
     // What always comes last waits for them, so that it is never moved.
     if (!isWaiting || mine !== turn || !isOpen()) return;
     rows = [...rows, ...last];
     draw();
+    // Or it would look as if there is no such thing.
+    if (failed) ui.said.textContent = say('notAllSearched', { message: failed.message });
   };
 
   const enter = (next) => {
@@ -349,4 +357,6 @@ export function createPalette({
 let palette = null;
 /** The palette of this page, for a button on any screen. It answers false where there is none. */
 export const openPalette = (id) => palette?.open(id) ?? false;
+/** For when the notes it searched are no longer the open ones. */
+export const closePalette = () => palette?.close();
 export const usePalette = (one) => (palette = one);

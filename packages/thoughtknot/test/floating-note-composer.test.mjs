@@ -167,15 +167,18 @@ test('MCP shell removes top-bar Containers & Notes tab and Ink Review button, an
   const noteIdx = stackSlice.indexOf('id="btnFloatingNote"');
   const inkIdx = stackSlice.indexOf('id="btnFloatingInk"');
   const searchIdx = stackSlice.indexOf('id="floatingFilterBar"');
-  assert.ok(noteIdx > 0 && inkIdx > noteIdx && searchIdx > inkIdx, 'Expected vertical stack order: Note, Ink, Search');
+  assert.ok(inkIdx > 0 && noteIdx > inkIdx && searchIdx > noteIdx, 'the same order as in Notes: pen, new note, search');
   assert.ok(stackSlice.includes('data-global-ink-tool="true"'));
   assert.ok(stackSlice.includes('aria-pressed="false"'));
   assert.ok(stackSlice.includes('aria-label="New contextual note"'));
   assert.ok(stackSlice.includes('aria-label="Toggle Ink Review overlay"'));
 
   const css = fs.readFileSync(path.join(WEB_DIR, 'mm-chrome.css'), 'utf8');
-  assert.ok(css.includes('.floating-action-stack'));
-  assert.ok(css.includes('.fab-circle-btn') && css.includes('width: 44px;') && css.includes('height: 44px;'));
+  const buttons = fs.readFileSync(path.join(WEB_DIR, 'quick-buttons.css'), 'utf8');
+  assert.ok(buttons.includes('.floating-action-stack'));
+  assert.ok(
+    buttons.includes('.fab-circle-btn') && buttons.includes('width: 46px;') && buttons.includes('height: 46px;'),
+  );
   const printIdx = css.lastIndexOf('@media print');
   assert.ok(printIdx > 0);
   const printBlock = css.slice(printIdx);

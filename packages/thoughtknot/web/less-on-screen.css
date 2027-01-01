@@ -21,7 +21,7 @@
 [data-tk-less='on'] #themeMenuBtn:not(:has(#settingsAlertDot:not([hidden]))),
 [data-tk-less='on'] .mm-header-card .ui-zoom-ctrl,
 [data-tk-less='on'] .mm-status-bar span + span,
-[data-tk-less='on'] .floating-action-stack,
+[data-tk-less='on'] #btnFloatingInk:not([aria-pressed='true']),
 [data-tk-less='on'] .mm-dash-strip,
 [data-tk-less='on'] #globalInkBar,
 [data-tk-less='on'] #globalInkOverlay:not(.drawing) {
@@ -35,10 +35,9 @@
 /* The browser app. */
 [data-tk-less='on'] #app-version-badge,
 [data-tk-less='on'] #zone-select,
-[data-tk-less='on'] #search-input,
 [data-tk-less='on'] #btn-settings,
 [data-tk-less='on'] #link-unified-app,
-[data-tk-less='on'] .workspace:not(:has(#search-results > li)) .sidebar,
+[data-tk-less='on'] .sidebar,
 [data-tk-less='on'] body:not(.is-note-details) .inspector:not(:has(#inspector-body > :not(.muted))),
 [data-tk-less='on'] .canvas-toolbar > :not(#tool-note, #btn-undo, #btn-open-note, #btn-delete-selected) {
   display: none !important;
@@ -158,11 +157,6 @@
 }
 
 @media (max-width: 700px) {
-  /* The screens are out of sight, so the way to all of them comes back. */
-  [data-tk-less='on'] .mm-header-card .tk-palette-open {
-    display: inline-flex;
-  }
-
   .tk-less-part {
     order: -1;
     flex: 1 1 100%;

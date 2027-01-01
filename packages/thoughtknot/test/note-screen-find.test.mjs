@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { appActions } from '../web/app-actions.js';
+import { usePalette } from '../web/app-palette.js';
 import { countUnseen, itemsWithin, placesIn } from '../web/note-screen-find.js';
 import { openRealScreen as open } from './note-screen-fixture.mjs';
 
@@ -332,5 +333,18 @@ test('asked for from the list of actions, a search that is open stays open', asy
   await appActions.run('note.search');
   assert.ok(isOpen(fx));
   await appActions.run('note.search');
+  assert.ok(isOpen(fx));
+});
+
+test('the round button opens the palette, and the action looks in this note', async (t) => {
+  let opened = 0;
+  usePalette({ open: () => (opened += 1) > 0, close() {} });
+  t.after(() => usePalette(null));
+  const fx = await open(t);
+  await fx.click(fx.byKey('search'));
+  assert.equal(opened, 1);
+  assert.equal(isOpen(fx), false);
+  await appActions.run('note.search');
+  assert.equal(opened, 1);
   assert.ok(isOpen(fx));
 });

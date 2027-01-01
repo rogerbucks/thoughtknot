@@ -214,7 +214,7 @@ test('Fix 6: Private locked status message matches Set up Private vs Unlock Priv
   const appJs = readWeb('app.js');
   assert.match(appJs, /state\.privateStatus\.initialised \? say\('unlockPrivate'\) : say\('setUp'\)/);
   assert.match(appJs, /unlockPrivate: 'Unlock Private',\n\s*setUp: 'Set up Private',/);
-  assert.match(appJs, /Private vault is not set up yet\. Use "\{actionLabel\}"/);
+  assert.match(appJs, /Private notes are not set up yet\. Open Settings, then Security, and press "\{actionLabel\}"/);
   assert.match(appJs, /Private vault is locked\. Use "\{actionLabel\}"/);
 });
 

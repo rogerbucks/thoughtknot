@@ -28,6 +28,8 @@ import {
   saveAreaFor,
 } from './research-scope.js';
 import './language-settings.js';
+import { closePalette } from './app-palette.js';
+import { createQuickButtons } from './quick-buttons.js';
 import { bindSettingsScreen } from './settings-view.js';
 import { choiceName } from './known-names.js';
 import { wordsFor } from './words.js';
@@ -43,7 +45,6 @@ import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch } from './common-words.js';
 import { region } from './region.js';
-import { untitled } from './common-words.js';
 
 const say = wordsFor('app', {
   undoCount: '↩️ Undo ({number})',
@@ -63,14 +64,13 @@ const say = wordsFor('app', {
   testTitle: 'TEST · ThoughtKnot',
   lockPrivate: '🔒 Lock Private Now',
   openPrivate: '🔓 Unlock Private',
-  setUpPrivate: '🔒 Set up Private',
   confirms: '✅ Confirm ({number})',
   needsSetup: 'Setup & Repair required before opening your notes.',
   unlockPrivate: 'Unlock Private',
   setUp: 'Set up Private',
   noPrivate: 'This workspace has no private notes.',
   isLocked: 'Private vault is locked. Use "{actionLabel}" in the host bar.',
-  notSetUp: 'Private vault is not set up yet. Use "{actionLabel}" in the host bar.',
+  notSetUp: 'Private notes are not set up yet. Open Settings, then Security, and press "{actionLabel}".',
   private: 'Private',
   research: 'Research',
   showing: '{label} notes · {topicLabel}.',
@@ -167,8 +167,6 @@ const say = wordsFor('app', {
   newTopic: 'New topic',
   topicName: 'Topic name',
   create: 'Create',
-  foundInside: ' · Found inside: {names}',
-  inNotes: { one: ', in {count} note', other: ', in {count} notes' },
   passkeyFailed: 'Passkey sign-in failed.',
   codeNeeded: 'Enter your access code or use Passkey.',
   lockingPrivate: 'Locking Private...',
@@ -292,8 +290,6 @@ const el = {
   zoneSelect: document.getElementById('zone-select'),
   zoneBadge: document.getElementById('zone-badge'),
   appVersionBadge: document.getElementById('app-version-badge'),
-  searchInput: document.getElementById('search-input'),
-  searchResults: document.getElementById('search-results'),
   topicList: document.getElementById('topic-list'),
   btnNewTopic: document.getElementById('btn-new-topic'),
   btnVaultLock: document.getElementById('btn-vault-lock'),
@@ -447,6 +443,7 @@ const privateNotes = keepPrivateIn({
   files: () => unsent.allOver(),
 });
 
+let quickButtons = null;
 let keeping = null;
 let listened = null;
 async function api(url, options = {}) {
@@ -575,18 +572,22 @@ function connectEvents() {
 
 unsent.lookFirst(refreshStatus);
 
+/** There are no private notes yet, and there can be. */
+const canSetUpPrivate = () => {
+  const { isOff, unlocked, initialised, keyMissing } = state.privateStatus;
+  return !(isOff || unlocked || initialised || keyMissing);
+};
+
 /** The words of the top bar that say how things are. They are written again when the language changes. */
 function showBar() {
+  quickButtons?.show();
   el.btnAuth.textContent = state.authenticated ? say('signOut') : say('signIn');
   const isPrivate = state.zone === 'private';
   el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
   el.zoneBadge.classList.toggle('private', isPrivate);
-  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
-  el.btnVaultLock.textContent = state.privateStatus.unlocked
-    ? say('lockPrivate')
-    : state.privateStatus.initialised || state.privateStatus.keyMissing
-      ? say('openPrivate')
-      : say('setUpPrivate');
+  // Setting it up is in Settings (#3884).
+  el.btnVaultLock.hidden = state.privateStatus.isOff === true || canSetUpPrivate();
+  el.btnVaultLock.textContent = state.privateStatus.unlocked ? say('lockPrivate') : say('openPrivate');
   el.btnConfirms.hidden = state.pendingConfirms.length === 0;
   el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
 }
@@ -1834,6 +1835,7 @@ function renderAll() {
   if (state.surface === 'research') renderResearchLens();
   if (state.surface === 'review') renderReviewView();
   if (state.surface === 'publisher') drawPublisherPage();
+  quickButtons?.show();
 }
 
 function setTool(name) {
@@ -1844,6 +1846,7 @@ function setTool(name) {
     .forEach((b) => b.classList.toggle('active', b.id === `tool-${name}`));
   const inkBtn = document.getElementById('tool-ink');
   if (inkBtn) inkBtn.setAttribute('aria-pressed', name === 'ink' ? 'true' : 'false');
+  quickButtons?.show();
   el.inkLayer.classList.toggle('drawing', name === 'ink');
   renderCanvas();
   if (name === 'ink') setStatus(say('drawMode'));
@@ -2065,9 +2068,8 @@ function showZone(nextZone, { isStill = false } = {}) {
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
-  // These are not drawn again by themselves.
-  el.searchInput.value = '';
-  el.searchResults.textContent = '';
+  closePalette();
+  // This is not drawn again by itself.
   el.publisherWrap?.replaceChildren();
   void Promise.allSettled([isLoaded, stage2Workspace?.load()]).then(() => {
     syncPublisherView({ skipStage2Load: true });
@@ -2221,52 +2223,35 @@ el.btnNewTopic.onclick = async () => {
   await loadZone();
 };
 
-el.searchInput.addEventListener('input', async () => {
-  const q = el.searchInput.value.trim();
-  if (!q) {
-    el.searchResults.textContent = '';
-    return;
+/** Opens what a search of the server found. */
+async function openHit(hit) {
+  // The canvas draws one area, so a hit from another area has to open that area to be seen.
+  const drawnHere = ['items', 'boardels', 'relations'].includes(hit.collection);
+  if (hit.topic && !inScope(hit, drawnHere ? state.activeTopic : state.researchScope)) {
+    state.researchScope = hit.topic;
+    state.activeTopic = hit.topic;
+    await loadTopicData();
   }
+  const id = hit.only_inside ? hit.found_inside[0].record_id : hit.record_id;
+  // A search names a note by its kind.
+  const isRecord = Array.isArray(state[hit.collection]) && !NOTE_KINDS.includes(hit.collection);
+  const collection = hit.only_inside || !isRecord ? 'items' : hit.collection;
+  const rec = (state[collection] ?? []).find((one) => one.id === id) ?? { ...hit, id };
+  // A line or a drawing is shown where it is, on the whiteboard.
+  if (collection !== 'relations' && collection !== 'boardels') return void openRecord(collection, rec);
+  state.surface = 'canvas';
+  syncPublisherView();
+  state.selectedId = id;
+  renderAll();
+}
+
+/** What the server finds in the open vault: goals, sources, words read from drawings and the like. */
+async function searchServer(query) {
   const { zone } = state;
-  try {
-    const res = await api(`/api/zones/${zone}/search?q=${encodeURIComponent(q)}`);
-    if (zone !== state.zone || q !== el.searchInput.value.trim()) return;
-    el.searchResults.textContent = '';
-    for (const hit of res.results || []) {
-      const li = document.createElement('li');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const inside = hit.found_inside?.map((one) => one.title || untitled()).slice(0, 3);
-      const where = inside ? say('foundInside', { names: inside.join(', ') }) : '';
-      const shared = hit.in_notes?.length > 1 ? say('inNotes', { count: hit.in_notes.length }) : '';
-      btn.textContent = `${hit.title} (${hit.collection}${shared})${where}`;
-      btn.onclick = async () => {
-        // The canvas draws one area, so a hit from another area has to open that area to be seen.
-        const drawnHere = ['items', 'boardels', 'relations'].includes(hit.collection);
-        if (hit.topic && !inScope(hit, drawnHere ? state.activeTopic : state.researchScope)) {
-          state.researchScope = hit.topic;
-          state.activeTopic = hit.topic;
-          await loadTopicData();
-        }
-        const id = hit.only_inside ? hit.found_inside[0].record_id : hit.record_id;
-        // A search names a note by its kind.
-        const isRecord = Array.isArray(state[hit.collection]) && !NOTE_KINDS.includes(hit.collection);
-        const collection = hit.only_inside || !isRecord ? 'items' : hit.collection;
-        const rec = (state[collection] ?? []).find((one) => one.id === id) ?? { ...hit, id };
-        // A line or a drawing is shown where it is, on the whiteboard.
-        if (collection !== 'relations' && collection !== 'boardels') return void openRecord(collection, rec);
-        state.surface = 'canvas';
-        syncPublisherView();
-        state.selectedId = id;
-        renderAll();
-      };
-      li.appendChild(btn);
-      el.searchResults.appendChild(li);
-    }
-  } catch (err) {
-    setStatus(err.message);
-  }
-});
+  if (!state.authenticated || !state.activeTopic) return [];
+  const res = await api(`/api/zones/${zone}/search?q=${encodeURIComponent(query)}`);
+  return zone === state.zone ? res.results || [] : [];
+}
 
 function setAuthError(msg) {
   if (!el.authError) return;
@@ -2960,6 +2945,7 @@ function showSurface({ skipStage2Load = false } = {}) {
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
   markNoteScreen();
+  quickButtons?.show();
   document.body.classList.toggle('is-publisher-page', isPub);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
@@ -3202,6 +3188,32 @@ if (el.btnViewStage2) {
   };
 }
 
+quickButtons = createQuickButtons({
+  doc: document,
+  tell: setStatus,
+  view: () => ({
+    isOn: state.authenticated && state.surface !== 'stage2',
+    canWrite: Boolean(state.activeTopic),
+    isOnWhiteboard: state.surface === 'canvas',
+    isDrawing: state.surface === 'canvas' && state.tool === 'ink',
+    // In All research only the whiteboard shows one topic.
+    topic: areaLabel(
+      state.topics.find((one) => one.id === (state.surface === 'canvas' ? state.activeTopic : state.researchScope)),
+    ),
+  }),
+  toWhiteboard: () => el.btnViewCanvas?.click(),
+  setPen: (isOn) => setTool(isOn ? 'ink' : 'select'),
+  addNote: async () => {
+    if (state.surface === 'canvas') return createNoteAt(...freeSpot());
+    stage2Workspace?.forgetWay?.();
+    state.surface = 'stage2';
+    syncPublisherView({ skipStage2Load: true });
+    await stage2Workspace?.load();
+    // Its own + button, which knows where a note can go.
+    el.stage2Wrap.querySelector('[data-k="new-note"]')?.click();
+  },
+});
+
 if (el.btnViewResearch) {
   el.btnViewResearch.onclick = () => {
     state.surface = 'research';
@@ -3219,7 +3231,13 @@ if (el.btnViewReview) {
 }
 
 // First, because the shell reads the display settings that this loads.
-bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
+bindSettingsScreen({
+  dialog: el.settingsDialog,
+  btnOpen: el.btnSettings,
+  api,
+  setStatus,
+  getPrivateSetup: () => (canSetUpPrivate() ? () => privateSetup.open() : null),
+});
 keeping.look.watch();
 
 startShell({
@@ -3227,6 +3245,8 @@ startShell({
   setStatus,
   api,
   saving: keeping.saving,
+  searchRecords: searchServer,
+  openFound: openHit,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
   openNote: openNoteIn,
   zones: ['research', 'private'],

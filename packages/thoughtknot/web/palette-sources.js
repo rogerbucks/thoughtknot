@@ -5,12 +5,15 @@
 import { fieldWords, isOpenBlock } from './note-words.js';
 import { safeObj } from './note-screen-used.js';
 import { ORDERS, readByParts } from './read-by-parts.js';
+import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const words = wordsFor('paletteSources', {
   find: 'Find “{query}” {place}',
   here: 'Here',
   notes: 'Notes',
+  records: 'Everything else',
+  foundInside: '{title}, with {names}',
 });
 
 const ITEM = 'note.item';
@@ -68,7 +71,7 @@ export function actionSource(actions) {
 export const hereSource = ({ nameOf, look }) => ({
   id: 'here',
   find: (query) =>
-    query.trim()
+    query.trim() && nameOf()
       ? [
           {
             id: 'here',
@@ -152,3 +155,26 @@ export function noteSource({ read, open }) {
     },
   };
 }
+
+/** What only the server can find: records that are not notes, and words in files and drawings. Nothing is kept. */
+export const recordSource = ({ search, open }) => ({
+  id: 'records',
+  async find(query) {
+    const typed = query.trim();
+    if (typed.length < 2) return [];
+    const hits = await search(typed);
+    return hits.map((hit) => {
+      const names = (hit.found_inside ?? []).slice(0, 3).map((one) => one.title || untitled());
+      return {
+        // The same id as from the notes, so that a note is not there twice.
+        id: `note:${hit.record_id}`,
+        title: names.length > 0 ? words('foundInside', { title: hit.title, names: names.join(', ') }) : hit.title,
+        // The server found the words, also where the title doesn't have them.
+        words: typed,
+        group: words('records'),
+        icon: 'open',
+        run: () => open(hit),
+      };
+    });
+  },
+});

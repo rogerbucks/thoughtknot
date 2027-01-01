@@ -268,6 +268,11 @@
     tlsPrivateKey: 'TLS Private Key Path (.pem, mode 0600)',
     runNpmRun:
       'Run "npm run tls-init --workspace packages/thoughtknot" to generate a local certificate, then restart ThoughtKnot.',
+    privateNotes: 'Private notes',
+    privateAbout: 'Locked with a passphrase that only you know. No assistant can read them.',
+    privateSetUp: 'Set up Private',
+    privateWords: 'private vault lock passphrase recovery key set up start',
+    saveFirst: 'Save your changes first.',
     localHttpsTls2: 'Local HTTPS (TLS) Certificate & Private Key',
     transportStatusPem: 'Transport status, PEM certificate path, and private key path',
     tlsHttpsSsl: 'tls https ssl certificate pem key loopback security transport',
@@ -1010,6 +1015,7 @@
     getReadOnlyStatus = () => null,
     onSignInRequest = null,
     changeFastmailKey = null,
+    getPrivateSetup = () => null,
   }) {
     if (!dialog) return null;
     const doc = dialog.ownerDocument || document;
@@ -1716,6 +1722,29 @@
       if (snap.locked) {
         const lockedCallout = mk(doc, 'div', 'tk-settings-callout is-warn', say('existingSecretsSealed'));
         securityHost.appendChild(lockedCallout);
+      }
+      // Only until it is done. After that, the button to unlock and lock is in the top bar.
+      const setUpPrivate = getPrivateSetup();
+      if (setUpPrivate) {
+        const card = mk(doc, 'div', 'tk-settings-card');
+        card.appendChild(mk(doc, 'h3', 'tk-settings-card-title', say('privateNotes')));
+        card.appendChild(mk(doc, 'span', 'tk-settings-hint', say('privateAbout')));
+        const go = mk(doc, 'button', 'tk-settings-btn', say('privateSetUp'));
+        go.type = 'button';
+        go.onclick = () => {
+          if (isDirty) return void setFootStatus(say('saveFirst'), 'err');
+          close();
+          setUpPrivate();
+        };
+        card.appendChild(go);
+        tagSearchable(card, {
+          tabId: 'security',
+          section: say('privateNotes'),
+          label: say('privateSetUp'),
+          hint: say('privateAbout'),
+          keywords: say('privateWords'),
+        });
+        securityHost.appendChild(card);
       }
 
       const tlsCard = mk(doc, 'div', 'tk-settings-card');

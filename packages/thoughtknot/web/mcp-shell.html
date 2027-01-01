@@ -222,7 +222,6 @@
             <button id="hostConfirmsBtn" class="mm-icon-btn danger" type="button" hidden>✅ Confirm (0)</button>
             <button id="hostAuthBtn" class="mm-icon-btn" type="button">🔑 Sign In</button>
           </div>
-          <button id="btnPalette" class="mm-icon-btn tk-palette-open" type="button" data-say="searchOrDo">🔍 Search or do anything</button>
           <button id="btnHelp" class="mm-icon-btn" type="button" title="Help" aria-label="Help" data-say-title="help" data-say-label="help" data-say="help">❓ Help</button>
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
           <button id="btnAttach" class="mm-icon-btn" type="button" hidden data-say="attach">📎 Attach</button>
@@ -446,11 +445,11 @@
     </div>
   </dialog>
 
-  <div id="floatingActionStack" class="floating-action-stack" role="toolbar" aria-label="Quick tools" aria-orientation="vertical" data-say-label="quickTools">
-    <button id="btnFloatingNote" class="fab-circle-btn" type="button" aria-label="New contextual note" title="New Note (floating quick capture)" data-say-title="newNoteHow" data-say-label="newNoteHere">✎</button>
-    <button id="btnFloatingInk" class="fab-circle-btn" type="button" data-global-ink-tool="true" aria-pressed="false" aria-label="Toggle Ink Review overlay" title="Draw Ink annotations over any screen (Esc to exit)" data-say-title="inkHow" data-say-label="inkToggle">🖍</button>
+  <div id="floatingActionStack" class="floating-action-stack" role="toolbar" aria-label="Quick tools" data-say-label="quickTools">
+    <button id="btnFloatingInk" class="fab-circle-btn" type="button" data-global-ink-tool="true" aria-pressed="false" aria-label="Toggle Ink Review overlay" title="Draw Ink annotations over any screen (Esc to exit)" data-say-title="inkHow" data-say-label="inkToggle">✏️</button>
+    <button id="btnFloatingNote" class="fab-circle-btn" type="button" aria-label="New contextual note" title="New Note (floating quick capture)" data-say-title="newNoteHow" data-say-label="newNoteHere">➕</button>
     <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page" data-say-label="filterPage">
-      <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" aria-label="Search and filter" title="Filter &amp; Search (⌘F)" data-say-title="filterKey" data-say-label="searchFilter">🔍</button>
+      <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" aria-label="Search or do anything" title="Search or do anything" data-say-title="searchOrDo" data-say-label="searchOrDo">🔍</button>
       <div class="filter-expanded">
         <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" data-say-label="filterText" data-say-hint="filterHint" />
         <span id="filterCount" class="mm-sub" style="min-width:28px;text-align:center;"></span>

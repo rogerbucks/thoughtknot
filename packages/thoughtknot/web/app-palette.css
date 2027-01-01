@@ -205,32 +205,6 @@
   }
 }
 
-.tk-palette-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tk-palette-open .tk-i {
-  width: 17px;
-  height: 17px;
-}
-
-.tk-palette-open .tk-keys kbd {
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  font-size: 13px;
-}
-
-/* A phone has a Search button by the thumb, and no keys. */
-@media (max-width: 700px) {
-  .mm-header-card .tk-palette-open,
-  .tk-palette-open .tk-keys {
-    display: none;
-  }
-}
-
 .tk-palette-foot {
   flex: none;
   display: flex;
