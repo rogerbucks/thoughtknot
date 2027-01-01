@@ -2,7 +2,7 @@
 // What the user makes of a step (#3573), what follows from it, and how sure the app is of the evidence.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { softDeleteEdge } from '../src/core-repo-crud.mjs';
+import { listPlacements, softDeleteEdge } from '../src/core-repo-crud.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { joinSteps, readResearch } from '../src/research-links.mjs';
@@ -73,6 +73,23 @@ test('a new draft starts with all the words, and with the evidence and reasons o
     ['contradicts doubt', 'rests_on base', 'supports gauge'],
   );
   assert.equal(links('plan').length, 4, 'the older one keeps its own');
+});
+
+test('a thesis has one draft at a time, with its items, and one that is marked private has none', (t) => {
+  const v = open(t, 'plan', 'bed', 'pond');
+  v.put('plan', 'bed', 0);
+  v.put('plan', 'pond', 1);
+  v.set('plan', { step: 'thesis', result: { is: 'held' } });
+  const { id } = user(() => revise(v.repo, { id: 'plan' }, BY_ME));
+  assert.deepEqual(
+    listPlacements(v.db, { parentId: id }).map((one) => one.child_id),
+    ['bed', 'pond'],
+  );
+  assert.equal(user(() => revise(v.repo, { id: 'plan' }, BY_ME)).id, id, 'the draft that was started');
+  v.set(id, { result: { is: 'held' } });
+  // A mark from before those were refused.
+  v.db.db.prepare('UPDATE nodes SET properties_json = \'{"privacy_tier":"private"}\' WHERE id = ?').run(id);
+  assert.throws(() => user(() => revise(v.repo, { id }, BY_ME)), /marked private/);
 });
 
 test('undoing that a thesis is held takes its check back too', (t) => {

@@ -127,10 +127,14 @@ const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/research/links$
 function saveStep(ctx, note, send, message) {
   const { screen, local } = ctx;
   const again = async () => {
-    await saveMany(ctx, send, message);
-    await ask(ctx, note);
+    try {
+      await saveMany(ctx, send, message);
+    } finally {
+      // After a refusal too: it shows what is there now, and what was typed is kept for the next try.
+      await ask(ctx, note);
+      if (local.research?.of === note.id) draw(ctx, note);
+    }
     if (local.research?.of !== note.id) return;
-    draw(ctx, note);
     screen.body.research.querySelector?.('button')?.focus?.();
   };
   return screen.run(again, { stays: true });

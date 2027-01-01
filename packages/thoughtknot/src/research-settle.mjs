@@ -5,6 +5,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { writersOfReasons } from './core-repo-reasons.mjs';
 import { reasonsIn } from './reasons.mjs';
+import { isMarkedPrivate } from './marked-private.mjs';
 import { needMe } from './research-guard.mjs';
 import { joinSteps, linksOf } from './research-links.mjs';
 import { isMyLink } from './research-mine.mjs';
@@ -57,7 +58,33 @@ function takeEvidence(repo, db, { from, to }, ctx) {
   }
 }
 
-/** Starts a new draft of a thesis. The one it is made from stays held until the new one is. */
+const PLACE = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order', 'frozen_snapshot_id'];
+/** What is in the older one is in the new draft too, in the same places. An item can be in several notes. */
+function takeItems(repo, db, { from, to }, ctx) {
+  const rows = db.prepare(
+    `SELECT p.* FROM placements p JOIN nodes n ON n.id = p.child_id AND n.deleted_at IS NULL
+     WHERE p.parent_id = ? AND p.deleted_at IS NULL ORDER BY p.order_idx, p.rowid`,
+  );
+  for (const row of rows.all(from)) {
+    const place = Object.fromEntries(PLACE.map((name) => [name, row[name]]));
+    const properties_json = JSON.parse(row.properties_json || '{}');
+    repo.createPlacement({ ...place, properties_json, parent_id: to, child_id: row.child_id }, ctx);
+  }
+}
+
+/** The draft that the user started from this thesis and did not hold yet. */
+function draftOf(repo, db, id) {
+  const rows = db.prepare('SELECT * FROM edges WHERE to_id = ? AND kind = ? AND deleted_at IS NULL');
+  const made = rows.all(id, REVISES).filter((one) => isMyLink(db, one));
+  return made
+    .map((one) => repo.getNode(one.from_id))
+    .find((one) => one && stepOf(repo.studioDb, one)?.state === 'draft');
+}
+
+/**
+ * Starts a new draft of a thesis, or gives the one that was started. The one it is made from stays held until the new one
+ * is.
+ */
 export function revise(repo, { id }, ctx = {}) {
   needMe();
   needSteps(repo.studioDb);
@@ -67,16 +94,32 @@ export function revise(repo, { id }, ctx = {}) {
     if (!old) throw new Refusal('not_found', `Node not found: ${id}`);
     if (stepOf(joined.studioDb, old)?.state !== 'held')
       throw new Refusal('schema', 'Only a thesis that you hold is revised.');
+    const begun = draftOf(joined, db, id);
+    if (begun) return begun;
+    // The new note would lose the mark, and with it what keeps the words from assistants.
+    if (isMarkedPrivate(old.content_json) || isMarkedPrivate(old.properties_json))
+      throw new Refusal(
+        'forbidden',
+        'This note is marked private. Move it to Private, or take the mark off, to revise it.',
+      );
     const content = JSON.parse(old.content_json || '{}');
     const words = Object.fromEntries(WORDS.filter((name) => content[name] !== undefined).map((n) => [n, content[n]]));
     const reasons = myReasons(db, old);
-    const { role, kind, topic, title } = old;
+    const { role, kind, topic, title, default_layout } = old;
     const made = joined.createNode(
-      { role, kind, topic, title, content_json: { ...words, ...reasons, research: { step: 'thesis' } } },
+      {
+        role,
+        kind,
+        topic,
+        title,
+        default_layout,
+        content_json: { ...words, ...reasons, research: { step: 'thesis' } },
+      },
       ctx,
     );
     const properties_json = { why: 'A newer version of this thesis.', research: { at: nowUtcZ() } };
     joined.createEdge({ from_id: made.id, to_id: id, kind: REVISES, properties_json }, ctx);
+    takeItems(joined, db, { from: id, to: made.id }, ctx);
     takeEvidence(joined, db, { from: id, to: made.id }, ctx);
     return made;
   }).result;

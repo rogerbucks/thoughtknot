@@ -70,7 +70,7 @@ const say = wordsFor('researchStep', {
   medium: 'Confidence: medium.',
   high: 'Confidence: high.',
   nothing: 'There is no evidence yet.',
-  note: '“{title}” is not settled or checked.',
+  note: '“{title}” did not come out as supported or checked.',
   noteLess: '“{title}” is not checked by you.',
   whyReason: 'Not every reason in the note is confirmed.',
   against: 'Something contradicts it.',
@@ -238,9 +238,10 @@ function drawEarlier({ ctx, body, found }) {
   const list = mk(doc, 'ul', 'tk-research-earlier');
   for (const one of found.earlier) {
     const state = say(one.part === 'refute' ? 'refute' : one.is);
-    const words = [say('on', { state, day: dayOf(one.at) }), one.why ?? one.text];
-    const line = mk(doc, 'li', '', words.filter(Boolean).join('. '));
+    const line = mk(doc, 'li', '', say('on', { state, day: dayOf(one.at) }));
     line.dir = 'auto';
+    const words = one.why ?? one.text;
+    if (words) line.append(renderMarkdownBody(doc, words, 'tk-why-words'));
     list.append(line);
   }
   box.append(top, list);

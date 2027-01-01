@@ -173,3 +173,25 @@ test('a thesis is held, then revised in a new note, and the older one says where
   await fx.press('research');
   assert.match(shown(fx), /Revised: \[?garden/);
 });
+
+test('a save that is refused shows what is there now, and keeps what was typed for the next try', async (t) => {
+  const { fx } = await open(t);
+  const change = (rev) => ({ method: 'POST', body: { id: 'garden', rev, change: { step: 'hypothesis' } } });
+  await fx.api('/api/core/research/research/step', change(fx.repo.getNode('garden').rev));
+  await again(fx);
+  await fx.press('research');
+  await fx.press('research-settle');
+  await fx.press('research-is-refuted');
+  const box = fx.byKey('research-text');
+  box.value = 'No rain';
+  box.dispatch('input', {});
+  fx.repo.updateNode('garden', fx.repo.getNode('garden').rev, { title: 'garden now' });
+  await fx.press('research-text-save').catch(() => {});
+  await untilQuiet();
+  assert.match(shown(fx), /Hypothesis · Untested/);
+  await fx.press('research-settle');
+  assert.equal(fx.byKey('research-text').value, 'No rain');
+  await fx.press('research-text-save');
+  await untilQuiet();
+  assert.match(shown(fx), /Hypothesis · Refuted/);
+});
