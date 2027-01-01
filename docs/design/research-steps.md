@@ -184,7 +184,8 @@ as in [workspaces.md](workspaces.md).
 "Research steps" is one setting of a [workspace](workspaces.md#workflow-for-each-workspace-proposed), beside the one for when changes
 are used. They are separate: one is about approval, the other about the stages of thinking.
 
-- It is off to start. With it on, Add offers the words, and one view shows the steps from question to thesis.
+- It is off to start. With it on, Add offers the words, and one view shows the steps. It opens from the Search window as
+  "Research steps": theses, then findings, then hypotheses, and what rests on something that failed. A press opens the note.
 - The steps guide and never block. Any note can be written without them, and joined to them later.
 - Turning it off hides the kinds, the states, likelihood and the view. It deletes and changes nothing.
 - **Challenged and Recheck always show, on or off.** They belong to Review, and hiding a warning would be a fault.
