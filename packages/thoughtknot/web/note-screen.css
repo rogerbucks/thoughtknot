@@ -2270,6 +2270,11 @@
   opacity: 0.45;
 }
 
+/* Below a closed item. What goes over its sides or its top stays. */
+.tk-kept-ink.is-cut {
+  clip-path: inset(-100vmax -100vmax 0 -100vmax);
+}
+
 .tk-kept-ink polyline,
 .tk-live-ink polyline {
   fill: none;

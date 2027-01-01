@@ -19,6 +19,8 @@ const GROWS = ['load', 'loadedmetadata', 'toggle'];
 const UNDER = 8;
 /** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
 const SLIP = 20;
+/** How far below a closed item a ring drawn round it can reach, in pixels. */
+const ROUND = 32;
 
 /** What is stored with a drawing about the shape of what it is on, or null for one from before that was kept. */
 export function keptOf(node) {
@@ -187,9 +189,11 @@ function showWhole({ el, w, room, least, drawings }, shifts) {
  * and so is an item with a height of its own (note-screen.css).
  */
 function holdLines({ el, w, drawings }) {
-  if (!w || el.classList.contains('is-root')) return;
+  if (el.classList.contains('is-root')) return;
   const lows = drawings.flatMap(({ isFree, lines }) =>
-    isFree ? [] : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
+    !w || isFree
+      ? []
+      : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
   );
   // Also when there is none, because it would take the one of the note around it.
   el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(0, ...lows))}px`);
@@ -216,6 +220,21 @@ const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
       return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
     }),
   );
+
+/**
+ * A closed item shows no drawing below its border (#3849): what was drawn on it while it was open is cut off there. A ring
+ * drawn round it closed reaches only a little further, and stays whole.
+ */
+function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
+  const isShut = el.classList.contains('is-folded') || Boolean(el.parentElement?.classList.contains('is-mini'));
+  const isFar = drawings.some(({ lines, isFree }, i) =>
+    lines.some(
+      ({ points, size: own }) =>
+        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > el.offsetHeight + ROUND,
+    ),
+  );
+  svg?.classList.toggle('is-cut', isShut && isFar);
+}
 
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
 function makeReach({ el, drawings }, shifts) {
@@ -280,6 +299,7 @@ function draw(all) {
     one.el.append(next);
     Object.assign(one, { key, svg: next });
   }
+  for (const at of measured) cutWhenShut(at);
   openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
 }
 

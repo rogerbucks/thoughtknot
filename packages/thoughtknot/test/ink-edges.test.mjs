@@ -70,9 +70,10 @@ test('a line over the edge of its item opens it, one inside does not, and it cut
 });
 
 test('an item is as high as the lowest line on it, unless the drawing changes shape with it', () => {
-  for (const [isFree, least] of [
-    [false, '140px'],
-    [true, '0px'],
+  for (const [isFree, w, least] of [
+    [false, 200, '140px'],
+    [true, 200, '0px'],
+    [true, null, '0px'],
   ]) {
     const { el, svg } = make();
     svg.remove();
@@ -81,7 +82,7 @@ test('an item is as high as the lowest line on it, unless the drawing changes sh
     el.style.setProperty = (name, value) => name === '--tk-ink-low' && (low = value);
     const size = { width: 200, height: 100 };
     const lines = [{ id: 'l', points: [[0.1, 0.1], [0.2, 1.3]], size, width: 2 }]; // prettier-ignore
-    drawKeptInk([{ el, w: 200, drawings: [{ id: 'd', lines, isFree }] }]);
+    drawKeptInk([{ el, w, drawings: [{ id: 'd', lines, isFree }] }]);
     assert.equal(low, least);
   }
 });
@@ -115,4 +116,21 @@ test('the pens go above the round buttons when those have words', async (t) => {
   ui.floats.offsetWidth = 102;
   run();
   assert.ok(!fx.hostEl.classList.contains('has-wide-floats'));
+});
+
+test('a closed item cuts off what hung far below it, and keeps a ring drawn round it', () => {
+  const size = { width: 200, height: 300 };
+  for (const [className, low, isCut] of [
+    ['is-folded', 0.9, true],
+    ['is-folded', 0.4, false],
+    ['', 0.9, false],
+  ]) {
+    const { el, svg } = make();
+    svg.remove();
+    el.className = className;
+    Object.assign(el, { offsetHeight: 100, clientLeft: 0, clientTop: 0 });
+    const lines = [{ id: 'l', points: [[-0.05, -0.05], [1.05, low]], size, width: 2 }]; // prettier-ignore
+    drawKeptInk([{ el, w: null, drawings: [{ id: 'd', lines, isFree: false }] }]);
+    assert.equal(el.querySelector('.tk-kept-ink').classList.contains('is-cut'), isCut, `${className} ${low}`);
+  }
 });
