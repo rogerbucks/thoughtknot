@@ -119,8 +119,9 @@
   font-size: calc(1.1em * var(--look-head-size, 1));
 }
 
-/* In a list, what is at the top is a heading with a mark, what it holds is a tinted panel, and a note is a white card. */
-.is-root > .layout-body-flow > .tk-slot > .tk-container.chrome-whisper:not(.is-selected) {
+/* In a list, what is at the top is a heading with a mark, what it holds is a tinted panel, and a note is a white card.
+   A look that the user gave it goes over this, so `:where` adds no weight. */
+.tk-container.chrome-whisper:where(.is-root > .layout-body-flow > .tk-slot > :not(.is-selected, .has-theme)) {
   border-color: transparent;
   background: none;
 }
