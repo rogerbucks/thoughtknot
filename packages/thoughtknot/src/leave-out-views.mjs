@@ -1,11 +1,11 @@
 // What is left out for an AI without a kind of work, such as Finance (#3584, docs/design/ai-levels.md). It is done in the
 // database and not in each tool: on a connection of its own, every table is hidden behind a view with the same name that
 // doesn't have those rows. So a tool, a total or a search that knows nothing about this can't read them either.
-import { FORMULAS } from '../web/field-cells.js';
 import { TYPES_BY_JOB } from './ai-tool-jobs.mjs';
 import { newAnswers } from './core-repo-formulas.mjs';
-import { FINANCE_TOPICS, isInFinanceTopic } from './finance-topics.mjs';
-import { guardOptions, listKept, listOptions, optionColumns } from './leave-out-options.mjs';
+import { isInFinanceTopic } from './finance-topics.mjs';
+import { guardOptions, listKept, listOptions, namesOne, optionColumns } from './leave-out-options.mjs';
+import { hasTotal, OUT, isIn, isSeenView, ROWS, ONLY_VIEWS } from './leave-out-rows.mjs';
 import { guardUntold } from './letting-go.mjs';
 import {
   DATA_KINDS,
@@ -18,8 +18,9 @@ import {
   stampOf,
 } from './only-for-user.mjs';
 import { Refusal } from './schema.mjs';
+import { DRAFTS, VIEWS, isViewJob, listUserViews } from './user-views.mjs';
 
-const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: DATA_KINDS, [MARKED]: [] });
+const TYPES = Object.freeze({ ...TYPES_BY_JOB, [DATA_TABLES]: DATA_KINDS, [MARKED]: [], [VIEWS]: [], [DRAFTS]: [] });
 
 const quoted = (list) => list.map((word) => `'${word}'`).join(',');
 /** A record can say its type in any of these. */
@@ -41,59 +42,6 @@ const SAYS_WHAT_IT_IS_ON = 'itemId item_id recordId node_id from to parent_id ch
 
 /** Typing that is not saved, and a reminder that is done, are kept this long. */
 const KEPT_DAYS = 30;
-
-/** A total that was kept beside a formula, in an older version, can have been worked out from what is left out. */
-const hasTotal = (column) => `instr(${column}, '${FORMULAS}') > 0`;
-
-const OUT = 'SELECT id FROM temp.left_out';
-const isIn = (column) => `${column} NOT IN (${OUT})`;
-const seen = (column, table, key = 'id') => `${column} IN (SELECT ${key} FROM temp.${table})`;
-const isTie = 'id NOT IN (SELECT id FROM temp.left_out_ties)';
-const oneOf = (table, key) => `(table_name = '${table}' AND ${seen('record_id', table, key)})`;
-
-/** Which rows of each table are there. A table without a line here is empty, until someone has thought about it. */
-export const ROWS = Object.freeze({
-  // An old import kept versions of records in here.
-  vault_meta: `key NOT LIKE 'backup_history%' AND key NOT IN ('data_emptying', '${FINANCE_TOPICS}') AND key NOT IN (SELECT key FROM temp.left_out_kept)`,
-  nodes: isIn('id'),
-  edges: `${isIn('from_id')} AND ${isIn('to_id')} AND ${isTie}`,
-  placements: `${isIn('parent_id')} AND ${isIn('child_id')} AND ${isTie}`,
-  node_tags: isIn('node_id'),
-  node_goals: isIn('node_id'),
-  node_blobs: isIn('node_id'),
-  blobs: seen('blob_id', 'node_blobs', 'blob_id'),
-  datasets: isIn('dataset_id'),
-  data_changes: isIn('dataset_id'),
-  // What a person pasted and hasn't used yet. No assistant reads it, whatever it may see. The user's window does.
-  data_pastes: '0',
-  spans: isIn('node_id'),
-  ink_strokes: isIn('ink_node_id'),
-  timeline_tracks: `${isIn('container_id')} AND (audio_node_id IS NULL OR ${isIn('audio_node_id')})`,
-  timeline_cues: `${isIn('target_node_id')} AND ${seen('track_id', 'timeline_tracks')}`,
-  view_overrides: isIn('target_container_id'),
-  fields: 'id NOT IN (SELECT id FROM temp.left_out_fields)',
-  snapshots: `${isIn('root_node_id')} AND id NOT IN (SELECT id FROM temp.left_out_copies)`,
-  baselines: `${isIn('node_id')} AND id NOT IN (SELECT id FROM temp.left_out_copies)`,
-  revisions: `(${[
-    ...'nodes edges placements timeline_tracks timeline_cues view_overrides fields snapshots baselines'
-      .split(' ')
-      .map((table) => oneOf(table, 'id')),
-    oneOf('spans', 'span_id'),
-    // Many strokes at once are logged under their drawing.
-    oneOf('ink_strokes', 'stroke_id'),
-    `(table_name = 'ink_strokes' AND ${seen('record_id', 'nodes')})`,
-    oneOf('datasets', 'dataset_id'),
-    `(table_name LIKE 'ds\\_%' ESCAPE '\\' AND ${seen('record_id', 'datasets', 'dataset_id')})`,
-    `(table_name = 'steps' AND NOT EXISTS (SELECT 1 FROM main.revisions o
-        WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
-    // What the user is asked about two versions of a note, and what they decided about a change or a whole note.
-    `(table_name = 'clashes' AND ${seen('record_id', 'nodes')})`,
-    `(table_name = 'reviews' AND NOT EXISTS (SELECT 1 FROM temp.left_out l WHERE 'note/' || l.id = revisions.record_id)
-      AND NOT EXISTS (SELECT 1 FROM main.revisions o
-        WHERE o.tx_id = revisions.record_id AND o.record_id IN (${OUT})))`,
-  ].join(' OR ')}) AND NOT ${hasTotal('diff_json')}
-    AND CAST(rev_id AS TEXT) NOT IN (SELECT id FROM temp.left_out_revisions UNION ALL SELECT id FROM temp.left_out_told)`,
-});
 
 const holdsOne = (column) =>
   `EXISTS (SELECT 1 FROM json_tree(${column}) j WHERE j.type = 'text' AND j.atom IN (SELECT ref FROM temp.left_out_refs))`;
@@ -158,6 +106,7 @@ const LISTS = Object.freeze({
   left_out_kept: ['key', 'is_its_own'],
   left_out_options: ['id', 'deltas_json'],
   left_out_told: ['id'],
+  left_out_views: ['id'],
 });
 /** The lists of the last calls, for each open vault. Making them reads every frozen copy, so a call takes them from here. */
 const madeFor = new WeakMap();
@@ -191,6 +140,7 @@ function listLeftOut(db, jobs, from = null, before = null) {
 
 /** Lists what is left out: the records, the frozen copies that hold one, and the fields that only they have. */
 function makeLists(db, jobs, from) {
+  if (jobs.every(isViewJob)) return listUserViews(db, jobs, { namesOne });
   const types = typesFor(jobs);
   const addTypes = (some) =>
     db.exec(`INSERT OR IGNORE INTO temp.left_out SELECT id FROM main.nodes n WHERE ${isOfType('n', some)}`);
@@ -218,7 +168,15 @@ function makeLists(db, jobs, from) {
     db.exec(`INSERT OR IGNORE INTO temp.left_out_copies SELECT id FROM main.baselines
       WHERE ${holdsOne('node_json')} OR ${holdsOne('items_json')} OR ${hasTotal('node_json')}`);
   }
-  if (!hasTable(db, 'fields')) return;
+  if (hasTable(db, 'fields')) listFields(db);
+  const column = (sql) => db.prepare(sql).pluck().all();
+  const fields = column('SELECT id FROM temp.left_out_fields');
+  const titles = column(`SELECT DISTINCT title FROM main.nodes WHERE id IN (${OUT}) AND title <> ''`);
+  listUserViews(db, jobs, { refs, fields, titles, namesOne });
+}
+
+/** The fields that only have a value on what is left out. */
+function listFields(db) {
   const has = (rows) =>
     `EXISTS (SELECT 1 FROM main.nodes n, json_each(n.properties_json) p WHERE n.id ${rows} (${OUT}) AND p.key = f.storage_key)`;
   db.exec(
@@ -241,11 +199,13 @@ export function hideBehindViews(db, jobs, { from = null, isWindow = false } = {}
   db.prepare('SELECT 1 FROM main.vault_meta LIMIT 1').get();
   listLeftOut(db, jobs, from, before);
   const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table'").pluck().all();
+  const isOnlyViews = jobs.every(isViewJob);
   for (const name of tables) {
-    if (isOfTheIndex(name)) continue;
+    if (isOfTheIndex(name) || (isOnlyViews && !Object.hasOwn(ONLY_VIEWS, name))) continue;
     // Each table of data is named after the note that it belongs to, and is found through `datasets`.
     const isData = name.startsWith('ds_');
-    const known = Object.hasOwn(ROWS, name) ? ROWS[name] : '0';
+    const from = isOnlyViews ? ONLY_VIEWS : ROWS;
+    const known = Object.hasOwn(from, name) ? from[name] : '0';
     const rows = isData
       ? `EXISTS (SELECT 1 FROM temp.datasets d WHERE d.table_name = '${name}')`
       : isWindow && name === 'data_pastes'
@@ -255,7 +215,7 @@ export function hideBehindViews(db, jobs, { from = null, isWindow = false } = {}
       `CREATE TEMP VIEW "${name}" AS SELECT rowid AS rowid, ${name === 'view_overrides' ? optionColumns(db) : '*'} FROM main."${name}" WHERE ${rows}`,
     );
   }
-  workOutTotals(db);
+  if (!isOnlyViews) workOutTotals(db);
 }
 
 /**
@@ -291,19 +251,23 @@ export function guardChanges(db, jobs, from = null) {
   listLeftOut(db, jobs, from, from && stampOf(from));
   const isTie = (id) => `${id} IN (SELECT id FROM temp.left_out_ties)`;
   const UNTOLD = 'SELECT id FROM temp.left_out_untold';
-  const untold = db.prepare(`SELECT @id IN (${UNTOLD}) OR ${isTie('@id')}`).pluck();
+  const untold = db.prepare(`SELECT @id IN (${UNTOLD}) OR ${isTie('@id')} OR NOT ${isSeenView('@id')}`).pluck();
   guardOptions(db, readRefs(db, { isByRow: true }));
   guardUntold(db, (id) => Boolean(untold.get({ id })));
   db.function('refuse_left_out', () => {
     throw new Refusal('not_found', NOT_THERE);
   });
+  const refuse = (name, when, table, test) =>
+    db.exec(`CREATE TEMP TRIGGER "left_out_${table}_${name}" BEFORE ${when} ON main."${table}"
+      WHEN ${test} BEGIN SELECT refuse_left_out(); END`);
+  // A view goes along when its note is deleted, and the assistant isn't told that there was one.
+  for (const when of ['UPDATE', 'DELETE'])
+    refuse(`user_${when}`, when, 'view_overrides', `is_letting_go() = 0 AND NOT ${isSeenView('OLD.id')}`);
+  if (jobs.every(isViewJob)) return;
   const isOut = (...columns) => columns.map((column) => `${column} IN (${OUT})`).join(' OR ');
   // The note that holds what no assistant is told of can still be deleted, and then that goes along (letting-go.mjs).
   const unlessGoing = (test, ids) =>
     `CASE is_letting_go() WHEN 1 THEN ${ids.map((id) => `(${isOut(id)} AND ${id} NOT IN (${UNTOLD}))`).join(' OR ')} ELSE ${test} END`;
-  const refuse = (name, when, table, test) =>
-    db.exec(`CREATE TEMP TRIGGER "left_out_${table}_${name}" BEFORE ${when} ON main."${table}"
-      WHEN ${test} BEGIN SELECT refuse_left_out(); END`);
   const isNewOne = jobs.includes('finance')
     ? `(${isOfType('NEW', types)} OR ${isInFinanceTopic('NEW')})`
     : isOfType('NEW', types);
@@ -376,7 +340,8 @@ export const readRefs = (db, { isByRow }) =>
              WHERE id NOT IN (${OUT}) AND json_extract(properties_json, '$._legacy_id') IS NOT NULL)
          ${isByRow ? `UNION ${OUT}` : ''}
          UNION SELECT value FROM (${TIE_IDS('edges', 'from_id', 'to_id')} UNION ${TIE_IDS('placements', 'parent_id', 'child_id')})
-           WHERE value IS NOT NULL`,
+           WHERE value IS NOT NULL
+         UNION SELECT id FROM temp.left_out_views`,
       )
       .pluck()
       .all(),

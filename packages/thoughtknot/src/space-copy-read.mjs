@@ -3,6 +3,7 @@ import { sha256Canonical } from './core-repo-helpers.mjs';
 import { withoutTheirs } from './research-mine.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { isStoredFileRel } from './stored-files.mjs';
+import { DRAFT_OWNER } from './user-views.mjs';
 
 const MOST_NOTES = 5000;
 export const GENERAL = 'workspace-main';
@@ -104,7 +105,7 @@ const ROWS = Object.freeze({
   timeline_cues: `SELECT c.* FROM timeline_cues c JOIN timeline_tracks t ON t.id = c.track_id
     WHERE t.container_id ${LIST} AND t.deleted_at IS NULL AND c.target_node_id ${LIST} ORDER BY c.id`,
   view_overrides: `SELECT * FROM view_overrides WHERE target_container_id ${LIST} AND deleted_at IS NULL
-    AND persistence = 'saved' ORDER BY id`,
+    AND persistence = 'saved' AND owner_id <> '${DRAFT_OWNER}' ORDER BY id`,
 });
 
 /**

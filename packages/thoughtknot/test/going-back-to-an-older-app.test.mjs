@@ -9,7 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { computeConfirmDigest, sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
-import { listViewOverrides } from '../src/core-repo-crud.mjs';
+import { listViewOverrides } from '../src/user-views.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { EnvKeyProvider, deriveSubkeys } from '../src/key-ring.mjs';
 import { applyMigrations, getLatestSchemaVersion, openEncryptedSqlite, openResearchDb } from '../src/sqlite-engine.mjs';

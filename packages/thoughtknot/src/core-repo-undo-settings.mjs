@@ -3,6 +3,7 @@
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { mergeObject, parse } from './core-repo-undo-merge.mjs';
 import { isPlainObject } from './schema.mjs';
+import { DRAFT_OWNER, FIRST_OWNER, draftOf } from './user-views.mjs';
 
 /**
  * The settings that are one choice, taken whole. The parts of any other are each set by themselves, such as the width of
@@ -11,9 +12,9 @@ import { isPlainObject } from './schema.mjs';
 const WHOLE = new Set(['group', 'filter', 'matrix']);
 const partsOf = (one, other) =>
   Object.keys(one).filter((key) => !WHOLE.has(key) && isPlainObject(one[key]) && isPlainObject(other[key]));
-const OWNERS = new Set(['app:options', 'app:timeline']);
+const OWNERS = new Set(['app:options', 'app:timeline', DRAFT_OWNER, FIRST_OWNER]);
 
-/** Whether a row holds the settings of a note or of its timeline. There is one of each. */
+/** Whether a row holds the settings of a note, of its timeline, or what was tried on one view. There is one of each. */
 export const hasSettings = (row) => OWNERS.has(row.owner_id);
 
 /**
@@ -24,13 +25,14 @@ export function withoutFirst(first, now, out) {
   const [then, current] = [first, now].map((raw) => parse(raw ?? ''));
   if (!then || !current) return null;
   const parts = partsOf(then, current);
-  // The number of the way of storing stays.
-  const before = { ...Object.fromEntries(parts.map((key) => [key, {}])), v: current.v };
-  const next = mergeObject({ before, after: { ...then, v: current.v }, now: current }, ['deltas_json'], out);
+  // The number of the way of storing stays, and so does the view that a draft is of.
+  const fixed = { v: current.v, ...(current.of === undefined ? {} : { of: current.of }) };
+  const before = { ...Object.fromEntries(parts.map((key) => [key, {}])), ...fixed };
+  const next = mergeObject({ before, after: { ...then, ...fixed }, now: current }, ['deltas_json'], out);
   for (const key of parts) if (Object.keys(next[key]).length === 0) delete next[key];
   // One that says nothing was made with the row, and goes with it.
   for (const key of Object.keys(then)) if (then[key] === null && next[key] === null) delete next[key];
-  return Object.keys(next).some((key) => key !== 'v') || out.length > 0 ? canonicalJson(next) : null;
+  return Object.keys(next).some((key) => !['v', 'of'].includes(key)) || out.length > 0 ? canonicalJson(next) : null;
 }
 
 /** Where in the history of changes the settings of a row were last written. To remove the row is no such change. */
@@ -53,12 +55,15 @@ function isNewer(db, row, other) {
  * a setting, the row that was written last wins.
  */
 export function withOther(db, row) {
-  const other = db
-    .prepare(
-      `SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND id <> ? AND deleted_at IS NULL
+  const isDraft = row.owner_id === DRAFT_OWNER;
+  const other = isDraft
+    ? draftOf(db, row.target_container_id, parse(row.deltas_json)?.of)
+    : db
+        .prepare(
+          `SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND id <> ? AND deleted_at IS NULL
         ORDER BY updated_at DESC LIMIT 1`,
-    )
-    .get(row.target_container_id, row.owner_id, row.id);
+        )
+        .get(row.target_container_id, row.owner_id, row.id);
   if (!other) return null;
   const [mine, theirs] = [row, other].map((one) => parse(one.deltas_json));
   if (!mine || !theirs) return { other, deltas_json: other.deltas_json };

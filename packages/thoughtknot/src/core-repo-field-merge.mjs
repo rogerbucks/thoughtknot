@@ -16,6 +16,7 @@ import { readRow, write } from './core-repo-undo-rows.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
+import { USER_VIEWS_SQL } from './user-views.mjs';
 
 /** The two fields, when they can be put together. */
 function readPair(fields, fromId, intoId) {
@@ -217,7 +218,7 @@ function renameInViews(db, ctx, same) {
     return next;
   };
   const views = db.prepare(
-    `SELECT * FROM view_overrides WHERE owner_id = 'app:options' AND deleted_at IS NULL AND instr(deltas_json, ?) > 0`,
+    `SELECT * FROM view_overrides WHERE owner_id IN ('app:options', ${USER_VIEWS_SQL}) AND deleted_at IS NULL AND instr(deltas_json, ?) > 0`,
   );
   for (const row of views.all(from.id)) {
     const view = JSON.parse(row.deltas_json);
