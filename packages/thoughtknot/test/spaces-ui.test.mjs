@@ -6,6 +6,7 @@ import { setImmediate as tick } from 'node:timers/promises';
 import { showSpaceName, spaceTag } from '../web/space-name.js';
 import { keepPrivateIn } from '../web/private-lock.js';
 import { moveRows } from '../web/note-screen-move.js';
+import { whyFailed } from '../web/common-words.js';
 import { copyRowFor } from '../web/spaces-copy.js';
 import { createSpaces, lineOf } from '../web/spaces-ui.js';
 import { makeFakeDoc } from './fake-dom.mjs';
@@ -594,6 +595,13 @@ test('the panel is shut before the window for another workspace opens, so Escape
   assert.deepEqual(done, ['panel shut']);
 });
 
+test('a note that was moved away is named in words, not by its id (G16)', () => {
+  const gone = { code: 'not_found', error: 'Node not found: bed-1' };
+  assert.match(whyFailed(gone, 404), /no longer here/);
+  assert.equal(whyFailed({ code: 'not_found', error: 'Topic not found' }, 404), 'Topic not found');
+  assert.equal(whyFailed({}, 500), 'Request failed (500)');
+});
+
 test('an outside assistant from before is one card, and the answer needs no code', async () => {
   const olds = [
     { id: 'tok-1', name: 'Reader', answer: null },
@@ -608,10 +616,16 @@ test('an outside assistant from before is one card, and the answer needs no code
 });
 
 test('one that needs repair can be looked at again from its own screen', async () => {
-  const { press, asked } = await opened({
+  const { press, asked, dialog } = await opened({
     spaces: [line(HERE, 'My notes'), line(THERE, 'Client A', { state: 'repair' })],
   });
   await press('Change Client A');
+  const main = dialog.querySelectorAll('button').filter((one) => /(^| )is-main( |$)/.test(one.className));
+  assert.deepEqual(
+    main.map((one) => one.textContent),
+    ['Check it again'],
+    'one main button',
+  );
   await press('Check it again');
   assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/check`, {}]]);
 });

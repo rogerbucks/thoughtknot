@@ -43,7 +43,7 @@ import { createPrivateSetup } from './private-setup.js';
 import { isNote, recordWords, showAsPage } from './record-page.js';
 import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
-import { allResearch } from './common-words.js';
+import { allResearch, whyFailed } from './common-words.js';
 import { region } from './region.js';
 
 const say = wordsFor('app', {
@@ -486,7 +486,7 @@ async function request(url, { method = 'GET', body, file, signal } = {}) {
     if (el.authDialog.isConnected !== false) openAuthDialog();
   }
   if (!res.ok && res.status !== 202) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(whyFailed(data, res.status));
     window.__TK_PROBLEMS__?.saw(data, method !== 'GET');
     err.status = res.status;
     err.code = data.code || '';
