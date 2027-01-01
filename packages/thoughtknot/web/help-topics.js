@@ -557,6 +557,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'app.settings',
   },
   {
+    id: 'swipes',
+    title: 'Use swipes on a touch screen',
+    also: 'swipe gesture touch finger flick slide phone tablet turn off note notes view tab',
+    steps: [
+      'Swipe sideways over a note to go to its next view. The tabs do the same.',
+      'On a phone, swipe up on the bar at the foot for Navigate, and down on the top of a panel to close it.',
+      'To turn them off, open Settings, then Appearance, and look for Swipes.',
+    ],
+    at: ['notes'],
+    run: 'app.settings',
+  },
+  {
     id: 'remind',
     title: 'Get a reminder',
     also: 'remind nudge notify alert bell later snooze quiet time to-do todo note notes',

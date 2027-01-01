@@ -52,6 +52,9 @@
     wcagYContrast: 'wcag a11y contrast focus target icon labels vision motor keyboard',
     lessScreen: 'Less on screen',
     oneNextStep: 'One next step and one part of a screen at a time',
+    swipes: 'Swipes',
+    swipesTouch: 'Shortcuts with a finger, each with a button that does the same',
+    swipeGesture: 'swipe gesture touch finger flick slide',
     focusCalmQuiet: 'focus calm quiet simple busy adhd overwhelmed declutter',
     reminders: 'Reminders',
     remindersQuietTime: 'Reminders and quiet time',
@@ -747,6 +750,17 @@
         keywords: say('focusCalmQuiet'),
       });
       hostEl.append(less);
+    }
+    const swipes = window.__TK_SWIPES__?.settingsCard(() => renderAppearanceSection(doc, hostEl));
+    if (swipes) {
+      tagSearchable(swipes, {
+        tabId: 'appearance',
+        section: say('accessibility'),
+        label: say('swipes'),
+        hint: say('swipesTouch'),
+        keywords: say('swipeGesture'),
+      });
+      hostEl.append(swipes);
     }
     const remind = window.__TK_REMINDERS__?.settingsCard();
     if (remind) {
