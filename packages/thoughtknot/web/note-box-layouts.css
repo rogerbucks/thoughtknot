@@ -142,7 +142,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(220px * var(--tk-text-scale, 1))), 1fr));
   align-items: start;
 
-  &.is-empty:not(.is-dragging *) {
+  &.is-empty:not(.is-dragging :where(.is-empty)) {
     display: none;
   }
 
@@ -163,7 +163,7 @@
 }
 
 .layout-body-matrix > .tk-axis,
-.layout-body-matrix > .tk-lane.is-empty:not(.is-dragging *) {
+.layout-body-matrix > .tk-lane.is-empty:not(.is-dragging :where(.is-empty)) {
   display: none;
 }
 
