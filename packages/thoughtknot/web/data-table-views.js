@@ -2,6 +2,7 @@
 // items of a small screen of their own, so the layouts of notes draw them as they draw notes. The table stays the one place
 // where they are kept: pressing a row opens the same panel as its number in the table does.
 
+import { letRowsMove } from './data-table-drag.js';
 import { lookAgain, modelOf, reload, waysOf } from './data-table-model.js';
 import { openRow } from './data-table-row.js';
 import { lostRows, readCell } from './data-table-save.js';
@@ -144,6 +145,8 @@ function markRows(view, body) {
     delete el.dataset.names;
     el.dataset.k = `data-item-${view.nth}-${view.marks.has(id) ? `${view.marks.size}-` : ''}${id}`;
     if (!view.marks.has(id)) view.marks.set(id, el);
+    el.classList.add('tk-dtv-item');
+    el.dataset.item = id;
     if (waiting.has(id)) el.append(mk(view.ctx.doc, 'span', 'tk-f-why', say('notSaved')));
     if (el.tagName === 'BUTTON') continue;
     el.setAttribute('role', 'button');
@@ -243,6 +246,7 @@ const DRAWS = { board: drawBoard, calendar: drawDated, schedule: drawDated, pivo
 function drawRows(view, got) {
   const { ctx, node, as } = view;
   const screen = screenFor(view, got);
+  view.screen = screen;
   const [, ...items] = screen.local.nodes;
   const pickers = [];
   const changes = {};
@@ -327,6 +331,7 @@ export function renderDataView(ctx, node, { as, nth = 0, isFixed = false, kept =
   view.draw = () => (ctx.local.press ? void ctx.local.press.then(told) : told());
   view.drawNow = () => drawAll(view);
   view.rows = () => model.last.get(as)?.rows ?? [];
+  letRowsMove(view);
   // Two presses on a row are about the row, and don't open the table.
   body.ondblclick = (ev) => ev.stopPropagation();
   // Else they would be about the table as a whole, which is the item of the note here.
