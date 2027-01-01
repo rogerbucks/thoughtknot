@@ -6,6 +6,7 @@ import { canvasOf, columnOf, holdColumn } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { addLineTo, penOn, setPoints } from './ink-line.js';
 import {
+  changeKept,
   boxRound,
   drawKeptInk,
   dropKept,
@@ -51,9 +52,10 @@ const onWords = (local, edge) =>
 
 const hasLines = (local, id) => local.inkStrokes.some((one) => one.ink_node_id === id && !one.deleted_at);
 
-/** The pictures on a note, as an item and as an open note, oldest first. */
-export function picturesOf(local, id) {
+/** The pictures on a note, as an item and as an open note, oldest first. Or only those among `its`. */
+export function picturesOf(local, id, its = null) {
   return (local.edges ?? []).flatMap((edge) => {
+    if (its && !its.has(edge.from_id)) return [];
     if (edge.kind !== 'annotates' || edge.to_id !== id || edge.deleted_at) return [];
     const node = nodeOf(local, edge.from_id);
     const kept = keptOf(node);
@@ -78,6 +80,18 @@ const showsAsPage = (local, id, { as, layout, tab }, layoutMode) =>
 export const frameOf = (ui) => ui.treeHost.querySelector?.('.is-root') || null;
 export const sizeOf = (el) => ({ width: el.offsetWidth, height: el.offsetHeight });
 
+const drawingsOf = (local, pictures, as) =>
+  pictures.map(({ id, kept, place }) => ({
+    ...{ id, place },
+    // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
+    isFree: Boolean(kept.free) && Boolean(as),
+    isLoose: Boolean(kept.free),
+    // On an empty part of a canvas it goes along with that.
+    on: kept.as === 'page' ? (kept.on ?? (kept.layout === 'spatial' ? [] : null)) : null,
+    start: kept.start,
+    lines: linesOf(local.inkStrokes, id),
+  }));
+
 /** What `drawKeptInk` needs. A note is never as narrow as the card it was drawn on, so only its own pictures hold it. */
 function heldBy(local, el, pictures, as) {
   const fixed = pictures.find(({ kept }) => kept.as === as && !kept.free);
@@ -89,16 +103,7 @@ function heldBy(local, el, pictures, as) {
   return {
     el,
     w: fixed?.kept.w ?? null,
-    drawings: pictures.map(({ id, kept, place }) => ({
-      ...{ id, place },
-      // The items of a map keep their places when the note gets another size, and so does what is drawn over them.
-      isFree: Boolean(kept.free) && Boolean(as),
-      isLoose: Boolean(kept.free),
-      // On an empty part of a canvas it goes along with that.
-      on: kept.as === 'page' ? (kept.on ?? (kept.layout === 'spatial' ? [] : null)) : null,
-      start: kept.start,
-      lines: linesOf(local.inkStrokes, id),
-    })),
+    drawings: drawingsOf(local, pictures, as),
   };
 }
 
@@ -157,26 +162,34 @@ export function shownAs({ local, ui }, drawings, layoutMode) {
   if (drawings.size === 0) return [];
   const root = frameOf(ui);
   if ((local.marks ?? []).some((one) => drawings.has(one.drawing))) return null;
+  const on = new Set((local.edges ?? []).filter(({ from_id: id }) => drawings.has(id)).map(({ to_id: id }) => id));
+  const shown = new Set();
   const found = [root, ...root.querySelectorAll(ITEM)].flatMap((el) => {
+    if (!on.has(el.dataset.nodeId) || el.tagName === 'TR') return [];
     const isPage = el === root;
-    const { nodeId } = el.dataset;
-    if (el.tagName === 'TR') return [];
-    const its = picturesOf(local, nodeId).filter(({ kept }) =>
-      isPage ? showsAsPage(local, nodeId, kept, layoutMode) : kept.as === 'card',
-    );
-    return its.some(({ id }) => drawings.has(id)) ? [{ el, isPage, ids: its.map(({ id }) => id) }] : [];
+    const its = shownOn(local, { el, isPage }, layoutMode, drawings);
+    for (const { id } of its) shown.add(id);
+    return its.length > 0 ? [{ el, isPage, layoutMode, moved: drawings }] : [];
   });
-  const shown = new Set(found.flatMap(({ ids }) => ids));
   return [...drawings].every((id) => shown.has(id)) ? found : null;
 }
+
+const shownOn = (local, { el, isPage }, layoutMode, its = null) =>
+  picturesOf(local, el.dataset.nodeId, its).filter(({ kept }) =>
+    isPage ? showsAsPage(local, el.dataset.nodeId, kept, layoutMode) : kept.as === 'card',
+  );
 
 /** Draws the pictures on those again. Everything else on the screen stays. */
 export function drawThese(ctx, found) {
   const { local } = ctx;
-  for (const { el, isPage, ids } of found) {
+  for (const { el, isPage, layoutMode, moved } of found) {
+    const as = isPage ? null : 'card';
+    if (isPage && changeKept(el, drawingsOf(local, shownOn(local, { el, isPage }, layoutMode, moved), as))) continue;
     dropKept(el);
-    const its = picturesOf(local, el.dataset.nodeId).filter(({ id }) => ids.includes(id));
-    drawKeptInk([heldBy(local, el, its, isPage ? null : 'card')], isPage ? () => ctx.drawings?.again() : null);
+    drawKeptInk(
+      [heldBy(local, el, shownOn(local, { el, isPage }, layoutMode), as)],
+      isPage ? () => ctx.drawings?.again() : null,
+    );
   }
 }
 

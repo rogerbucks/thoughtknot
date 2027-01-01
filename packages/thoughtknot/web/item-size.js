@@ -326,10 +326,13 @@ const trying = new WeakMap();
 /** Whether sizes that are not saved show on this canvas, or did until it was last drawn. */
 export const isTrying = (body) => trying.has(body);
 
-function placeItems(body) {
+function placeItems(body, onlyMoved = false) {
   const slots = [...body.children].filter((slot) => looks.has(slot));
-  placeOnMap(body, slots, placeFor, trying.get(body));
+  placeOnMap(body, slots, placeFor, { first: trying.get(body), onlyMoved });
 }
+
+/** Puts the items of a canvas in their places after some only moved. Each has its size, and keeps it (#3962). */
+export const placeAgain = (canvas) => placeItems(canvas, true);
 
 function sizeItems(body, tier) {
   const mode = modeOf(body);

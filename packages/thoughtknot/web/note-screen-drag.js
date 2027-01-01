@@ -175,6 +175,7 @@ export function bindDragging(ctx) {
     copy?.go(drag.shown, box);
     const words = `${label.textContent}\n${hint.textContent}\n${Boolean(now?.run)}`;
     if (drag.size?.words !== words) drag.size = { words, w: chip.offsetWidth, h: chip.offsetHeight };
+    chip.style.visibility = '';
     const { w, h } = drag.size;
     const left = Math.min(x - box.left + 14, box.width - w - 8);
     // Above a finger, which would hide it, and below a mouse pointer.
@@ -240,6 +241,7 @@ export function bindDragging(ctx) {
     clearTimeout(press.timer);
     const copyAt = press;
     press = null;
+    const box = hostEl.getBoundingClientRect();
     hold(ctx);
     // The press may have put the cursor in a title or started to select words.
     if (el.contains(doc.activeElement)) doc.activeElement.blur();
@@ -287,8 +289,18 @@ export function bindDragging(ctx) {
     };
     keepShut(el, doc.activeElement);
     hostEl.setPointerCapture?.(id);
-    aim();
-    scrollAtEdge();
+    const frame = copy && globalThis.requestAnimationFrame;
+    if (!frame) {
+      aim();
+      return scrollAtEdge();
+    }
+    // The copy shows in the hand first. To look what is under it waits until the page is laid out for that, because it
+    // would make the browser do that twice, and a large canvas takes long (#3962).
+    chip.style.visibility = 'hidden';
+    drag.isStale = true;
+    drag.shown = copy.place(x, y);
+    copy.go(drag.shown, box);
+    drag.frame = frame(() => (drag.frame = frame(scrollAtEdge)));
   };
 
   /** Ends the press or the drag, and does what letting go does now if it `isKept`. */

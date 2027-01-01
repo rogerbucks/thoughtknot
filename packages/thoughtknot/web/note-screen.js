@@ -32,7 +32,8 @@ import {
 } from './note-screen-menus.js';
 import { bindKeeping } from './note-screen-keep.js';
 import { PANELS, panelTitle } from './note-screen-titles.js';
-import { freshenMore, layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
+import { fillOpen } from './note-after-places.js';
+import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindTabs, renderTabs } from './note-tabs.js';
 import { bindViewPanels } from './note-view-panels.js';
@@ -336,13 +337,8 @@ export function renderNoteScreen(ctx, screen, view) {
       more: () =>
         renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
     });
-    freshenMore(screen, view);
-    if (
-      ['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground', 'views', 'navigate'].includes(
-        screen.panels.current(),
-      )
-    )
-      screen.fill[screen.panels.current()]();
+    screen.fill.more();
+    fillOpen(screen);
     if (screen.panels.current() !== 'add') screen.fill.add();
     drawHostMenu(ctx, screen, leaving);
     drawTools(ctx, screen, view);

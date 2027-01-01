@@ -180,12 +180,33 @@ test('the note scrolls while an item is held near its top or bottom', async (t) 
   globalThis.requestAnimationFrame = (fn) => frames.push(fn);
   t.after(() => delete globalThis.requestAnimationFrame);
   await carry(fx, 'diary', itemOf(fx, 'jobs'), { clientY: 480 });
+  // The first one only shows what is in the hand.
+  const box = fx.all().find((el) => el.classList.contains('tk-drag-copy'));
+  assert.ok(box && chip(fx).style.visibility === 'hidden');
   frames.pop()();
+  frames.pop()();
+  assert.equal(chip(fx).style.visibility, '');
   const down = scroll.scrollTop;
   await fx.point('pointermove', itemOf(fx, 'jobs'), { ...FAR, clientY: 10 });
   frames.pop()();
   await fx.point('pointerup', itemOf(fx, 'jobs'), FAR);
   assert.ok(down > 100 && scroll.scrollTop < down, `${down}, ${scroll.scrollTop}`);
+});
+
+test('an item that is let go before the screen was drawn goes where it was let go all the same', async (t) => {
+  const fx = await open(t);
+  lay(fx, LIST);
+  globalThis.requestAnimationFrame = () => 1;
+  t.after(() => delete globalThis.requestAnimationFrame);
+  await fx.point('pointerdown', itemOf(fx, 'diary'), at(20, 280));
+  await fx.point('pointermove', itemOf(fx, 'jobs'), at(20, 45));
+  assert.ok(line(fx).hidden, 'nothing was looked for yet');
+  const before = fx.inside('garden');
+  await fx.point('pointerup', itemOf(fx, 'jobs'), at(20, 45));
+  await new Promise((done) => setTimeout(done, 50));
+  const after = fx.inside('garden');
+  assert.ok(before.indexOf('diary') > before.indexOf('jobs'));
+  assert.ok(after.indexOf('diary') < after.indexOf('jobs'));
 });
 
 /** Gives items a place on the screen, as `[left, top, width, height]`. */

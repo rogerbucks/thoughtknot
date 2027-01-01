@@ -31,6 +31,17 @@ export function isSame(a, b) {
   return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && isSame(a[key], b[key]));
 }
 
+/** The same for rows with only words and numbers. There can be thousands, and most are as they were (#3962). */
+function isPlainSame(a, b) {
+  let many = 0;
+  for (const key in a) {
+    if (a[key] !== b[key]) return false;
+    many += 1;
+  }
+  for (const _key in b) many -= 1;
+  return many === 0;
+}
+
 /** The rows that are another one now, as `[was, now]`. Null when more changed than `may` be changed by a move. */
 function movedRows(was, now, may) {
   if (was === now) return [];
@@ -40,7 +51,7 @@ function movedRows(was, now, may) {
   for (const row of now) {
     const old = before.get(idOf(row));
     if (!old) return null;
-    if (isSame(old, row)) continue;
+    if (isPlainSame(old, row) || isSame(old, row)) continue;
     const keys = new Set([...Object.keys(old), ...Object.keys(row)]);
     if ([...keys].some((key) => !may.includes(key) && !isSame(old[key], row[key]))) return null;
     moved.push([old, row]);
