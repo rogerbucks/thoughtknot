@@ -129,9 +129,31 @@ test('one press on a note selects it, and a double press opens it', async (t) =>
   itemOf(fx, 'jobs').onclick({ stopPropagation() {} });
   await wait();
   assert.deepEqual([fx.byKey('title').textContent, chosen(fx)], ['garden', ['jobs']]);
+  const fold = itemOf(fx, 'jobs').querySelector('.tk-expander');
+  itemOf(fx, 'jobs').ondblclick({ target: fold, stopPropagation() {} });
+  assert.equal(fx.byKey('title').textContent, 'garden', 'folding it twice quickly does not open it');
   itemOf(fx, 'jobs').ondblclick({ stopPropagation() {} });
   await wait();
   assert.equal(fx.byKey('title').textContent, 'jobs');
+});
+
+test('a name is typed in only once its item is selected, and two presses in it then pick a word', async (t) => {
+  const fx = await open(t);
+  const title = itemOf(fx, 'diary').children[0].children[0];
+  const down = (detail) => {
+    let isStopped = false;
+    title
+      .closest('.tk-tree-host')
+      .dispatch('mousedown', { target: title, detail, preventDefault: () => (isStopped = true) });
+    return isStopped;
+  };
+  assert.ok(down(1), 'the first press puts no cursor in the name');
+  assert.ok(fx.doc.activeElement === itemOf(fx, 'diary'));
+  itemOf(fx, 'diary').onclick({ stopPropagation() {} });
+  assert.ok(down(2), 'nor does the second of a double press');
+  assert.ok(!down(1), 'a later one does');
+  title.focus();
+  assert.ok(!down(1) && !down(2), 'while it is typed in, the presses are left to it');
 });
 
 test('keys in a title that is being typed are left to it', async (t) => {

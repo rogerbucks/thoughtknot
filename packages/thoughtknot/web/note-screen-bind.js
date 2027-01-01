@@ -33,7 +33,10 @@ function dropSecondPress({ ui, local }) {
 function selectBeforeTyping({ doc, ui, local }) {
   let wasTyping = false;
   const on = (name, fn) => ui.treeHost.addEventListener?.(name, fn, true);
-  const nameAt = ({ target }) => target.closest?.('[contenteditable]:is(.tk-container-title, .tk-element-title)');
+  const nameAt = ({ target }) => {
+    const name = target.closest?.('.tk-container-title, .tk-element-title');
+    return name?.contentEditable === 'plaintext-only' ? name : null;
+  };
   on('mousedown', (ev) => {
     const name = nameAt(ev);
     if (!(ev.detail > 1)) wasTyping = Boolean(name) && doc.activeElement === name;

@@ -5,7 +5,7 @@ import { boxOf } from './item-size.js';
 import { everythingButton } from './less-on-screen.js';
 import { arrangeStops, focusStop, isShut } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
-import { barButton, keepFocus, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
+import { barButton, isMac, keepFocus, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -20,6 +20,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteScreenItem', {
   selectedItem: 'Selected item',
   open: 'Open',
+  enter: '⌘ Enter',
   editWords: 'Edit the words',
   edit: 'Edit',
   detailsTags: 'Details and tags',
@@ -128,7 +129,7 @@ function drawBar(ctx, screen) {
         iconName: 'open',
         run: () => ctx.openNote(id),
       }),
-      'Enter',
+      ...(el.tagName === 'TR' ? ['Control+Enter Meta+Enter', isMac() ? say('enter') : 'Ctrl+Enter'] : ['Enter']),
     ),
     ...(ctx.canEditWords(node) && !isFixed(el) && !isShut(el)
       ? [
@@ -140,7 +141,7 @@ function drawBar(ctx, screen) {
               iconName: 'edit',
               run: () => (el.tagName === 'TR' ? editRow(el) : ctx.editWords(id, { el })),
             }),
-            'F2',
+            el.tagName === 'TR' ? 'Enter' : 'F2',
           ),
         ]
       : []),

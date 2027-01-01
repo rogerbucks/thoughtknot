@@ -30,6 +30,10 @@ const sayColumn = wordsFor('containerColumns', {
   trust_status: 'Checked',
 });
 
+/** Whether a press was on something that does its own work, so that two quick ones on it do not open the note. */
+export const isOnControl = (ev) =>
+  Boolean(ev?.target?.closest?.('button, a, summary, input, select, textarea, audio, video'));
+
 /** Lets the user type in the title of an item. The words are kept from the first key, so a reload can't lose them. */
 export function typeTitle(title, node, callbacks) {
   const was = node.title ?? '';
@@ -264,9 +268,8 @@ export function renderLeafElement(
   }
   if (!stepInOnDoubleClick || steppedIn) {
     el.ondblclick = (ev) => {
-      if (ev.target?.closest?.('button, a, summary, input, audio, video')) return;
       ev.stopPropagation();
-      callbacks.onOpen?.(node.id);
+      if (!isOnControl(ev)) callbacks.onOpen?.(node.id);
     };
   }
   return el;
