@@ -24,16 +24,20 @@ const KINDS = ['undo', 'redo'];
 /** Takes them one after the other, and stops at the first that can't be taken. What was done until then stays done. */
 async function takeSeveral(ctx, kind, lines) {
   const door = ctx.userApi() || ctx.api;
+  // A step belongs to one vault, and so do the names in the message.
+  const base = ctx.coreBase();
+  const hasLeft = () => ctx.coreBase() !== base;
   const done = [];
   const sum = { waiting: 0, stayed: 0, unchecked: 0 };
   let canReturn = true;
   let stop = null;
   for (const line of lines) {
     const ask = { method: 'POST', body: { step: line.step } };
-    const out = await door(`${ctx.coreBase()}/steps/${kind}`, ask).catch((err) => ({
+    const out = await door(`${base}/steps/${kind}`, ask).catch((err) => ({
       status: 'failed',
       why: err.message,
     }));
+    if (hasLeft()) return;
     if (out.status !== 'done') {
       stop = { ...out, line };
       break;
@@ -43,6 +47,7 @@ async function takeSeveral(ctx, kind, lines) {
     for (const key of Object.keys(sum)) sum[key] += out[key] ?? 0;
   }
   await refresh(ctx);
+  if (hasLeft()) return;
   const words = done.length > 0 ? [describeDone(kind, { ...sum, label: say('changes', { count: done.length }) })] : [];
   if (stop?.status === 'changed') words.push(say('asks'));
   else if (stop) words.push(say('stopped', { label: stop.line.label, why: stop.why }));
@@ -83,8 +88,12 @@ export function openSteps(ctx) {
   tell(say('loading'));
   screen.panels.open('steps', screen.moreButton());
   const take = async () => {
+    const base = ctx.coreBase();
     try {
-      draw(ctx, body, await (ctx.userApi() || ctx.api)(`${ctx.coreBase()}/steps/list`));
+      const found = await (ctx.userApi() || ctx.api)(`${base}/steps/list`);
+      // The names of one vault are not shown in the other.
+      if (base === ctx.coreBase()) draw(ctx, body, found);
+      else screen.panels.close();
     } catch (err) {
       tell(say('failed', { why: err.message }));
     }

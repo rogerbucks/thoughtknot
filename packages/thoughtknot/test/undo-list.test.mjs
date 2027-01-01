@@ -118,6 +118,24 @@ test('a move is listed under the note that the item went to', async (t) => {
   assert.equal(line.where, 'allotment');
 });
 
+test('several stop without a word when the user goes to the other vault', async (t) => {
+  const fx = await open(t, 'jobs');
+  for (const title of ['One', 'Two', 'Three']) await retitle(fx, title);
+  const sent = [];
+  fx.before = (method, url) => {
+    if (!/steps\/undo/.test(url)) return;
+    sent.push(url);
+    fx.zone = 'private';
+  };
+  await fx.press('more-steps');
+  await pause();
+  await fx.press('undo-to-2');
+  await pause();
+  assert.equal(sent.length, 1);
+  assert.equal(fx.repo.getNode('jobs').title, 'Two');
+  assert.doesNotMatch(fx.said(), /Undone|stopped/);
+});
+
 const textOf = (el) => [el._text, ...el.children.map(textOf)].join(' ');
 
 test('a change of another day says which day', () => {
