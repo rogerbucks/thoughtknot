@@ -53,6 +53,13 @@ const stopNow = ({ local }, all) => {
 export function arrangeStops(ctx, { onlyMoved = false } = {}) {
   const all = itemsIn(ctx);
   const now = (onlyMoved && stopNow(ctx, all)) || chooseStop(ctx, all);
+  // Buttons in an item, such as those of comments, can be new ones also when it only moved.
+  for (const el of all) {
+    stopOf(el).tabIndex = el === now ? 0 : -1;
+    for (const inner of el.querySelectorAll(INNER)) {
+      if (inner.closest(ITEM) === el && inner !== stopOf(el)) inner.tabIndex = el === now ? 0 : -1;
+    }
+  }
   const { doc, local } = ctx;
   const { stop } = local;
   if (!now || !stop?.isFocused || !isAt(stop, now)) return;
@@ -74,12 +81,6 @@ function chooseStop({ local }, all) {
     // What was here is gone, so it is the one in its place.
     seen[Math.min(local.stopAt?.note === local.activeContainerId ? local.stopAt.index : 0, seen.length - 1)];
   if (now) local.stopAt = { note: local.activeContainerId, index: seen.indexOf(now) };
-  for (const el of all) {
-    stopOf(el).tabIndex = el === now ? 0 : -1;
-    for (const inner of el.querySelectorAll(INNER)) {
-      if (inner.closest(ITEM) === el && inner !== stopOf(el)) inner.tabIndex = el === now ? 0 : -1;
-    }
-  }
   return now;
 }
 
