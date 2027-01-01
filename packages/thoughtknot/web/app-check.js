@@ -3,6 +3,7 @@
 
 import { icon, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { buttonRow, createWindow, windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('check', {
@@ -182,17 +183,10 @@ const SIGNS = { fix: 'details', ok: 'check', none: 'dash' };
 
 export function createCheck({ doc, api = null, callTool = null }) {
   let ui = null;
-  let opener = null;
 
   const ask = async () => {
     if (api) return api('/api/host/check', { method: 'POST', body: {} });
     return (await callTool('thoughtknot_problem', { action: 'check' }))?.structuredContent;
-  };
-  const button = (label, cls, run) => {
-    const b = mk(doc, 'button', cls, label);
-    b.type = 'button';
-    b.onclick = run;
-    return b;
   };
 
   const drawLine = (check) => {
@@ -232,36 +226,23 @@ export function createCheck({ doc, api = null, callTool = null }) {
   };
 
   const build = () => {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-check');
-    dialog.setAttribute('aria-label', say('title'));
-    const close = () => dialog.close();
-    const shut = button('', 'tk-palette-close', close);
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
-    const title = mk(doc, 'h2', 'tk-help-title', say('title'));
-    title.tabIndex = -1;
+    const win = createWindow({ doc, look: 'tk-check', name: say('title'), closeWord: say('close') });
+    const title = win.title(say('title'));
     const said = mk(doc, 'p', 'tk-check-said');
     said.setAttribute('role', 'status');
     const list = mk(doc, 'ul', 'tk-check-list');
-    const again = button(say('again'), 'tk-less-btn is-main', () => void run());
-    const row = mk(doc, 'div', 'tk-help-do');
-    row.append(again, button(say('close'), 'tk-less-btn', close));
+    const again = windowButton(doc, say('again'), () => void run(), { look: 'main' });
+    const row = buttonRow(doc, again, windowButton(doc, say('close'), win.close));
     const body = mk(doc, 'div', 'tk-help-body');
     body.append(title, mk(doc, 'p', 'tk-check-hint', say('hint')), said, list, row);
-    dialog.append(shut, body);
-    dialog.addEventListener('click', (ev) => ev.target === dialog && close());
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => opener?.isConnected && opener.focus?.());
-    doc.body.append(dialog);
-    ui = { dialog, title, said, list, again };
+    win.dialog.append(win.shut, body);
+    ui = { win, title, said, list, again };
   };
 
   const open = () => {
     if (!ui) build();
-    if (ui.dialog.open) return;
-    opener = doc.activeElement;
-    ui.dialog.showModal();
+    if (ui.win.isOpen()) return;
+    ui.win.open();
     ui.title.focus();
     return run();
   };

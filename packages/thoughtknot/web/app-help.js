@@ -5,6 +5,7 @@ import { nameKeys } from './app-palette.js';
 import { askedFor, readTopics, topicsFor } from './help-topics.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
 import { createSearch } from './palette-search.js';
+import { buttonRow, createWindow, windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('help', {
@@ -50,7 +51,6 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
   let isAll = false;
   let place = '';
   let topics = [];
-  let opener = null;
 
   const button = (label, cls, run) => {
     const b = mk(doc, 'button', cls, label);
@@ -58,7 +58,7 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
     b.onclick = run;
     return b;
   };
-  const close = () => ui?.dialog.open && ui.dialog.close();
+  const close = () => ui?.win.isOpen() && ui.win.close();
 
   const starts = {
     write: { can: () => true, run: () => startNote(list) },
@@ -86,10 +86,12 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
     title.tabIndex = -1;
     const steps = mk(doc, 'ol', 'tk-help-steps');
     for (const step of topic.steps) steps.append(mk(doc, 'li', '', step));
-    const foot = mk(doc, 'div', 'tk-help-do');
     const start = topic.run && startOf(topic.run);
-    if (start?.can()) foot.append(button(say('show'), 'tk-less-btn is-main', () => void show(start.run)));
-    foot.append(button(say('back'), 'tk-less-btn', () => open(null)));
+    const foot = buttonRow(
+      doc,
+      start?.can() && windowButton(doc, say('show'), () => void show(start.run), { look: 'main' }),
+      windowButton(doc, say('back'), () => open(null)),
+    );
     ui.body.append(title, steps, foot);
   };
   const drawList = () => {
@@ -105,16 +107,13 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
       ui.body.append(row);
     }
     if (typed || isAll) return;
-    const more = mk(doc, 'div', 'tk-help-do');
-    more.append(
-      button(say('all'), 'tk-less-btn', () => {
-        isAll = true;
-        draw();
-        ui.body.querySelector('.tk-help-row')?.focus();
-      }),
-      button(say('welcome'), 'tk-less-btn', () => (close(), showWelcome())),
-    );
-    ui.body.append(more);
+    const showAll = () => {
+      isAll = true;
+      draw();
+      ui.body.querySelector('.tk-help-row')?.focus();
+    };
+    const welcome = () => (close(), showWelcome());
+    ui.body.append(buttonRow(doc, windowButton(doc, say('all'), showAll), windowButton(doc, say('welcome'), welcome)));
   };
   function draw() {
     ui.body.textContent = '';
@@ -125,8 +124,17 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
   }
 
   const build = () => {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help');
-    dialog.setAttribute('aria-label', say('title'));
+    const win = createWindow({
+      doc,
+      name: say('title'),
+      closeWord: say('close'),
+      // Escape in a topic goes back to the list.
+      stays: (by) => {
+        if (by !== 'escape' || !topic) return false;
+        open(null);
+        return true;
+      },
+    });
     const head = mk(doc, 'div', 'tk-palette-head');
     const input = mk(doc, 'input', 'tk-palette-input');
     Object.assign(input, { type: 'text', autocomplete: 'off', enterKeyHint: 'search', placeholder: say('find') });
@@ -137,37 +145,24 @@ export function createHelp({ doc, list, openPalette, openNote, setStatus, placeN
       ev.preventDefault();
       if (input.value.trim()) ui.body.querySelector('.tk-help-row')?.click();
     };
-    const shut = button('', 'tk-palette-close', close);
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
     head.append(icon(doc, 'search'), input);
     const body = mk(doc, 'div', 'tk-help-body');
     const said = mk(doc, 'p', 'tk-palette-said');
     said.setAttribute('role', 'status');
-    dialog.append(shut, head, body, said);
-    dialog.addEventListener('click', (ev) => ev.target === dialog && close());
-    dialog.addEventListener('cancel', (ev) => {
-      if (!topic || ev.target !== dialog) return;
-      ev.preventDefault();
-      open(null);
-    });
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => opener?.isConnected && opener.focus?.());
-    doc.body.append(dialog);
-    ui = { dialog, head, input, body, said };
+    win.dialog.append(win.shut, head, body, said);
+    ui = { win, head, input, body, said };
   };
 
   const openHelp = () => {
     if (!ui) build();
-    if (ui.dialog.open) return;
+    if (ui.win.isOpen()) return;
     const written = (keys) => nameKeys(keys)[0].join(' ');
     const all = readTopics({ search: written('mod+k'), undo: written('mod+z') });
     // One about something that is not in this app now would only confuse.
     topics = all.filter(({ needs }) => !needs || list.can(needs));
-    [topic, isAll, place, opener] = [null, false, placeNow(), doc.activeElement];
+    [topic, isAll, place] = [null, false, placeNow()];
     ui.input.value = '';
-    ui.dialog.showModal();
+    ui.win.open();
     draw();
     // On a phone the keyboard would cover the three topics.
     const isTouch = doc.defaultView?.matchMedia?.('(pointer: coarse)').matches;

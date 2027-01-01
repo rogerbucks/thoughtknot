@@ -8,6 +8,7 @@ import { createKeyScreens } from './spaces-key.js';
 import { createWorkflowScreen } from './spaces-workflow.js';
 import { region } from './region.js';
 import { mark, showSpaceName } from './space-name.js';
+import { createWindow, windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('workspaces', {
@@ -130,7 +131,6 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   let all = [];
   let choices = { colours: [], symbols: [] };
   let ui = null;
-  let opener = null;
   let isBusy = false;
   let fault = null;
   let isKeySaved = true;
@@ -560,37 +560,22 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
   // --- The window ---
 
   function build() {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-spaces');
+    // While it is held, the key of private notes is on it, or a page that has to be read.
+    const win = createWindow({ doc, look: 'tk-spaces', closeWord: say('close'), stays: () => isHeld });
     const head = mk(doc, 'div', 'tk-space-head');
-    const back = button('', 'tk-less-btn is-icon', null);
-    back.setAttribute('aria-label', say('back'));
-    back.append(icon(doc, 'back'));
-    const title = mk(doc, 'h2', 'tk-help-title');
-    title.id = 'tk-spaces-title';
-    dialog.setAttribute('aria-labelledby', title.id);
-    const shut = button('', 'tk-palette-close', () => dialog.close());
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
-    head.append(back, title, shut);
+    const back = windowButton(doc, '', null, { look: 'icon', name: say('back'), iconName: 'back' });
+    const title = win.title();
+    head.append(back, title, win.shut);
     const body = mk(doc, 'div', 'tk-help-body');
     const said = mk(doc, 'p', 'tk-palette-said');
     said.setAttribute('role', 'status');
-    dialog.append(head, body, said);
-    dialog.addEventListener('click', (ev) => ev.target === dialog && !isHeld && dialog.close());
-    dialog.addEventListener('cancel', (ev) => isHeld && ev.preventDefault());
-    dialog.addEventListener('keydown', (ev) => {
-      ev.stopPropagation();
-      if (isHeld && ev.key === 'Escape') ev.preventDefault();
-    });
-    dialog.addEventListener('close', () => opener?.isConnected && opener.focus?.());
-    doc.body.append(dialog);
-    ui = { dialog, back, title, body, said, shut };
+    win.dialog.append(head, body, said);
+    ui = { win, dialog: win.dialog, back, title, body, said, shut: win.shut };
   }
   /** `draw` shows something else than the list. */
   async function open(draw = drawAll) {
     if (!ui) build();
     if (ui.dialog.open) return;
-    opener = doc.activeElement;
     try {
       if (!(await refresh())) return;
       if (hasAsks()) await assistants.read();
@@ -598,7 +583,7 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
       setStatus(say('failed', { why: err.message }));
       return;
     }
-    ui.dialog.showModal();
+    ui.win.open();
     draw();
   }
 

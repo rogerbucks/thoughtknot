@@ -1,7 +1,8 @@
 // Setting up private notes for the first time: choose a passphrase, then save the recovery key. The same window in both
 // apps. The key is shown only here, so the window stays until the user says that it is saved.
 
-import { icon, mk } from './note-screen-menus.js';
+import { mk } from './note-screen-menus.js';
+import { buttonRow, createWindow, windowButton } from './window-parts.js';
 import { passwordField } from './private-recover.js';
 import { wordsFor } from './words.js';
 
@@ -49,23 +50,14 @@ export function createPrivateSetup({
   tell = () => {},
   isResearchOnly = false,
 }) {
-  const button = (label, cls, type, run) => {
-    const b = mk(doc, 'button', cls, label);
-    b.type = type;
-    if (run) b.onclick = run;
-    return b;
-  };
-  const rowOf = (...buttons) => {
-    const row = mk(doc, 'div', 'tk-help-do');
-    row.append(...buttons);
-    return row;
-  };
   const titleOf = (dialog, words) => {
     dialog.setAttribute('aria-label', words);
     return mk(doc, 'h2', 'tk-help-title', words);
   };
 
   let keyDialog = null;
+  /** Says that the key has to be saved first, while it is there. */
+  let sayStay = null;
   /** The second step. Only its own button closes it. */
   function showKey(dialog, recoveryKey) {
     const key = mk(doc, 'p', 'tk-setup-key', recoveryKey);
@@ -82,17 +74,10 @@ export function createPrivateSetup({
         said.textContent = say('copyByHand');
       }
     };
-    const stay = (ev) => {
-      ev.preventDefault();
-      said.textContent = say('saveFirst');
-    };
-    dialog.addEventListener('cancel', stay);
-    dialog.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') stay(ev);
-    });
-    const first = button(say('copy'), 'tk-less-btn is-main', 'button', copy);
+    sayStay = () => (said.textContent = say('saveFirst'));
+    const first = windowButton(doc, say('copy'), copy, { look: 'main' });
     const body = mk(doc, 'div', 'tk-help-body');
-    const saved = button(say('saved'), 'tk-less-btn', 'button', () => dialog.close());
+    const saved = windowButton(doc, say('saved'), () => dialog.close());
     body.append(
       titleOf(dialog, say('keyTitle')),
       mk(doc, 'p', '', say('keyAbout')),
@@ -100,7 +85,7 @@ export function createPrivateSetup({
       ...(isResearchOnly ? [mk(doc, 'p', '', say('researchOnly'))] : []),
       key,
       said,
-      rowOf(first, saved),
+      buttonRow(doc, first, saved),
     );
     dialog.replaceChildren(body);
     keyDialog = dialog;
@@ -109,21 +94,34 @@ export function createPrivateSetup({
       // It may not stay in the page.
       dialog.replaceChildren();
       keyDialog = null;
+      sayStay = null;
     });
   }
 
   const open = () => {
-    const opener = doc.activeElement;
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-recover');
-    const close = () => dialog.close();
-    const shut = button('', 'tk-palette-close', 'button', close);
-    shut.setAttribute('aria-label', say('cancel'));
-    shut.append(icon(doc, 'close'));
     const pass = passwordField(doc, 'tk-setup-pass', say('passphrase'), say('passphraseHint'), 'new-password');
     const again = passwordField(doc, 'tk-setup-again', say('again'), say('againHint'), 'new-password');
     const said = mk(doc, 'p', 'form-error');
     said.setAttribute('role', 'alert');
-    const go = button(say('go'), 'tk-less-btn is-main', 'submit');
+    const empty = () => {
+      pass.input.value = '';
+      again.input.value = '';
+    };
+    const win = createWindow({
+      doc,
+      look: 'tk-recover',
+      name: say('title'),
+      closeWord: say('cancel'),
+      closesOutside: false,
+      isOnce: true,
+      stays: () => {
+        sayStay?.();
+        return sayStay !== null;
+      },
+      onClose: empty,
+    });
+    const { dialog } = win;
+    const go = windowButton(doc, say('go'), null, { look: 'main', type: 'submit' });
     const form = mk(doc, 'form', 'tk-help-body');
     form.noValidate = true;
     const title = titleOf(dialog, say('title'));
@@ -133,12 +131,8 @@ export function createPrivateSetup({
       pass.box,
       again.box,
       said,
-      rowOf(go, button(say('cancel'), 'tk-less-btn', 'button', close)),
+      buttonRow(doc, go, windowButton(doc, say('cancel'), win.close)),
     );
-    const empty = () => {
-      pass.input.value = '';
-      again.input.value = '';
-    };
     let isBusy = false;
     form.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -162,10 +156,7 @@ export function createPrivateSetup({
       }
       empty();
       // Closed while the server was busy. The key has to be seen all the same.
-      if (!dialog.isConnected) {
-        doc.body.append(dialog);
-        dialog.showModal();
-      }
+      if (!dialog.isConnected) win.open();
       showKey(dialog, made.recoveryKey);
       try {
         await onOpened?.();
@@ -174,16 +165,8 @@ export function createPrivateSetup({
         tell(err.message);
       }
     };
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => {
-      empty();
-      dialog.remove();
-      if (opener?.isConnected) opener.focus?.();
-    });
-    dialog.append(shut, form);
-    doc.body.append(dialog);
-    dialog.showModal();
+    dialog.append(win.shut, form);
+    win.open();
     onShown(title);
     pass.input.focus();
     return dialog;

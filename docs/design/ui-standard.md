@@ -30,8 +30,8 @@ number means that the app does not do it yet.
 
 - **Four layers, one job each.** Screens ask, doors let in, rules decide, storage keeps. A new function adds to a layer and never
   goes around one (#3861).
-- **Use a shared part, or extend it for everyone** (section 2g). From #3854, a check refuses a home-made button, menu or window in
-  a new screen. A green check does not say that a part is pleasant to use, so a reviewer still looks.
+- **Use a shared part, or extend it for everyone** (sections 2g and 3). A check refuses a home-made button, menu or window in
+  a new screen file. A green check does not say that a part is pleasant to use, so a reviewer still looks.
 - **The door and the rules both check, on purpose.** Never merge the two, and never take one away because the other is there.
 - **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
   its review.
@@ -219,6 +219,28 @@ Use these before you make a new one. Older screens move over when they are next 
 | Menus    | A real menu. Never a `<select>` that runs a command                                          |
 | Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
 | Opening  | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place |
+
+**Where each part is.** A new screen file is put together from these (#3854). Each is there once.
+
+| Part                     | Take it from             | Use it for                                                                  |
+| ------------------------ | ------------------------ | --------------------------------------------------------------------------- |
+| Window                   | `web/window-parts.js`    | `createWindow`: a box in front of everything, for a job                     |
+| Button in a window       | `web/window-parts.js`    | `windowButton`, and `buttonRow` for the buttons under a step                |
+| Window with steps        | `web/step-window.js`     | `createStepWindow`: a choice, a list, the work, and how it ended            |
+| Question, and yes or no  | `web/mm-chrome.js`       | `__TK_PROMPT__` and `__TK_CONFIRM__`                                        |
+| Button in a bar          | `web/note-screen-menus.js` | `barButton`, and `panelButton` for one that opens a panel                 |
+| Panel or menu            | `web/note-screen-menus.js` | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone      |
+| Icon                     | `web/note-screen-menus.js` | `icon`                                                                    |
+| A row that can be pressed | `web/mm-chrome.js`      | `__TK_A11Y__.makeActivatable`                                               |
+| Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
+| Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
+| Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
+| Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |
+
+`test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
+longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
+A part that is really new gets a line in this table, and one under "shared parts" in `scripts/review-gate.mjs`. An exception
+needs Roger's yes, and goes in the test with the number of its issue.
 
 - Words in a note take their size and colour from the note's theme, not from this table.
 - Use start and end in styles, not left and right.
