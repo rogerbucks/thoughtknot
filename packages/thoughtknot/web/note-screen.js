@@ -36,6 +36,7 @@ import { fillOpen } from './note-after-places.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
 import { bindTabs, renderTabs } from './note-tabs.js';
+import { isTable } from './note-views.js';
 import { bindViewPanels } from './note-view-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { createPresenting, presentButton } from './note-show.js';
@@ -262,7 +263,7 @@ function renderTopBar(ctx, screen, view) {
     presentButton(ctx, screen),
   ];
   right.append(
-    ...(holds ? forItems : []),
+    ...(holds ? forItems : isTable(view.activeNode) ? forItems.slice(0, 1) : []),
     panelButton(screen, doc, 'more', 'more', { label: say('more'), iconName: 'more' }),
     everythingButton(doc, 'everything'),
     ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),

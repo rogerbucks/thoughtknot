@@ -226,7 +226,7 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   if (!node) return;
   renderedIds.add(nodeId);
   const ov = overridesByContainer.get(nodeId) || null;
-  const layoutMode = ov?.layout_mode || node.default_layout || 'flow';
+  const layoutMode = (node.kind !== 'dataset' && (ov?.layout_mode || node.default_layout)) || 'flow';
   const group = isGroup(node); // It has no box unless the user gives it one.
   const chrome = normalizeChrome(ov?.chrome || node.default_chrome || (group ? 'unbounded' : null));
   const nesting = normalizeNesting(ov?.nesting_style || node.nesting_style || (group ? 'flush' : null));

@@ -27,7 +27,7 @@ import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { hiddenButton } from './note-left-out.js';
-import { placesShown } from './note-views.js';
+import { isTable, placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRulesPanel', {
@@ -409,7 +409,10 @@ function chip(ctx, { tab, text, label, clear, panel = 'options' }) {
 }
 
 /** The chips above the items: how they are sorted, filtered and coloured. */
-export function renderChips(ctx, { activeNode: { id }, eff }) {
+export function renderChips(ctx, { activeNode, eff }) {
+  // A table says it above its rows, and its columns are no fields of notes.
+  if (isTable(activeNode)) return [];
+  const { id } = activeNode;
   const chips = [];
   const [first, ...more] = sortOf(ctx, id);
   if (first && eff.layout_mode !== 'spatial') {

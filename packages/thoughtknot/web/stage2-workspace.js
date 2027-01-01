@@ -27,7 +27,7 @@ import { bindSideBar, createSideBar, drawSideBar } from './side-bar.js';
 import { capture } from './note-files.js';
 import { renderInspectorPanel } from './note-details.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
-import { drawInNotes } from './note-embed.js';
+import { drawInNotes, renderRowsAs } from './note-embed.js';
 import { holdField } from './note-fields.js';
 import { wayToOthers } from './other-records.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
@@ -309,6 +309,8 @@ export function createStage2Workspace({
   };
   bindSideBar(ctx, parts);
   ctx.screen = createNoteScreen(ctx, hostEl, host);
+  // What draws the notes can't import this, because a place in the words draws notes too.
+  ctx.drawRowsAs = (node, as) => renderRowsAs(ctx, node, as);
   ctx.lines = { open: (key, anchor) => openLine(ctx, key, anchor), changed: () => lineChanged(ctx) };
   bindInk(ctx);
   ctx.slashPalette = createSlashPalette({ doc, hostEl, onExecute: (cmd) => void ctx.asStep(() => runSlash(ctx, cmd)) });

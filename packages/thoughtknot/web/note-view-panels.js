@@ -2,6 +2,7 @@
 // emoji that can stand in place of the picture of the layout.
 
 import { bindDataFrom, dataFromRow } from './data-from.js';
+import { TABLE_LAYOUTS } from './layout-list.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { barButton, icon, menuRow, mk } from './note-screen-menus.js';
 import { bindTabDrag } from './note-tab-drag.js';
@@ -10,7 +11,7 @@ import { addView, moveView, nameOf, removeView, saveAsNew, savedCount, setIcon, 
 import { nameView, viewSign } from './note-tabs.js';
 import { oneSign } from './region.js';
 import { pinFor, togglePin } from './side-bar-pins.js';
-import { canHaveViews, openView, viewsOf } from './note-views.js';
+import { canHaveViews, isTable, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteViewPanels', {
@@ -51,7 +52,7 @@ function fillMenu(ctx, body) {
   body.append(
     row('view-rename', say('rename'), () => nameView(ctx, view.id)),
     row('view-icon', say('changeIcon'), () => screen.panels.open('view-icon', button())),
-    dataFromRow(ctx, button),
+    ...(isTable(local.nodes.find((n) => n.id === id)) ? [] : [dataFromRow(ctx, button)]),
     row('view-copy', say('saveNew'), () => saveAsNew(ctx)),
     saveViewRow(ctx, body, () => screen.panels.close()),
     row('view-pin', say(pinFor(ctx, id, view.id) ? 'unpin' : 'pin'), () => togglePin(ctx, id, view.id)),
@@ -120,10 +121,14 @@ function fillAdd(ctx, body) {
     local.placements.filter((p) => p.parent_id === local.activeContainerId && !p.deleted_at).map((p) => p.child_id),
   );
   const button = () => ctx.ui.tabRow.querySelector?.('[data-k="view-add"]');
+  const isOfTable = isTable(local.nodes.find((n) => n.id === local.activeContainerId));
   if (!body.children.length)
     body.append(dataFromRow(ctx, button, { isNew: true }), mk(doc, 'p', 'tk-nm-note', say('how')));
+  // A table always shows its own rows.
+  body.children[0].hidden = isOfTable;
   renderLayoutPicker(ctx, body, {
     mode: null,
+    only: isOfTable ? TABLE_LAYOUTS : null,
     nodes: local.nodes.filter((node) => inside.has(node.id)),
     choose: (layout) => {
       screen.panels.close();

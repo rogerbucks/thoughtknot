@@ -9,7 +9,7 @@ import { optionsOf, setOptions } from './note-options.js';
 import { linkedPairs } from './note-screen-lines.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { isGroup } from './note-screen-used.js';
-import { canHaveViews, openView, viewsOf } from './note-views.js';
+import { canHaveViews, isTable, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteOverview', {
@@ -27,8 +27,8 @@ export const isBox = (node) => isGroup(node) || node.id === NO_TOPIC;
 
 /** How a note looks when it is opened, and how many views it has. */
 function looksOf(ctx, node) {
-  if (node.kind === 'dataset') return { layout: 'table', views: 1 };
-  if (node.role === 'element') return { layout: 'document', views: 1 };
+  if (isTable(node) && !ctx.local.views) return { layout: 'table', views: 1 };
+  if (node.role === 'element' && !isTable(node)) return { layout: 'document', views: 1 };
   if (!canHaveViews(ctx, node.id) || !ctx.local.views) return { layout: node.default_layout, views: 1 };
   const { look, draft } = openView(ctx, node.id);
   return { layout: { ...look, ...draft }.layout, views: viewsOf(ctx, node.id).length };

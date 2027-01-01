@@ -233,6 +233,9 @@ const drawRowsAs =
     renderDataView(ctx, node, { as, nth: `in-${nth}`, isFixed, kept: got?.kept ?? null, drawChart }),
   ];
 
+/** An open data table in another layout than its own. */
+export const renderRowsAs = (ctx, node, as) => renderDataView(ctx, node, { as, drawChart });
+
 const DATA = { name: 'asData', iconName: 'table', draw: drawData };
 /** How a place shows a data table: itself, unless the line names one of the other views. */
 const dataAs = (as) => (DATA_VIEWS.includes(as) ? { ...VIEWS[as], draw: drawRowsAs(as) } : DATA);

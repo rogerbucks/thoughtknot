@@ -4,7 +4,8 @@
 
 import { barsBy, drawGroups, pickBy } from './data-table-bars.js';
 import { letRowsMove } from './data-table-drag.js';
-import { lookAgain, modelOf, reload, waysOf } from './data-table-model.js';
+import { lookAgain, modelOf, optionsIn, reload, waysOf } from './data-table-model.js';
+import { drawBar } from './data-table-parts.js';
 import { openRow } from './data-table-row.js';
 import { lostRows, readCell } from './data-table-save.js';
 import { openBook } from './field-answers.js';
@@ -109,13 +110,15 @@ function screenFor(view, { rows, fields: columns }) {
   const fields = columns.map((field) => ({ ...field, kind: field.kind === 'link' ? 'text' : field.kind }));
   const items = itemsOf({ rows, fields: columns });
   const placements = items.map(({ id }, i) => ({ id, parent_id: node.id, child_id: id, order_idx: i }));
-  const { lanes, dates, pivot, measures, totals, sort } = model.kept ? (model.options ?? {}) : optionsOf(ctx, node.id);
+  const { lanes, dates, pivot, measures, totals, sort } = optionsIn(ctx, model);
   // The server has sorted and filtered them already.
   const deltas_json = { lanes, dates, pivot, measures, totals, ...(as === 'schedule' ? { sort } : {}) };
   const maps = Object.fromEntries(['itemsIn', 'datesIn', 'treeItems', 'fieldDrafts', 'lookFor', 'triedOptions', 'blankFields'].map((key) => [key, new Map()])); // prettier-ignore
   const own = {
     ...{ nodes: [node, ...items], placements, fields, edges: [], inkStrokes: [], isCut: null, ...maps },
     noteOptions: [{ target_container_id: node.id, deltas_json }],
+    // They are chosen already, by the view that is open or for the place.
+    ...{ views: null, dataFrom: null },
     ...{ newItems: new Set(), changedRow: null, cellEdit: null, activeContainerId: view.isFixed ? null : node.id },
     ...{ pivotAt: model.pivotAt, monthIn: model.monthIn, foldedGroups: model.folded },
   };
@@ -296,6 +299,7 @@ function drawAll(view, { isTold = false } = {}) {
   const { doc } = ctx;
   const line = (text) => mk(doc, 'p', 'tk-embed-say', text);
   const got = rowsNow(model, as);
+  if (view.isOpen) drawBar(view);
   state.textContent = '';
   state.append(...lostRows(ctx, model, view));
   if (model.why) {
@@ -331,13 +335,29 @@ function drawAll(view, { isTold = false } = {}) {
 export function renderDataView(ctx, node, { as, nth = 0, isFixed = false, kept = null, drawChart }) {
   const { doc } = ctx;
   const model = modelOf(ctx, node.id, kept, { isWhole: true });
-  const [wrap, live, state, body] = ['tk-dtv', 'tk-dt-why', 'tk-dtv-state', 'tk-dtv-body'].map((cls) =>
-    mk(doc, 'div', cls),
-  );
+  const parts = ['tk-dtv', 'tk-dt-bar', 'tk-dt-why', 'tk-dtv-state', 'tk-dtv-body'];
+  const [wrap, bar, live, state, body] = parts.map((cls) => mk(doc, 'div', cls));
   live.setAttribute('role', 'status');
   wrap.tabIndex = -1;
-  wrap.append(live, state, body);
-  const view = { ctx, node, model, as, nth, isFixed, drawChart, wrap, live, state, body, marks: new Map() };
+  // On its own screen the filter and the order are above it, as they are above the table.
+  const isOpen = ctx.local.activeContainerId === node.id && !kept;
+  wrap.append(...(isOpen ? [bar] : []), live, state, body);
+  const view = {
+    ctx,
+    node,
+    model,
+    as,
+    nth,
+    isFixed,
+    isOpen,
+    drawChart,
+    wrap,
+    bar,
+    live,
+    state,
+    body,
+    marks: new Map(),
+  };
   // A press that has begun ends on what it began on.
   const told = () => drawAll(view, { isTold: true });
   view.draw = () => (ctx.local.press ? void ctx.local.press.then(told) : told());

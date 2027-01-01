@@ -24,6 +24,8 @@ const say = wordsFor('dataParts', {
   inGroups: { one: 'in {count} group', other: 'in {count} groups' },
   order: 'Sort, group',
   ordering: 'Sort, group: {count}',
+  sort: 'Sort',
+  sorting: 'Sort: {count}',
   filter: 'Filter',
   filtering: { one: 'Filter, {count} rule', other: 'Filter, {count} rules' },
   rows: { one: '{count} row', other: '{count} rows' },
@@ -174,6 +176,9 @@ function aboutRows({ ctx, model }) {
 
 const countOf = ({ count, all }) => (count === all ? say('rows', { count: all }) : say('some', { count, all }));
 
+/** A board and the like have lanes or bars of their own, so there is nothing to group. */
+const sortOnly = (count) => (count > 0 ? say('sorting', { count }) : say('sort'));
+
 /** How many rows there are, the filter, the order, and a new row. */
 export function drawBar(view) {
   const { ctx, model, bar, isFixed } = view;
@@ -190,9 +195,11 @@ export function drawBar(view) {
     const words = rules > 0 ? say('filtering', { count: rules }) : say('filter');
     const filter = { key: filterKey(view), label: words, text: words, iconName: 'options' };
     bar.append(dialogButton(doc, 'data-filter', { ...filter, run: (el) => openFilter(view, el) }));
-    const ordered = orders > 0 ? say('ordering', { count: orders }) : say('order');
+    const ordered = view.as ? sortOnly(sort.length) : orders > 0 ? say('ordering', { count: orders }) : say('order');
     const order = { key: orderKey(view), label: ordered, text: ordered, iconName: 'group' };
     bar.append(dialogButton(doc, 'data-order', { ...order, run: (el) => openOrder(view, el) }));
+    // A board and the like has no columns to change or cells to type in.
+    if (view.as) return;
     const all = { key: `data-columns-${model.id}|${view.nth}`, label: say('allColumns'), text: say('columns') };
     const columns = dialogButton(doc, 'data-column', { ...all, run: (el) => openColumns(view, el) });
     columns.classList.add('tk-dt-narrow');
