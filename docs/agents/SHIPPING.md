@@ -14,14 +14,26 @@ name the version → data safety + privacy reviews → 🟠 TEST → other eight
 3. **🟠 TEST.** Roger tries it with sample notes: `npm run try -- ship-1`. Add `--plugin` to try it in the
    Antigravity app too, with the daily plugin turned off. Never offer PROD first.
 4. **The other eight reviewers run while Roger tries it.** Building the next ship does not wait.
-5. **Fix every serious fault, and check each fix again.** New ideas go to a later ship.
-6. **Give Roger one page** with a pass or fail from each reviewer. When all ten pass, set `"reviewed"` in `ships.json` to
+5. **Fix every fault that holds PROD, and check each fix again.** See [What holds PROD](#what-holds-prod). Other faults are
+   logged and go into the next ship, and so do new ideas.
+6. **Give Roger one page** with a pass or fail from each reviewer. A reviewer passes when no fault that holds PROD is left.
+   When all ten pass, set `"reviewed"` in `ships.json` to
    the same commit id. Never set it before then.
 7. **🟢 PROD, only when Roger says so:** `npm run plugin:install -- --ship 1`. It stops if that commit has not passed.
    Only Roger may decide to add `--unreviewed`. If the ship changes the vault's format, the install may first put in an
    earlier version of `main`, so that there is a way back. That version is not reviewed again.
 
 Start every request to Roger with 🟠 TEST or 🟢 PROD, and say which vault it writes to.
+
+## What holds PROD
+
+Roger agreed on 1 January 2027 that, from Ship 3, only these three kinds of fault hold PROD:
+
+- **Words or other work are lost.**
+- **Private notes are exposed.**
+- **There is no way back** to the version before.
+
+All ten reviews still run, and PROD still needs Roger's yes.
 
 ## The daily pace
 
