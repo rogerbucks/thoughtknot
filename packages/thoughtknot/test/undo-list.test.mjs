@@ -133,7 +133,7 @@ test('several stop without a word when the user goes to the other vault', async 
   await pause();
   assert.equal(sent.length, 1);
   assert.equal(fx.repo.getNode('jobs').title, 'Two');
-  assert.doesNotMatch(fx.said(), /Undone|stopped/);
+  assert.ok(!fx.all().some((el) => el.classList.contains('tk-undo-toast')), 'no name of the first vault is shown');
 });
 
 const textOf = (el) => [el._text, ...el.children.map(textOf)].join(' ');
