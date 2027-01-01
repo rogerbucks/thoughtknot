@@ -823,6 +823,13 @@ test('Enter in the last row goes on to a new row, and what is typed next never r
   assert.equal(fx.repo.getNode(fx.inside('jobs').at(-1)).title, 'Bread 2');
   assert.ok(isOnNewRow(fx));
   assert.equal(fx.doc.activeElement.value, '');
+  const beside = () => fx.all().find((el) => el.classList.contains('tk-t-typed'))._text;
+  assert.equal(beside(), '', 'a stored row does not wait any more');
+  slow(fx);
+  typeOn(fx, 'E', 'g', 'g', 'Enter');
+  assert.equal(beside(), 'Egg');
+  await wait(300);
+  assert.equal(beside(), '');
 });
 
 test('a new row goes on in the column that was being filled, or in its name', async (t) => {
@@ -1241,4 +1248,33 @@ test('without a server each row goes in the column that it was typed in', async 
   const [one, two] = fx.inside('jobs').slice(2);
   assert.equal(fx.repo.getNode(one).title, 'Ab');
   assert.equal(fx.props(two).Owner, 'Bo');
+});
+
+test('rows that an earlier version kept are stored too', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({
+    id: 'made',
+    role: 'element',
+    kind: 'note',
+    topic: 'garden',
+    title: 'New Note',
+    content_json: {},
+  });
+  fx.repo.createPlacement({ parent_id: 'jobs', child_id: 'made', order_idx: 5 });
+  const lines = [
+    { text: 'Ab', col: 'name', id: 'made', isMade: true },
+    { text: 'Bo', col: fx.ids.Owner, id: null, isMade: false },
+    { text: 'Cy', col: fx.ids.Owner, id: null, isMade: false },
+  ];
+  await fx.ws.inner().keep('research', 'rows/jobs', { kind: 'rows', note: 'jobs', lines });
+  await close(fx);
+  const next = await openRealScreen(t, 'jobs', { from: fx });
+  await wait();
+  const [made, ...more] = next.inside('jobs').slice(2);
+  assert.equal(next.repo.getNode(made).title, 'Ab');
+  assert.deepEqual(
+    more.map((id) => JSON.parse(next.repo.getNode(id).properties_json).Owner),
+    ['Bo', 'Cy'],
+  );
+  assert.deepEqual(waitingLines(next), []);
 });
