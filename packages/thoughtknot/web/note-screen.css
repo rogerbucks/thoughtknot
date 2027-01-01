@@ -2270,6 +2270,11 @@
   opacity: 0.45;
 }
 
+/* What is closed, or only a title, cuts its drawings off at its own edge. */
+:is(.is-folded, .tk-slot.is-mini > *) > .tk-kept-ink {
+  overflow: hidden;
+}
+
 .tk-kept-ink polyline,
 .tk-live-ink polyline {
   fill: none;

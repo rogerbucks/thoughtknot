@@ -187,9 +187,11 @@ function showWhole({ el, w, room, least, drawings }, shifts) {
  * and so is an item with a height of its own (note-screen.css).
  */
 function holdLines({ el, w, drawings }) {
-  if (!w || el.classList.contains('is-root')) return;
+  if (el.classList.contains('is-root')) return;
   const lows = drawings.flatMap(({ isFree, lines }) =>
-    isFree ? [] : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
+    !w || isFree
+      ? []
+      : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
   );
   // Also when there is none, because it would take the one of the note around it.
   el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(0, ...lows))}px`);
