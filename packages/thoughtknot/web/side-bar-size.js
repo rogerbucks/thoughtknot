@@ -93,8 +93,15 @@ export function bindEdge(ctx, again) {
     size(side.bar.offsetWidth + by);
   });
   const toggle = () => {
+    const { bar, strip } = side;
+    const had = [bar, strip].find((part) => part.contains(doc.activeElement));
     fold(ctx, !isAway(ctx));
     again();
+    // The focus can't stay in the one that goes, so it is for the button that brings that one back.
+    const goes = isAway(ctx) ? bar : strip;
+    if (had !== goes) return;
+    const key = had === bar ? 'side-unfold' : 'side-fold';
+    [...(had === bar ? strip : bar).querySelectorAll('button')].find((el) => el.dataset.k === key)?.focus();
   };
   Object.assign(side, { toggle });
   side.main.addEventListener('pointerdown', () => {

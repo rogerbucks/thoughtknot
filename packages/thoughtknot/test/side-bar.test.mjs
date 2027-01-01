@@ -209,6 +209,12 @@ test('it folds away to a strip with Back and Up, by button and by key, and stays
   assert.equal(isAway(), true);
   assert.equal(await fx.pressKey('\\'), true);
   assert.equal(isAway(), false);
+  // The keyboard goes from the button that is gone to the one that undoes it.
+  fx.byKey('side-fold').focus();
+  await press(fx, 'side-fold');
+  assert.equal(fx.doc.activeElement, fx.byKey('side-unfold'));
+  await press(fx, 'side-unfold');
+  assert.equal(fx.doc.activeElement, fx.byKey('side-fold'));
 });
 
 test('the edge moves with the arrow keys, and a double press puts it back', async (t) => {
