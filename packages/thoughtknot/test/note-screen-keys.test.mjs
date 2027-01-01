@@ -132,6 +132,10 @@ test('one press on a note selects it, and a double press opens it', async (t) =>
   const fold = itemOf(fx, 'jobs').querySelector('.tk-expander');
   itemOf(fx, 'jobs').ondblclick({ target: fold, stopPropagation() {} });
   assert.equal(fx.byKey('title').textContent, 'garden', 'folding it twice quickly does not open it');
+  fx.ws.inner().local.picked = { ids: new Set() };
+  itemOf(fx, 'jobs').ondblclick({ stopPropagation() {} });
+  assert.equal(fx.byKey('title').textContent, 'garden', 'nor do two presses while several are picked');
+  fx.ws.inner().local.picked = null;
   itemOf(fx, 'jobs').ondblclick({ stopPropagation() {} });
   await wait();
   assert.equal(fx.byKey('title').textContent, 'jobs');
@@ -154,6 +158,10 @@ test('a name is typed in only once its item is selected, and two presses in it t
   assert.ok(!down(1), 'a later one does');
   title.focus();
   assert.ok(!down(1) && !down(2), 'while it is typed in, the presses are left to it');
+  let isKept = false;
+  const stopPropagation = () => (isKept = true);
+  title.closest('.tk-tree-host').dispatch('dblclick', { target: title, stopPropagation });
+  assert.ok(isKept, 'and do not open the item');
 });
 
 test('keys in a title that is being typed are left to it', async (t) => {

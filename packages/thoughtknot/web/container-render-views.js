@@ -178,7 +178,8 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     lane.appendChild(bar);
     row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
-    row.onclick = () => callbacks.onSelect?.(pt.nodeId);
+    // A bar is not the item itself, so it leads to it.
+    row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
     list.appendChild(row);
   }
   wrap.appendChild(list);
