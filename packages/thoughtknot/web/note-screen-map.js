@@ -129,7 +129,7 @@ export async function saveOnMap(ctx, body, own, { message, ...more }) {
     }
   } finally {
     // What is on the screen may be out of date, so the next try starts from what is there now.
-    await ctx.loadStage();
+    await ctx.loadStage({ moved: true });
   }
   await ctx.onChecked().catch(() => {});
   showUndoToast({ ...{ doc, hostEl, durationMs: SHOWN_MS, onUndo: undoThis(ctx) }, message });

@@ -103,7 +103,7 @@ export function save(ctx, body, message, at = '/ink/change') {
           if (asked.take) Object.assign(ink, { picked: said.drawing, also: [], copy: 0, last: null });
         }
       } finally {
-        await ctx.loadStage();
+        await ctx.loadStage({ moved: true });
         Object.assign(ink, { isSaving: false, draft: null });
         showAgain(ctx);
       }

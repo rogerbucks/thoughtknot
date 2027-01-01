@@ -44,6 +44,8 @@ import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
 import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
+import { beginDrawn, endDrawn, onlyMoved, takeMoved } from './note-moved.js';
+import { drawThese } from './note-screen-pictures.js';
 import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { createDoors } from './note-screen-undo.js';
 import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
@@ -78,8 +80,29 @@ function renderEmptyScreen(ctx) {
   renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
 }
 
-function renderStage(ctx) {
+/** What goes by where the items are, once all of them are there or went somewhere else. */
+function afterPlaces(ctx) {
+  showSizes(ctx);
+  // Lines can need room before the start as well, so the view is held after them.
+  showLinks(ctx);
+  holdView(ctx);
+  showOrder(ctx);
+  drawMinimap(ctx);
+  afterItems(ctx);
+  placeItemBar(ctx, ctx.screen);
+  arrive(ctx);
+  arriveAtSpot(ctx);
+  glide(ctx);
+  focusKept(ctx);
+  ctx.lookForMotion?.();
+}
+
+/** Draws the open note. `moved` is what moved on it when nothing else changed, and then its items stay (#3942). */
+function renderStage(ctx, moved = null) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
+  // What is not drawn now is not drawn by a move either.
+  const was = local.drawn;
+  local.drawn = null;
   if (isTyping(ctx) || waitsForPen(ctx)) return;
   setStage2ChromeHidden(ui, false);
   ctx.quickLook?.hide();
@@ -145,6 +168,14 @@ function renderStage(ctx) {
   });
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
+  if (moved && was?.note === activeNode.id) {
+    local.drawn = was;
+    drawThese(ctx, moved.pictures);
+    afterPlaces(ctx);
+    local.viewWas = null;
+    return renderInspectorPanel(ctx, nodesById, activeNode);
+  }
+  const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id });
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -182,19 +213,8 @@ function renderStage(ctx) {
         applyFocusFilterVisuals({ hostEl, treeHost: ui.treeHost, evaluation: shown, peekingAll: local.peekingAll });
         drawInNotes(ctx);
         drawAllPictures(ctx, eff.layout_mode);
-        showSizes(ctx);
-        // Lines can need room before the start as well, so the view is held after them.
-        showLinks(ctx);
-        holdView(ctx);
-        showOrder(ctx);
-        drawMinimap(ctx);
-        afterItems(ctx);
-        placeItemBar(ctx, ctx.screen);
-        arrive(ctx);
-        arriveAtSpot(ctx);
-        glide(ctx);
-        focusKept(ctx);
-        ctx.lookForMotion?.();
+        afterPlaces(ctx);
+        endDrawn(ctx, drawn);
       },
     },
   });
@@ -217,8 +237,11 @@ function areaNameOf(ctx) {
   return topic ? listAreas(ctx.local.nodes).find((a) => a.id === topic)?.label || '' : '';
 }
 
-async function loadStage(ctx) {
+/** Reads everything and draws it. After a change that only moves things, `moved` leaves the items where they are. */
+async function loadStage(ctx, { moved = false } = {}) {
   const { local, setStatus } = ctx;
+  // Until all of it is drawn, also by another one that is ready sooner.
+  if (!moved) local.drawn = null;
   const turn = (ctx.asked = (ctx.asked ?? 0) + 1);
   const base = ctx.coreBase();
   // One that was asked for later has shown newer notes already, or the user has gone to the other vault.
@@ -228,9 +251,12 @@ async function loadStage(ctx) {
     Object.assign(all, await readPlacesAgain(ctx));
     if (isLate()) return;
     ctx.shown = turn;
+    const only = moved ? onlyMoved(ctx, all) : null;
+    if (only) takeMoved(ctx, all, only);
+    ctx.lists = Object.keys(all);
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');
-    renderStage(ctx);
+    renderStage(ctx, only);
     sayIfNotOpen(ctx);
     void catchUp(ctx);
   } catch (err) {
@@ -292,7 +318,7 @@ export function createStage2Workspace({
     inkController: null,
     slashPalette: null,
     quickLook: null,
-    loadStage: () => loadStage(ctx),
+    loadStage: (how) => loadStage(ctx, { moved: how?.moved === true }),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
       renderInspectorPanel(ctx, nodesById, activeNode);

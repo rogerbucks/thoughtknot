@@ -347,6 +347,17 @@ export function drawKeptInk(all, again = null) {
   }
 }
 
+/** Takes away what is drawn on one element, to draw it from what is stored now. */
+export function dropKept(el) {
+  for (const key of [el, el.parentElement]) {
+    const one = held.get(key);
+    if (one?.el !== el) continue;
+    openEdges([{ one, isOver: false }]);
+    one.svg?.remove();
+    held.delete(key);
+  }
+}
+
 /** Draws them again where their items are now, once those have their sizes. */
 export function followItems(el) {
   const one = held.get(el) ?? held.get(el.querySelector?.('.is-root'));

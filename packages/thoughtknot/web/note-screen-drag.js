@@ -215,7 +215,7 @@ export function bindDragging(ctx) {
   };
 
   const lift = () => {
-    const { what, el, x, y, alt, id, isTouch } = press;
+    const { what, el, x, y, alt, id, isTouch, wasOn } = press;
     clearTimeout(press.timer);
     const copyAt = press;
     press = null;
@@ -244,7 +244,24 @@ export function bindDragging(ctx) {
           (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
         );
     for (const one of lifted) one.classList.add('is-lifted');
-    drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
+    drag = {
+      wasOn,
+      what,
+      el,
+      id,
+      isTouch,
+      x,
+      y,
+      alt,
+      chip,
+      label,
+      hint,
+      line,
+      copy,
+      lifted,
+      kept: {},
+      maps: new Map(),
+    };
     hostEl.setPointerCapture?.(id);
     aim();
     scrollAtEdge();
@@ -253,6 +270,9 @@ export function bindDragging(ctx) {
   /** Ends the press or the drag, and does what letting go does now if it `isKept`. */
   const end = (isKept = false) => {
     clearTimeout(press?.timer);
+    // The item can stay on the screen after this (#3942).
+    const held = drag ?? press;
+    if (held?.wasOn) held.el.draggable = true;
     press = null;
     if (!drag) return;
     const { timer, frame, chip, line, copy, lifted, what, shown } = drag;
@@ -278,8 +298,9 @@ export function bindDragging(ctx) {
 
   const grab = (ev, { what, el, isTouch, byButton = null }) => {
     // The browser's own way of dragging would take over.
+    const wasOn = el.draggable === true;
     el.draggable = false;
-    press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
+    press = { wasOn, what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
     if (isTouch && !byButton) press.timer = setTimeout(lift, HOLD_MS);
   };
 

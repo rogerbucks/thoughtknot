@@ -5,7 +5,17 @@ import { anchorsAdded, anchorsOf, anchorsRubbed, itemsIn as itemsOn, shiftOf, st
 import { canvasOf, columnOf, holdColumn } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { addLineTo, penOn, setPoints } from './ink-line.js';
-import { boxRound, drawKeptInk, isBeside, keptOf, letGo, mostlyOn, onItems, pictureItem } from './kept-ink.js';
+import {
+  boxRound,
+  drawKeptInk,
+  dropKept,
+  isBeside,
+  keptOf,
+  letGo,
+  mostlyOn,
+  onItems,
+  pictureItem,
+} from './kept-ink.js';
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { readPen } from './ink-style.js';
@@ -137,6 +147,37 @@ export function drawPictures(ctx, layoutMode, isShown) {
       el.append(mk(doc, 'p', 'tk-ink-inside', say('inside', { count: inside })));
   }
   drawKeptInk(items);
+}
+
+/**
+ * Where these drawings show now, for when only they moved (#3942): each element with its pictures. Null when one of them
+ * shows in another way, such as on words, and then all of the note is drawn again.
+ */
+export function shownAs({ local, ui }, drawings, layoutMode) {
+  if (drawings.size === 0) return [];
+  const root = frameOf(ui);
+  if ((local.marks ?? []).some((one) => drawings.has(one.drawing))) return null;
+  const found = [root, ...root.querySelectorAll(ITEM)].flatMap((el) => {
+    const isPage = el === root;
+    const { nodeId } = el.dataset;
+    if (el.tagName === 'TR') return [];
+    const its = picturesOf(local, nodeId).filter(({ kept }) =>
+      isPage ? showsAsPage(local, nodeId, kept, layoutMode) : kept.as === 'card',
+    );
+    return its.some(({ id }) => drawings.has(id)) ? [{ el, isPage, ids: its.map(({ id }) => id) }] : [];
+  });
+  const shown = new Set(found.flatMap(({ ids }) => ids));
+  return [...drawings].every((id) => shown.has(id)) ? found : null;
+}
+
+/** Draws the pictures on those again. Everything else on the screen stays. */
+export function drawThese(ctx, found) {
+  const { local } = ctx;
+  for (const { el, isPage, ids } of found) {
+    dropKept(el);
+    const its = picturesOf(local, el.dataset.nodeId).filter(({ id }) => ids.includes(id));
+    drawKeptInk([heldBy(local, el, its, isPage ? null : 'card')], isPage ? () => ctx.drawings?.again() : null);
+  }
 }
 
 /** How many lines of pictures do not show, because drawings are off or the items are rows of a table. */
