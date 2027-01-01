@@ -2073,7 +2073,9 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', nameOf(opt));
+        // A name from an older app that is not offered any more can read like one that is.
+        const isOlder = field.key === 'default_layout' && !field.enum?.includes(opt);
+        const o = mk('option', '', isOlder ? `${nameOf(opt)} (${opt})` : nameOf(opt));
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
