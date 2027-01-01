@@ -589,7 +589,14 @@ test('settings sent as a text with spaces in it are checked like any other', asy
   repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
   const made = { target_container_id: 'page', owner_id: 'app:options', deltas_json: { zoom: 1 } };
   const { id } = repo.createViewOverride(made, HUMAN);
-  for (const deltas_json of ['{ "unwanted": [ "lease" ] }', '  {"unwanted":["lease"]}']) {
+  const texts = [
+    '{"unwanted":["lease"]}',
+    '{ "unwanted": [ "lease" ] }',
+    '  {"unwanted":["lease"]}',
+    '{ "links": { "past": { "lease|page": [[1, 2]] } } }',
+    '{"content_json":["lease"]}',
+  ];
+  for (const deltas_json of texts) {
     const body = { expected_rev: 1, patch: { deltas_json } };
     const { text } = await call('thoughtknot_core_request', { method: 'PATCH', path: `/view-overrides/${id}`, body });
     assert.match(text, /nothing here that you can change/, deltas_json);

@@ -63,11 +63,14 @@ const parsed = (text) => {
 /** Each id that a change is about, also inside an address. */
 function idsIn(value, found = new Set()) {
   if (typeof value === 'string') {
-    // Settings can come as a text of JSON, with spaces in it or around it. What it names counts all the same.
-    const inside = /^\s*[[{]/.test(value) ? parsed(value.trim()) : null;
-    if (inside && typeof inside === 'object') return idsIn(inside, found);
     found.add(value);
     if (!/\s/.test(value)) for (const part of value.split(PARTS)) found.add(part);
+    // Settings can come as a text of JSON, with spaces in it or around it. What it names counts all the same.
+    const inside = /^\s*[[{]/.test(value) ? parsed(value.trim()) : null;
+    if (inside && typeof inside === 'object') {
+      for (const part of JSON.stringify(inside).split(PARTS)) found.add(part);
+      idsIn(inside, found);
+    }
   } else if (value && typeof value === 'object') {
     for (const [key, one] of Object.entries(value)) {
       if (key === 'record' && isPlainObject(one)) for (const own of IN_RECORD) idsIn(one[own], found);
