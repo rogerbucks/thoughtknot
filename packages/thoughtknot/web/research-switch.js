@@ -39,7 +39,8 @@ export function createResearchSwitch({ doc, host, setStatus }) {
         box.checked = (await host.ask(AT, options)).isOn;
         box.disabled = false;
         // The note that is open shows it at once.
-        if (options) await host.changed?.();
+        // A failure to read them again does not take back a change that was saved.
+        if (options) await Promise.resolve(host.changed?.()).catch((err) => setStatus(err.message));
       } catch (err) {
         // Only a change that was refused is taken back. A read that failed leaves the box as it was, and shut.
         if (options) box.checked = !box.checked;

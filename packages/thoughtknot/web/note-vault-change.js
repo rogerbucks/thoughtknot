@@ -24,7 +24,7 @@ const say = wordsFor('note-vault-change', {
  * way, and choices about the screen itself. Anything new is let go of unless it is named here.
  */
 const STAYS = new Set([
-  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites', 'dataTables'],
+  ...['unsaved', 'fieldDrafts', 'formulaDrafts', 'blankFields', 'toDoDrafts', 'ownWrites', 'dataTables', 'researchDrafts'],
   ...['optionsSaved', 'timelineSaved', 'inkVisibility', 'inspectorTab', 'detailsOpen', 'pens', 'ink', 'hl', 'find'],
 ]);
 

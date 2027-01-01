@@ -308,3 +308,24 @@ test('steps turned off elsewhere leave a line in the open panel, and not a blank
   await untilQuiet();
   assert.match(shown(fx), /Research steps are off in this workspace/);
 });
+
+test('what was typed in a form is there again after a look at Private and back', async (t) => {
+  const { fx } = await open(t);
+  await fx.press('more');
+  await fx.press('note-research');
+  for (const key of ['step-hypothesis', 'settle', 'is-supported']) {
+    await fx.press(`research-${key}`);
+    await untilQuiet();
+  }
+  Object.assign(fx.byKey('research-text'), { value: 'It rained all June' }).dispatch('input', {});
+  await untilQuiet();
+  // What the switch to the other notes does: it lets go of all that is about these notes.
+  await fx.ws.leaveVault();
+  fx.ws.enterVault();
+  await fx.ws.load();
+  await fx.ws.focusContainer('garden');
+  await untilQuiet();
+  await fx.press('research');
+  await fx.press('research-settle');
+  assert.equal(fx.byKey('research-text').value, 'It rained all June');
+});
