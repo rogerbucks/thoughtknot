@@ -4,10 +4,6 @@ import { wordsFor } from './words.js';
 /* eslint-disable thoughtknot/words-in-a-list -- this is the word list: `panelTitle` below makes it from these */
 export const PANELS = Object.freeze({
   layout: 'Layout',
-  view: 'View',
-  views: 'Views',
-  'view-icon': 'Icon of the view',
-  'add-view': 'Add a view',
   options: 'Options',
   more: 'More',
   add: 'Add',

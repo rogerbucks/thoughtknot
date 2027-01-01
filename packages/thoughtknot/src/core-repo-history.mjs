@@ -8,7 +8,6 @@ import { canTakeBack, describeEntry, reachOf, rowsOfEntry, wasUndone } from './c
 import { isSettings, valuesOf } from './settings-log.mjs';
 import { BY_SIGNED_IN, isBySignedIn } from './who-writes.mjs';
 import { isByAppWindow } from './core-revisions.mjs';
-import { DRAFT_OWNER } from './user-views.mjs';
 import { Refusal, isSafeId } from './schema.mjs';
 
 const MOST = 50;
@@ -40,8 +39,6 @@ const SHOWN =
   ` AND NOT ${isPartOfRow('r.tx_id')}` +
   " AND NOT (r.table_name = 'nodes' AND EXISTS" +
   " (SELECT 1 FROM nodes own WHERE own.id = r.record_id AND own.kind = 'journal'))" +
-  // What the user only tried on a view. Undo has it, and the history has what was saved.
-  ` AND NOT (r.table_name = 'view_overrides' AND r.record_id IN (SELECT id FROM view_overrides WHERE owner_id = '${DRAFT_OWNER}'))` +
   // A call to a data table that changed nothing, and what is left of a table that is being removed for good.
   " AND NOT (r.table_name = 'datasets' AND r.op = 'batch' AND COALESCE(json_extract(r.diff_json, '$.still'), 0) = 1)" +
   " AND NOT (r.table_name IN ('datasets', 'nodes') AND r.record_id IN (SELECT value FROM json_each(@going)))" +

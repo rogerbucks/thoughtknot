@@ -152,7 +152,7 @@ export function renderLookSection(ctx, body, { eff }) {
           key: `look-${value}`,
           label,
           checked: eff[field] === value,
-          run: () => void ctx.changeLook({ [field]: value }),
+          run: () => ctx.applyTemporaryOverride({ [field]: value }),
         }),
       );
     }

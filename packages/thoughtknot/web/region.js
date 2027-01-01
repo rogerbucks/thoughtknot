@@ -32,10 +32,6 @@ const MONEY = Object.freeze({
 export const REGIONS = Object.freeze(Object.keys(MONEY).sort());
 export const CURRENCIES = Object.freeze([...new Set(Object.values(MONEY))].sort());
 
-/** The first sign of what was typed, which can be made of several parts, such as an emoji. Null when there is none. */
-export const oneSign = (text) =>
-  [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text.trim())][0]?.segment ?? null;
-
 export const timeZones = () => Intl.supportedValuesOf('timeZone');
 
 // eslint-disable-next-line thoughtknot/words-in-a-list -- codes of scripts

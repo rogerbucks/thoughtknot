@@ -237,7 +237,6 @@ Use these before you make a new one. Older screens move over when they are next 
 | A row that can be pressed | `web/mm-chrome.js`      | `__TK_A11Y__.makeActivatable`                                               |
 | Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
 | Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
-| Tabs of views            | `web/note-tabs.js`       | The views of one thing (#3851). What each holds is read in `web/note-views.js` |
 | Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
 | Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |
 

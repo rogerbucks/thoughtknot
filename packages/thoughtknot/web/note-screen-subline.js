@@ -4,7 +4,6 @@ import { keepFocus } from './all-notes.js';
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { researchLine } from './note-research.js';
 import { renderChips } from './note-rules-panel.js';
-import { goneLine } from './note-views-gone.js';
 import { linesAway } from './note-screen-lines-away.js';
 import { lostMarks } from './note-screen-highlights.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -25,6 +24,8 @@ const words = wordsFor('noteScreenSubline', {
   clearFilter: 'Clear the filter',
   clear: 'Clear',
   shownNow: 'Shown as {layout} on this device',
+  keepView: 'Keep this view',
+  keep: 'Keep it',
   goBackSaved: 'Go back to the saved view',
   undo: 'Undo',
 });
@@ -45,7 +46,7 @@ export function notLoaded({ doc, local }, note) {
 /** The line under the toolbar. It shows only while there is something to say. */
 export function renderSubline(ctx, view) {
   const { doc, ui } = ctx;
-  const { shown, eff, onClearFilter, activeNode } = view;
+  const { shown, eff, onClearFilter, onKeepView, activeNode } = view;
   ui.subline.textContent = '';
   const parts = [
     ...notLoaded(ctx, activeNode),
@@ -53,7 +54,6 @@ export function renderSubline(ctx, view) {
     ...researchLine(ctx, activeNode),
     ...renderChips(ctx, view),
     ...renderUnsaved(ctx),
-    ...goneLine(ctx, activeNode),
     ...lostMarks(ctx, activeNode),
     ...picturesElsewhere(ctx, view, layoutName),
     ...linesAway(ctx, view),
@@ -75,6 +75,9 @@ export function renderSubline(ctx, view) {
   }
   if (eff.isOverridden) {
     parts.push(mk(doc, 'span', 'tk-note-changed', words('shownNow', { layout: layoutName(eff.layout_mode) })));
+    if (!activeNode._virtual) {
+      parts.push(barButton(doc, { key: 'keep-view', label: words('keepView'), text: words('keep'), run: onKeepView }));
+    }
     parts.push(
       barButton(doc, {
         key: 'reset-view',

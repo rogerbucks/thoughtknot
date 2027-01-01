@@ -4,7 +4,6 @@
 import { FORMULAS } from '../web/field-cells.js';
 import { APP_KINDS } from '../web/field-values.js';
 import { deletedFields, endedKeys, hideInCopy, hideInNote, hideKeys } from './field-privacy.mjs';
-import { dropRules } from './core-repo-view-rules.mjs';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { applyOfficialDemotion } from './checked-records.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
@@ -254,8 +253,6 @@ export function removeDeletedFields(db, asAt, log) {
       if (next !== note) db.prepare('UPDATE baselines SET node_json = ? WHERE id = ?').run(next, id);
     }
   }
-  // What the user filters by can be a value of the field.
-  if (gone.length > 0) dropRules(db, null, gone.map((row) => row.id)); // prettier-ignore
   for (const row of gone) {
     db.prepare("DELETE FROM revisions WHERE table_name = 'fields' AND record_id = ?").run(row.id);
     db.prepare('DELETE FROM fields WHERE id = ?').run(row.id);

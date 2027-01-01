@@ -327,7 +327,7 @@ async function setFar(ctx, { nodes, from }, value) {
   const now = measuresOf(ctx, from).hill;
   const field = now ?? (await makeField(ctx, { name: freeName(ctx), kind: 'percent' }));
   if (optionsOf(ctx, from).measures.hill !== field.id)
-    await saveOptions(ctx, from, ({ measures }) => ({ measures: { ...measures, hill: field.id } }), { isFound: true });
+    await saveOptions(ctx, from, ({ measures }) => ({ measures: { ...measures, hill: field.id } }));
   const items = counted(nodes.length);
   const text = value === null ? '' : inWords(field, String(value));
   const said = say(value === null ? 'didClear' : 'didSet', { name: field.name, text, items });

@@ -50,9 +50,7 @@ async function openCanvas(t) {
       ['nodes', 'placements', 'view_overrides', 'ink_strokes'].map((table) =>
         // Which layout is kept is meant to change, and with it the version of the note.
         fx.db.db
-          .prepare(
-            `SELECT * FROM ${table} ${table === 'view_overrides' ? 'WHERE deleted_at IS NULL' : ''} ORDER BY rowid`,
-          )
+          .prepare(`SELECT * FROM ${table} ORDER BY rowid`)
           .all()
           .map((row) => (table === 'nodes' ? { ...row, rev: 0, updated_at: '', updated_by_kind: '' } : row)),
       ),

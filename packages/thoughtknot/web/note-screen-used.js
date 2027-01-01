@@ -11,7 +11,6 @@ import { quoted, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenUsed', {
-  leftOut: 'This view leaves that item out. It shows until you choose another one.',
   isPart: 'You have more notes or links than are checked here, so some may be missing.',
   within: 'in {note}',
   untitledNote: 'an untitled note',
@@ -249,12 +248,6 @@ export function goToItem(ctx, id, holder = holdersOf(ctx.local, id)[0]) {
   const note = noteAround(local, id, holder);
   if (note.id !== local.activeContainerId) ctx.openNote(note.id);
   reveal(ctx, note.id, id);
-  // A filter can leave it out. It shows all the same until another item is chosen, like one that was just made.
-  const { fits } = local.itemsIn.get(holder.id) ?? {};
-  if (fits && !fits.has(id)) {
-    local.newItems.add(id);
-    ctx.setStatus(say('leftOut'));
-  }
   Object.assign(local, { selectedNodeId: id, bringIntoView: id, returnTop: null });
   ctx.renderStage();
 }

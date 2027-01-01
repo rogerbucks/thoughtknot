@@ -127,7 +127,7 @@ function retag(ctx, what, group, isAdded) {
 /** A board that chose its lanes by itself keeps them once it is used, also when the last value goes. */
 async function keepLanes(ctx, id, field) {
   const isKept = groupOf(ctx, id) || optionsOf(ctx, id).lanes === field.id;
-  if (field.kind === 'choice' && !isKept) await saveOptions(ctx, id, () => ({ lanes: field.id }), { isFound: true });
+  if (field.kind === 'choice' && !isKept) await saveOptions(ctx, id, () => ({ lanes: field.id }));
 }
 
 /** What letting go in a group does, in words. `run` is null when it can't go there, and then `say` tells why. */

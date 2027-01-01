@@ -34,8 +34,6 @@ import { bindKeeping } from './note-screen-keep.js';
 import { PANELS, panelTitle } from './note-screen-titles.js';
 import { layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
 import { renderSubline } from './note-screen-subline.js';
-import { bindTabs, renderTabs } from './note-tabs.js';
-import { bindViewPanels } from './note-view-panels.js';
 import { bindUndoKeys } from './note-screen-undo.js';
 import { createPresenting, presentButton } from './note-show.js';
 import { bindTimeline } from './note-timeline.js';
@@ -68,7 +66,6 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.inkSvg.setAttribute('viewBox', '0 0 1 1');
   ui.inkSvg.setAttribute('preserveAspectRatio', 'none');
   add('toolbar', 'tk-stage2-bar tk-note-bar').setAttribute('role', 'toolbar');
-  bindTabs(ctx, add);
   add('subline', 'tk-note-sub');
   add('middle', 'tk-note-middle');
   add('scroll', 'tk-note-scroll', ui.middle).tabIndex = -1;
@@ -76,13 +73,12 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   ui.scroll.setAttribute('autofocus', '');
   add('stageBody', 'tk-stage2-body', ui.scroll);
   add('treeHost', 'tk-tree-host', ui.stageBody);
-  add('leftOut', 'tk-hidden-items', ui.scroll).hidden = true;
   bindWork(ctx);
   ui.stageBody.appendChild(ui.inkSvg);
   bindReasons(ctx, add);
   add('timelineHost', 'tk-timeline-host').hidden = true;
   ui.scroll.addEventListener?.('scroll', () => followItem(ctx), { passive: true });
-  doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), renderTabs(ctx), ctx.lookAgain()));
+  doc.defaultView?.addEventListener?.('resize', () => (followItem(ctx), ctx.lookAgain()));
   add('pressHost', 'tk-tl-press').hidden = true;
   add('itemBar', 'tk-note-item');
   watchBar(ctx);
@@ -172,7 +168,6 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     host.onToggleDetails?.(local.detailsOpen);
     if (screen.lastView) ctx.renderStage();
   };
-  bindViewPanels(ctx, screen);
   bindKeeping(ctx, host);
   bindUndoKeys(ctx);
   bindTimeline(ctx);
@@ -362,7 +357,6 @@ export function renderNoteScreen(ctx, screen, view) {
   screen.nameParts();
   keepFocus(doc, hostEl, () => {
     renderTopBar(ctx, screen, view);
-    renderTabs(ctx);
     screen.drawSubline = () => keepFocus(doc, hostEl, () => renderSubline(ctx, view));
     renderSubline(ctx, view);
     renderFloats(ctx, screen);
@@ -379,7 +373,7 @@ export function renderNoteScreen(ctx, screen, view) {
         renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
     });
     screen.fill.more();
-    if (['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground', 'views'].includes(screen.panels.current()))
+    if (['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground'].includes(screen.panels.current()))
       screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();
     renderMenu(ctx, screen, view);

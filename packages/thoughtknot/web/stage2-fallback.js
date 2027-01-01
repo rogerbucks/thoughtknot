@@ -74,12 +74,6 @@ export function createStage2LocalState() {
     asking: null,
     blankFields: new Map(),
     noteOptions: [],
-    views: [],
-    viewDrafts: [],
-    firstTabs: [],
-    lastViews: null,
-    openViews: new Map(),
-    goneFields: new Map(),
     columnFind: '',
     ruleDraft: null,
     newItems: new Set(),
@@ -125,7 +119,7 @@ export function isStage2UnavailableError(err) {
 }
 
 export function setStage2ChromeHidden(ui, hidden) {
-  const keys = ['toolbar', 'tabs', 'subline', 'timelineHost', 'zoomHost', 'floats', 'phoneBar', 'itemBar', 'pressHost'];
+  const keys = ['toolbar', 'subline', 'timelineHost', 'zoomHost', 'floats', 'phoneBar', 'itemBar', 'pressHost'];
   for (const k of keys) {
     if (ui[k]) ui[k].hidden = hidden;
   }

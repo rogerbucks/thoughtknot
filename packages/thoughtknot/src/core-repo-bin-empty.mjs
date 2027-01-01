@@ -15,7 +15,6 @@ import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { mayRevive, runsByItself } from './sqlite-vault-links.mjs';
 import { SEALED_SUFFIX, foldersOf, isStoredFileRel } from './stored-files.mjs';
-import { purgeUserViews } from './core-repo-view-rules.mjs';
 
 /** Files still to remove, so that a removal which was cut short is finished the next time. */
 const TO_REMOVE = 'bin_files_to_remove';
@@ -306,7 +305,7 @@ function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
   const files = filesNamedBy(db, nodes);
   if (nodes.length > 0) withIndexes(db, nodes.length > 50, () => (removeNodes(db, nodes, log), dropUnusedFields(db)));
   const parts = isRest ? {} : markGoing(db, { asAt, whole }, log);
-  const fields = isRest ? 0 : (purgeUserViews(db, asAt), removeDeletedFields(db, asAt, log));
+  const fields = isRest ? 0 : removeDeletedFields(db, asAt, log);
   if (nodes.length + fields > 0 && (!isRest || isLastWhole(db))) {
     db.exec("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')");
   }
@@ -323,8 +322,11 @@ function removeItems(db, items, { asAt, blobsDir, isRest }, log) {
 }
 
 const logOf = (actorId, source = 'host') => ({
-  ...{ txId: `${EMPTIED}${crypto.randomUUID()}`, recordedAt: nowUtcZ(), source },
-  ...{ actorKind: 'human', actorId },
+  txId: `${EMPTIED}${crypto.randomUUID()}`,
+  recordedAt: nowUtcZ(),
+  source,
+  actorKind: 'human',
+  actorId,
 });
 
 /** The note of a large data table, once nothing is left in the table. */

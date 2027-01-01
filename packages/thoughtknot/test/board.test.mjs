@@ -10,7 +10,6 @@ import { hasLayout } from '../web/layout-registry.js';
 import { planSlides } from '../web/note-show-plan.js';
 import { headingsIn } from '../web/note-show-slides.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
-import { draftIn } from './note-table-fixture.mjs';
 
 const CORE = '/api/core/research';
 const rest = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -289,7 +288,7 @@ test('every layout can be drawn, and assistants can use it', async (t) => {
   assert.equal(layoutName('from-a-newer-app'), 'List');
 });
 
-test('a layout that is picked is kept as a draft, the note stays as it was, and Undo goes back', async (t) => {
+test('a layout that is picked is kept with the note at once, and Undo goes back', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   const kept = () => fx.repo.getNode('jobs').default_layout || 'flow';
   const shown = () => fx.ws.inner().screen.lastView.eff;
@@ -298,17 +297,16 @@ test('a layout that is picked is kept as a draft, the note stays as it was, and 
   await fx.press('layout-board');
   await fx.press('layout-grid');
   await rest(120);
-  assert.equal(draftIn(fx).layout, 'grid', 'the last one of two');
-  assert.equal(kept(), was);
+  assert.equal(kept(), 'grid', 'the last one of two');
   assert.equal(shown().isOverridden, false, 'and nothing asks to keep it');
   // The panel has the cursor in its search box.
   fx.ws.inner().doc.activeElement?.blur?.();
   await fx.pressKey('z');
   await rest(80);
-  assert.match(fx.said(), /Undone: Changed a view of/);
+  assert.match(fx.said(), /Undone: Changed the layout of/);
   await fx.pressKey('z');
   await rest(80);
-  assert.equal(draftIn(fx), null);
+  assert.equal(kept(), was);
   assert.equal(shown().layout_mode, was);
 });
 
@@ -319,12 +317,12 @@ test('a layout that can not be kept still shows, and other borders that are trie
   await fx.press('layout');
   await fx.press('layout-grid');
   await rest(80);
-  assert.equal(draftIn(fx).layout, 'grid');
+  assert.equal(fx.repo.getNode('jobs').default_layout, 'grid');
   assert.equal(local.activeOverride.chrome, 'boxed');
   fx.ws.inner().userApi = () => null;
   await fx.press('layout-table');
   await rest(80);
-  assert.equal(draftIn(fx).layout, 'grid');
+  assert.equal(fx.repo.getNode('jobs').default_layout, 'grid');
   assert.equal(fx.ws.inner().screen.lastView.eff.layout_mode, 'table');
 });
 

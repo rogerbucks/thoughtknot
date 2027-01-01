@@ -61,7 +61,7 @@ async function setSides(ctx, { nodes, from }, { kind, x, y }, wanted, message) {
   const sides = kind === 'fields' ? { x: x.field.id, y: y.field.id } : {};
   // From the first item on it stays the same matrix, also when other fields are made after it.
   if (now.kind !== kind || (sides.x && (now.x !== sides.x || now.y !== sides.y)))
-    await saveOptions(ctx, from, ({ matrix }) => ({ matrix: { ...matrix, kind, ...sides } }), { isFound: true });
+    await saveOptions(ctx, from, ({ matrix }) => ({ matrix: { ...matrix, kind, ...sides } }));
   for (const [side, nth] of wanted) {
     const made = { name: side.name, kind: 'choice', choices: side.choices.map(({ name }) => name) };
     const field = side.field ?? (nth === null ? null : await makeKnownField(ctx, wordOf(side), made));

@@ -175,9 +175,8 @@ const PICTURES = Object.freeze({
 /** The words of a layout are its name, what it looks like, and other words for it. One from a newer app shows as a list. */
 export const layoutName = (mode) => say(LAYOUTS.includes(mode) ? mode : 'flow');
 
-/** A small drawing of a layout. One from a newer app has that of a list. */
-export function layoutPicture(doc, id) {
-  const boxes = (PICTURES[id] ?? PICTURES.flow).split(',');
+function picture(doc, id) {
+  const boxes = PICTURES[id].split(',');
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'tk-lay-pic');
   svg.setAttribute('viewBox', '0 0 64 44');
@@ -283,7 +282,7 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
       const hint = whyOf(id) ?? say(`${id}Hint`);
       const tile = menuRow(doc, { key: `${key}-${id}`, label: say(id), hint, checked: mode === id, run });
       tile.classList.add('tk-lay-one');
-      tile.append(layoutPicture(doc, id));
+      tile.append(picture(doc, id));
       picker.first ??= run;
       box.append(tile);
     }

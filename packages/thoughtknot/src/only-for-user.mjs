@@ -1,6 +1,5 @@
 // What is left out for every assistant (leave-out.mjs). No one is asked about it, and an assistant isn't told.
 import { isCopyMarkedPrivate, isMarkedPrivate } from './marked-private.mjs';
-import { isViewJob, viewJobs } from './user-views.mjs';
 
 /** Until there is a tool for them (#3542). */
 export const DATA_TABLES = 'data_tables';
@@ -16,7 +15,7 @@ export const IS_DATA = `LOWER(kind) IN (${KINDS})`;
 export const MARKED = 'marked_private';
 
 /** Whether these are all left out for every assistant. Then a tool that isn't listed answers as it always does. */
-export const isOnlyForUser = (jobs) => jobs.every((job) => job === DATA_TABLES || job === MARKED || isViewJob(job));
+export const isOnlyForUser = (jobs) => jobs.every((job) => job === DATA_TABLES || job === MARKED);
 
 export const hasTable = (db, name) => Boolean(db.prepare('SELECT 1 FROM main.sqlite_master WHERE name = ?').get(name));
 
@@ -115,10 +114,7 @@ export function hasMarked(from) {
 export const onlyForUser = (from, args) => [
   ...(needsWithoutTables(from.db, args) ? [DATA_TABLES] : []),
   ...(hasMarked(from) ? [MARKED] : []),
-  ...viewJobs(from, { isWindow: false }),
 ];
-/** What the app's own window beside an assistant goes without. Its pass doesn't prove that the user has it open (#3851). */
-export const notForWindow = (from) => viewJobs(from, { isWindow: true });
 
 /** Adds what is marked to the lists of what is left out. */
 export function listMarked(db) {

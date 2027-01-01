@@ -12,10 +12,10 @@ import {
   listEdges,
   listInkStrokes,
   listPlacements,
+  listViewOverrides,
   softDeletePlacement,
   updatePlacement,
 } from '../src/core-repo-crud.mjs';
-import { listViewOverrides } from '../src/user-views.mjs';
 import { searchCoreNodes } from '../src/core-repo-search-groupings.mjs';
 import { getSnapshot, listSnapshots } from '../src/core-repo-snapshots.mjs';
 import { listAllTags } from '../src/core-repo-tags-focus.mjs';

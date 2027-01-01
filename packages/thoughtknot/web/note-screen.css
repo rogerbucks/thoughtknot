@@ -1306,8 +1306,8 @@
   font-size: 16px;
 }
 
-/* The filter, search and groupings keep their own controls. Inside a panel they lose their boxes. */
-.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar) {
+/* The filter, search, groupings and saved views keep their own controls. Inside a panel they lose their boxes. */
+.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar, .tk-override-bar) {
   position: static;
   margin: 0;
   padding: 4px;
@@ -1347,7 +1347,7 @@
   color: var(--tk-brand);
 }
 
-.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label) {
+.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label, .tk-override-label) {
   margin: 0;
   padding: 0;
   border: 0;

@@ -18,7 +18,12 @@ import {
 import { countTabSearchMatches, getLayout, hasLayout, listLayouts, registerLayout } from '../web/layout-registry.js';
 import { isInInspectorSubtree, listUnclassifiedPeerLinks, resolveLinkedInspector } from '../web/linked-inspector.js';
 import { executeSlashCommand, filterSlashCommands, parseSlashCommand } from '../web/slash-commands.js';
-import { createCalmModeOverride, resolveEffectiveView } from '../web/view-overrides.js';
+import {
+  buildSaveMyViewPayload,
+  buildUpdateDefaultPatch,
+  createCalmModeOverride,
+  resolveEffectiveView,
+} from '../web/view-overrides.js';
 
 test('Layout Registry supports all 7 built-in layouts, custom registration, tab search and badges', () => {
   for (const mode of ['spatial', 'columns', 'grid', 'flow', 'tabs', 'table', 'chart']) {
@@ -222,6 +227,13 @@ test('Reader View Overrides, Linked Inspector loop guard, Slash Commands, and In
   assert.equal(eff.calmMode, true);
   assert.equal(eff.chrome, 'unbounded');
   assert.equal(eff.isOverridden, true);
+
+  const myView = buildSaveMyViewPayload('c-root', { layout_mode: 'grid', chrome: 'whisper', name: 'Focus Grid' });
+  assert.equal(myView.persistence, 'saved');
+  assert.equal(myView.owner_id, 'reader');
+
+  const defPatch = buildUpdateDefaultPatch(container, { layout_mode: 'columns', chrome: 'whisper' });
+  assert.equal(defPatch.default_layout, 'columns');
 
   // Linked Inspector + self-selection loop guard
   const nodesById = new Map([

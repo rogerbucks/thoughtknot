@@ -3,8 +3,7 @@
 // refused, and not when the app closes. With the real vault and the real screen.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { updateViewOverride } from '../src/core-repo-crud.mjs';
-import { listViewOverrides } from '../src/user-views.mjs';
+import { listViewOverrides, updateViewOverride } from '../src/core-repo-crud.mjs';
 import { capture } from '../web/note-files.js';
 import { addSound } from '../web/note-timeline-sounds.js';
 import { buildCapturePlan, extractCaptureItems } from '../web/uxin-capture-and-tabs.js';

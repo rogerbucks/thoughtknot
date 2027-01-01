@@ -5,7 +5,6 @@ import { dropUnusedCopies } from './core-data-copies-kept.mjs';
 import { dataTable, isEmptied, isShown } from './core-data-store.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { isPlainObject } from './schema.mjs';
-import { dropRules } from './core-repo-view-rules.mjs';
 
 /** What is still to do. It is kept with the vault. */
 const TO_DO = 'data_emptying';
@@ -133,6 +132,42 @@ export function changedSince(db, id, asAt) {
     .pluck()
     .all(id, asAt);
   return since.map((diff) => JSON.parse(diff).counts ?? {}).some((c) => c.rows_removed > 0 || c.columns_removed > 0);
+}
+
+/** Without the rules, such as those of a filter, that are about one of these columns. Kept JSON can be text in JSON. */
+function withoutRules(value, cols) {
+  if (typeof value === 'string' && /^[[{]/.test(value)) {
+    try {
+      return JSON.stringify(withoutRules(JSON.parse(value), cols));
+    } catch {
+      return value;
+    }
+  }
+  if (Array.isArray(value))
+    return value.filter((one) => !(isPlainObject(one) && cols.has(one.field))).map((one) => withoutRules(one, cols));
+  // What another rule looks for is the user's own words, also when they look like JSON.
+  if (!isPlainObject(value) || Object.hasOwn(value, 'field')) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, withoutRules(one, cols)]));
+}
+
+/** What the user filtered a column by can be a value of it, so it goes with the column, from the change log too. */
+function dropRules(db, id, cols) {
+  const gone = new Set(cols);
+  const of = '(SELECT id FROM view_overrides WHERE target_container_id = ?)';
+  const clean = (read, save) => {
+    for (const { key, text } of db.prepare(read).all(id)) {
+      const next = withoutRules(text, gone);
+      if (next !== JSON.stringify(JSON.parse(text))) db.prepare(save).run(next, key);
+    }
+  };
+  clean(
+    'SELECT id AS key, deltas_json AS text FROM view_overrides WHERE target_container_id = ?',
+    'UPDATE view_overrides SET deltas_json = ?, rev = rev + 1 WHERE id = ?',
+  );
+  clean(
+    `SELECT rev_id AS key, diff_json AS text FROM revisions WHERE table_name = 'view_overrides' AND record_id IN ${of}`,
+    'UPDATE revisions SET diff_json = ? WHERE rev_id = ?',
+  );
 }
 
 const BLANK = Object.freeze({ header: '', settings: {}, choices: [], hidden_by: 0 });

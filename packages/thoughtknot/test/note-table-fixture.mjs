@@ -6,14 +6,6 @@ export const settle = async () => {
   await untilQuiet();
 };
 
-/** What the user changed in the open view of a note and did not save, or null. */
-export function draftIn(fx, id = 'jobs') {
-  const find =
-    "SELECT * FROM view_overrides WHERE owner_id = 'app:draft' AND target_container_id = ? AND deleted_at IS NULL";
-  const row = fx.db.db.prepare(find).get(id);
-  return row ? { id: row.id, ...JSON.parse(row.deltas_json) } : null;
-}
-
 /** Types a new row in its box. */
 export const addRow = async (fx, name, key = 'new-row') => {
   await fx.click(fx.byKey(key));
