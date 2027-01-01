@@ -103,6 +103,8 @@ No dates yet. Features keep shipping after Ship 5.
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
   it. The other `/app` screens follow, so that the browser has one front door, the main page (#3349)
+- A RAID log: risks, assumptions, issues and dependencies in one place, after Ship 4 and together with Governance as notes
+  (#3838)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)
