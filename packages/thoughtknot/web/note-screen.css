@@ -1929,6 +1929,11 @@
   flex: 1;
 }
 
+/* Help is already in sight on this page, except on a phone. */
+.is-note-screen .tk-nb-help {
+  display: none;
+}
+
 .is-note-screen .status-strip,
 .is-note-screen .inspector {
   display: none;
@@ -1967,6 +1972,10 @@
   .is-note-screen .host-controls,
   .is-note-screen .canvas-toolbar {
     display: none;
+  }
+
+  .is-note-screen .tk-nb-help {
+    display: inline-flex;
   }
 }
 

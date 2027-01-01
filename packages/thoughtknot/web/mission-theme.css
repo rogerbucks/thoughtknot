@@ -84,6 +84,7 @@
   /* The base look (#3595): small words and slightly rounded corners. web/ui-access.js puts the user's own choice over it. */
   --tk-text-scale: 0.9;
   --tk-corner: 0.6;
+  --tk-button-corner: 1;
   --tk-pill: 6px;
 }
 
@@ -96,6 +97,11 @@ html[data-tk-device-letters] {
 /* A browser gives buttons and fields its own lettering, unless a style says otherwise. */
 :where(button, input, select, textarea) {
   font-family: inherit;
+}
+
+/* Buttons are a little rounder than the boxes around them (Roger, #3595). Each keeps the size in its own style. */
+:where(button, select, [role='button']) {
+  --tk-corner: var(--tk-button-corner);
 }
 
 /* A plain icon in the place of an emoji (web/plain-signs.js). */
