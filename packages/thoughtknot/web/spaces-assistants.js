@@ -226,7 +226,9 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
 
   /** Asked once of each trusted one, and one at a time. "Ask me" is where it starts, and is an answer too. */
   function financeCard(code, after) {
-    const one = now.assistants.find((each) => each.isFinanceOpen && each.spaces.includes(code));
+    const open = now.assistants.filter((each) => each.isFinanceOpen && each.spaces.includes(code));
+    // Antigravity first, which the user knows by name.
+    const one = open.find(({ kind }) => kind === 'plugin') ?? open[0];
     if (!one) return null;
     const card = mk(doc, 'section', 'tk-space-ask');
     const name = nameOfOne(one);
