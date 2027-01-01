@@ -112,7 +112,7 @@ agreed place keeps its order against other agreed places in the same run of work
 | 12 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
 | 13 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |
 | 13b | **Boards and KPIs** that fill themselves (#3885, no design yet), with **linked data sources** (#3580) and **Automations** (#3576). Each measure is set up once, and typing figures in each period is not enough. A privacy and security review before it reads any file or feed | Agreed that they move up together, place proposed |
-| 14 | **The `/app` screens** move into the main page (#3349): live search, calculations, layouts, then governance, finance, planning, strategy, dashboard, references, watchers and publish. See [the order](#the-app-functions-in-order) | Agreed order, place proposed |
+| 14 | **All the older `/app` screens** move to the main site, with the views and functions that are missing, **one area per ship** (#3349). Then Strategy is the start page, and the user can choose their own default start note, page or container (#3911). See [the order](#the-app-functions-in-order) | Agreed, place proposed |
 | 15 | **Website and demo** (#3561): a read-only public website, and a demo with made-up data, marked as a demo, that has all of the user interface. Moved later by Roger, after the current functionality | Move agreed, place proposed |
 | 16 | **Split view,** then tabs and up to four panes. Full docking is an idea to decide on after those (#3674) | Proposed |
 | 17 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
@@ -131,6 +131,10 @@ agreed place keeps its order against other agreed places in the same run of work
 Not in the order: erasing something for good, with its copies and history, is an idea that is **not agreed** (#3874).
 
 ### The `/app` functions, in order
+
+Roger, 1 January 2027: move all the older `/app` screens to the main site, with the views and functions that are missing, **one area per ship**. Then Strategy is the start page, and the user can choose their own default start note, page or container. Which area goes in which ship is not settled. Number 8b above had agreed
+that the app opens on Strategy in the first ship after Ship 4. **Whether Strategy still moves first is open,** and Roger has been
+asked.
 
 They follow Ship 4, as number 14 above, except that saved views are number 11. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
 rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-from-shared-parts).
