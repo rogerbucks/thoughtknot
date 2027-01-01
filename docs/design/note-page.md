@@ -93,6 +93,14 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
   never added by themselves (#3609). An item inside a group or note on the canvas has no line of its own there.
 - The canvas has no edges. It grows on every side, and **See all of it** brings everything into view.
 
+**All research, the list of everything** (Roger, #3902: "Both please but load on demand")
+
+- It starts as the fold-out list: topics that are closed, each with how many items it holds. A topic opens to titles, and a
+  title to its words. What is closed is not drawn. What no topic lists is in one row, **Everything else**.
+- **Show all the text** shows every note in full, and the browser lays out a note when it comes near the screen. That
+  choice stays until the app is opened again.
+- What is new or was looked for opens the topics around it, and a filter opens what holds a match (`web/all-notes.js`).
+
 ## Typing
 
 - **A new note opens ready to type.** No title comes first, and no kind of item has to be picked.

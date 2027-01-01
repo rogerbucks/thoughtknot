@@ -21,7 +21,8 @@ import { getLayout } from './layout-registry.js';
 import { asGroupHeading, canHoldItems, renderNotePage } from './note-page.js';
 import { isGroup } from './note-screen-used.js';
 import { bindDropAndPasteCapture } from './uxin-capture-and-tabs.js';
-import { untitled } from './common-words.js';
+import { countInside } from './all-notes.js';
+import { itemCount, untitled } from './common-words.js';
 
 export const CHROME_MODES = Object.freeze(['unbounded', 'whisper', 'boxed']);
 export const NESTING_STYLES = Object.freeze(['flush', 'indented']);
@@ -139,6 +140,9 @@ function renderTabsBody(ctx, body, computed, { node, depth, placementPath, ances
   });
 }
 
+const levelOf = ({ rootNodeId, nodesById, edges, allPlacements: placements }, nodeId) =>
+  resolveAltitudeForNode({ nodeId, rootNodeId, nodesById, edges, placements });
+
 function mountChild(
   ctx,
   parentEl,
@@ -191,13 +195,7 @@ function mountChild(
   if (child.role === 'container') {
     mountContainer(ctx, slot, child.id, { depth, placementPath: childPath, ancestorIds, readOnly });
   } else {
-    const alt = resolveAltitudeForNode({
-      nodeId: child.id,
-      rootNodeId: ctx.rootNodeId,
-      nodesById,
-      edges: ctx.edges,
-      placements: ctx.allPlacements,
-    });
+    const isShut = ctx.collapsedIds.has(childPath);
     slot.appendChild(
       renderLeafElement(doc, child, {
         readOnly,
@@ -209,11 +207,12 @@ function mountChild(
         inkStrokes: ctx.inkStrokes,
         inkVisible: ctx.inkVisible,
         activeZone: ctx.activeZone,
-        altitude: alt,
+        altitude: ctx.isTitles ? null : levelOf(ctx, child.id),
+        isTitle: ctx.isTitles && isShut,
         callbacks,
       }),
     );
-    const fold = { isShut: ctx.collapsedIds.has(childPath), toggle: () => callbacks.onToggleCollapse?.(childPath) };
+    const fold = { isShut, toggle: () => callbacks.onToggleCollapse?.(childPath) };
     foldLeaf(doc, slot, { ...fold, place: placement, child, mode: parentLayout });
   }
 }
@@ -250,16 +249,10 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
     typeTitle(title, node, callbacks);
   }
   head.appendChild(title);
-  const cAlt = renderAltitudeBadge(
-    doc,
-    resolveAltitudeForNode({
-      nodeId,
-      rootNodeId: ctx.rootNodeId,
-      nodesById,
-      edges: ctx.edges,
-      placements: ctx.allPlacements,
-    }),
-  );
+  const isCounted = ctx.isTitles && depth > 0;
+  const cAlt = isCounted
+    ? mk(doc, 'span', 'tk-held-count', itemCount(countInside(placementsByParent, nodeId)))
+    : renderAltitudeBadge(doc, levelOf(ctx, nodeId));
   if (cAlt) head.appendChild(cAlt);
   if (!readOnly && !node._virtual && canHoldItems(node) && callbacks.onDropCapture) {
     bindDropAndPasteCapture({
@@ -347,6 +340,7 @@ export function renderContainerTree({
   steppedInIds = new Set(),
   stepInOnDoubleClick = false,
   searchQuery = '',
+  isTitles = false,
   callbacks = {},
   chunkBudgetMs = DEFAULT_CHUNK_BUDGET_MS,
 }) {
@@ -371,6 +365,7 @@ export function renderContainerTree({
     steppedInIds,
     stepInOnDoubleClick,
     searchQuery,
+    isTitles,
     callbacks,
     renderedIds: new Set(),
     stateRef: { mirrorCount: 0 },

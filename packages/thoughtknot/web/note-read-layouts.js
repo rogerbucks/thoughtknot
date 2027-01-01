@@ -2,6 +2,7 @@
 // a list, with all that belongs to them: a gallery and a main item with others beside it are only styles, a fold-out list
 // starts with every item closed, and a checklist does too and has a tick before each.
 
+import { fullTextButton } from './all-notes.js';
 import { placeFor } from './item-size.js';
 import { dressCards } from './note-cards.js';
 import { canBeDone, isDone, isWorkedOut, setDone } from './note-done.js';
@@ -10,6 +11,7 @@ import { itemsIn } from './note-options.js';
 import { ownBody, slotsOf } from './note-lanes.js';
 import { barButton, focusKey, icon, mk } from './note-screen-menus.js';
 import { idIn } from './note-screen-map.js';
+import { isAllAreas } from './research-scope.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -29,6 +31,7 @@ const headOf = (slot) => slot.querySelector('.tk-container-head, .tk-element-hea
 function dressFolds(ctx, frame, bar) {
   const { local, doc } = ctx;
   const slots = own(frame).filter((slot) => placeFor(slot));
+  if (isAllAreas(frame.dataset.nodeId)) bar.append(barButton(doc, fullTextButton(ctx)));
   if (slots.length < 2) return;
   const paths = slots.map((slot) => `${frame.dataset.placementPath}/${placeFor(slot).id}`);
   const all = (key, isOpen) => {

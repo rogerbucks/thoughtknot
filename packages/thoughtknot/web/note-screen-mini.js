@@ -1,6 +1,7 @@
 // Items that show as only their title (#3398). It is kept with the place of an item, so it can be small in one note and
 // show in full in another. The arrow on an item opens and closes it for now, without a change to what is kept.
 
+import { isTitlesOnly, shutInAll, titleLayouts } from './all-notes.js';
 import { FOLDED, SIZED, lookOf } from './item-size.js';
 import { menuRow } from './note-screen-menus.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
@@ -19,15 +20,17 @@ const say = wordsFor('noteScreenMini', {
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
 /** The notes that show in another layout than their own for now. Tabs show one at a time, and slides need them all. */
-export function layoutsNow({ local, show }, activeNode) {
+export function layoutsNow({ local, show }, activeNode, nodesById = new Map()) {
   const tabs = show?.how === 'slides' ? local.nodes.filter((node) => node.default_layout === 'tabs') : [];
-  const now = new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
+  const isTitles = show?.how !== 'slides' && isTitlesOnly(local);
+  const now = isTitles ? titleLayouts(nodesById) : new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
   if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
   return now;
 }
 
 /** Which items show as only their title: those that are kept so, except where the arrow says otherwise for now. */
-export function shutIn({ local, show }, activeNode, eff) {
+export function shutIn({ local, show }, activeNode, eff, drawn = null) {
+  if (drawn && show?.how !== 'slides' && isTitlesOnly(local)) return shutInAll(local, drawn);
   const byId = new Map(local.nodes.map((node) => [node.id, node]));
   const layoutOf = (id) => (id === activeNode.id ? eff.layout_mode : (byId.get(id)?.default_layout ?? 'flow'));
   // Other layouts, such as tabs, show one item at a time or have their own way to be brief.

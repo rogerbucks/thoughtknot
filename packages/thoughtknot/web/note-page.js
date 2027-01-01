@@ -1,6 +1,7 @@
 // The top of an open note: its tags, fields and words, and one plain line when there is nothing to show (#3357).
 // Every note uses it, whether or not it holds others.
 
+import { viewKeptFor } from './all-notes.js';
 import { clearFilterOf, groupsIn, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
@@ -304,7 +305,7 @@ export function openNote(ctx, opened, back) {
     activeContainerId: id,
     selectedNodeId: was.item,
     picked: null,
-    activeOverride: null,
+    activeOverride: viewKeptFor(local, id),
     returnTop: was.top,
     writeNext: back ? null : id,
   });
