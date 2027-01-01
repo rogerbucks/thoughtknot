@@ -101,41 +101,42 @@ agreed place keeps its order against other agreed places in the same run of work
 | 2 | **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
 | 3 | **Finish Ship 3:** the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
 | 4 | Faults and smaller pieces from Ship 3 (#3877), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
-| 5 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
-| 6 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
-| 7 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
-| 8 | **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
-| 8b | **Antigravity and `/app` open on Strategy,** and Notes fills the window instead of a pop-up. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4 | Agreed |
-| 9 | **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
-| 10 | **One row, or picked rows, in another note** (part of #3870) | Proposed |
-| 11 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
-| 12 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
-| 13 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |
-| 13b | **Boards and KPIs** that fill themselves (#3885, no design yet), with **linked data sources** (#3580) and **Automations** (#3576). Each measure is set up once, and typing figures in each period is not enough. A privacy and security review before it reads any file or feed | Agreed that they move up together, place proposed |
-| 14 | **All the older `/app` screens** move to the main site, with the views and functions that are missing, **one area per ship** (#3349). Then Strategy is the start page, and the user can choose their own default start note, page or container (#3911). See [the order](#the-app-functions-in-order) | Agreed, place proposed |
-| 15 | **Website and demo** (#3561): a read-only public website, and a demo with made-up data, marked as a demo, that has all of the user interface. Moved later by Roger, after the current functionality | Move agreed, place proposed |
-| 16 | **Split view,** then tabs and up to four panes. Full docking is an idea to decide on after those (#3674) | Proposed |
-| 17 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
-| 18 | **Diary view,** what was done each day. After the data work (#3852) | Proposed |
-| 19 | **Smoother use:** Undo that lasts (#3863), messages that say what to do next (#3864), who can see a note, after a privacy review (#3862), a check on the layers (#3861), and which person an AI worked for (#3888) | Proposed |
-| 20 | The **transformation engine** (#3842). After the data work and 13b | Agreed |
-| 21 | **Privacy layers:** Restricted, Private and Research. Private data may go to an accepted cloud tool, with a yes each time. The user can override, undo and purge, and each override is logged. Private data stays closed until this is built and reviewed (#3868) | Proposed |
-| 22 | **A locked and an unlocked view** (#3581), and a **local AI** that reads private notes while unlocked (#3584). Each needs a security review | Proposed |
-| 23 | **Where a workspace is kept, shared and published** (#3875), settled together with the website | Proposed |
-| 24 | **Several people,** each with their own sign-in (#3521) | Proposed |
-| 25 | **Handwriting into notes** (#2097) | Proposed |
-| 26 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), and a smaller history (#3500) | Proposed |
-| 27 | **Can wait:** video and sound clips in animation (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), more for drawings such as My shapes and searchable handwriting (#3501), your own data and workflow engines (#3843), and "Try a version" (#3457) | Agreed |
-| 28 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
+| 5 | **Antigravity and `/app` open on Strategy,** and Notes fills the window instead of a pop-up. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4. A quick step that moves no screen over | Agreed |
+| 6 | **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
+| 7 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
+| 8 | **Strategy moves to the main site,** as a ship of its own: the first `/app` area to go. Then the user can pick the start page (#3930). After saved views, by Roger's choice | Agreed |
+| 9 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
+| 10 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
+| 11 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
+| 12 | **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
+| 13 | **One row, or picked rows, in another note** (part of #3870) | Proposed |
+| 14 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
+| 15 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |
+| 16 | **Boards and KPIs** that fill themselves (#3885, no design yet), with **linked data sources** (#3580) and **Automations** (#3576). Each measure is set up once, and typing figures in each period is not enough. A privacy and security review before it reads any file or feed | Agreed that they move up together, place proposed |
+| 17 | **All the older `/app` screens** move to the main site, with the views and functions that are missing, **one area per ship** (#3349). Then Strategy is the start page, and the user can choose their own default start note, page or container (#3911). See [the order](#the-app-functions-in-order) | Agreed, place proposed |
+| 18 | **Website and demo** (#3561): a read-only public website, and a demo with made-up data, marked as a demo, that has all of the user interface. Moved later by Roger, after the current functionality | Move agreed, place proposed |
+| 19 | **Split view,** then tabs and up to four panes. Full docking is an idea to decide on after those (#3674) | Proposed |
+| 20 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
+| 21 | **Diary view,** what was done each day. After the data work (#3852) | Proposed |
+| 22 | **Smoother use:** Undo that lasts (#3863), messages that say what to do next (#3864), who can see a note, after a privacy review (#3862), a check on the layers (#3861), and which person an AI worked for (#3888) | Proposed |
+| 23 | The **transformation engine** (#3842). After the data work and 16 | Agreed |
+| 24 | **Privacy layers:** Restricted, Private and Research. Private data may go to an accepted cloud tool, with a yes each time. The user can override, undo and purge, and each override is logged. Private data stays closed until this is built and reviewed (#3868) | Proposed |
+| 25 | **A locked and an unlocked view** (#3581), and a **local AI** that reads private notes while unlocked (#3584). Each needs a security review | Proposed |
+| 26 | **Where a workspace is kept, shared and published** (#3875), settled together with the website | Proposed |
+| 27 | **Several people,** each with their own sign-in (#3521) | Proposed |
+| 28 | **Handwriting into notes** (#2097) | Proposed |
+| 29 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), and a smaller history (#3500) | Proposed |
+| 30 | **Can wait:** video and sound clips in animation (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), more for drawings such as My shapes and searchable handwriting (#3501), your own data and workflow engines (#3843), and "Try a version" (#3457) | Agreed |
+| 31 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
 
 Not in the order: erasing something for good, with its copies and history, is an idea that is **not agreed** (#3874).
 
 ### The `/app` functions, in order
 
-Roger, 1 January 2027: move all the older `/app` screens to the main site, with the views and functions that are missing, **one area per ship**. Then Strategy is the start page, and the user can choose their own default start note, page or container. **Strategy is the first area to move,** so that the app can open on it sooner (Roger, 1 January). Which ship each of the
-other areas goes in is not settled.
+Roger, 1 January 2027: move all the older `/app` screens to the main site, with the views and functions that are missing, **one area per ship**. Then Strategy is the start page, and the user can choose their own default start note, page or container. **Strategy is the first area to move,** in a ship of its own (#3930), and **saved views come before it** (Roger, 1 January). So in
+the table below it goes ahead of 5 to 7. Which ship each of the other areas goes in is not settled.
 
-They follow Ship 4, as number 14 above, except that saved views are number 11. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
+They follow Ship 4, as number 17 above, except that saved views are number 7 and Strategy is number 8. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
 rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-from-shared-parts).
 
 | Order | What | Needs first |
@@ -154,6 +155,8 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 | 12 | **Publish:** its presets, next to presenting and export | |
 
 ### Data for analysis, in order
+
+Saved views and Data from (4 below) moved up on 1 January 2027, ahead of Strategy. So they may come before 2 and 3.
 
 Agreed by Roger on 1 January 2027: the quickest gains first. It moves no ship. Claude has built 1, which goes with Ship 4. Sara
 builds the rest, after Ship 4. What is there today is in the
