@@ -5,7 +5,7 @@ import { makeBox } from './note-fields.js';
 import { isHalfDate } from './note-fields-data.js';
 import { readingLine } from './note-typed.js';
 import { readCells } from './note-table-edit.js';
-import { isNarrowed, rowAt, rowsSeen, tell, waysOf } from './data-table-model.js';
+import { isNarrowed, isOrdered, rowAt, rowsSeen, tell } from './data-table-model.js';
 import { keepCell, leaveCell } from './data-table-keep.js';
 import {
   change,
@@ -36,8 +36,8 @@ const say = wordsFor('dataEdit', {
     other: '{count} cells fell outside the table. Add columns first.',
   },
   below: {
-    one: '{count} row was left out, because a sorted or filtered table takes no rows this way.',
-    other: '{count} rows were left out, because a sorted or filtered table takes no rows this way.',
+    one: '{count} row was left out, because a sorted, grouped or filtered table takes no rows this way.',
+    other: '{count} rows were left out, because a sorted, grouped or filtered table takes no rows this way.',
   },
   clashed: {
     one: '{count} cell was changed on another device, and stays as it is there.',
@@ -344,7 +344,7 @@ export async function pasteOver(view, ev) {
   const plan = planPaste(model, copied, {
     rows,
     x,
-    canAdd: waysOf(ctx, model).sort.length === 0 && !isNarrowed(ctx, model),
+    canAdd: !isOrdered(ctx, model) && !isNarrowed(ctx, model),
   });
   const columns = plan.fields.map(nameColumn);
   const requests = [

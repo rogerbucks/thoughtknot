@@ -310,11 +310,12 @@ test('what changed names the kind of a column, counts a move, and has the time o
   assert.equal(fx.since(kept).changes[0].at, before);
 });
 
-test('a frozen place keeps how the table was sorted and filtered', (t) => {
+test('a frozen place keeps how the table was sorted, grouped and filtered', (t) => {
   const fx = frozen(t);
-  const deltas_json = { v: 1, sort: [{ field: 'c_1', down: true }] };
+  const deltas_json = { v: 1, sort: [{ field: 'c_1', down: true }], group: { field: 'c_1', part: null } };
   fx.repo.createViewOverride({ target_container_id: fx.id, owner_id: 'app:options', deltas_json }, MAC);
   const kept = fx.freeze();
   assert.deepEqual(fx.then(kept).options.sort, [{ field: 'c_1', down: true }]);
+  assert.deepEqual(fx.then(kept).options.group, { field: 'c_1', part: null });
   assert.equal(fx.read().options, undefined);
 });

@@ -202,7 +202,7 @@ agreed to.
 
 | To             | There today, for a data table                                                               | Not there                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Find**       | Filters with all or any, sorting by one column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, sorting by a second column (#3840) |
+| **Find**       | Filters with all or any, sorting by up to five columns, rows under headings by the values of a column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, folding a group away (#3840) |
 | **Calculate**  | Totals under a column: sum, average, middle, lowest, highest, counts                        | Formula columns, which notes have. Values from a linked table, this period against last, running totals (#3844)       |
 | **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row                       | Bars for a group, weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
 | **Understand** | Values that don't fit are marked, counted and left out of totals. A filter finds empty ones | A summary of each column, and a check for missing, doubled and odd values (#3845)                                     |
@@ -411,7 +411,7 @@ Each screen comes to the browser and the Antigravity app together.
 - A choice in words, from when the column was text, gets its id when that choice is renamed, and not before, so that adding a
   choice changes no cell. Rows in the Bin keep the words.
 - "Save the table as a file" has the rows that the filter leaves. "Save a copy of everything" has all of them.
-- Not there yet: grouping on the screen, "Fill down" for merged cells, adding to a table that looks the same, an empty data
+- Not there yet: "Fill down" for merged cells, adding to a table that looks the same, an empty data
   table on purpose. On a wide screen, the zoom box can cover the
   start of a totals row until the note is scrolled.
 - Known and small: words such as `'@home' and more` from another program lose their first quote. A phone number that starts
@@ -588,6 +588,19 @@ Each screen comes to the browser and the Antigravity app together.
 - Traps: nothing drawn for a row may keep `data-node-id`, or the screen takes it for a note. What a link says is changed into
   plain words before the layouts see it. A new option that a view keeps must be named in `optionsOf` in
   `src/baseline-places.mjs`, or a Frozen place loses it.
+
+### How sorting by several columns and grouping are built
+
+- One panel, "Sort and group", has the same choices as those of a table of notes. `sortRules` and `groupRules` draw both, and
+  `web/data-table-order.js` saves what is chosen with the options of the table.
+- The server sorts, makes the groups and adds each one up, and says at which row a group starts. `web/data-table-groups.js` works out
+  which line of the table is a heading and which is a row. A heading is as high as a row, so a long table still draws only
+  what is in sight.
+- A row stays where it is while the user types in the column that it is grouped by. It moves once the user leaves the table.
+- The groups go the other way when the table is sorted downwards by the same column first. What is empty always comes last.
+- The keys go from row to row. A screen reader hears the name of a group when the user comes to another group.
+- A Frozen place keeps the group too. A board and a chart have lanes and bars of their own, so the group doesn't count there.
+- Not built: folding a group away. A column with more than 1,000 different values can't be a group, and the table says so.
 
 ### Notes for the build
 
