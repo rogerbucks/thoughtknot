@@ -583,3 +583,17 @@ test('where a change is does not name what is left out', () => {
   assert.equal(placeToTell(db, 'links.lease.v1.at.lease.v1'), 'links');
   assert.equal(placeToTell(db, 'deltas_json.zoom'), 'deltas_json.zoom');
 });
+
+test('settings sent as a text with spaces in it are checked like any other', async (t) => {
+  const { repo, researchDb, call } = start(t);
+  repo.createNode({ id: 'page', role: 'container', kind: 'items', title: 'Page', topic: 'garden' });
+  const made = { target_container_id: 'page', owner_id: 'app:options', deltas_json: { zoom: 1 } };
+  const { id } = repo.createViewOverride(made, HUMAN);
+  for (const deltas_json of ['{ "unwanted": [ "lease" ] }', '  {"unwanted":["lease"]}']) {
+    const body = { expected_rev: 1, patch: { deltas_json } };
+    const { text } = await call('thoughtknot_core_request', { method: 'PATCH', path: `/view-overrides/${id}`, body });
+    assert.match(text, /nothing here that you can change/, deltas_json);
+  }
+  const saved = researchDb.db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?').pluck().get(id);
+  assert.deepEqual(JSON.parse(saved), { zoom: 1 });
+});

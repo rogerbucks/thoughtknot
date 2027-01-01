@@ -52,9 +52,20 @@ const WORDS = new Set(
 /** A record is words as well, apart from these. */
 const IN_RECORD = new Set(['id', 'parent_id']);
 
+const parsed = (text) => {
+  if (!/^[[{]/.test(text)) return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
 /** Each id that a change is about, also inside an address. */
 function idsIn(value, found = new Set()) {
   if (typeof value === 'string') {
+    // Settings can come as a text of JSON, with spaces in it or around it. What it names counts all the same.
+    const inside = /^\s*[[{]/.test(value) ? parsed(value.trim()) : null;
+    if (inside && typeof inside === 'object') return idsIn(inside, found);
     found.add(value);
     if (!/\s/.test(value)) for (const part of value.split(PARTS)) found.add(part);
   } else if (value && typeof value === 'object') {
@@ -86,14 +97,6 @@ export function withoutCounts(value) {
 const OWN_WORDS = ['content_json', 'properties_json', 'content', 'properties'];
 /** Where a row says what it is, or what it belongs to. */
 const isAddress = (key) => /(?:^|_)ids?$|Id$/.test(key);
-const parsed = (text) => {
-  if (!/^[[{]/.test(text)) return text;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};
 /** Whether `isIt(part, key)` is true for any part of an answer, also inside a text that is JSON. `skip` is for what isn't looked at. */
 function hasPart(value, isIt, skip, at = '') {
   const one = typeof value === 'string' ? parsed(value) : value;
