@@ -130,7 +130,9 @@ test('a closed item cuts off what hung far below it, and keeps a ring drawn roun
     el.className = className;
     Object.assign(el, { clientLeft: 0, clientTop: 0 });
     let isLate = false;
-    Object.defineProperty(el, 'offsetHeight', { get: () => ((isLate ||= Boolean(el.querySelector('.tk-kept-ink'))), 100) });
+    Object.defineProperty(el, 'offsetHeight', {
+      get: () => ((isLate ||= Boolean(el.querySelector('.tk-kept-ink'))), 100),
+    });
     const lines = [{ id: 'l', points: [[-0.05, -0.05], [1.05, low]], size, width: 2 }]; // prettier-ignore
     drawKeptInk([{ el, w: null, drawings: [{ id: 'd', lines, isFree: false }] }]);
     assert.equal(el.querySelector('.tk-kept-ink').classList.contains('is-cut'), isCut, `${className} ${low}`);

@@ -21,7 +21,6 @@ import { alignOnMap } from '../web/note-align-map.js';
 import { changesOn, groupsOn, mapFor } from '../web/note-screen-map.js';
 import { blocksOn } from '../web/note-screen-map-ink.js';
 import { frameOf } from '../web/note-screen-pictures.js';
-import { showSizes } from '../web/note-screen-space.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const HERE = '/api/core/research';
