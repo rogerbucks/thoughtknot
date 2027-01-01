@@ -216,6 +216,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Open a note that holds other notes, press Layout and choose Board.',
       'Drag an item to another lane. Its field or tag changes with it.',
+      'To start a note in a lane, press the lane or an item in it, then the + button.',
       'To choose what the lanes are, press Options, then Group.',
     ],
     at: ['notes'],
