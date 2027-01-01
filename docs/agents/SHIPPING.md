@@ -35,7 +35,7 @@ week of fixes only.
   first adds a version that can still open the vault, so going back lands on that one, which may not be the version you
   had. If there is no such version, the install stops. Every install also makes a backup first.
 - **From Ship 2,** a health check runs by itself after each install (#3536).
-- **Planned for Ship 3:** checks on a Mac and in Safari (#3535), and of speed (#3538), that run by themselves too.
+- **Planned, no ship yet:** checks on a Mac and in Safari (#3535), and of speed (#3538), that run by themselves too.
 
 TEST can move every day. PROD moves only on Roger's OK, with a version that has passed.
 

@@ -14,15 +14,17 @@ date or a ship elsewhere differs, this page wins.
 - 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
 - Ships 3 and 4 are each cut from `main` at 12 noon Brisbane time on their day. What has merged by then is in. The rest goes
   into the next ship, so a ship leaves on time.
+- **Dates after Ship 3 depend on Sara,** who builds from Ship 4 on. Roger decided on 1 January 2027 that Claude hands over on Sat
+  2 Jan at 12 noon, once Ship 3 is cut. See [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
 ```text
 Thu 31 Dec   1  Tables and maps                       in TEST
 Fri 1 Jan    2  Notes, storage, basic AI and Review   in TEST
-Sat 2 Jan    3  Movement, languages, reliability, data
-Sun 3 Jan    4  Workspaces and research steps
-Tue 5 Jan    5  Website (about)
+Sat 2 Jan    3  Movement, languages, data
+Sun 3 Jan    4  Workspaces and research steps         depends on Sara
+Tue 5 Jan    5  Website (about)                       depends on Sara
 ```
 
 ## Old and new ship numbers
@@ -34,9 +36,9 @@ old numbers.**
 |---|---|---|
 | 1 | 1 | Since Thu 31 Dec |
 | 2 | 2, 3, 4, 5, and the parts of 6 and 8 that were finished | Since Fri 1 Jan |
-| 3 | The rest of 6, then 7, 8 and 9 | Sat 2 Jan |
-| 4 | 10 and 11 | Sun 3 Jan |
-| 5 | 12 | About Tue 5 Jan |
+| 3 | The rest of 6, then 7 and 9. What is left of 8 is paused | Sat 2 Jan |
+| 4 | 10 and 11 | Sun 3 Jan, if Sara can |
+| 5 | 12 | About Tue 5 Jan, if Sara can |
 
 ## What each ship holds
 
@@ -62,7 +64,7 @@ old numbers.**
 | 3, movement and drawing | Move, change shape, frames, joints, groups with a timeline of their own, and moving styles (#3402). A background for a note (#3401) | Video and sound clips, and a timeline that starts and stops what moves (#3402). Merge shapes, and pictures as textures (#3495) |
 | 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language before it goes to PROD (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
-| 3, reliability | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
+| Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
 | 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Every table, column and row that is added or removed is in History | Freezing a place on a dated copy, and the remaining steps in the design |
 | 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built, and switched off until Ship 4. Screens then call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) | Switching them on. The user sets how far each AI is trusted, for each kind of work (#3584) |
 | 4, research steps (#3573, [design](research-steps.md)) | The switch, and links that support or contradict a note, with a reason. Switched off until all parts are in | Hypothesis, finding and thesis, likelihood and confidence, then Challenged notes that come back to the user |
@@ -80,7 +82,7 @@ than TEST, because serious faults are fixed first, and then these dates move too
 |---|---|---|
 | Research notes and files | Sat 2 Jan | Ship 2 |
 | Private notes. No cloud AI ever reads them | Sun 3 Jan | Ship 2 |
-| Client and finance notes | Wed 6 Jan | Ship 4 |
+| Client and finance notes | Wed 6 Jan, if Ship 4 keeps its date | Ship 4 |
 
 ## Later
 

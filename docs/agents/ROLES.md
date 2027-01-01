@@ -11,8 +11,9 @@ Every AI tool reads this page before it starts. Roger decides anything it does n
 | **Sara** (Google Gemini, Antigravity) | Researcher, MCP App UI tester, and secondary coder. Gives independent second opinions when asked           | `sara/` or `antigravity/` | `agent:antigravity` |
 | **Grok** (xAI)                        | Helps with research, as an MCP user                                                                        | None                      | —                   |
 
-- **Claude hands over to Sara when Claude's usage runs low.** Roger says when. From then on Sara is primary coder and
-  Claude is secondary coder.
+- **Claude hands over to Sara on Saturday 2 January 2027 at 12 noon, Brisbane time,** once Ship 3 is cut, or sooner if
+  Claude's usage runs low. From then on Sara is primary coder and builds from Ship 4 on. Claude is secondary coder, and
+  still gets Ship 2 to PROD, finishes what is half-built for Ship 3, and runs the safety and privacy reviews.
 - **The handover can come at short notice,** so the state of the work is always in GitHub: the order of work in the
   [roadmap](../design/roadmap.md), open issues on the [board](https://github.com/users/rogerbucks/projects/2), and work in
   progress in draft pull requests. Each says what is done, what is next and what waits for Roger. Push at the end of each
