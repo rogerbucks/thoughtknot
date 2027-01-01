@@ -17,6 +17,7 @@ import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
 import { createViewOverrideRecord } from '../src/core-repo-entities.mjs';
 import { changeFrames } from '../src/core-repo-frames.mjs';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
+import { setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { withoutChoices } from '../src/space-copy-fields.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
@@ -316,6 +317,37 @@ test('private notes take a copy in while they are open, and never give one out',
   assert.ok(rows.length === 2 && rows.every((row) => row.privacy_tier === 'tier1_private'));
   assert.equal(words(rows[1]).includes('/app?note='), false, 'a private note has no address');
   assert.equal((await live(b)).length, 0);
+});
+
+test('a hypothesis starts again in the other workspace, also in a frozen copy', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const made = await inside(first, (tools) => {
+    const { repo, studioDb } = tools;
+    const all = fill(tools);
+    writingAs({ kind: 'owner' }, () => {
+      setSteps(studioDb, true);
+      const set = (change) => {
+        const { rev } = repo.getNode(all.item.id);
+        setResearch(repo, { id: all.item.id, rev, change }, { actorKind: 'human' });
+      };
+      set({ step: 'hypothesis', refute: 'A dry June' });
+      set({ result: { is: 'supported', why: 'It rained' } });
+    });
+    freezeContainerSnapshot(studioDb, {
+      ...{ rootNodeId: all.item.id, placementId: all.place.id, expectedPlacementRev: 1 },
+      updatePlacementFn: updatePlacement,
+    });
+    return all;
+  });
+  const { openId } = (await copy(first, { ids: [made.main.id] }, { code: a })).json;
+  await inside(a, ({ db, repo, studioDb }) => {
+    const place = db.prepare('SELECT * FROM placements WHERE parent_id = ?').get(openId);
+    const { state, refute, result } = stepOf(studioDb, repo.getNode(place.child_id));
+    assert.deepEqual([state, refute.text, result], ['untested', 'A dry June', null]);
+    const frozen = db.prepare('SELECT payload_json FROM snapshots WHERE id = ?').pluck().get(place.frozen_snapshot_id);
+    assert.match(frozen, /A dry June/);
+    assert.doesNotMatch(frozen, /It rained|supported/);
+  });
 });
 
 test('drawings, frozen copies, timelines and ticks go along, and a tick never covers what an assistant changed since', async (t) => {

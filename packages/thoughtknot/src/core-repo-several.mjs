@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { applyFieldDiffs, canonicalJson } from './core-repo-helpers.mjs';
 import { isByAppWindow, logRevision } from './core-revisions.mjs';
 import { mergeChanges } from './merge-changes.mjs';
+import { putBack } from './research-guard.mjs';
 import { Refusal, TRUST_LABELS, isPlainObject } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
 import { SEEN, noteSaved, whoWrites } from './who-writes.mjs';
@@ -79,6 +80,12 @@ function onePerWords(clashes) {
   return [...byWords.values()];
 }
 
+/** Leaving the step of a note out is no change of it, so it can't clash with one by the user. */
+const givenFor = (base, col, value) => {
+  const given = parseGiven(col, value);
+  return col === 'content_json' ? putBack(base.content_json, given) : given;
+};
+
 const isAssistant = (ctx) => ctx.actorKind === 'ai' && !isByAppWindow(ctx.actorId);
 
 /**
@@ -95,7 +102,7 @@ export function onTopOf(db, node, rev, patch, ctx) {
   const out = {};
   for (const [col, value] of Object.entries(patch)) {
     const three = JSON_COLS.has(col)
-      ? [parse(base[col]), parse(node[col]), parseGiven(col, value)]
+      ? [parse(base[col]), parse(node[col]), givenFor(base, col, value)]
       : [base[col], node[col], value];
     const { merged, clashes: found } = mergeChanges(...three);
     if (isPlainObject(merged) && Number.isInteger(merged.rev)) merged.rev = node.rev + 1;
