@@ -299,9 +299,14 @@ test('an answer saved by an earlier version, which took in every key of the sour
   v.answer('claim', { kind: 'keep', why: 'One bed' });
   const [now, then] = [wordsOf(doubt()), wordsOf(doubt(), { skip: [] })].map((words) => sha256Canonical([words]));
   assert.notEqual(now, then);
-  const changed = v.sql
-    .prepare('UPDATE revisions SET diff_json = replace(diff_json, ?, ?) WHERE instr(diff_json, ?) > 0')
-    .run(now, then, now);
+  const save = (from, to) =>
+    v.sql
+      .prepare('UPDATE revisions SET diff_json = replace(diff_json, ?, ?) WHERE instr(diff_json, ?) > 0')
+      .run(from, to, from);
+  // A new answer is not compared the old way, so words that move out of sight open it again.
+  assert.equal(save(now, then).changes, 1);
+  assert.equal(v.on('claim')[0].back, 'evidence');
+  const changed = save(',"format":2', '');
   assert.equal(changed.changes, 1);
   assert.equal(v.on('claim')[0].back, null);
   v.type('doubt', 'A dry June');

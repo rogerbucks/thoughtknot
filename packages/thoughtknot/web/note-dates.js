@@ -247,10 +247,12 @@ export function dropOnDay(ctx, what, { day, by }) {
   const items = counted(nodes.length);
   const isBoth = day === null && nodes.some((node) => clearsBoth(node, dates));
   const name = isBoth ? say('both', { start: start.name, end: link.end.name }) : start.name;
-  const save = async (setFor, message) => {
+  // A row of a data table is saved in its own way.
+  const byNote = async (setFor, message) => {
     await keepDates(ctx, from, start);
     return setAllOnMany(ctx, nodes, setFor, message);
   };
+  const { save = byNote } = what;
   if (by !== undefined) {
     const how = say(by > 0 ? 'moveOne' : 'moveBack', { count: Math.abs(by) });
     const one = nodes.length === 1 ? dayIn(nodes[0], start) : null;
