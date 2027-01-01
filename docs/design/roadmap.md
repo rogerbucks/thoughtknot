@@ -65,7 +65,7 @@ goes into Ship 4 or later. Faults found in it are in #3877 (from its reviews) an
 |---|---|---|
 | 3, movement and drawing | Move, change shape, frames, joints, groups with a timeline of their own, and moving styles (#3402). A timeline that starts and stops what moves (#3402). Merge shapes (#3495). A background for a note (#3401) | Video and sound clips (#3402). Pictures as textures (#3495) |
 | 3, from Roger's try-out of Ship 2 | One press selects, a double press or Enter opens, the top of the page stays still, and areas, groups and notes look different in a list (#3835). A press outside lets go, a Move button, and the look inside a closed group stays out of the way (#3848). The pyramid, the pen and + buttons in every layout in Notes, and a clear sign for linked notes (#3853). A note's border takes in its words and drawings | The pen and + buttons on the other screens (#3884). On a Board, the + button picks a lane (#3853) |
-| 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language, which is a draft until then (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
+| 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language, which is a draft until then. Roger put this at the end of the order (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
 | Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
 | 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History | Dragging a row to another lane or day, a bar for each group, the assistants' tool after its privacy review, and changing a note table into a data table |
@@ -99,7 +99,7 @@ agreed place keeps its order against other agreed places in the same run of work
 |---|---|---|
 | 1 | **Roger's first day with Ship 3 in PROD:** the Publisher page, buttons on every view, one way to search, and Private setup in Settings (#3884) | Agreed |
 | 2 | **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
-| 3 | **Finish Ship 3:** video and sound clips (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), the rest of theming (#3380), a fluent check of the four languages (#3472), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
+| 3 | **Finish Ship 3:** video and sound clips (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), the rest of theming (#3380), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
 | 4 | Faults and smaller pieces from Ship 3 (#3877), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
 | 5 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
 | 6 | **Ship 5:** a read-only public website from chosen notes (#3561) | Agreed |
@@ -123,6 +123,7 @@ agreed place keeps its order against other agreed places in the same run of work
 | 24 | **Several people,** each with their own sign-in (#3521) | Proposed |
 | 25 | **Handwriting into notes** (#2097), and **boards and KPIs** (#3885, a want with no design yet) | Proposed |
 | 26 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), a smaller history (#3500), "Try a version" (#3457), and more for drawings (#3501) | Proposed |
+| 27 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
 
 Not in the order: erasing something for good, with its copies and history, is an idea that is **not agreed** (#3874).
 
