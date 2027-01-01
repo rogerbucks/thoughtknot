@@ -2771,7 +2771,7 @@
     // Private notes are never in this app, so their reminders are not either.
     research: {
       ask: typeof window.__tkHostApi === 'function' ? (at, options) => window.__tkHostApi(at, options) : null,
-      changed: () => stage2Host?.readAgain(),
+      changed: () => stage2Host?.reloadIfActive(),
     },
     reminders: {
       isInside: typeof window.__tkHostApi !== 'function',
