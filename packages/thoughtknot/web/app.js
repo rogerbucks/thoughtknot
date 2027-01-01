@@ -47,6 +47,7 @@ import { allResearch, whyFailed } from './common-words.js';
 import { region } from './region.js';
 
 const say = wordsFor('app', {
+  privateNotShown: 'Your private vault is ready, but Private did not open. Reload the page, then choose Private.',
   undoCount: '↩️ Undo ({number})',
   undo: '↩️ Undo',
   redoCount: '↪️ Redo ({number})',
@@ -2332,7 +2333,10 @@ if (el.authPasskeyBtn) {
   };
 }
 
-async function signOut() {
+async function signOut({ isSure = false } = {}) {
+  // Private words are not shown once signed out, so a to-do that was typed and not added is asked about first.
+  if (!isSure && stage2Workspace?.hasTypedToDo('/api/core/private/'))
+    return void unsent.askToDrop(document, () => signOut({ isSure: true }));
   // Everything goes from the screen at the press. What was typed or recorded is saved first.
   const uncover = unsent.cover(document, 'signOut');
   await stage2Workspace?.leaveVault();
@@ -2396,6 +2400,8 @@ async function openNewPrivate() {
   await el.zoneSelect.onchange();
   // What the set-up says comes after what this says.
   await zoneLoaded;
+  // A server that stopped in between leaves Research on the screen, and "you are in Private" would not be true.
+  if (state.zone !== 'private') throw new Error(say('privateNotShown'));
 }
 
 /** The note screen waits on its own for a vault that was locked. */

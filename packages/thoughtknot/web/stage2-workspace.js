@@ -378,6 +378,8 @@ export function createStage2Workspace({
     stopDrawing: () => stopDrawing(ctx),
     api: ctx.api,
     unsavedIn: (base) => unsavedIn(local, base),
+    /** Whether a new to-do of that vault is typed and not added. */
+    hasTypedToDo: (base) => unsavedIn({ unsaved: new Map(), toDoDrafts: local.toDoDrafts }, base).length > 0,
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

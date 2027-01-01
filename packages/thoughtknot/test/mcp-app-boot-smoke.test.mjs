@@ -1323,6 +1323,7 @@ test('in the Antigravity app, signing in while something is saved changes the si
 
 test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
   let isBusy = true;
+  let isHalfTyped = true;
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
   const pane = createFakeBrowserContext(html, {
     bridgeGlobals: {
@@ -1341,7 +1342,11 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   const host = {
     loadNotes: mark('read'),
     getCachedNodes: () => [],
-    getNotes: () => ({ leaveVault: mark('leave'), enterVault: mark('empty') }),
+    getNotes: () => ({
+      hasTypedToDo: () => isHalfTyped,
+      leaveVault: mark('leave'),
+      enterVault: mark('empty'),
+    }),
     closeNotesOverlay: mark('close'),
   };
   const all = new Proxy(host, { get: (of, name) => of[name] ?? (() => undefined) });
@@ -1356,6 +1361,9 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   pane.byId.get('lensResearch').click();
   await rest();
   assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  assert.deepEqual(did, ['read'], 'a to-do that was typed and not added is asked about first');
+  isHalfTyped = false;
   await pane.byId.get('hostAuthBtn').onclick();
   assert.deepEqual(did.splice(1), ['leave'], 'still signed in, so the notes stay');
   assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);

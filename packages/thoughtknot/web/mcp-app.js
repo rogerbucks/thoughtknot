@@ -3735,8 +3735,11 @@
     // Saving asks for the sign-in too, and not only the button.
     window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
-      const signOut = async () => {
+      const signOut = async ({ isSure = false } = {}) => {
         const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
+        // As in the browser app: a private to-do that was typed and not added is asked about first.
+        if (!isSure && stage2Host?.getNotes?.()?.hasTypedToDo?.('/api/core/private/'))
+          return void files?.unsent.askToDrop(document, () => signOut({ isSure: true }));
         // The notes go out of sight at the press, however long storing takes.
         const uncover = files?.unsent.cover(document, 'signOut');
         const notes = stage2Host?.getNotes?.();
