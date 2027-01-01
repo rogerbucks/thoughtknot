@@ -90,6 +90,7 @@ test('every action of the note screen has its control, and no two share a key', 
     'note-remind',
     'why-where-beside',
     'ink-join',
+    'ink-merge',
     'full-split',
     'ink-split',
   ]);

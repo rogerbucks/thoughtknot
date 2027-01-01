@@ -33,6 +33,9 @@ const sayName = wordsFor('timelineEffects', {
   words: 'Word by word',
   wordsout: 'Words go',
   tint: 'Colour the words',
+  starts: 'Start moving',
+  stops: 'Stop moving',
+  speed: 'Change its speed',
 });
 /** The message after one was added. */
 const sayDone = wordsFor('timelineEffectsDone', {
@@ -62,6 +65,9 @@ const sayDone = wordsFor('timelineEffectsDone', {
   words: 'The words of "{title}" come one by one at {time}.',
   wordsout: 'The words of "{title}" go one by one at {time}.',
   tint: 'The words of "{title}" get another colour at {time}.',
+  starts: '"{title}" starts to move at {time}.',
+  stops: '"{title}" stops moving at {time}.',
+  speed: '"{title}" moves at another speed from {time}.',
 });
 export const effectName = (name) => sayName(name);
 export const effectDone = (name, values) => sayDone(name, values);
@@ -101,6 +107,7 @@ const sayLook = wordsFor('timelineLooks', {
   reshaped: 'shape changed',
   closer: 'closer',
   framed: 'frames played',
+  paced: 'movement changed',
   coloured: 'words coloured',
   newer: 'changed by a newer version',
   amber: 'amber',
@@ -118,6 +125,8 @@ const timeFor = (lines) => Math.max(800, Math.min(2500, 500 + 250 * lines));
 const larger = (scale) => Math.max(scale, Math.min(LARGEST, Number((scale + 0.12).toFixed(2))));
 
 const onItem = (kind, how) => ({ ink: { v: 1, kind, item: true, ...how } });
+/** It is done at once, and a bar has to be long enough to press. */
+const motion = (does) => ({ needsMotion: true, rows: () => [[0, 300, { ink: { v: 1, kind: 'motion', does } }]] });
 const inkMove = (how) => ({ ink: { v: 1, kind: 'move', ...how } });
 
 /**
@@ -188,6 +197,10 @@ export const EFFECTS = Object.freeze({
   words: { isFor: ['words'], rows: () => [[0, 1800, onItem('on')]] },
   wordsout: { isFor: ['words'], rows: () => [[0, 1800, onItem('off', { from: 'start' })]] },
   tint: { isFor: ['words'], rows: () => [[0, 1200, onItem('style', { color: 'pink', edge: 'sharp' })]] },
+  // Only for what moves by itself (#3402).
+  starts: motion('start'),
+  stops: motion('stop'),
+  speed: motion('fast'),
   // Made of the ones above, and each part can be changed.
   stay: {
     needsInk: true,
@@ -280,9 +293,10 @@ const INK_SAYS = Object.freeze({
   move: 'inkMoved',
   morph: 'reshaped',
   flip: 'framed',
+  motion: 'paced',
 });
-const GROUP_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'restyled', move: 'moved' });
-const ITEM_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'coloured', zoom: 'closer' });
+const GROUP_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'restyled', move: 'moved', motion: 'paced' });
+const ITEM_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'coloured', zoom: 'closer', motion: 'paced' });
 /** For each part of a look, the key of the word for it. */
 const SAYS = Object.freeze({
   opacity: (n) => (n <= 0 ? 'hidden' : n < 1 ? 'dimmed' : 'shown'),

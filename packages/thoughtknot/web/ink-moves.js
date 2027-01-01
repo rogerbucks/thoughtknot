@@ -73,7 +73,7 @@ export function turnsOf(effect, lengths) {
 
 /**
  * Works out the moves of some lines once. `lengths` gives how long each line is and `boxes` the box round it, both by its
- * id. Effects with the same `group` are on the same part. They go round the middle of it, as it was drawn.
+ * id. `holds` is how much is in the whole group of an effect. Effects with the same `group` are on the same part. They go round the middle of it, as it was drawn.
  */
 export function planMoves(effects, lengths, boxes) {
   const parts = Map.groupBy(
@@ -85,14 +85,14 @@ export function planMoves(effects, lengths, boxes) {
   const all = [...parts.values()].map((its) => {
     const ids = [...new Set(its.flatMap(({ strokes }) => strokes))];
     // A group has a box in the pixels of each picture that it is in.
-    const { about = null } = its[0];
+    const { about = null, holds = 0 } = its[0];
     const box = about?.get(ids[0]) ?? roundBox(ids.map((id) => boxes.get(id)));
     const [left, top, right, bottom] = box;
     const effectsOf = its.map((effect) => ({ effect, turns: turnsOf(effect, lengths) }));
-    return { ids, box, about, middle: [(left + right) / 2, (top + bottom) / 2], effects: effectsOf };
+    return { ids, box, about, holds, middle: [(left + right) / 2, (top + bottom) / 2], effects: effectsOf };
   });
   // What is larger goes round what is in it.
-  return all.sort((a, b) => Boolean(b.about) - Boolean(a.about) || b.ids.length - a.ids.length);
+  return all.sort((a, b) => Boolean(b.about) - Boolean(a.about) || b.holds - a.holds || b.ids.length - a.ids.length);
 }
 
 /** How far a line is with one move: 0 is where it was drawn, and 1 is where it goes to. */

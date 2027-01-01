@@ -3,8 +3,10 @@
 
 import { readCell } from './data-table-save.js';
 
-function cellsOf({ drafts, pending, lost }) {
-  const typed = new Map([...pending, ...drafts]);
+function cellsOf({ drafts, pending, lost }, seen) {
+  // The table and its boards and charts have one list of what waits.
+  const typed = new Map([...pending, ...(seen.has(drafts) ? [] : drafts)]);
+  seen.add(drafts);
   return [...typed.values(), ...lost].map(({ field, value }) => readCell(field, value).text);
 }
 
@@ -12,6 +14,7 @@ function cellsOf({ drafts, pending, lost }) {
 export function unsavedIn(local, base) {
   const { unsaved, drafts = [], reasonDrafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
   const { toDoDrafts = [], dataTables = [] } = local;
+  const seen = new Set();
   const all = [
     // Titles and text, and a line that was drawn, which has a name instead of words.
     ...[...unsaved].map(([key, it]) => [key, it.what ?? it.title]),
@@ -23,7 +26,7 @@ export function unsavedIn(local, base) {
     ...drafts,
     ...toDoDrafts,
     // Cells of data tables: refused, in a row that is gone, or still on their way.
-    ...[...dataTables].flatMap(([key, model]) => cellsOf(model).map((words) => [key, words])),
+    ...[...dataTables].flatMap(([key, model]) => cellsOf(model, seen).map((words) => [key, words])),
     // Reasons.
     ...[...reasonDrafts].flatMap(([key, it]) => (unsaved.has(key) ? [] : [[key, Object.values(it.boxes).join(' / ')]])),
   ];

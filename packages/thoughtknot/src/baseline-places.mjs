@@ -1,6 +1,7 @@
 // What a place shows of a note (#3457). A place follows the newest baseline, or is frozen on a dated copy until the user
 // asks for a newer one. Changes that wait for the user show in the note itself, and in no other place.
 import { sameNote } from './baseline-guard.mjs';
+import { dataNow, keepCopy, makeCopy, sameData } from './core-data-copies.mjs';
 import { createSnapshotRecord } from './core-repo-entities.mjs';
 import { listFields } from './core-repo-fields.mjs';
 import { answersOn, withAnswers } from './core-repo-formulas.mjs';
@@ -147,20 +148,21 @@ export function drawn(db, id) {
   const items = itemsOf(db, root);
   const isRootWaiting = Boolean(root.isWaiting);
   const isWaiting = isRootWaiting || items.some((one) => one.isWaiting);
-  return withFreshAnswers(db, { ...root, items, isWaiting, isRootWaiting });
+  const data = root.node.kind === 'dataset' ? { data: dataNow(db, id) } : {};
+  return withFreshAnswers(db, { ...root, ...data, items, isWaiting, isRootWaiting });
 }
 
 export function frozen(db, noteId, copyId) {
   const copy = db.prepare('SELECT * FROM snapshots WHERE id = ? AND root_node_id = ?').get(copyId, noteId);
   if (!copy) return null;
-  const { nodes = [], placements = [], strokes = {}, answers = {} } = JSON.parse(copy.payload_json);
+  const { nodes = [], placements = [], strokes = {}, answers = {}, data = null } = JSON.parse(copy.payload_json);
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const node = byId.get(noteId);
-  if (!node) return null;
+  if (!node || (node.kind === 'dataset' && !data)) return null;
   const items = placements
     .filter((place) => place.parent_id === noteId && byId.has(place.child_id))
     .map((place) => ({ place, node: byId.get(place.child_id), strokes: strokes[place.child_id] ?? null }));
-  return { node, items, strokes: strokes[noteId] ?? null, answers, frozenAt: copy.recorded_at };
+  return { node, items, strokes: strokes[noteId] ?? null, answers, data, frozenAt: copy.recorded_at };
 }
 
 const look = ({ stroke_id: id, path_json: path, color, width }) => [id, path, color ?? null, width ?? null];
@@ -171,7 +173,8 @@ export const looksTheSame = (a, b) =>
 
 export function saysTheSame(a, b) {
   const placesOf = (one) => one.items.map((item) => item.place);
-  if (!sameNote(a.node, b.node, true) || !sameItems(placesOf(a), placesOf(b))) return false;
+  if (!sameData(a.data, b.data) || !sameNote(a.node, b.node, true) || !sameItems(placesOf(a), placesOf(b)))
+    return false;
   if (!a.items.every((one, i) => sameNote(one.node, b.items[i].node, true))) return false;
   if (canonicalJson(a.answers) !== canonicalJson(b.answers)) return false;
   return linesOf(a) === linesOf(b) && a.items.every((one, i) => linesOf(one) === linesOf(b.items[i]));
@@ -184,11 +187,13 @@ export const withStrokes = (db, shown) => ({
   items: shown.items.map((one) => ({ ...one, strokes: one.strokes ?? strokesOf(db, one.node.id) })),
 });
 
+const markOf = (data) => ({ as_at: data.as_at, hash: data.isLong ? null : data.hash });
+
 /** Changes with anything that a place could show, so that a choice covers only what was on the screen. */
 export function seenOf(db, shown) {
   const all = withStrokes(db, shown);
   const one = (it) => [it.node.id, it.node.rev, it.node.properties_json, it.place?.rev ?? null, linesOf(it)];
-  return sha256Canonical([[all, ...all.items].map(one), all.answers]);
+  return sha256Canonical([[all, ...all.items].map(one), all.answers, all.data ? markOf(all.data) : null]);
 }
 
 /** Whether the user chose to stay on this copy, and nothing in the note changed since then. */
@@ -263,10 +268,26 @@ export function showPlaces(studioDb, { places, inside = null }) {
 
 /** Makes a dated copy of what a place would show now. It is what a frozen place names, also after an update. */
 export function freezePlace(studioDb, { note, seen = null }, ctx) {
-  return studioDb.writeImmediate((db) => copyOf(db, { note, seen }, ctx)).result;
+  // The rows of a long table are read and packed before, so that nothing waits for it to be saved.
+  const ready = isSafeId(note) ? makeCopy(studioDb.db, note) : null;
+  return studioDb.writeImmediate((db) => copyOf(db, { note, seen }, ctx, { ready })).result;
 }
 
-export function copyOf(db, { note: noteId, seen }, ctx) {
+/** How the user had a table sorted, filtered, grouped and added up, and as a board or a chart, which a frozen place keeps too. */
+function optionsOf(db, id) {
+  const row = db
+    .prepare(
+      `SELECT deltas_json FROM view_overrides
+       WHERE target_container_id = ? AND owner_id = 'app:options' AND deleted_at IS NULL LIMIT 1`,
+    )
+    .pluck()
+    .get(id);
+  const { sort, filter, group, totals, widths, lanes, dates, pivot, measures } = parse(row);
+  return { sort, filter, group, totals, widths, lanes, dates, pivot, measures };
+}
+
+/** `isMark` is for remembering what the user saw, which needs no rows of a data table. */
+export function copyOf(db, { note: noteId, seen }, ctx, { ready = null, isMark = false } = {}) {
   if (!isSafeId(noteId)) throw new Refusal('schema', 'A note is required.');
   const newest = drawn(db, noteId);
   if (!newest) throw new Refusal('not_found', `Note not found: ${noteId}`);
@@ -279,6 +300,9 @@ export function copyOf(db, { note: noteId, seen }, ctx) {
     nodes: [...new Map([all, ...all.items].map(({ node }) => [node.id, { ...node, verified_at: null }])).values()],
     placements: all.items.map(({ place }) => place),
     edges: [],
+    ...(newest.data
+      ? { data: isMark ? markOf(newest.data) : { ...keepCopy(db, noteId, ready), options: optionsOf(db, noteId) } }
+      : {}),
     ...(Object.keys(all.answers).length > 0 ? { answers: all.answers } : {}),
     ...(lines.length > 0 ? { strokes: Object.fromEntries(lines.map((one) => [one.node.id, one.strokes])) } : {}),
   };

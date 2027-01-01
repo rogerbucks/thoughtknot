@@ -79,6 +79,7 @@ function createTimeline(ctx) {
     shown: new Map(),
     ink: {},
     items: {},
+    motion: {},
     seen: null,
     isHeld: false,
     isAside: false,

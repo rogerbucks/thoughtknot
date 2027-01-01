@@ -4,7 +4,7 @@
 import { untitled } from './common-words.js';
 import { linesOf } from './group-boxes.js';
 import { clockFor } from './group-clocks.js';
-import { groupOf } from './ink-groups.js';
+import { groupsRound } from './ink-groups.js';
 import { asDrawn } from './ink-order.js';
 import { linesOn } from './note-ink-effects.js';
 import { pickInk } from './note-screen-ink-pick.js';
@@ -71,8 +71,11 @@ export function withGroup(ctx, item) {
   const its = wantsOn === item.id ? wants : null;
   if (its === item.id) return item;
   const asked = groupsOf(ctx).get(its);
-  if (!asked && clockFor(groupsOf(ctx), item.id)) return item;
-  const group = asked?.of.includes(item.id) ? asked : groupOf(groupsOf(ctx), item.id);
+  const round = groupsRound(groupsOf(ctx), item.id);
+  const clock = clockFor(groupsOf(ctx), item.id);
+  // The one round all of it, or round all of it in the group with a timeline of its own.
+  const first = clock ? round[round.findIndex((one) => one.id === clock) - 1] : round.at(-1);
+  const group = asked?.of.includes(item.id) ? asked : first;
   return group ? { id: group.id, title: titleOf(ctx, group.id), isGroup: true, member: item } : item;
 }
 

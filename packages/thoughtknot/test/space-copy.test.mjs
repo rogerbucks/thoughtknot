@@ -17,6 +17,8 @@ import { freezeContainerSnapshot } from '../src/core-repo-snapshots.mjs';
 import { createViewOverrideRecord } from '../src/core-repo-entities.mjs';
 import { changeFrames } from '../src/core-repo-frames.mjs';
 import { createField, listFields } from '../src/core-repo-fields.mjs';
+import { challengesOf } from '../src/research-challenges.mjs';
+import { joinSteps } from '../src/research-links.mjs';
 import { setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { withoutChoices } from '../src/space-copy-fields.mjs';
@@ -368,6 +370,27 @@ test('a hypothesis starts again in the other workspace, also in a frozen copy', 
     assert.equal(JSON.parse(repo.getNode(openId).content_json).research, undefined, 'the user did not write that one');
     const link = db.prepare("SELECT properties_json FROM edges WHERE kind = 'supports'").pluck().get();
     assert.deepEqual(JSON.parse(link), { why: 'x' });
+  });
+});
+
+test('what speaks against a note does so in the other workspace too', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const ids = await inside(first, (tools) => {
+    const { repo, studioDb } = tools;
+    const { item, main } = fill(tools);
+    writingAs({ kind: 'owner' }, () => {
+      setSteps(studioDb, true);
+      joinSteps(repo, { kind: 'contradicts', from: item.id, to: main.id, why: 'It was dry' }, { actorKind: 'human' });
+    });
+    return [main.id];
+  });
+  await inside(a, ({ studioDb }) => writingAs({ kind: 'owner' }, () => setSteps(studioDb, true)));
+  const { openId } = (await copy(first, { ids }, { code: a })).json;
+  await inside(a, ({ db }) => {
+    assert.deepEqual(
+      challengesOf(db, openId).map(({ state, why }) => [state, why]),
+      [['open', 'It was dry']],
+    );
   });
 });
 

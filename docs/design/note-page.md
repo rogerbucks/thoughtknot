@@ -20,7 +20,8 @@ put to him in full, or came later. Nothing here changes a stored note.
 | A drawing is part of a note, one more kind of media, and not a layer of its own                      | Roger                       |
 | A note can hold anything, from one line to a whole plan, and any media can go in it                  | Roger, on Claude's proposal |
 | The **note** is the main idea, not a page. A page is only one way to show it                         | Roger                       |
-| **Canvas** and **Document** are two views of the same note. Changing the view changes nothing stored | Roger, on Claude's proposal |
+| **Canvas** and **Document** are two layouts of the same note. Changing the layout changes nothing stored | Roger, on Claude's proposal |
+| The word for the shape is **Layout**. A **View** is a layout with its data and filter, saved under a name. This page still says view for a layout in places, until #3860 | Roger, 1 January 2027 |
 | Text is treated as copy in some views, with its own size and wrapping, and as a graphic in others    | Roger                       |
 | Two kinds of text, **Writing** and **Lettering**, with one button to swap them                       | Roger, on Claude's proposal |
 | Themes set the look of each role, pens and sizes included, and any property can be overridden        | Roger                       |
@@ -29,6 +30,9 @@ put to him in full, or came later. Nothing here changes a stored note.
 | A blank note is ready to type in, at page width. The same words also show on an endless canvas       | Roger                       |
 | To-dos and comments go inside a note, to mark what to think through or fix                           | Roger                       |
 | A note opens in the view that was used last                                                          | Roger, on Claude's proposal |
+| Every layout links to default properties, and the user can change which ones                         | Roger                       |
+| A view doesn't save itself while the user explores, and no work is lost. Not built yet (#3851)       | Roger                       |
+| The border of a note takes in everything in it, drawings too. Not built yet (#3849)                  | Roger                       |
 | Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later     | Roger                       |
 | Anything in a note can be sized and turned, notes inside it too                                      | Roger                       |
 
@@ -49,6 +53,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 
 - A note opens in the view that was used last, on every device: the one that is picked is kept with the note at once, and
   Undo goes back (Roger, 31 December 2026). A new note opens as a Document.
+  **This is how it works today, and it changes with saved views (#3851).** Roger decided on 1 January 2027 that a view doesn't save
+  itself while the user explores. A change of the look is then a draft that is kept by itself, so nothing is lost, and the saved
+  view stays as it was. Words, values and drawings are still saved at once.
 - Its name is its first heading, or its first words when it has none. Moving other things on the canvas never renames it.
 - A nested note shown in full inside another shows the notes in it as one line each, so nothing nests without end.
 
@@ -60,6 +67,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - Paste or drop makes the right kind of object, on the device.
 - Ink that starts in empty space becomes a drawing, which is an object. Ink on an object is a mark. It belongs to that
   object and goes with it in every view. A mark on words stays on those words when they wrap.
+- A note is as high as its drawings need, in every view that shows it as a card (Roger, #3849). Only what is on the
+  screen is higher, and nothing is stored. A height set by hand stays, and so does a card of the standard size on the
+  canvas, and a note under a drawing that changes shape with it. A drawing over two notes belongs to the open note and crosses their borders.
 - Existing drawings are not converted. **Make it a drawing** and **Make it a mark** switch one, when pressed.
 
 ## Canvas and Document
@@ -74,6 +84,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - Every object has a place in the **reading order**. Until the user sets it, it is worked out from the canvas: top to
   bottom, then left to right. Changing it never moves anything on the canvas. Screen readers and Document use it.
 - Every layout keeps the reading order, and treats every kind of object alike.
+- **Every layout links to default properties, and the user can change which property or properties it links to.** Lanes of a board
+  are Status until the user picks Owner. A layout that needs none, such as Document, says nothing about it. #3841 lists what
+  each layout links to, and which ones can't be changed yet.
 
 - **Lines** go between linked items, dashed until the link is checked. They go round items with square corners, and the
   user can lead one another way by dragging it or from its panel. Linked items that are not on the canvas are offered, and
@@ -83,6 +96,17 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 ## Typing
 
 - **A new note opens ready to type.** No title comes first, and no kind of item has to be picked.
+- **One press selects an item, and a double press or Enter opens it.** A second, slower press on its words or its name
+  types there, and so does F2. It is the same with a finger. What is empty needs one press.
+- A press on an empty place lets go of what is selected, and keeps what was being typed (Roger, #3848).
+- A selected item shows that it can be moved: the pointer is a hand on it, and its bar has **Move**. That button is
+  dragged like the item itself, by finger without holding first, and a press on it lists the other ways. A look inside
+  something closed stands beside it, says why it shows, and never covers the round buttons.
+- The round buttons are the same in every layout: a pen with a ring in the colours of the pens, **+** and search. **+**
+  makes a note where the user is, and its tooltip says where: in the group or note that is selected or around what is
+  selected, or else in the open note. In All research that is General (Roger, #3853).
+- Two joined dots and "1 linked note" stand for links between notes. A paperclip is for files only, and a chain only for
+  copying a web address (Roger, #3853).
 - An item with nothing in it says **Add words…**, and one press there starts them (#3698).
 - Enter starts the next paragraph, and Shift+Enter a new line in the same one. Backspace at the start joins it to the one
   before. The arrow keys go from one paragraph to the next.
@@ -311,7 +335,16 @@ Pulse, with a speed, and a direction for Flow and Arrows. The Flow pen is one of
 the item pulses. It is `box.move` and `box.pace`, so a theme, the Boxes of a note, and one item can set it, in that order.
 What runs or pulses is drawn over the edge of the item. Its words stay as they are, and so do the effects of a timeline.
 
-Not built yet: a theme that comes with movement, and a timeline that starts, stops or changes a moving style.
+**On a timeline**, something that moves has Start moving, Stop moving and Change its speed (`web/note-motion-time.js`). It is an
+effect of the kind `motion` with `does`: `start`, `stop`, `slow`, `medium` or `fast`.
+
+- It can be on a drawing, some of its lines, an item with the lines on it, or a group.
+- Before a Start that comes first, it stands still. After that, each change holds until the next one.
+- It goes on from where it was, so nothing jumps. The speed is never more than three times in a second.
+- It happens at once, so the length of its bar changes nothing.
+- While the timeline is closed, all moves as its style says.
+
+Not built yet: a theme that comes with movement.
 
 ## Build order
 

@@ -2,7 +2,8 @@
 // room above and below for the others, so a table of 200,000 rows scrolls like a short one. The keys are those of any other
 // table: one stop for Tab, Enter or an arrow goes in, and Escape comes back out.
 
-import { ensure, lookAgain, markRange, modelOf, rowAt, waysOf } from './data-table-model.js';
+import { announce, ensure, lookAgain, markRange, modelOf, rowAt, waysOf } from './data-table-model.js';
+import { groupAt, groupLine, groupWords, lineOf, linesIn, onLine } from './data-table-groups.js';
 import { clearCells, copyCells, openBox, pasteOver, startBox } from './data-table-edit.js';
 import { drawBar, drawFoot, drawHead, drawState, totalTexts, widthOfNumbers } from './data-table-parts.js';
 import { openRow } from './data-table-row.js';
@@ -39,7 +40,7 @@ function fillCell(view, td, i, row, field) {
     return void openBox(view, td, { i, row, field });
   }
   const draft = row && draftOf(model, row.row, field);
-  const shown = row ? readCell(field, draft ? draft.value : row[field.id]) : { text: '…' };
+  const shown = row ? readCell(field, draft ? draft.value : row[field.id], view.isFixed) : { text: '…' };
   const why = draft?.why ?? shown.why;
   td.append(mk(ctx.doc, 'span', 'tk-t-text', shown.text));
   td.title = [shown.text, why].filter(Boolean).join('\n');
@@ -54,7 +55,7 @@ function drawRow(view, i) {
   const row = rowAt(model, i);
   const tr = mk(doc, 'tr', 'tk-dt-row');
   // The headings are the first row.
-  tr.setAttribute('aria-rowindex', String(i + 2));
+  tr.setAttribute('aria-rowindex', String(lineOf(model, i) + 2));
   const first = mk(doc, 'td', 'tk-dt-n');
   const open = barButton(doc, {
     key: `data-row-${model.id}|${view.nth}|${i}`,
@@ -125,12 +126,18 @@ export function go(view, i, x, { keepRange = false } = {}) {
   model.at = { i: row, x: col };
   if (!keepRange) model.range = null;
   const [headRoom, footRoom] = [view.thead.offsetHeight || 0, view.tfoot.offsetHeight || 0];
-  const top = row * view.high;
+  const line = lineOf(model, row);
+  // The first row of a group brings the heading above it along.
+  const group = groupAt(model, row);
+  const top = (group?.from === row ? line - 1 : line) * view.high;
+  const end = (line + 1) * view.high;
   const room = (scroll.clientHeight || USUAL_ROOM) - headRoom - footRoom;
   const now = scroll.scrollTop || 0;
   if (top < now) scroll.scrollTop = top;
-  else if (top + view.high > now + room) scroll.scrollTop = top + view.high - room;
+  else if (end > now + room) scroll.scrollTop = end - room;
   model.top = scroll.scrollTop || 0;
+  if (group && group.key !== view.groupIn) announce(model, groupWords(group));
+  view.groupIn = group?.key;
   view.draw();
   const td = view.rowEls.get(row)?.el.children[col + 1];
   td?.focus({ preventScroll: true });
@@ -209,28 +216,36 @@ function drawRows(view) {
   const { ctx, model, scroll, tbody } = view;
   const { doc } = ctx;
   const seen = Math.ceil((scroll.clientHeight || USUAL_ROOM) / view.high);
-  const first = Math.max(0, Math.min(Math.floor(model.top / view.high), Math.max(0, model.count - seen)) - SPARE);
-  const last = Math.min(model.count - 1, first + seen + 2 * SPARE);
+  const lines = linesIn(model);
+  const from = Math.max(0, Math.min(Math.floor(model.top / view.high), Math.max(0, lines - seen)) - SPARE);
+  const to = Math.min(lines - 1, from + seen + 2 * SPARE);
+  const [first, last] = [onLine(model, from).i, onLine(model, to).i];
   ensure(ctx, model, first, Math.max(first, last));
   if (isLeft(view, first, last)) model.edit.finish();
-  const isSame = view.drawn?.first === first && view.drawn.last === last && view.drawn.version === model.version;
+  const isSame = view.drawn?.from === from && view.drawn.to === to && view.drawn.version === model.version;
   if (isSame) return void markRows(view);
-  view.drawn = { first, last, version: model.version };
+  view.drawn = { from, to, version: model.version };
   const active = doc.activeElement;
   const hadFocus = active && tbody.contains(active);
   const { k } = active?.dataset ?? {};
   const kept = new Map();
-  for (let i = first; i <= last; i += 1) {
-    const had = view.rowEls.get(i);
-    kept.set(i, had?.version === model.version ? had : { version: model.version, el: drawRow(view, i) });
+  const drawn = [];
+  for (let line = from; line <= to; line += 1) {
+    const { i, group } = onLine(model, line);
+    if (group) drawn.push(groupLine(view, group, line));
+    else {
+      const had = view.rowEls.get(i);
+      kept.set(i, had?.version === model.version ? had : { version: model.version, el: drawRow(view, i) });
+      drawn.push(kept.get(i).el);
+    }
   }
   // Its box would count being taken away as leaving it.
   if (hadFocus && active.onblur) active.onblur = null;
   const caret = active?.classList?.contains('tk-t-box') ? [active.selectionStart, active.selectionEnd] : null;
   tbody.textContent = '';
-  if (first > 0) tbody.append(spacer(doc, first * view.high));
-  tbody.append(...[...kept.values()].map(({ el }) => el));
-  if (last < model.count - 1) tbody.append(spacer(doc, (model.count - 1 - last) * view.high));
+  if (from > 0) tbody.append(spacer(doc, from * view.high));
+  tbody.append(...drawn);
+  if (to < lines - 1) tbody.append(spacer(doc, (lines - 1 - to) * view.high));
   view.rowEls = kept;
   markRows(view);
   if (!hadFocus) return;
@@ -270,7 +285,7 @@ function drawAll(view) {
     view.drawn = null;
     drawHead(view);
   }
-  view.grid.setAttribute('aria-rowcount', String(model.count + 2));
+  view.grid.setAttribute('aria-rowcount', String(linesIn(model) + 2));
   view.grid.setAttribute('aria-colcount', String(model.fields.length + 1));
   drawRows(view);
   drawFoot(view);
@@ -301,9 +316,9 @@ function watchSize(view) {
 }
 
 /** `nth` tells several places of one table on a screen apart. */
-export function renderDataTable(ctx, node, { readOnly = false, nth = 0 } = {}) {
+export function renderDataTable(ctx, node, { readOnly = false, nth = 0, kept = null } = {}) {
   const { doc } = ctx;
-  const model = modelOf(ctx, node.id);
+  const model = modelOf(ctx, node.id, kept);
   const wrap = mk(doc, 'div', 'tk-table tk-dt');
   const parts = ['tk-dt-bar', 'tk-dt-states', 'tk-dt-why', 'tk-t-scroll tk-dt-scroll'];
   const [bar, state, live, scroll] = parts.map((cls) => mk(doc, 'div', cls));

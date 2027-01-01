@@ -6,6 +6,8 @@ import { chooseItem } from './note-links.js';
 import { saveMany } from './note-many.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { goToItem, isItem } from './note-screen-used.js';
+import { drawAnswered, drawMarks, markWords } from './note-research-marks.js';
+import { drawStep, stepWords } from './note-research-step.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -57,27 +59,38 @@ const LONGEST = 4000;
 const nameOf = (note) => note.title || untitled();
 const isOf = (group) => (one) => one.kind === group.kind && one.isFrom === group.isFrom;
 
-/** What is known of the note on the screen, or null while that is not read, or while the steps are off. */
+const hasMarks = (found) => Boolean(found?.challenges?.length || found?.recheck?.length);
+/** With the steps off, a warning still shows. */
+const isShown = (found) => Boolean(found?.isOn) || hasMarks(found);
+
+/** What is known of the note on the screen, or null while that is not read, or while there is nothing to show. */
 function known({ local }, note) {
   const { of, found } = local.research ?? {};
-  return of === note.id && found?.isOn ? found : null;
+  return of === note.id && isShown(found) ? found : null;
 }
 
 /** Reads it once for each time that the notes are read, and then draws the line under the title again. */
-async function ask(ctx, note) {
+function ask(ctx, note) {
   const { local } = ctx;
-  if (!ctx.userApi() || note._virtual || (local.research?.of === note.id && local.research.nodes === local.nodes))
-    return;
+  if (!ctx.userApi() || note._virtual) return undefined;
+  if (local.research?.of === note.id && local.research.nodes === local.nodes) return local.research.read;
   const had = local.research?.of === note.id ? local.research.found : null;
   const mine = { of: note.id, nodes: local.nodes, found: had };
   local.research = mine;
-  const found = await ctx
-    .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
-    .catch(() => null);
-  if (local.research !== mine) return;
-  mine.found = found;
-  if (!found?.isOn && !had) return;
-  ctx.screen.drawSubline?.();
+  const read = async () => {
+    const found = await ctx
+      .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
+      .catch(() => null);
+    if (local.research !== mine) return;
+    mine.found = found;
+    if (!isShown(found) && !had) return;
+    ctx.screen.drawSubline?.();
+    if (local.wantResearch !== note.id) return;
+    local.wantResearch = null;
+    openResearch(ctx, note, ctx.screen.moreButton());
+  };
+  mine.read = read();
+  return mine.read;
 }
 
 const count = (key, n) => say(key, { count: region().number(n) });
@@ -86,12 +99,14 @@ const count = (key, n) => say(key, { count: region().number(n) });
 export function researchLine(ctx, note) {
   void ask(ctx, note);
   const found = known(ctx, note);
-  if (!found || found.links.length === 0) return [];
+  if (!found || (found.links.length === 0 && !found.step && !hasMarks(found))) return [];
   const mine = found.links.filter((one) => one.isMine);
   const of = (at) => mine.filter(isOf(GROUPS[at])).length;
   const [against, agree, rests] = [of(0), of(1), of(2)];
   const waiting = found.links.length - mine.length;
   const parts = [
+    ...markWords(found),
+    ...stepWords(found),
     ...(agree + against > 0 ? [count('for', agree), count('against', against)] : []),
     ...(rests > 0 ? [count('rests', rests)] : []),
     ...(waiting > 0 ? [count('toCheck', waiting)] : []),
@@ -116,6 +131,57 @@ function save(ctx, send, message) {
   return ctx.screen.run(() => saveMany(ctx, send, message));
 }
 const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/research/links${at}`, { method: 'POST', body });
+
+/** Saves a change of the step. The panel stays, and shows what it is now. */
+function saveStep(ctx, note, send, message) {
+  const { screen, local } = ctx;
+  const again = async () => {
+    try {
+      await saveMany(ctx, send, message);
+    } finally {
+      // After a refusal too: it shows what is there now, and what was typed is kept for the next try.
+      await ask(ctx, note);
+      if (local.research?.of === note.id) draw(ctx, note);
+    }
+    if (local.research?.of !== note.id) return;
+    screen.body.research.querySelector?.('button')?.focus?.();
+  };
+  return screen.run(again, { stays: true });
+}
+
+/** Starts a new draft of a thesis, and goes to it. */
+function revise(ctx, note, message) {
+  const send = async () => {
+    const body = { id: note.id };
+    const { saved } = await ctx.userApi()(`${ctx.coreBase()}/research/revise`, { method: 'POST', body });
+    made = saved.id;
+  };
+  let made = null;
+  return ctx.screen.run(async () => {
+    await saveMany(ctx, send, message);
+    goToItem(ctx, made);
+  });
+}
+
+/** What the parts of the panel need: what is known, and how to save and draw again. */
+function partOf(ctx, note, found) {
+  const send = (at, body) => ctx.userApi()(`${ctx.coreBase()}/research/${at}`, { method: 'POST', body });
+  return {
+    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: (ctx.local.researchDrafts ??= new Map()) },
+    save: (send, message) => saveStep(ctx, note, send, message),
+    post: send,
+    change: (change) => send('step', { id: note.id, rev: found.rev, change }),
+    revise: (message) => revise(ctx, note, message),
+    redraw: () => draw(ctx, note),
+    drawLink: (one) =>
+      drawOne(
+        ctx,
+        note,
+        GROUPS.find((group) => isOf(group)(one)),
+        one,
+      ),
+  };
+}
 
 /** Asks for the reason. What was typed stays until it is saved, also when the panel is closed. */
 function askWhy(ctx, note, { group, other, link = null }) {
@@ -208,20 +274,27 @@ function drawOne(ctx, note, group, one) {
   return box;
 }
 
+const isAbove = ({ challenges }, { id }) => challenges.some((one) => one.id === id && one.state === 'open');
+
 function draw(ctx, note) {
   const { doc, screen } = ctx;
   const found = known(ctx, note);
   const body = screen.body.research;
   body.textContent = '';
   if (!found) return;
+  const it = partOf(ctx, note, found);
+  drawMarks(it);
+  if (found.isOn) drawStep(it);
   for (const group of GROUPS) {
-    const these = found.links.filter(isOf(group));
+    // One that is still to be answered stands above, with what to do about it.
+    const these = found.links.filter((one) => isOf(group)(one) && !isAbove(found, one));
     if (these.length > 0) body.append(menuHeading(doc, say(group.title)));
     body.append(...these.map((one) => drawOne(ctx, note, group, one)));
   }
-  if (found.links.length === 0) body.append(mk(doc, 'p', 'tk-nm-note', say('none')));
+  if (found.links.length === 0 && found.isOn) body.append(mk(doc, 'p', 'tk-nm-note', say('none')));
+  drawAnswered(it);
   if (!found.canChange) return void body.append(mk(doc, 'p', 'tk-nm-note', say('inBrowser')));
-  for (const group of GROUPS.filter(({ add }) => add))
+  for (const group of GROUPS.filter(({ add }) => add && found.isOn))
     body.append(
       menuRow(doc, { key: `research-${group.add}`, label: say(group.add), run: () => choose(ctx, note, group) }),
     );

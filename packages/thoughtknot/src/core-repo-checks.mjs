@@ -153,11 +153,10 @@ export function checkItems(studioDb, { noteId, items }, rawCtx) {
 
 /**
  * The user stands behind a note as it is now, inside an open transaction. One that is ticked still gets a new tick, so
- * that Undo brings back what they stood behind before. The entry has both.
+ * that Undo brings back what they stood behind before. The entry has both. With `entry` it is part of that change.
  */
-export function checkAgain(db, noteId, rawCtx) {
+export function checkAgain(db, noteId, rawCtx, { entry = newEntry('check', noteId) } = {}) {
   const ctx = humanCtx(rawCtx);
-  const entry = newEntry('check', noteId);
   const note = requireNote(db, noteId);
   if (note.trust_status === 'official') {
     saveCheck(db, ctx, note, { label: labelBefore(latestCheck(db, noteId)), verifiedAt: null, entry });
@@ -169,11 +168,14 @@ export function checkAgain(db, noteId, rawCtx) {
 /** The items whose check came from this note's tick, and still stands. */
 export function listChecksOf(studioDb, noteId, db = studioDb.db) {
   const prefix = entryPrefix('check', noteId);
-  return db
+  // Holding a thesis checks it in the same step, and that is its own tick too.
+  const isOwn = latestCheck(db, noteId)?.tx_id.startsWith('step/') && liveNode(db, noteId)?.trust_status === 'official';
+  const others = db
     .prepare(`SELECT DISTINCT record_id AS id FROM revisions WHERE table_name = 'nodes' AND tx_id >= ? AND tx_id < ?`)
     .all(prefix, `${prefix}~`)
     .map((r) => r.id)
     .filter((id) => liveNode(db, id)?.trust_status === 'official' && latestCheck(db, id)?.tx_id.startsWith(prefix));
+  return isOwn ? [noteId, ...others] : others;
 }
 
 /**

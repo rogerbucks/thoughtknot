@@ -12,6 +12,7 @@ import { softDeleteEdge, softDeleteInkStroke, updateInkStroke } from './core-rep
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
 import { growParts } from './core-repo-ink-parts.mjs';
+import { addMerged, readMerge } from './core-repo-ink-merge.mjs';
 import { splitOff, takeIn } from './core-repo-drawing-parts.mjs';
 import { frontsOf, keepFronts } from './core-repo-ink-fronts.mjs';
 import { carryFrames } from './core-repo-ink-frames.mjs';
@@ -188,7 +189,7 @@ function regroup(db, joined, ctx, { from, lines, split, take }) {
  *
  * `split` makes these lines a drawing of their own first, and `rest` has the anchors of what stays. `take` has the other
  * drawings whose lines come into this one first, and then `lines` has those too. `pose` says that this is for the first
- * frame of a flip-book only. `made` has the new parts of each line.
+ * frame of a flip-book only. `merge` has the shapes that come in place of lines that go. `made` has the new parts of each line.
  */
 export function changeDrawing(repo, body, rawCtx) {
   const { drawing: from, lines, place, anchors, split, take, rest } = body;
@@ -220,6 +221,7 @@ export function changeDrawing(repo, body, rawCtx) {
     if ((place || body.whole === true) && all.get(drawing).n !== lines.length) {
       throw new Refusal('conflict', 'This drawing was changed since.');
     }
+    const merge = readMerge(db, joined, drawing, body, { boundsOf, measureOf });
     const pens = {};
     const fronts = {};
     const firsts = { was: new Map(), tidied: [], gone: [] };
@@ -272,6 +274,7 @@ export function changeDrawing(repo, body, rawCtx) {
           ctx,
         );
     }
+    if (merge) addMerged(joined, ctx, merge, { made, pens, fronts });
     keepPens(joined, db, drawing, pens, ctx);
     keepFronts(joined, db, drawing, { front: body.front, fronts }, ctx);
     growParts(joined, db, made, ctx);
@@ -280,6 +283,11 @@ export function changeDrawing(repo, body, rawCtx) {
     if (place) put(db, joined, ctx, drawing, place);
     // An older app moves the lines and does not know that they go along with the items, so then they no longer do.
     else if (anchors !== undefined || lines.some(({ path }) => path)) keepAnchors(joined, drawing, anchors ?? [], ctx);
+    for (const { row, place: its } of merge?.filter((one) => one.place) ?? []) {
+      const piece = splitOff(db, joined, ctx, drawing, new Set([row.stroke_id]));
+      // It is on what the first one is on by now.
+      put(db, joined, ctx, piece, { ...its, from: place?.target_id ?? its.from });
+    }
     const left = db.prepare(
       'SELECT * FROM ink_strokes WHERE ink_node_id = ? AND deleted_at IS NULL ORDER BY seq ASC, stroke_id ASC',
     );

@@ -99,8 +99,12 @@ test('each item shows its count, and each line in the list goes there', async (t
   await fx.ws.load();
   assert.equal(fx.byKey('used-jobs'), undefined);
   const count = fx.byKey('used-diary');
-  assert.equal(count.getAttribute('aria-label'), 'Where "diary" is used: shown in 2 notes, 2 links');
-  assert.match(textOf(fx, count), /3/);
+  assert.equal(count.title, '2 linked notes: seeds and gate');
+  assert.equal(
+    count.getAttribute('aria-label'),
+    '2 linked notes: seeds and gate. Where "diary" is used: shown in 2 notes, 2 links',
+  );
+  assert.match(textOf(fx, count), /2 linked notes/);
   await fx.click(count);
   assert.ok(fx.isOpen('used'));
   assert.match(
@@ -248,4 +252,21 @@ test('every link is counted, and the list and the Add panel both say when a vaul
   await fx.press('add');
   typeName(fx, 'Costs');
   assert.match(fx.panel('add'), /some may be missing/);
+});
+
+test('the round + button makes a note where the user is, and says where', async (t) => {
+  const fx = await open(t);
+  const plus = () => fx.byKey('new-note');
+  assert.equal(plus().title, 'New note in "garden"');
+  await fx.pressOn(fx.all().find((el) => el.dataset.nodeId === 'gate'));
+  assert.equal(plus().title, 'New note in "jobs"', 'the one around what is selected');
+  for (const id of ['gate', 'seeds']) {
+    const el = fx.all().find((one) => one.dataset.nodeId === id);
+    el.closest('.tk-tree-host').dispatch('click', { target: el, shiftKey: true });
+  }
+  assert.equal(plus().title, 'New note in "jobs"', 'and around several picked ones');
+  const before = fx.inside('jobs').length;
+  await fx.press('new-note');
+  assert.equal(fx.inside('jobs').length, before + 1);
+  assert.notEqual(fx.byKey('title').textContent, 'garden', 'it opens, ready to type in');
 });

@@ -14,6 +14,7 @@ import {
   seenOf,
   withStrokes,
 } from './baseline-places.mjs';
+import { changesInData } from './core-data-copies.mjs';
 import { answerPart } from './core-repo-change-fields.mjs';
 import { partsBetween, partsOfRows } from './core-repo-change-words.mjs';
 import { evidenceOf } from './evidence.mjs';
@@ -70,6 +71,31 @@ function answersBetween(db, id, copy, newest) {
       (field) => Object.hasOwn(was, field.id) && Object.hasOwn(now, field.id) && !isSame(was[field.id], now[field.id]),
     )
     .map((field) => answerPart(field, was[field.id], now[field.id]));
+}
+
+/** What is different in a data table, and who changed it last. */
+function addData(studioDb, given, { copy, newest }, out) {
+  if (!newest.data) return;
+  const { db } = studioDb;
+  const { parts, rest } = changesInData(studioDb, given.note, given.kept);
+  const one = out.changes.find(({ id }) => id === newest.node.id);
+  if (parts.length === 0) {
+    // With nothing else, it is counted as one already.
+    if (one) out.rest += rest;
+    return;
+  }
+  const { node } = newest;
+  const made = whyOf(
+    db,
+    { table: 'datasets', id: node.id },
+    (row) => row.op === 'batch' && row.rev_id > copy.data.as_at,
+  );
+  if (one) {
+    one.parts.push(...parts);
+    if (made && made.at > (one.at ?? '')) Object.assign(one, made);
+  } else out.changes.push({ id: node.id, title: nameOf(node), state: 'changed', parts, ...made });
+  // Without any words of its own, the table was counted as one.
+  out.rest = one ? out.rest + rest : rest;
 }
 
 function between(db, copy, newest) {
@@ -138,7 +164,9 @@ export function changesSince(studioDb, given) {
   const { db } = studioDb;
   const read = db.transaction(() => {
     const { copy, newest } = readBoth(db, given);
-    const { changes, rest } = between(db, copy, newest);
+    const found = between(db, copy, newest);
+    addData(studioDb, given, { copy, newest }, found);
+    const { changes, rest } = found;
     return {
       ...{
         frozen_at: copy.frozenAt,
@@ -157,7 +185,7 @@ export function changesSince(studioDb, given) {
 export function stayOn(studioDb, { note, kept, seen = null }, ctx) {
   return studioDb.writeImmediate((db) => {
     readBoth(db, { note, kept });
-    const copy = seen ? copyOf(db, { note, seen }, ctx).kept : null;
+    const copy = seen ? copyOf(db, { note, seen }, ctx, { isMark: true }).kept : null;
     logRevision(db, {
       ...{
         txId: `review/${crypto.randomUUID()}`,

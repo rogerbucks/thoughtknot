@@ -93,25 +93,23 @@ test('Down goes to the item below, and past the ones inside this one', async (t)
   assert.deepEqual(chosen(fx), ['jobs'], 'there is nothing above');
 });
 
-test('Enter changes the words, and Escape goes back to the item', async (t) => {
+test('F2 changes the words, and Escape goes back to the item', async (t) => {
   const fx = await open(t);
   fx.repo.updateNode('diary', 1, { content_json: { note: 'Week one.' } });
   await fx.ws.load();
   await tabTo(fx, itemOf(fx, 'diary'));
-  for (const name of ['Enter', 'F2']) {
-    assert.ok(await key(fx, name));
-    assert.equal(box(fx).value, 'Week one.');
-    box(fx).closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
-    await wait();
-    assert.ok(!box(fx));
-    assert.ok(fx.doc.activeElement === itemOf(fx, 'diary'));
-  }
+  assert.ok(await key(fx, 'F2'));
+  assert.equal(box(fx).value, 'Week one.');
+  box(fx).closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
+  await wait();
+  assert.ok(!box(fx));
+  assert.ok(fx.doc.activeElement === itemOf(fx, 'diary'));
   await key(fx, 'Escape');
   assert.deepEqual(chosen(fx), []);
 });
 
-test('Ctrl or Command with Enter opens the item', async (t) => {
-  for (const more of [{ ctrlKey: true }, { metaKey: true }]) {
+test('Enter opens the item, also with Ctrl or Command', async (t) => {
+  for (const more of [{}, { ctrlKey: true }, { metaKey: true }]) {
     const fx = await open(t);
     await tabTo(fx, itemOf(fx, 'jobs'));
     await key(fx, 'Enter', more);
@@ -126,18 +124,44 @@ test('where the words can not be changed, Enter opens the item', async (t) => {
   assert.equal(fx.byKey('title').textContent, 'diary');
 });
 
-test('Enter opens a photo that has no words, and changes the words of one that has', async (t) => {
-  for (const words of ['', 'The old gate']) {
-    const fx = await open(t);
-    const photo = { id: 'photo', role: 'element', kind: 'media', title: 'photo', topic: 'garden' };
-    fx.repo.createNode({ ...photo, content_json: { note: words } });
-    fx.repo.createPlacement({ id: 'garden>photo', parent_id: 'garden', child_id: 'photo', order_idx: 9 });
-    await fx.ws.load();
-    await tabTo(fx, itemOf(fx, 'photo'));
-    await key(fx, 'Enter');
-    assert.equal(fx.byKey('title').textContent, words ? 'garden' : 'photo');
-    assert.equal(Boolean(box(fx)), Boolean(words));
-  }
+test('one press on a note selects it, and a double press opens it', async (t) => {
+  const fx = await open(t);
+  itemOf(fx, 'jobs').onclick({ stopPropagation() {} });
+  await wait();
+  assert.deepEqual([fx.byKey('title').textContent, chosen(fx)], ['garden', ['jobs']]);
+  const fold = itemOf(fx, 'jobs').querySelector('.tk-expander');
+  itemOf(fx, 'jobs').ondblclick({ target: fold, stopPropagation() {} });
+  assert.equal(fx.byKey('title').textContent, 'garden', 'folding it twice quickly does not open it');
+  fx.ws.inner().local.picked = { ids: new Set() };
+  itemOf(fx, 'jobs').ondblclick({ stopPropagation() {} });
+  assert.equal(fx.byKey('title').textContent, 'garden', 'nor do two presses while several are picked');
+  fx.ws.inner().local.picked = null;
+  itemOf(fx, 'jobs').ondblclick({ stopPropagation() {} });
+  await wait();
+  assert.equal(fx.byKey('title').textContent, 'jobs');
+});
+
+test('a name is typed in only once its item is selected, and two presses in it then pick a word', async (t) => {
+  const fx = await open(t);
+  const title = itemOf(fx, 'diary').children[0].children[0];
+  const down = (detail) => {
+    let isStopped = false;
+    title
+      .closest('.tk-tree-host')
+      .dispatch('mousedown', { target: title, detail, preventDefault: () => (isStopped = true) });
+    return isStopped;
+  };
+  assert.ok(down(1), 'the first press puts no cursor in the name');
+  assert.ok(fx.doc.activeElement === itemOf(fx, 'diary'));
+  itemOf(fx, 'diary').onclick({ stopPropagation() {} });
+  assert.ok(down(2), 'nor does the second of a double press');
+  assert.ok(!down(1), 'a later one does');
+  title.focus();
+  assert.ok(!down(1) && !down(2), 'while it is typed in, the presses are left to it');
+  let isKept = false;
+  const stopPropagation = () => (isKept = true);
+  title.closest('.tk-tree-host').dispatch('dblclick', { target: title, stopPropagation });
+  assert.ok(isKept, 'and do not open the item');
 });
 
 test('keys in a title that is being typed are left to it', async (t) => {

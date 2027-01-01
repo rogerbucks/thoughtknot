@@ -1,0 +1,49 @@
+name: A change
+description: Something ThoughtKnot already does, that should work in another way.
+labels: [enhancement, from-the-app]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public, and it shows your GitHub name.** Leave out anything private: no names, titles or words from your notes.
+
+        Did private notes show, or did you find a way in? **Stop here** and [report it in private](https://github.com/rogerbucks/thoughtknot/security/advisories/new) instead.
+  - type: textarea
+    id: now
+    attributes:
+      label: How it works now
+      description: What you do today, and why it does not suit you.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: How it should work
+      description: What you would like instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ThoughtKnot version
+      description: It is at the top of the app.
+      placeholder: 0.10.0
+    validations:
+      required: false
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - In a browser on a computer
+        - In a browser on a phone or tablet
+        - In the Antigravity app
+        - Through an AI assistant
+        - Somewhere else
+    validations:
+      required: false
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Where you were, such as Settings, a note or the timeline. Not the title of a note.

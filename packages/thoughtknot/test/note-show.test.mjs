@@ -259,6 +259,10 @@ test('a click or a swipe goes on, a drag with the mouse goes on once, and a link
   play.focus();
   for (const key of [' ', 'Enter']) assert.equal(await fx.pressKey(key, { ctrlKey: false }), false);
   assert.equal(show.at, 0);
+  // And the button that pauses what moves.
+  play.closest = (what) => (what === '.tk-note-still' ? play : null);
+  for (const key of [' ', 'Enter']) assert.equal(await fx.pressKey(key, { ctrlKey: false }), false);
+  assert.equal(show.at, 0);
   assert.equal(await fx.pressKey('ArrowRight', { ctrlKey: false }), true, 'the other keys still go on');
   assert.equal(ui.scroll.contains(link), true);
 });

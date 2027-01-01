@@ -246,8 +246,28 @@
   width: calc(26% + 74% * var(--tk-level, 1));
 }
 
-.layout-body-pyramid[data-room] > .tk-slot:not(.is-mini, :has(> .is-folded)) {
+.layout-body-pyramid[data-room] > .tk-slot:not(.is-mini):has(> * > * > .tk-expander[aria-expanded='true']) {
   width: 100%;
+}
+
+/* A note with a drawing keeps the width it had then. Closed, it has the width of its level, and otherwise it stands in
+   the middle of it. */
+.layout-body-pyramid > .tk-slot > * {
+  margin-inline: auto;
+}
+
+.layout-body-pyramid > .holds-shape:has(> * > * > .tk-expander[aria-expanded='false']) {
+  min-height: 0;
+  overflow-x: visible;
+
+  & > .has-kept-ink {
+    width: auto !important;
+  }
+}
+
+/* What is at the end of a title elsewhere stands beside it, so that the title stays in the middle. */
+.layout-body-pyramid > .tk-slot > * > * > .tk-used {
+  margin-inline-start: 4px;
 }
 
 .layout-body-pyramid > .tk-slot > * > :is(.tk-element-head, .tk-container-head) {

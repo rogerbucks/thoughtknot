@@ -1,6 +1,7 @@
 # Key words in each language (#3472)
 
-The words that the app uses most, chosen first so that every screen says the same. Claude chose them. **A fluent speaker
+The words that the app uses most, chosen first so that every screen says the same. What they mean is in the
+[glossary](ui-standard.md#2c-glossary-one-word-for-each-thing). Claude chose them. **A fluent speaker
 has not checked them yet**, so each language is a draft. To correct one, change it here and in
 `packages/thoughtknot/translations/`.
 
@@ -14,7 +15,7 @@ How each language speaks to the user:
 | Simplified Chinese | Verb: 保存 | 你, and only where it can't be left out |
 
 ThoughtKnot, Markdown, JSON, SQLCipher, Fastmail, oMLX and the names of keys stay as they are. Workspace, Topic and Area
-follow the names in Ship 10.
+follow the names in Ship 4.
 
 | English | German | Arabic | Japanese | Simplified Chinese |
 |---|---|---|---|---|
