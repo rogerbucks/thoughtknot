@@ -163,7 +163,12 @@ function bindRub(ctx) {
     ev.preventDefault();
     ev.stopPropagation();
     const at = [ev.clientX, ev.clientY];
-    rub = { pen: ev.pointerId, at, drawing: ink.picked, cuts: pickedLines(ctx).map((line) => ({ line, parts: null })) };
+    rub = {
+      pen: ev.pointerId,
+      at,
+      drawing: ink.picked,
+      cuts: pickedLines(ctx).map((line) => ({ line: { ...line, pen: penOn(line.el) }, parts: null })),
+    };
     ink.isHeld = true;
     ui.stageBody.setPointerCapture?.(ev.pointerId);
     look([at]);

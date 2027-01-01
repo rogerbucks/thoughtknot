@@ -1,6 +1,8 @@
 // How a line is drawn from its points and its style (#3337). The points never change, only the style does. A style has
 // only what was chosen: what is missing comes from the plain pen, so a line without one is drawn as it always was.
 
+import { ringsOf } from './ink-rings.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** The choices. The first of each is the plain pen. Their names are with the panel that shows them. */
@@ -19,6 +21,8 @@ export const PEN = Object.freeze({
   move: ['still', 'flow', 'arrows', 'wobble', 'pulse'],
   pace: ['medium', 'slow', 'fast'],
   course: ['on', 'back'],
+  /** Whether the line has holes, which are then in its points. See ink-rings.js. */
+  inside: ['whole', 'holes'],
 });
 /** The paint of a fill, as CSS. */
 export const paintOf = (fill) => `var(--look-paint-${fill})`;
@@ -189,6 +193,11 @@ function headsPath(points, { end }, width) {
  */
 export function partsOf(points, raw, width) {
   const pen = readPen(raw);
+  const { inside, ...own } = pen;
+  return inside ? ringsOf(points, pen).flatMap((ring) => alongOf(ring, own, width)) : alongOf(points, own, width);
+}
+
+function alongOf(points, pen, width) {
   const parts = [];
   if (!pen.tip) {
     parts.push({
@@ -218,22 +227,27 @@ export const isFilled = (points, pen) => Boolean(readPen(pen).fill) && canFill(p
 /** The fill of a line, as a shape. It is as strong as `strength` says. */
 export function drawFill(doc, points, pen, strength = 1) {
   const path = doc.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', `${smoothPath(points)}Z`);
+  const rings = ringsOf(points, pen);
+  path.setAttribute('d', rings.map((ring) => `${smoothPath(ring)}Z`).join(''));
+  if (pen.inside) path.setAttribute('fill-rule', 'evenodd');
   path.setAttribute('class', 'tk-ink-fill');
   path.style.fill = paintOf(pen.fill);
   if (strength < 1) path.setAttribute('opacity', String(round(strength * 10) / 10));
   return path;
 }
 
-/** The line as an SVG group. `paint` is a colour, or the address of a pattern with its grain. */
-export function drawLine(doc, points, { pen, width, paint }) {
+/**
+ * The line as an SVG group. `paint` is a colour, or the address of a pattern with its grain. `along` are its parts when
+ * they are not where its points say.
+ */
+export function drawLine(doc, points, { pen, width, paint, along = null }) {
   const group = doc.createElementNS(SVG_NS, 'g');
   const { strength, rim } = readPen(pen);
   if (strength) group.setAttribute('opacity', String(strength));
   const hasFill = isFilled(points, pen);
   if (hasFill) group.appendChild(drawFill(doc, points, pen));
   if (hasFill && rim) return group;
-  for (const part of partsOf(points, pen, width)) {
+  for (const part of along ?? partsOf(points, pen, width)) {
     const path = doc.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', part.d);
     path.setAttribute('fill', part.isFilled ? paint : 'none');

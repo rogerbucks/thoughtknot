@@ -3,7 +3,7 @@
 // part afterwards, such as a drag, is saved together with the split as one step.
 
 import { lineAt } from './drawn-lines.js';
-import { cutAt, cutByLoop } from './ink-loop.js';
+import { cutAt, cutByLoop, isMostlyIn } from './ink-loop.js';
 import { draw, picked, placeOf } from './note-screen-ink-full-view.js';
 import { backTo, bodyFor, save } from './note-screen-ink-pick.js';
 import { barButton } from './note-screen-menus.js';
@@ -19,6 +19,7 @@ const say = wordsFor('ink-split', {
   isCut: 'The line is cut in two.',
   nothing: 'There is nothing in that loop. Draw it round a part of the drawing.',
   noLine: 'Press on a line to cut it there, or draw a loop round a part.',
+  hasHoles: 'A shape with holes stays whole. Draw a loop round all of it, or rub a part of it out.',
   atEnd: 'That is at the end of the line. Press further along it.',
 });
 export const splitWords = say;
@@ -113,6 +114,7 @@ export function splitter(f, ev, { reach, onNote }) {
   };
   const press = () => {
     const line = lineAt(f.lines, path[0], reach / f.zoom);
+    if (line?.pen?.inside) return void f.ctx.setStatus(say('hasHoles'));
     const parts = line && cutAt(line.points, path[0], least);
     if (!parts) return void f.ctx.setStatus(say(line ? 'atEnd' : 'noLine'));
     const whole = (one) => ({ line: one, parts: [{ points: one.points, isIn: false }] });
@@ -120,8 +122,11 @@ export function splitter(f, ev, { reach, onNote }) {
     put(f.lines.map((one) => (one === line ? pieces : whole(one))));
     void splitPicked(f, onNote, say('isCut'));
   };
+  // A shape with holes goes as a whole.
+  const cutsIn = ({ points, pen }) =>
+    pen?.inside ? [{ points, isIn: isMostlyIn([points], path) }] : cutByLoop(points, path, least);
   const loop = () => {
-    if (!put(f.lines.map((line) => ({ line, parts: cutByLoop(line.points, path, least) })))) {
+    if (!put(f.lines.map((line) => ({ line, parts: cutsIn(line) })))) {
       return void f.ctx.setStatus(say('nothing'));
     }
     f.mode = 'select';

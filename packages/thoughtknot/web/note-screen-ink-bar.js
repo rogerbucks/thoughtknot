@@ -7,6 +7,7 @@ import { inColour, ownColour } from './ink-pens.js';
 import { inkStyleButton } from './note-pens.js';
 import { alignButton } from './note-align.js';
 import { addingButtons, countOf, joinButton, moreButton } from './note-ink-join.js';
+import { mergeButtons } from './note-ink-merge.js';
 import { splitFirst } from './note-ink-split.js';
 import { tidyFirst } from './note-tidy.js';
 import { openFull } from './note-screen-ink-full.js';
@@ -73,6 +74,7 @@ export function inkButtons(ctx) {
     ...dots,
     inkStyleButton(ctx, 'ink-style'),
     ...own,
+    ...mergeButtons(ctx),
     alignButton(ctx, 'ink-align'),
     moreButton(ctx),
     barButton(doc, { key: 'ink-delete', label: gone, iconName: 'bin', run: () => remove(ctx) }),

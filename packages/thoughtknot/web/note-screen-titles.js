@@ -37,6 +37,7 @@ export const PANELS = Object.freeze({
   ink: 'Style of the line',
   neat: 'Tidy',
   align: 'Line up and turn',
+  merge: 'Merge shapes',
   zoom: 'Zoom',
   column: 'Column',
   total: 'Total',

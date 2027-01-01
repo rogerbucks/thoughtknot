@@ -2,7 +2,8 @@
 // part of its look, like its width, and never change its points. What moves here is moved by note-motion.css, and only in a
 // note that is open, so a line stands still in a list, in print and in a picture.
 
-import { drawLine, evenly, gapsOf, isFilled, lengthOf, readPen } from './ink-style.js';
+import { drawLine, evenly, gapsOf, isFilled, lengthOf, partsOf, readPen } from './ink-style.js';
+import { ringsOf } from './ink-rings.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** What marks a line that moves, for the button that pauses them. */
@@ -96,8 +97,14 @@ function flowing(doc, points, look) {
 function withArrows(doc, points, look) {
   const pen = readPen(look.pen);
   const group = drawLine(doc, points, look);
+  for (const ring of ringsOf(points, pen)) addArrows(doc, group, ring, { ...look, pen });
+  return group;
+}
+
+/** The arrows that go along one line, or round one of the rings of a shape with holes. */
+function addArrows(doc, group, points, { pen, ...look }) {
   const long = lengthOf(points);
-  if (long < 6) return group;
+  if (long < 6) return;
   const size = Math.min(long * 0.6, Math.max(9, look.width * 2.2));
   const count = Math.min(MOST_ARROWS, Math.max(1, Math.round(long / Math.max(70, size * 5))));
   const path = `path('M${points.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}')`;
@@ -117,7 +124,6 @@ function withArrows(doc, points, look) {
     run(head, 'is-ink-arrow', roundOf('arrows', pen.pace, long), i / count);
     group.appendChild(head);
   }
-  return group;
 }
 
 function wobbling(doc, points, look) {
@@ -125,10 +131,12 @@ function wobbling(doc, points, look) {
   const group = drawLine(doc, points, look);
   const own = [...group.children].filter((el) => el.getAttribute('class') !== 'tk-ink-fill');
   if (own.length === 0) return group;
-  const { strength: _strength, fill: _fill, rim: _rim, ...line } = pen;
+  const { strength: _strength, fill: _fill, rim: _rim, inside: _inside, ...line } = pen;
   const first = make(doc, 'g');
   first.append(...own);
-  const again = [1, 2].map((take) => drawLine(doc, redrawn(points, look.width, take), { ...look, pen: line }));
+  const rings = ringsOf(points, pen);
+  const along = (take) => rings.flatMap((ring) => partsOf(redrawn(ring, look.width, take), line, look.width));
+  const again = [1, 2].map((take) => drawLine(doc, points, { ...look, pen: line, along: along(take) }));
   for (const [i, el] of [first, ...again].entries()) {
     el.setAttribute('class', `is-ink-take${i > 0 ? ' is-again' : ''}`);
     run(el, 'is-ink-wobble', roundOf('wobble', pen.pace), i / 3);

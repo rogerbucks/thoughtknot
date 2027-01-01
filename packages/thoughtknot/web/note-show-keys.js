@@ -24,6 +24,8 @@ const WAYS = Object.freeze({
 /** What keeps its own press while presenting. */
 const OWN = 'a[href], audio, video, summary';
 const PRESS = '.tk-tl-press';
+/** The button that pauses what moves. */
+const STILL = '.tk-note-still';
 
 export const isDrawing = (ctx) => Boolean(ctx.inkController?.getState().drawMode);
 
@@ -41,7 +43,8 @@ export function bindShow(ctx) {
     (ev) => {
       if (!isHere() || screen.panels.current()) return;
       // A button at the foot is pressed as anywhere else.
-      const isOnButton = ui.showBar.contains?.(doc.activeElement) || doc.activeElement?.closest?.(PRESS);
+      const isOnButton =
+        ui.showBar.contains?.(doc.activeElement) || [PRESS, STILL].some((one) => doc.activeElement?.closest?.(one));
       const isButton = isOnButton && [' ', 'Enter'].includes(ev.key);
       // So is Undo, and its key works as in the note.
       const isUndo = doc.activeElement?.closest?.('.tk-undo-toast') && [' ', 'Enter'].includes(ev.key);
