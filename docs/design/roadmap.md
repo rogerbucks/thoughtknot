@@ -143,12 +143,12 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
 | 5 | **Governance:** decisions, risks, issues, glossary, people, and the RAID log of risks, assumptions, issues and dependencies (#3838) | 2. Gates and tolerances need 3 |
 | 6 | **Finance:** cash flow, balance, contracts, budget and spend. Each AI has its own setting for finances, and only the user changes it | 3 and 4 |
-| 6 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 2 to 4 |
-| 7 | **Strategy:** portfolio map, hill, outcome scores, situations, connection map, and the what-if sandbox | 2 to 4 |
-| 8 | **Dashboard** | 5 to 8, because it gathers from them |
-| 9 | **References:** the source library, with capture and cite | 2 |
-| 10 | **Watchers:** results as notes, settings and schedules in Settings | 2 |
-| 11 | **Publish:** its presets, next to presenting and export | |
+| 7 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 2 to 4 |
+| 8 | **Strategy:** portfolio map, hill, outcome scores, situations, connection map, and the what-if sandbox | 2 to 4 |
+| 9 | **Dashboard** | 5 to 8, because it gathers from them |
+| 10 | **References:** the source library, with capture and cite | 2 |
+| 11 | **Watchers:** results as notes, settings and schedules in Settings | 2 |
+| 12 | **Publish:** its presets, next to presenting and export | |
 
 ### Data for analysis, in order
 
@@ -166,8 +166,8 @@ builds the rest, after Ship 4. What is there today is in the
 | With 4, place proposed, not agreed yet | **Show a saved view, or rows by a rule, in another note** (rest of #3870) | It needs the settings of 4, and the same privacy review |
 | 5 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847). With it, the base of boards and KPIs: Goal, Measure with a target, unit and period, Owner, and Driver link (#3885) | Needs workspaces, and a privacy review before any code. Then formulas and colours are built once |
 | 6 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
-| 6 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
-| 7 | **Ask your data** in plain words (#3846) | Needs most of the above, trust levels for AI, and a privacy review. Private data only with an AI on this device |
+| 7 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
+| 8 | **Ask your data** in plain words (#3846) | Needs most of the above, trust levels for AI, and a privacy review. Private data only with an AI on this device |
 
 Linked sources (#3580) and Automations (#3576) come after these, with boards and KPIs (#3885). The transformation engine (#3842) and the
 user's own engines (#3843) come later.
