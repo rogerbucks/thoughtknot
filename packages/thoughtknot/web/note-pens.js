@@ -4,6 +4,7 @@
 import { addLineTo, penOn } from './ink-line.js';
 import { WAYS } from './ink-tidy.js';
 import { tidy } from './ink-tidy.js';
+import { bindMotion } from './note-motion.js';
 import { PEN, STRENGTH, canFill, colourOf, paintOf } from './ink-style.js';
 import { INK_COLORS } from './note-screen-ink-dots.js';
 import { linesOn, pickInk, pickedLines, rowOf, saveEach, whenSaved } from './note-screen-ink-pick.js';
@@ -20,6 +21,7 @@ const say = wordsFor('pens', {
   'pen-arrow': 'Arrow',
   'pen-dashed': 'Dashed line',
   'pen-brush': 'Paint brush',
+  'pen-flow': 'Flow',
   mine: 'My pen',
   withKey: '{name} ({key})',
   grain: 'Texture',
@@ -52,6 +54,19 @@ const say = wordsFor('pens', {
   rim: 'Outline',
   'rim-shown': 'Shown',
   'rim-hidden': 'Hidden',
+  move: 'Movement',
+  'move-still': 'Still',
+  'move-flow': 'Flow',
+  'move-arrows': 'Arrows',
+  'move-wobble': 'Wobble',
+  'move-pulse': 'Pulse',
+  pace: 'Speed',
+  'pace-slow': 'Slow',
+  'pace-medium': 'Medium',
+  'pace-fast': 'Fast',
+  course: 'Direction',
+  'course-on': 'As drawn',
+  'course-back': 'The other way',
   open: 'A fill shows only in a closed shape. Bring the ends of the line together.',
   joinUp: 'Join up',
   joinUpLong: 'Join up the ends of the line, so that the fill shows',
@@ -103,7 +118,7 @@ const say = wordsFor('pens', {
   styleShort: 'Style',
 });
 /** The pens that the app starts with are named in the user's language until they are renamed. */
-const START = ['everyday', 'highlighter', 'chalk', 'arrow', 'dashed', 'brush'];
+const START = ['everyday', 'highlighter', 'chalk', 'arrow', 'dashed', 'brush', 'flow'];
 const nameOf = ({ id, name }) => name || say(START.includes(id) ? `pen-${id}` : 'mine');
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -219,7 +234,9 @@ function setRow(doc, { key, now, set }) {
   const el = mk(doc, 'div', 'tk-nm-seg tk-look-set');
   el.setAttribute('role', 'group');
   el.setAttribute('aria-label', say(key));
-  for (const value of PEN[key]) {
+  // Medium is what a pen has by itself, and it is between the others.
+  const values = key === 'pace' ? ['slow', 'medium', 'fast'] : PEN[key];
+  for (const value of values) {
     const run = () => set({ pen: { [key]: value } });
     const label = say(`${key}-${value}`);
     el.append(menuRow(doc, { key: `pen-${key}-${value}`, label, checked: now.pen[key] === value, run }));
@@ -318,7 +335,9 @@ function lookRows(ctx, { now, set, isOpen = false, joinUp = null }) {
     }),
   );
   rows.push(...fillRows(ctx, { now, set, isOpen, joinUp }));
-  for (const key of SETS) rows.push(...setRow(doc, { key, now, set }));
+  const moves =
+    now.pen.move === 'still' ? [] : ['flow', 'arrows'].includes(now.pen.move) ? ['pace', 'course'] : ['pace'];
+  for (const key of [...SETS, 'move', ...moves]) rows.push(...setRow(doc, { key, now, set }));
   return rows;
 }
 
@@ -405,6 +424,7 @@ export function drawPenBar(ctx) {
   const isDrawing = Boolean(ctx.inkController?.getState().drawMode);
   bar.hidden = !isDrawing;
   ctx.hostEl.classList.toggle('has-pens', isDrawing);
+  ctx.lookForMotion?.();
   if (!isDrawing) {
     bar.textContent = '';
     if (screen.panels.current() === 'pen') screen.panels.close({ refocus: false });
@@ -512,6 +532,7 @@ export function bindPens(ctx, screen) {
   const { ResizeObserver } = globalThis;
   const { floats } = ctx.ui;
   if (ResizeObserver) new ResizeObserver(() => hostEl.classList.toggle('has-wide-floats', floats.offsetWidth > ROUND_ONES)).observe(floats); // prettier-ignore
+  bindMotion(ctx);
   screen.fill.pen = () => fillPen(ctx);
   screen.fill.ink = () => fillInk(ctx);
   ctx.inkStyleAgain = () => inkStyleAgain(ctx);

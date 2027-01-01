@@ -39,6 +39,15 @@ const say = wordsFor('themeWords', {
   square: 'Square',
   line: 'Line',
   strong: 'Strong',
+  movement: 'Movement',
+  still: 'Still',
+  runs: 'Border runs round',
+  drifts: 'Fill drifts',
+  pulse: 'Pulse',
+  speed: 'Speed',
+  slow: 'Slow',
+  medium: 'Medium',
+  fast: 'Fast',
 });
 /** The name of a theme, a role, a thing to set or a choice, by its key. */
 export const lookName = (key) => say(key);
@@ -104,6 +113,26 @@ export const ROLES = Object.freeze({
           ['strong', 'strong'],
         ],
         'line',
+      ],
+      // How it moves by itself (#3402), while the note is open and not paused.
+      move: [
+        'movement',
+        [
+          ['still', 'still'],
+          ['border', 'runs'],
+          ['drift', 'drifts'],
+          ['pulse', 'pulse'],
+        ],
+        'still',
+      ],
+      pace: [
+        'speed',
+        [
+          ['slow', 'slow'],
+          ['medium', 'medium'],
+          ['fast', 'fast'],
+        ],
+        'medium',
       ],
     },
   },

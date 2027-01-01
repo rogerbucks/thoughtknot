@@ -71,6 +71,7 @@ export const NOTE_ACTIONS = Object.freeze([
   ['timeline', 'Timeline', 'animate time effects', 'more-timeline'],
   ['timeline-play', 'Play or pause the timeline', 'start stop', 'tl-play', { keys: ['space'], isHandled: true }],
   ['timeline-moment', 'Add a moment to the timeline', 'stop marker present', 'tl-add-moment'],
+  ['motion', 'Pause or play what moves', 'stop animation still moving lines', 'motion'],
   ['present', 'Present', 'show slides tour moments full screen', ['present', 'p-present']],
   [
     'join',

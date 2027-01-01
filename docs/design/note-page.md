@@ -296,6 +296,23 @@ pens, captions and Lettering come with those parts.
   more than three times a second. Prints and pictures of the note are still.
 - A moving style never changes the points of a line, or their order.
 
+**Built so far (#3402): lines.** Movement in the Style panel of a drawing and of a pen has Still, Flow, Arrows, Wobble and
+Pulse, with a speed, and a direction for Flow and Arrows. The Flow pen is one of the pens that the app starts with.
+
+- It is part of the pen: `move`, `pace` and `course` (`web/ink-motion.js`). So it is copied, split, joined and undone like
+  the texture, and needs no row of its own.
+- Flow gives a solid line dashes, and a round tip, because the other tips are shapes that can't run along it.
+- Lines move only in the note that is open. In a list, in the full view, in print and in pictures they stand still, with the
+  arrows spread along the line.
+- **Pause what moves** is at the top of a note, only while something in it moves. It holds for every note until the app closes.
+- Speeds are limited, so that no dash, arrow or pulse comes by more than three times in a second.
+
+**Items** have Movement and a speed in their style, beside the edge: the border runs round, a fill with a pattern drifts, or
+the item pulses. It is `box.move` and `box.pace`, so a theme, the Boxes of a note, and one item can set it, in that order.
+What runs or pulses is drawn over the edge of the item. Its words stay as they are, and so do the effects of a timeline.
+
+Not built yet: a theme that comes with movement, and a timeline that starts, stops or changes a moving style.
+
 ## Build order
 
 Each part is its own issue, reaches TEST first, and lands in the Antigravity app and the browser app together.

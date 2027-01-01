@@ -3,7 +3,8 @@
 // polyline itself is then not seen.
 
 import { grainPaint } from './ink-grain.js';
-import { colourOf, drawFill, drawLine, isFilled, readPen } from './ink-style.js';
+import { drawMoving } from './ink-motion.js';
+import { colourOf, drawFill, isFilled, readPen } from './ink-style.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOOK = 'tk-ink-look';
@@ -25,12 +26,12 @@ function drawLook(line, put = (el) => line.after(el)) {
   const look = looks.get(line);
   const [x, y] = look.stretch;
   const color = colourOf(look.pen, line.getAttribute('stroke'));
-  const next = drawLine(look.doc, stretched(line, look), {
+  const next = drawMoving(look.doc, stretched(line, look), {
     pen: look.pen,
     width: Number(line.getAttribute('stroke-width')),
     paint: grainPaint(look.svg, { grain: look.pen.grain, color, doc: look.doc }),
   });
-  next.setAttribute('class', LOOK);
+  next.classList.add(LOOK);
   if (x !== 1 || y !== 1) next.setAttribute('transform', `scale(${1 / x} ${1 / y})`);
   if (line.style.visibility) next.style.visibility = line.style.visibility;
   if (look.el) look.el.replaceWith(next);

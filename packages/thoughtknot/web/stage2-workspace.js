@@ -184,6 +184,7 @@ function renderStage(ctx) {
         arrive(ctx);
         arriveAtSpot(ctx);
         glide(ctx);
+        ctx.lookForMotion?.();
       },
     },
   });

@@ -33,6 +33,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-copy.css',
   'note-ink-full.css',
   'note-pens.css',
+  'note-motion.css',
   'app-palette.css',
   'save-sign.css',
   'app-help.css',

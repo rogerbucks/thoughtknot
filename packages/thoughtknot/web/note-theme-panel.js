@@ -1,6 +1,7 @@
 // The panels for how things look (#3380): the theme of a note with its roles, and the style of an item. Only what differs
 // from the look around it is stored. Choosing what the theme already gives takes the change away again.
 
+import { CAN_DRIFT } from './ink-motion.js';
 import { setOptions, optionsOf } from './note-options.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { elOf, placeNow, sizable } from './note-screen-size.js';
@@ -29,8 +30,17 @@ const say = wordsFor('noteThemePanel', {
 });
 
 const NEEDS_COLOUR = ['plain', 'stripes', 'hatch', 'dots', 'grid'];
-const isShown = (key, look) =>
-  key !== 'box.color' || NEEDS_COLOUR.includes(look['box.fill']) || look['box.edge'] === 'strong';
+/** What only says something together with another choice is there when that is made. */
+function isShown(key, look) {
+  const move = look['box.move'];
+  if (key === 'box.pace') return move !== 'still';
+  if (key !== 'box.color') return true;
+  return NEEDS_COLOUR.includes(look['box.fill']) || look['box.edge'] === 'strong' || ['border', 'pulse'].includes(move);
+}
+const choicesFor = (key, choices, look) =>
+  key === 'box.move' && !CAN_DRIFT.includes(look['box.fill']) && look[key] !== 'drift'
+    ? choices.filter(([value]) => value !== 'drift')
+    : choices;
 
 /** A colour is a dot in the colours of the theme that it will show in, with its name for a screen reader. */
 function colourButton(doc, { key, value, label, pressed, run }) {
@@ -94,7 +104,11 @@ function fillRoles(ctx, body, { base, own, theme, save, again }) {
   for (const [name, set] of Object.entries(ROLES[local.styleRole].sets)) {
     const key = `${local.styleRole}.${name}`;
     if (!isShown(key, look)) continue;
-    body.append(...setRow(doc, { key, set, theme, now: look[key], isChanged: Object.hasOwn(own, key), save: keep }));
+    const [what, choices, ...rest] = set;
+    const its = [what, choicesFor(key, choices, look), ...rest];
+    body.append(
+      ...setRow(doc, { key, set: its, theme, now: look[key], isChanged: Object.hasOwn(own, key), save: keep }),
+    );
   }
 }
 

@@ -221,6 +221,45 @@ html:is([data-tk-big-text], [data-tk-access]) .is-finding .tk-note-item.is-foot 
   *::after {
     scroll-behavior: auto !important;
     transition: none !important;
+  }
+
+  /* The moving styles of a note are left out (#3402). They start paused here, and only move once the user presses Play. */
+  :not(
+    .tk-note-middle.is-in-motion
+      :is(
+        .is-ink-flow,
+        .is-ink-arrow,
+        .is-ink-wobble,
+        .is-ink-pulse,
+        [data-look-box-move='border'],
+        [data-look-box-move='drift'],
+        [data-look-box-move='pulse']
+      )
+  ),
+  :not(
+    .tk-note-middle.is-in-motion
+      :is(
+        .is-ink-flow,
+        .is-ink-arrow,
+        .is-ink-wobble,
+        .is-ink-pulse,
+        [data-look-box-move='border'],
+        [data-look-box-move='drift'],
+        [data-look-box-move='pulse']
+      )
+  )::before,
+  :not(
+    .tk-note-middle.is-in-motion
+      :is(
+        .is-ink-flow,
+        .is-ink-arrow,
+        .is-ink-wobble,
+        .is-ink-pulse,
+        [data-look-box-move='border'],
+        [data-look-box-move='drift'],
+        [data-look-box-move='pulse']
+      )
+  )::after {
     animation: none !important;
   }
 }
