@@ -695,21 +695,12 @@ dialog::backdrop {
     padding: 8px 10px;
     gap: 8px;
   }
-  /* One row that slides, in place of four. */
+  /* As many rows as it takes, so that every button is in sight. */
   .host-controls {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
   }
   :is(.host-controls, .host-home) > * {
     flex: 0 0 auto;
-  }
-  /* Settings and Sign out stay in sight. The link to the other page is the one that slides. */
-  #zone-select {
-    max-width: 120px;
-  }
-  #link-unified-app {
-    order: 1;
   }
   .sidebar .nav-list {
     flex-direction: row;
