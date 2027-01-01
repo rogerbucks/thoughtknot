@@ -16,6 +16,8 @@ import { wordsFor } from './words.js';
 
 const say = wordsFor('review', {
   answer: 'Look at both sides',
+  lookAt: 'Look at it',
+  takeInNote: 'You take it over or dismiss it in the note. It counts for nothing until then.',
   answerIt: 'You answer this in the note, where the evidence for and against it is.',
   aboutGone: 'The note this was about is gone from Research. In your private note you can take the link away.',
   openPrivate: 'Open the private note',
@@ -237,7 +239,7 @@ export function drawKnown(ctx, one, { reasons, isOld, ofNew, shown } = knownOf(o
 }
 
 /** These are answered in the note, and not here. */
-const IN_NOTE = new Set(['challenge', 'recheck']);
+const IN_NOTE = new Set(['challenge', 'recheck', 'suggestion']);
 function drawInNote(ctx, one) {
   const { doc, screen, local } = ctx;
   const acts = mk(doc, 'div', 'tk-rev-acts');
@@ -254,12 +256,13 @@ function drawInNote(ctx, one) {
     local.wantResearch = one.note.id;
     return ctx.openNote(one.note.id);
   };
-  acts.append(
-    button(doc, 'answer', say(about?.isGone ? 'openPrivate' : 'answer'), () => void screen.run(open), 'is-main'),
-  );
+  const isSuggestion = one.kind === 'suggestion';
+  const word = isSuggestion ? 'lookAt' : about?.isGone ? 'openPrivate' : 'answer';
+  acts.append(button(doc, 'answer', say(word), () => void screen.run(open), 'is-main'));
   const note = (text) => mk(doc, 'p', 'tk-nm-note', text);
   const lines = one.causes ? one.causes.map(note) : [one.why, one.who && madeBy(one)].filter(Boolean).map(note);
-  const how = mk(doc, 'p', 'tk-nm-note', say(about?.isGone ? 'aboutGone' : 'answerIt'));
+  const where = isSuggestion ? 'takeInNote' : about?.isGone ? 'aboutGone' : 'answerIt';
+  const how = mk(doc, 'p', 'tk-nm-note', say(where));
   return [mk(doc, 'p', 'tk-rev-title', one.label), ...lines, how, acts];
 }
 

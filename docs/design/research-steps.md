@@ -184,9 +184,11 @@ as in [workspaces.md](workspaces.md).
 "Research steps" is one setting of a [workspace](workspaces.md#workflow-for-each-workspace-proposed), beside the one for when changes
 are used. They are separate: one is about approval, the other about the stages of thinking.
 
-- It is off to start. With it on, Add offers the words, and one view shows the steps from question to thesis.
+- It is off to start. With it on, Add offers the words, and one view shows the steps. It opens from the Search window as
+  "Research steps": theses, then findings, then hypotheses, and what rests on something that failed. A press opens the note.
 - The steps guide and never block. Any note can be written without them, and joined to them later.
-- Turning it off hides the kinds, the states, likelihood and the view. It deletes and changes nothing.
+- Turning it off hides the kinds, the states and likelihood, and the view then only says that the steps are off. It deletes
+  and changes nothing.
 - **Challenged and Recheck always show, on or off.** They belong to Review, and hiding a warning would be a fault.
 - Only the signed-in browser can change it.
 
@@ -225,7 +227,8 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 - **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.
 - **The user who takes the link itself away has looked at the challenge,** so that closes it. Deleting a note never does.
 - **Settling or withdrawing a note with a reason** answers what was open on it, because both sides were on the screen. The answer goes with the
-  result: once Undo takes that back, the challenge is open again.
+  result: once Undo takes that back, the challenge is open again. A reason taken over from an assistant's suggestion answers
+  nothing: the user didn't write it, and a challenge may be newer than it.
 - **"Keep it" is an entry too,** with the note, the cause and the version of the cause. Recheck shows while a cause has none.
 - **Assistants never read the entries.** They are left out of every list of changes, search and the log. The screen gets them from routes for the
   user only. An assistant can see that a note is challenged only through research links that it may read.

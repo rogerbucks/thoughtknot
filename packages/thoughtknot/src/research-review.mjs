@@ -1,7 +1,10 @@
-// What waits in Review because of the research steps (#3573): what speaks against a note, and what rests on something that
-// failed. They are answered in the note itself, where both sides show.
+// What waits in Review because of the research steps (#3573): what speaks against a note, what rests on something that
+// failed, and what an assistant suggests. They are answered in the note itself, where both sides show.
 import { challengesOf } from './research-challenges.mjs';
 import { listRecheck } from './research-recheck.mjs';
+import { suggestedIn } from './research-guard.mjs';
+import { SUGGESTED, readSuggestion } from './research-shape.mjs';
+import { hasSteps } from './research-steps.mjs';
 
 const SAYS = {
   refuted: 'was refuted',
@@ -12,6 +15,33 @@ const SAYS = {
   deleted: 'was deleted',
 };
 const named = (title) => `“${title || 'Untitled'}”`;
+
+/** The notes that hold a suggestion. With the steps off it can't be taken over, so nothing waits. */
+function suggestionCards(db) {
+  if (!hasSteps({ db })) return [];
+  const rows = db.prepare(
+    `SELECT id, title, content_json, updated_at FROM nodes WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(content_json) THEN json_type(content_json, '$.${SUGGESTED}') END = 'object'`,
+  );
+  return rows.all().flatMap(({ id, title, content_json, updated_at }) => {
+    if (!readSuggestion(suggestedIn(content_json))) return [];
+    const note = { id, title: title || 'Untitled' };
+    const label = `An assistant suggests a research step for ${named(title)}`;
+    return [
+      {
+        id: `suggestion/${id}`,
+        kind: 'suggestion',
+        label,
+        note,
+        why: null,
+        who: null,
+        job: null,
+        at: updated_at,
+        weight: 0.4,
+      },
+    ];
+  });
+}
 
 /** `research` tells of the research notes that private ones speak about, for the review of Private. */
 export function researchCards(db, research = null) {
@@ -38,5 +68,5 @@ export function researchCards(db, research = null) {
     ...{ why: null, who: null, job: null, at: '' },
     causes: causes.map(({ title, why }) => `It rests on ${named(title)}, which ${SAYS[why]}.`),
   }));
-  return [...against, ...again];
+  return [...against, ...again, ...suggestionCards(db)];
 }
