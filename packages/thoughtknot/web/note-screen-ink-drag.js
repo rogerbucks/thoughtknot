@@ -18,6 +18,7 @@ import {
   draftNow,
   drawnAgain,
   letGoOfInk,
+  linesIn,
   linesOn,
   pickInk,
   pickedLines,
@@ -232,7 +233,7 @@ export function bindPickedInk(ctx) {
     offer: () => offerSketch(ctx),
     rows: (body, node) => inkRows(ctx, body, node),
     in: (node) => drawingsIn(ctx, node),
-    any: () => linesOn(ctx).length > 0,
+    any: () => linesIn(ctx).length > 0,
     letGo: () => letGoOfInk(ctx),
     again: () => drawnAgain(ctx),
   };

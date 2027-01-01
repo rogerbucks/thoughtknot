@@ -4,6 +4,7 @@
 
 import { FOLDED, SIZED } from './item-size.js';
 import { hasLayout } from './layout-registry.js';
+import { isOthers } from './other-records.js';
 import { ALL_AREAS, isAllAreas } from './research-scope.js';
 import { wordsFor } from './words.js';
 
@@ -22,6 +23,9 @@ const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 const layoutOfAll = (local) => local.activeOverride?.layout_mode || FIRST_LAYOUT;
 /** Whether the list of everything is open, as titles. */
 export const isTitlesOnly = (local) => isAllAreas(local.activeContainerId) && layoutOfAll(local) === FIRST_LAYOUT;
+
+/** A row of the list that is no note, so there is nothing to select or to open. */
+export const isOnlyRow = (id) => id === NO_TOPIC || isOthers(id);
 
 /** The layout that the user chose for the list stays until the app is opened again, also after a look in a note. */
 export const viewKeptFor = (local, id) => (isAllAreas(id) ? (local.viewOfAll ?? null) : null);
@@ -119,7 +123,8 @@ export function insideIn(placementsByParent, id) {
   seen.delete(id);
   return seen;
 }
-export const countInside = (placementsByParent, id) => insideIn(placementsByParent, id).size;
+export const countInside = (placementsByParent, id) =>
+  [...insideIn(placementsByParent, id)].filter((one) => !isOthers(one)).length;
 
 /** The button that was pressed is drawn again, so the keyboard goes on from the new one, or from `next` in its place. */
 export function keepFocus({ doc, local }, key, next = key) {

@@ -21,6 +21,7 @@ import { showBoxLayouts } from './note-box-layouts.js';
 import { showIdeaLayouts } from './note-idea-layouts.js';
 import { showLinkLayouts } from './note-links.js';
 import { showReadLayouts } from './note-read-layouts.js';
+import { markPictures } from './markdown-body.js';
 import { headGroups, showGroups } from './note-groups-view.js';
 import { measuresOf } from './note-measures.js';
 import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
@@ -367,6 +368,7 @@ const deepOf = (el) => {
 function put(el, ...parts) {
   el.textContent = '';
   el.append(...parts);
+  markPictures(el);
 }
 
 /** What came after the rest of the screen gets its looks and sizes too. Those that come together are done at once. */

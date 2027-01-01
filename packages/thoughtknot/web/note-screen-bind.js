@@ -11,6 +11,7 @@ import { bindHighlights } from './note-screen-highlight-bar.js';
 import { bindPickedInk } from './note-screen-ink-drag.js';
 import { bindKeys, stopOf } from './note-screen-keys.js';
 import { bindPicking, ITEM, stopPicking } from './note-screen-pick.js';
+import { watchTyping } from './note-read-layouts.js';
 import { createSlash } from './note-screen-slash.js';
 import { openTextTable, pressTable } from './note-text-table.js';
 import { bindToDos } from './note-screen-to-do.js';
@@ -89,6 +90,7 @@ export function bindWork(ctx) {
   bindComments(ctx);
   bindHighlights(ctx);
   bindEditing(ctx);
+  watchTyping(ctx);
   // The list is made here, because what it offers can change words too.
   ctx.slashFor = (box, noteId) => createSlash(ctx, box, noteId);
   ctx.openTextTable = (place) => openTextTable(ctx, place);

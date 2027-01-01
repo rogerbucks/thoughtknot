@@ -31,6 +31,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'find',
   },
   {
+    id: 'otherRecords',
+    title: 'See plans, goals, risks and bills in Notes',
+    also: 'other records kinds money spend decisions questions references people missing not shown topic empty',
+    steps: [
+      'Open a topic in Notes.',
+      'Press the number of other records under its name.',
+      'Open a kind, such as Risks. A double press on one opens it.',
+    ],
+    at: ['notes', ''],
+  },
+  {
     id: 'document',
     title: 'Read a note as one page',
     also: 'document page report article contents headings numbers print read',

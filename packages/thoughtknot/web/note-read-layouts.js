@@ -145,9 +145,27 @@ function dressMain(frame) {
   ownBody(frame)?.style.setProperty?.('--tk-beside', String(Math.max(1, own(frame).length - 1)));
 }
 
+const TYPED_IN = "[contenteditable='true'], textarea";
+
+/** Names the item whose words are typed in, and those around it. A gallery shows all of its words then. */
+function nameTyping({ ui }, at) {
+  for (const el of ui.treeHost.querySelectorAll?.('.is-typing-in') ?? []) el.classList.remove('is-typing-in');
+  if (!at?.matches?.(TYPED_IN) || !ui.treeHost.contains?.(at)) return;
+  for (let el = at.closest('.tk-element'); el; el = el.parentElement?.closest('.tk-element'))
+    el.classList.add('is-typing-in');
+}
+
+/** The styles can't look for this themselves: with :has() in them, each change on the screen takes long (#3940). */
+export function watchTyping(ctx) {
+  ctx.ui.treeHost.addEventListener?.('focusin', (ev) => nameTyping(ctx, ev.target));
+  ctx.ui.treeHost.addEventListener?.('focusout', () => nameTyping(ctx, null));
+}
+
 /** Adds what belongs to these layouts, in every note on the screen that shows as one. */
 export function showReadLayouts(ctx) {
   const { ui, doc } = ctx;
+  // What had the focus can be gone, or be drawn again.
+  nameTyping(ctx, doc.activeElement);
   const framesOf = (mode) =>
     [...(ui.treeHost.querySelectorAll?.(`.layout-${mode}`) ?? [])].filter(
       (el) => !isShownInWords(el) && !el.classList.contains('is-folded'),

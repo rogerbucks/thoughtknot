@@ -34,6 +34,7 @@ import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
+import { isOthers } from './other-records.js';
 import { createThing } from './note-screen-add.js';
 import { laneRows } from './note-lane-rows.js';
 import { pickLayout } from './note-layout-keep.js';
@@ -266,7 +267,7 @@ export function renderMoreTop(ctx, body, view) {
   }
   body.append(menuHeading(doc, say('zoom')), zoom);
 
-  if (!isAllAreas(activeNode.id)) {
+  if (!isAllAreas(activeNode.id) && !isOthers(activeNode.id)) {
     body.appendChild(menuHeading(doc, say('note')));
     if (ctx.canEditWords(activeNode)) {
       const write = () => run(() => ctx.editWords(activeNode.id));

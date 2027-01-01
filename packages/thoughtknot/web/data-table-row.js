@@ -2,11 +2,11 @@
 // narrow screen. With several rows marked, it says how many and removes them.
 
 import { askIn, noteButton, whatGoes } from './data-table-note.js';
-import { rowAt, rowsSeen } from './data-table-model.js';
+import { rowAt, rowsSeen, tell } from './data-table-model.js';
 import { keepCell, leaveCell } from './data-table-keep.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
-import { change, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
+import { change, dropDraft, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
 import { isHalfDate } from './note-fields-data.js';
@@ -30,6 +30,10 @@ const say = wordsFor('dataRow', {
   hint: 'Hold Shift and press another row number to mark all the rows between.',
   notRemoved: 'Nothing was removed. {why}',
   gone: 'This row is not in the table now.',
+  clash: 'It says "{now}" since, changed on another device.',
+  empty: 'nothing',
+  useMine: 'Use mine',
+  useTheirs: 'Use the other',
   moved: 'The table changed meanwhile, so those rows are not marked now. Mark them again.',
 });
 
@@ -124,13 +128,42 @@ function usesOf({ ctx, model }, row, kept) {
   return box;
 }
 
+/** A value that was changed on two devices. In a cell Enter and Delete choose, and here there are two buttons. */
+function askClash({ ctx, model }, row, field, draft) {
+  const { doc } = ctx;
+  const key = `${row.row}-${field.id}`;
+  const now = draft.now ?? null;
+  const choose = (name, label, run) =>
+    barButton(doc, {
+      ...{ key: `data-${name}-${key}`, label: `${label}: ${field.name}`, text: label },
+      run: () => {
+        // Something else was typed in the box meanwhile, and leaving the box saves that.
+        if (draftOf(model, row.row, field) !== draft) return;
+        run();
+        // The buttons go with the question.
+        const box = [...ctx.screen.body['data-row'].querySelectorAll('[data-k]')];
+        box.find((el) => el.dataset.k === `data-value-${key}`)?.focus();
+      },
+    });
+  const mine = () => void saveCell(ctx, model, { row: row.row, field, was: now, value: draft.value });
+  const theirs = () => {
+    dropDraft(ctx, model, row.row, field);
+    tell(model);
+  };
+  return [
+    mk(doc, 'p', 'tk-f-why', say('clash', { now: readCell(field, now).text || say('empty') })),
+    choose('mine', say('useMine'), mine),
+    choose('theirs', say('useTheirs'), theirs),
+  ];
+}
+
 function valueLine(view, row, field) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  // A label would send each press on the list or the button to the box.
-  const line = mk(doc, field.kind === 'link' ? 'div' : 'label', 'tk-f-row');
-  line.append(mk(doc, 'span', '', field.name));
   const draft = draftOf(model, row.row, field);
+  // A label would send each press on the list or the button to the box.
+  const line = mk(doc, field.kind === 'link' || draft?.isClash ? 'div' : 'label', 'tk-f-row');
+  line.append(mk(doc, 'span', '', field.name));
   const raw = draft ? draft.value : row[field.id];
   const { text, why } = readCell(field, raw, view.isFixed);
   const refs = refsIn(raw);
@@ -232,7 +265,8 @@ function valueLine(view, row, field) {
       if (text) open.after(hint);
     });
   }
-  if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
+  if (draft?.isClash && !view.isFixed) line.append(...askClash(view, row, field, draft));
+  else if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
   return line;
 }
 

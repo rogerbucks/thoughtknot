@@ -11,6 +11,7 @@ const say = wordsFor('noteScreenUndo', {
   redo: 'Redo',
   nothingUndo: 'Nothing to undo.',
   nothingRedo: 'Nothing to redo.',
+  notSavedYet: 'Your last words are not saved yet, so nothing was undone.',
   hasChangedSince: 'This has changed since: {label}. Which version do you want?',
   earlier: 'Earlier',
   now: 'Now',
@@ -227,6 +228,9 @@ export function go(ctx, kind, given = null) {
       await ctx.local.ink?.saving;
       await ctx.local.arranging;
       await ctx.local.optionsSaved;
+      // Words that were just left are the last change, and they have to be saved before they can be taken back.
+      const isSaved = (await ctx.local.closing?.closed) ?? true;
+      if (!isSaved && !given && kind === 'undo') return void ctx.setStatus(say('notSavedYet'));
       await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
       // It was pressed for the notes of the other vault.
