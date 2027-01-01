@@ -6,6 +6,17 @@ export const settle = async () => {
   await untilQuiet();
 };
 
+/** Types a new row in its box. */
+export const addRow = async (fx, name, key = 'new-row') => {
+  await fx.click(fx.byKey(key));
+  const box = fx.byKey(`box-${key}`);
+  box.value = name;
+  box.oninput();
+  box.onkeydown({ key: 'Escape', target: box, preventDefault() {}, stopPropagation() {} });
+  await settle();
+  await settle();
+};
+
 /** The note "jobs" as a table of two items, with a cost, a date, a choice and an owner. */
 export async function openTable(t, options) {
   const fx = await openRealScreen(t, 'jobs', options);

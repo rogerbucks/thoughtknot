@@ -1,6 +1,6 @@
 ---
 title: 'Research steps: from question to thesis'
-status: agreed with Roger on 31 December 2026 as Ship 11. The parts marked Proposed are open. Not built
+status: agreed with Roger on 31 December 2026 as Ship 11. The parts marked Proposed are open. Being built
 issue: '#3573, #3457, #3509, #3553'
 scope: the research words, their states, likelihood, confidence and rationale, evidence that contradicts, assistants, privacy, and the switch for each workspace
 ---
@@ -142,8 +142,8 @@ what disagrees with it, and its check and score stay. The screens have no button
 | Raise a challenge | Clear, park, answer or delete one |
 | Say what evidence is missing | Work out or set confidence |
 
-- **Protected parts:** state, likelihood, accepted rationale and "What would refute it". The one save rule of #3457 refuses a change or
-  a removal by anyone but the user, on every route. A suggestion is stored apart from them.
+- **Protected parts:** state, likelihood, accepted rationale and "What would refute it". A change or a removal by anyone but the user is
+  refused, on every route. A suggestion is stored apart from them.
 - **Until the user has looked,** an assistant's challenge reads "Challenge to check". It shows on that note and in Review only. It moves
   no confidence and causes no Recheck.
 - Each connection has a limit on open challenges, so that one bad source can't mark a whole workspace.
@@ -177,14 +177,74 @@ are used. They are separate: one is about approval, the other about the stages o
 - **Challenged and Recheck always show, on or off.** They belong to Review, and hiding a warning would be a fault.
 - Only the signed-in browser can change it.
 
+## How it is built _(Proposed, 1 January 2027)_
+
+Review and History are built now, so this says what each part rests on. **No database update is needed.** An older version of the
+app can still open the notes.
+
+| Part | Where it is kept | Why there |
+|---|---|---|
+| The step of a note, its lines, likelihood, rationale and result | `research` in the content of the note, as `reasons` is | It has the same history, baseline, privacy, copy and Undo as its note. A note becomes a hypothesis without changing its kind, and is still a note with the switch off |
+| The statement | The title of the note | One place to edit it, and every list shows it |
+| Supports, contradicts, rests on | A link (`edges`), from the evidence to the statement, or from what rests to what it rests on, with `why` | Links have trust, history and the Bin already |
+| A challenge, and each answer to it | Entries in the change log under `challenges`, as decisions in Review are | It outlives its link and its note, and nothing can edit it afterwards. The newest entry says how it stands |
+| The switch | `vault_meta`, beside the workflow, with its changes in History | Every program that opens the workspace follows it |
+| Untested and Testing, Challenged, Recheck, confidence | Nowhere. Worked out when they are shown | They can't go out of date, and an assistant can't set them |
+
+### Who counts as the user
+
+Only the signed-in browser. The window beside an assistant counts as an assistant here, because the app can't tell which of the two
+did it. So this is stricter than the rule for baselines, and it is used for the protected parts, the answers to a challenge and the
+switch. It goes by who is writing (`whoWrites()`), never by what the saved row says of its writer.
+
+### Rules that keep it safe
+
+- **The protected part is put back, then checked.** When an assistant saves a whole note without `research`, the save routes put it back
+  before the change is logged. A trigger on the table of notes is the last check, for new notes too: a save by anyone else that would
+  add, change or remove the part is refused.
+- **The statement is stored with each result.** The title is open to assistants. When it no longer says what the user judged, the note
+  says "The statement changed since", asks for a Recheck, and does not show the older result as today's.
+- **A likelihood is one value with its rationale and date,** and so are a result and "What would refute it". So Undo takes all of it back or none.
+- **Links have the same guard.** Only the user changes or removes a supports, contradicts or rests-on link that they made or accepted. One
+  by an assistant counts for nothing until the user has looked. A note that is deleted does not clear the Recheck that it caused.
+- **A challenge is opened by the link itself,** in the same step, by a trigger on the table of links. So no route can forget it. Links from
+  before this ship get theirs when the vault is opened.
+- **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.
+- **"Keep it" is an entry too,** with the note, the cause and the version of the cause. Recheck shows while a cause has none.
+- **Assistants never read the entries.** They are left out of every list of changes, search and the log. The screen gets them from routes for the
+  user only. An assistant can see that a note is challenged only through research links that it may read.
+- **A copy starts again.** In another workspace a thesis is a Draft and a hypothesis is Untested, without likelihood or result, also inside dated
+  copies.
+- **`research` is no evidence.** Like `reasons`, it is left out of the words of a source and of search, and a text in it that names a hidden note
+  goes as a whole.
+- **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user.
+- **An older version has no guard.** So the app looks in the log for who wrote the part. When that was not the user, it is shown as a suggestion.
+- **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges.
+- **Parked until an event** waits for one of two things that the app can see: the note is used in a new decision, or the evidence changes.
+- **Private:** the same entries and the same part, in the private vault, on a stand-in for the research note. They are laid over it in the
+  signed-in browser only.
+
+### The order
+
+Each part is a pull request of its own. Until part 7 the switch is not in Settings, so nobody sees a half-built step.
+
+| Part | Holds |
+|---|---|
+| 1 | The switch, the `research` part, its guard, and its states, without a screen |
+| 2 | The guard on links. Supports, contradicts and rests on: made from a note with a reason, and shown on both notes |
+| 3 | The steps on a note: what it is, its lines, and "Settle this" |
+| 4 | Likelihood, confidence and rationale, with each older one in History |
+| 5 | Challenges: Challenged and Recheck, the four tests, and the screen with both sides |
+| 6 | Private challenges, and what is left out of a copy, an export or a site |
+| 7 | What an assistant may suggest, the view of the steps, and the switch in Settings |
+
 ## Open points
 
-- Whether the kinds and their lines fit as kinds of note with fields (#3346). Prefer that. A challenge needs a record of its own, so
-  a database update is likely.
 - How levels of trust for assistants change what each may do, once they are agreed.
 
 ## The review of this page
 
 A separate reviewer read the page, its sibling designs and the code on 31 December 2026, for privacy, data safety, states, first use
 and conflicts. It failed on all five at first, with five serious faults and seven smaller ones. This version answers all twelve. It
-is read again before the build starts, once Review (#3457) is built. "Done when" is in #3573.
+was read again on 1 January 2027, against the code with Review in it. That gave twelve more points, all about the build, and "Rules that
+keep it safe" answers them. "Done when" is in #3573.

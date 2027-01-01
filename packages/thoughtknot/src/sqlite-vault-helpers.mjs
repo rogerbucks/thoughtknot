@@ -11,6 +11,7 @@ import { agreeWithRow } from './checked-records.mjs';
 import { validateNodeFields } from './core-constraints.mjs';
 import { atVersion, needNewest, saveFrom, startOf } from './core-repo-several.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { putBackText } from './research-guard.mjs';
 import { LIFECYCLE_STATUSES, Refusal, TRUST_LABELS, isPlainObject, isSafeId } from './schema.mjs';
 import { unsaid } from './own-notes.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -355,7 +356,7 @@ export function writeVaultNode({ studioDb, repo, existing, collection, id, check
       trustStatus,
       verifiedAt,
       meta,
-      contentStr: canonicalJson(contentForDb),
+      contentStr: putBackText(existing.content_json, canonicalJson(contentForDb)),
       propsStr: canonicalJson(propsObj),
       hasExplicitExpiry,
       nextExpiresAt,

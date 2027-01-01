@@ -4,6 +4,7 @@ import { dropFromOptions } from './core-options-purge.mjs';
 import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { assertPlacesKept } from './embed-privacy.mjs';
+import { changesResearch } from './research-guard.mjs';
 import { Refusal } from './schema.mjs';
 import { isDecision } from './seen-citations.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
@@ -226,7 +227,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
 
     for (const row of rows) {
       // These stay whole: checks taken off, notes put back, what a group was, settings, and decisions in Review (#3770).
-      const isKept = (diff) => diff.includes('"/kind"') || isDecision(diff);
+      const isKept = (diff) => diff.includes('"/kind"') || isDecision(diff) || changesResearch(diff);
       const isSaid =
         (row.table_name === 'nodes' && isKept(row.diff_json)) || /^(?:settings|workflow)$/.test(row.table_name);
       if (row.pinned_reason !== null || isSaid || /^(?:uncheck|putback)\//.test(row.tx_id)) {

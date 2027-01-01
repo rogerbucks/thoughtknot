@@ -112,7 +112,8 @@ async function bringBack(ctx, base) {
     } else if (data.kind === 'timeline') {
       restoreTyped(ctx, base, data, say('waiting'));
     } else if (data.kind === 'rows') {
-      restoreRows(ctx, base, data);
+      restoreRows(ctx, base, data, name);
+      continue;
     } else if (data.kind === 'field' && !local.fieldDrafts.has(data.key)) {
       const isTried = data.value.why && !isOffline({ message: data.value.why });
       local.fieldDrafts.restore(

@@ -94,7 +94,7 @@ export function withReasons(record, given) {
 
 /** A record as text, also with words before it. What can't be read as one, such as a text cut short, ends at its reasons. */
 function textWithoutHidden(text) {
-  const at = text.search(/\\*"reasons\\*"\s*:/);
+  const at = text.search(/\\*"(?:reasons|research|research_suggested)\\*"\s*:/);
   if (at < 0 || !/tk:hidden/i.test(text)) return text;
   const start = /(?:^|\n)\s*(?=[[{])/.exec(text);
   try {
@@ -108,7 +108,7 @@ function textWithoutHidden(text) {
 const isHidden = (one) => /tk:hidden/i.test(JSON.stringify(one ?? null));
 
 /**
- * An answer to an assistant without the reasons that name something it can't read. The rest of such a reason could give
+ * An answer to an assistant without the reasons, and the parts of a step, that name something it can't read. The rest could give
  * away what the source says, so all of it goes.
  */
 export function leaveOutHidden(value) {
@@ -117,7 +117,7 @@ export function leaveOutHidden(value) {
   if (!isPlainObject(value)) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, one]) => {
-      if (key !== 'reasons' || !isPlainObject(one)) return [key, leaveOutHidden(one)];
+      if (!ABOUT.includes(key) || !isPlainObject(one)) return [key, leaveOutHidden(one)];
       return [key, Object.fromEntries(Object.entries(one).filter(([, reason]) => !isHidden(reason)))];
     }),
   );
@@ -138,12 +138,14 @@ export function reasonsIn(raw) {
   return isPlainObject(reasons) ? reasons : {};
 }
 
-/** The content of a note as text without its reasons. */
+/** What is said about a note, kept inside it: its reasons, and its step in research with what anyone suggests for that. */
+const ABOUT = ['reasons', 'research', 'research_suggested'];
+
+/** The content of a note as text with only its own words, so without its reasons and its step in research. */
 export function withoutReasons(raw) {
   const content = parse(raw);
-  if (!content || !Object.hasOwn(content, 'reasons')) return raw;
-  const { reasons: _reasons, ...rest } = content;
-  return JSON.stringify(rest);
+  if (!content || !ABOUT.some((part) => Object.hasOwn(content, part))) return raw;
+  return JSON.stringify(Object.fromEntries(Object.entries(content).filter(([part]) => !ABOUT.includes(part))));
 }
 
 /**
