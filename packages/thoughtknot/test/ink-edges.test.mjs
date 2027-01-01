@@ -72,7 +72,7 @@ test('a line over the edge of its item opens it, one inside does not, and it cut
 test('an item is as high as the lowest line on it, unless the drawing changes shape with it', () => {
   for (const [isFree, least] of [
     [false, '140px'],
-    [true, ''],
+    [true, '0px'],
   ]) {
     const { el, svg } = make();
     svg.remove();

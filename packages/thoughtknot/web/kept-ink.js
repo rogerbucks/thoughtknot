@@ -191,7 +191,8 @@ function holdLines({ el, w, drawings }) {
   const lows = drawings.flatMap(({ isFree, lines }) =>
     isFree ? [] : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
   );
-  if (lows.length > 0) el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(...lows))}px`);
+  // Also when there is none, because it would take the one of the note around it.
+  el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(0, ...lows))}px`);
 }
 
 /** Where the lines of what is held for one go, and how large it is. */

@@ -67,8 +67,8 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - Ink that starts in empty space becomes a drawing, which is an object. Ink on an object is a mark. It belongs to that
   object and goes with it in every view. A mark on words stays on those words when they wrap.
 - A note is as high as its drawings need, in every view that shows it as a card (Roger, #3849). Only what is on the
-  screen is higher, and nothing is stored. A height set by hand stays, and so does the size of a drawing that changes
-  shape with its note. A drawing over two notes belongs to the open note and crosses their borders.
+  screen is higher, and nothing is stored. A height set by hand stays, and so does a card of the standard size on the
+  canvas, and a note under a drawing that changes shape with it. A drawing over two notes belongs to the open note and crosses their borders.
 - Existing drawings are not converted. **Make it a drawing** and **Make it a mark** switch one, when pressed.
 
 ## Canvas and Document

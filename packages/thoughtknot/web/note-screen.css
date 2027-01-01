@@ -2237,7 +2237,9 @@
 }
 
 /* The border of an item goes round what is drawn on it. One that is folded, or has a height of its own, keeps that. */
-.tk-slot:not(.is-mini, .has-height, .layout-body-spatial > :not(.is-fit)) > .has-kept-ink:not(.is-folded) {
+/* It gives way to a layout with a least height of its own. */
+:where(.tk-slot:not(.is-mini, .has-height, .layout-body-spatial > :not(.is-fit)))
+  > .has-kept-ink:where(:not(.is-folded)) {
   min-height: var(--tk-ink-low, 0);
 }
 
