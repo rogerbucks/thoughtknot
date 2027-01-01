@@ -153,7 +153,7 @@ export function renderLookSection(ctx, body, { eff }) {
           key: `look-${value}`,
           label,
           checked: eff[field] === value,
-          run: () => ctx.applyTemporaryOverride({ [field]: value }),
+          run: () => void ctx.changeLook({ [field]: value }),
         }),
       );
     }
@@ -217,6 +217,7 @@ function historyRows(ctx, body, { node, target, run }) {
 
 export function renderMoreTop(ctx, body, view) {
   const { doc, local } = ctx;
+  ctx.screen.isMoreOld = false;
   const { run, activeNode, nav, commands } = view;
   body.textContent = '';
   const toggle = (key, label, checked, fn, hint = null) =>

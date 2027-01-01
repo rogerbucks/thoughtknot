@@ -3,7 +3,8 @@
 // was on the screen. Each is one step of Undo.
 
 import { isShownInWords } from './note-embed-line.js';
-import { sortOf, sortedBy } from './note-options.js';
+import { saveOptions, sortOf, sortedBy } from './note-options.js';
+import { canHaveViews } from './note-views.js';
 import { isMap } from './note-screen-map.js';
 import { alongWith, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -200,7 +201,9 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
     ...(kept?.length > 0 ? { kept } : {}),
   };
   const isSorted = sortOf(ctx, from).length > 0;
-  if (isSorted) body.sorted = sortedBy(ctx, from);
+  // The order is the note's own, and to end the sort is a change of the view that is open. Elsewhere both are kept at once.
+  const isInView = from === local.activeContainerId && canHaveViews(ctx, from);
+  if (isSorted && !isInView) body.sorted = sortedBy(ctx, from);
   holdPlaces(ctx);
   try {
     await ctx.userApi()(`${ctx.coreBase()}/groups/order`, { method: 'POST', body });
@@ -209,7 +212,7 @@ export async function putInOrder(ctx, { nodes, places: picked, from, kept }, fra
     await ctx.loadStage();
     throw err;
   }
-  await ctx.loadStage();
+  await (isSorted && isInView ? saveOptions(ctx, from, () => ({ sort: [] })) : ctx.loadStage());
   await ctx.onChecked().catch(() => {});
   const at = next.indexOf(nodes.length === 1 ? own[0] : next.find((id) => own.includes(id))) + 1 + above;
   const what = nodes.length === 1 ? `"${nodes[0].title || untitled()}"` : itemCount(nodes.length);

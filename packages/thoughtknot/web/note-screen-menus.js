@@ -196,7 +196,10 @@ export function keepFocus(doc, hostEl, draw) {
   const active = doc.activeElement;
   const key = active?.dataset?.k && hostEl.contains?.(active) ? active.dataset.k : null;
   const out = draw();
-  if (key && active.isConnected === false) findKey(hostEl, key)?.focus?.();
+  // A box that took the focus while it was drawn, such as the name of a new view, keeps it.
+  const now = doc.activeElement;
+  const isTaken = now && now !== active && now !== hostEl && hostEl.contains?.(now);
+  if (key && active.isConnected === false && !isTaken) findKey(hostEl, key)?.focus?.();
   return out;
 }
 
@@ -344,4 +347,10 @@ export function focusKey({ ui }, ...keys) {
     .map((k) => all.find((el) => el.dataset.k === k))
     .find(Boolean)
     ?.focus?.({ preventScroll: true });
+}
+
+/** The More menu is long, so after a move, and while it is shut, it waits until somebody asks for a row of it (#3962). */
+export function freshenMore(screen, { stays }) {
+  screen.isMoreOld = true;
+  if (!stays || screen.panels.current() === 'more') screen.fill.more();
 }

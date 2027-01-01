@@ -191,8 +191,6 @@
     startupWait: '{address} · Startup wait: {seconds}s',
     configured: 'Configured ✓',
     notSet: 'Not set',
-    savedUseTest: '{message} Use Test under Connectors to check it.',
-    savedAndAccepted: '{message} Fastmail accepted it.',
     signInCancelled: 'Sign-in cancelled.',
     signOut: '🚪 Sign Out',
     signIn: '🔑 Sign In',
@@ -3615,21 +3613,6 @@
     syncPasskeysButtonVisibility();
   }
 
-  async function changeFastmailKey() {
-    const res = await callTool('thoughtknot_change_fastmail_key', {});
-    const out = res?.structuredContent;
-    if (!out) throw new Error(res?.content?.[0]?.text || 'No answer from ThoughtKnot.');
-    if (!out.ok) return out;
-    const snap = await callTool('thoughtknot_app_snapshot', { topic: state.activeTopic }).catch(() => null);
-    if (snap?.structuredContent) applySnapshot(snap.structuredContent);
-    const test = await callTool('thoughtknot_test_connection', { connector: 'fastmail' }).catch(() => null);
-    const check = test?.structuredContent;
-    if (!check) return { ok: true, message: say('savedUseTest', { message: out.message }) };
-    return check.ok
-      ? { ok: true, message: say('savedAndAccepted', { message: out.message }) }
-      : { ok: false, message: `${out.message} ${check.message}` };
-  }
-
   /** Gives what opens the setting up of private notes, or null when there is nothing to set up. */
   let openPrivateSetup = () => null;
   function initSettingsDialog() {
@@ -3647,7 +3630,6 @@
         connList: el.settingsConnList,
       },
       getReadOnlyStatus: () => state.appSettingsStatus,
-      changeFastmailKey: hostApi ? null : changeFastmailKey,
       getPrivateSetup: () => openPrivateSetup(),
       onSignInRequest:
         hostApi && window.__TK_PASSKEYS__?.openNativeAuthDialog

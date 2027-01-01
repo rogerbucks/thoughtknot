@@ -328,14 +328,6 @@ export const THOUGHTKNOT_TOOLS = [
     _meta: { ui: { visibility: ['app'] } },
   },
   {
-    name: 'thoughtknot_change_fastmail_key',
-    title: 'Change Fastmail Key',
-    description:
-      'App-only: opens a macOS window on this computer where the owner types a new Fastmail key, then seals it locally. Takes no key argument and never returns the key.',
-    inputSchema: { type: 'object', properties: {} },
-    _meta: { ui: { visibility: ['app'] } },
-  },
-  {
     name: 'thoughtknot_problem',
     title: 'Problems and Check My App',
     description:

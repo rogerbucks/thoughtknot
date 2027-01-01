@@ -286,3 +286,12 @@ test('a copy in another workspace has no draft, and an export does not say which
   assert.match(meta, /schema_version/);
   assert.doesNotMatch(meta, new RegExp(`last_views|${view.id}`));
 });
+
+test('a draft stays with its view when it is changed', (t) => {
+  const fx = start(t);
+  const { draft, view } = withViews(fx);
+  const to = (deltas) => () => updateViewOverride(fx.studioDb, draft.id, draft.rev, { deltas_json: deltas }, ME);
+  assert.throws(to({ v: 1, of: 'first' }), { code: 'schema' });
+  assert.throws(to({ v: 1 }), { code: 'schema' });
+  assert.equal(JSON.parse(to({ v: 1, of: view.id, space: 2 })().deltas_json).space, 2);
+});

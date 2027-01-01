@@ -26,6 +26,7 @@ import { directionInside } from './note-sort.js';
 import { numberShown, readLocal, readingLine, signsOf } from './note-typed.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { hiddenButton } from './note-left-out.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteRulesPanel', {
@@ -68,6 +69,7 @@ const say = wordsFor('noteRulesPanel', {
   stopSorting: 'Stop sorting',
   filters: { one: '{count} filter', other: '{count} filters' },
   filterChip: '{words} · {left} of {all}',
+  filterAll: '{words} · all {all}',
   filter: 'Filter',
   clearFilters: 'Clear the filters',
   lanes: 'Lanes',
@@ -420,9 +422,11 @@ export function renderChips(ctx, { activeNode: { id }, eff }) {
     const { rules } = filterOf(ctx, id);
     const on = rules.filter((rule) => testOf(rule, []));
     const words = on.length === 1 ? ruleWords(on[0]) : say('filters', { count: on.length });
-    const text = say('filterChip', { words, left: count.left, all: count.all });
+    const isAll = count.left === count.all;
+    const text = say(isAll ? 'filterAll' : 'filterChip', { words, left: count.left, all: count.all });
     const run = () => void clearFilterOf(ctx, id);
     chips.push(chip(ctx, { tab: 'filter', label: say('filter'), text, clear: { label: say('clearFilters'), run } }));
+    chips.push(...hiddenButton(ctx));
   }
   const group = groupedBy(ctx, id);
   if (group && GROUPED_LAYOUTS.includes(eff.layout_mode)) {

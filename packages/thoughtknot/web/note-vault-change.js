@@ -55,7 +55,7 @@ function clearLocal({ local, ownParts }) {
 export function showNoNote(ctx, ...parts) {
   const { hostEl, ui, local } = ctx;
   showTimeline(ctx, { id: null, _virtual: true }, false);
-  for (const host of [ui.treeHost, ui.inkSvg, ui.minimapHost, ui.itemBar, ui.overrideHost, ui.pressHost, ui.reasons])
+  for (const host of [ui.treeHost, ui.inkSvg, ui.minimapHost, ui.itemBar, ui.pressHost, ui.reasons])
     if (host) host.textContent = '';
   for (const host of [ui.itemBar, ui.markBar, ui.inkBox, ui.sizer, ui.pressHost, ui.reasons])
     if (host) host.hidden = true;
