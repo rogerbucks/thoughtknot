@@ -25,7 +25,10 @@ const STRAIGHT = 2;
 /** Here the browser has swipes of its own, such as the one that goes back. */
 const EDGE = 28;
 /** Layouts that are read and not moved about in. A canvas, a board and a timeline go by the finger themselves. */
-const READ = new Set(['flow', 'columns', 'grid', 'document', 'main', 'gallery', 'checklist', 'table']);
+const READ = new Set([
+  ...['flow', 'columns', 'grid', 'document', 'main', 'gallery', 'checklist', 'table', 'fold', 'steps', 'bydate'],
+  ...['calendar', 'dashboard', 'compare', 'pivot', 'chart', 'blocks', 'cycle', 'pyramid'],
+]);
 const OWN = 'input, textarea, select, audio, video, canvas, [role="slider"], [contenteditable]:focus, [data-view]';
 
 /** Calls `done` with `left`, `right`, `up` or `down` after one quick, straight swipe that `may` allows where it starts. */
@@ -97,11 +100,11 @@ export function bindSwipes(ctx, screen) {
     },
   });
   watchSwipe(ui.phoneBar, {
-    may: () => isPhoneWide(ctx),
+    may: () => isPhoneWide(ctx) && !isBusy(),
     done: (way) => way === 'up' && screen.panels.open('navigate', ui.phoneBar.querySelector?.('[data-k="p-navigate"]')),
   });
   watchSwipe(hostEl, {
-    may: (_, target) => isPhoneWide(ctx) && Boolean(target.closest?.('.tk-nm-top')),
+    may: (_, target) => isPhoneWide(ctx) && !isBusy() && Boolean(target.closest?.('.tk-nm-top')),
     done: (way) => way === 'down' && screen.panels.close(),
   });
 }

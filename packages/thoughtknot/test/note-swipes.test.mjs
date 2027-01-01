@@ -111,6 +111,26 @@ test('what goes by the finger itself, such as a chosen drawing and its eraser, i
   assert.equal(fx.view(), fx.views[0]);
 });
 
+test('there is none while the user types or has words selected', async (t) => {
+  const fx = await start(t);
+  await fx.press(`view-${fx.views[0]}`);
+  const { local, doc } = fx.ws.inner();
+  const none = async () => {
+    await fx.swipe(fx.ui.scroll, ...LEFT);
+    assert.equal(fx.view(), fx.views[0]);
+    await fx.swipe(fx.ui.phoneBar, [100, 800], [110, 650]);
+    assert.equal(fx.screen.panels.current(), null);
+  };
+  local.cellEdit = {};
+  await none();
+  local.cellEdit = null;
+  doc.defaultView.getSelection = () => 'some words';
+  await none();
+  doc.defaultView.getSelection = () => '';
+  await fx.swipe(fx.ui.phoneBar, [100, 800], [110, 650]);
+  assert.equal(fx.screen.panels.current(), 'navigate');
+});
+
 for (const layout of ['spatial', 'board', 'overview'])
   test(`there is no swipe to another view on a ${layout}`, async (t) => {
     const fx = await start(t, { look: { layout } });
