@@ -72,6 +72,9 @@ From Ship 2, Design and Access and devices check new and changed screens against
 [screen standard](../design/ui-standard.md). WCAG 2.2 AA is measured with Accessibility view on. With it off, only the
 "Always on" list counts. Older screens that miss the shared parts are listed, and do not hold up a ship.
 
+**From Ship 4,** Solution, Software, UX, Design and First-time user get the
+[principles](../design/ui-standard.md#principles) with their brief, and check new and changed screens against them.
+
 A security fault stays out of public issues and pull requests until it is fixed.
 
 ## Fixing a fault in a ship

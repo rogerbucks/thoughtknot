@@ -10,6 +10,32 @@ scope: every screen, button, menu and message in the Antigravity app and the bro
 Every new or changed screen follows this page, and every ship is checked against it from Ship 2. Notes have more rules of
 their own in `docs/design/note-page.md`, and colours are being reviewed in #3380.
 
+## Principles
+
+Roger set the first two on 1 January 2027, and accepted the rest the same day. **Ship reviews check them from Ship 4.** An issue
+number means that the app does not do it yet.
+
+| Principle | What it asks of a screen | Who can check it |
+|---|---|---|
+| **1. Show what to do next** | An empty screen has one line and one action, for everyone. Never a pop-up, and never two (#3859) | A test, then a person |
+| **2. Exploring is safe** | Everything can be undone, also after closing (#3863). Trying a look changes nothing that is saved (#3851). Only a step that can't be undone asks first | A test |
+| **3. Trouble comes with a way out** | Say what happened, what is safe, and the one thing to do (#3864) | A person |
+| **4. See it before you choose it** | Show the user's own notes in the choice, where it can be done | A person |
+| **5. Know where you are, and how to get back** | The place is named, and Back returns to the same place | A test |
+| **6. Plain words only** | Words from section 2c, and no inner names (#3864) | A test for known words, then a person |
+| **7. Don't ask what the app can work out** | Fill in the likely answer, and let the user change it | A person |
+| **8. Offer, never nag** | "Not now" is remembered. The app never guesses that someone needs help | A person |
+
+**For the code behind it:**
+
+- **Four layers, one job each.** Screens ask, doors let in, rules decide, storage keeps. A new function adds to a layer and never
+  goes around one (#3861).
+- **Use a shared part, or extend it for everyone** (section 2g). From #3854, a check refuses a home-made button, menu or window in
+  a new screen. A green check does not say that a part is pleasant to use, so a reviewer still looks.
+- **The door and the rules both check, on purpose.** Never merge the two, and never take one away because the other is there.
+- **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
+  its review.
+
 ## 1. What is always on, and what is a setting
 
 Roger's rule: WCAG is an option, not the default, where possible. So what nobody sees is always on. What changes the look
@@ -68,6 +94,16 @@ Agreed with Roger on 31 December 2026.
 | **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
 | **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
 
+Agreed with Roger on 1 January 2027. Labels, help and the other languages change after Ship 4 (#3860).
+
+| Word       | Means                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
+| **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
+| **Screen** | A place in the menu, such as Review                                                         |
+| **Panel**  | A small box beside what you pressed                                                         |
+| **Window** | A box in front of everything, for a job in steps                                            |
+
 Until Ship 4 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
 the old ones alone before then. A new screen says Topic, never Area.
 
@@ -97,12 +133,6 @@ the old ones alone before then. A new screen says Topic, never Area.
 An area, a group and a note have to be told apart at a glance (#3835). What is at the top is a heading with a mark before it
 and a line under it. What it holds is a tinted panel, and a note is a card. The names of values are quiet, and the values
 are bold. Colour is never the only sign.
-
-## 2g. Where the display choices are kept
-
-- They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
-  vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
-- When neither works, Settings says that the choices go back when the window closes.
 
 ## 2g. New functions are put together from shared parts
 
@@ -135,6 +165,12 @@ Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse
 - The pen and + buttons are in every view, in the same place. The + button says where the new note goes (#3853).
 
 An issue that is still open is agreed and not in the app yet.
+
+## 2i. Where the display choices are kept
+
+- They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
+  vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
+- When neither works, Settings says that the choices go back when the window closes.
 
 ## 3. One set of parts
 
@@ -191,3 +227,6 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 Accessibility view is judged with the setting **on**. With it off, a reviewer checks only the "Always on" column. These are
 serious faults: words lost at 200%, a task that needs a mouse, a control with no name, or movement that ignores the device.
 Older screens that miss section 3 are listed, and do not hold up a ship.
+
+From Ship 4, Solution, Software, UX, Design and First-time user also check new and changed screens against the
+[principles](#principles), and name the one that a fault breaks. What holds PROD stays as it is.
