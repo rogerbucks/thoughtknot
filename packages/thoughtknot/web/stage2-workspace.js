@@ -43,9 +43,8 @@ import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
 import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
-import { afterPlaces } from './note-after-places.js';
-import { beginDrawn, endDrawn, onlyMoved, takeMoved } from './note-moved.js';
-import { drawThese } from './note-screen-pictures.js';
+import { afterPlaces, drawMoved } from './note-after-places.js';
+import { beginDrawn, endDrawn, onlyMoved } from './note-moved.js';
 import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { setOptions } from './note-options.js';
 import { holdOthers } from './note-views-held.js';
@@ -94,6 +93,7 @@ function renderStage(ctx, moved = null) {
   const eff = resolveEffectiveView(shownNote(ctx, activeNode), local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
   const edges = looseLinks(local);
+  if (stays) return drawMoved(ctx, was, moved, () => renderInspectorPanel(ctx, nodesById, activeNode));
   keepPenFor(ctx, activeNode, eff);
   const inkSummary = renderWorkspaceInk({
     doc,
@@ -106,7 +106,6 @@ function renderStage(ctx, moved = null) {
     hasOwnInk: (id) => showsOwnInk(nodesById.get(id), eff.layout_mode),
   });
   renderNoteScreen(ctx, ctx.screen, {
-    stays,
     activeNode,
     trail,
     eff,
@@ -120,13 +119,6 @@ function renderStage(ctx, moved = null) {
   drawSideBar(ctx);
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
-  if (stays) {
-    drawThese(ctx, moved.pictures);
-    takeMoved(ctx, was, moved);
-    afterPlaces(ctx, { onlyMoved: true });
-    Object.assign(local, { viewWas: null, drawn: was });
-    return renderInspectorPanel(ctx, nodesById, activeNode);
-  }
   const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id });
   local.renderer = renderContainerTree({
     doc,
