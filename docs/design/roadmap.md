@@ -117,17 +117,18 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Live search:** a note that fills itself from a saved search | |
-| 2 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
-| 3 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, colour in a pivot, rows on a board (#3840) | |
-| 4 | **Governance:** decisions, risks, issues, glossary, people, and the RAID log of risks, assumptions, issues and dependencies (#3838) | 1. Gates and tolerances need 2 |
-| 5 | **Finance:** cash flow, balance, contracts, budget and spend. Each AI has its own setting for finances, and only the user changes it | 2 and 3 |
-| 6 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 1 to 3 |
-| 7 | **Strategy:** portfolio map, hill, outcome scores, situations, connection map, and the what-if sandbox | 1 to 3 |
-| 8 | **Dashboard** | 4 to 7, because it gathers from them |
-| 9 | **References:** the source library, with capture and cite | 1 |
-| 10 | **Watchers:** results as notes, settings and schedules in Settings | 1 |
-| 11 | **Publish:** its presets, next to presenting and export | |
+| 1 | **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. An import can leave out rows and columns (#3841) | Ship 4 |
+| 2 | **Live search:** a note that fills itself from a saved search | 1 |
+| 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
+| 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, colour in a pivot, rows on a board (#3840) | 1 |
+| 5 | **Governance:** decisions, risks, issues, glossary, people, and the RAID log of risks, assumptions, issues and dependencies (#3838) | 2. Gates and tolerances need 3 |
+| 6 | **Finance:** cash flow, balance, contracts, budget and spend. Each AI has its own setting for finances, and only the user changes it | 3 and 4 |
+| 7 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 2 to 4 |
+| 8 | **Strategy:** portfolio map, hill, outcome scores, situations, connection map, and the what-if sandbox | 2 to 4 |
+| 9 | **Dashboard** | 5 to 8, because it gathers from them |
+| 10 | **References:** the source library, with capture and cite | 2 |
+| 11 | **Watchers:** results as notes, settings and schedules in Settings | 2 |
+| 12 | **Publish:** its presets, next to presenting and export | |
 
 ## Waiting for Roger
 
