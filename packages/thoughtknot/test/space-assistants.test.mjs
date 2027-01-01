@@ -272,8 +272,7 @@ test('the user is asked once about each outside assistant from before that can s
 });
 
 test('a topic marked as Finance is marked for all, unmarking asks who it is, and only the user sees the history', async (t) => {
-  // History opens in the first workspace only, for now.
-  const { ask, call, first: a } = await start(t);
+  const { ask, call, a } = await start(t);
   const { csrf } = (await ask(`/s/${a}/api/status`)).json;
   const money = `/s/${a}/api/zones/research/collections/topics/money`;
   const added = await ask(money, { id: 'money', title: 'Money' }, csrf, 'PUT');
