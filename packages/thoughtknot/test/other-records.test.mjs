@@ -1,0 +1,99 @@
+// Requirements: container_layouts
+// The Notes screen lists records that are no notes, such as plans and risks, one press away from the notes (#3931).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ALL_AREAS } from '../web/research-scope.js';
+import { othersOf, recordAt } from '../web/other-records.js';
+import { openRealScreen } from './note-screen-fixture.mjs';
+
+const rest = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+const ALL = othersOf('garden');
+const titled = (fx, id) =>
+  fx.all().filter((el) => el.dataset?.nodeId === id && /tk-container |tk-element/.test(`${el.className} `));
+const arrow = (fx, id) => titled(fx, id)[0].querySelector('.tk-expander');
+
+/** garden has notes, two risks, a bill and a comment. One more risk is in a topic that is not there. */
+async function open(t, { all = false } = {}) {
+  const fx = await openRealScreen(t, 'garden', { area: true });
+  const add = (id, kind, title, content_json = {}, topic = 'garden') => {
+    const properties_json = { _legacy_collection: kind, _legacy_id: id };
+    fx.repo.createNode({ id, role: 'element', kind, title, topic, content_json, properties_json });
+  };
+  add('frost', 'risks', 'Late frost', { severity: 'high', mitigation: 'Cover them', created_by: 'zebra' });
+  add('roof', 'risks', 'Roof leaks');
+  add('water', 'spend_ongoing', 'Water bill', { monthly: 40, currency: 'AUD' });
+  add('remark', 'comments', 'A remark', { itemId: 'gate' });
+  add('lost', 'risks', 'Lost risk', {}, 'elsewhere');
+  const at = all ? ALL_AREAS : 'garden';
+  Object.assign(fx.ws.inner().local, { rootNodeId: at, activeContainerId: at });
+  await fx.ws.load();
+  return fx;
+}
+
+test('a topic says how many other records it has, and does not mix them with its notes', async (t) => {
+  const fx = await open(t);
+  assert.match(fx.words(fx.byKey('others')), /3 other records/);
+  for (const id of ['frost', 'water', ALL]) assert.equal(titled(fx, id).length, 0);
+  assert.equal(titled(fx, 'jobs').length, 1);
+});
+
+test('one press opens them by kind, a kind opens to its records, and Back goes to the topic', async (t) => {
+  const fx = await open(t);
+  await fx.press('others');
+  await rest();
+  assert.match(fx.words(titled(fx, `${ALL}|risks`)[0]), /Risks.*2 items/s);
+  assert.equal(titled(fx, 'frost').length, 0);
+  await fx.click(arrow(fx, `${ALL}|risks`));
+  await rest();
+  const words = fx.words(titled(fx, 'frost')[0]);
+  assert.match(words, /Severity.*high.*Mitigation.*Cover them/s);
+  assert.ok(!words.includes('zebra'), 'what the app keeps for itself is not shown');
+  assert.equal(titled(fx, 'remark').length, 0, 'a comment belongs to its note');
+  assert.equal(fx.ws.inner().backTo().id, 'garden');
+});
+
+test('Enter opens and closes a kind, and a record opens with what it says', async (t) => {
+  const fx = await open(t);
+  await fx.press('others');
+  await rest();
+  const row = () => titled(fx, `${ALL}|spend_ongoing`)[0];
+  const enter = async () => {
+    const ev = { key: 'Enter', target: row(), preventDefault() {}, stopPropagation() {} };
+    row().closest('.tk-tree-host').dispatch('keydown', ev);
+    await rest();
+  };
+  await enter();
+  assert.equal(titled(fx, 'water').length, 1);
+  await enter();
+  assert.equal(titled(fx, 'water').length, 0);
+  fx.ws.inner().openNote('water');
+  await rest();
+  assert.match(fx.words(fx.hostEl), /Monthly.*40\.00/s);
+  assert.deepEqual(recordAt(fx.ws.getNodes().find((one) => one.id === 'water')), {
+    collection: 'spend_ongoing',
+    id: 'water',
+  });
+  assert.equal(fx.ws.inner().backTo().id, ALL);
+});
+
+test('the list of everything has them in each topic, and those of no topic under everything else', async (t) => {
+  const fx = await open(t, { all: true });
+  assert.match(fx.words(titled(fx, 'garden')[0]), /8 items/);
+  for (const id of ['garden', ALL, `${ALL}|risks`]) await fx.click(arrow(fx, id));
+  assert.deepEqual([titled(fx, 'frost').length, titled(fx, 'roof').length], [1, 1]);
+  assert.match(fx.words(titled(fx, '*no-topic')[0]), /1 item/);
+});
+
+test('a record that is in a note is not listed a second time', async (t) => {
+  const fx = await open(t);
+  fx.repo.createPlacement({ id: 'jobs>roof', parent_id: 'jobs', child_id: 'roof', order_idx: 9 });
+  await fx.ws.load();
+  assert.match(fx.words(fx.byKey('others')), /2 other records/);
+});
+
+test('what is added while the other records are open goes in their topic', async (t) => {
+  const fx = await open(t);
+  await fx.press('others');
+  const { whereToAdd } = await import('../web/stage2-slash-actions.js');
+  assert.equal(whereToAdd(fx.ws.inner().local).id, 'garden');
+});

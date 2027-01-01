@@ -170,7 +170,7 @@
             if (els.stage2Side) els.stage2Side.hidden = !open;
           },
           menu: () => [
-            ...(menuFor?.(stage2Ws?.getActiveContainerId()) ?? []),
+            ...(menuFor?.(stage2Ws?.getActiveContainerId(), stage2Ws?.getNodes?.()) ?? []),
             { label: say('quick'), wide: true, run: () => setSubMode('quick') },
             { label: say('close'), run: () => closeNotesOverlay() },
           ],

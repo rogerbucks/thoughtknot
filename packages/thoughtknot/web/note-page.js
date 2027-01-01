@@ -7,6 +7,7 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { isOthers, onlyOthers, othersTitle, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -83,6 +84,7 @@ export function renderNotePage(doc, node, frame, view) {
   }
   const fields = frame.classList?.contains('is-root') && !node._virtual && callbacks.renderFields?.(node);
   if (fields) page.appendChild(fields);
+  page.append(...[renderFacts(doc, node)].filter(Boolean));
   const rowOf = node.kind === 'row_note' && callbacks.renderRowOf?.(node);
   if (rowOf) page.appendChild(rowOf);
   if (node.kind === 'external_ref') {
@@ -138,7 +140,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     line(say('noWords'));
   } else {
     const canWrite = !hasOwn && offerWriting(ctx, activeNode);
-    line(hasOwn || canWrite ? say('noItems') : say('nothingYet'));
+    line(onlyOthers(shown?.others) ?? say(hasOwn || canWrite ? 'noItems' : 'nothingYet'));
     box.appendChild(
       barButton(doc, {
         key: 'none-add',
@@ -261,6 +263,8 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   if (step && step.to === local.activeContainerId) {
     if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
     const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
+    // From the other records of a topic, which are no note.
+    if (isOthers(step.from)) return { id: step.from, title: othersTitle(step.from) };
     if (from) return { id: from.id, title: from.title || untitled() };
   }
   // It was opened from another screen, so going back goes there.

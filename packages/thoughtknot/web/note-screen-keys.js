@@ -3,7 +3,7 @@
 // above or below. Enter opens the item, and F2 changes its words. Alt with Up or Down moves it,
 // and on a map Alt with any of the arrows.
 
-import { NO_TOPIC, toggleInAll } from './all-notes.js';
+import { isOnlyRow, isTitlesOnly, toggleInAll } from './all-notes.js';
 import { lineAt } from './note-embed-line.js';
 import { isSmall } from './item-size.js';
 import { whatIsAt } from './note-screen-drag.js';
@@ -126,8 +126,10 @@ export function bindKeys(ctx) {
     if (local.picked && !isOpen) return false;
     const node = local.nodes.find((n) => n.id === id);
     // It is a row of the list, and no note.
-    if (id === NO_TOPIC) {
-      toggleInAll(local, el.dataset.placementPath);
+    if (isOnlyRow(id)) {
+      const path = el.dataset.placementPath;
+      if (isTitlesOnly(local)) toggleInAll(local, path);
+      else if (!local.collapsedIds.delete(path)) local.collapsedIds.add(path);
       ctx.renderStage();
       return true;
     }

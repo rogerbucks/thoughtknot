@@ -9,6 +9,7 @@ import { lostMarks } from './note-screen-highlights.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { layoutName } from './note-screen-panels.js';
 import { picturesElsewhere } from './note-screen-pictures.js';
+import { othersButton } from './other-records.js';
 import { isMirroredTopicNode } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
 
@@ -49,6 +50,7 @@ export function renderSubline(ctx, view) {
   ui.subline.textContent = '';
   const parts = [
     ...notLoaded(ctx, activeNode),
+    ...[othersButton(ctx, activeNode, shown?.others)].filter(Boolean).map((one) => barButton(doc, one)),
     ...researchLine(ctx, activeNode),
     ...renderChips(ctx, view),
     ...renderUnsaved(ctx),

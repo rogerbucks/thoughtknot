@@ -2188,13 +2188,14 @@
   }
 
   /** Every field of the note that is open, for those that the note screen does not show. */
-  function openFieldsOfNote(id) {
-    const find = () => state.items.find((one) => one.id === id);
+  function openFieldsOfNote(id, nodes = []) {
+    const { collection, id: at } = PAGE.recordAt(nodes.find((one) => one.id === id)) ?? { collection: 'items', id };
+    const find = () => getStoreList(collection).find((one) => one.id === at);
     if (!find()) return [];
     // The note may have been changed since the last reading, and an older copy must not be saved over it.
     const run = async () => {
       await stage2Host.readAgain().catch(() => {});
-      if (find()) openForm('items', find());
+      if (find()) openForm(collection, find());
     };
     return [{ label: PAGE.recordWords('allFields'), wide: true, run }];
   }

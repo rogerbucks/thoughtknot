@@ -4,6 +4,7 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
+import { addOthers, areaOfOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { allResearch, newTitle } from './common-words.js';
@@ -152,8 +153,8 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   }
 }
 
-/** Lists read-only placements for the notes and containers of an area that no container of that area holds. */
-function virtualPlacementsFor(local, nodesById, rootNode, existing) {
+/** The items of an area that no container of that area holds. */
+function unplacedIn(local, nodesById, rootNode) {
   const rootTopic = rootNode.topic || '';
   const rootIsArea = isMirroredTopicNode(rootNode);
   const sameArea = (node) => !rootTopic || hasNoArea(node) || node.topic === rootTopic || node.topic === rootNode.id;
@@ -165,10 +166,17 @@ function virtualPlacementsFor(local, nodesById, rootNode, existing) {
       placed.add(p.child_id);
     }
   }
+  return (local.nodes || []).filter(
+    (node) => node.id !== rootNode.id && !node.deleted_at && !placed.has(node.id) && sameArea(node),
+  );
+}
+
+/** Lists read-only placements for the notes and containers among them. */
+function virtualPlacementsFor(unplaced, rootNode, existing) {
+  const rootIsArea = isMirroredTopicNode(rootNode);
   let nextOrder = existing.reduce((m, p) => Math.max(m, Number(p.order_idx ?? -1)), -1) + 1;
   const virtuals = [];
-  for (const node of local.nodes || []) {
-    if (node.id === rootNode.id || node.deleted_at || placed.has(node.id) || !sameArea(node)) continue;
+  for (const node of unplaced) {
     const looseContainer =
       rootIsArea && node.role === 'container' && node.kind !== 'grouping' && !isMirroredTopicNode(node);
     // It is found by its row.
@@ -196,7 +204,7 @@ export function withRootFallbackPlacements(local, nodesById, placementsByParent)
   const rootNode = nodesById.get(local?.rootNodeId);
   if (!rootNode || rootNode.kind === 'grouping' || isAllAreas(rootNode.id)) return placementsByParent;
   const existing = placementsByParent.get(rootNode.id) || [];
-  const virtuals = virtualPlacementsFor(local, nodesById, rootNode, existing);
+  const virtuals = virtualPlacementsFor(unplacedIn(local, nodesById, rootNode), rootNode, existing);
   if (virtuals.length === 0) return placementsByParent;
   return new Map(placementsByParent).set(rootNode.id, [...existing, ...virtuals]);
 }
@@ -207,7 +215,13 @@ export function withRootFallbackPlacements(local, nodesById, placementsByParent)
  */
 export function buildScopedMaps(local, nodesById, placementsByParent) {
   if (!isAllAreas(local.rootNodeId)) {
-    return { nodesById, placementsByParent: withRootFallbackPlacements(local, nodesById, placementsByParent) };
+    const root = nodesById.get(local.rootNodeId);
+    const listed = withRootFallbackPlacements(local, nodesById, placementsByParent);
+    if (!isMirroredTopicNode(root)) return { nodesById, placementsByParent: listed };
+    // The topic has a button for them, so that they don't come between its notes in a canvas or a table.
+    const maps = { nodes: new Map(nodesById), placements: new Map(listed) };
+    addOthers(maps, root.id, unplacedIn(local, nodesById, root));
+    return { nodesById: maps.nodes, placementsByParent: maps.placements };
   }
   const nodes = new Map(nodesById);
   const placements = new Map(placementsByParent);
@@ -231,9 +245,13 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
   const held = new Set(areas.map((a) => a.id));
   for (const area of areas) {
     const existing = placements.get(area.id) || [];
-    const list = [...existing, ...virtualPlacementsFor(local, nodesById, area, existing)];
+    const unplaced = unplacedIn(local, nodesById, area);
+    const list = [...existing, ...virtualPlacementsFor(unplaced, area, existing)];
+    const others = addOthers({ nodes, placements }, area.id, unplaced);
+    if (others) list.push({ ...link(others, list.length), parent_id: area.id });
     placements.set(area.id, list);
     for (const p of list) held.add(p.child_id);
+    for (const node of unplaced) if (recordKind(node)) held.add(node.id);
     // Listed under All research, an area shows its items as a plain list, whatever its own layout is.
     if (local.activeContainerId === ALL_AREAS)
       nodes.set(area.id, { ...area, role: 'container', default_layout: 'flow' });
@@ -243,14 +261,12 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
   const placed = new Set(
     (local.placements || []).filter((p) => !p.deleted_at && nodesById.has(p.parent_id)).map((p) => p.child_id),
   );
-  const strays = (local.nodes || []).filter(
-    (n) =>
-      !n.deleted_at &&
-      !held.has(n.id) &&
-      !placed.has(n.id) &&
-      n.kind !== 'grouping' &&
-      (n.role === 'container' || isMirroredIdeateItem(n) || isLooseElement(n)),
+  const left = (local.nodes || []).filter(
+    (n) => !n.deleted_at && !held.has(n.id) && !placed.has(n.id) && n.kind !== 'grouping',
   );
+  const strays = left.filter((n) => n.role === 'container' || isMirroredIdeateItem(n) || isLooseElement(n));
+  const others = addOthers({ nodes, placements }, ALL_AREAS, left);
+  if (others) strays.push(others);
   placeAll(local, { nodes, placements, areas, strays, link });
   return { nodesById: nodes, placementsByParent: placements };
 }
@@ -264,7 +280,8 @@ function findRealPlacement(local, parentId, childId) {
 
 /** The note that something new goes in: the open one, or `into`. */
 export function whereToAdd(local, into = null) {
-  const openId = into || local.activeContainerId || local.rootNodeId;
+  const opened = into || local.activeContainerId || local.rootNodeId;
+  const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
   return local.nodes.find(isAllAreas(openId) ? general : (n) => n.id === openId) || null;
