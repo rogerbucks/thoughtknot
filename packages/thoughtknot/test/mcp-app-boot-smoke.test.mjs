@@ -626,6 +626,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
       load: async () => {},
       async leaveVault() {},
       enterVault() {},
+      privateClosed() {},
       hide() {},
       stopDrawing() {},
     };

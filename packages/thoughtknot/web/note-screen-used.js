@@ -55,7 +55,10 @@ const nameOf = (text) =>
   String(text ?? '')
     .trim()
     .toLowerCase();
-export const isItem = (node) => Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind);
+/** One that stands for a research note that private ones speak about (#3573) is no item either. */
+const isStandIn = (node) => node.kind === 'external_ref' && safeObj(node.properties_json).research_stand_in === true;
+export const isItem = (node) =>
+  Boolean(node) && !node.deleted_at && !node._virtual && !NOT_ITEMS.has(node.kind) && !isStandIn(node);
 
 /** A vault can hold more than the screen reads. Then a count or a look for a name may miss something, so it says so. */
 export const partNote = (local) => (Object.values(local.isCut ?? {}).some(Boolean) ? say('isPart') : '');

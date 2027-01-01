@@ -108,6 +108,7 @@ function fill({ repo, db, studioDb }) {
   });
   const place = repo.createPlacement({ parent_id: main.id, child_id: item.id, order_idx: 1 });
   repo.createEdge({ from_id: main.id, to_id: stays.id, kind: 'relates' });
+  repo.createEdge({ from_id: stays.id, to_id: main.id, kind: 'contradicts' });
   repo.createEdge({ from_id: main.id, to_id: item.id, kind: 'relates', properties_json: { why: 'within' } });
   db.prepare('INSERT INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)').run(
     item.id,
@@ -123,7 +124,7 @@ test('a note goes with its items, fields and links, and what stays is words', as
   await inside(a, ({ studioDb }) => createField(studioDb, { name: 'stage', kind: 'choice', choices: ['Open'] }));
   const look = await copies(first, '/look', { ids: [main.id] });
   assert.deepEqual(look.json.goes, { notes: 1, items: 1, files: 0 });
-  assert.equal(look.json.stays.links, 1);
+  assert.deepEqual([look.json.stays.links, look.json.stays.against], [2, 1]);
 
   const made = await copy(first, { ids: [main.id] }, { code: a });
   assert.equal(made.status, 201, JSON.stringify(made.json));

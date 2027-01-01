@@ -2,6 +2,7 @@
 // the user makes of it, how likely it is, and how good the app finds the evidence.
 
 import { renderMarkdownBody } from './markdown-body.js';
+import { canBePrivate, drawPrivateStep, privateRow } from './note-research-private.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
@@ -102,11 +103,13 @@ export function field(doc, name, { value = '', key }) {
  * A form in the panel: one choice, when `choices` are given, and one text. `send` gets both. What was typed is there again
  * until it is saved.
  */
-function form(it, { key, title, choices = null, text, was = {}, send }) {
-  const { ctx, body, redraw, drafts } = it;
+function form(it, { key, title, choices = null, text, was = {}, mayBePrivate = false, send }) {
+  const { ctx, body, redraw } = it;
+  const asks = mayBePrivate && canBePrivate(it);
+  const { drafts } = asks ? it.private : it;
   const { doc } = ctx;
   const id = `${it.note.id} ${key}`;
-  const given = { is: null, text: '', ...was, ...drafts.get(id) };
+  const given = { is: null, text: '', isPrivate: asks, ...was, ...drafts.get(id) };
   body.textContent = '';
   body.append(menuHeading(doc, title));
   const keep = () => {
@@ -136,8 +139,9 @@ function form(it, { key, title, choices = null, text, was = {}, send }) {
   const { label, box } = field(doc, text, { value: given.text, key: 'research-text' });
   const press = async () => {
     if (go.disabled) return;
-    await it.save(async () => {
-      await send({ is: given.is, text: given.text.trim() });
+    const door = given.isPrivate ? it.private : it;
+    await door.save(async () => {
+      await send({ is: given.is, text: given.text.trim() }, door);
       drafts.delete(id);
     }, say('saved'));
   };
@@ -149,7 +153,7 @@ function form(it, { key, title, choices = null, text, was = {}, send }) {
   go.disabled = !given.text.trim() || (choices !== null && !given.is);
   const row = mk(doc, 'div', 'tk-research-do');
   row.append(go, barButton(doc, { key: 'research-text-back', label: say('back'), text: say('back'), run: redraw }));
-  body.append(label, row);
+  body.append(label, ...(asks ? [privateRow(doc, given, keep)] : []), row);
   (choices ? body.querySelector?.('.tk-research-choices button') : box)?.focus?.();
 }
 
@@ -199,7 +203,8 @@ function drawLines(it) {
     form(it, {
       ...{ key: 'likelihood', title: say('likelihoodAsk'), choices: LIKELY, text: say('whyLikely') },
       was: { is: now?.is ?? null, text: now?.why ?? '' },
-      send: ({ is, text }) => it.change({ likelihood: { is, why: text } }),
+      mayBePrivate: true,
+      send: ({ is, text }, door) => door.change({ likelihood: { is, why: text } }),
     });
   part(it, { name: 'likelihood', add: 'addLikelihood', value: now && withWhy(now), edit });
 }
@@ -216,15 +221,17 @@ function drawNext(it) {
   const plain = (is) => () => it.save(() => result({ is }), say('saved'));
   const isOpen = ['untested', 'testing', 'not_checked', 'draft'].includes(state);
   if (isOpen && step === 'hypothesis') {
-    const send = ({ is, text }) => result({ is, why: text });
-    add('settle', () => form(it, { key: 'settle', title: say('settleAsk'), choices: SETTLED, text: say('reason'), send }), 'is-main'); // prettier-ignore
+    const send = ({ is, text }, door) => door.change({ result: { is, why: text } });
+    add('settle', () => form(it, { key: 'settle', title: say('settleAsk'), choices: SETTLED, text: say('reason'), mayBePrivate: true, send }), 'is-main'); // prettier-ignore
   }
   if (isOpen && step === 'finding') add('check', plain('checked'), 'is-main');
   if (isOpen && step === 'thesis') add('hold', plain('held'), 'is-main');
   if (state === 'held') add('revise', () => it.revise(say('revised')));
   if (step !== 'hypothesis' && state !== 'withdrawn' && state !== 'draft') {
-    const send = ({ text }) => result({ is: 'withdrawn', why: text });
-    add('withdraw', () => form(it, { key: 'withdraw', title: say('withdrawAsk'), text: say('reason'), send }));
+    const send = ({ text }, door) => door.change({ result: { is: 'withdrawn', why: text } });
+    add('withdraw', () =>
+      form(it, { key: 'withdraw', title: say('withdrawAsk'), text: say('reason'), mayBePrivate: true, send }),
+    );
   }
   if (!isOpen) add('reopen', () => it.save(() => result(null), say('saved')));
   body.append(row);
@@ -279,6 +286,7 @@ export function drawStep(it) {
     text(say('recheck'), 'tk-nm-note');
   }
   text(confidenceWords(found.confidence), 'tk-nm-note');
+  drawPrivateStep(it, say);
   drawLines(it);
   drawNext(it);
   drawEarlier(it);

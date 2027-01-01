@@ -2,6 +2,17 @@
 // anything here, and each function sees to that itself.
 import { answerChallenge } from './research-challenges.mjs';
 import { joinSteps, readResearch, standBehind } from './research-links.mjs';
+import {
+  aboutResearch,
+  answerPrivately,
+  followSteps,
+  joinPrivately,
+  keepPrivately,
+  readPrivate,
+  readWithPrivate,
+  settlePrivately,
+  standBehindPrivately,
+} from './research-private.mjs';
 import { keepAsItIs } from './research-recheck.mjs';
 import { revise, settle } from './research-settle.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
@@ -16,12 +27,53 @@ const CHANGES = {
   '/research/recheck': keepAsItIs,
 };
 
-export async function handleCoreResearchRoutes({ req, res, method, rest, url, studioDb, repo, actorCtxFrom }) {
-  if (method === 'GET' && rest === '/research') {
-    return (void sendJson(res, 200, readResearch(studioDb, url.searchParams.get('note') ?? '')), true);
+/** What private notes say of a research note. These are asked for in Private, and saved there. */
+const ABOUT = {
+  '/research/links/keep': standBehindPrivately,
+  '/research/about/links': joinPrivately,
+  '/research/about/answer': answerPrivately,
+  '/research/about/step': settlePrivately,
+  '/research/about/recheck': keepPrivately,
+};
+
+/** Both vaults, when this is the private one. */
+function bothOf({ zone, coordinator }) {
+  if (zone !== 'private' || !coordinator?.researchDb || !coordinator.privateRepo) return null;
+  return { research: coordinator.researchDb, privateRepo: coordinator.privateRepo };
+}
+
+/** What the review of Private needs to know of Research, or null for Research itself. */
+export function researchOf(vault) {
+  const both = bothOf(vault);
+  return both && aboutResearch(both);
+}
+
+export async function handleCoreResearchRoutes({
+  req,
+  res,
+  method,
+  rest,
+  url,
+  studioDb,
+  repo,
+  actorCtxFrom,
+  ...vault
+}) {
+  if (!rest.startsWith('/research')) return false;
+  const both = bothOf(vault);
+  const note = url.searchParams.get('note') ?? '';
+  if (method === 'GET' && rest === '/research/about' && both) {
+    return (void sendJson(res, 200, readWithPrivate(both, note)), true);
   }
-  if (method !== 'POST' || !Object.hasOwn(CHANGES, rest)) return false;
+  if (method === 'GET' && rest === '/research') {
+    return (void sendJson(res, 200, both ? readPrivate(both, note) : readResearch(studioDb, note)), true);
+  }
+  const isAbout = both !== null && Object.hasOwn(ABOUT, rest);
+  if (method !== 'POST' || !(isAbout || Object.hasOwn(CHANGES, rest))) return false;
   const body = await readJsonBody(req);
   if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
-  return (void sendJson(res, 200, { saved: CHANGES[rest](repo, body, actorCtxFrom(req, body)) }), true);
+  const ctx = actorCtxFrom(req, body);
+  if (both) followSteps(both);
+  const saved = isAbout ? ABOUT[rest](both, body, ctx) : CHANGES[rest](repo, body, ctx);
+  return (void sendJson(res, 200, { saved }), true);
 }

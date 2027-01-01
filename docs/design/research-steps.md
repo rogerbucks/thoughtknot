@@ -166,6 +166,11 @@ as in [workspaces.md](workspaces.md).
 - If the research note is gone, the private side says "The note this was about is gone", to the user only.
 - After a restore, and at each unlock, the app compares the two sides and shows the user what no longer matches. It drops nothing.
 - While private notes are locked, the browser always says "Private notes are locked and not counted", whether or not any apply.
+- In the app beside an assistant it says "Private notes are not counted here", always.
+- What rests on a research note that a private one speaks against is to be looked at again too. That is answered in Private, apart from
+  what research notes say, and waits in the review of Private.
+- Nothing private is ever in a copy to another workspace. Before one, the app says how many notes that speak against it stay behind,
+  counted from research notes alone.
 
 ## The switch for each workspace _(Proposed)_
 

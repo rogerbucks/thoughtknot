@@ -21,8 +21,11 @@ function troubleOf(db, node, open) {
   return against.length > 0 ? of('challenged', against.map((one) => one.rev).join(' ')) : null;
 }
 
-/** Works out the causes for any note, and remembers what it looked up. */
-export function recheckIn(db) {
+/**
+ * Works out the causes for any note, and remembers what it looked up. `also` adds what private notes say, for the user's own
+ * screen: `troubles`, by the id of the note, and what was `kept`.
+ */
+export function recheckIn(db, also = { troubles: new Map(), kept: () => [] }) {
   if (!hasMarks(db)) return () => [];
   const open = challengesOf(db).filter((one) => one.state === 'open');
   const entries = Map.groupBy(entriesOf(db), (one) => one.note);
@@ -40,11 +43,13 @@ export function recheckIn(db) {
       // Deleted with its note, and not taken away before.
       const wentWithIt = node?.deleted_at && (!edge.deleted_at || edge.deleted_at >= node.deleted_at);
       if (wentWithIt) return [{ trouble: gone(node, node.deleted_at) }];
-      return edge.deleted_at || !node ? [] : [{ trouble: troubleOf(db, node, open), next: node.id }];
+      if (edge.deleted_at || !node) return [];
+      return [{ trouble: troubleOf(db, node, open), next: node.id }, { trouble: also.troubles.get(node.id) }];
     });
     for (const one of about.filter(({ kind }) => kind === 'lost'))
       under.push({ trouble: gone({ id: one.cause, title: one.title }, one.gone) });
-    const kept = new Set(about.flatMap((one) => (one.kind === 'recheck' && one.isMe ? one.causes : [])));
+    const keeps = about.filter((one) => one.kind === 'recheck' && one.isMe);
+    const kept = new Set([...keeps.flatMap((one) => one.causes), ...also.kept(id)]);
     return { under, kept };
   }
 
@@ -67,8 +72,10 @@ export function recheckIn(db) {
         const causes = known.get(at);
         const { under, kept } = found.get(at);
         for (const one of under.flatMap(({ trouble, next }) => [trouble, ...(known.get(next)?.values() ?? [])])) {
-          if (!one || causes.has(one.id) || kept.has(`${one.id} ${one.version}`)) continue;
-          causes.set(one.id, one);
+          // What a private note says is answered apart from the rest.
+          const name = `${one?.id} ${Boolean(one?.isPrivate)}`;
+          if (!one || causes.has(name) || kept.has(`${one.id} ${one.version}`)) continue;
+          causes.set(name, one);
           isNew = true;
         }
       }
@@ -78,9 +85,9 @@ export function recheckIn(db) {
 }
 
 /** Every note to look at again. */
-export function listRecheck(db) {
+export function listRecheck(db, also) {
   if (!hasMarks(db)) return [];
-  const causesOf = recheckIn(db);
+  const causesOf = recheckIn(db, also);
   const rows = db.prepare(
     `SELECT DISTINCT n.id, n.title FROM nodes n JOIN (SELECT from_id AS id FROM edges WHERE kind = 'rests_on'
        UNION SELECT record_id FROM revisions WHERE table_name = 'challenges' AND json_extract(diff_json, '$.kind') = 'lost') o
@@ -92,19 +99,29 @@ export function listRecheck(db) {
   });
 }
 
+export function readWhy(why) {
+  if (typeof why !== 'string' || !why.trim()) throw new Refusal('schema', 'Say why you keep it.');
+  if (why.length > MOST_LETTERS) throw new Refusal('schema', 'The reason is too long.');
+  return why.trim();
+}
+
+/** The causes as they are now, by name. The user must have had each of them on the screen. */
+export function needSeen(causes, given) {
+  const now = causes.map((one) => `${one.id} ${one.version}`);
+  if (now.length === 0) throw new Refusal('not_found', 'There is nothing to look at again.');
+  const seen = new Set(Array.isArray(given) ? given : []);
+  if (!now.every((one) => seen.has(one))) {
+    throw new Refusal('conflict', 'This changed while you were reading it. Look again.');
+  }
+  return now;
+}
+
 /** The user keeps a note as it is, with the reason. It covers these causes as they are now, and no later one. */
 export function keepAsItIs(repo, { note, why, causes }) {
   needMe();
-  if (typeof why !== 'string' || !why.trim()) throw new Refusal('schema', 'Say why you keep it.');
-  if (why.length > MOST_LETTERS) throw new Refusal('schema', 'The reason is too long.');
-  const given = new Set(Array.isArray(causes) ? causes : []);
   return repo.studioDb.writeImmediate((db) => {
-    const now = recheckIn(db)(String(note)).map((one) => `${one.id} ${one.version}`);
-    if (now.length === 0) throw new Refusal('not_found', 'There is nothing to look at again.');
-    if (!now.every((one) => given.has(one))) {
-      throw new Refusal('conflict', 'This changed while you were reading it. Look again.');
-    }
-    logChallenge(db, { kind: 'recheck', note, why: why.trim(), causes: now });
+    const now = needSeen(recheckIn(db)(String(note)), causes);
+    logChallenge(db, { kind: 'recheck', note, why: readWhy(why), causes: now });
     return { kept: now.length };
   }).result;
 }

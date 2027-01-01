@@ -16,6 +16,7 @@ import {
   setStage2ChromeHidden,
 } from './stage2-fallback.js';
 import { buildScopedMaps, sayIfNotOpen, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
+import { privateClosed } from './note-research-private.js';
 import { ALL_AREAS } from './research-scope.js';
 import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
@@ -356,6 +357,7 @@ export function createStage2Workspace({
     forgetWay: () => void (local.cameFrom = null),
     render: () => renderStage(ctx),
     inner: () => ctx,
+    privateClosed: () => privateClosed(ctx),
     /** For a vault that was just locked: its key must not stay in memory. */
     forgetKey: (zone) => ctx.kept.forget(zone),
     /** A long note is drawn in several steps. */

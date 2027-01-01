@@ -439,6 +439,7 @@ const privateNotes = keepPrivateIn({
   unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
   letGo: (zone) => {
     newCards.forget(zone);
+    stage2Workspace?.privateClosed();
     if (!zone) unsent.uncoverAll(document);
   },
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -2621,7 +2622,9 @@ function renderReviewView() {
     badgeTone: reviewBadgeTone,
     readChanges: () => api(`/api/core/${state.zone}/review`),
     openChange: ({ id, note }) => {
-      openInNotes(note.id, `review:${id}`);
+      const { about } = note;
+      if (about && !about.isGone) return void openNoteIn(about.id, 'research', { isEvidence: true });
+      return void openInNotes(about?.from ?? note.id, `review:${id}`);
     },
     onRerender: () => renderReviewView(),
     onAddSignal: async () => {
@@ -3124,6 +3127,17 @@ function fieldsOfOpenNote() {
   return [{ label: recordWords('allFields'), wide: true, run }];
 }
 
+/** Opens a note, in the other vault when it is there, and with `isEvidence` the panel that says what speaks against it. */
+async function openNoteIn(id, zone = state.zone, { isEvidence = false } = {}) {
+  if (zone !== state.zone) {
+    el.zoneSelect.value = zone;
+    await el.zoneSelect.onchange();
+  }
+  el.btnViewStage2?.click();
+  if (isEvidence && stage2Workspace) stage2Workspace.inner().local.wantResearch = id;
+  return stage2Workspace?.focusContainer(id);
+}
+
 const stage2Workspace = el.stage2Wrap
   ? createStage2Workspace({
       hostEl: el.stage2Wrap,
@@ -3143,6 +3157,12 @@ const stage2Workspace = el.stage2Wrap
         kept: keeping.kept,
         isPanelTaken: () => Boolean(state.isRecordPage),
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
+        // What private notes say of a research note (#3573) shows only in this app, while they are open.
+        privateNotes: {
+          isThere: () => Boolean(state.privateStatus.initialised),
+          isOpen: () => state.privateStatus.unlocked,
+          openIn: openNoteIn,
+        },
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,
         unlock: () => el.btnVaultLock.click(),
@@ -3193,14 +3213,7 @@ startShell({
   api,
   saving: keeping.saving,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
-  openNote: async (id, zone = state.zone) => {
-    if (zone !== state.zone) {
-      el.zoneSelect.value = zone;
-      await el.zoneSelect.onchange();
-    }
-    el.btnViewStage2?.click();
-    return stage2Workspace?.focusContainer(id);
-  },
+  openNote: openNoteIn,
   zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),

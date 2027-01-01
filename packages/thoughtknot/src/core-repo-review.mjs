@@ -177,9 +177,9 @@ function readWaiting(db, { isCount = false } = {}) {
 }
 
 /** What waits for the user, the most important first. The order stays the same while nothing changes. */
-export function listReview(studioDb) {
+export function listReview(studioDb, research = null) {
   const { db } = studioDb;
-  const read = db.transaction(() => [...readWaiting(db).cards, ...researchCards(db)]);
+  const read = db.transaction(() => [...readWaiting(db).cards, ...researchCards(db, research)]);
   const all = read.deferred();
   const order = (a, b) => a.weight - b.weight || a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
   const cards = all.sort(order).map(({ weight, ...card }) => ({ ...card, is_small: weight === 4 }));
@@ -193,8 +193,8 @@ export function listReview(studioDb) {
   return { count: cards.length, small: cards.filter((one) => one.is_small).length, changes };
 }
 
-export const countReview = ({ db }) =>
-  db.transaction(() => readWaiting(db, { isCount: true }) + researchCards(db).length).deferred();
+export const countReview = ({ db }, research = null) =>
+  db.transaction(() => readWaiting(db, { isCount: true }) + researchCards(db, research).length).deferred();
 
 const isUser = (ctx) => ctx.actorKind === 'human';
 function needUser(ctx) {

@@ -3,6 +3,7 @@
 import { dataOfStep } from './core-data-history.mjs';
 import { listHistory } from './core-repo-history.mjs';
 import { finishNotes, keepChanges, listReview, openAgain, useOther } from './core-repo-review.mjs';
+import { researchOf } from './server-core-research-routes.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { putSettingBack } from './settings-save.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
@@ -18,11 +19,14 @@ export async function handleCoreReviewRoutes({
   studioDb,
   appSettings,
   actorCtxFrom,
+  zone,
+  coordinator,
 }) {
   if (rest !== '/history' && !rest.startsWith('/history/') && rest !== '/review' && !rest.startsWith('/review/'))
     return false;
   assertActorAllowed(actorCtxFrom(req).actorKind, { privileged: true });
-  if (method === 'GET' && rest === '/review') return (void sendJson(res, 200, listReview(studioDb)), true);
+  if (method === 'GET' && rest === '/review')
+    return (void sendJson(res, 200, listReview(studioDb, researchOf({ zone, coordinator }))), true);
   if (method === 'GET' && rest === '/history/tables')
     return (void sendJson(res, 200, dataOfStep(studioDb, url.searchParams.get('step'))), true);
   if (method === 'GET' && rest === '/history') {
