@@ -26,6 +26,7 @@ export const PANELS = Object.freeze({
   marks: 'Highlights and drawings',
   'add-field': 'Add a field',
   field: 'Field',
+  'note-link': 'Links to a table',
   size: 'Size',
   space: 'Spacing',
   style: 'Style',

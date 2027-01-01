@@ -3,7 +3,7 @@
 import { optionsToSave } from './leave-out-options.mjs';
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
-import { assertMayWriteView, assertWithinReach } from './core-constraints.mjs';
+import { assertMayWriteView, assertWithinReach, checkLinkKind } from './core-constraints.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -206,7 +206,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const existing = studioDb.db.prepare('SELECT * FROM edges WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `Edge not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on edges/${id}.`);
-  const updates = pickPatch(patch, EDGE_EDITABLE, 'edges');
+  const updates = checkLinkKind(pickPatch(patch, EDGE_EDITABLE, 'edges'), rawCtx, existing);
   keepMarkOut(studioDb, updates, existing);
   if ('trust_status' in updates && updates.trust_status !== existing.trust_status) {
     assertActorAllowed(ctx.actorKind, { privileged: true });

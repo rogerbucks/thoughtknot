@@ -7,6 +7,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { region } from './region.js';
 import { drawTracked } from './track-words.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
+import { linkWords } from './row-links.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
@@ -31,8 +32,8 @@ const say = wordsFor('dataBin', {
       '{count} tables changed since you opened the Bin, so their removed rows and columns stayed. Look again, and then empty it.',
   },
   linked: {
-    one: '{count} cell in a table points to a row in the Bin. It will only say that the row was removed for good.',
-    other: '{count} cells in tables point to rows in the Bin. They will only say that the row was removed for good.',
+    one: '{count} link points to a row in the Bin. It will only say that the row was removed for good.',
+    other: '{count} links point to rows in the Bin. They will only say that the row was removed for good.',
   },
   going: 'The large ones are being cleared now.',
   cellOf: '{row}, {column}',
@@ -46,6 +47,8 @@ const say = wordsFor('dataBin', {
   severalIn: '{column} allows several links in a cell',
   yes: 'Yes',
   no: 'No',
+  linksOf: '{title}, {field}',
+  renamed: 'Name of a field that links here',
   moreCells: { one: 'And {count} more cell.', other: 'And {count} more cells.' },
   moreTables: { one: 'And {count} more table.', other: 'And {count} more tables.' },
   reading: 'Getting what changed.',
@@ -123,7 +126,7 @@ const settingIn = (what, one) =>
       ? (DATA_KINDS[one] ?? one ?? '')
       : (one ?? '');
 
-function drawTable(doc, { title, columns, first, cells, settings, counts, links }, isOne) {
+function drawTable(doc, { title, columns, first, cells, settings, counts, links, notes = [] }, isOne) {
   const out = isOne ? [] : [mk(doc, 'h3', 'tk-nm-head', title || untitled())];
   const known = linksOf(links);
   const fields = new Map(columns.map((column) => [column.id, asField(column, known)]));
@@ -138,6 +141,11 @@ function drawTable(doc, { title, columns, first, cells, settings, counts, links 
     const named = name && inWords(fields.get(first), name);
     const heading = say('cellOf', { row: named || say('row', { n: row }), column: field.name });
     out.push(mk(doc, 'h3', 'tk-nm-head', heading), drawTracked(doc, inWords(field, was), inWords(field, now)));
+  }
+  for (const { title: note, name, was, now, isName } of notes) {
+    const heading = isName ? say('renamed') : say('linksOf', { title: note || untitled(), field: name });
+    const shown = [was, now].map((one) => (isName ? one : one ? linkWords(known, one) : ''));
+    out.push(mk(doc, 'h3', 'tk-nm-head', heading), drawTracked(doc, ...shown));
   }
   const left = (counts.cells ?? 0) - cells.length;
   if (left > 0) out.push(mk(doc, 'p', 'tk-nm-note', say('moreCells', { count: left })));

@@ -270,3 +270,41 @@
   padding: 0 12px;
   border: 1px solid var(--tk-border);
 }
+
+/* Fields that link to rows of a data table. They stand in the line with the others. */
+.tk-f-links {
+  display: contents;
+}
+
+.tk-note-screen .tk-f .tk-f-rows {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding-block: 6px;
+  padding-inline-end: 12px;
+  text-align: start;
+  white-space: normal;
+}
+
+.tk-f-rows-names {
+  color: var(--tk-ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tk-note-screen .tk-f-wide > input.tk-f-in[type='text'] {
+  width: calc(100% - 8px);
+  field-sizing: fixed;
+}
+
+.tk-f-wide > .tk-dt-row-links {
+  margin-inline: 6px;
+}
+
+/* On a phone the list of rows opens under the box, so the name of the field and Close stay in sight. */
+@media (max-width: 700px) {
+  .tk-f-pick-rows {
+    min-height: min(380px, 60dvh);
+  }
+}

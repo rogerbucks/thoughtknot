@@ -1,5 +1,6 @@
 // Direct Core-table writers for legacy `relations` -> `edges` and `placements` -> `placements` (#3213).
 
+import { checkLinkKind, isOwnKind } from './link-kinds.mjs';
 import crypto from 'node:crypto';
 import { assertValidPlacement, assertWithinReach } from './core-constraints.mjs';
 import { canonicalJson, computeFieldDiffs, nowUtcZ } from './core-repo-helpers.mjs';
@@ -111,7 +112,11 @@ function resolveTrust(checked) {
 export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost, by }) {
   const rawFrom = String(checked.from || checked.from_id || '');
   const rawTo = String(checked.to || checked.to_id || '');
-  const kind = String(checked.kind || checked.label || 'relates_to');
+  // A label can say anything, but only the data tables make links of their own kinds. A backup brings back what it holds.
+  const isOwn = ['restore', 'sync'].includes(source);
+  const label = !isOwn && isOwnKind(checked.label) ? null : checked.label;
+  const kind = String(checked.kind || label || 'relates_to');
+  if (!isOwn) checkLinkKind({ kind });
   const anchorSpace = kind === 'annotates' ? String(checked.anchor_space || 'element') : (checked.anchor_space ?? null);
   const { trustStatus, verifiedAt, isOfficial } = resolveTrust(checked);
   const now = nowUtcZ();
@@ -123,6 +128,7 @@ export function writeVaultEdge({ studioDb, id, checked, source, confirmedByHost,
     }
     const existing = db.prepare(byEitherId('edges')).get(id, id);
     const actorKind = actorForWrite({ trustStatus, stored: existing, source, confirmedByHost, by });
+    if (existing && !isOwn) checkLinkKind(existing);
     if (existing?.deleted_at && !mayRevive(source, by)) return null;
     const prevProps = existing ? safeJson(existing.properties_json) : {};
     const propsObj = {

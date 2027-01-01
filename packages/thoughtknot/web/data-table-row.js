@@ -23,6 +23,7 @@ const say = wordsFor('dataRow', {
   open: 'Open {name}',
   inBin: 'That row is in the Bin.',
   uses: 'Used in {table}, {column}',
+  usesNotes: 'Notes that link here, in {field}',
   usesMore: { one: 'And {count} more.', other: 'And {count} more.' },
   hint: 'Hold Shift and press another row number to mark all the rows between.',
   notRemoved: 'Nothing was removed. {why}',
@@ -95,12 +96,24 @@ function usesOf({ ctx, model }, row, kept) {
       }
       if (count > rows.length) box.append(mk(doc, 'p', 'tk-nm-note', say('usesMore', { count: count - rows.length })));
     }
+    for (const { name, count, notes } of kept.notes ?? []) {
+      box.append(menuHeading(doc, say('usesNotes', { field: name })));
+      for (const { note, title } of notes) {
+        const run = () => {
+          ctx.screen.panels.close({ refocus: false });
+          ctx.openNote(note);
+        };
+        box.append(menuRow(doc, { key: `data-use-note-${note}`, label: title || untitled(), run }));
+      }
+      if (count > notes.length)
+        box.append(mk(doc, 'p', 'tk-nm-note', say('usesMore', { count: count - notes.length })));
+    }
   };
   if (kept.used) draw();
   else {
     askLinks(ctx, 'uses', { table: model.id, rows: [row.row] }).then(
-      ({ used }) => {
-        kept.used = used;
+      ({ used, notes }) => {
+        Object.assign(kept, { used, notes });
         draw();
       },
       () => {},
@@ -217,7 +230,7 @@ export function openRow(view, button) {
   // Rows can move while the panel is open, so it stays with the row that was pressed.
   const id = rowAt(model, range[0])?.row;
   const find = () => [...model.pages.values()].flat().find((one) => one.row === id);
-  const kept = { used: null };
+  const kept = { used: null, notes: [] };
   const fill = (body) => {
     if (count > 1) body.append(mk(doc, 'p', 'tk-nm-note', say('many', { count })));
     else {

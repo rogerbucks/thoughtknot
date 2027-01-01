@@ -15,6 +15,7 @@ import { OWN_NOTE, asOwn, ownInside, unsaid } from './own-notes.mjs';
 import { seenCitations } from './seen-citations.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
+import { NOT_OWN_KINDS } from './link-kinds.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
@@ -136,9 +137,10 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      const kinds = collection === 'relations' ? ` AND ${NOT_OWN_KINDS}` : '';
       const r = studioDb.db
         .prepare(
-          `SELECT * FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
+          `SELECT * FROM ${tbl} WHERE deleted_at IS NULL${kinds} AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
         )
         .get(id, id);
       if (r) return atVersion(mapper(r), r.rev);
@@ -155,10 +157,11 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      const kinds = collection === 'relations' ? ` AND ${NOT_OWN_KINDS}` : '';
       const who = collection === 'relations' ? ONLY_USER : '';
       const seenBefore = collection === 'relations' ? seenCitations(studioDb.db) : null;
       for (const r of studioDb.db
-        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`)
+        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL${kinds} ORDER BY id ASC`)
         .all()) {
         const m = atVersion(mapper(r), r.rev);
         const seenBy = seenBefore?.(r);

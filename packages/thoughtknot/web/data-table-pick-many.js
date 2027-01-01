@@ -7,7 +7,7 @@ import { cellOf, isRef, joined, namesIn, partsOf } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataPickMany', {
-  already: '{name} is in the cell already.',
+  already: '{name} is chosen already.',
   dropped: 'No row in {table} is called "{typed}", so it was not added.',
   droppedMany: 'More than one row in {table} is called "{typed}", so it was not added. Pick one in the list.',
 });

@@ -47,6 +47,19 @@ const say = wordsFor('dataNote', {
     one: '{count} cell in {tables} points to a row of this table. It will say that the row is in the Bin.',
     other: '{count} cells in {tables} point to rows of this table. They will say that the row is in the Bin.',
   },
+  linked: {
+    one: '{count} note links to it, and will say that the row is in the Bin.',
+    other: '{count} notes link to it, and will say that the row is in the Bin.',
+  },
+  linkedMany: {
+    one: '{count} note links to these, and will say that the row is in the Bin.',
+    other: '{count} notes link to these, and will say that the row is in the Bin.',
+  },
+  linkedTable: {
+    one: '{count} note has a field that links to this table. The field goes with it, and comes back when the table does.',
+    other:
+      '{count} notes have a field that links to this table. The field goes with it, and comes back when the table does.',
+  },
   openIt: 'Open',
   making: 'Making the note.',
 });
@@ -90,21 +103,26 @@ function usedWords(used, rows) {
   if (used.length === 0) return '';
   const count = used.reduce((sum, one) => sum + one.count, 0);
   const tables = region().list([...new Set(used.map(({ title }) => `"${title || untitled()}"`))]);
-  const isOne = rows?.length === 1 && rows[0][0] === rows[0][1];
-  return say(rows === null ? 'usedTable' : isOne ? 'used' : 'usedMany', { count, tables });
+  return say(rows === null ? 'usedTable' : isOneRow(rows) ? 'used' : 'usedMany', { count, tables });
+}
+
+const isOneRow = (rows) => rows?.length === 1 && rows[0][0] === rows[0][1];
+/** How many notes link to what goes, or nothing. */
+function linkedWords(count, rows) {
+  return count > 0 ? say(rows === null ? 'linkedTable' : isOneRow(rows) ? 'linked' : 'linkedMany', { count }) : '';
 }
 
 /** What goes with rows, or with a whole table, when they are removed. `said` is for the message afterwards. */
 export async function whatGoes(ctx, table, rows = null) {
   const asked = { table, ...(rows ? { rows } : {}) };
-  const [{ elsewhere, first, holds }, { used }] = await Promise.all([
+  const [{ elsewhere, first, holds }, { used, linked = 0 }] = await Promise.all([
     ctx.ask(`${ctx.coreBase()}/data/notes`, asked),
     askLinks(ctx, 'uses', asked),
   ]);
   const names = first && { title: first.title || untitled(), place: first.in || untitled() };
   const text = elsewhere > 1 ? say('asWellMore', { ...names, count: elsewhere - 1 }) : say('asWell', names ?? {});
   const pointing = usedWords(used, rows);
-  const ask = [elsewhere > 0 && text, pointing].filter(Boolean).join(' ');
+  const ask = [elsewhere > 0 && text, pointing, linkedWords(linked, rows)].filter(Boolean).join(' ');
   return { ask: ask || null, said: holds > 0 ? ` ${say('holds', { count: holds })}` : '' };
 }
 

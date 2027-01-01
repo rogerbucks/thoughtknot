@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { entriesBack, isSame, stateAfter } from './core-data-log.mjs';
 import { usersOf } from './core-data-links-read.mjs';
+import { noteLinksSince } from './core-data-note-links.mjs';
 import { notesSince } from './core-data-notes.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
@@ -123,7 +124,15 @@ export function askAboutLinks(db, out) {
       count += 1;
       return true;
     });
-    if (count > 0) askSince(out, { id, title }, `links/${seen.digest('hex')}`, some(count, 'cell that points to it', 'cells that point to it')); // prettier-ignore
+    const fromNotes = noteLinksSince(db, id, revId).filter(({ row, went }) =>
+      rows === null ? went : !went && isInRanges(joinRanges(rows), row) && hides.get(row) === mark,
+    );
+    for (const link of fromNotes) seen.update(`${link.id};`);
+    const words = [
+      ...some(count, 'cell that points to it', 'cells that point to it'),
+      ...some(fromNotes.length, 'link from a note', 'links from notes'),
+    ];
+    if (words.length > 0) askSince(out, { id, title }, `links/${seen.digest('hex')}`, words);
   }
 }
 
