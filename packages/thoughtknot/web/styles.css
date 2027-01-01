@@ -219,6 +219,31 @@ button:disabled {
   touch-action: none;
 }
 
+.publisher-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* On paper nothing scrolls, so the page is as long as what is on it. */
+@media print {
+  .is-publisher-page,
+  .is-publisher-page .workspace,
+  .is-publisher-page .stage {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .is-publisher-page .publisher-wrap {
+    overflow: visible;
+  }
+
+  .is-publisher-page :is(.sidebar, .canvas-toolbar, .status-strip) {
+    display: none;
+  }
+}
+
 .svg-layer,
 .node-layer {
   position: absolute;

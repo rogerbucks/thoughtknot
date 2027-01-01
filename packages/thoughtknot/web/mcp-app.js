@@ -1116,10 +1116,7 @@
     }
 
     const topicPages = state.pages.filter((p) => p && SCOPE.inScope(p, state.researchScope));
-    const activePage =
-      state.activePageId === '__live__'
-        ? null
-        : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+    const activePage = SCOPE.pageToShow(state.pages, state.researchScope, state.activePageId);
     const activePresetId = state.presetOverridden
       ? state.presetId
       : activePage?.preset_id || state.presetId || 'tufte-doc';
@@ -3988,6 +3985,7 @@
   };
   // Topic: one choice, made here or in a container, for every research screen (#3336).
   function setResearchScope(scope) {
+    if (scope !== state.researchScope && state.activePageId !== '__live__') state.activePageId = null;
     state.researchScope = scope;
     state.activeTopic = SCOPE.saveAreaFor(scope, state.topics);
     return callTool('thoughtknot_app_snapshot', { topic: state.activeTopic })
