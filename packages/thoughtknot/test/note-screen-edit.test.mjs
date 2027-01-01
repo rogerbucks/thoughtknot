@@ -534,3 +534,88 @@ test('trying again asks first when the words were removed somewhere else', async
   assert.equal(stored(fx, 'diary').note, '');
   assert.ok(fx.byKey('edit-mine'));
 });
+
+/** A press on the words of an item, as the page hears of it on the way in. */
+const pressWords = (fx, id = 'diary') => {
+  const words = itemOf(fx, id).querySelector('[data-words]');
+  words.closest('.tk-tree-host').dispatch('click', { target: words });
+};
+const plain = { ctrlKey: false };
+
+test('letters typed right after a press on the words go in the words, and are no shortcuts', async (t) => {
+  const fx = await start(t);
+  await fx.select('diary');
+  let heard = 0;
+  fx.doc.addEventListener('keydown', () => (heard += 1));
+  pressWords(fx);
+  await fx.pressKey('c', plain);
+  assert.equal(box(fx).value, 'Week one.c', 'the first letter opens the box at once');
+  assert.equal(heard, 0, 'no shortcut hears of it');
+  await done(fx);
+  assert.equal(stored(fx, 'diary').note, 'Week one.c');
+});
+
+test('a second press lets go of the keys again, and so does a shortcut', async (t) => {
+  const fx = await start(t);
+  await fx.select('diary');
+  let heard = 0;
+  fx.doc.addEventListener('keydown', () => (heard += 1));
+  pressWords(fx);
+  await fx.pressKey('k', { ctrlKey: true });
+  fx.byKey('title').closest('.tk-note-screen').querySelector('.tk-tree-host').dispatch('dblclick', {});
+  await fx.pressKey('c', plain);
+  assert.equal(heard, 2);
+  await wait(300);
+  assert.ok(!box(fx));
+});
+
+test('a press in the box that was just left opens it again after a slow save, with what was typed meanwhile', async (t) => {
+  const fx = await start(t);
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = (method) => method === 'PATCH' && wait(100);
+  const old = box(fx);
+  old.closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
+  old.closest('.tk-tree-host').dispatch('click', { target: old });
+  await fx.pressKey('?', plain);
+  for (const name of ['click', 'dblclick']) old.closest('.tk-tree-host').dispatch(name, { target: old });
+  for (const key of ['Backspace', '!', 'Enter', 'a']) await fx.pressKey(key, plain);
+  await wait(200);
+  assert.ok(!box(fx).readOnly);
+  assert.equal(box(fx).value, 'Mine.!\na');
+  await done(fx);
+  await wait(250);
+  assert.equal(stored(fx, 'diary').note, 'Mine.!\na');
+});
+
+test('Undo right after leaving the words waits for their save, and takes back those words', async (t) => {
+  const fx = await start(t);
+  fx.byKey('title').textContent = 'Plot';
+  fx.byKey('title').onblur();
+  await wait();
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = (method) => method === 'PATCH' && wait(100);
+  void fx.press('edit-done');
+  fx.doc.activeElement = null;
+  await fx.pressKey('z');
+  await wait(300);
+  assert.equal(stored(fx, 'diary').note, 'Week one.');
+  assert.equal(fx.repo.getNode('garden').title, 'Plot', 'the change before it stays');
+});
+
+test('Undo takes nothing back while the last words could not be saved', async (t) => {
+  const fx = await start(t);
+  fx.byKey('title').textContent = 'Plot';
+  fx.byKey('title').onblur();
+  await wait();
+  await edit(fx);
+  type(fx, 'Mine.');
+  fx.before = async (method) => method === 'PATCH' && (await wait(50), down());
+  void fx.press('edit-done');
+  fx.doc.activeElement = null;
+  await fx.pressKey('z');
+  await wait(150);
+  assert.equal(fx.repo.getNode('garden').title, 'Plot');
+  assert.equal(notSaved(fx).length, 1);
+});

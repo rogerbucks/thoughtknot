@@ -7,6 +7,7 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
+import { isOthers, onlyOthers, othersPlace, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -43,8 +44,8 @@ const say = wordsFor('notePage', {
   discard: 'Discard',
 });
 
-/** Whether a note is one that holds others. A plain note becomes one when the first item is put in it. */
-export const canHoldItems = (node) => node?.role !== 'element';
+/** Whether a note is one that holds others. A plain note becomes one with its first item. Other records are only a list. */
+export const canHoldItems = (node) => node?.role !== 'element' && !isOthers(node?.id);
 
 /** Pressing the heading of a group selects the group. Its words can be changed once it is selected. */
 export function asGroupHeading(title, { depth, select }) {
@@ -83,6 +84,7 @@ export function renderNotePage(doc, node, frame, view) {
   }
   const fields = frame.classList?.contains('is-root') && !node._virtual && callbacks.renderFields?.(node);
   if (fields) page.appendChild(fields);
+  page.append(...[renderFacts(doc, node)].filter(Boolean));
   const rowOf = node.kind === 'row_note' && callbacks.renderRowOf?.(node);
   if (rowOf) page.appendChild(rowOf);
   if (node.kind === 'external_ref') {
@@ -114,8 +116,11 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   if (!isEmpty || groupsIn(ctx, activeNode.id)?.some((group) => group.nodes.length > 0)) return;
   // The row of fields is always there, so by itself it is not something to read.
   const page = ui.treeHost.querySelector?.('.tk-note-page');
+  // A note that was just made in a lane has a value already, and is still there to be written in.
+  const isJustMade = ctx.local.justMade === activeNode.id;
   const isMore = (el) =>
-    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) || el.querySelector('input, select, textarea');
+    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) ||
+    (!isJustMade && el.querySelector('input, select, textarea'));
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');
   const line = (text) => box.appendChild(mk(doc, 'p', '', text));
@@ -126,7 +131,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     box.appendChild(
       barButton(doc, { key: 'none-clear-own', label: say('clearFilter'), text: say('clearFilter'), run }),
     );
-  } else if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
+  } else if (shown?.hiddenCount + shown?.hiddenOthers > 0 && (canHoldItems(activeNode) || isOthers(activeNode.id))) {
     line(say('nothingMatches'));
     if (shown.canClear !== false) {
       box.appendChild(
@@ -138,7 +143,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     line(say('noWords'));
   } else {
     const canWrite = !hasOwn && offerWriting(ctx, activeNode);
-    line(hasOwn || canWrite ? say('noItems') : say('nothingYet'));
+    line(onlyOthers(shown?.others) ?? say(hasOwn || canWrite ? 'noItems' : 'nothingYet'));
     box.appendChild(
       barButton(doc, {
         key: 'none-add',
@@ -260,7 +265,7 @@ export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
   const step = local.steps.at(-1);
   if (step && step.to === local.activeContainerId) {
     if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
-    const from = local.nodes.find((n) => n.id === step.from && !n.deleted_at);
+    const from = othersPlace(step.from) ?? local.nodes.find((n) => n.id === step.from && !n.deleted_at);
     if (from) return { id: from.id, title: from.title || untitled() };
   }
   // It was opened from another screen, so going back goes there.

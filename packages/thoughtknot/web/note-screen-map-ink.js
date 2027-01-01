@@ -19,8 +19,8 @@ const say = wordsFor('noteScreenMapInk', {
 /** The points of a line that is stored as a part of what it was drawn on, in pixels. */
 const pointsOf = ({ points, size }, [dx, dy]) => points.map(([x, y]) => [x * size.width + dx, y * size.height + dy]);
 
-/** The drawings over two items or more of a note, each with those items. */
-function ringsOn({ local, ui }, frame, layout) {
+/** The drawings over two items or more of a note, each with those items. It looks at every line of every one of them. */
+export function ringsOn({ local, ui }, frame, layout) {
   const pictures = picturesOf(local, frame.dataset.nodeId).filter(({ kept }) => {
     if (kept.as !== 'page' || kept.layout !== layout || kept.free) return false;
     // It shows only on the open note. One from before it remembered its items goes along on a map alone, because only
@@ -45,10 +45,9 @@ function ringsOn({ local, ui }, frame, layout) {
 
 /**
  * The items that go with these in a note, with their boxes, because a drawing goes over them. An item can be under two
- * drawings, so what one adds is looked at again.
+ * drawings, so what one adds is looked at again. Who asks for many items of one note gives what `ringsOn` found (#3940).
  */
-export function keptTogether(ctx, frame, ids, layout) {
-  const { items, rings } = ringsOn(ctx, frame, layout);
+export function keptTogether(ctx, frame, ids, layout, { items, rings } = ringsOn(ctx, frame, layout)) {
   const all = new Set(items.filter(({ id }) => ids.includes(id)));
   for (let size = -1; size !== all.size;) {
     size = all.size;

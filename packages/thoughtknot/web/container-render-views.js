@@ -5,6 +5,7 @@ import { isBodyControlClick, renderMarkdownBody } from './markdown-body.js';
 import { drawSketch } from './note-sketch.js';
 import { UNIFIED_BLOCK_KINDS, renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { editTitle } from './note-screen-menus.js';
+import { isOthers, renderFacts } from './other-records.js';
 import { fieldWords, readWords } from './note-words.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindTabStripDragDrop } from './uxin-capture-and-tabs.js';
@@ -166,10 +167,12 @@ export function renderTableLayout(doc, layoutData, { callbacks }) {
 export function renderChartLayout(doc, layoutData, { callbacks }) {
   const wrap = mk(doc, 'div', 'tk-layout-chart');
   const list = mk(doc, 'div', 'tk-chart-bars');
+  if (layoutData.points.every((pt) => !pt.nodeId)) list.setAttribute('role', 'list');
   for (const pt of layoutData.points) {
-    const row = mk(doc, 'button', 'tk-chart-bar-row');
-    row.dataset.names = pt.nodeId;
-    row.type = 'button';
+    // A bar for a group of items leads nowhere, so there is nothing to press.
+    const row = mk(doc, pt.nodeId ? 'button' : 'div', 'tk-chart-bar-row');
+    if (pt.nodeId) Object.assign(row, { type: 'button' }).dataset.names = pt.nodeId;
+    else row.setAttribute('role', 'listitem');
     const part = (Math.abs(pt.value) / layoutData.maxVal) * 100;
     const pct = part > 0 ? Math.max(1, Math.round(part)) : 0;
     row.appendChild(mk(doc, 'span', 'tk-chart-label', pt.label));
@@ -180,7 +183,7 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
     // A bar is not the item itself, so it leads to it.
-    row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
+    if (pt.nodeId) row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
     list.appendChild(row);
   }
   wrap.appendChild(list);
@@ -255,6 +258,9 @@ export function renderLeafElement(
       words.dataset.words = field;
       el.appendChild(words);
     }
+    // Among the other records of a topic there is room for them. On a card in a note, they show once it is opened.
+    const facts = isOthers(placement?.parent_id) ? renderFacts(doc, node) : null;
+    if (facts) el.appendChild(facts);
     const sketch = drawSketch(doc, node);
     if (sketch) el.appendChild(sketch);
   }

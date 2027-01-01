@@ -27,12 +27,14 @@ import { historyRow } from './note-history.js';
 import { researchRow } from './note-research.js';
 import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
+import { undoListRow } from './note-screen-undo-list.js';
 import { usedRow } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
+import { isOthers } from './other-records.js';
 import { createThing } from './note-screen-add.js';
 import { laneRows } from './note-lane-rows.js';
 import { pickLayout } from './note-layout-keep.js';
@@ -220,6 +222,7 @@ export function renderMoreTop(ctx, body, view) {
   const toggle = (key, label, checked, fn, hint = null) =>
     body.appendChild(menuRow(doc, { key, label, hint, checked, run: fn }));
   renderUndoRows(ctx, body, run);
+  undoListRow(ctx, body);
   reviewRow(ctx, body);
   historyRow(ctx, body, { key: 'more-history' });
   toggle('more-details', say('details'), local.detailsOpen, () => run(() => ctx.setDetails(!local.detailsOpen)));
@@ -264,7 +267,7 @@ export function renderMoreTop(ctx, body, view) {
   }
   body.append(menuHeading(doc, say('zoom')), zoom);
 
-  if (!isAllAreas(activeNode.id)) {
+  if (!isAllAreas(activeNode.id) && !isOthers(activeNode.id)) {
     body.appendChild(menuHeading(doc, say('note')));
     if (ctx.canEditWords(activeNode)) {
       const write = () => run(() => ctx.editWords(activeNode.id));

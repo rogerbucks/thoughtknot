@@ -2,6 +2,7 @@
 
 import { holdPlaces } from './note-screen-glide.js';
 import { menuRow, mk } from './note-screen-menus.js';
+import { isOthers } from './other-records.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
 
@@ -11,6 +12,7 @@ const say = wordsFor('noteScreenUndo', {
   redo: 'Redo',
   nothingUndo: 'Nothing to undo.',
   nothingRedo: 'Nothing to redo.',
+  notSavedYet: 'Your last words are not saved yet, so nothing was undone.',
   hasChangedSince: 'This has changed since: {label}. Which version do you want?',
   earlier: 'Earlier',
   now: 'Now',
@@ -189,6 +191,8 @@ export async function refresh(ctx) {
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;
+  // The list of other records is not stored, and it closes by itself when nothing is left in it.
+  if (isOthers(local.activeContainerId)) return;
   if (local.activeContainerId && !local.nodes.some((n) => n.id === local.activeContainerId)) {
     ctx.openNote(ctx.backTo()?.id || local.rootNodeId, { back: true });
   }
@@ -214,7 +218,10 @@ async function takeStep(ctx, kind, { step, after = null, stuck = null, ...more }
   return void tell(describeDone(kind, out), { more: [{ label: say('redo'), run: () => go(ctx, 'redo', back) }] });
 }
 
-/** One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. */
+/**
+ * One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. `take` is a
+ * job of its own that waits its turn here (#3938).
+ */
 export function go(ctx, kind, given = null) {
   const base = ctx.coreBase();
   const run = async () => {
@@ -224,10 +231,14 @@ export function go(ctx, kind, given = null) {
       await ctx.local.ink?.saving;
       await ctx.local.arranging;
       await ctx.local.optionsSaved;
+      // Words that were just left are the last change, and they have to be saved before they can be taken back.
+      const isSaved = (await ctx.local.closing?.closed) ?? true;
+      if (!isSaved && !given && kind === 'undo') return void ctx.setStatus(say('notSavedYet'));
       await ctx.settled();
       if (!given) await ctx.readSteps(ctx);
       // It was pressed for the notes of the other vault.
       if (base !== ctx.coreBase()) return;
+      if (given?.take) return void (await given.take());
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });
       if (input) await takeStep(ctx, kind, input);
       else ctx.setStatus(kind === 'undo' ? say('nothingUndo') : say('nothingRedo'));

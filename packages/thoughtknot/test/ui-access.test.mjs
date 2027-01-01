@@ -278,12 +278,13 @@ function menuItems(file) {
 
 test('each item in the menus has its own emoji and words, and one screen has the same emoji on both pages', () => {
   const pages = ['index.html', 'mcp-shell.html'].map(menuItems);
-  const zoom = ['zoomOutBtn', 'zoomResetBtn', 'zoomInBtn', 'btnSavePreset'];
+  // The arrows belong to the button before them, and have a name of their own instead of words (#3938).
+  const wordless = ['zoomOutBtn', 'zoomResetBtn', 'zoomInBtn', 'btnSavePreset', 'btn-undo-list', 'btn-redo-list'];
   for (const [i, items] of pages.entries()) {
     assert.ok(items.size > 15, `${items.size} on page ${i}`);
     const seen = new Map();
     for (const [id, { words }] of items) {
-      if (zoom.includes(id)) continue;
+      if (wordless.includes(id)) continue;
       const parts = splitSign(words);
       assert.ok(parts && /\p{L}{2}/u.test(parts.rest), `${id}: ${words}`);
       // Without the mark after it, a sign that is also a letter shows with no colour.
@@ -395,6 +396,47 @@ test('in every theme, tabs, the open screen and the hint in an empty box can be 
   }
 });
 
+/** One colour laid thinly over another, as the style files do with `color-mix`. */
+const over = (top, under, part) => {
+  const of = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [a, b] = [of(top), of(under)];
+  const both = a.map((x, i) => Math.round(x * part + b[i] * (1 - part)));
+  return `#${both.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+};
+
+test('in every theme, words in a colour with a meaning can be read, also on a panel tinted with it', () => {
+  const css = read('mission-theme.css');
+  const usual = colours(/:root \{[\s\S]*?\n\}/.exec(css)[0]);
+  const ofApp = [...css.matchAll(/html\[data-(light|dark)-theme='([\w-]+)'\] \{([\s\S]*?)\n\}/g)].map((m) =>
+    m.slice(1),
+  );
+  const ofNotes = [...css.matchAll(/\n\.(look-[\w-]+) \{([^}]*--tk-base: [^}]*)\}/g)].map(([, name, body]) => [
+    name,
+    colours(body),
+  ]);
+  // One that leaves out a colour has that of the app.
+  const isWhole = ([, its]) => ['card', 'well', 'brand', 'sys', 'ok', 'warn', 'risk'].every((key) => its[key]);
+  assert.ok(ofNotes.filter(isWhole).length >= 3);
+  const inApp = [['light', 'blue-white', ''], ['dark', 'midnight-slate', ''], ...ofApp].map(([side, name, own]) => {
+    const all = { ...usual, ...colours(own) };
+    const keys = ['base', 'card', 'well', 'brand', 'sys', 'ok', 'warn', 'risk'];
+    return [name, Object.fromEntries(keys.map((key) => [key, all[`${key}-${side}`]]))];
+  });
+  for (const [name, theme] of [...inApp, ...ofNotes.filter(isWhole)]) {
+    for (const word of ['brand', 'sys', 'ok', 'warn', 'risk']) {
+      const backs = {
+        ...{ base: theme.base, card: theme.card, well: theme.well },
+        'its tint': over(theme[word], theme.card, 0.16),
+        'its tint on a well': over(theme[word], theme.well, 0.1),
+      };
+      for (const [back, colour] of Object.entries(backs)) {
+        const got = contrast(theme[word], colour);
+        assert.ok(got >= 4.5, `${name}: ${word} on ${back} is ${got.toFixed(2)}:1`);
+      }
+    }
+  }
+});
+
 // Colours written in a style file instead of taken from the theme. They ignore themes and Accessibility view, so each
 // count may only go down. A style file that is not here may have none. note-timeline.css comes with #3345.
 const FIXED_COLOURS = {
@@ -410,7 +452,7 @@ const FIXED_COLOURS = {
   'stage2.css': 13,
   'stage3-search-groupings.css': 6,
   'stage4-multimedia-ink.css': 4,
-  'styles.css': 19,
+  'styles.css': 13,
 };
 
 test('a message has its place under the bar of the note, however high bigger words make that bar', () => {

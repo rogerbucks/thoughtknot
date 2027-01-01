@@ -16,7 +16,7 @@ const say = wordsFor('common', {
 const sayGroup = wordsFor('actionGroups', {
   'Go to': 'Go to',
   Make: 'Make',
-  View: 'View',
+  View: 'How it looks',
   App: 'App',
   Anywhere: 'Anywhere',
   'This note': 'This note',

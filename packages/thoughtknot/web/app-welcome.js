@@ -2,7 +2,8 @@
 // notes yet. It can be left at any step, and Help opens it again. It never changes a note itself.
 
 import { keepOnTop, shownLayout, startLayout, startNote } from './app-steps.js';
-import { icon, mk } from './note-screen-menus.js';
+import { mk } from './note-screen-menus.js';
+import { buttonRow, windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const PREF = 'welcome';
@@ -154,46 +155,34 @@ export function createWelcome({
     }
     card.textContent = '';
     card.classList.toggle('is-end', !show);
-    const button = (label, cls, press) => {
-      const b = mk(doc, 'button', `tk-less-btn ${cls}`, label);
-      b.type = 'button';
-      b.onclick = press;
-      return b;
-    };
     const title = mk(doc, 'h2', '', say(`${key}Title`));
     title.tabIndex = -1;
     const words = mk(doc, 'div', '');
     words.setAttribute('role', 'status');
     if (show) words.append(mk(doc, 'p', 'tk-welcome-step', say('step', { at, count: COUNT })));
     words.append(title, mk(doc, 'p', '', say(`${key}Text`)));
-    const foot = mk(doc, 'div', 'tk-help-do');
+    const main = (label, press) => windowButton(doc, label, press, { look: 'main' });
+    const plain = (label, press) => windowButton(doc, label, press);
+    let buttons;
     if (key === 'hello') {
-      foot.append(
-        button(say('start'), 'is-main', () => {
-          go(1);
-          void run(STEPS[1].show);
-        }),
-        button(say('later'), '', leave),
-      );
+      const start = () => {
+        go(1);
+        void run(STEPS[1].show);
+      };
+      buttons = [main(say('start'), start), plain(say('later'), leave)];
     } else if (key === 'done') {
-      foot.append(
-        button(say('finish'), 'is-main', leave),
-        // Everyone is offered it, whatever they did.
-        button(say('less'), '', () => {
-          prefs().setPref('less', true);
-          leave();
-        }),
-      );
+      // Everyone is offered it, whatever they did.
+      const less = () => {
+        prefs().setPref('less', true);
+        leave();
+      };
+      buttons = [main(say('finish'), leave), plain(say('less'), less)];
     } else {
-      foot.append(
-        button(say('show'), 'is-main', () => void run(show)),
-        button(say('next'), '', () => go(at + 1)),
-      );
+      buttons = [main(say('show'), () => void run(show)), plain(say('next'), () => go(at + 1))];
     }
-    const shut = button('', 'is-icon tk-welcome-close', leave);
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
-    card.append(shut, words, foot);
+    const shut = windowButton(doc, '', leave, { look: 'icon', name: say('close'), iconName: 'close' });
+    shut.classList.add('tk-welcome-close');
+    card.append(shut, words, buttonRow(doc, ...buttons));
   }
 
   return {

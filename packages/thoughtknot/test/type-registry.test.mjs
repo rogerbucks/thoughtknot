@@ -316,7 +316,7 @@ test('buildMcpAppHtml inlines window.__TK_TYPE_REGISTRY__, stays free of unsafe 
   assert.equal(html.includes('{{TYPE_REGISTRY_JS}}'), false, 'placeholder must be replaced');
 
   // Execute the inlined type-registry IIFE inside a sandboxed VM context to confirm browser compatibility.
-  const start = html.indexOf('<script>\n    (function () {\n// Declarative built-in catalog');
+  const start = html.lastIndexOf('<script>', html.indexOf('window.__TK_TYPE_REGISTRY__ = {'));
   assert.ok(start >= 0, 'inlined type-registry script block must be present');
   const scriptEnd = html.indexOf('</script>', start);
   const scriptSrc = html.slice(html.indexOf('>', start) + 1, scriptEnd);

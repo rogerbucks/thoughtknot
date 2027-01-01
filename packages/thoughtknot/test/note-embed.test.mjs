@@ -462,3 +462,15 @@ test('a map and a drawing stand in the words, and a drawing opens the note that 
   assert.equal(fx.ws.getActiveContainerId(), 'jobs');
   assert.equal(fx.ws.inner().local.ink.picked, ink.id);
 });
+
+test('words say which of their parts shows a picture, for the gallery', async (t) => {
+  const before = ({ repo }) => {
+    const content_json = { blocks: [{ id: 'one', type: 'image', src: 'https://example.com/rose.png' }] };
+    repo.createNode({ id: 'rose', role: 'element', kind: 'note', title: 'Rose', topic: 'garden', content_json });
+  };
+  const fx = await open(t, ['[Shown here: card](tk:note/rose?as=card)'], { before });
+  const body = fx.places()[0].closest('.tk-md');
+  assert.ok(body.classList.contains('has-picture'));
+  const parts = body.children.map((el) => el.classList.contains('has-picture'));
+  assert.deepEqual(parts, [false, true, false]);
+});

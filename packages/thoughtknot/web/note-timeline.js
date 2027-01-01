@@ -406,7 +406,8 @@ export function bindTimeline(ctx) {
   bindLetGo(ctx, ctx.timeline);
   bindMoving(ctx, ctx.timeline);
   doc.addEventListener?.('keydown', (ev) => {
-    if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
+    const isTaken = ev.defaultPrevented && !ev.onlyStopsScroll;
+    if (ev.key !== ' ' || ev.ctrlKey || ev.metaKey || ev.altKey || isTaken) return;
     if (ev.shiftKey && !ctx.timeline.open) return;
     if (
       ctx.show?.isOn() ||

@@ -1,7 +1,8 @@
 // "Use the recovery key" (#3568): opens private notes and sets a new passphrase, when the passphrase is forgotten or the key
 // file is lost. The same window in both apps. The server checks the key on the notes before it changes anything.
 
-import { icon, mk } from './note-screen-menus.js';
+import { mk } from './note-screen-menus.js';
+import { buttonRow, createWindow, windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('recover', {
@@ -53,26 +54,25 @@ export function passwordField(doc, id, label, hint, autocomplete) {
 
 export function createRecover({ doc, api, onOpened, tell = () => {} }) {
   const open = ({ isKeyFileLost = false } = {}) => {
-    const opener = doc.activeElement;
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-recover');
-    dialog.setAttribute('aria-label', say('title'));
-    const button = (label, cls, type, run) => {
-      const b = mk(doc, 'button', cls, label);
-      b.type = type;
-      if (run) b.onclick = run;
-      return b;
-    };
-    const close = () => dialog.close();
-    const shut = button('', 'tk-palette-close', 'button', close);
-    shut.setAttribute('aria-label', say('cancel'));
-    shut.append(icon(doc, 'close'));
     const key = passwordField(doc, 'tk-recover-key', say('key'), say('keyHint'), 'off');
     const pass = passwordField(doc, 'tk-recover-pass', say('passphrase'), say('passphraseHint'), 'new-password');
+    const win = createWindow({
+      doc,
+      look: 'tk-recover',
+      name: say('title'),
+      closeWord: say('cancel'),
+      closesOutside: false,
+      isOnce: true,
+      onClose: () => {
+        // Neither may stay in the page.
+        key.input.value = '';
+        pass.input.value = '';
+      },
+    });
     const said = mk(doc, 'p', 'form-error');
     said.setAttribute('role', 'alert');
-    const go = button(say('go'), 'tk-less-btn is-main', 'submit');
-    const row = mk(doc, 'div', 'tk-help-do');
-    row.append(go, button(say('cancel'), 'tk-less-btn', 'button', close));
+    const go = windowButton(doc, say('go'), null, { look: 'main', type: 'submit' });
+    const row = buttonRow(doc, go, windowButton(doc, say('cancel'), win.close));
     const form = mk(doc, 'form', 'tk-help-body');
     form.noValidate = true;
     form.append(
@@ -96,7 +96,7 @@ export function createRecover({ doc, api, onOpened, tell = () => {} }) {
       try {
         const body = { recoveryKey: cleanKey(typed.key), newPassphrase: typed.passphrase };
         await api('/api/host/vault/recover', { method: 'POST', body });
-        close();
+        win.close();
         await onOpened?.();
         tell(say('done'));
       } catch (err) {
@@ -107,20 +107,10 @@ export function createRecover({ doc, api, onOpened, tell = () => {} }) {
         go.textContent = say('go');
       }
     };
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => {
-      // Neither may stay in the page.
-      key.input.value = '';
-      pass.input.value = '';
-      dialog.remove();
-      if (opener?.isConnected) opener.focus?.();
-    });
-    dialog.append(shut, form);
-    doc.body.append(dialog);
-    dialog.showModal();
+    win.dialog.append(win.shut, form);
+    win.open();
     key.input.focus();
-    return dialog;
+    return win.dialog;
   };
 
   /** Puts the button in the window that asks for the passphrase. Returns what shows it, for when there are private notes. */

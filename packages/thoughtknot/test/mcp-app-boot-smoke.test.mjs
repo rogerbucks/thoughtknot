@@ -22,6 +22,8 @@ import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
 import { showVersion } from '../web/app-version.js';
 import { createUnsent } from '../web/unsent-files.js';
+import { createOwnSaves } from '../web/own-saves.js';
+import { shortLine } from '../web/short-line.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -640,6 +642,12 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, whyFailed, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
+  ctx.createUndoMenus = (options) => {
+    seen.undo = options;
+    return { sync() {} };
+  };
+  ctx.shortLine = shortLine;
+  ctx.createOwnSaves = createOwnSaves;
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};
@@ -684,7 +692,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
   const run = new vm.Script(
-    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, newCards, chooseArea });\n})()`,
+    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, reverseConnector, newCards, chooseArea });\n})()`,
     {
       filename: 'web-app-boot.js',
     },
@@ -1458,6 +1466,94 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
   await calls.newCards.sendAgain();
   assert.equal(state.items[1].name, 'Typed offline');
   assert.equal(calls.newCards.isBusy(), false);
+});
+
+test('the whiteboard takes several changes at once, keeps the names, and says why it stopped (#3938)', async () => {
+  const kept = new Map();
+  let refused = null;
+  const respond = async (url, { method = 'GET', body } = {}) => {
+    const id = String(url).split('/').at(-1).split('?')[0];
+    if (method === 'DELETE' && id === refused) throw new Error('no answer');
+    if (method === 'DELETE') kept.delete(id);
+    if (method === 'PUT') kept.set(id, JSON.parse(body));
+    const records = String(url).includes('/items') ? [...kept.values()] : [];
+    return { ok: true, status: 200, json: async () => ({ records, zones: [], items: [] }) };
+  };
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, calls, undo } = await bootWebApp(html, respond);
+  Object.assign(state, { authenticated: true, items: [], activeTopic: 'made-up' });
+  for (const name of ['One', 'Two', 'Three']) {
+    await calls.createNoteAt(100, 100);
+    const { names } = calls.newCards;
+    const title = makeFakeElement();
+    names.place(names.of().id, title);
+    title.children[0].value = name;
+    names.end();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const labels = (kind) => Array.from(undo.stacks()[kind], (one) => one.label);
+  const named = () => [...kept.values()].map((one) => one.name);
+  assert.deepEqual(labels('undo'), ['Create note "One"', 'Create note "Two"', 'Create note "Three"']);
+  await undo.take('undo', 2);
+  assert.deepEqual(named(), ['One']);
+  assert.match(byId.get('status-strip').textContent, /Undid 2 changes\./);
+  assert.deepEqual(labels('redo'), ['Create note "Three"', 'Create note "Two"']);
+  await undo.take('redo', 2);
+  assert.deepEqual(named(), ['One', 'Two', 'Three']);
+  refused = [...kept.keys()][1];
+  await undo.take('undo', 3);
+  assert.deepEqual(named(), ['One', 'Two']);
+  assert.match(byId.get('status-strip').textContent, /Undid 1 change\. It stopped at: Create note "Two"\. .*no answer/);
+  assert.deepEqual(labels('undo'), ['Create note "One"', 'Create note "Two"'], 'what failed can be tried again');
+  refused = null;
+  await undo.take('undo', 2);
+  assert.deepEqual(named(), []);
+  await undo.take('redo', 3);
+  assert.deepEqual(named(), ['One', 'Two', 'Three']);
+});
+
+test('the whiteboard takes several changes of one record, and never saves over someone else (#3938)', async () => {
+  const fault = { code: 'aborted', error: 'Stale save' };
+  let kept = { id: 'r1', label: 'feeds', from: 'a', to: 'b', rev: 1 };
+  let whileSaving = null;
+  const respond = async (url, { method = 'GET', body } = {}) => {
+    const isLink = String(url).includes('/relations');
+    if (method === 'PUT' && isLink) {
+      const sent = JSON.parse(body);
+      if (sent.rev <= kept.rev) return { ok: false, status: 409, json: async () => fault };
+      kept = sent;
+      whileSaving?.();
+    }
+    return { ok: true, status: 200, json: async () => ({ records: isLink ? [kept] : [], zones: [], items: [] }) };
+  };
+  const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state, calls, undo } = await bootWebApp(html, respond);
+  Object.assign(state, { authenticated: true, activeTopic: 'made-up' });
+  const said = () => byId.get('status-strip').textContent;
+  const left = () => [state.undoStack.length, state.redoStack.length];
+  for (let i = 0; i < 3; i += 1) await calls.reverseConnector(kept);
+  assert.deepEqual([kept.from, kept.rev], ['b', 4]);
+  await undo.take('undo', 3);
+  assert.match(said(), /^Undid 3 changes\.$/);
+  assert.deepEqual([kept.from, kept.rev, ...left()], ['a', 7, 0, 3]);
+  await undo.take('redo', 2);
+  assert.deepEqual([kept.from, kept.rev, ...left()], ['a', 9, 2, 1]);
+
+  // Someone else changes it, and then this page does. Only its own newest change can be taken back.
+  kept = { ...kept, label: 'theirs', rev: kept.rev + 1 };
+  await calls.reverseConnector(kept);
+  await undo.take('undo', 3);
+  assert.deepEqual([kept.from, kept.label], ['a', 'theirs']);
+  assert.match(said(), /^Undid 1 change\. It stopped at: .*changed somewhere else/);
+  assert.equal(state.undoStack.length, 1, 'the one that can never be taken is not in the way');
+
+  // The user goes to the other vault during the first of two. No name of this one is shown there.
+  state.undoStack = [];
+  await calls.reverseConnector(kept);
+  await calls.reverseConnector(kept);
+  whileSaving = () => (state.undoStack = []);
+  await undo.take('undo', 2);
+  assert.match(said(), /^Undid 1 change\.$/);
 });
 
 test('Antigravity app: finance that was left out says so, and does not look empty (#3584)', async () => {

@@ -30,8 +30,8 @@ number means that the app does not do it yet.
 
 - **Four layers, one job each.** Screens ask, doors let in, rules decide, storage keeps. A new function adds to a layer and never
   goes around one (#3861).
-- **Use a shared part, or extend it for everyone** (section 2g). From #3854, a check refuses a home-made button, menu or window in
-  a new screen. A green check does not say that a part is pleasant to use, so a reviewer still looks.
+- **Use a shared part, or extend it for everyone** (sections 2g and 3). A check refuses a home-made button, menu or window in
+  a new screen file. A green check does not say that a part is pleasant to use, so a reviewer still looks.
 - **The door and the rules both check, on purpose.** Never merge the two, and never take one away because the other is there.
 - **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
   its review.
@@ -102,11 +102,14 @@ Agreed with Roger on 31 December 2026.
 
 **What is in them, and how it is shown**
 
-Agreed with Roger on 1 January 2027. Labels, help and the other languages change after Ship 4 (#3860).
+Agreed with Roger on 1 January 2027 (#3860). Labels, help and the other languages say them. New code does too, and an older name
+in the code changes only when its file is changed anyway. The names of the tools for assistants don't change. Calm view, Full view
+and Accessibility view are names of their own.
 
 | Word       | Means                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------- |
 | **Note**   | The main thing. It holds anything, other notes too                                          |
+| **Record** | Something with a kind of its own that is no note, such as a plan, a risk or a bill (#3931) |
 | **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
 | **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
 | **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
@@ -178,6 +181,21 @@ Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse
 
 An issue that is still open is agreed and not in the app yet.
 
+### The mouse, on every canvas and note
+
+Decided by Roger, 2 January 2027 (#3936).
+
+| To | Do this |
+|---|---|
+| Select several | Drag a box on empty space. Shift or ⌘ adds to it |
+| Move the view | Two fingers, right-drag, middle-drag, or Space and drag |
+| Zoom | Pinch, or ⌘/Ctrl and scroll. What is under the pointer stays there |
+
+A drag on a background never selects words. On a note, one finger moves the view.
+
+Not there yet: the selection box on Ideate and in the full drawing view, moving the full drawing view with two fingers
+or the right button, moving Ideate with a finger, and the mission map.
+
 ## 2i. Where the display choices are kept
 
 - They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
@@ -217,8 +235,45 @@ Use these before you make a new one. Older screens move over when they are next 
 | Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows. The base look shows 60% of that   |
 | Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
 | Menus    | A real menu. Never a `<select>` that runs a command                                          |
+| Undo list | What, where and when of each change, the next one first (`web/undo-list.js`). Picking a line takes the ones above it too |
 | Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
 | Opening  | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place |
+
+**Where each part is.** A new screen file is put together from these (#3854). Each is there once.
+
+| Part                     | Take it from             | Use it for                                                                  |
+| ------------------------ | ------------------------ | --------------------------------------------------------------------------- |
+| Window                   | `web/window-parts.js`    | `createWindow`: a box in front of everything, for a job                     |
+| Button in a window       | `web/window-parts.js`    | `windowButton`, and `buttonRow` for the buttons under a step                |
+| Window with steps        | `web/step-window.js`     | `createStepWindow`: a choice, a list, the work, and how it ended            |
+| Question, and yes or no  | `web/mm-chrome.js`       | `__TK_PROMPT__` and `__TK_CONFIRM__`                                        |
+| Button in a bar          | `web/note-screen-menus.js` | `barButton`, and `panelButton` for one that opens a panel                 |
+| Panel or menu            | `web/note-screen-menus.js` | `createPanels`, with `menuRow` and `menuHeading`. A sheet on a phone      |
+| Icon                     | `web/note-screen-menus.js` | `icon`                                                                    |
+| A row that can be pressed | `web/mm-chrome.js`      | `__TK_A11Y__.makeActivatable`                                               |
+| Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
+| Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
+| Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
+| Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |
+
+`test/shared-parts.test.mjs` checks each **new** file in `web/`. It may not make a button, menu or window of its own, and not be
+longer than 385 lines. Files from before are not checked, so a fix there always passes. When a part falls short, extend it.
+A part that is really new gets a line in this table, and one under "shared parts" in `scripts/review-gate.mjs`. An exception
+needs Roger's yes, and goes in the test with the number of its issue.
+
+**What each colour means.** It is the same on every screen, and never the only sign.
+
+| Name | Means |
+| --- | --- |
+| `brand` | What can be pressed or is chosen, and the bars of a chart |
+| `sys` | What the app or an assistant says or does |
+| `ok` | Done, or checked |
+| `warn` | Look at this. It is waiting, late or not certain |
+| `risk` | Wrong, blocked, or can't be undone |
+
+- In every theme, words in these colours have 4.5:1 on the page, a card and a well, and on a panel tinted with the same colour: up to
+  16% over a card, or 10% over a well. A test checks each theme, so a new theme has to pass it too.
+- On something that may lie on a well, such as a badge, the tint is at most 9%.
 
 - Words in a note take their size and colour from the note's theme, not from this table.
 - Use start and end in styles, not left and right.

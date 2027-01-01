@@ -248,6 +248,20 @@
   cursor: grabbing;
 }
 
+.tk-note-screen.is-pan-ready .tk-note-scroll,
+.tk-note-screen.is-pan-ready .tk-note-scroll * {
+  cursor: grab;
+}
+
+/* The box that a drag on empty space draws, see note-screen-band.js */
+.tk-band {
+  position: fixed;
+  z-index: 60;
+  border: 1.5px dashed var(--tk-brand);
+  background: color-mix(in srgb, var(--tk-brand) 14%, transparent);
+  pointer-events: none;
+}
+
 .tk-nm:focus,
 .tk-note-scroll:focus {
   outline: none;
@@ -1171,6 +1185,7 @@
 .tk-nm-search,
 .tk-nm-bin,
 .tk-nm-history,
+.tk-nm-steps,
 .tk-nm-loose {
   width: min(460px, calc(100% - 16px));
 }
@@ -2024,6 +2039,72 @@
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
+}
+
+/* The list beside Undo and Redo (#3938), in Notes and on the whiteboard. What would go along is marked down its side. */
+.tk-undo-arrow {
+  align-self: stretch;
+  margin-inline-start: -4px;
+  padding: 0 6px;
+}
+
+.tk-undo-arrow .tk-i {
+  width: 16px;
+  height: 16px;
+}
+
+.tk-steps-head {
+  margin: 4px 10px 8px;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-step {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-inline-start: 4px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-step.is-taken {
+  border-inline-start-color: var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.tk-step-what,
+.tk-step-where,
+.tk-step .tk-track {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tk-step-what {
+  font-weight: 600;
+}
+
+.tk-step-where {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-step .tk-track {
+  margin: 4px 0 0;
+  font-size: 14px;
 }
 
 /* The review: one change, and what to do with it. */
@@ -3029,4 +3110,29 @@
 .tk-research-earlier {
   margin: 4px 0;
   padding-inline-start: 20px;
+}
+
+/* What a record that is no note says beside its words, such as how bad a risk is (#3931). */
+.tk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+.tk-fact {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tk-fact dt {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-fact dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

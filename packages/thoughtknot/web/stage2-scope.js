@@ -1,7 +1,8 @@
 // Works out what an open container shows for the chosen research area and filter (#3336).
 
 import { evaluateFocusFilter, normalizeFocusFilter } from './focus-filter.js';
-import { ALL_AREAS, areaLabel, pruneToFilter } from './research-scope.js';
+import { areaOfOthers, othersOf } from './other-records.js';
+import { ALL_AREAS, areaLabel, isAllAreas, pruneToFilter } from './research-scope.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 
 export function legacyIdOf(node) {
@@ -49,11 +50,19 @@ export function clearFilter(ctx) {
   changeFilter(ctx, ctx.onAreaChange ? { topic: normalizeFocusFilter(ctx.local.focusFilter).topic } : null);
 }
 
+/** When the last of the other records that are open has gone, its topic opens, so that nothing acts on a list that isn't there. */
+function leaveGone(local, nodesById) {
+  const area = areaOfOthers(local.activeContainerId);
+  if (!area || nodesById.has(local.activeContainerId)) return;
+  local.activeContainerId = [othersOf(area), area].find((id) => nodesById.has(id)) ?? local.rootNodeId;
+}
+
 /** Works out what the open container shows for the current filter, and how many items that is. */
 export function scopeActiveContainer(ctx) {
   const { local } = ctx;
   const { nodesById: storedNodes, placementsByParent: stored } = buildMaps(local);
   const maps = buildScopedMaps(local, storedNodes, stored);
+  leaveGone(local, maps.nodesById);
   const activeId = maps.nodesById.has(local.activeContainerId) ? local.activeContainerId : local.rootNodeId;
   const evaluation = evaluateFocusFilter({
     nodes: local.nodes,
@@ -61,12 +70,11 @@ export function scopeActiveContainer(ctx) {
     placements: local.placements,
     filter: local.focusFilter,
   });
-  const pruned = pruneToFilter({
-    activeId,
-    ...maps,
-    evaluation,
-    countable: (n) => !isMirroredTopicNode(n) && n.kind !== 'altitude_band',
-  });
+  const countable = (n) => !n._virtual && !isMirroredTopicNode(n) && n.kind !== 'altitude_band';
+  const prune = (id) => pruneToFilter({ activeId: id, ...maps, evaluation, countable });
+  const pruned = prune(activeId);
+  // The list of everything has them in its rows.
+  const others = !isAllAreas(activeId) && maps.nodesById.has(othersOf(activeId)) ? prune(othersOf(activeId)) : null;
   const hiddenCount = pruned.totalCount - pruned.visibleCount;
   const f = evaluation.filter;
   const narrowed = Boolean(f.context_id || f.kind || f.tags.length > 0);
@@ -83,6 +91,8 @@ export function scopeActiveContainer(ctx) {
       totalCount: pruned.totalCount,
       visibleCount: pruned.visibleCount,
       hiddenCount,
+      others: others?.visibleCount ?? 0,
+      hiddenOthers: others ? others.totalCount - others.visibleCount : 0,
       // A container that holds a match stays on the screen, so it isn't marked as filtered out.
       hopByNodeId: new Map([...pruned.keptIds.map((id) => [id, 0]), ...evaluation.hopByNodeId]),
     },

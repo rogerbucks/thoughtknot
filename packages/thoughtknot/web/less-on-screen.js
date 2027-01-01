@@ -4,6 +4,7 @@
 import { startNote } from './app-steps.js';
 import { icon, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
 const PREF = 'less';
@@ -141,12 +142,6 @@ export function startLess({ doc, list, setStatus, isOverNotes }) {
     const wanted = step > 0 ? after : before;
     (wanted.disabled ? (wanted === after ? before : after) : wanted).focus();
   };
-  const button = (label, cls, run) => {
-    const b = mk(doc, 'button', `tk-less-btn ${cls}`, label);
-    b.type = 'button';
-    b.onclick = run;
-    return b;
-  };
   const take = async (step) => {
     const why = await (step.id === 'check' ? list.run('go.review') : startNote(list));
     if (why) setStatus(why);
@@ -166,14 +161,11 @@ export function startLess({ doc, list, setStatus, isOverNotes }) {
     }
     bar.textContent = '';
     if (!isAll) {
-      bar.append(button(step.label, 'is-main', () => void take(step)));
+      bar.append(windowButton(doc, step.label, () => void take(step), { look: 'main' }));
       if (parts.length > 1) {
         const row = mk(doc, 'div', 'tk-less-part');
         const to = (key, iconName, by) => {
-          const b = button('', 'is-icon', () => go(by));
-          b.append(icon(doc, iconName));
-          b.setAttribute('aria-label', say(key));
-          b.title = say(key);
+          const b = windowButton(doc, '', () => go(by), { look: 'icon', name: say(key), iconName });
           b.disabled = !parts[at + by];
           return b;
         };
@@ -183,7 +175,7 @@ export function startLess({ doc, list, setStatus, isOverNotes }) {
         bar.append(row);
       }
     }
-    bar.append(button(say(isAll ? 'fewer' : 'all'), 'is-all', toggleAll));
+    bar.append(windowButton(doc, say(isAll ? 'fewer' : 'all'), toggleAll, { look: 'all' }));
     if (had && !bar.contains(doc.activeElement)) bar.querySelector('.is-all').focus();
   };
   const stop = () => {

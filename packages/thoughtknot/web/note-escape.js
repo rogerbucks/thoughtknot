@@ -3,6 +3,7 @@
 
 import { stopDrawing } from './note-pen-off.js';
 import { isBehind } from './note-screen-undo.js';
+import { focusItem } from './note-screen-keys.js';
 import { isAway, isDrawing } from './note-show-keys.js';
 import { openTimeline } from './note-timeline.js';
 
@@ -12,6 +13,13 @@ function endInnermost(ctx) {
   // A line that went wrong goes first, and the pen stays for the next one.
   if (ctx.inkController?.dropStroke()) return true;
   if (isDrawing(ctx) || ink.isRubbing || ink.isAdding) return (stopDrawing(ctx), true);
+  // After a panel such as Style or Move, the focus is on the bar of the item and not on the item.
+  const { selectedNodeId: id, activeContainerId } = ctx.local;
+  // A press on the background selects the open note itself, which doesn't show.
+  if (id && id !== activeContainerId) {
+    focusItem(ctx, id);
+    return (ctx.selectItem(null), true);
+  }
   if (!ctx.local.timelineOpen || !ctx.timeline?.data) return false;
   // From the timeline of a group, back to that of the note first.
   if (ctx.timeline.open) return (ctx.timeline.toMain(), true);

@@ -31,6 +31,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'find',
   },
   {
+    id: 'otherRecords',
+    title: 'See plans, goals, risks and bills in Notes',
+    also: 'other records kinds money spend decisions questions references people missing not shown topic empty',
+    steps: [
+      'Open a topic in Notes.',
+      'Press the number of other records under its name.',
+      'Open a kind, such as Risks. A double press on one opens it.',
+    ],
+    at: ['notes', ''],
+  },
+  {
     id: 'document',
     title: 'Read a note as one page',
     also: 'document page report article contents headings numbers print read',
@@ -133,7 +144,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'Give the items in a note a number field, such as a cost.',
       'Press Layout and choose Dashboard, Scatter or Blocks by size.',
-      'Below the layouts, choose which number it goes by.',
+      'Below the layouts, choose which number it goes by. For a data table, "A bar for" adds up each group.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -214,9 +225,9 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Sort things into lanes on a board',
     also: 'kanban lanes status stage drag move tasks to do doing done trello plan',
     steps: [
-      'Open a note that holds other notes, press Layout and choose Board.',
+      'In a note that holds others, press Layout, then Board. Options, then Group, chooses the lanes.',
       'Drag an item to another lane. Its field or tag changes with it.',
-      'To choose what the lanes are, press Options, then Group.',
+      'To start a note in a lane, press the lane or an item in it, then the + button.',
     ],
     at: ['notes'],
     run: 'layout',
@@ -355,7 +366,11 @@ export const HELP_TOPICS = Object.freeze([
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
-    steps: ['In your notes, press {undo}.', 'Or press More, then Undo. On a phone, press Tools first.'],
+    steps: [
+      'In your notes, press {undo}.',
+      'Or press More, then Undo. On a phone, press Tools first.',
+      'To go back several changes, press Undo or redo several, and pick how far.',
+    ],
     run: 'note.history',
   },
   {

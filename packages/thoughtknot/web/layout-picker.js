@@ -3,6 +3,7 @@
 
 import { fieldsFor, rawOf } from './note-fields-data.js';
 import { canHaveFields, formulaOf, isEmptyValue } from './field-values.js';
+import { LAYOUTS, LAYOUT_KINDS } from './layout-list.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { allLinks } from './note-screen-used.js';
 import { extractNodeTags } from './tags-ui.js';
@@ -130,15 +131,6 @@ const say = wordsFor('layouts', {
   overlapWords: 'venn diagram circles common both shared tags',
 });
 
-/** The layouts of each kind. The words of a layout are its name, what it looks like, and other words for it. */
-const KINDS = Object.freeze({
-  arrange: ['flow', 'columns', 'grid', 'main', 'gallery', 'tabs'],
-  read: ['document', 'fold', 'flashcards'],
-  plan: ['board', 'checklist', 'steps', 'cycle', 'bydate', 'calendar', 'schedule', 'hill'],
-  think: ['spatial', 'mind', 'network', 'hierarchy', 'boxes', 'matrix', 'pyramid', 'fishbone', 'overlap'],
-  numbers: ['table', 'dashboard', 'compare', 'pivot', 'chart', 'scatter', 'blocks'],
-});
-
 /** The picture of each as boxes: x, y, width and height of one after the other. */
 const PICTURES = Object.freeze({
   flow: '2,3,60,8,2,14,60,8,2,25,60,8,2,36,60,6',
@@ -180,8 +172,7 @@ const PICTURES = Object.freeze({
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
 
-export const LAYOUTS = Object.freeze(Object.values(KINDS).flat());
-/** A layout from a newer app shows as a list. */
+/** The words of a layout are its name, what it looks like, and other words for it. One from a newer app shows as a list. */
 export const layoutName = (mode) => say(LAYOUTS.includes(mode) ? mode : 'flow');
 
 function picture(doc, id) {
@@ -301,7 +292,7 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
     const query = picker.find.value.trim().toLowerCase();
     picker.first = null;
     picker.kinds.textContent = '';
-    for (const kind of [null, ...Object.keys(KINDS)]) {
+    for (const kind of [null, ...Object.keys(LAYOUT_KINDS)]) {
       const run = () => {
         picker.kind = kind;
         picker.draw();
@@ -320,7 +311,7 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
       );
     }
     const far = (one) => farFrom(one, query);
-    const found = Object.entries(KINDS)
+    const found = Object.entries(LAYOUT_KINDS)
       .filter(([kind]) => !picker.kind || picker.kind === kind)
       .map(([kind, all]) => [kind, all.filter((one) => !query || fits(one, query)).sort((a, b) => far(a) - far(b))])
       .filter(([, left]) => left.length > 0)

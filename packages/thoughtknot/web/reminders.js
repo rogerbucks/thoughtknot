@@ -3,6 +3,7 @@
 
 import { FIRST_SETTINGS, dueNow, instantAt, offeredTimes } from './reminder-times.js';
 import { icon, mk } from './note-screen-menus.js';
+import { createWindow } from './window-parts.js';
 import { clockAt, region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -413,46 +414,42 @@ export function createReminders({ doc, host, setStatus, now = Date.now, storage 
   };
 
   function build() {
-    const dialog = mk(doc, 'dialog', 'tk-palette tk-help tk-reminders');
-    const shut = button('', 'tk-palette-close', () => dialog.close());
-    shut.setAttribute('aria-label', say('close'));
-    shut.append(icon(doc, 'close'));
-    const title = mk(doc, 'h2', 'tk-help-title');
-    title.id = 'tk-reminders-title';
-    title.tabIndex = -1;
-    dialog.setAttribute('aria-labelledby', title.id);
+    const win = createWindow({
+      doc,
+      look: 'tk-reminders',
+      closeWord: say('close'),
+      // Escape goes back to the list, when that is where the question came from.
+      stays: (by) => {
+        if (by !== 'escape' || !asking?.isBack) return false;
+        back();
+        return true;
+      },
+      onClose: () => {
+        asking = null;
+        onSet = null;
+        const at = doc.activeElement;
+        if (at && at !== doc.body && !win.dialog.contains(at)) return true;
+        if (opener?.isConnected) opener.focus?.();
+        else if (card) card.querySelector('h2').focus();
+        else focusPage();
+        return true;
+      },
+    });
+    const title = win.title();
     const body = mk(doc, 'div', 'tk-help-body');
     const said = mk(doc, 'p', 'tk-palette-said');
     said.setAttribute('role', 'alert');
     const head = mk(doc, 'div', 'tk-remind-head');
-    head.append(title, shut);
-    dialog.append(head, body, said);
-    dialog.addEventListener('click', (ev) => ev.target === dialog && dialog.close());
-    dialog.addEventListener('cancel', (ev) => {
-      if (!asking?.isBack || ev.target !== dialog) return;
-      ev.preventDefault();
-      back();
-    });
-    // The screen under it has keys of its own, and they may not hear these.
-    dialog.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dialog.addEventListener('close', () => {
-      asking = null;
-      onSet = null;
-      const at = doc.activeElement;
-      if (at && at !== doc.body && !dialog.contains(at)) return;
-      if (opener?.isConnected) opener.focus?.();
-      else if (card) card.querySelector('h2').focus();
-      else focusPage();
-    });
-    doc.body.append(dialog);
-    ui = { dialog, title, body, said };
+    head.append(title, win.shut);
+    win.dialog.append(head, body, said);
+    ui = { win, dialog: win.dialog, title, body, said };
   }
   const show = () => {
     if (!ui) build();
     ui.said.textContent = '';
     if (!ui.dialog.open) {
       opener = doc.activeElement;
-      ui.dialog.showModal();
+      ui.win.open();
     }
     draw();
     ui.title.focus();

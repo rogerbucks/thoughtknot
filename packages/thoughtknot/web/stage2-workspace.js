@@ -28,6 +28,7 @@ import { createNoteScreen, renderNoteScreen } from './note-screen.js';
 import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
+import { wayToOthers } from './other-records.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
 import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
@@ -93,7 +94,7 @@ function renderStage(ctx) {
   const trail = computeBreadcrumbTrail(
     local.rootNodeId,
     activeNode.id,
-    [...placementsByParent.values()].flat(),
+    [...[...placementsByParent.values()].flat(), ...wayToOthers(nodesById)],
     nodesById,
   );
   const savedOverrides = local.viewOverrides.filter((v) => v.target_container_id === activeNode.id);

@@ -2,9 +2,10 @@
 // larger, so nothing runs off the side. A map, a table and a chart are one picture. Zooming out moves nothing. A note can
 // be kept to open at a zoom, for each kind of screen. The wheel, fingers and keys are in `note-screen-zoom-moves.js`.
 
+import { canvasOf } from './item-place.js';
 import { attachContainerNav } from './container-nav-bar.js';
 import { clampZoom, computeContainerFitScale, stepZoom } from './container-nav-bar-core.js';
-import { endView } from './note-screen-canvas.js';
+import { endView, scrollCanvas } from './note-screen-canvas.js';
 import { followItem } from './note-screen-item.js';
 import { fillZoom, keptFor, percent, screenKind } from './note-screen-zoom-menu.js';
 import { wordsFor } from './words.js';
@@ -13,7 +14,7 @@ const say = wordsFor('noteScreenZoom', {
   zoomNow: 'Zoom, now {percent}',
   note: 'Note',
   ctrlScrollPinch: '⌘/Ctrl and scroll, or pinch, to zoom',
-  dragEmptySpace: 'Drag an empty space to move around',
+  dragEmptySpace: 'Right-drag, or hold Space and drag, to move around. Drag empty space to select',
   zoom: '+ and - zoom, 0 is 100%',
   fitsEverythingWidth: '1 fits everything, 2 the width, 3 what is selected',
   slash: '/ opens the commands',
@@ -59,7 +60,8 @@ function measure({ ui }) {
 }
 
 /** What is at a place on the screen, and where in it, to have it there again after the zoom. */
-function holdAt({ doc, ui }, [x, y]) {
+function holdAt(ctx, [x, y]) {
+  const { doc, ui } = ctx;
   const { treeHost, scroll } = ui;
   const under = (doc.elementsFromPoint?.(x, y) ?? []).find((el) => treeHost.contains(el));
   const el = under?.closest(ITEM) ?? treeHost.querySelector(`.is-root${ITEM}`);
@@ -68,8 +70,11 @@ function holdAt({ doc, ui }, [x, y]) {
   const at = [(x - was.left) / was.width, (y - was.top) / was.height];
   return () => {
     const now = el.getBoundingClientRect();
-    scroll.scrollLeft += now.left + at[0] * now.width - x;
-    scroll.scrollTop += now.top + at[1] * now.height - y;
+    const left = (scroll.scrollLeft || 0) + now.left + at[0] * now.width - x;
+    const top = (scroll.scrollTop || 0) + now.top + at[1] * now.height - y;
+    // A canvas gets the room for that. Words wrap to the width there is, so other layouts don't.
+    if (canvasOf(treeHost.querySelector(`.is-root${ITEM}`))) scrollCanvas(ctx, max(0, left), max(0, top));
+    else Object.assign(scroll, { scrollLeft: left, scrollTop: top });
   };
 }
 

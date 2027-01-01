@@ -2,6 +2,7 @@
 // because each of these hears of a press before the next one does.
 
 import { watchPresses } from './note-fields-data.js';
+import { bindLanePress } from './note-new-button.js';
 import { bindComments } from './note-screen-comments.js';
 import { bindEscape } from './note-escape.js';
 import { bindDragging } from './note-screen-drag.js';
@@ -10,6 +11,7 @@ import { bindHighlights } from './note-screen-highlight-bar.js';
 import { bindPickedInk } from './note-screen-ink-drag.js';
 import { bindKeys, stopOf } from './note-screen-keys.js';
 import { bindPicking, ITEM, stopPicking } from './note-screen-pick.js';
+import { watchTyping } from './note-read-layouts.js';
 import { createSlash } from './note-screen-slash.js';
 import { openTextTable, pressTable } from './note-text-table.js';
 import { bindToDos } from './note-screen-to-do.js';
@@ -75,6 +77,8 @@ function letGoOutside(ctx) {
 }
 
 export function bindWork(ctx) {
+  // Before what is selected is let go of, because the + button is named again then.
+  bindLanePress(ctx);
   letGoOutside(ctx);
   dropSecondPress(ctx);
   selectBeforeTyping(ctx);
@@ -86,6 +90,7 @@ export function bindWork(ctx) {
   bindComments(ctx);
   bindHighlights(ctx);
   bindEditing(ctx);
+  watchTyping(ctx);
   // The list is made here, because what it offers can change words too.
   ctx.slashFor = (box, noteId) => createSlash(ctx, box, noteId);
   ctx.openTextTable = (place) => openTextTable(ctx, place);

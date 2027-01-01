@@ -28,8 +28,8 @@ export const viewNow = ({ ui: { scroll } }) => [scroll.scrollLeft || 0, scroll.s
 
 /** Keeps the view of a canvas where it is, after it was drawn again with more or less room before its start. */
 export function holdView(ctx) {
-  const { doc, local, ui } = ctx;
-  const { scroll, stageBody, treeHost } = ui;
+  const { local, ui } = ctx;
+  const { treeHost } = ui;
   const root = treeHost.querySelector?.('.is-root');
   const canvas = canvasOf(root);
   const was = local.canvasRoom;
@@ -41,6 +41,13 @@ export function holdView(ctx) {
   // One that is drawn in several steps can have been scrolled since.
   const [x, y] = local.viewWas ?? viewNow(ctx);
   const [left, top] = [x + dx, y + dy];
+  scrollCanvas(ctx, left, top);
+}
+
+/** Puts the view of a canvas at a place, and makes room after it when there is less to scroll than that. */
+export function scrollCanvas(ctx, left, top) {
+  const { doc, ui } = ctx;
+  const { scroll, stageBody } = ui;
   if (left === (scroll.scrollLeft || 0) && top === (scroll.scrollTop || 0)) return;
   Object.assign(scroll, { scrollLeft: left, scrollTop: top });
   if (scroll.scrollLeft >= left - 1 && scroll.scrollTop >= top - 1) return;

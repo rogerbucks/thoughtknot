@@ -20,6 +20,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { ITEM } from './note-screen-pick.js';
 import { undoThis } from './note-screen-undo.js';
 import { drawEmbed } from './note-embed.js';
+import { createTypedAhead } from './note-typed-ahead.js';
 import { turnShown } from './note-way.js';
 import { optionsOf } from './note-options.js';
 import { canShowLooks, createWordsBox } from './note-screen-words-box.js';
@@ -55,6 +56,7 @@ const say = wordsFor('noteScreenEdit', {
   trySave: 'Try to save again',
   tryAgain: 'Try again',
   notSaved: 'Not saved: {reason}',
+  notAdded: 'Not added, because the words were not open: {text}',
 });
 
 const PAUSE_MS = 900;
@@ -63,6 +65,8 @@ const SHOWN_MS = 10_000;
 const DOUBLE_MS = 280;
 const NO_WORDS = new Set(['dataset', 'external_ref', 'grouping', 'ink', 'altitude_band', 'journal', 'section']);
 const CONTROL = 'a, button, summary, select, input, textarea, audio, video';
+/** In a box that is open, the box itself is not a control beside the words. */
+const CONTROL_BESIDE = 'a, button';
 const nodeOf = (local, id) => local.nodes.find((n) => n.id === id && !n.deleted_at) || null;
 
 /** Whether a note has words of its own that the user can change. An assistant's window has no way to. */
@@ -463,7 +467,7 @@ export function bindEditing(ctx) {
   ctx.stopEditing = () => stopEditing(ctx);
   ctx.canEditWords = (node) => canEditWords(ctx, node);
   ctx.hasOwnWords = (node) => hasOwnWords(ctx, node);
-  let waiting = null;
+  const ahead = createTypedAhead(ctx);
   let isDown = false;
   let letGo = null;
   const on = (at, name, fn) => at.addEventListener?.(name, fn, true);
@@ -480,10 +484,19 @@ export function bindEditing(ctx) {
   on(doc, 'pointerup', lift);
   on(doc, 'pointercancel', lift);
   on(doc, 'visibilitychange', () => doc.hidden && void local.editing?.saveNow());
-  on(ui.treeHost, 'dblclick', () => clearTimeout(waiting));
+  on(ui.treeHost, 'dblclick', () => ahead.isOpening() || ahead.drop());
   // Runs before the press selects anything, so it can tell whether the item was selected already.
   on(ui.treeHost, 'click', (ev) => {
-    clearTimeout(waiting);
+    const { closing } = local;
+    // A second press in a box that is on its way back changes nothing, so that no letter is lost.
+    if (closing?.isWanted && closing.frame.contains(ev.target) && ahead.isOpening()) return;
+    ahead.drop();
+    const openSoon = (go, ms) => ahead.hold(go, ms, (text) => ctx.setStatus(say('notAdded', { text })));
+    // The box that was just left is still saving. The words open again after that, and what is typed meanwhile goes in.
+    if (closing?.frame.contains(ev.target) && !ev.target.closest(CONTROL_BESIDE)) {
+      const at = { from: closing.box.selectionStart ?? closing.box.value.length, before: '' };
+      return openSoon(() => startEditing(ctx, closing.id, { key: closing.key, at }), 0);
+    }
     const drawn = ev.target.closest?.('[data-words]');
     if (!drawn || ev.target.closest(CONTROL) || ev.shiftKey || ev.ctrlKey || ev.metaKey || local.picked) return;
     // Something shown inside the words is not a part of them.
@@ -499,8 +512,8 @@ export function bindEditing(ctx) {
     const part = drawn.dataset.words;
     // A table opens by itself, so that it is not typed as signs (#3456).
     const go = () =>
-      ctx.pressTable({ target: ev.target, noteId: id, part }) || void startEditing(ctx, id, { key: part, el, at });
-    waiting = setTimeout(go, isOpen ? 0 : DOUBLE_MS);
+      ctx.pressTable({ target: ev.target, noteId: id, part }) ? null : startEditing(ctx, id, { key: part, el, at });
+    openSoon(go, isOpen ? 0 : DOUBLE_MS);
   });
   on(ui.treeHost, 'keydown', (ev) => {
     if (ev.key !== 'Enter' || ev.isComposing || ev.target.dataset?.tableAt === undefined || isFixed(ev.target)) return;

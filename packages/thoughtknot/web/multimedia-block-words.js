@@ -4,10 +4,10 @@ import { wordsFor } from './words.js';
 
 /** What stands in the place of a private one, by its type. */
 export const sayLocked = wordsFor('lockedMedia', {
-  image: '🔒 Tier 1 private image hidden in Tier 2 view',
-  audio: '🔒 Tier 1 private audio hidden in Tier 2 view',
-  video: '🔒 Tier 1 private video hidden in Tier 2 view',
-  file: '🔒 Tier 1 private file hidden in Tier 2 view',
+  image: '🔒 Private image, not shown in research',
+  audio: '🔒 Private audio, not shown in research',
+  video: '🔒 Private video, not shown in research',
+  file: '🔒 Private file, not shown in research',
 });
 
 export const say = wordsFor('mediaBlocks', {

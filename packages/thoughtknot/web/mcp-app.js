@@ -65,7 +65,7 @@
     tableRecords: 'Table of records',
     curatedPage: 'Curated Page',
     pickPage: 'Curated Publisher page',
-    livePage: 'Live View (auto)',
+    livePage: 'As it is now',
     privatePart: '🔒 Private dependency — open in Local PWA',
     owner: 'Owner: {owner}',
     inkPoints: { one: 'Canvas Ink ({count} pt)', other: 'Canvas Ink ({count} pts)' },
@@ -227,7 +227,7 @@
     legendConnect: 'Connect From → To',
     legendInk: 'Freehand Ink',
     legendLasso: 'Lasso → Spawn Goal',
-    hintPan: 'Scroll or drag to pan canvas',
+    hintPan: 'Two fingers, right-drag or Space and drag to move',
     hintZoom: '⌘/Ctrl + scroll to zoom',
     hintReset: 'Click % to reset 100%',
     hintFit: 'Fit frames notes in view',
@@ -2059,6 +2059,11 @@
     } else if (field.type === 'select') {
       control = mk('select');
       const opts = Array.isArray(field.enum) ? field.enum.slice() : [];
+      const names = {
+        trust_status: formatTrustLabel,
+        default_layout: window.__TK_CONTAINERS_UI__?.formatContainerLayoutLabel,
+      };
+      const nameOf = names[field.key] ?? choiceName;
       if (val !== undefined && val !== null && val !== '' && !opts.includes(String(val))) {
         opts.unshift(String(val));
       }
@@ -2068,7 +2073,9 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : choiceName(opt));
+        // A name from an older app that is not offered any more can read like one that is.
+        const isOlder = field.key === 'default_layout' && !field.enum?.includes(opt);
+        const o = mk('option', '', isOlder ? `${nameOf(opt)} (${opt})` : nameOf(opt));
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
@@ -2174,13 +2181,14 @@
   }
 
   /** Every field of the note that is open, for those that the note screen does not show. */
-  function openFieldsOfNote(id) {
-    const find = () => state.items.find((one) => one.id === id);
+  function openFieldsOfNote(id, nodes = []) {
+    const { collection, id: at } = PAGE.recordAt(nodes.find((one) => one.id === id)) ?? { collection: 'items', id };
+    const find = () => getStoreList(collection).find((one) => one.id === at);
     if (!find()) return [];
     // The note may have been changed since the last reading, and an older copy must not be saved over it.
     const run = async () => {
       await stage2Host.readAgain().catch(() => {});
-      if (find()) openForm('items', find());
+      if (find()) openForm(collection, find());
     };
     return [{ label: PAGE.recordWords('allFields'), wide: true, run }];
   }
@@ -3723,7 +3731,7 @@
     if (el.hostAuthBtn) {
       const signOut = async ({ isSure = false } = {}) => {
         const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
-        // As in the browser app: a private to-do that was typed and not added is asked about first.
+        // The same check as in the browser app. This window writes only Research so far, so it finds nothing here.
         if (!isSure && stage2Host?.getNotes?.()?.unsavedIn?.('/api/core/private/', 'toDoDrafts').length)
           return void files?.unsent.askToDrop(document, () => signOut({ isSure: true }));
         // The notes go out of sight at the press, however long storing takes.
@@ -4134,6 +4142,8 @@
   if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
     canvasNav = window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
       contentEl: el.nodes,
+      pan: true,
+      layers: () => [el.nodes, el.ink, el.edges],
       onZoomChange: (z) => {
         const val = z === 1 ? '' : `scale(${z})`;
         const orig = z === 1 ? '' : '0 0';
