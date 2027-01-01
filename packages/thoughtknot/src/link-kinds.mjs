@@ -5,6 +5,22 @@ import { Refusal } from './schema.mjs';
 
 const OWN_KINDS = new Set([ROW_LINK, LINK_FIELD]);
 export const isOwnKind = (kind) => OWN_KINDS.has(kind);
+/** For a list of the links that people and assistants make and check: these are part of a note and a table, and are not in it. */
+export const NOT_OWN_KINDS = `kind NOT IN ('${ROW_LINK}', '${LINK_FIELD}')`;
+/**
+ * The names of fields that link notes to a table, so an ordinary field doesn't get one of them. An assistant may not know
+ * that there is such a field, so nothing is refused to it for that.
+ */
+export const linkFields = (db, { actorKind }) =>
+  actorKind === 'ai'
+    ? []
+    : db
+        .prepare(
+          `SELECT f.id, json_extract(f.properties_json, '$.name') AS name FROM edges f
+           WHERE f.kind = '${LINK_FIELD}' AND f.deleted_at IS NULL AND EXISTS (SELECT 1 FROM edges e
+             WHERE e.kind = '${ROW_LINK}' AND e.deleted_at IS NULL AND json_extract(e.properties_json, '$.field') = f.id)`,
+        )
+        .all();
 /** Says that a link is written by those rules. A symbol can't come in with a request. */
 export const BY_THE_TABLE = Symbol('by the table');
 

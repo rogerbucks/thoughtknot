@@ -107,23 +107,22 @@ function usedWords(used, rows) {
 }
 
 const isOneRow = (rows) => rows?.length === 1 && rows[0][0] === rows[0][1];
-/** How many notes link to what goes, or nothing. A note with two such fields counts for each. */
-function linkedWords(notes, rows) {
-  const count = notes.reduce((sum, one) => sum + one.count, 0);
+/** How many notes link to what goes, or nothing. */
+function linkedWords(count, rows) {
   return count > 0 ? say(rows === null ? 'linkedTable' : isOneRow(rows) ? 'linked' : 'linkedMany', { count }) : '';
 }
 
 /** What goes with rows, or with a whole table, when they are removed. `said` is for the message afterwards. */
 export async function whatGoes(ctx, table, rows = null) {
   const asked = { table, ...(rows ? { rows } : {}) };
-  const [{ elsewhere, first, holds }, { used, notes = [] }] = await Promise.all([
+  const [{ elsewhere, first, holds }, { used, linked = 0 }] = await Promise.all([
     ctx.ask(`${ctx.coreBase()}/data/notes`, asked),
     askLinks(ctx, 'uses', asked),
   ]);
   const names = first && { title: first.title || untitled(), place: first.in || untitled() };
   const text = elsewhere > 1 ? say('asWellMore', { ...names, count: elsewhere - 1 }) : say('asWell', names ?? {});
   const pointing = usedWords(used, rows);
-  const ask = [elsewhere > 0 && text, pointing, linkedWords(notes, rows)].filter(Boolean).join(' ');
+  const ask = [elsewhere > 0 && text, pointing, linkedWords(linked, rows)].filter(Boolean).join(' ');
   return { ask: ask || null, said: holds > 0 ? ` ${say('holds', { count: holds })}` : '' };
 }
 

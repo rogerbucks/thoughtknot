@@ -136,19 +136,17 @@ export function usersOf(db, { table, rows = null }, isGone = false, counts = () 
     const about = first.map((row) => ({ row, name: names.about(refTo(id, row)).name ?? null }));
     used.push({ table: id, title: of.title, column: col, name: column.header, count, rows: about });
   }
-  return { used, notes: isGone ? [] : notesThatLink(db, table, ranges) };
+  return { used, ...(isGone ? { notes: [], linked: 0 } : notesThatLink(db, table, ranges)) };
 }
 
-/** The notes that link to these rows, for each field of theirs, with the first few by name. */
+/** The notes that link to these rows, for each field of theirs, with the first few by name, and how many there are in all. */
 function notesThatLink(db, table, ranges) {
-  const fields = Map.groupBy(
-    linksFromNotes(db, table).filter(({ row }) => ranges === null || isInRanges(ranges, row)),
-    ({ name }) => name ?? '',
-  );
-  return [...fields].map(([name, links]) => {
+  const all = linksFromNotes(db, table).filter(({ row }) => ranges === null || isInRanges(ranges, row));
+  const notes = [...Map.groupBy(all, ({ name }) => name ?? '')].map(([name, links]) => {
     const notes = new Map(links.map(({ note, title }) => [note, { note, title }]));
     return { name, count: notes.size, notes: [...notes.values()].slice(0, NAMED) };
   });
+  return { notes, linked: new Set(all.map(({ note }) => note)).size };
 }
 
 /** The links between these tables, for a map: one for each column that points to one of them, with how many cells do. */

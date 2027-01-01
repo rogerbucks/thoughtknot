@@ -39,19 +39,19 @@ const isSame = (a, b) => nameKey(a ?? '') === nameKey(b);
 const edgesOn = (db, table, note) =>
   db.prepare(`SELECT e.*, f.id AS field ${LIVE} AND e.to_id = ? AND e.from_id = ? ORDER BY e.rowid`).all(table, note);
 
-/** The fields of a table, those with a link first. One that has none is only a name that can be used again. */
-const fieldsOf = (db, table) =>
+/** The fields of a table or of all, those with a link first. One that has none is only a name that can be used again. */
+const fieldsOf = (db, table = null) =>
   db
     .prepare(
       `SELECT f.*, ${NAME} AS name, EXISTS (SELECT 1 FROM edges e WHERE ${IS_ONE} AND ${FIELD} = f.id AND e.deleted_at IS NULL)
-         AS is_used FROM edges f WHERE f.kind = '${LINK_FIELD}' AND f.to_id = ? AND f.from_id = f.to_id
+         AS is_used FROM edges f WHERE f.kind = '${LINK_FIELD}' AND f.to_id = COALESCE(?, f.to_id) AND f.from_id = f.to_id
        ORDER BY is_used DESC, f.rowid`,
     )
     .all(table);
 
-/** Whether another field has this name: one of links to the same table, or an ordinary field of notes. */
-function isTaken(db, table, name, except = null) {
-  const others = fieldsOf(db, table).filter((one) => one.id !== except && one.is_used);
+/** Whether another field has this name: one of links, to whichever table, or an ordinary field of notes. */
+function isTaken(db, name, except = null) {
+  const others = fieldsOf(db).filter((one) => one.id !== except && one.is_used);
   const plain = db.prepare('SELECT name FROM fields WHERE deleted_at IS NULL').all();
   return [...others, ...plain].some((one) => isSame(one.name, name));
 }
@@ -61,7 +61,7 @@ const taken = (name) => `There is a field called "${name}" already.`;
 export function linkNameTaken(db, row, patch) {
   if (row.kind !== LINK_FIELD || patch.properties_json === undefined) return null;
   const { name } = JSON.parse(patch.properties_json);
-  return isTaken(db, row.to_id, name, row.id) ? taken(name) : null;
+  return isTaken(db, name, row.id) ? taken(name) : null;
 }
 
 /** The row that is meant: by its link, or by a name that only one row has. */
@@ -84,12 +84,13 @@ const needUser = (work) => {
 /** Names a field, or gives it another name. One that no note shows now gives way, so no two ever have one name. */
 function giveName(repo, work, name, own = null, ctx) {
   const { db, id } = work;
-  if (isTaken(db, id, name, own?.id)) throw new Refusal('conflict', taken(name));
-  const all = fieldsOf(db, id);
+  if (isTaken(db, name, own?.id)) throw new Refusal('conflict', taken(name));
+  // One of a table in the Bin can't be changed, and keeps its name.
+  const all = fieldsOf(db).filter((one) => !one.deleted_at);
   const put = (one, to) => updateEdge(repo.studioDb, one.id, one.rev, { properties_json: { name: to } }, { ...ctx, [BY_THE_TABLE]: true }); // prettier-ignore
   for (const one of all.filter((other) => other.id !== own?.id && isSame(other.name, name))) {
     let n = 2;
-    while (all.some((other) => isSame(other.name, `${name} ${n}`)) || isTaken(db, id, `${name} ${n}`)) n += 1;
+    while (all.some((other) => isSame(other.name, `${name} ${n}`)) || isTaken(db, `${name} ${n}`)) n += 1;
     put(one, `${name} ${n}`);
   }
   if (own) return void put(own, name);

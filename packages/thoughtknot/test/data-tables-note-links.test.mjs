@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import { dataOfStep } from '../src/core-data-history.mjs';
-import { createField } from '../src/core-repo-fields.mjs';
+import { updateEdge } from '../src/core-repo-crud.mjs';
+import { changeField, createField, deleteField } from '../src/core-repo-fields.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { putBackNode } from '../src/core-repo-bin.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
+import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { refTo } from '../web/row-links.js';
 import { GROK, MAC, PHONE, start } from './data-tables-fixture.mjs';
 
@@ -254,4 +256,65 @@ test('a field without a link is not made, and its name goes with the last link',
   fx.empty();
   const log = fx.db.db.prepare("SELECT COUNT(*) FROM revisions WHERE instr(diff_json, 'Secret') > 0").pluck().get();
   assert.deepEqual([count(), log], [0, 0]);
+});
+
+test("the links that the user checks don't hold these, and no save or change of a link can make or alter one", (t) => {
+  const fx = firms(t);
+  const other = fx.repo.createNode({ role: 'element', kind: 'note', title: 'Shed', topic: 'garden' }, MAC).id;
+  const { id } = fx.repo.createEdge({ from_id: fx.note, to_id: other, kind: 'related' }, MAC);
+  fx.link([fx.ref(1), fx.ref(2)]);
+  const coordinator = { researchDb: fx.db, researchRepo: fx.repo };
+  const store = new SqliteVaultStore(fx.dir, { coordinator, autoLockMs: 0, disablePrivate: true });
+  assert.deepEqual(store.list('research', 'relations').map((one) => one.id), [id]); // prettier-ignore
+  const own = fx.db.db.prepare("SELECT * FROM edges WHERE kind IN ('row_link', 'link_field')").all();
+  assert.equal(own.length, 3);
+  const save = (recordId, more) => {
+    const record = { from: fx.note, to: other, topic: 'garden', trust_status: 'not checked', ...more };
+    return store.save({ zone: 'research', collection: 'relations', id: recordId, record });
+  };
+  const refused = { code: 'schema', message: /made by the app itself/ };
+  for (const edge of own) {
+    assert.equal(store.get('research', 'relations', edge.id), null);
+    assert.throws(() => save(edge.id, { kind: 'related' }), refused);
+    assert.throws(() => updateEdge(fx.db, edge.id, edge.rev, { properties_json: {} }, MAC), refused);
+  }
+  const { rev } = fx.db.db.prepare('SELECT rev FROM edges WHERE id = ?').get(id);
+  for (const kind of ['row_link', 'link_field']) {
+    assert.throws(() => save('made-kind', { kind }), refused);
+    assert.throws(() => updateEdge(fx.db, id, rev, { kind }, MAC), refused);
+    save(`made-${kind}`, { label: kind });
+    assert.equal(fx.db.db.prepare('SELECT kind FROM edges WHERE id = ?').pluck().get(`made-${kind}`), 'relates_to');
+  }
+});
+
+test('a note that links through two fields is one note in the question before a row goes', (t) => {
+  const fx = firms(t);
+  fx.link([fx.ref(1)]);
+  fx.link([fx.ref(1)], [], { name: 'Maker' });
+  assert.deepEqual([fx.uses([1]).linked, fx.uses([1]).notes.length, fx.uses([2]).linked], [1, 2, 0]);
+});
+
+test('a name is for one field, also of another table or an ordinary one, and an assistant is not told why', (t) => {
+  const fx = firms(t);
+  fx.link([fx.ref(1)]);
+  const first = fx.id;
+  const old = fx.ref(1);
+  fx.make(['Name'], [['Kim']]);
+  assert.throws(() => fx.link([fx.ref(1)]), { code: 'conflict' });
+  fx.link([fx.ref(1)], [], { name: 'Owner' });
+  assert.throws(() => fx.rename('Owner', 'supplier'), { code: 'conflict' });
+  assert.throws(() => createField(fx.db, { name: 'supplier', kind: 'text' }, MAC), { code: 'conflict' });
+  const cost = createField(fx.db, { name: 'Cost', kind: 'number' }, MAC);
+  assert.throws(() => changeField(fx.db, cost.id, cost.rev, { name: 'Owner' }, MAC), { code: 'conflict' });
+  const byGrok = createField(fx.db, { name: 'Supplier', kind: 'text' }, GROK);
+  assert.equal(byGrok.name, 'Supplier');
+  // A name that no note shows now can be used for the other table.
+  fx.link([], [fx.ref(1)], { name: 'Owner' });
+  fx.id = first;
+  const { entry } = fx.rename('Supplier', 'Owner');
+  assert.deepEqual(fx.rowsOn(), [['Owner', 1]]);
+  assert.equal(fx.undo(entry).status, 'stuck');
+  deleteField(fx.db, byGrok.id, MAC);
+  assert.equal(fx.undo(entry).status, 'done');
+  assert.deepEqual([fx.rowsOn(), fx.fields().fields[0].links], [[['Supplier', 1]], [old]]);
 });
