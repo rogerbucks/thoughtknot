@@ -131,3 +131,45 @@ test('Open all opens and Fold all closes, also what a filter or a new note had o
   assert.equal(isShut(fx, 'garden'), false);
   await both();
 });
+
+test('the search in a note says that a closed note has a match', async (t) => {
+  const fx = await openAll(t);
+  await fx.pressKey('f');
+  const box = fx.byKey('find-words');
+  box.value = 'hinge';
+  box.oninput();
+  const count = fx.all().find((el) => el.className === 'tk-find-count');
+  assert.match(count.textContent, /1 hidden/);
+});
+
+test('the row for everything else is no note: Enter and a press open and close it', async (t) => {
+  const fx = await openAll(t);
+  const row = () => titled(fx, NO_TOPIC)[0];
+  const ev = { key: 'Enter', target: row(), preventDefault() {}, stopPropagation() {} };
+  row().closest('.tk-tree-host').dispatch('keydown', ev);
+  await rest();
+  assert.equal(isShut(fx, NO_TOPIC), false);
+  assert.equal(fx.ws.inner().local.activeContainerId, ALL_AREAS);
+  await fx.click(row().querySelector('.tk-container-head'));
+  assert.equal(isShut(fx, NO_TOPIC), true);
+});
+
+test('the keyboard goes on from the button that was pressed', async (t) => {
+  const fx = await openAll(t);
+  const now = () => fx.doc.activeElement?.dataset.k;
+  for (const _ of ['open', 'close']) {
+    arrow(fx, 'garden').focus();
+    await fx.click(arrow(fx, 'garden'));
+    assert.equal(fx.doc.activeElement, arrow(fx, 'garden'));
+  }
+  for (const key of ['openAll-*', 'foldAll-*']) {
+    fx.byKey(key).focus();
+    await fx.press(key);
+    assert.equal(now(), key);
+  }
+  fx.byKey('all-full-text').focus();
+  await fx.press('all-full-text');
+  assert.equal(now(), 'reset-view');
+  await fx.press('reset-view');
+  assert.equal(now(), 'all-full-text');
+});

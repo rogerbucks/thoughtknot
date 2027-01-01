@@ -1,5 +1,5 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
-import { isTitlesOnly, keepView } from './all-notes.js';
+import { focusKept, isTitlesOnly, keepView } from './all-notes.js';
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
@@ -192,6 +192,7 @@ function renderStage(ctx) {
         arrive(ctx);
         arriveAtSpot(ctx);
         glide(ctx);
+        focusKept(ctx);
         ctx.lookForMotion?.();
       },
     },

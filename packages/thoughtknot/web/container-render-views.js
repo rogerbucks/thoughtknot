@@ -79,11 +79,12 @@ export function sizeSpatialFrame(frame, body, items) {
 }
 
 /** The button that folds a note inside the open one. */
-export function renderExpander(doc, { node, isShut, toggle }) {
+export function renderExpander(doc, { node, isShut, toggle, placeId }) {
   const button = mk(doc, 'button', 'tk-expander', isShut ? '▸' : '▾');
   button.type = 'button';
   button.setAttribute('aria-expanded', String(!isShut));
   button.setAttribute('aria-label', say('whatIsIn', { name: node.title || untitled() }));
+  button.dataset.k = `fold-${placeId}`;
   // The name of the note stands beside it, so Accessibility view writes no words there.
   button.dataset.tkNoWords = '';
   if (isShut) Object.assign(button.dataset, { quicklookType: 'collapsed_container', quicklookId: node.id });
