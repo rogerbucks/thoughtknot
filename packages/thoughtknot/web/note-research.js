@@ -83,7 +83,9 @@ function ask(ctx, note) {
   const mine = { of: note.id, nodes: local.nodes, found: had, isPrivate };
   local.research = mine;
   const read = async () => {
-    const get = (at) => ctx.userApi()(`${at}?note=${encodeURIComponent(note.id)}`);
+    // Taken now: the user can sign out while the kept words are read.
+    const door = ctx.userApi();
+    const get = (at) => door(`${at}?note=${encodeURIComponent(note.id)}`);
     const plain = () => get(`${ctx.coreBase()}/research`).catch(() => null);
     // What was typed in a form before the app closed. A private reason is kept with the key of Private.
     await bringDraftsBack(ctx, ctx.getZone());
