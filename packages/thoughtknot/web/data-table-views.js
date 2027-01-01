@@ -6,7 +6,7 @@ import { lookAgain, modelOf, reload, waysOf } from './data-table-model.js';
 import { openRow } from './data-table-row.js';
 import { lostRows, readCell } from './data-table-save.js';
 import { openBook } from './field-answers.js';
-import { isEmptyValue, isNumberKind } from './field-values.js';
+import { isEmptyValue, isNumberKind, readValue } from './field-values.js';
 import { getLayout } from './layout-registry.js';
 import { drawPickers } from './layout-pivot.js';
 import { canEnd } from './date-fields.js';
@@ -38,6 +38,7 @@ const say = wordsFor('dataViews', {
   needsChoice: 'A board needs a column with a list to choose from. Add one in the table.',
   needsDate: 'This needs a column with dates. Add one in the table.',
   needsNumber: 'A chart needs a column with numbers. Add one in the table.',
+  noneOf: 'No row here has a number in {name}.',
   needsValue: 'The rows are still empty.',
   pickers: 'What this shows',
   lanes: 'Lanes',
@@ -225,6 +226,12 @@ function drawBars(ctx, { node, places, nodesById, pick, drawChart }) {
   const { size } = measuresOf(ctx, node.id, [...nodesById.values()]);
   if (!size) return say('needsValue');
   pick('size', say('bars'), size.id, numbers, (id, { measures }) => ({ measures: { ...measures, size: id } }));
+  const isIt = (item) => {
+    const { fits, empty } = readValue(size, item.properties_json[size.id]);
+    return fits && !empty;
+  };
+  // The chart of a note would take the next number, and the list above would name another.
+  if (![...nodesById.values()].some(isIt)) return say('noneOf', size);
   const drawn = drawChart({ ctx, node, places, nodesById, callbacks: { onSelect: ctx.selectItem } });
   // The list above says which number it is, where there is one.
   return ctx.local.activeContainerId ? drawn.slice(-1) : drawn;
@@ -320,6 +327,8 @@ export function renderDataView(ctx, node, { as, nth = 0, isFixed = false, kept =
   view.draw = () => (ctx.local.press ? void ctx.local.press.then(told) : told());
   view.drawNow = () => drawAll(view);
   view.rows = () => model.last.get(as)?.rows ?? [];
+  // Two presses on a row are about the row, and don't open the table.
+  body.ondblclick = (ev) => ev.stopPropagation();
   // Else they would be about the table as a whole, which is the item of the note here.
   wrap.onkeydown = (ev) => {
     if (['Delete', 'Backspace'].includes(ev.key)) ev.stopPropagation();

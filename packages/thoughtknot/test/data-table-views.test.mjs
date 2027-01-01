@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openData } from './data-table-fixture.mjs';
 import { PAGE_WORDS } from './page-words.mjs';
+import { unsavedIn } from '../web/unsaved-words.js';
 
 const core = '/api/core/research';
 
@@ -180,4 +181,57 @@ test('Delete on a row of a view does nothing to the table', async (t) => {
   let isStopped = false;
   fx.wrap().onkeydown({ key: 'Delete', target: fx.item('Rose'), stopPropagation: () => (isStopped = true) });
   assert.ok(isStopped);
+});
+
+test('a chart of a column without numbers says so, and never shows those of another one', async (t) => {
+  const columns = [
+    { name: 'Plant', kind: 'text' },
+    { name: 'Price', kind: 'number' },
+    { name: 'Spent', kind: 'number' },
+  ];
+  const rows = [
+    ['Rose', '12', null],
+    ['Fern', '4', null],
+  ];
+  const fx = await openView(t, 'chart', { columns, rows });
+  assert.equal(fx.has('tk-chart-bar-row').length, 2);
+  await fx.choose('size', 'c_3');
+  assert.equal((await fx.stored()).measures.size, 'c_3');
+  assert.match(fx.said(), /No row here has a number in Spent/);
+  assert.equal(fx.has('tk-chart-bar-row').length, 0);
+});
+
+test('two presses on a row stay in the note', async (t) => {
+  const fx = await openView(t, 'board');
+  let isStopped = false;
+  fx.has('tk-dtv-body')
+    .at(-1)
+    .ondblclick({ stopPropagation: () => (isStopped = true) });
+  assert.ok(isStopped);
+});
+
+test('leaving the vault lets go of the rows of a view and of the panel of a row', async (t) => {
+  const fx = await openView(t, 'board');
+  await fx.tap(fx.item('Rose'));
+  const { local, screen } = fx.ws.inner();
+  const [model] = [...local.dataTables.values()].filter((one) => one.isWhole);
+  assert.ok(model.last.size > 0);
+  assert.ok(screen.fill['data-row']);
+  await fx.ws.leaveVault();
+  fx.zone = 'private';
+  fx.ws.enterVault();
+  assert.equal(model.last.size, 0);
+  assert.equal(model.pages.size, 0);
+  assert.equal(screen.fill['data-row'], undefined);
+});
+
+test('a value that waits is listed once, also when the table and a view of it both show it', () => {
+  const field = { id: 'c_1', name: 'Plant', kind: 'text', choices: [], settings: {} };
+  const drafts = new Map([['1/c_1', { row: 1, field, value: 'Tulip' }]]);
+  const model = () => ({ drafts, pending: new Map(), lost: [] });
+  const dataTables = new Map([
+    ['/api/core/research/t', model()],
+    ['/api/core/research/t/whole', model()],
+  ]);
+  assert.deepEqual(unsavedIn({ unsaved: new Map(), dataTables }, '/api/core/research/'), ['Tulip']);
 });
