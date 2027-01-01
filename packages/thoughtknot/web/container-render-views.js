@@ -204,6 +204,7 @@ export function renderLeafElement(
     inkVisible = true,
     activeZone = 'research',
     altitude = null,
+    isTitle = false,
     callbacks,
   },
 ) {
@@ -229,7 +230,9 @@ export function renderLeafElement(
   if (altBadge) titleRow.appendChild(altBadge);
   el.appendChild(titleRow);
 
-  if (node.kind === 'dataset' && callbacks.renderData) {
+  if (isTitle) {
+    // Its words are drawn when it is opened.
+  } else if (node.kind === 'dataset' && callbacks.renderData) {
     el.appendChild(callbacks.renderData(node, { readOnly, nth: placement?.id }));
   } else if (UNIFIED_BLOCK_KINDS.has(node.kind || 'note')) {
     el.appendChild(

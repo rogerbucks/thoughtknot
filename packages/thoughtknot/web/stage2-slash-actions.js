@@ -1,5 +1,6 @@
 // Stage 2 slash insert/mutation handlers and root workspace fallback placement synthesis (#3167).
 
+import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
@@ -130,7 +131,7 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   if (topicChanged || !local.rootNodeId || !rootExists) {
     local.rootNodeId = pickRootNodeId(local.nodes, topic);
     local.activeContainerId = local.rootNodeId;
-    local.activeOverride = null;
+    local.activeOverride = viewKeptFor(local, local.activeContainerId);
     local.activeGroupingId = null;
   }
   if (topic) local.lastPreferredTopic = topic;
@@ -224,7 +225,7 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
     role: 'container',
     kind: 'all_areas',
     title: allResearch(),
-    default_layout: 'flow',
+    default_layout: 'fold',
     _virtual: true,
   });
   const held = new Set(areas.map((a) => a.id));
@@ -250,7 +251,7 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
       n.kind !== 'grouping' &&
       (n.role === 'container' || isMirroredIdeateItem(n) || isLooseElement(n)),
   );
-  placements.set(ALL_AREAS, [...areas, ...strays].map(link));
+  placeAll(local, { nodes, placements, areas, strays, link });
   return { nodesById: nodes, placementsByParent: placements };
 }
 

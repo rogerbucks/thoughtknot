@@ -241,6 +241,22 @@
   cursor: pointer;
 }
 
+/* How many items a topic holds, in the list of everything (#3902) */
+.tk-held-count {
+  color: var(--tk-muted, inherit);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The list of everything in full can be hundreds of screens long. What is out of sight is not laid out until it is near. */
+.tk-container.is-root.layout-flow[data-node-id='*']
+  :is(.layout-body-flow, .layout-body-document, .layout-body-grid, .layout-body-columns)
+  > .tk-slot
+  > .tk-element {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 320px;
+}
+
 /* As high as its row, or as high as the user set (#3398) */
 .tk-slot.is-row-high {
   display: grid;

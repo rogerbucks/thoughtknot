@@ -1,4 +1,5 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
+import { isTitlesOnly, keepView } from './all-notes.js';
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
@@ -153,13 +154,18 @@ function renderStage(ctx) {
     inkStrokes: local.inkStrokes,
     inkVisible: Boolean(inkSummary.globalVisible && inkSummary.containerVisible),
     activeZone: ctx.getZone(),
-    overridesByContainer: layoutsNow(ctx, activeNode),
+    overridesByContainer: layoutsNow(ctx, activeNode, nodesById),
     activeTabByContainer: local.activeTabByContainer,
-    collapsedIds: shutIn(ctx, activeNode, eff),
+    collapsedIds: shutIn(ctx, activeNode, eff, {
+      nodesById,
+      placementsByParent,
+      isFiltered: shown.canClear && shown.active,
+    }),
     unrolledMirrorPaths: local.unrolledMirrorPaths,
     steppedInIds: local.steppedInIds,
     stepInOnDoubleClick: Boolean(getStepInSetting()),
     searchQuery: local.searchQuery,
+    isTitles: ctx.show?.how !== 'slides' && isTitlesOnly(local),
     callbacks: {
       ...makeTreeCallbacks(ctx, nodesById, activeNode),
       // Long containers are drawn in several steps, so mark the items once they are all there.
@@ -304,7 +310,9 @@ export function createStage2Workspace({
       renderStage(ctx)
     ),
     setOverride: (next) =>
-      local.activeContainerId ? (endLine(ctx), (local.activeOverride = next), renderStage(ctx)) : undefined,
+      local.activeContainerId
+        ? (endLine(ctx), keepView(local, next), (local.activeOverride = next), renderStage(ctx))
+        : undefined,
     applyTemporaryOverride: (patch) =>
       ctx.setOverride({
         ...(local.activeOverride || { target_container_id: local.activeContainerId, owner_id: 'reader', name: '' }),

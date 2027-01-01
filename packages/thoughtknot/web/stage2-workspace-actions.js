@@ -1,5 +1,6 @@
 // Stage 2 Workspace actions: auto-layout, slash commands, timeline wiring, drop-to-capture & tab tear-off (#3115 Slices 4-5).
 
+import { isTitlesOnly, toggleInAll } from './all-notes.js';
 import { ensureChildSlot, normalizeFocusFilter, renderFocusFilterRibbon } from './focus-filter.js';
 import { tidyMap } from './note-screen-map-tidy.js';
 import { nameFields } from './note-fields-data.js';
@@ -243,7 +244,11 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       local.activeTabByContainer.set(cid, tabId);
       renderStage();
     },
-    onToggleCollapse: (p) => toggleSet(local.collapsedIds, p),
+    onToggleCollapse: (p) => {
+      if (!isTitlesOnly(local)) return void toggleSet(local.collapsedIds, p);
+      toggleInAll(local, p);
+      renderStage();
+    },
     onToggleMirror: (p) => toggleSet(local.unrolledMirrorPaths, p),
     onStepIn: (id) => {
       local.steppedInIds.add(id);
