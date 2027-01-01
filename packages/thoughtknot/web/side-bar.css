@@ -255,7 +255,7 @@
 }
 
 /* The bar and the strip have these two already. */
-@container side-frame (min-width: 760px) {
+@container side-frame (min-width: 640px) {
   .tk-note-bar > [data-k='back'] {
     display: none;
   }
@@ -281,7 +281,7 @@
   }
 }
 
-@container side-frame (max-width: 759.98px) {
+@container side-frame (max-width: 639.98px) {
   .tk-side-frame > :is(.tk-side, .tk-side-strip) {
     display: none;
   }

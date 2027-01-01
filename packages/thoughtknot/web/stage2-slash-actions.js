@@ -4,7 +4,7 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
-import { addOthers, areaOfOthers, recordKind } from './other-records.js';
+import { addOthers, areaOfOthers, isOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { allResearch, newTitle } from './common-words.js';
@@ -139,8 +139,13 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
   if (local.pendingFocusContainerId) {
     const targetId = local.pendingFocusContainerId;
     local.pendingFocusContainerId = null;
+    const own = local.pendingStart;
+    local.pendingStart = null;
     const target = local.nodes.find((x) => x && x.id === targetId && !x.deleted_at);
-    local.cannotOpen = !target;
+    // The list of the other records of a topic is no note that is stored.
+    const isList = isOthers(targetId) && local.nodes.some((x) => x.id === areaOfOthers(targetId) && !x.deleted_at);
+    local.cannotOpen = !target && !isList;
+    if (isList) local.activeContainerId = targetId;
     if (target) {
       local.activeContainerId = target.id;
       local.activeOverride = null;
@@ -150,6 +155,8 @@ export function syncRootForTopicAndFocus(local, preferredTopic = '') {
       const underArea = target.kind !== 'grouping' && (isAllAreas(local.rootNodeId) || isMirroredTopicNode(root));
       if ((!hasParentPlc && !underArea) || !local.rootNodeId) local.rootNodeId = target.id;
     }
+    // Back to a note of another topic returns to the same place in it, with the view that was tried there.
+    if (own && !local.cannotOpen) Object.assign(local, { returnTop: own.top, activeOverride: own.view });
   }
 }
 

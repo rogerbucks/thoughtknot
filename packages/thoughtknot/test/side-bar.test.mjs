@@ -1,6 +1,7 @@
 // The side bar of the notes (#3851), pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { keepSide, openRows } from '../web/side-bar-keep.js';
 import { makeStorage, openRealScreen } from './note-screen-fixture.mjs';
 
 const WIDE = 1440;
@@ -132,9 +133,21 @@ test('a note that is kept in two places asks which one, with the one it was open
 
 test('Back opens the view that was open there', async (t) => {
   const fx = await open(t, 'jobs');
-  const { local } = fx.ws.inner();
+  const row = { target_container_id: 'jobs', owner_id: 'app:view', persistence: 'saved', name: 'By date' };
+  const me = { actorKind: 'human', actorId: 'human' };
+  const view = fx.repo.createViewOverride({ ...row, deltas_json: { v: 1, layout: 'grid', at: 1 } }, me);
+  await fx.ws.load();
+  const isOn = (id) => fx.byKey(`view-${id}`).attrs['aria-pressed'];
+  await press(fx, `view-${view.id}`);
   fx.ws.inner().openNote('gate');
-  assert.equal(local.steps.at(-1).view, 'first');
+  fx.ws.inner().openNote('jobs');
+  await press(fx, 'view-first');
+  fx.ws.inner().openNote('seeds');
+  await press(fx, 'side-back');
+  assert.deepEqual([isOn('first'), isOn(view.id)], ['true', 'false']);
+  await press(fx, 'side-way');
+  await press(fx, 'side-step-0');
+  assert.deepEqual([fx.ws.getActiveContainerId(), isOn(view.id)], ['jobs', 'true']);
 });
 
 test('a note of another topic opens in its own topic, and Back returns to the first one', async (t) => {
@@ -155,8 +168,33 @@ test('a note of another topic opens in its own topic, and Back returns to the fi
   await press(fx, 'side-arrow-*/house');
   await fx.click(nameOf(fx, 'roof'));
   assert.deepEqual([fx.scope, fx.ws.getActiveContainerId()], ['house', 'roof']);
+  const { ui } = fx.ws.inner();
   await press(fx, 'side-back');
   assert.deepEqual([fx.scope, fx.ws.getActiveContainerId()], ['garden', 'garden']);
+  ui.scroll.scrollTop = 340;
+  await fx.click(nameOf(fx, 'roof'));
+  assert.equal(ui.scroll.scrollTop, 0, 'it opens at its top');
+  await press(fx, 'side-back');
+  assert.equal(ui.scroll.scrollTop, 340, 'and Back returns to the same place');
+});
+
+test('the other records of another topic open from their row', async (t) => {
+  const fx = await open(t, 'garden', { scope: 'garden' });
+  const props = { _legacy_collection: 'topics', _legacy_id: 'house' };
+  const house = { id: 'house', role: 'container', kind: 'note', title: 'House', topic: 'house' };
+  fx.repo.createNode({ ...house, properties_json: props });
+  fx.repo.createNode({
+    ...{ id: 'leak', role: 'element', kind: 'risks', title: 'Leak', topic: 'house' },
+    properties_json: { _legacy_collection: 'risks', _legacy_id: 'leak' },
+  });
+  await fx.ws.load();
+  await press(fx, 'side-show-topics');
+  await press(fx, 'side-arrow-*/house');
+  const list = fx.all().find((el) => /^\*others/.test(el.dataset.side ?? ''));
+  assert.ok(list, tree(fx).join());
+  await fx.click(nameOf(fx, list.dataset.side));
+  const { local } = fx.ws.inner();
+  assert.deepEqual([fx.scope, local.activeContainerId, local.cannotOpen], ['house', list.dataset.side, false]);
 });
 
 test('it folds away to a strip with Back and Up, by button and by key, and stays so', async (t) => {
@@ -191,4 +229,18 @@ test('nothing of the old notes stays in it when the notes change to those of ano
   assert.deepEqual(tree(fx), []);
   assert.equal(fx.byKey('side-head'), undefined);
   assert.deepEqual([...fx.ws.inner().side.openPrivate.keys()], [], 'which private rows are open is kept apart');
+});
+
+test('which private rows are open is never written down', async (t) => {
+  const fx = await open(t);
+  const storage = makeStorage();
+  fx.doc.defaultView.localStorage = storage;
+  fx.zone = 'private';
+  const ctx = fx.ws.inner();
+  openRows(ctx).set('secret-row', true);
+  keepSide(ctx, { show: 'topics' });
+  assert.match(storage.getItem('tk.side-bar'), /topics/);
+  assert.doesNotMatch(storage.getItem('tk.side-bar'), /secret-row/);
+  fx.zone = 'research';
+  assert.ok(!openRows(ctx).has('secret-row'));
 });

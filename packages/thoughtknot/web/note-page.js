@@ -264,8 +264,8 @@ function drawnOn(local, id) {
   return noteAround(local, on)?.id ?? on;
 }
 
-/** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
-export function openNote(ctx, opened, back) {
+/** Leaves the note that is open for another one, which is drawn next. Gives where that one starts. */
+export function turnTo(ctx, opened, back) {
   const { local, ui } = ctx;
   const id = drawnOn(local, opened);
   // A drawing is no page. It opens where it is, and is selected there.
@@ -286,6 +286,12 @@ export function openNote(ctx, opened, back) {
     writeNext: back ? null : id,
   });
   ui.scroll.scrollTop = 0;
+  return { top: was.top, view: local.activeOverride };
+}
+
+/** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
+export function openNote(ctx, opened, back) {
+  turnTo(ctx, opened, back);
   ctx.renderStage();
 }
 
