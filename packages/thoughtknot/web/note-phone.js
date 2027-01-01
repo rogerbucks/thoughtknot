@@ -12,7 +12,7 @@ import { canHoldItems } from './note-page.js';
 import { barButton, menuHeading, menuRow, panelButton } from './note-screen-menus.js';
 import { both, say } from './note-screen-words.js';
 import { bindSwipes } from './note-swipes.js';
-import { canHaveViews, isTable } from './note-views.js';
+import { canHaveViews, showsRows } from './note-views.js';
 
 export function bindPhone(ctx, screen) {
   bindNavigate(ctx, screen);
@@ -66,14 +66,14 @@ export function drawTools(ctx, screen, view) {
   const row = (key, label, run, hint = null) => menuRow(doc, { key, label, hint, run });
   const closing = (run) => () => (screen.panels.close({ refocus: false }), void run());
   body.textContent = '';
-  if (canHoldItems(view.activeNode))
+  const isOfRows = showsRows(ctx, view.activeNode);
+  if (canHoldItems(view.activeNode) && !isOfRows)
     body.append(
       row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)),
       row('p-options', say('options'), opens('options'), say('optionsHave')),
       row('p-present', say('present'), opens('present'), say('presentHas')),
     );
-  else if (isTable(view.activeNode))
-    body.append(row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)));
+  else if (isOfRows) body.append(row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)));
   const isDrawing = Boolean(ctx.inkController?.getState().drawMode);
   const canHold = screen.canHoldHere();
   const { activeContainerId: id } = ctx.local;

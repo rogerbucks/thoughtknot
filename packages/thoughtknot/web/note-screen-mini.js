@@ -8,7 +8,7 @@ import { OVERVIEW, boxLayouts } from './note-overview.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
 import { saveSize, sizable } from './note-screen-size.js';
-import { shownNote } from './note-views.js';
+import { shownNote, showsRows } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMini', {
@@ -31,6 +31,8 @@ export function layoutsNow(ctx, activeNode, nodesById = new Map()) {
   const shown = shownNote(ctx, activeNode);
   const { default_layout: layout_mode, default_chrome: chrome, nesting_style } = shown;
   const own = Object.fromEntries(Object.entries(local.activeOverride ?? {}).filter(([, value]) => value !== null));
+  // The layout is that of the rows, and the table that they are in is the one thing in the note.
+  if (showsRows(ctx, activeNode)) return now.set(activeNode.id, { chrome, nesting_style, ...own, layout_mode: 'flow' });
   if (shown !== activeNode) now.set(activeNode.id, { layout_mode, chrome, nesting_style, ...own });
   else if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
   return (now.get(activeNode.id)?.layout_mode ?? layout_mode) === OVERVIEW ? boxLayouts(nodesById, now) : now;

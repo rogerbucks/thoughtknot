@@ -76,10 +76,9 @@ test('a view shows a live note that holds items, and anything else gets one answ
   fx.note('old', 'Old');
   gone(fx, 'old');
   fx.repo.createNode({ id: 'item', role: 'element', kind: 'note', title: 'Item', topic: 'garden' }, ME);
-  fx.note('table', 'Table', { kind: 'dataset' });
   const view = fx.make('app:view', { v: 1, from: 'bills' });
   const no = { code: 'not_found', message: 'What the view should show is not there any more.' };
-  for (const from of ['nowhere', 'old', 'item', 'table', 'jobs', 7, { id: 'bills' }]) {
+  for (const from of ['nowhere', 'old', 'item', 'jobs', 7, { id: 'bills' }]) {
     assert.throws(() => fx.make('app:view', { v: 1, from }), no, JSON.stringify(from));
     assert.throws(() => fx.make('app:draft', { v: 1, of: view.id, from }), no);
     assert.throws(() => change(fx, view, { v: 1, from }), no);
@@ -124,9 +123,12 @@ test('an assistant gets the same answers with such a view as without one, and ca
       'then',
     );
   };
+  fx.note('prices', 'Quoll', { kind: 'dataset' });
   const before = await ask();
+  assert.doesNotMatch(before, /Quoll/);
   const view = fx.make('app:view', { v: 1, from: 'bills', filter: filter('Okapi') }, { name: 'Zebra' });
   fx.make('app:draft', { v: 1, of: view.id, filter: filter('Tapir') });
+  fx.make('app:view', { v: 1, from: 'prices', filter: filter('Numbat', 'c_1') }, { name: 'Dingo' });
   assert.equal(await ask(), before);
   const refusals = [];
   for (const from of ['bills', 'nowhere']) {

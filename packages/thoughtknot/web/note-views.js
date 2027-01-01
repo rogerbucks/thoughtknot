@@ -17,6 +17,8 @@ const LOOK = new Set([
   // The note whose items it shows, where that is another one (#3841).
   'from',
 ]);
+/** What of it names fields, or the columns of a data table. */
+const OF_FIELDS = ['columns', 'widths', 'looks', 'sort', 'filter', 'colours', 'totals', 'group', 'lanes', 'dates', 'pivot', 'matrix', 'measures']; // prettier-ignore
 /** What a note keeps that is about its items, and so goes with them. */
 const OF_ITEMS = ['tree', 'links', 'known', 'space', 'boxes'];
 /** What a note keeps in itself and not beside it, each under the name it has there. */
@@ -85,12 +87,22 @@ export function canHaveViews({ local }, id) {
 /** A topic lists what belongs to it, and that has no place in it. */
 const isTopic = (note) => note?.kind === 'topics' || Boolean(parse(note?.properties_json)._legacy_collection);
 
-/** Whether a view of `id` can show what is in this note: it is here, and holds items of its own. */
+/** Whether a view of `id` can show what is in this note: it is here, and holds items of its own, or rows. */
 export const canShowFrom = (ctx, from, id) =>
-  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || isTable(n) || n.kind === 'grouping')); // prettier-ignore
+  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || n.kind === 'grouping')); // prettier-ignore
 
 /** Whether the open note shows the items of another one. They have no place here, so none can be given one here. */
 export const showsOthers = ({ dataFrom }, id) => Boolean(dataFrom?.isHere) && dataFrom.note === id;
+
+/** Whether the open note shows the rows of a data table: it is one, or its view shows one (#3841). */
+export const showsRows = ({ local }, note) =>
+  isTable(note) || (showsOthers(local, note?.id) && isTable(local.nodes.find((n) => n.id === local.dataFrom.id)));
+
+/** Whose options a data table shows with: its own, or those of the open note where a view of that shows the table. */
+export const optionsHome = ({ local }, id) =>
+  local.dataFrom && local.dataFrom.id === id && showsRows({ local }, { id: local.dataFrom.note })
+    ? local.dataFrom.note
+    : id;
 
 /** The live places of the items that a note shows, which are those of another one where its view says so. */
 export const placesShown = ({ placements, dataFrom }, id) => {
@@ -234,12 +246,27 @@ export function sourceOf(ctx, id, view = openView(ctx, id)) {
   return from === null ? null : { note: id, id: from, isHere: canShowFrom(ctx, from, id) };
 }
 
+/**
+ * What changes when a view goes to another source. Each data table has columns of its own, under the same ids as the next one,
+ * so what was set for those of one says nothing about the other. Back at the source that was saved, what was saved is there.
+ */
+export function withFrom(ctx, id, view, from) {
+  const was = { ...view.look, ...view.draft }.from ?? null;
+  const isNote = (one) => one === null || ctx.local.nodes.some((n) => n.id === one && !isTable(n));
+  if (was === from || (isNote(was) && isNote(from))) return { from };
+  const isSaved = (view.look.from ?? null) === from;
+  return { from, ...Object.fromEntries(OF_FIELDS.map((key) => [key, (isSaved && view.look[key]) || null])) };
+}
+
 function compose(ctx, id, view, own) {
   const now = { ...view.look, ...view.draft };
   const source = sourceOf(ctx, id, view);
   const theirs = source?.isHere ? readRow(ctx.local.noteOptions.find(isOf(source.id))) : null;
   const kept = theirs ? { ...withoutKeys(own, OF_ITEMS), ...pick(theirs, (key) => OF_ITEMS.includes(key)) } : own; // prettier-ignore
   const deltas = { ...withoutLook(kept), ...now };
+  // Rows can't be a list or a canvas.
+  const isOfRows = source?.isHere && isTable(ctx.local.nodes.find((n) => n.id === source.id));
+  if (isOfRows && !TABLE_LAYOUTS.includes(deltas.layout)) deltas.layout = TABLE_LAYOUTS[0];
   // A view that says nothing about it goes down, also when the first one goes another way.
   if (now.treeWay || kept.tree) deltas.tree = { ...kept.tree, way: now.treeWay ?? 'down' };
   // On a canvas the space is where the items are, and that is the same in every view.

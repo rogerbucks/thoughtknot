@@ -241,12 +241,12 @@ export const HELP_TOPICS = Object.freeze([
   },
   {
     id: 'data-from',
-    title: 'Show what is in another note',
+    title: 'Show what is in another note or table',
     also: 'data from source view other note same items twice report dashboard linked table reference',
     steps: [
-      'Press + beside the tabs, then Data from, and choose the note.',
+      'Press + beside the tabs, then Data from, and choose the note or the table.',
       'It opens as a new view. Its layout, filter and order are its own.',
-      'The items stay where they are. What you add here goes in there.',
+      'What is in it stays where it is. An item that you add here goes in that note.',
     ],
     at: ['notes'],
   },

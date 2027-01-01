@@ -6,7 +6,7 @@ import { untitled } from './common-words.js';
 import { showFrom } from './note-view-jobs.js';
 import { barButton, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { whereItIs } from './note-screen-used.js';
-import { canShowFrom, openView, sourceOf } from './note-views.js';
+import { canShowFrom, isTable, openView, sourceOf } from './note-views.js';
 import { goTo } from './side-bar-way.js';
 import { wordsFor } from './words.js';
 
@@ -17,11 +17,11 @@ const say = wordsFor('dataFrom', {
   gone: 'What this view showed can’t be opened now, so it shows this note.',
   choose: 'Choose other data',
   find: 'Find by name',
-  findWhat: 'Find a note to show here',
+  findWhat: 'Find a note or a table to show here',
   open: 'Open “{name}”',
-  openHint: 'to move its items or change their order',
+  openHint: 'to change what is in it',
   newView: 'It opens as a new view. Nothing is copied or moved.',
-  none: 'No other note with items by that name.',
+  none: 'No other note with items, and no table, by that name.',
   more: { one: '{count} more. Type a name to narrow it down.', other: '{count} more. Type a name to narrow it down.' },
 });
 const PANEL = 'data-from';
@@ -30,14 +30,16 @@ const NEW = 'new-from';
 const MOST_LISTED = 40;
 const nameOf = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || untitled();
 
-/** The notes with items that this screen was given, the last changed first. */
+/** The notes with items and the data tables that this screen was given, the last changed first. */
 function sourcesFor(ctx, id, query) {
   const { nodes, placements } = ctx.local;
   const holders = new Set(placements.filter((p) => !p.deleted_at).map((p) => p.parent_id));
   const wanted = query.trim().toLowerCase();
   const isNamed = (n) => (n.title || untitled()).toLowerCase().includes(wanted);
   return nodes
-    .filter((n) => holders.has(n.id) && isNamed(n) && n.kind !== 'section' && canShowFrom(ctx, n.id, id))
+    .filter(
+      (n) => (holders.has(n.id) || isTable(n)) && isNamed(n) && n.kind !== 'section' && canShowFrom(ctx, n.id, id),
+    )
     .sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
 }
 
