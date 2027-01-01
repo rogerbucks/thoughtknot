@@ -295,7 +295,9 @@ function planEdits(ctx, installed, where) {
  * and `{ moved: false, why }` when it must wait; neither stops anything. If the move itself fails, it puts everything
  * back and throws. `releaseDir` is the release that the services already run from.
  */
-export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupDir, env = process.env } = {}) {
+export function moveScratchVault(releaseDir, ctx, { home, backupDir, env = process.env } = {}) {
+  const childEnv = home ? { ...env, HOME: home } : env;
+  home ||= os.homedir();
   const named = serviceVault(ctx);
   const scratch = path.join(home, SCRATCH);
   if (!named || !fs.existsSync(named) || !fs.existsSync(scratch)) return null;
@@ -303,7 +305,7 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
   if (!isInside(fs.realpathSync(scratch), from)) return null;
 
   const to = path.join(home, '.thoughtknot', 'vault');
-  const where = { names: [...new Set([path.resolve(named), from])], to, home, env };
+  const where = { names: [...new Set([path.resolve(named), from])], to, home, env: childEnv };
   const wait = (why) => ({ moved: false, why, from, to });
   const installed = JOBS.filter((job) => fs.existsSync(plistPath(ctx, job)));
   const on = installed.filter((job) => describe(ctx, job) !== null);
@@ -340,9 +342,9 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
     const edits = planEdits(ctx, installed, where);
     journal = startJournal(home, { edits, from, to, on, releaseDir });
     const before = fingerprint(from);
-    saved = backupVault(releaseDir, { vaultRoot: from, backupDir, env });
+    saved = backupVault(releaseDir, { vaultRoot: from, backupDir, env: childEnv });
     for (const { file, mode } of journal.modes) fs.chmodSync(file, mode & 0o500);
-    const files = fillVault(releaseDir, { snapshots: saved.snapshots, from, dir: journal.staging, env });
+    const files = fillVault(releaseDir, { snapshots: saved.snapshots, from, dir: journal.staging, env: childEnv });
     if (whoHasOpen(ctx, from).length || fingerprint(from) !== before) {
       throw new Error('Another program used the vault during the move. Quit Antigravity, then try again.');
     }
@@ -354,7 +356,7 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
     // The web service last, so nobody can add a note before everything else has worked.
     for (const job of [...on].reverse()) startJob(ctx, job);
     if (!waitUntilUp(ctx, web, releaseDir)) throw new Error('The web service did not start with the moved vault.');
-    checkInstalled(releaseDir, { vaultRoot: to, at: addressOf(ctx, web), env });
+    checkInstalled(releaseDir, { vaultRoot: to, at: addressOf(ctx, web), env: childEnv });
     fs.rmSync(journalFile(home), { force: true });
     return { moved: true, from, to, files, snapshots: saved.snapshots };
   } catch (err) {
