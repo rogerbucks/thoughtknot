@@ -94,6 +94,10 @@ No dates yet. Features keep shipping after Ship 5.
   decide on after those (#3674)
 - Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
   suggests and the user checks (#3576)
+- A transformation engine, after Automations: clean, combine and reshape data in steps, into a new table. The source never changes
+  (#3842)
+- Your own data engine and workflow engine, connected in place of the ones in the app. Private data never goes to a cloud tool
+  (#3843)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
 - Linked data sources: a table that reads from a spreadsheet, a file or a web feed. The Security list on `/app`
   becomes one of them (#3580)
@@ -120,7 +124,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 | 1 | **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. An import can leave out rows and columns (#3841) | Ship 4 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
-| 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, colour in a pivot, rows on a board (#3840) | 1 |
+| 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
 | 5 | **Governance:** decisions, risks, issues, glossary, people, and the RAID log of risks, assumptions, issues and dependencies (#3838) | 2. Gates and tolerances need 3 |
 | 6 | **Finance:** cash flow, balance, contracts, budget and spend. Each AI has its own setting for finances, and only the user changes it | 3 and 4 |
 | 7 | **Plan & Execute:** board, tasks, program timeline, 14-day focus, priorities, dependencies, workload, pulse, and the work-back planner as a tool | 2 to 4 |
