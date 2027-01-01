@@ -108,8 +108,12 @@ export function bindViewPan(view, { doc = view?.ownerDocument, mark = view } = {
     if (!view.getClientRects?.().length) return;
     isSpace = true;
     mark.classList?.add('is-pan-ready');
-    // Space would scroll the page down.
-    if (ev.target === doc.body || ev.target === view) ev.preventDefault();
+    // Space would scroll the page down, also with an item in the view in focus.
+    const isHere = ev.target === doc.body || ev.target === view || view.contains?.(ev.target);
+    if (!isHere || ev.defaultPrevented) return;
+    ev.preventDefault();
+    // That is all that was done with it. Whoever else uses Space, such as the timeline, still does.
+    ev.onlyStopsScroll = true;
   });
   on(doc, 'keyup', (ev) => ev.key === ' ' && drop());
   on(doc.defaultView ?? doc, 'blur', drop);

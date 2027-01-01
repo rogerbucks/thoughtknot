@@ -128,3 +128,24 @@ test('zooming with the pointer keeps what is under it there', () => {
   assert.deepEqual(scrollAfterZoom({ scroll: [100, 50], point: [200, 100], from: 1, to: 2 }), [400, 200]);
   assert.deepEqual(scrollAfterZoom({ scroll: [400, 200], point: [200, 100], from: 2, to: 1 }), [100, 50]);
 });
+
+test('Space stops the page from scrolling and says that it did nothing else, so the timeline still plays', () => {
+  const { view, doc, send } = fakeView();
+  const inside = {};
+  view.contains = (el) => el === inside;
+  bindViewPan(view, { doc });
+  for (const target of [doc.body, view, inside]) {
+    const ev = send('keydown', { key: ' ', target });
+    assert.deepEqual([ev.isTaken, ev.onlyStopsScroll], [true, true]);
+  }
+  assert.equal(send('keydown', { key: ' ', target: {} }).isTaken, undefined, 'elsewhere it is left alone');
+  const taken = send('keydown', { key: ' ', target: inside, defaultPrevented: true });
+  assert.equal(taken.onlyStopsScroll, undefined, 'what someone took stays taken');
+});
+
+test('Shift and a box keep the item that was selected with a press', () => {
+  const { ctx, drag } = fakeNote();
+  ctx.local.selectedNodeId = 'b';
+  drag([0, 0], [150, 100], { shiftKey: true });
+  assert.deepEqual(ctx.local.picked.ids, ['b', 'a']);
+});

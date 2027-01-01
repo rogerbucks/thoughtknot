@@ -17,7 +17,9 @@ function pickIn(ctx, box, isMore) {
     .filter((el) => holderOf(el) === holder && touches(box, el.getBoundingClientRect()))
     .map((el) => el.dataset.nodeId)
     .filter((id) => placeOf(local, holder, id));
-  const kept = isMore && local.picked?.holder === holder ? local.picked.ids : [];
+  // An item selected with a plain press is one of the choices too.
+  const one = local.selectedNodeId && placeOf(local, holder, local.selectedNodeId) ? [local.selectedNodeId] : [];
+  const kept = !isMore ? [] : local.picked ? (local.picked.holder === holder ? local.picked.ids : []) : one;
   const ids = [...new Set([...kept, ...found])];
   if (ids.length === 0) return void (local.picked && stopPicking(ctx));
   Object.assign(local, { picked: { holder, ids, many: true }, selectedNodeId: null });
@@ -59,7 +61,8 @@ export function bindBand(ctx, isEmpty) {
     if (!shown) {
       shown = mk(doc, 'div', 'tk-band');
       shown.setAttribute('aria-hidden', 'true');
-      (doc.body ?? hostEl).append(shown);
+      // Inside the screen, so that it shows in full screen too.
+      hostEl.append(shown);
     }
     const { left, top, width, height } = boxTo(ev);
     Object.assign(shown.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });

@@ -188,10 +188,10 @@ Decided by Roger, 2 January 2027 (#3936).
 | Move the view | Two fingers, right-drag, middle-drag, or Space and drag |
 | Zoom | Pinch, or ⌘/Ctrl and scroll. What is under the pointer stays there |
 
-A drag on a background never selects words. With a finger, one finger moves the view.
+A drag on a background never selects words. On a note, one finger moves the view.
 
 Not there yet: the selection box on Ideate and in the full drawing view, moving the full drawing view with two fingers
-or the right button, and the mission map.
+or the right button, moving Ideate with a finger, and the mission map.
 
 ## 2i. Where the display choices are kept
 

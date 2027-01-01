@@ -469,3 +469,20 @@ test('a bar that stays gets its names, its legend and its hints again when the l
   assert.match(texts(nav.popoverEl), /Šéléçt[\s\S]*Drág tó móvé/);
   assert.doesNotMatch(texts(nav.popoverEl), /Select|Drag to move/);
 });
+
+test('the wheel zooms at the pointer, and a canvas that asks for it is moved with the right button', () => {
+  const doc = makeFakeDoc();
+  const box = doc.createElement('div');
+  const content = doc.createElement('div');
+  box.appendChild(content);
+  doc.body.appendChild(box);
+  const heard = {};
+  box.addEventListener = (name, fn) => (heard[name] ??= []).push(fn);
+  attachContainerNav(box, { doc, contentEl: content, pan: true });
+  assert.ok(heard.contextmenu, 'moving is bound');
+  Object.assign(box, { scrollLeft: 100, scrollTop: 50 });
+  box.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  const wheel = { ctrlKey: true, deltaY: -1, clientX: 200, clientY: 100, preventDefault() {}, stopPropagation() {} };
+  for (const fn of heard.wheel) fn(wheel);
+  assert.deepEqual([box.scrollLeft, box.scrollTop].map(Math.round), [130, 65]);
+});
