@@ -2028,10 +2028,6 @@
 }
 
 /* The list beside Undo and Redo (#3938), in Notes and on the whiteboard. What would go along is marked down its side. */
-.stage:has(> .tk-nm) {
-  position: relative;
-}
-
 .tk-undo-arrow {
   align-self: stretch;
   margin-inline-start: -4px;
