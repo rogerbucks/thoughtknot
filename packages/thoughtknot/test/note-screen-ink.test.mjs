@@ -493,3 +493,28 @@ test('a typed angle is the same for each picked drawing, and drawings turned in 
   await rest(60);
   assert.deepEqual([await fx.counts(), (await angles()).filter(Boolean)], [[2, 0], []]);
 });
+
+test('dragging a drawing does not measure the others, however many there are', async (t) => {
+  const fx = await open(t);
+  const body = { target_id: 'seeds', anchor_space: 'element', strokes: [LINE], kept: { as: 'card', w: 100 } };
+  await fx.api(`${HERE}/ink/annotate?by=another-two`, { method: 'POST', body });
+  await fx.ws.load();
+  const pictureOn = (id) =>
+    fx
+      .all(fx.all().find((el) => el.dataset.nodeId === id && !el.classList.contains('is-root')))
+      .find((el) => el.classList.contains('tk-kept-ink'));
+  const other = pictureOn('seeds');
+  assert.ok(other, 'it is on the screen');
+  await fx.clickOn();
+  assert.equal(isPicked(fx), true);
+  const real = other.getBoundingClientRect;
+  let count = 0;
+  other.getBoundingClientRect = (...given) => ((count += 1), real.apply(other, given));
+  const box = fx.box();
+  box.dispatch('pointerdown', { ...ON, target: box });
+  // The magnets look at the others once, at the start.
+  count = 0;
+  for (let i = 1; i <= 20; i += 1) box.dispatch('pointermove', { ...ON, clientX: ON.clientX + i * 5 });
+  assert.equal(count, 0);
+  box.dispatch('pointercancel', { ...ON });
+});

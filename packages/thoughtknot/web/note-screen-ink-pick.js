@@ -26,14 +26,24 @@ const say = wordsFor('noteScreenInkPick', {
 const SHOWN_MS = 10_000;
 const AROUND = 8;
 
-/** The lines on the screen, without those in a text box, which move while the words are typed. */
-export const linesOn = ({ ui }, drawing = null) =>
-  readLines(
-    [...(ui.stageBody.querySelectorAll?.('.tk-kept-ink, .tk-word-ink, .tk-ink-overlay') || [])].filter(
-      (svg) => !svg.closest('.tk-edit-back'),
-    ),
-    drawing ? (el) => el.dataset.drawing === drawing : undefined,
+/** The pictures on the screen, without those in a text box, which move while the words are typed. */
+const picturesOn = ({ ui }) =>
+  [...(ui.stageBody.querySelectorAll?.('.tk-kept-ink, .tk-word-ink, .tk-ink-overlay') || [])].filter(
+    (svg) => !svg.closest('.tk-edit-back'),
   );
+
+/**
+ * The lines on the screen with their places there, of all drawings or only of `its`. Each place is measured, so on a full
+ * canvas all of them take long (#3940). `linesIn` is for who needs no places.
+ */
+export const linesOn = (ctx, its = null) => {
+  const wanted = its && [its].flat();
+  return readLines(picturesOn(ctx), wanted ? (el) => wanted.includes(el.dataset.drawing) : undefined);
+};
+
+/** The elements of all lines on the screen, and nothing measured. */
+export const linesIn = (ctx) =>
+  picturesOn(ctx).flatMap((svg) => [...svg.querySelectorAll('polyline')].filter((el) => el.dataset.drawing));
 
 /** The drawings that are selected, first the one that was pressed first. */
 export const pickedDrawings = (ink) => (ink.picked ? [ink.picked, ...ink.also] : []);
@@ -45,10 +55,7 @@ export const pickedDrawings = (ink) => (ink.picked ? [ink.picked, ...ink.also] :
 export function pickedLines(ctx) {
   const { ink } = ctx.local;
   const its = pickedDrawings(ink);
-  const all = Map.groupBy(
-    linesOn(ctx).filter(({ drawing }) => its.includes(drawing)),
-    ({ id }) => id,
-  );
+  const all = Map.groupBy(linesOn(ctx, its), ({ id }) => id);
   return [...all].flatMap(([id, copies]) => {
     const row = rowOf(ctx.local, id);
     const line = (copies[0].drawing === ink.picked && copies[ink.copy]) || copies[0];
@@ -109,7 +116,7 @@ export function save(ctx, body, message, at = '/ink/change') {
 }
 
 function showAgain(ctx) {
-  for (const { el } of linesOn(ctx)) showLine(el, true);
+  for (const el of linesIn(ctx)) showLine(el, true);
   ctx.drawMarks();
 }
 
@@ -311,17 +318,18 @@ const isOnWay = (at, a, b) => {
 
 function hidePicked(ctx) {
   const its = pickedDrawings(ctx.local.ink);
-  for (const { el, drawing } of linesOn(ctx)) if (its.includes(drawing)) showLine(el, false);
+  for (const el of linesIn(ctx)) if (its.includes(el.dataset.drawing)) showLine(el, false);
 }
 
 /** Shows lines where they would go, in place of where they are. */
 export function show(ctx, lines) {
   const { local, ui } = ctx;
-  const { left, top } = ui.stageBody.getBoundingClientRect();
-  Object.assign(local.ink, { draft: lines, draftAt: [left, top] });
+  const at = ui.stageBody.getBoundingClientRect();
+  Object.assign(local.ink, { draft: lines, draftAt: [at.left, at.top] });
   drawLines(ctx, lines);
   hidePicked(ctx);
-  if (lines.length > 0) placeBox(ctx, lines);
+  // Measured before anything was drawn, because after it the browser would lay out the whole note first.
+  if (lines.length > 0) placeBox(ctx, lines, at);
   ui.markBar.style.visibility = 'hidden';
 }
 
@@ -338,11 +346,10 @@ export const turnedBox = (by, x, y) => ({
   transformOrigin: by ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : '',
 });
 
-function placeBox({ ui, local }, lines) {
+function placeBox({ ui, local }, lines, at = ui.stageBody.getBoundingClientRect()) {
   // While it turns, the box turns along.
   const { at: whole, by = 0, middle = [0, 0] } = local.ink.turning ?? {};
   const { left, top, right, bottom } = whole ?? boxOf(lines);
-  const at = ui.stageBody.getBoundingClientRect();
   const px = (n) => `${n.toFixed(1)}px`;
   Object.assign(ui.inkBox.style, {
     left: px(left - at.left - AROUND),
@@ -367,7 +374,7 @@ const NONE = Object.freeze({ picked: null, also: [], cameFrom: null, isRubbing: 
 /** Lets go of the drawings that are gone. After Undo of a split, that is the part, and its drawing is there again. */
 function findPicked(ctx) {
   const { ink } = ctx.local;
-  const here = new Set(linesOn(ctx).map(({ drawing }) => drawing));
+  const here = new Set(linesIn(ctx).map((el) => el.dataset.drawing));
   const [first = ink.cameFrom, ...also] = pickedDrawings(ink).filter((id) => here.has(id));
   if (first && here.has(first)) Object.assign(ink, { picked: first, also });
 }
@@ -406,7 +413,7 @@ export function letGoOfInk(ctx) {
   const { ink } = ctx.local;
   if (ink.resting) void settle(ctx);
   // A drag that is let go of leaves the lines where they were.
-  if (ink.draft && !ink.isSaving) for (const { el } of linesOn(ctx)) showLine(el, true);
+  if (ink.draft && !ink.isSaving) for (const el of linesIn(ctx)) showLine(el, true);
   Object.assign(ink, { ...NONE, ...(ink.isSaving ? {} : { draft: null }) });
 }
 
