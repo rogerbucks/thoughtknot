@@ -2,6 +2,7 @@
 // the note screen (#3497) until it is saved, also when the connection drops or the app closes. Only when the same words
 // were changed somewhere else meanwhile does the user choose.
 
+import { nameOf as partName, withName } from './ink-parts.js';
 import { changeTimeline, withSound } from './note-timeline-data.js';
 import { mk } from './note-screen-menus.js';
 import { isOffline } from './save-state.js';
@@ -28,6 +29,11 @@ const KINDS = {
       set: { groups: deltas.groups.map((one) => (one?.id === id ? { ...one, name } : one)) },
     }),
   },
+  part: {
+    clean: (name) => name.trim(),
+    now: (timeline, id) => (timeline?.parts.has(id) ? partName(timeline.parts.get(id)) : undefined),
+    change: ({ deltas }, id, name) => (name ? { set: { parts: withName(deltas.parts, id, name) } } : null),
+  },
   sound: {
     clean: (words) => words.trim(),
     now: (timeline, id) => timeline?.sounds.find((one) => one.id === id)?.words,
@@ -35,7 +41,7 @@ const KINDS = {
   },
 };
 
-// `one` says what the words are for: `what` is 'moment', 'group' or 'sound', `id` which one, and `note` whose timeline it is on.
+// `one` says what the words are for: `what` is a key of KINDS, `id` which one, and `note` whose timeline it is on.
 const nameOf = ({ note, what, id }) => `timeline/${note}/${what}/${id}`;
 const keyOf = (one) => `${one.base}/${nameOf(one)}`;
 const zoneOf = ({ base }) => base.split('/').at(-1);

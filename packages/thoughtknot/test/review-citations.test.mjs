@@ -201,3 +201,28 @@ test('a source from the form of the user is theirs, and one that an assistant ca
   }
   assert.deepEqual(waiting(), ['helper']);
 });
+
+for (const who of ['an assistant', 'the user'])
+  test(`a source that an assistant changes after the user accepted its note is listed, cited by ${who}`, async (t) => {
+    const { save, cite, waiting, byAi } = await open(t);
+    cite('second', 'note', who === 'the user' ? {} : byAi);
+    save('sources', 'second-page', { note: 'First words' }, byAi);
+    save('items', 'note', DECISIONS.accepted);
+    assert.deepEqual(waiting(), []);
+    save('sources', 'second-page', { note: 'Words of the user' });
+    assert.deepEqual(waiting(), [], 'what the user changes is not new to them');
+    save('sources', 'second-page', { note: 'Other words' }, byAi);
+    assert.deepEqual(waiting(), ['second-page'], 'the link itself is not new');
+    save('items', 'note', DECISIONS.dismissed);
+    assert.deepEqual(waiting(), [], 'the user decided about the note again');
+  });
+
+test('on the user’s own note a source of an assistant that they linked keeps waiting', async (t) => {
+  const { save, waiting, byAi } = await open(t);
+  save('items', 'note', DECISIONS.accepted);
+  save('items', 'mine', { name: 'My own' });
+  save('sources', 'found', { title: 'Found by an assistant' }, byAi);
+  save('relations', 'link', { from: 'items/mine', to: 'sources/found', kind: 'cites' });
+  save('items', 'mine', DECISIONS.accepted);
+  assert.deepEqual(waiting(), ['found']);
+});

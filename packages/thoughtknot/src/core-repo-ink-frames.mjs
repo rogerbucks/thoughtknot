@@ -97,7 +97,10 @@ export function carryFrames(db, joined, drawing, changed, pose = null) {
       const isMoved = ids.some((id) => canonicalJson(was.get(id)) !== canonicalJson(now.get(id)));
       // A line that stays where it is while others go is a pose, also when a stretch could have done the same.
       const isWhole = ids.every((id) => changed.has(id));
-      const measured = pose && carrier(was, new Map(ids.filter((id) => pose.has(id)).map((id) => [id, pose.get(id)])));
+      const posed = new Map(ids.filter((id) => pose?.has(id)).map((id) => [id, pose.get(id)]));
+      // A straight line that bends for the first time got points there. Its ends are where they were.
+      const ends = (all) => new Map([...posed].map(([id, points]) => [id, points.length === was.get(id).length ? all.get(id) : [all.get(id)[0], all.get(id).at(-1)]])); // prettier-ignore
+      const measured = pose && carrier(ends(was), ends(posed));
       const along = pose ? measured : isMoved && isWhole && wentTogether(was, now) && carrier(was, now);
       const to = along || ((at) => at);
       for (const id of framesIn(part)) {

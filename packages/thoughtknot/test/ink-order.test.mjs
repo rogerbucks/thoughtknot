@@ -168,6 +168,19 @@ test('one line goes behind another in the full view, and effects still play in t
   await fx.key('[');
   await rest();
   assert.deepEqual(nth(), [2, 0, 1]);
+  // Or when it has a name.
+  const { view_overrides: kept } = await fx.api('/api/core/research/view-overrides?owner_id=app:timeline');
+  const named = { ...deltas_json, parts: [{ ...deltas_json.parts[0], name: 'The hills' }] };
+  const change = (rev, now) => fx.api(`/api/core/research/view-overrides/${kept[0].id}`, { method: 'PATCH', body: { expected_rev: rev, patch: { deltas_json: now } } }); // prettier-ignore
+  await change(kept[0].rev, named);
+  await fx.ws.load();
+  await fx.key(']');
+  await rest();
+  assert.deepEqual(nth(), [0, 1, 2]);
+  await fx.key('[');
+  await rest();
+  assert.deepEqual(nth(), [2, 0, 1]);
+  await change(kept[0].rev + 1, deltas_json);
   const { timeline } = await fx.post('/timelines', { container_id: 'jobs', name: 'Time' });
   const props_json = { ink: { v: 1, kind: 'on', part: 'hills' }, fx: { v: 1, id: 'fx-hills', name: 'draw' } };
   const cue = { track_id: timeline.id, target_node_id: id, at_ms: 0, duration_ms: 500, props_json };

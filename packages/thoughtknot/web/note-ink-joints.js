@@ -1,7 +1,7 @@
 // Joints in the full view of a drawing (#3402): the dots on the paper, the press that adds or takes one off, and what a drag
 // of a limb with joints does. See web/ink-joints.js for the rules.
 
-import { dotsOf, foundIn, isJointed, jointAt, movedAll, posed, without } from './ink-joints.js';
+import { dotsOf, foundIn, isJointed, jointAt, movedAll, newPins, posed, without } from './ink-joints.js';
 import { changeFrames, frameLines, limbOf } from './note-ink-frame-lines.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
@@ -56,18 +56,19 @@ export function pressJoint(f, place, pointerType) {
   const [dot] = dotsNow(f).toSorted((a, b) => farFrom(a) - farFrom(b));
   if (dot && farFrom(dot) < reach) return takeOff(f, dot);
   const { joints } = f.book;
-  const next = jointAt(joints, limbsNow(f), place, reach);
+  const next = jointAt(joints, limbsNow(f), place, reach, limbsIn(f));
   if (next === joints) return void f.ctx.setStatus(say('nothing'));
-  const count = next.pins.length - joints.pins.length;
+  const count = newPins(next, joints).length;
   return saveJoints(f, next, count > 0 ? say('pinned', { count }) : say('bendAdded'));
 }
 
 async function find(f) {
   const { joints } = f.book;
   const found = foundIn(limbsIn(f), limbsNow(f), joints);
-  const countOf = ({ bends, pins }) => Object.values(bends).flat().length + pins.length;
-  const count = countOf(found) - countOf(joints);
-  if (count === 0) return void f.ctx.setStatus(say(countOf(joints) > 0 ? 'noMore' : 'noneFound'));
+  const bendsOf = ({ bends }) => Object.values(bends).flat().length;
+  const count = bendsOf(found) - bendsOf(joints) + newPins(found, joints).length;
+  const hasAny = bendsOf(joints) + joints.pins.length > 0;
+  if (count === 0) return void f.ctx.setStatus(say(hasAny ? 'noMore' : 'noneFound'));
   return saveJoints(f, found, say('found', { count }));
 }
 
