@@ -242,7 +242,7 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 
 ### The order
 
-Each part is a pull request of its own. Until part 7 the switch is not in Settings, so nobody sees a half-built step.
+Each part is a pull request of its own. The switch reached Settings with part 7, once the steps worked as a whole.
 
 | Part | Holds |
 |---|---|

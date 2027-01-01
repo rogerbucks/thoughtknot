@@ -2769,6 +2769,9 @@
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
     isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),
     // Private notes are never in this app, so their reminders are not either.
+    research: {
+      ask: typeof window.__tkHostApi === 'function' ? (at, options) => window.__tkHostApi(at, options) : null,
+    },
     reminders: {
       isInside: typeof window.__tkHostApi !== 'function',
       remind: (_vault, body) => stage2Host?.coreApi('/reminders', body ? { method: 'POST', body } : {}),

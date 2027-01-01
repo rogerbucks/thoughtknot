@@ -15,6 +15,7 @@ import {
 } from './research-private.mjs';
 import { keepAsItIs } from './research-recheck.mjs';
 import { revise, settle } from './research-settle.mjs';
+import { hasSteps, setSteps } from './research-steps.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 
@@ -48,6 +49,16 @@ export function researchOf(vault) {
   return both && aboutResearch(both);
 }
 
+/** Whether this workspace offers the steps. Only the signed-in user changes it. */
+async function handleSwitch({ req, res, method, studioDb }) {
+  if (method === 'POST') {
+    const body = await readJsonBody(req);
+    setSteps(studioDb, isPlainObject(body) ? body.isOn : null);
+  } else if (method !== 'GET') return false;
+  sendJson(res, 200, { isOn: hasSteps(studioDb) });
+  return true;
+}
+
 export async function handleCoreResearchRoutes({
   req,
   res,
@@ -60,6 +71,7 @@ export async function handleCoreResearchRoutes({
   ...vault
 }) {
   if (!rest.startsWith('/research')) return false;
+  if (rest === '/research/switch' && vault.zone === 'research') return handleSwitch({ req, res, method, studioDb });
   const both = bothOf(vault);
   const note = url.searchParams.get('note') ?? '';
   if (method === 'GET' && rest === '/research/about' && both) {
