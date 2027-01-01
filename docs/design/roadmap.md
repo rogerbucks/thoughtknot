@@ -111,8 +111,11 @@ No dates yet. Features keep shipping after Ship 5.
   suggests and the user checks (#3576)
 - A transformation engine, after Automations: clean, combine and reshape data in steps, into a new table. The source never changes
   (#3842)
-- Your own data engine and workflow engine, connected in place of the ones in the app. Private data never goes to a cloud tool
-  (#3843)
+- Your own data engine and workflow engine, connected in place of the ones in the app. What they may read follows the next
+  line (#3843)
+- Three layers, set for each workspace: Restricted, which no AI or outside tool can read, Private, and Research. Private data may
+  go to a cloud tool that the user has accepted, with a yes each time. The user can override, undo and purge, and each override is
+  logged. Until this is built and has passed a privacy and security review, private data never goes to a cloud tool (#3868)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
 - Linked data sources: a table that reads from a spreadsheet, a file or a web feed. The Security list on `/app`
   becomes one of them (#3580)
