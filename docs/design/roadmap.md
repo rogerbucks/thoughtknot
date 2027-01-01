@@ -94,6 +94,8 @@ No dates yet. Features keep shipping after Ship 5.
 
 - A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
   the research steps (#3573) are finished. Each one has an adversarial review, with its points as comments (#3855)
+- Comments, notes and evidence beside the page, next to the words they are about. The user ticks what to show. After the first part of
+  saved views (#3851) and the research steps. Roger agreed to it for the moment, and the details are still open (#3857)
 - From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
   drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
   Ship 4, if there is room
@@ -147,19 +149,22 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 | 11 | **Watchers:** results as notes, settings and schedules in Settings | 2 |
 | 12 | **Publish:** its presets, next to presenting and export | |
 
-### Data for analysis, proposed order
+### Data for analysis, in order
 
-Claude's proposal. Roger has approved 2, and "Data from" itself, and asked for saved views. The rest is not reviewed. It follows Ship 4 and moves no ship. What is there today is in the
+Agreed by Roger on 1 January 2027: the quickest gains first. It moves no ship. Claude builds 1 once Ship 3 is through its checks, and it
+goes to Sara if Claude's usage reaches 10% first. Sara builds the rest, after Ship 4. What is there today is in the
 [data design](data-tables.md#for-analysis-what-is-there-and-what-is-not).
 
 | Order | What | Why there |
 |---|---|---|
-| 1 | **Saved views** (#3851), then **Data from** and one filter for a page (#3841) | Everything else reads its data this way |
-| 2 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas, colours and checks are built once |
-| 3 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
-| 4 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 3 |
-| 5 | **Understand a table:** a summary of each column, and a check for missing and odd values (#3845) | Small, and needs only 1. It can come sooner |
-| 6 | **Ask your data** in plain words (#3846) | Needs 1, 3 and 4, trust levels for AI, and a privacy review. Private data only with an AI on this device |
+| 1 | **Group by, and sort by several columns,** on the screen of a data table (part of #3840) | Small. The server can do it already |
+| 2 | **Charts by group,** such as spend for each supplier (part of #3840) | A quick gain that needs nothing else |
+| 3 | **Understand a table:** a summary of each column, and a check for missing, doubled and odd values (#3845) | It uses the totals and filters that both kinds of table share |
+| 4 | **Saved views** (#3851), then **Data from** and one filter for a page (#3841) | What comes later reads its data this way |
+| 5 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas and colours are built once |
+| 6 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
+| 7 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
+| 8 | **Ask your data** in plain words (#3846) | Needs most of the above, trust levels for AI, and a privacy review. Private data only with an AI on this device |
 
 Linked sources (#3580), Automations (#3576), the transformation engine (#3842) and the user's own engines (#3843) come after these.
 
