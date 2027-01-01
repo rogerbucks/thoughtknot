@@ -87,7 +87,7 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 
 - The ranges follow [ICD 203](https://archive.dni.gov/files/documents/ICD/ICD-203.pdf), with the two narrowest bands at each end
   joined. It says not to combine the two ideas in one sentence, so they show as two labels.
-- A likelihood needs a rationale. "Not judged yet" is always allowed. Once a hypothesis is settled, the last one is in History only.
+- A likelihood needs a rationale. "Not judged yet" is always allowed. Once it is settled, the last one is under Earlier and in History.
 - New evidence never moves a likelihood by itself. Each change keeps the older one, its date and its reason. Tidying the history
   never merges these changes, or changes to "What would refute it".
 - Confidence follows the weakest part that matters.

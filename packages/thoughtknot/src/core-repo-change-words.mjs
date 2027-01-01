@@ -39,6 +39,20 @@ const REASONS = {
   ruled_out: 'What was ruled out',
 };
 
+/** The parts of a step in research, by the names that they have on the screen. */
+const STEP = {
+  step: 'Step in research',
+  refute: 'What would refute it',
+  limits: 'Limitations',
+  result: 'Result',
+  likelihood: 'How likely it is',
+};
+const asStep = (value) => {
+  const [one] = Array.isArray(value) ? value : [{ is: value }];
+  const is = String(one?.is ?? '').replaceAll('_', ' ');
+  return [is && is[0].toUpperCase() + is.slice(1), one?.why].filter(Boolean).join('. ');
+};
+
 /** Leaves out the paragraphs before and after that both have, so a long note shows only where it changed. */
 function trimmed(was, now) {
   const [a, b] = [was, now].map((text) => text.split(/(?<=\n)/));
@@ -61,6 +75,10 @@ const isMark = ({ path, was, now }) =>
 function partOf(column, { path, was, now }) {
   if (column === 'default_layout') return layoutPart(was ?? null, now ?? null, null);
   const [key] = path;
+  if (column === 'content_json' && key === 'research' && STEP[path[1]]) {
+    const words = ['refute', 'limits'].includes(path[1]) ? asWords : asStep;
+    return { name: STEP[path[1]], ...trimmed(words(was), words(now)), isLook: false };
+  }
   const isReason = column === 'content_json' && key === 'reasons';
   const isLook = !isReason && path.some((one) => LOOKS.test(one));
   const field = path.at(-1);
