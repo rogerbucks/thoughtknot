@@ -143,6 +143,7 @@ test('/mcp/external enforces auth, Origin, methods, scoping, batch/body bounds, 
   const dirs = makeTempDirs('tk-ext-http-');
   const accessSecret = 'host-secret-value-12345';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: dirs.vaultRoot,
     configDir: dirs.configDir,
     accessSecret,
@@ -430,7 +431,7 @@ test('a token that is taken back stops at once, and another program can not brin
   const dirs = makeTempDirs('tk-ext-back-');
   const accessSecret = 'host-secret-value-12345';
   const options = { vaultRoot: dirs.vaultRoot, configDir: dirs.configDir, accessSecret, researchKeyHex: TEST_KEY };
-  const srv = createStudioServer({ ...options, dbPollMs: 0 });
+  const srv = createStudioServer({ spaces: null, ...options, dbPollMs: 0 });
   t.after(async () => {
     await new Promise((done) => srv.server.close(done));
     dirs.cleanup();
@@ -495,6 +496,7 @@ test('host-only /api/host/external-tokens routes require session + CSRF and mana
   const dirs = makeTempDirs('tk-ext-host-');
   const accessSecret = 'host-session-secret-xyz';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: dirs.vaultRoot,
     configDir: dirs.configDir,
     accessSecret,
@@ -551,7 +553,12 @@ test('host-only /api/host/external-tokens routes require session + CSRF and mana
 
 test('CLI mint/revoke hot-reloads live server and mcp-http-bridge enforces URL/token guards + round-trip', async () => {
   const dirs = makeTempDirs('tk-ext-e2e-');
-  const srv = createStudioServer({ vaultRoot: dirs.vaultRoot, configDir: dirs.configDir, dbPollMs: 60_000 });
+  const srv = createStudioServer({
+    spaces: null,
+    vaultRoot: dirs.vaultRoot,
+    configDir: dirs.configDir,
+    dbPollMs: 60_000,
+  });
   srv.store.save({
     zone: 'research',
     collection: 'items',

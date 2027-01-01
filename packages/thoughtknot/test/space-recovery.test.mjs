@@ -228,6 +228,22 @@ test('one damaged workspace does not keep the others waiting for their key', asy
   assert.deepEqual([stateOf(a), stateOf(b)], ['repair', 'ready']);
 });
 
+test('a key that fits is taken also when the workspace then fails its check', async (t) => {
+  const { ask, write, app, filePath, ...one } = await mac(t);
+  const a = await make({ ask }, 'Client A');
+  await write(a, 'heron');
+  const typed = sayAppKey(app.keyStore.find());
+  await one.stop();
+  fs.rmSync(filePath);
+  const { ask: askNow } = await mac(t, one.home, one.keyHex);
+  await askNow(`${ROUTE}/mend`, { isNewKey: true });
+  fs.writeFileSync(spacePaths(spaceRoot(app.spacesRoot, a)).research, 'damaged');
+  const mended = await askNow(`${ROUTE}/mend`, { key: typed });
+  assert.equal(mended.status, 200);
+  const [, waiting] = mended.json.spaces;
+  assert.deepEqual([waiting.name, waiting.state, waiting.needsKey], ['Client A', 'repair', false]);
+});
+
 test('an app key in a file is there whole or not at all, and never replaced', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-app-key-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

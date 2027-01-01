@@ -224,6 +224,11 @@ function httpGet(targetUrl, { ca = null, timeoutMs = 15_000 } = {}) {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
+        const goesTo = res.headers.location ?? '';
+        // The page of a workspace has an address of its own on the same server.
+        if (res.statusCode === 302 && goesTo.startsWith('/s/') && !u.pathname.startsWith('/s/')) {
+          return void resolve(httpGet(new URL(goesTo, u).href, { ca, timeoutMs }));
+        }
         resolve({
           status: res.statusCode || 0,
           headers: res.headers,
@@ -426,6 +431,8 @@ async function runEphemeralSmoke() {
   fs.mkdirSync(vaultRoot, { recursive: true });
   fs.mkdirSync(configDir, { recursive: true });
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
+  // Never read or make a key in the real Keychain of a Mac for a vault that is thrown away.
+  process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
   const { server } = createStudioServer({ vaultRoot, configDir, autoLockMs: 0, researchKeyHex });
   const failures = [];
   const checks = [];

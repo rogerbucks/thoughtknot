@@ -208,7 +208,7 @@ export function createStudioServer({
   startWatchers = false,
   watcherPollMs = 60_000,
   fetchImpl = globalThis.fetch,
-  spaces: spacesAt = SPACES_ON ? appPlaces() : null,
+  spaces: spacesAt = SPACES_ON ? appPlaces({ configDir }) : null,
 } = {}) {
   const resolvedVaultRoot = path.resolve(vaultRoot);
   const vaultExistedBeforeBoot = fs.existsSync(resolvedVaultRoot);
@@ -278,7 +278,7 @@ export function createStudioServer({
     loginLimiter,
     fetchImpl,
   };
-  // Workspaces need the encrypted database. They stay off in the app until step 9 of docs/design/workspaces.md.
+  // Workspaces need the encrypted database. See docs/design/workspaces.md.
   if (spacesAt && !coordinator.researchDb && hasListOrTraces({ ...spacesAt, configDir: appSettings.configDir })) {
     deps.spaces = new ClosedSpaces();
   } else if (spacesAt && coordinator.researchDb) {

@@ -188,6 +188,43 @@ test('asking again makes no second copy, and a second copy gets ids of its own',
   assert.equal(other.content_json.includes(item.id), false);
 });
 
+test('a field that needs a number there gets it once, and the next copy uses it', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const { main } = await inside(first, fill);
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Stage', kind: 'text' }));
+  for (let turn = 0; turn < 3; turn += 1) await copy(first, { ids: [main.id] }, { code: a });
+  const names = await inside(a, ({ db }) => listFields(db).map(({ name }) => name));
+  assert.deepEqual(names.sort(), ['Cost', 'Stage', 'Stage (2)']);
+});
+
+test('two fields of a note stay two, also when one is named as a numbered copy of the other', async (t) => {
+  const { first, a, inside, live, copy } = await start(t);
+  const main = await inside(first, ({ studioDb, repo }) => {
+    const one = createField(studioDb, { name: 'Stage', kind: 'text' });
+    const two = createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+    return note(repo, 'Main', { properties_json: { [one.key]: 'alpha', [two.key]: 'beta' } });
+  });
+  await inside(a, ({ studioDb }) => {
+    createField(studioDb, { name: 'Stage', kind: 'number' });
+    createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+  });
+  await copy(first, { ids: [main.id] }, { code: a });
+  const [row] = await live(a);
+  assert.deepEqual(Object.values(JSON.parse(row.properties_json)).sort(), ['alpha', 'beta']);
+});
+
+test('a field with a year in its name is not taken for a numbered copy', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const main = await inside(first, ({ studioDb, repo }) => {
+    const cost = createField(studioDb, { name: 'Cost', kind: 'number' });
+    return note(repo, 'Main', { properties_json: { [cost.key]: 12 } });
+  });
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Cost (2024)', kind: 'number' }));
+  await copy(first, { ids: [main.id] }, { code: a });
+  const names = await inside(a, ({ db }) => listFields(db).map(({ name }) => name));
+  assert.deepEqual(names.sort(), ['Cost', 'Cost (2024)']);
+});
+
 test('a move bins the original only while both are as they were, and Undo brings it back', async (t) => {
   const { first, a, inside, live, copies, copy } = await start(t);
   const { item, main } = await inside(first, fill);

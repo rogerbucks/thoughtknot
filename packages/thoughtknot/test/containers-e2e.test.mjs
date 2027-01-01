@@ -330,7 +330,13 @@ test('E2E smoke: buildMcpAppHtml and browser PWA /app enforce BRIDGE_JS before A
   const configDir = path.join(tmpDir, 'config');
   fs.mkdirSync(vaultRoot, { recursive: true });
   fs.mkdirSync(configDir, { recursive: true });
-  const { server } = createStudioServer({ vaultRoot, configDir, autoLockMs: 0, researchKeyHex: TEST_KEY });
+  const { server } = createStudioServer({
+    spaces: null,
+    vaultRoot,
+    configDir,
+    autoLockMs: 0,
+    researchKeyHex: TEST_KEY,
+  });
   try {
     await new Promise((resolve, reject) => {
       server.once('error', reject);

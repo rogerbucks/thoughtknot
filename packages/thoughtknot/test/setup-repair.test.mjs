@@ -209,7 +209,13 @@ test('HTTP /api/host/setup/*, MCP snapshot gating, UI asset zero-innerHTML, and 
   fs.mkdirSync(vaultRoot, { recursive: true });
   fs.writeFileSync(path.join(cfgDir, 'studio.json'), JSON.stringify({ fastmailMailbox: 'OldBox' }));
 
-  const { server, accessSecret } = createStudioServer({ vaultRoot, configDir: cfgDir, autoLockMs: 0, researchKeyHex });
+  const { server, accessSecret } = createStudioServer({
+    spaces: null,
+    vaultRoot,
+    configDir: cfgDir,
+    autoLockMs: 0,
+    researchKeyHex,
+  });
   try {
     const login = await dispatchHttp(server, {
       method: 'POST',

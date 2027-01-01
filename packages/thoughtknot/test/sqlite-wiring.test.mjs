@@ -106,6 +106,7 @@ function attachSseClient(server, cookie) {
 test('Tier 2 research.sqlite replaces :8788 proxy, supports CRUD+backup, and pushes SSE on MCP & CLI commits', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-wire-t2-'));
   const { server, accessSecret } = createStudioServer({
+    spaces: null,
     vaultRoot: dir,
     configDir: path.join(dir, '.cfg'),
     researchKeyHex: TEST_KEY,
@@ -200,6 +201,7 @@ test('Tier 2 research.sqlite replaces :8788 proxy, supports CRUD+backup, and pus
 test('Tier 1 private.sqlite is server-exclusive, checkpoints + zeroizes sidecars on Lock Now, and MCP refuses Tier 1', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-wire-t1-'));
   const { server, coordinator, accessSecret } = createStudioServer({
+    spaces: null,
     vaultRoot: dir,
     configDir: path.join(dir, '.cfg'),
     researchKeyHex: TEST_KEY,
