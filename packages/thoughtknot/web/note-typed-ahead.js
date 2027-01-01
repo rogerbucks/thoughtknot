@@ -53,9 +53,10 @@ export function createTypedAhead({ doc, local }) {
   return {
     /** Runs `go` after a while, or at the first key. `go` says whether a box opened, and `onLost` gets what has no place. */
     hold(go, ms, onLost) {
-      const mine = { keys: [], open: () => {} };
+      const mine = { keys: [], open: () => {}, isOpening: false };
       const open = async () => {
         clearTimeout(mine.timer);
+        mine.isOpening = true;
         mine.open = () => {};
         let isOpen = false;
         try {
@@ -71,6 +72,8 @@ export function createTypedAhead({ doc, local }) {
       mine.timer = setTimeout(mine.open, ms);
       held = mine;
     },
+    /** Whether a box is on its way, and keeps what is typed until then. */
+    isOpening: () => Boolean(held?.isOpening),
     /** For a press that turned out to be for something else. One that is opening already goes on. */
     drop() {
       clearTimeout(held?.timer);

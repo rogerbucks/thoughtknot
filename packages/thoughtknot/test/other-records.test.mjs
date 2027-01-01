@@ -1,10 +1,14 @@
 // Requirements: container_layouts
 // The Notes screen lists records that are no notes, such as plans and risks, one press away from the notes (#3931).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { ALL_AREAS } from '../web/research-scope.js';
 import { othersOf, recordAt } from '../web/other-records.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { openRealScreen } from './note-screen-fixture.mjs';
+import { PAGE_WORDS } from './page-words.mjs';
 
 const rest = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 const ALL = othersOf('garden');
@@ -141,4 +145,45 @@ test('a topic that is opened from the list of everything has the button, and no 
   await rest();
   assert.equal(titled(fx, `${ALL}|risks`).length, 1);
   assert.ok(fx.byKey('crumb-garden'), 'the path above it goes back to the topic');
+});
+
+test('the button counts what the filter leaves, and Undo stays in the list', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  local.focusFilter = { ...local.focusFilter, kind: 'risks' };
+  fx.ws.inner().renderStage();
+  assert.match(fx.words(fx.byKey('others')), /2 other records/);
+  local.focusFilter = { ...local.focusFilter, kind: 'event' };
+  fx.ws.inner().renderStage();
+  assert.ok(!fx.byKey('others'));
+  local.focusFilter = { ...local.focusFilter, kind: null };
+  fx.byKey('title').textContent = 'Garden plan';
+  fx.byKey('title').onblur();
+  await rest();
+  await fx.press('others');
+  await rest();
+  await fx.pressKey('z');
+  await rest();
+  assert.equal(fx.repo.getNode('garden').title, 'garden');
+  assert.equal(local.activeContainerId, ALL);
+});
+
+test('the Antigravity app gets the open record with its notes, to find where its fields are kept', async () => {
+  const doc = makeFakeDoc();
+  const nodes = [{ id: 'water' }];
+  let host = null;
+  const ws = { getActiveContainerId: () => 'water', getNodes: () => nodes, api: async () => null };
+  const made = { createStage2Workspace: (given) => ((host = given.host), ws) };
+  const window = { ...PAGE_WORDS, __TK_STAGE2_WORKSPACE__: made };
+  const code = fs.readFileSync(new URL('../web/mcp-stage2-host.js', import.meta.url), 'utf8');
+  vm.runInNewContext(code, { window, globalThis: { document: doc } });
+  const asked = [];
+  const app = window.__TK_MCP_STAGE2_HOST__.createUnifiedStage2Host({
+    ...{ doc, callTool: async () => null, getLens: () => 'dashboard', setStatus() {} },
+    menuFor: (...given) => (asked.push(given), [{ label: 'All fields' }]),
+    els: { stage2Main: doc.createElement('div') },
+  });
+  await app.coreApi('/placements', { method: 'POST' });
+  assert.equal(host.menu()[0].label, 'All fields');
+  assert.deepEqual(asked, [['water', nodes]]);
 });

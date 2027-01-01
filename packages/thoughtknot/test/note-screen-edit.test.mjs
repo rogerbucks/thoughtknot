@@ -577,7 +577,9 @@ test('a press in the box that was just left opens it again after a slow save, wi
   const old = box(fx);
   old.closest('.tk-note-screen').dispatch('keydown', { key: 'Escape' });
   old.closest('.tk-tree-host').dispatch('click', { target: old });
-  for (const key of ['?', 'Backspace', '!', 'Enter', 'a']) await fx.pressKey(key, plain);
+  await fx.pressKey('?', plain);
+  old.closest('.tk-tree-host').dispatch('click', { target: old });
+  for (const key of ['Backspace', '!', 'Enter', 'a']) await fx.pressKey(key, plain);
   await wait(200);
   assert.ok(!box(fx).readOnly);
   assert.equal(box(fx).value, 'Mine.!\na');

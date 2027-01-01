@@ -487,9 +487,11 @@ export function bindEditing(ctx) {
   on(ui.treeHost, 'dblclick', () => ahead.drop());
   // Runs before the press selects anything, so it can tell whether the item was selected already.
   on(ui.treeHost, 'click', (ev) => {
+    const { closing } = local;
+    // A second press in a box that is on its way back changes nothing, so that no letter is lost.
+    if (closing?.isWanted && closing.frame.contains(ev.target) && ahead.isOpening()) return;
     ahead.drop();
     const openSoon = (go, ms) => ahead.hold(go, ms, (text) => ctx.setStatus(say('notAdded', { text })));
-    const { closing } = local;
     // The box that was just left is still saving. The words open again after that, and what is typed meanwhile goes in.
     if (closing?.frame.contains(ev.target) && !ev.target.closest(CONTROL_BESIDE)) {
       const at = { from: closing.box.selectionStart ?? closing.box.value.length, before: '' };
