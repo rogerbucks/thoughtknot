@@ -2,8 +2,17 @@
 // have written in the same row.
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { mergeObject, parse } from './core-repo-undo-merge.mjs';
+import { CannotUndo } from './core-repo-undo-ink.mjs';
 import { isPlainObject } from './schema.mjs';
-import { DRAFT_OWNER, FIRST_OWNER, PIN_OWNER, onlyOneOf } from './user-views.mjs';
+import {
+  DRAFT_OWNER,
+  FIRST_OWNER,
+  PIN_OWNER,
+  POINTER_OWNER,
+  goesToLive,
+  isNoteLive,
+  onlyOneOf,
+} from './user-views.mjs';
 
 /**
  * The settings that are one choice, taken whole. The parts of any other are each set by themselves, such as the width of
@@ -12,12 +21,12 @@ import { DRAFT_OWNER, FIRST_OWNER, PIN_OWNER, onlyOneOf } from './user-views.mjs
 const WHOLE = new Set(['group', 'filter', 'matrix']);
 const partsOf = (one, other) =>
   Object.keys(one).filter((key) => !WHOLE.has(key) && isPlainObject(one[key]) && isPlainObject(other[key]));
-const OWNERS = new Set(['app:options', 'app:timeline', DRAFT_OWNER, FIRST_OWNER, PIN_OWNER]);
+const OWNERS = new Set(['app:options', 'app:timeline', DRAFT_OWNER, FIRST_OWNER, PIN_OWNER, POINTER_OWNER]);
 
-/** Whether a row holds the settings of a note, of its timeline, what was tried on one view, or a pin. There is one of each. */
+/** Whether a row holds the settings of a note, of its timeline, what was tried on one view, a pin or a pointer. There is one of each. */
 export const hasSettings = (row) => OWNERS.has(row.owner_id);
-/** Whether its first setting made the row, and others came later. A pin is one thing, and goes whole. */
-export const hasFirst = (row) => hasSettings(row) && row.owner_id !== PIN_OWNER;
+/** Whether its first setting made the row, and others came later. A pin or a pointer is one thing, and goes whole. */
+export const hasFirst = (row) => hasSettings(row) && ![PIN_OWNER, POINTER_OWNER].includes(row.owner_id);
 
 /**
  * The settings of a note without the ones it began with. Those that have changed since are added to `out`. Null when
@@ -35,6 +44,17 @@ export function withoutFirst(first, now, out) {
   // One that says nothing was made with the row, and goes with it.
   for (const key of Object.keys(then)) if (then[key] === null && next[key] === null) delete next[key];
   return Object.keys(next).some((key) => !['v', 'of'].includes(key)) || out.length > 0 ? canonicalJson(next) : null;
+}
+
+/**
+ * Whether a pointer can come back. One of several in an entry went along with its view, so without its level it stays away
+ * and the rest comes back. One by itself says why not.
+ */
+export function pointerBack(db, row, isAlone) {
+  if (row.owner_id !== POINTER_OWNER) return null;
+  if (isNoteLive(db, row.target_container_id) && (!isAlone || goesToLive(db, row))) return null;
+  if (isAlone) throw new CannotUndo('What it was saved in, or what it went to, is no longer there.');
+  return 'gone';
 }
 
 /** Where in the history of changes the settings of a row were last written. To remove the row is no such change. */
@@ -57,7 +77,7 @@ function isNewer(db, row, other) {
  * a setting, the row that was written last wins.
  */
 export function withOther(db, row) {
-  const hasView = [DRAFT_OWNER, PIN_OWNER].includes(row.owner_id);
+  const hasView = [DRAFT_OWNER, PIN_OWNER, POINTER_OWNER].includes(row.owner_id);
   const other = hasView
     ? onlyOneOf(db, row.target_container_id, row.owner_id, parse(row.deltas_json))
     : db

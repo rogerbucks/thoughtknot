@@ -3,6 +3,7 @@
 
 import { canMove, listTargets } from './note-screen-move.js';
 import { isGroup } from './note-screen-used.js';
+import { isSaved } from './saved-here.js';
 import { canHold, isStored, putRow, whatIn } from './side-bar-jobs.js';
 import { treeOf } from './side-bar-tree.js';
 
@@ -14,6 +15,8 @@ const MARKS = ['is-drop-before', 'is-drop-after', 'is-drop-in'];
 /** What letting go over this row does: `{ to, beside, mark }`, or null when it can't go there. */
 function dropAt(ctx, held, row, y) {
   const { path } = row.dataset;
+  // What is saved at a level has its place after what is in it.
+  if (isSaved(row.dataset.side)) return null;
   if (path === held.path || path.startsWith(`${held.path}/`)) return null;
   const [id, holder = null] = path.split('/').reverse();
   const tree = treeOf(ctx);

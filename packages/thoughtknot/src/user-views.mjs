@@ -9,12 +9,19 @@ export const DRAFT_OWNER = 'app:draft';
 export const FIRST_OWNER = 'app:first';
 /** What the user pinned to the side bar: the note, or one view of it. `of` is null for the note itself. */
 export const PIN_OWNER = 'app:pin';
+/**
+ * What the user saved at a level above its own (#3851): a pointer at that level, and never a copy. `to` is the note, picture or
+ * table that it goes to, and `of` the view of it, or null for the thing itself.
+ */
+export const POINTER_OWNER = 'app:pointer';
+/** What is in the list of the user and is no change of the note it is beside. */
+export const NO_CHANGE_SQL = `'app:draft', 'app:pin', 'app:pointer'`;
 /** Where the view that each note had open last is kept (last-views.mjs). */
 export const LAST_VIEWS = 'last_views';
 /** What a draft or a pin of the first tab is of. */
 export const FIRST = 'first';
 
-const OWNERS = [VIEW_OWNER, DRAFT_OWNER, FIRST_OWNER, PIN_OWNER];
+const OWNERS = [VIEW_OWNER, DRAFT_OWNER, FIRST_OWNER, PIN_OWNER, POINTER_OWNER];
 export const isUserView = (ownerId) => OWNERS.includes(ownerId);
 const quoted = (list) => list.map((one) => `'${one}'`).join(', ');
 export const USER_VIEWS_SQL = quoted(OWNERS);
@@ -35,51 +42,85 @@ export function viewJobs({ db }, { isWindow }) {
   return has.pluck().get() ? [job] : [];
 }
 
-const readOf = (raw) => {
+const readOf = (raw, key = 'of') => {
   try {
-    return JSON.parse(raw)?.of ?? null;
+    return JSON.parse(raw)?.[key] ?? null;
   } catch {
     return null;
   }
 };
+/** What a row is of, as one text. Two rows of one note with the same are the same draft, pin or pointer. */
+const readKey = (raw) => {
+  const { of = null, to = null } = raw && typeof raw === 'object' ? raw : { of: readOf(raw), to: readOf(raw, 'to') };
+  return JSON.stringify([to, of]);
+};
+const isOfView = (owner) => [DRAFT_OWNER, PIN_OWNER, POINTER_OWNER].includes(owner);
 
-/** The live draft or pin of one view of a note. */
-const ownOf = (db, noteId, owner, of) =>
+/** The live draft, pin or pointer with that key. */
+const ownOf = (db, noteId, owner, key) =>
   db
     .prepare('SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL')
     .all(noteId, owner)
-    .find((row) => readOf(row.deltas_json) === of);
+    .find((row) => readKey(row.deltas_json) === key);
+
+export const isNoteLive = (db, id) =>
+  Boolean(db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id));
 
 /** The row that a new one goes in, because there can be one only. */
 export function onlyOneOf(db, noteId, owner, deltas) {
-  if (owner === DRAFT_OWNER || owner === PIN_OWNER) return ownOf(db, noteId, owner, deltas?.of ?? null);
+  if (isOfView(owner)) return ownOf(db, noteId, owner, readKey(deltas));
   if (owner !== FIRST_OWNER) return null;
   const own = 'SELECT * FROM view_overrides WHERE target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
   return db.prepare(own).get(noteId, owner);
 }
 
-/** A draft is of the first tab, or of a view that the same note has. So is a pin, unless it is of the note itself. */
+/**
+ * A draft is of the first tab, or of a view that the same note has. So is a pin, unless it is of the note itself. A pointer is
+ * at one level and goes to something else, and its view is one of that.
+ */
 export function assertHasView(db, noteId, owner, deltas) {
-  if (owner !== DRAFT_OWNER && owner !== PIN_OWNER) return;
-  const of = deltas?.of;
-  if (owner === PIN_OWNER && (of ?? null) === null) return;
+  if (!isOfView(owner)) return;
+  const isPointer = owner === POINTER_OWNER;
+  const { of = null, to = null } = deltas ?? {};
+  if (isPointer && (typeof to !== 'string' || to === noteId || !isNoteLive(db, to)))
+    throw new Refusal('not_found', 'What you want to save is not there any more.');
+  if (owner !== DRAFT_OWNER && of === null) return;
   const has =
     'SELECT 1 FROM view_overrides WHERE id = ? AND target_container_id = ? AND owner_id = ? AND deleted_at IS NULL';
-  if (of === FIRST || (typeof of === 'string' && db.prepare(has).get(of, noteId, VIEW_OWNER))) return;
+  if (of === FIRST || (typeof of === 'string' && db.prepare(has).get(of, isPointer ? to : noteId, VIEW_OWNER))) return;
   throw new Refusal('not_found', 'The view is not there any more.');
 }
 
-/** A draft stays with its view, and so does a pin. One of no view would never go, and a view could get two. */
-export function assertSameView(row, deltas) {
-  if (![DRAFT_OWNER, PIN_OWNER].includes(row.owner_id) || deltas === undefined) return;
-  const of = typeof deltas === 'string' ? readOf(deltas) : (deltas?.of ?? null);
-  if (of !== readOf(row.deltas_json)) throw new Refusal('schema', 'A draft or a pin stays with its view.');
+/** Whether what a pointer goes to is there. */
+export function goesToLive(db, { deltas_json: raw }) {
+  const [of, to] = [readOf(raw), readOf(raw, 'to')];
+  const has = 'SELECT 1 FROM view_overrides WHERE id = ? AND deleted_at IS NULL';
+  return isNoteLive(db, to) && (of === null || of === FIRST || Boolean(db.prepare(has).get(of)));
 }
 
-/** The draft and the pin that go along when a view is removed. */
+/** A draft, a pin and a pointer stay with what they are of. One of no view would never go, and a view could get two. */
+export function assertSameView(row, deltas) {
+  if (!isOfView(row.owner_id) || deltas === undefined) return;
+  if (readKey(deltas) !== readKey(row.deltas_json))
+    throw new Refusal('schema', 'A draft or a pin stays with its view.');
+}
+
+/** The live pointers to a view, whatever level they are at. */
+const pointersTo = (db, { id }) =>
+  db
+    .prepare(`SELECT * FROM view_overrides WHERE owner_id = '${POINTER_OWNER}' AND deleted_at IS NULL`)
+    .all()
+    .filter((row) => readOf(row.deltas_json) === id);
+
+/** The draft, the pin and the pointers that go along when a view is removed. */
 export const goesWithView = (db, row) =>
   row.owner_id === VIEW_OWNER
-    ? [DRAFT_OWNER, PIN_OWNER].flatMap((owner) => ownOf(db, row.target_container_id, owner, row.id) ?? [])
+    ? [
+        ...[DRAFT_OWNER, PIN_OWNER].flatMap(
+          (owner) => ownOf(db, row.target_container_id, owner, readKey({ of: row.id })) ?? [],
+        ),
+        ...pointersTo(db, row),
+      ]
     : [];
 
 /** Words that are in a name or in a setting, such as what the user filters by. */
@@ -105,9 +146,9 @@ export function listUserViews(db, jobs, { refs = new Set(), fields = [], titles 
     const isNamed = () => namesOne(row.deltas_json, ids) || wordsIn([row.name, JSON.parse(row.deltas_json)]).some((word) => told.some((title) => word.includes(title))); // prettier-ignore
     if (owners.has(row.owner_id) || (ids.size + told.length > 0 && isNamed())) add.run(row.id);
   }
-  // A pin would still tell of the view that it is of.
+  // A pin or a pointer would still tell of the view that it is of.
   db.prepare(
-    `INSERT OR IGNORE INTO temp.left_out_views SELECT id FROM main.view_overrides WHERE owner_id = '${PIN_OWNER}'
+    `INSERT OR IGNORE INTO temp.left_out_views SELECT id FROM main.view_overrides WHERE owner_id IN ('${PIN_OWNER}', '${POINTER_OWNER}')
       AND json_extract(deltas_json, '$.of') IN (SELECT id FROM temp.left_out_views)`,
   ).run();
 }

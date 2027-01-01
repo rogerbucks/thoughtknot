@@ -5,7 +5,7 @@
 // a key, an address, a folder or the name of a mailbox can say something about the user or a client, and the log is in
 // every backup.
 import { logRevision } from './core-revisions.mjs';
-import { PIN_OWNER } from './user-views.mjs';
+import { PIN_OWNER, POINTER_OWNER } from './user-views.mjs';
 
 export const SETTINGS = 'settings';
 const shown = (name) => ({ name, isShown: true });
@@ -193,6 +193,8 @@ export function valuesOf(rows) {
 export function plainWords(rows, readKept) {
   const [{ table_name: table, record_id: id, op }] = rows;
   if (table !== 'view_overrides') return 'Changed';
-  if (rows.length > 1 || readKept(id)?.owner_id !== PIN_OWNER) return 'Changed a view of';
+  const owner = rows.length > 1 ? null : readKept(id)?.owner_id;
+  if (owner === POINTER_OWNER) return { insert: 'Saved something in', delete: 'Took something off' }[op] ?? 'Changed';
+  if (owner !== PIN_OWNER) return 'Changed a view of';
   return { insert: 'Pinned', delete: 'Took off the side bar' }[op] ?? 'Moved the pin of';
 }

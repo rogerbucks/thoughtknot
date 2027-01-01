@@ -19,7 +19,7 @@ import { CannotUndo, PATH, addedAs, givenTo, isSpot, linesFirst } from './core-r
 import { needsNoLaterMove, needsOnePlace, refuseOthers, takeBackPath } from './core-repo-undo-ink.mjs';
 import { askAboutTakenOut } from './core-repo-undo-taken.mjs';
 import { changedParts, diffOf, mergeField, stateAfter, syncTags } from './core-repo-undo-merge.mjs';
-import { hasFirst, hasSettings, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
+import { hasFirst, hasSettings, pointerBack, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
@@ -293,7 +293,7 @@ function takeBackRow(db, ctx, revision, out) {
     if (lastRevision(db, table, id)?.rev_id !== revision.rev_id) {
       throw new CannotUndo(`"${nameOf(db, row[TABLES[table].node])}" was changed again since.`);
     }
-    const isBack = table === 'edges' ? linkBack(db, row) : null;
+    const isBack = table === 'edges' ? linkBack(db, row) : pointerBack(db, row, out.isAlone);
     if (isBack === 'gone') out.left = (out.left ?? 0) + 1;
     if (isBack === null) show(db, ctx, table, row, revision);
   } else {
@@ -345,6 +345,7 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
 export function takeBackRows(db, ctx, revisions, out) {
   const entries = [];
   const binned = (out.binned = new Set());
+  out.isAlone = revisions.length === 1;
   const newest = linesFirst(revisions);
   const withTable = revisions.some(isDataEntry);
   const made = new Set(newest.filter((r) => r.table_name === 'nodes' && r.op === 'insert').map((r) => r.record_id));

@@ -110,7 +110,7 @@ function countIn(tree, id) {
  * The rows of the tree from the top down: `{ id, path, depth, title, node, isOpen, count, isHere }`. `isOpen` is null for what
  * holds nothing. `setOpen` has what the user opened and closed. The first row is the topic, or all topics.
  */
-export function rowsOf(tree, { show, openId, topic = null, setOpen = new Map(), most = ROWS }) {
+export function rowsOf(tree, { show, openId, topic = null, setOpen = new Map(), most = ROWS, savedIn = () => [] }) {
   const top = wayDown(tree, openId, topic)[0];
   const here = tree.isTopic(top) ? top : null;
   const head = show === 'topic' && here ? here : ALL_AREAS;
@@ -123,10 +123,10 @@ export function rowsOf(tree, { show, openId, topic = null, setOpen = new Map(), 
       if (rows.length >= most) return void (isCut = true);
       const node = tree.nodesById.get(id);
       const kids = tree.kidsOf(id);
-      const hasArrow = kids.length > 0 || isGroup(node);
+      const hasArrow = kids.length > 0 || isGroup(node) || savedIn(id).length > 0;
       const isOpen = hasArrow ? (setOpen.get(id) ?? startsOpen(id)) : null;
       const path = [...above, id];
-      const count = isOpen === false ? countIn(tree, id) : null;
+      const count = (isOpen === false && countIn(tree, id)) || null;
       rows.push({
         id,
         path: path.join('/'),
@@ -137,9 +137,20 @@ export function rowsOf(tree, { show, openId, topic = null, setOpen = new Map(), 
         count,
         isHere: id === openId,
       });
-      if (isOpen) visit(kids, path, depth + 1);
+      if (!isOpen) continue;
+      visit(kids, path, depth + 1);
+      addSaved(id, path, depth + 1);
+    }
+  };
+  // What is saved at a level comes after what is in it.
+  const addSaved = (id, above, depth) => {
+    for (const saved of savedIn(id)) {
+      if (rows.length >= most) return void (isCut = true);
+      const path = [...above, saved.id].join('/');
+      rows.push({ id: saved.id, path, depth, title: saved.title, node: null, isOpen: null, count: null, saved });
     }
   };
   visit(tree.kidsOf(head), [head], 0);
+  addSaved(head, [head], 0);
   return { head, rows, isCut };
 }

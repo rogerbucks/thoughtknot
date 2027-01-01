@@ -7,6 +7,7 @@ import { untitled } from './common-words.js';
 import { mk, menuHeading, menuRow } from './note-screen-menus.js';
 import { usesOf } from './note-screen-used.js';
 import { linkedTo } from './note-used-list.js';
+import { savedIn } from './saved-here.js';
 import { region } from './region.js';
 import { showWhole } from './side-bar-size.js';
 import { isHeading, titleIn, treeOf, wayDown } from './side-bar-tree.js';
@@ -20,6 +21,7 @@ const say = wordsFor('navigate', {
   beside: 'Beside',
   besideIn: 'Beside, in {group}',
   inside: 'Inside',
+  saved: 'Saved here',
   linked: 'Linked',
   more: 'Show more',
   none: 'Nothing here yet',
@@ -76,7 +78,16 @@ function fillNavigate(ctx, screen) {
   );
   const { group, ids } = besideOf(tree, open, rootNodeId);
   section(group ? say('besideIn', { group: titleIn(tree, group) }) : say('beside'), rows('beside', ids));
+  const savedRows = savedIn(ctx, open).map(({ id, title, where, to, of }) =>
+    menuRow(doc, {
+      key: `nav-${id}`,
+      label: title,
+      hint: title === where ? null : where,
+      run: leaves(() => goTo(ctx, to, { view: of })),
+    }),
+  );
   section(say('inside'), insideRows({ doc, tree, rows }, open));
+  section(say('saved'), savedRows);
   const linked = linkedTo(usesOf(local, open))
     .map((node) => node.id)
     .filter((id) => id !== open && tree.nodesById.has(id));

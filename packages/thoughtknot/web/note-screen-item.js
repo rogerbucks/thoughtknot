@@ -11,6 +11,7 @@ import { barButton, isMac, keepFocus, mk, panelButton, placeBeside, withKeys } f
 import { nameNewNote } from './note-new-button.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
+import { isSaving } from './save-this.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
 import { litPicked } from './note-links.js';
@@ -137,7 +138,10 @@ function drawBar(ctx, screen, onlyMoved) {
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
   const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run, inWords };
-  screen.fill.item = () => keepFocus(doc, screen.body.item, () => renderItemPanel(ctx, screen.body.item, panel));
+  // What is typed to save the item under stays when the notes are read again.
+  screen.fill.item = () =>
+    isSaving(ctx, screen.body.item, id) ||
+    keepFocus(doc, screen.body.item, () => renderItemPanel(ctx, screen.body.item, panel));
   screen.fill.item();
   const choices = removeChoices(ctx, node, place);
   const word = deleteWord(local, node);

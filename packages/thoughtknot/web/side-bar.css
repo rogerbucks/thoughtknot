@@ -276,8 +276,23 @@
   font-weight: 600;
 }
 
-.tk-side-pins .tk-side-name[aria-current] {
+.tk-side-pins .tk-side-name[aria-current],
+.tk-side-name.is-saved[aria-current] {
   font-weight: 600;
+}
+
+/* The sign of a view is as wide as that of a note. */
+.tk-side-name > :is(.tk-lay-pic, .tk-view-emoji) {
+  flex: none;
+  width: 20px;
+  height: auto;
+  text-align: center;
+}
+
+.tk-side .tk-nb.is-main {
+  background: var(--tk-brand);
+  color: var(--tk-on-brand);
+  font-weight: 650;
 }
 
 /* The menu of a row shows when the pointer or the focus is on the row, and always where there is no pointer to hold over it. */

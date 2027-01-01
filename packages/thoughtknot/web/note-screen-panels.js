@@ -34,6 +34,7 @@ import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';
 import { wayRows } from './note-way.js';
 import { isAllAreas } from './research-scope.js';
+import { saveRow } from './save-this.js';
 import { isOthers } from './other-records.js';
 import { createThing } from './note-screen-add.js';
 import { laneRows } from './note-lane-rows.js';
@@ -354,10 +355,8 @@ export function renderItemPanel(
       }),
     );
   }
-  if (pick) {
-    const hint = say('thenPressOthers');
-    body.appendChild(menuRow(doc, { key: 'item-pick', label: say('select'), hint, run: () => run(pick) }));
-  }
+  const others = { label: say('select'), hint: say('thenPressOthers'), run: () => run(pick) };
+  if (pick) body.append(menuRow(doc, { key: 'item-pick', ...others }));
   reasonRow(ctx, body, { node, key: 'item-reason' });
   const remarks = commentsRow(ctx, node, 'item-comments');
   if (remarks) body.appendChild(menuRow(doc, remarks));
@@ -365,6 +364,7 @@ export function renderItemPanel(
   shapeRow(ctx, body, { node, as: 'card', key: 'item-shape', run });
   remindRow(ctx, body, { node, key: 'item-remind', run });
   if (!node._virtual) body.appendChild(usedRow(ctx, node, 'item-used'));
+  saveRow(ctx, body, { node, from: ctx.local.activeContainerId });
   linkRow(ctx, body, { node, key: 'item-link', run });
   // A frozen place saves what it shows.
   const kept = inWords ? ctx.ui.treeHost.querySelector?.('.is-selected')?.parentElement?.dataset.embedKept : null;
