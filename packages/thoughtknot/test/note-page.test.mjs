@@ -408,7 +408,8 @@ test('a note with words but no items does not say that nothing is in it', async 
 test('keeping a copy goes in as the user, and never as an assistant', async () => {
   const asUser = [];
   const host = {
-    userApi: () => async (url) => (/\/(steps|marks|research\?)/.test(url) ? {} : void asUser.push(bare(url))),
+    userApi: () => async (url) =>
+      /\/(steps|marks|research\?|view-overrides|last-views)/.test(url) ? {} : void asUser.push(bare(url)),
   };
   const fx = await open('diary', { host });
   await fx.press(fx.byKey('more-freeze'));

@@ -57,7 +57,11 @@ function under(points, items) {
     const [x, y] = [(left + right) / 2, (top + bottom) / 2];
     return x > size.left && x < size.right && y > size.top && y < size.bottom;
   };
+  // Most items are nowhere near it, and a line can have hundreds of points.
+  const isNear = ({ left, right, top, bottom }) =>
+    left < size.right && right > size.left && top < size.bottom && bottom > size.top;
   return items
+    .filter(({ at }) => isNear(at))
     .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
     .filter(({ long, isRound: is }) => is || long >= SLIP);
 }

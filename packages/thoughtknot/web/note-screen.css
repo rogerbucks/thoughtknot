@@ -493,10 +493,14 @@
   touch-action: none;
 }
 
+/* The screen itself has the pointer then. What is in it must not take this over, or picking up one item styles all of
+   them again (#3538). That words are not selected meanwhile is seen to in note-screen-drag.js, for the same reason. */
 .tk-note-screen.is-dragging {
   cursor: grabbing;
-  user-select: none;
-  -webkit-user-select: none;
+}
+
+:where(.tk-note-screen > *) {
+  cursor: auto;
 }
 
 .is-dragging .tk-note-item {
@@ -1321,8 +1325,8 @@
   font-size: 16px;
 }
 
-/* The filter, search, groupings and saved views keep their own controls. Inside a panel they lose their boxes. */
-.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar, .tk-override-bar) {
+/* The filter, search and groupings keep their own controls. Inside a panel they lose their boxes. */
+.tk-nm :is(.tk-focus-ribbon, .tk-search-bar, .tk-groupings-bar) {
   position: static;
   margin: 0;
   padding: 4px;
@@ -1362,7 +1366,7 @@
   color: var(--tk-brand);
 }
 
-.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label, .tk-override-label) {
+.tk-nm :is(.tk-focus-pill, .tk-focus-pill.is-filtered, .tk-search-count, .tk-pill-label) {
   margin: 0;
   padding: 0;
   border: 0;

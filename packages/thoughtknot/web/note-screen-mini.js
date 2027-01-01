@@ -7,6 +7,7 @@ import { menuRow } from './note-screen-menus.js';
 import { itemsOf, placeIn } from './note-screen-order.js';
 import { canPick } from './note-screen-pick.js';
 import { saveSize, sizable } from './note-screen-size.js';
+import { shownNote } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenMini', {
@@ -20,11 +21,17 @@ const say = wordsFor('noteScreenMini', {
 const placeIdIn = (path) => path.slice(path.lastIndexOf('/') + 1);
 
 /** The notes that show in another layout than their own for now. Tabs show one at a time, and slides need them all. */
-export function layoutsNow({ local, show }, activeNode, nodesById = new Map()) {
+export function layoutsNow(ctx, activeNode, nodesById = new Map()) {
+  const { local, show } = ctx;
   const tabs = show?.how === 'slides' ? local.nodes.filter((node) => node.default_layout === 'tabs') : [];
   const isTitles = show?.how !== 'slides' && isTitlesOnly(local);
   const now = isTitles ? titleLayouts(nodesById) : new Map(tabs.map(({ id }) => [id, { layout_mode: 'flow' }]));
-  if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
+  // The open note shows as its open view says. What is set only for now lies over it.
+  const shown = shownNote(ctx, activeNode);
+  const { default_layout: layout_mode, default_chrome: chrome, nesting_style } = shown;
+  const own = Object.fromEntries(Object.entries(local.activeOverride ?? {}).filter(([, value]) => value !== null));
+  if (shown !== activeNode) now.set(activeNode.id, { layout_mode, chrome, nesting_style, ...own });
+  else if (local.activeOverride) now.set(activeNode.id, local.activeOverride);
   return now;
 }
 

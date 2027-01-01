@@ -38,7 +38,7 @@ export function dropInOverlap(ctx, { nodes, from }, { tags }, group) {
         : say('addOff', { tags: named(add), others: named(off) });
   const save = async () => {
     // From the first move on, the shapes stay the same, also when other tags are on more items after it.
-    if (!optionsOf(ctx, from).overlap) await saveOptions(ctx, from, () => ({ overlap: tags }));
+    if (!optionsOf(ctx, from).overlap) await saveOptions(ctx, from, () => ({ overlap: tags }), { isFound: true });
     for (const node of nodes) {
       const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(node.id)}/tags`;
       if (missing(node).length > 0) await ctx.api(url, { method: 'POST', body: { tags: missing(node) } });

@@ -125,6 +125,22 @@ export function bindDragging(ctx) {
   let drag = null;
   let swallow = false;
 
+  /** An item of a canvas that is under the pointer, or in use, does not open for reading while another one is dragged. */
+  const keepShut = (...els) => {
+    for (const el of els) {
+      const slot = el?.closest?.('.layout-body-spatial > .tk-slot');
+      if (!slot || drag.shut.has(slot)) continue;
+      slot.classList.add('stays-shut');
+      drag.shut.add(slot);
+    }
+  };
+
+  /** The press can have started to select words, and then the browser goes on with that. */
+  const selectNothing = () => {
+    const selection = doc.getSelection?.();
+    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+  };
+
   /** What letting go does now: what is under the pointer after a hold, and otherwise the place between two items. */
   const chosen = () => {
     const { held, choice, spot, at, onMap } = drag;
@@ -167,6 +183,7 @@ export function bindDragging(ctx) {
   const aim = () => {
     drag.isStale = false;
     const under = doc.elementFromPoint?.(drag.x, drag.y);
+    keepShut(under);
     // A row of a data table only goes to another lane or day of it.
     if (drag.what.aim) {
       const { spot = null, at = null } = drag.what.aim(under, drag) ?? {};
@@ -200,6 +217,7 @@ export function bindDragging(ctx) {
   /** Scrolls the note while the item is held near its top or bottom edge. */
   const scrollAtEdge = () => {
     if (!drag) return;
+    selectNothing();
     const { top, bottom } = ui.scroll.getBoundingClientRect();
     const isUp = drag.y >= top && drag.y < top + EDGE;
     const by = isUp ? -STEP : drag.y > bottom - EDGE ? STEP : 0;
@@ -259,9 +277,11 @@ export function bindDragging(ctx) {
       line,
       copy,
       lifted,
+      shut: new Set(),
       kept: {},
       maps: new Map(),
     };
+    keepShut(el, doc.activeElement);
     hostEl.setPointerCapture?.(id);
     aim();
     scrollAtEdge();
@@ -275,7 +295,7 @@ export function bindDragging(ctx) {
     if (held?.wasOn) held.el.draggable = true;
     press = null;
     if (!drag) return;
-    const { timer, frame, chip, line, copy, lifted, what, shown } = drag;
+    const { timer, frame, chip, line, copy, lifted, shut, what, shown } = drag;
     const go = isKept ? chosen()?.run : null;
     clearTimeout(timer);
     globalThis.cancelAnimationFrame?.(frame);
@@ -289,6 +309,7 @@ export function bindDragging(ctx) {
     }
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');
+    for (const el of shut) el.classList.remove('stays-shut');
     for (const el of hostEl.querySelectorAll('.is-drop-into')) el.classList.remove('is-drop-into', 'is-ready');
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
@@ -384,6 +405,11 @@ export function bindDragging(ctx) {
     ui.treeHost,
     'dragstart',
     stopIf(() => Boolean(press || drag)),
+  );
+  on(
+    doc,
+    'selectstart',
+    stopIf(() => Boolean(drag)),
   );
   on(ui.treeHost, 'contextmenu', stopIf(isTouched));
   on(
