@@ -217,6 +217,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Corners  | 6 px small, 10 px for buttons and cards, 14 px for windows. The base look shows 60% of that   |
 | Buttons  | **Main**, one for each view. **Quiet**, for the rest. **Icon**, with a tooltip and a name     |
 | Menus    | A real menu. Never a `<select>` that runs a command                                          |
+| Undo list | What, where and when of each change, the next one first (`web/undo-list.js`). Picking a line takes the ones above it too |
 | Messages | Say what happened and what to do next. Offer Undo. Ask first only if it can't be undone       |
 | Opening  | A note, or any record, opens front and centre, never in a side panel. Back returns to the same place |
 

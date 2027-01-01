@@ -46,6 +46,8 @@ import { spaceTag } from './space-name.js';
 import { createStage2Workspace } from './stage2-workspace.js';
 import { allResearch, whyFailed } from './common-words.js';
 import { region } from './region.js';
+import { shortLine } from './short-line.js';
+import { createUndoMenus } from './whiteboard-undo.js';
 
 const say = wordsFor('app', {
   privateNotShown: 'Your private vault is ready, but Private did not open. Reload the page, then choose Private.',
@@ -58,6 +60,9 @@ const say = wordsFor('app', {
   undoFailed: 'Undo failed: {reason}',
   redid: 'Redid: {label}',
   redoFailed: 'Redo failed: {reason}',
+  undidSeveral: { one: 'Undid {count} change.', other: 'Undid {count} changes.' },
+  redidSeveral: { one: 'Redid {count} change.', other: 'Redid {count} changes.' },
+  stoppedAt: '{done} It stopped at: {label}.',
   signOut: '🚪 Sign Out',
   privateTier: 'Private · Tier 1',
   researchTier: 'Research · Tier 2',
@@ -96,7 +101,7 @@ const say = wordsFor('app', {
     one: 'Deleted note "{name}" and {count} link.',
     other: 'Deleted note "{name}" and {count} links.',
   },
-  deleteInk: 'Delete ink {id}',
+  deleteInk: 'Delete a drawing',
   deletedInk: 'Deleted ink stroke {id}.',
   preview: 'Formatted Preview',
   nothingYet: 'Nothing to preview yet.',
@@ -135,7 +140,7 @@ const say = wordsFor('app', {
   goalIds: 'Goal IDs',
   displayKeys: 'Display keys',
   held: 'Held for host Confirm — review and confirm in the host dialog.',
-  edit: 'Edit {col}/{id}',
+  edit: 'Edit "{name}"',
   saved: 'Saved {col}/{id}.',
   noteOfLink: 'Connector Note: {name}',
   promoted: 'Promoted connector {id} to note {noteId}.',
@@ -389,6 +394,7 @@ function updateHistoryButtons() {
   el.btnRedo.disabled = state.redoStack.length === 0;
   el.btnUndo.textContent = state.undoStack.length ? say('undoCount', { number: state.undoStack.length }) : say('undo');
   el.btnRedo.textContent = state.redoStack.length ? say('redoCount', { number: state.redoStack.length }) : say('redo');
+  undoMenus.sync();
   const hasSelection = Boolean(
     state.selectedId &&
     (state.items.some((i) => i.id === state.selectedId) ||
@@ -400,8 +406,25 @@ function updateHistoryButtons() {
   if (el.btnOpenNote) el.btnOpenNote.disabled = !state.items.some((i) => i.id === state.selectedId);
 }
 
+const undoMenus = createUndoMenus({
+  doc: document,
+  hostEl: el.btnUndo.closest('.stage'),
+  arrows: { undo: document.getElementById('btn-undo-list'), redo: document.getElementById('btn-redo-list') },
+  stacks: () => ({ undo: state.undoStack, redo: state.redoStack }),
+  take: takeSeveral,
+});
+
+/** The name of a note on the whiteboard, for the list of changes. */
+const nameOfItem = (id) => state.items.find((one) => one.id === id)?.name || id;
+/** The first words that differ between two versions of a record. */
+function lineBetween(was, now) {
+  const key = ['name', 'note', 'label', 'why'].find((one) => (was[one] ?? '') !== (now[one] ?? ''));
+  return key ? shortLine(was[key], now[key]) : null;
+}
+
 function pushHistory(entry) {
-  state.undoStack.push(entry);
+  const area = state.topics.find((t) => t.id === state.activeTopic);
+  state.undoStack.push(Object.assign(entry, { at: new Date().toISOString(), where: area ? areaLabel(area) : null }));
   if (state.undoStack.length > 50) state.undoStack.shift();
   state.redoStack = [];
   updateHistoryButtons();
@@ -513,36 +536,43 @@ async function deleteRecord(collection, id) {
   return answer;
 }
 
-async function runUndo() {
+/** Takes the next change, and gives whether that worked. */
+async function runStep(kind) {
   // Those of this vault, also when the user goes to the other one meanwhile.
   const { undoStack, redoStack } = state;
-  const entry = undoStack.pop();
-  if (!entry) return;
+  const isUndo = kind === 'undo';
+  const [from, to] = isUndo ? [undoStack, redoStack] : [redoStack, undoStack];
+  const entry = from.pop();
+  if (!entry) return false;
   try {
-    await entry.undo();
-    redoStack.push(entry);
+    await entry[kind]();
+    to.push(entry);
     updateHistoryButtons();
     await loadTopicData();
-    setStatus(say('undid', { label: entry.label }));
+    setStatus(say(isUndo ? 'undid' : 'redid', { label: entry.label }));
+    return true;
   } catch (err) {
-    setStatus(say('undoFailed', { reason: err.message }));
+    updateHistoryButtons();
+    setStatus(say(isUndo ? 'undoFailed' : 'redoFailed', { reason: err.message }));
+    return false;
   }
 }
+const runUndo = () => runStep('undo');
+const runRedo = () => runStep('redo');
 
-async function runRedo() {
-  // Those of this vault, also when the user goes to the other one meanwhile.
-  const { undoStack, redoStack } = state;
-  const entry = redoStack.pop();
-  if (!entry) return;
-  try {
-    await entry.redo();
-    undoStack.push(entry);
-    updateHistoryButtons();
-    await loadTopicData();
-    setStatus(say('redid', { label: entry.label }));
-  } catch (err) {
-    setStatus(say('redoFailed', { reason: err.message }));
+/** Takes several, the next one first. It stops when one fails, when the user goes elsewhere, or when something new came. */
+async function takeSeveral(kind, count) {
+  const stackNow = () => (kind === 'undo' ? state.undoStack : state.redoStack);
+  const stack = stackNow();
+  const entries = stack.slice(-count).reverse();
+  let done = 0;
+  for (const entry of entries) {
+    if (stackNow() !== stack || stack.at(-1) !== entry || !(await runStep(kind))) break;
+    done += 1;
   }
+  if (count === 1) return;
+  const words = say(kind === 'undo' ? 'undidSeveral' : 'redidSeveral', { count: done });
+  setStatus(done === entries.length ? words : say('stoppedAt', { done: words, label: entries[done].label }));
 }
 
 function makeId(prefix) {
@@ -1165,10 +1195,18 @@ async function storeNew(rec) {
   await putRecord('items', { ...rec });
   if (undoStack !== state.undoStack) return;
   if (!state.items.some((one) => one.id === id)) state.items.push(rec);
+  // It gets its name after it was made, and the list of changes and Redo have to know that one.
+  let latest = rec;
+  const now = () => (latest = state.items.find((one) => one.id === id) ?? latest);
   pushHistory({
-    label: say('createNote', { name: rec.name }),
-    undo: () => deleteRecord('items', id),
-    redo: () => putRecord('items', { ...rec, rev: 1 }),
+    get label() {
+      return say('createNote', { name: now().name });
+    },
+    undo: async () => {
+      now();
+      await deleteRecord('items', id);
+    },
+    redo: () => putRecord('items', { ...latest, rev: 1 }),
   });
 }
 
@@ -1190,7 +1228,7 @@ async function createConnector(fromId, toId) {
   state.relations.push(rec);
   state.selectedId = id;
   pushHistory({
-    label: say('connect', { fromId, toId }),
+    label: say('connect', { fromId: nameOfItem(fromId), toId: nameOfItem(toId) }),
     undo: () => deleteRecord('relations', id),
     redo: () => putRecord('relations', { ...rec, rev: 1 }),
   });
@@ -1271,7 +1309,7 @@ async function deleteSelected() {
     await deleteRecord('boardels', ink.id);
     state.selectedId = null;
     pushHistory({
-      label: say('deleteInk', { id: snap.id }),
+      label: say('deleteInk'),
       undo: () => putRecord('boardels', { ...snap, rev: (snap.rev || 0) + 1 }),
       redo: () => deleteRecord('boardels', snap.id),
     });
@@ -1758,7 +1796,8 @@ function renderInspector() {
     }
     let revCursor = next.rev;
     pushHistory({
-      label: say('edit', { col, id: rec.id }),
+      label: say('edit', { name: rec.name || rec.label || rec.id }),
+      line: lineBetween(before, next),
       undo: async () => {
         revCursor += 1;
         await putRecord(col, { ...before, rev: revCursor });

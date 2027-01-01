@@ -22,6 +22,7 @@ import * as recordPage from '../web/record-page.js';
 import * as researchScope from '../web/research-scope.js';
 import { showVersion } from '../web/app-version.js';
 import { createUnsent } from '../web/unsent-files.js';
+import { shortLine } from '../web/short-line.js';
 
 const PKG_DIR = path.resolve(import.meta.dirname, '..');
 const WEB_DIR = path.join(PKG_DIR, 'web');
@@ -640,6 +641,8 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.routeConnector = () => [];
   Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, whyFailed, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
+  ctx.createUndoMenus = () => ({ sync() {} });
+  ctx.shortLine = shortLine;
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
   ctx.renderContainersAndNarrativesSection = () => {};

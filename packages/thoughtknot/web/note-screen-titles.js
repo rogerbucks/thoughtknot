@@ -18,6 +18,7 @@ export const PANELS = Object.freeze({
   'to-do': 'Still to do',
   review: 'Review changes',
   history: 'History',
+  steps: 'Undo and redo',
   pick: 'Changed since',
   since: 'What changed',
   used: 'Where it is used',

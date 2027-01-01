@@ -84,8 +84,8 @@ export function trackWords(was, now) {
  * Draws it. Colour is never the only sign, and a screen reader says what was removed and added. A
  * value, such as an amount, is replaced as one, because half a number can't be read.
  */
-export function drawTracked(doc, was, now, { isValue = false } = {}) {
-  const out = mk(doc, 'p', 'tk-track');
+export function drawTracked(doc, was, now, { isValue = false, tag = 'p' } = {}) {
+  const out = mk(doc, tag, 'tk-track');
   out.dir = 'auto';
   let last = null;
   for (const { kind, text } of isValue ? whole(was, now) : trackWords(was, now)) {
