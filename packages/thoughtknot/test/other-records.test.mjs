@@ -187,3 +187,24 @@ test('the Antigravity app gets the open record with its notes, to find where its
   assert.equal(host.menu()[0].label, 'All fields');
   assert.deepEqual(asked, [['water', nodes]]);
 });
+
+test('a topic with only other records says so, and says when a filter hides them all', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  const properties_json = { _legacy_collection: 'topics', _legacy_id: 'elsewhere' };
+  fx.repo.createNode({
+    id: 'elsewhere',
+    role: 'container',
+    kind: 'note',
+    title: 'Shed',
+    topic: 'elsewhere',
+    properties_json,
+  });
+  Object.assign(local, { rootNodeId: 'elsewhere', activeContainerId: 'elsewhere' });
+  await fx.ws.load();
+  const none = () => fx.words(fx.all().find((el) => el.classList.contains('tk-note-none')));
+  assert.match(none(), /but there are other records/);
+  local.focusFilter = { ...local.focusFilter, kind: 'event' };
+  fx.ws.inner().renderStage();
+  assert.match(none(), /Nothing here matches/);
+});

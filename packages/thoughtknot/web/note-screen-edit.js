@@ -484,7 +484,7 @@ export function bindEditing(ctx) {
   on(doc, 'pointerup', lift);
   on(doc, 'pointercancel', lift);
   on(doc, 'visibilitychange', () => doc.hidden && void local.editing?.saveNow());
-  on(ui.treeHost, 'dblclick', () => ahead.drop());
+  on(ui.treeHost, 'dblclick', () => ahead.isOpening() || ahead.drop());
   // Runs before the press selects anything, so it can tell whether the item was selected already.
   on(ui.treeHost, 'click', (ev) => {
     const { closing } = local;

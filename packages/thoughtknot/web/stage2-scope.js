@@ -73,7 +73,8 @@ export function scopeActiveContainer(ctx) {
   const countable = (n) => !n._virtual && !isMirroredTopicNode(n) && n.kind !== 'altitude_band';
   const prune = (id) => pruneToFilter({ activeId: id, ...maps, evaluation, countable });
   const pruned = prune(activeId);
-  const countOthers = (id) => (maps.nodesById.has(id) ? prune(id).visibleCount : 0);
+  // The list of everything has them in its rows.
+  const others = !isAllAreas(activeId) && maps.nodesById.has(othersOf(activeId)) ? prune(othersOf(activeId)) : null;
   const hiddenCount = pruned.totalCount - pruned.visibleCount;
   const f = evaluation.filter;
   const narrowed = Boolean(f.context_id || f.kind || f.tags.length > 0);
@@ -90,8 +91,8 @@ export function scopeActiveContainer(ctx) {
       totalCount: pruned.totalCount,
       visibleCount: pruned.visibleCount,
       hiddenCount,
-      // The list of everything has them in its rows.
-      others: isAllAreas(activeId) ? 0 : countOthers(othersOf(activeId)),
+      others: others?.visibleCount ?? 0,
+      hiddenOthers: others ? others.totalCount - others.visibleCount : 0,
       // A container that holds a match stays on the screen, so it isn't marked as filtered out.
       hopByNodeId: new Map([...pruned.keptIds.map((id) => [id, 0]), ...evaluation.hopByNodeId]),
     },
