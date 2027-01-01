@@ -11,6 +11,12 @@ import { EFFECTS } from './note-timeline-fx.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('ink-effect', {
+  does: 'Movement',
+  stop: 'Stops',
+  slow: 'Goes slowly',
+  medium: 'Goes at a medium speed',
+  fast: 'Goes fast',
+  starts: 'Starts',
   edge: 'Edge',
   sharp: 'Sharp',
   faded: 'Faded',
@@ -90,6 +96,7 @@ const effectOf = (cue) => EFFECTS[cue.props.fx?.name];
 
 /** Which settings an effect has. Those that would change nothing are left out. */
 function settingsOf({ kind, edge, order, wave, item }) {
+  if (kind === 'motion') return ['does'];
   if (kind === 'zoom') return ['near', 'towards', 'pace', 'repeat'];
   if (item)
     return [...(kind === 'style' ? ['color'] : []), 'edge', ...(edge === 'even' ? [] : ['from']), 'pace', 'repeat'];
@@ -143,7 +150,8 @@ export function renderInkEffect(ctx, tl, cue) {
   if (now.kind === 'move' && !now.wave) box.append(...renderWay(ctx, cue, now, save));
   // A photo is wiped from a side, and words are read from their first one.
   const isPhoto = now.item && effectOf(cue)?.isFor?.includes('photo');
-  const wordFor = (one) => (isPhoto && { start: 'left', end: 'right' }[one]) || one;
+  const wordFor = (one) =>
+    (now.kind === 'motion' && one === 'start' && 'starts') || (isPhoto && { start: 'left', end: 'right' }[one]) || one;
   for (const key of settingsOf(now)) {
     const [numbers, words] = NUMBERS[key] ?? [];
     const value = now[key] ?? (key === 'color' ? 'own' : 1);
@@ -172,7 +180,7 @@ export function renderInkEffect(ctx, tl, cue) {
       );
     }
   }
-  if (now.wave) return box;
+  if (now.wave || now.kind === 'motion') return box;
   const run = () => save('back', !now.isBack);
   box.append(barButton(doc, { key: 'tl-ink-back', label: say('back'), text: say('back'), pressed: now.isBack, run }));
   return box;

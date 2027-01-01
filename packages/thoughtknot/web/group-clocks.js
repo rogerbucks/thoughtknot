@@ -3,7 +3,7 @@
 // group whose time it runs on, and its start counts from the start of that. The rules are in docs/design/ink-effects.md.
 
 import { isFollow, takesIn } from './ink-effect.js';
-import { groupOf } from './ink-groups.js';
+import { groupsRound, insideGroup } from './ink-groups.js';
 import { parseCueProps } from './timeline-engine.js';
 
 /** The same ways as for a note inside a note, without taking a turn: an effect can start after another one. */
@@ -77,7 +77,25 @@ export function timesAt({ clips = [] }, ms, { pressed = null, open = null, isCal
     const run = clip.how === 'press' ? (pressed?.get(clip.id) ?? 0) : ms - clip.at;
     at.set(clip.id, clip.id === open?.id ? open.ms : timeInside(clip, run, isCalm));
   }
-  return (clock = null) => (clock === null ? ms : (at.get(clock) ?? 0));
+  const when = (clock = null) => (clock === null ? ms : (at.get(clock) ?? 0));
+  const clipOf = (id) => clips.find((clip) => clip.id === id);
+  /** How long ago something at a time on a clock was, on the time of the note. Null when it has not come yet. */
+  when.since = (clock, its) => {
+    const clip = clipOf(clock);
+    const isOpen = clip && clip.id === open?.id;
+    const run = !clip ? ms : isOpen ? open.ms / clip.rate : clip.how === 'press' ? pressed?.get(clip.id) : ms - clip.at;
+    if (!(run >= 0) || when(clock) < its) return null;
+    if (!clip) return ms - its;
+    const isOver = !isOpen && run * clip.rate > clip.one * clip.rounds;
+    return (when(clock) - its) / clip.rate + (isOver ? run - (clip.one * clip.rounds) / clip.rate : 0);
+  };
+  /** When that first comes, on the time of the note. A click can be at any time, so that is after all others. */
+  when.first = (clock, its) => {
+    const clip = clipOf(clock);
+    if (!clip) return its;
+    return clip.how === 'press' ? Infinity : clip.at + its / clip.rate;
+  };
+  return when;
 }
 
 /**
@@ -135,7 +153,7 @@ function together(all, more) {
  * The changes that take what is in a group onto its own time, at the same moments. `from` is when that begins. Something
  * that begins before the group did makes the group begin then, and what was in it already comes that much later.
  */
-export function goInside({ all, groups }, id, ids = groups.get(id).of) {
+export function goInside({ all, groups }, id, ids = insideGroup(groups, id)) {
   const group = groups.get(id);
   const own = ownOf(group);
   const cues = all.filter(isOn(null, ids));
@@ -159,6 +177,10 @@ export function goOutside({ all, groups }, id, { now = 0, ids = null } = {}) {
 
 /** The group whose time new effects on this item go on, or null. */
 export const clockFor = (groups, id) => {
-  const group = groupOf(groups, id);
-  return ownOf(group) ? group.id : null;
+  const group = groupsRound(groups, id).find(ownOf);
+  return group ? group.id : null;
 };
+
+/** Whether a group can have its own time. One that is inside another one with its own time, or the other way round, can't. */
+export const canHaveClock = (groups, id) =>
+  clockFor(groups, id) === null && !insideGroup(groups, id).some((one) => one !== id && ownOf(groups.get(one)));

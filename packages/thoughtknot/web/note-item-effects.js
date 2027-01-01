@@ -122,7 +122,7 @@ function planGroups(root, { cues, groups }) {
       return at ? [[el, shifted(spot.box, middleOf([at.x, at.y, at.x + at.w, at.y + at.h]))]] : [];
     });
     const about = new Map(boxes);
-    return about.size > 0 ? [{ ...ink, order: 'once', at: cue.at_ms, length: cue.duration_ms, strokes: [...about.keys()], about }] : []; // prettier-ignore
+    return about.size > 0 ? [{ ...ink, order: 'once', at: cue.at_ms, length: cue.duration_ms, strokes: [...about.keys()], about, holds: groups.get(ink.group).of.length }] : []; // prettier-ignore
   });
   const lengths = new Map(effects.flatMap(({ strokes }) => strokes.map((el) => [el, 1])));
   return effects.length > 0 ? planMoves(effects, lengths, new Map()) : null;

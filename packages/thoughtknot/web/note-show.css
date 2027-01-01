@@ -6,8 +6,8 @@
   display: none;
 }
 
-/* The note is in there, and what can stand beside it is not presented. */
-.is-show .tk-note-middle > :not(.tk-note-scroll) {
+/* The note is in there, and what can stand beside it is not presented. What moves can be paused here as well. */
+.is-show .tk-note-middle > :not(.tk-note-scroll, .tk-note-still) {
   display: none;
 }
 

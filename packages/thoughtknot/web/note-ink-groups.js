@@ -1,8 +1,8 @@
 // Putting drawings and items in a group on the timeline (#3402), so that they move, come and go as one. What goes in is
 // picked in the panel, from a list of all that is on the note, so it works with a finger and with keys as well.
 
-import { goInside, goOutside, ownOf } from './group-clocks.js';
-import { groupOf, readGroups, takenApart, withMember, withoutMember } from './ink-groups.js';
+import { canHaveClock, clockFor, goInside, goOutside, ownOf } from './group-clocks.js';
+import { groupOf, groupsRound, insideGroup, readGroups, takenApart, withMember, withoutMember } from './ink-groups.js';
 import { renderClock } from './note-group-clock.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
@@ -25,7 +25,6 @@ const say = wordsFor('ink-groups', {
   ungroup: 'Ungroup',
   done: 'Grouped. They move and change as one.',
   apart: 'Taken apart. Its effects stay.',
-  taken: '{title} is in another group',
   none: 'There is nothing else on this note to group it with.',
 });
 
@@ -56,17 +55,34 @@ function membersHere(ctx) {
   return [...drawingsHere(ctx), ...new Set(items)].map((id) => ({ id, title: titleOf(ctx, id) || untitled() }));
 }
 
+const withInside = (groups, id) => [id, ...(groups.has(id) ? insideGroup(groups, id) : [])];
+
+/** What is in `group`, and what else can go in it. Something in another group goes in with all of that group. */
+function choicesFor(ctx, { id, group }) {
+  const { groups } = ctx.timeline.data;
+  const isIn = (one) => Boolean(group?.has.includes(one));
+  const round = groupsRound(groups, id).map((one) => one.id);
+  const isTimed = ownOf(group) !== null || clockFor(groups, id) !== null;
+  const hasTime = (one) => [one, ...insideGroup(groups, one)].some((each) => ownOf(groups.get(each)));
+  const others = [...groups.values()]
+    .filter((one) => !one.apart && !round.includes(one.id))
+    .filter((one) => isIn(one.id) || (!groupOf(groups, one.id) && !(isTimed && hasTime(one.id))))
+    .map((one) => ({ id: one.id, title: titleOf(ctx, one.id) }));
+  const loose = membersHere(ctx).filter((one) => isIn(one.id) || !groupOf(groups, one.id));
+  return [...others, ...loose].filter((one) => one.id !== id).map((one) => ({ ...one, isIn: isIn(one.id) }));
+}
+
+/** `id` is what stays in the group, or what the new group is for. */
 function renderMembers(ctx, tl, { id, group }) {
   const { doc } = ctx;
-  const all = membersHere(ctx).filter((one) => one.id !== id);
+  const all = choicesFor(ctx, { id, group });
   const box = mk(doc, 'div', 'tk-tl-choices');
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', say('members'));
   box.append(mk(doc, 'span', 'tk-tl-label', say('members')));
   if (all.length === 0) box.append(mk(doc, 'span', 'tk-tl-hint', say('none')));
   for (const one of all) {
-    const isIn = Boolean(group?.of.includes(one.id));
-    const other = isIn ? null : groupOf(tl.data.groups, one.id);
+    const { isIn } = one;
     const run = () => {
       // What is chosen stands for the group from now on.
       if (!isIn) tl.wants = null;
@@ -74,20 +90,26 @@ function renderMembers(ctx, tl, { id, group }) {
         (now) => {
           const { deltas, all: cues } = now;
           const own = groupOf(now.groups, isIn ? one.id : id);
+          // The time that it runs on is that of this group, or of one round it.
+          const timed = own && now.groups.get(ownOf(own) ? own.id : clockFor(now.groups, own.id));
           if (isIn) {
             const groups = withoutMember(deltas.groups, one.id, inUse(cues));
-            if (!groups) return null;
-            // What goes on alone has no time of the group to run on any more.
-            const ids = own.of.length > 2 ? [one.id] : null;
-            return { set: { groups }, cues: { update: goOutside(now, own.id, { now: tl.now(), ids }) } };
+            if (!groups || !timed) return groups && { set: { groups } };
+            // What is not in there any more has no time of the group to run on.
+            const after = readGroups(groups);
+            const left = new Set(after.has(timed.id) && !after.get(timed.id).apart ? withInside(after, timed.id) : []);
+            // Effects on a group that is no more stay with what is left of it.
+            const isLeft = (each) => left.has(each) || after.get(each)?.of.every((its) => left.has(its));
+            const ids = withInside(now.groups, timed.id).filter((each) => !isLeft(each));
+            return { set: { groups }, cues: { update: goOutside(now, timed.id, { now: tl.now(), ids }) } };
           }
           const groups = withMember(deltas.groups, { id, add: one.id, newId });
-          const isInside = groups && own && ownOf(own);
-          if (!isInside) return groups && { set: { groups } };
-          const { from, update } = goInside({ ...now, groups: readGroups(groups) }, own.id, [one.id]);
+          if (!groups || !timed) return groups && { set: { groups } };
+          const next = { ...now, groups: readGroups(groups) };
+          const { from, update } = goInside(next, timed.id, withInside(now.groups, one.id));
           // It begins with what is first in it now.
-          const isEarlier = ownOf(own).how !== 'press' && from < ownOf(own).at;
-          const begun = (each) => (each.id === own.id ? { ...each, own: { ...each.own, at: from } } : each);
+          const isEarlier = ownOf(timed).how !== 'press' && from < ownOf(timed).at;
+          const begun = (each) => (each.id === timed.id ? { ...each, own: { ...each.own, at: from } } : each);
           return { set: { groups: isEarlier ? groups.map(begun) : groups }, cues: { update } };
         },
         isIn ? null : say('done'),
@@ -95,12 +117,11 @@ function renderMembers(ctx, tl, { id, group }) {
     };
     const button = barButton(doc, {
       key: `tl-in-${one.id}`,
-      label: other ? say('taken', { title: one.title }) : one.title,
+      label: one.title,
       text: one.title,
       pressed: isIn,
       run,
     });
-    button.disabled = Boolean(other);
     box.append(button);
   }
   return box;
@@ -111,18 +132,21 @@ export function renderGroup(ctx, tl, item, buttons) {
   const { doc } = ctx;
   if (!ctx.userApi()) return [];
   const own = item.member ?? item;
-  const group = tl.data.groups.get(item.isGroup ? item.id : groupOf(tl.data.groups, own.id)?.id);
+  const { groups } = tl.data;
+  const group = groups.get(item.isGroup ? item.id : groupOf(groups, own.id)?.id);
   const row = mk(doc, 'div', 'tk-tl-part');
-  const open = () => {
-    tl.isGrouping = tl.isGrouping === own.id ? null : own.id;
+  const open = (id) => () => {
+    tl.isGrouping = tl.isGrouping === id ? null : id;
     tl.redraw();
   };
-  if (!group) {
-    const isOpen = tl.isGrouping === own.id;
+  /** The button that starts a group round something, and what can go in it. */
+  const start = (id) => {
+    const isOpen = tl.isGrouping === id;
     const words = { label: say('startLong'), text: say('start') };
-    buttons.append(barButton(doc, { key: 'tl-group', ...words, pressed: isOpen, run: open }));
-    return isOpen ? [renderMembers(ctx, tl, { id: own.id, group: null })] : [];
-  }
+    buttons.append(barButton(doc, { key: 'tl-group', ...words, pressed: isOpen, run: open(id) }));
+    return isOpen ? [renderMembers(ctx, tl, { id, group: null })] : [];
+  };
+  if (!group) return start(own.id);
   const seg = mk(doc, 'div', 'tk-tl-choices');
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', say('about'));
@@ -131,8 +155,12 @@ export function renderGroup(ctx, tl, item, buttons) {
     choose(ctx, id);
   };
   const button = (key, text, pressed, run) => barButton(doc, { key, label: text, text, pressed, run });
+  // The one round all of it comes first.
+  const round = group.apart ? [group] : groupsRound(groups, own.id).reverse();
   seg.append(
-    button('tl-group-all', titleOf(ctx, group.id), Boolean(item.isGroup), pick(group.id)),
+    ...round.map((one, i) =>
+      button(i === 0 ? 'tl-group-all' : `tl-group-${i}`, titleOf(ctx, one.id), item.id === one.id, pick(one.id)),
+    ),
     button('tl-group-one', say('only', { title: own.title }), !item.isGroup, pick(own.id)),
   );
   row.append(seg);
@@ -147,7 +175,13 @@ export function renderGroup(ctx, tl, item, buttons) {
   };
   row.append(name);
   if (group.apart) return [row];
-  const clockRows = renderClock(ctx, tl, group);
+  const clockRows = canHaveClock(groups, group.id) ? renderClock(ctx, tl, group) : [];
+  const change = `in/${group.id}`;
+  // What is chosen stays in it, or the group that has it.
+  const stays = [own.id, ...round.map((one) => one.id)].find((id) => group.has.includes(id)) ?? group.has[0];
+  // It stays open when the first thing makes it a group.
+  const isOpen = [change, stays].includes(tl.isGrouping);
+  const starts = round[0] === group ? start(group.id) : [];
   const ungroup = () => {
     Object.assign(tl, { wants: null, isGrouping: null });
     void tl.change(
@@ -159,8 +193,12 @@ export function renderGroup(ctx, tl, item, buttons) {
     );
   };
   row.append(
-    button('tl-group-change', say('change'), tl.isGrouping === own.id, open),
+    button('tl-group-change', say('change'), isOpen, () => {
+      tl.isGrouping = isOpen ? null : change;
+      tl.redraw();
+    }),
     barButton(doc, { key: 'tl-ungroup', label: say('ungroup'), text: say('ungroup'), run: ungroup }),
   );
-  return [row, ...clockRows, ...(tl.isGrouping === own.id ? [renderMembers(ctx, tl, { id: own.id, group })] : [])];
+  const inIt = isOpen ? [renderMembers(ctx, tl, { id: stays, group })] : [];
+  return [row, ...clockRows, ...inIt, ...starts];
 }
