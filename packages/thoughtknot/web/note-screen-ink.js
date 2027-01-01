@@ -58,7 +58,8 @@ export function looseLinks({ edges = [], marks = [], nodes = [] }) {
   return edges.filter((edge) => !isPicture(edge) && !drawings.some((one) => isAnnotating(one, edge)));
 }
 
-const isShown = ({ inkVisibility: { globalVisible, containerVisible }, activeContainerId: id }) =>
+/** Whether the drawings of the open note are on, for all notes and for this one. */
+export const isShown = ({ inkVisibility: { globalVisible, containerVisible }, activeContainerId: id }) =>
   globalVisible !== false && containerVisible[id] !== false;
 
 /** How many lines do not show now: all of them when drawings are off, and those on items in a table. */

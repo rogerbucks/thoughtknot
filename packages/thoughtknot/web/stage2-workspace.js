@@ -104,6 +104,8 @@ function renderStage(ctx, moved = null) {
   const was = local.drawn;
   local.drawn = null;
   if (isTyping(ctx) || waitsForPen(ctx)) return;
+  const stays = Boolean(moved) && was?.note === local.activeContainerId;
+  if (!stays) ctx.readsItself = false;
   setStage2ChromeHidden(ui, false);
   ctx.quickLook?.hide();
   holdField(ctx);
@@ -168,11 +170,11 @@ function renderStage(ctx, moved = null) {
   });
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
-  if (moved && was?.note === activeNode.id) {
-    local.drawn = was;
+  if (stays) {
     drawThese(ctx, moved.pictures);
+    takeMoved(ctx, was, moved);
     afterPlaces(ctx);
-    local.viewWas = null;
+    Object.assign(local, { viewWas: null, drawn: was });
     return renderInspectorPanel(ctx, nodesById, activeNode);
   }
   const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id });
@@ -252,7 +254,6 @@ async function loadStage(ctx, { moved = false } = {}) {
     if (isLate()) return;
     ctx.shown = turn;
     const only = moved ? onlyMoved(ctx, all) : null;
-    if (only) takeMoved(ctx, all, only);
     ctx.lists = Object.keys(all);
     Object.assign(local, all);
     syncRootForTopicAndFocus(local, typeof ctx.getTopic === 'function' ? ctx.getTopic() : '');

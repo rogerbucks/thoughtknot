@@ -330,8 +330,10 @@ export function drawKeptInk(all, again = null) {
   for (const one of its) one.again = again;
   // What is in an item can get higher while the item doesn't. Then it scrolls, and has to cut off again.
   for (const one of its)
-    for (const type of one.el.classList.contains('is-root') ? [] : GROWS)
-      one.el.addEventListener?.(type, () => one.opened?.length > 0 && redraw([one]), true);
+    if (!one.el.classList.contains('is-root')) {
+      one.grew = () => one.opened?.length > 0 && redraw([one]);
+      for (const type of GROWS) one.el.addEventListener?.(type, one.grew, true);
+    }
   for (const one of its) {
     // What it is in says how much room there is, and the item itself how high it is.
     const watched = one.w ? one.el.parentElement : one.el;
@@ -354,6 +356,7 @@ export function dropKept(el) {
     if (one?.el !== el) continue;
     openEdges([{ one, isOver: false }]);
     one.svg?.remove();
+    if (one.grew) for (const type of GROWS) el.removeEventListener?.(type, one.grew, true);
     held.delete(key);
   }
 }

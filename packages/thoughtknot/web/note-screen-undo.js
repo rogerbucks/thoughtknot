@@ -187,7 +187,7 @@ export function describeDone(kind, out) {
 /** Reads everything again after a change that was made on the server. */
 export async function refresh(ctx) {
   holdPlaces(ctx);
-  await ctx.loadStage({ moved: true });
+  await ctx.loadStage();
   // The rest of the app keeps its own copies, and saving an old one would bring the change back.
   await ctx.onChecked().catch(() => {});
   const { local } = ctx;

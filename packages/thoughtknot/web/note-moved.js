@@ -3,9 +3,10 @@
 // that was read is the same as what the items were drawn from, apart from where things are. Anything else draws all of it.
 
 import { canvasOf } from './item-place.js';
-import { placeFor } from './item-size.js';
+import { isTrying, placeFor } from './item-size.js';
 import { keptOf } from './kept-ink.js';
 import { optionsOf } from './note-options.js';
+import { isShown } from './note-screen-ink.js';
 import { frameOf, shownAs } from './note-screen-pictures.js';
 
 /** What a move changes of a place, of a line that is drawn, and of a drawing. */
@@ -81,6 +82,8 @@ export function onlyMoved(ctx, all) {
   const { drawn } = local;
   const canvas = drawn && canvasOf(drawn.frame);
   if (!canvas || drawn.frame !== frameOf(ui) || drawn.base !== ctx.coreBase() || ctx.show?.how) return null;
+  // Something on it, such as a data table, reads itself again when it is drawn, and is in none of the lists.
+  if (ctx.readsItself) return null;
   if (drawn.note !== local.activeContainerId || optionsOf(ctx, drawn.note).sort.length > 0) return null;
   const { placements, inkStrokes, nodes, ...others } = all;
   if (Object.keys(all).length !== Object.keys(drawn.read).length) return null;
@@ -89,36 +92,32 @@ export function onlyMoved(ctx, all) {
     movedRows(drawn.read[name], now, MOVES[name]),
   );
   if (!places || !lines || !inks?.every(isMovedInk)) return null;
-  const slots = new Map([...canvas.children].map((slot) => [placeFor(slot)?.id, slot]));
-  // Only one that had a place on this canvas keeps its size, and it must be the one that the item was drawn with.
+  // After a save that failed, drawing all of it takes away what was only tried.
+  if (places.length + lines.length + inks.length === 0) return null;
+  // So does a size that was tried and never saved: then a box has another row than the one it was drawn with.
+  const slots = [...canvas.children];
+  if (isTrying(canvas) || !slots.every((slot) => placeFor(slot) === drawn.places.get(placeFor(slot)?.id))) return null;
+  // Only one that had a place on this canvas keeps its size.
   const isHere = ([was, now]) =>
-    now.parent_id === drawn.note &&
-    slots.has(now.id) &&
-    placeFor(slots.get(now.id)) === drawn.places.get(now.id) &&
-    [was.x, was.y, now.x, now.y].every(Number.isFinite);
+    drawn.places.get(now.id) === was && [was.x, was.y, now.x, now.y].every(Number.isFinite);
   if (!places.every(isHere)) return null;
   const drawings = new Set([...lines.map(([, row]) => row.ink_node_id), ...inks.map(([, row]) => row.id)]);
-  const pictures =
-    drawings.size > 0 && local.inkVisibility.globalVisible === false ? null : shownAs(ctx, drawings, 'spatial');
-  return pictures && { places, lines, inks, slots, pictures };
+  const pictures = drawings.size > 0 && !isShown(local) ? null : shownAs(ctx, drawings, 'spatial');
+  return pictures && { places, lines, inks, pictures };
 }
 
 /**
- * Gives what is on the screen its new places. The buttons in an item keep the row that they were drawn with, and save
- * with its version. So that row takes over what is new, and stays the one in the lists.
+ * Gives what is on the screen its new places. Only for when they are drawn right after it: a box that is still drawn
+ * where it was has to keep its old version, or the next save would put it back there without a word.
+ *
+ * The buttons in an item keep the row that they were drawn with, and save with its version. So that row takes over what
+ * is new. The lists stay the same ones too, because an item that waits for an answer looks whether they are.
  */
-export function takeMoved({ local }, all, { places, lines, inks, slots }) {
-  const take = (name, rows, also = () => null) => {
-    const kept = new Map();
-    for (const [was, now] of rows) {
-      for (const one of new Set([was, also(now) ?? was]))
-        for (const key of MOVES[name]) if (key in now) one[key] = now[key];
-      kept.set(idOf(now), was);
-    }
-    return all[name].map((row) => kept.get(idOf(row)) ?? row);
-  };
-  all.placements = take('placements', places, (now) => placeFor(slots.get(now.id)));
-  all.inkStrokes = take('inkStrokes', lines);
-  all.nodes = take('nodes', inks);
-  local.drawn.read = { ...all };
+export function takeMoved({ local }, { read }, { places, lines, inks }) {
+  for (const [name, rows] of Object.entries({ placements: places, inkStrokes: lines, nodes: inks })) {
+    const order = new Map(local[name].map((row, i) => [idOf(row), i]));
+    for (const [was, now] of rows) for (const key of MOVES[name]) if (key in now) was[key] = now[key];
+    if (rows.length > 0) read[name].sort((a, b) => order.get(idOf(a)) - order.get(idOf(b)));
+  }
+  Object.assign(local, read);
 }

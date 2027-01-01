@@ -323,6 +323,8 @@ export function sizeAll(bodies) {
 
 /** Those that are being changed keep their place on a map, and the others make way. */
 const trying = new WeakMap();
+/** Whether sizes that are not saved show on this canvas, or did until it was last drawn. */
+export const isTrying = (body) => trying.has(body);
 
 function placeItems(body) {
   const slots = [...body.children].filter((slot) => looks.has(slot));
