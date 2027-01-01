@@ -242,15 +242,12 @@ function partPicker(doc, rule, key, save) {
   return [pick];
 }
 
-function fillSort(ctx, note, { eff }) {
-  const { doc, local, ui } = ctx;
-  const box = ui.sortPart;
-  box.textContent = '';
-  const rules = sortOf(ctx, note.id);
-  const change = (fn) => void changeSort(ctx, note.id, fn);
-  if (eff.layout_mode === 'spatial') {
-    box.append(mk(doc, 'p', 'tk-nm-note', say('canvasKeepsItems')));
-  }
+/**
+ * What something is sorted by, each with its direction, and what else it can be sorted by. `change` gets what makes the
+ * next rules from those of now, and `none` says what the order is without any.
+ */
+export function sortRules({ doc }, { rules, fields, change, none, most = Infinity }) {
+  const box = [];
   for (const [i, rule] of rules.entries()) {
     const { name } = rule.field;
     // By its field, because the list can have changed since it was drawn.
@@ -269,19 +266,34 @@ function fillSort(ctx, note, { eff }) {
         run: () => change((all) => all.filter((one) => one.field.id !== rule.field.id)),
       }),
     );
-    box.append(row);
+    box.push(row);
   }
-  if (rules.length === 0) box.append(mk(doc, 'p', 'tk-nm-note', say('itemsOrderYou')));
-  const hasPlaces =
-    eff.layout_mode === 'spatial' || local.placements.some((p) => p.parent_id === note.id && isPlaced(p));
-  const rest = [NAME, ...(hasPlaces ? [PLACE] : []), ...local.fields, CHECKED].filter(
-    (f) => !rules.some((rule) => rule.field.id === f.id),
-  );
-  box.append(menuHeading(doc, rules.length === 0 ? say('sortBy') : say('then')));
+  if (rules.length === 0) box.push(mk(doc, 'p', 'tk-nm-note', none));
+  const rest = fields.filter((f) => !rules.some((rule) => rule.field.id === f.id));
+  if (rest.length === 0 || rules.length >= most) return box;
+  box.push(menuHeading(doc, rules.length === 0 ? say('sortBy') : say('then')));
   for (const field of rest) {
     const run = () => change((all) => [...all, { field, part: null, down: false }]);
-    box.append(menuRow(doc, { key: `sort-by-${field.id}`, label: field.name, run }));
+    box.push(menuRow(doc, { key: `sort-by-${field.id}`, label: field.name, run }));
   }
+  return box;
+}
+
+function fillSort(ctx, note, { eff }) {
+  const { doc, local, ui } = ctx;
+  const isCanvas = eff.layout_mode === 'spatial';
+  const hasPlaces = isCanvas || local.placements.some((p) => p.parent_id === note.id && isPlaced(p));
+  const box = ui.sortPart;
+  box.textContent = '';
+  if (isCanvas) box.append(mk(doc, 'p', 'tk-nm-note', say('canvasKeepsItems')));
+  box.append(
+    ...sortRules(ctx, {
+      rules: sortOf(ctx, note.id),
+      fields: [NAME, ...(hasPlaces ? [PLACE] : []), ...local.fields, CHECKED],
+      change: (fn) => void changeSort(ctx, note.id, fn),
+      none: say('itemsOrderYou'),
+    }),
+  );
 }
 
 export function fillOptions(ctx, view) {

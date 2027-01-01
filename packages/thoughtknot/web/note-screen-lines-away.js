@@ -72,7 +72,7 @@ export function linesAway(ctx, { eff, activeNode }) {
   if (count === 0) return [];
   const run = (b) => showLinePanel(ctx, { fillWith: fillAway }, b);
   const text = say('away', { count });
-  const button = barButton(ctx.doc, { key: 'lines-away', label: text, text, iconName: 'link', menu: true, run });
+  const button = barButton(ctx.doc, { key: 'lines-away', label: text, text, iconName: 'joined', menu: true, run });
   button.dataset.panel = 'line';
   return [button];
 }

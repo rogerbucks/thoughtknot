@@ -1,6 +1,6 @@
 ---
 title: 'Data: tables in a container or a note, and how they are changed'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Steps 1 to 5b are built. Steps 6 and 7, and the rest of 5b, are not
 issue: '#3542, #3541, #3459, #3457, #3521, #3349'
 scope: the two kinds of table, sets of linked tables, using them elsewhere, the requests that change them, history and storage
 ---
@@ -19,6 +19,7 @@ shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
 | Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger                             |
 | The database part gets its own adversarial review, on the design and on the built change                        | Roger                             |
 | An assistant never sends a database command                                                                     | Claude, as a safety rule          |
+| A property is the same on a note and in a table. It is defined once, in the glossary of the workspace           | Roger                             |
 | Everything marked _Proposed_ below                                                                              | Claude. Roger tries it in 🟠 TEST |
 
 ## Two kinds of table _(Proposed)_
@@ -185,13 +186,54 @@ This is the rule of #3521, for cells.
 | Use         | What it does                                                                                  |
 | ----------- | --------------------------------------------------------------------------------------------- |
 | Embedded    | The stored line of #3459, `[Shown here: table](tk:note/ID?as=table)`, with the table's own id |
-| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 describes               |
+| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 and #3841 describe      |
 
 - There is one way to read: a request with columns, filters, sort, groups, totals and a page. It is checked against the
   table's own columns and is never database code.
 - Values are compared and added with the same code as fields, with exact decimals. The database's own number conversion is
   never used, because it reads `1,234.50` as 1.
 - A place Follows or is Frozen by the rule in #3457.
+
+### For analysis: what is there, and what is not
+
+Read in the code on 1 January 2027. The parts that are missing come after Ship 4, in the order of the [roadmap](roadmap.md). They are
+Claude's suggestions, except "Data from", full pivot tables, the waterfall chart, and the two engines, which Roger asked for or
+agreed to.
+
+| To             | There today, for a data table                                                               | Not there                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Find**       | Filters with all or any, sorting by up to five columns, rows under headings by the values of a column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, folding a group away (#3840) |
+| **Calculate**  | Totals under a column: sum, average, middle, lowest, highest, counts                        | Formula columns, which notes have. Values from a linked table, this period against last, running totals (#3844)       |
+| **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row                       | Bars for a group, weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
+| **Understand** | Values that don't fit are marked, counted and left out of totals. A filter finds empty ones | A summary of each column, and a check for missing, doubled and odd values (#3845)                                     |
+| **Trust**      | History of each change, a place Frozen with its date, and the rows behind a pivot number    | Where the data came from, and a single figure in a sentence (#3841)                                                   |
+| **Ask**        | Nothing                                                                                     | A question in plain words that sets the controls. Private data only with an AI on this device (#3846)                 |
+| **Take out**   | CSV with the rows that the filter leaves. A note as a picture or PDF                        | One chart as a picture, the numbers of a pivot as a file (#3840)                                                      |
+
+Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
+
+## Properties and the glossary
+
+Agreed by Roger on 1 January 2027, and not built. It comes after Ship 4 and before calculations (#3844), and needs a privacy review
+before any code. The details are Claude's. All of them are in #3847.
+
+A field on a note and a column in a table are the same thing: a **property**. Kinds of value, filters and totals are shared already.
+Definitions are not: all notes share one list of fields, and each data table has columns of its own.
+
+- **A definition is an entry in the glossary of the workspace.** It has a name, its meaning in plain words and, if wanted, other
+  names, a kind, and choices, a currency or a unit. The glossary of today grows by these. There is no second one. It is a note
+  with the Table layout, and each entry is a note.
+- **A field or column links to an entry when the user says so.** Nothing is linked by its name alone. Until then it works as today.
+- It keeps a copy of the definition, and can have a heading of its own, such as Previous supplier.
+- **Changing an entry** first says where it is used, and is one step of Undo. No value is changed or converted. What doesn't fit
+  is kept and marked.
+- **Removing an entry** takes nothing away from a note or table. They go on with their copy, and say so.
+- **Private and research each have their own entries.** An assistant may read research entries, and never learns that a data table
+  uses one, by name, count or refusal. What it suggests waits in Review.
+- Storage stays as it is, and no database update is expected.
+
+**With it, the base of boards and KPIs** (agreed by Roger on 1 January 2027, #3885): Goal, Measure with a target, unit and period,
+Owner or role, and Driver link. How each one is stored is not designed yet, so the line above about storage does not cover them.
 
 ## History
 
@@ -282,6 +324,8 @@ says so.
 
 ## Order of work
 
+Steps 1 to 5b are in `main` since 1 January 2027, except what "How step 5b is built" names as not built. Steps 6 and 7 are to do.
+
 | Step | What                                                                                                | Seen by the user |
 | ---- | --------------------------------------------------------------------------------------------------- | ---------------- |
 | 1    | The database update, the requests, history, Undo, the holding place, and export and import          | No               |
@@ -361,13 +405,17 @@ Each screen comes to the browser and the Antigravity app together.
   and as they are stored. That is not a filter: the user's own filter stays, and "Show all rows again" ends it.
 - When a message or button goes, the focus goes to the table, the row or the search. A message stays while the focus is in it.
 - When another vault is opened, the rows are let go. Only words that are not saved stay, with the table they belong to.
+- Words in a cell that are not saved yet are kept in the browser too, sealed, as with any other typing. When the app opens again,
+  what was on its way is saved by itself, and what was refused or still being typed is back in its cell with the reason.
+- Enter in the last row stays in that cell. Typing or pasting there then changes nothing and says so, until Enter opens the cell
+  again, so that a fast typist can't replace what was just saved.
 - A call that changed nothing is not in the History and offers no Undo.
 - `GET /history/tables` gives the first 30 cells of a step for each table, for History. Only the user can ask.
 - A choice in words, from when the column was text, gets its id when that choice is renamed, and not before, so that adding a
   choice changes no cell. Rows in the Bin keep the words.
 - "Save the table as a file" has the rows that the filter leaves. "Save a copy of everything" has all of them.
-- Not there yet: grouping on the screen, "Fill down" for merged cells, adding to a table that looks the same, an empty data
-  table on purpose, and words that were typed but not saved when the app closes. On a wide screen, the zoom box can cover the
+- Not there yet: "Fill down" for merged cells, adding to a table that looks the same, an empty data
+  table on purpose. On a wide screen, the zoom box can cover the
   start of a totals row until the note is scrolled.
 - Known and small: words such as `'@home' and more` from another program lose their first quote. A phone number that starts
   with + gets a mark in other programs. Two devices that move the same choice are asked to choose between two equal names.
@@ -512,7 +560,7 @@ Each screen comes to the browser and the Antigravity app together.
 - **Emptying the Bin removes each copy that no note names any more**, also one in an older version of a note. Undo of taking out
   such a place then says that the copy is gone. What was made, taken out or replaced in the last ten minutes stays, because a
   place is frozen first and named in the note after that. The change log tells when a copy was last named.
-- Without an emptying, a copy goes a day after its place was taken out or updated, when the user next opens the Bin.
+- Only an emptying removes them, and its question says how many go. Looking in the Bin removes nothing.
 - The Bin says when copies keep something that goes, such as the name of a linked row, and when copies go with their table.
 - A copy is checked against its fingerprint when it is read. One that is damaged counts as gone, and holds up nothing else.
 - A place that Follows shows the table as it is. Only the user can change a data table until step 6, and the user's own changes
@@ -543,6 +591,19 @@ Each screen comes to the browser and the Antigravity app together.
 - Traps: nothing drawn for a row may keep `data-node-id`, or the screen takes it for a note. What a link says is changed into
   plain words before the layouts see it. A new option that a view keeps must be named in `optionsOf` in
   `src/baseline-places.mjs`, or a Frozen place loses it.
+
+### How sorting by several columns and grouping are built
+
+- One panel, "Sort and group", has the same choices as those of a table of notes. `sortRules` and `groupRules` draw both, and
+  `web/data-table-order.js` saves what is chosen with the options of the table.
+- The server sorts, makes the groups and adds each one up, and says at which row a group starts. `web/data-table-groups.js` works out
+  which line of the table is a heading and which is a row. A heading is as high as a row, so a long table still draws only
+  what is in sight.
+- A row stays where it is while the user types in the column that it is grouped by. It moves once the user leaves the table.
+- The groups go the other way when the table is sorted downwards by the same column first. What is empty always comes last.
+- The keys go from row to row. A screen reader hears the name of a group when the user comes to another group.
+- A Frozen place keeps the group too. A board and a chart have lanes and bars of their own, so the group doesn't count there.
+- Not built: folding a group away. A column with more than 1,000 different values can't be a group, and the table says so.
 
 ### Notes for the build
 

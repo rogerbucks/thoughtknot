@@ -23,8 +23,12 @@ Every UI change must update the Antigravity app in the same PR — never land br
 changes. In the browser, the main page (`/`) is the one front door, and the `/app` screens fold into it over time: see #3349,
 section 8, before you add a screen to only one of them.
 
-Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): accessibility, text size and shared
-parts. What each ship holds, and what still waits for Roger, is in the [roadmap](docs/design/roadmap.md).
+Put a new function together from the parts that exist, or extend a part for everyone. Never build a one-off screen without
+Roger's yes. Answer the three questions in the [screen standard](docs/design/ui-standard.md), section 2g, in the issue first.
+
+Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): its principles, accessibility, text size
+and shared parts. A review of a screen checks the principles too. What each ship holds, and what still waits for Roger, is
+in the [roadmap](docs/design/roadmap.md).
 
 ## Board card
 
@@ -37,6 +41,11 @@ label:
   also does this.
 
 `gh api -X POST repos/{owner}/{repo}/issues/N/labels -f 'labels[]=assessing'`
+
+## Wiki
+
+Edit the `wiki/` folder, never the wiki on GitHub. It is published from `main` within six hours of a merge, or at once
+by running the Wiki workflow. A page that is not in the folder is removed from the wiki.
 
 ## Pull requests
 

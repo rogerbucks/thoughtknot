@@ -286,7 +286,7 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const { selectItem } = ctx;
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
   ctx.selectItem = selectItem;
-  if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem });
+  if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem, onJumpToNode: selectItem });
   const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got });
   const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
   if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));

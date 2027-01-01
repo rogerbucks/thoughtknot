@@ -127,8 +127,8 @@ export const NOTE_ACTIONS = Object.freeze([
 /** The same, for the selected item. */
 export const ITEM_ACTIONS = Object.freeze([
   ['slides', 'On slides', 'present skip start keep', 'item-slides', { isUserOnly: true }],
-  ['edit', 'Edit the words', 'write change text rename', 'item-edit', { keys: ['enter', 'f2'], isHandled: true }],
-  ['open', 'Open', 'full view', 'item-open', { keys: ['mod+enter'], isHandled: true }],
+  ['edit', 'Edit the words', 'write change text rename', 'item-edit', { keys: ['f2'], isHandled: true }],
+  ['open', 'Open', 'full view', 'item-open', { keys: ['enter', 'mod+enter'], isHandled: true }],
   ['check', 'Checked', 'tick approve official untick', 'item-check', { isUserOnly: true, keys: ['c'] }],
   ['style', 'Style', 'colour color fill size look', 'item-style', { isUserOnly: true }],
   ['paint', 'Copy this style to other items', 'format painter brush look', 'item-paint', { isUserOnly: true }],

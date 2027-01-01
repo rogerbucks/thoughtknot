@@ -273,7 +273,7 @@ export function freezePlace(studioDb, { note, seen = null }, ctx) {
   return studioDb.writeImmediate((db) => copyOf(db, { note, seen }, ctx, { ready })).result;
 }
 
-/** How the user had a table sorted, filtered and added up, and as a board or a chart, which a frozen place keeps too. */
+/** How the user had a table sorted, filtered, grouped and added up, and as a board or a chart, which a frozen place keeps too. */
 function optionsOf(db, id) {
   const row = db
     .prepare(
@@ -282,8 +282,8 @@ function optionsOf(db, id) {
     )
     .pluck()
     .get(id);
-  const { sort, filter, totals, widths, lanes, dates, pivot, measures } = parse(row);
-  return { sort, filter, totals, widths, lanes, dates, pivot, measures };
+  const { sort, filter, group, totals, widths, lanes, dates, pivot, measures } = parse(row);
+  return { sort, filter, group, totals, widths, lanes, dates, pivot, measures };
 }
 
 /** `isMark` is for remembering what the user saw, which needs no rows of a data table. */

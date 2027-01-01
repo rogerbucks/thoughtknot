@@ -10,6 +10,32 @@ scope: every screen, button, menu and message in the Antigravity app and the bro
 Every new or changed screen follows this page, and every ship is checked against it from Ship 2. Notes have more rules of
 their own in `docs/design/note-page.md`, and colours are being reviewed in #3380.
 
+## Principles
+
+Roger set the first two on 1 January 2027, and accepted the rest the same day. **Ship reviews check them from Ship 4.** An issue
+number means that the app does not do it yet.
+
+| Principle | What it asks of a screen | Who can check it |
+|---|---|---|
+| **1. Show what to do next** | An empty screen has one line and one action, for everyone. Never a pop-up, and never two (#3859) | A test, then a person |
+| **2. Exploring is safe** | Everything can be undone, also after closing (#3863). Trying a look changes nothing that is saved (#3851). Only a step that can't be undone asks first | A test |
+| **3. Trouble comes with a way out** | Say what happened, what is safe, and the one thing to do (#3864) | A person |
+| **4. See it before you choose it** | Show the user's own notes in the choice, where it can be done | A person |
+| **5. Know where you are, and how to get back** | The place is named, and Back returns to the same place | A test |
+| **6. Plain words only** | Words from section 2c, and no inner names (#3864) | A test for known words, then a person |
+| **7. Don't ask what the app can work out** | Fill in the likely answer, and let the user change it | A person |
+| **8. Offer, never nag** | "Not now" is remembered. The app never guesses that someone needs help | A person |
+
+**For the code behind it:**
+
+- **Four layers, one job each.** Screens ask, doors let in, rules decide, storage keeps. A new function adds to a layer and never
+  goes around one (#3861).
+- **Use a shared part, or extend it for everyone** (section 2g). From #3854, a check refuses a home-made button, menu or window in
+  a new screen. A green check does not say that a part is pleasant to use, so a reviewer still looks.
+- **The door and the rules both check, on purpose.** Never merge the two, and never take one away because the other is there.
+- **Don't rename or move many files at once.** `scripts/review-gate.mjs` picks risky files by name, so a renamed one could miss
+  its review.
+
 ## 1. What is always on, and what is a setting
 
 Roger's rule: WCAG is an option, not the default, where possible. So what nobody sees is always on. What changes the look
@@ -58,7 +84,13 @@ at a time. The app offers it to everyone in the same words, and never because of
 A new feature that someone can miss gets a topic in `web/help-topics.js` in the same pull request: a title in the words
 people use, two or three short steps, and other words they may type. Help opens from every screen and needs no connection.
 
-## 2c. Words for places
+## 2c. Glossary: one word for each thing
+
+This is the one place for what the app's words mean. A new word is added here first, in the same pull request as the screen that
+uses it. Its translations go in [key-words.md](key-words.md). The glossary inside the app is another thing: it holds the user's
+own words (#3847).
+
+**Places**
 
 Agreed with Roger on 31 December 2026.
 
@@ -67,6 +99,20 @@ Agreed with Roger on 31 December 2026.
 | **Workspace**     | A walled-off group with its own files, key and backup, such as one for each client        |
 | **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
 | **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
+
+**What is in them, and how it is shown**
+
+Agreed with Roger on 1 January 2027. Labels, help and the other languages change after Ship 4 (#3860).
+
+| Word       | Means                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| **Note**   | The main thing. It holds anything, other notes too                                          |
+| **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
+| **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
+| **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
+| **Screen** | A place in the menu, such as Review                                                         |
+| **Panel**  | A small box beside what you pressed                                                         |
+| **Window** | A box in front of everything, for a job in steps                                            |
 
 Until Ship 4 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
 the old ones alone before then. A new screen says Topic, never Area.
@@ -92,11 +138,70 @@ the old ones alone before then. A new screen says Topic, never Area.
   needs a line there, and a test looks for it.
 - An emoji that a user typed in a note is never changed.
 
-## 2f. Where the display choices are kept
+## 2f. What holds what, in a list
+
+An area, a group and a note have to be told apart at a glance (#3835). What is at the top is a heading with a mark before it
+and a line under it. What it holds is a tinted panel, and a note is a card. The names of values are quiet, and the values
+are bold. Colour is never the only sign.
+
+## 2g. New functions are put together from shared parts
+
+Roger's rule, 1 January 2027: a new function is made from the parts that the app already has. When a part can't do it, **extend
+that part in a general way, so that every function gains.** Don't build a screen for one function only.
+
+The parts are kinds of note, fields, links, layouts, saved views, data tables, Review and History, and the controls in section 3.
+
+**Answer three questions in the issue of each new feature, before any code:**
+
+1. **Can the parts we have do it in an easy, friction-less, innovative way?** Name the parts. Working but clumsy counts as no.
+2. If not, what is missing or clumsy?
+3. How is that part improved for everyone, and what else gains from it?
+
+An exception needs Roger's yes, with the reason in the issue. The first example is the RAID log, #3838.
+
+## 2h. Pressing, letting go and moving
+
+Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse, a finger and a pen.
+
+| The user | What happens | Issue |
+|---|---|---|
+| Presses once | The item is selected and can be edited in place. It doesn't open | #3835 |
+| Presses twice, or presses Enter | It opens, front and centre | #3835, #3675 |
+| Presses outside | It lets go, and what was typed is saved | #3848 |
+| Wants to move it | The screen shows that it can be moved, and how | #3848, #3849 |
+
+- **Nothing that appears by itself covers a button.** It says why it shows, and has a way to close it (#3848).
+- **A link to a note and an attached file have signs of their own.** The paperclip is for files only (#3853).
+- The pen and + buttons are in every view, in the same place. The + button says where the new note goes (#3853).
+
+An issue that is still open is agreed and not in the app yet.
+
+## 2i. Where the display choices are kept
 
 - They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
   vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
 - When neither works, Settings says that the choices go back when the window closes.
+
+## 2j. Removing things
+
+Roger's two rules for the whole app, 1 January 2027 (#3868, #3870). The app does not do all of this yet.
+
+**1. "Always to the bin. Empty the bin to purge."**
+
+- What is removed goes to the Bin first. Nothing skips it.
+- Emptying the Bin, all of it or things picked in it, is the only way to purge.
+
+**2. Every prompt that removes or changes several things at once answers "What and why?", and lets the user check.**
+
+| The prompt | So that |
+|---|---|
+| Names what is affected. A count alone is not enough | The user knows what it is |
+| Gives the reason as a plain fact, never "probably" | The user can check it |
+| Can show the exact place | The user sees it in context |
+| Lets the user go straight on | Checking is a choice, not a step |
+
+The worked example is removing a row that notes show (#3870). Erasing copies, history and dated versions (#3874) is only an
+idea, and is not agreed.
 
 ## 3. One set of parts
 
@@ -152,4 +257,8 @@ Every screen that can be typed in shows the same sign, beside its title (`web/sa
 
 Accessibility view is judged with the setting **on**. With it off, a reviewer checks only the "Always on" column. These are
 serious faults: words lost at 200%, a task that needs a mouse, a control with no name, or movement that ignores the device.
+They are fixed first in the next ship. They hold PROD only when they are also in [What holds PROD](../agents/SHIPPING.md#what-holds-prod).
 Older screens that miss section 3 are listed, and do not hold up a ship.
+
+From Ship 4, Solution, Software, UX, Design and First-time user also check new and changed screens against the
+[principles](#principles), and name the one that a fault breaks. What holds PROD stays as it is.

@@ -187,3 +187,26 @@ test('the menu of selected items closes also when they have gone meanwhile', asy
     assert.ok(!fx.isOpen('item'));
   }
 });
+
+test('a press on an empty place lets go of what is selected', async (t) => {
+  const fx = await open(t);
+  const scroll = fx.all().find((el) => el.classList.contains('tk-note-scroll'));
+  const empty = fx.all().find((el) => el.classList.contains('tk-stage2-body'));
+  const at = { clientX: 5, clientY: 5 };
+  const pressOut = async (target, more = {}) => {
+    scroll.dispatch('pointerdown', { target, ...at });
+    scroll.dispatch('click', { target, stopPropagation() {}, ...at, ...more });
+    await wait();
+  };
+  const selected = () => fx.all().filter((el) => el.classList.contains('is-selected')).length;
+  await fx.select('diary');
+  await pressOut(empty, { clientX: 60 });
+  assert.equal(selected(), 1, 'the end of a drag is not a press');
+  await pressOut(empty);
+  assert.equal(selected(), 0);
+  add(fx, 'jobs');
+  add(fx, 'diary');
+  assert.equal(picked(fx).length, 2);
+  await pressOut(empty);
+  assert.deepEqual(picked(fx), []);
+});

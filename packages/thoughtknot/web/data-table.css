@@ -151,6 +151,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The heading of a group is as high as a row, because the places of the rows are worked out from that. */
+.tk-t.tk-dt-t .tk-dt-group > :is(th, td) {
+  height: 36px;
+  min-width: 0;
+  max-width: none;
+  padding-block: 0;
+  overflow: hidden;
+  border-block-start: 1px solid var(--tk-border);
+  background: var(--tk-well);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As high as the button with the number of a row. */
+.tk-dt-group > .tk-dt-n::before {
+  display: block;
+  height: 36px;
+  content: '';
+}
+
+.tk-t.tk-dt-t .tk-dt-group > th {
+  padding-inline: 12px;
+  color: var(--tk-ink);
+  text-align: start;
+}
+
+.tk-dt-group-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tk-dt-group-name > :not(.tk-g-name) {
+  flex: none;
+}
+
+.tk-dt-group-name > .tk-g-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-dt-group-sum {
+  font-weight: 600;
+}
+
+.tk-dt-nth {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
 /* A long total goes under the name of its column. */
 .tk-nm-data-column .tk-nm-row {
   flex-wrap: wrap;
@@ -209,6 +260,8 @@
 /* A finger needs taller rows. */
 @media (pointer: coarse) {
   .tk-dt-t .tk-t-cell,
+  .tk-t.tk-dt-t .tk-dt-group > :is(th, td),
+  .tk-dt-group > .tk-dt-n::before,
   .tk-note-screen .tk-dt-t :is(.tk-t-box, .tk-dt-n .tk-nb) {
     height: 44px;
   }
@@ -251,7 +304,7 @@
     inset-inline-start: var(--tk-dt-n-narrow);
   }
 
-  .tk-dt-t :is(.tk-t-cell, .tk-t-head, .tk-dt-total) {
+  .tk-dt-t :is(.tk-t-cell, .tk-t-head, .tk-dt-total, .tk-dt-group > :not(.tk-dt-n)) {
     padding-inline: 8px !important;
   }
 
@@ -267,7 +320,8 @@
   }
 
   /* A name has two lines, and every row is as high as that. */
-  .tk-dt-t .tk-t-cell {
+  .tk-dt-t .tk-t-cell,
+  .tk-t.tk-dt-t .tk-dt-group > :is(th, td) {
     height: calc(2.6em + 10px);
     line-height: 1.3;
   }

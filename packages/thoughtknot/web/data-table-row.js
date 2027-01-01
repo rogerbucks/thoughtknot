@@ -3,11 +3,13 @@
 
 import { askIn, noteButton, whatGoes } from './data-table-note.js';
 import { rowAt, rowsSeen } from './data-table-model.js';
+import { keepCell, leaveCell } from './data-table-keep.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
 import { change, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
+import { isHalfDate } from './note-fields-data.js';
 import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, noteNames, stays } from './data-table-pick.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
@@ -147,8 +149,17 @@ function valueLine(view, row, field) {
     if (pick)
       pick.onChange = () => {
         box.dataset.typed = '1';
-        ctx.saving?.typed(signKey(model, row.row, field));
+        isTyping();
       };
+    const wasThere = () => (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+    const leave = () => void leaveCell(ctx, model, row.row, field);
+    const isTyping = () => {
+      ctx.saving?.typed(signKey(model, row.row, field));
+      const typed = isHalfDate(box) ? null : pick ? fromPick(pick) : toStore(field, box.value);
+      if (!typed) return;
+      const { value, before, added } = typed;
+      keepCell(ctx, model, { row: row.row, field, was: wasThere(), value, before, added }, { isOpen: true });
+    };
     const save = () => {
       pick?.close();
       const wait = pick?.leave?.();
@@ -158,11 +169,11 @@ function valueLine(view, row, field) {
     let added = null;
     const saveNow = () => {
       box.dataset.typed = '';
-      if (box.value === stored && !pick?.picked) return;
+      if (box.value === stored && !pick?.picked) return leave();
       const use = (out) => {
         noteNames(model, out);
         if (out.unsure) ctx.setStatus(out.unsure);
-        const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+        const was = wasThere();
         // Leaving the box after Enter would add the row again.
         const isAgain = Boolean(out.before) && added === out.value;
         added = out.before ? out.value : null;
@@ -176,13 +187,16 @@ function valueLine(view, row, field) {
             before: out.before,
             added: out.added,
           });
-        else if (pick?.picked && !draft) ctx.saving?.saved(signKey(model, row.row, field));
+        else leave();
       };
-      if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
-      else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
+      if (pick && stays(ctx, field, raw, pick, use)) {
+        box.value = stored;
+        leave();
+      } else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
     };
     box.oninput = () => {
       box.dataset.typed = '1';
+      isTyping();
       pick?.typed();
     };
     if (pick) {

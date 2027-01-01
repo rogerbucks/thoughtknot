@@ -1,7 +1,13 @@
 name: An idea
-description: Something ThoughtKnot should do. Ideas are talked through in Discussions first.
-labels: [idea]
+description: Something new that ThoughtKnot should do.
+labels: [idea, from-the-app]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public, and it shows your GitHub name.** Leave out anything private: no names, titles or words from your notes.
+
+        Did private notes show, or did you find a way in? **Stop here** and [report it in private](https://github.com/rogerbucks/thoughtknot/security/advisories/new) instead.
   - type: textarea
     id: problem
     attributes:
@@ -13,9 +19,29 @@ body:
     id: idea
     attributes:
       label: The idea
-      description: What would help. A sketch or an example graph block is welcome.
+      description: What would help.
   - type: input
-    id: discussion
+    id: version
     attributes:
-      label: The discussion
-      description: A link to the discussion where it was talked through, if there is one.
+      label: ThoughtKnot version
+      description: It is at the top of the app.
+      placeholder: 0.10.0
+    validations:
+      required: false
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - In a browser on a computer
+        - In a browser on a phone or tablet
+        - In the Antigravity app
+        - Through an AI assistant
+        - Somewhere else
+    validations:
+      required: false
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Where you were, such as Settings, a note or the timeline. Not the title of a note.

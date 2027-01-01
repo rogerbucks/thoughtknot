@@ -66,9 +66,21 @@
   white-space: nowrap;
 }
 
-/* A note screen has the sign beside its own title. */
+/* A note screen has the sign beside its own title. The place of this one stays, so that the top of the page does not move. */
 body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
-  display: none;
+  visibility: hidden;
+}
+
+@media (max-width: 700px) {
+  body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
+    display: none;
+  }
+}
+
+@media (pointer: fine) {
+  html:not([data-tk-access]) #save-sign-slot .tk-save-sign {
+    min-height: 28px;
+  }
 }
 
 #drawer .tk-save {

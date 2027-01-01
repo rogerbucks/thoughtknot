@@ -10,7 +10,7 @@ import { listBin } from '../src/core-repo-bin-lists.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
 import { changesSince, stayOn } from '../src/place-changes.mjs';
 import { clearCopy, copiesLost } from '../src/core-data-copies-kept.mjs';
-import { dropOldCopies, jobsIn } from '../src/core-data-empty.mjs';
+import { handleCoreBinRoutes } from '../src/server-core-bin-routes.mjs';
 import { MAC, start } from './data-tables-fixture.mjs';
 
 function frozen(t) {
@@ -244,19 +244,7 @@ test('emptying leaves a copy whose line is on its way, and one that a frozen not
   assert.equal(fx.rowsThen(kept).length, 3);
 });
 
-test('a copy that no place has shown for a day goes when the user looks in the Bin', (t) => {
-  const fx = frozen(t);
-  const [kept, loose] = [fx.freeze(), (fx.add([['Lamp', '9']]), fx.freeze())];
-  fx.place(kept);
-  dropOldCopies(fx.db);
-  assert.equal(fx.rowsThen(loose).length, 4);
-  fx.wait(25 * 60 * 60_000);
-  dropOldCopies(fx.db);
-  assert.deepEqual(jobsIn(fx.db.db).copies, [{ id: fx.id, number: -2 }]);
-  assert.deepEqual([fx.show(kept).state, fx.show(loose).state], ['frozen', 'gone']);
-});
-
-test('a copy that was taken out comes back with Undo for a day, also after a look in the Bin', (t) => {
+test('a look in the Bin removes no copy, and says how many an emptying takes', async (t) => {
   const fx = frozen(t);
   const kept = fx.freeze();
   const plan = fx.place(kept);
@@ -264,21 +252,22 @@ test('a copy that was taken out comes back with Undo for a day, also after a loo
     const at = new Date(Date.now() - hours * 3_600_000).toISOString();
     for (const table of ['snapshots', 'revisions']) fx.db.db.prepare(`UPDATE ${table} SET recorded_at = ?`).run(at);
   };
-  const look = () => {
-    dropOldCopies(fx.db);
-    endEmptying(fx.db, { zoneDir: fx.dir, blobsDir: '/none' });
+  const look = async () => {
+    const res = { writeHead() {}, setHeader() {}, end: (text) => (res.text = text) };
+    const url = new URL('http://localhost/bin');
+    await handleCoreBinRoutes({ req: { headers: {} }, res, method: 'GET', rest: '/bin', url, studioDb: fx.db });
+    return JSON.parse(res.text).old_copies;
   };
-  age(72);
+  assert.equal(await look(), 0, 'a place shows it');
   fx.repo.updateNode(plan, fx.repo.getNode(plan).rev, { content_json: { note: 'Nothing' } }, MAC);
-  const seq = () => fx.db.db.prepare('SELECT total_changes()').pluck().get();
-  const before = seq();
-  look();
-  assert.equal(seq(), before, 'nothing is written when nothing goes');
+  assert.equal(await look(), 0, 'it was taken out just now');
+  age(72);
+  assert.equal(await look(), 1);
+  assert.equal(await look(), 1);
+  assert.equal(fx.show(kept).state, 'frozen', 'Undo still has it');
   fx.empty();
-  assert.equal(fx.rowsThen(kept).length, 3, 'and after an emptying just then');
-  age(25);
-  look();
   assert.equal(fx.show(kept).state, 'gone');
+  assert.equal(await look(), 0);
 });
 
 test('a setting that Undo puts back is nothing newer', (t) => {
@@ -321,11 +310,12 @@ test('what changed names the kind of a column, counts a move, and has the time o
   assert.equal(fx.since(kept).changes[0].at, before);
 });
 
-test('a frozen place keeps how the table was sorted and filtered', (t) => {
+test('a frozen place keeps how the table was sorted, grouped and filtered', (t) => {
   const fx = frozen(t);
-  const deltas_json = { v: 1, sort: [{ field: 'c_1', down: true }] };
+  const deltas_json = { v: 1, sort: [{ field: 'c_1', down: true }], group: { field: 'c_1', part: null } };
   fx.repo.createViewOverride({ target_container_id: fx.id, owner_id: 'app:options', deltas_json }, MAC);
   const kept = fx.freeze();
   assert.deepEqual(fx.then(kept).options.sort, [{ field: 'c_1', down: true }]);
+  assert.deepEqual(fx.then(kept).options.group, { field: 'c_1', part: null });
   assert.equal(fx.read().options, undefined);
 });

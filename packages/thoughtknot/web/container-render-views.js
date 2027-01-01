@@ -30,6 +30,10 @@ const sayColumn = wordsFor('containerColumns', {
   trust_status: 'Checked',
 });
 
+/** Whether a press was on something that does its own work, so that two quick ones on it do not open the note. */
+export const isOnControl = (ev) =>
+  Boolean(ev?.target?.closest?.('button, a, summary, input, select, textarea, audio, video'));
+
 /** Lets the user type in the title of an item. The words are kept from the first key, so a reload can't lose them. */
 export function typeTitle(title, node, callbacks) {
   const was = node.title ?? '';
@@ -103,7 +107,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, call
     };
     return b;
   };
-  const open = () => callbacks.onOpen?.(id);
+  const open = () => callbacks.onOpen?.(id, { isButton: true });
   if (mode === 'chip') {
     const chip = button('tk-map-chip', `🗺️ ${name}`, open);
     Object.assign(chip.dataset, { quicklookType: 'map_chip', quicklookId: id });
@@ -127,7 +131,7 @@ export function renderEmbeddedMapElement(doc, { mode, childNode, count = 0, call
   };
   box.ondblclick = (ev) => {
     ev?.stopPropagation?.();
-    if (!ev?.target?.closest?.('button')) open();
+    if (!ev?.target?.closest?.('button')) callbacks.onOpen?.(id);
   };
   return box;
 }
@@ -174,7 +178,8 @@ export function renderChartLayout(doc, layoutData, { callbacks }) {
     lane.appendChild(bar);
     row.appendChild(lane);
     row.appendChild(mk(doc, 'span', 'tk-chart-val', String(pt.text ?? pt.value)));
-    row.onclick = () => callbacks.onSelect?.(pt.nodeId);
+    // A bar is not the item itself, so it leads to it.
+    row.onclick = () => (callbacks.onJumpToNode ?? callbacks.onSelect)?.(pt.nodeId);
     list.appendChild(row);
   }
   wrap.appendChild(list);
@@ -261,12 +266,11 @@ export function renderLeafElement(
   if (allowDirectEdit) {
     el.tabIndex = 0;
     el.setAttribute('aria-label', node.title || untitled());
+  }
+  if (!stepInOnDoubleClick || steppedIn) {
     el.ondblclick = (ev) => {
-      // In the title, a double-click picks a word to change.
-      const onControl = ev.target?.closest?.('button, a, summary, input, audio, video');
-      if (onControl || ev.target === titleEl) return;
       ev.stopPropagation();
-      callbacks.onOpen?.(node.id);
+      if (!isOnControl(ev)) callbacks.onOpen?.(node.id);
     };
   }
   return el;

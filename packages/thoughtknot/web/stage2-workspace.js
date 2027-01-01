@@ -80,6 +80,7 @@ function renderStage(ctx) {
   const { doc, hostEl, ui, local, api, coreBase, setStatus, getStepInSetting } = ctx;
   if (isTyping(ctx) || waitsForPen(ctx)) return;
   setStage2ChromeHidden(ui, false);
+  ctx.quickLook?.hide();
   holdField(ctx);
   local.renderer?.cancel();
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);

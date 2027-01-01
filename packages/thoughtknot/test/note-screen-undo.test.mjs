@@ -177,6 +177,7 @@ test('everything one press does shares a mark, and an action pressed meanwhile g
 test('a message undoes the change it is about, also when another tab changed something since', async (t) => {
   const fx = await open(t);
   await fx.select('jobs');
+  await fx.press('item-open');
   const body = { expected_rev: 1, patch: { title: 'From the other tab' } };
   fx.afterChange = () => fx.api(`${HERE}/nodes/diary?by=${fx.device}`, { method: 'PATCH', body });
   await fx.press('note-archive');
