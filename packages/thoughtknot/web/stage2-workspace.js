@@ -123,7 +123,7 @@ function renderStage(ctx, moved = null) {
   if (stays) {
     drawThese(ctx, moved.pictures);
     takeMoved(ctx, was, moved);
-    afterPlaces(ctx);
+    afterPlaces(ctx, { onlyMoved: true });
     Object.assign(local, { viewWas: null, drawn: was });
     return renderInspectorPanel(ctx, nodesById, activeNode);
   }

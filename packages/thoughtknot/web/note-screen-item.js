@@ -62,11 +62,11 @@ function placeBar(ctx, el) {
  * Draws the bar of the selected item. The focus goes back to the button that had it. When that is gone, as after the
  * item is deleted, it goes to the item that is in its place now.
  */
-export function placeItemBar(ctx, screen) {
+export function placeItemBar(ctx, screen, { onlyMoved = false } = {}) {
   const { doc, ui, local } = ctx;
   const at = doc.activeElement;
   if (at && ui.itemBar.contains?.(at)) local.barKey = at.dataset?.k || '';
-  drawBar(ctx, screen);
+  drawBar(ctx, screen, onlyMoved);
   nameNewNote(ctx);
   // A long note is drawn in several steps, and the item may not be there yet.
   if (local.barKey === undefined || local.renderer?._queue?.length > 0) return;
@@ -100,12 +100,12 @@ function moveButton(ctx, screen, { node, place, from, inWords, el }) {
 }
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
-function drawBar(ctx, screen) {
+function drawBar(ctx, screen, onlyMoved) {
   const { doc, ui, local, hostEl } = ctx;
-  ctx.drawMarks?.();
-  markUsed(ctx);
+  ctx.drawMarks?.({ onlyMoved });
+  if (!onlyMoved) markUsed(ctx);
   litPicked(ctx);
-  arrangeStops(ctx);
+  arrangeStops(ctx, { onlyMoved });
   const view = screen.lastView;
   const naming = local.nameNext;
   local.nameNext = null;

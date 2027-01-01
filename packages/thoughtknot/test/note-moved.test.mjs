@@ -9,6 +9,7 @@ import { writeEmbed } from '../web/note-embed-line.js';
 import { isSame, onlyMoved } from '../web/note-moved.js';
 import { free, hold } from '../web/note-screen-hold.js';
 import { saveMapSize } from '../web/note-screen-map-size.js';
+import { lineAt } from '../web/note-embed-line.js';
 import { mapFor, moveOnMap } from '../web/note-screen-map.js';
 import { frameOf } from '../web/note-screen-pictures.js';
 import { turnItems } from '../web/note-turn-map.js';
@@ -413,4 +414,41 @@ test('two things that were read are the same only when all of them is', () => {
     // prettier-ignore
     assert.equal(isSame(one, other), false);
   assert.equal(isSame(Promise.resolve(1), Promise.resolve(1)), false);
+});
+
+test('after a move the links, the way of reading and the stop for Tab are left as they are', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  await fx.move('jobs', 0, 200);
+  const items = () => [...ctx.ui.treeHost.querySelectorAll('[data-node-id]')];
+  const stops = () => items().flatMap((el) => (el.tabIndex === 0 ? [el.dataset.nodeId] : []));
+  ctx.local.stop = {
+    id: 'jobs',
+    holder: 'garden',
+    line: lineAt(fx.slotOf('jobs').children.find((el) => el.dataset.nodeId)),
+  };
+  ctx.drawItemBar();
+  assert.deepEqual(stops(), ['jobs']);
+  const diary = items().find((el) => el.dataset.nodeId === 'diary');
+  // A count that is there stays, and what was drawn again in an item that is not the stop is none either.
+  const [count, pin] = ['tk-used', 'tk-new'].map((name) => {
+    const button = Object.assign(fx.doc.createElement('button'), { className: name });
+    diary.append(button);
+    return button;
+  });
+  const asked = { dir: 0, size: 0 };
+  for (const el of items()) {
+    const { getAttribute } = el;
+    el.getAttribute = (name) => ((asked.dir += name === 'dir'), getAttribute.call(el, name));
+    el.getClientRects = () => ((asked.size += 1), [{}]);
+  }
+  assert.equal(await fx.move('jobs', 0, 200), true);
+  assert.deepEqual(asked, { dir: 0, size: 0 });
+  assert.ok(count.parentElement === diary);
+  assert.equal(pin.tabIndex, -1);
+  assert.deepEqual(stops(), ['jobs']);
+  // Another item that is chosen gets the stop all the same.
+  ctx.local.selectedNodeId = 'diary';
+  await fx.move('jobs', 0, 200);
+  assert.deepEqual(stops(), ['diary']);
 });
