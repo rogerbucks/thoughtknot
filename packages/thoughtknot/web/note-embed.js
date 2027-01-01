@@ -329,7 +329,7 @@ function askFor(ctx, id) {
   if (!answers.has(id)) {
     const url = `${ctx.coreBase()}/nodes/${encodeURIComponent(id)}?include_deleted=true`;
     const keep = (answer) => (answers.set(id, answer), answer);
-    const isNone = (err) => /not found/i.test(err.message);
+    const isNone = (err) => err.code === 'not_found' || /not found/i.test(err.message);
     const answer = (ctx.userApi() ?? ctx.api)(url).then(
       ({ node }) => keep({ node }),
       (err) => keep(isNone(err) ? {} : { why: err.message }),

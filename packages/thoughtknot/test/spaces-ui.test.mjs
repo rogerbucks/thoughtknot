@@ -342,9 +342,11 @@ test('what an assistant may do is saved with a button, and the screen says where
 
 test('what an assistant asks is a card at the top, and saying no needs no code', async () => {
   const asks = [{ id: 'con-1', code: HERE, jobs: ['finance'], at: 1 }];
-  const { ui, press, read, sent } = await withAssistants({ asks });
+  const { ui, press, read, sent, dialog } = await withAssistants({ asks });
   assert.match(ui.chip.getAttribute('aria-label'), /asks for your OK/);
   assert.match(read(), /Antigravity asks to use finance In My notes/);
+  const main = dialog.querySelectorAll('button').filter((b) => /(^| )is-main( |$)/.test(b.className));
+  assert.equal(main.length, 1, 'the card has the one main button');
   await press('Allow for one hour');
   assert.match(read(), /Is it you\?/);
   await press('Back');
@@ -597,7 +599,7 @@ test('the panel is shut before the window for another workspace opens, so Escape
 
 test('a note that was moved away is named in words, not by its id (G16)', () => {
   const gone = { code: 'not_found', error: 'Node not found: bed-1' };
-  assert.match(whyFailed(gone, 404), /no longer here/);
+  assert.match(whyFailed(gone, 404), /A note that this needs is no longer here/);
   assert.equal(whyFailed({ code: 'not_found', error: 'Topic not found' }, 404), 'Topic not found');
   assert.equal(whyFailed({}, 500), 'Request failed (500)');
 });

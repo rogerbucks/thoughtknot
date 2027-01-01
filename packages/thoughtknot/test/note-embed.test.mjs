@@ -145,6 +145,14 @@ test('an original that is not here says so without naming anything', async (t) =
   assert.doesNotMatch(words, /no-such-note/);
 });
 
+test('a missing original is known by what kind of refusal it is, in whatever words it is said', async (t) => {
+  const refuse = (method, at) => {
+    if (at.includes('/nodes/elsewhere')) throw Object.assign(new Error('Weg.'), { code: 'not_found' });
+  };
+  const fx = await open(t, [line('elsewhere', 'table')], { before: (made) => (made.before = refuse) });
+  assert.match(fx.words(fx.places()[0]), /can't be shown here/);
+});
+
 test('the bar of what is shown has no Delete, because that would delete the original', async (t) => {
   const fx = await open(t, [line('gate')]);
   const [box] = fx.boxes();

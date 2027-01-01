@@ -8,7 +8,7 @@ const say = wordsFor('common', {
   allNotes: 'All notes',
   general: 'General',
   quoted: '"{name}"',
-  noteGone: 'This note is no longer here. It may have been moved to another workspace or put in the Bin.',
+  noteGone: 'A note that this needs is no longer here. It may have been moved to another workspace or put in the Bin.',
   requestFailed: 'Request failed ({status})',
 });
 
@@ -45,6 +45,8 @@ export function whyFailed(data, status) {
   if (data.code === 'not_found' && String(data.error).startsWith('Node not found')) return say('noteGone');
   return data.error || say('requestFailed', { status });
 }
+// The hosts of the Antigravity app and of /app are no modules, so they find it here.
+if (globalThis.window) globalThis.window.__TK_WHY__ = whyFailed;
 /** The name of a note that has none. */
 export const untitled = () => say('untitled');
 /** Such as "3 items". */

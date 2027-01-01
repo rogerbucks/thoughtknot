@@ -33,7 +33,8 @@
       });
       const sc = res?.structuredContent;
       if (!sc || sc.ok === false) {
-        throw refusal(sc?.error || say('failed'), sc?.status || 500, sc?.code || 'error');
+        const why = sc?.error && (window.__TK_WHY__?.(sc, sc.status) ?? sc.error);
+        throw refusal(why || say('failed'), sc?.status || 500, sc?.code || 'error');
       }
       return sc.data;
     };

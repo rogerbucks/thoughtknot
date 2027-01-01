@@ -40,7 +40,7 @@ const say = wordsFor('workspace-assistants', {
   financeAskHint:
     'Spend, assets, contracts and Finance topics, but never private notes. Your answer counts in every workspace that it can use.',
   financeNoTopics:
-    'There is no topic to mark yet. On the main page, choose New topic, then come back here. Notes without a topic of their own can not be marked.',
+    'There is no topic to mark yet. On the main page, under Topics, choose + New, then come back here. Notes without a topic of their own can not be marked.',
   financeTopics: 'Finance topics',
   financeTopicsHint:
     'An assistant without "Use finance" sees nothing of a marked topic. The app can not tell that any other note is about money.',
