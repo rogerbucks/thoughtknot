@@ -3,7 +3,7 @@
 
 import { penOn } from './ink-line.js';
 import { isOver, placeOfDrawing, restack } from './ink-order.js';
-import { readParts } from './ink-parts.js';
+import { nameOf, readParts } from './ink-parts.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { linesOn, pickedDrawings, rowOf, save, whenSaved } from './note-screen-ink-pick.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -70,7 +70,7 @@ function restackLines({ local }, f, way) {
   const parts = local.timelineSets.flatMap((row) => {
     try {
       const { parts: all } = typeof row.deltas_json === 'string' ? JSON.parse(row.deltas_json) : row.deltas_json;
-      return [...readParts(all).values()].filter(({ id }) => used.has(id));
+      return [...readParts(all).values()].filter((part) => used.has(part.id) || nameOf(part));
     } catch {
       return [];
     }

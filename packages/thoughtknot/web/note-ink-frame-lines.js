@@ -39,10 +39,13 @@ export const frameLines = (f, at) => onPaper(bookNow(f), f.first, at);
 export function takeFrame(f) {
   f.first = f.lines;
   f.behind = [];
-  if (!f.book) return;
-  const posed = bookNow(f);
-  // Undo can take the frames away.
-  if (!posed) return void (f.book = null);
+  const posed = f.book && bookNow(f);
+  if (!posed) {
+    // Undo can take the frames away, and another drawing has none open. Its tool for joints goes with them.
+    f.book = null;
+    if (f.mode === 'joints') f.mode = 'select';
+    return;
+  }
   const { book } = f;
   book.count = posed.frames.length + 1;
   book.at = Math.min(book.at, book.count - 1);

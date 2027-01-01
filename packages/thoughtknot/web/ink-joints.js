@@ -290,11 +290,15 @@ export function swung(joints, from, to, id, by) {
   return passing(reshaped(a, stops, was, now, true), reshaped(b, stops, will, now, true));
 }
 
+/** Tells which limbs are in no frame at all. One that is not in this pose can still be in another. */
+const goneFrom = (now, frames) => (id) => !now.has(id) && frames.every((frame) => !frame.has(id));
+
 /**
  * Pins every limb that ends at a place to the one they share there: one that carries others already, else the one that most
- * of them touch, else the longest. Gives the same joints when there is nothing to pin.
+ * of them touch, else the longest. Gives the same joints when there is nothing to pin. A pin to a limb that `isGone` makes
+ * way for a new one.
  */
-export function pinnedAt(joints, now, place, reach) {
+function pinnedAt(joints, now, place, reach, isGone) {
   const near = [...now].map(([id, points]) => ({ id, points, ...nearestOn(points, place) })).filter((one) => one.far < reach); // prettier-ignore
   if (near.length < 2) return joints;
   const touches = (id) =>
@@ -305,13 +309,14 @@ export function pinnedAt(joints, now, place, reach) {
     touches(id) * 1e5 +
     min(9e4, longOf(points));
   const [first, ...rest] = near.map((one) => ({ ...one, worth: worth(one) })).toSorted((a, b) => b.worth - a.worth);
-  const pins = [...joints.pins];
+  let pins = joints.pins;
   for (const { id, points, at } of rest) {
     const isEnd = isClosed(points) || at === 0 || at === 1;
-    if (!isEnd || pinOf(pins, id) || isCarriedBy(pins, first.id, id)) continue;
-    pins.push({ of: id, end: isClosed(points) ? 0 : at, to: first.id, at: first.at });
+    const had = pinOf(pins, id);
+    if (!isEnd || (had && !isGone(had.to)) || isCarriedBy(pins, first.id, id)) continue;
+    pins = [...pins.filter((pin) => pin !== had), { of: id, end: isClosed(points) ? 0 : at, to: first.id, at: first.at }]; // prettier-ignore
   }
-  return pins.length === joints.pins.length ? joints : { ...joints, pins };
+  return pins === joints.pins ? joints : { ...joints, pins };
 }
 
 /** The sharpest corners of a line, up to four. */
@@ -340,14 +345,19 @@ export function foundIn(frames, now, had = NONE) {
     for (const [, at] of all.toSorted((a, b) => b[0] - a[0])) if (got.every((n) => abs(n - at) > 0.12)) got.push(at);
     if (got.length > 0) bends[id] = got.slice(0, max(4, own.length));
   }
+  const isGone = goneFrom(now, frames);
   let joints = { bends, pins: had.pins };
   for (const [id, points] of now) {
     for (const end of isClosed(points) ? [0] : [0, 1]) {
-      if (!pinOf(joints.pins, id)) joints = pinnedAt(joints, now, placeOn(points, end), TOUCHES);
+      const pin = pinOf(joints.pins, id);
+      if (!pin || isGone(pin.to)) joints = pinnedAt(joints, now, placeOn(points, end), TOUCHES, isGone);
     }
   }
   return joints;
 }
+
+/** The pins that are in one and not in the other. */
+export const newPins = (joints, had) => joints.pins.filter((pin) => !had.pins.includes(pin));
 
 /** Where the dots go: `{ at, id, bend }` for a bend, and `{ at, of }` for a pin, with the limbs that are pinned there. */
 export function dotsOf({ bends, pins }, now) {
@@ -372,8 +382,8 @@ export const without = ({ bends, pins }, dot) =>
     : { bends: { ...bends, [dot.id]: bends[dot.id].filter((n) => n !== dot.bend) }, pins };
 
 /** Adds a bend to the limb that is there, or pins the ends that meet there. The same joints when there is neither. */
-export function jointAt(joints, now, place, reach) {
-  const pinned = pinnedAt(joints, now, place, reach);
+export function jointAt(joints, now, place, reach, frames = []) {
+  const pinned = pinnedAt(joints, now, place, reach, goneFrom(now, frames));
   if (pinned !== joints) return pinned;
   const [best] = [...now]
     .filter(([, points]) => !isClosed(points))

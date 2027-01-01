@@ -224,10 +224,13 @@ function pullEnd(points, isLast, to) {
 }
 const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
-function join(line, picked, all) {
+/** The largest gap that is closed when a fill asks for it, as a part of the size. A half circle is more open than that. */
+const WIDE_GAP = 0.6;
+
+function join(line, picked, all, isWide) {
   const { points } = line;
   const [first, last] = [points[0], points.at(-1)];
-  if (isClosed(points, 0.2)) {
+  if (isClosed(points, 0.2) || (isWide && points.length > 6 && apart(first, last) < sizeOf(points) * WIDE_GAP)) {
     const to = half(first, last);
     return pullEnd(pullEnd(points, true, to), false, to);
   }
@@ -278,8 +281,9 @@ function lineUp(lines) {
 /**
  * The picked lines after one option. Each has an `id`, `points` and `width`, in pixels. `all` are the lines around them,
  * which can be joined to. `amount` goes from 0, which changes nothing, to 1.
+ * `isWide` lets Join up close a gap that it leaves alone by itself.
  */
-export function tidy(option, picked, { all = picked, amount = TIDY[option] } = {}) {
+export function tidy(option, picked, { all = picked, amount = TIDY[option], isWide = false } = {}) {
   if (!(amount > 0) || picked.length === 0) return picked;
   if (option === 'evenPen') {
     const same = middleOf(picked.map((line) => line.width));
@@ -290,7 +294,7 @@ export function tidy(option, picked, { all = picked, amount = TIDY[option] } = {
     smooth: (line) => smooth(line.points),
     straighten: (line) => straighten(line.points),
     shape: (line) => shapeOf(line.points).points,
-    join: (line) => join(line, picked, all),
+    join: (line) => join(line, picked, all, isWide),
     lineUp: (line) => placed.get(line.id) ?? line.points,
   }[option];
   return picked.map((line) => {

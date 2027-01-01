@@ -178,3 +178,11 @@ test('Join up leaves the two lines of an equals sign apart', () => {
   );
   assert.deepEqual(tidy('join', two), two);
 });
+
+test('Join up closes a larger gap when a fill asks for it, and never one of a half circle', () => {
+  const arc = (part) => line('a', Array.from({ length: 41 }, (_, i) => (i / 40) * part * 2 * Math.PI).map((a) => [50 + 40 * Math.cos(a), 50 + 40 * Math.sin(a)])); // prettier-ignore
+  const gap = ([{ points }]) => Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]);
+  assert.ok(gap(tidy('join', [arc(0.86)])) > 30, 'not by itself');
+  assert.ok(gap(tidy('join', [arc(0.86)], { isWide: true })) < 0.1);
+  assert.ok(gap(tidy('join', [arc(0.5)], { isWide: true })) > 79);
+});

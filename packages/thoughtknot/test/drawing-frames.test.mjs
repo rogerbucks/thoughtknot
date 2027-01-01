@@ -163,3 +163,30 @@ test('frame 1 has no more lines than the others can have', async (t) => {
   await fx.book(id, { do: 'grow', part, lines: rest.slice(1) });
   assert.equal((await fx.parts())[0].lines.length, 400);
 });
+
+test('a line that bends for the first time in frame 1 still says how large the note is now', async (t) => {
+  const fx = await open(t);
+  const id = await fx.draw([{ ...line(0.5), path_json: [[0, 0.5], [1, 0.5]] }]); // prettier-ignore
+  const [{ stroke_id, rev }] = await fx.lines(id);
+  await fx.book(id, { do: 'start', lines: [stroke_id] });
+  // The note is half as large on this screen, where 100 became 50.
+  const bent = { id: stroke_id, rev, path: [[0, 0.5], [0.5, 0.9], [1, 0.5]], pose_path: [[0, 0.5], [0.5, 0.5], [1, 0.5]] }; // prettier-ignore
+  await fx.change({ drawing: id, lines: [{ ...bent, ref_w: 50, ref_h: 25 }], place: SPACE, pose: true });
+  const [one] = await fx.frames(id);
+  assert.deepEqual(one.lines[0].points.map(([x]) => Math.round(x)), [0, 50]); // prettier-ignore
+});
+
+test('joints stay with a line that gets another id, when frame 1 goes', async (t) => {
+  const fx = await open(t);
+  const id = await fx.draw([line(0.1), line(0.2)]);
+  const [a, b] = (await fx.lines(id)).map((one) => one.stroke_id);
+  const { part } = await fx.book(id, { do: 'start', lines: [a, b] });
+  const joints = { bends: { [a]: [0.5] }, pins: [{ of: b, end: 0, to: a, at: 1 }] };
+  await fx.book(id, { do: 'joints', part, joints, was: NONE });
+  fx.db.db.prepare('UPDATE ink_strokes SET deleted_at = ? WHERE stroke_id = ?').run(new Date().toISOString(), a);
+  await fx.book(id, { do: 'delete', part, at: 0 });
+  const now = (await fx.parts())[0];
+  const [fresh] = now.lines.filter((one) => one !== b);
+  assert.notEqual(fresh, a);
+  assert.deepEqual(now.joints, { bends: { [fresh]: [0.5] }, pins: [{ of: b, end: 0, to: fresh, at: 1 }] });
+});
