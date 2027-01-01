@@ -333,6 +333,19 @@ test('a whole topic goes with its record, and a file is sealed with the key ther
   assert.deepEqual(left, [], 'a comment keeps no topic behind');
 });
 
+test('a copy is filed under the topic where it goes, and no topic of the other workspace comes along', async (t) => {
+  const { first, a, inside, live, copy } = await start(t);
+  const made = await inside(first, ({ repo }) => {
+    const classification = { topics: ['finance', 'tax'], status: 'reference' };
+    return note(repo, 'Filed', { content_json: { body: 'x', classification }, properties_json: { classification } });
+  });
+  assert.equal((await copy(first, { ids: [made.id] }, { code: a })).status, 201);
+  const [row] = await live(a);
+  for (const text of [row.content_json, row.properties_json]) {
+    assert.deepEqual(JSON.parse(text).classification, { topics: ['workspace-main'], status: 'reference' });
+  }
+});
+
 test('General goes without its own record, because every workspace has one', async (t) => {
   const { first, a, inside, live, copies, copy } = await start(t);
   const id = 'workspace-main';
