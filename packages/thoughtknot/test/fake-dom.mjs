@@ -48,6 +48,8 @@ function matchesSelector(el, sel) {
     const value = el.dataset?.[data.replace(/-(.)/g, (_, c) => c.toUpperCase())];
     return wanted === undefined ? Boolean(value) : value === wanted;
   }
+  const [, attr] = /^\[([a-z-]+)\]$/.exec(sel) || [];
+  if (attr) return el.hasAttribute?.(attr) ?? false;
   return el.tagName === sel.toUpperCase();
 }
 

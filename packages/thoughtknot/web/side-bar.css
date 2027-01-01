@@ -1,0 +1,343 @@
+/* The side bar of the notes (#3851): where to go. It is not there on a phone, and in a narrow window it lies over the note. */
+.tk-side-frame {
+  container: side-frame / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tk-side-frame[hidden] {
+  display: none;
+}
+
+.tk-side-frame > .tk-note-screen {
+  flex: 1;
+}
+
+.tk-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: clamp(200px, var(--side-width, 231px), min(50cqw, 100cqw - 720px));
+  min-height: 0;
+  background: var(--tk-card);
+  color: var(--tk-ink);
+}
+
+.tk-side-strip {
+  display: none;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 52px;
+  padding: 8px 4px;
+  border-inline-end: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.is-side-away > .tk-side,
+.is-side-away > .tk-side-edge,
+.tk-side-frame:has(.tk-note-screen.is-show) > :is(.tk-side, .tk-side-edge, .tk-side-strip) {
+  display: none;
+}
+
+.is-side-away > .tk-side-strip {
+  display: flex;
+}
+
+/* The line between the bar and the note. What takes the pointer is wider than what shows. */
+.tk-side-edge {
+  flex: none;
+  position: relative;
+  z-index: 5;
+  width: 9px;
+  border-inline-end: 1px solid var(--tk-border);
+  background: var(--tk-card);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tk-side-edge::after {
+  content: '';
+  position: absolute;
+  inset-block: calc(50% - 20px);
+  inset-inline-start: 2px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--tk-line);
+}
+
+.tk-side-edge:is(:hover, :focus-visible)::after,
+.is-sizing > .tk-side-edge::after {
+  background: var(--tk-brand);
+}
+
+.is-sizing {
+  user-select: none;
+}
+
+.is-closing > .tk-side {
+  opacity: 0.4;
+}
+
+.tk-side-head,
+.tk-side-shows,
+.tk-side-go {
+  display: flex;
+  align-items: center;
+}
+
+.tk-side-head {
+  flex: none;
+  gap: 2px;
+  min-height: 60px;
+  padding-block: 6px;
+  padding-inline: 4px;
+}
+
+.tk-side-shows {
+  flex: 1;
+}
+
+.tk-side .tk-nb.tk-side-name,
+.tk-side-tree > .tk-nb,
+.tk-side-steps .tk-nb,
+.tk-side-places .tk-nb {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: start;
+  white-space: normal;
+}
+
+.tk-side-name > .tk-nb-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-side-name > .tk-i {
+  flex: none;
+  color: var(--tk-muted);
+}
+
+.tk-side .tk-nb:disabled {
+  color: var(--tk-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tk-side .tk-nb.tk-side-arrow,
+.tk-side-arrow {
+  flex: none;
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+}
+
+/* Open or closed is in the arrow itself. */
+.tk-side :is(.tk-side-arrow, .tk-side-name)[aria-expanded='true']:not(:hover) {
+  background: none;
+}
+
+.tk-side-way {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-side-steps {
+  max-height: 30vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.tk-side-steps > li {
+  display: flex;
+  padding-inline-start: calc(14px * (1 + var(--depth, 0)));
+}
+
+.tk-side-here {
+  padding: 8px;
+  font-weight: 600;
+}
+
+.tk-side small {
+  display: block;
+  color: var(--tk-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.tk-side-places .tk-nb {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  width: 100%;
+  padding-inline-start: 40px;
+}
+
+.tk-side-tree {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tk-side-tree > .tk-side-top {
+  width: 100%;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.tk-side-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A thin line at each level shows how far what is inside goes. */
+.tk-side-row {
+  display: flex;
+  align-items: center;
+  padding-inline-start: calc(18px * var(--depth, 0));
+  background: repeating-linear-gradient(to right, transparent 0 14px, var(--tk-border) 14px 15px, transparent 15px 18px)
+    no-repeat 0 0 / calc(18px * var(--depth, 0)) 100%;
+}
+
+.tk-side-row:dir(rtl) {
+  background-position: 100% 0;
+}
+
+.tk-side-name.is-heading {
+  font-weight: 600;
+}
+
+/* The arrow of a group stands where the other arrows are. */
+.tk-side-row > .tk-side-arrow:has(+ .is-heading) {
+  display: none;
+}
+
+.tk-side .is-here > .tk-side-name,
+.tk-side .tk-side-top[aria-current] {
+  background: var(--tk-well);
+  box-shadow: inset 3px 0 0 var(--tk-brand);
+  font-weight: 600;
+}
+
+.tk-side .is-here > .tk-side-name:dir(rtl),
+.tk-side .tk-side-top[aria-current]:dir(rtl) {
+  box-shadow: inset -3px 0 0 var(--tk-brand);
+}
+
+.tk-side-count {
+  flex: none;
+  color: var(--tk-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-side-none {
+  margin: 8px;
+  color: var(--tk-muted);
+}
+
+/* The bar and the strip have these two already. */
+@container side-frame (min-width: 640px) {
+  .tk-note-bar > [data-k='back'] {
+    display: none;
+  }
+}
+
+@container side-frame (max-width: 919.98px) {
+  .tk-side {
+    position: absolute;
+    z-index: 40;
+    inset-block: 0;
+    inset-inline-start: 52px;
+    width: min(320px, 80cqw);
+    border-inline-end: 1px solid var(--tk-border);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.27);
+  }
+
+  .tk-side-edge {
+    display: none;
+  }
+
+  .tk-side-strip {
+    display: flex;
+  }
+}
+
+@container side-frame (max-width: 639.98px) {
+  .tk-side-frame > :is(.tk-side, .tk-side-strip) {
+    display: none;
+  }
+}
+
+/* In the browser app the bar goes up to the top of the page, beside the row of screens. */
+.is-note-screen .stage:has(> .tk-side-frame:not([hidden])) {
+  container: side-frame / inline-size;
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto auto minmax(0, 1fr);
+}
+
+.is-note-screen .stage > .tk-side-frame:not([hidden]) {
+  container: none;
+  display: contents;
+}
+
+/* Each in its own row, because the first one is not always there, and the note fills what is left. */
+.is-note-screen .stage > .canvas-toolbar {
+  grid-area: 1 / 3;
+}
+
+.is-note-screen .stage > .tk-side-frame > .tk-note-screen {
+  grid-area: 2 / 3;
+}
+
+.is-note-screen .stage > .tk-side-frame > :is(.tk-side, .tk-side-strip) {
+  grid-area: 1 / 1 / -1 / 2;
+}
+
+.is-note-screen .stage > .tk-side-frame > .tk-side-edge {
+  grid-area: 1 / 2 / -1 / 3;
+}
+
+/* Settings, Help and Sign out are at its foot, or at the top when it is folded away. */
+@media screen and (min-width: 960.02px) {
+  html:not([data-tk-less='on']) .is-note-screen .host-home {
+    width: var(--left-bar, 240px);
+    background: var(--tk-card);
+  }
+
+  html:not([data-tk-less='on']) .is-note-screen.is-left-bar-away .host-home {
+    display: contents;
+  }
+
+  .is-note-screen .tk-side {
+    padding-block-end: calc(80px + 72px * var(--tk-text-scale, 1));
+  }
+}
+
+/* Less on screen. Back is in the bar of the note again. */
+[data-tk-less='on'] .tk-side-frame > :is(.tk-side, .tk-side-edge, .tk-side-strip) {
+  display: none;
+}
+
+[data-tk-less='on'] .tk-note-bar > [data-k='back'] {
+  display: inline-flex;
+}

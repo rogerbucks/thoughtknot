@@ -7,16 +7,15 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
-import { isOthers, onlyOthers, othersPlace, renderFacts } from './other-records.js';
+import { isOthers, onlyOthers, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { offerWriting } from './note-screen-write.js';
 import { canTakeItems, describeNamesake, noteAround } from './note-screen-used.js';
-import { isAllAreas } from './research-scope.js';
+import { recordStep } from './note-steps.js';
 import { extractNodeTags, renderTagChips } from './tags-ui.js';
 import { bindDropAndPasteCapture, showUndoToast } from './uxin-capture-and-tabs.js';
-import { allResearch, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('notePage', {
@@ -257,34 +256,6 @@ function renderOneUnsaved(ctx, key, unsaved) {
   ];
 }
 
-const MAX_STEPS = 50;
-
-/** Where Back goes: the note this one was opened from, or the one that holds it. */
-export function backTo(ctx, trail = ctx.screen.lastView?.trail || []) {
-  const { local } = ctx;
-  const step = local.steps.at(-1);
-  if (step && step.to === local.activeContainerId) {
-    if (isAllAreas(step.from)) return { id: step.from, title: allResearch() };
-    const from = othersPlace(step.from) ?? local.nodes.find((n) => n.id === step.from && !n.deleted_at);
-    if (from) return { id: from.id, title: from.title || untitled() };
-  }
-  // It was opened from another screen, so going back goes there.
-  if (local.cameFrom?.id === local.activeContainerId) return { title: local.cameFrom.title, run: local.cameFrom.run };
-  return trail.at(-2) || null;
-}
-
-/** Keeps the way back. A jump up the path that skips it starts again from there. */
-function recordStep(local, id, back) {
-  const last = local.steps.at(-1);
-  if (last && last.to !== local.activeContainerId) local.steps = [];
-  if (back) {
-    const at = local.steps.findLastIndex((s) => s.from === id);
-    local.steps = at > -1 ? local.steps.slice(0, at) : [];
-  } else if (id !== local.activeContainerId) {
-    local.steps = [...local.steps, { from: local.activeContainerId, to: id }].slice(-MAX_STEPS);
-  }
-}
-
 /** The note to open for this one: for a drawing the note where it shows, and otherwise the note itself. */
 function drawnOn(local, id) {
   if (local.nodes.find((n) => n.id === id)?.kind !== 'ink') return id;
@@ -293,8 +264,8 @@ function drawnOn(local, id) {
   return noteAround(local, on)?.id ?? on;
 }
 
-/** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
-export function openNote(ctx, opened, back) {
+/** Leaves the note that is open for another one, which is drawn next. Gives where that one starts. */
+export function turnTo(ctx, opened, back) {
   const { local, ui } = ctx;
   const id = drawnOn(local, opened);
   // A drawing is no page. It opens where it is, and is selected there.
@@ -302,7 +273,7 @@ export function openNote(ctx, opened, back) {
   const plain = local.nodes.find((n) => n.id === id)?.role === 'element';
   // Whatever way the user leaves a note, what they were typing in it is saved and put away.
   if (id !== local.activeContainerId) void ctx.stopEditing?.();
-  recordStep(local, id, back);
+  recordStep(ctx, id, back);
   if (id !== local.activeContainerId) local.openedAt = Date.now();
   local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
@@ -315,6 +286,12 @@ export function openNote(ctx, opened, back) {
     writeNext: back ? null : id,
   });
   ui.scroll.scrollTop = 0;
+  return { top: was.top, view: local.activeOverride };
+}
+
+/** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
+export function openNote(ctx, opened, back) {
+  turnTo(ctx, opened, back);
   ctx.renderStage();
 }
 

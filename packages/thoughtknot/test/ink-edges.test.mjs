@@ -108,14 +108,14 @@ test('the pens go above the round buttons when those have words', async (t) => {
     }
   };
   const fx = await openRealScreen(t, 'garden');
-  const { ui } = fx.ws.inner();
+  const { ui, hostEl } = fx.ws.inner();
   const [, run] = seen.find(([el]) => el === ui.floats);
   Object.defineProperty(ui.floats, 'offsetWidth', { value: 320, writable: true });
   run();
-  assert.ok(fx.hostEl.classList.contains('has-wide-floats'));
+  assert.ok(hostEl.classList.contains('has-wide-floats'));
   ui.floats.offsetWidth = 102;
   run();
-  assert.ok(!fx.hostEl.classList.contains('has-wide-floats'));
+  assert.ok(!hostEl.classList.contains('has-wide-floats'));
 });
 
 test('a closed item cuts off what hung far below it, and keeps a ring drawn round it', () => {

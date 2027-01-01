@@ -66,6 +66,17 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'side-bar',
+    title: 'Get around with the side bar',
+    also: 'sidebar side bar tree topics groups navigate back up parent where am i fold hide width wider outline',
+    steps: [
+      'The side bar lists what is in the topic. Press a name to go there, and its arrow to see what is inside.',
+      'Back goes the way you came. Up goes to where the note is kept.',
+      'Drag its edge to make it wider. ⌘ \\ or Ctrl \\ folds it away and brings it back.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'views',
     title: 'Save a view, and switch between them',
     also: 'view views tab tabs saved save layout filter sort draft change put back rename icon emoji hidden',

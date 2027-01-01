@@ -113,12 +113,18 @@ and Accessibility view are names of their own.
 | **Property** | A named value, such as Cost. The same on a note and in a table (#3847)                    |
 | **Layout** | The shape: Table, Board, Calendar, Canvas, Document                                         |
 | **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
+| **Tab**    | How a view looks on the screen. The saved thing is still a View                              |
+| **Side bar** | The bar that says where to go: topics, groups and notes. Never a filter or a link          |
 | **Screen** | A place in the menu, such as Review                                                         |
 | **Panel**  | A small box beside what you pressed                                                         |
 | **Window** | A box in front of everything, for a job in steps                                            |
 
 Some screens still say Area for a topic (#3553). Change the label when you work on such a screen.
 A new screen says Topic, never Area.
+
+**Side bar or tab?** (Agreed with Roger on 1 January 2027, #3851.) What takes you to something else is in the side bar. What
+shows the same thing another way is a tab. Back goes the way the user came. Up goes to where a note is kept, and never follows
+a link.
 
 ## 2d. Corners
 
@@ -253,6 +259,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | A row that can be pressed | `web/mm-chrome.js`      | `__TK_A11Y__.makeActivatable`                                               |
 | Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
 | Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
+| Side bar                 | `web/side-bar.js`        | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js` |
 | Tabs of views            | `web/note-tabs.js`       | The views of one thing (#3851). What each holds is read in `web/note-views.js` |
 | Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
 | Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |

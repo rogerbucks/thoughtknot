@@ -139,7 +139,7 @@
 }
 
 /* Buttons */
-.tk-note-screen .tk-nb {
+:is(.tk-note-screen, .tk-side-frame) .tk-nb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -157,9 +157,9 @@
   cursor: pointer;
 }
 
-.tk-note-screen .tk-nb:hover,
-.tk-note-screen .tk-nb[aria-expanded='true'],
-.tk-note-screen .tk-nb[aria-pressed='true'] {
+:is(.tk-note-screen, .tk-side-frame) .tk-nb:hover,
+:is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-expanded='true'],
+:is(.tk-note-screen, .tk-side-frame) .tk-nb[aria-pressed='true'] {
   background: var(--tk-well);
 }
 
@@ -1939,9 +1939,9 @@
   display: flex;
 }
 
-/* The areas stay where they are on the other screens, so that nothing at the top moves. */
+/* The side bar of the notes (#3851) stands where the list of topics is on the other screens, so that nothing at the top moves. */
 .is-note-screen .sidebar {
-  flex: 0 0 240px;
+  display: none;
 }
 
 .is-note-screen .stage {
@@ -1967,14 +1967,6 @@
   .is-note-screen {
     height: 100dvh;
     overflow: hidden;
-  }
-
-  .is-note-screen .sidebar {
-    display: none;
-  }
-
-  .is-note-screen .sidebar {
-    max-height: none;
   }
 
   .is-note-screen.is-note-details .inspector {

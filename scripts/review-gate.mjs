@@ -165,6 +165,7 @@ export const RISKY = {
     `${WEB}mm-chrome.js`,
     `${WEB}words.js`,
     `${WEB}region.js`,
+    `${WEB}side-bar*`,
     `${WEB}note-tabs.js`,
     `${WEB}note-view*`,
   ],

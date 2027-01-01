@@ -295,7 +295,8 @@ export function bindPickedInk(ctx) {
   );
   // Whatever comes after the arrow keys, such as Undo or opening another note, finds the move saved.
   const settleFirst = () => local.ink.resting && void settle(ctx);
-  hostEl.addEventListener?.('pointerdown', settleFirst, true);
+  // A press in the side bar too.
+  (ctx.side?.frame ?? hostEl).addEventListener?.('pointerdown', settleFirst, true);
   doc.addEventListener?.(
     'keydown',
     (ev) => {
