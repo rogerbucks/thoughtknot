@@ -61,11 +61,14 @@ function takeEvidence(repo, db, { from, to }, ctx) {
 }
 
 const PLACE = ['x', 'y', 'w', 'h', 'col', 'order_idx', 'col_span', 'row_span', 'tab_order', 'frozen_snapshot_id'];
-/** What is in the older one is in the new draft too, in the same places. An item can be in several notes. */
+/**
+ * What the user put in the older one is in the new draft too, in the same places. An item can be in several notes. One that
+ * an assistant put there would pass for the user's own choice, so it stays where it is.
+ */
 function takeItems(repo, db, { from, to }, ctx) {
   const rows = db.prepare(
     `SELECT p.* FROM placements p JOIN nodes n ON n.id = p.child_id AND n.deleted_at IS NULL
-     WHERE p.parent_id = ? AND p.deleted_at IS NULL ORDER BY p.order_idx, p.rowid`,
+     WHERE p.parent_id = ? AND p.deleted_at IS NULL AND p.created_by_kind <> 'ai' ORDER BY p.order_idx, p.rowid`,
   );
   for (const row of rows.all(from)) {
     const place = Object.fromEntries(PLACE.map((name) => [name, row[name]]));

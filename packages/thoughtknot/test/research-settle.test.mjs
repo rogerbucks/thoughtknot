@@ -2,6 +2,7 @@
 // What the user makes of a step (#3573), what follows from it, and how sure the app is of the evidence.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { listChecksOf } from '../src/core-repo-checks.mjs';
 import { listPlacements, softDeleteEdge } from '../src/core-repo-crud.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
@@ -55,6 +56,12 @@ test('a new draft starts with all the words, and with the evidence and reasons o
   ];
   const content_json = { summary: 'In short', blocks, reasons: { mine: { why: 'I measured it', at: '2027-01-01' } } };
   v.add('plan', { content_json });
+  const reasons = { ...content_json.reasons, theirs: { why: 'I read it', at: '2027-01-01' } };
+  const byAssistant = { actorKind: 'ai', actorId: 'mcp' };
+  const plan = v.repo.getNode('plan');
+  writingAs({ kind: 'assistant', name: 'Sara' }, () =>
+    v.repo.updateNode('plan', plan.rev, { content_json: { ...content_json, reasons } }, byAssistant),
+  );
   v.set('plan', { step: 'thesis', result: { is: 'held' } });
   v.join('supports', 'gauge', 'plan');
   v.join('contradicts', 'doubt', 'plan');
@@ -79,6 +86,10 @@ test('a thesis has one draft at a time, with its items, and one that is marked p
   const v = open(t, 'plan', 'bed', 'pond');
   v.put('plan', 'bed', 0);
   v.put('plan', 'pond', 1);
+  v.add('shed');
+  writingAs({ kind: 'assistant', name: 'Sara' }, () =>
+    v.repo.createPlacement({ parent_id: 'plan', child_id: 'shed' }, { actorKind: 'ai', actorId: 'mcp' }),
+  );
   v.set('plan', { step: 'thesis', result: { is: 'held' } });
   const { id } = user(() => revise(v.repo, { id: 'plan' }, BY_ME));
   assert.deepEqual(
@@ -100,6 +111,7 @@ test('undoing that a thesis is held takes its check back too', (t) => {
   const step = (name, fn) => user(() => fn({ ...ctx, txId: `step/${name}` }));
   const hold = { id: 'plan', rev: v.repo.getNode('plan').rev, change: { result: { is: 'held' } } };
   step('hold', (one) => settle(v.repo, hold, one));
+  assert.deepEqual(listChecksOf(v.db, 'plan'), ['plan'], 'its own tick can take it off');
   assert.deepEqual([v.state('plan'), trust()], ['held', 'official']);
   assert.equal(user(() => undoStep(v.db, { step: 'step/hold' }, ctx)).status, 'done');
   assert.deepEqual([v.state('plan'), trust()], ['draft', 'not checked']);
@@ -162,6 +174,10 @@ test('earlier likelihoods and results stay, with their reasons, and the history 
   v.set('rain', { refute: 'A dry June' });
   v.set('rain', { refute: 'A dry July' });
   assert.deepEqual([v.read('rain').earlier[0].text, v.read('rain').step.refute.text], ['A dry June', 'A dry July']);
+  v.type('frost', 'Frost in June');
+  v.set('frost', { likelihood: { is: 'unlikely', why: 'A warm spring' } });
+  const [again] = listHistory(v.db, { note: 'frost' }).changes[0].parts;
+  assert.match(`${again.was} > ${again.now}`, /spring \(frost\) > .*spring \(Frost in June\)/);
   const parts = JSON.stringify(listHistory(v.db, {}));
   assert.match(parts, /"name":"How likely it is","was":"Likely. Wet years","now":"Very unlikely. A dry spring"/);
   assert.match(parts, /"name":"Result","was":"","now":"Refuted. No rain fell"/);
