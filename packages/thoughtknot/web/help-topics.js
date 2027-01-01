@@ -220,11 +220,11 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'save-this',
     title: 'Save something where you need it',
-    also: 'save this saved here pointer shortcut bookmark keep higher level topic picture file table view',
+    also: 'save this saved here frozen copy date snapshot keep as it is now pointer shortcut bookmark keep higher level topic picture file table view',
     steps: [
       'Press the three dots on a tab or beside a note in the side bar, then Save this. An item has it under More.',
       'Type a name, and choose where to keep it.',
-      'It is listed there in the side bar. It shows what is there now, and is not a copy.',
+      'It is listed there in the side bar, and shows what is there now. For a copy with its date, press Keep it as it is now.',
     ],
     at: ['notes'],
   },

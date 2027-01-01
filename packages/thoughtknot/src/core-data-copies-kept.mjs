@@ -19,6 +19,10 @@ export function namedCopies(db) {
   const take = (text) => {
     for (const [, id] of text.matchAll(NAMED)) named.add(id);
   };
+  // What the user kept as it was, also when that was taken off a list just now: Undo can bring it back.
+  const saved = db.prepare(`SELECT json_extract(deltas_json, '$.kept') FROM view_overrides
+    WHERE owner_id = 'app:pointer' AND (deleted_at IS NULL OR deleted_at > ?)`);
+  for (const id of saved.pluck().iterate(new Date(Date.now() - NEW_MS).toISOString())) if (id) named.add(id);
   const texts = [
     "SELECT content_json FROM nodes WHERE instr(content_json, 'kept=') > 0",
     "SELECT node_json FROM baselines WHERE waiting_since IS NOT NULL AND instr(node_json, 'kept=') > 0",
