@@ -191,3 +191,26 @@ export function measureContentSize(contentEl) {
     height: contentEl.scrollHeight || contentEl.getBoundingClientRect?.().height || 0,
   };
 }
+
+/** Room after the furthest thing that is drawn. */
+const AFTER = 40;
+
+/**
+ * How far what is drawn on a canvas goes. The layers of a canvas are larger than that, so their own size says nothing.
+ * Each layer is an element of boxes, or an SVG of lines.
+ */
+export function measureDrawnSize(layers) {
+  let width = 0;
+  let height = 0;
+  for (const layer of layers) {
+    for (const one of layer?.children ?? []) {
+      const box = one.getBBox?.();
+      const [right, bottom] = box
+        ? [box.x + box.width, box.y + box.height]
+        : [(one.offsetLeft || 0) + (one.offsetWidth || 0), (one.offsetTop || 0) + (one.offsetHeight || 0)];
+      width = Math.max(width, right);
+      height = Math.max(height, bottom);
+    }
+  }
+  return width && height ? { width: width + AFTER, height: height + AFTER } : { width: 0, height: 0 };
+}

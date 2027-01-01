@@ -227,7 +227,7 @@
     legendConnect: 'Connect From → To',
     legendInk: 'Freehand Ink',
     legendLasso: 'Lasso → Spawn Goal',
-    hintPan: 'Scroll or drag to pan canvas',
+    hintPan: 'Two fingers, right-drag or Space and drag to move',
     hintZoom: '⌘/Ctrl + scroll to zoom',
     hintReset: 'Click % to reset 100%',
     hintFit: 'Fit frames notes in view',
@@ -4134,6 +4134,8 @@
   if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
     canvasNav = window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
       contentEl: el.nodes,
+      pan: true,
+      layers: () => [el.nodes, el.ink, el.edges],
       onZoomChange: (z) => {
         const val = z === 1 ? '' : `scale(${z})`;
         const orig = z === 1 ? '' : '0 0';

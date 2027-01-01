@@ -7,11 +7,13 @@ import {
   hasAnchorPositioning,
   hasNativePopover,
   measureContentSize,
+  measureDrawnSize,
   mk,
   positionPopoverFallback,
   stepZoom,
   wireRovingTabindex,
 } from './container-nav-bar-core.js';
+import { bindViewPan } from './view-pan.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -323,7 +325,7 @@ export function attachContainerNav(containerEl, options = {}) {
       options.onFit ||
       (() => {
         const vp = viewportEl.getBoundingClientRect?.() || { width: 0, height: 0 };
-        const ct = measureContentSize(contentEl);
+        const ct = options.layers ? measureDrawnSize(options.layers()) : measureContentSize(contentEl);
         const fitZ = computeContainerFitScale({
           viewportWidth: vp.width,
           viewportHeight: vp.height,
@@ -341,15 +343,24 @@ export function attachContainerNav(containerEl, options = {}) {
     if (options.onZoomIn || !(ev.ctrlKey || ev.metaKey)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    // What is under the pointer stays under it.
+    const box = viewportEl.getBoundingClientRect?.() || { left: 0, top: 0 };
+    const [x, y] = [(ev.clientX || 0) - box.left, (ev.clientY || 0) - box.top];
+    const was = zoom;
+    const at = [(viewportEl.scrollLeft || 0) + x, (viewportEl.scrollTop || 0) + y];
     applyScale(stepZoom(zoom, ev.deltaY < 0 ? 'in' : 'out', 1.1, options.minZoom, options.maxZoom));
+    viewportEl.scrollLeft = (at[0] * zoom) / was - x;
+    viewportEl.scrollTop = (at[1] * zoom) / was - y;
   };
   viewportEl.addEventListener?.('wheel', onWheel, { passive: false });
+  const stopPan = options.pan ? bindViewPan(viewportEl, { doc }) : null;
   (options.mountEl || containerEl).appendChild(nav.el);
   (doc.body || containerEl).appendChild(nav.popoverEl);
 
   const origDestroy = nav.destroy;
   nav.destroy = () => {
     viewportEl.removeEventListener?.('wheel', onWheel);
+    stopPan?.();
     if (fsOpen) {
       if (dialogEl?.open) dialogEl.close();
       else closeDialogFs();
