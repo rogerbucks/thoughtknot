@@ -4,6 +4,7 @@
 import { insideIn } from './all-notes.js';
 import { isAllAreas } from './research-scope.js';
 import { buildMaps } from './stage2-scope.js';
+import { placesShown } from './note-views.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
 import { openPalette } from './app-palette.js';
 import { drawDataFind } from './data-table-find.js';
@@ -59,7 +60,7 @@ function finderOf(query, { capitals = false } = {}) {
 /** Where the words are in a text. */
 export const placesIn = (text, query, options) => finderOf(query, options)(text);
 
-/** Every item in a note, also inside the notes in it. */
+/** Every item that a note shows, also inside the notes in it. */
 export function itemsWithin(local, rootId) {
   const { nodes, placements } = local;
   // The list of everything is not stored as a note.
@@ -69,14 +70,16 @@ export function itemsWithin(local, rootId) {
     return nodes.filter((n) => all.has(n.id) && !n.deleted_at);
   }
   const inside = new Set();
-  const next = [rootId];
-  while (next.length > 0) {
-    for (const p of findBy(placements, 'parent_id', next.pop())) {
+  const next = [];
+  const take = (places) => {
+    for (const p of places) {
       if (p.deleted_at || inside.has(p.child_id) || p.child_id === rootId) continue;
       inside.add(p.child_id);
       next.push(p.child_id);
     }
-  }
+  };
+  take(placesShown(local, rootId));
+  while (next.length > 0) take(findBy(placements, 'parent_id', next.pop()));
   return nodes.filter((n) => inside.has(n.id) && !n.deleted_at);
 }
 

@@ -5,6 +5,7 @@ import { markOf, urlOfFile } from './file-versions.js';
 import { menuRow } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
 import { createDoors, undoThis } from './note-screen-undo.js';
+import { showsOthers } from './note-views.js';
 import { whereToAdd } from './stage2-slash-actions.js';
 import { unsent } from './unsent-files.js';
 import { buildCapturePlan, showUndoToast } from './uxin-capture-and-tabs.js';
@@ -131,7 +132,10 @@ export function capture(ctx, plan, base = ctx.coreBase(), more = {}) {
   // Now, because another note or view can be open by the time that it is stored.
   for (const item of plan) {
     const { parent_id: at } = item.placementPayload;
-    item.into = whereToAdd(ctx.local, at)?.id ?? at;
+    const into = whereToAdd(ctx.local, at);
+    item.into = into?.id ?? at;
+    // In another note it is filed where that one is.
+    if (showsOthers(ctx.local, at) && into?.topic) item.nodePayload = { ...item.nodePayload, topic: into.topic };
   }
   // An assistant's window has no door of its own, so its changes are tied together as any other action is.
   return ctx.userApi() ? addAll(ctx, plan, base, more) : ctx.asStep(() => addAll(ctx, plan, base, more));

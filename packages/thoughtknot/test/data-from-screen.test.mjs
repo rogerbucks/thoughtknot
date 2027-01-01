@@ -275,3 +275,22 @@ test('Data from under + makes a new view each time, and in the menu of a tab it 
   await fx.pressKeyed('from-note-jobs');
   assert.deepEqual([from(), rows(fx, 'app:draft')[0].deltas.from], [['jobs', 'shed'], 'jobs']);
 });
+
+test('a file that is put in such a view is filed with the note it goes in, and Find and totals go by what shows', async (t) => {
+  const fx = await start(t);
+  fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { topic: 'shed' }, ME);
+  await fx.ws.load();
+  await fx.choose('jobs');
+  const ctx = fx.ws.inner();
+  const { capture } = await import('../web/note-files.js');
+  const item = { role: 'element', kind: 'note', title: 'Dropped', topic: 'garden', persistence: 'saved' };
+  const [node] = await capture(ctx, [{ nodePayload: item, placementPayload: { parent_id: 'plan', order_idx: 20 } }]);
+  assert.deepEqual([fx.repo.getNode(node.id).topic, held(fx, 'jobs').at(-1)], ['shed', node.id]);
+  const { countUnseen } = await import('../web/note-screen-find.js');
+  const { isShort } = await import('../web/note-fields-data.js');
+  const { local } = ctx;
+  const unseen = (words) => countUnseen(local, 'plan', new Set(), words, {});
+  assert.deepEqual([unseen('fence'), unseen('own')], [1, 0]);
+  const cut = (id) => ({ local: { ...local, isCut: { nodes: true }, nodes: local.nodes.filter((n) => n.id !== id) } });
+  assert.deepEqual([isShort(cut('fence'), 'plan'), isShort(cut('own'), 'plan')], [true, false]);
+});

@@ -12,6 +12,7 @@ import { addFiles, dropWords, lasts, lengthOfFile, placeOf, recordVoice } from '
 import { wordsBox } from './note-timeline-typed.js';
 import { region } from './region.js';
 import { oncePerPress } from './unsent-files.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('timeline-sounds', {
@@ -66,7 +67,7 @@ const mimeOf = (node) => {
 function inTheNote(ctx, tl) {
   const { local } = ctx;
   const on = new Set(tl.data.sounds.map((one) => one.nodeId));
-  const here = new Set(local.placements.filter((p) => p.parent_id === tl.noteId).map((p) => p.child_id));
+  const here = new Set(placesShown(local, tl.noteId).map((p) => p.child_id));
   return local.nodes.filter(
     (n) => here.has(n.id) && !on.has(n.id) && /^(?:audio|video)\//.test(mimeOf(n)) && fileUrl(ctx, n),
   );
