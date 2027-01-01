@@ -10,6 +10,7 @@ import { foldersWithBackups } from '../src/backup-folders.mjs';
 import { pruneTierSnapshots } from '../src/backup-plan.mjs';
 import { CoreRepository } from '../src/core-repo.mjs';
 import { exportCanonicalBundle, importCanonicalBundle } from '../src/exit-hatch.mjs';
+import { addFinanceTopics, readFinanceTopics } from '../src/finance-topics.mjs';
 import { EnvKeyProvider, PrivateKeyRing, deriveSubkeys } from '../src/key-ring.mjs';
 import { backUpSpaces, checkPrivateCopy, spaceBackupDir, wasOpened } from '../src/space-backup.mjs';
 import { CODE_KEY, LIST_SEEN_KEY, spacePaths, spaceRoot } from '../src/space-files.mjs';
@@ -473,4 +474,37 @@ test('only an update opens an older format, and it needs the workspace alone', a
   await updateSpace(app, a);
   openSpace({ ...app, code: a }).close();
   assert.deepEqual([entryOf(a).state, entryOf(a).format], ['ready', getLatestSchemaVersion()]);
+});
+
+test('a topic marked as Finance keeps its mark when an older copy is put back (#3584)', async (t) => {
+  const { app, env, a, vaultRoot, openFirst, backupRoot } = backedUp(t);
+  const mark = (db) => db.writeImmediate((raw) => addFinanceTopics(raw, ['money']));
+  const first = openFirst();
+  mark(first);
+  first.close();
+  const there = openSpace({ ...app, code: a });
+  mark(there.db);
+  there.close();
+
+  const [newest] = listSpaceBackups(app, a).research;
+  await restoreSpace(app, a, { research: newest.id, waitMs: 0 });
+  const back = openSpace({ ...app, code: a, readonly: true });
+  assert.deepEqual(readFinanceTopics(back.db), ['money']);
+  back.close();
+
+  const cli = (...args) =>
+    JSON.parse(spawnSync(process.execPath, [CLI, ...args, '--json'], { env, encoding: 'utf8' }).stdout);
+  const taken = openFirst();
+  taken.writeImmediate((raw) => raw.prepare('DELETE FROM vault_meta WHERE key = ?').run('finance_topics'));
+  taken.close();
+  const own = cli('--once', '--vault', vaultRoot);
+  const now = openFirst();
+  mark(now);
+  now.close();
+  const copy = path.join(backupRoot, own.results.research.snapshot);
+  const put = cli('restore', '--from', copy, '--to', vaultRoot, '--force');
+  assert.equal(put.exitCode, 0, put.summary);
+  const again = openFirst();
+  assert.deepEqual(readFinanceTopics(again), ['money']);
+  again.close();
 });

@@ -162,11 +162,15 @@ function wordsOf(key, value) {
 
 /** The settings of an entry, for the history. */
 export const settingParts = (row) =>
-  diffOf(row).map(({ path, name, before, after, isHidden = false }) => ({
-    ...{ name, isLook: false, isHidden, isValue: true },
-    was: isHidden ? '' : wordsOf(path.slice(1), before),
-    now: isHidden ? '' : wordsOf(path.slice(1), after),
-  }));
+  diffOf(row).map(({ path, name, before, after, isHidden = false }) => {
+    // Choices are in words already. The end of their path is an id, which can read like the name of a setting.
+    const key = ONLY_TO_READ.includes(row.record_id) ? '' : path.slice(1);
+    return {
+      ...{ name, isLook: false, isHidden, isValue: true },
+      was: isHidden ? '' : wordsOf(key, before),
+      now: isHidden ? '' : wordsOf(key, after),
+    };
+  });
 
 export function settingsLabel(rows) {
   const names = rows.filter(isSettings).flatMap((row) => diffOf(row).map(({ name }) => name));

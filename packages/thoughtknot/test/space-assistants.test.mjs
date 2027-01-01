@@ -305,3 +305,16 @@ test('a topic marked as Finance is marked for all, unmarking asks who it is, and
     assert.doesNotMatch(text, /Finance topic|can use this workspace/, path);
   }
 });
+
+test('ending a key from before is written in the history', async (t) => {
+  const { ask, first } = await start(t, {
+    onConfig(configDir) {
+      const about = { clientId: 'old', topics: ['workspace-main'], allowPropose: true };
+      new ExternalMcpTokenStore({ configDir }).mintToken(about);
+    },
+  });
+  const [{ id }] = (await ask(ROUTE)).json.fromBefore.tokens;
+  assert.equal((await ask(`${ROUTE}/before/say`, { token: id, answer: 'off' })).status, 200);
+  const seen = JSON.stringify((await ask(`/s/${first}/api/core/research/history`)).json);
+  assert.match(seen, /old: can use this workspace/);
+});

@@ -68,6 +68,16 @@ export function accessChanges(before, after, code) {
   ];
 }
 
+/** A key from before that was ended is not in the sealed list, so what that changed is said here. */
+export async function logEnded({ run, onFault = () => {} }, code, { id, name }) {
+  const line = { path: `/${id}/access`, name: `${name}: can use this workspace`, before: SAID.yes, after: SAID.no };
+  try {
+    await run(code, (db) => db.writeImmediate((raw) => logChoices(raw, 'assistants', [line])));
+  } catch (err) {
+    onFault(err);
+  }
+}
+
 /** Call it after the change is saved. A workspace that can't be opened now has no line of it, and the change counts. */
 export async function logAccess({ run, onFault = () => {} }, before, after) {
   for (const { code } of after.spaces) {

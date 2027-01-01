@@ -1,7 +1,7 @@
 // What the screens ask about assistants (#3553, step 6): which one may use which workspace, how far it is trusted, and the
 // cards for what it asked. Only for the signed-in user of the browser. What gives an assistant more asks for the user's
 // passkey or access code again. What takes something away does not.
-import { SETTINGS, jobsOf, logAccess } from './access-log.mjs';
+import { SETTINGS, jobsOf, logAccess, logEnded } from './access-log.mjs';
 import { askAgain, requireAgain } from './ask-again.mjs';
 import { clearExternalMcpHandlerCache } from './external-callers.mjs';
 import { MAIN_TOPIC, readFinanceTopics, setFinanceTopics } from './finance-topics.mjs';
@@ -218,8 +218,11 @@ export async function handleAssistantScreens(ctx) {
   if (id === 'before' && action === 'say') {
     let change = null;
     const keep = { externalTokens, change: (fn) => (change = changeAccess(app, fn)) };
+    const { code, tokens } = oldTokens(externalTokens, list);
+    const ended = body.answer === 'off' && tokens.find((one) => one.id === body.token);
     const after = isQuestion ? list : sayOldToken(keep, list, body);
     if (change) await logAccess(logOf(spaces), list, change);
+    else if (ended && !isQuestion) await logEnded(logOf(spaces), code, ended);
     if (!isQuestion) clearExternalMcpHandlerCache(externalMcpHandlers, body.token);
     sendJson(res, 200, isQuestion ? { again: null, isNeeded: false } : viewAll(spaces, after, externalTokens));
     return true;

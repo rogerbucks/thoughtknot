@@ -10,6 +10,7 @@ import { Refusal, isSafeRelPath } from './schema.mjs';
 import { CODE_KEY } from './space-files.mjs';
 import { PLACE_LOCK } from './space-locks.mjs';
 import { openPrivateDb, openResearchDb } from './sqlite-engine.mjs';
+import { keepingFinanceTopics } from './finance-topics.mjs';
 import { SEALED_SUFFIX, queryStoredFileRefs } from './stored-files.mjs';
 import { copyFileAtomic, finishRestore, swapFilesIn } from './swap-files.mjs';
 
@@ -264,7 +265,9 @@ export function restoreVaultBackup(
     ...(keyFile ? [{ from: path.join(absSnap, keyFile), rel: keyFile }] : []),
     { from: path.join(absSnap, manifest.db_file), rel: manifest.db_file, mode: fileMode, dirMode },
   ];
+  const keepMarks = isPrivate ? null : keepingFinanceTopics(targetDbPath, keyProvider);
   const replacedDir = swapFilesIn(absTarget, files, onKept);
+  keepMarks?.();
   if (keyFile) fs.chmodSync(path.dirname(path.join(absTarget, keyFile)), 0o700);
 
   return {

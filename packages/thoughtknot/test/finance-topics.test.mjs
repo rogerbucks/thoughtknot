@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { listHistory } from '../src/core-repo-history.mjs';
 import { setFinanceTopics } from '../src/finance-topics.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
@@ -65,4 +66,18 @@ test('no answer, total or history tells an AI without Finance what is in a marke
 
   setFinanceTopics(researchDb, [], topics);
   assert.match(await read(), /Wombat salary/);
+});
+
+test('a topic whose id reads like a setting does not break the history', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-finance-words-'));
+  const coordinator = new StudioSqliteCoordinator({ vaultRoot: dir, ownerRole: 'server', keyHex: 'c3'.repeat(32) });
+  t.after(() => {
+    coordinator.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const topics = ['region', 'currency', 'language'].map((id) => ({ id, title: id }));
+  setFinanceTopics(coordinator.researchDb, ['region', 'currency', 'language'], topics);
+  const { changes } = listHistory(coordinator.researchDb, {});
+  const said = changes.flatMap(({ setting, parts }) => (setting ? parts : [])).map(({ now }) => now);
+  assert.deepEqual(said, ['Yes', 'Yes', 'Yes']);
 });
