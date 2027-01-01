@@ -22,12 +22,14 @@ import { canTakeItems } from './note-screen-used.js';
 import { isInLinks } from './note-links.js';
 import { isOnHill } from './note-measures.js';
 import { isInTree } from './note-tree.js';
-import { itemCount, untitled } from './common-words.js';
+import { showsOthers } from './note-views.js';
+import { itemCount, quoted, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenDrag', {
   dragHint: 'Drag between items, or hold over a note',
   hold: 'Hold: {what}',
+  elsewhere: 'To move it, open {note}',
 });
 
 const HOLD_MS = 350;
@@ -194,8 +196,11 @@ export function bindDragging(ctx) {
       Object.assign(drag, { spot: at?.run ? spot : null, at, refused: at && !at.run ? at.say : null });
       return void draw();
     }
-    const isKept = isInTree(drag.what, under) || isInLinks(drag.what, under) || isOnHill(drag.what, under);
-    const target = isKept ? null : noteUnder(ctx, drag.what, drag, under);
+    // What the open note shows from another one is moved there. Here it can only go to another lane, day or box.
+    const isShown = showsOthers(ctx.local, drag.what.from);
+    const isKept = isShown || isInTree(drag.what, under) || isInLinks(drag.what, under) || isOnHill(drag.what, under);
+    const found = isKept ? null : noteUnder(ctx, drag.what, drag, under);
+    const target = showsOthers(ctx.local, found?.note.id) ? null : found;
     if (target?.note.id !== drag.target?.note.id) {
       clearTimeout(drag.timer);
       drag.held = false;
@@ -207,13 +212,15 @@ export function bindDragging(ctx) {
       }
     }
     const lane = laneUnder(ctx, drag.what, under, drag);
-    const spot = lane ?? spotUnder(ctx, drag.what, drag, under);
+    const beside = lane || isShown ? null : spotUnder(ctx, drag.what, drag, under);
+    const spot = lane ?? (showsOthers(ctx.local, beside?.note?.id) ? null : beside);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
-    drag.refused = lane && at && !at.run ? at.say : null;
+    const { dataFrom } = ctx.local;
+    drag.refused = lane && at && !at.run ? at.say : isShown && !at ? say('elsewhere', { note: quoted(ctx.local.nodes.find((n) => n.id === dataFrom.id)) }) : null; // prettier-ignore
     // Held over a note that shows its items, it goes to the exact place in it.
     const isIn = at && spot.isDeeper && spot.note === target?.note;
     const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);
-    const onMap = drag.copy && dropOnMap(ctx, drag.what, drag, under);
+    const onMap = isShown ? null : drag.copy && dropOnMap(ctx, drag.what, drag, under);
     Object.assign(drag, { target, choice, spot: at?.run ? spot : null, at, onMap });
     draw();
   };

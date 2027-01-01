@@ -304,6 +304,18 @@ test('a place shows a saved view, and the words say nothing of it', async (t) =>
   );
 });
 
+test('a place keeps its saved view while the words around it are open', async (t) => {
+  const fx = await withView(t, `One.\n\n${line('jobs', 'table')}`);
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const some = fx.rows(fx.boxes()[0]);
+  const { drawEmbed } = await import('../web/note-embed.js');
+  const ctx = fx.ws.inner();
+  const box = drawEmbed(ctx, line('jobs', 'table'), { within: ctx.local.activeContainerId });
+  await wait();
+  assert.equal(fx.rows(box), some);
+});
+
 test('two places of one note show two things, and each goes back to how the note is kept', async (t) => {
   const fx = await withView(t, `${line('jobs', 'table')}\n\n${line('jobs', 'table')}`);
   await fx.choose(fx.boxes()[1]);

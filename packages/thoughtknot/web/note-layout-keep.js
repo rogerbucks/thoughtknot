@@ -3,7 +3,7 @@
 
 import { layoutName } from './layout-picker.js';
 import { setOptions } from './note-options.js';
-import { canHaveViews, openView, shownNote } from './note-views.js';
+import { canHaveViews, openView, placesShown, shownNote } from './note-views.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { wordsFor } from './words.js';
@@ -29,7 +29,7 @@ export function pickLayout(ctx, mode) {
   );
   const was = note?.default_layout ?? 'flow';
   // Never without a word: a table and a chart have no place for what is drawn on an item.
-  const items = local.placements.filter((p) => p.parent_id === id && !p.deleted_at);
+  const items = placesShown(local, id);
   const lost = ctx.hiddenInk(id, items, mode);
   if (lost > ctx.hiddenInk(id, items, was)) ctx.setStatus(say('inkHides', { count: lost }));
   // It shows at once, also when saving takes a while.

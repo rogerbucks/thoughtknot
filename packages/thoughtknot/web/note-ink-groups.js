@@ -8,6 +8,7 @@ import { barButton, mk } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
 import { effectName } from './note-timeline-fx.js';
 import { choose, drawingsHere, titleOf } from './note-timeline-ink.js';
+import { showsOthers } from './note-views.js';
 import { bindTyping } from './note-timeline-typed.js';
 import { parseCueProps } from './timeline-engine.js';
 import { untitled } from './common-words.js';
@@ -46,7 +47,7 @@ const inUse = (cues) => new Set(cues.map((cue) => parseCueProps(cue.props_json).
 /** What can be in a group: the items of the note itself, and the drawings on it. */
 function membersHere(ctx) {
   const { local } = ctx;
-  const items = local.placements
+  const items = (showsOthers(local, local.activeContainerId) ? [] : local.placements)
     .filter((p) => !p.deleted_at && p.parent_id === local.activeContainerId)
     .sort((a, b) => (a.order_idx || 0) - (b.order_idx || 0))
     .map((p) => local.nodes.find((node) => node.id === p.child_id))

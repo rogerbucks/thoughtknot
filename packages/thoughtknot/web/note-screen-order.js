@@ -4,7 +4,7 @@
 
 import { isShownInWords } from './note-embed-line.js';
 import { saveOptions, sortOf, sortedBy } from './note-options.js';
-import { canHaveViews } from './note-views.js';
+import { canHaveViews, showsOthers } from './note-views.js';
 import { isMap } from './note-screen-map.js';
 import { alongWith, keptTogether } from './note-screen-map-ink.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
@@ -101,6 +101,7 @@ function ownSpot(ctx, frame, moved, spot) {
 /** The note on the screen. The list of items that are in no area is not a note, so it has no order to change. */
 const frameOf = ({ ui, local }, id) =>
   (local.nodes.some((n) => n.id === id) &&
+    !showsOthers(local, id) &&
     [...(ui.treeHost.querySelectorAll?.(ITEM) || [])].find(
       (el) => el.dataset.nodeId === id && (isInOrder(el) || isMap(el)),
     )) ||

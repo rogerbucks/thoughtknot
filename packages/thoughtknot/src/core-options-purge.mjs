@@ -1,6 +1,7 @@
 // What is removed for good leaves the options of a note too, and their history.
 import { namesOne, without } from './leave-out-options.mjs';
 import { POINTER_OWNER } from './user-views.mjs';
+import { dropSourced } from './core-view-source.mjs';
 
 /** The name of a pointer can repeat the title of what it goes to, so it goes for good with that, and so does its history. */
 function dropPointers(db, ids) {
@@ -13,8 +14,9 @@ function dropPointers(db, ids) {
 
 /** Records that were removed for good are not named in any options, or in their history, any more. */
 export function dropFromOptions(db, ids) {
-  // First, because after this nothing says where a pointer went.
+  // First, because after this nothing says where a pointer went, or what a view showed.
   dropPointers(db, ids);
+  dropSourced(db, ids);
   // An item can have an everyday word as its id, from an import, and then a setting can have the same word.
   const refs = new Set(ids.filter((id) => /[^a-z]/i.test(id)));
   const clean = (read, save) => {

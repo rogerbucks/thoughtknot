@@ -70,6 +70,7 @@ export const RISKY = {
     `${SRC}assistant-store.mjs`,
     `${SRC}only-for-user.mjs`,
     `${SRC}user-views.mjs`,
+    `${SRC}core-view-source.mjs`,
     `${SRC}last-views.mjs`,
     `${SRC}watcher-mcp.mjs`,
     `${SRC}publisher-mcp.mjs`,
@@ -178,6 +179,7 @@ export const RISKY = {
     `${WEB}note-tabs.js`,
     `${WEB}note-view*`,
     `${WEB}note-embed-view.js`,
+    `${WEB}data-from.js`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],

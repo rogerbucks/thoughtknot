@@ -28,6 +28,7 @@ import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { itemCount, quoted } from './common-words.js';
 import { region } from './region.js';
+import { showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenSize', {
@@ -61,6 +62,7 @@ const say = wordsFor('noteScreenSize', {
   scrolls: { one: 'scrolls', other: 'scroll' },
   shrinks: { one: 'shrinks to fit', other: 'shrink to fit' },
   size: 'Size',
+  elsewhere: 'How it looks is changed in the note that it is in.',
   width: 'Width',
   widthNarrow: 'Width when space is narrow',
   setByLayout: 'This layout sets the width. Choose Grid as the layout to set your own.',
@@ -111,7 +113,10 @@ export const placeNow = ({ local }, from, id) => placeIn(local, from, id) ?? {};
 export function sizable(ctx, el) {
   const room = el && el.tagName !== 'TR' && canPick(ctx) ? roomAround(el) : null;
   const what = room && whatIsAt(ctx, el);
-  return what && ctx.local.nodes.some((n) => n.id === what.from) ? { ...room, what, el } : null;
+  // What is shown from another note has its size there.
+  return what && !showsOthers(ctx.local, what.from) && ctx.local.nodes.some((n) => n.id === what.from)
+    ? { ...room, what, el }
+    : null;
 }
 
 function describe({ nodes }, { across, height, over, mini, hide, ...map }) {
@@ -143,6 +148,7 @@ function describe({ nodes }, { across, height, over, mini, hide, ...map }) {
  */
 export async function savePlaces(ctx, { what, el }, patchOf, onSaved = null) {
   const { from, nodes } = what;
+  if (showsOthers(ctx.local, from)) throw new Error(say('elsewhere'));
   const frame = el.parentElement.closest(ITEM);
   const [places, items] = [[], []];
   for (const { id } of nodes) {

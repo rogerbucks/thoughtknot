@@ -10,7 +10,7 @@ import { canMove, moveRows } from './note-screen-move.js';
 import { barButton, isMac, keepFocus, mk, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { nameNewNote } from './note-new-button.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
-import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
+import { drawPicked, holderOf, placeOf, startPicking } from './note-screen-pick.js';
 import { isSaving } from './save-this.js';
 import { renderItemPanel } from './note-screen-panels.js';
 import { deleteWord, pressDelete, removeChoices, ungroups } from './note-screen-remove.js';
@@ -130,8 +130,7 @@ function drawBar(ctx, screen, onlyMoved) {
   el.classList.add('is-selected');
   // What is shown in the words of a note has no place among its items, also when it is one of those as well.
   const inWords = isShownInWords(el);
-  const placeIn = (note) =>
-    inWords ? null : local.placements.find((p) => !p.deleted_at && p.parent_id === note && p.child_id === id);
+  const placeIn = (note) => (inWords ? null : placeOf(local, note, id));
   // An item shown inside another note or a group is taken out of that one, not out of the open note.
   const holder = local.nodes.find((n) => n.id === holderOf(el) && n.id !== local.activeContainerId);
   const placement = holder ? null : placeIn(local.activeContainerId);

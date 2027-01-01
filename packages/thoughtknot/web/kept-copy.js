@@ -6,7 +6,7 @@ import { layoutHere } from './note-embed-view.js';
 import { drawEmbed } from './note-embed.js';
 import { keepCopy } from './note-embed-places.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
-import { deltasOf, lookingLike, viewsOf } from './note-views.js';
+import { deltasOf, lookingLike, sourceOf, viewsOf } from './note-views.js';
 import { isShort } from './note-fields-data.js';
 import { isGroup } from './note-screen-used.js';
 import { region } from './region.js';
@@ -44,16 +44,22 @@ function shownAs({ local }, id, { layout, loose }) {
   return layoutHere(isApart ? 'table' : layout, inIt.size + loose.length > 0);
 }
 
-/** Makes the copy, and gives what a pointer keeps of it: the copy, its date, and how the view showed it. */
-export async function copyNow(ctx, id, view = viewsOf(ctx, id)[0]) {
+/** Makes the copy, and gives what a pointer keeps of it: what it is of, the copy, its date, and how the view showed it. */
+export async function copyNow(ctx, note, view = viewsOf(ctx, note)[0]) {
+  // Of a view that shows another note, it is that note that is copied.
+  const source = sourceOf(ctx, note, view);
+  const id = source?.isHere ? source.id : note;
   // What is being typed is a part of how it is now.
   if (ctx.local.editing) await ctx.stopEditing();
   const loose = looseIn(ctx, id);
   if (isShort(ctx, id) || (ctx.local.isCut?.nodes && loose.length > 0)) throw new Error(say('tooMany'));
-  const look = ctx.local.nodes.find((n) => n.id === id)?.role === 'element' ? null : deltasOf(ctx, id, view);
+  const look =
+    ctx.local.nodes.find((n) => n.id === id)?.role === 'element'
+      ? null
+      : { ...deltasOf(ctx, note, view), from: undefined };
   const as = shownAs(ctx, id, { layout: look?.layout, loose });
   const { kept, frozen_at: on } = await keepCopy(ctx, id, null, loose);
-  return { kept, on, as, ...(look ? { look } : {}) };
+  return { to: id, kept, on, as, ...(look ? { look } : {}) };
 }
 
 /** The screen with the filter and the order that the copy was made with, and with no note open that could bring its own. */

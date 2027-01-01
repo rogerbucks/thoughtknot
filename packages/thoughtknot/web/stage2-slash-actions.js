@@ -4,6 +4,7 @@ import { placeAll, viewKeptFor } from './all-notes.js';
 import { pickLayout } from './note-layout-keep.js';
 import { applyFocusFilterToCreate } from './focus-filter.js';
 import { safeObj } from './note-screen-used.js';
+import { showsOthers } from './note-views.js';
 import { addOthers, areaOfOthers, isOthers, recordKind } from './other-records.js';
 import { ALL_AREAS, hasNoArea, isAllAreas } from './research-scope.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -281,15 +282,18 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
 }
 
 function findRealPlacement(local, parentId, childId) {
-  if (!parentId || !childId) return null;
+  if (!parentId || !childId || showsOthers(local, parentId)) return null;
   return (
     (local.placements || []).find((p) => !p.deleted_at && p.parent_id === parentId && p.child_id === childId) || null
   );
 }
 
-/** The note that something new goes in: the open one, or `into`. */
-export function whereToAdd(local, into = null) {
-  const opened = into || local.activeContainerId || local.rootNodeId;
+/** The note that something new goes in: the open one, or `into`. With `isSet` that was worked out before, and it stays. */
+export function whereToAdd(local, into = null, isSet = false) {
+  // A view that shows the items of another note takes a new one in there (#3841).
+  const { activeContainerId: open } = local;
+  const wanted = into || open || local.rootNodeId;
+  const opened = !isSet && wanted === open && showsOthers(local, wanted) ? local.dataFrom.id : wanted;
   const openId = areaOfOthers(opened) ?? opened;
   // All research holds nothing itself, so what is added there goes in General.
   const general = (n) => !n.deleted_at && isMirroredTopicNode(n) && isWorkspaceMainTopic(n);
@@ -302,7 +306,7 @@ export function whereToAdd(local, into = null) {
  */
 async function createSlashNode(ctx, action, role, { title = null, tabOrder = false } = {}) {
   const { local, api, coreBase, setStatus, loadStage } = ctx;
-  const activeContainer = whereToAdd(local, action.into);
+  const activeContainer = whereToAdd(local, action.into, action.isSet);
   const activeContainerId = activeContainer?.id;
   const kind = String(action.kind || 'note');
   const nodeTitle = title || newTitle(kind);

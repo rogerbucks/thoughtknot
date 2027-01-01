@@ -2,7 +2,7 @@
 // step of Undo, and none of them asks first.
 
 import { layoutName } from './layout-picker.js';
-import { filterOf, groupOf } from './note-options.js';
+import { filterOf, groupOf, setOptions } from './note-options.js';
 import { ruleWords, testOf } from './note-rules.js';
 import { undoThis } from './note-screen-undo.js';
 import { draftRow, openView, openViewId, parse, setOpenView, viewAt, viewsOf } from './note-views.js';
@@ -122,6 +122,23 @@ export const addView = (ctx, layout) =>
     const row = await make(ctx, id, 'app:view', { v: 1, layout, at: after(views, views.at(-1)) }, { name });
     opensNew(ctx, id, row);
   });
+
+/**
+ * Shows the items of another note in the open view, or its own again with null. With `isNew`, and on the first tab, which
+ * always shows the note itself, it is a new view, which starts out as that note is kept.
+ */
+export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
+  const id = noteOf(ctx);
+  if (!isNew && !openView(ctx, id).isFirst) return setOptions(ctx, id, () => ({ from }));
+  if (from === null) return Promise.resolve();
+  return job(ctx, async () => {
+    const views = viewsOf(ctx, id);
+    const { look } = viewsOf(ctx, from).find((view) => view.isFirst);
+    const deltas = { v: 1, ...look, from, at: after(views, views.at(-1)) };
+    const row = await make(ctx, id, 'app:view', deltas, { name: freeName(ctx, id, name.slice(0, MOST_NAME)) });
+    opensNew(ctx, id, row);
+  });
+}
 
 export const saveView = (ctx) =>
   job(ctx, async (id, given) => {

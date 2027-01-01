@@ -412,6 +412,36 @@ test('what is pressed or changed goes to the view it was done in, also when anot
   assert.deepEqual([of('first'), of(b).filter.rules.length], [undefined, 1]);
 });
 
+test('a filter, an order and columns that are changed just before another tab opens stay those of their own view', async (t) => {
+  const fx = await open(t);
+  await fx.only('gate');
+  await fx.press('view-save');
+  await fx.add('table', 'B');
+  const { id: b } = views(fx)[0];
+  await fx.only('seeds');
+  await fx.press('view-save');
+  const { changeFilter, changeSort, sortBy } = await import('../web/note-options.js');
+  const { showView } = await import('../web/note-view-jobs.js');
+  const ctx = fx.ws.inner();
+  await sortBy(ctx, 'jobs', { id: 'name' }, true);
+  const go = hold(fx);
+  void changeFilter(ctx, 'jobs', (now) => ({ ...now, any: true }));
+  void changeSort(ctx, 'jobs', (rules) => rules.map((rule) => ({ ...rule, down: false })));
+  showView(ctx, 'first');
+  go();
+  await settle();
+  const drafts = live(fx, 'app:draft').map((row) => JSON.parse(row.deltas_json));
+  assert.deepEqual(
+    drafts.map((one) => [
+      one.of,
+      one.filter.any,
+      one.filter.rules.map((rule) => rule.value),
+      one.sort.map((s) => s.down),
+    ]),
+    [[b, true, ['seeds'], [false]]],
+  );
+});
+
 test('a layout that is picked just before another note opens is kept as a change', async (t) => {
   const fx = await open(t);
   const go = hold(fx);

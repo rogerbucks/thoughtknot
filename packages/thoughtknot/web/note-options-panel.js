@@ -25,6 +25,7 @@ import { CHECKED, NAME, partsOf } from './note-rules.js';
 import { PLACE, directions, isPlaced } from './note-sort.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { keyIn } from './note-way.js';
+import { placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteOptionsPanel', {
@@ -71,7 +72,7 @@ const say = wordsFor('noteOptionsPanel', {
 const TABS = Object.freeze(['fields', 'sort', 'filter', 'colours', 'group', 'look']);
 
 const itemsOf = ({ local }, id) => {
-  const inside = new Set(local.placements.filter((p) => !p.deleted_at && p.parent_id === id).map((p) => p.child_id));
+  const inside = new Set(placesShown(local, id).map((p) => p.child_id));
   return local.nodes.filter((n) => inside.has(n.id) && canHaveFields(n));
 };
 
@@ -279,7 +280,7 @@ export function sortRules({ doc }, { rules, fields, change, none, most = Infinit
 function fillSort(ctx, note, { eff }) {
   const { doc, local, ui } = ctx;
   const isCanvas = eff.layout_mode === 'spatial';
-  const hasPlaces = isCanvas || local.placements.some((p) => p.parent_id === note.id && isPlaced(p));
+  const hasPlaces = isCanvas || placesShown(local, note.id).some(isPlaced);
   const box = ui.sortPart;
   box.textContent = '';
   if (isCanvas) box.append(mk(doc, 'p', 'tk-nm-note', say('canvasKeepsItems')));

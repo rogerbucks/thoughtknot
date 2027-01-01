@@ -23,7 +23,7 @@ import { getGroupingMemberSet, listGroupingsFromState, renderResearchGroupingsBa
 import { evaluateClientSearch, normalizeSearchParams, renderSearchFilterBar } from './search-filter-ui.js';
 import { executeSlashCommand } from './slash-commands.js';
 import { buildMaps, changeFilter, clearFilter, listAreas, scopeActiveContainer } from './stage2-scope.js';
-import { createSlashHandlers } from './stage2-slash-actions.js';
+import { createSlashHandlers, whereToAdd } from './stage2-slash-actions.js';
 import { capture, fileUrl } from './note-files.js';
 import { canTakeItems, isGroup, noteAround, reveal, tellApartIfNeeded, whereItIs } from './note-screen-used.js';
 import { wordsFor } from './words.js';
@@ -291,7 +291,8 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       setStatus(say('tabBeside'));
     },
     onDropCardToTab: async (plan) => {
-      const body = plan.newPlacementPayload;
+      const { parent_id: at, ...place } = plan.newPlacementPayload;
+      const body = { ...place, parent_id: whereToAdd(local, at)?.id ?? at };
       await ctx.asStep(() => api(`${coreBase()}/placements`, { method: 'POST', body }));
       await loadStage();
       setStatus(say('tabAdded'));

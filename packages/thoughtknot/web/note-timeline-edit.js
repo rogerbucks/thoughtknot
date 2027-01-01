@@ -38,6 +38,7 @@ import { renderInnerChoice } from './note-timeline-inner.js';
 import { bindTyping } from './note-timeline-typed.js';
 import { untitled } from './common-words.js';
 import { parseCueProps } from './timeline-engine.js';
+import { showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteTimelineEdit', {
@@ -90,8 +91,9 @@ const NUDGE = 100;
 /** The least that one run of an ink effect takes. */
 const LEAST_RUN = 100;
 
-/** The items of the open note itself, for choosing one from a list. */
+/** The items of the open note itself, for choosing one from a list. None while it shows those of another note. */
 function itemsHere({ local }) {
+  if (showsOthers(local, local.activeContainerId)) return [];
   const byId = new Map(local.nodes.map((n) => [n.id, n]));
   return local.placements
     .filter((p) => !p.deleted_at && p.parent_id === local.activeContainerId)
@@ -123,6 +125,7 @@ const row = (doc, ...parts) => {
 /** Everything that is in the note at some depth. */
 function insideOf({ local }) {
   const found = new Set([local.activeContainerId]);
+  if (showsOthers(local, local.activeContainerId)) found.add(local.dataFrom.id);
   for (const id of found) {
     for (const p of local.placements) if (!p.deleted_at && p.parent_id === id) found.add(p.child_id);
   }

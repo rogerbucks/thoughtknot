@@ -5,6 +5,7 @@
 import { boxAt, makeWay, spread, stepTo } from './item-map.js';
 import { insetOf, leftOutOn, restOf, sizeInColumn, spotOf } from './item-place.js';
 import { placeFor, sizePatch } from './item-size.js';
+import { showsOthers } from './note-views.js';
 import { takeAll } from './note-views-held.js';
 import { optionsOf, setOptions, spaceRow } from './note-options.js';
 import { alongWith, behindOn, inkBody, keptTogether, ringsOn } from './note-screen-map-ink.js';
@@ -48,7 +49,8 @@ export const idIn = (slot) => placeFor(slot).child_id;
 
 /** The map on the screen that a note is shown as, or null. */
 export function mapFor({ ui, local }, id) {
-  if (!local.nodes.some((n) => n.id === id)) return null;
+  // What a view shows from another note is put in its place there.
+  if (!local.nodes.some((n) => n.id === id) || showsOthers(local, id)) return null;
   const all = [...(ui.treeHost.querySelectorAll?.(ITEM) ?? [])];
   const el = all.find((one) => one.dataset.nodeId === id && isMap(one));
   return el ? bodyOf(el) : null;

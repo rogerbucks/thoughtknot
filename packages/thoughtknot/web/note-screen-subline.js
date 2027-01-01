@@ -3,6 +3,7 @@
 import { keepFocus } from './all-notes.js';
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { researchLine } from './note-research.js';
+import { dataLine } from './data-from.js';
 import { renderChips } from './note-rules-panel.js';
 import { goneLine } from './note-views-gone.js';
 import { linesAway } from './note-screen-lines-away.js';
@@ -51,6 +52,7 @@ export function renderSubline(ctx, view) {
     ...notLoaded(ctx, activeNode),
     ...[othersButton(ctx, activeNode, shown?.others)].filter(Boolean).map((one) => barButton(doc, one)),
     ...researchLine(ctx, activeNode),
+    ...dataLine(ctx, activeNode),
     ...renderChips(ctx, view),
     ...renderUnsaved(ctx),
     ...goneLine(ctx, activeNode),

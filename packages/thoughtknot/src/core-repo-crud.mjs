@@ -18,6 +18,7 @@ import { keepMarkOut } from './marked-private.mjs';
 import { Refusal } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { assertSameView, goesWithView } from './user-views.mjs';
+import { assertSource } from './core-view-source.mjs';
 
 const PLACEMENT_EDITABLE = new Set([
   'x',
@@ -282,6 +283,8 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };
   return studioDb.writeImmediate((db) => {
+    const about = { noteId: existing.target_container_id, ownerId: existing.owner_id, was: existing.deltas_json };
+    assertSource(db, { ...about, deltas: updates.deltas_json });
     const info = db
       .prepare(
         `UPDATE view_overrides SET ${cols.map((c) => `${c} = ?`).join(', ')}, rev = rev + 1 WHERE id = ? AND rev = ? AND deleted_at IS NULL`,
