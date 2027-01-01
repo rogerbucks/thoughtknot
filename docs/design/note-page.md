@@ -20,7 +20,8 @@ put to him in full, or came later. Nothing here changes a stored note.
 | A drawing is part of a note, one more kind of media, and not a layer of its own                      | Roger                       |
 | A note can hold anything, from one line to a whole plan, and any media can go in it                  | Roger, on Claude's proposal |
 | The **note** is the main idea, not a page. A page is only one way to show it                         | Roger                       |
-| **Canvas** and **Document** are two views of the same note. Changing the view changes nothing stored | Roger, on Claude's proposal |
+| **Canvas** and **Document** are two layouts of the same note. Changing the layout changes nothing stored | Roger, on Claude's proposal |
+| The word for the shape is **Layout**. A **View** is a layout with its data and filter, saved under a name. This page still says view for a layout in places, until #3860 | Roger, 1 January 2027 |
 | Text is treated as copy in some views, with its own size and wrapping, and as a graphic in others    | Roger                       |
 | Two kinds of text, **Writing** and **Lettering**, with one button to swap them                       | Roger, on Claude's proposal |
 | Themes set the look of each role, pens and sizes included, and any property can be overridden        | Roger                       |

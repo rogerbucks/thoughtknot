@@ -69,7 +69,7 @@ old numbers.**
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
 | Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
 | 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History | Dragging a row to another lane or day, a bar for each group, the assistants' tool after its privacy review, and changing a note table into a data table |
-| 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built, and switched off until Ship 4. Screens then call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) | Switching them on |
+| 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built, and switched off until Ship 4. Screens then call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-glossary-one-word-for-each-thing) | Switching them on |
 | 4, AI trust levels (#3584, [design](ai-levels.md)) | The user sets how far each AI is trusted, for each kind of work. Built, and switched on together with Workspaces | The Finance mark on a topic, and who was allowed what in History. A privacy review of its own. The local AI that reads private notes is later, without a date |
 | 4, research steps (#3573, [design](research-steps.md)) | Links that support or contradict a note, with a reason. Hypothesis, finding and thesis, likelihood and confidence. Evidence against a note stays until the user answers it. Switched off until all parts are in | Private notes as evidence, after a privacy review. What an assistant may suggest, the view of the steps, and the switch in Settings |
 | 5, website (#3561, [design](website.md)) | | A read-only public website from chosen notes, first thoughtknot.app. Nothing goes online without Roger's yes |
@@ -120,6 +120,11 @@ No dates yet. Features keep shipping after Ship 5.
   with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
 - A local AI that reads private notes, only while they are unlocked and once the user turns it on. It is tried on Roger's Mac
   first (#3584)
+- **Before saved views, so that they are built on it** (agreed with Roger, 1 January 2027): shared parts for every new screen, with a
+  check (#3854), and one word for each thing (#3860). Also clues on empty screens, three of them first (#3859)
+- From the same review, when there is room: Undo that lasts everywhere (#3863), messages that say what to do next (#3864), a line that
+  says who can see a note, after its own privacy review (#3862), and a check on the layers, after #3854 (#3861). The rules behind
+  them are the [principles](ui-standard.md#principles)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
@@ -136,7 +141,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4, #3854 and #3860 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |

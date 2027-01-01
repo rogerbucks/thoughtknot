@@ -26,8 +26,9 @@ section 8, before you add a screen to only one of them.
 Put a new function together from the parts that exist, or extend a part for everyone. Never build a one-off screen without
 Roger's yes. Answer the three questions in the [screen standard](docs/design/ui-standard.md), section 2g, in the issue first.
 
-Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): accessibility, text size and shared
-parts. What each ship holds, and what still waits for Roger, is in the [roadmap](docs/design/roadmap.md).
+Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): its principles, accessibility, text size
+and shared parts. A review of a screen checks the principles too. What each ship holds, and what still waits for Roger, is
+in the [roadmap](docs/design/roadmap.md).
 
 ## Board card
 
