@@ -26,6 +26,8 @@ export const BY_USER = `(r.actor_kind = 'human' OR ${IN_WINDOW})`;
  */
 export const WRITTEN_BY_USER = `(${IN_WINDOW} OR (r.actor_kind = 'human'
   AND (r.op = 'delete' OR r.source IN ('page', 'http_core', 'mcp_app', 'revision_revert'))))`;
+/** What only the user can have written, on the change log as `r`: where they signed in, and not beside an assistant. */
+export const BY_ME = `(${BY_SIGNED_IN} OR (r.actor_kind = 'human' AND NOT ${IN_WINDOW}))`;
 export const windowName = () => (whoWrites().isSignedIn ? SIGNED_IN : APP_WINDOW);
 
 const calls = new AsyncLocalStorage();
