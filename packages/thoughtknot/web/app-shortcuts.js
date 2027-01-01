@@ -217,6 +217,7 @@ export function startShortcuts({ doc, list, palette, setStatus, canOpen, storage
   // Last of all, so that a screen that uses a key itself has it.
   target.addEventListener?.('keydown', (ev) => {
     if (ev.defaultPrevented || ev.isComposing || ev.repeat || isTyping(ev.target) || !canOpen()) return;
+    if (doc.body?.dataset?.tkCovered !== undefined) return;
     if (sheet?.dialog.open || palette.isOpen()) return;
     // An open panel of the note screen has the keys until it closes.
     if (isOnShow(doc, '.tk-nm:not([hidden])')) return;

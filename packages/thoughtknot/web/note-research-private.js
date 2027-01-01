@@ -1,6 +1,7 @@
 // What private notes say of a research note (#3573), in its Evidence panel. It is asked for in Private and saved there, and
 // it shows only in the user's own browser while Private is open. From a private note the user says what it speaks about.
 
+import { draftsAt, forgetDrafts } from './research-drafts.js';
 import { chooseItem } from './note-links.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { isItem } from './note-screen-used.js';
@@ -37,10 +38,10 @@ export const showsPrivate = (ctx) => isIn(ctx, 'research') && hostOf(ctx)?.isOpe
 
 /** Saves in Private from the screen of a research note. Undo steps back through Research only, so none is offered. */
 export function privateDoor(ctx, { again }) {
-  const { local, screen } = ctx;
+  const { screen } = ctx;
   const send = (at, body) => ctx.userApi()(at, { method: 'POST', body });
   return {
-    drafts: (local.privateDrafts ??= new Map()),
+    drafts: draftsAt(ctx, `${PRIVATE}/about/`),
     post: (at, body) => send(`${ABOUT}/${at}`, body),
     keep: (body) => send(`${PRIVATE}/research/links/keep`, body),
     remove: (id) => ctx.userApi()(`${PRIVATE}/edges/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -63,7 +64,7 @@ export function privateDoor(ctx, { again }) {
 /** Takes all of it off the screen of a research note, at once when Private locks. */
 export function privateClosed(ctx) {
   const { local, screen } = ctx;
-  local.privateDrafts?.clear();
+  forgetDrafts(ctx, 'private');
   if (!local.research?.isPrivate) return;
   local.research = null;
   if (screen.body.research) screen.body.research.textContent = '';

@@ -65,3 +65,10 @@ export function unsaid(record) {
   const { is_own_note: _said, seen_by_user: _seen, ...rest } = record;
   return rest;
 }
+
+/** An assistant's answer without what only the user's own screen may say, wherever a record is in it. */
+export function withoutListMarks(value) {
+  if (Array.isArray(value)) return value.map(withoutListMarks);
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(Object.entries(unsaid(value)).map(([key, one]) => [key, withoutListMarks(one)]));
+}

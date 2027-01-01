@@ -65,6 +65,8 @@ export function createUnsent() {
   let isPrivateOpen = true;
   /** What covers the page now. Meanwhile private names are not shown, whatever the server says about Private. */
   const covers = new Set();
+  /** Who has to take private names off the screen when Private closes. */
+  const onClosed = new Set();
   /** Where the user was before a cover asked something, by the button that has the focus now. */
   const cameFrom = new WeakMap();
   let bar = null;
@@ -267,12 +269,14 @@ export function createUnsent() {
       await Promise.race([over, new Promise((resolve) => (timer = setTimeout(resolve, maxMs)))]);
       clearTimeout(timer);
     },
+    onPrivateClosed: (fn) => onClosed.add(fn),
     /** Whether Private is open, which decides what is said about what came from there. */
     privateIs(isOpen) {
       if (isOpen === isPrivateOpen) return;
       isPrivateOpen = isOpen;
       for (const one of [...held]) if (!isOpen && one.isPrivate && !one.isOnly) letGo(one);
       tellPrivate();
+      if (!isOpen) for (const fn of onClosed) fn();
     },
     /**
      * Hides the page at once while locking Private or signing out waits for a file. `why` is 'lock' or 'signOut'. Gives

@@ -26,6 +26,27 @@ test('the user turns the research steps on and off in Settings, and it is in the
   assert.deepEqual(await fx.api(AT, { method: 'POST', body: { isOn: false } }), { isOn: false });
 });
 
+test('the notes are read again after a change, and a failure there leaves the box as it was saved', async () => {
+  const said = [];
+  const host = {
+    ask: async (at, options) => ({ isOn: Boolean(options?.body.isOn) }),
+    changed: async () => {
+      throw new Error('Not read again.');
+    },
+  };
+  const card = createResearchSwitch({
+    doc: makeFakeDoc(),
+    host,
+    setStatus: (words) => said.push(words),
+  }).settingsCard();
+  const box = card.children[1].children[0];
+  await new Promise((done) => setTimeout(done, 5));
+  box.checked = true;
+  box.dispatch('change', {});
+  await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual([box.checked, said], [true, ['Not read again.']]);
+});
+
 test('beside an assistant there is no switch, only where to find it', () => {
   const card = createResearchSwitch({ doc: makeFakeDoc(), host: {}, setStatus: () => {} }).settingsCard();
   assert.equal(card.children.length, 2);

@@ -10,6 +10,7 @@ import { ABOUT, aboutRows, drawCounted, homeOf, privateDoor, showsPrivate } from
 import { drawAnswered, drawMarks, markWords } from './note-research-marks.js';
 import { drawStep, stepWords } from './note-research-step.js';
 import { region } from './region.js';
+import { bringDraftsBack, draftsAt } from './research-drafts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('research', {
@@ -19,6 +20,7 @@ const say = wordsFor('research', {
   rests: 'rests on {count}',
   toCheck: '{count} to check',
   suggested: 'Suggestion to look at',
+  off: 'Research steps are off in this workspace.',
   againstThis: 'Against this',
   forThis: 'For this',
   restsOn: 'This rests on',
@@ -82,8 +84,13 @@ function ask(ctx, note) {
   const mine = { of: note.id, nodes: local.nodes, found: had, isPrivate };
   local.research = mine;
   const read = async () => {
-    const get = (at) => ctx.userApi()(`${at}?note=${encodeURIComponent(note.id)}`);
+    // Taken now: the user can sign out while the kept words are read.
+    const door = ctx.userApi();
+    const get = (at) => door(`${at}?note=${encodeURIComponent(note.id)}`);
     const plain = () => get(`${ctx.coreBase()}/research`).catch(() => null);
+    // What was typed in a form before the app closed. A private reason is kept with the key of Private.
+    await bringDraftsBack(ctx, ctx.getZone());
+    if (isPrivate) await bringDraftsBack(ctx, 'private');
     // The private vault can have locked since the page last heard of it.
     const found = await (isPrivate ? get(ABOUT).catch(plain) : plain());
     if (local.research !== mine) return;
@@ -185,7 +192,7 @@ function partOf(ctx, note, found) {
   };
   const door = privateDoor(ctx, { again });
   return {
-    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: (ctx.local.researchDrafts ??= new Map()) },
+    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: draftsAt(ctx, `${ctx.coreBase()}/`) },
     private: {
       ...door,
       change: (change) => door.post('step', { note: note.id, rev: found.rev, seen: privatelyOpen(found), change }),
@@ -315,7 +322,12 @@ function draw(ctx, note) {
   const found = known(ctx, note);
   const body = screen.body.research;
   body.textContent = '';
-  if (!found) return;
+  if (!found) {
+    // Turned off elsewhere while the panel was open. It says so, and is not left blank.
+    const { of, found: last } = ctx.local.research ?? {};
+    if (of === note.id && last?.isOn === false) body.append(mk(doc, 'p', 'tk-nm-note', say('off')));
+    return;
+  }
   const it = partOf(ctx, note, found);
   drawMarks(it);
   if (found.isOn) drawStep(it);

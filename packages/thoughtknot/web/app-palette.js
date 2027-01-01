@@ -341,7 +341,8 @@ export function createPalette({
     close,
     /** Opens it, with the list of one action when its id is given. Answers whether it did. */
     open(id = null) {
-      if (!canOpen()) return false;
+      // Behind the cover of a lock or a sign-out it would open unseen, and take what is typed.
+      if (!canOpen() || doc.body?.dataset?.tkCovered !== undefined) return false;
       if (!ui) build();
       if (!isOpen()) ui.dialog.showModal();
       const first =

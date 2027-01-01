@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyBackupImport } from '../src/backup-import.mjs';
+import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { SqliteVaultStore } from '../src/sqlite-vault-store.mjs';
 import { ME, openVault, user } from './baseline-vault.mjs';
 
@@ -103,4 +104,15 @@ test('an assistant that changes something without naming a topic leaves it in it
   assert.ok(!out.isError, JSON.stringify(out));
   const { topic, label } = JSON.parse(edge().properties_json);
   assert.deepEqual([topic, label], ['garden', 'holds']);
+});
+
+test('research takes no saved view that is marked private', async (t) => {
+  const v = openVault(t);
+  v.add('beds');
+  const view = { target_container_id: 'beds' };
+  const marked = { v: 1, more: MARK };
+  const make = (more) => user(() => v.repo.createViewOverride({ ...view, ...more }, ME));
+  assert.throws(() => make({ deltas_json: marked }), REFUSED);
+  const { id, rev } = make({ id: 'open', deltas_json: { v: 1 } });
+  assert.throws(() => user(() => updateViewOverride(v.db, id, rev, { deltas_json: marked }, ME)), REFUSED);
 });

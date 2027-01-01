@@ -270,7 +270,7 @@ function keyboard({ letters = null, canOpen = () => true } = {}) {
     for (const fn of [...heard.true, ...heard.false]) if (!isStopped) fn(ev);
     return ev.defaultPrevented;
   };
-  return { press, done };
+  return { press, done, cover: () => (doc.body.dataset.tkCovered = '') };
 }
 
 test('one key, or G and then one, does the action, and not while typing or over another window', () => {
@@ -487,4 +487,15 @@ test('a note that is not among those loaded says so, in the notes themselves', a
   const hostEl = doc.createElement('div');
   sayIfNotOpen({ doc, hostEl, local: { cannotOpen: true, isCut: { nodes: true } } });
   assert.match(hostEl.children[0].children[0].textContent, /can load, or it is in the Bin/);
+});
+
+test('neither the palette nor a key works behind the cover of a lock', () => {
+  const doc = makeDoc();
+  doc.body = doc.createElement('body');
+  doc.body.dataset.tkCovered = '';
+  assert.equal(createPalette({ doc }).open(), false);
+  const { press, done, cover } = keyboard();
+  cover();
+  assert.equal(press('n'), false);
+  assert.deepEqual(done, []);
 });
