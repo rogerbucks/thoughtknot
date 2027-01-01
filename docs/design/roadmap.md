@@ -131,6 +131,8 @@ No dates yet. Features keep shipping after Ship 5.
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
+- Boards and KPIs: one structure for a person's own view and a board pack, with a template for each kind of organisation.
+  Wanted by Roger, not yet designed (#3885)
 - A smaller history (#3500)
 - "Try a version" (#3457)
 - Several people, each with their own sign-in, on the same base as several assistants (#3521)
