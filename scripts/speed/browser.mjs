@@ -40,7 +40,11 @@ export async function openBrowser(dir, { base, cookie }) {
   let nth = 0;
   socket.onmessage = ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
-    if (!id) return void heard.get(method)?.(params);
+    if (!id) {
+      const listener = heard.get(method);
+      if (typeof listener === 'function') listener(params);
+      return;
+    }
     const { resolve, reject } = waiting.get(id);
     waiting.delete(id);
     if (error) reject(new Error(error.message));
