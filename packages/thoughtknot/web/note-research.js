@@ -10,6 +10,7 @@ import { ABOUT, aboutRows, drawCounted, homeOf, privateDoor, showsPrivate } from
 import { drawAnswered, drawMarks, markWords } from './note-research-marks.js';
 import { drawStep, stepWords } from './note-research-step.js';
 import { region } from './region.js';
+import { bringDraftsBack, draftsAt } from './research-drafts.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('research', {
@@ -84,6 +85,9 @@ function ask(ctx, note) {
   const read = async () => {
     const get = (at) => ctx.userApi()(`${at}?note=${encodeURIComponent(note.id)}`);
     const plain = () => get(`${ctx.coreBase()}/research`).catch(() => null);
+    // What was typed in a form before the app closed. A private reason is kept with the key of Private.
+    await bringDraftsBack(ctx, ctx.getZone());
+    if (isPrivate) await bringDraftsBack(ctx, 'private');
     // The private vault can have locked since the page last heard of it.
     const found = await (isPrivate ? get(ABOUT).catch(plain) : plain());
     if (local.research !== mine) return;
@@ -185,7 +189,7 @@ function partOf(ctx, note, found) {
   };
   const door = privateDoor(ctx, { again });
   return {
-    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: (ctx.local.researchDrafts ??= new Map()) },
+    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: draftsAt(ctx, `${ctx.coreBase()}/`) },
     private: {
       ...door,
       change: (change) => door.post('step', { note: note.id, rev: found.rev, seen: privatelyOpen(found), change }),

@@ -5,6 +5,8 @@ import test from 'node:test';
 import { setSteps } from '../src/research-steps.mjs';
 import { joinSteps, linksOf } from '../src/research-links.mjs';
 import { writingAs } from '../src/who-writes.mjs';
+import { privateClosed } from '../web/note-research-private.js';
+import { draftsAt } from '../web/research-drafts.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const turn = (fx, isOn) => writingAs({ kind: 'owner' }, () => setSteps(fx.db, isOn));
@@ -264,4 +266,33 @@ test('Review names what speaks against a note and what to look at again, and lea
   await fx.press('more-review');
   await untilQuiet();
   assert.match(fx.panel('review'), /Nothing is waiting/, 'once answered, the note above it is fine as well');
+});
+
+test('what was typed in a form of the steps is there after the app is opened again, and counts as unsaved', async (t) => {
+  const { fx } = await open(t);
+  await fx.press('more');
+  await fx.press('note-research');
+  for (const key of ['step-hypothesis', 'settle', 'is-supported']) {
+    await fx.press(`research-${key}`);
+    await untilQuiet();
+  }
+  Object.assign(fx.byKey('research-text'), { value: 'It rained all June' }).dispatch('input', {});
+  await untilQuiet();
+  assert.ok(fx.ws.unsavedIn('/api/core/research/').includes('It rained all June'));
+  assert.ok(![...fx.storage.kept.values()].some((text) => text.includes('rained')), 'nothing readable is kept');
+  // As after a switch of workspace: the page is gone, and a new one opens in the same browser.
+  fx.ws.inner().kept.forget('research');
+  const next = await openRealScreen(t, 'garden', { from: fx });
+  await untilQuiet();
+  await next.press('research');
+  await next.press('research-settle');
+  assert.equal(next.byKey('research-text').value, 'It rained all June');
+});
+
+test('when Private locks, what was typed for it leaves the memory of the page, and the rest stays', () => {
+  const ctx = { local: {}, screen: {} };
+  draftsAt(ctx, '/api/core/private/about/').set('a', { text: 'Private reason' });
+  draftsAt(ctx, '/api/core/research/').set('b', 'Open reason');
+  privateClosed(ctx);
+  assert.deepEqual([...ctx.local.researchDrafts.values()], ['Open reason']);
 });
