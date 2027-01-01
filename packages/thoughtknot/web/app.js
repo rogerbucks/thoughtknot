@@ -2417,11 +2417,16 @@ const privateSetup = createPrivateSetup({
 });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
+/** While Private locks, nothing of it is asked for again. */
+let isLocking = false;
 /** `isAgain` is when the page was covered already, and stays so in Research too. */
 async function lockPrivate({ isAgain = false } = {}) {
   // What was recorded or typed just before the press is saved first.
   setStatus(say('lockingPrivate'));
   const uncover = isAgain ? unsent.cover(document, 'lock') : coverPrivate('lock');
+  // What private notes say of a research note goes from the screen at the press too.
+  isLocking = true;
+  stage2Workspace?.privateClosed();
   try {
     await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
     await changes.allSent();
@@ -2436,6 +2441,8 @@ async function lockPrivate({ isAgain = false } = {}) {
     // It is still open, and the page says so.
     const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
     return void cover.failed(err, () => lockPrivate({ isAgain: true }));
+  } finally {
+    isLocking = false;
   }
   uncover();
   // Its reminders go from the screen with it.
@@ -3160,7 +3167,7 @@ const stage2Workspace = el.stage2Wrap
         // What private notes say of a research note (#3573) shows only in this app, while they are open.
         privateNotes: {
           isThere: () => Boolean(state.privateStatus.initialised),
-          isOpen: () => state.privateStatus.unlocked,
+          isOpen: () => state.privateStatus.unlocked && !isLocking,
           openIn: openNoteIn,
         },
         // The other screens keep their own copies, and would be refused when saving one older than the check.

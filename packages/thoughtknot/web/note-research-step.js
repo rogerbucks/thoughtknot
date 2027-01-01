@@ -58,6 +58,8 @@ const say = wordsFor('researchStep', {
   withdraw: 'Withdraw',
   withdrawAsk: 'Why do you withdraw it?',
   reopen: 'Open it again',
+  changesResearch:
+    'A private note speaks about this. These buttons change the research note, which assistants can read.',
   revise: 'Revise in a new note',
   reason: 'The reason',
   edit: 'Edit',
@@ -235,6 +237,9 @@ function drawNext(it) {
   }
   if (!isOpen) add('reopen', () => it.save(() => result(null), say('saved')));
   body.append(row);
+  // These save in Research, with no question of whether the reason is private.
+  if (canBePrivate(it) && (!isOpen || step !== 'hypothesis'))
+    body.append(mk(doc, 'p', 'tk-nm-note', say('changesResearch')));
 }
 
 function drawEarlier({ ctx, body, found }) {

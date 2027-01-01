@@ -292,11 +292,13 @@ function drawOne(ctx, note, group, one) {
   };
   const edit = () => askWhy(ctx, note, { group, other: one.note, link: one });
   // Without a reason there is nothing to agree with yet, so it asks for one.
-  const agree = () => save(ctx, () => post(ctx, '/keep', { id: one.id, rev: one.rev }), say('saved', { name }));
+  const agreed = { id: one.id, rev: one.rev };
+  const door = one.isPrivate ? partOf(ctx, note, known(ctx, note)).private : null;
+  const keep = () => save(ctx, () => post(ctx, '/keep', agreed), say('saved', { name }));
+  const agree = door ? () => door.save(() => door.keep(agreed)) : keep;
   if (!one.isMine) button('keep', one.why ? agree : edit);
   button('edit', edit);
   const at = `${ctx.coreBase()}/edges/${encodeURIComponent(one.id)}`;
-  const door = one.isPrivate ? partOf(ctx, note, known(ctx, note)).private : null;
   const remove = () => save(ctx, () => ctx.userApi()(at, { method: 'DELETE' }), say('removed', { name }));
   button('remove', door ? () => door.save(() => door.remove(one.id)) : remove);
   box.append(row);

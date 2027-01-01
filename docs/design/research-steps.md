@@ -162,6 +162,8 @@ as in [workspaces.md](workspaces.md).
 - **Everything about it is saved in the private vault:** the challenge, its answer, its reminder, and any change of state,
   likelihood or rationale that the user makes for a private reason. The app asks "Is the reason private?" when a private challenge is
   open. The browser lays these over the research note.
+- Hold, Mark as checked, Revise and Open it again save in Research without that question. The app says there that
+  assistants can read the research note.
 - **The research note doesn't change at all:** not its row, version number, date, history or baselines. So an assistant, an export, a
   log or a site has nothing to filter, and nothing that hints at a gap.
 - Marks and confidence are worked out twice: with private notes for the user's screen, and from research notes alone for everything

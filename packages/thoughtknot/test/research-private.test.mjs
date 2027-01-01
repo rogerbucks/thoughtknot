@@ -333,3 +333,15 @@ test('a note that rests on one with something private against it asks whether th
   await fx.press('research-settle');
   assert.match(shown(), /The reason is private/);
 });
+
+test('the buttons that change the research note say so when a private note speaks of it', async (t) => {
+  const { fx, again, shown, tell } = await openScreen(t);
+  await fx.api('/api/core/research/research/step', {
+    method: 'POST',
+    body: { id: 'garden', rev: fx.repo.getNode('garden').rev, change: { step: 'thesis' } },
+  });
+  await tell('links', { from: 'secret', about: 'garden', kind: 'contradicts', why: 'It was clay' });
+  await again();
+  await fx.press('research');
+  assert.match(shown(), /These buttons change the research note, which assistants can read/);
+});
