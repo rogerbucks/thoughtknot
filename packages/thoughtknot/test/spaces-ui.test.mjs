@@ -211,22 +211,35 @@ test('going back to a backup asks first, and only the first workspace has no suc
 });
 
 /** The window with one assistant, and an app that wants to know who it is when an assistant gets more. */
-async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE], olds = [] } = {}) {
+async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE], olds = [], ...more } = {}) {
   const jobs = Object.fromEntries(
     ['write', 'tables', 'finance', 'upkeep'].map((job) => [job, { now: 'ask', most: 'yes' }]),
   );
-  const one = { id: 'con-1', kind: 'plugin', name: 'Antigravity', level: 'trusted', isOn: true, spaces: given, jobs };
+  const one = {
+    id: 'con-1',
+    kind: 'plugin',
+    name: 'Antigravity',
+    level: 'trusted',
+    isOn: true,
+    spaces: given,
+    jobs,
+    ...more,
+  };
   const view = { assistants: [one], accepts: { [HERE]: ['trusted'], [THERE]: accepts }, asks };
   view.fromBefore = { code: HERE, tokens: olds };
   const sent = [];
   const assistants = (url, body) => {
-    if (url.includes('/topics/')) return { topics: [{ id: 'workspace-main', title: null }] };
+    const money = more.isFinanceOpen ? [{ id: 'money', title: 'Money', isFinance: true }] : [];
+    if (url.includes('/topics/')) return { topics: [{ id: 'workspace-main', title: null }, ...money] };
     if (!body) return view;
     sent.push([url.replace('/api/host/assistants', ''), body]);
     if (body.proof?.secret === 'a slip')
       throw Object.assign(new Error('That is not the access code.'), { code: 'ask_again' });
     return body.isQuestion
-      ? { again: null, isNeeded: !/take|off|refuse|say/.test(url) }
+      ? {
+          again: null,
+          isNeeded: !/take|off|refuse|say|finance-topics/.test(url) && !(more.isFinanceOpen && body.answers),
+        }
       : { ...view, secret: 'made-up' };
   };
   const spaces = [line(HERE, 'My notes', { asks: asks.length + olds.length }), line(THERE, 'Client A')];
@@ -570,4 +583,24 @@ test('one that needs repair can be looked at again from its own screen', async (
   await press('Change Client A');
   await press('Check it again');
   assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/check`, {}]]);
+});
+
+test('a trusted assistant is asked about once for finance, and a topic is marked with a tick (#3584)', async () => {
+  const { press, submit, read, sent, dialog } = await withAssistants({ isFinanceOpen: true, spaces: [THERE] });
+  await press('Change Client A');
+  await press('Assistants');
+  assert.match(read(), /May Antigravity use finance\?.*never private notes/);
+  await press('No: May Antigravity use finance?');
+  assert.deepEqual(sent.at(-1), ['/con-1/jobs', { answers: { finance: 'no' } }]);
+  await press('Finance topics');
+  assert.match(read(), /can not tell that any other note is about money/);
+  const boxes = dialog.querySelectorAll('input').filter((one) => one.type === 'checkbox');
+  assert.deepEqual(
+    boxes.map((one) => [one.value, one.checked]),
+    [['money', true]],
+    'the notes with no topic of their own have no box',
+  );
+  boxes[0].checked = false;
+  await submit();
+  assert.deepEqual(sent.at(-1), [`/finance-topics/${THERE}`, { topics: [] }]);
 });

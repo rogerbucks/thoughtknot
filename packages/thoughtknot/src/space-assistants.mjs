@@ -35,6 +35,8 @@ const viewOf = (one) => ({
   isOn: one.isOn,
   spaces: one.spaces,
   jobs: jobsOf(one),
+  // Whether the user still has to be asked once if this one may use finance.
+  ...(one.isOn && one.level === 'trusted' && one.jobs.finance === undefined ? { isFinanceOpen: true } : {}),
   ...(one.kind === 'token' ? { topics: one.scope.topics, expiresAt: one.expiresAt } : {}),
 });
 

@@ -1315,3 +1315,20 @@ test('a new note on the whiteboard is stored, named, undone at once, and kept wh
   assert.equal(state.items[1].name, 'Typed offline');
   assert.equal(calls.newCards.isBusy(), false);
 });
+
+test('Antigravity app: finance that was left out says so, and does not look empty (#3584)', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const snap = { ...makeFixtureSnapshot(), isFinanceLeftOut: true };
+  const { win, byId, ctx, flushRaf } = createFakeBrowserContext(html, {
+    bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: structuredClone(snap) }) },
+  });
+  for (const [i, script] of extractInlineScripts(html).entries()) {
+    new vm.Script(script, { filename: `mcp-app-money-${i}.js` }).runInContext(ctx);
+  }
+  win.__tkStudioUpdate(structuredClone(snap));
+  flushRaf();
+  byId.get('lensFinance').click();
+  const words = collectText(byId.get('lensStage'));
+  assert.match(words, /Finance isn't included here/);
+  assert.doesNotMatch(words, /Add your first spend line|\+ Asset/);
+});

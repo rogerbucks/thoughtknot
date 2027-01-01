@@ -44,10 +44,10 @@ async function start(t, { onConfig = () => {} } = {}) {
   });
   const base = `http://localhost:${server.address().port}`;
   let [cookie, token] = ['', ''];
-  const ask = async (url, body) => {
+  const ask = async (url, body, csrf = token, method = body ? 'POST' : 'GET') => {
     const res = await fetch(base + url, {
-      method: body ? 'POST' : 'GET',
-      headers: { cookie, 'x-thoughtknot-csrf': token, 'content-type': 'application/json' },
+      method,
+      headers: { cookie, 'x-thoughtknot-csrf': csrf, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
     });
     return { status: res.status, json: await res.json(), cookie: res.headers.get('set-cookie') };
@@ -269,4 +269,39 @@ test('the user is asked once about each outside assistant from before that can s
 
   const minted = await ask('/api/host/external-tokens', { clientId: 'New', topics: ['workspace-main'] });
   assert.equal(minted.status, 428, 'only the screen that asks who the user is makes a new one');
+});
+
+test('a topic marked as Finance is marked for all, unmarking asks who it is, and only the user sees the history', async (t) => {
+  // History opens in the first workspace only, for now.
+  const { ask, call, first: a } = await start(t);
+  const { csrf } = (await ask(`/s/${a}/api/status`)).json;
+  const money = `/s/${a}/api/zones/research/collections/topics/money`;
+  const added = await ask(money, { id: 'money', title: 'Money' }, csrf, 'PUT');
+  assert.ok(added.status < 300, JSON.stringify(added.json));
+  const about = { name: 'Helper', code: a, level: 'trusted', topics: ['money'], proof };
+  const made = await ask(ROUTE, about);
+  assert.equal(one(made, made.json.id).isFinanceOpen, true, 'a trusted one is asked about once');
+  const { id, secret } = made.json;
+  const answered = await ask(`${ROUTE}/${id}/jobs`, { answers: { finance: 'ask' } });
+  assert.equal(answered.status, 200, 'where it starts needs no passkey');
+  assert.equal(one(answered, id).isFinanceOpen, undefined);
+
+  const at = `${ROUTE}/finance-topics/${a}`;
+  const isMarked = async () => (await ask(`${ROUTE}/topics/${a}`)).json.topics.find((x) => x.id === 'money').isFinance;
+  assert.equal((await ask(at, { topics: ['workspace-main'] })).status, 400);
+  assert.equal((await ask(at, { topics: ['money'] })).status, 200);
+  assert.equal(await isMarked(), true);
+  assert.equal((await ask(at, { topics: [], isQuestion: true })).json.isNeeded, true);
+  assert.equal((await ask(at, { topics: [] })).json.code, 'ask_again');
+  assert.equal(await isMarked(), true);
+  assert.equal((await ask(at, { topics: [], proof })).status, 200);
+  assert.equal(await isMarked(), false);
+
+  const seen = JSON.stringify((await ask(`/s/${a}/api/core/research/history`)).json);
+  assert.match(seen, /Finance topic: Money/);
+  assert.match(seen, /Helper: can use this workspace/);
+  for (const path of ['/history', '/revisions?limit=500']) {
+    const { text } = await call(secret, 'thoughtknot_core_request', { method: 'GET', path });
+    assert.doesNotMatch(text, /Finance topic|can use this workspace/, path);
+  }
 });

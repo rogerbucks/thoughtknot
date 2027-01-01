@@ -166,6 +166,8 @@
     added: 'Added "{title}" to {place}.',
     prioritised: 'Prioritised {name} → {place}.',
     finance: '💳 Finance',
+    financeLeftOut:
+      "Finance isn't included here. To allow it, open ThoughtKnot in your browser and go to Workspaces, then Assistants.",
     financeHow: 'Add your first spend line, asset, or contract to power cashflow and net-equity rollups.',
     addOngoing: '+ Ongoing Spend',
     addOneOff: '+ One-Off Spend',
@@ -646,6 +648,7 @@
     // The vault answers, so what an earlier window left behind can be read.
     if (forms) setTimeout(() => void forms.load(), 0);
     void keeping?.look.load();
+    state.isFinanceLeftOut = snap.isFinanceLeftOut === true;
     state.topics = Array.isArray(snap.topics) ? snap.topics : [];
     if (!state.topics.some((t) => t.id === state.researchScope)) state.researchScope = SCOPE.ALL_AREAS;
     state.activeTopic = SCOPE.saveAreaFor(state.researchScope, state.topics);
@@ -3118,7 +3121,12 @@
         getStoreList('spend_one_off').length > 0 ||
         getStoreList('assets').length > 0 ||
         getStoreList('contracts').length > 0;
-      if (!hasFinanceRows) {
+      if (state.isFinanceLeftOut) {
+        const card = mk('section', 'mm-card');
+        card.appendChild(mk('h2', '', say('finance')));
+        card.appendChild(mk('p', 'mm-sub', say('financeLeftOut')));
+        stack.appendChild(card);
+      } else if (!hasFinanceRows) {
         const emptyCard = mk('section', 'mm-card');
         emptyCard.appendChild(mk('h2', '', say('finance')));
         emptyCard.appendChild(mk('p', 'mm-sub', say('financeHow')));
@@ -3184,7 +3192,7 @@
             }),
           );
         }
-        if (st4) {
+        if (st4 && !state.isFinanceLeftOut) {
           stack.appendChild(
             st4.renderFinanceSummaryCard({
               spendOngoing: getStoreList('spend_ongoing'),
@@ -3194,7 +3202,7 @@
             }),
           );
         }
-        if (st5) {
+        if (st5 && !state.isFinanceLeftOut) {
           stack.appendChild(
             st5.renderFinanceChartCard({
               spendOngoing: getStoreList('spend_ongoing'),
