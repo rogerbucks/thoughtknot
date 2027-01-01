@@ -55,13 +55,14 @@ function seenNow(db, { note, from, why }, about = null) {
   const source = read(db, from);
   const words = source ? sha256Canonical([wordsOf(source)]) : null;
   const { statement, decisions } = about ?? { statement: read(db, note)?.title, decisions: decisionsOn(db, note) };
-  return { statement: statement ?? null, words, why, decisions };
+  // `format` says how the words were read, so that only an answer from before it is compared the old way.
+  return { statement: statement ?? null, words, why, decisions, format: 2 };
 }
 
 /** Answers saved by an earlier version took in every key of the source. Such an answer still stands. */
-function isWordsThen(db, { from }, saved) {
-  const source = read(db, from);
-  return Boolean(source) && saved === sha256Canonical([wordsOf(source, { skip: [] })]);
+function isWordsThen(db, { from }, { words, format }) {
+  const source = format ? null : read(db, from);
+  return Boolean(source) && words === sha256Canonical([wordsOf(source, { skip: [] })]);
 }
 
 /** When the user gave the result that the note has now. */
@@ -73,7 +74,7 @@ function cameBack(db, challenge, { saw, until, ...answer }, about) {
   const now = seenNow(db, challenge, about);
   if (now.statement !== saw.statement) return 'statement';
   // Evidence that is gone says nothing new.
-  const isReworded = now.words !== null && now.words !== saw.words && !isWordsThen(db, challenge, saw.words);
+  const isReworded = now.words !== null && now.words !== saw.words && !isWordsThen(db, challenge, saw);
   if (isReworded || now.why !== saw.why) return 'evidence';
   if (now.decisions.some((id) => !saw.decisions.includes(id))) return 'decision';
   return answer.kind === 'later' && until && until <= today() ? 'day' : null;
