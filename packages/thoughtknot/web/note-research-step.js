@@ -8,6 +8,8 @@ import { region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('researchStep', {
+  changedSince: 'The saved words changed since you began typing: “{words}”. Saving replaces them.',
+  noWords: '(no words)',
   hypothesis: 'Hypothesis',
   finding: 'Finding',
   thesis: 'Thesis',
@@ -121,7 +123,8 @@ function form(it, { key, title, choices = null, text, was = {}, mayBePrivate = f
   const { drafts } = asks ? it.private : it;
   const { doc } = ctx;
   const id = `${it.note.id} ${key}`;
-  const given = { is: null, text: '', isPrivate: asks, ...was, ...drafts.get(id) };
+  const draft = drafts.get(id);
+  const given = { is: null, text: '', isPrivate: asks, from: was.text ?? '', ...was, ...draft };
   body.textContent = '';
   body.append(menuHeading(doc, title));
   const keep = () => {
@@ -165,8 +168,20 @@ function form(it, { key, title, choices = null, text, was = {}, mayBePrivate = f
   go.disabled = !given.text.trim() || (choices !== null && !given.is);
   const row = mk(doc, 'div', 'tk-research-do');
   row.append(go, barButton(doc, { key: 'research-text-back', label: say('back'), text: say('back'), run: redraw }));
-  body.append(label, ...(asks ? [privateRow(doc, given, keep)] : []), row);
+  const changed = changedSince(doc, draft, was.text ?? '');
+  body.append(...changed, label, ...(asks ? [privateRow(doc, given, keep)] : []), row);
   (choices ? body.querySelector?.('.tk-research-choices button') : box)?.focus?.();
+}
+
+/**
+ * A draft can be days old. When the saved words changed since it was begun, they are shown, so that saving it does not
+ * replace them without a word.
+ */
+export function changedSince(doc, draft, saved) {
+  if (draft?.from === undefined || draft.from === saved) return [];
+  const words = mk(doc, 'p', 'tk-nm-note', say('changedSince', { words: saved || say('noWords') }));
+  words.dir = 'auto';
+  return [words];
 }
 
 function chooseStep(it) {

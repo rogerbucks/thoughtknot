@@ -8,7 +8,7 @@ import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { goToItem, isItem } from './note-screen-used.js';
 import { ABOUT, aboutRows, drawCounted, homeOf, privateDoor, showsPrivate } from './note-research-private.js';
 import { drawAnswered, drawMarks, markWords } from './note-research-marks.js';
-import { drawStep, stepWords } from './note-research-step.js';
+import { drawStep, stepWords, changedSince } from './note-research-step.js';
 import { region } from './region.js';
 import { bringDraftsBack, draftsAt } from './research-drafts.js';
 import { wordsFor } from './words.js';
@@ -224,7 +224,11 @@ function askWhy(ctx, note, { group, other, link = null, about = null }) {
   body.textContent = '';
   const label = mk(doc, 'label', 'tk-why-field');
   const box = mk(doc, 'textarea', 'tk-nm-input');
-  Object.assign(box, { value: drafts.get(key) ?? link?.why ?? '', rows: 4, maxLength: LONGEST });
+  const saved = link?.why ?? '';
+  const kept = drafts.get(key);
+  // One kept by an earlier build is only its words.
+  const draft = typeof kept === 'string' ? { text: kept } : kept;
+  Object.assign(box, { value: draft?.text ?? saved, rows: 4, maxLength: LONGEST });
   box.setAttribute('dir', 'auto');
   box.dataset.k = 'research-why';
   label.append(mk(doc, 'span', '', group.ask ? say(group.ask, { name: nameOf(other) }) : say('why')), box);
@@ -255,13 +259,13 @@ function askWhy(ctx, note, { group, other, link = null, about = null }) {
   });
   const sync = () => (go.disabled = !box.value.trim());
   box.addEventListener('input', () => {
-    drafts.set(key, box.value);
+    drafts.set(key, { text: box.value, from: draft?.from ?? saved });
     sync();
   });
   sync();
   const row = mk(doc, 'div', 'tk-research-do');
   row.append(go, back);
-  body.append(label, row);
+  body.append(...changedSince(doc, draft, saved), label, row);
   box.focus?.();
 }
 

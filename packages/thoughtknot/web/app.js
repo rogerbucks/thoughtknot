@@ -438,6 +438,8 @@ const privateNotes = keepPrivateIn({
   letGo: (zone) => {
     newCards.forget(zone);
     stage2Workspace?.privateClosed();
+    // Also after a lock from elsewhere: what was typed there is taken up again at the next unlock, not typed over.
+    if (zone) keeping?.forget(zone);
     if (!zone) unsent.uncoverAll(document);
   },
   isAtWork: () => unsent.isBusy() || isAtWork(),
