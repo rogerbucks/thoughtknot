@@ -118,6 +118,11 @@ No dates yet. Features keep shipping after Ship 5.
   with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
 - A local AI that reads private notes, only while they are unlocked and once the user turns it on. It is tried on Roger's Mac
   first (#3584)
+- **Before saved views, so that they are built on it** (agreed with Roger, 1 January 2027): shared parts for every new screen, with a
+  check (#3854), and one word for each thing (#3860). Also clues on empty screens, three of them first (#3859)
+- From the same review, when there is room: Undo that lasts everywhere (#3863), messages that say what to do next (#3864), a line that
+  says who can see a note, after its own privacy review (#3862), and a check on the layers, after #3854 (#3861). The rules behind
+  them are the [principles](ui-standard.md#principles)
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
@@ -134,7 +139,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4, #3854 and #3860 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
