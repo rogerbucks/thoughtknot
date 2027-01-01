@@ -22,7 +22,7 @@ import { getRuntimeInfo, readKeychainSecret, resolveConfigDir, resolveDefaultVau
 import { clearExternalMcpHandlerCache } from './external-callers.mjs';
 import { handleExternalMcpRoute, handleExternalTokenHostRoutes } from './server-external-mcp.mjs';
 import { handleSetupRoutes, inspectSetupState } from './setup-repair.mjs';
-import { createLoginRateLimiter, isTrustedHttpsRequest } from './http-guards.mjs';
+import { createLoginRateLimiter, isTrustedHttpsRequest, strictTransportFor } from './http-guards.mjs';
 import { OmlxClient } from './omlx-client.mjs';
 import { PasskeyAuthService } from './passkey-auth.mjs';
 import { createAppCheck } from './app-check.mjs';
@@ -121,7 +121,7 @@ async function dispatchRequest(req, res, deps) {
   const method = (req.method || 'GET').toUpperCase();
   const isHttps = isTrustedHttpsRequest(req);
   let isSignedIn = false;
-  if (isHttps) res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  if (isHttps) res.setHeader('strict-transport-security', strictTransportFor(req.headers.host));
   try {
     checkOriginAndHost(req, method);
     let url;
