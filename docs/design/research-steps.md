@@ -54,7 +54,8 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 | Draft | Held | The user | A baseline |
 | Held | Withdrawn | The user, with a reason | The last baseline and the evidence against it |
 
-- **Revising** makes a new Draft linked to the older version. The older one stays Held until the new one is, and is then Withdrawn.
+- **Revising** makes a new Draft linked to the older version. It starts with the words, and with the user's own evidence for and
+  against and their own reasons. What an assistant added stays with the older one. The older one stays Held until the new one is, and is then Withdrawn.
 - A thesis rests on findings or hypotheses. A finding can rest on a hypothesis.
 - The app never says "proved" or "disproved", because
   [science neither proves nor disproves](https://undsci.berkeley.edu/understanding-science-101/the-core-of-science-relating-evidence-and-ideas/).
@@ -87,7 +88,7 @@ is needed: likelihood once there is evidence, and "Settle this" once testing has
 
 - The ranges follow [ICD 203](https://archive.dni.gov/files/documents/ICD/ICD-203.pdf), with the two narrowest bands at each end
   joined. It says not to combine the two ideas in one sentence, so they show as two labels.
-- A likelihood needs a rationale. "Not judged yet" is always allowed. Once a hypothesis is settled, the last one is in History only.
+- A likelihood needs a rationale. "Not judged yet" is always allowed. Once it is settled, the last one is under Earlier and in History.
 - New evidence never moves a likelihood by itself. Each change keeps the older one, its date and its reason. Tidying the history
   never merges these changes, or changes to "What would refute it".
 - Confidence follows the weakest part that matters.

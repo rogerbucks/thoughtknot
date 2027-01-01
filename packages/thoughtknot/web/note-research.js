@@ -6,6 +6,7 @@ import { chooseItem } from './note-links.js';
 import { saveMany } from './note-many.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { goToItem, isItem } from './note-screen-used.js';
+import { drawStep, stepWords } from './note-research-step.js';
 import { region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -64,20 +65,24 @@ function known({ local }, note) {
 }
 
 /** Reads it once for each time that the notes are read, and then draws the line under the title again. */
-async function ask(ctx, note) {
+function ask(ctx, note) {
   const { local } = ctx;
-  if (!ctx.userApi() || note._virtual || (local.research?.of === note.id && local.research.nodes === local.nodes))
-    return;
+  if (!ctx.userApi() || note._virtual) return undefined;
+  if (local.research?.of === note.id && local.research.nodes === local.nodes) return local.research.read;
   const had = local.research?.of === note.id ? local.research.found : null;
   const mine = { of: note.id, nodes: local.nodes, found: had };
   local.research = mine;
-  const found = await ctx
-    .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
-    .catch(() => null);
-  if (local.research !== mine) return;
-  mine.found = found;
-  if (!found?.isOn && !had) return;
-  ctx.screen.drawSubline?.();
+  const read = async () => {
+    const found = await ctx
+      .userApi()(`${ctx.coreBase()}/research?note=${encodeURIComponent(note.id)}`)
+      .catch(() => null);
+    if (local.research !== mine) return;
+    mine.found = found;
+    if (!found?.isOn && !had) return;
+    ctx.screen.drawSubline?.();
+  };
+  mine.read = read();
+  return mine.read;
 }
 
 const count = (key, n) => say(key, { count: region().number(n) });
@@ -86,12 +91,13 @@ const count = (key, n) => say(key, { count: region().number(n) });
 export function researchLine(ctx, note) {
   void ask(ctx, note);
   const found = known(ctx, note);
-  if (!found || found.links.length === 0) return [];
+  if (!found || (found.links.length === 0 && !found.step)) return [];
   const mine = found.links.filter((one) => one.isMine);
   const of = (at) => mine.filter(isOf(GROUPS[at])).length;
   const [against, agree, rests] = [of(0), of(1), of(2)];
   const waiting = found.links.length - mine.length;
   const parts = [
+    ...stepWords(found),
     ...(agree + against > 0 ? [count('for', agree), count('against', against)] : []),
     ...(rests > 0 ? [count('rests', rests)] : []),
     ...(waiting > 0 ? [count('toCheck', waiting)] : []),
@@ -116,6 +122,48 @@ function save(ctx, send, message) {
   return ctx.screen.run(() => saveMany(ctx, send, message));
 }
 const post = (ctx, at, body) => ctx.userApi()(`${ctx.coreBase()}/research/links${at}`, { method: 'POST', body });
+
+/** Saves a change of the step. The panel stays, and shows what it is now. */
+function saveStep(ctx, note, send, message) {
+  const { screen, local } = ctx;
+  const again = async () => {
+    try {
+      await saveMany(ctx, send, message);
+    } finally {
+      // After a refusal too: it shows what is there now, and what was typed is kept for the next try.
+      await ask(ctx, note);
+      if (local.research?.of === note.id) draw(ctx, note);
+    }
+    if (local.research?.of !== note.id) return;
+    screen.body.research.querySelector?.('button')?.focus?.();
+  };
+  return screen.run(again, { stays: true });
+}
+
+/** Starts a new draft of a thesis, and goes to it. */
+function revise(ctx, note, message) {
+  const send = async () => {
+    const body = { id: note.id };
+    const { saved } = await ctx.userApi()(`${ctx.coreBase()}/research/revise`, { method: 'POST', body });
+    made = saved.id;
+  };
+  let made = null;
+  return ctx.screen.run(async () => {
+    await saveMany(ctx, send, message);
+    goToItem(ctx, made);
+  });
+}
+
+function drawTheStep(ctx, note, found) {
+  const at = `${ctx.coreBase()}/research/step`;
+  drawStep({
+    ...{ ctx, note, found, body: ctx.screen.body.research, drafts: (ctx.local.researchDrafts ??= new Map()) },
+    save: (send, message) => saveStep(ctx, note, send, message),
+    change: (change) => ctx.userApi()(at, { method: 'POST', body: { id: note.id, rev: found.rev, change } }),
+    revise: (message) => revise(ctx, note, message),
+    redraw: () => draw(ctx, note),
+  });
+}
 
 /** Asks for the reason. What was typed stays until it is saved, also when the panel is closed. */
 function askWhy(ctx, note, { group, other, link = null }) {
@@ -214,6 +262,7 @@ function draw(ctx, note) {
   const body = screen.body.research;
   body.textContent = '';
   if (!found) return;
+  drawTheStep(ctx, note, found);
   for (const group of GROUPS) {
     const these = found.links.filter(isOf(group));
     if (these.length > 0) body.append(menuHeading(doc, say(group.title)));

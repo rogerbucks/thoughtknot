@@ -28,6 +28,33 @@ export function isMyStep(db, node) {
   return false;
 }
 
+/**
+ * The results, likelihoods and "What would refute it" that the user gave before the ones of now, the newest first. They are
+ * in the change log only.
+ */
+export function earlierOf(db, node, most = 20) {
+  const rows = db.prepare(
+    `SELECT r.diff_json FROM revisions r WHERE r.table_name = 'nodes' AND r.record_id = ? AND ${BY_ME}
+       AND r.diff_json LIKE '%research%' ORDER BY r.rev_id DESC`,
+  );
+  const ones = (held) =>
+    ['result', 'likelihood', 'refute'].flatMap((part) => (held?.[part] ?? []).map((one) => ({ part, ...one })));
+  const keyOf = ({ part, at, is, text }) => `${part} ${at} ${is ?? text}`;
+  // A likelihood of an earlier statement shows nowhere else any more.
+  const isShown = ({ part, statement }) => part !== 'likelihood' || statement === node.title;
+  const seen = new Set(ones(heldIn(node.content_json)).filter(isShown).map(keyOf));
+  const found = [];
+  for (const row of rows.iterate(node.id)) {
+    for (const one of ones(heldIn(contentSides(row)?.[1]))) {
+      if (seen.has(keyOf(one))) continue;
+      seen.add(keyOf(one));
+      found.push(one);
+    }
+    if (found.length >= most) break;
+  }
+  return found.sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
+}
+
 /** What a link says. The rest of it is where its line is drawn, and its check. */
 const SAYS = ['from_id', 'to_id', 'kind', 'properties_json'].map((name) => `/${name}`);
 
