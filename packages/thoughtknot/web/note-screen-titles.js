@@ -44,6 +44,7 @@ export const PANELS = Object.freeze({
   total: 'Total',
   'data-column': 'Columns',
   'data-filter': 'Filter',
+  'data-order': 'Sort and group',
   'data-row': 'Row',
   set: 'Set a field',
   formula: 'Formula',

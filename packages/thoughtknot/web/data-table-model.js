@@ -3,6 +3,7 @@
 
 import { cleanRegion, region } from './region.js';
 import { optionsOf, readKeptOptions } from './note-options.js';
+import { partsFor } from './note-groups.js';
 import { partsOf, testOf } from './note-rules.js';
 import { totalKind } from './note-totals.js';
 import { wordsFor } from './words.js';
@@ -57,7 +58,18 @@ export function modelOf(ctx, id, kept = null, { isWhole = false } = {}) {
     // What is typed and not saved yet is the table's, wherever it was typed.
     const drafts = all.get(isWhole ? shared : `${shared}/whole`)?.drafts ?? new Map();
     all.set(key, {
-      ...{ id, kept, base: ctx.coreBase(), title: '', fields: null, all: 0, count: 0, totals: [], asAt: null },
+      ...{
+        id,
+        kept,
+        base: ctx.coreBase(),
+        title: '',
+        fields: null,
+        all: 0,
+        count: 0,
+        totals: [],
+        groups: [],
+        asAt: null,
+      },
       ...{ pages: new Map(), links: new Map(), views: new Set(), drafts, why: null },
       // `turn` goes up when what is shown is out of date, and `fresh` is the turn that the pages are from.
       ...{ turn: 1, fresh: 0, asked: new Set(), want: [0, 1], query: null, shown: ctx.shown, version: 0 },
@@ -90,6 +102,7 @@ export function leaveTables({ dataTables: all }) {
       isLeft: true,
       query: null,
       totals: [],
+      groups: [],
     });
   }
 }
@@ -106,30 +119,45 @@ function withFields(model, rules) {
   });
 }
 
-/** How the user has this table: sorted, filtered and added up. It is kept with the table, and a dated copy has its own. */
+/** What the rows are grouped by, or null. The groups turn round with a sort that starts with the same column. */
+function groupIn(model, group, [first]) {
+  const field = group && fieldOf(model, group.field);
+  // A board and a chart have lanes and bars of their own.
+  if (!field || model.isWhole) return null;
+  const part = partsFor(field).some(([one]) => one === group.part) ? group.part : null;
+  return { field, part, down: first?.field === field && first.down === true };
+}
+
+/** How the user has this table: sorted, filtered, grouped and added up. It is kept with the table, and a dated copy has its own. */
 export function waysOf(ctx, model) {
-  const { sort, filter, totals, widths } = model.kept
+  const { sort, filter, group, totals, widths } = model.kept
     ? (model.options ?? readKeptOptions({}))
     : optionsOf(ctx, model.id);
   const kinds = (model.fields ?? []).map((f) => [f.id, totalKind(totals, f)]).filter(([, kind]) => kind);
+  const rules = withFields(model, sort);
   return {
-    sort: withFields(model, sort),
+    sort: rules,
+    group: groupIn(model, group, rules),
     filter: { any: filter.any, rules: withFields(model, filter.rules) },
     totals: Object.fromEntries(kinds),
     widths,
   };
 }
 
+/** As many as the server sorts by. */
+export const MOST_SORTS = 5;
+
 const plain = ({ field, part, ...rest }) => ({ column: field.id, ...(part ? { part } : {}), ...rest });
 
 export function queryOf(ctx, model) {
-  const { sort, filter, totals } = waysOf(ctx, model);
+  const { sort, filter, group, totals } = waysOf(ctx, model);
   // A rule that is not filled in yet does nothing.
   const rules = filter.rules.filter((rule) => testOf(rule, []));
   return {
-    sort: sort.slice(0, 5).map(({ field, part, down }) => plain({ field, part, down: down === true })),
+    sort: sort.slice(0, MOST_SORTS).map(({ field, part, down }) => plain({ field, part, down: down === true })),
     filters: rules.slice(0, 20).map(({ field, part, op, value, to }) => plain({ field, part, op, value, to })),
     match: filter.any ? 'any' : 'all',
+    ...(group ? { group: plain(group) } : {}),
     totals: Object.entries(totals).map(([column, total]) => ({ column, total })),
     ...(model.words ? { words: model.words } : {}),
     region: regionToSend(),
@@ -138,6 +166,12 @@ export function queryOf(ctx, model) {
 
 /** Whether some rows may not show: by the filter, or because the user looks for words. */
 export const isNarrowed = (ctx, model) => Boolean(model.words) || waysOf(ctx, model).filter.rules.length > 0;
+
+/** Whether the user has the rows in an order of their own. A new row then goes where that puts it. */
+export function isOrdered(ctx, model) {
+  const { sort, group } = waysOf(ctx, model);
+  return sort.length > 0 || group !== null;
+}
 
 export async function askRows(ctx, model, asked) {
   const out = await ctx.ask(`${model.base}/data/read`, {
@@ -188,6 +222,7 @@ export function announce(model, words) {
 function takeHead(model, out) {
   Object.assign(model, {
     ...{ title: out.title, asAt: out.as_at, all: out.all, count: out.count, totals: out.totals },
+    groups: out.groups ?? [],
     fields: out.columns.map((one) => asField(one, model.links)),
     why: null,
     ...(model.kept ? { options: readKeptOptions(out.options), frozenAt: out.frozen_at } : {}),
@@ -270,8 +305,10 @@ export async function readHead(ctx, model) {
   }
   const out = await askRows(ctx, model, { ...queryOf(ctx, model), limit: 1 }).catch(() => null);
   if (!out || turn !== model.turn) return;
-  // Somebody added or removed rows meanwhile, so those on the screen may be in other places.
-  if (out.all !== model.all || out.count !== model.count) reload(ctx, model);
+  // Somebody added or removed rows meanwhile, or moved one to another group, so those on the screen may be elsewhere.
+  const placesOf = (groups = []) => JSON.stringify(groups.map(({ key, from }) => [key, from]));
+  const isMoved = placesOf(out.groups) !== placesOf(model.groups);
+  if (isMoved || out.all !== model.all || out.count !== model.count) reload(ctx, model);
   else takeHead(model, out);
 }
 

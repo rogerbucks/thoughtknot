@@ -221,8 +221,8 @@ export function lostRows(ctx, model, view) {
 
 /** The totals and counts after a change that moves no row. The order stays while the user goes on typing. */
 async function addUpAgain(ctx, model, field) {
-  const { sort, filter } = waysOf(ctx, model);
-  const isMoved = [...sort, ...filter.rules].some((rule) => rule.field.id === field.id);
+  const { sort, filter, group } = waysOf(ctx, model);
+  const isMoved = [...sort, ...filter.rules, ...(group ? [group] : [])].some((rule) => rule.field.id === field.id);
   if (isMoved || model.words) return void (model.isBehind = true);
   await readHead(ctx, model);
 }
