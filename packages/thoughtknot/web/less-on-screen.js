@@ -4,6 +4,7 @@
 import { startNote } from './app-steps.js';
 import { icon, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { switchAction, switchCard } from './settings-switch.js';
 import { windowButton } from './window-parts.js';
 import { wordsFor } from './words.js';
 
@@ -18,8 +19,6 @@ const say = wordsFor('less', {
   search: 'focus calm quiet simple fewer busy adhd overwhelmed declutter one at a time',
   title: 'Less on screen',
   hint: 'One next step and one part of a screen at a time. Show everything brings the rest back.',
-  off: 'Off',
-  on: 'On',
   all: 'Show everything',
   fewer: 'Show less',
   bar: 'Next step',
@@ -72,30 +71,8 @@ export function everythingButton(doc, key) {
   return b;
 }
 
-function settingsCard(redraw) {
-  const doc = globalThis.document;
-  const card = mk(doc, 'div', 'tk-settings-card tk-less-card');
-  const row = mk(doc, 'div', 'tk-settings-chips');
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', say('title'));
-  for (const on of [false, true]) {
-    const b = mk(doc, 'button', `tk-settings-chip${on === isLess() ? ' active' : ''}`, say(on ? 'on' : 'off'));
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(on === isLess()));
-    b.onclick = () => {
-      prefs().setPref(PREF, on);
-      redraw();
-      doc.querySelectorAll('.tk-less-card button')[Number(on)]?.focus();
-    };
-    row.append(b);
-  }
-  card.append(
-    mk(doc, 'h3', 'tk-settings-card-title', say('title')),
-    row,
-    mk(doc, 'span', 'tk-settings-hint', say('hint')),
-  );
-  return card;
-}
+const settingsCard = (redraw) =>
+  switchCard({ name: PREF, title: say('title'), hint: say('hint'), isOn: isLess, redraw });
 
 /** Starts it for the whole app. Answers with its action for the list. */
 export function startLess({ doc, list, setStatus, isOverNotes }) {
@@ -225,21 +202,5 @@ export function startLess({ doc, list, setStatus, isOverNotes }) {
 }
 
 /** Turns it on or off from the palette. */
-export const lessAction = () => ({
-  id: 'app.less',
-  scope: 'app',
-  group: 'View',
-  get label() {
-    return say('title');
-  },
-  get words() {
-    return say('search');
-  },
-  icon: 'options',
-  state: () => (prefs()?.setPref ? { off: '' } : null),
-  choices: () => [
-    { value: 'on', label: say('on') },
-    { value: 'off', label: say('off') },
-  ],
-  run: (choice) => prefs().setPref(PREF, choice === 'on'),
-});
+export const lessAction = () =>
+  switchAction({ id: 'app.less', name: PREF, label: () => say('title'), words: () => say('search') });

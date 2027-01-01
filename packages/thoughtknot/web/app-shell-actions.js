@@ -10,6 +10,7 @@ import { createExportAll } from './export-all.js';
 import { createFolderLoad } from './folder-load.js';
 import { createKeptTyping } from './kept-typing.js';
 import { lessAction, startLess } from './less-on-screen.js';
+import { startSwipes, swipesAction } from './note-swipes.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
@@ -135,7 +136,7 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
     const button = doc.getElementById(id);
     if (button) button.onclick = () => help.open();
   }
-  if (globalThis.window?.__TK_UI_PREFS__) startLess(common);
+  if (globalThis.window?.__TK_UI_PREFS__) (startLess(common), startSwipes());
   startPlainSigns(doc);
   // Asking before the user is signed in would open the sign-in window a second time.
   const offer = () => {
@@ -348,6 +349,7 @@ export function startShell(host, list = appActions) {
     find,
     theme,
     lessAction(),
+    swipesAction(),
     ...problems,
     keysAction,
     helpAction,

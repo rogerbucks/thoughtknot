@@ -228,3 +228,11 @@
     display: none;
   }
 }
+
+/* A swipe up on the bar, or down on the top of a panel, moves nothing else (#3851). */
+@media (pointer: coarse) {
+  .tk-note-phone,
+  .tk-nm-top {
+    touch-action: pinch-zoom;
+  }
+}

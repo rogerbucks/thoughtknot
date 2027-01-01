@@ -201,6 +201,19 @@ Decided by Roger, 2 January 2027 (#3936).
 
 A drag on a background never selects words. On a note, one finger moves the view.
 
+### Swipes, with one finger
+
+They are shortcuts (#3851). Each has a button that does the same, and Settings, Appearance turns all of them off.
+
+| Swipe                                        | Does the same as                    |
+| -------------------------------------------- | ----------------------------------- |
+| Sideways over a note                         | The tab of the view beside this one |
+| Up on the bar at the foot of a phone         | Navigate                            |
+| Down on the top of an open panel, on a phone | The button that closes it           |
+
+There is none on a canvas, a board or a timeline, over something that scrolls sideways, at the edge of the screen, and
+while the user types, draws, presents or has words selected. Add a new one in `web/note-swipes.js`.
+
 Not there yet: the selection box on Ideate and in the full drawing view, moving the full drawing view with two fingers
 or the right button, moving Ideate with a finger, and the mission map.
 
@@ -262,6 +275,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Words of the screen       | `web/words.js`              | `wordsFor`, in every language                                                                                                                                     |
 | Dates, numbers and money  | `web/region.js`             | `region()`                                                                                                                                                        |
 | Side bar                  | `web/side-bar.js`           | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js`                                                    |
+| A choice that is on or off | `web/settings-switch.js` | A card in Settings and its action in the palette, for one display choice (#3851) |
 | Save this                 | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js`, and a dated copy opens with `web/kept-copy.js` |
 | Zoom between levels       | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now                                                         |
 | Bar on a phone            | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                                                                |
