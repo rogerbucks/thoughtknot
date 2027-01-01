@@ -147,7 +147,8 @@ test('the panel keeps the keyboard where it was, and says when a device sets the
   slider.focus();
   slider.value = '50';
   slider.onchange();
-  await until(() => tl.data.sounds[0].volume === 0.5);
+  // The new value is stored a moment before the panel is drawn again, so wait for both.
+  await until(() => tl.data.sounds[0].volume === 0.5 && fx.byKey('tl-sound-volume') !== slider);
   const now = fx.byKey('tl-sound-volume');
   assert.deepEqual([now === slider, ctx.doc.activeElement?.dataset.k], [false, 'tl-sound-volume']);
   assert.equal(now.disabled, false);
