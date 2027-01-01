@@ -323,11 +323,11 @@ test('a second copy runs beside the first, and neither touches the other', async
   const pidOfFirst = () => fs.readFileSync(path.join(one, 'running.pid'), 'utf8');
   try {
     const { text, plugin } = await run(p.first, '--plugin');
-    assert.match(text, new RegExp(`App page:    http://localhost:${port}/app\\n`));
+    assert.match(text, new RegExp(`App page:    http://127\\.0\\.0\\.1:${port}/app\\n`));
     const settings = () => fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8');
     const before = [pidOfFirst(), settings(), fs.readFileSync(path.join(one, 'key'), 'utf8')];
     const second = await run(newer, '--beside');
-    assert.match(second.text, new RegExp(`http://127\\.0\\.0\\.1:${port + 1}/`));
+    assert.match(second.text, new RegExp(`http://localhost:${port + 1}/`));
     assert.equal(second.vault, path.join(two, 'vault'));
     assert.deepEqual(fs.readdirSync(path.join(one, 'versions')), [p.first]);
     assert.deepEqual([await isUp(port), await isUp(port + 1)], [true, true]);

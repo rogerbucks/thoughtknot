@@ -274,8 +274,9 @@ export async function runTry(argv, given = {}) {
   // One that is there already moves along, so that the page and Antigravity always run the same version.
   const plugin =
     opts.plugin || (!opts.beside && hasPlugin(userHome)) ? writePlugin(userHome, testHome, versionDir, port) : '';
-  // A browser shares its sign-in between the ports of one name, so the second copy has a name of its own.
-  const url = `http://${opts.beside ? '127.0.0.1' : 'localhost'}:${port}/`;
+  // A browser shares its sign-in between the ports of one name, so the second copy has a name of its own. It can also have
+  // been told by the real app to open "localhost" only with a certificate, which a test copy has not.
+  const url = `http://${opts.beside ? 'localhost' : '127.0.0.1'}:${port}/`;
   if (opts.open && process.platform === 'darwin') execFileSync('open', [url]);
   const text = [
     `🟠 TEST is running version ${commit.slice(0, 9)}.`,

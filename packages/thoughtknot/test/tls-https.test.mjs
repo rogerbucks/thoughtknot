@@ -21,6 +21,7 @@ function httpsJson({ port, method = 'GET', reqPath, ca, headers = {}, body = nul
     const req = https.request(
       {
         hostname: '127.0.0.1',
+        servername: 'localhost',
         port,
         path: reqPath,
         method,
@@ -75,7 +76,10 @@ test('generateLocalTlsCert creates 0600 key, saves paths to AppSettingsStore, an
     const health = await httpsJson({ port, reqPath: '/api/health', ca });
     assert.equal(health.status, 200);
     assert.equal(health.json.ok, true);
-    assert.ok(String(health.headers['strict-transport-security'] || '').includes('max-age=31536000'));
+    // The test copy has no certificate and can have the same name, so the browser must not remember this one.
+    assert.equal(health.headers['strict-transport-security'], 'max-age=0');
+    const away = await httpsJson({ port, reqPath: '/api/health', ca, headers: { host: 'mac.example.ts.net' } });
+    assert.equal(away.headers['strict-transport-security'], 'max-age=31536000; includeSubDomains');
 
     const login = await httpsJson({
       port,

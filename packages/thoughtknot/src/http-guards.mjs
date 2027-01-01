@@ -60,6 +60,19 @@ export function isTrustedHttpsRequest(req) {
   return process.env.THOUGHTKNOT_TRUST_PROXY === '1' && req?.headers?.['x-forwarded-proto'] === 'https';
 }
 
+const THIS_COMPUTER = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * How long a browser must keep to https for this name. A browser remembers it for every port of the name, so on this
+ * computer it would also shut out the test copy, which has no certificate. There it is taken back.
+ */
+export function strictTransportFor(host) {
+  const name = String(host ?? '')
+    .replace(/:\d+$/, '')
+    .toLowerCase();
+  return THIS_COMPUTER.has(name) ? 'max-age=0' : 'max-age=31536000; includeSubDomains';
+}
+
 /** Prunes expired entries and evicts oldest inserted keys when size reaches maxEntries. */
 export function sweepAndCapMap(map, maxEntries, isExpired) {
   for (const [key, val] of map.entries()) {
