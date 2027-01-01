@@ -453,10 +453,11 @@ function fillInk(ctx) {
   });
   const set = (change) => restyle(ctx, change);
   const isOpen = !all.some(({ points }) => canFill(points));
-  // Only where that closes one. The frames of a flip-book have no Tidy.
-  const isJoined = (line) => canFill(tidy('join', [line], { isWide: true })[0].points);
+  // Only where that closes one, and it is clear which one. Others in the drawing can be open on purpose. The frames of a flip-book have no Tidy.
+  const isJoined = (line, i) => looks[i].pen.fill && canFill(tidy('join', [line], { isWide: true })[0].points);
   const isOne = !local.ink.full?.book && local.ink.also.length === 0;
-  const joinUp = isOpen && isOne && all.some(isJoined) ? () => void ctx.closeInk() : null;
+  const [open, ...others] = isOpen && isOne ? all.filter(isJoined) : [];
+  const joinUp = open && others.length === 0 ? () => void ctx.closeInk(open.id) : null;
   refill(ctx, 'ink', (body) => {
     const pens = mk(doc, 'div', 'tk-pen-row');
     for (const one of penFrom(ctx).all()) {

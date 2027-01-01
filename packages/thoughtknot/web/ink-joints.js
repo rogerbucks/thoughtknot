@@ -290,12 +290,15 @@ export function swung(joints, from, to, id, by) {
   return passing(reshaped(a, stops, was, now, true), reshaped(b, stops, will, now, true));
 }
 
+/** Tells which limbs are in no frame at all. One that is not in this pose can still be in another. */
+const goneFrom = (now, frames) => (id) => !now.has(id) && frames.every((frame) => !frame.has(id));
+
 /**
  * Pins every limb that ends at a place to the one they share there: one that carries others already, else the one that most
  * of them touch, else the longest. Gives the same joints when there is nothing to pin. A pin to a limb that `isGone` makes
  * way for a new one.
  */
-export function pinnedAt(joints, now, place, reach, isGone = (id) => !now.has(id)) {
+function pinnedAt(joints, now, place, reach, isGone) {
   const near = [...now].map(([id, points]) => ({ id, points, ...nearestOn(points, place) })).filter((one) => one.far < reach); // prettier-ignore
   if (near.length < 2) return joints;
   const touches = (id) =>
@@ -342,8 +345,7 @@ export function foundIn(frames, now, had = NONE) {
     for (const [, at] of all.toSorted((a, b) => b[0] - a[0])) if (got.every((n) => abs(n - at) > 0.12)) got.push(at);
     if (got.length > 0) bends[id] = got.slice(0, max(4, own.length));
   }
-  /** In no frame at all, because another pose can still have it. */
-  const isGone = (id) => !now.has(id) && frames.every((frame) => !frame.has(id));
+  const isGone = goneFrom(now, frames);
   let joints = { bends, pins: had.pins };
   for (const [id, points] of now) {
     for (const end of isClosed(points) ? [0] : [0, 1]) {
@@ -380,8 +382,8 @@ export const without = ({ bends, pins }, dot) =>
     : { bends: { ...bends, [dot.id]: bends[dot.id].filter((n) => n !== dot.bend) }, pins };
 
 /** Adds a bend to the limb that is there, or pins the ends that meet there. The same joints when there is neither. */
-export function jointAt(joints, now, place, reach) {
-  const pinned = pinnedAt(joints, now, place, reach);
+export function jointAt(joints, now, place, reach, frames = []) {
+  const pinned = pinnedAt(joints, now, place, reach, goneFrom(now, frames));
   if (pinned !== joints) return pinned;
   const [best] = [...now]
     .filter(([, points]) => !isClosed(points))

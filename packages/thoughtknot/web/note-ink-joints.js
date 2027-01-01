@@ -56,7 +56,7 @@ export function pressJoint(f, place, pointerType) {
   const [dot] = dotsNow(f).toSorted((a, b) => farFrom(a) - farFrom(b));
   if (dot && farFrom(dot) < reach) return takeOff(f, dot);
   const { joints } = f.book;
-  const next = jointAt(joints, limbsNow(f), place, reach);
+  const next = jointAt(joints, limbsNow(f), place, reach, limbsIn(f));
   if (next === joints) return void f.ctx.setStatus(say('nothing'));
   const count = newPins(next, joints).length;
   return saveJoints(f, next, count > 0 ? say('pinned', { count }) : say('bendAdded'));

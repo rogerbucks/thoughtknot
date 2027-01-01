@@ -538,4 +538,12 @@ test('lines get a name, and that name picks them again and says what an effect i
   await fx.press('tl-fx-rub');
   await rest(60);
   assert.equal(parts().length, 2);
+  // The next name is one that no other lines have.
+  await fx.press('tl-part-keep');
+  await rest(60);
+  await type('Part 2');
+  await fx.press('tl-line-2');
+  await fx.press('tl-part-keep');
+  await rest(60);
+  assert.deepEqual(parts().map((one) => one.name), ['The arrow', 'Part 2', 'Part 1']); // prettier-ignore
 });

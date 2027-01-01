@@ -218,12 +218,17 @@ export const tidyButton = (ctx, more = {}) =>
 
 /**
  * Opens the panel in the full view, with one of the options chosen if there is one. It is kept as any other. `isWide` is
- * for Join up, to close a larger gap than it does by itself.
+ * for Join up, to close a larger gap than it does by itself. With a `line` it is for that one, which is selected.
  */
-export async function openTidy(ctx, openFull, { option = null, isWide = false } = {}) {
+export async function openTidy(ctx, openFull, { option = null, isWide = false, line = null } = {}) {
   if (!ctx.local.ink.full) await openFull(ctx);
   const { full } = ctx.local.ink;
   if (!full) return;
+  if (line) {
+    full.picks = [line];
+    draw(full);
+    full.tools();
+  }
   ctx.screen.panels.open(PANEL, full.foot.querySelector('[data-k="full-tidy"]'));
   if (option) await choose(full, option, isWide);
 }

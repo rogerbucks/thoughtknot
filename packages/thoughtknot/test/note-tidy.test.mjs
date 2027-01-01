@@ -177,4 +177,17 @@ test('a fill in a shape that is almost closed offers Join up, and one that is fa
   const half = await open(t, [arc(0.5)]);
   await half.tap('full-style');
   assert.deepEqual([Boolean(half.byKey('pen-fill-sky')), half.byKey('pen-join')], [true, undefined]);
+
+  // Another line that is open stays as it is, and with two that could be closed it is not clear which one is meant.
+  const { pen: _pen, ...bare } = arc(0.8);
+  const two = await open(t, [arc(0.86), bare]);
+  const [, was] = await two.ys();
+  await two.tap('full-style');
+  await two.tap('pen-join');
+  assert.equal(two.full().picks.length, 1);
+  await two.tap('neat-keep');
+  assert.deepEqual((await two.ys())[1], was);
+  const both = await open(t, [arc(0.86), arc(0.8)]);
+  await both.tap('full-style');
+  assert.equal(both.byKey('pen-join'), undefined);
 });

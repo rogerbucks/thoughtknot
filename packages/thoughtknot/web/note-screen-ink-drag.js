@@ -212,7 +212,7 @@ export function bindPickedInk(ctx) {
     await local.ink.full?.startFrames();
   };
   // From the Style panel, to close a shape for its fill.
-  ctx.closeInk = () => openTidy(ctx, openFull, { option: 'join', isWide: true });
+  ctx.closeInk = (line) => openTidy(ctx, openFull, { option: 'join', isWide: true, line });
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');

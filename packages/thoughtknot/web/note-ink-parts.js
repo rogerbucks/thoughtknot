@@ -119,7 +119,10 @@ export function renderName(ctx, drawing) {
   const row = mk(doc, 'div', 'tk-tl-choices');
   if (!part) {
     const keep = async () => {
-      const name = say('part', { number: named.length + 1 });
+      const names = new Set(named.map((one) => one.name));
+      let number = 1;
+      while (names.has(say('part', { number }))) number += 1;
+      const name = say('part', { number });
       const isDone = await tl.change((data) => {
         const { id, parts } = partFor(data.deltas.parts, now, newId);
         return { set: { parts: withName(parts ?? data.deltas.parts, id, name) } };

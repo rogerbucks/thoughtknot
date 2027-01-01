@@ -106,6 +106,7 @@ test('a pin to a line that is gone makes way for a new one', () => {
   assert.deepEqual(foundIn([two], two, old).pins, want);
   const other = new Map([...two, ['gone', MAN.get('body')]]);
   assert.deepEqual(foundIn([two, other], two, old).pins, old.pins, 'another pose has it');
+  assert.deepEqual(jointAt(old, two, [100, 30], 5, [two, other]).pins, old.pins);
 });
 
 test('a press adds or takes off a joint, and corners are found in any frame', () => {
