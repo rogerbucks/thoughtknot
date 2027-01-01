@@ -1,7 +1,7 @@
 // Where the items of a map are on the screen (#3398). What is stored is where the user put them. When one has grown, or a
 // new one has no place yet, those that would be under another make way downwards, and are kept there with the next change.
 
-import { MAP, boxAt, settle } from './item-map.js';
+import { MAP, boxAt, isSettled, settle } from './item-map.js';
 import { roundOf, turnOfBox } from './item-turn.js';
 
 /** An item that has no height of its own is this high at most, and opens for reading when it is pointed at. */
@@ -27,6 +27,8 @@ const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
 const versions = new WeakMap();
+/** The items of a canvas and their boxes, where none of them had to make way when they were last placed. */
+const calm = new WeakMap();
 const shown = new Set();
 const tried = new WeakSet();
 /** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
@@ -172,10 +174,21 @@ export function highOf(slot) {
   return min(slot.firstElementChild?.offsetHeight || own, SHORT) * scaleOn(slot);
 }
 
-/** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
-export function placeOnMap(body, slots, placeOf, first = []) {
+/** How large each item is, as it was when they were last placed. Null when that is not known of all of them. */
+function sizesKept(slots, placeOf) {
+  const all = slots.map((slot) => boxes.has(slot) && sizes.get(placeOf(slot).id)?.own);
+  return all.every(Boolean) ? all : null;
+}
+
+/**
+ * Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. Where they
+ * `onlyMoved` they are as large as they were, and measuring would make the browser lay out the page for it.
+ */
+export function placeOnMap(body, slots, placeOf, { first = [], onlyMoved = false } = {}) {
   const block = blocks.get(body.parentElement);
-  const highs = atFullSize(body, () => slots.map((slot) => [slot.offsetWidth || MAP.width, highOf(slot)]));
+  const highs =
+    (onlyMoved && sizesKept(slots, placeOf)) ||
+    atFullSize(body, () => slots.map((slot) => [slot.offsetWidth || MAP.width, highOf(slot)]));
   const all = slots.map((slot, i) => {
     const { id, x, y } = placeOf(slot);
     if (!starts.has(slot))
@@ -208,14 +221,24 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     Object.assign(box, boxAt(was?.l ?? PAD, was?.t ?? top, box.r - box.l, box.b - box.t));
     top = max(top, box.b + BETWEEN);
   });
-  const at = settle(all);
+  const was = calm.get(body);
+  const isCalm = was?.slots.every((slot, i) => slot === slots[i]) && isSettled(all, was.all);
+  const at = isCalm ? all.map(({ l, t, r, b }) => ({ l, t, r, b })) : settle(all);
+  const stays = at.every(({ l, t }, i) => l === all[i].l && t === all[i].t);
+  calm.set(body, stays ? { slots, all } : null);
   showBack(slots);
   slots.forEach((slot, i) => {
-    boxes.set(slot, at[i]);
+    const box = boxes.get(slot);
+    // Those that stay are left alone, so that the browser has less to lay out.
+    if (isCalm && box && !turnOfBox(slot) && ['l', 't', 'r', 'b'].every((side) => box[side] === at[i][side]))
+      at[i] = box;
+    else {
+      boxes.set(slot, at[i]);
+      slot.style.left = `${at[i].l + all[i].inset[0]}px`;
+      slot.style.top = `${at[i].t + all[i].inset[1]}px`;
+    }
     insets.set(at[i], all[i].inset);
     if (first.length === 0) rested.set(slot, at[i]);
-    slot.style.left = `${at[i].l + all[i].inset[0]}px`;
-    slot.style.top = `${at[i].t + all[i].inset[1]}px`;
   });
   spots.set(body, at);
   versions.set(body, versionOf(body) + 1);
@@ -248,6 +271,13 @@ function makeRoom(body) {
 /** The canvas that a note shows as, or null. */
 export const canvasOf = (note) =>
   [...(note?.children ?? [])].find((one) => one.classList?.contains('layout-body-spatial')) ?? null;
+
+/** Whether the canvas can get smaller when one of these items goes away from where it is. */
+export function isAtEdge(body, slots) {
+  const all = spots.get(body) ?? [];
+  const [right, low] = ['r', 'b'].map((way) => max(...all.map((box) => box[way])));
+  return slots.some((slot) => boxes.get(slot)?.r === right || boxes.get(slot)?.b === low);
+}
 
 /** How far the start of a canvas is moved to the right and down, for what is left of it or above it. */
 export const roomBefore = (body) => rooms.get(body) ?? [0, 0];

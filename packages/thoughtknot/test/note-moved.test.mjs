@@ -294,6 +294,7 @@ test('moving a drawing draws only its picture again', async (t) => {
   await fx.ws.load();
   const pictures = () => fx.all().filter((el) => el.classList.contains('tk-kept-ink'));
   const [was] = pictures();
+  const before = was.children.at(-1);
   const [frame, slot] = [fx.frame(), fx.slotOf('jobs')];
   const [line] = await fx.api(`${HERE}/ink-strokes?ink_node_id=${ink.id}`).then((out) => out.ink_strokes);
   const path = JSON.parse(line.path_json).map(([x, y]) => [x + 0.1, y]);
@@ -301,8 +302,8 @@ test('moving a drawing draws only its picture again', async (t) => {
   await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body: change });
   await ctx.loadStage({ moved: true });
   assert.ok(fx.frame() === frame && fx.slotOf('jobs') === slot);
-  assert.equal(pictures().length, 1, 'the one from before is gone');
-  assert.ok(pictures()[0] !== was);
+  assert.ok(pictures().length === 1 && pictures()[0] === was, 'the others in it stay');
+  assert.ok(was.children.length === 1 && was.children[0] !== before, 'and the line from before is gone');
   const points = () => pictures()[0].children.at(-1).getAttribute('points');
   const moved = points();
   ctx.renderStage();

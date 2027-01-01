@@ -72,12 +72,15 @@ function renderStage(ctx, moved = null) {
   local.drawn = null;
   if (isTyping(ctx) || waitsForPen(ctx)) return;
   const stays = Boolean(moved) && was?.note === local.activeContainerId;
-  if (!stays) ctx.readsItself = false;
-  setStage2ChromeHidden(ui, false);
+  if (!stays) {
+    ctx.readsItself = false;
+    setStage2ChromeHidden(ui, false);
+  }
   ctx.quickLook?.hide();
   // A field that stays on the screen still saves when the user leaves it.
   if (!stays || !was.frame.contains(doc.activeElement)) holdField(ctx);
   local.renderer?.cancel();
+  if (stays) return drawMoved(ctx, was, moved);
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);
   if (!activeNode) {
@@ -93,7 +96,6 @@ function renderStage(ctx, moved = null) {
   const eff = resolveEffectiveView(shownNote(ctx, activeNode), local.activeOverride);
   const childPlacements = placementsByParent.get(activeNode.id) || [];
   const edges = looseLinks(local);
-  if (stays) return drawMoved(ctx, was, moved, () => renderInspectorPanel(ctx, nodesById, activeNode));
   keepPenFor(ctx, activeNode, eff);
   const inkSummary = renderWorkspaceInk({
     doc,
@@ -119,7 +121,8 @@ function renderStage(ctx, moved = null) {
   drawSideBar(ctx);
   showTimeline(ctx, activeNode, canHoldItems(activeNode));
   local.viewWas = viewNow(ctx);
-  const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id });
+  const showDetails = () => renderInspectorPanel(ctx, nodesById, activeNode);
+  const drawn = beginDrawn(ctx, ctx.lists ?? [], { note: activeNode.id, showDetails });
   local.renderer = renderContainerTree({
     doc,
     targetEl: ui.treeHost,
@@ -164,7 +167,7 @@ function renderStage(ctx, moved = null) {
     },
   });
   local.viewWas = null;
-  renderInspectorPanel(ctx, nodesById, activeNode);
+  showDetails();
 }
 
 function areaNameOf(ctx) {
@@ -200,6 +203,7 @@ async function loadStage(ctx, { moved = false } = {}) {
     if (isOffline(err) && local.nodes.length > 0) return;
     if (isStage2UnavailableError(err)) {
       local.renderer?.cancel();
+      local.drawn = null;
       setStage2ChromeHidden(ctx.ui, true);
       renderStage2Unavailable({
         doc: ctx.doc,

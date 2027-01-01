@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { placeFor } from '../web/item-size.js';
-import { boxAt, pullTo } from '../web/item-map.js';
+import { boxAt, isSettled, pullTo } from '../web/item-map.js';
 import { showAt, showBack, spotOf } from '../web/item-place.js';
 import { onItems } from '../web/kept-ink.js';
 import { ringsOn } from '../web/note-screen-map-ink.js';
@@ -218,4 +218,59 @@ test('letting go through the real handlers shows it at once, and putting it back
   const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
   assert.equal(typeof choice.show, 'function');
   assert.ok(top >= 0);
+});
+
+test('boxes that had room still have it after a few moved, and that is known without looking at every pair', () => {
+  const was = Array.from({ length: 1000 }, (_, i) => boxAt((i % 20) * 300, Math.floor(i / 20) * 200, 200, 100));
+  const with5 = (box) => was.map((one, i) => (i === 5 ? box : one));
+  assert.equal(isSettled(was, was), true);
+  assert.equal(isSettled(with5(boxAt(0, 20_000, 200, 100)), was), true);
+  assert.equal(isSettled(with5(boxAt(650, 50, 200, 100)), was), false, 'it is over another one now');
+  assert.equal(isSettled(was.slice(1), was), false);
+  assert.equal(isSettled(was, null), false);
+});
+
+test('after a move the bars, the side bar and the other items stay as they are', async (t) => {
+  const { ctx, choice } = await letGo(t);
+  await ctx.screen.run(choice.run);
+  const body = mapFor(ctx, 'garden');
+  const slots = [...body.children].filter(placeFor);
+  const jobs = slots.find((one) => placeFor(one).child_id === 'jobs');
+  const wrote = new Set();
+  for (const slot of slots)
+    slot.style = new Proxy(slot.style, {
+      set: (style, key, value) => (wrote.add(slot), Reflect.set(style, key, value)),
+    });
+  const parts = () => [ctx.ui.toolbar, ctx.side.list, ctx.ui.phoneBar].flatMap(({ children }) => [...children]);
+  const before = parts();
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  await ctx.screen.run(() => moveOnMap(ctx, { nodes, from: 'garden' }, () => [boxAt(700, 900, 200, 100)]));
+  assert.deepEqual([spotOf(jobs).l, spotOf(jobs).t], [700, 900]);
+  assert.ok(slots.length > 1 && wrote.size === 1 && wrote.has(jobs), 'only the one that moved');
+  assert.ok(before.length > 0 && parts().every((one, i) => one === before[i]));
+});
+
+test('the bar of the item follows once the move shows, unless all of it was drawn meanwhile', async (t) => {
+  const { ctx, choice } = await letGo(t);
+  await ctx.screen.run(choice.run);
+  const frames = [];
+  globalThis.requestAnimationFrame = (run) => frames.push(run);
+  t.after(() => delete globalThis.requestAnimationFrame);
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  const move = (x) => ctx.screen.run(() => moveOnMap(ctx, { nodes, from: 'garden' }, () => [boxAt(x, 900, 200, 100)]));
+  const settle = () => new Promise((done) => setTimeout(done, 30));
+  let times = 0;
+  const { drawMarks } = ctx;
+  ctx.drawMarks = (...all) => ((times += 1), drawMarks(...all));
+  await move(700);
+  assert.equal(times, 0);
+  for (const run of frames.splice(0)) run();
+  await settle();
+  assert.equal(times, 1);
+  await move(900);
+  ctx.renderStage();
+  times = 0;
+  for (const run of frames.splice(0)) run();
+  await settle();
+  assert.equal(times, 0, 'that has drawn it already');
 });

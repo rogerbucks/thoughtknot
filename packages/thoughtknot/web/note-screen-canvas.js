@@ -38,6 +38,8 @@ export function holdView(ctx) {
   if (!canvas || was?.key !== key) return void ui.canvasEnd?.remove();
   const zoom = Number(treeHost.style.zoom) || 1;
   const [dx, dy] = local.canvasRoom.room.map((n, i) => (n - was.room[i]) * zoom);
+  // Nothing went anywhere, and asking where the view is would make the browser lay out the page (#3962).
+  if (!local.viewWas && dx === 0 && dy === 0) return;
   // One that is drawn in several steps can have been scrolled since.
   const [x, y] = local.viewWas ?? viewNow(ctx);
   const [left, top] = [x + dx, y + dy];

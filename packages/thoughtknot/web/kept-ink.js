@@ -4,12 +4,10 @@
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
 import { openEdges } from './ink-edges.js';
-import { addLineTo } from './ink-line.js';
-import { stacked } from './ink-order.js';
 import { shiftOf, startOf } from './ink-on-items.js';
+import { changePicture, picture } from './ink-picture.js';
 import { canvasOf, reachOnMap, roomBefore, scaleOn, whenPlaced } from './item-place.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const { min, max, hypot } = Math;
 /** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
 const READABLE = 12;
@@ -151,25 +149,6 @@ function leastOf(el) {
 const held = new WeakMap();
 let watcher = null;
 
-const pointsOf = (points, by, left, top) =>
-  points.map(([x, y]) => `${(x * by.width - left).toFixed(1)},${(y * by.height - top).toFixed(1)}`).join(' ');
-
-/** The lines of all drawings on `el`, in its own pixels. */
-function picture(el, drawings, { left, top, size: now, shifts }) {
-  const doc = el.ownerDocument;
-  const svg = doc.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'tk-kept-ink');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const { i, line: own, nth } of stacked(drawings)) {
-    const { id: part, points, size, place: _place, ...looks } = own;
-    const { id, isFree } = drawings[i];
-    const [dx, dy] = shifts[i];
-    const line = addLineTo(svg, { ...looks, points: pointsOf(points, isFree ? now : size, left - dx, top - dy) });
-    Object.assign(line.dataset, { drawing: id, line: part, ...(nth === undefined ? {} : { nth }) });
-  }
-  return svg;
-}
-
 /** What is wider than its room scrolls, which cuts off what is below it. So it is as high as its lowest line. */
 function showWhole({ el, w, room, least, drawings }, shifts) {
   const slot = el.parentElement;
@@ -298,10 +277,13 @@ function draw(all) {
     // Its room can be another one while the drawing itself stays the same.
     if (one.w && (!isSame || moved.some((other) => other.one === one))) showWhole(one, at.shifts);
     if (isSame) continue;
+    one.key = key;
+    one.times = (one.times ?? 0) + 1;
+    if (one.svg && changePicture(one.svg, one.drawings, at)) continue;
     const next = picture(one.el, one.drawings, at);
     one.svg?.remove();
     one.el.append(next);
-    Object.assign(one, { key, svg: next });
+    one.svg = next;
   }
   for (const at of measured) cutWhenShut(at);
   openEdges(measured.map((at) => ({ one: at.one, isOver: goesOver(at) })));
@@ -309,9 +291,9 @@ function draw(all) {
 
 /** Draws them again, and says so where something changed. */
 function redraw(all) {
-  const was = all.map(({ svg }) => svg);
+  const was = all.map(({ times }) => times);
   draw(all);
-  all.forEach((one, i) => one.svg !== was[i] && one.again?.());
+  all.forEach((one, i) => one.times !== was[i] && one.again?.());
 }
 
 /**
@@ -351,6 +333,20 @@ export function drawKeptInk(all, again = null) {
       whenPlaced(one.el, () => redraw([one]));
     }
   }
+}
+
+/**
+ * Takes over what is stored now of these drawings on a canvas, which are drawn there once its items have their places.
+ * False when the canvas does not show all of them yet, and then they have to be drawn from the start.
+ */
+export function changeKept(el, drawings) {
+  const one = held.get(el);
+  const isIn = ({ id, on }) => one.drawings.some((was) => was.id === id && Boolean(was.on) === Boolean(on));
+  if (one?.el !== el || !one.svg || one.w || !canvasOf(el) || !drawings.every(isIn)) return false;
+  one.drawings = one.drawings.map((was) => drawings.find(({ id }) => id === was.id) ?? was);
+  // They can be as far from their start as they were.
+  one.key = null;
+  return true;
 }
 
 /** Takes away what is drawn on one element, to draw it from what is stored now. */

@@ -62,6 +62,9 @@ function givePen(line, raw, { svg, stretch, doc }, put) {
   drawLook(line, put);
 }
 
+/** What shows for a line that has a pen of its own. */
+export const lookOn = (line) => looks.get(line)?.el ?? null;
+
 /** The pen that a line on the screen has. */
 export const penOn = (line) => looks.get(line)?.pen ?? {};
 
