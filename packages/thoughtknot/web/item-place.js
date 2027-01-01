@@ -27,6 +27,7 @@ const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
 const versions = new WeakMap();
+const shown = new Set();
 const tried = new WeakSet();
 /** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
 const sizes = new Map();
@@ -141,6 +142,17 @@ function atFullSize(body, measure) {
   }
 }
 
+/** Shows an item of a map where it was let go, until it gets its place there or `showBack` says that it does not (#3962). */
+export function showAt(slot, { l, t }) {
+  const { l: wasL, t: wasT } = spotOf(slot);
+  slot.style.translate = `${l - wasL}px ${t - wasT}px`;
+  shown.add(slot);
+}
+
+export function showBack(slots) {
+  for (const slot of slots) if (shown.delete(slot)) slot.style.translate = '';
+}
+
 /** Goes up each time the items of a map get their places, so what was worked out from those is known to be old. */
 export const versionOf = (body) => versions.get(body) ?? 0;
 
@@ -194,6 +206,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     top = max(top, box.b + BETWEEN);
   });
   const at = settle(all);
+  showBack(slots);
   slots.forEach((slot, i) => {
     boxes.set(slot, at[i]);
     insets.set(at[i], all[i].inset);

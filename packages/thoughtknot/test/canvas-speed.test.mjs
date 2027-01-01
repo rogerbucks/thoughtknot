@@ -6,8 +6,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { placeFor } from '../web/item-size.js';
 import { boxAt, pullTo } from '../web/item-map.js';
+import { showAt, showBack, spotOf } from '../web/item-place.js';
 import { onItems } from '../web/kept-ink.js';
 import { ringsOn } from '../web/note-screen-map-ink.js';
+import { dropOnMap } from '../web/note-screen-map-drag.js';
 import { mapFor, moveOnMap } from '../web/note-screen-map.js';
 import { frameOf } from '../web/note-screen-pictures.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
@@ -111,4 +113,70 @@ test('what lies on what is worked out once, and again after something moved', as
   const jobs = ctx.local.nodes.find(({ id }) => id === 'jobs');
   await ctx.screen.run(() => moveOnMap(ctx, { nodes: [jobs], from: 'garden' }, by));
   assert.ok(rings() !== was);
+});
+
+/** Lets go of an item 300 pixels further down, as the user does, and gives what was ready to be done. */
+async function letGo(t) {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const body = mapFor(ctx, 'garden');
+  const slot = [...body.children].find((one) => placeFor(one)?.child_id === 'jobs');
+  const el = slot.children.find((one) => one.dataset.nodeId);
+  const { l, t: top } = spotOf(slot);
+  Object.assign(body, {
+    offsetWidth: 1000,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
+  });
+  ctx.ui.scroll.contains = ctx.ui.treeHost.contains = () => true;
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  const drag = { el, maps: new Map(), isFree: true, x: 0, y: 0, copy: { place: () => [l, top + 300] } };
+  const { choice } = dropOnMap(ctx, { nodes, places: [], from: 'garden' }, drag, el);
+  return { fx, ctx, slot, top, choice };
+}
+
+test('an item shows where it was let go before it is saved, and has no second shift after that', async (t) => {
+  const { ctx, slot, top, choice } = await letGo(t);
+  const moved = choice.show();
+  assert.equal(slot.style.translate, '0px 300px');
+  assert.equal(moved.get('jobs').t, top + 300);
+  assert.equal(ctx.ui.itemBar.style.visibility, 'hidden');
+  await ctx.screen.run(choice.run);
+  assert.equal(slot.style.translate, '');
+  assert.equal(ctx.ui.itemBar.style.visibility, '');
+  const now = [...mapFor(ctx, 'garden').children].find((one) => placeFor(one)?.child_id === 'jobs');
+  assert.equal(spotOf(now).t, top + 300);
+});
+
+test('an item that could not be saved goes back to where it was', async (t) => {
+  const { ctx, slot, top, choice } = await letGo(t);
+  choice.show();
+  const api = ctx.userApi;
+  ctx.userApi = () => async () => {
+    throw new Error('No connection');
+  };
+  await ctx.screen.run(choice.run);
+  ctx.userApi = api;
+  assert.equal(slot.style.translate, '');
+  assert.equal(spotOf(slot).t, top);
+  // One that is not shown elsewhere is left alone, such as one that a key moves.
+  slot.style.translate = '5px 0px';
+  showBack([slot]);
+  assert.equal(slot.style.translate, '5px 0px');
+  showAt(slot, { l: 0, t: 0 });
+  showBack([slot]);
+  assert.equal(slot.style.translate, '');
+});
+
+test('after a move the closed More menu is filled when a row of it is asked for', async (t) => {
+  const { ctx, choice } = await letGo(t);
+  // The first one gives all items a place, so all of it is drawn.
+  await ctx.screen.run(choice.run);
+  assert.equal(ctx.screen.isMoreOld, false);
+  const nodes = ctx.local.nodes.filter(({ id }) => id === 'jobs');
+  await ctx.screen.run(() => moveOnMap(ctx, { nodes, from: 'garden' }, () => [boxAt(700, 900, 200, 100)]));
+  assert.equal(ctx.screen.isMoreOld, true);
+  ctx.screen.fill.more();
+  assert.equal(ctx.screen.isMoreOld, false);
 });

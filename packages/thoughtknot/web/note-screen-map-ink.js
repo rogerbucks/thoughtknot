@@ -97,7 +97,7 @@ export function behindOn({ local, ui }, frame, restOf) {
   );
   // Inside another note the canvas starts at another height than they were drawn at, so what they are over is not known.
   if (older.length === 0 || frame !== frameOf(ui)) return [];
-  const items = itemsIn(frame).map((item) => {
+  const items = (canvasIn(frame)?.items ?? itemsIn(frame)).map((item) => {
     const [now, was] = [spotOf(item.slot), restOf(item.slot)];
     if (!now) return item;
     const [left, top] = [item.at.left + was.l - now.l, item.at.top + was.t - now.t];

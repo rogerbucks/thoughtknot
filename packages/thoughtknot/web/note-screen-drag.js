@@ -254,10 +254,11 @@ export function bindDragging(ctx) {
     line.hidden = true;
     const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, copyAt) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
+    const opens = ui.treeHost.querySelector('.is-empty') !== null;
     // Places that only show while something is dragged, such as empty days, leave it under the finger.
-    const { top } = el.getBoundingClientRect();
+    const top = opens && el.getBoundingClientRect().top;
     hostEl.classList.add('is-dragging');
-    ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
+    if (opens) ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
     const lifted = what.aim
       ? [el]
@@ -313,7 +314,7 @@ export function bindDragging(ctx) {
     drag = null;
     for (const el of [chip, line, copy?.box]) el?.remove();
     hostEl.querySelector('.tk-map-lines')?.remove();
-    linesAlong(ctx, null);
+    linesAlong(ctx, isOnMap ? (onMap.choice.show?.() ?? null) : null);
     if (!isOnMap) holdNow();
     hostEl.classList.remove('is-dragging');
     for (const el of lifted) el.classList.remove('is-lifted');

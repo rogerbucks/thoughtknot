@@ -2,11 +2,12 @@
 // shows what they lined up with. With Ctrl or Command held there are no magnets.
 
 import { boxAt, freeSpots, pullTo } from './item-map.js';
-import { leftOutOn, spotOf } from './item-place.js';
+import { leftOutOn, showAt, showBack, spotOf } from './item-place.js';
 import { turnedAround } from './item-turn.js';
 import { optionsOf } from './note-options.js';
 import { bodyOf, boxOn, idIn, isMap, keyOf, moveOnMap, movingOn } from './note-screen-map.js';
 import { alongWith } from './note-screen-map-ink.js';
+import { linesAlong } from './note-screen-lines.js';
 import { mk } from './note-screen-menus.js';
 import { dropOn } from './note-screen-move.js';
 import { canTakeItems } from './note-screen-used.js';
@@ -23,6 +24,14 @@ export const NEAR = 6;
 /** Where several items go that were not on a map before: each a little further than the last. */
 const STAGGER = 28;
 const { max, min, round } = Math;
+
+/** After the next picture on the screen, or a little later in a window that is not seen. Saving takes longer than that. */
+const painted = () =>
+  new Promise((go) => {
+    if (!globalThis.requestAnimationFrame) return void go();
+    setTimeout(go, 50);
+    requestAnimationFrame(() => setTimeout(go, 0));
+  });
 
 /** The map under the pointer that an item can be put on. What is under it can be one of the items there. */
 function mapUnder(ctx, what, under) {
@@ -99,7 +108,24 @@ export function dropOnMap(ctx, what, drag, under) {
   const choice = isSame
     ? {
         say: words(also ? 'moveHereAlso' : 'moveHere', { also }),
-        run: () => moveOnMap(ctx, what, spotsNow),
+        run: async () => {
+          try {
+            await painted();
+            await moveOnMap(ctx, what, spotsNow);
+          } finally {
+            showBack(known.moving);
+            ctx.ui.itemBar.style.visibility = '';
+            linesAlong(ctx, null);
+          }
+        },
+        /** It is there at once, and not only when it is saved and read again. */
+        show() {
+          const to = spotsNow(known.moving, others);
+          known.moving.forEach((slot, i) => showAt(slot, { l: round(to[i].l), t: round(to[i].t) }));
+          // Its bar comes back when it has been placed.
+          ctx.ui.itemBar.style.visibility = 'hidden';
+          return new Map(known.moving.map((slot, i) => [idIn(slot), to[i]]));
+        },
       }
     : dropOn(ctx, what, note, drag.alt, () => ({
         at: Object.fromEntries(

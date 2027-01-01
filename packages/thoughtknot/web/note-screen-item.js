@@ -120,6 +120,7 @@ function drawBar(ctx, screen) {
   const el = node ? findShown(ctx, id) : null;
   ui.itemBar.textContent = '';
   ui.itemBar.hidden = !el;
+  ui.itemBar.style.visibility = '';
   hostEl.classList?.toggle('has-item', Boolean(el));
   if (!el || !view) return;
   el.classList.add('is-selected');
