@@ -6,6 +6,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { appPlaces } from '../packages/thoughtknot/src/space-keys.mjs';
+import { planFirstRoot } from '../packages/thoughtknot/src/space-move.mjs';
 import { checkInstalled } from './plugin-check.mjs';
 import { backupVault, runCli } from './plugin-backup.mjs';
 import {
@@ -280,7 +282,12 @@ function startJournal(home, { edits, from, to, on, releaseDir }) {
 }
 
 function planEdits(ctx, installed, where) {
-  return [...installed.flatMap((job) => planJob(ctx, job, where)), ...planSettings(where)];
+  const { names, to, home, env } = where;
+  return [
+    ...installed.flatMap((job) => planJob(ctx, job, where)),
+    ...planSettings(where),
+    ...planFirstRoot(appPlaces({ homeDir: home, env }), { names, to }),
+  ];
 }
 
 /**
@@ -296,7 +303,7 @@ export function moveScratchVault(releaseDir, ctx, { home = os.homedir(), backupD
   if (!isInside(fs.realpathSync(scratch), from)) return null;
 
   const to = path.join(home, '.thoughtknot', 'vault');
-  const where = { names: [...new Set([path.resolve(named), from])], to, home };
+  const where = { names: [...new Set([path.resolve(named), from])], to, home, env };
   const wait = (why) => ({ moved: false, why, from, to });
   const installed = JOBS.filter((job) => fs.existsSync(plistPath(ctx, job)));
   const on = installed.filter((job) => describe(ctx, job) !== null);

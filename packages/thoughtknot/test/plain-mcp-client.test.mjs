@@ -86,7 +86,7 @@ test('a plain MCP client searches, reads and proposes, and the web app shows the
   assert.equal(read.record.trust_status, 'not checked');
   await client.close();
 
-  const app = createStudioServer({ ...dirs, researchKeyHex: KEY, dbPollMs: 60_000 });
+  const app = createStudioServer({ spaces: null, ...dirs, researchKeyHex: KEY, dbPollMs: 60_000 });
   await new Promise((done) => app.server.listen(0, '127.0.0.1', done));
   t.after(() => {
     app.server.closeAllConnections();

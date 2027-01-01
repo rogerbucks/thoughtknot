@@ -35,7 +35,7 @@ function needVerdict(value, name, { allowed, isPlain = [] }) {
 
 /** Refuses what is not whole. */
 export function needResearch(research) {
-  if (!isPlainObject(research) || !Object.hasOwn(STEPS, research.step)) {
+  if (!isPlainObject(research) || typeof research.step !== 'string' || !Object.hasOwn(STEPS, research.step)) {
     throw bad(`A step must be one of: ${Object.keys(STEPS).join(', ')}.`);
   }
   const { step, refute, limits, result, likelihood, ...more } = research;
@@ -53,6 +53,37 @@ export function needResearch(research) {
   if (likelihood === undefined) return;
   if (step === 'finding') throw bad('A finding has no likelihood.');
   needVerdict(likelihood, 'The likelihood', { allowed: LIKELIHOODS });
+}
+
+/** Where an assistant puts what it suggests, and the most notes that can hold a suggestion at one time. */
+export const SUGGESTED = 'research_suggested';
+export const MOST_SUGGESTED = 50;
+/** The parts that can be suggested, in the order in which they are taken over. */
+export const SUGGESTABLE = Object.freeze(['step', 'refute', 'result', 'likelihood', 'missing']);
+
+const isText = (value) => typeof value === 'string' && value.trim() !== '' && value.length <= MOST_LETTERS;
+const isVerdict = (value, allowed) => isPlainObject(value) && allowed.includes(value.is) && isText(value.why);
+const VERDICTS = Object.values(STEPS).flatMap(({ results }) => results);
+
+/** The parts of a suggestion that can be read, or null when there is none. */
+export function readSuggestion(given) {
+  if (!isPlainObject(given)) return null;
+  const fits = {
+    step: (value) => typeof value === 'string' && Object.hasOwn(STEPS, value),
+    refute: isText,
+    result: (value) => isVerdict(value, VERDICTS),
+    likelihood: (value) => isVerdict(value, LIKELIHOODS),
+    missing: isText,
+  };
+  const parts = SUGGESTABLE.filter((part) => Object.hasOwn(given, part) && fits[part](given[part]));
+  const plain = (value) => (isPlainObject(value) ? { is: value.is, why: value.why } : value);
+  return parts.length > 0 ? Object.fromEntries(parts.map((part) => [part, plain(given[part])])) : null;
+}
+
+/** Whether all of a suggestion can be read, so that the user sees each part and can take it away. */
+export function isWholeSuggestion(given) {
+  const read = readSuggestion(given);
+  return read !== null && Object.keys(given).every((part) => Object.hasOwn(read, part));
 }
 
 /** For a copy in another workspace: the step and its lines, and nothing that the user judged there. */

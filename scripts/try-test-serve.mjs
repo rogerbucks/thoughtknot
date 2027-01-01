@@ -3,13 +3,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { takeWorkspaces } from './try-test.mjs';
 
 const [versionDir, testHome, port] = process.argv.slice(2);
 const load = (file) => import(pathToFileURL(path.join(versionDir, 'packages/thoughtknot/src', file)));
 const vaultRoot = path.join(testHome, 'vault');
 // Still here when adding the sample notes stopped part-way. Nobody has used that vault yet, so it starts again.
 const unfinished = path.join(testHome, 'adding-sample-notes');
-if (fs.existsSync(unfinished)) fs.rmSync(vaultRoot, { recursive: true, force: true });
+if (fs.existsSync(unfinished)) {
+  fs.rmSync(vaultRoot, { recursive: true, force: true });
+  takeWorkspaces(testHome, (from) => fs.rmSync(from, { recursive: true, force: true }));
+}
 const isNew = !fs.existsSync(path.join(vaultRoot, 'research.sqlite'));
 const configDir = path.join(testHome, 'config');
 const key = fs.readFileSync(path.join(testHome, 'key'), 'utf8').trim();

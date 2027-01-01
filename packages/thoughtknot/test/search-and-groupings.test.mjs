@@ -25,6 +25,7 @@ async function startTestServer() {
   const researchKeyHex = crypto.randomBytes(32).toString('hex');
   const accessSecret = 'search-groupings-secret-0123456789';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     accessSecret,

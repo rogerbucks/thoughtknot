@@ -8,7 +8,7 @@ const POSITION = ['x', 'y', 'w', 'h'];
 /** Copies of a row's own columns, which reading a record adds to it. The columns themselves are compared separately. */
 const COLUMN_COPIES = ['role', 'default_layout', 'default_chrome', 'nesting_style', 'source_query', 'query_grammar'];
 /** What the user makes of a note in research. Only they can write it, and it changes none of the words that they checked. */
-const ABOUT = ['research'];
+const ABOUT = ['research', 'research_suggested'];
 const NOT_CONTENT = [...POSITION, ...COLUMN_COPIES, ...ABOUT];
 
 const isEmpty = (v) =>

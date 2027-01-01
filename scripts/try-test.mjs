@@ -88,10 +88,20 @@ export function testEnv(testHome, port) {
     PATH: `${path.join(testHome, 'bin')}:${process.env.PATH}`,
     LANG: process.env.LANG || 'en_AU.UTF-8',
     HOME: path.join(testHome, 'home'),
+    // The page and the plugin have to find the same workspaces.
+    THOUGHTKNOT_CONFIG_DIR: path.join(testHome, 'config'),
     THOUGHTKNOT_TEST_COPY: '1',
     THOUGHTKNOT_DISABLE_KEYCHAIN: '1',
     THOUGHTKNOT_PORT: String(port),
   };
+}
+
+/** Calls `take` with each file and folder of the workspaces (#3553) that is in the settings folder of the test copy. */
+export function takeWorkspaces(testHome, take) {
+  const config = path.join(testHome, 'config');
+  const names = fs.existsSync(config) ? fs.readdirSync(config) : [];
+  for (const name of names)
+    if (/^(?:space|app-key|app\.key|plugin-connection)/.test(name)) take(path.join(config, name), name);
 }
 
 /** Antigravity shows every plugin in this folder: https://antigravity.google/docs/plugins/ */
@@ -253,6 +263,12 @@ export async function runTry(argv, given = {}) {
   if (opts.fresh && fs.existsSync(vault)) {
     kept = `${vault}-before-${new Date().toISOString().replace(/[:.]/g, '-')}`;
     fs.renameSync(vault, kept);
+    // The other workspaces belong with the notes from before, and so does the list that names them.
+    takeWorkspaces(testHome, (from, name) => {
+      const to = path.join(kept, 'other-workspaces');
+      fs.mkdirSync(to, { recursive: true, mode: 0o700 });
+      fs.renameSync(from, path.join(to, name));
+    });
   }
   await start(versionDir, testHome, port);
   // One that is there already moves along, so that the page and Antigravity always run the same version.

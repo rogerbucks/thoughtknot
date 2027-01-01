@@ -13,6 +13,7 @@ export const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex'
 export async function start(t, zone = 'research') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-folder-'));
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     accessSecret: SECRET,

@@ -13,6 +13,7 @@ import { EnvKeyProvider } from '../src/key-ring.mjs';
 import { keepReminding } from '../src/reminder-notices.mjs';
 import { addReminder, saveSettings } from '../src/reminders.mjs';
 import { SpaceReminders, placeOfJob } from '../src/space-jobs.mjs';
+import { resolveSpacesRoot } from '../src/space-files.mjs';
 import { appPlaces } from '../src/space-keys.mjs';
 import { changeSpaceState, requireSpaceList } from '../src/space-list.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
@@ -348,4 +349,12 @@ test('while the web app runs, an archived first workspace is left alone and the 
   for (const stop of stops) stop();
   t.mock.timers.tick(10);
   assert.equal(seen.others, 2);
+});
+
+test('a settings folder of its own keeps its workspaces in there', () => {
+  const home = path.join(os.tmpdir(), 'tk-places');
+  const own = path.join(home, 'elsewhere');
+  const placesFor = (configDir) => appPlaces({ homeDir: home, env: {}, platform: 'linux', configDir });
+  assert.equal(placesFor(own).spacesRoot, path.join(own, 'spaces'));
+  assert.equal(placesFor(undefined).spacesRoot, resolveSpacesRoot(home));
 });

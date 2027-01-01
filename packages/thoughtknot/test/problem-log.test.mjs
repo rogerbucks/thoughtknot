@@ -170,6 +170,7 @@ test('a process that stops by a fault says why, and still stops', (t) => {
 async function openServer(t) {
   const dir = makeDir(t);
   const app = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     researchKeyHex: 'c3'.repeat(32),

@@ -17,6 +17,7 @@ import {
   start,
   stopTest,
   testEnv,
+  takeWorkspaces,
   writePlugin,
 } from '../../../scripts/try-test.mjs';
 
@@ -171,6 +172,69 @@ test('the test copy opens with sample notes, says TEST, and keeps a session of i
   }
 });
 
+test('the test copy has workspaces of its own, for the page and the plugin, and new sample notes start without them', async (t) => {
+  const { tmp } = project(t);
+  const mac = path.join(tmp, 'mac');
+  const home = path.join(mac, '.thoughtknot-test');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(mac, '.gemini'));
+  prepareHome(home);
+  const root = path.resolve(import.meta.dirname, '..', '..', '..');
+  const port = 20_000 + ((process.pid + 7) % 20_000);
+  const listed = () => JSON.parse(fs.readFileSync(path.join(home, 'config', 'spaces.json'), 'utf8')).spaces;
+  const signedIn = async () => {
+    const at = `http://localhost:${port}`;
+    const headers = { 'content-type': 'application/json' };
+    const res = await fetch(`${at}/api/auth/login`, { method: 'POST', headers, body: '{"secret":"test"}' });
+    const cookie = res.headers.get('set-cookie').split(';')[0];
+    const { csrf } = await res.json();
+    return { at, headers: { ...headers, cookie, 'x-thoughtknot-csrf': csrf } };
+  };
+  await start(root, home, port);
+  t.after(() => stopTest(home));
+  const { at, headers } = await signedIn();
+  const body = JSON.stringify({ name: 'Client Heron', kind: 'client' });
+  assert.equal((await fetch(`${at}/api/host/spaces`, { method: 'POST', headers, body })).status, 201);
+  assert.equal(listed().length, 2);
+
+  const plugin = writePlugin(mac, home, root, port);
+  const { command, args } = JSON.parse(fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8')).mcpServers[
+    'thoughtknot-test'
+  ];
+  const messages = [
+    { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } },
+    { id: 2, method: 'tools/call', params: { name: 'thoughtknot_search', arguments: { query: 'the' } } },
+  ];
+  const input = messages.map((one) => `${JSON.stringify({ jsonrpc: '2.0', ...one })}\n`).join('');
+  const said = execFileSync(command, args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+  assert.match(said, /"id":2,"result"/);
+  assert.doesNotMatch(said, /"isError":true|Heron/);
+
+  await stopTest(home);
+  const [old] = listed();
+  const kept = path.join(home, 'kept');
+  fs.renameSync(path.join(home, 'vault'), kept);
+  const names = [];
+  takeWorkspaces(home, (from, name) => {
+    names.push(name);
+    fs.renameSync(from, path.join(kept, name));
+  });
+  for (const name of ['spaces', 'spaces.json', 'app.key', 'plugin-connection.json'])
+    assert.ok(names.includes(name), name);
+  await start(root, home, port);
+  assert.equal(listed().length, 1);
+  assert.notEqual(listed()[0].code, old.code);
+  assert.equal((await fetch(`${at}/app`, { headers: (await signedIn()).headers })).status, 200);
+
+  // Adding the sample notes stopped part-way: the next start begins again, and so do the workspaces.
+  await stopTest(home);
+  const [half] = listed();
+  fs.writeFileSync(path.join(home, 'adding-sample-notes'), '');
+  await start(root, home, port);
+  assert.equal(listed().length, 1);
+  assert.notEqual(listed()[0].code, half.code);
+});
+
 test('the plugin for Antigravity runs on the test vault, whatever Antigravity itself is set to', async (t) => {
   const { tmp } = project(t);
   const root = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -230,6 +294,11 @@ test('Antigravity follows the version of the page, and --stop takes it out', asy
     assert.match(runs(), new RegExp(p.first));
     await run(newer);
     assert.match(runs(), new RegExp(newer));
+    const testHome = path.join(home, '.thoughtknot-test');
+    await run(newer, '--fresh');
+    const kept = fs.readdirSync(testHome).find((name) => name.startsWith('vault-before-'));
+    const aside = fs.readdirSync(path.join(testHome, kept, 'other-workspaces'));
+    for (const name of ['spaces.json', 'app.key']) assert.ok(aside.includes(name), name);
     assert.match((await run('--stop')).text, /out of Antigravity too/);
     assert.equal(fs.existsSync(plugin), false);
   } finally {

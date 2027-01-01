@@ -29,6 +29,10 @@ const say = wordsFor('workspace-copy', {
   into: 'Topic there',
   keep: 'Keep both',
   keptBoth: 'The earlier copy could not go, so it is still there too.',
+  againstStays: {
+    one: '{count} note that speaks against what you copy stays here. The copy won’t show it.',
+    other: '{count} notes that speak against what you copy stay here. The copy won’t show them.',
+  },
   linksBecome: 'In the copy, a link to a note that stays here becomes plain words.',
   links: { one: '{count} link', other: '{count} links' },
   comments: { one: '{count} comment', other: '{count} comments' },
@@ -268,6 +272,7 @@ export function createCopyScreens({ doc, api, win, nameOf, here, spaces, refresh
       () => drawPick(what),
       text(say('goes', { what: goesWords })),
       left,
+      stays.against > 0 ? text(say('againstStays', { count: stays.against })) : null,
       stays.links > 0 ? text(say('linksBecome'), 'tk-space-hint') : null,
       stays.alsoUsedHere > 0 ? text(say('alsoHere', { count: stays.alsoUsedHere }), 'tk-space-hint') : null,
       notChecked > 0 ? text(say('notChecked', { count: notChecked }), 'tk-space-hint') : null,

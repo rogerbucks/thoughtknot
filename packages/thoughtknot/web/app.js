@@ -24,6 +24,7 @@ import {
   hasNoArea,
   inScope,
   isAllAreas,
+  pageToShow,
   saveAreaFor,
 } from './research-scope.js';
 import './language-settings.js';
@@ -439,6 +440,7 @@ const privateNotes = keepPrivateIn({
   unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
   letGo: (zone) => {
     newCards.forget(zone);
+    stage2Workspace?.privateClosed();
     if (!zone) unsent.uncoverAll(document);
   },
   isAtWork: () => unsent.isBusy() || isAtWork(),
@@ -832,6 +834,10 @@ async function chooseArea(scope) {
 
 /** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
 async function setResearchScope(scope) {
+  if (scope !== state.researchScope) {
+    if (state.activePageId !== '__live__') state.activePageId = null;
+    el.publisherWrap?.scrollTo?.({ top: 0 });
+  }
   state.researchScope = scope;
   state.activeTopic = saveAreaFor(scope, state.topics);
   state.selectedId = null;
@@ -1827,6 +1833,7 @@ function renderAll() {
   updateReviewBadge();
   if (state.surface === 'research') renderResearchLens();
   if (state.surface === 'review') renderReviewView();
+  if (state.surface === 'publisher') drawPublisherPage();
 }
 
 function setTool(name) {
@@ -2416,11 +2423,16 @@ const privateSetup = createPrivateSetup({
 });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
+/** While Private locks, nothing of it is asked for again. */
+let isLocking = false;
 /** `isAgain` is when the page was covered already, and stays so in Research too. */
 async function lockPrivate({ isAgain = false } = {}) {
   // What was recorded or typed just before the press is saved first.
   setStatus(say('lockingPrivate'));
   const uncover = isAgain ? unsent.cover(document, 'lock') : coverPrivate('lock');
+  // What private notes say of a research note goes from the screen at the press too.
+  isLocking = true;
+  stage2Workspace?.privateClosed();
   try {
     await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
     await changes.allSent();
@@ -2435,6 +2447,8 @@ async function lockPrivate({ isAgain = false } = {}) {
     // It is still open, and the page says so.
     const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
     return void cover.failed(err, () => lockPrivate({ isAgain: true }));
+  } finally {
+    isLocking = false;
   }
   uncover();
   // Its reminders go from the screen with it.
@@ -2621,7 +2635,9 @@ function renderReviewView() {
     badgeTone: reviewBadgeTone,
     readChanges: () => api(`/api/core/${state.zone}/review`),
     openChange: ({ id, note }) => {
-      openInNotes(note.id, `review:${id}`);
+      const { about } = note;
+      if (about && !about.isGone) return void openNoteIn(about.id, 'research', { isEvidence: true });
+      return void openInNotes(about?.from ?? note.id, `review:${id}`);
     },
     onRerender: () => renderReviewView(),
     onAddSignal: async () => {
@@ -2944,6 +2960,7 @@ function showSurface({ skipStage2Load = false } = {}) {
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
   markNoteScreen();
+  document.body.classList.toggle('is-publisher-page', isPub);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
@@ -2974,13 +2991,14 @@ function showSurface({ skipStage2Load = false } = {}) {
     if (!skipStage2Load) stage2Workspace?.load();
     return;
   }
-  if (!isPub) return;
+  if (isPub) drawPublisherPage();
+}
+
+function drawPublisherPage() {
   const topic = state.activeTopic || 'workspace-main';
-  const topicPages = state.pages.filter((p) => p && inScope(p, state.researchScope));
-  const activePage =
-    state.activePageId === '__live__'
-      ? null
-      : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+  const inArea = (records) => records.filter((r) => r && inScope(r, state.researchScope));
+  const topicPages = inArea(state.pages);
+  const activePage = pageToShow(state.pages, state.researchScope, state.activePageId);
   const effectivePresetId = state.presetOverridden
     ? state.presetId
     : activePage?.preset_id || state.presetId || 'tufte-doc';
@@ -3012,8 +3030,8 @@ function showSurface({ skipStage2Load = false } = {}) {
         title: scopeLabel(),
         presetId: effectivePresetId,
         items: state.items,
-        goals: state.goals,
-        risks: state.risks,
+        goals: inArea(state.goals),
+        risks: inArea(state.risks),
         questions: state.questions,
         boardels: onCanvas(state.boardels),
         annotations: state.comments,
@@ -3124,6 +3142,17 @@ function fieldsOfOpenNote() {
   return [{ label: recordWords('allFields'), wide: true, run }];
 }
 
+/** Opens a note, in the other vault when it is there, and with `isEvidence` the panel that says what speaks against it. */
+async function openNoteIn(id, zone = state.zone, { isEvidence = false } = {}) {
+  if (zone !== state.zone) {
+    el.zoneSelect.value = zone;
+    await el.zoneSelect.onchange();
+  }
+  el.btnViewStage2?.click();
+  if (isEvidence && stage2Workspace) stage2Workspace.inner().local.wantResearch = id;
+  return stage2Workspace?.focusContainer(id);
+}
+
 const stage2Workspace = el.stage2Wrap
   ? createStage2Workspace({
       hostEl: el.stage2Wrap,
@@ -3143,6 +3172,12 @@ const stage2Workspace = el.stage2Wrap
         kept: keeping.kept,
         isPanelTaken: () => Boolean(state.isRecordPage),
         onToggleDetails: (open) => document.body.classList.toggle('is-note-details', open),
+        // What private notes say of a research note (#3573) shows only in this app, while they are open.
+        privateNotes: {
+          isThere: () => Boolean(state.privateStatus.initialised),
+          isOpen: () => state.privateStatus.unlocked && !isLocking,
+          openIn: openNoteIn,
+        },
         // The other screens keep their own copies, and would be refused when saving one older than the check.
         onChecked: loadTopicData,
         unlock: () => el.btnVaultLock.click(),
@@ -3193,17 +3228,11 @@ startShell({
   api,
   saving: keeping.saving,
   readNotes: (page) => (state.authenticated ? api(`/api/core/${state.zone}/nodes?${page}`) : null),
-  openNote: async (id, zone = state.zone) => {
-    if (zone !== state.zone) {
-      el.zoneSelect.value = zone;
-      await el.zoneSelect.onchange();
-    }
-    el.btnViewStage2?.click();
-    return stage2Workspace?.focusContainer(id);
-  },
+  openNote: openNoteIn,
   zones: ['research', 'private'],
   isOverNotes: () => state.surface === 'stage2',
   isReady: () => Boolean(state.authenticated && document.querySelector('dialog[open]') === null),
+  research: { ask: (at, options) => api(at, options) },
   reminders: {
     // A private reminder is asked for only while the private notes are open anyway.
     vaults: () => (state.privateStatus.unlocked ? ['research', 'private'] : ['research']),

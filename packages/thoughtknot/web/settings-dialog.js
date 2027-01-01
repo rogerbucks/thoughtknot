@@ -58,6 +58,10 @@
     turnRemindersSet: 'Turn reminders on, and set when they wait',
     notifyNotificationAlert: 'notify notification alert nudge bell snooze do not disturb later due',
     help: 'Help',
+    research: 'Research',
+    researchSteps: 'Research steps',
+    offerSteps: 'Offer hypothesis, finding and thesis',
+    hypothesisThesis: 'research hypothesis evidence finding thesis workspace',
     helpWelcome: 'Help and welcome',
     openHelpShow: 'Open help, or show the welcome again',
     howGuideTour: 'how to guide tour tutorial learn start support',
@@ -756,6 +760,17 @@
         keywords: say('notifyNotificationAlert'),
       });
       hostEl.append(remind);
+    }
+    const steps = window.__TK_RESEARCH__?.settingsCard();
+    if (steps) {
+      tagSearchable(steps, {
+        tabId: 'appearance',
+        section: say('research'),
+        label: say('researchSteps'),
+        hint: say('offerSteps'),
+        keywords: say('hypothesisThesis'),
+      });
+      hostEl.append(steps);
     }
     const help = window.__TK_HELP__?.settingsCard();
     if (help) {

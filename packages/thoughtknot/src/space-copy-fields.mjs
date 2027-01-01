@@ -7,6 +7,8 @@ import { changeField, createField, listFields } from './core-repo-fields.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { eachText, readInner } from './space-copy-read.mjs';
 
+/** Leaves room for a number behind the name. */
+const NAME_WITH_NUMBER = 72;
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const needsOf = (field) => {
   const { start, end } = field.settings;
@@ -157,21 +159,37 @@ const swapIds = (text, ids) =>
   text.replace(/\[([^[\]]*)\]/g, (whole, id) => (ids.has(id) ? `[${ids.get(id)}]` : whole));
 
 /** A field there that means the same: its name, its kind, its currency, the dates it is between, and a formula or none. */
-function twinOf(field, there, ids) {
-  const twin = there.find((one) => same(one.name, field.name));
-  if (!twin || twin.kind !== field.kind) return null;
-  if ((twin.settings.currency ?? null) !== (field.settings.currency ?? null)) return null;
+const isTwin = (field, twin, ids) => {
+  if (twin.kind !== field.kind) return false;
+  if ((twin.settings.currency ?? null) !== (field.settings.currency ?? null)) return false;
   const isBetween = (end) => (ids.get(field.settings[end]) ?? null) === (twin.settings[end] ?? null);
-  if (!isBetween('start') || !isBetween('end')) return null;
+  if (!isBetween('start') || !isBetween('end')) return false;
   const [mine, theirs] = [formulaOf(field), formulaOf(twin)];
-  return (mine ? swapIds(mine, ids) : null) === (theirs ?? null) ? twin : null;
+  return (mine ? swapIds(mine, ids) : null) === (theirs ?? null);
+};
+
+const numbered = (name, n) => `${name.slice(0, NAME_WITH_NUMBER)} (${n})`;
+
+/**
+ * Also one that an earlier copy had to give a number, such as "Cost (2)". Else each copy would make one more. Only numbers
+ * that `freeName` would have given count, so a field such as "Revenue (2024)" is not taken for "Revenue". And two fields
+ * that are copied never end up as one: a field there is taken once, and one that has the name of another of them is its.
+ */
+function twinOf(field, there, ids, others) {
+  const named = (name) => there.filter((one) => same(one.name, name));
+  const found = named(field.name);
+  if (found.length === 0) return null;
+  for (let n = 2, more = named(numbered(field.name, n)); more.length > 0; n += 1, more = named(numbered(field.name, n)))
+    found.push(...more.filter((one) => !others.some((other) => same(other.name, one.name))));
+  const taken = new Set(ids.values());
+  return found.find((one) => !taken.has(one.id) && isTwin(field, one, ids)) ?? null;
 }
 
 function freeName(name, there) {
   const isTaken = (one) => there.some((field) => same(field.name, one));
   if (!isTaken(name)) return name;
   for (let n = 2; ; n += 1) {
-    const next = `${name.slice(0, 72)} (${n})`;
+    const next = numbered(name, n);
     if (!isTaken(next)) return next;
   }
 }
@@ -215,7 +233,12 @@ export function bringFields(joined, fields, ctx) {
   let made = 0;
   for (const field of fields) {
     const there = listFields(joined.db);
-    const twin = twinOf(field, there, ids);
+    const twin = twinOf(
+      field,
+      there,
+      ids,
+      fields.filter((other) => other !== field),
+    );
     let found = twin;
     if (twin && field.kind === 'choice') {
       const more = joinChoices(field, twin);

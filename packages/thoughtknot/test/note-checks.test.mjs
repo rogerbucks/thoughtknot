@@ -18,6 +18,7 @@ async function start(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-checks-'));
   const accessSecret = 'made-up-test-secret-0123456789';
   const srv = createStudioServer({
+    spaces: null,
     vaultRoot: path.join(dir, 'vault'),
     configDir: path.join(dir, 'config'),
     accessSecret,

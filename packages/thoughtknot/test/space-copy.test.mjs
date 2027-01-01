@@ -108,6 +108,7 @@ function fill({ repo, db, studioDb }) {
   });
   const place = repo.createPlacement({ parent_id: main.id, child_id: item.id, order_idx: 1 });
   repo.createEdge({ from_id: main.id, to_id: stays.id, kind: 'relates' });
+  repo.createEdge({ from_id: stays.id, to_id: main.id, kind: 'contradicts' });
   repo.createEdge({ from_id: main.id, to_id: item.id, kind: 'relates', properties_json: { why: 'within' } });
   db.prepare('INSERT INTO node_tags (node_id, tag, created_at) VALUES (?, ?, ?)').run(
     item.id,
@@ -123,7 +124,7 @@ test('a note goes with its items, fields and links, and what stays is words', as
   await inside(a, ({ studioDb }) => createField(studioDb, { name: 'stage', kind: 'choice', choices: ['Open'] }));
   const look = await copies(first, '/look', { ids: [main.id] });
   assert.deepEqual(look.json.goes, { notes: 1, items: 1, files: 0 });
-  assert.equal(look.json.stays.links, 1);
+  assert.deepEqual([look.json.stays.links, look.json.stays.against], [2, 1]);
 
   const made = await copy(first, { ids: [main.id] }, { code: a });
   assert.equal(made.status, 201, JSON.stringify(made.json));
@@ -185,6 +186,43 @@ test('asking again makes no second copy, and a second copy gets ids of its own',
   const inner = rows.find((row) => row.title === 'Item' && row.id !== item.id);
   assert.match(words(other), new RegExp(`tk:note/${inner.id}\\?as=card`));
   assert.equal(other.content_json.includes(item.id), false);
+});
+
+test('a field that needs a number there gets it once, and the next copy uses it', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const { main } = await inside(first, fill);
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Stage', kind: 'text' }));
+  for (let turn = 0; turn < 3; turn += 1) await copy(first, { ids: [main.id] }, { code: a });
+  const names = await inside(a, ({ db }) => listFields(db).map(({ name }) => name));
+  assert.deepEqual(names.sort(), ['Cost', 'Stage', 'Stage (2)']);
+});
+
+test('two fields of a note stay two, also when one is named as a numbered copy of the other', async (t) => {
+  const { first, a, inside, live, copy } = await start(t);
+  const main = await inside(first, ({ studioDb, repo }) => {
+    const one = createField(studioDb, { name: 'Stage', kind: 'text' });
+    const two = createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+    return note(repo, 'Main', { properties_json: { [one.key]: 'alpha', [two.key]: 'beta' } });
+  });
+  await inside(a, ({ studioDb }) => {
+    createField(studioDb, { name: 'Stage', kind: 'number' });
+    createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+  });
+  await copy(first, { ids: [main.id] }, { code: a });
+  const [row] = await live(a);
+  assert.deepEqual(Object.values(JSON.parse(row.properties_json)).sort(), ['alpha', 'beta']);
+});
+
+test('a field with a year in its name is not taken for a numbered copy', async (t) => {
+  const { first, a, inside, copy } = await start(t);
+  const main = await inside(first, ({ studioDb, repo }) => {
+    const cost = createField(studioDb, { name: 'Cost', kind: 'number' });
+    return note(repo, 'Main', { properties_json: { [cost.key]: 12 } });
+  });
+  await inside(a, ({ studioDb }) => createField(studioDb, { name: 'Cost (2024)', kind: 'number' }));
+  await copy(first, { ids: [main.id] }, { code: a });
+  const names = await inside(a, ({ db }) => listFields(db).map(({ name }) => name));
+  assert.deepEqual(names.sort(), ['Cost', 'Cost (2024)']);
 });
 
 test('a move bins the original only while both are as they were, and Undo brings it back', async (t) => {

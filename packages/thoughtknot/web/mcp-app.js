@@ -1093,15 +1093,17 @@
 
   function renderPublisherLens(root) {
     const ctx = state.publishContext || state.lastWorkspaceLens || 'mission';
+    // A record in no topic is in each of them.
+    const listHere = (key) => byTopic(getStoreList(key));
     const stack = mk('div');
     stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
     if (window.__TK_STAGE6__) {
       stack.appendChild(
         window.__TK_STAGE6__.renderPublishControlsCard({
-          goals: getStoreList('goals'),
-          outcomes: getStoreList('outcomes'),
-          risks: getStoreList('risks'),
-          schedule: getStoreList('schedule'),
+          goals: listHere('goals'),
+          outcomes: listHere('outcomes'),
+          risks: listHere('risks'),
+          schedule: listHere('schedule'),
           publishContext: ctx,
           backLens: state.lastWorkspaceLens || 'mission',
           onContextChange: (nextCtx) => {
@@ -1119,10 +1121,7 @@
     }
 
     const topicPages = state.pages.filter((p) => p && SCOPE.inScope(p, state.researchScope));
-    const activePage =
-      state.activePageId === '__live__'
-        ? null
-        : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+    const activePage = SCOPE.pageToShow(state.pages, state.researchScope, state.activePageId);
     const activePresetId = state.presetOverridden
       ? state.presetId
       : activePage?.preset_id || state.presetId || 'tufte-doc';
@@ -1323,23 +1322,23 @@
       }
     } else {
       if (ctx === 'dashboard') {
-        for (const n of getStoreList('now').slice(0, 8)) appendRecordBlock('now', n);
-        for (const o of getStoreList('outcomes').slice(0, 6)) appendRecordBlock('outcomes', o);
-        for (const g of getStoreList('goals').slice(0, 6)) appendRecordBlock('goals', g);
-        for (const r of getStoreList('risks').slice(0, 6))
+        for (const n of listHere('now').slice(0, 8)) appendRecordBlock('now', n);
+        for (const o of listHere('outcomes').slice(0, 6)) appendRecordBlock('outcomes', o);
+        for (const g of listHere('goals').slice(0, 6)) appendRecordBlock('goals', g);
+        for (const r of listHere('risks').slice(0, 6))
           appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
-        for (const iss of getStoreList('issues').slice(0, 6)) appendRecordBlock('issues', iss);
+        for (const iss of listHere('issues').slice(0, 6)) appendRecordBlock('issues', iss);
       }
       if (ctx === 'canvas' || ctx === 'all') {
         appendInkBlock();
         for (const it of state.items) appendRecordBlock('items', it, { badge: it.trust_status || 'not checked' });
       }
       if (ctx === 'mission' || ctx === 'all') {
-        for (const g of getStoreList('goals')) appendRecordBlock('goals', g);
-        for (const o of getStoreList('outcomes')) appendRecordBlock('outcomes', o);
+        for (const g of listHere('goals')) appendRecordBlock('goals', g);
+        for (const o of listHere('outcomes')) appendRecordBlock('outcomes', o);
       }
       if (ctx === 'plan' || ctx === 'all') {
-        for (const s of getStoreList('schedule')) {
+        for (const s of listHere('schedule')) {
           appendRecordBlock('schedule', s, {
             metaNote: s.target_date
               ? say('target', { date: formats().day(s.target_date) })
@@ -1348,10 +1347,10 @@
                 : '',
           });
         }
-        for (const n of getStoreList('now')) appendRecordBlock('now', n);
+        for (const n of listHere('now')) appendRecordBlock('now', n);
       }
       if (ctx === 'finance' || ctx === 'all') {
-        for (const sp of getStoreList('spend_ongoing')) {
+        for (const sp of listHere('spend_ongoing')) {
           appendRecordBlock('spend_ongoing', sp, {
             metaNote: sp.monthly
               ? say('monthly', { monthly: sp.monthly })
@@ -1360,16 +1359,15 @@
                 : '',
           });
         }
-        for (const sp of getStoreList('spend_one_off')) {
+        for (const sp of listHere('spend_one_off')) {
           appendRecordBlock('spend_one_off', sp, { metaNote: sp.amount ? say('oneOff', { amount: sp.amount }) : '' });
         }
-        for (const c of getStoreList('contracts')) appendRecordBlock('contracts', c);
-        for (const a of getStoreList('assets')) appendRecordBlock('assets', a);
+        for (const c of listHere('contracts')) appendRecordBlock('contracts', c);
+        for (const a of listHere('assets')) appendRecordBlock('assets', a);
       }
       if (ctx === 'governance' || ctx === 'all') {
-        for (const r of getStoreList('risks'))
-          appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
-        for (const iss of getStoreList('issues')) appendRecordBlock('issues', iss);
+        for (const r of listHere('risks')) appendRecordBlock('risks', r, { badge: r.severity || r.status || 'risk' });
+        for (const iss of listHere('issues')) appendRecordBlock('issues', iss);
       }
       if (ctx === 'research' || ctx === 'all') {
         for (const q of state.questions) {
@@ -2772,6 +2770,9 @@
     isOverNotes: () => Boolean(stage2Host?.isOverlayOpen()),
     isReady: () => Boolean(state.runtime && !state.setupStatus?.needsSetup),
     // Private notes are never in this app, so their reminders are not either.
+    research: {
+      ask: typeof window.__tkHostApi === 'function' ? (at, options) => window.__tkHostApi(at, options) : null,
+    },
     reminders: {
       isInside: typeof window.__tkHostApi !== 'function',
       remind: (_vault, body) => stage2Host?.coreApi('/reminders', body ? { method: 'POST', body } : {}),
@@ -2850,13 +2851,12 @@
     if (el.btnReview) el.btnReview.classList.toggle('active', state.lens === 'review');
     if (el.btnHistory) el.btnHistory.classList.toggle('active', state.lens === 'history');
     const isPub = state.lens === 'publisher';
-    const pubCtx = state.publishContext || state.lastWorkspaceLens || 'mission';
     const activeViewDef = VIEW_REG ? VIEW_REG.getViewDef(state.lens) : null;
-    const pubViewDef = VIEW_REG ? VIEW_REG.getViewDef(pubCtx) : null;
     const isResearchScoped = Boolean(
       activeViewDef?.group === 'research' ||
       state.lens === 'review' ||
-      (isPub && (pubCtx === 'canvas' || pubCtx === 'all' || pubViewDef?.researchScoped)),
+      // The page is of the chosen topic in every context, so the choice is there too.
+      isPub,
     );
     if (el.researchAreaWrap) el.researchAreaWrap.hidden = !isResearchScoped;
     el.lensStage.hidden = false;
@@ -3996,6 +3996,7 @@
   };
   // Topic: one choice, made here or in a container, for every research screen (#3336).
   function setResearchScope(scope) {
+    if (scope !== state.researchScope && state.activePageId !== '__live__') state.activePageId = null;
     state.researchScope = scope;
     state.activeTopic = SCOPE.saveAreaFor(scope, state.topics);
     return callTool('thoughtknot_app_snapshot', { topic: state.activeTopic })

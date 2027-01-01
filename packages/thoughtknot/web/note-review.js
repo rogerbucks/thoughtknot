@@ -17,6 +17,8 @@ import { wordsFor } from './words.js';
 const say = wordsFor('review', {
   answer: 'Look at both sides',
   answerIt: 'You answer this in the note, where the evidence for and against it is.',
+  aboutGone: 'The note this was about is gone from Research. In your private note you can take the link away.',
+  openPrivate: 'Open the private note',
   all: 'See everything that waits',
   allDone: 'Nothing is waiting for you.',
   also: { one: 'Also changes {count} other note.', other: 'Also changes {count} other notes.' },
@@ -239,15 +241,25 @@ const IN_NOTE = new Set(['challenge', 'recheck']);
 function drawInNote(ctx, one) {
   const { doc, screen, local } = ctx;
   const acts = mk(doc, 'div', 'tk-rev-acts');
+  const { about } = one.note;
   const open = async () => {
+    if (about?.isGone) {
+      local.wantResearch = about.from;
+      return ctx.openNote(about.from);
+    }
+    if (about) {
+      return ctx.screen.host.privateNotes?.openIn(about.id, 'research', { isEvidence: true });
+    }
     if (local.activeContainerId === one.note.id) return openResearch(ctx, one.note, screen.moreButton());
     local.wantResearch = one.note.id;
     return ctx.openNote(one.note.id);
   };
-  acts.append(button(doc, 'answer', say('answer'), () => void screen.run(open), 'is-main'));
+  acts.append(
+    button(doc, 'answer', say(about?.isGone ? 'openPrivate' : 'answer'), () => void screen.run(open), 'is-main'),
+  );
   const note = (text) => mk(doc, 'p', 'tk-nm-note', text);
   const lines = one.causes ? one.causes.map(note) : [one.why, one.who && madeBy(one)].filter(Boolean).map(note);
-  const how = mk(doc, 'p', 'tk-nm-note', say('answerIt'));
+  const how = mk(doc, 'p', 'tk-nm-note', say(about?.isGone ? 'aboutGone' : 'answerIt'));
   return [mk(doc, 'p', 'tk-rev-title', one.label), ...lines, how, acts];
 }
 

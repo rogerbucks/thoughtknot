@@ -13,6 +13,7 @@ import { lessAction, startLess } from './less-on-screen.js';
 import { startPlainSigns } from './plain-signs.js';
 import { startProblems } from './problem-report.js';
 import { createReminders, remindersAction } from './reminders.js';
+import { createResearchSwitch } from './research-switch.js';
 import { startSpaces } from './spaces-ui.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { actionSource, hereSource, isNote, noteSource } from './palette-sources.js';
@@ -319,6 +320,8 @@ export function startShell(host, list = appActions) {
     reminders.start();
   }
   const remind = reminders ? [remindersAction(() => reminders.open())] : [];
+  if (globalThis.window && host.research)
+    globalThis.window.__TK_RESEARCH__ = createResearchSwitch({ doc, host: host.research, setStatus });
   const screenNow = () =>
     isOverNotes() ? 'notes' : own.find((one) => one.id.startsWith('go.') && one.state()?.off)?.id.slice(3);
   const problems = startProblems({ doc, api: host.api, callTool: host.callTool, setStatus, screenNow });

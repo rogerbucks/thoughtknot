@@ -76,9 +76,9 @@ export function makeVault(t, { area = false } = {}) {
 export async function openRealScreen(
   t,
   at = 'garden',
-  { assistant = false, bridge = false, area = false, from = null } = {},
+  { assistant = false, bridge = false, area = false, from = null, beside = null } = {},
 ) {
-  // `from` is another screen: its vault and browser, opened again.
+  // `from` is another screen: its vault and browser, opened again. `beside` is a private vault, and what the app gives for it.
   const { db, repo, dir } = from ?? makeVault(t, { area });
   const storage = from?.storage ?? makeStorage();
   // Files are kept beside the vault, without a key here.
@@ -99,7 +99,7 @@ export async function openRealScreen(
       if (url.searchParams.get('by')) fx.device = url.searchParams.get('by');
       let [status, text] = [200, ''];
       const res = { writeHead: (code) => ((status = code), res), end: (part = '') => (text += part) };
-      const coordinator = { researchDb: db, researchRepo: repo };
+      const coordinator = { researchDb: db, researchRepo: repo, ...beside?.vault };
       const route = user ? asOwner(handleCoreRoutes) : handleCoreRoutes;
       try {
         await route({ req, res, method, pathname: url.pathname, url, coordinator, store });
@@ -154,6 +154,7 @@ export async function openRealScreen(
       userApi: () => (assistant ? null : serve(true)),
       checkUrl: (id) => `http://127.0.0.1:1/app?note=${id}`,
       onChecked: async () => refreshed.push(1),
+      ...(beside ? { privateNotes: beside.host } : {}),
     },
   });
   // On a slow computer the screen is drawn in several steps, and only all of them together can be pressed.

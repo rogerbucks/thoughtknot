@@ -162,6 +162,8 @@ as in [workspaces.md](workspaces.md).
 - **Everything about it is saved in the private vault:** the challenge, its answer, its reminder, and any change of state,
   likelihood or rationale that the user makes for a private reason. The app asks "Is the reason private?" when a private challenge is
   open. The browser lays these over the research note.
+- Hold, Mark as checked, Revise and Open it again save in Research without that question. The app says there that
+  assistants can read the research note.
 - **The research note doesn't change at all:** not its row, version number, date, history or baselines. So an assistant, an export, a
   log or a site has nothing to filter, and nothing that hints at a gap.
 - Marks and confidence are worked out twice: with private notes for the user's screen, and from research notes alone for everything
@@ -171,6 +173,11 @@ as in [workspaces.md](workspaces.md).
 - If the research note is gone, the private side says "The note this was about is gone", to the user only.
 - After a restore, and at each unlock, the app compares the two sides and shows the user what no longer matches. It drops nothing.
 - While private notes are locked, the browser always says "Private notes are locked and not counted", whether or not any apply.
+- In the app beside an assistant it says "Private notes are not counted here", always.
+- What rests on a research note that a private one speaks against is to be looked at again too. That is answered in Private, apart from
+  what research notes say, and waits in the review of Private.
+- Nothing private is ever in a copy to another workspace. Before one, the app says how many notes that speak against it stay behind,
+  counted from research notes alone.
 
 ## The switch for each workspace _(Proposed)_
 
@@ -226,7 +233,10 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
   copies.
 - **`research` is no evidence.** Like `reasons`, it is left out of the words of a source and of search, and a text in it that names a hidden note
   goes as a whole.
-- **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user.
+- **Suggestions have their own place,** `research_suggested` in the content. Accepting one writes `research`, as the user. It holds a step,
+  what would refute it, a result, a likelihood or what evidence is missing, and the user takes or drops each part. A new
+  one needs the steps on, and a part that does not fit the step is refused when taken. At most 50
+  notes can hold one at a time. That limit is for the workspace, not yet for each connection.
 - **An older version has no guard.** So the app looks in the log for who wrote the part. When that was not the user, it is shown as a suggestion.
 - **Tidying the log** never merges an entry that changes `research`. Emptying the Bin leaves challenges, until the challenged note itself is emptied out of it.
 - **Parked until an event** waits for one of two things that the app can see: the note is used in a new decision, or the evidence changes.
@@ -235,7 +245,7 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
 
 ### The order
 
-Each part is a pull request of its own. Until part 7 the switch is not in Settings, so nobody sees a half-built step.
+Each part is a pull request of its own. The switch reached Settings with part 7, once the steps worked as a whole.
 
 | Part | Holds |
 |---|---|

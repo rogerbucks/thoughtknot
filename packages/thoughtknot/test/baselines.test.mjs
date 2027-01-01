@@ -437,7 +437,7 @@ test('the app says who writes: the user in the browser, and nobody for a feed or
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-base-web-'));
   const secret = crypto.randomUUID();
   const paths = { vaultRoot: path.join(dir, 'vault'), configDir: path.join(dir, 'config') };
-  const app = createStudioServer({ ...paths, accessSecret: secret, researchKeyHex: KEY, dbPollMs: 0 });
+  const app = createStudioServer({ spaces: null, ...paths, accessSecret: secret, researchKeyHex: KEY, dbPollMs: 0 });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await new Promise((resolve) => app.server.close(resolve));

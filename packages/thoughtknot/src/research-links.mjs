@@ -4,12 +4,13 @@
 import { joinedTo } from './core-repo-groups.mjs';
 import { updateEdge } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { isByMe, needMe } from './research-guard.mjs';
+import { isByMe, needMe, suggestedIn } from './research-guard.mjs';
 import { hasMarks } from './research-challenge-guard.mjs';
 import { challengesOf } from './research-challenges.mjs';
 import { LEVELS, confidenceOf, sureOf } from './research-confidence.mjs';
 import { earlierOf, isMyLink } from './research-mine.mjs';
 import { recheckIn } from './research-recheck.mjs';
+import { readSuggestion } from './research-shape.mjs';
 import { hasSteps, needSteps, stepOf } from './research-steps.mjs';
 import { Refusal } from './schema.mjs';
 
@@ -43,26 +44,34 @@ const isThere = (db, id) => (db.prepare('SELECT 1 FROM nodes WHERE id = ? AND de
 
 const isFor = (one) => one.isMine && !one.isFrom && one.kind !== 'rests_on';
 
-/** What the screen shows of a note. Only what the user stands behind counts as evidence. */
-export function readResearch(studioDb, id) {
-  const node = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
+/**
+ * What the screen shows of a note. Only what the user stands behind counts as evidence. `also` has what private notes say
+ * of it, for the user's own screen (research-private.mjs). Nothing here is stored.
+ */
+export function readResearch(studioDb, id, also = null) {
+  const { db } = studioDb;
+  const node = db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!node) throw new Refusal('not_found', `Node not found: ${id}`);
   // A warning shows also with the steps off.
-  const all = challengesOf(studioDb.db, id);
-  const recheck = recheckIn(studioDb.db)(id);
-  const marks = { challenges: all.map(({ from, ...one }) => ({ ...one, from: isThere(studioDb.db, from) })), recheck };
-  const isOn = hasSteps(studioDb);
+  const own = challengesOf(db, id).map((one) => ({ ...one, from: isThere(db, one.from) }));
+  const all = [...own, ...(also?.challenges ?? [])];
+  const recheck = recheckIn(db, also?.recheck)(id);
+  const marks = { challenges: all, recheck };
+  const isOn = also?.isOn ?? hasSteps(studioDb);
   if (!isOn && !all.length && !recheck.length) return { isOn: false };
-  const read = studioDb.db.prepare('SELECT * FROM nodes WHERE id = ?');
+  const read = db.prepare('SELECT * FROM nodes WHERE id = ?');
   const strength = ({ note }) => LEVELS.indexOf(sureOf(read.get(note.id), (one) => stepOf(studioDb, one)));
   // What is best founded comes first, so the strongest evidence against the note is not at the end of a list.
   const links = linksOf(studioDb, id).sort((a, b) => strength(b) - strength(a));
-  const step = stepOf(studioDb, node, { hasEvidence: links.some(isFor) });
-  const shown = { isOn, canChange: isByMe(), rev: node.rev, step, links, ...marks };
+  const shownLinks = [...links, ...(also?.links ?? [])];
+  const step = stepOf(studioDb, node, { hasEvidence: shownLinks.some(isFor) });
+  const shown = { isOn, canChange: isByMe(), rev: node.rev, step, links: shownLinks, ...marks };
+  // A suggestion shows only where it can be taken over, and with the steps on.
+  if (isOn && shown.canChange) shown.suggested = readSuggestion(suggestedIn(node.content_json));
   if (!step) return shown;
   const open = all.filter((one) => one.state === 'open');
-  const confidence = confidenceOf(studioDb.db, node, links, (one) => stepOf(studioDb, one), open);
-  return { ...shown, confidence, earlier: earlierOf(studioDb.db, node) };
+  const confidence = confidenceOf(db, node, shownLinks, (one) => stepOf(studioDb, one), open);
+  return { ...shown, confidence, earlier: earlierOf(db, node) };
 }
 
 /** Whether `to` rests on `from` already, with others in between or not. A suggestion doesn't count until the user agrees. */

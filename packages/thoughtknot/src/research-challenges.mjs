@@ -30,7 +30,7 @@ export function entriesOf(db, note = null) {
 }
 
 /** The decisions that rest on a note. A suggestion doesn't count until the user agrees. */
-const decisionsOn = (db, id) =>
+export const decisionsOn = (db, id) =>
   db
     .prepare(
       `SELECT n.*, json_object('id', e.id, 'properties_json', e.properties_json) AS link FROM edges e JOIN nodes n ON n.id = e.from_id AND n.deleted_at IS NULL
@@ -40,20 +40,24 @@ const decisionsOn = (db, id) =>
     .filter((one) => startsAs(one) === 'frozen' && isMyLink(db, JSON.parse(one.link)))
     .map((one) => one.id);
 
-/** What the user had in front of them. When any of it changes, the answer is asked for again. */
-function seenNow(db, { note, from, why }) {
+/**
+ * What the user had in front of them. When any of it changes, the answer is asked for again. `about` has the statement and
+ * the decisions of a note that is in the other vault.
+ */
+function seenNow(db, { note, from, why }, about = null) {
   const source = read(db, from);
   const words = source ? sha256Canonical([wordsOf(source)]) : null;
-  return { statement: read(db, note)?.title ?? null, words, why, decisions: decisionsOn(db, note) };
+  const { statement, decisions } = about ?? { statement: read(db, note)?.title, decisions: decisionsOn(db, note) };
+  return { statement: statement ?? null, words, why, decisions };
 }
 
 /** When the user gave the result that the note has now. */
 const resultAt = (db, note) => heldIn(read(db, note)?.content_json)?.result?.[0]?.at ?? null;
 
-function cameBack(db, challenge, { saw, until, ...answer }) {
+function cameBack(db, challenge, { saw, until, ...answer }, about) {
   // Settling the note was the answer, so it goes with the result, as by Undo.
   if (answer.kind === 'settled' && answer.result !== resultAt(db, challenge.note)) return 'settled';
-  const now = seenNow(db, challenge);
+  const now = seenNow(db, challenge, about);
   if (now.statement !== saw.statement) return 'statement';
   // Evidence that is gone says nothing new.
   if ((now.words !== null && now.words !== saw.words) || now.why !== saw.why) return 'evidence';
@@ -62,7 +66,7 @@ function cameBack(db, challenge, { saw, until, ...answer }) {
 }
 
 /** One challenge as it stands: 'check' until the user looked at it, 'open', 'answered', or 'gone' once they took it away. */
-function standing(db, entries) {
+function standing(db, entries, about) {
   const mine = entries.filter((one) => one.isMe);
   // What the user stands behind is not reworded by someone else.
   const told = (mine.length > 0 ? mine : entries).findLast((one) => one.kind === 'open') ?? entries[0];
@@ -83,23 +87,23 @@ function standing(db, entries) {
   if (!last) return { ...one, state: 'check' };
   if (last.kind === 'taken') return { ...one, state: 'gone' };
   if (last.kind === 'open') return { ...one, state: 'open' };
-  const back = cameBack(db, one, last);
+  const back = cameBack(db, one, last, about);
   const { kind, why: reason = '', tests = [], until = null, at } = last;
   return { ...one, state: back ? 'open' : 'answered', back, answer: { kind, why: reason, tests, until, at } };
 }
 
 /** The challenges of a note, or of every note. */
-export function challengesOf(db, note = null) {
+export function challengesOf(db, note = null, about = null) {
   if (!hasMarks(db)) return [];
   const byId = new Map();
   for (const one of entriesOf(db, note)) {
     if (!one.id || (note === null && !read(db, one.note))) continue;
     byId.set(`${one.note} ${one.id}`, [...(byId.get(`${one.note} ${one.id}`) ?? []), one]);
   }
-  return [...byId.values()].map((entries) => standing(db, entries)).filter((one) => one.state !== 'gone');
+  return [...byId.values()].map((entries) => standing(db, entries, about)).filter((one) => one.state !== 'gone');
 }
 
-export const openOn = (db, note) => challengesOf(db, note).filter((one) => one.state === 'open');
+export const openOn = (db, note, about = null) => challengesOf(db, note, about).filter((one) => one.state === 'open');
 
 function readAnswer({ kind, why = '', tests = [], until = null }) {
   if (!['keep', 'later', 'again'].includes(kind)) throw new Refusal('schema', 'Keep it, look later, or open it again.');
@@ -114,25 +118,27 @@ function readAnswer({ kind, why = '', tests = [], until = null }) {
 }
 
 /** The user's answer to one challenge. `seen` is the newest entry that they saw. */
-export function answerChallenge(repo, given) {
+export function answerChallenge(repo, given, { about = null } = {}) {
   needMe();
   if (!isPlainObject(given)) throw new Refusal('schema', 'An answer is needed.');
   const { note, id, seen } = given;
   const answer = readAnswer(given);
   return repo.studioDb.writeImmediate((db) => {
-    const one = challengesOf(db, String(note)).find((it) => it.id === id);
+    const one = challengesOf(db, String(note), about).find((it) => it.id === id);
     if (!one) throw new Refusal('not_found', 'That is no longer there.');
-    if (one.rev !== seen) throw new Refusal('conflict', 'This changed while you were reading it. Look again.');
+    const now = about?.rev ?? read(db, String(note))?.rev;
+    if (one.rev !== seen || (given.rev !== undefined && given.rev !== now))
+      throw new Refusal('conflict', 'This changed while you were reading it. Look again.');
     const { link, from, source, statement, why } = one;
     if (answer.kind === 'again') logChallenge(db, { kind: 'open', note, id, link, from, source, statement, why });
-    else logChallenge(db, { ...answer, note, id, saw: seenNow(db, one) });
-    return challengesOf(db, note).find((it) => it.id === id);
+    else logChallenge(db, { ...answer, note, id, saw: seenNow(db, one, about) });
+    return challengesOf(db, note, about).find((it) => it.id === id);
   }).result;
 }
 
 /** Settling or withdrawing a note with a reason answers all that was open on it: the user had both sides in front of them. */
-export function answerAll(db, note, { is, why }) {
+export function answerAll(db, note, { is, why }, about = null) {
   const result = resultAt(db, note);
-  for (const one of openOn(db, note))
-    logChallenge(db, { kind: 'settled', is, why, result, note, id: one.id, saw: seenNow(db, one) });
+  for (const one of openOn(db, note, about))
+    logChallenge(db, { kind: 'settled', is, why, result, note, id: one.id, saw: seenNow(db, one, about) });
 }

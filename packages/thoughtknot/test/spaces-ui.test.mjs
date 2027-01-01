@@ -210,6 +210,22 @@ test('going back to a backup asks first, and only the first workspace has no suc
   assert.deepEqual(asked, [[`/api/host/spaces/${THERE}/restore`, { research: 'r1' }]]);
 });
 
+test('after going back to a backup, the page says what became stricter before it loads again', async () => {
+  const spaces = [line(THERE, 'My notes'), line(HERE, 'Client A')].map((one) => ({
+    ...one,
+    isFirst: one.code === THERE,
+  }));
+  const { press, read, went } = await opened({ spaces, more: { isNowChecked: true } });
+  await press('Change Client A');
+  await press('Go back to a backup');
+  await press('Use this one');
+  await press('Use this one');
+  assert.match(read(), /after you check them/);
+  assert.deepEqual(went, []);
+  await press('Open it');
+  assert.deepEqual(went, ['http://localhost/now']);
+});
+
 /** The window with one assistant, and an app that wants to know who it is when an assistant gets more. */
 async function withAssistants({ accepts = ['trusted'], asks = [], spaces: given = [HERE], olds = [], ...more } = {}) {
   const jobs = Object.fromEntries(

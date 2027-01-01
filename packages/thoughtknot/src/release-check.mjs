@@ -32,7 +32,7 @@ function read(server, at, client = http) {
       let text = '';
       res.setEncoding('utf8');
       res.on('data', (part) => (text += part));
-      res.on('end', () => resolve({ status: res.statusCode, text }));
+      res.on('end', () => resolve({ status: res.statusCode, text, goesTo: res.headers.location ?? '' }));
       res.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new Error('no answer')));
@@ -45,7 +45,9 @@ async function testWeb(server) {
   try {
     const health = await ask('/api/health');
     if (health.status !== 200 || JSON.parse(health.text).ok !== true) return 'The app does not answer as it should.';
-    const page = await ask('/');
+    let page = await ask('/');
+    // The page is that of a workspace, at an address of its own on the same server.
+    if (page.status === 302 && page.goesTo.startsWith('/s/')) page = await ask(page.goesTo);
     return page.status === 200 && page.text.includes('<html') ? '' : 'The page of the app does not open.';
   } catch (err) {
     // It answered with its certificate, so it is up. Its page can't be read safely, so that is not tested.

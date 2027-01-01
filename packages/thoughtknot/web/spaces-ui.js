@@ -68,6 +68,7 @@ const say = wordsFor('workspaces', {
   restored: '{name} is as it was {when}.',
   restoredChecked:
     '{name} is as it was {when}. It uses changes by assistants after you check them, because its setting from before could not be read. You can change that.',
+  restoredOpen: 'Open it',
   restoreSure: 'Put back the notes from {when}?',
   save: 'Save',
   saved: 'Saved.',
@@ -529,7 +530,19 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
         take(answer);
         const said = say(answer.isNowChecked ? 'restoredChecked' : 'restored', { name: nameOf(one), when });
         // What this page shows is from before.
-        if (one.code === here()?.code) return go(doc.defaultView.location.href);
+        if (one.code === here()?.code) {
+          const open = () => go(doc.defaultView.location.href);
+          if (!answer.isNowChecked) return open();
+          // It has to be read before the page loads again, and nothing on the page from before can be used until then.
+          hold(true);
+          const next = button(say('restoredOpen'), 'tk-less-btn is-main', open);
+          const why = mk(doc, 'p', '', said);
+          why.id = 'tk-space-stricter';
+          // Read out with the button, which is where a screen reader is.
+          next.setAttribute('aria-describedby', why.id);
+          show(nameOf(one), null, why, next);
+          return next.focus();
+        }
         drawAll();
         return tell(said);
       });

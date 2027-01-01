@@ -22,6 +22,7 @@ const WRONG = 'ab'.repeat(32);
 async function start(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-recover-'));
   const { server } = createStudioServer({
+    spaces: null,
     vaultRoot: root,
     configDir: path.join(root, '.config'),
     researchKeyHex: 'cd'.repeat(32),

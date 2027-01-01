@@ -13,18 +13,27 @@ const SAYS = {
 };
 const named = (title) => `“${title || 'Untitled'}”`;
 
-export function researchCards(db) {
+/** `research` tells of the research notes that private ones speak about, for the review of Private. */
+export function researchCards(db, research = null) {
   const titleOf = db.prepare('SELECT title FROM nodes WHERE id = ?').pluck();
-  const against = challengesOf(db)
+  const all = challengesOf(db).flatMap((one) => {
+    const about = research?.of(one.note);
+    if (!about) return [one];
+    // Its title and the decisions on it are in Research, and they can open an answered one again.
+    const now = about.now ? challengesOf(db, one.note, about.now).find(({ id }) => id === one.id) : one;
+    return now ? [{ ...now, about }] : [];
+  });
+  const against = all
     .filter((one) => one.state !== 'answered')
     .map((one) => {
-      const note = { id: one.note, title: titleOf.get(one.note) || 'Untitled' };
+      const about = one.about && { about: { id: one.about.id, isGone: one.about.isGone, from: one.from } };
+      const note = { id: one.note, title: one.about?.title || titleOf.get(one.note) || 'Untitled', ...about };
       const isToCheck = one.state === 'check';
       const label = `${named(one.source)} ${isToCheck ? 'may speak' : 'speaks'} against ${named(note.title)}`;
       const says = { why: one.why || null, who: one.who, job: null, at: one.at };
       return { id: `challenge/${one.id}`, kind: 'challenge', label, note, ...says, weight: isToCheck ? 2.5 : 0.2 };
     });
-  const again = listRecheck(db).map(({ note, causes }) => ({
+  const again = [...listRecheck(db), ...(research?.recheck() ?? [])].map(({ note, causes }) => ({
     ...{ id: `recheck/${note.id}`, kind: 'recheck', label: `Look at ${named(note.title)} again`, note, weight: 0.3 },
     ...{ why: null, who: null, job: null, at: '' },
     causes: causes.map(({ title, why }) => `It rests on ${named(title)}, which ${SAYS[why]}.`),
