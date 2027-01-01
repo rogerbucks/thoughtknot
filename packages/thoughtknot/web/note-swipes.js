@@ -29,7 +29,7 @@ const READ = new Set(['flow', 'columns', 'grid', 'document', 'main', 'gallery', 
 const OWN = 'input, textarea, select, audio, video, canvas, [role="slider"], [contenteditable]:focus, [data-view]';
 
 /** Calls `done` with `left`, `right`, `up` or `down` after one quick, straight swipe that `may` allows where it starts. */
-function watchSwipe(el, { may, done }) {
+function watchSwipe(el, { may, done, isDragging = () => false }) {
   let from = null;
   const on = (type, fn) => el.addEventListener?.(type, fn, { passive: true });
   on('touchstart', (ev) => {
@@ -38,6 +38,10 @@ function watchSwipe(el, { may, done }) {
     from = isOne && may(touch, ev.target) ? { x: touch.clientX, y: touch.clientY, at: ev.timeStamp } : null;
   });
   on('touchcancel', () => (from = null));
+  // A press that was held has picked an item up, and then the finger moves that. By the end nothing tells so any more.
+  on('touchmove', (ev) => {
+    if (ev.defaultPrevented || isDragging()) from = null;
+  });
   on('touchend', (ev) => {
     const start = from;
     from = null;
@@ -51,10 +55,14 @@ function watchSwipe(el, { may, done }) {
   });
 }
 
-/** Whether something between here and the note can be scrolled sideways, such as a wide table. */
-function scrollsAside(target, scroll) {
+/**
+ * Whether the finger is for something between here and the note: what scrolls sideways, such as a wide table, or what is moved
+ * by it, such as a chosen drawing, its eraser or the edge of a picture. Those tell the browser to leave the finger alone.
+ */
+function goesByFinger(target, scroll) {
   for (let at = target; at; at = at.parentElement) {
-    const { overflowX } = globalThis.getComputedStyle?.(at) ?? {};
+    const { overflowX, touchAction } = globalThis.getComputedStyle?.(at) ?? {};
+    if (touchAction === 'none') return true;
     if (at.scrollWidth > at.clientWidth + 1 && (overflowX === 'auto' || overflowX === 'scroll')) return true;
     if (at === scroll) return false;
   }
@@ -75,15 +83,15 @@ export function bindSwipes(ctx, screen) {
     Boolean(local.editing || local.cellEdit || ctx.inkController?.getState().drawMode || ctx.show?.isOn()) ||
     Boolean(view?.getSelection?.()?.toString());
   watchSwipe(ui.scroll, {
+    isDragging: () => hostEl.classList.contains('is-dragging'),
     may: ({ clientX: x }, target) =>
       x > EDGE &&
       x < view.innerWidth - EDGE &&
       !isBusy() &&
       READ.has(screen.lastView?.eff.layout_mode) &&
-      !scrollsAside(target, ui.scroll),
+      !goesByFinger(target, ui.scroll),
     done(way) {
-      // A press that was held picks an item up, and then the finger moves that.
-      if (isBusy() || ui.treeHost.querySelector?.('.is-dragged') || !['left', 'right'].includes(way)) return;
+      if (isBusy() || !['left', 'right'].includes(way)) return;
       const isTurned = view.getComputedStyle(ui.scroll).direction === 'rtl';
       goBeside(ctx, (way === 'left') === isTurned ? -1 : 1);
     },

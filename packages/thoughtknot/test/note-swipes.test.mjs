@@ -9,7 +9,10 @@ async function start(t, { width = 390, look = {}, prefs = null } = {}) {
   const before = globalThis.window;
   globalThis.window = { ...before, __TK_UI_PREFS__: { getPrefs: () => prefs ?? {}, subscribe() {} } };
   const style = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = (el) => ({ overflowX: el.aside ? 'auto' : 'visible' });
+  globalThis.getComputedStyle = (el) => ({
+    overflowX: el.aside ? 'auto' : 'visible',
+    touchAction: el.owns ? 'none' : 'auto',
+  });
   t.after(() => Object.assign(globalThis, { window: before, getComputedStyle: style }));
   const fx = await openRealScreen(t, 'garden', { area: true, width });
   const add = (name, at) =>
@@ -72,6 +75,39 @@ test('a scroll, a slow drag, two fingers, the edge and a wide table are no swipe
   await fx.swipe(scroll, [385, 300], [200, 300]);
   Object.assign(scroll, { aside: true, scrollWidth: 900, clientWidth: 390 });
   await fx.swipe(scroll, ...LEFT);
+  assert.equal(fx.view(), fx.views[0]);
+});
+
+test('a held item that is dragged sideways is no swipe', async (t) => {
+  const fx = await start(t);
+  const { scroll } = fx.ui;
+  await fx.press(`view-${fx.views[0]}`);
+  const item = fx.all().find((el) => el.dataset.nodeId === 'gate' && !el.classList.contains('is-root'));
+  const touch = (clientX) => ({ touches: [{ clientX, clientY: 300 }], target: item });
+  const finger = { pointerType: 'touch', clientY: 300 };
+  const drag = async () => {
+    scroll.dispatch('touchstart', { ...touch(300), timeStamp: 0 });
+    await fx.point('pointerdown', item, { ...finger, clientX: 300 });
+    await new Promise((resolve) => setTimeout(resolve, 380));
+    await fx.point('pointermove', item, { ...finger, clientX: 150 });
+    scroll.dispatch('touchmove', { ...touch(150), timeStamp: 450 });
+    await fx.point('pointerup', item, { ...finger, clientX: 150 });
+    const end = { touches: [], changedTouches: touch(150).touches, target: item, timeStamp: 500 };
+    scroll.dispatch('touchend', end);
+    await untilQuiet();
+  };
+  await drag();
+  assert.equal(fx.view(), fx.views[0]);
+  await fx.swipe(scroll, ...LEFT);
+  assert.equal(fx.view(), fx.views[1], 'and the next one is a swipe again');
+});
+
+test('what goes by the finger itself, such as a chosen drawing and its eraser, is no swipe', async (t) => {
+  const fx = await start(t);
+  const { scroll, inkBox } = fx.ui;
+  await fx.press(`view-${fx.views[0]}`);
+  inkBox.owns = true;
+  await fx.swipe(scroll, ...LEFT, { target: inkBox });
   assert.equal(fx.view(), fx.views[0]);
 });
 
