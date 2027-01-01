@@ -278,12 +278,13 @@ function menuItems(file) {
 
 test('each item in the menus has its own emoji and words, and one screen has the same emoji on both pages', () => {
   const pages = ['index.html', 'mcp-shell.html'].map(menuItems);
-  const zoom = ['zoomOutBtn', 'zoomResetBtn', 'zoomInBtn', 'btnSavePreset'];
+  // The arrows belong to the button before them, and have a name of their own instead of words (#3938).
+  const wordless = ['zoomOutBtn', 'zoomResetBtn', 'zoomInBtn', 'btnSavePreset', 'btn-undo-list', 'btn-redo-list'];
   for (const [i, items] of pages.entries()) {
     assert.ok(items.size > 15, `${items.size} on page ${i}`);
     const seen = new Map();
     for (const [id, { words }] of items) {
-      if (zoom.includes(id)) continue;
+      if (wordless.includes(id)) continue;
       const parts = splitSign(words);
       assert.ok(parts && /\p{L}{2}/u.test(parts.rest), `${id}: ${words}`);
       // Without the mark after it, a sign that is also a letter shows with no colour.

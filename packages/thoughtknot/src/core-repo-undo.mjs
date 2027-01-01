@@ -37,13 +37,13 @@ class Stop extends Error {
   }
 }
 
-const isUser = (ctx) => ctx.actorKind === 'human';
+export const isUser = (ctx) => ctx.actorKind === 'human';
 
 /** An assistant never sees the bin, so it cannot step through a deletion. */
 const mayUse = (ctx, entries) => isUser(ctx) || !entries.some((e) => e.startsWith(DELETED) || e.startsWith(PUT_BACK));
 
 /** Whether there is still something to take back. An item that was removed for good has left the log. */
-function stands(db, ctx, { entries }) {
+export function stands(db, ctx, { entries }) {
   if (entries.length === 0 || !mayUse(ctx, entries)) return false;
   return entries.some((entry) => {
     if (entry.startsWith(DELETED)) return Boolean(readRow(db, 'nodes', noteOf(entry))?.deleted_at);
@@ -53,7 +53,7 @@ function stands(db, ctx, { entries }) {
 }
 
 /** Names a change. An assistant is not told the name of an item that is in the bin. */
-function nameStep(db, ctx, step, entries = []) {
+export function nameStep(db, ctx, step, entries = []) {
   const own = rowsOfEntry(db, step);
   const rows = own.length > 0 || entries.length === 0 ? own : rowsOfEntry(db, entries[0]);
   if (rows.length === 0) return null;

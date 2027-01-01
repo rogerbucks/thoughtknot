@@ -37,7 +37,9 @@
 [data-tk-less='on'] #link-unified-app,
 [data-tk-less='on'] .sidebar,
 [data-tk-less='on'] body:not(.is-note-details) .inspector:not(:has(#inspector-body > :not(.muted))),
-[data-tk-less='on'] .canvas-toolbar > :not(#tool-note, #btn-undo, #btn-open-note, #btn-delete-selected) {
+[data-tk-less='on']
+  .canvas-toolbar
+  > :not(#tool-note, #btn-undo, #btn-undo-list, #btn-open-note, #btn-delete-selected) {
   display: none !important;
 }
 

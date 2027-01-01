@@ -218,7 +218,10 @@ async function takeStep(ctx, kind, { step, after = null, stuck = null, ...more }
   return void tell(describeDone(kind, out), { more: [{ label: say('redo'), run: () => go(ctx, 'redo', back) }] });
 }
 
-/** One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. */
+/**
+ * One at a time, in the order they were pressed. Without a step it takes the next one, as the log is by then. `take` is a
+ * job of its own that waits its turn here (#3938).
+ */
 export function go(ctx, kind, given = null) {
   const base = ctx.coreBase();
   const run = async () => {
@@ -235,6 +238,7 @@ export function go(ctx, kind, given = null) {
       if (!given) await ctx.readSteps(ctx);
       // It was pressed for the notes of the other vault.
       if (base !== ctx.coreBase()) return;
+      if (given?.take) return void (await given.take());
       const input = given ?? (ctx.steps[kind] && { step: ctx.steps[kind].step });
       if (input) await takeStep(ctx, kind, input);
       else ctx.setStatus(kind === 'undo' ? say('nothingUndo') : say('nothingRedo'));

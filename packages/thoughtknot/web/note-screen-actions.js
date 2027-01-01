@@ -51,6 +51,7 @@ export const NOTE_ACTIONS = Object.freeze([
     'more-redo',
     { keys: ['mod+shift+z'], isHandled: true, none: 'Nothing to redo yet.' },
   ],
+  ['steps', 'Undo or redo several', 'back far list changes', 'more-steps', { none: 'Nothing to undo yet.' }],
   ['review', 'Check what assistants changed', 'approve accept waiting keep reject baseline', 'more-review'],
   ['history', 'History', 'recent changes earlier log who when why version', 'more-history'],
   ['note-history', 'History of this note', 'changes earlier versions who when', 'note-history'],

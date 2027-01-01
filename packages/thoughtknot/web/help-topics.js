@@ -366,7 +366,11 @@ export const HELP_TOPICS = Object.freeze([
     id: 'undo',
     title: 'Undo a mistake',
     also: 'back wrong revert changes history redo note notes',
-    steps: ['In your notes, press {undo}.', 'Or press More, then Undo. On a phone, press Tools first.'],
+    steps: [
+      'In your notes, press {undo}.',
+      'Or press More, then Undo. On a phone, press Tools first.',
+      'To go back several changes, press Undo or redo several, and pick how far.',
+    ],
     run: 'note.history',
   },
   {

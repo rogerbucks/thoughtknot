@@ -1185,6 +1185,7 @@
 .tk-nm-search,
 .tk-nm-bin,
 .tk-nm-history,
+.tk-nm-steps,
 .tk-nm-loose {
   width: min(460px, calc(100% - 16px));
 }
@@ -2038,6 +2039,72 @@
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
+}
+
+/* The list beside Undo and Redo (#3938), in Notes and on the whiteboard. What would go along is marked down its side. */
+.tk-undo-arrow {
+  align-self: stretch;
+  margin-inline-start: -4px;
+  padding: 0 6px;
+}
+
+.tk-undo-arrow .tk-i {
+  width: 16px;
+  height: 16px;
+}
+
+.tk-steps-head {
+  margin: 4px 10px 8px;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-step {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-inline-start: 4px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tk-step.is-taken {
+  border-inline-start-color: var(--tk-brand);
+  background: var(--tk-well);
+}
+
+.tk-step-what,
+.tk-step-where,
+.tk-step .tk-track {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tk-step-what {
+  font-weight: 600;
+}
+
+.tk-step-where {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.tk-step .tk-track {
+  margin: 4px 0 0;
+  font-size: 14px;
 }
 
 /* The review: one change, and what to do with it. */
