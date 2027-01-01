@@ -69,6 +69,15 @@ test('every help topic is short, its button does something, and each screen has 
 
 test('both apps have the help button and the same styles', () => {
   for (const html of PAGES) assert.match(html, /id="btnHelp"[^>]*aria-label="Help"/);
+  for (const html of PAGES)
+    assert.match(html, /id="btnFloatingHelp"[^>]*aria-label="Help"/, 'it stays when the page scrolls');
+  assert.match(read('note-screen.js'), /append\(where, ctx\.saveSign, helpButton\(doc\), right\)/, 'notes cover both');
+  // Settings, Help and Sign out stand together at the foot of the left bar (Roger, 1 Jan 2027).
+  const home = /<div class="host-home">([\s\S]*?)<\/div>/.exec(PAGES[0])[1];
+  assert.deepEqual(
+    [...home.matchAll(/\sid="([\w-]+)"/g)].map(([, id]) => id),
+    ['btn-settings', 'btnHelp', 'btn-auth'],
+  );
   for (const file of ['app-help.css', 'less-on-screen.css']) {
     assert.ok(PAGES[0].includes(`/${file}`), file);
     assert.ok(fs.readFileSync(path.join(WEB, '../src/mcp-stage2-bundle.mjs'), 'utf8').includes(`'${file}'`), file);

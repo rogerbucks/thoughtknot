@@ -33,11 +33,11 @@
   const SIZES = Object.freeze([0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]);
   const BASE_SIZE = 0.9; // The base look, until the user picks another size.
   // The names of these choices are words in the list above.
-  // How round corners are: a share of the size in the style file, and the size for a pill.
+  // How round corners are: a share of the size in the style file, the share for a button, and the size for a pill.
   const CORNERS = Object.freeze({
-    square: { corner: 0.2, pill: '2px' },
-    slight: { corner: 0.6, pill: '6px' },
-    round: { corner: 1, pill: '999px' },
+    square: { corner: 0.2, button: 0.2, pill: '2px' },
+    slight: { corner: 0.6, button: 1, pill: '6px' },
+    round: { corner: 1, button: 1.3, pill: '999px' },
   });
   const BASE_CORNERS = 'slight';
   // Each has a mark on the page while it is not the base look. The styles for it are in web/mission-theme.css.
@@ -124,8 +124,9 @@
     const device = deviceScale();
     // Only a device that asks for bigger words has a say. A usual one leaves smaller words as they are.
     const scale = Math.min(2, device > 1 ? Math.max(chosenSize(prefs), device) : chosenSize(prefs));
-    const { corner, pill } = CORNERS[chosenCorners(prefs)];
+    const { corner, button, pill } = CORNERS[chosenCorners(prefs)];
     root.style.setProperty('--tk-corner', String(corner));
+    root.style.setProperty('--tk-button-corner', String(button));
     root.style.setProperty('--tk-pill', pill);
     toggle('data-tk-device-letters', chosenLetters(prefs) === 'system');
     toggle('data-tk-plain-signs', chosenSigns(prefs) === 'plain');

@@ -221,7 +221,13 @@ export function canMove(ctx, nodes) {
 /** To another workspace, which is also where a whole topic can go. */
 function otherSpaceRow(ctx, body, { target, nodes }) {
   const row = copyRowFor(ctx, nodes);
-  if (row) body.appendChild(menuRow(ctx.doc, { key: `${target}-workspace`, ...row }));
+  if (!row) return;
+  // The panel goes first. Left open behind the window, it would take the first Escape, and focus would be lost.
+  const run = () => {
+    ctx.panels?.close();
+    row.run();
+  };
+  body.appendChild(menuRow(ctx.doc, { key: `${target}-workspace`, ...row, run }));
 }
 
 /** The rows for moving. `places` are the stored places of the items in `from`, and there are none for an area's own. */

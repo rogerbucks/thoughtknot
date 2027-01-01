@@ -339,7 +339,8 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
       hasOther ? mk(doc, 'p', '', say('twoHint')) : null,
       row(go, button(say('back'), 'tk-less-btn', back)),
     );
-    go.focus();
+    // Not on the button that gives: Enter pressed twice would then give access without reading this.
+    win.focusBack();
     return undefined;
   }
 

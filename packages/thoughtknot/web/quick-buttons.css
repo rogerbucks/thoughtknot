@@ -79,7 +79,20 @@
   padding-block-end: 80px;
 }
 
+/* Help is always in sight. It is in the left bar on a wide screen, and here where the page scrolls or is narrow. */
+.stage > .floating-action-stack > #btnFloatingHelp {
+  display: none;
+}
+
 @media (max-width: 960px) {
+  .stage > .floating-action-stack > #btnFloatingHelp {
+    display: inline-flex;
+  }
+
+  body:not(.is-note-screen):has(.stage > .floating-action-stack:not([hidden])) #btnHelp {
+    display: none;
+  }
+
   .stage > .floating-action-stack {
     position: fixed;
     bottom: calc(40px + env(safe-area-inset-bottom));
