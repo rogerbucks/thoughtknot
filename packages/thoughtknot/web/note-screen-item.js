@@ -8,6 +8,7 @@ import { hintNoteKeys } from './note-screen-actions.js';
 import { whatIsAt } from './note-screen-drag.js';
 import { canMove, moveRows } from './note-screen-move.js';
 import { barButton, isMac, keepFocus, mk, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
+import { nameNewNote } from './note-new-button.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -66,6 +67,7 @@ export function placeItemBar(ctx, screen) {
   const at = doc.activeElement;
   if (at && ui.itemBar.contains?.(at)) local.barKey = at.dataset?.k || '';
   drawBar(ctx, screen);
+  nameNewNote(ctx);
   // A long note is drawn in several steps, and the item may not be there yet.
   if (local.barKey === undefined || local.renderer?._queue?.length > 0) return;
   const key = local.barKey;
@@ -92,6 +94,8 @@ function moveButton(ctx, screen, { node, place, from, inWords, el }) {
     const places = place ? [place] : [];
     moveRows(ctx, body, { nodes: [node], places, from, target: 'move', run: screen.run });
   };
+  // It can stay open after a choice, and then it has to show that one.
+  if (screen.panels.current() === 'move') screen.fill.move();
   return [panelButton(screen, doc, 'item-move', 'move', { label: say('moveIt'), text: say('move'), iconName: 'move' })];
 }
 

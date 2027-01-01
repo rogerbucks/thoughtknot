@@ -112,6 +112,12 @@ function copyOf(ctx, el, { x, y, byButton }) {
   return { box, height, place: (toX, toY) => [toX - by[0], toY - by[1]], go };
 }
 
+/** Just inside the edge where an item starts. */
+function startOf(el) {
+  const { left, right } = el.getBoundingClientRect();
+  return el.ownerDocument.defaultView?.getComputedStyle?.(el).direction === 'rtl' ? right - 2 : left + 2;
+}
+
 export function bindDragging(ctx) {
   const { doc, ui, hostEl } = ctx;
   let press = null;
@@ -263,7 +269,7 @@ export function bindDragging(ctx) {
     if (press || drag) return void end();
     // A pen scrolls a touch screen as a finger does, so it has to hold first too.
     const byButton = ev.target.closest('[data-k="item-move"]');
-    const isTouch = ev.pointerType !== 'mouse' && !byButton;
+    const isTouch = ev.pointerType !== 'mouse';
     if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx)) return;
     if (!byButton && ev.target.closest(CONTROL)) return;
     const editing = ev.target.closest('[contenteditable="true"]');
@@ -273,11 +279,12 @@ export function bindDragging(ctx) {
     const what = whatIsAt(ctx, el);
     if (!what) return;
     what.lane = laneOf(what.from, el);
-    what.day = dayGrabbed(what.from, el, ev.clientX);
+    // The button is not on a day, so then it is the first one of the item.
+    what.day = dayGrabbed(what.from, el, byButton ? startOf(el) : ev.clientX);
     // The browser's own way of dragging would take over.
     el.draggable = false;
     press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
-    if (isTouch) press.timer = setTimeout(lift, HOLD_MS);
+    if (isTouch && !byButton) press.timer = setTimeout(lift, HOLD_MS);
   };
 
   const move = (ev) => {
@@ -292,7 +299,7 @@ export function bindDragging(ctx) {
     if (press?.id !== ev.pointerId) return;
     const slipped = Math.hypot(at.x - press.x, at.y - press.y) > SLIP[press.isTouch ? 'touch' : 'mouse'];
     if (!slipped) return;
-    if (press.isTouch) return void end();
+    if (press.isTouch && !press.byButton) return void end();
     Object.assign(press, at);
     lift();
   };

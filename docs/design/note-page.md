@@ -89,6 +89,11 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - A selected item shows that it can be moved: the pointer is a hand on it, and its bar has **Move**. That button is
   dragged like the item itself, by finger without holding first, and a press on it lists the other ways. A look inside
   something closed stands beside it, says why it shows, and never covers the round buttons.
+- The round buttons are the same in every layout: a pen with a ring in the colours of the pens, **+** and search. **+**
+  makes a note where the user is, and its tooltip says where: in the group or note that is selected or around what is
+  selected, or else in the open note. In All research that is General (Roger, #3853).
+- Two joined dots and "1 linked note" stand for links between notes. A paperclip is for files only, and a chain only for
+  copying a web address (Roger, #3853).
 - An item with nothing in it says **Add words…**, and one press there starts them (#3698).
 - Enter starts the next paragraph, and Shift+Enter a new line in the same one. Backspace at the start joins it to the one
   before. The arrow keys go from one paragraph to the next.
