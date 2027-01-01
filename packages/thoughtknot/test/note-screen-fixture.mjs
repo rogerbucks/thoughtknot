@@ -177,7 +177,9 @@ export async function openRealScreen(
   Object.defineProperty(ws.inner().hostEl, 'clientWidth', {
     configurable: true,
     get: () => hostEl.clientWidth,
-    set: (width) => void (hostEl.clientWidth = width),
+    set: (width) => {
+      hostEl.clientWidth = width;
+    },
   });
   for (const name of ['load', 'focusContainer']) {
     const run = ws[name];
