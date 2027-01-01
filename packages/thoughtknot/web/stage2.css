@@ -339,8 +339,9 @@
   max-height: max(420px, var(--tk-slot-h, 110px));
 }
 
-/* Nothing opens under an item that is being dragged. */
-.is-dragging .layout-body-spatial > .tk-slot:not(.has-height, .is-fit):is(:hover, :focus-within) {
+/* Nothing opens under an item that is being dragged. Only what is under it is named, because a class on the whole screen
+   would style every item again (#3538). */
+.layout-body-spatial > .tk-slot.stays-shut:not(.has-height, .is-fit):is(:hover, :focus-within) {
   max-height: var(--tk-slot-h, 110px);
 }
 

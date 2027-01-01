@@ -493,10 +493,14 @@
   touch-action: none;
 }
 
+/* The screen itself has the pointer then. What is in it must not take this over, or picking up one item styles all of
+   them again (#3538). That words are not selected meanwhile is seen to in note-screen-drag.js, for the same reason. */
 .tk-note-screen.is-dragging {
   cursor: grabbing;
-  user-select: none;
-  -webkit-user-select: none;
+}
+
+:where(.tk-note-screen > *) {
+  cursor: auto;
 }
 
 .is-dragging .tk-note-item {
