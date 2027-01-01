@@ -27,13 +27,16 @@ function withdrawEarlier(repo, db, node, ctx) {
   }
 }
 
-/** Changes the step of a note, or what the user says of it. */
-export function settle(repo, { id, rev, change }, ctx = {}) {
+/**
+ * Changes the step of a note, or what the user says of it. A reason that the user only took over from a suggestion answers
+ * no challenge: they did not write it, and one may be newer than it.
+ */
+export function settle(repo, { id, rev, change }, ctx = {}, { isSuggested = false } = {}) {
   needMe();
   return repo.studioDb.writeImmediate((db) => {
     const joined = joinedTo(repo, db);
     const node = setResearch(joined, { id, rev, change }, ctx);
-    if (change.result?.why) answerAll(db, id, change.result);
+    if (change.result?.why && !isSuggested) answerAll(db, id, change.result);
     if (stepOf(joined.studioDb, node)?.state !== 'held' || !change.result) return node;
     // One Undo takes back both.
     checkAgain(db, id, ctx, ctx.txId ? { entry: ctx.txId } : {});

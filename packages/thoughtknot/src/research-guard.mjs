@@ -40,26 +40,34 @@ export function changesResearch(diffJson) {
   return Boolean(one) && !isDeepStrictEqual(heldIn(one.before), heldIn(one.after));
 }
 
-const asRead = (research) => {
+const asRead = (name, value) => {
   const { leaveOut } = whoWrites();
-  return leaveOut ? leaveOut({ research }).research : research;
+  return leaveOut ? leaveOut({ [name]: value })[name] : value;
 };
 
+/** What a note holds that someone else than the user can't change by leaving it out. */
+const KEPT = ['research', SUGGESTED];
+
 /**
- * The content that someone else than the user saves, with the step that the note has. They may leave it out, or send back
- * what they read of it. Any other is left as it is sent, and the guard refuses it.
+ * The content that someone else than the user saves, with the step and the suggestion that the note has. They may leave
+ * them out, or send back what they read of them. Any other step is left as it is sent, and the guard refuses it.
  */
 export function putBack(stored, given) {
   if (isByMe() || !isPlainObject(given)) return given;
-  const held = heldIn(stored);
-  if (held === undefined || isDeepStrictEqual(given.research, held)) return given;
-  const isLeftOut = given.research === undefined || isDeepStrictEqual(given.research, asRead(held));
-  return isLeftOut ? { ...given, research: held } : given;
+  const held = parse(stored);
+  let next = given;
+  for (const name of KEPT) {
+    if (held[name] === undefined || isDeepStrictEqual(next[name], held[name])) continue;
+    const isLeftOut = next[name] === undefined || isDeepStrictEqual(next[name], asRead(name, held[name]));
+    if (isLeftOut) next = { ...next, [name]: held[name] };
+  }
+  return next;
 }
 
 /** The same for content as text, which stays the very same when there is nothing to put back. */
 export function putBackText(stored, text) {
-  if (heldIn(stored) === undefined) return text;
+  const held = parse(stored);
+  if (KEPT.every((name) => held[name] === undefined)) return text;
   let given;
   try {
     given = JSON.parse(text);
