@@ -8,6 +8,9 @@ import { askAboutTable } from './core-data-undo-asks.mjs';
 import { leftGone, takeBackData } from './core-data-undo.mjs';
 import { ROW_NOTE } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
+import { linkBack, linkNameTaken } from './core-data-note-links.mjs';
+import { toldOf } from './letting-go.mjs';
+import { LINK_FIELD } from '../web/row-links.js';
 import { hideNode, lastRevision } from './core-repo-bin.mjs';
 import { commentsOn } from './core-repo-bin-versions.mjs';
 import { refreshAnswers, workedOut } from './core-repo-formulas.mjs';
@@ -201,7 +204,8 @@ function takeBackFields(db, ctx, revision, row, out) {
   }
   if (clashes.length > 0) refuseOthers(db, ctx, table, revision.record_id, revision.rev_id);
   const node = row[TABLES[table].node];
-  out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title: nameOf(db, node) })));
+  const title = row.kind === LINK_FIELD ? JSON.parse(row.properties_json).name : nameOf(db, node);
+  out.clashes.push(...clashes.map((c) => ({ ...c, table, id: revision.record_id, node, title })));
   const wasChecked = diff.find((d) => d.path === '/trust_status')?.before === 'official';
   if (wasChecked && check.trust_status === undefined && row.trust_status !== 'official') out.unchecked += 1;
   Object.assign(patch, check);
@@ -212,6 +216,8 @@ function takeBackFields(db, ctx, revision, row, out) {
   }
   if (Object.keys(patch).length === 0) return;
   needFreeName(db, table, row, patch);
+  const isTaken = table === 'edges' && linkNameTaken(db, row, patch);
+  if (isTaken) throw new CannotUndo(isTaken);
   if (TABLES[table].substantive) {
     if (check.trust_status === undefined && !leftCheckAlone(db, revision, row, diff)) {
       applyOfficialDemotion(row, patch, TABLES[table].substantive);
@@ -272,6 +278,8 @@ function takeBackRow(db, ctx, revision, out) {
     return;
   }
   if (!row) throw new CannotUndo('It was removed for good.');
+  // The field of such links may have been used since, and a name that no link has is not seen anywhere.
+  if (row.kind === LINK_FIELD && op === 'insert') return;
   const mark = diff?.find((d) => d.path === '/deleted_at');
   if (op === 'insert' || mark?.after === null) {
     if (row.deleted_at) return;
@@ -285,7 +293,9 @@ function takeBackRow(db, ctx, revision, out) {
     if (lastRevision(db, table, id)?.rev_id !== revision.rev_id) {
       throw new CannotUndo(`"${nameOf(db, row[TABLES[table].node])}" was changed again since.`);
     }
-    show(db, ctx, table, row, revision);
+    const isBack = table === 'edges' ? linkBack(db, row) : null;
+    if (isBack === 'gone') out.left = (out.left ?? 0) + 1;
+    if (isBack === null) show(db, ctx, table, row, revision);
   } else {
     if (row.deleted_at) throw notThere(db, table, row);
     takeBackFields(db, ctx, revision, row, out);
@@ -311,7 +321,8 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   const last = revisions.findLast((r) => r.table_name === 'nodes' && r.record_id === node.id);
   if (!last) return;
   const until = revisions.at(-1).rev_id;
-  const on = rowsOn(db, node);
+  // An assistant can't be told that something it doesn't know of is on it, also not by a refusal.
+  const on = rowsOn(db, node).filter(({ table, row }) => toldOf(db, [row], TABLES[table].ends).length > 0);
   refuseOthers(db, ctx, 'nodes', node.id, last.rev_id);
   for (const { table, key } of on) refuseOthers(db, ctx, table, key, until);
   const ask = (part, was = 'Not there yet') =>
@@ -327,6 +338,7 @@ export function askBeforeHiding(db, ctx, revisions, node, out) {
   const words = [...new Set(added.map(({ table, row }) => addedAs(table, row, node.id)).filter(Boolean))].sort();
   if (words.length > 0) ask({ path: 'added_since', now: words.join(', ') });
   askAboutTable(db, ctx, node, revisions, out);
+  if (node.kind === 'dataset') out.hidden?.push({ id: node.id, title: node.title, rows: null, revId: until });
 }
 
 /** Takes back every row of one entry. A note that it added goes to the bin with what is on it. Returns what it wrote. */

@@ -2877,3 +2877,18 @@
   min-height: 44px;
   color: var(--tk-brand);
 }
+
+/* Evidence for and against a note (#3573). */
+.tk-research-one p {
+  margin: 2px 0 6px;
+}
+
+.tk-research-one.is-waiting {
+  border-inline-start-style: dashed;
+}
+
+.tk-research-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

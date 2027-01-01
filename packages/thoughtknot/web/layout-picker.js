@@ -4,6 +4,7 @@
 import { fieldsFor, rawOf } from './note-fields-data.js';
 import { canHaveFields, formulaOf, isEmptyValue } from './field-values.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
+import { allLinks } from './note-screen-used.js';
 import { extractNodeTags } from './tags-ui.js';
 import { wordsFor } from './words.js';
 
@@ -179,9 +180,9 @@ const PICTURES = Object.freeze({
   chart: '2,4,44,8,2,17,28,8,2,30,56,8',
 });
 
-const ALL = Object.values(KINDS).flat();
+export const LAYOUTS = Object.freeze(Object.values(KINDS).flat());
 /** A layout from a newer app shows as a list. */
-export const layoutName = (mode) => say(ALL.includes(mode) ? mode : 'flow');
+export const layoutName = (mode) => say(LAYOUTS.includes(mode) ? mode : 'flow');
 
 function picture(doc, id) {
   const boxes = PICTURES[id].split(',');
@@ -222,7 +223,7 @@ export function suggest(ctx, nodes) {
   const own = nodes.filter(canHaveFields);
   const fields = fieldsFor(ctx, own);
   const ids = new Set(nodes.map((node) => node.id));
-  const links = ctx.local.edges.filter((e) => !e.deleted_at && ids.has(e.from_id) && ids.has(e.to_id));
+  const links = allLinks(ctx.local).filter((e) => ids.has(e.from_id) && ids.has(e.to_id));
   const sorts = fields.filter((field) => field.kind === 'choice' && !formulaOf(field));
   const [stage] = sorts;
   const hasAmounts = own.length > 2 && fields.some(({ kind }) => AMOUNTS.has(kind));

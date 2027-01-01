@@ -3,9 +3,10 @@
 import crypto from 'node:crypto';
 import { logChange } from './core-repo-crud.mjs';
 import { frontsOf, keepFronts, keepStack, placeNow, stackOf } from './core-repo-ink-fronts.mjs';
+import { assertNotApart, moveFrames } from './core-repo-ink-frames.mjs';
 import { moveFirsts } from './core-repo-ink-first.mjs';
 import { endPlaces } from './core-repo-marks.mjs';
-import { partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
+import { moveInGroups, partOfCue, sortEffects } from './core-repo-ink-parts.mjs';
 import { keepPens } from './core-repo-multimedia-ink.mjs';
 import { createTimelineCue, deleteTimelineCue, updateTimelineCue } from './core-repo-timeline-cues.mjs';
 import { canonicalJson } from './core-repo-helpers.mjs';
@@ -92,6 +93,7 @@ export function splitOff(db, joined, ctx, drawing, ids) {
   const all = db.prepare(LIVE).all(drawing);
   const lines = all.filter((line) => ids.has(line.stroke_id));
   if (!node || lines.length !== ids.size) throw new Refusal('conflict', 'This drawing was changed since.');
+  assertNotApart(db, drawing, ids);
   if (lines.length === all.length) throw new Refusal('schema', 'Some of the drawing has to stay.');
   const { pen: _pen, pens: _pens, fronts: _fronts, ...properties } = JSON.parse(node.properties_json || '{}');
   const { role, kind, title, topic, context_id, content_json } = node;
@@ -114,6 +116,8 @@ export function splitOff(db, joined, ctx, drawing, ids) {
   give(db, joined, ctx, { from: drawing, to: part.id, lines });
   const both = moveEffects(db, joined, ctx, { from: drawing, to: part.id });
   copyEffects(joined, ctx, [...effectsOf(db, drawing).whole, ...both], part.id);
+  moveFrames(db, joined, { from: drawing, to: part.id }, ctx);
+  moveInGroups(joined, db, { from: drawing, to: part.id }, ctx);
   return part.id;
 }
 
@@ -142,6 +146,8 @@ export function takeIn(db, joined, ctx, drawing, others) {
     const from = (last.get(drawing).last ?? 0) + 1;
     give(db, joined, ctx, { from: other, to: drawing, lines, seqOf: (line) => from + order.indexOf(line.seq) });
     moveEffects(db, joined, ctx, { from: other, to: drawing });
+    moveFrames(db, joined, { from: other, to: drawing }, ctx);
+    moveInGroups(joined, db, { from: other, to: drawing, isGone: true }, ctx);
     endPlaces(db, ctx, other);
   }
   endDoubles(db, joined, ctx, drawing);

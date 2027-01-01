@@ -1,8 +1,9 @@
 // Stage 2 Core CRUD and CAS revision update helpers for placements, edges, view_overrides, and ink (#3115 Slice 4).
 
+import { optionsToSave } from './leave-out-options.mjs';
 import crypto from 'node:crypto';
 import { agreeWithRowOnWrite, applyOfficialDemotion } from './checked-records.mjs';
-import { assertMayWriteView, assertWithinReach } from './core-constraints.mjs';
+import { assertMayWriteView, assertWithinReach, checkLinkKind } from './core-constraints.mjs';
 import {
   assertHex64,
   assertUtcZ,
@@ -205,7 +206,7 @@ export function updateEdge(studioDb, id, expectedRev, patch, rawCtx = {}) {
   const existing = studioDb.db.prepare('SELECT * FROM edges WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `Edge not found: ${id}`);
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on edges/${id}.`);
-  const updates = pickPatch(patch, EDGE_EDITABLE, 'edges');
+  const updates = checkLinkKind(pickPatch(patch, EDGE_EDITABLE, 'edges'), rawCtx, existing);
   keepMarkOut(studioDb, updates, existing);
   if ('trust_status' in updates && updates.trust_status !== existing.trust_status) {
     assertActorAllowed(ctx.actorKind, { privileged: true });
@@ -265,7 +266,7 @@ export function softDeleteEdge(studioDb, id, rawCtx = {}) {
 
 export function listViewOverrides(
   studioDb,
-  { targetContainerId = null, ownerId = null, limit = 200, offset = 0 } = {},
+  { targetContainerId = null, ownerId = null, named = null, limit = 200, offset = 0 } = {},
 ) {
   const cap = Math.min(Math.max(1, Number(limit) || 200), 1000);
   // Rows owned by `app:...` hold a newer app's layout settings. They are not saved views, so only a call naming one sees it.
@@ -275,6 +276,7 @@ export function listViewOverrides(
     clauses.push('target_container_id = ?');
     params.push(targetContainerId);
   }
+  if (named && clauses.push('instr(name, ?) = 1')) params.push(named);
   return studioDb.db
     .prepare(
       `SELECT * FROM view_overrides WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC, id ASC LIMIT ? OFFSET ?`,
@@ -289,6 +291,7 @@ export function updateViewOverride(studioDb, id, expectedRev, patch, rawCtx = {}
   if (existing.rev !== expectedRev) throw new Refusal('conflict', `Revision mismatch on view_overrides/${id}.`);
   const updates = pickPatch(patch, VIEW_OVERRIDE_EDITABLE, 'view_overrides');
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: updates.persistence === 'saved' });
+  if ('deltas_json' in updates) updates.deltas_json = optionsToSave(studioDb.db, existing.deltas_json, updates.deltas_json); // prettier-ignore
   const cols = [...Object.keys(updates), 'updated_at'];
   const next = { ...existing, ...updates, updated_at: ctx.now, rev: existing.rev + 1 };
   return studioDb.writeImmediate((db) => {
@@ -312,7 +315,7 @@ export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   const ctx = normCtx(rawCtx);
   const existing = studioDb.db.prepare('SELECT * FROM view_overrides WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new Refusal('not_found', `View override not found: ${id}`);
-  assertMayWriteView(ctx.actorKind, existing.owner_id, how);
+  assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: existing.persistence === 'saved' });
   return studioDb.writeImmediate((db) => {
     db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?').run(
       ctx.now,

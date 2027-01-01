@@ -59,6 +59,7 @@ export const NAMED = Object.freeze({
     onMac: shown('Show reminders outside the app'),
   },
   workflow: { value: shown('When changes by assistants show') },
+  research: { isOn: shown('Research steps') },
 });
 
 const OTHER_KEY = hidden('A key');

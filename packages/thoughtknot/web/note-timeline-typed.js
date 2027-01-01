@@ -2,6 +2,7 @@
 // the note screen (#3497) until it is saved, also when the connection drops or the app closes. Only when the same words
 // were changed somewhere else meanwhile does the user choose.
 
+import { nameOf as partName, withName } from './ink-parts.js';
 import { changeTimeline, withSound } from './note-timeline-data.js';
 import { mk } from './note-screen-menus.js';
 import { isOffline } from './save-state.js';
@@ -21,6 +22,18 @@ const KINDS = {
     now: (timeline, id) => timeline?.moments.find((m) => m.id === id)?.name,
     change: ({ moments }, id, name) => ({ set: { moments: moments.map((m) => (m.id === id ? { ...m, name } : m)) } }),
   },
+  group: {
+    clean: (name) => name.trim(),
+    now: (timeline, id) => (timeline?.groups.has(id) ? (timeline.groups.get(id).name ?? '') : undefined),
+    change: ({ deltas }, id, name) => ({
+      set: { groups: deltas.groups.map((one) => (one?.id === id ? { ...one, name } : one)) },
+    }),
+  },
+  part: {
+    clean: (name) => name.trim(),
+    now: (timeline, id) => (timeline?.parts.has(id) ? partName(timeline.parts.get(id)) : undefined),
+    change: ({ deltas }, id, name) => (name ? { set: { parts: withName(deltas.parts, id, name) } } : null),
+  },
   sound: {
     clean: (words) => words.trim(),
     now: (timeline, id) => timeline?.sounds.find((one) => one.id === id)?.words,
@@ -28,7 +41,7 @@ const KINDS = {
   },
 };
 
-// `one` says what the words are for: `what` is 'moment' or 'sound', `id` which one, and `note` whose timeline it is on.
+// `one` says what the words are for: `what` is a key of KINDS, `id` which one, and `note` whose timeline it is on.
 const nameOf = ({ note, what, id }) => `timeline/${note}/${what}/${id}`;
 const keyOf = (one) => `${one.base}/${nameOf(one)}`;
 const zoneOf = ({ base }) => base.split('/').at(-1);
@@ -129,16 +142,41 @@ async function saveTyped(ctx, one) {
   return false;
 }
 
+/** The boxes that were typed in and not left yet, each under what it is for. */
+const openBoxes = new WeakMap();
+const boxesOf = (tl) => openBoxes.get(tl) ?? openBoxes.set(tl, new Map()).get(tl);
+
+/** Whether the box is still there to type in. A panel that closes stays on the page, out of sight. */
+function isThere({ hostEl }, box) {
+  if (![...hostEl.querySelectorAll(`[data-k="${box.dataset.k}"]`)].includes(box)) return false;
+  for (let el = box; el && el !== hostEl; el = el.parentElement) if (el.hidden) return false;
+  return true;
+}
+
+/**
+ * Saves what was typed in a box that is gone, as when Escape closes the timeline. Not every browser says that such a box
+ * was left. Runs after the panel is drawn, because the same box is often back by then, with the words in it.
+ */
+export function saveGone(ctx, tl) {
+  for (const [key, { box, done }] of [...boxesOf(tl)]) {
+    if (isThere(ctx, box)) continue;
+    boxesOf(tl).delete(key);
+    void done();
+  }
+}
+
 /** Keeps what is typed in this box, and saves it when the box is left. `saved` is what the timeline has now. */
 export function bindTyping(ctx, tl, box, { what, id, saved }) {
   const one = { base: ctx.coreBase(), note: tl.noteId, what, id };
   let known = saved;
   let sent = null;
   box.value = draftOf(ctx, one)?.words ?? saved;
-  box.oninput = () => typing(ctx, one, box.value, known);
+  const boxes = boxesOf(tl);
   const done = async () => {
     // The panel can be drawn again while the user types, and what was typed by then goes on in the new box.
-    if (tl.isDrawing || box.value === sent) return;
+    if (tl.isDrawing) return;
+    if (boxes.get(keyOf(one))?.box === box) boxes.delete(keyOf(one));
+    if (box.value === sent) return;
     if (box.value === known && sent === null) return void (draftOf(ctx, one) && letGo(ctx, one));
     const words = box.value;
     sent = words;
@@ -146,6 +184,12 @@ export function bindTyping(ctx, tl, box, { what, id, saved }) {
     tl.halt();
     if (await saveTyped(ctx, one)) known = KINDS[what].clean(words);
   };
+  box.oninput = () => {
+    boxes.set(keyOf(one), { box, done });
+    typing(ctx, one, box.value, known);
+  };
+  // The user is still typing, in this box from now on.
+  if (boxes.has(keyOf(one))) boxes.set(keyOf(one), { box, done });
   box.onchange = done;
   box.onblur = done;
 }

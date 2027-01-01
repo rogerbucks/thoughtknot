@@ -213,6 +213,7 @@ test('Escape gives up a drag on the rows, and closes nothing', async (t) => {
   assert.deepEqual(await cuesOf(fx), was);
   assert.equal(fx.ws.inner().local.timelineOpen, true);
   await fx.pressKey('Escape', { ctrlKey: false });
+  assert.equal(fx.isOpen('more'), false, 'the next one closes the panel');
 });
 
 test('the exact look at a time is saved, changed again in its place, and copied to another time', async (t) => {
@@ -552,6 +553,14 @@ test('a movement in the history is played from its start to its end, and not whe
   tl.player.tick(1);
   assert.ok(tl.shown.size > 0, 'the item looks as the movement has it');
   tl.halt();
+
+  // A timeline that runs on dates has no movements of its own.
+  await openNewest();
+  tl.data.days = [];
+  await fx.press('look-play-0');
+  await until(() => /runs on dates now/.test(fx.said()));
+  assert.equal(tl.player.playing, false);
+  delete tl.data.days;
 
   await openNewest();
   await fx.press('history-back');

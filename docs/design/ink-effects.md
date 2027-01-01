@@ -399,7 +399,9 @@ with Shift for all the way. Background, and colours that stay dark or light, in 
 
 - A fill is part of the pen: `fill` and `rim` beside the texture and the tip. So it is copied, split, joined, undone and
   kept in the user's own pens like those, and needs no row of its own.
-- For an open line the panel says why nothing shows. It does not offer Join up there yet.
+- For an open line the panel says why nothing shows. **Join up** there opens Tidy with Join up
+  chosen, so it can be compared and kept as always. A gap that is too large for a fill is also too large for Join up by
+  itself, so this one closes up to 60% of the size. A half circle is more open than that, and gets no button. Not in the frames of a flip-book, which have no Tidy.
 - A press on a line comes before a press in a filled shape, unless that shape is in front of the line.
 - A drawing goes in front of, or behind, the other drawings on the same item, page or words. In the full view, the lines that
   are picked go past the other lines of that drawing.
@@ -527,7 +529,7 @@ The storage rules in #3337, section 15, apply. The oldest app that can open the 
 | The first version of a tidied stroke                         | A saved `view_overrides` row for the ink item, with owner `app:drawing`, by stroke id                                           |
 | Tidied or moved strokes                                      | The stroke's own `ink_strokes` row, through `core-repo-drawings.mjs`                                                            |
 | Frame 1                                                      | Ordinary strokes in the drawing                                                                                                 |
-| Later frames                                                 | Ordinary strokes in one more ink item, which has **no** `annotates` link                                                        |
+| Later frames                                                 | A saved `view_overrides` row for the ink item for each frame, with owner `app:drawing` and the name `frame/` and its id         |
 | Photos, text, video and sound                                | The items the note already holds. Nothing about them is copied                                                                  |
 
 This replaces the earlier plan in #3345 of one row per stroke with `stroke_progress`. One row per effect is needed because
@@ -545,9 +547,10 @@ an effect shares its time between strokes, so adding a stroke to a part must not
    `app:timeline` row, because a titled group can't hold part of a drawing. When a group changes from one to the other, its
    new id replaces the old one in its effects and clip, in the same step of Undo. What it looks like and how it plays
    doesn't change.
-4. **Later frames in an older app.** An older app draws ink only through its `annotates` link. Without one, later frames
-   don't show there, and frame 1 does. So the vault doesn't need to refuse older apps. Deleting the drawing takes its
-   frames with it, and emptying the bin clears them.
+4. **Later frames are not ink of their own.** The first plan was one more ink item without an `annotates` link. A row beside
+   the drawing does more with less: deleting the drawing, Undo, copies and emptying the bin take the frames along without a
+   rule of their own, and lists, search and AI tools never see them. An older app shows frame 1 and leaves the rest alone.
+   So the vault doesn't need to refuse older apps. Only the user can change these rows.
 5. **The first version of a stroke** is not put in the ink item's `properties_json`, because that text is indexed for search and
    thousands of numbers would fill it.
 6. **Colours.** Strokes keep their hex colour, as now. When a drawing's colours follow the theme, a hex that is one of the
@@ -556,7 +559,8 @@ an effect shares its time between strokes, so adding a stroke to a part must not
 7. **Older ink.** Each stroke drawn on a note before drawings were joined up is an ink item of its own. Such strokes can be
    picked together as a part. Sketches in a quick note need ids for their strokes first (#3345).
 8. **A stroke that is deleted.** It leaves its parts, frames, fills and order. Its effects stay while the part has any strokes,
-   and Undo brings it all back. When its middle is rubbed out, the new pieces join the same parts and frames.
+   and Undo brings it all back. When its middle is rubbed out, the new pieces join the same parts. With frames, that is for
+   the frame on the paper only, because each pose is drawn by itself.
 
 ### What the code does today
 
@@ -581,7 +585,11 @@ strokes and My order came after that. Several in one bar came last.
 - A part is `{ id, lines }` in the list `parts` of the note's `app:timeline` row, and `ink.part` names it. The same lines in
   the same order are one part. **As you picked them** is My order: the order of that list.
 - The new pieces of a line that was cut join its parts. When lines go to another drawing, the effects on them go along, and
-  one with lines in both drawings is on both. Parts have no names yet, and are all in one drawing.
+  one with lines in both drawings is on both. A part is all in one drawing.
+- **Names of parts**: with lines picked, **Give them a name** keeps them as a part, `name` beside its `lines`. Its name is a
+  button before the numbers, and one press picks its lines. An effect on it says the name instead of "2 lines". A part with a
+  name stays when no effect is about it, and To the front and to the back pass it as one. **Take the name off** leaves the
+  lines and effects. Naming is on the timeline, and not in the full view yet.
 - **Starts** is At a time, With another effect or After another one: `follows` in `ink`, with the other cue's `id` and `how`
   (`web/ink-follow.js`). Any effect on the timeline can be followed, and all of it counts. The times are worked out
   when a change is saved, so everything that goes along is one step of Undo. A copy follows nothing.
@@ -611,6 +619,48 @@ strokes and My order came after that. Several in one bar came last.
 - An effect that isn't understood in full does nothing and says so. So a newer version can add to `ink`, and an older app
   never plays a part's effect on the whole drawing.
 - A chosen drawing shows faintly where an effect hides it, but not while it plays or while presenting.
+- **Photos and words** have effects of their own: `item: true` in `ink`, with the item as the target, and `web/item-passes.js`
+  and `web/note-item-effects.js`. Appear, Dim and Disappear are for any item already, so these are called **Wipe in**, **Wipe
+  out** and **Go closer** for a photo, and **Word by word**, **Words go** and **Colour the words** for words. Edge is Wipe
+  (sharp), Soft wipe (faded) or Fade (even), as for ink.
+  Go closer (`kind: 'zoom'`, with `near` and `towards`) keeps the photo in its own box. Words are marked by the browser and
+  not changed. In a browser that can't mark words, the box is wiped, and words keep their colour.
+  A titled group, or any item with items in it, has Wipe in and Wipe out for all of it, with what is drawn on it.
+  An older app does nothing with these. A video can be wiped like a photo. Video and sound clips are not built yet.
+- **Groups** on the main timeline: `{ id, name, of }` in the list `groups` of the note's `app:timeline` row, with `of` the ids
+  of whole drawings and items, and `ink.group` in an effect (`web/ink-groups.js`, `web/note-ink-groups.js`). The target of
+  such an effect is the note. **Group with…** in the timeline puts things in, and **What is in it** changes that.
+  A group can have Draw on, Rub out, Restyle, Move and the ready-made effects. A Move goes round one middle, also when what
+  is in it has pictures of its own (`web/group-boxes.js`). Lines take their turns, and an item uses the whole time.
+  What is chosen on the page stands for its group, unless **Only …** is pressed. **Ungroup** keeps the effects, and the row
+  of the group stays in Details for as long as it has any.
+  What is split off a drawing joins its group. A drawing on an item of the group goes with that item.
+  Not built yet: single lines or other groups in a group.
+- **A group with its own timeline** (`web/group-clocks.js`, `web/note-group-time.js`, `web/note-group-clock.js`): `own` in the
+  group is `{ how, at, rounds, pause, rate }`, with `how` as for a note inside a note: `follow` (once), `loop` or `press`.
+  An effect on ink has the id of the group in `ink.clock`, and an older app does nothing with it. Any other look, such as
+  Appear, has it as `clock` beside the look, and an older app plays that on the timeline of the note.
+  Everything is worked out with one time for each clock, so what is done inside and to the whole group adds up.
+  What is on a note inside a note plays its groups too, but shows no play mark for those that wait for a click.
+  New effects on something in such a group run on its time, and those on the group itself on the timeline of the note.
+  What joins or leaves the group goes along at the same moment. Taking the group apart plays the inside once.
+  The clip can be dragged. Its speed, rounds and pause are in the panel. Not built yet: dragging the end of a clip, the
+  second speed of Loop, and folding the rows of a group away. The Safari and Firefox engines have not been tried.
+- **Frames** (`web/ink-frames.js`, `web/note-ink-frames.js`, `src/core-repo-frames.mjs`) are made in the full view of a drawing.
+  A part has `frames`, the ids of its later frames in order. A line of a frame has its place, width, colour and pen, and
+  `limb`: the id of the same line in the first frame that has it. Every change goes through `POST /ink/frames`, as one step of
+  Undo. With the frames open, a change of frame 1 is for that pose only. On the note, moving or restyling the whole drawing
+  takes the later frames along, and moving one line of it does not. All the lines of a flip-book stay in one drawing, so
+  Split needs all or none of them, and Tidy and Split wait until its frames are closed.
+  Dragging near an end moves that end. **Whole line**, **Its start** and **Its end** do the same for the arrow keys.
+- **Joints** (`web/ink-joints.js`, `web/note-ink-joints.js`) are `joints` in the part: `bends`, a list of places for each limb,
+  and `pins`, each with `of` (the limb that is carried), its `end`, and `to` and `at` for what carries it. The server refuses a
+  limb with two pins, and a circle. A straight line has only its two ends, so it gets a point where it bends.
+  Each dot has a button in the row under the frames, to take it off without pressing it. The arrow keys can move a bend too.
+  To the front and to the back are for the whole drawing, so they are away while its frames are open.
+- **Flip** is `kind: 'flip'` with `way`, `back`, `speed` and `smooth`, and is called **Play the frames** on the screen. It is
+  there only for a drawing with frames, on all of the flip-book, and then Change shape is not. `duration_ms` is one round.
+  A flip that is about to start again goes on smoothly from its last pose to its first. One with joints swings.
 - The timeline calls a drawing "Drawing", with a number when the note shows several.
 
 ### Prove these first

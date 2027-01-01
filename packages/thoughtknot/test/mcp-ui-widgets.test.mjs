@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { BUILTIN_VIEWS } from '../src/view-registry.mjs';
-import '../web/words.js';
+import '../web/known-names.js';
 
 test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/shrinks when vertical toolbar overlaps', () => {
   const src = fs.readFileSync(new URL('../web/mm-portfolio-map.js', import.meta.url), 'utf8');
@@ -552,7 +552,9 @@ test('Every lens tab in mcp-shell.html is wired in both active-state and click l
   assert.ok(tabButtonIds.includes('lensReferences'), 'mcp-shell.html must include the References tab');
 
   const registeredButtonIds = new Set(BUILTIN_VIEWS.map((v) => v.buttonId));
-  for (const btnId of tabButtonIds) {
+  // Notes opens over the screen that is open, so it is no view of its own.
+  assert.ok(appSrc.includes("$('lensNotes').onclick = () => openNotesOverlay()"));
+  for (const btnId of tabButtonIds.filter((id) => id !== 'lensNotes')) {
     assert.ok(registeredButtonIds.has(btnId), `view-registry.mjs must register '${btnId}' from mcp-shell.html`);
   }
 

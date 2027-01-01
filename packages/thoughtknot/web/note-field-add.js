@@ -175,6 +175,10 @@ export function renderAddField(ctx, screen, nodeId) {
     await show(ctx, nodeId, [field.id]);
     if (kind === 'choice') ctx.openField(nodeId, field.id);
   };
+  const back = () => {
+    draw();
+    input.focus();
+  };
   const draw = () => {
     const name = input.value.trim();
     const q = name.toLowerCase();
@@ -216,6 +220,7 @@ export function renderAddField(ctx, screen, nodeId) {
       const more = say('moreTypeName', { count: found.length - MAX_LISTED });
       list.append(mk(doc, 'p', 'tk-nm-note', more));
     }
+    ctx.addRowLinks?.(ctx, node, { name, list, back });
     list.append(mk(doc, 'p', 'tk-nm-note', say('fieldSharedSame')));
   };
   input.oninput = draw;

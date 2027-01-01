@@ -11,8 +11,11 @@ import { softDeleteEdge, softDeletePlacement } from './core-repo-crud.mjs';
 import { joinedTo } from './core-repo-groups.mjs';
 import { atVersion, needNewest, savedAs } from './core-repo-several.mjs';
 import { sha256Canonical } from './core-repo-helpers.mjs';
+import { OWN_NOTE, asOwn, ownInside, unsaid } from './own-notes.mjs';
+import { seenCitations } from './seen-citations.mjs';
 import { PrivateKeyRing } from './crypto-vault.mjs';
 import { assertNotBehind } from './deleted-records.mjs';
+import { NOT_OWN_KINDS } from './link-kinds.mjs';
 import { ALL_COLLECTIONS, Refusal, TRUST_LABELS, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
 import {
   COL_EXPR,
@@ -134,9 +137,10 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      const kinds = collection === 'relations' ? ` AND ${NOT_OWN_KINDS}` : '';
       const r = studioDb.db
         .prepare(
-          `SELECT * FROM ${tbl} WHERE deleted_at IS NULL AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
+          `SELECT * FROM ${tbl} WHERE deleted_at IS NULL${kinds} AND (id=? OR json_extract(properties_json,'$._legacy_id')=?) LIMIT 1`,
         )
         .get(id, id);
       if (r) return atVersion(mapper(r), r.rev);
@@ -153,24 +157,28 @@ export class SqliteVaultStore {
     if (collection === 'relations' || collection === 'placements') {
       const tbl = collection === 'relations' ? 'edges' : 'placements';
       const mapper = collection === 'relations' ? mapLegacyEdge : mapLegacyPlacement;
+      const kinds = collection === 'relations' ? ` AND ${NOT_OWN_KINDS}` : '';
       const who = collection === 'relations' ? ONLY_USER : '';
+      const seenBefore = collection === 'relations' ? seenCitations(studioDb.db) : null;
       for (const r of studioDb.db
-        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL ORDER BY id ASC`)
+        .prepare(`SELECT *${who} FROM ${tbl} WHERE deleted_at IS NULL${kinds} ORDER BY id ASC`)
         .all()) {
         const m = atVersion(mapper(r), r.rev);
-        out.push(m);
+        const seenBy = seenBefore?.(r);
+        out.push(seenBy ? { ...m, seen_by_user: seenBy } : m);
         seen.add(m.id);
       }
     }
     const rows = studioDb.db
       .prepare(
-        `SELECT * FROM nodes WHERE deleted_at IS NULL
+        `SELECT *${collection === 'items' ? OWN_NOTE : ''} FROM nodes WHERE deleted_at IS NULL
          AND (json_extract(properties_json,'$._legacy_collection')=? OR json_extract(properties_json,'$._mission_store')=?)
          ORDER BY id ASC`,
       )
       .all(collection, collection);
+    const isOwnInside = ownInside(studioDb.db);
     for (const row of rows) {
-      const rec = rowToRecord(row);
+      const rec = asOwn(row, rowToRecord(row), isOwnInside);
       if (!seen.has(rec.id)) out.push(rec);
     }
     return filter?.field ? out.filter((rec) => rec[filter.field] === filter.value) : out;
@@ -196,7 +204,8 @@ export class SqliteVaultStore {
     return staysOut(at.db, this._findNode(at, collection, id, true), { collection, id, source, by });
   }
 
-  save({ zone, collection, id, record, source = 'page', confirmedByHost = false, by = null }) {
+  save({ zone, collection, id, record: sent, source = 'page', confirmedByHost = false, by = null }) {
+    const record = unsaid(sent);
     const { studioDb, repo } = this._requireRepo(zone);
     const stored = this.get(zone, collection, id);
     try {

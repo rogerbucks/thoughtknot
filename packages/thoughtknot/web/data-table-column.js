@@ -1,6 +1,6 @@
 // The panels of a data table (#3542): one column, a new column, and the filter.
 
-import { FIELD_KINDS, readValue } from './field-values.js';
+import { DATA_KINDS, readValue } from './field-values.js';
 import { usualCurrency } from './note-field-add.js';
 import { setOptions } from './note-options.js';
 import { directions } from './note-sort.js';
@@ -16,10 +16,13 @@ import {
   wasClash,
 } from './data-table-choices.js';
 import { addRule, filterKey, openFilter, openPanel, seg } from './data-table-filter.js';
+import { askMatch, askTable } from './data-table-link-column.js';
+import { untitled } from './common-words.js';
 import { bigSend, valuesOf } from './data-table-big.js';
 import { readerOf } from './data-table-kinds.js';
 import { nowOf, reload, waysOf } from './data-table-model.js';
 import { change, nameColumn, sayDone, undoable } from './data-table-save.js';
+import { asNames } from './row-links.js';
 import { CURRENCIES, region } from './region.js';
 import { wordsFor } from './words.js';
 
@@ -31,6 +34,13 @@ const say = wordsFor('dataColumn', {
   settings: 'Kind, choices, width and place',
   kind: 'Kind',
   currency: 'Currency',
+  names: 'Names the rows',
+  several: 'Allow several',
+  severalHint: 'more than one link in a cell',
+  severalNow: '{name} can now have several links in a cell.',
+  severalOff: '{name} now takes one link in a cell. A cell that has several keeps them.',
+  namesHint: 'links to a row show this',
+  namesNow: '{name} now names the rows.',
   width: 'Width',
   narrower: 'Narrower',
   wider: 'Wider',
@@ -76,8 +86,8 @@ async function readAsKind(view, field, next) {
   const { ctx, model } = view;
   // A choice is stored by its id, and what it says is its name.
   const names = new Map(field.kind === 'choice' ? field.choices.map(({ id, name }) => [id, name]) : []);
-  const says = (value) => names.get(value) ?? value;
-  const isWords = field.kind === 'text' || field.kind === 'choice';
+  const says = (value) => names.get(value) ?? asNames(value, (ref) => field.links.get(ref)?.name);
+  const isWords = ['text', 'choice', 'link'].includes(field.kind);
   const all = (await valuesOf(ctx, model, field)).filter((one) => one[field.id] !== null);
   const rows = [];
   let misfits = 0;
@@ -88,33 +98,45 @@ async function readAsKind(view, field, next) {
     if (!isWords && readValue(next, was).fits) continue;
     const read = reader.read(says(was));
     if (read.isMisfit) misfits += 1;
-    else if (read.value !== says(was)) rows.push({ row, set: [read.value], was: [was] });
+    // A link says its words by then.
+    else if (read.value !== says(was)) rows.push({ row, set: [read.value], was: [field.kind === 'link' ? says(was) : was] }); // prettier-ignore
     unsure ||= read.unsure ?? '';
   }
-  return { rows, misfits, unsure, values: all.map((one) => one[field.id]) };
+  return {
+    rows,
+    misfits,
+    unsure,
+    values: all.map((one) => (field.kind === 'link' ? says(one[field.id]) : one[field.id])),
+  };
 }
 
-async function setKind(view, field, kind) {
+async function setKind(view, field, kind, to = null) {
   const { ctx, model } = view;
-  if (kind === field.kind) return;
+  if (kind === field.kind && to?.table === field.link?.table) return;
   const currency = kind === 'money' ? (field.settings.currency ?? usualCurrency(ctx.local.fields)) : null;
   const next = { ...field, kind, settings: { currency } };
   try {
-    const read = kind === 'text' ? { rows: [], misfits: 0, values: [] } : await readAsKind(view, field, next);
+    const read =
+      kind === 'text' || kind === 'link' ? { rows: [], misfits: 0, values: [] } : await readAsKind(view, field, next);
     const changes = [
       ...(currency ? [{ what: 'currency', to: currency, was: field.settings.currency ?? null }] : []),
-      { what: 'kind', to: kind, was: field.kind },
+      { what: 'kind', to: kind, was: field.kind, ...(to ? { to_table: to.table } : {}) },
     ];
     const names = kind === 'choice' && field.choices.length === 0 ? different(read.values) : [];
     // More than this are no choices, but words. The user can still add some.
     const isList = names.length <= MOST_CHOICES;
     if (isList) changes.push(...names.map((name) => ({ what: 'choice', to: name, was: null })));
+    const isLinked = field.kind === 'link';
+    // Links become words first, and those are read as the kind that the user picked.
+    const asText = isLinked ? { ...field, kind: 'text', kind_rev: field.kind_rev + 1 } : field;
+    const first = changeRequest(model, field, [{ what: 'kind', to: 'text', was: 'link' }]);
     const kindRequest = changeRequest(model, field, changes);
-    const columns = [nameColumn(field)];
+    const lastRequest = changeRequest(model, asText, changes.map((one) => (one.what === 'kind' ? { ...one, was: asText.kind } : one))); // prettier-ignore
+    const columns = [nameColumn(asText)];
     // The values go first, while the column still has the kind that they were read with.
     const requests = (from) =>
       read.rows.length > 0 && kind !== 'choice'
-        ? [{ op: 'change_rows', table: model.id, columns, ...from }, kindRequest]
+        ? [...(isLinked ? [first] : []), { op: 'change_rows', table: model.id, columns, ...from }, lastRequest]
         : [kindRequest];
     const rows = kind === 'choice' ? [] : read.rows;
     const job = bigSend(ctx, model.base, { rows, about: field.name });
@@ -122,7 +144,7 @@ async function setKind(view, field, kind) {
     const out = await ctx.asStep(() => job.use(requests));
     reload(ctx, model);
     await ctx.readSteps(ctx);
-    const words = [say('kindNow', { name: field.name, kind: FIELD_KINDS[kind].toLowerCase() })];
+    const words = [say('kindNow', { name: field.name, kind: DATA_KINDS[kind].toLowerCase() })];
     const misfits = kind === 'choice' && isList ? 0 : read.misfits;
     if (misfits > 0) words.push(say('misfits', { count: misfits }));
     sayDone(
@@ -136,13 +158,37 @@ async function setKind(view, field, kind) {
   }
 }
 
-function kindRows(view, field) {
-  const { doc } = view.ctx;
+/** Whether a cell can have more than one link. Each press changes it over. */
+function severalRow(view, field) {
+  const isOn = field.link.several === true;
+  const run = () => {
+    const words = say(isOn ? 'severalOff' : 'severalNow', field);
+    void setColumn(view, field, [{ what: 'several', to: !isOn, was: isOn }], words);
+  };
+  const row = { key: 'data-several', label: say('several'), hint: say('severalHint'), checked: isOn, run };
+  return menuRow(view.ctx.doc, row);
+}
+
+function kindRows(view, field, body, back) {
+  const { ctx, model } = view;
+  const { doc } = ctx;
+  const toLink = () => {
+    const pick = (to) => {
+      const go = () => {
+        ctx.screen.panels.close();
+        void setKind(view, field, 'link', to);
+      };
+      void askMatch(ctx, model, body, { field, to, go, back });
+    };
+    void askTable(ctx, model, body, { pick, back });
+  };
   const kinds = mk(doc, 'div', 'tk-f-kinds');
-  for (const [kind, label] of Object.entries(FIELD_KINDS)) {
-    const run = () => void setKind(view, field, kind);
-    kinds.append(menuRow(doc, { key: `data-kind-${kind}`, label, checked: field.kind === kind, run }));
+  for (const [kind, label] of Object.entries(DATA_KINDS)) {
+    const run = () => (kind === 'link' ? toLink() : void setKind(view, field, kind));
+    const hint = kind === 'link' && field.link ? field.link.title || untitled() : undefined;
+    kinds.append(menuRow(doc, { key: `data-kind-${kind}`, label, hint, checked: field.kind === kind, run }));
   }
+  if (field.kind === 'link') return [kinds, severalRow(view, field)];
   if (field.kind !== 'money') return [kinds];
   const pick = mk(doc, 'select', 'tk-o-pick');
   pick.dataset.k = 'data-currency';
@@ -160,7 +206,7 @@ function kindRows(view, field) {
 }
 
 /** The rarer settings of a column, folded away until they are asked for. */
-function settingRows(view, field, widthNow) {
+function settingRows(view, field, { widthNow, body, back }) {
   const { ctx, model } = view;
   const { doc } = ctx;
   const { fields } = model;
@@ -172,8 +218,15 @@ function settingRows(view, field, widthNow) {
     void setColumn(view, field, [{ what: 'place', to: before ? nameColumn(before) : null }]);
   return [
     menuHeading(doc, say('kind')),
-    ...kindRows(view, field),
+    ...kindRows(view, field, body, back),
     ...choiceRows(view, field),
+    menuRow(doc, {
+      key: 'data-names-rows',
+      label: say('names'),
+      hint: say('namesHint'),
+      checked: field.names === true,
+      run: () => void (field.names || setColumn(view, field, [{ what: 'names', to: true }], say('namesNow', field))),
+    }),
     menuHeading(doc, say('width')),
     seg(
       doc,
@@ -215,7 +268,7 @@ export function openColumns(view, button, how = {}) {
     const { totals } = waysOf(ctx, model);
     for (const [i, field] of model.fields.entries()) {
       const total = model.totals.find(({ column }) => column === field.id && totals[column]);
-      const hint = total ? `${totalsFor(field)[total.total]}: ${total.text}` : FIELD_KINDS[field.kind];
+      const hint = total ? `${totalsFor(field)[total.total]}: ${total.text}` : DATA_KINDS[field.kind];
       const run = () => openColumn(view, field.id, button, { isFresh: true });
       const row = menuRow(doc, { key: `data-pick-${field.id}`, label: field.name, hint, run });
       if (how.from ? field.id === how.from : i === 0) row.dataset.first = '1';
@@ -231,7 +284,8 @@ export function openColumns(view, button, how = {}) {
 export function openColumn(view, id, button, how = {}) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  let isMore = false;
+  let isMore = how.isMore === true;
+  const widthNow = () => button.closest?.('th')?.offsetWidth || WIDTH.usual;
   const fill = (body) => {
     const field = model.fields.find((f) => f.id === id);
     if (!field) return;
@@ -270,7 +324,7 @@ export function openColumn(view, id, button, how = {}) {
     });
     more.setAttribute('aria-expanded', String(isMore));
     body.append(kinds, more);
-    if (isMore) body.append(...settingRows(view, field, () => button.closest?.('th')?.offsetWidth || WIDTH.usual));
+    if (isMore) body.append(...settingRows(view, field, { widthNow, body, back: () => openColumn(view, id, button, { ...how, isFresh: true, isMore: true }) })); // prettier-ignore
     // On a narrow screen this is the only way to a new column.
     const add = () => openNewColumn(view, button, { isFresh: true });
     if (how.isFresh) {
@@ -292,23 +346,28 @@ export function openNewColumn(view, button, how = {}) {
   const fill = (body) => {
     const input = mk(doc, 'input', 'tk-nm-input');
     Object.assign(input, { type: 'text', autocomplete: 'off', maxLength: 200, placeholder: say('newName') });
+    input.value = how.name ?? '';
     Object.assign(input.dataset, { k: 'data-new-name', first: '1' });
     input.setAttribute('aria-label', say('newName'));
     const told = mk(doc, 'p', 'tk-nm-note');
     told.setAttribute('role', 'status');
     const kinds = mk(doc, 'div', 'tk-f-kinds');
-    const make = async (kind) => {
+    const make = async (kind, to = null) => {
       const name = input.value.trim();
       if (!name) {
         told.textContent = say('nameFirst');
         return void input.focus();
       }
+      if (kind === 'link' && !to) {
+        const back = () => openNewColumn(view, button, { isFresh: true, name });
+        return void askTable(ctx, model, body, { back, pick: (table) => void make(kind, table) });
+      }
       ctx.screen.panels.close();
       const currency = kind === 'money' ? usualCurrency(ctx.local.fields) : null;
-      const request = { op: 'add_column', table: model.id, name, kind, ...(currency ? { currency } : {}) };
+      const request = { op: 'add_column', table: model.id, name, kind, ...(currency ? { currency } : {}), ...(to ? { to_table: to.table } : {}) }; // prettier-ignore
       await change(ctx, model, [request], say('added', { name }));
     };
-    for (const [kind, label] of Object.entries(FIELD_KINDS))
+    for (const [kind, label] of Object.entries(DATA_KINDS))
       kinds.append(menuRow(doc, { key: `data-new-${kind}`, label, run: () => void make(kind) }));
     input.oninput = () => (input.dataset.typed = '1');
     input.onkeydown = (ev) => {

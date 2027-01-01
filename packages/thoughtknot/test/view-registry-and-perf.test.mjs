@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import '../web/words.js';
+import '../web/known-names.js';
 import { buildMcpAppHtml, readKeychainSecret } from '../src/mcp-html.mjs';
 import {
   BUILTIN_VIEWS,

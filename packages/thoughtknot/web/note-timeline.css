@@ -43,6 +43,63 @@
   visibility: hidden;
 }
 
+/* Words that come or go one by one, by how much of them shows, and words that get another colour. */
+::highlight(tk-tl-w0) {
+  color: transparent;
+}
+
+::highlight(tk-tl-w1) {
+  color: color-mix(in srgb, currentcolor 12.5%, transparent);
+}
+
+::highlight(tk-tl-w2) {
+  color: color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+::highlight(tk-tl-w3) {
+  color: color-mix(in srgb, currentcolor 37.5%, transparent);
+}
+
+::highlight(tk-tl-w4) {
+  color: color-mix(in srgb, currentcolor 50%, transparent);
+}
+
+::highlight(tk-tl-w5) {
+  color: color-mix(in srgb, currentcolor 62.5%, transparent);
+}
+
+::highlight(tk-tl-w6) {
+  color: color-mix(in srgb, currentcolor 75%, transparent);
+}
+
+::highlight(tk-tl-w7) {
+  color: color-mix(in srgb, currentcolor 87.5%, transparent);
+}
+
+::highlight(tk-tl-ink) {
+  color: var(--tk-ink);
+}
+
+::highlight(tk-tl-pink) {
+  color: var(--look-pink);
+}
+
+::highlight(tk-tl-yellow) {
+  color: var(--look-yellow);
+}
+
+::highlight(tk-tl-green) {
+  color: var(--look-green);
+}
+
+::highlight(tk-tl-blue) {
+  color: var(--look-blue);
+}
+
+::highlight(tk-tl-violet) {
+  color: var(--look-violet);
+}
+
 /* Where a Move takes ink to, and the way it goes. The box of the drawing itself waits meanwhile. */
 .has-tl-goal .tk-ink-box:not(.tk-tl-goal) {
   visibility: hidden;
@@ -614,7 +671,7 @@
   }
 
   .tk-note-screen .tk-tl-head .tk-tl-wide,
-  .tk-tl-head .tk-nb-text {
+  .tk-tl-head :not([data-k='tl-play-all']) > .tk-nb-text {
     display: none;
   }
 
@@ -729,6 +786,34 @@
 
 .tk-tl-effect.is-off {
   opacity: 0.45;
+}
+
+/* A group's own timeline: one bar with a line between its rounds, or a mark when it waits for a click. */
+.tk-tl-effect.is-clip {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--tk-brand) 10%, var(--tk-card));
+}
+
+.tk-tl-effect.is-mark {
+  border-radius: 999px;
+}
+
+.tk-tl-round {
+  position: absolute;
+  inset-block: 0;
+  border-inline-start: 1px dashed var(--tk-brand);
+  pointer-events: none;
+}
+
+.tk-tl-of {
+  flex: 0 1 auto;
+  min-width: 3em;
+  max-width: 14em;
+  margin-inline-end: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
 }
 
 /* While "Move it" is on, the chosen item follows the pointer, and a finger on it doesn't scroll the page. */

@@ -503,6 +503,31 @@ test('undoing a Put back keeps what was moved before it, and the Undo after that
   assert.deepEqual(fx.showing(), moved);
 });
 
+test('what a Put back left out stays where it is once all of it is undone, and Undo says so', async (t) => {
+  const fx = start(t);
+  await fx.mac.del('/nodes/jobs');
+  const place = listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'seeds');
+  await fx.mac.del(`/placements/${place.id}`);
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  assert.deepEqual(fx.inside('jobs'), ['gate']);
+  assert.equal((await fx.mac.go('undo')).stayed, 0);
+  assert.equal((await fx.mac.go('undo')).stayed, 0);
+  const { status, stayed } = await fx.mac.go('undo');
+  assert.deepEqual([status, stayed, fx.inside('jobs')], ['done', 1, ['gate']]);
+  assert.ok(fx.inside('garden').includes('seeds'));
+});
+
+test('what another device takes elsewhere stays there when the deletion is undone, and Undo says so', async (t) => {
+  const fx = start(t);
+  await fx.mac.del('/nodes/jobs');
+  const place = listPlacements(fx.db, { parentId: 'garden' }).find((p) => p.child_id === 'seeds');
+  await fx.phone.del(`/placements/${place.id}`);
+  await fx.mac.post('/bin/put-back', { id: 'jobs' });
+  await fx.mac.go('undo');
+  const { status, stayed } = await fx.mac.go('undo');
+  assert.deepEqual([status, stayed, fx.inside('jobs')], ['done', 1, ['gate']]);
+});
+
 test('each Undo of a second deletion and its Put back leads to the places from before', async (t) => {
   const fx = start(t);
   const seen = [];
@@ -939,4 +964,14 @@ test('of two rows of settings, the one that was written last wins when it comes 
   assert.deepEqual(options(), [{ v: 1, zoom: { wide: 2 } }]);
   assert.equal((await fx.mac.go('undo')).status, 'done');
   assert.deepEqual(options(), [{ v: 1, zoom: { wide: 5 } }]);
+});
+
+test('an older row of settings that comes back does not win from what was set after it (#3752)', async (t) => {
+  const { fx, options, make } = await zoomFirst(t, 'app:timeline', { zoom: { wide: 2, phone: 1 } });
+  const oldest = fx.db.db.prepare('SELECT id FROM view_overrides').get();
+  await make(fx.mac, { zoom: { wide: 5 } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await fx.mac.del(`/view-overrides/${oldest.id}`);
+  assert.equal((await fx.mac.go('undo')).status, 'done');
+  assert.deepEqual(options(), [{ v: 1, zoom: { wide: 5, phone: 1 } }]);
 });

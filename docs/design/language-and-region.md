@@ -35,6 +35,14 @@ say('steps', { count: 3 });
 - Keep a screen's words beside that screen, so builds do not meet in one file. A sentence is one entry, never two joined.
 - Older scripts that are not modules use `window.__TK_REGION__.region()` and `window.__TK_WORDS__.wordsFor`.
 - `test/region-and-words.test.mjs` stops a new file from writing dates or numbers by itself.
+- Text that is written in `index.html` or `mcp-shell.html` gets a mark, such as `data-say="cancel"`, and its words go in
+  `web/page-text.js`. `data-say-title`, `data-say-label` and `data-say-hint` are for a title, an `aria-label` and a
+  placeholder. The page keeps the English, and `test/page-text.test.mjs` finds a text with no mark.
+- A part that is made once and stays, such as a zoom bar, is named again when the language changes: give `words` as a
+  function and call `rename()` on each draw.
+- Names that come with the data, such as a kind of record, a status or a line of a calculation, stay English in the
+  registries and on the server. `web/known-names.js` changes them when they are drawn, and a user's own name stays. A new
+  one goes in that list too: `test/known-names.test.mjs` finds what is missing.
 - `npm run lint` stops words that are not in a list, in every file of `web/` (`scripts/loose-words.mjs`, #3470).
 - Ask for words each time something is drawn, not once when the file loads, because the user can change the language.
 - Words that several screens share, such as "Untitled", are in `web/common-words.js`.
@@ -122,5 +130,11 @@ answer that an assistant gets, and before what the local AI is asked. Settings s
 - `en-XA` is a test language with longer, marked words. `ar-XB` is the same from the right. A word that looks normal in one
   of them is not in a list yet.
 - A missing word shows in English, never as a key.
-- **Proposed (#3472):** for each language, agree about 60 key words first, then translate the rest with AI, then have a
-  fluent speaker use the app and correct it. Until then, Settings calls that language a draft.
+- The files are `packages/thoughtknot/translations/de.json` and the like, made by AI, with the
+  [key words](key-words.md) chosen first (#3472). `checkedOn` is the day a fluent speaker finished checking the language in
+  the app. While it is empty, Settings calls the language a draft.
+- Each entry holds a mark of the English that it was made from. When the English changes, that text is in English again
+  until it is translated, so a change of words needs no work in these files and breaks no build.
+- `node scripts/translations.mjs todo de` lists what is missing, `add de words.json` adds it, and `state` counts.
+- The app asks for one language's words through the settings route, and keeps them in the browser for the next start.
+- Chinese in Simplified (`zh-Hans`) and Traditional (`zh-Hant`) are two languages here. Neither stands in for the other.

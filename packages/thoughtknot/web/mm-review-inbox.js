@@ -58,6 +58,7 @@
     signal: 'Signal',
     general: 'General',
     relates: 'relates to',
+    citedOn: '"{source}", cited on "{note}"',
     ingestedFile: 'Ingested file',
     conflictAlert: 'conflict alert · {origin}',
     snooze: '💤 Snooze ▾',
@@ -177,6 +178,7 @@
     keysJK:
       'Keys: j/k move · x select · a accept · w working 30d · s snooze 3d · d dismiss · o/Enter preview · e open · u undo',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
   /** Where an item came from is a name in the code, and it groups the items. This is how it is shown. */
   const SOURCE_WORDS = {
     signal: 'fromSignal',
@@ -1200,14 +1202,30 @@
     return { ordered, resolved };
   }
 
-  function indexParentsAndCitations(resolved) {
-    const parentKeys = new Set();
+  /** What is cited on a note shows with it while the note waits. After that, only what the user has not seen shows. */
+  function indexParentsAndCitations(resolved, nowMs) {
+    const parents = new Map();
+    const ownNotes = new Set();
+    const names = new Map();
+    const isWaiting = (col, rec) =>
+      isNeedsCheck(rec) &&
+      !(col === 'items' && rec.is_own_note) &&
+      !isReviewDismissed(rec) &&
+      !parseSnoozeState(rec, nowMs).isSnoozed;
     for (const [col, list] of Object.entries(resolved)) {
       if (col === 'relations') continue;
       for (const rec of list) {
-        if (rec && rec.id) parentKeys.add(`${col}/${rec.id}`);
+        if (!rec || !rec.id) continue;
+        parents.set(`${col}/${rec.id}`, isWaiting(col, rec));
+        if (col === 'items' && rec.is_own_note) ownNotes.add(`${col}/${rec.id}`);
+        names.set(`${col}/${rec.id}`, clampTitleText(titleFor(col, rec), 44));
       }
     }
+    /** A citation by the names of its two ends. When one of them is not here, it keeps the title that any link has. */
+    const citationTitle = (rel) => {
+      const [note, source] = [names.get(String(rel.from || '')), names.get(String(rel.to || ''))];
+      return isCitationEdge(rel) && note && source ? say('citedOn', { note, source }) : null;
+    };
     const foldedEdgesByParent = {};
     const foldedSourceIds = new Set();
     const foldedEdgeIds = new Set();
@@ -1217,14 +1235,20 @@
       if (!isCitationEdge(rel)) continue;
       const fromKey = String(rel.from || '');
       const toKey = String(rel.to || '');
-      if (!parentKeys.has(fromKey)) continue;
+      // The user's own note never waited, so nothing cited on it was counted when they decided about it.
+      const isCounted = ['decided', 'changed'].includes(rel.seen_by_user);
+      const seen = ownNotes.has(fromKey) && isCounted ? null : rel.seen_by_user;
+      if (!parents.has(fromKey) || !(parents.get(fromKey) || seen)) continue;
       foldedEdgeIds.add(rel.id);
       foldedEdgeCount += 1;
       if (!foldedEdgesByParent[fromKey]) foldedEdgesByParent[fromKey] = [];
       foldedEdgesByParent[fromKey].push(rel);
-      if (toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
+      // A source that the user only linked to, or that an assistant changed since, can be one that they never looked at.
+      const isSeen =
+        parents.get(fromKey) || seen === 'decided' || seen === 'own' || (seen === 'linked' && !ownNotes.has(fromKey));
+      if (isSeen && toKey.startsWith('sources/')) foldedSourceIds.add(toKey.slice('sources/'.length));
     }
-    return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount };
+    return { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount, citationTitle };
   }
 
   function computeInboxSummary(opts = {}) {
@@ -1246,7 +1270,8 @@
     const rawOpenComments = comments.filter(isCommentOpen);
 
     const { ordered, resolved } = resolveTrustedCollections(collections, { items, files, relations, sources });
-    const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = indexParentsAndCitations(resolved);
+    const cited = indexParentsAndCitations(resolved, nowMs);
+    const { foldedEdgesByParent, foldedSourceIds, foldedEdgeIds, foldedEdgeCount } = cited;
     const scoringContext = buildScoringContext(opts, resolved);
     const activeScorer = resolveScorer(opts);
     const makeEntry = (itemType, collection, rec, foldedCitations = 0) =>
@@ -1285,10 +1310,12 @@
         if (!rec || !isNeedsCheck(rec)) continue;
         // The user had written the links of a loaded folder already (#3589), and drew what they drew.
         if (col === 'relations' && (foldedEdgeIds.has(rec.id) || rec.is_loaded || rec.is_own_drawing)) continue;
+        if (col === 'items' && rec.is_own_note) continue;
         if (col === 'sources' && foldedSourceIds.has(rec.id)) continue;
         const parentKey = `${col}/${rec.id}`;
         const foldedCitations = foldedEdgesByParent[parentKey] ? foldedEdgesByParent[parentKey].length : 0;
         const entry = makeEntry('needs_check', col, rec, foldedCitations);
+        if (col === 'relations') entry.title = cited.citationTitle(rec) ?? entry.title;
         if (isReviewDismissed(rec)) {
           handledNeedsCheck.push(entry);
         } else if (entry.isSnoozed) {
@@ -1865,7 +1892,7 @@
     );
     const badges = mk('div', 'mm-icon-group');
     badges.appendChild(mk('span', 'mm-badge brand', say('routineItems', { count: bundle.count })));
-    badges.appendChild(mk('span', 'mm-badge', bundle.priority));
+    badges.appendChild(mk('span', 'mm-badge', choiceName(bundle.priority)));
     if (bundle.hasNudge) badges.appendChild(mk('span', 'mm-badge warn mm-rv-nudge', say('repeatSnooze')));
     summary.appendChild(badges);
     summary.onclick = () => {
@@ -2070,7 +2097,9 @@
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', '📡 ' + String(f.title || f.name || f.id || say('signal'))));
-      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(f.status || 'dismissed'), String(f.status || 'dismissed')));
+      rh.appendChild(
+        mk('span', 'mm-badge ' + badgeTone(f.status || 'dismissed'), choiceName(String(f.status || 'dismissed'))),
+      );
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('feeds', f);
       wrap.appendChild(row);
@@ -2081,7 +2110,7 @@
       row.style.marginBottom = '6px';
       const rh = mk('div', 'tk-pub-block-head');
       rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || say('general'))));
-      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status || 'resolved'), c.status || 'resolved'));
+      rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status || 'resolved'), choiceName(c.status || 'resolved')));
       row.appendChild(rh);
       row.onclick = () => onOpenRecord && onOpenRecord('comments', c);
       wrap.appendChild(row);

@@ -1,5 +1,6 @@
 // What goes along when notes are copied to another workspace (#3553, step 8), and what stays. This only reads.
 import { sha256Canonical } from './core-repo-helpers.mjs';
+import { withoutTheirs } from './research-mine.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { isStoredFileRel } from './stored-files.mjs';
 
@@ -239,7 +240,7 @@ export function collect(db, what) {
     ids: [...ids],
     start: [...start],
     topic: what.topic ?? null,
-    rows,
+    rows: withoutTheirs(db, rows),
     files: filesNamed(rows),
     /** How many have such a change themselves. */
     unchecked: waiting.length,

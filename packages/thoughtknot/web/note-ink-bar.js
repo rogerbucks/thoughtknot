@@ -1,7 +1,18 @@
 // What is in the bar of an effect on ink, over its settings (#3402): choosing one to change, putting more in, taking them
 // apart, joining bars, and playing only this one.
 
-import { NAME_OF, addTo, joinBars, joinable, missingIn, onlyThis, splitBar, stretch } from './ink-bars.js';
+import {
+  NAME_OF,
+  addTo,
+  isInk,
+  joinBars,
+  joinable,
+  missingIn,
+  nameFor,
+  onlyThis,
+  splitBar,
+  stretch,
+} from './ink-bars.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
 import { effectsIn } from './note-timeline-data.js';
 import { countLines } from './note-timeline-ink.js';
@@ -29,12 +40,12 @@ const say = wordsFor('ink-bar', {
   joined: 'Joined with {name}.',
 });
 const STEP = 100;
-const nameOf = (cue) => effectName(NAME_OF[cue.props.ink.kind]);
+const nameOf = (cue) => effectName(nameFor(cue.props));
 
 /** Rows for one effect on ink, with `cue` the part of it that is chosen. */
 export function renderInkBar(ctx, tl, effect, cue) {
   const { doc } = ctx;
-  if (!effect.cues.every((one) => NAME_OF[one.props.ink?.kind])) return [];
+  if (!isInk(effect)) return [];
   const isSeveral = effect.cues.length > 1;
   /** Changes the bar as it is by then. */
   const save = (make, message = null) =>

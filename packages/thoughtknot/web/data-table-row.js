@@ -5,11 +5,14 @@ import { askIn, noteButton, whatGoes } from './data-table-note.js';
 import { rowAt, rowsSeen } from './data-table-model.js';
 import { openPanel } from './data-table-filter.js';
 import { LONGEST } from './data-table-edit.js';
-import { change, draftOf, inBox, isPick, readCell, saveCell, toStore } from './data-table-save.js';
+import { change, draftOf, inBox, isPick, readCell, saveCell, toStore, signKey } from './data-table-save.js';
 import { readValue } from './field-values.js';
 import { makeBox } from './note-fields.js';
-import { menuRow, mk } from './note-screen-menus.js';
+import { apart, askLinks, fromPick, goToRow, linkBox, nameOfLink, noteNames, stays } from './data-table-pick.js';
+import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { region } from './region.js';
+import { readRef, refsIn } from './row-links.js';
+import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataRow', {
@@ -17,6 +20,11 @@ const say = wordsFor('dataRow', {
   many: { one: '{count} row is marked.', other: '{count} rows are marked.' },
   remove: { one: 'Remove this row', other: 'Remove {count} rows' },
   removed: { one: 'Removed {count} row. It is in the Bin.', other: 'Removed {count} rows. They are in the Bin.' },
+  open: 'Open {name}',
+  inBin: 'That row is in the Bin.',
+  uses: 'Used in {table}, {column}',
+  usesNotes: 'Notes that link here, in {field}',
+  usesMore: { one: 'And {count} more.', other: 'And {count} more.' },
   hint: 'Hold Shift and press another row number to mark all the rows between.',
   notRemoved: 'Nothing was removed. {why}',
   gone: 'This row is not in the table now.',
@@ -67,36 +75,148 @@ async function remove(view, { id, range, body }) {
   askIn(ctx, body, goes.ask, () => void go());
 }
 
+const openLink = (ctx, { table, row }, name, key) =>
+  barButton(ctx.doc, {
+    ...{ key: `data-open-${key}`, label: say('open', { name }), text: say('open', { name }), iconName: 'open' },
+    run: () => void goToRow(ctx, table, row),
+  });
+
+/** What points to this row, by table and column. It is read when the panel opens, and stays until it is opened again. */
+function usesOf({ ctx, model }, row, kept) {
+  const { doc } = ctx;
+  const box = mk(doc, 'div', 'tk-dt-uses');
+  const draw = () => {
+    box.textContent = '';
+    for (const { table, title, name, count, rows } of kept.used ?? []) {
+      box.append(menuHeading(doc, say('uses', { table: title || untitled(), column: name })));
+      for (const one of rows) {
+        const label = one.name ?? say('row', { n: one.row });
+        const run = () => void goToRow(ctx, table, one.row);
+        box.append(menuRow(doc, { key: `data-use-${table}-${one.row}`, label, run }));
+      }
+      if (count > rows.length) box.append(mk(doc, 'p', 'tk-nm-note', say('usesMore', { count: count - rows.length })));
+    }
+    for (const { name, count, notes } of kept.notes ?? []) {
+      box.append(menuHeading(doc, say('usesNotes', { field: name })));
+      for (const { note, title } of notes) {
+        const run = () => {
+          ctx.screen.panels.close({ refocus: false });
+          ctx.openNote(note);
+        };
+        box.append(menuRow(doc, { key: `data-use-note-${note}`, label: title || untitled(), run }));
+      }
+      if (count > notes.length)
+        box.append(mk(doc, 'p', 'tk-nm-note', say('usesMore', { count: count - notes.length })));
+    }
+  };
+  if (kept.used) draw();
+  else {
+    askLinks(ctx, 'uses', { table: model.id, rows: [row.row] }).then(
+      ({ used, notes }) => {
+        Object.assign(kept, { used, notes });
+        draw();
+      },
+      () => {},
+    );
+  }
+  return box;
+}
+
 function valueLine(view, row, field) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  const line = mk(doc, 'label', 'tk-f-row');
+  // A label would send each press on the list or the button to the box.
+  const line = mk(doc, field.kind === 'link' ? 'div' : 'label', 'tk-f-row');
   line.append(mk(doc, 'span', '', field.name));
   const draft = draftOf(model, row.row, field);
   const raw = draft ? draft.value : row[field.id];
   const { text, why } = readCell(field, raw);
+  const refs = refsIn(raw);
+  const states = refs.map((ref) => field.links?.get(ref)?.state);
+  const there = field.kind === 'link' ? refs.filter((_, i) => !states[i]) : [];
   if (view.isFixed) line.append(mk(doc, 'p', 'tk-nm-note', text || '–'));
   else {
     const { fits, empty } = readValue(field, raw);
     const isText = field.kind === 'date' && !fits && !empty;
-    const { box } = makeBox(doc, isText ? { kind: 'text' } : field, inBox(field, raw), fits || empty);
+    const pick = field.kind === 'link' ? linkBox(ctx, field, raw, { onPick: () => save() }) : null;
+    const { box } = pick ?? makeBox(doc, isText ? { kind: 'text' } : field, inBox(field, raw), fits || empty);
     const stored = box.value;
     box.dataset.k = `data-value-${row.row}-${field.id}`;
     box.maxLength = LONGEST;
     box.setAttribute('aria-label', field.name);
+    if (pick)
+      pick.onChange = () => {
+        box.dataset.typed = '1';
+        ctx.saving?.typed(signKey(model, row.row, field));
+      };
     const save = () => {
-      box.dataset.typed = '';
-      if (box.value === stored) return;
-      const out = toStore(field, box.value);
-      if (out.unsure) ctx.setStatus(out.unsure);
-      const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
-      if (out.value !== was) void saveCell(ctx, model, { row: row.row, field, was, value: out.value });
+      pick?.close();
+      const wait = pick?.leave?.();
+      if (wait) return void wait.then(saveNow);
+      saveNow();
     };
-    box.oninput = () => (box.dataset.typed = '1');
+    let added = null;
+    const saveNow = () => {
+      box.dataset.typed = '';
+      if (box.value === stored && !pick?.picked) return;
+      const use = (out) => {
+        noteNames(model, out);
+        if (out.unsure) ctx.setStatus(out.unsure);
+        const was = (draft?.isClash ? draft.now : draft ? draft.was : row[field.id]) ?? null;
+        // Leaving the box after Enter would add the row again.
+        const isAgain = Boolean(out.before) && added === out.value;
+        added = out.before ? out.value : null;
+        if (isAgain) return;
+        if (out.value !== was || out.before)
+          void saveCell(ctx, model, {
+            row: row.row,
+            field,
+            was,
+            value: out.value,
+            before: out.before,
+            added: out.added,
+          });
+        else if (pick?.picked && !draft) ctx.saving?.saved(signKey(model, row.row, field));
+      };
+      if (pick && stays(ctx, field, raw, pick, use)) box.value = stored;
+      else use(pick ? (fromPick(pick) ?? { value: raw ?? null }) : toStore(field, box.value));
+    };
+    box.oninput = () => {
+      box.dataset.typed = '1';
+      pick?.typed();
+    };
+    if (pick) {
+      box.onclick = () => pick.open();
+      box.onkeydown = (ev) => {
+        if (ev.isComposing || pick.key(ev, null)) return;
+        // With nothing to pick, Enter is the end of it, as in a cell.
+        if (ev.key === 'Enter' && pick.chosen) return void (ev.preventDefault(), save());
+        if (ev.key !== 'Escape' || pick.list.hidden) return;
+        // The first Escape closes the list and leaves the link as it was. The next one closes the panel.
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (refs.length > 0 || pick.chosen) box.value = stored;
+        box.dataset.typed = box.value === stored && !pick.picked ? '' : '1';
+        pick.close();
+      };
+    }
     if (isPick(field)) box.onchange = save;
     // Once the focus is where it goes, so that drawing the panel again can keep it there.
     box.onblur = () => setTimeout(save);
-    line.append(box);
+    // The box of several is for the next one, so what is there is said above it.
+    if (pick?.chosen && text) line.append(mk(doc, 'p', 'tk-dt-row-links', text));
+    line.append(box, ...(pick ? [pick.list, pick.told] : []));
+  }
+  if (states.includes('bin')) line.append(mk(doc, 'p', 'tk-nm-note', say('inBin')));
+  for (const [i, ref] of there.entries()) {
+    const key = `${row.row}-${field.id}${i > 0 ? `-${i}` : ''}`;
+    const open = openLink(ctx, readRef(ref), nameOfLink(field, ref), key);
+    const hint = mk(doc, 'p', 'tk-nm-note');
+    line.append(open);
+    void apart(ctx, field, ref).then((text) => {
+      hint.textContent = text;
+      if (text) open.after(hint);
+    });
   }
   if (why ?? draft?.why) line.append(mk(doc, 'p', 'tk-f-why', draft?.why ?? why));
   return line;
@@ -110,6 +230,7 @@ export function openRow(view, button) {
   // Rows can move while the panel is open, so it stays with the row that was pressed.
   const id = rowAt(model, range[0])?.row;
   const find = () => [...model.pages.values()].flat().find((one) => one.row === id);
+  const kept = { used: null, notes: [] };
   const fill = (body) => {
     if (count > 1) body.append(mk(doc, 'p', 'tk-nm-note', say('many', { count })));
     else {
@@ -118,7 +239,7 @@ export function openRow(view, button) {
       body.append(mk(doc, 'p', 'tk-nm-note', say('row', { n: region().number(range[0] + 1) })));
       const note = noteButton(view, row);
       if (note) body.append(note);
-      body.append(...model.fields.map((field) => valueLine(view, row, field)));
+      body.append(...model.fields.map((field) => valueLine(view, row, field)), usesOf(view, row, kept));
     }
     if (view.isFixed) return;
     const run = () => void remove(view, { id, range, body });

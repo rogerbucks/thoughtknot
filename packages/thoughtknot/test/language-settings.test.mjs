@@ -163,10 +163,12 @@ test('the screen saves each change at once, and puts it back when that fails', a
     asked.push(change);
     if (refuse) return undefined;
     if (fail) throw new Error('offline');
-    return languageSettings(configDir, change);
+    const { words, ...answer } = languageSettings(configDir, change);
+    return { ...answer, ...(words !== undefined && { words: hasWords ? words : null }) };
   };
+  let hasWords = false;
   await settings.connect({ call, redraw: () => redrawn++ });
-  assert.deepEqual(asked, [{}], 'opening the app says nothing about the device');
+  assert.deepEqual(asked, [{}, { words: 'en' }], 'opening the app says nothing about the device');
   assert.equal(by('tk-language-dateOrder').disabled, false);
   assert.ok(says('Nothing is sent'));
   assert.equal(by('tk-language-ai-zone').disabled, true);
@@ -177,14 +179,22 @@ test('the screen saves each change at once, and puts it back when that fails', a
     await new Promise((resolve) => setTimeout(resolve, 5));
   };
   await pick('tk-language-language', 'de');
-  assert.deepEqual(asked.at(-1).region, { language: 'de' });
+  assert.deepEqual(asked.at(-2).region, { language: 'de' });
   assert.match(region().day('2026-12-31'), /Dez|12/);
   assert.equal(redrawn, 1);
+  assert.deepEqual(asked.at(-1), { words: 'de' }, 'the words are asked for once the language is known');
   assert.equal(globalThis.document.documentElement.lang, 'en-GB', 'the words on the screen are still English');
   assert.equal(globalThis.document.documentElement.dir, 'ltr');
   assert.ok(says('Menus are in English for now'));
   await pick('tk-language-language', 'ar-XB');
   assert.equal(globalThis.document.documentElement.dir, 'rtl', 'the page turns around with its words');
+  hasWords = true;
+  await pick('tk-language-language', 'ar');
+  assert.equal(globalThis.document.documentElement.lang, 'ar', 'the words of the language are here');
+  assert.equal(globalThis.document.documentElement.dir, 'rtl');
+  assert.ok(says('A draft by AI') || says('مسودة'), 'nobody who speaks it has checked it');
+  assert.equal(JSON.parse(kept.get('tk-studio:words')).language, 'ar', 'the next start has them at once');
+  hasWords = false;
   await pick('tk-language-language', 'de');
   assert.equal(globalThis.document.documentElement.dir, 'ltr');
 

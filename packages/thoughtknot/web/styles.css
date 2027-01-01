@@ -665,6 +665,21 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+
+  /* The moving styles of a note are left out (#3402). They start paused here, and only move once the user presses Play. */
+  :not(
+    .tk-note-middle.is-in-motion
+      :is(
+        .is-ink-flow,
+        .is-ink-arrow,
+        .is-ink-wobble,
+        .is-ink-pulse,
+        [data-look-box-move='border'],
+        [data-look-box-move='drift'],
+        [data-look-box-move='pulse']
+      )
+  ) {
     animation: none !important;
   }
 }

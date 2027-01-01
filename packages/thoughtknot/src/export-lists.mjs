@@ -4,8 +4,10 @@ import { NAME } from '../web/note-rules.js';
 import { partsOf as shapesOf } from '../web/ink-style.js';
 import { penOf } from '../web/ink-pens.js';
 import { pointsOf } from '../web/ink-first.js';
+import { ROW_LINK } from '../web/row-links.js';
+import { linkInWords } from './core-data-note-links.mjs';
 import { asText, csvText, tableText, valueIn } from '../web/table-text.js';
-import { asWords } from './core-data-choices.mjs';
+import { RowNames } from './core-data-links.mjs';
 import { listComments } from './core-repo-comments.mjs';
 import { DATASET_TABLE_RE, readDatasetColumns } from './core-repo-dataset-columns.mjs';
 import { listMarks } from './core-repo-marks.mjs';
@@ -52,11 +54,13 @@ export const otherRecords = (own) =>
 export function links({ db, privacyTier }, pathOf, byId) {
   const isShown = (id) => pathOf(id) && !byId.get(id)?.isClosed;
   const open = privacyTier === 'tier1_private' ? (one) => one : openPart;
+  const names = new RowNames(db);
   // What a drawing is on is said by where its file is.
   const rows = db
     .prepare(
       `SELECT e.* FROM edges e JOIN nodes n ON n.id = e.from_id
-       WHERE e.deleted_at IS NULL AND NOT (e.kind = 'annotates' AND n.kind = 'ink') ORDER BY e.rowid`,
+       WHERE e.deleted_at IS NULL AND NOT (e.kind = 'annotates' AND n.kind = 'ink')
+         AND NOT (e.kind = 'link_field' AND e.from_id = e.to_id) ORDER BY e.rowid`,
     )
     .all();
   return list(
@@ -67,6 +71,7 @@ export function links({ db, privacyTier }, pathOf, byId) {
       // One that is marked itself stays behind whole.
       .filter(([, props]) => props !== null)
       .map(([e, { label, why, ...rest }]) => {
+        if (e.kind === ROW_LINK) Object.assign(rest, linkInWords(db, names, e));
         const details = Object.keys(rest).length > 0 ? rest : '';
         const at = [pathOf(e.from_id), pathOf(e.to_id)];
         return [...at, e.kind, label, why, e.direction_mode, e.trust_status, e.created_at, details];
@@ -139,12 +144,15 @@ export function dataTables(db, byId) {
       // A row that was taken out stays in the table with a mark. A table in the form from before has none.
       const has = db.prepare('SELECT name FROM pragma_table_info(?)').all(reg.table_name);
       const only = has.some((c) => c.name === 'hidden_by') ? 'WHERE hidden_by IS NULL' : '';
-      const names = ['row_id', ...columns.map((c) => c.col)].join(', ');
-      const rows = db.prepare(`SELECT ${names} FROM ${reg.table_name} ${only} ORDER BY row_id`).raw().all();
+      const names = new RowNames(db);
+      const cols = ['row_id', ...columns.map((c) => c.col)].join(', ');
+      const rows = db.prepare(`SELECT ${cols} FROM ${reg.table_name} ${only} ORDER BY row_id`).raw().all();
       return csvText([
         columns.map((c) => cell(c.header ?? c.col)),
         ...rows.map(([, ...values]) =>
-          values.map((v, i) => cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : asWords(columns[i], v))),
+          values.map((v, i) =>
+            cell(Buffer.isBuffer(v) ? `base64:${v.toString('base64')}` : names.words(columns[i], v)),
+          ),
         ),
       ]);
     },

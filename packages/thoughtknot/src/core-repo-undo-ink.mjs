@@ -1,5 +1,6 @@
 /** What Undo has to know about drawings: their lines, the parts of a line that was cut, and the words they are on. */
 
+import { LINK_FIELD, ROW_LINK } from '../web/row-links.js';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { sameColumn } from './checked-records.mjs';
 
@@ -137,6 +138,8 @@ export function givenTo(db, made, rows) {
 
 /** What a row is to the user, for saying what was added to an item. The app adds the altitude links by itself. */
 export function addedAs(table, row, id) {
+  // Those to a table are counted with what else came to point to it.
+  if (row.kind === LINK_FIELD || (row.kind === ROW_LINK && row.to_id === id)) return null;
   if (row.owner_id === DRAWING_OWNER) return null;
   // The link to a drawing says that there is one, and the words it is on are a part of it.
   if (row.kind === 'at_altitude' || (table === 'spans' && drawingOf(row))) return null;

@@ -131,14 +131,25 @@ function makeReadable(fx) {
     return false;
   };
   doc.defaultView.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
+  const watchers = new Set();
+  fx.redrawn = () => watchers.forEach((fn) => fn());
+  fx.timesRead = 0;
   doc.defaultView.MutationObserver = class {
     constructor(fn) {
-      fx.redrawn = fn;
+      this.fn = fn;
     }
-    observe() {}
-    disconnect() {}
+    observe() {
+      watchers.add(this.fn);
+    }
+    takeRecords() {
+      return [];
+    }
+    disconnect() {
+      watchers.delete(this.fn);
+    }
   };
   doc.createTreeWalker = (from) => {
+    if (from.dataset.k !== 'title') fx.timesRead += 1;
     const texts = [];
     const walk = (el) => {
       Object.assign(el, { getClientRects: () => (isOut(el) ? [] : [{}]), scrollIntoView() {} });
@@ -174,14 +185,14 @@ test('matches are counted and stepped through, round and round', async (t) => {
   makeReadable(fx);
   await fx.click(fx.byKey('search'));
   type(fx, 'e');
-  const total = Number(said(fx).split(/[/ ]/)[1]);
+  const total = Number(said(fx).split(' ')[2]);
   assert.ok(total > 1, said(fx));
-  assert.ok(said(fx).startsWith('1/'));
+  assert.ok(said(fx).startsWith('1 of '));
   press(fx, 'Enter');
-  assert.ok(said(fx).startsWith('2/'));
+  assert.ok(said(fx).startsWith('2 of '));
   press(fx, 'Enter', { shiftKey: true });
   press(fx, 'Enter', { shiftKey: true });
-  assert.ok(said(fx).startsWith(`${total}/`));
+  assert.ok(said(fx).startsWith(`${total} of `));
 });
 
 test('with only the matches shown, new words are also looked for in what was hidden', async (t) => {
@@ -192,7 +203,7 @@ test('with only the matches shown, new words are also looked for in what was hid
   await fx.click(fx.byKey('find-only'));
   assert.deepEqual(hidden(fx), ['diary', 'seeds']);
   type(fx, 'diary');
-  assert.equal(said(fx), '1/1');
+  assert.equal(said(fx), '1 of 1');
   assert.ok(!hidden(fx).includes('diary'));
   assert.ok(hidden(fx).includes('gate'));
   press(fx, 'Escape');
@@ -274,6 +285,23 @@ test('after the page is drawn again, the search stays at the same match', async 
   assert.equal(said(fx), was);
 });
 
+test('the words of a note are read once for a whole search, and again after something in it changed', async (t) => {
+  const fx = await open(t);
+  makeReadable(fx);
+  await fx.click(fx.byKey('search'));
+  for (const words of ['p', 'po', 'pon', 'pond']) type(fx, words);
+  assert.equal(fx.timesRead, 1);
+  const was = said(fx);
+  titleOf(fx, 'diary').textContent = 'Pond diary';
+  fx.redrawn();
+  await soon();
+  assert.equal(fx.timesRead, 2);
+  assert.notEqual(said(fx), was, 'the new words are found');
+  press(fx, 'Escape');
+  await fx.click(fx.byKey('search'));
+  assert.equal(fx.timesRead, 3, 'what changed while the search was shut is read when it opens');
+});
+
 test('a line break counts as a space, and the capitals button asks for the same capitals', async (t) => {
   const fx = await open(t);
   makeReadable(fx);
@@ -282,11 +310,11 @@ test('a line break counts as a space, and the capitals button asks for the same 
   title.append(one, fx.doc.createElement('br'), two);
   await fx.click(fx.byKey('search'));
   type(fx, 'the pond');
-  assert.equal(said(fx), '1/1');
+  assert.equal(said(fx), '1 of 1');
   await fx.click(fx.byKey('find-capitals'));
-  assert.equal(said(fx), '0');
+  assert.equal(said(fx), 'No match');
   type(fx, 'the Pond');
-  assert.equal(said(fx), '1/1');
+  assert.equal(said(fx), '1 of 1');
 });
 
 test('the name of the open note is found, and hides nothing by itself', async (t) => {
@@ -295,7 +323,7 @@ test('the name of the open note is found, and hides nothing by itself', async (t
   await fx.click(fx.byKey('search'));
   await fx.click(fx.byKey('find-only'));
   type(fx, 'garden');
-  assert.equal(said(fx), '1/1');
+  assert.equal(said(fx), '1 of 1');
   assert.deepEqual(hidden(fx), []);
 });
 

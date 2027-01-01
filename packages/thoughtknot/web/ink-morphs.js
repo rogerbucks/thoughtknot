@@ -2,6 +2,7 @@
 // docs/design/ink-effects.md, "Morph". No line is ever changed. This gives other points to draw in its place.
 
 import { between, far, farWith, longOf, sampled, turnsOf } from './ink-moves.js';
+import { timeFor } from './ink-passes.js';
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin } = Math;
 /** A part that is very small still gets a shape that can be seen. */
@@ -138,7 +139,7 @@ export function shapeNow(plan, id, ms, isCalm = false) {
     let points = first;
     const tints = [];
     for (const step of steps) {
-      if (ms < step.one.effect.at) continue;
+      if (timeFor(step.one.effect, ms) < step.one.effect.at) continue;
       const by = farWith(step.one, id, ms, isCalm);
       if (abs(by) < 1e-6) continue;
       isOn = true;

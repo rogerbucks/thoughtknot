@@ -22,7 +22,13 @@ export const BY = Object.freeze(['line', 'effect', 'all']);
 const SAME = 20;
 
 /** Whether there is something to present in this way. */
-export const hasEffects = (tl) => Boolean(tl?.data && !tl.data.days && tl.data.cues.some((cue) => cue.duration_ms > 0));
+export const hasEffects = (tl) =>
+  Boolean(
+    tl?.data && !tl.data.days && (tl.data.cues.some((cue) => cue.duration_ms > 0) || clipsIn(tl.data).length > 0),
+  );
+
+/** The groups with a timeline of their own that has its time on this one. */
+const clipsIn = ({ clips = [] }) => clips.filter((one) => one.how !== 'press' && one.long > 0);
 
 /** The ends of what is on one part. Effects that overlap end together, so that one press shows them. */
 function endsOf(spans) {
@@ -35,24 +41,35 @@ function endsOf(spans) {
   return joined.map(([, to]) => to);
 }
 
+const aboutOf = ({ props_json: raw }) => {
+  const { part, group } = parseCueProps(raw).ink ?? {};
+  return [part, group];
+};
+
 /** Where a press stops: `[{ near, from, to }]`. `ink` is what the page has worked out for the lines. */
 export function effectStops(data, by, ink = null) {
   const all = lengthOf(data);
   const parts = Map.groupBy(
     by === 'all' ? [] : data.cues.filter((cue) => cue.duration_ms > 0),
-    (cue) => `${cue.target_node_id} ${cue.target_stroke_id ?? ''} ${parseCueProps(cue.props_json).ink?.part ?? ''}`,
+    (cue) => `${cue.target_node_id} ${cue.target_stroke_id ?? ''} ${JSON.stringify(aboutOf(cue))}`,
   );
   const ends = [...parts.values()].flatMap((cues) =>
     endsOf(cues.map((cue) => [cue.at_ms, cue.at_ms + takesIn(cue, parseCueProps(cue.props_json))])),
   );
+  const clips = by === 'all' ? [] : clipsIn(data);
+  ends.push(...clips.map((one) => one.at + one.long));
   if (by === 'line' && ink) ends.push(...lineEnds(ink));
   const stops = [];
   /** The item that what ends there is on. Everything at once has none. */
-  const nearAt = (ms) =>
-    [...parts.values()]
+  const nearAt = (ms) => {
+    const cue = [...parts.values()]
       .flat()
-      .findLast((cue) => cue.at_ms < ms && ms <= cue.at_ms + takesIn(cue, parseCueProps(cue.props_json)) + SAME)
-      ?.target_node_id ?? null;
+      .findLast((cue) => cue.at_ms < ms && ms <= cue.at_ms + takesIn(cue, parseCueProps(cue.props_json)) + SAME);
+    if (!cue) return clips.findLast((one) => one.at < ms && ms <= one.at + one.long + SAME)?.of[0] ?? null;
+    // An effect on a group has the note itself as its target, so something in the group stands for it.
+    const { group } = parseCueProps(cue.props_json).ink ?? {};
+    return group ? (data.groups?.get(group)?.of[0] ?? null) : cue.target_node_id;
+  };
   for (const to of [...ends, all].map(Math.round).sort((a, b) => a - b)) {
     const from = stops.at(-1)?.to ?? 0;
     // Of two that are nearly the same, the later one.

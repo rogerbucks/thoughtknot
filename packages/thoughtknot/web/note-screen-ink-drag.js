@@ -1,5 +1,6 @@
 // Presses, drags and keys for a selected drawing on the note screen (#3382).
 
+import { openTidy } from './note-tidy.js';
 import { penOn } from './ink-line.js';
 import { boxOf, growth, moved, rubMore, shapeAt, sized } from './drawn-lines.js';
 import { mk } from './note-screen-menus.js';
@@ -204,6 +205,14 @@ function bindRub(ctx) {
 export function bindPickedInk(ctx) {
   const { doc, local, ui, hostEl } = ctx;
   if (!ui.stageBody.addEventListener) return;
+  // From the timeline, to the frames of a flip-book.
+  ctx.openFrames = async (drawing) => {
+    if (local.ink.picked !== drawing || local.ink.also.length > 0) await pickInk(ctx, drawing);
+    await openFull(ctx);
+    await local.ink.full?.startFrames();
+  };
+  // From the Style panel, to close a shape for its fill.
+  ctx.closeInk = (line) => openTidy(ctx, openFull, { option: 'join', isWide: true, line });
   const box = mk(doc, 'div', 'tk-ink-box');
   Object.assign(box, { hidden: true, tabIndex: 0 });
   box.setAttribute('role', 'group');

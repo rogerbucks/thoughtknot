@@ -1,5 +1,6 @@
 // Pre-write node/placement schema validation, FK guards, cycle detection, promotion & SQLite error mapping (#3157, #3262).
 
+export { checkLinkKind } from './link-kinds.mjs';
 import crypto from 'node:crypto';
 import { assertUtcZ, nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';

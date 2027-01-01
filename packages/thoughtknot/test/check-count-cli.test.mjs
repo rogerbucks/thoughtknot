@@ -60,11 +60,27 @@ test('the count sorts checks by who gave them, and leaves the vault as it was', 
   db.prepare("UPDATE revisions SET diff_json = ? WHERE record_id = 'mine' AND op = 'insert'").run(
     JSON.stringify([{ path: '/content_json', before: MARKED, after: '{}' }]),
   );
+  // One of each other kind, one in a smaller column, and a note that only shows an example of a mark.
+  db.prepare(
+    `INSERT INTO edges (id, from_id, to_id, kind, trust_status, created_by_kind, created_at, properties_json)
+     VALUES ('e', 'plain', 'mine', 'relates_to', 'not checked', 'human', ?, ?)`,
+  ).run(CHECK.verifiedAt, MARKED);
+  db.prepare("INSERT INTO placements (id, parent_id, child_id, properties_json) VALUES ('p', 'plain', 'mine', ?)").run(
+    MARKED,
+  );
+  db.prepare("INSERT INTO snapshots VALUES ('s', 'plain', 1, @at, 'hash', @copy, 'human', @at)").run({
+    at: CHECK.verifiedAt,
+    copy: JSON.stringify({ nodes: [{ id: 'plain', content_json: MARKED }] }),
+  });
+  db.prepare("UPDATE nodes SET inspector_hint = ? WHERE id = 'older'").run(MARKED);
+  db.prepare("UPDATE nodes SET content_json = json_set(content_json, '$.note', ?) WHERE id = 'kept'").run(MARKED);
   const before = dumpVault(db);
   const text = count();
   assert.match(text, /Notes: 7, of which checked: 3/);
-  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m, /^E\..*: 3 \(history 1, notes 2\)$/m])
+  for (const line of [/^A\..*: 1$/m, /^B\..*: 2$/m, /^C\..*: 1$/m, /^D\..*: 1$/m, /^E\..*: 7 \(.*\)$/m])
     assert.match(text, line);
+  const kinds = /^E.*\((.*)\)$/m.exec(text)[1].split(', ').sort();
+  assert.deepEqual(kinds, ['frozen copies and other 1', 'history 1', 'in the Bin 1', 'links 1', 'notes 2', 'places 1']);
   assert.match(text, /some notes need a look/);
   assert.doesNotMatch(text, /Zanzibar|garden/);
   assert.deepEqual(dumpVault(db), before);

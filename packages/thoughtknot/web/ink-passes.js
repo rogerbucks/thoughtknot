@@ -26,17 +26,28 @@ export const STARTS_AS = Object.freeze({
   style: { edge: 'even', from: 'start', order: 'once', pace: 'smooth' },
   move: { order: 'once', pace: 'smooth' },
   morph: { order: 'once', pace: 'smooth', shape: 'circle' },
+  zoom: { order: 'once', pace: 'smooth' },
+  flip: { order: 'once', pace: 'steady', way: 'forward', smooth: false },
 });
 /** Those that take ink somewhere else. The others are passes. */
 export const GOES = Object.freeze(['move', 'morph']);
+/** It says which frame shows, and changes no line. */
+export const FLIP = 'flip';
 const REST = Object.freeze({ amount: 1, repeat: 1, isBack: false, pause: 0, width: 1, strength: 1, color: null });
 const filled = (effect) => ({ ...REST, ...STARTS_AS[effect.kind], ...effect });
 
 /** How long an effect takes in all. `length` is one run. */
 export const lastsFor = ({ length, repeat = 1, isBack = false }) => length * repeat * (isBack ? 2 : 1);
 
+/**
+ * The time that counts for an effect. A time is a number, or a function that gives it for a clock, because what is in a
+ * group can run on a time of its own.
+ */
+export const timeFor = ({ clock = null }, when) => (typeof when === 'function' ? when(clock) : when);
+
 /** How far through a run an effect is at a time, from 0 to 1. At the end it holds what it came to. */
-export function phaseAt({ at, length, repeat = 1, isBack = false, pace = 'steady' }, ms, isCalm = false) {
+export function phaseAt({ at, length, repeat = 1, isBack = false, pace = 'steady', clock }, when, isCalm = false) {
+  const ms = timeFor({ clock }, when);
   if (ms < at) return 0;
   const runs = (ms - at) / length;
   if (runs >= lastsFor({ length: 1, repeat, isBack }) - ALMOST) return isBack ? 0 : 1;
@@ -113,8 +124,18 @@ function timesOf({ length, edge, order, from, pause }, jobs) {
  * each stroke is, by its id. An effect has `id`, `kind` (on, off or style), `strokes`, `at` and `length`, and the settings
  * in the design rules. One that is on strokes that are not there any more does nothing to those.
  */
-export function planPasses(effects, lengths, { isCalm = false } = {}) {
-  const all = effects.filter(({ length, kind }) => length > 0 && !GOES.includes(kind)).map(filled);
+export function planPasses(effects, lengths, how = {}) {
+  // What is in a group runs on its own time, and what is done to the group comes on top of that.
+  const clocks = Map.groupBy(effects, ({ clock = null }) => clock);
+  const inside = [...clocks.keys()].filter((clock) => clock !== null);
+  const plans = [...inside, null].map((clock) => ({ clock, ...planOn(clocks.get(clock) ?? [], lengths, how) }));
+  const passes = new Map([...lengths.keys()].map((id) => [id, plans.flatMap((one) => one.passes.get(id))]));
+  return { passes, plans, isCalm: how.isCalm ?? false };
+}
+
+/** The same for the effects on one clock. */
+function planOn(effects, lengths, { isCalm = false }) {
+  const all = effects.filter(({ length, kind }) => length > 0 && ![...GOES, FLIP].includes(kind)).map(filled);
   all.sort((a, b) => a.at - b.at);
   const first = new Map();
   const ends = new Map([...lengths.keys()].map((id) => [id, Array(CELLS).fill(1)]));
@@ -145,7 +166,7 @@ export function planPasses(effects, lengths, { isCalm = false } = {}) {
       its.push({ effect, to, isRound, cells });
     }
   }
-  return { passes, first, isCalm };
+  return { passes, first };
 }
 
 /** How far each piece of a stroke is with one pass, from 0 to 1. Nothing when it has not begun. */
@@ -160,13 +181,16 @@ function progressOf({ effect, cells }, ms, isCalm) {
 }
 
 /** How much each piece of a stroke shows at a time, from 0 to 1. */
-export function showingAt({ passes, first, isCalm }, id, ms) {
-  const shows = Array(CELLS).fill(first.get(id) ?? 1);
-  for (const pass of passes.get(id) ?? []) {
-    const progress = pass.effect.kind === 'style' ? null : progressOf(pass, ms, isCalm);
-    if (progress) shows.forEach((was, i) => (shows[i] = was + (pass.to - was) * progress(i)));
-  }
-  return shows;
+export function showingAt({ plans, isCalm }, id, ms) {
+  const all = plans.map(({ passes, first }) => {
+    const shows = Array(CELLS).fill(first.get(id) ?? 1);
+    for (const pass of passes.get(id) ?? []) {
+      const progress = pass.effect.kind === 'style' ? null : progressOf(pass, ms, isCalm);
+      if (progress) shows.forEach((was, i) => (shows[i] = was + (pass.to - was) * progress(i)));
+    }
+    return shows;
+  });
+  return all.reduce((sum, shows) => sum.map((n, i) => n * shows[i]));
 }
 
 /** A colour on its way to another one. Where nothing changes it is the very same one, so that it can be told. */

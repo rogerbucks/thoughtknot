@@ -4,7 +4,7 @@ import { canonicalJson } from './core-repo-helpers.mjs';
 import { asWords, leaves, parse, twoVersions } from './core-repo-change-values.mjs';
 import { fieldParts, fieldRowParts } from './core-repo-change-fields.mjs';
 import { fileOf } from './file-versions.mjs';
-import { layoutPart, looksOfRows } from './core-repo-change-looks.mjs';
+import { layoutPart, looksOfRows, withGoneFields } from './core-repo-change-looks.mjs';
 import { readRow } from './core-repo-undo-rows.mjs';
 import { isPlainObject } from './schema.mjs';
 import { isSettings, settingParts } from './settings-log.mjs';
@@ -169,7 +169,10 @@ function rowParts(db, row) {
     return [{ name: 'Whole note', was: titleOf(db, row.record_id), now: '', isLook: false }];
   }
   // A change names only what it changed, so the item comes from the row.
-  const own = (part) => (part.file ? { ...part, file: { ...part.file, id: row.record_id } } : part);
+  const own = (part) => {
+    if (part.look?.kind === 'layout' && row.op !== 'insert') return withGoneFields(db, part, row.record_id, row.rev_id);
+    return part.file ? { ...part, file: { ...part.file, id: row.record_id } } : part;
+  };
   const parts = versions ? partsBetween(db, ...versions, row.rev_id).map(own) : [];
   return row.op === 'insert' ? parts.filter((one) => !one.isLook && !FILLED_IN.has(one.name)) : parts;
 }

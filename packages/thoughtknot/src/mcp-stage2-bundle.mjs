@@ -33,6 +33,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
   'note-copy.css',
   'note-ink-full.css',
   'note-pens.css',
+  'note-motion.css',
   'app-palette.css',
   'save-sign.css',
   'app-help.css',
@@ -49,6 +50,7 @@ export const STAGE2_CSS_FILES = Object.freeze([
 export const STAGE2_JS_ENTRIES = Object.freeze([
   'container-nav-bar.js',
   'containers-ui.js',
+  'dashboard-notes.js',
   'record-page.js',
   'research-scope.js',
   'ink-anywhere.js',
@@ -180,7 +182,7 @@ const OWN_WEB = path.resolve(import.meta.dirname, '..', 'web');
 /** The user's formats and the app's words, for the older scripts, which are not modules and find them on `window`. */
 export function buildLanguageJs(webDir) {
   const registered = new Set();
-  const blocks = ['region.js', 'words.js'].map((file) => {
+  const blocks = ['region.js', 'words.js', 'known-names.js'].map((file) => {
     const own = path.join(webDir, file);
     const source = fs.readFileSync(fs.existsSync(own) ? own : path.join(OWN_WEB, file), 'utf8');
     const block = transformEsmModule(file, source, registered);

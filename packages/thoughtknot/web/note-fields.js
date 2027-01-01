@@ -23,6 +23,7 @@ import {
   waitingFormula,
   whenReleased,
 } from './note-fields-data.js';
+import { addRowLinks, renderRowLinks } from './note-row-links.js';
 import { barButton, mk, panelButton } from './note-screen-menus.js';
 import { readingLine } from './note-typed.js';
 import { wordsFor } from './words.js';
@@ -276,6 +277,10 @@ export function renderFieldRow(ctx, node) {
     more.setAttribute('aria-expanded', String(Boolean(local.allFields)));
     row.append(more);
   }
+  // The panel that adds a field is also a part of what the tables are made with, so it gets this from here.
+  ctx.addRowLinks = addRowLinks;
+  const links = renderRowLinks(ctx, node);
+  if (links) row.append(links);
   screen.fill['add-field'] = () => renderAddField(ctx, screen, node.id);
   ctx.openField = (nodeId, fieldId) => {
     const button = ctx.ui.treeHost.querySelector?.(`[data-k="field-${fieldId}"]`);

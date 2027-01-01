@@ -1,7 +1,7 @@
 // Move, worked out (#3402): a part of a drawing slides, changes size or turns. The rules are in docs/design/ink-effects.md,
 // "Move". Nothing here changes a line. It gives what a picture of the line is put through.
 
-import { MOST_PAUSED, inOrder, phaseAt } from './ink-passes.js';
+import { MOST_PAUSED, inOrder, phaseAt, timeFor } from './ink-passes.js';
 
 const { atan2, cos, hypot, max, min, sin, PI } = Math;
 /** Something without any size can't be drawn. */
@@ -84,13 +84,15 @@ export function planMoves(effects, lengths, boxes) {
   );
   const all = [...parts.values()].map((its) => {
     const ids = [...new Set(its.flatMap(({ strokes }) => strokes))];
-    const box = roundBox(ids.map((id) => boxes.get(id)));
+    // A group has a box in the pixels of each picture that it is in.
+    const { about = null } = its[0];
+    const box = about?.get(ids[0]) ?? roundBox(ids.map((id) => boxes.get(id)));
     const [left, top, right, bottom] = box;
     const effectsOf = its.map((effect) => ({ effect, turns: turnsOf(effect, lengths) }));
-    return { ids, box, middle: [(left + right) / 2, (top + bottom) / 2], effects: effectsOf };
+    return { ids, box, about, middle: [(left + right) / 2, (top + bottom) / 2], effects: effectsOf };
   });
   // What is larger goes round what is in it.
-  return all.sort((a, b) => b.ids.length - a.ids.length);
+  return all.sort((a, b) => Boolean(b.about) - Boolean(a.about) || b.ids.length - a.ids.length);
 }
 
 /** How far a line is with one move: 0 is where it was drawn, and 1 is where it goes to. */
@@ -102,14 +104,16 @@ export function farWith({ effect, turns }, id, ms, isCalm) {
   return by > 0 ? max(0, min(1, (by * effect.length - start) / takes)) + past : by;
 }
 
+const middleIn = ([left, top, right, bottom]) => [(left + right) / 2, (top + bottom) / 2];
+
 /** What a picture of this line is put through at a time, or null while it is where it was drawn. */
 export function moveAt(parts, id, ms, isCalm = false) {
   let all = NOWHERE;
-  for (const { middle, effects } of parts) {
+  for (const { middle, about, effects } of parts) {
     const now = { x: 0, y: 0, size: 1, turn: 0 };
     for (const one of effects) {
       const { effect, turns } = one;
-      if (!turns.has(id) || ms < effect.at) continue;
+      if (!turns.has(id) || timeFor(effect, ms) < effect.at) continue;
       const { dx = 0, dy = 0, size = 1, turn = 0, grow = false, path, faces } = effect;
       const by = farWith(one, id, ms, isCalm);
       const way = path ? alongWay(path, by) : { dx: 0, dy: 0, turn: 0 };
@@ -119,7 +123,7 @@ export function moveAt(parts, id, ms, isCalm = false) {
       now.size *= max(SMALLEST, grow ? size * by : 1 + (size - 1) * by);
     }
     const [s, c] = [sin((now.turn * PI) / 180) * now.size, cos((now.turn * PI) / 180) * now.size];
-    const [x, y] = middle;
+    const [x, y] = about?.has(id) ? middleIn(about.get(id)) : middle;
     all = joined(all, [c, s, -s, c, x + now.x - c * x + s * y, y + now.y - s * x - c * y]);
   }
   const out = all.map((n) => Number(n.toFixed(4)) + 0);

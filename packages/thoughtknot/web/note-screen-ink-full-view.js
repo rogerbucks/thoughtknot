@@ -10,13 +10,29 @@ const [LEAST, MOST] = [0.25, 8];
 export const AROUND = 8;
 const px = (n) => `${n.toFixed(1)}px`;
 
-/** The lines that a change is for: the ones that are picked, or the whole drawing. */
-export const picked = (f) => (f.picks.length > 0 ? f.lines.filter(({ id }) => f.picks.includes(id)) : f.lines);
+/** The whole drawing, or with its frames open, the whole pose. */
+const wholeOf = (f) => (f.book?.at === 0 ? f.lines.filter(({ id }) => f.book.lines.includes(id)) : f.lines);
+
+/** The lines that a change is for: the ones that are picked, or all of them. */
+export const picked = (f) => (f.picks.length > 0 ? f.lines.filter(({ id }) => f.picks.includes(id)) : wholeOf(f));
+
+const textOf = (points) => points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+/** Lines that are only to look at, such as those of the frames next to this one. */
+function drawBehind(f) {
+  const group = f.now.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+  group.setAttribute('class', 'tk-ink-near');
+  f.now.append(group);
+  for (const { points, width, color, pen, isNear } of f.behind) {
+    addLineTo(isNear ? group : f.now, { points: textOf(points), width, color, pen, doc: f.now.ownerDocument });
+  }
+}
 
 /** Draws the lines and the box round the ones that are selected. */
 export function draw(f) {
   f.now.textContent = '';
-  for (const { points, width, color, pen } of f.live ? [...f.lines, f.live] : f.lines) {
+  if (!f.shown && f.behind?.length > 0) drawBehind(f);
+  const now = f.shown ?? f.lines;
+  for (const { points, width, color, pen } of f.live ? [...now, f.live] : now) {
     addLineTo(f.now, {
       points: points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '),
       width,
@@ -35,9 +51,10 @@ export function draw(f) {
     const points = [...f.ring, f.ring[0]].map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
     addLineTo(f.now, { points, width: 1.5 / f.zoom, color: 'currentColor', pen: {} }).classList.add('tk-ink-ghost');
   }
+  f.marks?.();
   const its = picked(f);
-  f.box.hidden = its.length === 0;
-  if (its.length === 0) return;
+  f.box.hidden = its.length === 0 || Boolean(f.shown);
+  if (f.box.hidden) return;
   // While it turns, the box turns along.
   const { at = boxOf(its), by = 0, middle: [mx, my] = [0, 0] } = f.turning ?? {};
   Object.assign(f.box.style, {

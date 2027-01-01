@@ -28,6 +28,7 @@ import {
 } from './research-scope.js';
 import './language-settings.js';
 import { bindSettingsScreen } from './settings-view.js';
+import { choiceName } from './known-names.js';
 import { wordsFor } from './words.js';
 import { createNewCards } from './new-cards.js';
 import { startShell } from './app-shell-actions.js';
@@ -168,7 +169,6 @@ const say = wordsFor('app', {
   foundInside: ' · Found inside: {names}',
   inNotes: { one: ', in {count} note', other: ', in {count} notes' },
   passkeyFailed: 'Passkey sign-in failed.',
-  signedOut: 'Signed out.',
   codeNeeded: 'Enter your access code or use Passkey.',
   lockingPrivate: 'Locking Private...',
   lockedPrivate: 'Private vault locked (key and in-memory search index cleared).',
@@ -436,8 +436,11 @@ const privateNotes = keepPrivateIn({
   }),
   // The one time that a recovery key is shown, here or for a new workspace.
   stays: () => privateSetup.showsKey() ?? document.querySelector('dialog.tk-spaces.is-held[open]'),
-  unsaved: unsavedInResearch,
-  letGo: (zone) => newCards.forget(zone),
+  unsaved: () => [...unsavedInResearch(), ...(state.zone === 'research' ? isAtWork.typedWords() : [])],
+  letGo: (zone) => {
+    newCards.forget(zone);
+    if (!zone) unsent.uncoverAll(document);
+  },
   isAtWork: () => unsent.isBusy() || isAtWork(),
   files: () => unsent.allOver(),
 });
@@ -570,6 +573,22 @@ function connectEvents() {
 
 unsent.lookFirst(refreshStatus);
 
+/** The words of the top bar that say how things are. They are written again when the language changes. */
+function showBar() {
+  el.btnAuth.textContent = state.authenticated ? say('signOut') : say('signIn');
+  const isPrivate = state.zone === 'private';
+  el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
+  el.zoneBadge.classList.toggle('private', isPrivate);
+  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
+  el.btnVaultLock.textContent = state.privateStatus.unlocked
+    ? say('lockPrivate')
+    : state.privateStatus.initialised || state.privateStatus.keyMissing
+      ? say('openPrivate')
+      : say('setUpPrivate');
+  el.btnConfirms.hidden = state.pendingConfirms.length === 0;
+  el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
+}
+
 async function refreshStatus() {
   const st = await api('/api/status').catch((err) => {
     // The window with the workspaces can still help, and it needs to know that somebody is signed in.
@@ -587,11 +606,7 @@ async function refreshStatus() {
   state.privateStatus = st.privateVault;
   privateNotes.tell(st.privateVault);
   state.setupStatus = st.setupStatus || null;
-  el.btnAuth.textContent = say('signOut');
-
-  const isPrivate = state.zone === 'private';
-  el.zoneBadge.textContent = isPrivate ? say('privateTier') : say('researchTier');
-  el.zoneBadge.classList.toggle('private', isPrivate);
+  showBar();
   if (el.appVersionBadge && st.runtime && st.runtime.version) {
     const rt = st.runtime;
     const isTest = rt.mode === 'test';
@@ -606,18 +621,13 @@ async function refreshStatus() {
     el.appVersionBadge.title = tip.join(' · ');
     el.appVersionBadge.hidden = false;
   }
-  el.btnVaultLock.hidden = state.privateStatus.isOff === true;
-  el.btnVaultLock.textContent = state.privateStatus.unlocked
-    ? say('lockPrivate')
-    : state.privateStatus.initialised || state.privateStatus.keyMissing
-      ? say('openPrivate')
-      : say('setUpPrivate');
-
   const cf = await api('/api/host/confirms');
   state.pendingConfirms = cf.pending || [];
-  el.btnConfirms.hidden = state.pendingConfirms.length === 0;
-  el.btnConfirms.textContent = say('confirms', { number: state.pendingConfirms.length });
+  showBar();
 }
+
+/** The zoom bar of the whiteboard. It is made once. */
+let whiteboardNav = null;
 
 /** The user's language and formats are asked for once they are signed in. */
 function askLanguage() {
@@ -625,6 +635,9 @@ function askLanguage() {
   void window.__TK_LANGUAGE__.connect({
     call: (body) => api('/api/host/language', { method: 'POST', body }),
     redraw: () => {
+      showBar();
+      updateHistoryButtons();
+      whiteboardNav?.rename();
       renderAll();
       if (state.surface === 'stage2') stage2Workspace?.load();
     },
@@ -1463,7 +1476,10 @@ function renderInspector() {
     titleP.appendChild(strong);
     const metaP = document.createElement('p');
     metaP.className = 'muted';
-    metaP.textContent = say('trustIn', { trust: rec.trust_status || rec.status || 'not checked', collection });
+    metaP.textContent = say('trustIn', {
+      trust: choiceName(rec.trust_status || rec.status || 'not checked'),
+      collection,
+    });
     const bodyP = document.createElement('p');
     bodyP.textContent = rec.summary || rec.note || rec.body || rec.why || say('noText');
     el.inspectorBody.append(titleP, metaP, bodyP);
@@ -2013,6 +2029,7 @@ document.getElementById('btn-ocr-ink').onclick = async () => {
   }
 };
 
+let zoneLoaded = null;
 /** Shows the notes of the vault that is chosen by now, in place of those of the other one. */
 function showZone(nextZone, { isStill = false } = {}) {
   const prevZone = state.zone;
@@ -2037,6 +2054,7 @@ function showZone(nextZone, { isStill = false } = {}) {
   updateHistoryButtons();
   renderAll();
   const isLoaded = loadZone();
+  zoneLoaded = isLoaded.catch(() => {});
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
@@ -2316,24 +2334,33 @@ if (el.authPasskeyBtn) {
   };
 }
 
-el.btnAuth.onclick = async () => {
-  if (state.authenticated) {
-    const uncover = coverPrivate('signOut');
-    await unsent.finish(STORE_FIRST_MS);
-    await changes.allSent();
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    state.authenticated = false;
-    markNoteScreen();
-    space.signedIn('');
-    if (state.events) state.events.close();
-    el.btnAuth.textContent = say('signIn');
-    unsent.privateIs(false);
-    setStatus(say('signedOut'));
-    privateNotes.ended();
-    uncover();
-    void window.__TK_REMINDERS__?.refresh();
-    return;
+async function signOut() {
+  // Everything goes from the screen at the press. What was typed or recorded is saved first.
+  const uncover = unsent.cover(document, 'signOut');
+  await stage2Workspace?.leaveVault();
+  await unsent.finish(STORE_FIRST_MS);
+  await changes.allSent();
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch (err) {
+    // Still signed in, and the page says so. It is over when the server says that the session had ended.
+    if (state.authenticated) {
+      setStatus(err.message);
+      return void uncover.failed(err, signOut);
+    }
   }
+  state.authenticated = false;
+  markNoteScreen();
+  space.signedIn('');
+  if (state.events) state.events.close();
+  el.btnAuth.textContent = say('signIn');
+  unsent.privateIs(false);
+  // This empties the page and starts it again. Words that could not be saved are shown on it first.
+  privateNotes.signedOut();
+  uncover();
+}
+el.btnAuth.onclick = async () => {
+  if (state.authenticated) return void (await signOut());
   openAuthDialog();
 };
 
@@ -2361,6 +2388,18 @@ el.authForm.onsubmit = async (ev) => {
   }
 };
 
+/** Shows the private notes right after they were set up, so that the next note is one of them. */
+async function openNewPrivate() {
+  await refreshStatus();
+  if (state.zone === 'private') return openUnlocked();
+  // One that is under way goes first.
+  await isChangingZone;
+  el.zoneSelect.value = 'private';
+  await el.zoneSelect.onchange();
+  // What the set-up says comes after what this says.
+  await zoneLoaded;
+}
+
 /** The note screen waits on its own for a vault that was locked. */
 async function openUnlocked() {
   await loadZone();
@@ -2371,35 +2410,38 @@ const recover = createRecover({ doc: document, api, onOpened: () => openUnlocked
 const privateSetup = createPrivateSetup({
   doc: document,
   api,
-  onOpened: () => openUnlocked(),
+  onOpened: () => openNewPrivate(),
   onShown: (title) => void sayWhatLocks({ doc: document, title, api }),
   tell: setStatus,
 });
 const showRecoverButton = recover.addTo(el.vaultDialog, 'btn-secondary');
 
-el.btnVaultLock.onclick = async () => {
-  if (state.privateStatus.unlocked) {
-    // What was recorded or typed just before the press is saved first.
-    setStatus(say('lockingPrivate'));
-    const uncover = coverPrivate('lock');
-    try {
-      await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
-      await changes.allSent();
-      await api('/api/host/vault/lock', { method: 'POST' });
-      keeping?.forget('private');
-      setStatus(say('lockedPrivate'));
-      await loadZone();
-    } catch (err) {
-      // It is still open, and the page says so.
-      await refreshStatus().catch(() => {});
-      return void setStatus(err.message);
-    } finally {
-      uncover();
-    }
-    // Its reminders go from the screen with it.
-    void window.__TK_REMINDERS__?.refresh();
-    return;
+/** `isAgain` is when the page was covered already, and stays so in Research too. */
+async function lockPrivate({ isAgain = false } = {}) {
+  // What was recorded or typed just before the press is saved first.
+  setStatus(say('lockingPrivate'));
+  const uncover = isAgain ? unsent.cover(document, 'lock') : coverPrivate('lock');
+  try {
+    await unsent.finish(STORE_FIRST_MS, { isPrivate: true });
+    await changes.allSent();
+    await api('/api/host/vault/lock', { method: 'POST' });
+    keeping?.forget('private');
+    setStatus(say('lockedPrivate'));
+    await loadZone();
+  } catch (err) {
+    await refreshStatus().catch(() => {});
+    setStatus(err.message);
+    if (!state.authenticated || !state.privateStatus.unlocked) return void uncover();
+    // It is still open, and the page says so.
+    const cover = uncover.failed ? uncover : unsent.cover(document, 'lock');
+    return void cover.failed(err, () => lockPrivate({ isAgain: true }));
   }
+  uncover();
+  // Its reminders go from the screen with it.
+  void window.__TK_REMINDERS__?.refresh();
+}
+el.btnVaultLock.onclick = async () => {
+  if (state.privateStatus.unlocked) return void (await lockPrivate());
   // The file may have been put back since the last look.
   if (state.privateStatus.keyMissing) await refreshStatus();
   if (state.privateStatus.keyMissing) return void recover.open({ isKeyFileLost: true });
@@ -2618,6 +2660,7 @@ function renderReviewView() {
         kind: 'note',
         name: sig.title || sig.name || sig.id,
         note: sig.summary || sig.body || sig.note || '',
+        properties: { copied_from: `feeds/${sig.id}` },
         trust_status: 'not checked',
         status: 'not checked',
         rev: 1,
@@ -2856,7 +2899,7 @@ function renderResearchLens() {
       const c2 = document.createElement('td');
       c2.textContent = q.question || q.id;
       const c3 = document.createElement('td');
-      c3.textContent = q.priority || 'medium';
+      c3.textContent = choiceName(q.priority || 'medium');
       tr.append(c1, c2, c3);
       openOnPress(tr, () => showFields('questions', q));
       tbody.appendChild(tr);
@@ -2868,7 +2911,7 @@ function renderResearchLens() {
       const c2 = document.createElement('td');
       c2.textContent = it.name || it.id;
       const c3 = document.createElement('td');
-      c3.textContent = it.trust_status || 'not checked';
+      c3.textContent = choiceName(it.trust_status || 'not checked');
       tr.append(c1, c2, c3);
       openOnPress(tr, () => void openRecord('items', it));
       tbody.appendChild(tr);
@@ -3142,6 +3185,7 @@ if (el.btnViewReview) {
 
 // First, because the shell reads the display settings that this loads.
 bindSettingsScreen({ dialog: el.settingsDialog, btnOpen: el.btnSettings, api, setStatus });
+keeping.look.watch();
 
 startShell({
   doc: document,
@@ -3176,8 +3220,7 @@ startShell({
 });
 
 if (el.canvasWrap) {
-  attachContainerNav(el.canvasWrap, {
-    label: say('whiteboard'),
+  whiteboardNav = attachContainerNav(el.canvasWrap, {
     contentEl: el.nodeLayer,
     onZoomChange: (z) => {
       const val = z === 1 ? '' : `scale(${z})`;
@@ -3189,13 +3232,16 @@ if (el.canvasWrap) {
         }
       }
     },
-    legend: [
-      { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
-      { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
-      { kind: 'badge', symbol: '→', color: '#94a3b8', label: say('legendConnect') },
-      { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
-    ],
-    hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+    words: () => ({
+      label: say('whiteboard'),
+      legend: [
+        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+        { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+        { kind: 'badge', symbol: '→', color: '#94a3b8', label: say('legendConnect') },
+        { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
+      ],
+      hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+    }),
   });
 }
 

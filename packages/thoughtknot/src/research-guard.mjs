@@ -1,0 +1,129 @@
+// Keeps `research` in a note to the user (#3573): what it is a step of, and what they made of it. Many routes write to a
+// note, so this watches the table itself, and a route can't forget it. The triggers belong to the open connection.
+import { isDeepStrictEqual } from 'node:util';
+import { needResearch } from './research-shape.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { whoWrites } from './who-writes.mjs';
+
+/**
+ * Whether the user is writing, where they signed in. The window beside an assistant is not enough, because the app can't
+ * tell which of the two used it. Nor is a row that says it was written by the user.
+ */
+export function isByMe() {
+  const { kind, isSignedIn } = whoWrites();
+  return kind === 'owner' || (kind === 'window' && isSignedIn === true);
+}
+
+export function needMe() {
+  if (!isByMe()) throw new Refusal('forbidden', 'Only you can change this, in the browser where you signed in.');
+}
+
+const parse = (raw) => {
+  // Most notes have none. A letter can also be written as its number.
+  if (typeof raw === 'string' && !raw.includes('research') && !raw.includes('\\u')) return {};
+  try {
+    const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return isPlainObject(value) ? value : {};
+  } catch {
+    return {};
+  }
+};
+
+/** What a note holds as its step, or undefined. */
+export const heldIn = (raw) => parse(raw).research;
+
+/** Whether an entry of the change log changes the step of a note. Tidying never makes one of two such entries. */
+export function changesResearch(diffJson) {
+  if (!diffJson.includes('research')) return false;
+  const diff = JSON.parse(diffJson);
+  const one = Array.isArray(diff) && diff.find(({ path }) => path === '/content_json');
+  return Boolean(one) && !isDeepStrictEqual(heldIn(one.before), heldIn(one.after));
+}
+
+const asRead = (research) => {
+  const { leaveOut } = whoWrites();
+  return leaveOut ? leaveOut({ research }).research : research;
+};
+
+/**
+ * The content that someone else than the user saves, with the step that the note has. They may leave it out, or send back
+ * what they read of it. Any other is left as it is sent, and the guard refuses it.
+ */
+export function putBack(stored, given) {
+  if (isByMe() || !isPlainObject(given)) return given;
+  const held = heldIn(stored);
+  if (held === undefined || isDeepStrictEqual(given.research, held)) return given;
+  const isLeftOut = given.research === undefined || isDeepStrictEqual(given.research, asRead(held));
+  return isLeftOut ? { ...given, research: held } : given;
+}
+
+/** The same for content as text, which stays the very same when there is nothing to put back. */
+export function putBackText(stored, text) {
+  if (heldIn(stored) === undefined) return text;
+  let given;
+  try {
+    given = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const next = putBack(stored, given);
+  return next === given ? text : JSON.stringify(next);
+}
+
+function check(before, after) {
+  if (whoWrites().kind === 'copy') return 0;
+  const [was, now] = [before, after].map(heldIn);
+  if (isDeepStrictEqual(was, now)) return 0;
+  if (!isByMe()) {
+    throw new Refusal(
+      'forbidden',
+      'Only the user can set or change the research step of a note, in the browser where they signed in. Leave "research" as it is.',
+    );
+  }
+  if (now !== undefined) needResearch(now);
+  return 0;
+}
+
+let going = 0;
+/** Runs `fn`, which hides a whole note. Anyone may do that, and the links of the note go with it until it is back. */
+export function goingWithNote(fn) {
+  going += 1;
+  try {
+    return fn();
+  } finally {
+    going -= 1;
+  }
+}
+
+/** A link that the user stands behind is theirs: what it joins, its kind, its reason, and whether it is there. */
+function checkLink({ before, after, isSame, isHidden }) {
+  if (whoWrites().kind === 'copy' || isByMe()) return 0;
+  const [was, now] = [before, after].map(heldIn);
+  if (was === undefined && now === undefined) return 0;
+  // To hide it with its note, and to bring it back as it was.
+  if (isSame && (!isHidden || going > 0)) return 0;
+  throw new Refusal(
+    'forbidden',
+    'The user stands behind this link, so only they can change it or take it away. Suggest another link instead.',
+  );
+}
+
+/** Puts the guard on an open vault. */
+export function guardResearch(db) {
+  db.function('tk_research', check);
+  db.function('tk_research_link', (before, after, isSame, isHidden) =>
+    checkLink({ before, after, isSame: isSame === 1, isHidden: isHidden === 1 }),
+  );
+  db.exec(`CREATE TEMP TRIGGER tk_research_new BEFORE INSERT ON main.nodes
+      BEGIN SELECT tk_research(NULL, NEW.content_json); END;
+    CREATE TEMP TRIGGER tk_research_set BEFORE UPDATE OF content_json ON main.nodes
+      WHEN NEW.content_json IS NOT OLD.content_json
+      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json); END;
+    CREATE TEMP TRIGGER tk_research_link_new BEFORE INSERT ON main.edges
+      BEGIN SELECT tk_research_link(NULL, NEW.properties_json, 0, 0); END;
+    CREATE TEMP TRIGGER tk_research_link_set BEFORE UPDATE ON main.edges
+      BEGIN SELECT tk_research_link(OLD.properties_json, NEW.properties_json,
+        OLD.from_id IS NEW.from_id AND OLD.to_id IS NEW.to_id AND OLD.kind IS NEW.kind
+          AND OLD.properties_json IS NEW.properties_json,
+        OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL); END;`);
+}

@@ -488,3 +488,62 @@ test('ink changes into a ready shape or into other lines, which are not drawn tw
   await rest(60);
   assert.equal((await inkOf()).to, undefined);
 });
+
+test('lines get a name, and that name picks them again and says what an effect is about', async (t) => {
+  const fx = await open(t);
+  fx.byKey('tl-pick').value = fx.lines()[0].dataset.drawing;
+  fx.byKey('tl-pick').onchange();
+  await rest(60);
+  assert.equal(fx.byKey('tl-part-keep'), undefined, 'none for the whole drawing');
+  await fx.press('tl-line-2');
+  await fx.press('tl-part-keep');
+  await rest(60);
+  const parts = () => [...fx.tl.data.parts.values()];
+  assert.deepEqual(parts().map(({ name }) => name), ['Part 1']); // prettier-ignore
+  const type = async (words) => {
+    const box = fx.byKey('tl-part-name');
+    box.value = words;
+    box.oninput?.();
+    await box.onblur();
+    await rest(60);
+  };
+  await type('The arrow');
+  await type('  ');
+  assert.equal(fx.byKey('tl-part-name').value, 'The arrow', 'an empty name stays as it was');
+  const [{ id, name }] = parts();
+  assert.equal(name, 'The arrow');
+  const isPicked = () => fx.byKey(`tl-part-${id}`).getAttribute('aria-pressed') === 'true';
+  assert.equal(isPicked(), true);
+  await fx.press('tl-line-1');
+  assert.deepEqual([isPicked(), Boolean(fx.byKey('tl-part-keep'))], [false, true]);
+  await fx.press(`tl-part-${id}`);
+  await fx.press('tl-fx-draw');
+  await rest(60);
+  assert.equal(JSON.parse((await fx.cues())[0].props_json).ink.part, id);
+  const chip = () =>
+    fx
+      .all()
+      .find((el) => el.dataset.k?.startsWith('tl-chip-'))
+      .getAttribute('aria-label');
+  assert.match(chip(), /, The arrow at/);
+  // Undo takes back a name too, and one that no effect is about stays.
+  await fx.press('tl-part-drop');
+  await rest(60);
+  assert.deepEqual([parts()[0].name, /, 1 line at/.test(chip())], [undefined, true]);
+  await fx.pressKey('z');
+  await rest(60);
+  assert.equal(parts()[0].name, 'The arrow');
+  await fx.press('tl-line-all');
+  await fx.press('tl-line-1');
+  await fx.press('tl-fx-rub');
+  await rest(60);
+  assert.equal(parts().length, 2);
+  // The next name is one that no other lines have.
+  await fx.press('tl-part-keep');
+  await rest(60);
+  await type('Part 2');
+  await fx.press('tl-line-2');
+  await fx.press('tl-part-keep');
+  await rest(60);
+  assert.deepEqual(parts().map((one) => one.name), ['The arrow', 'Part 2', 'Part 1']); // prettier-ignore
+});

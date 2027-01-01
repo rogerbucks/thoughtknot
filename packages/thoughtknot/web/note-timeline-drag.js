@@ -20,10 +20,11 @@ export function spanOf(data) {
 export const percent = (ms, span) => `${Number(((ms / span) * 100).toFixed(3))}%`;
 
 /** Every time that a drag holds on to: moments, and where effects start and end. */
-const stopsOf = ({ cues, moments, sounds = [] }) => [
+const stopsOf = ({ cues, moments, sounds = [], clips = [] }) => [
   ...moments.map((m) => m.at),
   ...cues.flatMap((c) => [c.at_ms, endOf(c)]),
   ...sounds.map((one) => one.at),
+  ...clips.filter((one) => one.how !== 'press').flatMap((one) => [one.at, one.at + one.long]),
 ];
 
 /** The nearest of those times when it is close, and otherwise the time to a twentieth of a second. */

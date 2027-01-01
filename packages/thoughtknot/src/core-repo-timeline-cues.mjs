@@ -22,6 +22,8 @@ export const ALLOWED_CUE_PROPS = new Set([
   'spot',
   'fx',
   'ink',
+  // The group whose own timeline a change of look runs on. An effect on ink has it in `ink`.
+  'clock',
 ]);
 
 const CUE_EDITABLE = new Set([
@@ -98,6 +100,9 @@ export function normalizeCuePropsJson(raw) {
     throw new Refusal('schema', 'timeline_cues.props_json.visible must be a boolean.');
   }
   if ('fx' in obj) checkFx(obj.fx);
+  if ('clock' in obj && !(typeof obj.clock === 'string' && obj.clock.length > 0 && obj.clock.length <= 100)) {
+    throw new Refusal('schema', 'timeline_cues.props_json.clock must be the id of a group.');
+  }
   if ('ink' in obj && !isInkEffect(obj.ink)) {
     throw new Refusal('schema', 'timeline_cues.props_json.ink is not an effect that this version knows.');
   }

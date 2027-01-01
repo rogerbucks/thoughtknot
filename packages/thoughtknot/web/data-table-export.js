@@ -41,7 +41,8 @@ async function readAll(ctx, model) {
     first ??= out;
     if (out.as_at !== first.as_at) return null;
     rows.push(...out.rows);
-    if (rows.length >= first.count || out.rows.length === 0) return { fields: first.columns.map(asField), rows };
+    if (rows.length >= first.count || out.rows.length === 0)
+      return { fields: first.columns.map((one) => asField(one, model.links)), rows };
     ctx.setStatus(say('reading', { done: rows.length, all: first.count }));
   }
 }

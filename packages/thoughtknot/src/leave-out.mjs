@@ -107,7 +107,8 @@ function hasPart(value, isIt, skip, at = '') {
 function asSeen(value, find) {
   if (Array.isArray(value)) return value.map((one) => asSeen(one, find));
   if (!isPlainObject(value)) return value;
-  const own = typeof value.id === 'string' && Object.hasOwn(value, 'properties_json') ? find.get(value.id) : null;
+  const table = ['properties_json', 'deltas_json'].find((column) => Object.hasOwn(value, column));
+  const own = typeof value.id === 'string' && table ? find[table](value.id) : null;
   return own
     ? { ...value, ...own }
     : Object.fromEntries(Object.entries(value).map(([k, one]) => [k, asSeen(one, find)]));
@@ -160,7 +161,9 @@ async function onItsOwn({ studioDb, vaultRoot, readonly, prepare }, run) {
 const IS_NAME = /^(?:title|name|label)$|(?:_title|_name|Title|Name)$/;
 const QUOTES = ['""', '“”', '‘’', "''"];
 /** The answer to a change, or null when it tells something of what is left out. */
-function checked(answer, { refs, titles, db, said, fromView }) {
+function checked(given, { refs, titles, db, said, fromView }) {
+  const options = db.prepare('SELECT deltas_json FROM view_overrides WHERE id = ?');
+  const answer = asSeen(given, { deltas_json: (id) => options.get(id), properties_json: () => null });
   const isSeen = (_key, one) => fromView.has(one);
   const isRef = (one, key) => isAddress(key) && refs.has(one);
   if (hasPart(answer, isRef, (key, one) => OWN_WORDS.includes(key) || isSeen(key, one))) return null;
@@ -175,7 +178,10 @@ function checked(answer, { refs, titles, db, said, fromView }) {
   if (hasPart(answer, (one, key) => typeof one === 'string' && titles.some(inText(one, key)), isSeen)) return null;
   const find = db.prepare('SELECT properties_json, content_json FROM nodes WHERE id = ?');
   const seen = [];
-  const next = asSeen(answer, { get: (id) => (seen.push(find.get(id)), seen.at(-1)) });
+  const next = asSeen(answer, {
+    properties_json: (id) => (seen.push(find.get(id)), seen.at(-1)),
+    deltas_json: () => null,
+  });
   // A total anywhere else, such as in a frozen copy.
   const isShown = (key, one) => isSeen(key, one) || seen.some((row) => row && Object.values(row).includes(one));
   return hasPart(next, (one) => isPlainObject(one) && Object.hasOwn(one, FORMULAS), isShown) ? null : next;

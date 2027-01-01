@@ -1,10 +1,13 @@
 // The note of a row of a data table (#3542): made and opened from the panel of the row. The note shows the values of its row
 // above its own words. They stay in the table, so they are the same in both places.
 
-import { asField } from './data-table-model.js';
+import { asField, linksOf } from './data-table-model.js';
+import { askLinks, goToRow, nameOfLink } from './data-table-pick.js';
 import { change, readCell, sayDone, undoable } from './data-table-save.js';
 import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { region } from './region.js';
 import { untitled } from './common-words.js';
+import { readRef, refsIn } from './row-links.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataNote', {
@@ -14,6 +17,7 @@ const say = wordsFor('dataNote', {
   made: 'Made a note for the row.',
   row: 'A row of {table}',
   openTable: 'Open the table {table}',
+  openRow: 'Open {name}',
   reading: 'Getting the values of its row.',
   gone: 'No row has this note now. Its row was removed, or it has another note.',
   failed: 'The values of its row could not be read. {why}',
@@ -30,6 +34,31 @@ const say = wordsFor('dataNote', {
   holds: {
     one: '{count} item from the note stays in your notes.',
     other: '{count} items from the note stay in your notes.',
+  },
+  used: {
+    one: '{count} cell in {tables} points to it. It will say that the row is in the Bin.',
+    other: '{count} cells in {tables} point to it. They will say that the row is in the Bin.',
+  },
+  usedMany: {
+    one: '{count} cell in {tables} points to these. It will say that the row is in the Bin.',
+    other: '{count} cells in {tables} point to these. They will say that the row is in the Bin.',
+  },
+  usedTable: {
+    one: '{count} cell in {tables} points to a row of this table. It will say that the row is in the Bin.',
+    other: '{count} cells in {tables} point to rows of this table. They will say that the row is in the Bin.',
+  },
+  linked: {
+    one: '{count} note links to it, and will say that the row is in the Bin.',
+    other: '{count} notes link to it, and will say that the row is in the Bin.',
+  },
+  linkedMany: {
+    one: '{count} note links to these, and will say that the row is in the Bin.',
+    other: '{count} notes link to these, and will say that the row is in the Bin.',
+  },
+  linkedTable: {
+    one: '{count} note has a field that links to this table. The field goes with it, and comes back when the table does.',
+    other:
+      '{count} notes have a field that links to this table. The field goes with it, and comes back when the table does.',
   },
   openIt: 'Open',
   making: 'Making the note.',
@@ -69,15 +98,32 @@ export function noteButton(view, row) {
   return button;
 }
 
+/** Which cells of other tables point to what goes, or nothing. */
+function usedWords(used, rows) {
+  if (used.length === 0) return '';
+  const count = used.reduce((sum, one) => sum + one.count, 0);
+  const tables = region().list([...new Set(used.map(({ title }) => `"${title || untitled()}"`))]);
+  return say(rows === null ? 'usedTable' : isOneRow(rows) ? 'used' : 'usedMany', { count, tables });
+}
+
+const isOneRow = (rows) => rows?.length === 1 && rows[0][0] === rows[0][1];
+/** How many notes link to what goes, or nothing. */
+function linkedWords(count, rows) {
+  return count > 0 ? say(rows === null ? 'linkedTable' : isOneRow(rows) ? 'linked' : 'linkedMany', { count }) : '';
+}
+
 /** What goes with rows, or with a whole table, when they are removed. `said` is for the message afterwards. */
 export async function whatGoes(ctx, table, rows = null) {
-  const { elsewhere, first, holds } = await ctx.ask(`${ctx.coreBase()}/data/notes`, {
-    table,
-    ...(rows ? { rows } : {}),
-  });
+  const asked = { table, ...(rows ? { rows } : {}) };
+  const [{ elsewhere, first, holds }, { used, linked = 0 }] = await Promise.all([
+    ctx.ask(`${ctx.coreBase()}/data/notes`, asked),
+    askLinks(ctx, 'uses', asked),
+  ]);
   const names = first && { title: first.title || untitled(), place: first.in || untitled() };
   const text = elsewhere > 1 ? say('asWellMore', { ...names, count: elsewhere - 1 }) : say('asWell', names ?? {});
-  return { ask: elsewhere > 0 ? text : null, said: holds > 0 ? ` ${say('holds', { count: holds })}` : '' };
+  const pointing = usedWords(used, rows);
+  const ask = [elsewhere > 0 && text, pointing, linkedWords(linked, rows)].filter(Boolean).join(' ');
+  return { ask: ask || null, said: holds > 0 ? ` ${say('holds', { count: holds })}` : '' };
 }
 
 /** Asks in an open panel. The safe answer comes first and has the focus. */
@@ -90,7 +136,7 @@ export function askIn({ doc, screen }, body, text, go) {
 }
 
 /** The values, one under the other. Empty ones are only counted. */
-function drawValues(ctx, { table, title, columns, values }) {
+function drawValues(ctx, { table, title, columns, values, links }) {
   const { doc } = ctx;
   const name = title || untitled();
   const head = barButton(doc, {
@@ -102,13 +148,23 @@ function drawValues(ctx, { table, title, columns, values }) {
   });
   const list = mk(doc, 'dl', 'tk-dt-values');
   let blank = 0;
-  for (const field of columns.map(asField)) {
+  const known = linksOf(links);
+  for (const field of columns.map((one) => asField(one, known))) {
     const { text, why } = readCell(field, values[field.id]);
     if (!text) {
       blank += 1;
       continue;
     }
     const value = mk(doc, 'dd', '', text);
+    for (const [i, ref] of refsIn(values[field.id]).entries()) {
+      if (known.get(ref)?.state === 'gone') continue;
+      const to = readRef(ref);
+      const label = say('openRow', { name: nameOfLink(field, ref) });
+      const run = () => void goToRow(ctx, to.table, to.row);
+      value.append(
+        barButton(doc, { key: `row-link-${field.id}${i > 0 ? `-${i}` : ''}`, label, iconName: 'open', run }),
+      );
+    }
     if (why) value.append(mk(doc, 'span', 'tk-f-why', ` ${why}`));
     list.append(mk(doc, 'dt', '', field.name), value);
   }

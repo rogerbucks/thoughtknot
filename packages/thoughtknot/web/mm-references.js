@@ -2,6 +2,7 @@
 // Zero innerHTML; plain-language cards, filter bar, usage backlinks, inline capture, and citation linking.
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmReferences', {
+    pdfs: 'PDFs',
     titleEG: 'Title (e.g. Oct Bank Statement)',
     bankStatement: 'Bank Statement',
     email: 'Email',
@@ -65,6 +66,7 @@
     cite: 'Cite',
     sharedReferencesLibrary2: 'Shared references library',
   });
+  const { choiceName } = window.__TK_WORDS__.names;
 
   const RESEARCH_COLS = new Set(['items', 'questions', 'decisions', 'plans', 'pages']);
   const PLANNING_COLS = new Set([
@@ -455,7 +457,7 @@
     for (const [key, lbl] of [
       ['all', say('allTypes')],
       ['email', say('emails')],
-      ['pdf', 'PDFs'],
+      ['pdf', say('pdfs')],
       ['statement', say('statements')],
       ['invoice', say('invoicesTax')],
     ]) {
@@ -575,7 +577,7 @@
 
       const tdTrust = document.createElement('td');
       const tVal = s.trust_status || s.status || say('notChecked2');
-      tdTrust.appendChild(mk('span', 'mm-badge ' + (tVal === 'official' ? 'ok' : 'warn'), tVal));
+      tdTrust.appendChild(mk('span', 'mm-badge ' + (tVal === 'official' ? 'ok' : 'warn'), choiceName(tVal)));
       tr.appendChild(tdTrust);
 
       const tdAct = document.createElement('td');

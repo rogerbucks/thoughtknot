@@ -358,7 +358,12 @@ export const THOUGHTKNOT_TOOLS = [
       "App-only: reads or changes the user's own language and format settings, from the app's window. Refused to an assistant.",
     inputSchema: {
       type: 'object',
-      properties: { region: { type: 'object' }, ai: { type: 'object' }, device: { type: 'object' } },
+      properties: {
+        region: { type: 'object' },
+        ai: { type: 'object' },
+        device: { type: 'object' },
+        words: { type: 'string' },
+      },
     },
     _meta: { ui: { visibility: ['app'] } },
   },

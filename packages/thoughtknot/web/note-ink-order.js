@@ -3,7 +3,7 @@
 
 import { penOn } from './ink-line.js';
 import { isOver, placeOfDrawing, restack } from './ink-order.js';
-import { readParts } from './ink-parts.js';
+import { nameOf, readParts } from './ink-parts.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { linesOn, pickedDrawings, rowOf, save, whenSaved } from './note-screen-ink-pick.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -70,7 +70,7 @@ function restackLines({ local }, f, way) {
   const parts = local.timelineSets.flatMap((row) => {
     try {
       const { parts: all } = typeof row.deltas_json === 'string' ? JSON.parse(row.deltas_json) : row.deltas_json;
-      return [...readParts(all).values()].filter(({ id }) => used.has(id));
+      return [...readParts(all).values()].filter((part) => used.has(part.id) || nameOf(part));
     } catch {
       return [];
     }
@@ -90,6 +90,8 @@ function restackLines({ local }, f, way) {
 /** Puts what is picked somewhere else between the back and the front, or says that there is nothing to pass. */
 export async function reorder(ctx, way) {
   const { full } = ctx.local.ink;
+  // What is in front is of the drawing, and not of one pose of it.
+  if (full?.book) return;
   // A part with a loop round it becomes a drawing of its own first.
   if (full) await full.ready();
   await whenSaved(ctx, () => {
@@ -101,6 +103,7 @@ export async function reorder(ctx, way) {
 
 /** The choices, in the panel that also lines things up. */
 export function orderRows(ctx, body) {
+  if (ctx.local.ink.full?.book) return;
   const { doc } = ctx;
   const seg = mk(doc, 'div', 'tk-nm-seg is-widths is-two');
   seg.setAttribute('role', 'group');

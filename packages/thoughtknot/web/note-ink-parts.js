@@ -2,10 +2,11 @@
 // a press on one of its lines picks that line. More presses add lines, in the order that the effect can use. The same
 // can be done with the numbered buttons in the panel. Without any of this an effect is about the whole drawing.
 
-import { MOST_LINES, partFor, partsInUse, partsNamed } from './ink-parts.js';
+import { MOST_LINES, namedParts, nameOf, partFor, partsInUse, partsNamed, withName } from './ink-parts.js';
 import { linesOn } from './note-ink-effects.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { newId } from './note-timeline-data.js';
+import { bindTyping } from './note-timeline-typed.js';
 import { parseCueProps } from './timeline-engine.js';
 import { wordsFor } from './words.js';
 
@@ -19,6 +20,13 @@ const say = wordsFor('ink-parts', {
   gone: 'its lines are gone',
   into: 'Into lines',
   intoOne: 'Turn into line {number}',
+  keep: 'Give them a name',
+  keepLong: 'Give these lines a name, to pick them again with one press',
+  part: 'Part {number}',
+  name: 'Name of these lines',
+  kept: 'Named. Press its name to pick these lines again.',
+  drop: 'Take the name off',
+  dropped: 'The name is off. The lines and effects stay.',
 });
 
 /** The ids of the lines of a drawing, in the order they were drawn. */
@@ -40,6 +48,8 @@ export function pickLines(ctx, drawing, ids) {
   tl.paint();
   tl.redraw();
 }
+
+const isSame = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
 
 function toggle(ctx, drawing, id) {
   const now = pickedOf(ctx, drawing);
@@ -83,6 +93,12 @@ export function renderLines(ctx, drawing) {
   box.append(
     mk(doc, 'span', 'tk-tl-label', say('about')),
     button('tl-line-all', say('all'), say('allLong'), now.length === 0, () => pickLines(ctx, drawing, [])),
+    ...namedParts(ctx.timeline.data.parts, all).map(({ id, name, lines }) =>
+      button(`tl-part-${id}`, name, name, isSame(lines, now), () => {
+        ctx.timeline.picked = null;
+        pickLines(ctx, drawing, isSame(lines, now) ? [] : lines);
+      }),
+    ),
     ...all.map((id, i) => {
       const words = say('one', { number: i + 1 });
       return button(`tl-line-${i + 1}`, String(i + 1), words, now.includes(id), () => toggle(ctx, drawing, id));
@@ -92,18 +108,77 @@ export function renderLines(ctx, drawing) {
   return box;
 }
 
+/** Giving the lines that are picked a name, or another one. Nothing when none are picked. */
+export function renderName(ctx, drawing) {
+  const { doc, timeline: tl } = ctx;
+  const now = pickedOf(ctx, drawing);
+  if (now.length === 0 || !ctx.userApi()) return null;
+  const all = lineIds(ctx, drawing);
+  const named = namedParts(tl.data.parts, all);
+  const part = named.find(({ lines }) => isSame(lines, now));
+  const row = mk(doc, 'div', 'tk-tl-choices');
+  if (!part) {
+    const keep = async () => {
+      const names = new Set(named.map((one) => one.name));
+      let number = 1;
+      while (names.has(say('part', { number }))) number += 1;
+      const name = say('part', { number });
+      const isDone = await tl.change((data) => {
+        const { id, parts } = partFor(data.deltas.parts, now, newId);
+        return { set: { parts: withName(parts ?? data.deltas.parts, id, name) } };
+      }, say('kept'));
+      if (!isDone) return;
+      const box = [...ctx.hostEl.querySelectorAll('[data-k="tl-part-name"]')][0];
+      box?.focus();
+      box?.select?.();
+    };
+    row.append(
+      barButton(doc, { key: 'tl-part-keep', label: say('keepLong'), text: say('keep'), run: () => void keep() }),
+    );
+    return row;
+  }
+  const box = mk(doc, 'input', 'tk-tl-input');
+  box.dir = 'auto';
+  box.dataset.k = 'tl-part-name';
+  box.setAttribute('aria-label', say('name'));
+  bindTyping(ctx, tl, box, { what: 'part', id: part.id, saved: part.name });
+  const { onblur: done } = box;
+  // A name that is left empty stays as it was.
+  box.onblur = box.onchange = () => {
+    if (!box.value.trim()) box.value = part.name;
+    return done();
+  };
+  box.onkeydown = (ev) => {
+    if (ev.key === 'Enter') box.blur();
+  };
+  const drop = () =>
+    void tl.change((data) => {
+      const parts = withName(data.deltas.parts, part.id, '');
+      return { set: { parts: partsInUse(parts, partsNamed(inksOf(data))) } };
+    }, say('dropped'));
+  row.append(
+    mk(doc, 'span', 'tk-tl-label', say('name')),
+    box,
+    barButton(doc, { key: 'tl-part-drop', label: say('drop'), text: say('drop'), run: drop }),
+  );
+  return row;
+}
+
+/** What is stored of all effects, also of those on the time of a group, whichever timeline is open. */
+const inksOf = (data) => (data.all ?? data.cues).map((cue) => parseCueProps(cue.props_json).ink);
+
 /** The id of the part with these lines, and what else to save when it is a new one. */
-function partOf(data, lines) {
-  const { id, parts } = partFor(data.deltas.parts, lines, newId);
+function partOf(data, lines, live) {
+  const { id, parts } = partFor(data.deltas.parts, lines, newId, live);
   if (!parts) return { id };
-  const used = partsNamed([{ part: id }, ...data.cues.map((cue) => parseCueProps(cue.props_json).ink)]);
+  const used = partsNamed([{ part: id }, ...inksOf(data)]);
   return { id, set: { parts: partsInUse(parts, used) } };
 }
 
-/** Puts new effects on the lines that are picked. Gives what else to save for that. */
-export function onPicked(data, create, lines) {
+/** Puts new effects on the lines that are picked, of the `live` ones of the drawing. Gives what else to save for that. */
+export function onPicked(data, create, lines, live) {
   if (lines.length === 0) return { create };
-  const { id, set } = partOf(data, lines);
+  const { id, set } = partOf(data, lines, live);
   const on = ({ props_json, ...cue }) => ({
     ...cue,
     props_json: { ...props_json, ink: { ...props_json.ink, part: id } },
@@ -133,7 +208,7 @@ export function renderInto(ctx, cue) {
       if (!own) return null;
       const { ink, ...props } = parseCueProps(own.props_json);
       const { to: _to, ...rest } = ink;
-      const part = lines.length > 0 ? partOf(data, lines) : null;
+      const part = lines.length > 0 ? partOf(data, lines, all) : null;
       const props_json = { ...props, ink: part ? { ...rest, to: part.id } : rest };
       const update = [{ id: own.id, expected_rev: own.rev, patch: { props_json } }];
       return { cues: { update }, ...(part?.set && { set: part.set }) };
@@ -157,6 +232,8 @@ export function renderInto(ctx, cue) {
 export function aboutPart(ctx, effect) {
   const ids = linesOfEffect(ctx, effect);
   if (!ids) return '';
+  const name = nameOf(ctx.timeline.data.parts.get(effect.cues.at(-1).props.ink.part));
+  if (name && ids.length > 0) return name;
   return ids.length > 0 ? say('count', { count: ids.length }) : say('gone');
 }
 

@@ -1,5 +1,7 @@
 // What a change did to how a note looks (#3457, #3509): where its items stand, their order, its layout and settings, and
 // when things move on its timeline. Each part says it in a shape that the screen can draw: before, after and what moved.
+import { columnsIn, goneFields, howShown } from './core-repo-change-columns.mjs';
+import { hasNoArea } from '../web/research-scope.js';
 import { canonicalJson } from './core-repo-helpers.mjs';
 import { settingParts } from './core-repo-change-settings.mjs';
 import { parse, twoVersions } from './core-repo-change-values.mjs';
@@ -8,6 +10,9 @@ import { readRow } from './core-repo-undo-rows.mjs';
 
 const MOST_MOVES = 12;
 const MOST_STILL = 60;
+const MOST_ITEMS = 500;
+/** Who the row belongs to that keeps how a note shows its items. */
+const OPTIONS = 'app:options';
 /** What the app keeps for itself on these rows. The user never sees it. */
 const APPS_OWN =
   /^(?:rev|id|.*_id|.*_by_kind|.*_at|persistence|bin_state|snapshot_.*|properties_json|deltas_json|order_idx|tab_order|[xywh])$/;
@@ -52,6 +57,37 @@ function itemsAt(db, noteId, revId) {
     .all(noteId, revId);
   const later = Map.groupBy(changes, (one) => one.record_id);
   return rows.map((row) => before(row, later.get(row.id) ?? [])).filter((one) => one && !one.deleted_at);
+}
+
+/** The items themselves as they were then. */
+const nodesAt = (db, noteId, revId) =>
+  itemsAt(db, noteId, revId)
+    .slice(0, MOST_ITEMS)
+    .map((one) => rowAt(db, 'nodes', one.child_id, revId))
+    .filter((node) => node && !node.deleted_at);
+
+/** The layout that a note was given by a change, with the fields that it showed before and doesn't show now. */
+export function withGoneFields(db, part, noteId, revId) {
+  const at = revId ?? db.prepare('SELECT MAX(rev_id) FROM revisions').pluck().get();
+  const ids = db.prepare(`SELECT id FROM view_overrides WHERE target_container_id = ? AND owner_id = '${OPTIONS}'`);
+  const options = ids
+    .pluck()
+    .all(noteId)
+    .map((id) => rowAt(db, 'view_overrides', id, at))
+    .find((row) => row && !row.deleted_at);
+  const columns = columnsIn(options);
+  const [was, now] = [part.look.was, part.look.now].map((mode) => ({ mode, columns }));
+  return { ...part, look: { ...part.look, ...goneFields(db, nodesAt(db, noteId, at), was, now) } };
+}
+
+/** A first choice of columns leaves out every other field that was in the table until then. */
+function withLeftOut(db, part, { was, now, owner, revId }) {
+  const columns = columnsIn(now);
+  if (part.name !== 'Columns' || !columns || columnsIn(was)) return part;
+  const mode = rowAt(db, 'nodes', owner, revId)?.default_layout;
+  if (howShown(mode) !== 'chosen') return part;
+  const left = goneFields(db, nodesAt(db, owner, revId), { mode, columns: null }, { mode, columns });
+  return left.gone ? { ...part, look: { kind: 'columns', ...left } } : part;
 }
 
 const isPlaced = (one) => Number.isFinite(one?.x) && Number.isFinite(one?.y);
@@ -152,13 +188,17 @@ function settingLooks(db, table, rows) {
   const there = (row) => (row?.deleted_at ? null : row);
   return versionsOf(db, table, rows).flatMap((one) => {
     const [was, now] = [there(one.was), there(one.now)];
-    const title = titleOf(db, (one.now ?? one.was)?.[owner]);
+    const noteId = (one.now ?? one.was)?.[owner];
+    const title = titleOf(db, noteId);
     if (table === 'timeline_tracks' && !(was && now)) {
       return [part('Timeline', { title, was: was?.name ?? '', now: now?.name ?? '' })];
     }
     // The name of a set of settings is the app's own.
     const isSeen = (key) => key !== 'name' || table === 'timeline_tracks';
-    return settingsOf(db, { was: was ?? {}, now: now ?? {} }, 'deltas_json', title, isSeen);
+    const about = { was, now, owner: noteId, revId: rows.at(-1).rev_id };
+    return settingsOf(db, { was: was ?? {}, now: now ?? {} }, 'deltas_json', title, isSeen).map((it) =>
+      table === 'view_overrides' ? withLeftOut(db, it, about) : it,
+    );
   });
 }
 
@@ -185,6 +225,24 @@ function runOf(cues) {
   return { at, end, name: fx?.name ?? 'look', props };
 }
 
+/** Whether an item is still in this note, or in a note inside it. A drawing has no place of its own. */
+function isStillIn(db, noteId, id) {
+  const node = readRow(db, 'nodes', id);
+  if (!node || node.deleted_at) return false;
+  if (id === noteId || node.kind === 'ink') return true;
+  const around = `WITH RECURSIVE around(id) AS (SELECT ? UNION SELECT p.parent_id FROM placements p
+    JOIN around a ON p.child_id = a.id WHERE p.deleted_at IS NULL) SELECT 1 FROM around WHERE id = ?`;
+  if (db.prepare(around).get(id, noteId)) return true;
+  // The page of a topic also lists what is in no note.
+  const note = readRow(db, 'nodes', noteId);
+  const isTopic = note?.kind === 'topics' || parse(note?.properties_json || '{}')._legacy_collection === 'topics';
+  const isHere = (topic) => !note.topic || hasNoArea({ topic }) || [note.topic, note.id].includes(topic);
+  if (!isTopic || !isHere(node.topic)) return false;
+  const holders = `SELECT n.topic FROM placements p JOIN nodes n ON n.id = p.parent_id
+    WHERE p.child_id = ? AND p.deleted_at IS NULL AND n.deleted_at IS NULL AND n.kind IS NOT 'grouping'`;
+  return !db.prepare(holders).pluck().all(id).some(isHere);
+}
+
 function timingLooks(db, rows) {
   const changed = versionsOf(db, 'timeline_cues', rows);
   const ids = new Set(changed.map((one) => one.id));
@@ -204,7 +262,8 @@ function timingLooks(db, rows) {
       const title = target ? titleOf(db, target) : null;
       const [before, after] = [was, now].map((one) => runOf(one.get(id) ?? []));
       // It can be played only while the note still has it like this.
-      const isSame = after && canonicalJson(runOf(inNote.get(id) ?? [])) === canonicalJson(after);
+      const isMoving = after && after.end > after.at && (!target || isStillIn(db, track?.container_id, target));
+      const isSame = isMoving && canonicalJson(runOf(inNote.get(id) ?? [])) === canonicalJson(after);
       const play = isSame ? { note: track.container_id, see: target ?? null } : null;
       return { title, was: before, now: after, play };
     });

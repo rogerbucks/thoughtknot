@@ -1,7 +1,9 @@
 // The rows of copied notes as they are written in the other workspace (#3553, step 8): ids that are free there, links that
 // lead to the copies, and plain words where a link led to a note that stays.
 import crypto from 'node:crypto';
+import { DRAWING_OWNER } from './core-constraints.mjs';
 import { canonicalJson, sha256Canonical } from './core-repo-helpers.mjs';
+import { startedAgain } from './research-shape.mjs';
 import { isPlainObject } from './schema.mjs';
 import { withKeysThere, withoutChoices } from './space-copy-fields.mjs';
 import { GENERAL, legacyIdOf, readInner } from './space-copy-read.mjs';
@@ -196,8 +198,13 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
   const id = (old) => (old === null || old === undefined ? null : (ids.get(old) ?? null));
   const inTopic = (value) => (isPlainObject(value) && typeof value.topic === 'string' ? { ...value, topic } : value);
   const props = (text) => json(text, (value) => inTopic(withKeysThere(value, fields)));
-  const withFields = (value) =>
-    isPlainObject(value?.properties) ? { ...value, properties: withKeysThere(value.properties, fields) } : value;
+  // What the user made of it in the other workspace is no result here.
+  const fresh = (value) =>
+    isPlainObject(value?.research) ? { ...value, research: startedAgain(value.research) } : value;
+  const withFields = (given) => {
+    const value = fresh(given);
+    return isPlainObject(value?.properties) ? { ...value, properties: withKeysThere(value.properties, fields) } : value;
+  };
   const content = (text) => json(text, (value) => withFields(inTopic(value)));
   /** A note in a dated copy has the same fields as the note itself. Its values can be kept as text there. */
   const inText = (value, change) => {
@@ -304,6 +311,8 @@ export function rowsThere({ rows, waiting }, { ids, files, fields, topicTo, whol
     ...view,
     ...first,
     id: ids.get(view.id),
+    // The first version of a tidied line has the id of that line as its name.
+    name: view.owner_id === DRAWING_OWNER ? (ids.get(view.name) ?? view.name) : view.name,
     target_container_id: ids.get(view.target_container_id),
     deltas_json: json(view.deltas_json, undefined, (value) => withoutChoices(value, fields.unusedChoices) ?? {}),
     updated_at: now,

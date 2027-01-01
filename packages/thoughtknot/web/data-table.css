@@ -340,3 +340,60 @@
   max-width: 14em;
   color: var(--tk-muted);
 }
+
+/* The rows to pick from for a link. It lies above everything, so the edge of the table never cuts it off. */
+.tk-dt-pick {
+  position: fixed;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-card);
+  color: var(--tk-text);
+  font-size: 16px;
+  list-style: none;
+  text-align: start;
+  white-space: normal;
+}
+
+.tk-dt-pick[hidden] {
+  display: none;
+}
+
+.tk-dt-pick-one {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tk-dt-row-links {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.tk-dt-pick-hint {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.tk-dt-pick-one.is-said {
+  color: var(--tk-muted);
+  cursor: default;
+}
+
+.tk-dt-pick-one:not(.is-said):hover,
+.tk-dt-pick-one[aria-selected='true'] {
+  background: color-mix(in srgb, var(--tk-brand) 14%, var(--tk-card));
+}
+
+.tk-dt-pick-one[aria-selected='true'] {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+}

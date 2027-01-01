@@ -1,16 +1,17 @@
 // The requests that change the rows of a data table (#3542): add, remove, put back and change. Two who change the same cell
 // never lose either value: one stands, and the other is kept in the history.
-import { asRead, asWords } from './core-data-choices.mjs';
+import { needNames } from './core-data-links.mjs';
 import { LIMITS, asRanges, isInRanges, sizeOf } from './core-data-store.mjs';
 import { entriesBack, isByUser, itemsBack, lastEntry } from './core-data-log.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
+import { cellOf, hasRef, isAllRefs, refsIn } from '../web/row-links.js';
 
 /** `at` says which value it is, such as `Row 3, value 2`. */
-export function checkValue(value, at) {
+export function checkValue(value, at, most = LIMITS.cell) {
   if (value === null) return value;
   if (typeof value !== 'string')
     throw new Refusal('schema', `${at}: a value is text or null, and a number is its digits.`);
-  if (value.length > LIMITS.cell) {
+  if (value.length > most) {
     throw new Refusal('schema', `${at}: a value can have ${LIMITS.cell} characters, and this one has ${value.length}.`);
   }
   if (value.includes('\0') || !value.isWellFormed())
@@ -29,12 +30,17 @@ export function checkRows(rows, width, part = '') {
 
 export function addRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
-  const hasChoices = cols.some((c) => c.kind === 'choice');
-  let list = checkRows(rows, cols.length);
-  if (hasChoices) list = list.map((row) => row.map((value, i) => work.stored(cols[i], value)));
+  const list = checkRows(rows, cols.length).map((row) => row.map((value, i) => work.stored(cols[i], value)));
   if (unique === undefined || unique === null) {
     const range = work.addRows(cols, list);
-    return { rows: range ? [range] : [], already: [] };
+    return {
+      rows: range ? [range] : [],
+      already: [],
+      ...noRow(
+        cols,
+        list.flatMap((row) => [...row.entries()]),
+      ),
+    };
   }
   const only = run.columnOf(work, unique);
   const at = cols.indexOf(only);
@@ -54,6 +60,12 @@ export function addRows(run, work, { columns, rows, unique }) {
   const range = work.addRows(cols, fresh);
   return { rows: range ? [range] : [], already };
 }
+
+/** How many words in columns of links are no name of a row, for the caller to say. */
+const noRow = (cols, cells) => {
+  const count = cells.filter(([i, value]) => cols[i].kind === 'link' && !isAllRefs(value)).length;
+  return count > 0 ? { no_row: count } : {};
+};
 
 /** The rows that the user changed after the caller read the table. */
 function changedByUser(work, asAt) {
@@ -117,7 +129,9 @@ export function readChanges(rows, width = null) {
     throw new Refusal('schema', 'Each row needs its number, and in set and was one value for each column.');
   }
   for (const { row, set, was } of rows) {
-    [set, was].forEach((list) => list.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`)));
+    // One that is there can be longer than what may be put in.
+    set.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`));
+    was.forEach((value, x) => checkValue(value, `Row ${row}, value ${x + 1}`, Infinity));
   }
   const names = new Set(rows.map((one) => one.row));
   if (names.size < rows.length) throw new Refusal('schema', 'Each row can be in a request once.');
@@ -135,7 +149,16 @@ function settle(work, { row, column, now, was, set }, canHave) {
   const wins = work.isUser && writer !== null && !writer.isUser && canHave;
   work.clash({ row, col, stands: wins ? set : now, other: wins ? now : set, base: was });
   const result = wins ? 'yours' : work.isUser ? 'ask' : 'theirs';
-  return { row, column: col, result, by: whose(work, writer), now: asRead(column, wins ? set : now) };
+  return { row, column: col, result, by: whose(work, writer), now: work.names.read(column, wins ? set : now) };
+}
+
+/** Where a cell can have several links and two changed them, both are done: what each added is there, and what each took is not. */
+function together({ kind, settings }, { now, was, set }) {
+  if (kind !== 'link' || !settings.several || ![now, was, set].every(isAllRefs)) return undefined;
+  const [is, had, wants] = [now, was, set].map(refsIn);
+  const kept = is.filter((ref) => wants.includes(ref) || !had.includes(ref));
+  const both = cellOf([...kept, ...wants.filter((ref) => !had.includes(ref))]);
+  return both === null || both.length <= LIMITS.cell ? both : undefined;
 }
 
 /** Who had changed it, for the question on the screen. */
@@ -147,6 +170,9 @@ export function whose({ ctx, isUser }, writer) {
 
 const sizeOfAll = ({ set, was }) => [...set, ...was].reduce((sum, value) => sum + sizeOf(value), 0);
 
+/** Whether a value is left alone. The words in a cell of links can name a row that was made in the same call. */
+const isKept = ({ kind }, value, was) => value === was && (kind !== 'link' || isAllRefs(value));
+
 export function changeRows(run, work, { columns, rows, unique }) {
   const cols = run.columnsOf(work, columns);
   const changes = readChanges(rows, cols.length);
@@ -155,8 +181,13 @@ export function changeRows(run, work, { columns, rows, unique }) {
     changes.reduce((sum, one) => sum + sizeOfAll(one), 0),
   );
   const only = unique === undefined || unique === null ? null : run.columnOf(work, unique);
-  const answer = { changed: 0, clashes: [], removed: [], missing: [], already: [] };
-  for (const { row, set: typed, was } of changes) {
+  const named = new Map(cols.map((column) => [column, []]));
+  const answer = { changed: 0, clashes: [], merged: [], removed: [], missing: [], already: [] };
+  // All of them before the first is saved, so that a table that links to itself is read once.
+  const stored = changes.map(({ row, set, was }) =>
+    set.map((value, i) => (isKept(cols[i], value, was[i]) ? value : work.stored(cols[i], value, row, was[i]))),
+  );
+  for (const [at, { row, set: typed, was }] of changes.entries()) {
     const there = work.row(row);
     if (!there) {
       answer.missing.push(row);
@@ -168,25 +199,36 @@ export function changeRows(run, work, { columns, rows, unique }) {
     cols.forEach((column, i) => {
       const { col } = column;
       const now = there[col];
-      const set = work.stored(column, typed[i]);
-      if (typed[i] === was[i] || set === was[i] || (set === now && !isGone)) return;
+      const set = stored[at][i];
+      if ((typed[i] === was[i] && (set === was[i] || now !== was[i])) || set === was[i] || (set === now && !isGone))
+        return;
       if (isGone) {
         work.clash({ row, col, stands: now, other: set, base: was[i] });
         return;
       }
       const holder = column === only ? work.holderOf(only, set, row) : null;
       if (holder !== null) answer.already.push([row, holder]);
-      if (now !== was[i] && asWords(column, now) !== asWords(column, was[i])) {
+      if (!work.names.isSame(column, now, was[i])) {
+        const both = column === only ? undefined : together(column, { now, was: was[i], set });
+        if (both !== undefined) {
+          if (both !== now) cells.push([col, now, both]);
+          answer.merged.push(row);
+          return;
+        }
         const clash = settle(work, { row, column, now, was: was[i], set }, holder === null);
         answer.clashes.push(clash);
         if (clash.result === 'yours') cells.push([col, now, set]);
       } else if (holder === null) cells.push([col, now, set]);
     });
+    for (const [col, , set] of cells) if (hasRef(set)) named.get(work.column(col)).push({ row });
     work.setCells(row, cells);
     answer.changed += cells.length;
   }
+  // Two rows can come to point to each other in one call.
+  for (const [column, rows] of named) needNames(work, column, rows);
   work.edited(new Set(changes.map((one) => one.row)), new Set(cols.map((c) => c.col)));
-  return answer;
+  const typed = changes.flatMap(({ set, was }, at) => [...stored[at].entries()].filter(([i]) => set[i] !== was[i]));
+  return { ...answer, ...noRow(cols, typed) };
 }
 
 /** The columns that a request names. Each says which version of its kind the caller read. */

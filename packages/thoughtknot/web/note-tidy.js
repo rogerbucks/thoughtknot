@@ -66,10 +66,10 @@ const firstsOf = (f) =>
 
 /** Shows the picked lines with the option that is chosen, and with how much of it. */
 function show(f) {
-  const { all, option, amount } = f.tidy;
+  const { all, option, amount, isWide } = f.tidy;
   const its = f.picks.length > 0 ? all.filter(({ id }) => f.picks.includes(id)) : all;
   const was = new Map(its.map((line) => [line.id, line]));
-  const now = tidy(option, its, { all, amount }).filter((line) => {
+  const now = tidy(option, its, { all, amount, isWide }).filter((line) => {
     const { points, width } = was.get(line.id);
     const isOff = (a, b) => Math.abs(a - b) > 0.01;
     return (
@@ -87,10 +87,10 @@ function show(f) {
 }
 
 /** Each option starts from what the last one made. */
-async function choose(f, option) {
+async function choose(f, option, isWide = false) {
   await ready(f);
   if (f.ctx.local.ink.isSaving) return;
-  f.tidy = { option, amount: TIDY[option], all: f.lines, message: say('done') };
+  f.tidy = { option, isWide, amount: TIDY[option], all: f.lines, message: say('done') };
   if (!show(f)) {
     f.tidy = null;
     f.ctx.setStatus(say('nothing'));
@@ -216,13 +216,26 @@ export const tidyButton = (ctx, more = {}) =>
     ...more,
   });
 
+/**
+ * Opens the panel in the full view, with one of the options chosen if there is one. It is kept as any other. `isWide` is
+ * for Join up, to close a larger gap than it does by itself. With a `line` it is for that one, which is selected.
+ */
+export async function openTidy(ctx, openFull, { option = null, isWide = false, line = null } = {}) {
+  if (!ctx.local.ink.full) await openFull(ctx);
+  const { full } = ctx.local.ink;
+  if (!full) return;
+  if (line) {
+    full.picks = [line];
+    draw(full);
+    full.tools();
+  }
+  ctx.screen.panels.open(PANEL, full.foot.querySelector('[data-k="full-tidy"]'));
+  if (option) await choose(full, option, isWide);
+}
+
 /** The button beside a selected drawing. It opens the full view with the panel. */
 export const tidyFirst = (ctx, openFull) =>
   barButton(ctx.doc, {
     ...{ key: 'ink-tidy', label: say('open'), iconName: 'tidy' },
-    run: async () => {
-      await openFull(ctx);
-      const { full } = ctx.local.ink;
-      if (full) ctx.screen.panels.open(PANEL, full.foot.querySelector('[data-k="full-tidy"]'));
-    },
+    run: () => openTidy(ctx, openFull),
   });

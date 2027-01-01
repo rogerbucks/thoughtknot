@@ -2,13 +2,15 @@
 // the one of the open note, repeats, takes a turn while that one waits, or has a play button of its own. How each runs is
 // kept with the timeline of the open note, by the id of the note inside.
 
+import { timesAt } from './group-clocks.js';
 import { showInk } from './note-ink-effects.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { dayAt, dayLooks, onDates } from './note-timeline-dates.js';
 import { lengthOf, timelineOf } from './note-timeline-data.js';
 import { drawingsOn } from './note-timeline-ink.js';
 import { STAYS_MS, drawPress } from './note-timeline-press.js';
-import { TimelinePlayer, evaluateTimelineAt } from './timeline-engine.js';
+import { TimelinePlayer } from './timeline-engine.js';
+import { bothLooks, looksOn } from './timeline-looks.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('note-timeline-inner', {
@@ -77,7 +79,7 @@ export function readInner(ctx, outer) {
     const isQuiet = Boolean(outer?.days) && chosen === 'press' && !hasButton;
     const title = ctx.local.nodes.find((n) => n.id === id)?.title || say('untitled');
     const from = Number.isFinite(at) && at >= 0 ? at : 0;
-    const cues = cuesInside(ctx, id, data.cues);
+    const cues = cuesInside(ctx, id, data.plays);
     return [{ id, title, data, cues, long, how: outer ? chosen : 'press', at: from, isQuiet }];
   });
 }
@@ -96,20 +98,6 @@ export function innerTime({ how, at, long }, ms) {
   if (how === 'loop') return by % long;
   if (how === 'turn') return ms > at + 1 ? long : 0;
   return Math.min(by, long);
-}
-
-/** Two looks of one item as one: fades, sizes and moves add up, and for colour the first one wins. */
-export function bothLooks(a, b) {
-  if (!a || !b) return a ?? b;
-  const out = { ...b, ...a };
-  const add = (key, none, sum) => {
-    if (key in a || key in b) out[key] = sum(a[key] ?? none, b[key] ?? none);
-  };
-  for (const key of ['dx', 'dy']) add(key, 0, (x, y) => x + y);
-  for (const key of ['opacity', 'scale']) add(key, 1, (x, y) => Number((x * y).toFixed(4)));
-  for (const key of ['highlight', 'spot']) add(key, 0, (x, y) => Math.max(Number(x), Number(y)));
-  add('visible', true, (x, y) => x !== false && y !== false);
-  return out;
 }
 
 /** What plays the timelines inside. There is one for each note screen. */
@@ -258,7 +246,7 @@ export function createInner(ctx, tl, makeSounds) {
     },
     /** An original that is shown in a note came after the rest, with items that the timelines inside can change. */
     cameLate() {
-      for (const one of all) one.cues = cuesInside(ctx, one.id, one.data.cues);
+      for (const one of all) one.cues = cuesInside(ctx, one.id, one.data.plays);
     },
     /** The times where the timeline around has to wait. */
     turns: () => all.filter((one) => one.how === 'turn').map((one) => one.at),
@@ -312,9 +300,28 @@ export function createInner(ctx, tl, makeSounds) {
       return all.flatMap((one) => {
         const at = isShown ? timeOf(one, ms) : null;
         const cues = at === null ? null : one.cues;
-        return [...showInk(ctx.ui.stageBody, runOf(one.id).ink, { ...how, cues, parts: one.data.parts, ms: at ?? 0 })];
+        return [
+          ...showInk(ctx.ui.stageBody, runOf(one.id).ink, {
+            ...how,
+            cues,
+            parts: one.data.parts,
+            groups: one.data.groups,
+            poses: one.data.poses,
+            ms: timesAt(one.data, at ?? 0, how),
+          }),
+        ];
       });
     },
+    /** The changes of everything inside that shows, each with its own time. */
+    running: (ms) =>
+      all
+        .map((one) => ({ one, at: timeOf(one, ms) }))
+        .filter(({ at }) => at !== null)
+        .map(({ one: { cues, data }, at }) => ({
+          cues,
+          groups: data.groups,
+          ms: timesAt(data, at, { isCalm: tl.isCalm() }),
+        })),
     /** The looks of everything inside, added to those of the timeline around it. `ms` is null when that one isn't shown. */
     looks(overrides, ms) {
       const sum = new Map(overrides ?? []);
@@ -326,7 +333,7 @@ export function createInner(ctx, tl, makeSounds) {
         const { days } = data;
         const own = days
           ? dayLooks(days, ms !== null && one.how === 'follow' ? dayAt(tl.data.days, ms) : dayAt(days, at))
-          : evaluateTimelineAt(cues, at, { isCalm }).overrides;
+          : looksOn(cues, timesAt(data, at, { isCalm }), isCalm);
         for (const [key, look] of own) sum.set(key, bothLooks(sum.get(key), look));
       }
       return sum;

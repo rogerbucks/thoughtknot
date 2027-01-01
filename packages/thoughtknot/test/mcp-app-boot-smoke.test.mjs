@@ -8,6 +8,8 @@ import os from 'node:os';
 import vm from 'node:vm';
 import { windowPass, withWindowPass } from '../src/app-window.mjs';
 import { extractInlineScripts } from '../scripts/ui-smoke-check.mjs';
+import { choiceName } from '../web/known-names.js';
+import { useRegion } from '../web/region.js';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { computeMissionDerived } from '../src/mission-derived.mjs';
 import { createPageKeeping } from '../web/page-keeping.js';
@@ -596,7 +598,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   for (const [key, value] of Object.entries(kept)) win.sessionStorage.setItem(key, value);
   const seen = {};
   ctx.routeConnector = () => [];
-  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, wordsFor });
+  Object.assign(ctx, researchScope, recordPage, newCards, { allResearch, choiceName, wordsFor });
   ctx.bindCanvasKeys = () => {};
   ctx.attachContainerNav = () => {};
   ctx.collectTopicContainers = () => [];
@@ -706,7 +708,12 @@ test('at the press on Lock, private notes go out of sight before a slow file is 
   Object.assign(state, { zone: 'private', authenticated: true });
   refuses = true;
   await byId.get('btn-vault-lock').onclick();
-  assert.deepEqual([covers(), asked.length], [0, 1], 'it is shown again when it could not be locked');
+  assert.deepEqual([covers(), asked.length], [1, 1], 'it stays covered when it could not be locked');
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  const inCover = all(ctx.document.body.children.find((el) => el.className === 'tk-closing'));
+  assert.ok(inCover.some((el) => el.textContent === 'Private is still open. The disk is full.'));
+  inCover.find((el) => el.textContent === 'Show my notes').onclick();
+  assert.equal(covers(), 0);
   assert.match(byId.get('status-strip').textContent, /disk is full/);
   refuses = false;
   const isSent = ctx.unsent.begin(ctx.document, { isPrivate: true });
@@ -895,6 +902,53 @@ test('both apps ask for the language settings, each in its own way', async () =>
   assert.ok(tools.includes('thoughtknot_app_language'));
 });
 
+test('another language changes the top bar and the text of the page at once, in both apps', async (t) => {
+  t.after(() => useRegion({}));
+  const isMarked = (el) => assert.match(el.textContent, /\[.*[áéíóúý].*\]/, el.id);
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const status = { records: [], region: {}, privateVault: { initialised: false, unlocked: false } };
+  const answer = async () => ({ ok: true, status: 200, json: async () => status });
+  const links = [];
+  const { byId } = await bootWebApp(indexHtml, answer, {
+    first: answer,
+    language: { connect: async (link) => links.push(link) },
+  });
+  assert.equal(byId.get('btn-auth').textContent, '🚪 Sign Out');
+  useRegion({ language: 'en-XA' });
+  links[0].redraw();
+  for (const id of ['btn-auth', 'btn-vault-lock', 'zone-badge', 'btn-undo', 'btn-redo']) isMarked(byId.get(id));
+
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  let settings = null;
+  const pane = createFakeBrowserContext(html, {
+    bridgeGlobals: {
+      __tkStudioCallTool: async (name) => ({
+        structuredContent: name === 'thoughtknot_app_language' ? await settings : makeFixtureSnapshot(),
+      }),
+      __tkHostApi: async () => status,
+    },
+  });
+  let answerWith;
+  settings = new Promise((resolve) => (answerWith = resolve));
+  const cancel = makeFakeElement('button');
+  cancel.setAttribute('data-say-title', 'cancel');
+  cancel.setAttribute('title', 'Cancel');
+  const { document: doc } = pane.win;
+  const find = doc.querySelectorAll;
+  doc.querySelectorAll = (q) => (q === '[data-say-title]' ? [cancel] : find.call(doc, q));
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-words-${i}.js` }).runInContext(pane.ctx),
+  );
+  pane.win.__tkStudioUpdate({ ...makeFixtureSnapshot(), sqlcipherConnected: false });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.match(pane.byId.get('btnReview').textContent, /Review/);
+  answerWith({ region: { language: 'en-XA' }, ai: { on: false, zone: false }, note: '' });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  for (const id of ['btnReview', 'btnHistory', 'dbBadge', 'hostAuthBtn', 'settingsVaultMeta', 'status'])
+    isMarked(pane.byId.get(id));
+  assert.match(cancel.getAttribute('title'), /^\[Çáñçél/);
+});
+
 test('a workspace without private notes offers no Private button, in both apps', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
@@ -1067,6 +1121,7 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   const snap = makeFixtureSnapshot();
   const topic = snap.topics[0].id;
   Object.assign(snap, {
+    runtime: { version: '1.0.0' },
     items: [{ id: 'f1', topic, name: 'Clay soil', trust_status: 'not checked', rev: 1 }],
     questions: [{ id: 'q1', topic, question: 'Which tomato?', rev: 1 }],
   });
@@ -1113,6 +1168,15 @@ test('Antigravity app: a finding opens in the note screen and a question as a pa
   assert.match(byId.get('insHead').textContent, /Which tomato/);
   byId.get('lensDashboard').click();
   assert.equal(byId.get('drawer').hidden, true, 'another screen closes the page');
+  const [first] = all(byId.get('lensStage')).find((el) => el.className === 'mm-dash-grid').children;
+  assert.match(collectText(first), /Latest notes/, 'the notes come first on the Dashboard (#3754)');
+
+  byId.get('lensResearch').click();
+  const before = opened.length;
+  press('Inspect finding Clay soil');
+  byId.get('lensDashboard').click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(opened.length, before, 'a slow answer opens nothing over another screen');
 });
 
 test('the browser app opens on Notes, and does not count the notes of one screen as all of them', async () => {
@@ -1159,11 +1223,16 @@ test('in the Antigravity app, signing in while something is saved changes the si
 });
 
 test('in the Antigravity app, signing out lets go of the open note, and the next sign-in reads the notes again', async () => {
+  let isBusy = true;
   const html = buildMcpAppHtml({ mcpBridgeJs: '' });
   const pane = createFakeBrowserContext(html, {
     bridgeGlobals: {
       __tkStudioCallTool: async () => ({ structuredContent: makeFixtureSnapshot() }),
-      __tkHostApi: async () => ({ privateVault: { initialised: false, unlocked: false } }),
+      __tkHostApi: async (url) => {
+        if (url === '/api/auth/logout' && isBusy)
+          throw Object.assign(new Error('The server is busy.'), { code: 'aborted' });
+        return { privateVault: { initialised: false, unlocked: false } };
+      },
     },
   });
   const did = [];
@@ -1188,6 +1257,11 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
   pane.byId.get('lensResearch').click();
   await rest();
   assert.deepEqual(did, ['read']);
+  await pane.byId.get('hostAuthBtn').onclick();
+  assert.deepEqual(did.splice(1), ['leave'], 'still signed in, so the notes stay');
+  assert.match(pane.byId.get('hostAuthBtn').textContent, /Sign Out/);
+  assert.match(pane.byId.get('status').textContent, /The server is busy/);
+  isBusy = false;
   await pane.byId.get('hostAuthBtn').onclick();
   await rest();
   assert.deepEqual(did, ['read', 'leave', 'close', 'empty'], 'nothing is read while nobody is signed in');

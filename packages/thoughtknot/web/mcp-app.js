@@ -5,6 +5,9 @@
   // eslint-disable-next-line thoughtknot/words-in-a-list
   const DEFAULT_MAILBOX = 'References';
   const say = window.__TK_WORDS__.wordsFor('mcpApp', {
+    figuringCaps: 'FIGURING THINGS OUT',
+    makingCaps: 'MAKING IT HAPPEN',
+    expiresOn: 'expires {date}',
     allStores: 'All Stores',
     working: 'Working · Trusted',
     testMark: 'v{version} · TEST, sample notes',
@@ -231,12 +234,22 @@
     hintFit: 'Fit frames notes in view',
     hintFull: '⤢ Full screen · Esc to exit',
   });
+  const { choiceName, fieldName, kindName, screenName } = window.__TK_WORDS__.names;
 
   const NOTE_ICON = { note: 'ℹ', action: '⚡', proposal: '✎' };
   const TYPE_REG = window.__TK_TYPE_REGISTRY__ || null;
   const VIEW_REG = window.__TK_VIEW_REGISTRY__ || null;
   const SCOPE = window.__TK_RESEARCH_SCOPE__;
   const getViewList = () => (VIEW_REG ? VIEW_REG.listViews() : []);
+  /** A new record of a kind. Its first name is in the user's language, as it is for a new note. */
+  const emptyRecord = (kind, more) => {
+    const record = TYPE_REG.buildDefaultRecord(kind, more);
+    const label = TYPE_REG.getTypeDef(kind)?.label ?? kind;
+    for (const key of ['title', 'name', 'term', 'question', 'body']) {
+      if (record[key] === `New ${label}`) record[key] = say('newRecord', { kind: kindName(label) });
+    }
+    return record;
+  };
   const storeChoices = () =>
     TYPE_REG
       ? [
@@ -244,7 +257,7 @@
           ...TYPE_REG.listTypes({ liveMission: true })
             .slice()
             .sort((a, b) => (a.liveOrder ?? 999) - (b.liveOrder ?? 999))
-            .map((d) => [d.id, d.icon + ' ' + d.label]),
+            .map((d) => [d.id, d.icon + ' ' + kindName(d.label)]),
         ]
       : [['all', say('allStores')]];
 
@@ -469,12 +482,12 @@
 
   function formatTrustLabel(val) {
     const s = String(val || 'not checked').trim();
-    return s.toLowerCase() === 'working' ? say('working') : s;
+    return s.toLowerCase() === 'working' ? say('working') : choiceName(s);
   }
 
   function formatExpiryCue(rec) {
     const raw = rec && rec.expires_at ? String(rec.expires_at).slice(0, 10) : '';
-    return raw ? `expires ${raw}` : '';
+    return raw ? say('expiresOn', { date: formats().day(raw) }) : '';
   }
 
   const LIVE_MISSION_SET = new Set(TYPE_REG ? TYPE_REG.listTypes({ liveMission: true }).map((d) => d.id) : []);
@@ -524,10 +537,104 @@
         return res?.structuredContent;
       },
       redraw: () => {
+        showHostBar();
+        showBar();
+        showSettingsLines();
+        syncPresetOptions();
+        nameConnectionRows();
+        syncConnectionRows(state.appSettingsStatus);
+        canvasNav?.rename();
         renderAll();
+        // Something else may have been said since.
+        if (el.status?.textContent === counts) sayCounts();
         stage2Host?.reloadIfActive?.();
       },
     });
+  }
+
+  /** Made once, so these get their words again when the language changes. */
+  let canvasNav = null;
+  let showHostBar = () => {};
+
+  /** What the settings say about the workspace and the connections, from what was last read. */
+  function showSettingsLines() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+    const vaultConn = state.sqlcipherConnected
+      ? say('vaultLive')
+      : sqlcipherOffline
+        ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
+        : say('vaultLocal');
+    const vaultLine = state.backupStatus ? withSnapshots(vaultConn, state.backupStatus) : vaultConn;
+    if (el.settingsVaultMeta) {
+      el.settingsVaultMeta.textContent = vaultLine;
+    }
+    if (el.settingsAppMeta && state.appSettingsStatus) {
+      const as = state.appSettingsStatus;
+      const fm = as.fastmailConfigured
+        ? say('isConfigured', { service: FASTMAIL })
+        : say('isNotSet', { service: FASTMAIL });
+      const ox = as.omlxConfigured ? say('omlxKeySet') : say('omlxLocal');
+      const parts = [ox, fm];
+      if (as.sqlcipherUrl || as.sqlcipherConfigured) {
+        parts.push(
+          as.sqlcipherConfigured
+            ? say('isConfigured', { service: 'SQLCipher' })
+            : say('isNotSet', { service: 'SQLCipher' }),
+        );
+      }
+      parts.push(say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX }));
+      el.settingsAppMeta.textContent = parts.join(' · ');
+    }
+    if (el.btnBackup) {
+      el.btnBackup.title = vaultLine;
+    }
+  }
+
+  /** The badge of the workspace, Review and History in the top bar, from what was last read. */
+  function showBar() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+
+    if (el.dbBadge) {
+      el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
+      if (state.setupStatus?.needsSetup) {
+        el.dbBadge.textContent = say('setupNeeded');
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = say('setupNeededHow');
+      } else if (sqlcipherOffline) {
+        el.dbBadge.textContent = say('sqlcipherOffline');
+        el.dbBadge.className = 'mm-badge risk';
+        el.dbBadge.title = state.sqlcipherError || say('sqlcipherOfflineHow');
+      } else if (!state.sqlcipherConnected) {
+        el.dbBadge.textContent = say('localOnly');
+        el.dbBadge.className = 'mm-badge warn';
+        el.dbBadge.title = say('localOnlyHow');
+      }
+    }
+
+    const { reviewSummary, openReviewCount } = readReviewCount();
+    if (el.btnReview) {
+      el.btnReview.textContent = say('review', { number: openReviewCount });
+      el.btnReview.title =
+        reviewSummary && reviewSummary.snoozedCount > 0
+          ? say('toReviewSnoozed', { count: openReviewCount, snoozed: reviewSummary.snoozedCount })
+          : say('toReview', { count: openReviewCount });
+    }
+    if (el.btnHistory) el.btnHistory.textContent = say('history', { number: state.journal.length });
+  }
+
+  let counts = '';
+  function sayCounts() {
+    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
+    const offline = state.sqlcipherError ? say('offlineWhy', { reason: state.sqlcipherError }) : say('vaultOffline');
+    counts = say('counts', {
+      vault: state.sqlcipherConnected ? say('live') : sqlcipherOffline ? offline : say('localTier'),
+      goals: say('goals', { count: getStoreList('goals').length }),
+      outcomes: say('outcomes', { count: getStoreList('outcomes').length }),
+      risks: say('risks', { count: getStoreList('risks').length }),
+      issues: say('issues', { count: getStoreList('issues').length }),
+      glossary: say('glossary', { number: getStoreList('glossary').length }),
+    });
+    setStatus(counts);
   }
 
   function applySnapshot(snap) {
@@ -596,82 +703,17 @@
       el.appVersionBadge.title = tip.join(' · ');
       el.appVersionBadge.hidden = false;
     }
-    const sqlcipherOffline = state.sqlcipherConfigured && !state.sqlcipherConnected;
-
-    if (el.dbBadge) {
-      el.dbBadge.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
-      if (state.setupStatus?.needsSetup) {
-        el.dbBadge.textContent = say('setupNeeded');
-        el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = say('setupNeededHow');
-      } else if (sqlcipherOffline) {
-        el.dbBadge.textContent = say('sqlcipherOffline');
-        el.dbBadge.className = 'mm-badge risk';
-        el.dbBadge.title = state.sqlcipherError || say('sqlcipherOfflineHow');
-      } else if (!state.sqlcipherConnected) {
-        el.dbBadge.textContent = say('localOnly');
-        el.dbBadge.className = 'mm-badge warn';
-        el.dbBadge.title = say('localOnlyHow');
-      }
-    }
     if (el.settingsAlertDot) {
       el.settingsAlertDot.hidden = state.sqlcipherConnected && !state.setupStatus?.needsSetup;
     }
-    const vaultConn = state.sqlcipherConnected
-      ? say('vaultLive')
-      : sqlcipherOffline
-        ? say(state.sqlcipherError ? 'vaultOfflineWhy' : 'vaultOffline', { reason: state.sqlcipherError })
-        : say('vaultLocal');
-    const vaultLine = state.backupStatus ? withSnapshots(vaultConn, state.backupStatus) : vaultConn;
-    if (el.settingsVaultMeta) {
-      el.settingsVaultMeta.textContent = vaultLine;
-    }
-    if (el.settingsAppMeta && snap.appSettingsStatus) {
-      const as = snap.appSettingsStatus;
-      const fm = as.fastmailConfigured
-        ? say('isConfigured', { service: FASTMAIL })
-        : say('isNotSet', { service: FASTMAIL });
-      const ox = as.omlxConfigured ? say('omlxKeySet') : say('omlxLocal');
-      const parts = [ox, fm];
-      if (as.sqlcipherUrl || as.sqlcipherConfigured) {
-        parts.push(
-          as.sqlcipherConfigured
-            ? say('isConfigured', { service: 'SQLCipher' })
-            : say('isNotSet', { service: 'SQLCipher' }),
-        );
-      }
-      parts.push(say('mailbox', { name: as.fastmailMailbox || DEFAULT_MAILBOX }));
-      el.settingsAppMeta.textContent = parts.join(' · ');
-    }
+    showSettingsLines();
     syncConnectionRows(snap.appSettingsStatus);
     if (settingsCtrl) settingsCtrl.refreshReadOnlyStatus();
-    if (el.btnBackup) {
-      el.btnBackup.title = vaultLine;
-    }
 
-    const { reviewSummary, openReviewCount } = readReviewCount();
-    if (el.btnReview) {
-      el.btnReview.textContent = say('review', { number: openReviewCount });
-      el.btnReview.title =
-        reviewSummary && reviewSummary.snoozedCount > 0
-          ? say('toReviewSnoozed', { count: openReviewCount, snoozed: reviewSummary.snoozedCount })
-          : say('toReview', { count: openReviewCount });
-    }
-    if (el.btnHistory) el.btnHistory.textContent = say('history', { number: state.journal.length });
-
+    showBar();
     syncPresetOptions();
     renderAll();
-    const offline = state.sqlcipherError ? say('offlineWhy', { reason: state.sqlcipherError }) : say('vaultOffline');
-    setStatus(
-      say('counts', {
-        vault: state.sqlcipherConnected ? say('live') : sqlcipherOffline ? offline : say('localTier'),
-        goals: say('goals', { count: getStoreList('goals').length }),
-        outcomes: say('outcomes', { count: getStoreList('outcomes').length }),
-        risks: say('risks', { count: getStoreList('risks').length }),
-        issues: say('issues', { count: getStoreList('issues').length }),
-        glossary: say('glossary', { number: getStoreList('glossary').length }),
-      }),
-    );
+    sayCounts();
   }
 
   function syncPresetOptions() {
@@ -749,7 +791,7 @@
     lblL.setAttribute('text-anchor', 'middle');
     lblL.setAttribute('fill', 'var(--tk-muted)');
     lblL.setAttribute('font-size', '11');
-    lblL.textContent = 'FIGURING THINGS OUT';
+    lblL.textContent = say('figuringCaps');
     svg.appendChild(lblL);
     const lblR = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     lblR.setAttribute('x', '640');
@@ -757,7 +799,7 @@
     lblR.setAttribute('text-anchor', 'middle');
     lblR.setAttribute('fill', 'var(--tk-muted)');
     lblR.setAttribute('font-size', '11');
-    lblR.textContent = 'MAKING IT HAPPEN';
+    lblR.textContent = say('makingCaps');
     svg.appendChild(lblR);
 
     goals.forEach((g, i) => {
@@ -901,7 +943,7 @@
       addBtn.onclick = async () => {
         const id = uid(state.missionStore.slice(0, 3));
         const record = TYPE_REG
-          ? TYPE_REG.buildDefaultRecord(state.missionStore, { id, topic: state.activeTopic })
+          ? emptyRecord(state.missionStore, { id, topic: state.activeTopic })
           : {
               id,
               topic: state.activeTopic,
@@ -946,7 +988,7 @@
         c2.appendChild(mk('strong', '', rec.title || rec.name || rec.term || rec.vendor || rec.id));
         const c3 = document.createElement('td');
         const stVal = rec.status || rec.lifecycle_status || rec.severity || rec.trust_status || 'active';
-        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(stVal), stVal));
+        c3.appendChild(mk('span', 'mm-badge ' + badgeTone(stVal), choiceName(stVal)));
         if (rec.owner) {
           c3.appendChild(document.createTextNode(' '));
           c3.appendChild(mk('span', 'mm-badge', rec.owner));
@@ -1110,7 +1152,7 @@
           mk(
             'span',
             'mm-badge ' + badgeTone(activePage.trust_status || 'not checked'),
-            activePage.trust_status || 'not checked',
+            choiceName(activePage.trust_status || 'not checked'),
           ),
         );
       }
@@ -1141,7 +1183,7 @@
         mk('h4', 'tk-pub-block-title', title || rec.title || rec.name || rec.question || rec.term || rec.id),
       );
       const statusText = badge || rec.status || rec.priority || rec.trust_status || 'active';
-      head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), statusText));
+      head.appendChild(mk('span', 'mm-badge ' + badgeTone(statusText), choiceName(statusText)));
       sec.appendChild(head);
       const prose = body || rec.summary || rec.why || rec.note || rec.description || rec.answer || rec.definition || '';
       if (prose) {
@@ -1251,7 +1293,7 @@
             tr.appendChild(mk('td', '', m.store));
             tr.appendChild(mk('td', '', m.record.title || m.record.name || m.record.question || m.record.id));
             tr.appendChild(
-              mk('td', '', m.record.trust_status || m.record.status || m.record.severity || 'not checked'),
+              mk('td', '', choiceName(m.record.trust_status || m.record.status || m.record.severity || 'not checked')),
             );
             tr.onclick = () => openRecord(m.store, m.record);
             tbody.appendChild(tr);
@@ -1449,7 +1491,7 @@
         tr.appendChild(mk('td', '', say('question')));
         tr.appendChild(mk('td', '', q.question || q.id));
         const c3 = document.createElement('td');
-        c3.appendChild(mk('span', 'mm-badge warn', q.priority || 'medium'));
+        c3.appendChild(mk('span', 'mm-badge warn', choiceName(q.priority || 'medium')));
         tr.appendChild(c3);
         makeAct(tr, say('inspectQuestion', { name: q.question || q.id }), () => openRecord('questions', q));
         tbody.appendChild(tr);
@@ -1636,6 +1678,7 @@
               kind: 'note',
               name: sig.title || sig.name || sig.id,
               note: sig.summary || sig.body || sig.note || '',
+              properties: { copied_from: `feeds/${sig.id}` },
               trust_status: 'not checked',
               status: 'not checked',
               rev: 1,
@@ -1940,7 +1983,7 @@
       d.style.left = r.x + 'px';
       d.style.top = r.y + 'px';
       d.appendChild(mk('strong', '', item.name || item.id));
-      d.appendChild(mk('div', 'mm-sub', item.trust_status || 'not checked'));
+      d.appendChild(mk('div', 'mm-sub', choiceName(item.trust_status || 'not checked')));
       d.onpointerdown = (ev) => {
         if (state.tool === 'ink' || state.tool === 'lasso') return;
         ev.stopPropagation();
@@ -2005,7 +2048,7 @@
   }
 
   function buildTypedFieldControl(field, rec) {
-    const labelText = field.label + (field.unit ? ' (' + field.unit + ')' : '');
+    const labelText = fieldName(field.label) + (field.unit ? ' (' + field.unit + ')' : '');
     const wrap = mk('label', '', labelText);
     const val = rec[field.key];
     let control;
@@ -2039,7 +2082,7 @@
         control.appendChild(emptyOpt);
       }
       for (const opt of opts) {
-        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : opt);
+        const o = mk('option', '', field.key === 'trust_status' ? formatTrustLabel(opt) : choiceName(opt));
         o.value = opt;
         o.selected = val !== undefined && val !== null && String(val) === opt;
         control.appendChild(o);
@@ -2128,9 +2171,7 @@
   }
 
   const makeRecord = (col, id, topic) =>
-    TYPE_REG
-      ? TYPE_REG.buildDefaultRecord(col, { id, topic })
-      : { id, topic, title: say('newRecord', { kind: col }), rev: 1 };
+    TYPE_REG ? emptyRecord(col, { id, topic }) : { id, topic, title: say('newRecord', { kind: col }), rev: 1 };
 
   let opening = 0;
   /** A note opens in the note screen, front and centre. Anything else opens as a page of its fields (#3675). */
@@ -2178,7 +2219,7 @@
     if ($('recordSaid')) $('recordSaid').textContent = '';
     const typeDef = TYPE_REG ? TYPE_REG.getTypeDef(collection) : null;
     el.insHead.textContent =
-      (typeDef ? typeDef.icon + ' ' + typeDef.label : collection) +
+      (typeDef ? typeDef.icon + ' ' + kindName(typeDef.label) : collection) +
       ' · ' +
       (rec.title || rec.name || rec.question || rec.term || rec.id);
     el.insBody.textContent = '';
@@ -2597,7 +2638,7 @@
         onScopeChange: (scope) => setResearchScope(scope),
         keeping,
         getAppAddress: () => state.runtime?.appAddress,
-        getFrom: () => VIEW_REG?.getLensLabels?.()[state.lens] ?? PAGE?.recordWords('lastScreen'),
+        getFrom: () => screenName(VIEW_REG?.getLensLabels?.()[state.lens]) ?? PAGE?.recordWords('lastScreen'),
         menuFor: openFieldsOfNote,
         onSnapshot: (snap) => applySnapshot(snap),
         setStatus,
@@ -2744,6 +2785,15 @@
     window.addEventListener('DOMContentLoaded', () => stage2Host?.openContainer(linkedNote, linked.get('at')));
   window.__TK_OPEN_NOTE_COMPOSER__ = (override) => floatingNoteComposer?.open(override || null);
 
+  const latestNotes =
+    stage2Host &&
+    window.__TK_STAGE2_MODULES__?.['./dashboard-notes.js']?.createDashboardNotes({
+      doc: document,
+      read: (at) => stage2Host.coreApi(at),
+      open: (id) => stage2Host.openContainer(id),
+      openAll: () => openNotesOverlay(),
+    });
+
   function renderAll() {
     // Another screen was chosen, so the record that lay over the last one goes.
     if (el.drawer && !el.drawer.hidden && pageLens !== state.lens) closeDrawer({ restoreFocus: false });
@@ -2820,7 +2870,8 @@
     if (el.activeViewHeading) {
       const labels = VIEW_REG && typeof VIEW_REG.getLensLabels === 'function' ? VIEW_REG.getLensLabels() : {};
       const heading =
-        labels[state.lens] || (state.lens ? state.lens.charAt(0).toUpperCase() + state.lens.slice(1) : 'ThoughtKnot');
+        screenName(labels[state.lens]) ||
+        (state.lens ? state.lens.charAt(0).toUpperCase() + state.lens.slice(1) : 'ThoughtKnot');
       el.activeViewHeading.textContent = heading;
     }
     el.lensStage.textContent = '';
@@ -2844,6 +2895,10 @@
           onOpenProof: (pid) => window.__TK_PROOF__ && window.__TK_PROOF__.openProof(pid),
         }),
       );
+      // Asking for them while signed out would open the sign-in box.
+      if (isSignedOut) latestNotes?.forget();
+      else if (latestNotes && state.runtime)
+        el.lensStage.querySelector?.('.mm-dash-grid')?.prepend(latestNotes.card().box);
     } else if (state.lens === 'mission' || state.lens === 'dashboard') renderMissionLens(el.lensStage);
     else if (state.lens === 'plan') {
       const st3 = window.__TK_STAGE3__;
@@ -3342,6 +3397,7 @@
     el.ink.classList.toggle('drawing', t === 'ink' || t === 'lasso');
   }
 
+  if ($('lensNotes')) $('lensNotes').onclick = () => openNotesOverlay();
   for (const v of getViewList()) {
     const b = $(v.buttonId);
     if (b) {
@@ -3389,6 +3445,16 @@
   ];
   const connRows = new Map();
 
+  function nameConnectionRows() {
+    for (const { def, testBtn, cancelBtn, progress } of connRows.values()) {
+      testBtn.textContent = say('test');
+      testBtn.setAttribute('aria-label', say('testOne', { label: def.label }));
+      cancelBtn.textContent = say('cancel');
+      cancelBtn.setAttribute('aria-label', say('cancelOne', { label: def.label }));
+      progress.setAttribute('aria-label', say('testingOne', { label: def.label }));
+    }
+  }
+
   function ensureConnectionRows() {
     if (!el.settingsConnList || connRows.size > 0) return;
     for (const def of CONN_DEFS) {
@@ -3400,20 +3466,17 @@
       const badge = mk('span', 'mm-sub conn-test-badge', say('savedSettings'));
       meta.append(name, badge);
       const actions = mk('div', 'conn-test-actions');
-      const testBtn = mk('button', 'tp-chip conn-test-btn', say('test'));
+      const testBtn = mk('button', 'tp-chip conn-test-btn');
       testBtn.type = 'button';
-      testBtn.setAttribute('aria-label', say('testOne', { label: def.label }));
-      const cancelBtn = mk('button', 'tp-chip conn-test-btn', say('cancel'));
+      const cancelBtn = mk('button', 'tp-chip conn-test-btn');
       cancelBtn.type = 'button';
       cancelBtn.hidden = true;
-      cancelBtn.setAttribute('aria-label', say('cancelOne', { label: def.label }));
       actions.append(testBtn, cancelBtn);
       head.append(meta, actions);
 
       const progRow = mk('div', 'conn-test-prog-row');
       progRow.hidden = true;
       const progress = mk('progress', 'conn-test-progress');
-      progress.setAttribute('aria-label', say('testingOne', { label: def.label }));
       const elapsed = mk('span', 'mm-sub conn-test-elapsed', '');
       progRow.append(progress, elapsed);
 
@@ -3425,7 +3488,19 @@
       row.append(head, progRow, statusEl);
       el.settingsConnList.appendChild(row);
 
-      const entry = { def, row, badge, testBtn, cancelBtn, progRow, elapsed, statusEl, activeCtrl: null, waitSec: 30 };
+      const entry = {
+        def,
+        row,
+        badge,
+        testBtn,
+        cancelBtn,
+        progress,
+        progRow,
+        elapsed,
+        statusEl,
+        activeCtrl: null,
+        waitSec: 30,
+      };
       connRows.set(def.key, entry);
 
       cancelBtn.onclick = (ev) => {
@@ -3490,6 +3565,7 @@
         }
       };
     }
+    nameConnectionRows();
   }
 
   function syncConnectionRows(as) {
@@ -3614,6 +3690,7 @@
         el.hostConfirmsBtn.textContent = say('confirms', { number: n });
       }
     };
+    showHostBar = renderHostBar;
     const refreshHostStatus = async () => {
       try {
         const st = await window.__tkHostApi('/api/status', { skipAuthPrompt: true });
@@ -3642,31 +3719,39 @@
     // Saving asks for the sign-in too, and not only the button.
     window.addEventListener?.('tk-signed-in', () => void refreshHostStatus());
     if (el.hostAuthBtn) {
-      el.hostAuthBtn.onclick = async () => {
-        if (hostState.signedIn) {
-          const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
-          // The notes go out of sight at the press, however long storing takes.
-          const uncover = files?.unsent.cover(document, 'signOut');
-          const notes = stage2Host?.getNotes?.();
-          await notes?.leaveVault();
-          await files?.unsent.finish(20_000);
-          await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true }).catch(() => {});
-          hostState.signedIn = false;
-          hostState.privateStatus = { initialised: false, unlocked: false };
-          window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
-          hostState.pendingConfirms = [];
-          clearSessionData();
-          // The open note goes as well, and is read again after the next sign-in.
-          stage2Host?.closeNotesOverlay();
-          notes?.enterVault();
-          areNotesRead = false;
-          isSignedOut = true;
-          renderHostBar();
-          renderAll();
-          uncover?.();
-          setStatus(say('signedOut'));
-          return;
+      const signOut = async () => {
+        const files = window.__TK_STAGE2_MODULES__?.['./unsent-files.js'];
+        // The notes go out of sight at the press, however long storing takes.
+        const uncover = files?.unsent.cover(document, 'signOut');
+        const notes = stage2Host?.getNotes?.();
+        await notes?.leaveVault();
+        await files?.unsent.finish(20_000);
+        try {
+          await window.__tkHostApi('/api/auth/logout', { method: 'POST', skipAuthPrompt: true });
+        } catch (err) {
+          // Still signed in, and the page says so, unless the session had ended already.
+          if (err.code !== 'auth') {
+            setStatus(err.message);
+            return void uncover?.failed(err, signOut);
+          }
         }
+        hostState.signedIn = false;
+        hostState.privateStatus = { initialised: false, unlocked: false };
+        window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.privateIs(false);
+        hostState.pendingConfirms = [];
+        clearSessionData();
+        // The open note goes as well, and is read again after the next sign-in.
+        stage2Host?.closeNotesOverlay();
+        notes?.enterVault();
+        areNotesRead = false;
+        isSignedOut = true;
+        renderHostBar();
+        renderAll();
+        uncover?.();
+        setStatus(say('signedOut'));
+      };
+      el.hostAuthBtn.onclick = async () => {
+        if (hostState.signedIn) return void (await signOut());
         if (window.__TK_PASSKEYS__?.openNativeAuthDialog) {
           try {
             await window.__TK_PASSKEYS__.openNativeAuthDialog();
@@ -3690,6 +3775,7 @@
       doc: document,
       api: window.__tkHostApi,
       onOpened: () => refreshHostStatus(),
+      isResearchOnly: true,
       onShown: (title) =>
         void window.__TK_STAGE2_MODULES__?.['./private-one-open.js']?.sayWhatLocks({
           doc: document,
@@ -3700,15 +3786,29 @@
     });
     const showRecoverButton = el.hostVaultDialog ? recover?.addTo(el.hostVaultDialog, 'mm-icon-btn') : null;
     if (el.hostVaultBtn) {
-      el.hostVaultBtn.onclick = async () => {
-        if (hostState.privateStatus.unlocked) {
-          // A recording is stored first, or stays in the page to send again.
-          await window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent.finish(20_000, { isPrivate: true });
+      // `isAgain` is when the page was covered already. Nothing private is ever on this page.
+      const lockPrivate = async ({ isAgain = false } = {}) => {
+        // A recording is stored first, or stays in the page to send again.
+        const unsent = window.__TK_STAGE2_MODULES__?.['./unsent-files.js']?.unsent;
+        let uncover = isAgain ? unsent?.cover(document, 'lock') : null;
+        await unsent?.finish(20_000, { isPrivate: true });
+        try {
           await window.__tkHostApi('/api/host/vault/lock', { method: 'POST' });
           setStatus(say('lockedPrivate'));
-          await refreshHostStatus();
-          return;
+        } catch (err) {
+          setStatus(err.message);
+          // It can be locked all the same, or the session can have ended.
+          const now = await window.__tkHostApi('/api/status', { skipAuthPrompt: true }).catch((no) => no);
+          if (now.code !== 'auth' && now.privateVault?.unlocked !== false) {
+            uncover ??= unsent?.cover(document, 'lock');
+            return void uncover?.failed(err, () => lockPrivate({ isAgain: true }));
+          }
         }
+        uncover?.();
+        await refreshHostStatus();
+      };
+      el.hostVaultBtn.onclick = async () => {
+        if (hostState.privateStatus.unlocked) return void (await lockPrivate());
         // The file may have been put back since the last look.
         if (hostState.privateStatus.keyMissing) await refreshHostStatus();
         if (!hostState.signedIn) return void setStatus(say('signInAgain'));
@@ -4026,8 +4126,7 @@
   };
 
   if (el.stage && window.__TK_CONTAINER_NAV__?.attachContainerNav) {
-    window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
-      label: say('canvas'),
+    canvasNav = window.__TK_CONTAINER_NAV__.attachContainerNav(el.stage, {
       contentEl: el.nodes,
       onZoomChange: (z) => {
         const val = z === 1 ? '' : `scale(${z})`;
@@ -4039,14 +4138,17 @@
           }
         }
       },
-      legend: [
-        { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
-        { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
-        { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: say('legendConnect') },
-        { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
-        { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: say('legendLasso') },
-      ],
-      hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+      words: () => ({
+        label: say('canvas'),
+        legend: [
+          { kind: 'badge', symbol: '↖', color: '#38bdf8', label: say('legendSelect') },
+          { kind: 'badge', symbol: '+', color: '#10b981', label: say('legendAdd') },
+          { kind: 'badge', symbol: '⤢', color: '#94a3b8', label: say('legendConnect') },
+          { kind: 'badge', symbol: '✏', color: '#e11d48', label: say('legendInk') },
+          { kind: 'badge', symbol: '⬚', color: '#f59e0b', label: say('legendLasso') },
+        ],
+        hints: [say('hintPan'), say('hintZoom'), say('hintReset'), say('hintFit'), say('hintFull')],
+      }),
     });
   }
 

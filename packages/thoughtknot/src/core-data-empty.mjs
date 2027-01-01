@@ -1,5 +1,6 @@
 // What is in the Bin of data tables (#3542): single rows and columns, and whole tables. Emptying marks all that goes in one
 // transaction, and from then on nothing brings it back. `core-data-clean.mjs` then takes the values away.
+export { dropUnusedFields } from './core-data-note-links.mjs';
 import { dataTable, isEmptied, isShown } from './core-data-store.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { isPlainObject } from './schema.mjs';

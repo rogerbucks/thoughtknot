@@ -2,9 +2,12 @@
 // filled in, and what was put in a table that would go to the Bin.
 import crypto from 'node:crypto';
 import { entriesBack, isSame, stateAfter } from './core-data-log.mjs';
+import { usersOf } from './core-data-links-read.mjs';
+import { noteLinksSince } from './core-data-note-links.mjs';
 import { notesSince } from './core-data-notes.mjs';
 import { dataTable, isInRanges, isShown, joinRanges } from './core-data-store.mjs';
 import { isDataEntry } from './core-data-work.mjs';
+import { readRef, refsIn } from '../web/row-links.js';
 import { CannotUndo } from './core-repo-undo-ink.mjs';
 
 export const some = (n, one, many = `${one}s`) => (n > 0 ? [`${n.toLocaleString('en')} ${n === 1 ? one : many}`] : []);
@@ -94,6 +97,43 @@ function changedSince(db, { table, columns }, state, goes, see = () => {}) {
     }
   }
   return count;
+}
+
+/** Once all of a step is taken back: which cells came to point, after it, to rows and tables that went with it. */
+export function askAboutLinks(db, out) {
+  const states = new Map();
+  const stateOf = (id, revId) => {
+    const key = `${id}/${revId}`;
+    if (!states.has(key)) states.set(key, stateAfter(db, dataTable(db, id), revId));
+    return states.get(key);
+  };
+  for (const { id, title, rows, mark, revId } of out.hidden) {
+    const data = dataTable(db, id);
+    if (!data) continue;
+    const hides = db.prepare(`SELECT hidden_by FROM ${data.table} WHERE row_id = ?`).pluck();
+    const seen = crypto.createHash('sha256');
+    let count = 0;
+    usersOf(db, { table: id, rows }, true, (cell) => {
+      const { row: to } = readRef(cell.ref);
+      if (rows !== null && hides.get(to) !== mark) return false;
+      const { added, cells } = stateOf(cell.id, revId);
+      const then = cells.get(cell.col);
+      const isSince = then?.has(cell.row) ? !refsIn(then.get(cell.row)).includes(cell.ref) : added.some(([a, b]) => cell.row >= a && cell.row <= b); // prettier-ignore
+      if (!isSince) return false;
+      seen.update(`${cell.id}/${cell.row}/${cell.col}/${cell.value};`);
+      count += 1;
+      return true;
+    });
+    const fromNotes = noteLinksSince(db, id, revId).filter(({ row, went }) =>
+      rows === null ? went : !went && isInRanges(joinRanges(rows), row) && hides.get(row) === mark,
+    );
+    for (const link of fromNotes) seen.update(`${link.id};`);
+    const words = [
+      ...some(count, 'cell that points to it', 'cells that point to it'),
+      ...some(fromNotes.length, 'link from a note', 'links from notes'),
+    ];
+    if (words.length > 0) askSince(out, { id, title }, `links/${seen.digest('hex')}`, words);
+  }
 }
 
 /** Asks before rows and columns go that hold something from later. */

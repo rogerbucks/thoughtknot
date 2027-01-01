@@ -2,8 +2,12 @@
 // change of look a row of timeline_cues. Moments, and what the playhead runs on, are kept beside the note under a name
 // of their own, so changing them takes no check off.
 
+import { viewOn } from './group-clocks.js';
 import { takesIn } from './ink-effect.js';
 import { withFollowers } from './ink-follow.js';
+import { readGroups } from './ink-groups.js';
+import { pointsOf } from './ink-first.js';
+import { FRAME, framesIn, posedParts, readFrame } from './ink-frames.js';
 import { readParts } from './ink-parts.js';
 import { heardFor } from './note-timeline-sound.js';
 import { parseCueProps } from './timeline-engine.js';
@@ -49,16 +53,43 @@ export async function fetchTimelines({ api, coreBase }) {
     all('timeline-cues?', 'cues', 5000),
     all(`view-overrides?owner_id=${encodeURIComponent(OWNER)}&`, 'view_overrides', 1000),
   ]);
-  return { timelines, timelineCues, timelineSets: sets.filter((row) => row.owner_id === OWNER) };
+  const timelineSets = sets.filter((row) => row.owner_id === OWNER);
+  const hasFrames = timelineSets.some((row) => [...readParts(parse(row.deltas_json).parts).values()].some((part) => framesIn(part).length > 0)); // prettier-ignore
+  // Most notes have no flip-book, and then there is nothing more to ask for.
+  const at = `view-overrides?owner_id=app:drawing&named=${encodeURIComponent(FRAME)}&`;
+  const inkFrames = hasFrames ? (await all(at, 'view_overrides', 1000)).map(readFrame).filter(Boolean) : [];
+  return { timelines, timelineCues, timelineSets, inkFrames };
+}
+
+/** The flip-books in what is stored with a timeline, by their part. They are worked out once for each time it is read. */
+const booksBy = new WeakMap();
+export function booksIn({ local }, parts) {
+  const { inkFrames = [], inkStrokes } = local;
+  if (inkFrames.length === 0) return null;
+  const known = booksBy.get(inkFrames) ?? new Map();
+  booksBy.set(inkFrames, known);
+  const key = JSON.stringify([...parts.values()].filter((part) => framesIn(part).length > 0));
+  if (!known.has(key)) {
+    const rows = new Map(inkStrokes.filter((one) => !one.deleted_at).map((one) => [one.stroke_id, one]));
+    known.set(key, posedParts([...parts.values()], inkFrames, { rowOf: (id) => rows.get(id), pointsOf }));
+  }
+  return known.get(key);
+}
+
+/** The flip-books of a note, also of one without a timeline. */
+export function booksOn(ctx, noteId) {
+  const row = (ctx.local.timelineSets ?? []).find((one) => one.target_container_id === noteId && !one.deleted_at);
+  return row ? booksIn(ctx, readParts(parse(row.deltas_json).parts)) : null;
 }
 
 const isTime = (n) => Number.isFinite(n) && n >= 0;
 
 /** What is stored beside the note, without anything that can't be read. */
-function tidy({ unit, moments, starts, parts }) {
+function tidy({ unit, moments, starts, parts, groups }) {
   const list = Array.isArray(moments) ? moments : [];
   return {
     parts: readParts(parts),
+    groups: readGroups(groups),
     unit: UNITS.includes(unit) ? unit : 'sec',
     starts: STARTS.includes(starts) ? starts : 'bar',
     moments: list
@@ -66,6 +97,11 @@ function tidy({ unit, moments, starts, parts }) {
       .map((m) => ({ ...m, name: String(m.name || say('moment')) }))
       .sort((a, b) => a.at - b.at),
   };
+}
+
+function tidied(ctx, deltas) {
+  const its = tidy(deltas);
+  return { ...its, poses: booksIn(ctx, its.parts) };
 }
 
 /** The kinds of sound. Music gets softer while someone speaks. */
@@ -113,12 +149,14 @@ export const withoutSound = (now, id) => ({
 
 const triedKey = (ctx, id) => `${ctx.coreBase()}/${id}`;
 
-/** The timeline of a note, or null when it has none. A sound has a track of its own (#3345), and that isn't it. `row` is where its moments are kept, if it has any. */
+/** The timeline of a note, or null when it has none. `cues` are those on its own time, and `all` also those of groups. A sound has a track of its own (#3345), and that isn't it. `row` is where its moments are kept, if it has any. */
 export function timelineOf(ctx, id) {
   const { local } = ctx;
   const tried = local.triedTimelines.get(triedKey(ctx, id));
   if (tried)
-    return tried.track ? { ...tried, ...tidy(tried.deltas), sounds: soundsOf(tried.tracks, tried.deltas) } : null;
+    return tried.track
+      ? viewOn({ ...tried, ...tidied(ctx, tried.deltas), sounds: soundsOf(tried.tracks, tried.deltas) })
+      : null;
   const row = local.timelineSets.find((r) => r.target_container_id === id) ?? null;
   const deltas = parse(row?.deltas_json);
   const tracks = local.timelines.filter((t) => t.container_id === id);
@@ -126,16 +164,16 @@ export function timelineOf(ctx, id) {
   const track = tracks.find((t) => !t.audio_node_id && !Object.hasOwn(deltas.sounds ?? {}, t.id));
   if (!track) return null;
   const cues = local.timelineCues.filter((c) => c.track_id === track.id);
-  return { track, tracks, cues, row, deltas, ...tidy(deltas), sounds: soundsOf(tracks, deltas) };
+  return viewOn({ track, tracks, cues, row, deltas, ...tidied(ctx, deltas), sounds: soundsOf(tracks, deltas) });
 }
 
 /** Changes the copy that an assistant's window has. It is never saved, because the note is the user's. */
 function tryChange(ctx, id, now, { add, remove, cues = {}, set, tracks = {} }) {
-  const at = now ?? { track: null, tracks: [], cues: [], deltas: {} };
+  const at = now ?? { track: null, tracks: [], all: [], deltas: {} };
   const track = add ? { id: add.id, container_id: id, name: add.name } : at.track;
   const gone = new Set((cues.delete ?? []).map((one) => one.id));
   const patches = new Map((cues.update ?? []).map((one) => [one.id, one.patch]));
-  const kept = at.cues
+  const kept = at.all
     .filter((cue) => !gone.has(cue.id))
     .map((cue) => (patches.has(cue.id) ? { ...cue, ...patches.get(cue.id), rev: cue.rev + 1 } : cue));
   const made = (cues.create ?? []).map((cue) => ({ easing: 'ease-in-out', ...cue, id: newId('cue'), rev: 1 }));
@@ -158,7 +196,7 @@ async function save(ctx, id, change) {
   const now = timelineOf(ctx, id);
   const what = change(now);
   if (!what) return false;
-  if (what.cues && now) what.cues = withFollowers(now.cues, what.cues, effectsIn);
+  if (what.cues && now) what.cues = withFollowers(now.all, what.cues, effectsIn);
   const user = ctx.userApi();
   const isStored = ctx.local.nodes.some((n) => n.id === id);
   if (!user || !isStored) {
@@ -173,7 +211,8 @@ async function save(ctx, id, change) {
     await user(`${base}/timelines`, { method: 'POST', body: { ...one, container_id: id } });
   }
   for (const one of tracks.remove ?? []) await drop(one);
-  if (cues) await user(`${base}/timeline-cues/change`, { method: 'POST', body: cues });
+  const isAny = cues && ['create', 'update', 'delete'].some((key) => cues[key]?.length > 0);
+  if (isAny) await user(`${base}/timeline-cues/change`, { method: 'POST', body: cues });
   const row = now?.row ?? ctx.local.timelineSets.find((r) => r.target_container_id === id);
   const at = `${base}/view-overrides`;
   if (set && row) {
@@ -214,13 +253,16 @@ export function changeTimeline(ctx, id, change, onFail = null) {
   return local.timelineSaved;
 }
 
+/** What a change is about: an item, a drawing or a group. */
+export const targetOf = (cue, props = parseCueProps(cue.props_json)) => props.ink?.group ?? cue.target_node_id;
+
 /** The effects, each with its rows in order. A row without the name of an effect is one by itself. */
 export function effectsIn(cues) {
   const found = new Map();
   for (const cue of cues) {
     const props = parseCueProps(cue.props_json);
     const id = props.fx?.id ?? cue.id;
-    const one = found.get(id) ?? { id, name: props.fx?.name ?? 'look', target: cue.target_node_id, cues: [] };
+    const one = found.get(id) ?? { id, name: props.fx?.name ?? 'look', target: targetOf(cue, props), cues: [] };
     one.cues.push({ ...cue, props });
     found.set(id, one);
   }
@@ -239,12 +281,13 @@ export const endOf = (cue) => cue.at_ms + takesIn(cue, cue.props ?? parseCueProp
 const BEGINS = 100;
 
 /** When a timeline ends: with its last effect, moment or sound. */
-export function lengthOf({ cues, moments, sounds = [], inner = [], unit, days }) {
+export function lengthOf({ cues, moments, sounds = [], inner = [], clips = [], unit, days }) {
   if (days) return days.count * days.perDay;
   return Math.max(
     0,
     ...cues.map(endOf),
     ...moments.map((m) => m.at),
+    ...clips.filter((one) => one.how !== 'press').map((one) => one.at + one.long),
     // A note inside it that runs along has to be able to end too. For one that takes a turn, this one waits.
     ...inner.filter((one) => one.how !== 'press').map((one) => one.at + (one.how === 'turn' ? 0 : one.long)),
     ...sounds.filter((one) => !one.isOff).map((one) => one.at + (unit === 'click' ? BEGINS : heardFor(one))),

@@ -3,9 +3,9 @@
 import { isFixed, isShownInWords, lineAt } from './note-embed-line.js';
 import { boxOf } from './item-size.js';
 import { everythingButton } from './less-on-screen.js';
-import { arrangeStops } from './note-screen-keys.js';
+import { arrangeStops, focusStop, isShut } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
-import { barButton, isMac, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
+import { barButton, isMac, keepFocus, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -41,9 +41,6 @@ function findShown({ ui, local }, id) {
   return pressed || near.find((x) => lineAt(x) === line) || near[0] || all[0] || null;
 }
 
-/** A map in a note, and an item in a layout that shows only names, has no words to change here. */
-const isShut = ({ classList }) => classList.contains('tk-map-preview') || classList.contains('tk-mini');
-
 /** In a table the bar stands at the foot, because beside a row it would lie on top of the next one. */
 function placeBar(ctx, el) {
   const isRow = el.tagName === 'TR';
@@ -53,8 +50,29 @@ function placeBar(ctx, el) {
   else placeBeside(ctx, { getBoundingClientRect: () => boxOf(el) });
 }
 
-/** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
+/**
+ * Draws the bar of the selected item. The focus goes back to the button that had it. When that is gone, as after the
+ * item is deleted, it goes to the item that is in its place now.
+ */
 export function placeItemBar(ctx, screen) {
+  const { doc, ui, local } = ctx;
+  const at = doc.activeElement;
+  if (at && ui.itemBar.contains?.(at)) local.barKey = at.dataset?.k || '';
+  drawBar(ctx, screen);
+  // A long note is drawn in several steps, and the item may not be there yet.
+  if (local.barKey === undefined || local.renderer?._queue?.length > 0) return;
+  const key = local.barKey;
+  delete local.barKey;
+  const now = doc.activeElement;
+  if (now && now !== doc.body && now.isConnected !== false) return;
+  const button = ui.itemBar.hidden ? null : ui.itemBar.querySelector?.(`[data-k="${key}"]`);
+  button?.focus({ preventScroll: true });
+  // A bar that is out of sight, next to an item that moved far, takes no focus.
+  if (!button || doc.activeElement !== button) focusStop(ctx);
+}
+
+/** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
+function drawBar(ctx, screen) {
   const { doc, ui, local, hostEl } = ctx;
   ctx.drawMarks?.();
   markUsed(ctx);
@@ -87,7 +105,7 @@ export function placeItemBar(ctx, screen) {
   const place = holder ? placeIn(holder.id) : placement;
   const pick = ctx.userApi() && place ? () => startPicking(ctx, place.parent_id, id) : null;
   const panel = { node, placement, place, from: holder, pick, eff: view.eff, run: screen.run, inWords };
-  screen.fill.item = () => renderItemPanel(ctx, screen.body.item, panel);
+  screen.fill.item = () => keepFocus(doc, screen.body.item, () => renderItemPanel(ctx, screen.body.item, panel));
   screen.fill.item();
   const choices = removeChoices(ctx, node, place);
   const word = deleteWord(local, node);

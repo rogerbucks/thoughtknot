@@ -59,12 +59,13 @@ These names are for this page. On screen both are a **table**.
 - Each table has one column that names its rows. It is the first one until the user picks another.
 - Typing in a link cell searches the other table, and offers "Add Acme" when there is none. When two rows are called Acme,
   both are offered with what tells them apart.
-- **Allow several** makes a third table with two link columns, without the user seeing it. It belongs to the table with that
-  column, and goes to the Bin and comes back with it. The same pair can't be in it twice, also after Put back.
+- **Allow several** lets a cell have more than one link. The cell holds the list itself, each row once. A hidden third table
+  was planned here. With the list in the cell, its history, Undo, Bin and export are those of any cell.
+- Two who each add or remove a link in one cell at the same time both get their way, so there is nothing to ask.
 - Making a text column a link matches names first, and shows how many match, how many don't and how many are unclear. The
   other way writes the names as text. Both are in History cell by cell. **Undoing either one also converts the cells that were filled
   since**, and logs them, so a row number never shows as a value.
-- A link cell holds the table and the row, so it never points into another table.
+- A link cell holds the table and the row, so a number never stands for a row of another table.
 - Both kinds of table can link to both kinds. On a note, the link is a field of the same kind.
 - The Map layout draws its lines from the link columns, so it can't disagree with the data. Links may go in a circle.
 - Removing a row that others use says how many first. The cell then reads "Acme (in the Bin)", and is right again when the
@@ -288,6 +289,8 @@ says so.
 | 3    | A data table on screen, in a note and in a container, with paste and import                         | Yes              |
 | 3b   | A row that becomes a note (`note_for_row`)                                                          | Yes              |
 | 4    | Link columns, and the Map of a set                                                                  | Yes              |
+| 4b   | Several links in one cell                                                                           | Yes              |
+| 4c   | A link as a field of a note                                                                         | Yes              |
 | 5    | As a source for layouts and embeds, with baselines, Follows and Frozen, and checkpoints             | Yes              |
 | 6    | The assistant's tool with its limits per hour and per day, after its privacy review                 | Yes              |
 | 7    | Changing over a whole table                                                                         | Yes              |
@@ -394,11 +397,109 @@ Each screen comes to the browser and the Antigravity app together.
   - An assistant that links two notes in a circle by way of a hidden note of a row is refused, which tells that a connection is
     there. The name of a field that only a removed note of a row used stays in the list of fields.
 
+### How step 4 is built
+
+- `src/core-data-links.mjs` has the rules, and `src/core-data-links-read.mjs` answers what the screen asks. A link column keeps the table that it points to in its settings, and a cell keeps
+  `tk-row:<table>:<row number>`. Readers get those with a list of the names, so a renamed row changes no cell.
+- In a request the table that is pointed to is `to_table`, because `table` is the one that changes. The column that names the
+  rows is the first that shows, until the user picks another one.
+- Words that name exactly one row become a link, whether they are typed, pasted or there before. Words that name no row, or
+  more than one, stay as they are and are marked.
+- A change to or from a link is logged for each cell, and Undo converts the cells that were filled since. Rows in the Bin
+  change along, so they are right when they come back.
+- No row gets its name from itself. Where a link would do that, in the column that names the rows, the words stay, and a
+  row that is picked is refused.
+- Undo never puts a link to a row that was removed for good in the place of words. It puts each other value back exactly, and
+  asks before a row or table goes that cells came to point to since.
+- `web/data-table-pick.js` is the box to pick a row in. A row that it adds to the other table is in the same step as
+  the link, so one Undo takes back both. When two rows have the same name, none is chosen until the user does.
+- Typing in a cell that has a link is looking for another row. Without a pick the link stays, unless the words name exactly
+  one row. Escape leaves it as it was.
+- When rows come, go or get another name, the other tables on the screen that link to them are read again.
+- The panel of a row lists the rows that point to it. The app says how many do before it removes a row or a table.
+- `web/data-table-map.js` gives each link column as a line to the Canvas, the Mind map, the Network and the other layouts that
+  read links. A line says which column it stands for, and in how many cells. No link between notes is stored for it.
+- The options of a note can name a table, such as where its line goes. An assistant gets them without it,
+  and what it doesn't see is kept when it saves them (`src/leave-out-options.mjs`). The history of the options then has a
+  gap, and a group that it saves with an odd value reads back empty.
+- No update of the vault. An index for each link column is made when the column is.
+- Known and small:
+  - Names and their parents pasted together in a table that points to itself are not matched to each other. Doing the parents
+    after the names does it.
+  - The number of cells on a line is from when the note was opened.
+  - Links can still name each other in a circle when the first column goes or moves, or by an Undo out of order. Those rows
+    show their number until one of them gets another value. The links themselves are kept.
+  - A link to a row without a name leaves its code in a cell that became text, once that table is removed for good.
+    When the column links to another table instead, that link stays as it was.
+  - A hidden id inside a list of rules in the options goes when an assistant saves that list. An id that is one plain word,
+    from an import, stays in the options after its record is removed for good.
+  - Undo of a change from links to words also links words that got a row of that name since.
+  - Redo of one call that makes a table and links to it misses a word that was typed in between.
+  - A row with the same name as another says what tells it apart in the list and in the panel, not in the cell.
+
+### How step 4b is built
+
+- `several` is a setting of a link column. In the cell each link has a line of its own, and words that name no row come after
+  them, marked as before.
+- Turning it on makes links of the words that are there. The whole is looked up first, so a name with a comma in it stays one
+  name. Then each line is looked at by itself. It is split at `;`, or at commas when there is none. It becomes links only
+  when every name in it has a row, or else it stays exactly as it was typed.
+- Turning it off changes no cell. One that has several keeps them, and its box still shows them all. So does one that several
+  links are pasted into, because nothing that is pasted should go missing.
+- As text, or in a file, the names have commas between them, or `;` when one of them has a comma. As text it is a line for each
+  when one of them has a `;`.
+- The box only looks for the next one. Leaving it puts in what is the name of one row, and says so when it isn't. Only in an
+  empty cell do such words stay.
+- In the box, those that are in the cell come first with a check mark, and pressing one takes it out. Enter puts one in and
+  waits for the next. Enter with nothing picked, Tab, or leaving saves. It is one step of Undo.
+- What each of two added is there, and what each removed is not. That holds for the user on two devices, and for the user and an
+  assistant.
+- Undo leaves out only the links to rows that were removed for good. In a cell that is empty now they come back, and say so.
+- `web/row-links.js` reads and makes such a cell, for the screen and the server.
+- No update of the vault.
+- Known and small: a cell holds about 200 links at most. One without a name becomes its number, such as `#5`, when the column
+  becomes text. A change to text that would make a cell too long is refused. A row that is named by its links shows the first
+  ten names, and 300 characters, also where links to it become text. In the panel of a row the list can lie over the button
+  that closes the panel, and at 200% text the panel can lie over a message. Sorting and filtering go by the names as they stand in the cell.
+
+### How step 4c is built
+
+- Such a field is not a value in the note. Each row it links to is a relationship from the note to that row, of the kind
+  `row_link`, with the id of the field. The field is a relationship from the table to itself, of the kind `link_field`, and holds the
+  name. So another name is one change for all notes, whatever is in the Bin, and Undo takes back that one change.
+- That is on purpose. The fields of a note go to assistants, exports, copies and searches in about 50 places, and each would have
+  needed a rule to leave this one out. Relationships that end at a data table are already hidden from every assistant, with
+  their history. The note's own version, check mark and baselines stay as they are.
+- `link_note` puts rows in and takes them out, for one note and one field. `rename_note_links` gives the field another name on
+  every note. Only the user can send them, and nothing else can write
+  these two kinds of relationship. What each of two devices added is there, and what each removed is not.
+- **+ Field** offers **Link to a data table**, and the fields of this kind that other notes have. The field stands after the
+  others, and a press opens a panel to pick rows, go to one, rename the field, or take it off the note. A field without a row
+  is not kept.
+- The panel of a row lists the notes that link to it. Removing a row or a table says how many notes do, each once, and the
+  Bin counts the links. The Map draws one
+  line for each field.
+- Removing a row for good keeps the link, which then says that the row was removed. Undo leaves out only the links to such rows,
+  and says how many. A name goes back only while no other field has it.
+  A field that no note shows now gives way to a new one of its name, and becomes `Owner 2`. A name goes for good with its last
+  link, when the Bin is emptied.
+- What is picked while the last choice is on its way goes after it. Only what the user put in and took out is sent, so it
+  makes no difference what the panel showed then. While nothing answers it waits on the page, and is sent when the app answers
+  again. A page that is closed before that loses it, and the message says to keep it open.
+- No two fields have one name, whichever table they link to. When an assistant makes an ordinary field with such a name it gets it,
+  because a refusal would tell that there is a data table. A field whose table is in the Bin keeps its name, so two can be the
+  same once that table is put back.
+- These relationships are not in the list of links that Review, the map and the page's own copy read. There is nothing to check.
+- No update of the vault.
+- Known: the field is not a column in a table of notes, and can't be sorted, filtered, grouped or used in a formula. A baseline
+  does not hold it. A copy of a note in another workspace doesn't have it. A field holds 200 rows at most.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.
 
 - A choice whose renaming is undone after it was removed can show its earlier name in the history. This is rare.
+- Step 6: when an assistant undoes adding a row, it isn't told of links from notes to that row. Now it is told how many.
 - Step 5: emptying keeps the values that a baseline or a Frozen place still shows. Until then no table can have one.
 - An assistant that removes what another assistant changed is told so.
 - A unique column is checked by `change_rows` and `put_back_rows` too.

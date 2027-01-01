@@ -19,10 +19,22 @@ const MOST_PAGES = 60;
 const MOST_ASKED = 2;
 
 /** A column as the rest of the app knows a field. */
-export const asField = ({ id, name, kind, currency, choices = [], kind_rev }) => ({
+export const asField = ({ id, name, kind, currency, choices = [], kind_rev, names, link }, links = new Map()) => ({
   ...{ id, key: id, name, kind, kind_rev, choices },
   settings: { currency },
+  ...(names ? { names } : {}),
+  // What the links of its cells say. It is one list for a whole table, and gets longer as rows are read.
+  ...(link ? { link } : {}),
+  links,
 });
+
+/** The links that came with an answer, as a list to look them up in. */
+export const linksOf = (links) => new Map(Object.entries(links ?? {}));
+
+/** Keeps what the links in an answer say. */
+export function takeLinks(model, links) {
+  for (const [ref, about] of Object.entries(links ?? {})) model.links.set(ref, about);
+}
 
 /** How the user writes dates and numbers, for the server, which sorts and writes totals for them. */
 export function regionToSend() {
@@ -37,7 +49,7 @@ export function modelOf(ctx, id) {
   if (!all.has(key)) {
     all.set(key, {
       ...{ id, base: ctx.coreBase(), title: '', fields: null, all: 0, count: 0, totals: [], asAt: null },
-      ...{ pages: new Map(), views: new Set(), drafts: new Map(), why: null },
+      ...{ pages: new Map(), links: new Map(), views: new Set(), drafts: new Map(), why: null },
       // `turn` goes up when what is shown is out of date, and `fresh` is the turn that the pages are from.
       ...{ turn: 1, fresh: 0, asked: new Set(), want: [0, 1], query: null, shown: ctx.shown, version: 0 },
       ...{ top: 0, side: 0, at: null, range: null, ends: [], edit: null, lost: [], words: null },
@@ -54,6 +66,7 @@ export function leaveTables({ dataTables: all }) {
     // One that is on its way can still be refused, and then its words are kept here.
     if (model.drafts.size + model.pending.size + model.lost.length === 0) all.delete(key);
     model.pages.clear();
+    model.links.clear();
     model.views.clear();
     Object.assign(model, {
       turn: model.turn + 1,
@@ -111,7 +124,11 @@ export function queryOf(ctx, model) {
 /** Whether some rows may not show: by the filter, or because the user looks for words. */
 export const isNarrowed = (ctx, model) => Boolean(model.words) || waysOf(ctx, model).filter.rules.length > 0;
 
-export const askRows = (ctx, model, asked) => ctx.ask(`${model.base}/data/read`, { table: model.id, ...asked });
+export async function askRows(ctx, model, asked) {
+  const out = await ctx.ask(`${model.base}/data/read`, { table: model.id, ...asked });
+  takeLinks(model, out.links);
+  return out;
+}
 
 /** Marks the rows from one place to another. The rows at both ends are remembered, because places can change. */
 export function markRange(model, a, b) {
@@ -152,7 +169,7 @@ export function announce(model, words) {
 function takeHead(model, out) {
   Object.assign(model, {
     ...{ title: out.title, asAt: out.as_at, all: out.all, count: out.count, totals: out.totals },
-    fields: out.columns.map(asField),
+    fields: out.columns.map((one) => asField(one, model.links)),
     why: null,
   });
 }

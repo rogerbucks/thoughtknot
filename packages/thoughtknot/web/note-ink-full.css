@@ -138,6 +138,73 @@
   gap: 2px;
 }
 
+.tk-frame-strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--tk-border);
+  background: var(--tk-card);
+}
+
+.tk-frame-strip[hidden] {
+  display: none;
+}
+
+.tk-frame-strip [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tk-frame-row {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tk-frame-row > * {
+  flex: none;
+}
+
+.tk-frame-strip .tk-frame-list {
+  flex: 0 1 auto;
+  min-width: 120px;
+  overflow-x: auto;
+}
+
+.tk-frame-list .tk-nb {
+  flex: none;
+  min-width: 36px;
+  justify-content: center;
+}
+
+.tk-frame-hint {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+/* A round dot is a bend, and a square one a pin. */
+.tk-ink-now .tk-frame-dot {
+  fill: var(--tk-card);
+  stroke: var(--tk-brand);
+}
+
+.tk-ink-now .tk-frame-dot.is-pin {
+  fill: var(--tk-brand);
+  stroke: var(--tk-card);
+}
+
+/* The frames before and after the one that is on the paper. */
+.tk-ink-now .tk-ink-near {
+  opacity: 0.25;
+}
+
 .tk-ink-zoom .tk-cnav-fs,
 .tk-ink-zoom .tk-cnav-info {
   display: none;
@@ -190,6 +257,20 @@
 
   .tk-ink-foot .tk-ink-only-phone {
     display: inline-flex;
+  }
+
+  /* One row that goes sideways, so that the drawing keeps the room. */
+  .tk-frame-strip {
+    padding: 4px;
+  }
+
+  .tk-frame-row {
+    overflow-x: auto;
+  }
+
+  .tk-frame-row .tk-frame-list {
+    flex: none;
+    overflow: visible;
   }
 
   .tk-ink-foot {

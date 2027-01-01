@@ -1,9 +1,12 @@
 // Unified revisions logging, edit coalescing, pinned-safe compaction, and Tier 1 true purge (#3115 Slice 2).
 
+import { dropFromOptions } from './core-options-purge.mjs';
 import crypto from 'node:crypto';
 import { applyFieldDiffs, assertHex64, assertUtcZ, canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
 import { assertPlacesKept } from './embed-privacy.mjs';
+import { changesResearch } from './research-guard.mjs';
 import { Refusal } from './schema.mjs';
+import { isDecision } from './seen-citations.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { APP_WINDOW, WRITER, writerOf } from './who-writes.mjs';
 
@@ -11,13 +14,10 @@ const VALID_OPS = new Set(['insert', 'update', 'delete', 'batch', 'purge']);
 const VALID_ENTRY_KINDS = new Set(['diff', 'snapshot']);
 const VALID_PINNED = new Set(['official', 'frozen']);
 
-/** Undo reaches back through this many rows of the change log, so tidying it leaves those whole. */
+/** Undo reaches this far back in the change log, so tidying leaves that whole. */
 export const UNDO_REACH = 20_000;
 
-/**
- * Whose name the log has for the user's own window in Antigravity. It may do no more than an assistant, so its changes
- * are of the kind 'ai', and this tells them apart.
- */
+/** The user's own window in Antigravity. It may do no more than an assistant, so its kind is 'ai', and this tells them apart. */
 export { APP_WINDOW };
 export const isByAppWindow = (actorId) => String(actorId).split('/')[0] === APP_WINDOW;
 
@@ -226,9 +226,10 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
     const isCut = (from, to) => cuts.some((at) => at > from && at < to);
 
     for (const row of rows) {
-      // Checks that were taken off, and notes that were put back, are followed by their own entry, so it stays whole.
-      // So is a change of kind, which says what a titled group was before, and a change of settings, which names them.
-      const isSaid = row.table_name === 'settings' || (row.table_name === 'nodes' && row.diff_json.includes('"/kind"'));
+      // These stay whole: checks taken off, notes put back, what a group was, settings, and decisions in Review (#3770).
+      const isKept = (diff) => diff.includes('"/kind"') || isDecision(diff) || changesResearch(diff);
+      const isSaid =
+        (row.table_name === 'nodes' && isKept(row.diff_json)) || /^(?:settings|workflow)$/.test(row.table_name);
       if (row.pinned_reason !== null || isSaid || /^(?:uncheck|putback)\//.test(row.tx_id)) {
         preservedPinned += 1;
         flush();
@@ -239,7 +240,7 @@ export function compactRevisions(studioDb, { olderThanIso, keepNewest = UNDO_REA
         continue;
       }
       const same = (name) => current[0][name] === row[name];
-      const sameGroup = current.length > 0 && ['table_name', 'record_id', ...WRITER].every(same);
+      const sameGroup = current.length > 0 && ['table_name', 'record_id', 'source', ...WRITER].every(same);
       if (!sameGroup || isCut(current.at(-1).rev_id, row.rev_id)) flush();
       current.push(row);
     }
@@ -283,10 +284,8 @@ function dropSound(db, ids, log) {
   }
 }
 
-/**
- * Removes notes for good inside an open transaction, with everything that goes with them and all that the change log says
- * about it. The caller deals with frozen copies and tables of data, and writes an entry for each note.
- */
+/** Removes notes for good in an open transaction, with what goes with them, also in the change log. The caller deals with
+ * frozen copies and tables of data, and writes an entry for each note. */
 export function purgeNodes(db, nodeIds, log) {
   const ids = JSON.stringify(nodeIds);
   const run = (sql) => db.prepare(sql).run({ ids }).changes;
@@ -297,6 +296,7 @@ export function purgeNodes(db, nodeIds, log) {
     run(`DELETE ${which}`);
   };
   dropSound(db, ids, log);
+  dropFromOptions(db, nodeIds);
   const theirTracks = `SELECT id FROM timeline_tracks WHERE container_id ${IN_IDS}`;
   // An effect that was deleted before has no row, and its entry in the log still says all of it.
   run(

@@ -1,11 +1,14 @@
 // "Play it", beside a movement in the review and the history (#3457): the note plays that one movement, as it is now. It is
 // the same as showing one effect from the timeline, so nothing is changed or saved.
 
+import { clockOf } from './group-clocks.js';
 import { barButton } from './note-screen-menus.js';
+import { letGoOfInk } from './note-screen-ink-pick.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('playChange', {
   gone: 'This movement could not be played. Open the note to see its timeline.',
+  onDates: 'This timeline runs on dates now, so one movement in it cannot be played.',
   play: 'Play it',
   playNamed: 'Play it: {title}',
 });
@@ -27,9 +30,17 @@ async function ready(ctx, note) {
 async function play(ctx, { play: { note, see }, now }) {
   const { hostEl, screen, timeline: tl } = ctx;
   if (!(await ready(ctx, note))) return void ctx.setStatus(say('gone'));
+  if (tl.data.days) return void ctx.setStatus(say('onDates'));
   if (hostEl.clientWidth <= NARROW) screen.panels.close();
   // With the timeline closed, the note looks as it always does and nothing would move.
   if (!ctx.local.timelineOpen) tl.openPanel(true);
+  // What is in a group can run on the time of that group. Nothing that is chosen may take the panel elsewhere then.
+  const clock = clockOf({ props: now.props ?? {} });
+  if (clock !== tl.open) {
+    ctx.selectItem?.(null);
+    letGoOfInk(ctx);
+  }
+  tl.show(clock);
   tl.jump(now.at, { see: { see } });
   tl.play(now.end);
 }

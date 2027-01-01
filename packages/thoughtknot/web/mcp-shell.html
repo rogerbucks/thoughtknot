@@ -205,7 +205,7 @@
   </style>
 </head>
 <body class="mm-shell">
-  <a class="skip-link" href="#lensStage">Skip to content</a>
+  <a class="skip-link" href="#lensStage" data-say="skip">Skip to content</a>
   <div class="mm-wrap">
     <header class="mm-card mm-header-card">
       <div class="mm-icon-bar">
@@ -217,77 +217,78 @@
           <span id="saveSignSlot"></span>
         </div>
         <div class="mm-icon-group" data-tk-menu>
-          <div id="hostAuthBar" class="mm-icon-group" role="group" aria-label="Host controls" hidden>
+          <div id="hostAuthBar" class="mm-icon-group" role="group" aria-label="Host controls" hidden data-say-label="hostControls">
             <button id="hostVaultBtn" class="mm-icon-btn" type="button" hidden>🔒 Private Locked</button>
             <button id="hostConfirmsBtn" class="mm-icon-btn danger" type="button" hidden>✅ Confirm (0)</button>
             <button id="hostAuthBtn" class="mm-icon-btn" type="button">🔑 Sign In</button>
           </div>
-          <button id="btnPalette" class="mm-icon-btn tk-palette-open" type="button">🔍 Search or do anything</button>
-          <button id="btnHelp" class="mm-icon-btn" type="button" title="Help" aria-label="Help">❓ Help</button>
+          <button id="btnPalette" class="mm-icon-btn tk-palette-open" type="button" data-say="searchOrDo">🔍 Search or do anything</button>
+          <button id="btnHelp" class="mm-icon-btn" type="button" title="Help" aria-label="Help" data-say-title="help" data-say-label="help" data-say="help">❓ Help</button>
           <button id="btnReview" class="mm-icon-btn" type="button" title="Review Inbox (Signals, Needs Check, Notes &amp; Actions)">💬 Review (0)</button>
-          <button id="btnAttach" class="mm-icon-btn" type="button" hidden>📎 Attach</button>
-          <button id="themeMenuBtn" class="mm-icon-btn" type="button" title="Settings: Appearance, General, Workspace and backup, Connectors &amp; Security (⌘, / ⌥⇧T)">
+          <button id="btnAttach" class="mm-icon-btn" type="button" hidden data-say="attach">📎 Attach</button>
+          <button id="themeMenuBtn" class="mm-icon-btn" type="button" title="Settings: Appearance, General, Workspace and backup, Connectors &amp; Security (⌘, / ⌥⇧T)" data-say-title="settingsHow" data-say="settings">
             ⚙️ Settings
-            <span id="settingsAlertDot" class="mm-alert-dot" hidden aria-label="Your workspace needs attention"></span>
+            <span id="settingsAlertDot" class="mm-alert-dot" hidden aria-label="Your workspace needs attention" data-say-label="needsAttention"></span>
           </button>
-          <div class="ui-zoom-ctrl" role="group" aria-label="UI zoom">
-            <button id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (⌘-)">−</button>
-            <button id="zoomResetBtn" type="button" title="Reset zoom (⌘0)">100%</button>
-            <button id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (⌘+)">+</button>
+          <div class="ui-zoom-ctrl" role="group" aria-label="UI zoom" data-say-label="uiZoom">
+            <button id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (⌘-)" data-say-title="zoomOutKey" data-say-label="zoomOut">−</button>
+            <button id="zoomResetBtn" type="button" title="Reset zoom (⌘0)" data-say-title="zoomResetKey">100%</button>
+            <button id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (⌘+)" data-say-title="zoomInKey" data-say-label="zoomIn">+</button>
           </div>
         </div>
       </div>
 
-      <nav class="mm-nav-tabs" data-tk-menu aria-label="ThoughtKnot Publisher Pages">
-        <button id="lensDashboard" class="mm-tab active" type="button">📊 Dashboard</button>
-        <button id="lensMission" class="mm-tab" type="button">🧭 Strategy</button>
-        <button id="lensPlan" class="mm-tab" type="button">📅 Plan &amp; Execute</button>
-        <button id="lensFinance" class="mm-tab" type="button">💳 Finance</button>
-        <button id="lensGovernance" class="mm-tab" type="button">⚠️ Governance</button>
-        <button id="lensResearch" class="mm-tab" type="button">🔬 Research</button>
-        <button id="lensReferences" class="mm-tab" type="button">📚 References</button>
-        <button id="lensWatchers" class="mm-tab" type="button">📡 Watchers</button>
-        <button id="lensPublisher" class="mm-tab" type="button" title="Publish current mode in context">📰 Publish</button>
+      <nav class="mm-nav-tabs" data-tk-menu aria-label="ThoughtKnot Publisher Pages" data-say-label="pages">
+        <button id="lensNotes" class="mm-tab" type="button" data-say="notes">📝 Notes</button>
+        <button id="lensDashboard" class="mm-tab active" type="button" data-say="dashboard">📊 Dashboard</button>
+        <button id="lensMission" class="mm-tab" type="button" data-say="strategy">🧭 Strategy</button>
+        <button id="lensPlan" class="mm-tab" type="button" data-say="plan">📅 Plan &amp; Execute</button>
+        <button id="lensFinance" class="mm-tab" type="button" data-say="finance">💳 Finance</button>
+        <button id="lensGovernance" class="mm-tab" type="button" data-say="governance">⚠️ Governance</button>
+        <button id="lensResearch" class="mm-tab" type="button" data-say="research">🔬 Research</button>
+        <button id="lensReferences" class="mm-tab" type="button" data-say="references">📚 References</button>
+        <button id="lensWatchers" class="mm-tab" type="button" data-say="watchers">📡 Watchers</button>
+        <button id="lensPublisher" class="mm-tab" type="button" title="Publish current mode in context" data-say-title="publishHow" data-say="publish">📰 Publish</button>
         <span style="flex:1"></span>
-        <label id="researchAreaWrap" class="mm-sub" style="display:inline-flex;align-items:center;gap:6px;" hidden>
+        <label id="researchAreaWrap" class="mm-sub" style="display:inline-flex;align-items:center;gap:6px;" hidden data-say="topic">
           Topic
-          <select id="topicSelect" aria-label="Topic"></select>
+          <select id="topicSelect" aria-label="Topic" data-say-label="topic"></select>
         </label>
-        <select id="presetSelect" aria-label="Publisher preset" hidden>
-          <option value="tufte-doc">Tufte Doc (Margin Notes)</option>
-          <option value="magazine-brief">2-Col Magazine Wrap</option>
-          <option value="dashboard-grid">Executive Grid</option>
+        <select id="presetSelect" aria-label="Publisher preset" hidden data-say-label="publisherPreset">
+          <option value="tufte-doc" data-say="tufteDocNotes">Tufte Doc (Margin Notes)</option>
+          <option value="magazine-brief" data-say="magazineWrap">2-Col Magazine Wrap</option>
+          <option value="dashboard-grid" data-say="executiveGrid">Executive Grid</option>
         </select>
-        <button id="btnSavePreset" class="mm-icon-btn" type="button" hidden>+ Custom Preset</button>
-        <button id="btnPresentSlides" class="mm-icon-btn" type="button" hidden>🎞️ Present Slides</button>
-        <button id="btnPrint" class="mm-icon-btn" type="button" hidden>🖨️ Print</button>
-        <button id="btnDraftMission" class="mm-icon-btn" type="button">✨ Draft Mission</button>
+        <button id="btnSavePreset" class="mm-icon-btn" type="button" hidden data-say="customPreset">+ Custom Preset</button>
+        <button id="btnPresentSlides" class="mm-icon-btn" type="button" hidden data-say="presentSlides">🎞️ Present Slides</button>
+        <button id="btnPrint" class="mm-icon-btn" type="button" hidden data-say="print">🖨️ Print</button>
+        <button id="btnDraftMission" class="mm-icon-btn" type="button" data-say="draftMission">✨ Draft Mission</button>
       </nav>
     </header>
 
     <div class="mm-zoom-body">
       <div id="globalInkBar" class="mm-card tk-global-ink-bar" hidden>
         <span style="flex:1"></span>
-        <button id="btnGlobalInkVis" class="mm-icon-btn" type="button">👁 Hide Ink</button>
-        <button id="btnGlobalInkDone" class="mm-icon-btn" type="button">✓ Done</button>
+        <button id="btnGlobalInkVis" class="mm-icon-btn" type="button" data-say="hideInk">👁 Hide Ink</button>
+        <button id="btnGlobalInkDone" class="mm-icon-btn" type="button" data-say="done">✓ Done</button>
       </div>
 
       <div id="setupRepairOverlay" hidden></div>
-      <h1 id="activeViewHeading" class="sr-only">Dashboard</h1>
+      <h1 id="activeViewHeading" class="sr-only" data-say="dashboard">Dashboard</h1>
       <main id="lensStage" tabindex="-1"></main>
       <svg id="globalInkOverlay" class="tk-global-ink-overlay" aria-hidden="true" hidden></svg>
 
       <div class="mm-status-bar">
-        <span id="status">Connecting to ThoughtKnot…</span>
-        <span>Tier 2 · Zero Tier 1 Egress</span>
+        <span id="status" data-say="connecting">Connecting to ThoughtKnot…</span>
+        <span data-say="tier">Tier 2 · Zero Tier 1 Egress</span>
       </div>
     </div>
   </div>
 
   <aside id="drawer" class="mm-drawer tk-record-page" role="dialog" aria-modal="true" aria-labelledby="insHead" hidden>
     <div class="tk-record-head">
-      <button id="btnCloseDrawer" class="mm-icon-btn tk-record-back" type="button" aria-label="Back to the last screen">Back</button>
-      <h2 id="insHead">Details</h2>
+      <button id="btnCloseDrawer" class="mm-icon-btn tk-record-back" type="button" aria-label="Back to the last screen" data-say-label="backHow" data-say="back">Back</button>
+      <h2 id="insHead" data-say="details">Details</h2>
     </div>
     <p id="recordSaid" class="mm-sub tk-record-said" role="status"></p>
     <div id="insBody" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -295,27 +296,27 @@
 
   <dialog id="hostVaultDialog" class="tk-modal-dialog" aria-labelledby="hostVaultTitle">
     <form method="dialog" id="hostVaultForm" novalidate>
-      <h1 id="hostVaultTitle" class="tk-dialog-title">Unlock Private Vault</h1>
-      <p class="mm-sub">Enter your passphrase to open your private notes.</p>
-      <label class="mm-sub" for="hostVaultPass">Passphrase
+      <h1 id="hostVaultTitle" class="tk-dialog-title" data-say="unlockPrivate">Unlock Private Vault</h1>
+      <p class="mm-sub" data-say="passphraseHow">Enter your passphrase to open your private notes.</p>
+      <label class="mm-sub" for="hostVaultPass" data-say="passphrase">Passphrase
         <input id="hostVaultPass" type="password" autocomplete="current-password" minlength="14" required autofocus />
       </label>
       <p id="hostVaultError" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" id="hostVaultCancel" class="mm-icon-btn">Cancel</button>
-        <button type="submit" id="hostVaultSubmit" class="mm-icon-btn active">Unlock</button>
+        <button type="button" id="hostVaultCancel" class="mm-icon-btn" data-say="cancel">Cancel</button>
+        <button type="submit" id="hostVaultSubmit" class="mm-icon-btn active" data-say="unlock">Unlock</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="hostConfirmDialog" class="tk-modal-dialog" aria-labelledby="hostConfirmTitle">
     <form method="dialog">
-      <h1 id="hostConfirmTitle" class="tk-dialog-title">Confirm Official Record</h1>
-      <p class="mm-sub">Only a person may mark a record as <strong>official</strong>. Review the queued change:</p>
+      <h1 id="hostConfirmTitle" class="tk-dialog-title" data-say="confirmTitle">Confirm Official Record</h1>
+      <p class="mm-sub" data-say="confirmHow">Only a person may mark a record as official. Review the queued change:</p>
       <pre id="hostConfirmPreview" class="code-box"></pre>
       <div class="dialog-actions">
-        <button type="button" id="hostConfirmReject" class="mm-icon-btn">Cancel Change</button>
-        <button type="button" id="hostConfirmAccept" class="mm-icon-btn active">Confirm Official</button>
+        <button type="button" id="hostConfirmReject" class="mm-icon-btn" data-say="cancelChange">Cancel Change</button>
+        <button type="button" id="hostConfirmAccept" class="mm-icon-btn active" data-say="confirmOfficial">Confirm Official</button>
       </div>
     </form>
   </dialog>
@@ -323,27 +324,27 @@
   <dialog id="settingsDialog" class="tk-modal-dialog tk-settings-dialog" aria-labelledby="settingsDialogTitle">
     <div id="settingsSystemSection" class="tk-settings-card">
       <div class="tk-settings-row">
-        <div class="tk-settings-card-title">Workspace and backup</div>
+        <div class="tk-settings-card-title" data-say="workspaceAndBackup">Workspace and backup</div>
         <span id="dbBadge" class="mm-badge warn" hidden>⚠ Local workspace</span>
       </div>
-      <div id="settingsVaultMeta" class="mm-sub">Checking your workspace…</div>
+      <div id="settingsVaultMeta" class="mm-sub" data-say="checking">Checking your workspace…</div>
       <div class="tp-btn-grid">
-        <button id="btnBackup" class="mm-icon-btn" type="button">🔒 Backup</button>
-        <button id="btnRefresh" class="mm-icon-btn" type="button">↻ Sync</button>
-        <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs">🕒 History (0)</button>
-        <button id="btnPasskeys" class="mm-icon-btn" type="button" title="Manage WebAuthn Passkeys" hidden>🔑 Passkeys</button>
+        <button id="btnBackup" class="mm-icon-btn" type="button" data-say="backup">🔒 Backup</button>
+        <button id="btnRefresh" class="mm-icon-btn" type="button" data-say="sync">↻ Sync</button>
+        <button id="btnHistory" class="mm-icon-btn" type="button" title="Version History &amp; Semantic Diffs" data-say-title="historyHow">🕒 History (0)</button>
+        <button id="btnPasskeys" class="mm-icon-btn" type="button" title="Manage WebAuthn Passkeys" hidden data-say-title="passkeysHow" data-say="passkeys">🔑 Passkeys</button>
       </div>
     </div>
-    <div id="settingsAppMeta" class="mm-sub">Fastmail &amp; oMLX secrets sealed in secrets.sealed.json</div>
+    <div id="settingsAppMeta" class="mm-sub" data-say="secrets">Fastmail &amp; oMLX secrets sealed in secrets.sealed.json</div>
     <div id="settingsConnList" class="conn-test-list"></div>
     <div id="settingsDisplaySection" class="tk-settings-panel"></div>
   </dialog>
 
   <dialog id="passkeysDialog" class="tk-modal-dialog" aria-labelledby="passkeysDialogTitle">
-    <h1 id="passkeysDialogTitle" class="tk-dialog-title">Passkeys</h1>
+    <h1 id="passkeysDialogTitle" class="tk-dialog-title" data-say="passkeys">Passkeys</h1>
     <div id="passkeysDialogBody"></div>
     <form method="dialog" class="dialog-actions">
-      <button type="submit" class="mm-icon-btn">Close</button>
+      <button type="submit" class="mm-icon-btn" data-say="close">Close</button>
     </form>
   </dialog>
 
@@ -351,37 +352,37 @@
     <div class="tk-notes-overlay-shell">
       <div class="tk-notes-overlay-head">
         <div>
-          <h1 id="notesOverlayTitle" class="tk-dialog-title">All Notes &amp; Containers</h1>
-          <span class="mm-sub">Organize notes into named containers and layouts · closing returns to your exact scroll position</span>
+          <h1 id="notesOverlayTitle" class="tk-dialog-title" data-say="allNotesAndContainers">All Notes &amp; Containers</h1>
+          <span class="mm-sub" data-say="allNotesHow">Organize notes into named containers and layouts · closing returns to your exact scroll position</span>
         </div>
         <div class="mm-icon-group">
-          <button id="btnOverlayNewNote" class="mm-icon-btn active" type="button">✎ New Note</button>
-          <button id="btnCloseNotesOverlay" class="mm-icon-btn" type="button" aria-label="Close All Notes and Containers">✕ Close</button>
+          <button id="btnOverlayNewNote" class="mm-icon-btn active" type="button" data-say="newNote">✎ New Note</button>
+          <button id="btnCloseNotesOverlay" class="mm-icon-btn" type="button" aria-label="Close All Notes and Containers" data-say-label="closeAllNotes" data-say="close">✕ Close</button>
         </div>
       </div>
       <div class="tk-notes-overlay-body">
         <div id="canvasModeBar" class="mm-card tk-canvas-mode-bar" hidden>
-          <button id="btnCanvasStage2" class="mm-icon-btn active" type="button">All notes</button>
-          <button id="btnCanvasQuick" class="mm-icon-btn" type="button">✏ Quick Ideate</button>
+          <button id="btnCanvasStage2" class="mm-icon-btn active" type="button" data-say="allNotes">All notes</button>
+          <button id="btnCanvasQuick" class="mm-icon-btn" type="button" data-say="quickIdeate">✏ Quick Ideate</button>
         </div>
 
         <div id="mcpStage2Wrap" class="tk-mcp-stage2-wrap" hidden>
           <div id="mcpStage2Main" class="tk-mcp-stage2-main"></div>
-          <aside id="mcpStage2Side" class="tk-mcp-stage2-side" aria-label="Details" hidden>
+          <aside id="mcpStage2Side" class="tk-mcp-stage2-side" aria-label="Details" hidden data-say-label="details">
             <div class="tk-details-head">
-              <h2>Details</h2>
-              <button id="btnCloseStage2Side" class="mm-icon-btn" type="button">Close</button>
+              <h2 data-say="details">Details</h2>
+              <button id="btnCloseStage2Side" class="mm-icon-btn" type="button" data-say="close">Close</button>
             </div>
             <div id="mcpStage2Inspector"></div>
           </aside>
         </div>
 
         <div id="canvasToolbar" class="mm-card" style="padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;" hidden>
-          <button id="toolSelect" class="mm-icon-btn active" type="button">↖ Select</button>
-          <button id="toolNote" class="mm-icon-btn" type="button">+ Note</button>
-          <button id="toolConnect" class="mm-icon-btn" type="button">⤢ Connect</button>
-          <button id="toolInk" class="mm-icon-btn" type="button">✏ Freehand Ink</button>
-          <button id="toolLasso" class="mm-icon-btn" type="button">⬚ Lasso → Spawn Goal</button>
+          <button id="toolSelect" class="mm-icon-btn active" type="button" data-say="select">↖ Select</button>
+          <button id="toolNote" class="mm-icon-btn" type="button" data-say="note">+ Note</button>
+          <button id="toolConnect" class="mm-icon-btn" type="button" data-say="connect">⤢ Connect</button>
+          <button id="toolInk" class="mm-icon-btn" type="button" data-say="freehandInk">✏ Freehand Ink</button>
+          <button id="toolLasso" class="mm-icon-btn" type="button" data-say="lasso">⬚ Lasso → Spawn Goal</button>
         </div>
 
         <div id="stage" class="mm-canvas-box" hidden>
@@ -397,31 +398,31 @@
   <dialog id="floatingNoteDialog" class="tk-modal-dialog tk-note-composer-dialog" closedby="any" aria-labelledby="floatingNoteTitle">
     <div class="tk-fn-head">
       <div class="tk-fn-head-left">
-        <h1 id="floatingNoteTitle" class="tk-dialog-title">New Note</h1>
-        <button id="fnContextChip" class="tk-fn-context-chip" type="button" title="Click to change or detach note context">📍 Context</button>
+        <h1 id="floatingNoteTitle" class="tk-dialog-title" data-say="newNote">New Note</h1>
+        <button id="fnContextChip" class="tk-fn-context-chip" type="button" title="Click to change or detach note context" data-say-title="contextHow" data-say="context">📍 Context</button>
       </div>
-      <button id="fnCloseBtn" class="mm-icon-btn" type="button" aria-label="Close note composer">✕</button>
+      <button id="fnCloseBtn" class="mm-icon-btn" type="button" aria-label="Close note composer" data-say-label="closeNote">✕</button>
     </div>
 
     <div id="fnContextEditor" class="tk-fn-context-editor" hidden>
       <div class="tk-fn-context-grid">
-        <label class="mm-sub">Topic
-          <select id="fnContextTopicSelect" aria-label="Topic of the note"></select>
+        <label class="mm-sub" data-say="topic">Topic
+          <select id="fnContextTopicSelect" aria-label="Topic of the note" data-say-label="topicOfNote"></select>
         </label>
-        <label class="mm-sub">Screen
-          <select id="fnContextLensSelect" aria-label="Note screen context"></select>
+        <label class="mm-sub" data-say="screen">Screen
+          <select id="fnContextLensSelect" aria-label="Note screen context" data-say-label="screenOfNote"></select>
         </label>
       </div>
       <div class="mm-icon-group">
-        <button id="fnContextApplyBtn" class="mm-icon-btn active" type="button">Apply</button>
-        <button id="fnContextAutoBtn" class="mm-icon-btn" type="button">Reset Auto</button>
-        <button id="fnContextDetachBtn" class="mm-icon-btn" type="button">Detach</button>
+        <button id="fnContextApplyBtn" class="mm-icon-btn active" type="button" data-say="apply">Apply</button>
+        <button id="fnContextAutoBtn" class="mm-icon-btn" type="button" data-say="resetAuto">Reset Auto</button>
+        <button id="fnContextDetachBtn" class="mm-icon-btn" type="button" data-say="detach">Detach</button>
       </div>
     </div>
 
     <div class="tk-fn-body">
-      <input id="fnTitleInput" type="text" placeholder="Title (optional)" aria-label="Note title" />
-      <textarea id="fnBodyInput" rows="4" autofocus placeholder="Write a note… paste or drop images &amp; files here (⌘Enter to save)" aria-label="Note body"></textarea>
+      <input id="fnTitleInput" type="text" placeholder="Title (optional)" aria-label="Note title" data-say-label="noteTitle" data-say-hint="titleHint" />
+      <textarea id="fnBodyInput" rows="4" autofocus placeholder="Write a note… paste or drop images &amp; files here (⌘Enter to save)" aria-label="Note body" data-say-label="noteBody" data-say-hint="bodyHint"></textarea>
 
       <div id="fnAttachmentsList" class="tk-fn-attachments" hidden></div>
       <div id="fnInkSlot"></div>
@@ -429,33 +430,33 @@
 
       <div class="tk-fn-toolbar">
         <input id="fnFileInput" type="file" multiple hidden />
-        <button id="fnAttachBtn" class="mm-icon-btn" type="button" title="Attach image or file">📎 File</button>
-        <button id="fnInkToggleBtn" class="mm-icon-btn" type="button" title="Add inline Ink sketch">🖍 Sketch</button>
-        <button id="fnAddFieldBtn" class="mm-icon-btn" type="button" title="Add key-value structured data field">{ } Field</button>
-        <input id="fnTagsInput" class="tk-fn-tags" type="text" placeholder="tags, comma-separated" aria-label="Note tags" />
+        <button id="fnAttachBtn" class="mm-icon-btn" type="button" title="Attach image or file" data-say-title="fileHow" data-say="file">📎 File</button>
+        <button id="fnInkToggleBtn" class="mm-icon-btn" type="button" title="Add inline Ink sketch" data-say-title="sketchHow" data-say="sketch">🖍 Sketch</button>
+        <button id="fnAddFieldBtn" class="mm-icon-btn" type="button" title="Add key-value structured data field" data-say-title="fieldHow" data-say="field">{ } Field</button>
+        <input id="fnTagsInput" class="tk-fn-tags" type="text" placeholder="tags, comma-separated" aria-label="Note tags" data-say-label="noteTags" data-say-hint="tagsHint" />
       </div>
 
       <div id="fnFeedback" class="mm-sub" hidden role="status" aria-live="polite"></div>
     </div>
 
     <div class="tk-fn-foot">
-      <button id="fnExpandAllNotesBtn" class="mm-icon-btn" type="button" title="Open full All Notes &amp; Containers">All Notes &amp; Containers →</button>
-      <span class="mm-sub tk-fn-hint">⌘Enter to save · Esc to close</span>
-      <button id="fnSaveBtn" class="mm-icon-btn active" type="button">Save Note</button>
+      <button id="fnExpandAllNotesBtn" class="mm-icon-btn" type="button" title="Open full All Notes &amp; Containers" data-say-title="allNotesOpen" data-say="allNotesAndContainers">All Notes &amp; Containers →</button>
+      <span class="mm-sub tk-fn-hint" data-say="saveKeys">⌘Enter to save · Esc to close</span>
+      <button id="fnSaveBtn" class="mm-icon-btn active" type="button" data-say="saveNote">Save Note</button>
     </div>
   </dialog>
 
-  <div id="floatingActionStack" class="floating-action-stack" role="toolbar" aria-label="Quick tools" aria-orientation="vertical">
-    <button id="btnFloatingNote" class="fab-circle-btn" type="button" aria-label="New contextual note" title="New Note (floating quick capture)">✎</button>
-    <button id="btnFloatingInk" class="fab-circle-btn" type="button" data-global-ink-tool="true" aria-pressed="false" aria-label="Toggle Ink Review overlay" title="Draw Ink annotations over any screen (Esc to exit)">🖍</button>
-    <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page">
-      <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" aria-label="Search and filter" title="Filter &amp; Search (⌘F)">🔍</button>
+  <div id="floatingActionStack" class="floating-action-stack" role="toolbar" aria-label="Quick tools" aria-orientation="vertical" data-say-label="quickTools">
+    <button id="btnFloatingNote" class="fab-circle-btn" type="button" aria-label="New contextual note" title="New Note (floating quick capture)" data-say-title="newNoteHow" data-say-label="newNoteHere">✎</button>
+    <button id="btnFloatingInk" class="fab-circle-btn" type="button" data-global-ink-tool="true" aria-pressed="false" aria-label="Toggle Ink Review overlay" title="Draw Ink annotations over any screen (Esc to exit)" data-say-title="inkHow" data-say-label="inkToggle">🖍</button>
+    <div id="floatingFilterBar" class="floating-filter-bar is-collapsed" role="search" aria-label="Filter across page" data-say-label="filterPage">
+      <button id="filterTriggerBtn" class="filter-trigger-btn" type="button" aria-label="Search and filter" title="Filter &amp; Search (⌘F)" data-say-title="filterKey" data-say-label="searchFilter">🔍</button>
       <div class="filter-expanded">
-        <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" />
+        <input id="filterInput" type="search" placeholder="Filter… (⌘F)" aria-label="Filter text" style="width:170px;" data-say-label="filterText" data-say-hint="filterHint" />
         <span id="filterCount" class="mm-sub" style="min-width:28px;text-align:center;"></span>
-        <button id="filterPrevBtn" class="mm-icon-btn" type="button" aria-label="Previous search match" title="Previous hit">↑</button>
-        <button id="filterNextBtn" class="mm-icon-btn" type="button" aria-label="Next search match" title="Next hit">↓</button>
-        <button id="filterCloseBtn" class="mm-icon-btn" type="button" aria-label="Close search filter" title="Close (Esc)">✕</button>
+        <button id="filterPrevBtn" class="mm-icon-btn" type="button" aria-label="Previous search match" title="Previous hit" data-say-title="previousHit" data-say-label="previousSearchMatch">↑</button>
+        <button id="filterNextBtn" class="mm-icon-btn" type="button" aria-label="Next search match" title="Next hit" data-say-title="nextHit" data-say-label="nextSearchMatch">↓</button>
+        <button id="filterCloseBtn" class="mm-icon-btn" type="button" aria-label="Close search filter" title="Close (Esc)" data-say-title="closeKey" data-say-label="closeSearchFilter">✕</button>
       </div>
     </div>
   </div>

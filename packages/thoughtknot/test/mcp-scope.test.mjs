@@ -1116,6 +1116,8 @@ test('each route is open or closed to assistants by choice', () => {
     'reasons',
     'review',
     'history',
+    'latest-notes',
+    'research',
   ];
   assert.deepEqual(
     found.filter((word) => OPEN_TO_ASSISTANTS.has(word) === closed.includes(word)),

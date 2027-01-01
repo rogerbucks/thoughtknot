@@ -9,6 +9,7 @@ import { readCalculated } from './core-repo-calculated.mjs';
 import { FORMULAS } from '../web/field-cells.js';
 import { fieldsOfFormula, refreshAnswers } from './core-repo-formulas.mjs';
 import { logRevision } from './core-revisions.mjs';
+import { linkFields } from './link-kinds.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 
@@ -18,7 +19,7 @@ const MAX_CHOICE = 200;
 /** Keys that the app writes for itself. Any that start with `_`, or hold a list or an object, are left out as well. */
 const APP_KEYS = new Set(
   `at bbox captured_at captured_via conflict context_lens context_target_id derived_kind grouping_mode ink_tool
-   latest_artefact_id mime ocr_model one_way scoped_grouping_id target_tier created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
+   latest_artefact_id mime copied_from ocr_model one_way scoped_grouping_id target_tier created_by_kind display display_keys el end_ms external_client_id extractor focus_tags
    goal id intake kind level page pinned promoted promoted_from_relation quote reference renamed_by_human review
    routing_mode scope_profile source source_ref_id span_id status tags timestamp_ms title topic trust trust_status url
    verified_at verifiedAt watcher_id why working_autorule_id working_expires_at constructor toString valueOf`.split(
@@ -152,14 +153,15 @@ export function fieldCtx(raw = {}) {
   };
 }
 
-function readName(db, raw, id = null) {
+function readName(db, raw, ctx, id = null) {
   const name = typeof raw === 'string' ? raw.trim() : '';
   if (!name || name.length > MAX_NAME || /\p{Cc}/u.test(name)) {
     throw new Refusal('schema', `A field needs a name of 1 to ${MAX_NAME} characters.`);
   }
   // Square brackets hold the names of fields in a formula.
   if (/[[\]]/.test(name)) throw new Refusal('schema', 'The name of a field can not have square brackets in it.');
-  const same = listFields(db).find((f) => f.id !== id && f.name.toLowerCase() === name.toLowerCase());
+  const all = [...listFields(db), ...linkFields(db, ctx)];
+  const same = all.find((f) => f.id !== id && f.name.toLowerCase() === name.toLowerCase());
   if (same) throw new Refusal('conflict', `There is a field called "${same.name}" already.`);
   return name;
 }
@@ -238,7 +240,7 @@ function holdOthers(db, ctx, { kind, settings: { start, end, formula } }) {
 export function createField(studioDb, input, rawCtx) {
   const ctx = fieldCtx(rawCtx);
   return studioDb.writeImmediate((db) => {
-    const name = readName(db, input.name);
+    const name = readName(db, input.name, ctx);
     const kind = readKind(input.kind ?? 'text');
     const isTaken =
       !isFieldKey(name) ||
@@ -330,7 +332,7 @@ export function changeField(studioDb, id, expectedRev, input, rawCtx) {
     if (row.rev !== Math.max(1, expectedRev)) throw new Refusal('conflict', 'This field was changed since.');
     const patch = {};
     const kind = input.kind === undefined ? row.kind : readKind(input.kind);
-    if (input.name !== undefined) patch.name = readName(db, input.name, id);
+    if (input.name !== undefined) patch.name = readName(db, input.name, ctx, id);
     if (kind !== row.kind) patch.kind = kind;
     if (input.choices !== undefined) patch.choices_json = canonicalJson(readChoices(input.choices));
     else if (kind === 'choice' && row.choices_json === '[]') {

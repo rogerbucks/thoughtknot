@@ -27,6 +27,10 @@ const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
 const tried = new WeakSet();
+/** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
+const sizes = new Map();
+/** The places of each note that a filter leaves out, by the id of the note. */
+const leftOut = new Map();
 const widths = new WeakMap();
 const scales = new WeakMap();
 /** How large everything in an item of a canvas shows. */
@@ -107,6 +111,35 @@ export function holdBlocks(note, lists) {
   blocks.set(note, all);
 }
 
+/** Says which places of a note a filter leaves out. On a canvas nothing goes where they are, or they would clash later. */
+export const holdLeftOut = (id, places) => void (places.length > 0 ? leftOut.set(id, places) : leftOut.delete(id));
+
+/** The boxes of the items that are on this canvas, and that a filter leaves out. */
+export const leftOutOn = (body) =>
+  (leftOut.get(body.parentElement?.dataset?.nodeId) ?? []).filter(hasPlace).map((place) => {
+    const [w, h] = sizes.get(place.id)?.round ?? [place.w > 0 ? place.w : MAP.width, place.h > 0 ? place.h : SHORT];
+    return { ...boxAt(place.x, place.y, w, h), isLeftOut: true };
+  });
+
+/**
+ * Runs `measure` with the note at 100%. In a smaller one words wrap in another way and edges are thicker, so items would
+ * seem to be higher, and those below would make way for that.
+ */
+function atFullSize(body, measure) {
+  const host = body.closest?.('.tk-tree-host');
+  const scroll = body.closest?.('.tk-note-scroll');
+  const { zoom, width } = host?.style ?? {};
+  if (!zoom) return measure();
+  const [left, top] = [scroll?.scrollLeft, scroll?.scrollTop];
+  Object.assign(host.style, { zoom: '', width: '' });
+  try {
+    return measure();
+  } finally {
+    Object.assign(host.style, { zoom, width });
+    if (scroll) Object.assign(scroll, { scrollLeft: left, scrollTop: top });
+  }
+}
+
 /** Runs each time the items of this note got their places on a map. There is one for each `name`. */
 export function whenPlaced(note, run, name = 'ink') {
   if (!followers.has(note)) followers.set(note, new Map());
@@ -123,16 +156,19 @@ export function highOf(slot) {
 /** Puts every item in its place. All are measured before any is moved. `first` are being changed, and stay. */
 export function placeOnMap(body, slots, placeOf, first = []) {
   const block = blocks.get(body.parentElement);
-  const all = slots.map((slot) => {
-    const { x, y } = placeOf(slot);
+  const highs = atFullSize(body, () => slots.map((slot) => [slot.offsetWidth || MAP.width, highOf(slot)]));
+  const all = slots.map((slot, i) => {
+    const { id, x, y } = placeOf(slot);
     if (!starts.has(slot))
       starts.set(
         slot,
         [slot.style.left, slot.style.top].map((at) => parseFloat(at) || 0),
       );
     const [left, top] = starts.get(slot);
-    const own = [slot.offsetWidth || MAP.width, highOf(slot)];
+    // One that the focus hides has no height, and it still keeps its place.
+    const own = highs[i][1] > 0 ? highs[i] : (sizes.get(id)?.own ?? highs[i]);
     const size = turnOfBox(slot) ? roundOf(...own, turnOfBox(slot)) : own;
+    if (id && size[1] > 0) sizes.set(id, { own, round: size });
     const box = boxAt(isNumber(x) ? x : left, isNumber(y) ? y : top, ...size);
     const isPlaced = isNumber(x) && isNumber(y);
     return {
@@ -144,7 +180,8 @@ export function placeOnMap(body, slots, placeOf, first = []) {
       block: block?.get(slot),
     };
   });
-  let top = max(0, ...all.filter((box) => box.isPlaced).map(({ b }) => b)) + PAD;
+  // Those that have a place keep it. How high the left out ones are is not always known, so they push nothing away.
+  let top = max(0, ...[...all.filter((box) => box.isPlaced), ...leftOutOn(body)].map(({ b }) => b)) + PAD;
   all.forEach((box, i) => {
     if (!box.inColumn || box.isPlaced) return;
     // While another one is being changed, the column does not close up or start somewhere else.

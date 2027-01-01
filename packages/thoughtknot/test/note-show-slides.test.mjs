@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { updatePlacement } from '../src/core-repo-crud.mjs';
 import { canMove, choiceOf, choicePatch, keptWith, pagesOf, partsOf, planSlides } from '../web/note-show-plan.js';
+import { showSlide } from '../web/note-show-slides.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const MOST = 500;
@@ -495,4 +496,56 @@ test('the pen works while presenting, and Escape puts it down before it ends the
   await fx.press('show-pen');
   await fx.press('show-stop');
   assert.deepEqual([isDrawing(), ctx.show.isOn()], [false, false]);
+});
+
+test('a drawing below the items is on the slide that shows the whole note, and on no slide with a part of it', async (t) => {
+  const fx = await withSlides(t, async ({ fx: real }) => {
+    const line = { path_json: [[0.1, 0.2], [0.3, 2]], color: '#111111', width: 2, ref_w: 1000, ref_h: 400 }; // prettier-ignore
+    const kept = { as: 'page', w: 1000, layout: 'flow', sized: true };
+    const body = { target_id: 'garden', anchor_space: 'container', kept, strokes: [line] };
+    await real.api(`${HERE}/ink/annotate`, { method: 'POST', body });
+  });
+  const { ui, inkController } = fx.ws.inner();
+  Object.assign(ui.scroll, { clientWidth: 1440, clientHeight: 900 });
+  ui.stageBody.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 900 });
+  Object.defineProperty(ui.stageBody, 'offsetWidth', { value: 1000 });
+  // The items end at 70, and the drawing at `low`.
+  let low = 780;
+  const measure = () => {
+    for (const el of fx.all().filter((one) => one.parentElement?.classList?.contains('tk-kept-ink')))
+      el.getBoundingClientRect = () => ({ left: 10, top: 600, width: 100, height: low - 600 });
+  };
+  /** How far down the drawing and the items come on the screen. */
+  const lowest = () => {
+    measure();
+    fx.show.again();
+    const [, y, by] = /, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(ui.stageBody.style.transform).map(Number);
+    return [low, 70].map((at) => Math.round(y + at * by));
+  };
+  await fx.start();
+  assert.equal(fx.show.slides.length, 1);
+  const [ink, items] = lowest();
+  assert.ok(ink <= 900 - 76, `${ink} is above the buttons`);
+  // While the pen is down nothing moves away under it.
+  inkController.toggleDrawMode(true);
+  low = 1500;
+  assert.equal(lowest()[1], items);
+  inkController.toggleDrawMode(false);
+  assert.ok(lowest()[0] <= 900 - 76);
+
+  await fx.at('diary');
+  await fx.press('present-split');
+  await until(() => fx.show.slides.length === 2);
+  assert.ok(lowest()[0] > 900, 'a part of the note is as large as it was');
+});
+
+test('with the pen down, going from a whole map to a part of it leaves the drawing of the whole behind', async (t) => {
+  const fx = await withSlides(t);
+  const ctx = fx.ws.inner();
+  await fx.start();
+  const [whole] = fx.show.slides;
+  const part = { ...whole, focus: [whole.units[0]] };
+  ctx.inkController.toggleDrawMode(true);
+  const keys = [whole, part, whole].map((slide) => (showSlide(ctx, slide, { isCalm: true }), fx.show.slideInk.key));
+  assert.deepEqual([keys[0] === keys[1], keys[0] === keys[2]], [false, true]);
 });

@@ -19,6 +19,7 @@ const sayName = wordsFor('timelineEffects', {
   restyle: 'Restyle',
   move: 'Move',
   morph: 'Change shape',
+  flip: 'Play the frames',
   stay: 'Show for a while',
   travel: 'Travel through',
   pulse: 'Pulse',
@@ -26,6 +27,12 @@ const sayName = wordsFor('timelineEffects', {
   light: 'Highlight ink',
   pop: 'Pop in',
   fly: 'Fly away',
+  wipein: 'Wipe in',
+  wipeout: 'Wipe out',
+  closer: 'Go closer',
+  words: 'Word by word',
+  wordsout: 'Words go',
+  tint: 'Colour the words',
 });
 /** The message after one was added. */
 const sayDone = wordsFor('timelineEffectsDone', {
@@ -41,6 +48,7 @@ const sayDone = wordsFor('timelineEffectsDone', {
   restyle: '"{title}" has its ink restyled at {time}.',
   move: '"{title}" has its ink moved at {time}.',
   morph: '"{title}" has its ink change shape at {time}.',
+  flip: '"{title}" plays its frames at {time}.',
   stay: '"{title}" has its ink drawn at {time}, and rubbed out after a while.',
   travel: 'Ink travels through "{title}" at {time}.',
   pulse: '"{title}" pulses at {time}.',
@@ -48,6 +56,12 @@ const sayDone = wordsFor('timelineEffectsDone', {
   light: '"{title}" has its ink highlighted at {time}.',
   pop: '"{title}" pops in at {time}.',
   fly: '"{title}" flies away at {time}.',
+  wipein: '"{title}" is wiped in at {time}.',
+  wipeout: '"{title}" is wiped out at {time}.',
+  closer: 'It goes closer to "{title}" at {time}.',
+  words: 'The words of "{title}" come one by one at {time}.',
+  wordsout: 'The words of "{title}" go one by one at {time}.',
+  tint: 'The words of "{title}" get another colour at {time}.',
 });
 export const effectName = (name) => sayName(name);
 export const effectDone = (name, values) => sayDone(name, values);
@@ -85,6 +99,9 @@ const sayLook = wordsFor('timelineLooks', {
   restyled: 'ink restyled',
   inkMoved: 'ink moved',
   reshaped: 'shape changed',
+  closer: 'closer',
+  framed: 'frames played',
+  coloured: 'words coloured',
   newer: 'changed by a newer version',
   amber: 'amber',
   green: 'green',
@@ -100,6 +117,7 @@ const LARGEST = 3; // As far as A+ goes.
 const timeFor = (lines) => Math.max(800, Math.min(2500, 500 + 250 * lines));
 const larger = (scale) => Math.max(scale, Math.min(LARGEST, Number((scale + 0.12).toFixed(2))));
 
+const onItem = (kind, how) => ({ ink: { v: 1, kind, item: true, ...how } });
 const inkMove = (how) => ({ ink: { v: 1, kind: 'move', ...how } });
 
 /**
@@ -153,9 +171,23 @@ export const EFFECTS = Object.freeze({
     rows: () => [[0, 1200, inkMove({ dx: 120 })]],
   },
   morph: {
+    hasShape: true,
     needsInk: true,
     rows: () => [[0, 1400, { ink: { v: 1, kind: 'morph', shape: 'circle' } }]],
   },
+  // Only for a drawing with frames. How long it takes comes from those.
+  flip: {
+    needsInk: true,
+    hasFrames: true,
+    rows: (_now, _lines, { length, ink }) => [[0, length, { ink }]],
+  },
+  // `isFor` is what an item can be: a photo, a video, words, or a box with items in it, such as a group.
+  wipein: { isFor: ['photo', 'video', 'box'], rows: () => [[0, 1200, onItem('on')]] },
+  wipeout: { isFor: ['photo', 'video', 'box'], rows: () => [[0, 1200, onItem('off', { from: 'start' })]] },
+  closer: { isFor: ['photo'], rows: () => [[0, 1600, onItem('zoom')]] },
+  words: { isFor: ['words'], rows: () => [[0, 1800, onItem('on')]] },
+  wordsout: { isFor: ['words'], rows: () => [[0, 1800, onItem('off', { from: 'start' })]] },
+  tint: { isFor: ['words'], rows: () => [[0, 1200, onItem('style', { color: 'pink', edge: 'sharp' })]] },
   // Made of the ones above, and each part can be changed.
   stay: {
     needsInk: true,
@@ -210,10 +242,11 @@ export const EFFECTS = Object.freeze({
 export const lookAt = (cues, target, ms) =>
   evaluateTimelineAt(cues, ms).overrides.get(cueTargetKey({ target_node_id: target })) ?? {};
 
-/** The rows of a new effect, ready to be saved. `lines` is how many lines of ink the item has. */
-export function makeEffect({ track, cues }, name, target, at, lines = 1) {
+/** The rows of a new effect, ready to be saved. `lines` is how many lines of ink the item has, and `flip` what
+ * plays its frames. */
+export function makeEffect({ track, cues }, name, target, at, lines = 1, flip = null) {
   const fx = { v: 1, id: newId('fx'), name };
-  return EFFECTS[name].rows(lookAt(cues, target, at), lines).map(([start, length, props]) => ({
+  return EFFECTS[name].rows(lookAt(cues, target, at), lines, flip).map(([start, length, props]) => ({
     track_id: track.id,
     target_node_id: target,
     at_ms: at + start,
@@ -240,7 +273,16 @@ export function makeLook({ track, cues }, target, at, look) {
 }
 
 const placeWord = (_n, { dx, dy }) => (dx || dy ? 'moved' : 'inPlace');
-const INK_SAYS = Object.freeze({ on: 'drawn', off: 'rubbed', style: 'restyled', move: 'inkMoved', morph: 'reshaped' });
+const INK_SAYS = Object.freeze({
+  on: 'drawn',
+  off: 'rubbed',
+  style: 'restyled',
+  move: 'inkMoved',
+  morph: 'reshaped',
+  flip: 'framed',
+});
+const GROUP_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'restyled', move: 'moved' });
+const ITEM_SAYS = Object.freeze({ on: 'shown', off: 'hidden', style: 'coloured', zoom: 'closer' });
 /** For each part of a look, the key of the word for it. */
 const SAYS = Object.freeze({
   opacity: (n) => (n <= 0 ? 'hidden' : n < 1 ? 'dimmed' : 'shown'),
@@ -250,7 +292,7 @@ const SAYS = Object.freeze({
   dx: placeWord,
   dy: placeWord,
   stroke_progress: (n) => (n >= 1 ? 'drawn' : 'notDrawn'),
-  ink: ({ kind }) => INK_SAYS[kind] ?? 'newer',
+  ink: ({ kind, item, group }) => (item ? ITEM_SAYS : group ? GROUP_SAYS : INK_SAYS)[kind] ?? 'newer',
   fill: (tint) => (TINTS.includes(tint) ? tint : 'noTint'),
 });
 

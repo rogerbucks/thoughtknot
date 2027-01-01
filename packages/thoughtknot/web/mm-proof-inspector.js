@@ -44,6 +44,10 @@
     noDeeperLinked: 'No deeper linked sub-proofs. All underlying figures and sources are shown on the left.',
     inspectCalculationProof: 'Inspect calculation proof (∑)',
   });
+  const { dataName } = window.__TK_WORDS__.names;
+  /** The lines that the server made. The others have the name that the user gave to an asset or a cost. */
+  const MADE_HERE = ['gross', 'debt', 'net', 'open', 'floor', 'crunch'];
+  const rowName = (row) => (MADE_HERE.includes(row.id) ? dataName(row.label) : row.label);
 
   const proofState = {
     stack: [], // array of proof IDs (breadcrumbs)
@@ -122,7 +126,7 @@
     // Title & Headline
     const top = mk('div');
     top.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-    const h3 = mk('h3', '', pr.title || pr.id || '');
+    const h3 = mk('h3', '', dataName(pr.title) || pr.id || '');
     h3.style.margin = '0';
     const hl = mk('div', 'mm-kpi-val', pr.headline || '');
     hl.style.cssText = `font-size:${isCompact ? '19px' : '22px'};color:var(--mm-brand);overflow-wrap:anywhere;`;
@@ -230,7 +234,7 @@
           const txt = mk('div');
           txt.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;';
           const nm = mk('div');
-          nm.appendChild(document.createTextNode(row.item || row.label || ''));
+          nm.appendChild(document.createTextNode(row.item || rowName(row) || ''));
           const canDrill = Boolean(row.proof_id && reg[row.proof_id] && row.proof_id !== pr.id);
           if (canDrill) {
             const dc = mk('button', 'proof-drill-chip', '∑ ↗');
@@ -259,7 +263,7 @@
           const td1 = document.createElement('td');
           const cl = mk('div', 'proof-calc-line');
           if (row.op_label) cl.appendChild(mk('span', `proof-op-pill sign-${sign}`, row.op_label));
-          cl.appendChild(mk('span', `proof-amt sign-${sign}`, row.amount || row.value || ''));
+          cl.appendChild(mk('span', `proof-amt sign-${sign}`, row.amount || dataName(row.value) || ''));
           td1.appendChild(cl);
           tr.append(td0, td1);
           tbody.appendChild(tr);
@@ -500,7 +504,7 @@
     proofState.stack.forEach((id, idx) => {
       if (idx > 0) crumbs.appendChild(mk('span', 'mm-sub', '›'));
       const item = proofState.registry[id];
-      const cb = mk('button', 'proof-crumb-btn', (item && (item.code || item.title)) || id);
+      const cb = mk('button', 'proof-crumb-btn', (item && (item.code || dataName(item.title))) || id);
       cb.type = 'button';
       if (idx === proofState.stack.length - 1) cb.style.borderColor = 'var(--mm-brand)';
       cb.onclick = () => {

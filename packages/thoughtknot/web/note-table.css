@@ -17,6 +17,27 @@
   background: var(--tk-card);
 }
 
+/* The box for the first words of a new row, and the rows that are not stored yet. */
+.tk-t-new {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: 8px;
+}
+
+.tk-t-typed {
+  color: var(--tk-ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.tk-t-new-row,
+.tk-t-new {
+  vertical-align: middle;
+}
+
 .tk-t {
   width: 100%;
   border-collapse: collapse;
@@ -216,6 +237,15 @@
   border-radius: 0;
   background: var(--tk-card);
   text-align: inherit;
+}
+
+.tk-note-screen .tk-t-new-box {
+  width: 320px;
+  max-width: 100%;
+  border-radius: 8px;
+  font-size: 16px;
+  /* Clear of the bar at the foot of the screen. */
+  scroll-margin-bottom: 96px;
 }
 
 .tk-note-screen .tk-table > [data-k='new-row'] {

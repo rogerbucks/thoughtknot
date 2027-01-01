@@ -1,0 +1,17 @@
+// HTTP routes for the steps in research (#3573). An assistant can't ask for them. Only the signed-in browser can change
+// anything here, and each function sees to that itself.
+import { joinSteps, readResearch, standBehind } from './research-links.mjs';
+import { Refusal, isPlainObject } from './schema.mjs';
+import { readJsonBody, sendJson } from './server-static.mjs';
+
+const CHANGES = { '/research/links': joinSteps, '/research/links/keep': standBehind };
+
+export async function handleCoreResearchRoutes({ req, res, method, rest, url, studioDb, repo, actorCtxFrom }) {
+  if (method === 'GET' && rest === '/research') {
+    return (void sendJson(res, 200, readResearch(studioDb, url.searchParams.get('note') ?? '')), true);
+  }
+  if (method !== 'POST' || !Object.hasOwn(CHANGES, rest)) return false;
+  const body = await readJsonBody(req);
+  if (!isPlainObject(body)) throw new Refusal('schema', 'The request must be a JSON object.');
+  return (void sendJson(res, 200, { edge: CHANGES[rest](repo, body, actorCtxFrom(req, body)) }), true);
+}

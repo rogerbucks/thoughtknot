@@ -1,6 +1,11 @@
 // Presses, keys and saving in the full view of a drawing (#3382).
 
 import { boxOf, growth, moved, rubMore, shapeAt, sized, stretched } from './drawn-lines.js';
+import { gripAt, pulled } from './ink-frames.js';
+import { addToFrame, apart, dressFrame, isFirstGone, isLater, noteOf, saveFrame } from './note-ink-frame-lines.js';
+import { hasJoints, poser, pressJoint } from './note-ink-joints.js';
+import { nearestOn, withBends } from './ink-joints.js';
+import { deleteFrame, stopPreview } from './note-ink-frames.js';
 import { dropLoop, loopRubbed, splitPicked, splitter } from './note-ink-split.js';
 import { inColour } from './ink-pens.js';
 import { magnetsFor } from './note-align.js';
@@ -24,6 +29,9 @@ const say = wordsFor('inkFullWork', {
   partDeleted: 'Part deleted.',
   linesDeleted: 'Lines deleted.',
   lineDeleted: 'Line deleted.',
+  lineAdded: 'Line added.',
+  posed: 'Pose changed.',
+  oneStays: 'The first frame needs a line, so nothing was taken away.',
 });
 
 /** How close to a line a press has to be, and how wide the eraser is, in pixels on the screen. */
@@ -37,7 +45,22 @@ export function onNote(f, lines) {
   const by = width / f.size.width || 1;
   const to = ([x, y]) => [x * by + left, y * by + top];
   const put = (line) => ({ ...line, points: line.points.map(to), scale: by });
-  return lines.map((line) => ({ ...put(line), ...(line.was ? { was: put(line.was) } : {}) }));
+  // Of a pose, where the lines were is said too. The later frames stay where they are by that.
+  const beforeOf = ({ id, points }) => {
+    const was = f.book && f.first.find((one) => one.id === id);
+    // A straight line that bends got a point there.
+    return was && was.points.length !== points.length
+      ? { ...was, points: withBends(f.book.joints, id, was.points) }
+      : was;
+  };
+  return lines.map((line) => {
+    const before = beforeOf(line);
+    return {
+      ...put(line),
+      ...(line.was ? { was: put(line.was) } : {}),
+      ...(before ? { before: put(before), turn: undefined } : {}),
+    };
+  });
 }
 
 /** Puts changed lines in place of the ones that were there. */
@@ -52,6 +75,7 @@ export function commit(f, message) {
   Object.assign(f, { resting: null, isMoved: false, tidy: null });
   // A part with a loop round it is split off by what is done with it.
   if (f.loop) return splitPicked(f, onNote, message);
+  if (isLater(f)) return saveFrame(f, message);
   return saveLines(f.ctx, onNote(f, f.lines), message, f.frame);
 }
 
@@ -63,7 +87,7 @@ export function put(f, lines, message) {
 
 /** Saves what the arrow keys or Tidy did, before anything else happens. */
 export function flush(f) {
-  if (f.isMoved) return commit(f, f.tidy?.message ?? say(f.isMoved === 'turned' ? 'turned' : 'moved'));
+  if (f.isMoved) return commit(f, f.tidy?.message ?? say(f.isMoved === true ? 'moved' : f.isMoved));
   f.tidy = null;
   return f.ctx.local.ink.saving;
 }
@@ -73,6 +97,14 @@ const each = (f, how) => picked(f).map(({ id, rev }) => ({ id, rev, ...how }));
 
 /** Saves what is left of the lines on the paper. */
 function rubbed(f, { left, was, ...more }) {
+  if (isFirstGone(f, left)) {
+    f.ctx.setStatus(say('oneStays'));
+    return void swap(f, was, []);
+  }
+  if (isLater(f)) {
+    f.lines = apart(left);
+    return saveFrame(f, more.message);
+  }
   f.loop = null;
   const [now, before] = [left, was].map((all) => onNote(f, all).map((line) => line.points));
   return saveRubbed(f.ctx, { ...more, left: now, was: before }, f.frame);
@@ -88,15 +120,17 @@ export async function ready(f) {
 async function dress(f, how, message) {
   await ready(f);
   if (isBusy(f)) return;
+  if (isLater(f)) return void (await dressFrame(f, picked(f).map(({ id }) => id), how, message)); // prettier-ignore
   const { picked: drawing } = f.ctx.local.ink;
   const lines = each(f, how);
-  await save(f.ctx, { drawing, lines, whole: f.picks.length === 0 }, message);
+  await save(f.ctx, { drawing, lines, whole: f.picks.length === 0 && !f.book }, message);
 }
 /** Gives what is selected another pen. `how` has only what changes. */
 export const restyle = (f, how, message) => dress(f, how, message);
 export const recolor = (f, name, color) => dress(f, inColour(color), say('colour', { colour: name }));
 export const thicken = (f, width) => dress(f, { width }, say('thickness'));
 export async function erase(f) {
+  if (f.book && f.picks.length === 0) return deleteFrame(f);
   if (f.picks.length === 0) return dress(f, { parts: [] }, say('deleted'));
   await flush(f);
   if (isBusy(f)) return null;
@@ -126,7 +160,7 @@ export async function change(f, key, value) {
 }
 
 /** A drag of the paper itself, and a press on it that lets go of one line. */
-function pan(f, ev) {
+function pan(f, ev, press = null) {
   const { scrollLeft, scrollTop } = f.paper;
   let far = 0;
   return {
@@ -136,7 +170,9 @@ function pan(f, ev) {
       Object.assign(f.paper, { scrollLeft: scrollLeft - dx, scrollTop: scrollTop - dy });
     },
     end(isKept) {
-      if (!isKept || far > 4 || f.picks.length === 0) return;
+      if (!isKept || far > 4) return;
+      if (press) return void press();
+      if (f.picks.length === 0) return;
       dropLoop(f);
       f.picks = [];
       draw(f);
@@ -159,18 +195,30 @@ function drag(f, ev, { line = null, isSize = false }) {
   // The page starts where the room round it ends.
   const [x, y, width] = [-f.round, -f.round, f.size.width + f.round * 2];
   const others = all.filter((one) => !its.includes(one)).map((one) => [one]);
-  const magnets = isSize ? null : magnetsFor(f.ctx, its, others, { body: f.sheet, zoom: f.zoom, x, y, width });
+  // With the frames open, an end of a line can be pulled along.
+  const isPull = f.book && line && f.picks.length < 2;
+  const spot = placeOf(f, ev.clientX, ev.clientY);
+  const grip = isPull ? gripAt(line.points, spot) : 'all';
+  // With Shift, a line stretches as if it had no joints.
+  const pose = isPull && !ev.shiftKey && hasJoints(f, line) ? poser(f, line, nearestOn(line.points, spot).at) : null;
+  const magnets =
+    isSize || pose || grip !== 'all'
+      ? null
+      : magnetsFor(f.ctx, its, others, { body: f.sheet, zoom: f.zoom, x, y, width });
   return {
     isEdit: true,
     move(at) {
       const [dx, dy] = [(at.clientX - ev.clientX) / f.zoom, (at.clientY - ev.clientY) / f.zoom];
       far = Math.max(far, Math.hypot(dx, dy) * f.zoom);
       if (far < 4) return;
+      if (pose) return void swap(f, all, pose([dx, dy]));
+      if (grip !== 'all') return void swap(f, all, [{ ...line, points: pulled(line.points, grip, [dx, dy]) }]);
       swap(f, all, isSize ? sized(its, growth(boxOf(its), dx, dy)) : moved(its, ...magnets.pull(dx, dy, at)));
     },
     end(isKept) {
       magnets?.stop();
-      if (isKept && far >= 4) return void commit(f, say(isSize ? 'resized' : 'moved'));
+      if (isKept && far >= 4)
+        return void commit(f, say(isSize ? 'resized' : grip === 'all' && !pose ? 'moved' : 'posed'));
       if (!isKept) f.picks = f.loop || !was.some((id) => !all.some((one) => one.id === id)) ? was : [];
       else if (line && all.length > 1 && !f.loop) {
         const others = was.filter((id) => id !== line.id);
@@ -228,8 +276,12 @@ function pen(f, ev) {
         f.live = null;
         return void draw(f);
       }
+      if (isLater(f)) return void addToFrame(f, live, say('lineAdded'));
       const [line] = onNote(f, [live]);
-      if (addLine(f.ctx, line, onNote(f, lines), f.frame)) return;
+      // A line that is drawn in frame 1 is one of the flip-book.
+      const its = f.book && { to: '/ink/frames', do: 'grow', note: noteOf(f), part: f.book.part };
+      const grow = ({ ink_node: { id: drawing }, stroke_ids: ids }) => ({ ...its, drawing, lines: ids });
+      if (addLine(f.ctx, line, onNote(f, lines), f.frame, its ? [grow] : [])) return;
       f.live = null;
       draw(f);
     },
@@ -260,7 +312,7 @@ function rub(f, ev) {
       const changed = isKept ? cuts.filter(({ parts }) => parts) : [];
       if (changed.length === 0) return void swap(f, all, []);
       const lines = changed.map(({ line, parts }) => {
-        return { id: line.id, rev: line.rev, parts: parts.map((points) => backTo(line, points)) };
+        return { id: line.id, rev: line.rev, parts: isLater(f) ? parts : parts.map((points) => backTo(line, points)) };
       });
       void rubbed(f, { lines, left: f.lines, was: all, message: say('partErased') });
     },
@@ -289,6 +341,9 @@ function startOf(f, ev) {
   if (f.mode === 'rub') return rub(f, ev);
   if (f.mode === 'split') {
     return splitter(f, ev, { onNote, reach: ev.pointerType === 'mouse' ? REACH.mouse : REACH.touch });
+  }
+  if (f.mode === 'joints') {
+    return pan(f, ev, () => pressJoint(f, placeOf(f, ev.clientX, ev.clientY), ev.pointerType));
   }
   if (f.handle.contains(ev.target)) return turn(f, ev);
   if (f.corner.contains(ev.target)) return drag(f, ev, { isSize: true });
@@ -322,6 +377,7 @@ export function bindPaper(f) {
   };
   paper.addEventListener('pointerdown', (ev) => {
     if (ev.button || fingers.size > 1) return;
+    stopPreview(f);
     ev.preventDefault();
     paper.focus({ preventScroll: true });
     fingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
@@ -380,9 +436,11 @@ function press(f, ev) {
   const { doc, local } = f.ctx;
   if (ev.key === 'Tab') return keepIn(f, ev);
   if (ev.isComposing || ev.altKey) return false;
+  if (f.playing) stopPreview(f);
   if (ev.ctrlKey || ev.metaKey) {
     // With nothing picked yet, it is the tool to pick a part with.
     if (ev.shiftKey && String(ev.key).toLowerCase() === 'g') {
+      if (f.book) return true;
       if (!splitPicked(f, onNote) && !isBusy(f)) f.mode = 'split';
       return (void f.tools(), true);
     }
@@ -409,7 +467,7 @@ function press(f, ev) {
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key] ?? [];
   // The screen under this view has shortcuts of one letter, and what they open could not be seen.
   const key = areLettersOff(doc) ? '' : ev.key;
-  const way = orderKey(key);
+  const way = f.book ? null : orderKey(key);
   if (way) return (void reorder(f.ctx, way), true);
   const by = turnKey(key);
   if (dx === undefined && !by) return ev.key.length === 1;
@@ -417,8 +475,16 @@ function press(f, ev) {
   // A move is a change of its own, or it would count as a part of the tidying.
   if (f.tidy) return (void Promise.resolve(flush(f)).then(() => press(f, ev)), true);
   const far = ev.shiftKey ? 10 : 1;
-  swap(f, f.lines, by ? turnNow(f.ctx, picked(f), by, f) : moved(picked(f), dx * far, dy * far));
-  f.isMoved = by ? 'turned' : true;
+  const grip = f.book && f.picks.length === 1 ? f.book.grip : 'all';
+  const goes = [dx * far, dy * far];
+  const pull = () => picked(f).map((line) => ({ ...line, points: pulled(line.points, grip, goes) }));
+  const [one] = picked(f);
+  // A limb with joints bends, and takes along what is pinned to it.
+  const isBent = f.book && f.picks.length === 1 && hasJoints(f, one);
+  const pose = () => poser(f, one, { start: 0, end: 1 }[grip] ?? grip)(goes);
+  const go = () => (isBent ? pose() : grip === 'all' ? moved(picked(f), ...goes) : pull());
+  swap(f, f.lines, by ? turnNow(f.ctx, picked(f), by, f) : go());
+  f.isMoved = by ? 'turned' : grip === 'all' ? true : 'posed';
   clearTimeout(f.resting);
   f.resting = setTimeout(() => void flush(f), REST_MS);
   return true;

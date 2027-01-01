@@ -3,9 +3,11 @@
 
 import { INK_EFFECT, readInkEffect } from './ink-effect.js';
 import { renderStart } from './note-ink-follow.js';
+import { renderFlip } from './note-ink-flip.js';
 import { renderWay } from './note-ink-way.js';
 import { othersOf, renderInto } from './note-ink-parts.js';
 import { barButton, mk } from './note-screen-menus.js';
+import { EFFECTS } from './note-timeline-fx.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('ink-effect', {
@@ -44,6 +46,12 @@ const say = wordsFor('ink-effect', {
   toUp: '{number} up',
   toDown: '{number} down',
   none: 'None',
+  near: 'How close',
+  towards: 'Towards',
+  left: 'The left',
+  right: 'The right',
+  top: 'The top',
+  bottom: 'The bottom',
   color: 'Colour',
   own: 'Its own',
   ink: 'Ink',
@@ -66,6 +74,7 @@ const goes = (less, more) => (n) => (n === 0 ? say('none') : say(n < 0 ? less : 
 const FAR = [-400, -200, -100, -50, -20, 0, 20, 50, 100, 200, 400];
 /** The numbers, as what they can be and how that is said. */
 const NUMBERS = Object.freeze({
+  near: [[1.2, 1.5, 1.8, 2, 3, 4, 5], percent],
   width: [[0.5, 1, 1.5, 2, 3, 4, 5], (n) => `${n}×`],
   strength: [[0.1, 0.25, 0.5, 0.75, 1], percent],
   amount: [[0.1, 0.25, 0.5, 0.75, 1], percent],
@@ -77,8 +86,13 @@ const NUMBERS = Object.freeze({
   pause: [[0, 200, 500, 1000], (n) => `${n / 1000} s`],
 });
 
+const effectOf = (cue) => EFFECTS[cue.props.fx?.name];
+
 /** Which settings an effect has. Those that would change nothing are left out. */
-function settingsOf({ kind, edge, order, wave }) {
+function settingsOf({ kind, edge, order, wave, item }) {
+  if (kind === 'zoom') return ['near', 'towards', 'pace', 'repeat'];
+  if (item)
+    return [...(kind === 'style' ? ['color'] : []), 'edge', ...(edge === 'even' ? [] : ['from']), 'pace', 'repeat'];
   if (kind === 'morph') return ['shape', 'order', ...(order === 'once' ? [] : ['pause']), 'pace', 'repeat'];
   if (kind === 'move') {
     // One that rocks to both sides and back only turns.
@@ -116,6 +130,10 @@ export function renderInkEffect(ctx, tl, cue) {
       return { cues: { update: [{ id: own.id, expected_rev: own.rev, patch: { props_json } }] } };
     });
   box.append(...renderStart(ctx, tl, cue));
+  if (now.kind === 'flip') {
+    box.append(renderFlip(ctx, cue, now));
+    return box;
+  }
   const others = now.kind === 'morph' ? othersOf(ctx, cue) : [];
   const can = (one) => {
     if (one === 'mine') return Boolean(now.part);
@@ -123,6 +141,9 @@ export function renderInkEffect(ctx, tl, cue) {
     return one !== 'lines' || others.length > 0;
   };
   if (now.kind === 'move' && !now.wave) box.append(...renderWay(ctx, cue, now, save));
+  // A photo is wiped from a side, and words are read from their first one.
+  const isPhoto = now.item && effectOf(cue)?.isFor?.includes('photo');
+  const wordFor = (one) => (isPhoto && { start: 'left', end: 'right' }[one]) || one;
   for (const key of settingsOf(now)) {
     const [numbers, words] = NUMBERS[key] ?? [];
     const value = now[key] ?? (key === 'color' ? 'own' : 1);
@@ -134,7 +155,7 @@ export function renderInkEffect(ctx, tl, cue) {
     const list = mk(doc, 'select', 'tk-tl-select');
     list.dataset.k = `tl-ink-${key}`;
     for (const one of all) {
-      const option = mk(doc, 'option', '', words ? words(one) : say(one));
+      const option = mk(doc, 'option', '', words ? words(one) : say(wordFor(one)));
       option.value = String(one);
       list.append(option);
     }

@@ -2,6 +2,7 @@
 // entry of its own, with one row in it that names the change it took back and the entries it wrote.
 import { isPenChange, regrouped } from './core-repo-drawing-parts.mjs';
 import { isFrontChange } from './core-repo-ink-fronts.mjs';
+import { FRAME } from '../web/ink-frames.js';
 import { DRAWING_OWNER } from './core-constraints.mjs';
 import { dataWords, didSomething } from './core-data-undo.mjs';
 import { ROW_NOTE } from './core-data-store.mjs';
@@ -121,9 +122,11 @@ function timelineWords(db, rows, row) {
 const tidied = (db, rows) =>
   // Rubbing out a line, or a part of it, lets go of its first version too.
   !rows.some((r) => r.table_name === 'ink_strokes' && (r.op === 'delete' || isRubbedOut(r))) &&
-  rows.find(
-    (r) => r.table_name === 'view_overrides' && readRow(db, 'view_overrides', r.record_id)?.owner_id === DRAWING_OWNER,
-  );
+  besideIt(db, rows, (row) => row?.owner_id === DRAWING_OWNER);
+/** Whether a frame of a flip-book is what changed (#3402). */
+const framed = (db, rows) => besideIt(db, rows, (row) => row?.name?.startsWith(FRAME));
+const besideIt = (db, rows, isIts) =>
+  rows.find((r) => r.table_name === 'view_overrides' && isIts(readRow(db, 'view_overrides', r.record_id)));
 const wentBack = (row) => row?.op === 'delete';
 
 const isInk = (db, row) => Boolean(row) && readRow(db, 'nodes', row.record_id)?.kind === 'ink';
@@ -177,6 +180,7 @@ function describeRows(db, rows) {
     // What it is on can change with that.
     [isInk(db, node) && find('ink_strokes', 'delete'), 'Rubbed out ink on'],
     [isInk(db, node) && line && isRubbedOut(line) && line, 'Rubbed out ink on'],
+    [!node && !line && framed(db, rows), 'Changed the frames of a drawing on'],
     [tidied(db, rows), wentBack(tidied(db, rows)) ? 'Brought back the first drawing on' : 'Tidied a drawing on'],
     [isInk(db, node) && line, 'Moved a drawing on'],
     [has('kind') && node, became(node, 'kind') === 'section' ? 'Made a group of' : 'Made a note of'],

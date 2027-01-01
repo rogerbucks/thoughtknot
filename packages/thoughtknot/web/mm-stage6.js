@@ -32,6 +32,7 @@
     rawJson: '{ } Raw JSON',
     semanticDiff: 'Semantic Diff',
   });
+  const { screenName, withSign } = window.__TK_WORDS__.names;
 
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -50,7 +51,9 @@
 
   function getContextModes() {
     const reg = window.__TK_VIEW_REGISTRY__;
-    if (reg && typeof reg.getContextModes === 'function') return reg.getContextModes();
+    if (reg && typeof reg.getContextModes === 'function') {
+      return reg.getContextModes().map(([id, name]) => [id, withSign(screenName, name)]);
+    }
     return [
       ['dashboard', say('dashboard')],
       ['all', say('fullMission')],
@@ -78,7 +81,8 @@
     const backMeta = contextModes.find((c) => c[0] === backLens) || null;
     const backLabel = backMeta
       ? backMeta[1].replace(/^[^\s]+\s+/, '')
-      : lensLabels[backLens] || (backLens ? backLens.charAt(0).toUpperCase() + backLens.slice(1) : say('dashboard2'));
+      : screenName(lensLabels[backLens]) ||
+        (backLens ? backLens.charAt(0).toUpperCase() + backLens.slice(1) : say('dashboard2'));
     const card = mk('section', 'mm-card tk-pub-edit-chrome');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');

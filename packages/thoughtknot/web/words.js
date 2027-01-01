@@ -3,7 +3,7 @@
 //
 //   const say = wordsFor('feeds', { updated: 'Updated {when}', found: { one: '{count} item', other: '{count} items' } });
 //   say('found', { count: 3 })
-import { region } from './region.js';
+import { languageSteps, region } from './region.js';
 
 const SOURCE = 'en-GB';
 const HOLE = /\{([a-z][a-zA-Z0-9]*)\}/g;
@@ -29,13 +29,31 @@ function testWords(text, language) {
   return language === 'ar-XB' ? `\u200f${wide}\u200f` : wide;
 }
 
+/** A short mark of the English that a translation was made from. */
+export function stampOf(entry) {
+  let mark = 0x811c9dc5;
+  for (const sign of JSON.stringify(entry)) mark = Math.imul(mark ^ sign.codePointAt(0), 0x01000193);
+  return (mark >>> 0).toString(36);
+}
+
+/** What a kept translation says for a key. One whose English has changed since is out of date, and doesn't count. */
+const stamps = new Map();
+function translated(words, key) {
+  const kept = words?.[key];
+  if (!Array.isArray(kept)) return kept;
+  const source = held.source.get(key);
+  if (source === undefined) return undefined;
+  if (stamps.get(key)?.source !== source) stamps.set(key, { source, stamp: stampOf(source) });
+  return stamps.get(key).stamp === kept[0] ? kept[1] : undefined;
+}
+
 /** The words for a key, with the language they are in: the user's, else its parent such as `pt`, else English. */
 function find(key) {
   const { language } = region();
   const source = held.source.get(key);
   if (TEST_LANGUAGES.includes(language)) return { entry: source, language: SOURCE, test: language };
-  for (let tag = language; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
-    const entry = held.translations.get(tag)?.[key];
+  for (const tag of languageSteps(language)) {
+    const entry = translated(held.translations.get(tag), key);
     if (entry !== undefined) return { entry, language: tag };
   }
   return { entry: source, language: SOURCE };
@@ -59,9 +77,13 @@ export function wordsFor(screen, words) {
       return typeof value === 'number' ? region().number(value) : String(value);
     });
   };
-  /** The words of a key in every language so far, to know something that was named in another one. */
-  const everywhere = (key) => [words[key], ...[...held.translations.values()].map((t) => t[`${screen}.${key}`])];
-  return Object.assign(say, { has, everywhere });
+  /** The words of a key in every language that is here, English first, to know something that was named in another one. */
+  const everywhere = (key) => [
+    words[key],
+    ...[...held.translations.values()].map((t) => translated(t, `${screen}.${key}`)),
+    ...(held.names?.[`${screen}.${key}`] ?? []),
+  ];
+  return Object.assign(say, { has, everywhere, keys: Object.keys(words) });
 }
 
 /* eslint-disable thoughtknot/words-in-a-list -- for whoever adds a translation, never shown in the app */
@@ -98,12 +120,20 @@ export function addTranslation(language, translation) {
   held.translations.set(language, { ...translation });
 }
 
+/**
+ * Adds the words of a file in `translations/`, each with the mark of its English: `{ 'feeds.updated': ['k3x', '…'] }`.
+ * The tests check those files, and not every screen has listed its words when they arrive.
+ */
+export const holdWords = (language, words) => void held.translations.set(language, words);
+
+/** Adds the few names that the app stores in every language, such as `{ 'newTitles.note': ['Neue Notiz', …] }`. */
+export const holdNames = (names) => void (held.names = names);
+
 /** The language that most of the screen is in, for the page's `lang`: a language with no words yet shows English. */
 export function shownLanguage() {
   const { language } = region();
-  for (let tag = language; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
-    if (held.translations.has(tag)) return tag;
-  }
+  const known = languageSteps(language).find((tag) => held.translations.has(tag));
+  if (known) return known;
   return language.split('-')[0] === 'en' && !TEST_LANGUAGES.includes(language) ? language : SOURCE;
 }
 
