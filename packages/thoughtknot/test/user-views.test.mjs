@@ -9,11 +9,14 @@ import { windowPass } from '../src/app-window.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { softDeleteViewOverride, updateViewOverride } from '../src/core-repo-crud.mjs';
 import { mergeFields } from '../src/core-repo-field-merge.mjs';
+import { purgeUserViews } from '../src/core-repo-view-rules.mjs';
 import { createField, deleteField } from '../src/core-repo-fields.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { undoStep } from '../src/core-repo-undo.mjs';
+import { exportCanonicalBundle } from '../src/exit-hatch.mjs';
 import { keepLastView, readLastViews } from '../src/last-views.mjs';
 import { createStudioMcpHandler } from '../src/mcp-handlers.mjs';
+import { collect } from '../src/space-copy-read.mjs';
 import { listViewOverrides } from '../src/user-views.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 
@@ -252,4 +255,34 @@ test('one call can name several owners, and the first tab keeps the name that is
   assert.deepEqual([first.name, JSON.parse(first.deltas_json).icon, more.length], ['Invoices', '🔨', 0]);
   const named = listViewOverrides(fx.studioDb, { ownerId: 'app:view,app:first' }).map((row) => row.owner_id);
   assert.deepEqual(named.sort(), ['app:first', 'app:view']);
+});
+
+test('the views of a note that stays in the Bin stay with it, and come back with it', (t) => {
+  const fx = start(t);
+  const { view, draft, first } = withViews(fx);
+  const count = () => ['app:view', 'app:draft', 'app:first'].map((owner) => fx.live(owner).length);
+  fx.repo.softDeleteNode('jobs', ME);
+  assert.deepEqual(count(), [0, 0, 0]);
+  // Emptying keeps a note that a frozen place still shows, or that something else holds.
+  assert.equal(purgeUserViews(fx.studioDb.db, Number.MAX_SAFE_INTEGER), 0);
+  const step = fx.studioDb.db.prepare('SELECT tx_id FROM revisions ORDER BY rev_id DESC LIMIT 1').pluck().get();
+  assert.equal(undoStep(fx.studioDb, { step }, ME).status, 'done');
+  assert.deepEqual(
+    ['app:view', 'app:draft', 'app:first'].map((owner) => fx.live(owner)[0].id),
+    [view.id, draft.id, first.id],
+  );
+});
+
+test('a copy in another workspace has no draft, and an export does not say which view was open last', (t) => {
+  const fx = start(t);
+  const { view } = withViews(fx);
+  keepLastView(fx.studioDb.db, 'jobs', view.id);
+  const owners = collect(fx.studioDb.db, { ids: ['jobs'] }).rows.view_overrides.map((row) => row.owner_id);
+  assert.deepEqual(owners.sort(), ['app:first', 'app:view']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-user-views-out-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  exportCanonicalBundle(fx.studioDb, dir);
+  const meta = fs.readFileSync(path.join(dir, 'tables', 'vault_meta.jsonl'), 'utf8');
+  assert.match(meta, /schema_version/);
+  assert.doesNotMatch(meta, new RegExp(`last_views|${view.id}`));
 });

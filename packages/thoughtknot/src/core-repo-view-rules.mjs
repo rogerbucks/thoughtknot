@@ -41,11 +41,15 @@ export function dropRules(db, id, cols) {
   );
 }
 
-/** What was removed before `asAt` goes for good with the rest of the Bin, and so does what was tried. */
+/**
+ * What was removed before `asAt` goes for good with the rest of the Bin, and so does what was tried. The views of a note that
+ * is still in the Bin wait for that note: it can be put back, and when it goes they go with it.
+ */
 export function purgeUserViews(db, asAt) {
   const gone = db
     .prepare(
       `SELECT v.id FROM view_overrides v WHERE v.owner_id IN (${USER_VIEWS_SQL}) AND v.deleted_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.id = v.target_container_id AND n.deleted_at IS NOT NULL)
          AND (SELECT MAX(rev_id) FROM revisions r WHERE r.table_name = 'view_overrides' AND r.record_id = v.id) <= ?`,
     )
     .pluck()
