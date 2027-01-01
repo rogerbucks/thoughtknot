@@ -80,3 +80,14 @@ export function pruneToFilter({ activeId, nodesById, placementsByParent, evaluat
     visibleCount: counted.filter(([, hit]) => hit).length,
   };
 }
+
+/**
+ * The laid out page that the Publisher page shows for the chosen area, or null for the live page (#3884).
+ * A page that is in no area can be picked in every area, but it doesn't show by itself there: then each area would look
+ * the same.
+ */
+export function pageToShow(pages, scope, pickedId = null) {
+  if (pickedId === '__live__') return null;
+  const here = pages.filter((p) => p && inScope(p, scope));
+  return here.find((p) => p.id === pickedId) || here.find((p) => isAllAreas(scope) || p.topic === scope) || null;
+}

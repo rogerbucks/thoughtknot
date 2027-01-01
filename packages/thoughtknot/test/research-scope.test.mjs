@@ -1,5 +1,6 @@
 // One research area choice for every research screen, and counts that match the screen (#3336).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { useRegion } from '../web/region.js';
 import { evaluateFocusFilter } from '../web/focus-filter.js';
@@ -7,6 +8,7 @@ import {
   ALL_AREAS,
   buildAreaOptions,
   inScope,
+  pageToShow,
   pruneToFilter,
   saveAreaFor,
   sourcesInScope,
@@ -315,3 +317,25 @@ function makeFocusContext(scope) {
   };
   return { ctx, areaChanges, ribbon: () => focusHost };
 }
+
+test('The Publisher page follows the chosen topic (#3884)', () => {
+  const pages = [
+    { id: 'shared', topic: 'default' },
+    { id: 'garden-page', topic: 'garden' },
+  ];
+  assert.equal(pageToShow(pages, 'garden')?.id, 'garden-page');
+  assert.equal(pageToShow(pages, 'kitchen'), null, 'a topic with no page of its own shows what is in it');
+  assert.equal(pageToShow(pages, 'kitchen', 'garden-page'), null, 'a page of another topic does not stay');
+  assert.equal(pageToShow(pages, 'kitchen', 'shared')?.id, 'shared', 'a shared page can still be picked');
+  assert.equal(pageToShow(pages, ALL_AREAS)?.id, 'shared');
+  assert.equal(pageToShow(pages, 'garden', '__live__'), null);
+});
+
+test('The Publisher page is drawn again when its records change, and it scrolls (#3884)', () => {
+  const read = (name) => readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
+  const renderAll = read('app.js').split('function renderAll() {')[1].split('\n}')[0];
+  assert.match(renderAll, /state\.surface === 'publisher'\) drawPublisherPage\(\)/);
+  const rule = read('styles.css').match(/\n\.publisher-wrap \{([^}]*)\}/)[1];
+  assert.match(rule, /overflow: auto/);
+  assert.match(rule, /min-height: 0/);
+});

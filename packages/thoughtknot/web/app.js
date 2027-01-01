@@ -24,6 +24,7 @@ import {
   hasNoArea,
   inScope,
   isAllAreas,
+  pageToShow,
   saveAreaFor,
 } from './research-scope.js';
 import './language-settings.js';
@@ -833,6 +834,10 @@ async function chooseArea(scope) {
 
 /** One research area choice, made in the sidebar or in a container, for every research screen (#3336). */
 async function setResearchScope(scope) {
+  if (scope !== state.researchScope) {
+    if (state.activePageId !== '__live__') state.activePageId = null;
+    el.publisherWrap?.scrollTo?.({ top: 0 });
+  }
   state.researchScope = scope;
   state.activeTopic = saveAreaFor(scope, state.topics);
   state.selectedId = null;
@@ -1828,6 +1833,7 @@ function renderAll() {
   updateReviewBadge();
   if (state.surface === 'research') renderResearchLens();
   if (state.surface === 'review') renderReviewView();
+  if (state.surface === 'publisher') drawPublisherPage();
 }
 
 function setTool(name) {
@@ -2954,6 +2960,7 @@ function showSurface({ skipStage2Load = false } = {}) {
   el.publisherWrap.hidden = !isPub;
   if (el.stage2Wrap) el.stage2Wrap.hidden = !isStage2;
   markNoteScreen();
+  document.body.classList.toggle('is-publisher-page', isPub);
   if (el.researchWrap) el.researchWrap.hidden = !isResearch;
   if (el.reviewWrap) el.reviewWrap.hidden = !isReview;
   el.btnViewCanvas?.classList.toggle('active', !isPub && !isStage2 && !isResearch && !isReview);
@@ -2984,13 +2991,14 @@ function showSurface({ skipStage2Load = false } = {}) {
     if (!skipStage2Load) stage2Workspace?.load();
     return;
   }
-  if (!isPub) return;
+  if (isPub) drawPublisherPage();
+}
+
+function drawPublisherPage() {
   const topic = state.activeTopic || 'workspace-main';
-  const topicPages = state.pages.filter((p) => p && inScope(p, state.researchScope));
-  const activePage =
-    state.activePageId === '__live__'
-      ? null
-      : topicPages.find((p) => p.id === state.activePageId) || topicPages[0] || null;
+  const inArea = (records) => records.filter((r) => r && inScope(r, state.researchScope));
+  const topicPages = inArea(state.pages);
+  const activePage = pageToShow(state.pages, state.researchScope, state.activePageId);
   const effectivePresetId = state.presetOverridden
     ? state.presetId
     : activePage?.preset_id || state.presetId || 'tufte-doc';
@@ -3022,8 +3030,8 @@ function showSurface({ skipStage2Load = false } = {}) {
         title: scopeLabel(),
         presetId: effectivePresetId,
         items: state.items,
-        goals: state.goals,
-        risks: state.risks,
+        goals: inArea(state.goals),
+        risks: inArea(state.risks),
         questions: state.questions,
         boardels: onCanvas(state.boardels),
         annotations: state.comments,

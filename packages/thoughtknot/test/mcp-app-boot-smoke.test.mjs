@@ -587,6 +587,45 @@ test('beside an assistant, a link opens the named note, uses the set address, an
   assert.equal(options.host.checkUrl('a'), '');
 });
 
+test('beside an assistant, the Publisher page shows the goals, outcomes and pages of the chosen topic only (#3884)', async () => {
+  const html = buildMcpAppHtml({ mcpBridgeJs: '' });
+  const snap = makeFixtureSnapshot();
+  snap.topics = ['garden', 'kitchen'].map((id) => ({ id, name: id, rev: 1 }));
+  for (const key of ['goals', 'outcomes'])
+    snap.missionStores[key] = [
+      { id: `${key}-g`, title: `Garden ${key}`, topic: 'garden' },
+      { id: `${key}-k`, title: `Kitchen ${key}`, topic: 'kitchen' },
+      { id: `${key}-n`, title: `Any ${key}` },
+    ];
+  snap.pages = [
+    { id: 'shared', title: 'Shared page', topic: 'default' },
+    { id: 'own', title: 'Garden page', topic: 'garden' },
+  ];
+  const { win, byId, ctx } = createFakeBrowserContext(html, {
+    bridgeGlobals: { __tkStudioCallTool: async () => ({ structuredContent: snap }) },
+  });
+  extractInlineScripts(html).forEach((src, i) =>
+    new vm.Script(src, { filename: `mcp-app-publish-${i}.js` }).runInContext(ctx),
+  );
+  win.__tkStudioUpdate(snap);
+  byId.get('lensMission').click();
+  byId.get('lensPublisher').click();
+  const shown = async (topic) => {
+    byId.get('topicSelect').value = topic;
+    byId.get('topicSelect').onchange();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return collectText(byId.get('lensStage'));
+  };
+  assert.equal(byId.get('researchAreaWrap').hidden, false, 'the topic can be chosen here');
+  const kitchen = await shown('kitchen');
+  for (const words of [/Kitchen goals/, /Kitchen outcomes/, /Any goals/]) assert.match(kitchen, words);
+  assert.doesNotMatch(kitchen, /Garden (?:goals|outcomes)/);
+  const garden = await shown('garden');
+  assert.match(garden, /Garden page/);
+  assert.doesNotMatch(garden, /Kitchen/);
+  assert.match(await shown('kitchen'), /Kitchen goals/, 'the page of the other topic does not stay');
+});
+
 const signedOut = { ok: false, status: 401, json: async () => ({ code: 'auth', error: 'Sign in required' }) };
 
 /** Runs the real web/app.js signed out, then answers its later requests with `respond`. */
@@ -638,7 +677,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.fetch = first;
   vm.runInContext(fs.readFileSync(path.join(WEB_DIR, 'space-address.js'), 'utf8'), ctx);
   const run = new vm.Script(
-    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, newCards });\n})()`,
+    `(async () => {\n${appSrc}\nkeepState(state, { openRecord, showFields, createNoteAt, newCards, chooseArea });\n})()`,
     {
       filename: 'web-app-boot.js',
     },
@@ -659,6 +698,38 @@ test('in the browser app, a check refreshes the copies the other screens save fr
   Object.assign(state, { activeTopic: 'garden', researchScope: 'garden', items: [{ id: 'it1', rev: 1 }] });
   await options.host.onChecked();
   assert.equal(state.items[0].rev, 2);
+});
+
+test('in the browser app, choosing a topic draws the Publisher page of that topic (#3884)', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const of = (kind) => ['garden', 'kitchen'].map((topic) => ({ id: `${topic}-${kind}`, topic }));
+  const stored = { goals: of('goal'), risks: of('risk'), pages: [{ id: 'own', topic: 'garden' }] };
+  const { byId, ctx, state, calls } = await bootWebApp(indexHtml, async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ records: stored[String(url).split('/collections/')[1]] ?? [] }),
+  }));
+  const drawn = [];
+  ctx.buildLivePublisherModel = ({ goals, risks }) => drawn.push([...goals, ...risks].map((one) => one.id));
+  ctx.buildCuratedPublisherModel = ({ page }) => drawn.push(page.id);
+  const topics = ['garden', 'kitchen'].map((id) => ({ id, name: id }));
+  Object.assign(state, {
+    topics,
+    surface: 'publisher',
+    researchScope: '*',
+    activeTopic: 'garden',
+    activePageId: 'own',
+  });
+  const press = async (name) => {
+    await calls.chooseArea(name);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  await press('kitchen');
+  assert.deepEqual(drawn.at(-1), ['kitchen-goal', 'kitchen-risk']);
+  assert.equal(state.activePageId, null);
+  await press('garden');
+  assert.equal(drawn.at(-1), 'own');
+  assert.ok(byId.get('publisher-wrap'));
 });
 
 test('after private notes were closed, the page opens where the user was and says why', async () => {
