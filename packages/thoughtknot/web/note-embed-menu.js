@@ -6,7 +6,7 @@ import { readEmbed, writeEmbed } from './note-embed-line.js';
 import { isNumberKind } from './field-values.js';
 import { startIn, startsOn } from './note-embed-places.js';
 import { addEmbed, followAgain, freezePlace, lineOf } from './note-embed-put.js';
-import { showAsKept, takeOutHere, viewHere, viewRows } from './note-embed-view.js';
+import { numberToAdd, showAsKept, takeOutHere, viewHere, viewRows } from './note-embed-view.js';
 import { readEverything } from './note-load.js';
 import { icon, menuRow, mk } from './note-screen-menus.js';
 import { openSince } from './note-since.js';
@@ -202,7 +202,7 @@ export function choosePlace(ctx, body, noteId, run) {
     if (found.length === 0) list.append(mk(doc, 'p', 'tk-nm-note', say('none')));
     for (const one of found.slice(0, MOST_LISTED)) {
       const { node, as, title: label } = one;
-      const go = () => run(() => addEmbed(ctx, noteId, { id: node.id, as }));
+      const go = () => run(() => addEmbed(ctx, noteId, { id: node.id, as, n: numberToAdd(ctx, noteId, node.id) }));
       list.append(menuRow(doc, { key: `place-${node.id}-${as}`, label, hint: hintOf(ctx, one), run: go }));
     }
     const more = found.length - MOST_LISTED;
@@ -332,10 +332,11 @@ export function openPlaceMenu({ ctx, box, at, query = '', noteId, rows = [], ins
     close();
     if (one.run) return void one.run();
     const { node, as } = one;
+    const n = numberToAdd(ctx, noteId, node.id);
     // Known by now, unless the first thing was chosen at once. Then the words stay as they are typed until it is.
-    if (start === 'follows') return void insert(writeEmbed({ id: node.id, as }));
+    if (start === 'follows') return void insert(writeEmbed({ id: node.id, as, n }));
     void startsOn(ctx, noteId, node.id).then(
-      (kept) => insert(writeEmbed({ id: node.id, as, kept })),
+      (kept) => insert(writeEmbed({ id: node.id, as, n, kept })),
       (err) => ctx.setStatus(say('notShown', { why: err.message })),
     );
   };

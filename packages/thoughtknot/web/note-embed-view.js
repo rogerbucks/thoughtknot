@@ -20,11 +20,14 @@ export const layoutHere = (layout, hasItems) => {
   return EMBED_VIEWS.includes(as) ? as : hasItems ? 'table' : 'card';
 };
 
-const rowsOf = ({ local }, { noteId, id, n }) =>
-  (local.savedHere ?? []).filter((row) => {
-    const { to, n: nth = null } = parse(row.deltas_json);
-    return row.target_container_id === noteId && to === id && nth === (n ?? 0);
+/** The rows for all places of one note in another, each with the number of its place. */
+const allRows = ({ local }, noteId, id) =>
+  (local.savedHere ?? []).flatMap((row) => {
+    const { to, n = null } = parse(row.deltas_json);
+    return row.target_container_id === noteId && to === id && n !== null ? [{ row, n }] : [];
   });
+const rowsOf = (ctx, { noteId, id, n }) =>
+  allRows(ctx, noteId, id).flatMap((one) => (one.n === (n ?? 0) ? [one.row] : []));
 
 /** The saved view that a place shows, or null where it shows the note as it is kept. */
 export function viewHere(ctx, place) {
@@ -38,15 +41,27 @@ const dropView = async (ctx, line) => {
   for (const row of rowsOf(ctx, line)) await remove(ctx, row);
 };
 
-/** A number for this line, where another one in the same note shows the same thing and could not be told from it. */
-function numberFor({ local }, { noteId, id, n }) {
-  const note = local.nodes.find((one) => one.id === noteId);
-  const all = allWords(note)
+const linesOf = ({ local }, noteId, id) =>
+  allWords(local.nodes.find((one) => one.id === noteId))
     .flatMap((words) => words.split('\n'))
     .flatMap((text) => readEmbed(text) ?? [])
     .filter((one) => one.id === id);
+const nextNumber = (...lists) => Math.max(0, ...lists.flat().map((one) => one.n ?? 0)) + 1;
+
+/** A number for this line, where another one in the same note shows the same thing and could not be told from it. */
+function numberFor(ctx, { noteId, id, n }) {
+  const all = linesOf(ctx, noteId, id);
   if (all.filter((one) => (one.n ?? 0) === (n ?? 0)).length < 2) return n ?? null;
-  return Math.max(0, ...all.map((one) => one.n ?? 0)) + 1;
+  return nextNumber(all, allRows(ctx, noteId, id));
+}
+
+/**
+ * The number for a place that is added. It starts as the note is kept, and not with the view of one that is there, or of one
+ * that was typed away and can come back by Undo.
+ */
+export function numberToAdd(ctx, noteId, id) {
+  const rows = allRows(ctx, noteId, id);
+  return rows.some((one) => one.n === 0) ? nextNumber(linesOf(ctx, noteId, id), rows) : null;
 }
 
 async function showViewHere(ctx, line, view) {

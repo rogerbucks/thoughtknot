@@ -48,9 +48,9 @@ async function changeWords(ctx, id, partOf, change, message, { place = null, isN
 const titleOf = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || say('untitled');
 
 /** Shows something after the last words of a note, and goes there. A new table is there to be filled in, so it follows. */
-export async function addEmbed(ctx, noteId, { id, as, title = titleOf(ctx, id), isNew = false }) {
+export async function addEmbed(ctx, noteId, { id, as, n = null, title = titleOf(ctx, id), isNew = false }) {
   const kept = isNew ? null : await startsOn(ctx, noteId, id);
-  const line = writeEmbed({ id, as, kept });
+  const line = writeEmbed({ id, as, n, kept });
   const add = (words) => (words.trim() ? `${words.trimEnd()}\n\n${line}` : line);
   const message = say('added', { title });
   await changeWords(ctx, noteId, firstWords, add, message, { place: { id, kept }, isNew: true });

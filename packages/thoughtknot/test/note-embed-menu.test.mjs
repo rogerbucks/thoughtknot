@@ -333,3 +333,22 @@ test('a place shows the note as it is kept when the view goes, and Undo brings b
   await wait();
   assert.ok(!fx.boxes()[0].classList.contains('is-fixed'));
 });
+
+test('a place that is added starts as the note is kept, also beside one with a view and after one was typed away', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const { numberToAdd } = await import('../web/note-embed-view.js');
+  const { addEmbed } = await import('../web/note-embed-put.js');
+  const ctx = fx.ws.inner();
+  const noteId = ctx.local.activeContainerId;
+  const n = numberToAdd(ctx, noteId, 'jobs');
+  assert.equal(n, 1);
+  await addEmbed(ctx, noteId, { id: 'jobs', as: 'table', n });
+  await wait();
+  assert.deepEqual(
+    fx.boxes().map((box) => box.classList.contains('is-fixed')),
+    [true, false],
+  );
+  assert.equal(numberToAdd(ctx, noteId, 'gate'), null, 'another note needs none');
+});
