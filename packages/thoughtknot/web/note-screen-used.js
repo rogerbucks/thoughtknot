@@ -16,6 +16,9 @@ const say = wordsFor('noteScreenUsed', {
   untitledNote: 'an untitled note',
   shown: { one: 'shown in {count} note', other: 'shown in {count} notes' },
   words: { one: 'in the words of {count} note', other: 'in the words of {count} notes' },
+  linkedNotes: { one: '{count} linked note', other: '{count} linked notes' },
+  inNotes: { one: 'In {count} note', other: 'In {count} notes' },
+  named: '{uses}: {names}',
   links: { one: '{count} link', other: '{count} links' },
   shownIn: { one: 'Shown in {count} note', other: 'Shown in {count} notes' },
   youHere: 'You are here',
@@ -50,6 +53,7 @@ export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
 export const allLinks = (local) => [...local.edges.filter(isLink), ...fromTables(local)];
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
+const MOST_NAMES = 5;
 const titleOf = (node) => node?.title || untitled();
 const nameOf = (text) =>
   String(text ?? '')
@@ -319,6 +323,20 @@ export function usedRow(ctx, node, key) {
   return menuRow(ctx.doc, { key, label: say('whereUsed'), hint: inWords(uses) || say('onlyHere'), run });
 }
 
+/** The other notes that an item has links with, in both directions, or is shown in the words of. Each is counted once. */
+const linkedTo = ({ linksTo, linkedFrom, inText }) => [
+  ...new Map([...linksTo, ...linkedFrom].map((l) => [l.node.id, l.node]).concat(inText.map((n) => [n.id, n]))).values(),
+];
+
+/** What the sign says: the notes it is linked with, or else in how many notes it shows. With their names, for the tooltip. */
+function signOf(uses) {
+  const linked = linkedTo(uses);
+  const notes = linked.length > 0 ? linked : uses.shownIn;
+  const words = say(linked.length > 0 ? 'linkedNotes' : 'inNotes', { count: notes.length });
+  const names = region().list(notes.slice(0, MOST_NAMES).map(titleOf));
+  return { count: notes.length, words, title: say('named', { uses: words, names }) };
+}
+
 /** A small count on each item that is in another note too or has links. */
 export function markUsed(ctx) {
   const { doc, local, ui } = ctx;
@@ -330,15 +348,19 @@ export function markUsed(ctx) {
     if (!isItem(node) || isShownInWords(el)) continue;
     const uses = usesOf(local, id);
     if (uses.count === 0) continue;
+    const sign = signOf(uses);
+    const where = say('whereIsUsed', { title: titleOf(node), uses: inWords(uses) });
     const button = barButton(doc, {
       key: `used-${id}`,
-      label: say('whereIsUsed', { title: titleOf(node), uses: inWords(uses) }),
-      text: String(uses.count),
-      iconName: 'link',
+      label: `${sign.title}. ${where}`,
+      text: '',
+      iconName: 'joined',
       cls: 'tk-used',
       menu: true,
       run: (b) => openUsed(ctx, node, b),
     });
+    button.title = sign.title;
+    button.append(mk(doc, 'span', 'tk-used-words', sign.words), mk(doc, 'span', 'tk-used-count', String(sign.count)));
     Object.assign(button.dataset, { panel: 'used', each: '1' });
     head.appendChild(button);
   }

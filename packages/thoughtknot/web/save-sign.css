@@ -78,7 +78,7 @@ body:has(#stage2-wrap:not([hidden])) #save-sign-slot {
 }
 
 @media (pointer: fine) {
-  #save-sign-slot .tk-save-sign {
+  html:not([data-tk-access]) #save-sign-slot .tk-save-sign {
     min-height: 28px;
   }
 }

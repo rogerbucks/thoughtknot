@@ -216,6 +216,26 @@ test('in a schedule a bar goes by as many days as it is dragged, and its end goe
   assert.deepEqual([fx.valueOf('gate'), fx.valueOf('seeds'), fx.valueOf('seeds', 'Duration')], [on(13), null, 5]);
 });
 
+test('dragged by the Move button, a bar starts on the day where it is let go', async (t) => {
+  const fx = await openDated(t, 'schedule', { linked: true });
+  const time = fx.all().find((el) => el.classList.contains('tk-sch-time'));
+  const width = (Number(time.dataset.until) - Number(time.dataset.from)) * 10;
+  time.getBoundingClientRect = () => ({ left: 0, right: width, width, top: 0, bottom: 100, height: 100 });
+  const at = (day) => (dayOf(on(day)) - Number(time.dataset.from)) * 10;
+  await fx.select('gate');
+  fx.item('gate').getBoundingClientRect = () => ({
+    ...{ left: at(10), right: at(13), width: 30, top: 0, bottom: 20, height: 20 },
+  });
+  const button = fx.byKey('item-move');
+  const press = { target: button, pointerId: 1, pointerType: 'mouse', button: 0, clientX: at(3), clientY: 300 };
+  button.closest('.tk-note-screen').dispatch('pointerdown', press);
+  await fx.point('pointermove', time, { clientX: at(12) + 5, clientY: 60 });
+  await fx.point('pointermove', time, { clientX: at(12) + 6, clientY: 60 });
+  await fx.point('pointerup', time, { clientX: at(12) + 6, clientY: 60 });
+  await rest();
+  assert.deepEqual([fx.valueOf('gate'), fx.valueOf('gate', 'End')], [on(12), on(14)]);
+});
+
 test('a length that is no number of days is kept, and counts as one day', async (t) => {
   const fx = await openDated(t, 'schedule');
   const { field } = await post(fx, '/fields', { name: 'Takes', kind: 'duration' });

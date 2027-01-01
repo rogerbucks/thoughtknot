@@ -9,12 +9,15 @@ import { bindEditing } from './note-screen-edit.js';
 import { bindHighlights } from './note-screen-highlight-bar.js';
 import { bindPickedInk } from './note-screen-ink-drag.js';
 import { bindKeys, stopOf } from './note-screen-keys.js';
-import { bindPicking, ITEM } from './note-screen-pick.js';
+import { bindPicking, ITEM, stopPicking } from './note-screen-pick.js';
 import { createSlash } from './note-screen-slash.js';
 import { openTextTable, pressTable } from './note-text-table.js';
 import { bindToDos } from './note-screen-to-do.js';
 
 const SECOND_PRESS_MS = 500;
+/** What a press does something on by itself, and how far one can slip, in pixels, and still be a press. */
+const PRESSABLE = 'a, button, summary, select, input, textarea, label, audio, video, [role="button"]';
+const SLIP = 5;
 
 /** The second press of a double press on a link lands on the page that the first one opened, and does nothing. */
 function dropSecondPress({ ui, local }) {
@@ -49,7 +52,30 @@ function selectBeforeTyping({ doc, ui, local }) {
   on('dblclick', (ev) => wasTyping && nameAt(ev) && ev.stopPropagation());
 }
 
+/** A press on an empty place lets go of what is selected. One that ends a drag, or is on something to press, does not. */
+function letGoOutside(ctx) {
+  const { ui, local } = ctx;
+  let from = null;
+  ui.scroll.addEventListener?.('pointerdown', (ev) => (from = [ev.clientX, ev.clientY]), true);
+  ui.scroll.addEventListener?.(
+    'click',
+    (ev) => {
+      const el = ev.target?.closest?.(ITEM);
+      if ((el && !el.classList.contains('is-root')) || ev.target?.closest?.(PRESSABLE)) return;
+      // While a look is being copied, this press only ends that.
+      if (local.painter || ev.shiftKey || ev.ctrlKey || ev.metaKey || ctx.inkController?.getState().drawMode) return;
+      if (from && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > SLIP) return;
+      if (local.picked) {
+        ev.stopPropagation();
+        stopPicking(ctx);
+      } else if (local.selectedNodeId) ctx.selectItem(null);
+    },
+    true,
+  );
+}
+
 export function bindWork(ctx) {
+  letGoOutside(ctx);
   dropSecondPress(ctx);
   selectBeforeTyping(ctx);
   watchPresses(ctx);

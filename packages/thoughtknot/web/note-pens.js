@@ -523,8 +523,8 @@ function lookAgain(ctx) {
   ctx.resized = setTimeout(() => ctx.renderStage(), 200);
 }
 
-/** How wide the two round buttons are, in pixels, with some room to spare. */
-const ROUND_ONES = 110;
+/** How wide the three round buttons are, in pixels, with some room to spare. */
+const ROUND_ONES = 166;
 
 /** The pens of the note screen, and what happens when the user stops drawing. */
 export function bindPens(ctx, screen) {
