@@ -2,7 +2,7 @@
 // drawn and when something only moved (#3942).
 
 import { focusKept } from './all-notes.js';
-import { canvasOf, isAtEdge } from './item-place.js';
+import { canvasOf, canShrink } from './item-place.js';
 import { placeFor } from './item-size.js';
 import { arriveAtSpot } from './note-link.js';
 import { takeMoved } from './note-moved.js';
@@ -83,7 +83,7 @@ export function drawMoved(ctx, was, moved) {
   const ids = new Set(moved.places.map(([place]) => place.id));
   const slots = [...canvas.children].filter((slot) => ids.has(placeFor(slot)?.id));
   // A canvas that gets smaller would take the view along.
-  if (moved.inks.length > 0 || isAtEdge(canvas, slots)) local.viewWas = viewNow(ctx);
+  if (moved.inks.length > 0 || canShrink(canvas, slots)) local.viewWas = viewNow(ctx);
   drawThese(ctx, moved.pictures);
   takeMoved(ctx, was, moved);
   showMoved(ctx, moved);
