@@ -29,6 +29,7 @@ const say = wordsFor('noteRowLinks', {
   unread: 'The links to tables could not be read.',
   again: 'Try again',
   saved: '{name} is now {rows}.',
+  savedOnly: '{name} was saved.',
   cleared: '{name} was cleared.',
   noRow: 'No row in {table} is called "{typed}", or more than one is. Pick one in the list.',
   inBin: '{name} is in the Bin.',
@@ -125,12 +126,14 @@ function saveChange(ctx, open, known, { put, out, redraw, isOff = false }) {
   };
   job.refused = () => made.forEach((one) => (one.isMade = false));
   job.done = () => {
-    // A choice that was made meanwhile is not drawn over.
-    if (open.chosen) return;
+    // A choice that was made meanwhile is not drawn over, and nor is what is being typed.
+    open.isStale = Boolean(open.chosen || open.isInUse?.());
+    if (open.isStale) return;
     open.saw = null;
     redraw();
   };
-  job.said = () => {
+  job.said = (isRead) => {
+    if (!isRead) return say('savedOnly', { name: field.name });
     const rows = rowsOf(known, field).map(({ name }) => name).join(', '); // prettier-ignore
     return rows ? say('saved', { name: field.name, rows }) : say(isOff ? 'tookOff' : 'cleared', { name: field.name });
   };
@@ -144,7 +147,10 @@ function pickBox(ctx, open, { known, rows, redraw }) {
   const pick = linkBox(ctx, about, refsOf(rows).join('\n') || null, { onPick: () => done() });
   const { box, list, told } = pick;
   // What was picked stays when the panel is drawn again, until it is saved.
-  pick.chosen = open.chosen ?? rows.map((one) => pick.chosen.find(({ ref }) => ref && ref === one.ref) ?? one);
+  const isKnown = ({ ref }) => ref && known.links.has(ref);
+  pick.chosen =
+    open.chosen ?? rows.map((one) => (isKnown(one) && pick.chosen.find(({ ref }) => ref === one.ref)) || one);
+  open.isInUse = () => box.isConnected && (box.value.trim() !== '' || !list.hidden);
   if (open.chosen) pick.picked = { isMany: true };
   if (pick.chosen.length > 0) box.placeholder = say('another');
   open.saw ??= pick.chosen;
@@ -152,8 +158,14 @@ function pickBox(ctx, open, { known, rows, redraw }) {
     open.chosen = pick.chosen;
     picking(ctx, known, field);
   };
+  const nothing = () => {
+    pickedNothing(ctx, known, field);
+    if (!open.isStale || open.isInUse()) return;
+    Object.assign(open, { isStale: false, saw: null });
+    redraw();
+  };
   const finish = async () => {
-    if (!open.chosen) return void pickedNothing(ctx, known, field);
+    if (!open.chosen) return void nothing();
     const lost = open.chosen.filter((one) => one.words && !one.add).map(({ name }) => name);
     const chosen = open.chosen.filter((one) => one.ref || one.add);
     const change = changeOf(open.saw, chosen);
@@ -161,7 +173,7 @@ function pickBox(ctx, open, { known, rows, redraw }) {
     if (lost.length > 0) ctx.setStatus(say('noRow', { table, typed: lost.join(', ') }));
     // What is picked from now on is another change.
     Object.assign(open, { chosen: null, saw: chosen });
-    if (change.put.length + change.out.length === 0) return void pickedNothing(ctx, known, field);
+    if (change.put.length + change.out.length === 0) return void nothing();
     await saveChange(ctx, open, known, { ...change, redraw });
   };
   const done = () => {
@@ -226,6 +238,9 @@ function fill(ctx, open) {
   const { node, field } = open;
   const body = screen.body[PANEL];
   const known = knownOf(ctx, node.id);
+  // Another panel may have made this field meanwhile.
+  const isMade = ({ table, name }) => table === field.table && name.toLowerCase() === field.name.toLowerCase();
+  field.field ??= known.fields.find(isMade)?.field;
   const rows = rowsOf(known, field);
   const redraw = () => {
     if (screen.panels.current() !== PANEL || ctx.local.openRowLink !== open) return;

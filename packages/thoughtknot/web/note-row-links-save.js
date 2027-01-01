@@ -123,7 +123,10 @@ async function deliver(ctx, known, job) {
     return 'refused';
   }
   const answer = out.answers.at(-1);
-  await readKnown(ctx, known).catch(() => {});
+  const isRead = await readKnown(ctx, known).then(
+    () => true,
+    () => false,
+  );
   if (answer.field) job.field.field = answer.field;
   known.jobs.delete(key);
   ctx.saving?.saved(sign);
@@ -138,6 +141,6 @@ async function deliver(ctx, known, job) {
   await ctx.loadStage();
   known.draw?.();
   job.done?.();
-  sayDone(ctx, job.said(), undoable(out));
+  sayDone(ctx, job.said(isRead), undoable(out));
   return 'saved';
 }
