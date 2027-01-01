@@ -330,6 +330,7 @@ export function again(ctx, model) {
 
 /** Looks whether the notes were read again since, or the user sorts or filters another way now. */
 export function lookAgain(ctx, model) {
+  ctx.readsItself = true;
   const query = model.fields ? JSON.stringify(queryOf(ctx, model)) : null;
   const isSame = model.shown === ctx.shown && (model.query === null || model.query === query);
   Object.assign(model, { shown: ctx.shown, query });

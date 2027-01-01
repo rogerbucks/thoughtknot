@@ -281,6 +281,9 @@ function mountContainer(ctx, parentEl, nodeId, { depth, placementPath, ancestorI
   }
   if (!collapsed) (depth === 0 || group ? renderNotePage : renderContainerLeadBody)(doc, node, frame, ctx);
   const body = mk(doc, 'div', `tk-container-body layout-body-${layoutMode}`);
+  // Before it is on the screen, so that nothing in it is styled twice.
+  const space = callbacks.spaceIn?.(nodeId);
+  if (space) body.style.setProperty?.('--tk-space', String(space));
   frame.appendChild(body);
   parentEl.appendChild(frame);
   if (collapsed) return;

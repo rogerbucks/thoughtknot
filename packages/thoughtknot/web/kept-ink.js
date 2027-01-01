@@ -210,13 +210,13 @@ function measure(one) {
 }
 
 /** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
-const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
+const goesOver = ({ one: { drawings }, left, top, size, shifts }) =>
   drawings.some(({ lines, isFree }, i) =>
     lines.some(({ points, size: own }) => {
       const at = around(points);
       const by = isFree ? size : own;
       const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
-      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const { width: w, height: h } = size;
       return at.left * by.width + x < -2 || at.right * by.width + x > w || at.top * by.height + y < -2 || at.bottom * by.height + y > h; // prettier-ignore
     }),
   );
@@ -227,13 +227,13 @@ const goesOver = ({ one: { el, drawings }, left, top, size, shifts }) =>
  */
 function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
   const isShut = el.classList.contains('is-folded') || Boolean(el.parentElement?.classList.contains('is-mini'));
-  const isFar = drawings.some(({ lines, isFree }, i) =>
+  // With the height from before the drawing was added, or the page would be laid out again for it.
+  const isFar = ({ lines, isFree }, i) =>
     lines.some(
       ({ points, size: own }) =>
-        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > el.offsetHeight + ROUND,
-    ),
-  );
-  svg?.classList.toggle('is-cut', isShut && isFar);
+        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > size.height + ROUND,
+    );
+  svg?.classList.toggle('is-cut', isShut && drawings.some(isFar));
 }
 
 /** A canvas has no edge for drawings either. True when it had to move for one on the left of its start or above it. */
@@ -330,8 +330,10 @@ export function drawKeptInk(all, again = null) {
   for (const one of its) one.again = again;
   // What is in an item can get higher while the item doesn't. Then it scrolls, and has to cut off again.
   for (const one of its)
-    for (const type of one.el.classList.contains('is-root') ? [] : GROWS)
-      one.el.addEventListener?.(type, () => one.opened?.length > 0 && redraw([one]), true);
+    if (!one.el.classList.contains('is-root')) {
+      one.grew = () => one.opened?.length > 0 && redraw([one]);
+      for (const type of GROWS) one.el.addEventListener?.(type, one.grew, true);
+    }
   for (const one of its) {
     // What it is in says how much room there is, and the item itself how high it is.
     const watched = one.w ? one.el.parentElement : one.el;
@@ -344,6 +346,18 @@ export function drawKeptInk(all, again = null) {
       // On a map one can grow, and push others away, while the note keeps its size.
       whenPlaced(one.el, () => redraw([one]));
     }
+  }
+}
+
+/** Takes away what is drawn on one element, to draw it from what is stored now. */
+export function dropKept(el) {
+  for (const key of [el, el.parentElement]) {
+    const one = held.get(key);
+    if (one?.el !== el) continue;
+    openEdges([{ one, isOver: false }]);
+    one.svg?.remove();
+    if (one.grew) for (const type of GROWS) el.removeEventListener?.(type, one.grew, true);
+    held.delete(key);
   }
 }
 

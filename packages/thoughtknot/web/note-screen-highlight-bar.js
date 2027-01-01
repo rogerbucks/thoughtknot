@@ -330,7 +330,9 @@ function draw(ctx, done) {
   );
   hostEl.classList?.toggle('has-mark', buttons.length > 0);
   // On a phone a message goes above the bar, however many rows that has.
-  hostEl.style.setProperty?.('--note-mark-bar', `${ui.markBar.offsetHeight || 74}px`);
+  // A hidden one has no height, and asking for it would make the browser lay out the whole note (#3942).
+  const high = (!ui.markBar.hidden && ui.markBar.offsetHeight) || 74;
+  hostEl.style.setProperty?.('--note-mark-bar', `${high}px`);
   for (const handle of Object.values(ui.markEnds)) handle.hidden = true;
   follow(ctx);
 }

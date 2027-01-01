@@ -82,6 +82,7 @@ function drawUnread(ctx, again) {
 /** The fields of a note that link to rows. They come once they are read, and what was there stays until then. */
 export function renderRowLinks(ctx, node) {
   if (!canLink(ctx, node)) return null;
+  ctx.readsItself = true;
   const known = knownOf(ctx, node.id);
   known.box = mk(ctx.doc, 'div', 'tk-f-links');
   const redraw = () => keepFocus(ctx.doc, known.box, draw);

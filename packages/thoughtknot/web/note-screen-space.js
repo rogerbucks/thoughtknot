@@ -29,7 +29,11 @@ const CHOICES = Object.freeze([
   [2.5, 'wide'],
 ]);
 
-const show = (body, space) => body.style.setProperty?.('--tk-space', String(space));
+/** Setting it makes the browser style everything in the note again, so only where it is another one (#3942). */
+const show = (body, space) => {
+  if (body.style.getPropertyValue?.('--tk-space') !== String(space))
+    body.style.setProperty?.('--tk-space', String(space));
+};
 
 /** Gives every note on the screen its own space, and every item its size. */
 export function showSizes(ctx) {

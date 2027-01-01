@@ -128,9 +128,14 @@ test('a closed item cuts off what hung far below it, and keeps a ring drawn roun
     const { el, svg } = make();
     svg.remove();
     el.className = className;
-    Object.assign(el, { offsetHeight: 100, clientLeft: 0, clientTop: 0 });
+    Object.assign(el, { clientLeft: 0, clientTop: 0 });
+    let isLate = false;
+    Object.defineProperty(el, 'offsetHeight', {
+      get: () => ((isLate ||= Boolean(el.querySelector('.tk-kept-ink'))), 100),
+    });
     const lines = [{ id: 'l', points: [[-0.05, -0.05], [1.05, low]], size, width: 2 }]; // prettier-ignore
     drawKeptInk([{ el, w: null, drawings: [{ id: 'd', lines, isFree: false }] }]);
     assert.equal(el.querySelector('.tk-kept-ink').classList.contains('is-cut'), isCut, `${className} ${low}`);
+    assert.equal(isLate, false, 'measured before the drawing is added, or the page is laid out twice');
   }
 });

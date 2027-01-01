@@ -517,4 +517,7 @@ test('dragging a drawing does not measure the others, however many there are', a
   for (let i = 1; i <= 20; i += 1) box.dispatch('pointermove', { ...ON, clientX: ON.clientX + i * 5 });
   assert.equal(count, 0);
   box.dispatch('pointercancel', { ...ON });
+  const { drawings, local } = fx.ws.inner();
+  const node = (id) => local.nodes.find((one) => one.id === id);
+  assert.deepEqual([drawings.in(node('seeds')).length, count], [1, 0], 'nor does the list of them');
 });

@@ -10,7 +10,7 @@ import { isMeasured, renderMeasures } from './note-measures.js';
 import { isLinked, renderLinks } from './note-links.js';
 import { renderTree } from './note-tree.js';
 import { renderPivot } from './note-pivot.js';
-import { arranged, itemsIn, leaveNew } from './note-options.js';
+import { arranged, itemsIn, leaveNew, optionsOf } from './note-options.js';
 import { renderFieldRow } from './note-fields.js';
 import { renderDataTable } from './data-table.js';
 import { renderRowOf } from './data-table-note.js';
@@ -237,6 +237,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       if (!ctx.inkController?.getState().drawMode) ctx.selectItem(id);
     },
     countIn: (id) => itemsIn(ctx, id).length,
+    spaceIn: (id) => optionsOf(ctx, id).space,
     onOpen: (id, { isButton = false } = {}) => {
       // While several are picked, two quick presses pick one and let it go.
       if ((isButton || !local.picked) && !ctx.inkController?.getState().drawMode) ctx.openNote(id);
