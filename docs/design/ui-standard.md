@@ -115,6 +115,7 @@ and Accessibility view are names of their own.
 | **View**   | A layout with its data and filter, saved under a name (#3851). Never a screen in the menu   |
 | **Tab**    | How a view looks on the screen. The saved thing is still a View                              |
 | **Side bar** | The bar that says where to go: topics, groups and notes. Never a filter or a link          |
+| **Pinned** | A note or a view that the user keeps at the top of the side bar. A pin only goes there          |
 | **Screen** | A place in the menu, such as Review                                                         |
 | **Panel**  | A small box beside what you pressed                                                         |
 | **Window** | A box in front of everything, for a job in steps                                            |
@@ -260,6 +261,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
 | Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
 | Side bar                 | `web/side-bar.js`        | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js` |
+| Box for another name     | `web/name-box.js`        | `nameBox`, where the name stands. Enter saves, and Escape does not         |
 | Tabs of views            | `web/note-tabs.js`       | The views of one thing (#3851). What each holds is read in `web/note-views.js` |
 | Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |
 | Form with a Save button  | `web/kept-form.js`       | `forms.open`, which keeps what is typed                                     |

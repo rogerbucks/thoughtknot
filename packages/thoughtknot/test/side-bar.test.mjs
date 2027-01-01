@@ -9,10 +9,9 @@ const WIDE = 1440;
 const tree = (fx) =>
   fx
     .all()
-    .filter((el) => el.classList.contains('tk-side-row'))
+    .filter((el) => el.classList.contains('tk-side-row') && el.dataset.path)
     .map((row) => {
-      const arrow = row.querySelectorAll('[aria-expanded]')[0] ?? fx.all(row).find((el) => el.attrs['aria-expanded']);
-      const sign = arrow ? (arrow.attrs['aria-expanded'] === 'true' ? 'v ' : '> ') : '';
+      const sign = { true: 'v ', false: '> ' }[row.dataset.open] ?? '';
       const text = (cls) => fx.all(row).find((el) => el.classList.contains(cls))?._text;
       const depth = row.dataset.path.split('/').length - 2;
       const count = text('tk-side-count');

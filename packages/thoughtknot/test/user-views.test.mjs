@@ -155,10 +155,17 @@ test('a view that names something of a kind of work that is left out goes whole'
     'About Quokka': {},
     'All fine': { filter: filter('Okapi') },
   };
-  for (const [name, deltas] of Object.entries(names)) fx.make('app:view', { v: 1, ...deltas }, { name });
+  const made = Object.entries(names).map(([name, deltas]) => fx.make('app:view', { v: 1, ...deltas }, { name }));
+  for (const { id } of made) fx.make('app:pin', { v: 1, of: id, at: 1 });
   const text = JSON.stringify(await fx.inWindow('/view-overrides?owner_id=app:view', { leaveOut: ['finance'] }));
   const shown = Object.keys(names).filter((name) => text.includes(name));
   assert.deepEqual(shown, ['All fine']);
+  // A pin would still say that there is such a view.
+  const pins = JSON.stringify(await fx.inWindow('/view-overrides?owner_id=app:pin', { leaveOut: ['finance'] }));
+  assert.deepEqual(
+    made.filter(({ id }) => pins.includes(id)).map((view) => view.name),
+    ['All fine'],
+  );
   assert.match(JSON.stringify(await fx.inWindow('/view-overrides?owner_id=app:view')), /By value/);
 });
 
@@ -294,4 +301,51 @@ test('a draft stays with its view when it is changed', (t) => {
   assert.throws(to({ v: 1, of: 'first' }), { code: 'schema' });
   assert.throws(to({ v: 1 }), { code: 'schema' });
   assert.equal(JSON.parse(to({ v: 1, of: view.id, space: 2 })().deltas_json).space, 2);
+});
+
+test('a pin is one of its kind, goes with its view, and comes back with it', (t) => {
+  const fx = start(t);
+  const { view } = withViews(fx);
+  const pin = fx.make('app:pin', { v: 1, of: view.id, at: 1 });
+  assert.equal(fx.make('app:pin', { v: 1, of: view.id, at: 2 }).id, pin.id, 'the same one again');
+  fx.make('app:pin', { v: 1, of: null, at: 3 });
+  assert.equal(fx.live('app:pin').length, 2);
+  assert.throws(() => fx.make('app:pin', { v: 1, of: 'no-such-view', at: 4 }), { code: 'not_found' });
+  softDeleteViewOverride(fx.studioDb, view.id, ME);
+  assert.deepEqual(
+    fx.live('app:pin').map((row) => JSON.parse(row.deltas_json).of),
+    [null],
+  );
+  const step = fx.studioDb.db.prepare('SELECT tx_id FROM revisions ORDER BY rev_id DESC LIMIT 1').pluck().get();
+  undoStep(fx.studioDb, { step }, ME);
+  assert.equal(fx.live('app:pin').length, 2);
+});
+
+test('Undo of taking a pin off leaves one pin when it was pinned again since', (t) => {
+  const fx = start(t);
+  const first = fx.make('app:pin', { v: 1, of: null, at: 1 });
+  softDeleteViewOverride(fx.studioDb, first.id, ME);
+  const step = fx.studioDb.db.prepare('SELECT tx_id FROM revisions ORDER BY rev_id DESC LIMIT 1').pluck().get();
+  const again = fx.make('app:pin', { v: 1, of: null, at: 2 });
+  assert.notEqual(again.id, first.id);
+  undoStep(fx.studioDb, { step }, ME);
+  assert.equal(fx.live('app:pin').length, 1);
+});
+
+test('no assistant finds a pin or can make one, it is no change of the note, and a copy has none', async (t) => {
+  const fx = start(t);
+  const pin = fx.make('app:pin', { v: 1, of: null, at: 1 });
+  for (const at of [
+    '/view-overrides',
+    '/view-overrides?owner_id=app:pin',
+    '/revisions?limit=500',
+    '/history',
+    '/steps',
+  ]) {
+    const answer = await fx.core(at);
+    assert.ok(!JSON.stringify(answer).includes(pin.id), at);
+  }
+  assert.throws(() => fx.make('app:pin', { v: 1, of: null }, {}, { actorKind: 'ai', actorId: 'grok' }));
+  assert.ok(!JSON.stringify(listHistory(fx.studioDb, {})).includes(pin.id));
+  assert.deepEqual(collect(fx.studioDb.db, { ids: ['jobs'] }).rows.view_overrides, []);
 });

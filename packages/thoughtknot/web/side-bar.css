@@ -23,6 +23,7 @@
 .tk-side {
   flex: none;
   display: flex;
+  position: relative;
   flex-direction: column;
   width: clamp(200px, var(--side-width, 231px), min(50cqw, 100cqw - 720px));
   min-height: 0;
@@ -252,6 +253,99 @@
 .tk-side-none {
   margin: 8px;
   color: var(--tk-muted);
+}
+
+/* What the user pinned, above the tree. */
+.tk-side-pins {
+  flex: none;
+  max-height: 30%;
+  padding: 8px;
+  overflow: auto;
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.tk-side-pins[hidden] {
+  display: none;
+}
+
+.tk-side-head-text {
+  margin: 0;
+  padding: 2px 8px;
+  color: var(--tk-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tk-side-pins .tk-side-name[aria-current] {
+  font-weight: 600;
+}
+
+/* The menu of a row shows when the pointer or the focus is on the row, and always where there is no pointer to hold over it. */
+.tk-side .tk-nb.tk-side-dots {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  opacity: 0;
+}
+
+.tk-side-row:is(:hover, :focus-within) > .tk-side-dots,
+.tk-side .tk-side-dots[aria-expanded='true'] {
+  opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .tk-side .tk-nb.tk-side-dots {
+    opacity: 1;
+  }
+}
+
+.tk-side-box {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Where a row goes when it is let go. */
+.tk-side-tree.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.tk-side-row.is-dragged {
+  opacity: 0.45;
+}
+
+.tk-side-row.is-drop-before {
+  box-shadow: 0 -2px 0 var(--tk-brand);
+}
+
+.tk-side-row.is-drop-after {
+  box-shadow: 0 2px 0 var(--tk-brand);
+}
+
+.tk-side-row.is-drop-in {
+  outline: 2px solid var(--tk-brand);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.tk-side > .tk-nm {
+  width: calc(100% - 16px);
+  max-width: 360px;
+}
+
+/* In so narrow a menu what a line adds stands under it. */
+.tk-side .tk-nm-row {
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 0;
+}
+
+.tk-side .tk-nm-hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: start;
 }
 
 /* The bar and the strip have these two already. */

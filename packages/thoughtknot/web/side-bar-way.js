@@ -3,8 +3,10 @@
 
 import { allResearch } from './common-words.js';
 import { legacyIdOf } from './stage2-scope.js';
-import { setOpenView } from './note-views.js';
 import { turnTo } from './note-page.js';
+import { openViewId, setOpenView } from './note-views.js';
+import { keepLast } from './note-views-save.js';
+import { showView } from './note-view-jobs.js';
 import { othersPlace } from './other-records.js';
 import { isAllAreas } from './research-scope.js';
 import { placesAbove, titleIn, treeOf, wayDown } from './side-bar-tree.js';
@@ -32,9 +34,14 @@ export function goTo(ctx, id, { back = false, view = null } = {}) {
   const { local } = ctx;
   // In a narrow window the bar lies over the note that is opened.
   ctx.side.isLaidOver = false;
-  if (view) setOpenView(ctx, id, view);
+  const isHere = id === local.activeContainerId;
+  if (view && isHere && !back) return showView(ctx, view);
+  if (view && view !== openViewId(ctx, id)) {
+    setOpenView(ctx, id, view);
+    keepLast(ctx, id);
+  }
   // What is being typed in the note that stays open would keep it from being drawn again.
-  if (id === local.activeContainerId) void ctx.stopEditing?.();
+  if (isHere) void ctx.stopEditing?.();
   const topic = otherTopic(ctx, id);
   if (!topic) return ctx.openNote(id, { back });
   const start = turnTo(ctx, id, back);

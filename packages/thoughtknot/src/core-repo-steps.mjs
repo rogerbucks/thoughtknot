@@ -21,7 +21,7 @@ import {
 import { drawingOf } from './core-repo-undo-ink.mjs';
 import { TABLES, diffOf, readRow } from './core-repo-undo-rows.mjs';
 import { UNDO_REACH } from './core-revisions.mjs';
-import { isSettings, settingsLabel } from './settings-log.mjs';
+import { isSettings, settingsLabel, plainWords } from './settings-log.mjs';
 
 export const STEPS = 'steps';
 /** What the name of an entry starts with that merged two fields. */
@@ -205,7 +205,7 @@ function describeRows(db, rows) {
   const [row] = rows;
   const effect = rows.find((r) => isTimeline(db, r));
   if (effect) return timelineWords(db, rows, effect);
-  return [row.table_name === 'view_overrides' ? 'Changed a view of' : 'Changed', row];
+  return [plainWords(rows, (id) => readRow(db, 'view_overrides', id)), row];
 }
 
 /** A row that is gone, from the entry that took it off. An entry that only changed it has the changed fields alone. */

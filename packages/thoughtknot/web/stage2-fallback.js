@@ -78,6 +78,7 @@ export function createStage2LocalState() {
     views: [],
     viewDrafts: [],
     firstTabs: [],
+    pins: [],
     lastViews: null,
     openViews: new Map(),
     goneFields: new Map(),

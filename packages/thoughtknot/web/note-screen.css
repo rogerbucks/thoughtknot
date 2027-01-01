@@ -1226,7 +1226,7 @@
   color: var(--tk-muted);
 }
 
-.tk-note-screen .tk-nm-row {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1243,16 +1243,16 @@
   cursor: pointer;
 }
 
-.tk-note-screen .tk-nm-row:hover:not(:disabled) {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row:hover:not(:disabled) {
   background: var(--tk-well);
 }
 
-.tk-note-screen .tk-nm-row:disabled {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
-.tk-note-screen .tk-nm-row.is-on {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-row.is-on {
   color: var(--tk-brand);
   font-weight: 600;
 }
@@ -1312,7 +1312,7 @@
   height: 16px;
 }
 
-.tk-note-screen .tk-nm-input {
+:is(.tk-note-screen, .tk-side-frame) .tk-nm-input {
   width: calc(100% - 8px);
   min-height: 44px;
   margin: 4px;

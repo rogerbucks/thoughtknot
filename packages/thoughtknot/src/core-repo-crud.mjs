@@ -304,8 +304,8 @@ export function softDeleteViewOverride(studioDb, id, rawCtx = {}, how = {}) {
   assertMayWriteView(ctx.actorKind, existing.owner_id, { ...how, isSaved: existing.persistence === 'saved' });
   return studioDb.writeImmediate((db) => {
     const hide = db.prepare('UPDATE view_overrides SET deleted_at = ?, updated_at = ?, rev = rev + 1 WHERE id = ?');
-    // What was tried on a view goes with it, and Undo brings back both.
-    for (const row of [existing, goesWithView(db, existing)].filter(Boolean)) {
+    // What was tried on a view goes with it, and so does its pin. Undo brings back all of it.
+    for (const row of [existing, ...goesWithView(db, existing)]) {
       hide.run(ctx.now, ctx.now, row.id);
       const change = { before: row, after: { ...row, deleted_at: ctx.now, rev: row.rev + 1 }, fields: ['deleted_at'] };
       logChange(db, ctx, 'view_overrides', row.id, { op: 'delete', ...change });

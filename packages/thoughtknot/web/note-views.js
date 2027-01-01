@@ -5,7 +5,7 @@
 // as it did before there were any.
 
 export const FIRST = 'first';
-const OWNER = { view: 'app:view', draft: 'app:draft', first: 'app:first' };
+const OWNER = { view: 'app:view', draft: 'app:draft', first: 'app:first', pin: 'app:pin' };
 
 /** What belongs to a view. Everything else, such as the theme, the boxes and the lines, is the same in all of them. */
 const LOOK = new Set([
@@ -61,6 +61,7 @@ export async function readViews(ctx) {
     views: of(OWNER.view),
     viewDrafts: of(OWNER.draft),
     firstTabs: of(OWNER.first),
+    pins: of(OWNER.pin),
     lastViews: lastViews ?? {},
   };
 }

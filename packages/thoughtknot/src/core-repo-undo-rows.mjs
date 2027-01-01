@@ -19,7 +19,7 @@ import { CannotUndo, PATH, addedAs, givenTo, isSpot, linesFirst } from './core-r
 import { needsNoLaterMove, needsOnePlace, refuseOthers, takeBackPath } from './core-repo-undo-ink.mjs';
 import { askAboutTakenOut } from './core-repo-undo-taken.mjs';
 import { changedParts, diffOf, mergeField, stateAfter, syncTags } from './core-repo-undo-merge.mjs';
-import { hasSettings, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
+import { hasFirst, hasSettings, withOther, withoutFirst } from './core-repo-undo-settings.mjs';
 import { logRevision } from './core-revisions.mjs';
 import { withoutEnded } from './field-privacy.mjs';
 import { NODE_SUBSTANTIVE_FIELDS } from './core-security.mjs';
@@ -284,7 +284,7 @@ function takeBackRow(db, ctx, revision, out) {
   if (op === 'insert' || mark?.after === null) {
     if (row.deleted_at) return;
     // Redo hides a row again that was deleted. Only Undo comes to one that a first setting made.
-    if (ctx.kind === 'undo' && hasSettings(row) && takeBackFirst(db, ctx, revision, row, out)) return;
+    if (ctx.kind === 'undo' && hasFirst(row) && takeBackFirst(db, ctx, revision, row, out)) return;
     if (op === 'insert' || ctx.actorKind !== 'human') needUnused(db, table, row, out.binned);
     refuseOthers(db, ctx, table, id, revision.rev_id);
     hide(db, ctx, table, row, diff);
