@@ -294,3 +294,18 @@ test('a file that is put in such a view is filed with the note it goes in, and F
   const cut = (id) => ({ local: { ...local, isCut: { nodes: true }, nodes: local.nodes.filter((n) => n.id !== id) } });
   assert.deepEqual([isShort(cut('fence'), 'plan'), isShort(cut('own'), 'plan')], [true, false]);
 });
+
+test('a timeline in such a view offers the sounds of the note that shows', async () => {
+  const { inTheNote } = await import('../web/note-timeline-sounds.js');
+  const sound = (id) => ({
+    ...{ id, content_json: { mime: 'audio/mpeg' } },
+    representations: JSON.stringify({ original: `${id}.mp3` }),
+  });
+  const placements = ['plan', 'jobs'].map((id) => ({ parent_id: id, child_id: `in-${id}` }));
+  const local = { nodes: [sound('in-plan'), sound('in-jobs')], placements, dataFrom: null };
+  const ctx = { local, userApi: () => true, coreBase: () => '/api/core/research' };
+  const found = () => inTheNote(ctx, { noteId: 'plan', data: { sounds: [] } }).map((n) => n.id);
+  assert.deepEqual(found(), ['in-plan']);
+  local.dataFrom = { note: 'plan', id: 'jobs', isHere: true };
+  assert.deepEqual(found(), ['in-jobs']);
+});

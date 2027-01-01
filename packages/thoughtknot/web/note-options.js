@@ -173,14 +173,14 @@ export async function saveOptions(ctx, id, change, { isFound = false, at = madeI
   await ctx.loadStage();
 }
 
-/** Makes one change as one step of Undo, and leaves an open panel open. */
-export function setOptions(ctx, of, change) {
+/** Makes one change as one step of Undo, and leaves an open panel open. `isFound` is as above. */
+export function setOptions(ctx, of, change, { isFound = false } = {}) {
   const id = optionsHome(ctx, of);
   const { local } = ctx;
   const at = madeIn(ctx, id);
   const save = async (isAgain = false) => {
     try {
-      await ctx.asStep(() => saveOptions(ctx, id, change, { at }));
+      await ctx.asStep(() => saveOptions(ctx, id, change, { at, isFound }));
     } catch (err) {
       takeAll(ctx);
       await ctx.loadStage();
