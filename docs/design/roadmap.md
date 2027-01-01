@@ -106,7 +106,7 @@ agreed place keeps its order against other agreed places in the same run of work
 | 7 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
 | 8 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
 | 9 | **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
-| 9b | **Antigravity and `/app` open on Notes,** not Dashboard. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4 | Agreed |
+| 9b | **Antigravity and `/app` open on Strategy,** and Notes fills the window instead of a pop-up. Dashboard, Strategy, Plan & Execute, Finance, Governance, Research, References, Watchers and Publish stay listed by name, in the latest design (#3911). The first ship after Ship 4 | Agreed |
 | 10 | **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
 | 11 | **One row, or picked rows, in another note** (part of #3870) | Proposed |
 | 12 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
