@@ -12,6 +12,9 @@ import { formatVaultMove, runInstall } from '../../../scripts/plugin-release.mjs
 import { JOBS, serviceVault } from '../../../scripts/plugin-services.mjs';
 import { moveScratchVault, settleInterruptedMove } from '../../../scripts/plugin-vault-move.mjs';
 import { EnvKeyProvider, PrivateKeyRing } from '../src/key-ring.mjs';
+import { appPlaces } from '../src/space-keys.mjs';
+import { requireSpaceList } from '../src/space-list.mjs';
+import { adoptFirstSpace } from '../src/spaces.mjs';
 import { openPrivateDb, openResearchDb } from '../src/sqlite-engine.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
 import { fakeMac } from './fake-launchd.mjs';
@@ -139,6 +142,34 @@ test('the vault, its start-up script and every setting move, and the old vault i
   assert.equal(fs.statSync(path.join(h.from, 'research.sqlite')).mode & 0o777, 0o400);
   assert.deepEqual(h.mac.calls.filter((call) => call.startsWith('bootstrap')).at(-1), 'bootstrap web');
   assert.equal(h.move(), null, 'nothing to do the next time');
+});
+
+test('the list of workspaces moves with the vault, and comes back when the move is undone', (t) => {
+  const h = scratchHome(t);
+  const app = appPlaces({ homeDir: h.home, env: h.env });
+  const keyProvider = new EnvKeyProvider({ keyHex: h.env.THOUGHTKNOT_RESEARCH_KEY });
+  const adopt = (vaultRoot) => {
+    const db = openResearchDb({ dbPath: path.join(vaultRoot, 'research.sqlite'), keyProvider });
+    try {
+      return adoptFirstSpace({ ...app, vaultRoot, db });
+    } finally {
+      db.close();
+    }
+  };
+  const { code } = adopt(h.from);
+  const firstRoot = () => requireSpaceList(app).spaces.find((one) => one.first).root;
+
+  // The services don't start with the new folder, after every file has moved.
+  const { tryRun } = h.mac.ctx;
+  h.mac.ctx.tryRun = (command, args) =>
+    args[0] === 'bootstrap' && firstRoot() === h.to ? null : tryRun(command, args);
+  assert.throws(h.move, /old set-up is back/);
+  assert.equal(firstRoot(), h.from);
+
+  h.mac.ctx.tryRun = tryRun;
+  assert.equal(h.move().moved, true);
+  assert.equal(firstRoot(), h.to);
+  assert.equal(adopt(h.to).code, code);
 });
 
 test('nothing stops while another program has the vault open, or when a setting is unclear', (t) => {
