@@ -94,8 +94,6 @@ No dates yet. Features keep shipping after Ship 5.
 
 - A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
   the research steps (#3573) are finished. Each one has an adversarial review, with its points as comments (#3855)
-- The companion of a note works like a note, with a view for each viewpoint: how we got here, evidence, review, changes and questions.
-  After the first part of saved views (#3851) and the research steps (#3857)
 - From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
   drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
   Ship 4, if there is room
