@@ -89,67 +89,45 @@ than TEST, because serious faults are fixed first, and then these dates move too
 | Private notes. No cloud AI ever reads them | As soon as Ship 3 is in PROD | Ship 3 |
 | Client and finance notes | Wed 6 Jan, if Ship 4 keeps its date | Ship 4 |
 
-## Later
+## The order after Ship 3
 
-No dates yet. Features keep shipping after Ship 5.
+Everything still to do, in one list, with no dates. Features keep shipping after Ship 5. Roger asked for this list on 1 January 2027.
+**Agreed** means that Roger agreed the place. **Proposed** means that the place is Claude's suggestion, and Roger can move it. An
+agreed place keeps its order against other agreed places in the same run of work. It is not a promise about everything around it.
 
-- A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
-  the research steps (#3573) are finished. Each one has an adversarial review, with its points as comments (#3855)
-- Comments, notes and evidence beside the page, next to the words they are about. The user ticks what to show. After the first part of
-  saved views (#3851) and the research steps. Roger agreed to it for the moment, and the details are still open (#3857)
-- From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
-  drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
-  Ship 4, if there is room
-- From Roger's first day with Ship 3 in PROD: the Publisher page scrolls and follows the chosen topic, the pen, new note and search
-  buttons are on every view, one way to search, and "Set up Private" moves into Settings (#3884)
-- The smaller faults from Ship 3's reviews (#3877)
-- A diary view: what was done each day, with the small changes under a headline. It works without AI, and AI can write the headline.
-  After the data work below (#3852)
-- Tell us: the user sends a request, a change or a bug to GitHub from where they are, sees exactly what goes, and nothing private is in
-  it. Reports are sorted when each ship is planned. It needs a privacy review before any code. Any ship after Ship 4 with room, and
-  before anyone but Roger uses the app (#3858)
-- Split view: two notes side by side, only when the user asks. It takes the place of Compare Split in
-  Publish. Then tabs and up to four panes. Full docking is an idea to
-  decide on after those (#3674)
-- Automations: when this happens, do that, for example when a new email arrives. Simple rules first, then rules where a local AI
-  suggests and the user checks (#3576)
-- A transformation engine, after Automations: clean, combine and reshape data in steps, into a new table. The source never changes
-  (#3842)
-- Your own data engine and workflow engine, connected in place of the ones in the app. What they may read follows the next
-  line (#3843)
-- Three layers, set for each workspace: Restricted, which no AI or outside tool can read, Private, and Research. Private data may
-  go to a cloud tool that the user has accepted, with a yes each time. The user can override, undo and purge, and each override is
-  logged. Until this is built and has passed a privacy and security review, private data never goes to a cloud tool (#3868)
-- Choose, for each workspace, where it is kept, backed up, shared and published, such as GitHub or thoughtknot.app. The app says
-  the limits of a place first. After Workspaces (#3553), and settled together with the website (#3561, #3875)
-- An idea, **not agreed**: erase something for good, with its copies, history and dated versions. It starts from the Bin, and needs a
-  privacy review before any code (#3874)
-- Conditional formatting: more ways to colour and mark items by what they hold (#3579)
-- Linked data sources: a table that reads from a spreadsheet, a file or a web feed. The Security list on `/app`
-  becomes one of them (#3580)
-- A locked and an unlocked view: private notes stay locked, and research notes can still link to them. The link is kept only
-  with the private notes, and shows once they are unlocked. It needs a security review before any code (#3581)
-- A local AI that reads private notes, only while they are unlocked and once the user turns it on. It is tried on Roger's Mac
-  first (#3584)
-- **Before saved views, so that they are built on it** (agreed with Roger, 1 January 2027): shared parts for every new screen, with a
-  check (#3854), and one word for each thing (#3860). Also clues on empty screens, three of them first (#3859)
-- From the same review, when there is room: Undo that lasts everywhere (#3863), messages that say what to do next (#3864), a line that
-  says who can see a note, after its own privacy review (#3862), and a check on the layers, after #3854 (#3861). The rules behind
-  them are the [principles](ui-standard.md#principles)
-- One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
-- Splitting the largest screen files, once the main features are shipped and working (#3539)
-- The `/app` screens become notes, so that the browser has one front door, the main page (#3349). See the order below
-- Boards and KPIs: one structure for a person's own view and a board pack, with a template for each kind of organisation.
-  Wanted by Roger, not yet designed (#3885)
-- A smaller history (#3500)
-- "Try a version" (#3457)
-- Several people, each with their own sign-in, on the same base as several assistants (#3521)
-- More for drawings: My shapes, linking from an arrow, searchable handwriting (#3501)
-- English written from top to bottom (#3454)
+| No. | What | Place |
+|---|---|---|
+| 1 | **Finish Ship 3:** video and sound clips (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), the rest of theming (#3380), a fluent check of the four languages (#3472), and the data pieces: drag a row to another lane or day, and a bar for each group (#3542) | Agreed |
+| 2 | Faults and smaller pieces from Ship 3 (#3877, #3884), the assistants' tool for data tables after its privacy review, and changing a note table into a data table (#3542) | Proposed |
+| 3 | **Ship 4:** Workspaces (#3553), AI trust levels (#3584) and research steps (#3573) | Agreed |
+| 4 | **Discussion paper,** right after research steps (#3855) | Agreed |
+| 5 | **Ship 5:** a read-only public website from chosen notes (#3561) | Agreed |
+| 6 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
+| 7 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
+| 8 | **Data, first gains:** charts by group (#3840), then a summary and checks for each column (#3845). See [the data order](#data-for-analysis-in-order) | Agreed |
+| 9 | **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
+| 10 | **One row, or picked rows, in another note** (part of #3870) | Proposed |
+| 11 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
+| 12 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
+| 13 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |
+| 14 | **The `/app` screens** move into the main page (#3349): live search, calculations, layouts, then governance, finance, planning, strategy, dashboard, references, watchers and publish. See [the order](#the-app-functions-in-order) | Agreed order, place proposed |
+| 15 | **Split view,** then tabs and up to four panes. Full docking is an idea to decide on after those (#3674) | Proposed |
+| 16 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
+| 17 | **Diary view,** what was done each day. After the data work (#3852) | Proposed |
+| 18 | **Smoother use:** Undo that lasts (#3863), messages that say what to do next (#3864), who can see a note, after a privacy review (#3862), a check on the layers (#3861), and which person an AI worked for (#3888) | Proposed |
+| 19 | **Linked data sources** (#3580), **Automations** (#3576), the **transformation engine** (#3842), then **your own engines** (#3843). After the data work | Agreed |
+| 20 | **Privacy layers:** Restricted, Private and Research. Private data may go to an accepted cloud tool, with a yes each time. The user can override, undo and purge, and each override is logged. Private data stays closed until this is built and reviewed (#3868) | Proposed |
+| 21 | **A locked and an unlocked view** (#3581), and a **local AI** that reads private notes while unlocked (#3584). Each needs a security review | Proposed |
+| 22 | **Where a workspace is kept, shared and published** (#3875), settled together with the website | Proposed |
+| 23 | **Several people,** each with their own sign-in (#3521) | Proposed |
+| 24 | **Handwriting into notes** (#2097), and **boards and KPIs** (#3885, a want with no design yet) | Proposed |
+| 25 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), a smaller history (#3500), "Try a version" (#3457), and more for drawings (#3501) | Proposed |
+
+Not in the order: erasing something for good, with its copies and history, is an idea that is **not agreed** (#3874).
 
 ### The `/app` functions, in order
 
-They follow Ship 4. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
+They follow Ship 4, as number 14 above, except that saved views are number 11. Section 9 of #3349 says which shared parts carry each one, and what is missing. New functions are put together by the
 rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-from-shared-parts).
 
 | Order | What | Needs first |
