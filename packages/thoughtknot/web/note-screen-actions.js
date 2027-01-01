@@ -283,7 +283,10 @@ export function offerNoteActions(ctx, list = appActions) {
   const isShown = () => Boolean(hostEl.getClientRects?.().length) && Boolean(ctx.screen?.lastView);
   // The rows of the last selected item stay in their closed panel after it is let go.
   const hasItem = () => Boolean(local.selectedNodeId) && !local.picked && ui.itemBar.hidden === false;
+  /** The rows of the More menu can be from before the last change, because it is filled when it is needed. */
+  const fillMore = () => ctx.screen?.isMoreOld && ctx.screen.fill.more();
   const control = (keys) => {
+    fillMore();
     const all = [keys].flat().flatMap((key) => hostEl.querySelector?.(`[data-k="${key}"]`) || []);
     return all.find((el) => el.offsetParent) || all[0] || null;
   };
@@ -296,6 +299,7 @@ export function offerNoteActions(ctx, list = appActions) {
     return el.onclick({ stopPropagation() {}, preventDefault() {}, target: el, currentTarget: el });
   };
   const rowsOf = (start) => {
+    fillMore();
     const all = [...(hostEl.querySelectorAll?.('.tk-nm-row') || [])];
     return all.filter((el) => el.dataset.k?.startsWith(start) && !el.disabled);
   };

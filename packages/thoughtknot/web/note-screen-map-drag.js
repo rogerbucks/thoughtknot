@@ -112,7 +112,7 @@ export function dropOnMap(ctx, what, drag, under) {
   return {
     choice: isSame && dx === 0 && dy === 0 ? { ...choice, run: () => {} } : choice,
     lines,
-    body,
+    at,
     shown,
     zoom,
     moved,
@@ -120,7 +120,7 @@ export function dropOnMap(ctx, what, drag, under) {
 }
 
 /** Shows the lines of the magnets over a map, or takes them away. */
-export function drawLines({ doc, hostEl }, drop) {
+export function drawLines({ doc, hostEl }, drop, host = hostEl.getBoundingClientRect()) {
   let box = hostEl.querySelector('.tk-map-lines');
   if (!drop?.lines.length) return void box?.remove();
   if (!box) {
@@ -128,8 +128,7 @@ export function drawLines({ doc, hostEl }, drop) {
     box.setAttribute('aria-hidden', 'true');
     hostEl.append(box);
   }
-  const [host, at] = [hostEl, drop.body].map((el) => el.getBoundingClientRect());
-  const { zoom } = drop;
+  const { zoom, at = drop.body.getBoundingClientRect() } = drop;
   box.textContent = '';
   for (const { from, to, kind } of drop.lines) {
     const line = mk(doc, 'span', `is-${kind}${from[1] === to[1] ? ' is-flat' : ''}`);

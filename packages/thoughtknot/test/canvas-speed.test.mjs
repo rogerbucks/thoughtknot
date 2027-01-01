@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { placeFor } from '../web/item-size.js';
+import { boxAt, pullTo } from '../web/item-map.js';
 import { onItems } from '../web/kept-ink.js';
-import { mapFor } from '../web/note-screen-map.js';
+import { ringsOn } from '../web/note-screen-map-ink.js';
+import { mapFor, moveOnMap } from '../web/note-screen-map.js';
+import { frameOf } from '../web/note-screen-pictures.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
 const WEB = new URL('../web/', import.meta.url);
@@ -66,4 +69,46 @@ test('what is under a dragged item stays shut until it is let go, and no words a
   await fx.point('pointercancel', diary);
   assert.deepEqual([jobs, diary].map(isShut), [false, false]);
   assert.equal(await selects(), true);
+});
+
+test('the magnets look only at what is beside an item, and not at all pairs on the canvas', () => {
+  const readsFor = (count) => {
+    let reads = 0;
+    const counted = (box) =>
+      new Proxy(box, {
+        get: (one, key) => {
+          reads += 1;
+          return one[key];
+        },
+      });
+    const others = Array.from({ length: count }, (_, i) =>
+      counted(boxAt((i % 12) * 300, Math.floor(i / 12) * 220, 240, 140)),
+    );
+    const first = pullTo(boxAt(303, 1000, 240, 140), others);
+    assert.equal(first.box.l, 300);
+    const atStart = reads;
+    reads = 0;
+    pullTo(boxAt(304, 1000, 240, 140), others);
+    return { atStart, step: reads };
+  };
+  const [few, many] = [readsFor(240), readsFor(960)];
+  // Four times as many items may cost a little more than four times as much. All pairs would be sixteen times.
+  assert.ok(many.atStart < few.atStart * 6, `${few.atStart} and ${many.atStart}`);
+  assert.ok(many.step < few.step * 5, `${few.step} and ${many.step}`);
+});
+
+test('what lies on what is worked out once, and again after something moved', async (t) => {
+  const fx = await openRealScreen(t, 'garden');
+  fx.repo.updateNode('garden', 1, { default_layout: 'spatial' });
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  const rings = () => ringsOn(ctx, frameOf(ctx.ui), 'spatial');
+  const was = rings();
+  // Without a drawing there is nothing to look for.
+  assert.deepEqual(was, { items: [], rings: [] });
+  assert.ok(rings() === was);
+  const by = (moving) => moving.map(() => boxAt(700, 900, 200, 100));
+  const jobs = ctx.local.nodes.find(({ id }) => id === 'jobs');
+  await ctx.screen.run(() => moveOnMap(ctx, { nodes: [jobs], from: 'garden' }, by));
+  assert.ok(rings() !== was);
 });

@@ -1,7 +1,7 @@
 // A drawing over the items of a note remembers which items it is on and where they were (#3436). When those go somewhere
 // else, in any layout, the drawing goes along. What is stored of its lines stays as it was drawn.
 
-import { canvasOf, insetOf, roomBefore, spotOf } from './item-place.js';
+import { canvasOf, insetOf, roomBefore, spotOf, versionOf } from './item-place.js';
 import { placeFor } from './item-size.js';
 
 const ITEM = '[data-node-id]';
@@ -58,6 +58,25 @@ export const itemsIn = (root) =>
     const { x, y, w, h, corner } = at;
     return [{ ...named(el), at: { left: x, right: x + w, top: y, bottom: y + h, corner } }];
   });
+
+const known = new WeakMap();
+
+/**
+ * The items of a canvas as `itemsIn` gives them, and what else was worked out from them, in `found`. Both are kept until
+ * something got another place (#3962). Null where the page has to be measured, because not all items are on the canvas.
+ */
+export function canvasIn(root) {
+  const body = canvasOf(root);
+  if (!body) return null;
+  const now = [versionOf(body), root.querySelectorAll(ITEM).length, ...startOf(root), ...roomBefore(body)];
+  const was = known.get(root);
+  if (was && now.every((n, i) => n === was.now[i])) return was.canvas;
+  const items = itemsIn(root);
+  const isWhole = elementsIn(root).every((el) => spotOf(boxOn(el)));
+  const canvas = isWhole ? { items, found: new Map() } : null;
+  known.set(root, { now, canvas });
+  return canvas;
+}
 
 /** The item that was remembered: in the same place, or else the same item. */
 const matchOf = ({ id, place }, items) =>

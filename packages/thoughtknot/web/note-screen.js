@@ -369,10 +369,14 @@ export function renderNoteScreen(ctx, screen, view) {
       layout: drawLayouts,
       options: () => fillOptions(ctx, view),
       add: () => drawAdd(ctx, screen),
-      more: () =>
-        renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') }),
+      more: () => {
+        screen.isMoreOld = false;
+        renderMoreTop(ctx, ui.moreTop, { ...more, commands: () => openPalette() || ctx.slashPalette.open('/') });
+      },
     });
-    screen.fill.more();
+    // It is long, so after a move, and while it is shut, it waits until somebody asks for a row of it (#3962).
+    screen.isMoreOld = true;
+    if (!view.stays || screen.panels.current() === 'more') screen.fill.more();
     if (['options', 'column', 'total', 'space', 'zoom', 'theme', 'ground'].includes(screen.panels.current()))
       screen.fill[screen.panels.current()]();
     if (screen.panels.current() !== 'add') screen.fill.add();

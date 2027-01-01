@@ -26,6 +26,7 @@ const led = new WeakMap();
 const rooms = new WeakMap();
 const columned = new WeakMap();
 const rested = new WeakMap();
+const versions = new WeakMap();
 const tried = new WeakSet();
 /** How large each place on a canvas was when it last showed, by its id: the item itself, and the box round it. */
 const sizes = new Map();
@@ -140,6 +141,9 @@ function atFullSize(body, measure) {
   }
 }
 
+/** Goes up each time the items of a map get their places, so what was worked out from those is known to be old. */
+export const versionOf = (body) => versions.get(body) ?? 0;
+
 /** Runs each time the items of this note got their places on a map. There is one for each `name`. */
 export function whenPlaced(note, run, name = 'ink') {
   if (!followers.has(note)) followers.set(note, new Map());
@@ -198,6 +202,7 @@ export function placeOnMap(body, slots, placeOf, first = []) {
     slot.style.top = `${at[i].t + all[i].inset[1]}px`;
   });
   spots.set(body, at);
+  versions.set(body, versionOf(body) + 1);
   makeRoom(body);
   for (const run of followers.get(body.parentElement)?.values() ?? []) run();
 }
