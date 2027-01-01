@@ -101,15 +101,16 @@ function drawLink(ctx, node) {
 
 const note = (ctx, text) => mk(ctx.doc, 'p', 'tk-embed-say', text);
 
-function drawCard(job) {
-  const { ctx, node, places, nodesById, callbacks, isLoaded } = job;
-  const { doc, local } = ctx;
-  if (node.kind === 'external_ref') return [renderExternalRefCard({ doc, node, callbacks })];
-  const { edges, inkStrokes } = local;
-  const body = renderUnifiedMultimediaBody({
-    ...{ doc, node, nodesById, edges, inkStrokes, callbacks },
+const drawWords = ({ ctx, node, nodesById, callbacks }) =>
+  renderUnifiedMultimediaBody({
+    ...{ doc: ctx.doc, node, nodesById, edges: ctx.local.edges, inkStrokes: ctx.local.inkStrokes, callbacks },
     activeZone: ctx.getZone(),
   });
+
+function drawCard(job) {
+  const { ctx, node, places, callbacks, isLoaded } = job;
+  if (node.kind === 'external_ref') return [renderExternalRefCard({ doc: ctx.doc, node, callbacks })];
+  const body = drawWords(job);
   if (!isLoaded) return [body, note(ctx, say('cut'))];
   return places.length > 0 ? [body, note(ctx, say('held', { count: places.length }))] : [body];
 }
@@ -266,7 +267,7 @@ function colour(ctx, node, box, nodesById) {
 }
 
 /** The original in one view, as an item of its own, so it is chosen, changed and gone to like any other. */
-function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
+function drawOriginal(real, given, { el, as, nth, nodesById: now, got, hasWords }) {
   const isFixed = Boolean(got) && !isLive(got);
   const ctx = isFixed ? screenOf(real, got) : real;
   const { doc, local } = ctx;
@@ -288,7 +289,10 @@ function drawOriginal(real, given, { el, as, nth, nodesById: now, got }) {
   const callbacks = makeTreeCallbacks(ctx, nodesById, node);
   ctx.selectItem = selectItem;
   if (isFixed) Object.assign(callbacks, { onSelect: selectItem, onPick: selectItem, onJumpToNode: selectItem });
-  const shown = view.draw({ ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got });
+  const job = { ctx, node, places, nodesById, callbacks, nth, isLoaded, isFixed, got };
+  const shown = view.draw(job);
+  const words = hasWords && !own && view !== VIEWS.card ? drawWords(job) : null;
+  if (words?.children.length > 0) shown.unshift(words);
   const head = drawHead(ctx, node, { iconName: view.iconName, left: leftIn(ctx, node.id) });
   if (got?.state === 'frozen') head.lastChild.before(...drawDate(real, el, node, got));
   box.append(head, ...shown);
@@ -397,7 +401,7 @@ function fill(run, el, nth) {
     const isLine = isInFixed(el) || around(el, within).has(id) || deepOf(el) >= MOST_DEEP || run.count >= MOST;
     if (isLine) return put(el, drawLink(ctx, node));
     run.count += 1;
-    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got }));
+    put(el, drawOriginal(ctx, node, { el, as, nth, nodesById, got, hasWords: run.wordsIn === el }));
     for (const [i, inner] of el.querySelectorAll(PLACE).entries()) fill(run, inner, nth * 100 + i + 1);
   };
   /** Runs `take` with the answer, now when it is known and otherwise when it comes. */
@@ -477,9 +481,12 @@ export function drawInNotes(ctx) {
   showDocument(ctx);
 }
 
-/** The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are. */
-export function drawEmbed(ctx, line, { within, nth = 90 } = {}) {
+/**
+ * The place for one line, filled, or null when the line is ordinary text. `within` is the note whose words they are.
+ * With `hasWords` the words of the note stand above its items, where a place has only the items.
+ */
+export function drawEmbed(ctx, line, { within, nth = 90, hasWords = false } = {}) {
   const el = embedPlace(ctx.doc, line);
-  if (el) fill({ ctx, within, count: 0 }, el, nth);
+  if (el) fill({ ctx, within, count: 0, wordsIn: hasWords ? el : null }, el, nth);
   return el;
 }

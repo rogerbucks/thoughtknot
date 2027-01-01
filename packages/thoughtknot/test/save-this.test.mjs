@@ -372,3 +372,44 @@ test('a second copy opens over the first, and going on to a note leaves it', asy
   await fx.open('gate');
   assert.equal(fx.ws.inner().screen.panels.current(), null, 'by any other way too');
 });
+
+test('a dated copy has the words of the note above its items, as they were', async (t) => {
+  const fx = await start(t);
+  const words = (note) => fx.repo.updateNode('jobs', fx.repo.getNode('jobs').rev, { content_json: { note } }, ME);
+  words('Do these first');
+  await fx.ws.load();
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  await keepIt(fx, 'With words');
+  words('Quite other words');
+  await fx.ws.load();
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.match(fx.panel('kept'), /Do these first[\s\S]*gate/);
+  assert.doesNotMatch(fx.panel('kept'), /Quite other words/);
+});
+
+test('a dated copy keeps the filter and the order that it was made with', async (t) => {
+  const fx = await start(t);
+  const at = { topic: 'garden', kind: 'note', role: 'element' };
+  for (const [i, id] of ['apple', 'pear', 'apricot'].entries()) {
+    fx.repo.createNode({ id, title: id, ...at }, ME);
+    fx.repo.createPlacement({ parent_id: 'jobs', child_id: id, order_idx: 20 + i }, ME);
+  }
+  await fx.ws.load();
+  await fx.open('jobs');
+  await fx.pressKeyed('side-arrow-garden/jobs');
+  const { setOptions } = await import('../web/note-options.js');
+  const rule = { id: 'rule-0', field: 'name', part: null, op: 'has', value: 'ap', to: null };
+  const how = { filter: { any: false, rules: [rule] }, sort: [{ field: 'name', part: null, down: true }] };
+  await setOptions(fx.ws.inner(), 'jobs', () => how);
+  await untilQuiet();
+  await keepIt(fx, 'Only ap');
+  const { putBack } = await import('../web/note-view-jobs.js');
+  await putBack(fx.ws.inner());
+  await untilQuiet();
+  await fx.pressSaved(saved(fx)[0]);
+  await untilQuiet();
+  assert.match(fx.panel('kept'), /apricot[\s\S]*apple/);
+  assert.doesNotMatch(fx.panel('kept'), /pear|gate/);
+});

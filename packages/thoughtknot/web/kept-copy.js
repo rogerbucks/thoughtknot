@@ -81,7 +81,7 @@ export function bindKept(ctx, screen) {
       menuHeading(doc, saved.title),
       mk(doc, 'p', 'tk-nm-note', say('how')),
       barButton(doc, { key: 'kept-now', label: say('asNow'), text: say('asNow'), run: now }),
-      drawEmbed(screenThen(ctx, saved), line),
+      drawEmbed(screenThen(ctx, saved), line, { hasWords: true }),
     );
   };
 }
