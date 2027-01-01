@@ -119,3 +119,4 @@ Every workflow defaults to a read-only token (`contents: read`). Only the jobs b
 | `project-status` | `sync` | issues | Clears `in-progress` and syncs linked GitHub Project status on issue/PR events. |
 | `project-status` | `sweep` | issues (plus `contents: read`, `pull-requests: read`) | Sweeps recently merged PRs on `main` to close linked issues and update Project status. |
 | `stuck-prs` | `flag` | pull requests | Labels a pull request that conflicts with `main`, or whose auto-merge waits on a check that never ran. |
+| `wiki` | `publish` | contents | Copies `wiki/` to the GitHub wiki, which counts as the repository's contents. |
