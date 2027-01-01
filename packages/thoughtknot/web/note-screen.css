@@ -1930,9 +1930,14 @@
 }
 
 /* These had fixed dark colours, unreadable in light mode. */
+/* The names of the values are quiet and the values stand out, with a line above them in place of a filled box. */
 .tk-note-screen .tk-mm-fields {
-  background: var(--tk-well);
-  border-color: var(--tk-border);
+  margin-top: 8px;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: none;
 }
 
 .tk-note-screen :is(.tk-mm-field-key, .tk-expander) {
@@ -1941,6 +1946,11 @@
 
 .tk-note-screen :is(.tk-mm-field-val, .tk-tag-chip) {
   color: var(--tk-ink);
+}
+
+.tk-note-screen .tk-mm-field-val {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Tracked changes (#3457): struck through and underlined, so colour is never the only sign. */

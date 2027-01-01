@@ -112,7 +112,33 @@
 
 .tk-container.chrome-whisper {
   border: 1px solid var(--tk-border, rgba(148, 163, 184, 0.16));
-  background: color-mix(in srgb, var(--tk-well, #1e2b45) 45%, var(--tk-base, #0f172a));
+  background: color-mix(in srgb, var(--tk-brand) 7%, var(--tk-base));
+}
+
+.tk-container.chrome-whisper > .tk-container-head > .tk-container-title {
+  font-size: calc(1.1em * var(--look-head-size, 1));
+}
+
+/* In a list, what is at the top is a heading with a mark, what it holds is a tinted panel, and a note is a white card. */
+.is-root > .layout-body-flow > .tk-slot > .tk-container.chrome-whisper:not(.is-selected) {
+  border-color: transparent;
+  background: none;
+}
+
+.is-root > .layout-body-flow > .tk-slot > .tk-container.chrome-whisper {
+  padding-inline: 4px 0;
+
+  & > .tk-container-head {
+    padding-block: 2px 6px;
+    border-bottom: 1px solid var(--tk-border);
+
+    & > .tk-container-title {
+      padding-inline-start: 10px;
+      border-inline-start: 4px solid var(--tk-brand);
+      font-size: calc(1.35em * var(--look-head-size, 1));
+      font-weight: 700;
+    }
+  }
 }
 
 .tk-container.chrome-boxed {

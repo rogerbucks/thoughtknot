@@ -92,7 +92,13 @@ the old ones alone before then. A new screen says Topic, never Area.
   needs a line there, and a test looks for it.
 - An emoji that a user typed in a note is never changed.
 
-## 2f. Where the display choices are kept
+## 2f. What holds what, in a list
+
+An area, a group and a note have to be told apart at a glance (#3835). What is at the top is a heading with a mark before it
+and a line under it. What it holds is a tinted panel, and a note is a card. The names of values are quiet, and the values
+are bold. Colour is never the only sign.
+
+## 2g. Where the display choices are kept
 
 - They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
   vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
