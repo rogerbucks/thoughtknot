@@ -528,7 +528,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: [
       'On your own computer, in an encrypted file.',
       'Private notes have a passphrase of their own, and never reach an assistant.',
-      'Make a backup in Settings, under Workspace and backup.',
+      'Make a backup in Settings, under Notes and backup.',
     ],
     run: 'app.settings',
   },

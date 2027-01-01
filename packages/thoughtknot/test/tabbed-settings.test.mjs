@@ -251,13 +251,7 @@ test('tabbed Settings HTML, CSS, and safety invariants across /, /app, and MCP A
   assert.ok(indexHtml.includes('id="btn-settings"'));
 
   // All 5 category tabs defined.
-  for (const label of [
-    'Appearance',
-    'General',
-    'Workspace and backup',
-    'Connectors & Endpoints',
-    'Security & Secrets',
-  ]) {
+  for (const label of ['Appearance', 'General', 'Notes and backup', 'Connectors & Endpoints', 'Security & Secrets']) {
     assert.ok(settingsJs.includes(label), `Missing tab label: ${label}`);
   }
 

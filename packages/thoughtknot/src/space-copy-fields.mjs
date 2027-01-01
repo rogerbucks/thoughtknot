@@ -246,7 +246,9 @@ export function bringFields(joined, fields, ctx) {
       choices.set(field.key, more.ids);
     }
     if (!found) {
-      found = make(joined, field, freeName(field.name, there), { ids, ctx });
+      // A new one never takes the name of another field that is copied, or the next copy would put this one's values there.
+      const names = [...there, ...fields.filter((other) => other !== field)];
+      found = make(joined, field, freeName(field.name, names), { ids, ctx });
       made += 1;
     }
     ids.set(field.id, found.id);

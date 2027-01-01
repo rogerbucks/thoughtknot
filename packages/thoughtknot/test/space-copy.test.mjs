@@ -210,8 +210,10 @@ test('two fields of a note stay two, also when one is named as a numbered copy o
     createField(studioDb, { name: 'Stage (2)', kind: 'text' });
   });
   await copy(first, { ids: [main.id] }, { code: a });
-  const [row] = await live(a);
-  assert.deepEqual(Object.values(JSON.parse(row.properties_json)).sort(), ['alpha', 'beta']);
+  await copy(first, { ids: [main.id] }, { code: a });
+  const [one, two] = (await live(a)).map((row) => JSON.parse(row.properties_json));
+  assert.deepEqual(Object.values(one).sort(), ['alpha', 'beta']);
+  assert.deepEqual(two, one, 'the second copy fills the same fields');
 });
 
 test('a field with a year in its name is not taken for a numbered copy', async (t) => {
