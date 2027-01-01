@@ -407,7 +407,12 @@ test('while it locks or signs out the whole page is out of sight, until nothing 
   // The page and its styles name it in the same way.
   const css = fs.readFileSync(new URL('../web/save-sign.css', import.meta.url), 'utf8');
   const [, rule] = /((?:^body\[data-tk-covered\][^{]*)\{\s*visibility: hidden !important;\s*\})/m.exec(css) ?? [];
-  assert.match(rule ?? '', /> :not\(\.tk-closing, \.tk-unsent\),\n.*> :not\(\.tk-closing, \.tk-unsent\) \* \{/);
+  assert.match(rule ?? '', /> :not\((\.tk-closing, \.tk-unsent[^)]*)\),\n.*> :not\(\1\) \* \{/);
+  // Signing in again can be asked for while the page is covered.
+  const read = (name) => fs.readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
+  assert.ok(read('index.html').includes('<dialog id="auth-dialog"'));
+  assert.ok(read('passkey-client.js').includes("dlg.id = 'tk-auth-dialog'"));
+  assert.match(rule ?? '', /#auth-dialog, #tk-auth-dialog\)/);
 });
 
 test('when signing out or locking fails, the notes stay covered until the user chooses', () => {
@@ -451,12 +456,35 @@ test('when signing out or locking fails, the notes stay covered until the user c
   }
 });
 
+test('after a second try, Show my notes goes back to where the user was', () => {
+  const page = makePage();
+  const files = createUnsent();
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  const button = (label) => all(page.doc.body).find((el) => el._text === label);
+  const note = page.doc.createElement('textarea');
+  page.doc.body.append(note);
+  let went = 0;
+  note.focus = () => (went += 1);
+  page.doc.activeElement = note;
+  const failed = () => files.cover(page.doc, 'signOut').failed(new TypeError('Failed to fetch'), failed);
+  failed();
+  page.doc.activeElement = button('Try again');
+  button('Try again').onclick();
+  button('Show my notes').onclick();
+  assert.equal(went, 1);
+});
+
 test('both apps keep the notes covered when signing out or locking fails', () => {
   const read = (name) => fs.readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
-  for (const [name, buttons] of [
-    ['app.js', ['btnAuth', 'btnVaultLock']],
-    ['mcp-app.js', ['hostAuthBtn', 'hostVaultBtn']],
-  ])
-    for (const button of buttons)
-      assert.ok(read(name).includes(`.failed(err, () => el.${button}.onclick())`), `${name} ${button}`);
+  for (const name of ['app.js', 'mcp-app.js']) {
+    assert.match(read(name), /\.failed\(err, signOut\)/, name);
+    assert.match(read(name), /\.failed\(err, \(\) => lockPrivate\(\{ isAgain: true \}\)\)/, name);
+    assert.match(
+      read(name),
+      /= isAgain \? unsent\??\.cover\(document, 'lock'\)/,
+      `${name} is covered while it tries again`,
+    );
+  }
+  // The page is emptied, and what comes next has to be seen.
+  assert.match(read('app.js'), /letGo: \(zone\) => \{[^}]*if \(!zone\) unsent\.uncoverAll\(document\);/);
 });

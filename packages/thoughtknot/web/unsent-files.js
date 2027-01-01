@@ -65,6 +65,8 @@ export function createUnsent() {
   let isPrivateOpen = true;
   /** What covers the page now. Meanwhile private names are not shown, whatever the server says about Private. */
   const covers = new Set();
+  /** Where the user was before a cover asked something, by the button that has the focus now. */
+  const cameFrom = new WeakMap();
   let bar = null;
   let watcher = null;
   let view = null;
@@ -278,7 +280,8 @@ export function createUnsent() {
      * web/save-sign.css.
      */
     cover(doc, why) {
-      const from = doc.activeElement;
+      // A second try begins on the button of the first one.
+      const from = cameFrom.get(doc.activeElement ?? doc) ?? doc.activeElement;
       const el = mk(doc, 'div', 'tk-closing', say(why));
       el.setAttribute('role', 'status');
       // First out of sight, and shown again only when nothing covers it any more.
@@ -304,6 +307,7 @@ export function createUnsent() {
           void again();
           uncover();
         });
+        if (from) cameFrom.set(retry, from);
         const show = button(say('showNotes'), '', () => {
           uncover();
           if (from?.isConnected) from.focus?.();
