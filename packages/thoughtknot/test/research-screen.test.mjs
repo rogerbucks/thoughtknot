@@ -298,3 +298,13 @@ test('when Private locks, what was typed for it leaves the memory of the page, a
   privateClosed(ctx);
   assert.deepEqual([...ctx.local.researchDrafts.values()], ['Open reason']);
 });
+
+test('steps turned off elsewhere leave a line in the open panel, and not a blank one', async (t) => {
+  const { fx } = await open(t);
+  await fx.press('more');
+  await fx.press('note-research');
+  turn(fx, false);
+  await fx.press('research-step-hypothesis');
+  await untilQuiet();
+  assert.match(shown(fx), /Research steps are off in this workspace/);
+});

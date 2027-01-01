@@ -20,6 +20,7 @@ const say = wordsFor('research', {
   rests: 'rests on {count}',
   toCheck: '{count} to check',
   suggested: 'Suggestion to look at',
+  off: 'Research steps are off in this workspace.',
   againstThis: 'Against this',
   forThis: 'For this',
   restsOn: 'This rests on',
@@ -321,7 +322,12 @@ function draw(ctx, note) {
   const found = known(ctx, note);
   const body = screen.body.research;
   body.textContent = '';
-  if (!found) return;
+  if (!found) {
+    // Turned off elsewhere while the panel was open. It says so, and is not left blank.
+    const { of, found: last } = ctx.local.research ?? {};
+    if (of === note.id && last?.isOn === false) body.append(mk(doc, 'p', 'tk-nm-note', say('off')));
+    return;
+  }
   const it = partOf(ctx, note, found);
   drawMarks(it);
   if (found.isOn) drawStep(it);
