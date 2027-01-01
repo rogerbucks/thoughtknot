@@ -34,7 +34,6 @@ import {
 import { formatCoreQueryText, formatListText, formatRecordText, formatSearchText } from './mcp-text-format.mjs';
 import { ALLOWED_READ_COLLECTIONS, LIVE_MISSION_STORES, ZONE } from './mcp-tools-schema.mjs';
 import { handleLanguageTool } from './settings-save.mjs';
-import { handleChangeFastmailKeyTool } from './secret-prompt.mjs';
 import { isExpected } from './problem-log.mjs';
 import { handleProblemTool, noteToolFault } from './problem-tool.mjs';
 import { handleWatcherToolCall } from './watcher-mcp.mjs';
@@ -335,7 +334,6 @@ const TOOL_HANDLERS = [
   handlePublisherToolCall,
   handleReferenceTools,
   handleConnectionTestTool,
-  handleChangeFastmailKeyTool,
   handleLanguageTool,
   handleWatcherToolCall,
   handleFeedToolCall,

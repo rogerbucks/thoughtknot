@@ -91,7 +91,7 @@ const onlyForWindow = (tool) => ({ ...tool, _meta: { ...tool._meta, ui: { visibi
 const SNAPSHOT = 'thoughtknot_app_snapshot';
 /** A backup changes nothing in the notes, so it is no more than looking. */
 const WINDOW_READS = [SNAPSHOT, ...words('app_language problem backup_status backup_now')];
-const WINDOW_UPKEEP = words('test_connection change_fastmail_key');
+const WINDOW_UPKEEP = ['thoughtknot_test_connection'];
 
 /** For what `kindOfWork` doesn't know: a tool of the window, or a route that only the window uses, such as the Bin. */
 function kindOfClick(tool, { collection, action }) {

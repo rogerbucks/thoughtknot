@@ -128,7 +128,7 @@ const CORE = 'thoughtknot_core_request';
 /** The window's tools that are about the app itself, and have no record in them. */
 const ABOUT_THE_APP = [
   ...['thoughtknot_app_language', 'thoughtknot_problem', 'thoughtknot_backup_status', 'thoughtknot_backup_now'],
-  ...['thoughtknot_test_connection', 'thoughtknot_change_fastmail_key'],
+  'thoughtknot_test_connection',
 ];
 export const isAboutTheApp = (tool) => ABOUT_THE_APP.includes(tool);
 

@@ -245,7 +245,7 @@ test("the window's own tools need its pass, and work only where nothing changed"
   for (const name of ONLY_FOR_THE_WINDOW) {
     assert.equal((await world.call(null, name, { window_pass: 'bad' }, { isWindow })).isError, true, name);
     const { text } = await world.call(null, name, { window_pass: 'good' }, { isWindow });
-    const isUpkeep = /test_connection|change_fastmail_key/.test(name);
+    const isUpkeep = name === 'thoughtknot_test_connection';
     assert.match(text, isUpkeep ? /needs the user's OK/ : /^from /, name);
   }
   const { secret } = world.connect({}, FIRST, A);

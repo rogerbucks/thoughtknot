@@ -159,7 +159,7 @@ export const ONLY_FOR_THE_WINDOW = Object.freeze(
   words(
     'thoughtknot_app_snapshot thoughtknot_app_save thoughtknot_app_restore thoughtknot_app_delete ' +
       'thoughtknot_app_language thoughtknot_backup_status thoughtknot_backup_now thoughtknot_test_connection ' +
-      'thoughtknot_change_fastmail_key thoughtknot_problem thoughtknot_list_action',
+      'thoughtknot_problem thoughtknot_list_action',
   ),
 );
 

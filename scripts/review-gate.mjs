@@ -38,7 +38,6 @@ export const RISKY = {
     `${SRC}crypto-vault.mjs`,
     `${SRC}key-ring.mjs`,
     `${SRC}recovery-key.mjs`,
-    `${SRC}secret-prompt.mjs`,
     `${SRC}blob-store.mjs`,
     `${SRC}stored-files*`,
     `${SRC}media-files.mjs`,
