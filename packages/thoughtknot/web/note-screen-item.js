@@ -5,7 +5,9 @@ import { boxOf } from './item-size.js';
 import { everythingButton } from './less-on-screen.js';
 import { arrangeStops, focusStop, isShut } from './note-screen-keys.js';
 import { hintNoteKeys } from './note-screen-actions.js';
-import { barButton, isMac, keepFocus, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
+import { whatIsAt } from './note-screen-drag.js';
+import { canMove, moveRows } from './note-screen-move.js';
+import { barButton, isMac, keepFocus, mk, panelButton, placeBeside, withKeys } from './note-screen-menus.js';
 import { endNaming, nameGroup } from './note-screen-group.js';
 import { drawPicked, holderOf, startPicking } from './note-screen-pick.js';
 import { renderItemPanel } from './note-screen-panels.js';
@@ -28,6 +30,11 @@ const say = wordsFor('noteScreenItem', {
   moreItem: 'More for this item',
   more: 'More',
   unselect: 'Unselect',
+  moveIt: 'Move. Drag it, or press for more ways',
+  move: 'Move',
+  howToMove: 'Drag the item or this button. To put it inside another note, hold it there.',
+  alt: 'Alt',
+  moveKeys: 'With the keyboard: {keys} and an arrow.',
 });
 
 /** The selected item on the page. One that shows twice is the one that was pressed, also after it is drawn again. */
@@ -69,6 +76,23 @@ export function placeItemBar(ctx, screen) {
   button?.focus({ preventScroll: true });
   // A bar that is out of sight, next to an item that moved far, takes no focus.
   if (!button || doc.activeElement !== button) focusStop(ctx);
+}
+
+/** The button that shows an item can be moved. It is dragged like the item itself, and a press lists the other ways. */
+function moveButton(ctx, screen, { node, place, from, inWords, el }) {
+  const canDrag = Boolean(whatIsAt(ctx, el));
+  ctx.hostEl.classList?.toggle('can-move', canDrag);
+  if (inWords || !canMove(ctx, [node])) return [];
+  const { doc } = ctx;
+  const body = screen.body.move;
+  screen.fill.move = () => {
+    body.textContent = '';
+    if (canDrag) body.append(mk(doc, 'p', 'tk-nm-note', say('howToMove')));
+    body.append(mk(doc, 'p', 'tk-nm-note', say('moveKeys', { keys: isMac() ? '⌥' : say('alt') })));
+    const places = place ? [place] : [];
+    moveRows(ctx, body, { nodes: [node], places, from, target: 'move', run: screen.run });
+  };
+  return [panelButton(screen, doc, 'item-move', 'move', { label: say('moveIt'), text: say('move'), iconName: 'move' })];
 }
 
 /** Marks the selected item and shows its bar just above it. On a phone the bar takes the place of the bottom one. */
@@ -147,6 +171,7 @@ function drawBar(ctx, screen) {
           ),
         ]
       : []),
+    ...moveButton(ctx, screen, { node, place, from: place?.parent_id || local.activeContainerId, inWords, el }),
     ...styleButtons(ctx, el),
     barButton(doc, {
       key: 'item-details',

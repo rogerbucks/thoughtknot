@@ -9,6 +9,7 @@ export const PANELS = Object.freeze({
   add: 'Add',
   search: 'Search all notes',
   item: 'This item',
+  move: 'Move',
   menu: 'Menu',
   check: 'Check',
   remove: 'Delete',

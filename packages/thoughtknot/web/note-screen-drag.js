@@ -72,7 +72,7 @@ function noteUnder(ctx, what, at, under) {
 }
 
 /** The item itself follows the pointer, without what tells the page which one it is. */
-function copyOf(ctx, el, x, y) {
+function copyOf(ctx, el, { x, y, byButton }) {
   const turn = turnOfBox(slotOf(el));
   const { left, top, width, height } = turn ? slotOf(el).getBoundingClientRect() : boxOf(el);
   const zoom = Number(ctx.ui.treeHost.style.zoom) || 1;
@@ -101,7 +101,8 @@ function copyOf(ctx, el, x, y) {
     copy.style.rotate = `${turn}deg`;
   }
   box.append(copy);
-  const by = [Math.min(x - left, across - 16), y - top];
+  // From the Move button, which can be far from the item, it comes to the pointer.
+  const by = byButton ? [24, 14] : [Math.min(x - left, across - 16), y - top];
   const start = [x - by[0], top];
   const go = ([toX, toY]) => {
     const at = ctx.hostEl.getBoundingClientRect();
@@ -199,6 +200,7 @@ export function bindDragging(ctx) {
   const lift = () => {
     const { what, el, x, y, alt, id, isTouch } = press;
     clearTimeout(press.timer);
+    const copyAt = press;
     press = null;
     hold(ctx);
     // The press may have put the cursor in a title or started to select words.
@@ -212,7 +214,7 @@ export function bindDragging(ctx) {
     chip.append(mk(doc, 'span', 'tk-drag-name', name), label, hint);
     const line = mk(doc, 'div', 'tk-drop-line');
     line.hidden = true;
-    const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, x, y) : null;
+    const copy = el.cloneNode && el.tagName !== 'TR' ? copyOf(ctx, el, copyAt) : null;
     hostEl.append(...(copy ? [copy.box] : []), line, chip);
     // Places that only show while something is dragged, such as empty days, leave it under the finger.
     const { top } = el.getBoundingClientRect();
@@ -260,10 +262,12 @@ export function bindDragging(ctx) {
     // A second finger means zooming.
     if (press || drag) return void end();
     // A pen scrolls a touch screen as a finger does, so it has to hold first too.
-    const isTouch = ev.pointerType !== 'mouse';
-    if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx) || ev.target.closest(CONTROL)) return;
+    const byButton = ev.target.closest('[data-k="item-move"]');
+    const isTouch = ev.pointerType !== 'mouse' && !byButton;
+    if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx)) return;
+    if (!byButton && ev.target.closest(CONTROL)) return;
     const editing = ev.target.closest('[contenteditable="true"]');
-    const el = ev.target.closest(ITEM);
+    const el = byButton ? ui.treeHost.querySelector('.is-selected') : ev.target.closest(ITEM);
     // The open note's own words are for selecting, and so are words that are being edited.
     if (!el || !holderOf(el) || (editing && editing === doc.activeElement)) return;
     const what = whatIsAt(ctx, el);
@@ -272,7 +276,7 @@ export function bindDragging(ctx) {
     what.day = dayGrabbed(what.from, el, ev.clientX);
     // The browser's own way of dragging would take over.
     el.draggable = false;
-    press = { what, el, isTouch, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
+    press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
     if (isTouch) press.timer = setTimeout(lift, HOLD_MS);
   };
 
@@ -320,6 +324,8 @@ export function bindDragging(ctx) {
   const isTouched = () => Boolean((press || drag)?.isTouch);
   const on = (at, name, fn, options = true) => at.addEventListener?.(name, fn, options);
   on(ui.treeHost, 'pointerdown', start);
+  // The Move button in the bar of the selected item drags that item, by finger without holding first.
+  on(hostEl, 'pointerdown', (ev) => ev.target?.closest?.('[data-k="item-move"]') && start(ev));
   on(doc, 'pointermove', move);
   on(doc, 'pointerup', letGo);
   on(doc, 'pointercancel', (ev) => (drag || press)?.id === ev.pointerId && end());

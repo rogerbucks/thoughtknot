@@ -468,6 +468,17 @@
 }
 
 /* An item that is being dragged onto a note (#3369) */
+/* A hand says that the selected item can be moved. On its words the pointer still selects text. */
+.tk-note-screen.can-move:not(.is-dragging) .is-selected,
+.tk-note-screen.can-move:not(.is-dragging) .is-selected > :is(.tk-container-head, .tk-element-head) {
+  cursor: grab;
+}
+
+.tk-note-item [data-k='item-move'] {
+  cursor: grab;
+  touch-action: none;
+}
+
 .tk-note-screen.is-dragging {
   cursor: grabbing;
   user-select: none;

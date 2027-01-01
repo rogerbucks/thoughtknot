@@ -328,3 +328,24 @@ test('under headings, the field says where an item goes, so no order is offered'
   await fx.press('item-more');
   assert.ok(!fx.byKey('item-order-first') && fx.byKey('item-inside'));
 });
+
+test('the Move button drags the selected item, and lists the other ways', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  const button = fx.byKey('item-move');
+  const host = button.closest('.tk-note-screen');
+  assert.ok(host.classList.contains('can-move'), 'the pointer is a hand on it');
+  const press = { target: button, pointerId: 1, pointerType: 'touch', button: 0, clientX: 0, clientY: 0 };
+  host.dispatch('pointerdown', press);
+  await fx.point('pointermove', itemOf(fx, 'jobs'), { ...FAR, pointerType: 'touch' });
+  assert.equal(says(fx), 'Hold: Put inside "jobs", after "seeds"', 'a finger on it need not hold first');
+  await wait(HELD);
+  await fx.point('pointerup', itemOf(fx, 'jobs'), FAR);
+  assert.deepEqual(fx.inside('jobs'), ['gate', 'seeds', 'diary']);
+  await fx.click(fx.toastButton('Undo'));
+  await fx.select('diary');
+  await wait(HELD);
+  await fx.press('item-move');
+  await fx.press('move-order-earlier');
+  assert.deepEqual(fx.inside('garden'), ['diary', 'jobs']);
+});

@@ -54,9 +54,10 @@
 /* UXIN B: Quick-Look Popover */
 .tk-quicklook-popover {
   position: fixed;
-  inset-inline-end: 24px;
-  bottom: 24px;
-  width: min(340px, 88vw);
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(340px, 88vw);
   z-index: 70;
   padding: 10px 12px;
   border-radius: 10px;
@@ -72,6 +73,21 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
+}
+
+.tk-ql-close {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tk-muted);
+}
+
+.tk-ql-why {
+  margin: 0 0 4px;
+  color: var(--tk-muted);
+  font-size: 12px;
 }
 
 .tk-ql-list {

@@ -85,6 +85,10 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 - **A new note opens ready to type.** No title comes first, and no kind of item has to be picked.
 - **One press selects an item, and a double press or Enter opens it.** A second, slower press on its words or its name
   types there, and so does F2. It is the same with a finger. What is empty needs one press.
+- A press on an empty place lets go of what is selected, and keeps what was being typed (Roger, #3848).
+- A selected item shows that it can be moved: the pointer is a hand on it, and its bar has **Move**. That button is
+  dragged like the item itself, by finger without holding first, and a press on it lists the other ways. A look inside
+  something closed stands beside it, says why it shows, and never covers the round buttons.
 - An item with nothing in it says **Add words…**, and one press there starts them (#3698).
 - Enter starts the next paragraph, and Shift+Enter a new line in the same one. Backspace at the start joins it to the one
   before. The arrow keys go from one paragraph to the next.

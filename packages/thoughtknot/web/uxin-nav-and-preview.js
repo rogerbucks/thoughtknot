@@ -8,11 +8,12 @@ const say = wordsFor('uxinNavAndPreview', {
   targetNode: 'Target Node: {id}',
   snapshotHash: 'Snapshot Hash: {hash}',
   localTierStub: 'Local Tier 1 stub only — zero live Tier 2 lookup.',
-  collapsedContainer: 'Collapsed Container',
-  mapPreview: '🗺️ Map Preview',
-  parentMirror: '↩ Parent Mirror',
-  notChecked: 'not checked',
-  quickLookPreview: 'Quick-Look preview',
+  closedNote: 'This is closed. Inside it:',
+  canvas: 'This is a canvas. On it:',
+  around: 'This is the note around this one. Inside it:',
+  emptyNote: 'Nothing is in it yet',
+  lookInside: 'What is inside {title}',
+  close: 'Close',
   moreItems: { one: '+ {count} more item', other: '+ {count} more items' },
   unknown: 'unknown',
   none: 'none',
@@ -173,26 +174,41 @@ export function buildQuickLookSummary({ targetType, node, nodesById = new Map(),
   }
   const kids = placementsByParent.get(node.id) || [];
   const childTitles = kids.slice(0, 6).map((p) => nodesById.get(p.child_id)?.title || p.child_id);
-  const badgeMap = {
-    collapsed_container: say('collapsedContainer'),
-    map_chip: say('mapPreview'),
-    parent_link: say('parentMirror'),
-  };
+  const whyMap = { collapsed_container: say('closedNote'), map_chip: say('canvas'), parent_link: say('around') };
   return {
     targetType,
     title: node.title || node.id,
-    badge: badgeMap[targetType] || `${node.role} · ${node.kind}`,
-    lines:
-      childTitles.length > 0
-        ? childTitles
-        : [`${node.kind} · ${node.default_layout || 'flow'} · ${node.trust_status || say('notChecked')}`],
+    why: whyMap[targetType] ?? null,
+    lines: childTitles.length > 0 ? childTitles : [say('emptyNote')],
     childCount: kids.length,
   };
 }
 
+const TRIGGER = '[data-quicklook-type][data-quicklook-id]';
+/** The gap to what it is about, and the room at the bottom that is kept for the round buttons, in pixels. */
+const GAP = 6;
+const FOOT = 84;
+/** The time to get from what it is about to the preview itself. */
+const CROSSING_MS = 160;
+
+/** Puts the preview under what it is about, or above it where there is no room, and never over that. */
+function placeBy(popover, trigger) {
+  const at = trigger?.getBoundingClientRect?.();
+  const view = popover.ownerDocument?.defaultView;
+  if (!at || !view || !popover.getBoundingClientRect) return;
+  Object.assign(popover.style, { left: '0px', top: '0px' });
+  // What is around it can have a start of its own, so it is measured where it lands.
+  const own = popover.getBoundingClientRect();
+  const isBelow = at.bottom + GAP + own.height <= view.innerHeight - FOOT;
+  const top = isBelow ? at.bottom + GAP : Math.max(GAP, at.top - GAP - own.height);
+  const isRtl = view.getComputedStyle(trigger).direction === 'rtl';
+  const left = Math.max(GAP, Math.min(isRtl ? at.right - own.width : at.left, view.innerWidth - own.width - GAP));
+  Object.assign(popover.style, { left: `${left - own.left}px`, top: `${top - own.top}px` });
+}
+
 /**
- * UXIN B: Spacebar / Hover Quick-Look Preview controller.
- * Opens a non-destructive read-only preview popover on hover intent or Spacebar on focused triggers.
+ * UXIN B: a look at what is inside something closed, when the pointer rests on it or with Space. It stands by what it is
+ * about, and goes when the pointer leaves, with any press or key that does something else, and when the page is drawn.
  */
 export function createQuickLookController({ doc = globalThis.document, hostEl, resolvePreview, hoverDelayMs = 280 }) {
   const popover = mk(doc, 'aside', 'tk-quicklook-popover');
@@ -202,49 +218,84 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
 
   let timer = null;
   let currentKey = null;
+  let from = null;
+  /** Where the last press was. What is drawn under a pointer that did not move since is not pointed at. */
+  let pressed = null;
 
-  function show(targetType, nodeId) {
+  const later = (fn, ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms);
+  };
+
+  function show(targetType, nodeId, trigger = null) {
     const summary = resolvePreview?.(targetType, nodeId);
     if (!summary) return hide();
+    clearTimeout(timer);
+    from = trigger;
     currentKey = `${targetType}:${nodeId}`;
     popover.textContent = '';
     const head = mk(doc, 'div', 'tk-ql-head');
     head.appendChild(mk(doc, 'strong', '', summary.title));
-    head.appendChild(mk(doc, 'span', 'badge', summary.badge));
+    if (summary.badge) head.appendChild(mk(doc, 'span', 'badge', summary.badge));
+    const close = mk(doc, 'button', 'tk-ql-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', say('close'));
+    close.title = say('close');
+    close.onclick = () => {
+      hide();
+      trigger?.focus?.({ preventScroll: true });
+    };
+    head.appendChild(close);
     popover.appendChild(head);
+    if (summary.why) popover.appendChild(mk(doc, 'p', 'tk-ql-why', summary.why));
     const ul = mk(doc, 'ul', 'tk-ql-list');
     for (const line of summary.lines) ul.appendChild(mk(doc, 'li', '', line));
     if (summary.childCount > summary.lines.length) {
       ul.appendChild(mk(doc, 'li', 'muted', say('moreItems', { count: summary.childCount - summary.lines.length })));
     }
     popover.appendChild(ul);
-    popover.setAttribute('aria-label', say('quickLookPreview'));
+    popover.setAttribute('aria-label', say('lookInside', { title: summary.title }));
     popover.hidden = false;
+    placeBy(popover, trigger);
     return summary;
   }
 
   function hide() {
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    clearTimeout(timer);
+    timer = null;
     currentKey = null;
+    from = null;
     popover.hidden = true;
   }
 
-  function toggle(targetType, nodeId) {
+  function toggle(targetType, nodeId, trigger = null) {
     if (!popover.hidden && currentKey === `${targetType}:${nodeId}`) return hide();
-    return show(targetType, nodeId);
+    return show(targetType, nodeId, trigger);
   }
+
+  const isInside = (el) => Boolean(el && (popover.contains?.(el) || from?.contains?.(el)));
+
+  const isWherePressed = (ev) => Boolean(pressed && Math.hypot(ev.clientX - pressed[0], ev.clientY - pressed[1]) < 4);
 
   function bindHost(rootEl) {
     if (!rootEl) return;
+    const onDoc = (name, fn) => doc.addEventListener?.(name, fn, true);
+    onDoc('pointerdown', (ev) => {
+      pressed = [ev.clientX, ev.clientY];
+      if (!popover.contains?.(ev.target)) hide();
+    });
+    onDoc('pointermove', (ev) => {
+      if (pressed && !isWherePressed(ev)) pressed = null;
+    });
+    onDoc('scroll', (ev) => popover.contains?.(ev.target) || hide());
+    onDoc('focusin', (ev) => !popover.hidden && !isInside(ev.target) && hide());
+    onDoc('keydown', (ev) => {
+      if (ev.key !== 'Escape' || popover.hidden) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      hide();
+    });
     rootEl.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !popover.hidden) {
-        ev.preventDefault();
-        hide();
-        return;
-      }
       if (
         ev.key !== ' ' ||
         ev.target?.isContentEditable ||
@@ -252,20 +303,24 @@ export function createQuickLookController({ doc = globalThis.document, hostEl, r
       ) {
         return;
       }
-      const trigger = ev.target?.closest?.('[data-quicklook-type][data-quicklook-id]');
+      const trigger = ev.target?.closest?.(TRIGGER);
       if (!trigger) return;
       ev.preventDefault();
-      toggle(trigger.dataset.quicklookType, trigger.dataset.quicklookId);
+      toggle(trigger.dataset.quicklookType, trigger.dataset.quicklookId, trigger);
     });
     rootEl.addEventListener('mouseover', (ev) => {
-      const trigger = ev.target?.closest?.('[data-quicklook-type][data-quicklook-id]');
-      if (!trigger) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => show(trigger.dataset.quicklookType, trigger.dataset.quicklookId), hoverDelayMs);
+      const trigger = ev.target?.closest?.(TRIGGER);
+      if (!trigger || ev.buttons > 0) return;
+      if (isWherePressed(ev)) return;
+      const { quicklookType: type, quicklookId: id } = trigger.dataset;
+      later(() => trigger.isConnected !== false && show(type, id, trigger), hoverDelayMs);
     });
     rootEl.addEventListener('mouseout', (ev) => {
-      if (ev.target?.closest?.('[data-quicklook-type][data-quicklook-id]')) hide();
+      const trigger = ev.target?.closest?.(TRIGGER);
+      if (trigger && !trigger.contains(ev.relatedTarget)) later(hide, popover.hidden ? 0 : CROSSING_MS);
     });
+    popover.addEventListener?.('mouseenter', () => clearTimeout(timer));
+    popover.addEventListener?.('mouseleave', () => later(hide, CROSSING_MS));
   }
 
   return { popover, show, hide, toggle, bindHost, isOpen: () => !popover.hidden };
