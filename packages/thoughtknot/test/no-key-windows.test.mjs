@@ -8,9 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { THOUGHTKNOT_TOOLS } from '../src/mcp-tools-schema.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FOLDERS = ['../src', '../web', '../ops', '../scripts', '../../../scripts'].map((one) => path.join(HERE, one));
+const FOLDERS = ['../src', '../web', '../ops', '../scripts', '../../../scripts', '../../../plugins'].map((one) =>
+  path.join(HERE, one),
+);
 /** What asks for typed words in a window of macOS, Windows or Linux. */
-const ASKS = /display dialog|hidden answer|text returned of|Get-Credential|Read-Host|zenity|kdialog|\baskpass\b/i;
+const ASKS =
+  /display ?dialog|hidden ?answer|text ?returned|Get-Credential|Read-Host|InputBox|tkinter|pinentry|zenity|kdialog|\baskpass\b/i;
 
 test('no part of the app opens a window of the computer that asks for a key', () => {
   let read = 0;

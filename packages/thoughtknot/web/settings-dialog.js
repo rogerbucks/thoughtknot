@@ -1019,7 +1019,6 @@
     let isSaving = false;
     let loadedHostSnap = null;
     let hostAuthNeeded = false;
-    // Kept outside the DOM because every snapshot re-renders the read-only tabs, even while the key window is open.
 
     const titleId = dialog.getAttribute('aria-labelledby') || 'settingsDialogTitle';
     dialog.setAttribute('aria-labelledby', titleId);
