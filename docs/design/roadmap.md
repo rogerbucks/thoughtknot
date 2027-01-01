@@ -136,13 +136,13 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 ### Data for analysis, proposed order
 
-Claude's proposal, not reviewed by Roger. It follows Ship 4 and moves no ship. What is there today is in the
+Claude's proposal. Roger has approved 2, and "Data from" itself. The rest is not reviewed. It follows Ship 4 and moves no ship. What is there today is in the
 [data design](data-tables.md#for-analysis-what-is-there-and-what-is-not).
 
 | Order | What | Why there |
 |---|---|---|
 | 1 | **Data from,** with views that have a name and one filter for a page (#3841) | Everything else reads its data this way |
-| 2 | **One set of properties** for notes, containers, pages and rows: a design first, then built in parts with 3 to 5 (#3847) | So that formulas, colours and checks are built once |
+| 2 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas, colours and checks are built once |
 | 3 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
 | 4 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 3 |
 | 5 | **Understand a table:** a summary of each column, and a check for missing and odd values (#3845) | Small, and needs only 1. It can come sooner |

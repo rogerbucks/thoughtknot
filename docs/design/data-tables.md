@@ -19,6 +19,7 @@ shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
 | Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger                             |
 | The database part gets its own adversarial review, on the design and on the built change                        | Roger                             |
 | An assistant never sends a database command                                                                     | Claude, as a safety rule          |
+| A property is the same on a note and in a table. It is defined once, in the glossary of the workspace           | Roger                             |
 | Everything marked _Proposed_ below                                                                              | Claude. Roger tries it in 🟠 TEST |
 
 ## Two kinds of table _(Proposed)_
@@ -209,8 +210,27 @@ agreed to.
 | **Ask**        | Nothing                                                                                     | A question in plain words that sets the controls. Private data only with an AI on this device (#3846)                 |
 | **Take out**   | CSV with the rows that the filter leaves. A note as a picture or PDF                        | One chart as a picture, the numbers of a pivot as a file (#3840)                                                      |
 
-Notes and data tables share their kinds of value, filters and totals. Sharing the rest, such as one description of a property for
-both, is #3847, to be designed before #3844. Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
+Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
+
+## Properties and the glossary
+
+Agreed by Roger on 1 January 2027, and not built. It comes after Ship 4 and before calculations (#3844), and needs a privacy review
+before any code. The details are Claude's. All of them are in #3847.
+
+A field on a note and a column in a table are the same thing: a **property**. Kinds of value, filters and totals are shared already.
+Definitions are not: all notes share one list of fields, and each data table has columns of its own.
+
+- **A definition is an entry in the glossary of the workspace.** It has a name, its meaning in plain words and, if wanted, other
+  names, a kind, and choices, a currency or a unit. The glossary of today grows by these. There is no second one. It is a note
+  with the Table layout, and each entry is a note.
+- **A field or column links to an entry when the user says so.** Nothing is linked by its name alone. Until then it works as today.
+- It keeps a copy of the definition, and can have a heading of its own, such as Previous supplier.
+- **Changing an entry** first says where it is used, and is one step of Undo. No value is changed or converted. What doesn't fit
+  is kept and marked.
+- **Removing an entry** takes nothing away from a note or table. They go on with their copy, and say so.
+- **Private and research each have their own entries.** An assistant may read research entries, and never learns that a data table
+  uses one, by name, count or refusal. What it suggests waits in Review.
+- Storage stays as it is, and no database update is expected.
 
 ## History
 
