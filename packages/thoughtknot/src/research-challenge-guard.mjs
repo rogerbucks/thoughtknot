@@ -4,7 +4,8 @@
 import crypto from 'node:crypto';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { logRevision } from './core-revisions.mjs';
-import { heldIn, isByMe, isGoingWithNote } from './research-guard.mjs';
+import { heldIn, isByMe } from './research-guard.mjs';
+import { isMyLink } from './research-mine.mjs';
 import { whoWrites } from './who-writes.mjs';
 
 /** What the entries are filed under in the change log. */
@@ -43,6 +44,21 @@ export function againstBy(db, { id, kind: link, from_id: from, to_id: note, prop
   };
 }
 
+/** Opens what has none yet: links from before the steps were used, by an older app, or in notes that were copied here. */
+export function openMissing(db) {
+  if (!hasMarks(db)) return;
+  const rows = db.prepare(
+    `SELECT e.* FROM edges e JOIN nodes f ON f.id = e.from_id AND f.deleted_at IS NULL
+       JOIN nodes t ON t.id = e.to_id AND t.deleted_at IS NULL
+     WHERE e.kind IN ('contradicts', 'supports') AND e.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM revisions r
+       WHERE r.table_name = '${CHALLENGES}' AND r.record_id = e.to_id AND json_extract(r.diff_json, '$.id') = e.id)`,
+  );
+  for (const edge of rows.all()) {
+    const found = againstBy(db, edge);
+    if (found) logChallenge(db, found, { isMe: isMyLink(db, edge) });
+  }
+}
+
 const waiting = new WeakMap();
 
 /** Writes what the links of this change come to, as the last thing before it is saved. */
@@ -56,16 +72,20 @@ export function settleChallenges(db) {
          AND json_extract(diff_json, '$.id') = ? ORDER BY rev_id DESC LIMIT 1`,
     )
     .pluck();
+  const isHere = db.prepare('SELECT 1 FROM nodes WHERE id = ? AND deleted_at IS NULL');
   for (const { change, edge, was, title } of all) {
     if (change === 'lost') {
       const isThere = db.prepare('SELECT 1 FROM nodes WHERE id = ?').get(edge.from_id);
-      if (isThere) logChallenge(db, { kind: 'lost', note: edge.from_id, cause: edge.to_id, title }, { isMe: false });
+      if (isThere)
+        logChallenge(db, { kind: 'lost', note: edge.from_id, cause: edge.to_id, title, gone: was }, { isMe: false });
       continue;
     }
     const now = last.get(edge.to_id, edge.id);
-    // The user who takes the link itself away has looked at it.
+    // The user who takes the link itself away has looked at it. Hidden with one of its notes, by whatever way, it says
+    // nothing new.
     if (change === 'taken') {
-      if (isMe && now) logChallenge(db, { kind: 'taken', note: edge.to_id, id: edge.id });
+      const isAlone = [edge.from_id, edge.to_id].every((id) => isHere.get(id));
+      if (isMe && now && isAlone) logChallenge(db, { kind: 'taken', note: edge.to_id, id: edge.id });
       continue;
     }
     const [before, after] = [parse(was), parse(edge.properties_json)];
@@ -84,9 +104,8 @@ export function guardChallenges(db) {
   const all = [];
   waiting.set(db, all);
   db.function('tk_link', { varargs: true }, (change, edge, was, title) => {
-    const isCopy = whoWrites().kind === 'copy';
-    // Hidden with its note, or back with it, a link says nothing new.
-    if (!isCopy && !(change === 'taken' && isGoingWithNote())) all.push({ change, edge: JSON.parse(edge), was, title });
+    // A copy is half there until the end, and openMissing looks at it then.
+    if (whoWrites().kind !== 'copy') all.push({ change, edge: JSON.parse(edge), was, title });
     return 0;
   });
   const COLUMNS = ['id', 'kind', 'from_id', 'to_id', 'properties_json', 'deleted_at'];
@@ -108,5 +127,5 @@ export function guardChallenges(db) {
     CREATE TEMP TRIGGER tk_link_lost BEFORE DELETE ON main.edges
       WHEN OLD.kind = 'rests_on' AND json_extract(OLD.properties_json, '$.research') IS NOT NULL
         AND ${gone} IS NOT NULL AND (OLD.deleted_at IS NULL OR OLD.deleted_at >= ${gone})
-      BEGIN SELECT tk_link('lost', ${row('OLD')}, NULL, (SELECT title FROM main.nodes WHERE id = OLD.to_id)); END;`);
+      BEGIN SELECT tk_link('lost', ${row('OLD')}, ${gone}, (SELECT title FROM main.nodes WHERE id = OLD.to_id)); END;`);
 }

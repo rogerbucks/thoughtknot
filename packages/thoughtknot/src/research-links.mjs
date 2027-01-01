@@ -5,6 +5,7 @@ import { joinedTo } from './core-repo-groups.mjs';
 import { updateEdge } from './core-repo-crud.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { isByMe, needMe } from './research-guard.mjs';
+import { hasMarks } from './research-challenge-guard.mjs';
 import { challengesOf } from './research-challenges.mjs';
 import { LEVELS, confidenceOf, sureOf } from './research-confidence.mjs';
 import { earlierOf, isMyLink } from './research-mine.mjs';
@@ -87,10 +88,13 @@ function needWhy(why) {
   return why.trim();
 }
 
-/** Stands behind a link that is there, such as one that an assistant made, with this reason or with the one it has. */
+/**
+ * Stands behind a link that is there, such as one that an assistant made, with this reason or with the one it has. A
+ * warning shows also with the steps off, and so does what answers it.
+ */
 export function standBehind(repo, { id, rev, why }, ctx = {}) {
   needMe();
-  needSteps(repo.studioDb);
+  if (!hasMarks(repo.studioDb.db)) needSteps(repo.studioDb);
   return repo.studioDb.writeImmediate((db) => {
     const edge = db.prepare(`SELECT * FROM edges WHERE id = ? AND ${OF_THESE}`).get(id);
     if (!edge) throw new Refusal('not_found', 'That link is no longer there.');

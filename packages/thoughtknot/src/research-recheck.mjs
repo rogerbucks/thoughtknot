@@ -25,40 +25,56 @@ function troubleOf(db, node, open) {
 export function recheckIn(db) {
   if (!hasMarks(db)) return () => [];
   const open = challengesOf(db).filter((one) => one.state === 'open');
-  const entries = entriesOf(db);
+  const entries = Map.groupBy(entriesOf(db), (one) => one.note);
   const read = db.prepare('SELECT * FROM nodes WHERE id = ?');
   const links = db.prepare("SELECT * FROM edges WHERE from_id = ? AND kind = 'rests_on'");
+  const gone = ({ id, title }, at) => ({ id, title, why: 'deleted', version: `deleted ${at}` });
   const known = new Map();
 
-  function under(edge, path) {
-    const node = read.get(edge.to_id);
-    // Deleted with its note, and not taken away before.
-    const wentWithIt = node?.deleted_at && (!edge.deleted_at || edge.deleted_at >= node.deleted_at);
-    if (wentWithIt) return [{ id: node.id, title: node.title, why: 'deleted', version: 'deleted' }];
-    if (edge.deleted_at || !node) return [];
-    return [troubleOf(db, node, open), ...causesOf(node.id, path)].filter(Boolean);
+  /** What a note rests on, each with what is wrong with that itself, and what the user said to keep. */
+  function look(id) {
+    const about = entries.get(id) ?? [];
+    const under = links.all(id).flatMap((edge) => {
+      if (!isMyLink(db, edge)) return [];
+      const node = read.get(edge.to_id);
+      // Deleted with its note, and not taken away before.
+      const wentWithIt = node?.deleted_at && (!edge.deleted_at || edge.deleted_at >= node.deleted_at);
+      if (wentWithIt) return [{ trouble: gone(node, node.deleted_at) }];
+      return edge.deleted_at || !node ? [] : [{ trouble: troubleOf(db, node, open), next: node.id }];
+    });
+    for (const one of about.filter(({ kind }) => kind === 'lost'))
+      under.push({ trouble: gone({ id: one.cause, title: one.title }, one.gone) });
+    const kept = new Set(about.flatMap((one) => (one.kind === 'recheck' && one.isMe ? one.causes : [])));
+    return { under, kept };
   }
 
-  function causesOf(id, path = new Set()) {
-    if (known.has(id)) return known.get(id);
-    // A loop, such as one from a restore, stops here.
-    if (path.has(id)) return [];
-    const here = new Set(path).add(id);
-    const mine = links.all(id).filter((edge) => isMyLink(db, edge));
-    const about = entries.filter((one) => one.note === id);
-    const lost = about.filter((one) => one.kind === 'lost');
-    const all = [
-      ...mine.flatMap((edge) => under(edge, here)),
-      ...lost.map(({ cause, title }) => ({ id: cause, title, why: 'deleted', version: 'deleted' })),
-    ];
-    const kept = new Set(about.flatMap((one) => (one.kind === 'recheck' && one.isMe ? one.causes : [])));
-    const causes = new Map();
-    for (const one of all) if (!kept.has(`${one.id} ${one.version}`)) causes.set(one.id, one);
-    const out = [...causes.values()];
-    if (path.size === 0) known.set(id, out);
-    return out;
-  }
-  return (id) => causesOf(id);
+  return (id) => {
+    if (known.has(id)) return [...known.get(id).values()];
+    const found = new Map();
+    // What a note rests on comes before it, so one round is enough, but for a loop, such as one from a restore.
+    const order = [];
+    const visit = (at) => {
+      if (known.has(at) || found.has(at)) return;
+      found.set(at, look(at));
+      for (const { next } of found.get(at).under) if (next) visit(next);
+      order.push(at);
+    };
+    visit(id);
+    for (const at of order) known.set(at, new Map());
+    for (let isNew = true; isNew;) {
+      isNew = false;
+      for (const at of order) {
+        const causes = known.get(at);
+        const { under, kept } = found.get(at);
+        for (const one of under.flatMap(({ trouble, next }) => [trouble, ...(known.get(next)?.values() ?? [])])) {
+          if (!one || causes.has(one.id) || kept.has(`${one.id} ${one.version}`)) continue;
+          causes.set(one.id, one);
+          isNew = true;
+        }
+      }
+    }
+    return [...known.get(id).values()];
+  };
 }
 
 /** Every note to look at again. */

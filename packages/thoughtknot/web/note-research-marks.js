@@ -21,6 +21,7 @@ const say = wordsFor('researchMarks', {
   gone: 'The note it came from is no longer here.',
   toCheck: 'Suggested. It does not count until you answer.',
   about: 'It was about: {statement}',
+  settled: 'The result that answered this is not there any more.',
   statement: 'The note says something else since you answered.',
   evidence: 'The evidence changed since you answered.',
   decision: 'A new decision rests on this note.',

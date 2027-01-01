@@ -4,9 +4,12 @@
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import test from 'node:test';
+import { guardBaselines } from '../src/baseline-guard.mjs';
 import { softDeleteEdge } from '../src/core-repo-crud.mjs';
+import { deleteNode, putBackNode } from '../src/core-repo-bin.mjs';
 import { emptyBin } from '../src/core-repo-bin-empty.mjs';
 import { listBin } from '../src/core-repo-bin-lists.mjs';
+import { redoStep, undoStep } from '../src/core-repo-undo.mjs';
 import { answerChallenge, challengesOf } from '../src/research-challenges.mjs';
 import { joinSteps, linksOf, readResearch, standBehind } from '../src/research-links.mjs';
 import { keepAsItIs, listRecheck } from '../src/research-recheck.mjs';
@@ -38,8 +41,11 @@ function open(t, ...notes) {
   const causes = (note) => user(() => readResearch(v.db, note)).recheck;
   const keep = (note, why = 'Still fine') =>
     user(() => keepAsItIs(v.repo, { note, why, causes: causes(note).map((one) => `${one.id} ${one.version}`) }));
+  const ctx = { ...ME, actorId: 'human/mac' };
+  const step = (name, fn) => user(() => fn({ ...ctx, txId: `step/${name}` }));
+  const back = (run, name) => assert.equal(user(() => run(v.db, { step: name }, ctx)).status, 'done');
   const states = (note) => on(note).map((one) => one.state);
-  return { ...v, sql: db, join, set, suggest, on, answer, causes, keep, states };
+  return { ...v, sql: db, join, set, suggest, on, answer, causes, keep, states, step, back };
 }
 const whys = (causes) => causes.map(({ id, why }) => `${id} ${why}`);
 
@@ -72,6 +78,42 @@ test('a challenge outlives its link and the note that it came from, until the us
   assert.equal(user(() => readResearch(v.db, 'claim')).challenges[0].from, null, 'it can’t be opened');
   assert.throws(() => v.answer('claim', { kind: 'keep', why: ' ' }), /Say why/);
   assert.equal(v.answer('claim', { kind: 'keep', why: 'It was one bed' }).state, 'answered');
+});
+
+test('deleting a note, undoing that and doing it again answers nothing', (t) => {
+  const v = open(t, 'claim', 'doubt');
+  v.join('contradicts', 'doubt', 'claim');
+  const { entry } = v.step('delete', (ctx) => deleteNode(v.db, 'doubt', ctx));
+  for (const run of [undoStep, redoStep, undoStep]) {
+    v.back(run, entry);
+    assert.deepEqual(v.states('claim'), ['open']);
+  }
+});
+
+test('undoing a result takes back the answer that it was', (t) => {
+  const v = open(t, 'claim', 'doubt');
+  v.set('claim', { step: 'hypothesis' });
+  v.join('contradicts', 'doubt', 'claim');
+  const change = { result: { is: 'supported', why: 'One dry bed' } };
+  v.step('settle', (ctx) => settle(v.repo, { id: 'claim', rev: v.repo.getNode('claim').rev, change }, ctx));
+  assert.deepEqual(v.states('claim'), ['answered']);
+  v.back(undoStep, 'step/settle');
+  assert.deepEqual([v.states('claim'), v.on('claim')[0].back], [['open'], 'settled']);
+  v.back(redoStep, 'step/settle');
+  assert.deepEqual(v.states('claim'), ['answered']);
+});
+
+test('a link that an older app made is opened the next time that the vault is', (t) => {
+  const v = open(t, 'claim', 'doubt');
+  // An older app has none of the watch.
+  for (const name of v.sql.prepare("SELECT name FROM sqlite_temp_master WHERE type = 'trigger'").pluck().all())
+    v.sql.exec(`DROP TRIGGER temp.${name}`);
+  const rev = v.sql.prepare("SELECT value FROM vault_meta WHERE key = 'baselines_rev'").pluck().get();
+  v.join('contradicts', 'doubt', 'claim');
+  v.sql.prepare("UPDATE vault_meta SET value = ? WHERE key = 'baselines_rev'").run(rev);
+  assert.deepEqual(v.states('claim'), []);
+  guardBaselines(v.sql);
+  assert.deepEqual(v.states('claim'), ['open']);
 });
 
 test('the user who takes away their own link has looked at it, and one that they make again is open', (t) => {
@@ -130,7 +172,9 @@ test('an answer is asked for again when the statement, the evidence or a decisio
   assert.equal(back(), 'statement');
   keep();
   v.add('choice', { kind: 'decision' });
-  v.join('rests_on', 'choice', 'claim');
+  const made = v.suggest('rests_on', 'choice', 'claim');
+  assert.equal(back(), null, 'a suggestion doesn’t ask again');
+  user(() => standBehind(v.repo, { id: made.id, rev: made.rev }, BY_ME));
   assert.equal(back(), 'decision');
   assert.throws(() => v.answer('claim', { kind: 'later', tests: ['flips'] }), /can’t wait/);
   assert.equal(v.answer('claim', { kind: 'later', until: '2999-01-01' }).state, 'answered');
@@ -172,8 +216,13 @@ test('deleting a note for good doesn’t clear what it was the cause of, and a l
   v.join('rests_on', 'beds', 'rain');
   user(() => v.repo.softDeleteNode('rain', BY_ME));
   assert.deepEqual(whys(v.causes('beds')), ['rain deleted']);
+  v.keep('beds');
+  user(() => putBackNode(v.db, 'rain', BY_ME));
+  user(() => v.repo.softDeleteNode('rain', { ...BY_ME, now: '2999-01-01T00:00:00.000Z' }));
+  assert.deepEqual(whys(v.causes('beds')), ['rain deleted'], 'it was deleted again since');
+  const [{ version }] = v.causes('beds');
   user(() => emptyBin(v.db, { asAt: listBin(v.db).as_at, zoneDir: os.tmpdir(), blobsDir: os.tmpdir() }));
-  assert.deepEqual(whys(v.causes('beds')), ['rain deleted']);
+  assert.deepEqual([whys(v.causes('beds')), v.causes('beds')[0].version], [['rain deleted'], version]);
   v.keep('beds');
   assert.deepEqual(v.causes('beds'), []);
   const mine = { why: 'x', research: { at: '2027-01-01T00:00:00.000Z' } };
@@ -183,6 +232,32 @@ test('deleting a note for good doesn’t clear what it was the cause of, and a l
   ])
     user(() => v.repo.createEdge({ from_id, to_id, kind: 'rests_on', properties_json: mine }, BY_ME));
   assert.deepEqual(v.causes('beds'), []);
+});
+
+test('with the steps off a warning can still be agreed with', (t) => {
+  const v = open(t, 'claim', 'doubt');
+  const edge = v.suggest('contradicts', 'doubt', 'claim');
+  user(() => setSteps(v.db, false));
+  user(() => standBehind(v.repo, { id: edge.id, rev: edge.rev }, BY_ME));
+  assert.deepEqual(v.states('claim'), ['open']);
+});
+
+test('many ways up to the same note are each walked once', (t) => {
+  const v = open(t, 'rain');
+  v.set('rain', { step: 'hypothesis' });
+  let under = ['rain'];
+  for (let layer = 0; layer < 12; layer += 1) {
+    const here = ['a', 'b', 'c'].map((name) => `${name}${layer}`);
+    for (const id of here) {
+      v.add(id);
+      for (const one of under) v.join('rests_on', id, one);
+    }
+    under = here;
+  }
+  v.set('rain', { result: { is: 'refuted', why: 'Dry' } });
+  const before = Date.now();
+  assert.deepEqual(whys(v.causes('a11')), ['rain refuted']);
+  assert.ok(Date.now() - before < 5000, 'half a million ways would take minutes');
 });
 
 test('no assistant finds an entry, in the log or anywhere else', async (t) => {

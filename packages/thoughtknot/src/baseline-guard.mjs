@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { sameColumn } from './checked-records.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
-import { forgetChallenges, guardChallenges, settleChallenges } from './research-challenge-guard.mjs';
+import { forgetChallenges, guardChallenges, openMissing, settleChallenges } from './research-challenge-guard.mjs';
 import { guardResearch } from './research-guard.mjs';
 import { isPlainObject } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
@@ -278,6 +278,7 @@ const NODES_CHANGED = `SELECT record_id FROM revisions r WHERE r.rev_id > @rev A
  * tick there gives the note a baseline, and a change by someone else waits. The strokes of before are no longer known.
  */
 function catchUp(db, touched) {
+  openMissing(db);
   const rev = Number(db.prepare('SELECT value FROM vault_meta WHERE key = ?').pluck().get(REV) ?? 0);
   const waiting = db.prepare(
     `UPDATE baselines SET waiting_since = tk_now() WHERE is_current = 1 AND kind = 'user' AND waiting_since IS NULL

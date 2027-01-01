@@ -124,6 +124,8 @@
     restore: '↺ Restore',
     review: { one: 'Review {count} change', other: 'Review {count} changes' },
     assistantsMadeChanges: 'Assistants made changes that wait for you.',
+    look: { one: 'Look at {count} item', other: 'Look at {count} items' },
+    warningsToo: 'Changes by assistants, or warnings about your notes, wait for you.',
     somethingDisagreesThese: 'Something disagrees with these',
     youTrustThem: 'You trust them, and nothing about them was changed. Look at both sides.',
     reviewInbox: 'Review Inbox',
@@ -2127,10 +2129,12 @@
     box.hidden = true;
     const { changes = [], count = 0 } = await readChanges().catch(() => ({}));
     if (count === 0) return;
-    const b = mk('button', 'mm-icon-btn active', say('review', { count }));
+    // A warning can come from what the user wrote, so it is not called a change by an assistant.
+    const isWarned = changes.some(({ kind }) => kind === 'challenge' || kind === 'recheck');
+    const b = mk('button', 'mm-icon-btn active', say(isWarned ? 'look' : 'review', { count }));
     b.type = 'button';
     b.onclick = () => openChange(changes[0]);
-    box.append(mk('span', 'mm-sub', say('assistantsMadeChanges')), b);
+    box.append(mk('span', 'mm-sub', say(isWarned ? 'warningsToo' : 'assistantsMadeChanges')), b);
     box.hidden = false;
   }
 

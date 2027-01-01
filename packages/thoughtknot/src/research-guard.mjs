@@ -85,8 +85,6 @@ function check(before, after) {
 }
 
 let going = 0;
-/** Whether a whole note is being hidden, with its links. */
-export const isGoingWithNote = () => going > 0;
 /** Runs `fn`, which hides a whole note. Anyone may do that, and the links of the note go with it until it is back. */
 export function goingWithNote(fn) {
   going += 1;

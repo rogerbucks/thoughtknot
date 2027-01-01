@@ -2,7 +2,7 @@
 // and what the user made of it. It is kept in the note itself, as `research`, so it has the same history, baseline and Undo.
 // Only the user can change it. research-guard.mjs sees to that, whichever way a change comes in.
 import { nowUtcZ } from './core-repo-helpers.mjs';
-import { openMissing } from './research-challenges.mjs';
+import { openMissing } from './research-challenge-guard.mjs';
 import { heldIn, needMe } from './research-guard.mjs';
 import { isMyStep } from './research-mine.mjs';
 import { LIKELIHOODS, STEPS, needResearch } from './research-shape.mjs';

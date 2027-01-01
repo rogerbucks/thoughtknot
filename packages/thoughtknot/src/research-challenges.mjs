@@ -5,8 +5,8 @@
 import { startsAs } from './baseline-places.mjs';
 import { nowUtcZ, sha256Canonical } from './core-repo-helpers.mjs';
 import { wordsOf } from './evidence.mjs';
-import { CHALLENGES, againstBy, hasMarks, logChallenge } from './research-challenge-guard.mjs';
-import { needMe } from './research-guard.mjs';
+import { CHALLENGES, hasMarks, logChallenge } from './research-challenge-guard.mjs';
+import { heldIn, needMe } from './research-guard.mjs';
 import { isMyLink } from './research-mine.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
 import { BY_ME } from './who-writes.mjs';
@@ -16,21 +16,6 @@ export const TESTS = Object.freeze(['flips', 'size', 'undo', 'depends']);
 const MOST_LETTERS = 4000;
 
 const read = (db, id) => db.prepare('SELECT * FROM nodes WHERE id = ? AND deleted_at IS NULL').get(id);
-
-/** Opens what has none yet: links from before the steps were used, or by an older app. */
-export function openMissing(db) {
-  if (!hasMarks(db)) return;
-  const rows = db.prepare(
-    `SELECT e.* FROM edges e JOIN nodes f ON f.id = e.from_id AND f.deleted_at IS NULL
-       JOIN nodes t ON t.id = e.to_id AND t.deleted_at IS NULL
-     WHERE e.kind IN ('contradicts', 'supports') AND e.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM revisions r
-       WHERE r.table_name = '${CHALLENGES}' AND r.record_id = e.to_id AND json_extract(r.diff_json, '$.id') = e.id)`,
-  );
-  for (const edge of rows.all()) {
-    const found = againstBy(db, edge);
-    if (found) logChallenge(db, found, { isMe: isMyLink(db, edge) });
-  }
-}
 
 /** Every entry about a note, or about any, the oldest first. */
 export function entriesOf(db, note = null) {
@@ -44,14 +29,15 @@ export function entriesOf(db, note = null) {
   }));
 }
 
+/** The decisions that rest on a note. A suggestion doesn't count until the user agrees. */
 const decisionsOn = (db, id) =>
   db
     .prepare(
-      `SELECT n.* FROM edges e JOIN nodes n ON n.id = e.from_id AND n.deleted_at IS NULL
+      `SELECT n.*, json_object('id', e.id, 'properties_json', e.properties_json) AS link FROM edges e JOIN nodes n ON n.id = e.from_id AND n.deleted_at IS NULL
        WHERE e.to_id = ? AND e.kind = 'rests_on' AND e.deleted_at IS NULL ORDER BY n.id`,
     )
     .all(id)
-    .filter((one) => startsAs(one) === 'frozen')
+    .filter((one) => startsAs(one) === 'frozen' && isMyLink(db, JSON.parse(one.link)))
     .map((one) => one.id);
 
 /** What the user had in front of them. When any of it changes, the answer is asked for again. */
@@ -61,7 +47,12 @@ function seenNow(db, { note, from, why }) {
   return { statement: read(db, note)?.title ?? null, words, why, decisions: decisionsOn(db, note) };
 }
 
+/** When the user gave the result that the note has now. */
+const resultAt = (db, note) => heldIn(read(db, note)?.content_json)?.result?.[0]?.at ?? null;
+
 function cameBack(db, challenge, { saw, until, ...answer }) {
+  // Settling the note was the answer, so it goes with the result, as by Undo.
+  if (answer.kind === 'settled' && answer.result !== resultAt(db, challenge.note)) return 'settled';
   const now = seenNow(db, challenge);
   if (now.statement !== saw.statement) return 'statement';
   // Evidence that is gone says nothing new.
@@ -141,6 +132,7 @@ export function answerChallenge(repo, given) {
 
 /** Settling or withdrawing a note with a reason answers all that was open on it: the user had both sides in front of them. */
 export function answerAll(db, note, { is, why }) {
+  const result = resultAt(db, note);
   for (const one of openOn(db, note))
-    logChallenge(db, { kind: 'settled', is, why, note, id: one.id, saw: seenNow(db, one) });
+    logChallenge(db, { kind: 'settled', is, why, result, note, id: one.id, saw: seenNow(db, one) });
 }
