@@ -2,7 +2,7 @@
 
 import { evaluateFocusFilter, normalizeFocusFilter } from './focus-filter.js';
 import { areaOfOthers, countOthers, othersOf } from './other-records.js';
-import { ALL_AREAS, areaLabel, pruneToFilter } from './research-scope.js';
+import { ALL_AREAS, areaLabel, isAllAreas, pruneToFilter } from './research-scope.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 
 export function legacyIdOf(node) {
@@ -92,7 +92,8 @@ export function scopeActiveContainer(ctx) {
       totalCount: pruned.totalCount,
       visibleCount: pruned.visibleCount,
       hiddenCount,
-      others: countOthers(maps.placementsByParent, activeId),
+      // The list of everything has them in its rows.
+      others: isAllAreas(activeId) ? 0 : countOthers(maps.placementsByParent, activeId),
       // A container that holds a match stays on the screen, so it isn't marked as filtered out.
       hopByNodeId: new Map([...pruned.keptIds.map((id) => [id, 0]), ...evaluation.hopByNodeId]),
     },

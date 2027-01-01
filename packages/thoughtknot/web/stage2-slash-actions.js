@@ -248,7 +248,9 @@ export function buildScopedMaps(local, nodesById, placementsByParent) {
     const unplaced = unplacedIn(local, nodesById, area);
     const list = [...existing, ...virtualPlacementsFor(unplaced, area, existing)];
     const others = addOthers({ nodes, placements }, area.id, unplaced);
-    if (others) list.push({ ...link(others, list.length), parent_id: area.id });
+    // A topic that is open has a button for them instead.
+    if (others && local.activeContainerId === ALL_AREAS)
+      list.push({ ...link(others, list.length), parent_id: area.id });
     placements.set(area.id, list);
     for (const p of list) held.add(p.child_id);
     for (const node of unplaced) if (recordKind(node)) held.add(node.id);

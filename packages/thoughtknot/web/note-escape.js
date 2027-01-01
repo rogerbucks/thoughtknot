@@ -14,8 +14,10 @@ function endInnermost(ctx) {
   if (ctx.inkController?.dropStroke()) return true;
   if (isDrawing(ctx) || ink.isRubbing || ink.isAdding) return (stopDrawing(ctx), true);
   // After a panel such as Style or Move, the focus is on the bar of the item and not on the item.
-  if (ctx.local.selectedNodeId) {
-    focusItem(ctx, ctx.local.selectedNodeId);
+  const { selectedNodeId: id, activeContainerId } = ctx.local;
+  // A press on the background selects the open note itself, which doesn't show.
+  if (id && id !== activeContainerId) {
+    focusItem(ctx, id);
     return (ctx.selectItem(null), true);
   }
   if (!ctx.local.timelineOpen || !ctx.timeline?.data) return false;

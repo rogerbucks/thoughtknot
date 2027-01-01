@@ -129,3 +129,16 @@ test('when the last of the open records goes, the topic opens', async (t) => {
   assert.equal(local.activeContainerId, 'garden');
   assert.ok(fx.byKey('add'));
 });
+
+test('a topic that is opened from the list of everything has the button, and no row among its notes', async (t) => {
+  const fx = await open(t, { all: true });
+  assert.ok(!fx.byKey('others'), 'the list of everything has them in its rows');
+  fx.ws.inner().openNote('garden');
+  await rest();
+  assert.match(fx.words(fx.byKey('others')), /3 other records/);
+  assert.equal(titled(fx, ALL).length, 0);
+  await fx.press('others');
+  await rest();
+  assert.equal(titled(fx, `${ALL}|risks`).length, 1);
+  assert.ok(fx.byKey('crumb-garden'), 'the path above it goes back to the topic');
+});
