@@ -107,9 +107,9 @@ The parts are kinds of note, fields, links, layouts, saved views, data tables, R
 
 **Answer three questions in the issue of each new feature, before any code:**
 
-1. Which parts that exist does it use?
-2. What is missing?
-3. How is what is missing made general, and what else gains from it?
+1. **Can the parts we have do it in an easy, friction-less, innovative way?** Name the parts. Working but clumsy counts as no.
+2. If not, what is missing or clumsy?
+3. How is that part improved for everyone, and what else gains from it?
 
 An exception needs Roger's yes, with the reason in the issue. The first example is the RAID log, #3838.
 

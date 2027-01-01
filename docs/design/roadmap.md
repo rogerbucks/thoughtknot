@@ -102,7 +102,8 @@ No dates yet. Features keep shipping after Ship 5.
 - One set of saving rules: the older save route moves into the rule layer, after Ship 3 (#3585)
 - Splitting the largest screen files, once the main features are shipped and working (#3539)
 - Governance and Finance as notes, built on Data. Each AI has its own setting for finances, and only the user changes
-  it. The other `/app` screens follow, so that the browser has one front door, the main page (#3349)
+  it. The other `/app` screens follow, so that the browser has one front door, the main page. Section 9
+  of #3349 lists each function on `/app`, and what would carry it (#3349)
 - A RAID log: risks, assumptions, issues and dependencies in one place, after Ship 4 and together with Governance as notes
   (#3838)
 - A smaller history (#3500)
