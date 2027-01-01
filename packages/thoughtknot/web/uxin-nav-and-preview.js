@@ -196,7 +196,7 @@ function placeBy(popover, trigger) {
   const at = trigger?.getBoundingClientRect?.();
   const view = popover.ownerDocument?.defaultView;
   if (!at || !view || !popover.getBoundingClientRect) return;
-  Object.assign(popover.style, { left: '0px', top: '0px' });
+  Object.assign(popover.style, { insetInlineStart: 'auto', left: '0px', top: '0px' });
   // What is around it can have a start of its own, so it is measured where it lands.
   const own = popover.getBoundingClientRect();
   const isBelow = at.bottom + GAP + own.height <= view.innerHeight - FOOT;

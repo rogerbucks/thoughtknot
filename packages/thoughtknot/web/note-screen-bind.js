@@ -62,7 +62,8 @@ function letGoOutside(ctx) {
     (ev) => {
       const el = ev.target?.closest?.(ITEM);
       if ((el && !el.classList.contains('is-root')) || ev.target?.closest?.(PRESSABLE)) return;
-      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ctx.inkController?.getState().drawMode) return;
+      // While a look is being copied, this press only ends that.
+      if (local.painter || ev.shiftKey || ev.ctrlKey || ev.metaKey || ctx.inkController?.getState().drawMode) return;
       if (from && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > SLIP) return;
       if (local.picked) {
         ev.stopPropagation();

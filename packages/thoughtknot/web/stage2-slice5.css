@@ -55,7 +55,7 @@
 .tk-quicklook-popover {
   position: fixed;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: max-content;
   max-width: min(340px, 88vw);
   z-index: 70;
