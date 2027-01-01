@@ -59,11 +59,9 @@ export const HELP_TOPICS = Object.freeze([
     title: 'Save a view, and switch between them',
     also: 'view views tab tabs saved save layout filter sort draft change put back rename icon emoji hidden',
     steps: [
-      'Each tab above a note is a view: the same notes, with their own layout, filter and sort.',
-      'Change what you like. It is kept for you, and a dot shows on the tab. The saved view stays as it was.',
+      'Each tab of a note is a view: the same notes, with their own layout, filter and sort. Press + to add one.',
+      'Change what you like. It is kept for you, and the saved view stays as it was.',
       'Press Save view to keep the change, Save as new view to keep both, or Put it back to drop it.',
-      'Press + to add a view. The button on the open tab renames it, moves it, changes its icon or removes it.',
-      'When a filter hides something, press the number of hidden items to see them.',
     ],
     at: ['notes'],
     run: 'layout',

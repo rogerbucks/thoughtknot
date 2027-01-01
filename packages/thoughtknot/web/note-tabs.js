@@ -146,7 +146,9 @@ function drawRow(ctx, id, { canChange }) {
   row.textContent = '';
   row.setAttribute('aria-label', say('views'));
   const tabs = views.map((view) => tabOf(ctx, view, { isOpen: view.id === open, canChange }));
-  const more = panelButton(screen, doc, 'views-more', 'views', { label: say('views'), text: '', cls: 'tk-view-more' });
+  const more = panelButton(screen, doc, 'views-more', 'views', {
+    ...{ label: say('views'), text: say('more', { count: views.length }), cls: 'tk-view-more' },
+  });
   const add = { label: say('add'), iconName: 'add', cls: 'tk-view-add' };
   more.hidden = true;
   row.append(...tabs, more, ...(canChange ? [panelButton(screen, doc, 'view-add', 'add-view', add)] : []));
