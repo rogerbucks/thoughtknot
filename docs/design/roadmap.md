@@ -99,6 +99,9 @@ No dates yet. Features keep shipping after Ship 5.
   Ship 4, if there is room
 - A diary view: what was done each day, with the small changes under a headline. It works without AI, and AI can write the headline.
   After the data work below (#3852)
+- Tell us: the user sends a request, a change or a bug to GitHub from where they are, sees exactly what goes, and nothing private is in
+  it. Reports are sorted when each ship is planned. It needs a privacy review before any code. Any ship after Ship 4 with room, and
+  before anyone but Roger uses the app (#3858)
 - Split view: two notes side by side, only when the user asks. It takes the place of Compare Split in
   Publish. Then tabs and up to four panes. Full docking is an idea to
   decide on after those (#3674)
