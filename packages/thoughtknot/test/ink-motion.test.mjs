@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { redrawn, roundOf } from '../web/ink-motion.js';
+import { drawMoving, moversIn, redrawn, roundOf } from '../web/ink-motion.js';
+import { ProgressiveRenderer } from '../web/container-renderer.js';
+import { bindMotion } from '../web/note-motion.js';
+import { makeFakeDoc } from './fake-dom.mjs';
 import { isPen, lengthOf, readPen } from '../web/ink-style.js';
 import { openRealScreen } from './note-screen-fixture.mjs';
 
@@ -81,6 +84,50 @@ test('one button pauses all of it, and is only there when something moves', asyn
   assert.equal(fx.isGoing(), false, 'also after the page is drawn again');
   await fx.press('motion');
   assert.equal(fx.isGoing(), true);
+});
+
+test('the button comes also when the items of a long note come late', async (t) => {
+  const fx = await open(t, { move: 'flow' });
+  const { run } = ProgressiveRenderer.prototype;
+  t.mock.method(ProgressiveRenderer.prototype, 'run', function late(onDone, onChunk) {
+    return run.call(this, (stats) => setTimeout(() => onDone(stats), 300), onChunk);
+  });
+  const isHidden = () => fx.by('tk-note-still')[0].hidden;
+  await fx.ws.load();
+  await rest(110);
+  assert.equal(isHidden(), true, 'nothing is there yet');
+  await rest(400);
+  assert.equal(isHidden(), false);
+});
+
+test('it starts paused when the device asks for less movement', async () => {
+  for (const matches of [true, false]) {
+    const doc = makeFakeDoc();
+    doc.defaultView = { matchMedia: (query) => ({ matches: matches && query.includes('reduce') }) };
+    const [middle, stageBody] = [doc.createElement('div'), doc.createElement('div')];
+    const line = doc.createElement('div');
+    line.className = 'is-ink-moving';
+    stageBody.append(line);
+    const ctx = { doc, local: {}, ui: { middle, stageBody } };
+    bindMotion(ctx);
+    ctx.lookForMotion();
+    await rest();
+    assert.deepEqual([middle.classList.contains('is-in-motion'), ctx.ui.motionHost.hidden], [!matches, false]);
+  }
+});
+
+test('what has nothing to move is not counted', () => {
+  const box = (names, move, fill) => ({ classList: { contains: (name) => names.split(' ').includes(name) }, dataset: { lookBoxMove: move, lookBoxFill: fill } }); // prettier-ignore
+  const count = (...all) => moversIn({ querySelectorAll: () => all.map((one) => box(...one)) }).length;
+  assert.equal(count(['tk-element', 'pulse'], ['tk-container', 'border'], ['tk-element', 'drift', 'dots']), 3);
+  assert.equal(count(['tk-row', 'pulse'], ['tk-container is-root', 'border'], ['tk-element', 'still']), 0);
+  assert.equal(count(['tk-element', 'drift', 'none'], ['tk-element look-ground', 'drift', 'dots']), 0);
+  // An outline that is hidden has no arrows along it.
+  const round = Array.from({ length: 21 }, (_, i) => [50 + 40 * Math.cos(i / 3.18), 50 + 40 * Math.sin(i / 3.18)]);
+  const draw = (pen) => drawMoving(makeFakeDoc(), round, { pen, width: 4, paint: '#111111' });
+  const pen = { fill: 'sky', rim: 'hidden' };
+  assert.deepEqual(['arrows', 'flow', 'wobble', 'pulse'].map((move) => draw({ ...pen, move }).classList.contains('is-ink-moving')), [false, false, false, true]); // prettier-ignore
+  assert.ok(draw({ fill: 'sky', move: 'arrows' }).classList.contains('is-ink-moving'));
 });
 
 test('it moves only in the note that is open, and never in print', () => {

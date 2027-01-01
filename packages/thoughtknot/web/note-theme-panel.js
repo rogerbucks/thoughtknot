@@ -1,6 +1,7 @@
 // The panels for how things look (#3380): the theme of a note with its roles, and the style of an item. Only what differs
 // from the look around it is stored. Choosing what the theme already gives takes the change away again.
 
+import { CAN_DRIFT } from './ink-motion.js';
 import { setOptions, optionsOf } from './note-options.js';
 import { barButton, keepFocus, menuHeading, menuRow, mk, panelButton } from './note-screen-menus.js';
 import { elOf, placeNow, sizable } from './note-screen-size.js';
@@ -29,8 +30,6 @@ const say = wordsFor('noteThemePanel', {
 });
 
 const NEEDS_COLOUR = ['plain', 'stripes', 'hatch', 'dots', 'grid'];
-/** Only a fill with a pattern can be seen to drift. */
-const CAN_DRIFT = ['stripes', 'hatch', 'dots', 'grid'];
 /** What only says something together with another choice is there when that is made. */
 function isShown(key, look) {
   const move = look['box.move'];

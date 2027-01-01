@@ -2,14 +2,29 @@
 // part of its look, like its width, and never change its points. What moves here is moved by note-motion.css, and only in a
 // note that is open, so a line stands still in a list, in print and in a picture.
 
-import { drawLine, evenly, gapsOf, lengthOf, readPen } from './ink-style.js';
+import { drawLine, evenly, gapsOf, isFilled, lengthOf, readPen } from './ink-style.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** What marks a line that moves, for the button that pauses them. */
 export const MOVING = 'is-ink-moving';
 
-/** What does, as a selector: a line, or an item with a style that moves. */
-export const MOVERS = `.${MOVING}, [data-look-box-move]`;
+/** The fills with a pattern, which are the ones that can be seen to drift. */
+export const CAN_DRIFT = Object.freeze(['stripes', 'hatch', 'dots', 'grid']);
+
+/** Whether an item has a look that moves where it is shown. A row of a table and the note itself have none. */
+function isMovingBox({ classList: has, dataset }) {
+  const isBox = has.contains('tk-element') || (has.contains('tk-container') && !has.contains('chrome-unbounded'));
+  if (!isBox || has.contains('is-root')) return false;
+  if (dataset.lookBoxMove !== 'drift') return ['border', 'pulse'].includes(dataset.lookBoxMove);
+  // A colour of its own takes the place of the pattern.
+  return CAN_DRIFT.includes(dataset.lookBoxFill) && !['tk-r-tint', 'look-ground'].some((name) => has.contains(name));
+}
+
+/** All that moves by itself: lines, and items with a style that does. */
+export const moversIn = (root) =>
+  [...(root.querySelectorAll?.(`.${MOVING}, [data-look-box-move]`) ?? [])].filter(
+    (el) => el.classList.contains(MOVING) || isMovingBox(el),
+  );
 
 /** How far dashes and arrows go in a second, and how long one round of the others takes, in milliseconds. */
 const SPEED = Object.freeze({
@@ -131,7 +146,9 @@ const WAYS = { flow: flowing, arrows: withArrows, wobble: wobbling, pulse: pulsi
 /** The line as an SVG group, with what moves in it. `look` has its pen, width and paint. */
 export function drawMoving(doc, points, look) {
   const { move } = readPen(look.pen);
-  if (!move) return drawLine(doc, points, look);
+  // An outline that is hidden has nothing that could go along it. Its fill can still pulse.
+  const isAlone = look.pen.rim === 'hidden' && isFilled(points, look.pen);
+  if (!move || (isAlone && move !== 'pulse')) return drawLine(doc, points, look);
   const group = WAYS[move](doc, points, look);
   group.setAttribute('class', MOVING);
   return group;

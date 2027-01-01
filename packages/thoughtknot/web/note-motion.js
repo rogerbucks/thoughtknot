@@ -1,7 +1,7 @@
 // The one button that pauses all that moves by itself in a note (#3402). It is there only while something does. It starts
 // paused when the device asks for less movement.
 
-import { MOVERS } from './ink-motion.js';
+import { moversIn } from './ink-motion.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { wordsFor } from './words.js';
 
@@ -18,9 +18,7 @@ function show(ctx) {
   const { doc, local, ui } = ctx;
   local.isStill ??= isCalm(ctx);
   ui.middle.classList.toggle('is-in-motion', !local.isStill);
-  // The note itself has the look of its boxes too, and is none.
-  const all = [...(ui.stageBody.querySelectorAll?.(MOVERS) ?? [])];
-  ui.motionHost.hidden = all.every((el) => el.classList.contains('is-root'));
+  ui.motionHost.hidden = moversIn(ui.stageBody).length === 0;
   const key = local.isStill ? 'play' : 'pause';
   const had = ui.motionHost.querySelector?.('[data-k="motion"]');
   if (had?.dataset.does === key && had.title === say(key)) return;
