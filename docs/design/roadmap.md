@@ -112,17 +112,18 @@ agreed place keeps its order against other agreed places in the same run of work
 | 12 | **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
 | 13 | **Comments, notes and evidence beside the page** (#3857). Roger agreed to it for the moment, and the details are open | Proposed |
 | 14 | **Properties** (#3847), **calculations** (#3844), **full pivots, charts and colour rules** (#3840, #3579), then **ask your data** (#3846) | Agreed |
+| 14b | **Boards and KPIs** that fill themselves (#3885, no design yet), with **linked data sources** (#3580) and **Automations** (#3576). Each measure is set up once, and typing figures in each period is not enough. A privacy and security review before it reads any file or feed | Agreed that they move up together, place proposed |
 | 15 | **The `/app` screens** move into the main page (#3349): live search, calculations, layouts, then governance, finance, planning, strategy, dashboard, references, watchers and publish. See [the order](#the-app-functions-in-order) | Agreed order, place proposed |
 | 16 | **Split view,** then tabs and up to four panes. Full docking is an idea to decide on after those (#3674) | Proposed |
 | 17 | **Tell us:** send a request or a bug to GitHub, with nothing private in it. Privacy review first. Before anyone but Roger uses the app (#3858) | Proposed |
 | 18 | **Diary view,** what was done each day. After the data work (#3852) | Proposed |
 | 19 | **Smoother use:** Undo that lasts (#3863), messages that say what to do next (#3864), who can see a note, after a privacy review (#3862), a check on the layers (#3861), and which person an AI worked for (#3888) | Proposed |
-| 20 | **Linked data sources** (#3580), **Automations** (#3576), then the **transformation engine** (#3842). After the data work | Agreed |
+| 20 | The **transformation engine** (#3842). After the data work and 14b | Agreed |
 | 21 | **Privacy layers:** Restricted, Private and Research. Private data may go to an accepted cloud tool, with a yes each time. The user can override, undo and purge, and each override is logged. Private data stays closed until this is built and reviewed (#3868) | Proposed |
 | 22 | **A locked and an unlocked view** (#3581), and a **local AI** that reads private notes while unlocked (#3584). Each needs a security review | Proposed |
 | 23 | **Where a workspace is kept, shared and published** (#3875), settled together with the website | Proposed |
 | 24 | **Several people,** each with their own sign-in (#3521) | Proposed |
-| 25 | **Handwriting into notes** (#2097), and **boards and KPIs** (#3885, a want with no design yet) | Proposed |
+| 25 | **Handwriting into notes** (#2097) | Proposed |
 | 26 | **Housekeeping:** one set of saving rules (#3585), splitting the largest screen files (#3539), and a smaller history (#3500) | Proposed |
 | 27 | **Can wait:** video and sound clips in animation (#3402), pictures as textures (#3495), top-to-bottom writing (#3454), more for drawings such as My shapes and searchable handwriting (#3501), your own data and workflow engines (#3843), and "Try a version" (#3457) | Agreed |
 | 28 | **The four languages:** Arabic, German, Japanese and Simplified Chinese, each checked by a fluent person. They are drafts until then (#3472) | Agreed |
@@ -168,7 +169,8 @@ builds the rest, after Ship 4. What is there today is in the
 | 7 | **Full pivots and more chart styles** (rest of #3840), and colour rules in data tables (#3579) | Shows the answers of 6 |
 | 8 | **Ask your data** in plain words (#3846) | Needs most of the above, trust levels for AI, and a privacy review. Private data only with an AI on this device |
 
-Linked sources (#3580), Automations (#3576), the transformation engine (#3842) and the user's own engines (#3843) come after these.
+Linked sources (#3580) and Automations (#3576) come after these, with boards and KPIs (#3885). The transformation engine (#3842) and the
+user's own engines (#3843) come later.
 
 ## Waiting for Roger
 
