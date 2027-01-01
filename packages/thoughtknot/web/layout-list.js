@@ -23,3 +23,6 @@ export const LAYOUT_KINDS = Object.freeze({
 
 /** What is stored in a note is one of these. An older or newer name that is not here opens as `flow`, the list. */
 export const LAYOUTS = Object.freeze(Object.values(LAYOUT_KINDS).flat());
+
+/** The ones that a data table can have. Its rows are no notes, so the others have nothing to show. The first is its usual one. */
+export const TABLE_LAYOUTS = Object.freeze(['table', 'board', 'calendar', 'schedule', 'pivot', 'chart']);

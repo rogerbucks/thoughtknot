@@ -4,7 +4,7 @@ import { bare, changeRule, setOptions } from './note-options.js';
 import { opsFor } from './note-rules.js';
 import { ruleEditor } from './note-rules-panel.js';
 import { keepFocus, menuRow, mk } from './note-screen-menus.js';
-import { waysOf } from './data-table-model.js';
+import { waysIn, waysOf } from './data-table-model.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataFilter', {
@@ -78,8 +78,8 @@ export const seg = (doc, label, ...rows) => {
 export const filterKey = ({ model, nth }) => `data-filter-${model.id}|${nth}`;
 
 export const changeFilter = ({ ctx, model }, fn) =>
-  setOptions(ctx, model.id, () => {
-    const next = fn(waysOf(ctx, model).filter);
+  setOptions(ctx, model.id, (kept) => {
+    const next = fn(waysIn(model, kept).filter);
     return next && { filter: { any: next.any, rules: next.rules.map(bare) } };
   });
 

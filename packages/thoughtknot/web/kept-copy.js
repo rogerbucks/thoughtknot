@@ -6,8 +6,9 @@ import { layoutHere } from './note-embed-view.js';
 import { drawEmbed } from './note-embed.js';
 import { keepCopy } from './note-embed-places.js';
 import { barButton, menuHeading, mk } from './note-screen-menus.js';
-import { deltasOf, lookingLike, sourceOf, viewsOf } from './note-views.js';
+import { deltasOf, isTable, lookingLike, sourceOf, viewsOf } from './note-views.js';
 import { isShort } from './note-fields-data.js';
+import { readKeptOptions } from './note-options.js';
 import { isGroup } from './note-screen-used.js';
 import { region } from './region.js';
 import { goTo } from './side-bar-way.js';
@@ -53,11 +54,9 @@ export async function copyNow(ctx, note, view = viewsOf(ctx, note)[0]) {
   if (ctx.local.editing) await ctx.stopEditing();
   const loose = looseIn(ctx, id);
   if (isShort(ctx, id) || (ctx.local.isCut?.nodes && loose.length > 0)) throw new Error(say('tooMany'));
-  const look =
-    ctx.local.nodes.find((n) => n.id === id)?.role === 'element'
-      ? null
-      : { ...deltasOf(ctx, note, view), from: undefined };
-  const as = shownAs(ctx, id, { layout: look?.layout, loose });
+  const it = ctx.local.nodes.find((n) => n.id === id);
+  const look = it?.role === 'element' && !isTable(it) ? null : { ...deltasOf(ctx, note, view), from: undefined };
+  const as = isTable(it) ? look.layout : shownAs(ctx, id, { layout: look?.layout, loose });
   const { kept, frozen_at: on } = await keepCopy(ctx, id, null, loose);
   return { to: id, kept, on, as, ...(look ? { look } : {}) };
 }
@@ -67,10 +66,12 @@ function screenThen(ctx, { to, look }) {
   const noteOptions = lookingLike(ctx, to, look ?? {});
   // Going on to a note leaves the copy.
   const openNote = (...args) => (ctx.screen.panels.close({ refocus: false }), ctx.openNote(...args));
+  const lookThen = look ? readKeptOptions(look) : null;
   // What comes late is for the looks of the whole screen, and that still has its own note.
   return {
     ...ctx,
     openNote,
+    lookThen,
     wholeScreen: ctx,
     local: { ...ctx.local, noteOptions, activeContainerId: null, selectedNodeId: null },
   };

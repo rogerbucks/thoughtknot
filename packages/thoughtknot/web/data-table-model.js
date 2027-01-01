@@ -128,11 +128,15 @@ function groupIn(model, group, [first]) {
   return { field, part, down: first?.field === field && first.down === true };
 }
 
+/** What is set for the table. A dated copy has its own, or those of the view that it was made of. */
+export const optionsIn = (ctx, model) =>
+  model.kept ? (ctx.lookThen ?? model.options ?? readKeptOptions({})) : optionsOf(ctx, model.id);
+
 /** How the user has this table: sorted, filtered, grouped and added up. It is kept with the table, and a dated copy has its own. */
-export function waysOf(ctx, model) {
-  const { sort, filter, group, totals, widths } = model.kept
-    ? (model.options ?? readKeptOptions({}))
-    : optionsOf(ctx, model.id);
+export const waysOf = (ctx, model) => waysIn(model, optionsIn(ctx, model));
+
+/** The same, of settings that were read already. A change uses those of the view that it is made in. */
+export function waysIn(model, { sort, filter, group, totals, widths }) {
   const kinds = (model.fields ?? []).map((f) => [f.id, totalKind(totals, f)]).filter(([, kind]) => kind);
   const rules = withFields(model, sort);
   return {

@@ -1,6 +1,7 @@
 // What is inside the Layout, Options, More and item panels of the note screen (#3352).
 
 import { embedRows } from './note-embed-menu.js';
+import { TABLE_LAYOUTS } from './layout-list.js';
 import { layoutName, renderLayoutPicker } from './layout-picker.js';
 import { allMiniRows, miniRows } from './note-screen-mini.js';
 import { copyRow } from './note-copy.js';
@@ -52,7 +53,7 @@ import { linesSwitch } from './note-screen-line-panel.js';
 import { tidyMap, tidyWays } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { quoted } from './common-words.js';
-import { placesShown } from './note-views.js';
+import { isTable, placesShown } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenPanels', {
@@ -110,10 +111,13 @@ export function renderLayoutPanel(ctx, body, { eff, activeNode, run }) {
   const inside = new Set(placesShown(local, activeNode.id).map((p) => p.child_id));
   const more = renderLayoutPicker(ctx, body, {
     mode: eff.layout_mode,
+    only: isTable(activeNode) ? TABLE_LAYOUTS : null,
     nodes: local.nodes.filter((node) => inside.has(node.id)),
     choose: (mode) => pickLayout(ctx, mode),
   });
   more.textContent = '';
+  // What a table shows is chosen above its rows.
+  if (isTable(activeNode)) return;
   if (eff.layout_mode === 'hierarchy') treeWays(ctx, more, activeNode);
   if (isMeasured(eff.layout_mode)) measureRows(ctx, more, activeNode, eff.layout_mode);
   if (eff.layout_mode === 'compare') compareRows(ctx, more, activeNode);

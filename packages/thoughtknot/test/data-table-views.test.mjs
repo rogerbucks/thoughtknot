@@ -333,3 +333,25 @@ test('a frozen chart keeps its groups of then', async (t) => {
   for (let n = 0; n < 30 && fx.has('tk-chart-bar-row').length === 0; n += 1) await fx.settle();
   assert.match(fx.said(), /North.*15\.70/);
 });
+
+test('a place shows the table as it is kept, also when another view of the table was open last', async (t) => {
+  const before = async (fx) => {
+    const more = { op: 'add_column', table: fx.id, name: 'Size', kind: 'choice', choices: ['Big', 'Small'] };
+    const { column } = (await fx.ask([more])).answers[0];
+    const deltas_json = { v: 1, at: 1, layout: 'board', lanes: column };
+    const view = {
+      target_container_id: fx.id,
+      owner_id: 'app:view',
+      persistence: 'saved',
+      name: 'By size',
+      deltas_json,
+    };
+    const { id } = fx.repo.createViewOverride(view, { actorKind: 'human', actorId: 'human' });
+    await fx.ws.load();
+    const { setOpenView } = await import('../web/note-views.js');
+    setOpenView(fx.ws.inner(), fx.id, id);
+  };
+  const fx = await openView(t, 'board', { before });
+  assert.match(fx.said(), /North.*Rose/);
+  assert.doesNotMatch(fx.said(), /Big/);
+});

@@ -7,7 +7,7 @@ import { changeLine, sayShown, showAs, takeOutOfWords } from './note-embed-put.j
 import { menuHeading, menuRow } from './note-screen-menus.js';
 import { allWords } from './note-words.js';
 import { nameOf } from './note-view-jobs.js';
-import { canHaveViews, parse, viewsOf } from './note-views.js';
+import { canHaveViews, isTable, parse, viewsOf } from './note-views.js';
 import { make, remove } from './note-views-save.js';
 import { wordsFor } from './words.js';
 
@@ -29,9 +29,13 @@ const allRows = ({ local }, noteId, id) =>
 const rowsOf = (ctx, { noteId, id, n }) =>
   allRows(ctx, noteId, id).flatMap((one) => (one.n === (n ?? 0) ? [one.row] : []));
 
+/** A place shows a data table as that is kept: all places of one table on a screen share its rows. */
+const canShowViews = (ctx, id) =>
+  Boolean(ctx.userApi()) && canHaveViews(ctx, id) && !isTable(ctx.local.nodes.find((n) => n.id === id));
+
 /** The saved view that a place shows, or null where it shows the note as it is kept. */
 export function viewHere(ctx, place) {
-  if (!ctx.userApi() || !canHaveViews(ctx, place.id)) return null;
+  if (!canShowViews(ctx, place.id)) return null;
   const [row] = rowsOf(ctx, place);
   const of = row && parse(row.deltas_json).of;
   return (of && viewsOf(ctx, place.id).find((view) => view.id === of && !view.look.from)) || null;
@@ -95,7 +99,7 @@ export async function takeOutHere(ctx, line) {
 
 /** The saved views of the note, in the menu of the place that shows it. */
 export function viewRows(ctx, body, { line, now, run }) {
-  if (!ctx.userApi() || !canHaveViews(ctx, line.id)) return;
+  if (!canShowViews(ctx, line.id)) return;
   const views = viewsOf(ctx, line.id).filter((view) => !view.isFirst && !view.isOld && !view.look.from);
   if (views.length === 0) return;
   body.append(menuHeading(ctx.doc, say('heading')));

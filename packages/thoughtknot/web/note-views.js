@@ -4,6 +4,8 @@
 // The first view is how the note itself is kept: its layout, and the options beside it. A note that has no other view reads
 // as it did before there were any.
 
+import { TABLE_LAYOUTS } from './layout-list.js';
+
 export const FIRST = 'first';
 const OWNER = { view: 'app:view', draft: 'app:draft', first: 'app:first', pin: 'app:pin', pointer: 'app:pointer' };
 
@@ -72,10 +74,12 @@ export async function readViews(ctx) {
   };
 }
 
-/** Whether a note can have more than one view: it is kept, and it holds items. A data table has its own screen. */
+export const isTable = (note) => note?.kind === 'dataset';
+
+/** Whether a note can have more than one view: it is kept, and it holds items, or it is a data table with its rows. */
 export function canHaveViews({ local }, id) {
   const note = local.nodes.find((n) => n.id === id);
-  return Boolean(note) && !note._virtual && note.role !== 'element' && note.kind !== 'dataset';
+  return Boolean(note) && !note._virtual && (note.role !== 'element' || isTable(note));
 }
 
 /** A topic lists what belongs to it, and that has no place in it. */
@@ -83,7 +87,7 @@ const isTopic = (note) => note?.kind === 'topics' || Boolean(parse(note?.propert
 
 /** Whether a view of `id` can show what is in this note: it is here, and holds items of its own. */
 export const canShowFrom = (ctx, from, id) =>
-  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || n.kind === 'grouping')); // prettier-ignore
+  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || isTable(n) || n.kind === 'grouping')); // prettier-ignore
 
 /** Whether the open note shows the items of another one. They have no place here, so none can be given one here. */
 export const showsOthers = ({ dataFrom }, id) => Boolean(dataFrom?.isHere) && dataFrom.note === id;
@@ -116,11 +120,13 @@ const oldLook = ({ layout_mode: layout, chrome, nesting_style, deltas_json: delt
 function firstLook({ local }, id) {
   const note = local.nodes.find((n) => n.id === id);
   const inNote = Object.entries(IN_NOTE).flatMap(([key, [field]]) => (note?.[field] ? [[key, note[field]]] : []));
-  return {
+  const look = {
     layout: 'flow',
     ...ownLook(lookIn(parse(local.noteOptions.find(isOf(id))?.deltas_json))),
     ...Object.fromEntries(inNote),
   };
+  // A table from before it had views can have the layout of a list, which it never showed.
+  return isTable(note) && !TABLE_LAYOUTS.includes(look.layout) ? { ...look, layout: TABLE_LAYOUTS[0] } : look;
 }
 
 const byPlace = (a, b) => a.at - b.at || a.nth - b.nth;
@@ -244,8 +250,8 @@ function compose(ctx, id, view, own) {
 /** The note as its open view shows it, for whatever goes by the layout of a note. */
 export function shownNote(ctx, note) {
   const { local } = ctx;
-  if (!note || note._virtual || note.id !== local.activeContainerId || !local.views || isPlain(ctx, note.id))
-    return note;
+  if (!note || note._virtual || note.id !== local.activeContainerId || !local.views) return note;
+  if (isPlain(ctx, note.id)) return isTable(note) ? { ...note, default_layout: firstLook(ctx, note.id).layout } : note;
   const now = deltasNow(ctx, note.id, local.noteOptions.find(isOf(note.id)));
   const shown = Object.entries(IN_NOTE).map(([key, [field]]) => [field, now[key] ?? note[field]]);
   return { ...note, ...Object.fromEntries(shown) };
@@ -253,9 +259,8 @@ export function shownNote(ctx, note) {
 
 /** Nothing is in it yet, so there is nothing that a draft would keep as it was. */
 export function isBlank({ local }, id) {
-  return (
-    !isTopic(local.nodes.find((n) => n.id === id)) && !local.placements.some((p) => p.parent_id === id && !p.deleted_at)
-  );
+  const note = local.nodes.find((n) => n.id === id);
+  return !isTopic(note) && !isTable(note) && !local.placements.some((p) => p.parent_id === id && !p.deleted_at);
 }
 
 /** Parts a change in what goes with the view and what goes with the note. `now` is how the note shows. */

@@ -275,7 +275,8 @@ const pickers = new WeakMap();
  * Fills the picker, and returns the place under it for what else belongs to the layout. `nodes` are the items of the
  * open note, and `choose` shows a layout.
  */
-export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
+/** `only` names the layouts to choose from, where not all of them fit. */
+export function renderLayoutPicker(ctx, body, { mode, nodes, choose, only = null }) {
   const { doc } = ctx;
   if (!pickers.has(body)) pickers.set(body, build(ctx, body));
   const picker = pickers.get(body);
@@ -308,7 +309,8 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
       picker.kinds.append(menuRow(doc, { key: `kind-${kind ?? 'all'}`, label: say(kind ?? 'all'), checked, run }));
     }
     picker.list.textContent = '';
-    const suits = query || picker.kind ? [] : suggest(ctx, nodes);
+    picker.kinds.hidden = Boolean(only);
+    const suits = query || picker.kind || only ? [] : suggest(ctx, nodes);
     if (suits.length > 0) {
       const why = new Map(suits);
       picker.list.append(
@@ -319,7 +321,12 @@ export function renderLayoutPicker(ctx, body, { mode, nodes, choose }) {
     const far = (one) => farFrom(one, query);
     const found = Object.entries(LAYOUT_KINDS)
       .filter(([kind]) => !picker.kind || picker.kind === kind)
-      .map(([kind, all]) => [kind, all.filter((one) => !query || fits(one, query)).sort((a, b) => far(a) - far(b))])
+      .map(([kind, all]) => [
+        kind,
+        all
+          .filter((one) => (!only || only.includes(one)) && (!query || fits(one, query)))
+          .sort((a, b) => far(a) - far(b)),
+      ])
       .filter(([, left]) => left.length > 0)
       .sort(([, [a]], [, [b]]) => far(a) - far(b));
     for (const [kind, left] of found) {

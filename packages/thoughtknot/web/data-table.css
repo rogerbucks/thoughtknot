@@ -341,8 +341,8 @@
 }
 
 /* Opened by itself, a table takes the whole width and not that of words to read. */
-.tk-container.is-root > .tk-note-page:has(> .tk-dt),
-.tk-element.is-root > .tk-note-page:has(> .tk-dt) {
+.tk-container.is-root > .tk-note-page:has(> :is(.tk-dt, .tk-dtv)),
+.tk-element.is-root > .tk-note-page:has(> :is(.tk-dt, .tk-dtv)) {
   max-width: none;
 }
 
