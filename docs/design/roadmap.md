@@ -93,7 +93,9 @@ than TEST, because serious faults are fixed first, and then these dates move too
 No dates yet. Features keep shipping after Ship 5.
 
 - A discussion paper: weigh several options before deciding, and keep the ones that were turned down with their reasons. Right after
-  the research steps (#3573) are finished (#3855)
+  the research steps (#3573) are finished. Each one has an adversarial review, with its points as comments (#3855)
+- The companion of a note works like a note, with a view for each viewpoint: how we got here, evidence, review, changes and questions.
+  After the first part of saved views (#3851) and the research steps (#3857)
 - From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
   drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
   Ship 4, if there is room
@@ -131,7 +133,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Saved views** first: explore freely, and save a view under a name when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Saved views** first: the left bar as a tree with groups, where the user explores freely and saves a view, or anything else, when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |

@@ -34,7 +34,8 @@ kinds of their own. Literature review, replication and peer review are for later
 
 **Planned right after these steps: the discussion paper (#3855).** Roger asked for it on 1 January 2027. A thesis argues one position. A
 discussion paper weighs several options before a decision, and keeps the ones that were turned down with their reasons. It can also
-be used outside research, so it has to work with the steps switched off.
+be used outside research, so it has to work with the steps switched off. Each one has an adversarial review (Roger). Its points are
+challenges as on this page, shown as comments, so that there is only one kind of challenge.
 
 ## What a new user sees _(Proposed)_
 
