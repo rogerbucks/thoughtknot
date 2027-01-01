@@ -33,7 +33,8 @@ Roger agreed on 1 January 2027 that, from Ship 3, only these three kinds of faul
 - **Private notes are exposed.**
 - **There is no way back** to the version before.
 
-All ten reviews still run, and PROD still needs Roger's yes.
+All ten reviews still run, and PROD still needs Roger's yes. Ships 1 and 2 keep the older rule: every serious fault
+holds PROD.
 
 ## The daily pace
 
