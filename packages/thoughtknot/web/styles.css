@@ -257,6 +257,19 @@ button:disabled {
   background-image: radial-gradient(color-mix(in srgb, var(--muted) 45%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
   touch-action: none;
+  /* A drag on the canvas is never a drag over words. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas-wrap :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.canvas-wrap.is-panning,
+.canvas-wrap.is-panning * {
+  cursor: grabbing;
 }
 
 .publisher-wrap {
@@ -326,7 +339,7 @@ button:disabled {
   padding: 10px;
   user-select: none;
   pointer-events: auto;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent);
 }
 
 .card-node.connect-source {

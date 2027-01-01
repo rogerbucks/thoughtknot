@@ -179,6 +179,21 @@ Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse
 
 An issue that is still open is agreed and not in the app yet.
 
+### The mouse, on every canvas and note
+
+Decided by Roger, 2 January 2027 (#3936).
+
+| To | Do this |
+|---|---|
+| Select several | Drag a box on empty space. Shift or ⌘ adds to it |
+| Move the view | Two fingers, right-drag, middle-drag, or Space and drag |
+| Zoom | Pinch, or ⌘/Ctrl and scroll. What is under the pointer stays there |
+
+A drag on a background never selects words. On a note, one finger moves the view.
+
+Not there yet: the selection box on Ideate and in the full drawing view, moving the full drawing view with two fingers
+or the right button, moving Ideate with a finger, and the mission map.
+
 ## 2i. Where the display choices are kept
 
 - They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research

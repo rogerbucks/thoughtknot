@@ -1,7 +1,9 @@
-// Zooming and moving around a note with the wheel, a trackpad, two fingers, the keys, and by dragging an empty space
-// (#3398). What each does is in `note-screen-zoom.js`, and all of it has a button too.
+// Zooming and moving around a note with the wheel, a trackpad, two fingers, the keys (#3398). A drag on empty space selects
+// (`note-screen-band.js`), and `view-pan.js` moves with the mouse. What each does is in `note-screen-zoom.js`, and all of it has a button too.
 
+import { bindBand } from './note-screen-band.js';
 import { isBehind } from './note-screen-undo.js';
+import { bindViewPan } from './view-pan.js';
 
 const { hypot, max, min } = Math;
 /** What is empty: the note itself and the room around its items. */
@@ -141,54 +143,6 @@ function bindFingers(ctx, stretch) {
   on('touchcancel', stretch.end);
 }
 
-/** Dragging an empty space with the mouse moves the note, and so does the middle button anywhere. */
-function bindPan(ctx) {
-  const { doc, ui, hostEl } = ctx;
-  const { scroll } = ui;
-  let from = null;
-  let isMoved = false;
-  const end = () => {
-    from = null;
-    hostEl.classList?.remove('is-panning');
-  };
-  scroll.addEventListener?.('pointerdown', (ev) => {
-    isMoved = false;
-    const isMiddle = ev.button === 1;
-    if (ev.pointerType !== 'mouse' || (ev.button && !isMiddle) || ctx.inkController?.getState().drawMode) return;
-    if (!isMiddle && (ev.shiftKey || !ev.target.matches(EMPTY))) return;
-    const hasMore = scroll.scrollWidth > scroll.clientWidth || scroll.scrollHeight > scroll.clientHeight;
-    const box = scroll.getBoundingClientRect();
-    // The scrollbars are a part of it too.
-    const isBar = ev.clientX > box.left + scroll.clientWidth || ev.clientY > box.top + scroll.clientHeight;
-    if (!hasMore || isBar) return;
-    // The browser would start to select words, or to scroll by itself.
-    ev.preventDefault();
-    from = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, left: scroll.scrollLeft, top: scroll.scrollTop };
-    doc.activeElement?.blur?.();
-  });
-  doc.addEventListener?.('pointermove', (ev) => {
-    if (from?.id !== ev.pointerId) return;
-    const [dx, dy] = [ev.clientX - from.x, ev.clientY - from.y];
-    if (!isMoved && hypot(dx, dy) < SLIP) return;
-    isMoved = true;
-    hostEl.classList.add('is-panning');
-    Object.assign(scroll, { scrollLeft: from.left - dx, scrollTop: from.top - dy });
-  });
-  doc.addEventListener?.('pointerup', (ev) => from?.id === ev.pointerId && end());
-  doc.addEventListener?.('pointercancel', end);
-  // Letting go is not a press on the note, which would clear what is selected.
-  scroll.addEventListener?.(
-    'click',
-    (ev) => {
-      if (!isMoved) return;
-      isMoved = false;
-      ev.preventDefault();
-      ev.stopPropagation();
-    },
-    true,
-  );
-}
-
 function bindKeys(ctx, zoom) {
   const { doc, hostEl, ui } = ctx;
   const jobs = {
@@ -222,6 +176,7 @@ export function bindZoom(ctx, zoom) {
   const stretch = createStretch(ctx, zoom);
   bindWheel(ctx, zoom, stretch);
   bindFingers(ctx, stretch);
-  bindPan(ctx);
+  bindViewPan(ctx.ui.scroll, { doc: ctx.doc, mark: ctx.hostEl });
+  bindBand(ctx, EMPTY);
   bindKeys(ctx, zoom);
 }

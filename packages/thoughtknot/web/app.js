@@ -225,7 +225,7 @@ const say = wordsFor('app', {
   legendAdd: 'Add note',
   legendConnect: 'Connect (From → To)',
   legendInk: 'Ink Review stroke',
-  hintPan: 'Scroll to pan whiteboard',
+  hintPan: 'Two fingers, right-drag or Space and drag to move',
   hintZoom: '⌘/Ctrl + scroll to zoom',
   hintReset: 'Click % to reset 100%',
   hintFit: 'Fit frames canvas in view',
@@ -3274,6 +3274,8 @@ startShell({
 if (el.canvasWrap) {
   whiteboardNav = attachContainerNav(el.canvasWrap, {
     contentEl: el.nodeLayer,
+    pan: true,
+    layers: () => [el.nodeLayer, el.inkLayer, el.edgeLayer],
     onZoomChange: (z) => {
       const val = z === 1 ? '' : `scale(${z})`;
       const orig = z === 1 ? '' : '0 0';

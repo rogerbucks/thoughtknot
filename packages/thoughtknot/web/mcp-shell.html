@@ -184,6 +184,10 @@
       background-image: radial-gradient(var(--tk-border) 1px, transparent 1px);
       background-size: 22px 22px;
     }
+    /* A drag on the canvas is never a drag over words. */
+    #stage { user-select: none; -webkit-user-select: none; }
+    #stage.is-panning, #stage.is-panning * { cursor: grabbing; }
+    #stage :is(input, textarea) { user-select: text; -webkit-user-select: text; }
     .layer { position: absolute; inset: 0; width: 2000px; height: 1200px; }
     #edges { pointer-events: none; z-index: 2; }
     #nodes { pointer-events: none; z-index: 3; }
@@ -194,7 +198,7 @@
       position: absolute; width: 215px; min-height: 76px;
       background: var(--tk-card); border: 1.5px solid var(--tk-border); border-radius: 12px;
       padding: 10px 12px; pointer-events: auto; user-select: none;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
     }
     .canvas-card.selected { border-color: var(--tk-brand); }
     /* The page that a record opens as. Its place is in record-page.css. */

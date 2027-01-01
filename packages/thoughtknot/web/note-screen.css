@@ -248,6 +248,20 @@
   cursor: grabbing;
 }
 
+.tk-note-screen.is-pan-ready .tk-note-scroll,
+.tk-note-screen.is-pan-ready .tk-note-scroll * {
+  cursor: grab;
+}
+
+/* The box that a drag on empty space draws, see note-screen-band.js */
+.tk-band {
+  position: fixed;
+  z-index: 60;
+  border: 1.5px dashed var(--tk-brand);
+  background: color-mix(in srgb, var(--tk-brand) 14%, transparent);
+  pointer-events: none;
+}
+
 .tk-nm:focus,
 .tk-note-scroll:focus {
   outline: none;

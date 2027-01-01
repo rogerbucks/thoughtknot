@@ -65,8 +65,8 @@ const ALSO = Object.freeze({
   'note-screen-drag.js': ["'item-order-earlier'", "'item-map-right'"],
   'note-screen-sizer.js': ["'size-fixed'", "'size-across-12'", "'size-w-340'", "'size-scale-150'"],
   'note-turn-map.js': ["'item-turn-by15'", "pressKey('.'"],
-  // Moving around a zoomed note is scrolling, which the keys and the scrollbars do.
-  'note-screen-zoom-moves.js': ["pressKey('+'", "'zoom-200'"],
+  // A box drawn on empty space selects. Shift and Space on an item does the same.
+  'note-screen-band.js': ["key(' ', { shiftKey: true })"],
   'note-column.js': ["'col-wider'"],
   'note-screen-lines.js': ["'line-down'", "'line-automatic'"],
   // The playhead, a moment, an effect and a dot.
