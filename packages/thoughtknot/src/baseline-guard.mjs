@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { sameColumn } from './checked-records.mjs';
 import { canonicalJson, nowUtcZ } from './core-repo-helpers.mjs';
+import { guardResearch } from './research-guard.mjs';
 import { isPlainObject } from './schema.mjs';
 import { FORMULAS } from '../web/field-cells.js';
 import { whoWrites } from './who-writes.mjs';
@@ -315,6 +316,7 @@ export function settleBaselines(db) {
 
 /** Puts the watch on an open vault. Every connection that can write needs its own. */
 export function guardBaselines(db) {
+  guardResearch(db);
   const touched = new Set();
   watched.set(db, touched);
   // While a copy is loaded, a note is half there, and says nothing yet.
