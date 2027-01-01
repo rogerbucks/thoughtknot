@@ -2,7 +2,6 @@
 // ordinary one: what is typed in it is kept as any other typing (#3497), and a row is made at Enter or on leaving.
 // The one rule: words are let go of only after the server has said that they are stored.
 
-import { isGivenTitle } from './common-words.js';
 import { noteOf, whenReleased } from './note-fields-data.js';
 import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
@@ -34,7 +33,7 @@ const zoneOf = ({ base }) => base.split('/').at(-1);
 const isBlank = ({ text }) => !text.trim();
 const newId = () =>
   `node-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (one) => one.toString(16).padStart(2, '0')).join('')}`;
-const newLine = (col, text = '') => ({ text, col: col.id, id: newId(), isMade: false });
+const newLine = (col, text = '') => ({ text, col: col.id, id: newId(), isMade: false, isNamed: true });
 
 const queueOf = ({ local }, at) => local.newRows?.get(keyIn(at)) ?? local.unsaved.get(keyIn(at))?.row ?? null;
 
@@ -171,9 +170,9 @@ async function store(ctx, row, line) {
     await ctx.screen.run(() => make().catch(note), { stays: true });
     if (failed || !line.isMade) throw failed ?? new Error(say('noAnswer'));
   }
-  // An earlier version made the row first, and gave it its name after that.
+  // The name went along with the row. An earlier version made the row first, and gave it its name after that.
   const title = noteOf(ctx, line.id)?.title;
-  const isNamed = col === NAME && !(line.text.trim() !== title && isGivenTitle(title));
+  const isNamed = col === NAME && (line.isNamed || line.text.trim() === title);
   if (!isNamed) await saveNew(ctx, { node: { id: line.id }, col }, line.text);
 }
 
