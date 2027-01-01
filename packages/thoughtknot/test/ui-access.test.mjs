@@ -114,7 +114,7 @@ function load(saved, { browserText = 16 } = {}) {
     buttons.push(b);
     return b;
   };
-  const corners = () => [style.get('--tk-corner'), style.get('--tk-pill')].join(' ');
+  const corners = () => [style.get('--tk-corner'), style.get('--tk-button-corner'), style.get('--tk-pill')].join(' ');
   return {
     attrs,
     corners,
@@ -127,10 +127,11 @@ function load(saved, { browserText = 16 } = {}) {
 test('a new user gets the base look: small words, slightly rounded corners, and the view is off', () => {
   const page = load({});
   assert.equal(page.scale(), 0.9);
-  assert.equal(page.corners(), '0.6 6px');
+  assert.equal(page.corners(), '0.6 1 6px');
   // The style file says the same, for the moment before the script runs.
   const css = read('mission-theme.css');
-  assert.match(css, /--tk-text-scale: 0\.9;\s+--tk-corner: 0\.6;\s+--tk-pill: 6px;/);
+  assert.match(css, /--tk-text-scale: 0\.9;\s+--tk-corner: 0\.6;\s+--tk-button-corner: 1;\s+--tk-pill: 6px;/);
+  assert.match(css, /:where\(button, select, \[role='button'\]\) \{\s+--tk-corner: var\(--tk-button-corner\);/);
   assert.deepEqual([...page.attrs], []);
 });
 
@@ -148,9 +149,9 @@ test('text takes the chosen size or the size set in the browser, whichever is bi
 });
 
 test('corners can be square, slightly rounded or round', () => {
-  assert.equal(load({ corners: 'square' }).corners(), '0.2 2px');
-  assert.equal(load({ corners: 'round' }).corners(), '1 999px');
-  assert.equal(load({ corners: 'toString' }).corners(), '0.6 6px');
+  assert.equal(load({ corners: 'square' }).corners(), '0.2 0.2 2px');
+  assert.equal(load({ corners: 'round' }).corners(), '1 1.3 999px');
+  assert.equal(load({ corners: 'toString' }).corners(), '0.6 1 6px');
 });
 
 test('the base look has Arbux, emoji in the menus and plain icons elsewhere, and both can be changed', () => {

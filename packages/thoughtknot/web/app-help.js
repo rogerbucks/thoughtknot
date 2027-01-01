@@ -3,7 +3,7 @@
 import { startLayout, startNote } from './app-steps.js';
 import { nameKeys } from './app-palette.js';
 import { askedFor, readTopics, topicsFor } from './help-topics.js';
-import { icon, mk } from './note-screen-menus.js';
+import { barButton, icon, mk } from './note-screen-menus.js';
 import { createSearch } from './palette-search.js';
 import { wordsFor } from './words.js';
 
@@ -26,6 +26,22 @@ const say = wordsFor('help', {
 });
 
 export const helpWords = () => ({ title: say('title') });
+
+/** Notes cover the page's own Help in the Antigravity app and on a phone, so their bar has it too. */
+export const helpButton = (doc) =>
+  barButton(doc, {
+    key: 'help',
+    label: helpWords().title,
+    iconName: 'help',
+    cls: 'tk-nb-help',
+    run: () => globalThis.window?.__TK_HELP__?.open(),
+  });
+
+/** Help lies over the notes, so it is in their own menu too. */
+export const helpItem = () => {
+  const help = globalThis.window?.__TK_HELP__;
+  return help ? [{ label: helpWords().title, wide: true, run: () => help.open() }] : [];
+};
 
 export function createHelp({ doc, list, openPalette, openNote, setStatus, placeNow, showWelcome }) {
   const search = createSearch();

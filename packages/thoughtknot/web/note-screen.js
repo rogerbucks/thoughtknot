@@ -1,7 +1,7 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
-import { helpWords } from './app-help.js';
+import { helpButton, helpItem } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
@@ -255,7 +255,7 @@ function renderTopBar(ctx, screen, view) {
     everythingButton(doc, 'everything'),
     ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
   );
-  ui.toolbar.append(where, ctx.saveSign, right);
+  ui.toolbar.append(where, ctx.saveSign, helpButton(doc), right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {
@@ -301,12 +301,6 @@ function renderFloats(ctx, screen) {
     everythingButton(doc, 'p-everything'),
   );
 }
-
-/** Help lies over the notes, so it is in their own menu too. */
-const helpItem = () => {
-  const help = globalThis.window?.__TK_HELP__;
-  return help ? [{ label: helpWords().title, wide: true, run: () => help.open() }] : [];
-};
 
 function renderMenu(ctx, screen, view) {
   const { doc, ui } = ctx;

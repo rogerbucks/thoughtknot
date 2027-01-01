@@ -74,32 +74,35 @@
           <option value="research" data-say="researchTier">Research (Tier 2 · SQLCipher 4)</option>
           <option value="private" data-say="privateTier">Private (Tier 1 · AES-256-GCM)</option>
         </select>
-        <button
-          id="btnHelp"
-          type="button"
-          class="btn-secondary"
-          title="Help"
-          aria-label="Help"
-          data-say-title="help"
-          data-say-label="help"
-          data-say="help"
-        >
-          ❓ Help
-        </button>
         <button id="btn-vault-lock" type="button" class="btn-secondary">🔒 Private Locked</button>
-        <button
-          id="btn-settings"
-          type="button"
-          class="btn-secondary"
-          title="Settings (⌘, / Ctrl+,)"
-          data-say-title="settingsKey"
-          data-say="settings"
-        >
-          ⚙️ Settings
-        </button>
         <a id="link-unified-app" href="/app" class="btn-secondary" data-say="openApp">🏠 Open ThoughtKnot</a>
         <button id="btn-confirms" type="button" class="btn-warn" hidden>✅ Confirm (0)</button>
-        <button id="btn-auth" type="button" class="btn-secondary">🔑 Sign In</button>
+        <!-- On a wide screen these stand at the foot of the left bar (Roger, 1 Jan 2027). -->
+        <div class="host-home">
+          <button
+            id="btn-settings"
+            type="button"
+            class="btn-secondary"
+            title="Settings (⌘, / Ctrl+,)"
+            data-say-title="settingsKey"
+            data-say="settings"
+          >
+            ⚙️ Settings
+          </button>
+          <button
+            id="btnHelp"
+            type="button"
+            class="btn-secondary"
+            title="Help"
+            aria-label="Help"
+            data-say-title="help"
+            data-say-label="help"
+            data-say="help"
+          >
+            ❓ Help
+          </button>
+          <button id="btn-auth" type="button" class="btn-secondary">🔑 Sign In</button>
+        </div>
       </div>
     </header>
 
@@ -212,6 +215,17 @@
             data-say-label="newNote"
           >
             ➕
+          </button>
+          <button
+            id="btnFloatingHelp"
+            class="fab-circle-btn"
+            type="button"
+            title="Help"
+            aria-label="Help"
+            data-say-title="help"
+            data-say-label="help"
+          >
+            ❓
           </button>
           <button
             id="btnFloatingSearch"

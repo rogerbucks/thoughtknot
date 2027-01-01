@@ -67,6 +67,46 @@ body {
   flex-wrap: wrap;
 }
 
+/* Settings, Help and Sign out (Roger, 1 Jan 2027). They are at the foot of the left bar where there is one, and in the bar
+   at the top where there is not: on a phone, and with Less on screen. */
+.host-home {
+  display: contents;
+}
+
+@media screen and (min-width: 960.02px) {
+  html:not([data-tk-less='on']) .host-home {
+    position: fixed;
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 240px;
+    padding: 8px 12px 12px;
+    border-block-start: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
+    background: var(--panel-alt);
+  }
+
+  html:not([data-tk-less='on']) .host-home > button {
+    border-color: transparent;
+    background: transparent;
+    padding: 6px 8px;
+    text-align: start;
+  }
+
+  html:not([data-tk-less='on']) .host-home > button:hover {
+    border-color: var(--border);
+    background: var(--panel);
+  }
+
+  /* The last topics scroll clear of them. */
+  html:not([data-tk-less='on']) .sidebar {
+    padding-block-end: calc(80px + 72px * var(--tk-text-scale, 1));
+  }
+}
+
 input,
 select,
 textarea,

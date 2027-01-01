@@ -121,6 +121,8 @@ A new screen says Topic, never Area.
 
 - The base look is slightly rounded, for a calm, professional screen. The user picks Square, Slightly rounded or Round in Settings.
 - Write a corner in a style sheet as plain `px`, at Round. The app changes it to the user's choice when it sends the styles.
+- Buttons are a little rounder than cards and windows (Roger, 1 Jan 2027). `mission-theme.css` does this for every button, so
+  write the same `px` for both.
 - `999px` is a pill, for a small label. It is a pill only when the user picks Round. For a true circle, such as a floating
   button, write `50%`.
 - A corner set from a script needs it by hand: `calc(10px * var(--tk-corner, 1))`. A test refuses a fixed one.

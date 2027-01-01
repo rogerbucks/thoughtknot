@@ -130,8 +130,11 @@ function startGuide({ doc, list, palette, setStatus, readNotes, openNote, isOver
       : doc.querySelector('.mm-tab.active, #btnReview.active, [id^="btn-view-"].active')?.id || '';
   const help = createHelp({ ...common, placeNow, showWelcome: () => welcome.show() });
   if (globalThis.window) globalThis.window.__TK_HELP__ = help;
-  const button = doc.getElementById('btnHelp');
-  if (button) button.onclick = () => help.open();
+  // The round one stays in sight when the other is scrolled away.
+  for (const id of ['btnHelp', 'btnFloatingHelp']) {
+    const button = doc.getElementById(id);
+    if (button) button.onclick = () => help.open();
+  }
   if (globalThis.window?.__TK_UI_PREFS__) startLess(common);
   startPlainSigns(doc);
   // Asking before the user is signed in would open the sign-in window a second time.
