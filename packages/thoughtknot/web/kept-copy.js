@@ -75,11 +75,12 @@ export function bindKept(ctx, screen) {
   screen.fill[PANEL] = () => {
     const body = screen.body[PANEL];
     const { saved, from } = screen.kept ?? {};
-    // It is about the note that it was opened in.
-    if (saved && from !== ctx.local.activeContainerId) return screen.panels.close({ refocus: false });
+    const isOpen = screen.panels.current() === PANEL;
+    // It is about the note that it was opened in. Closing it comes back here, to let go of what was shown.
+    if (saved && isOpen && from !== ctx.local.activeContainerId) return screen.panels.close({ refocus: false });
     body.textContent = '';
     // What was shown is let go of when it closes.
-    if (!saved || screen.panels.current() !== PANEL) return void (screen.kept = null);
+    if (!saved || !isOpen) return void (screen.kept = null);
     const { doc } = ctx;
     const line = writeEmbed({ id: saved.to, as: saved.as, kept: saved.kept });
     const now = () => (screen.panels.close({ refocus: false }), void goTo(ctx, saved.to));

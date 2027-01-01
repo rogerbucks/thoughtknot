@@ -371,6 +371,7 @@ test('a second copy opens over the first, and going on to a note leaves it', asy
   await fx.pressSaved(one);
   await fx.open('gate');
   assert.equal(fx.ws.inner().screen.panels.current(), null, 'by any other way too');
+  assert.equal(fx.ws.inner().screen.body.kept.children.length, 0, 'and nothing of it is kept in the closed panel');
 });
 
 test('a dated copy has the words of the note above its items, as they were', async (t) => {
