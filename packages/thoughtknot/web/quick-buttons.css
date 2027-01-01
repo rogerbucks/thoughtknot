@@ -10,7 +10,8 @@
   gap: 10px;
 }
 
-.fab-circle-btn {
+.fab-circle-btn,
+.filter-trigger-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,7 +28,8 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.27);
 }
 
-.fab-circle-btn:hover {
+.fab-circle-btn:hover,
+.filter-trigger-btn:hover {
   border-color: var(--tk-brand);
   background: var(--tk-well);
 }

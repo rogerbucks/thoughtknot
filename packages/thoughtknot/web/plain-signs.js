@@ -85,7 +85,7 @@ const SIGNS = Object.freeze({
   '🏠': 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',
   '✅': '=check',
   '🚪': 'M6 20V4h11v16M4 20h16M13.5 12h.01',
-  '❓': 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.8 10a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.5M12 16.5h.01',
+  '❓': '=help',
   '🌊': 'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0',
 });
 
@@ -96,6 +96,9 @@ const OURS =
 /** Places that hold a user's own words, or that can't have a drawing in them. */
 const THEIRS =
   '.tk-note-screen, .tk-container, [contenteditable], .tk-md, .tk-pub-prose, svg, select, textarea, script, style, .tk-sign';
+
+/** The round buttons at the bottom right. Notes draws the same ones, so here they are always that drawing, never an emoji. */
+const ROUND = '.fab-circle-btn, .filter-trigger-btn';
 
 /** The part of `text` that is a sign: what is before it, the sign, and the rest. Null when it does not start with one. */
 export function splitSign(text) {
@@ -116,6 +119,11 @@ export function draw(node) {
   const parts = splitSign(node.data);
   if (!parts) return;
   const doc = node.ownerDocument;
+  if (home.closest(ROUND) && parts.path.startsWith('=')) {
+    node.before(icon(doc, parts.path.slice(1)));
+    node.data = parts.rest;
+    return;
+  }
   const box = doc.createElement('span');
   box.className = 'tk-sign';
   const emoji = doc.createElement('span');

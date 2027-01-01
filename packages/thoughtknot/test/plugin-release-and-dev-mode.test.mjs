@@ -108,13 +108,14 @@ test('SERVER_INFO.version matches package.json and getRuntimeInfo reads release.
   try {
     fs.writeFileSync(
       path.join(tmp, 'release.json'),
-      JSON.stringify({ version: '0.10.0', tag: '0.10.0-test', commit: 'abc1234' }),
+      JSON.stringify({ version: '0.10.0', tag: '0.10.0-test', commit: 'abc1234', ship: 4 }),
     );
     const info = getRuntimeInfo({ devMode: false, hotReload: false, releaseDir: tmp });
     assert.deepEqual(info, {
       version: '0.10.0',
       mode: 'release',
       releaseTag: '0.10.0-test',
+      ship: 4,
       commit: 'abc1234',
       hotReload: false,
       appAddress: `http://localhost:${Number(process.env.THOUGHTKNOT_PORT) || 8787}`,
