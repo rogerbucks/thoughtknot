@@ -74,7 +74,8 @@ function renderStage(ctx, moved = null) {
   if (!stays) ctx.readsItself = false;
   setStage2ChromeHidden(ui, false);
   ctx.quickLook?.hide();
-  holdField(ctx);
+  // A field that stays on the screen still saves when the user leaves it.
+  if (!stays || !was.frame.contains(doc.activeElement)) holdField(ctx);
   local.renderer?.cancel();
   const { nodesById, placementsByParent, shown } = renderFocusSection(ctx);
   const activeNode = nodesById.get(local.activeContainerId) || nodesById.get(local.rootNodeId);

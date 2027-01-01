@@ -102,6 +102,8 @@ export function onlyMoved(ctx, all) {
     drawn.places.get(now.id) === was && [was.x, was.y, now.x, now.y].every(Number.isFinite);
   if (!places.every(isHere)) return null;
   const drawings = new Set([...lines.map(([, row]) => row.ink_node_id), ...inks.map(([, row]) => row.id)]);
+  // One that is shown in the words of an item as well is not drawn by its picture alone.
+  if (drawings.size > 0 && drawn.frame.querySelector('.tk-embed-ink')) return null;
   const pictures = drawings.size > 0 && !isShown(local) ? null : shownAs(ctx, drawings, 'spatial');
   return pictures && { places, lines, inks, pictures };
 }

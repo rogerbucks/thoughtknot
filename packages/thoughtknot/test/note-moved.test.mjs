@@ -47,6 +47,15 @@ async function open(t) {
   };
   return Object.assign(fx, { ctx, frame, slotOf, nodeOf, moveOf, move });
 }
+/** Notes inside words are found in words that were made into a page. */
+async function useWords(t) {
+  const was = globalThis.window;
+  t.after(() => (globalThis.window = was));
+  globalThis.window = { ...PAGE_WORDS };
+  await import(`../web/mm-markdown.js?moved=${Math.random()}`);
+}
+const canWrite = ({ doc }) =>
+  (doc.createTextNode = (words) => Object.assign(doc.createElement('#text'), { textContent: words }));
 /** Where an item is on the screen and in what was read, next to what is stored. */
 const where = (fx, id) => {
   const { x, y, rev } = placeOf(fx, id);
@@ -181,12 +190,9 @@ test('a canvas with a data table is drawn again, because the table reads itself'
 });
 
 test('a note inside a text that is still being looked for is shown after a move', async (t) => {
-  const was = globalThis.window;
-  t.after(() => (globalThis.window = was));
-  globalThis.window = { ...PAGE_WORDS };
-  await import(`../web/mm-markdown.js?moved=${Math.random()}`);
+  await useWords(t);
   const fx = await openTable(t, {});
-  fx.doc.createTextNode = (words) => Object.assign(fx.doc.createElement('#text'), { textContent: words });
+  canWrite(fx);
   const set = (id, patch) => fx.repo.updateNode(id, fx.repo.getNode(id).rev, patch);
   set('diary', { content_json: { note: writeEmbed({ id: 'allotment', as: 'card' }) } });
   const body = { expected_rev: fx.repo.getNode('allotment').rev };
@@ -211,6 +217,69 @@ test('a note inside a text that is still being looked for is shown after a move'
   answer();
   await rest();
   assert.match(words(), /was deleted/);
+});
+
+test('a field that is in use while a move is drawn still saves when the user leaves it', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  const { field } = await fx.api(`${HERE}/fields`, { method: 'POST', body: { name: 'Owner', kind: 'text' } });
+  const changes = [{ node_id: 'garden', expected_rev: fx.repo.getNode('garden').rev, set: { [field.id]: 'Ann' } }];
+  await fx.api(`${HERE}/fields/values`, { method: 'POST', body: { changes } });
+  await fx.ws.load();
+  const [box, frame] = [fx.byKey(`value-${field.id}`), fx.frame()];
+  assert.equal(box.value, 'Ann');
+  box.focus();
+  box.value = 'Ben';
+  box.oninput();
+  fx.db.db.exec("UPDATE placements SET y = 400, rev = rev + 1 WHERE parent_id = 'garden' AND child_id = 'jobs'");
+  await ctx.loadStage({ moved: true });
+  assert.ok(fx.frame() === frame && fx.byKey(`value-${field.id}`) === box, 'it stayed');
+  box.blur();
+  await rest();
+  assert.deepEqual(JSON.parse(fx.repo.getNode('garden').properties_json), { Owner: 'Ben' });
+});
+
+test('an item that was pressed or dragged can be dragged again', async (t) => {
+  const fx = await open(t);
+  fx.repo.createNode({ id: 'late', role: 'element', kind: 'note', title: 'Late', topic: 'garden' });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'late', order_idx: 30, x: 900, y: 900 });
+  await fx.ws.load();
+  const el = fx.slotOf('late').children.find((one) => one.dataset.nodeId);
+  assert.equal(el.draggable, true);
+  await fx.point('pointerdown', el);
+  assert.equal(el.draggable, false, 'the browser would take over');
+  await fx.point('pointerup', el);
+  assert.equal(el.draggable, true);
+  await fx.point('pointerdown', el);
+  await fx.point('pointermove', el, { clientX: 60, clientY: 60 });
+  await fx.point('pointercancel', el);
+  assert.equal(el.draggable, true, 'after a drag that was called off');
+});
+
+test('a drawing that the words of an item show as well is right there too', async (t) => {
+  await useWords(t);
+  const fx = await open(t);
+  canWrite(fx);
+  const stroke = { path_json: [[0.5, 0.6], [0.6, 0.62]], color: '#1a1a1a', width: 3, ref_w: 1000, ref_h: 500 }; // prettier-ignore
+  const kept = { as: 'page', w: 1000, layout: 'spatial', sized: true, start: [0, 0] };
+  const body = { target_id: 'garden', anchor_space: 'container', strokes: [stroke], kept };
+  const { ink_node: ink } = await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  fx.repo.updateNode('diary', fx.repo.getNode('diary').rev, {
+    content_json: { note: writeEmbed({ id: ink.id, as: 'card' }) },
+  });
+  await fx.ws.load();
+  await untilQuiet();
+  const points = () => {
+    const [svg] = fx.all().filter((el) => el.getAttribute?.('class') === 'tk-embed-ink');
+    return svg.children[0].getAttribute('points');
+  };
+  const was = points();
+  const [line] = await fx.api(`${HERE}/ink-strokes?ink_node_id=${ink.id}`).then((out) => out.ink_strokes);
+  const lines = [{ id: line.stroke_id, rev: line.rev, path: [[0.5, 0.6], [0.8, 0.9]] }]; // prettier-ignore
+  await fx.api(`${HERE}/ink/change?by=another-one`, { method: 'POST', body: { drawing: ink.id, whole: true, lines } });
+  await fx.ctx.loadStage({ moved: true });
+  await untilQuiet();
+  assert.notEqual(points(), was);
 });
 
 test('moving a drawing draws only its picture again', async (t) => {
