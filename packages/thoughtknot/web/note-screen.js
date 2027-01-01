@@ -1,7 +1,7 @@
 // The note screen: one toolbar, a bar for the selected item, and a bottom bar on a phone (#3352).
 // Every control of the old stacked bars lives in one of the panels here.
 
-import { helpButton, helpItem } from './app-help.js';
+import { helpButton } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { buildOptions, fillOptions } from './note-options-panel.js';
 import { everythingButton } from './less-on-screen.js';
@@ -24,9 +24,9 @@ import {
   barButton,
   createPanels,
   editTitle,
+  isPhoneWide,
   keepFocus,
   menuHeading,
-  menuRow,
   mk,
   panelButton,
 } from './note-screen-menus.js';
@@ -41,11 +41,13 @@ import { bindUndoKeys } from './note-screen-undo.js';
 import { createPresenting, presentButton } from './note-show.js';
 import { bindTimeline } from './note-timeline.js';
 import { canTakeItems, placesOf, warnShared } from './note-screen-used.js';
+import { linkedButton } from './note-used-list.js';
 import { createZoom } from './note-screen-zoom.js';
 import { bindZoom } from './note-screen-zoom-moves.js';
 import { bindAlign } from './note-align.js';
 import { bindReasons } from './note-reasons-view.js';
 import { bindPens, drawPenBar } from './note-pens.js';
+import { bindPhone, drawHostMenu, drawPhoneBar, drawTools } from './note-phone.js';
 import { styleRow } from './note-theme-panel.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { spaceTag } from './space-name.js';
@@ -130,7 +132,8 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
     for (const [part, key] of Object.entries({ toolbar: 'note', penBar: 'pens', phoneBar: 'tools' }))
       ui[part].setAttribute('aria-label', say(key));
     groupings.textContent = say('groupings');
-    panels.rename(panelTitle);
+    // On a phone it opens from the button that is called Tools.
+    panels.rename((key) => (key === 'more' && isPhoneWide(ctx) ? say('tools') : panelTitle(key)));
   };
 
   /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
@@ -180,6 +183,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
   createPresenting(ctx, screen, add);
   ctx.followItem = () => followItem(ctx);
   bindPens(ctx, screen);
+  bindPhone(ctx, screen);
   bindAlign(ctx, screen);
   offerNoteActions(ctx);
   ctx.addThing = (...thing) => createThing(ctx, ...thing);
@@ -239,6 +243,8 @@ function renderTopBar(ctx, screen, view) {
   if (!view.activeNode._virtual) where.append(renderCheckBox(ctx, screen, view.activeNode));
   const pin = commentPin(ctx, view.activeNode.id);
   if (pin) where.append(pin);
+  const linked = linkedButton(ctx, view.activeNode);
+  if (linked) where.append(linked);
   const waiting = reviewButton(ctx);
   if (waiting) where.append(waiting);
   const right = mk(doc, 'div', 'tk-note-tools');
@@ -292,55 +298,7 @@ function renderFloats(ctx, screen) {
     searchButton(ctx, screen),
   );
   drawPenBar(ctx);
-  ui.phoneBar.textContent = '';
-  ui.phoneBar.append(
-    ...(screen.host.menu ? [panelButton(screen, doc, 'p-menu', 'menu', { ...both('menu'), iconName: 'menu' })] : []),
-    barButton(doc, { key: 'p-pen', text: say(drawing ? 'stop' : 'draw'), ...pen }),
-    ...(screen.canHoldHere() ? [addButton(screen, doc, 'p-add')] : []),
-    barButton(doc, {
-      key: 'p-search',
-      ...both('search'),
-      iconName: 'search',
-      run: () => openPalette() || screen.find.toggle(),
-    }),
-    panelButton(screen, doc, 'p-more', 'more', { ...both('tools'), iconName: 'tools' }),
-    everythingButton(doc, 'p-everything'),
-  );
-}
-
-function renderMenu(ctx, screen, view) {
-  const { doc, ui } = ctx;
-  const items = [...(screen.host.menu?.() || []), ...helpItem()];
-  const fill = (target, prefix, list) => {
-    for (const [i, it] of list.entries()) {
-      target.appendChild(
-        menuRow(doc, {
-          key: `${prefix}-${i}`,
-          label: it.label,
-          checked: it.current || undefined,
-          run: () => screen.run(() => leaving(ctx, it.run)),
-        }),
-      );
-    }
-  };
-  ui.hostMenu.textContent = '';
-  fill(
-    ui.hostMenu,
-    'host',
-    items.filter((it) => it.wide),
-  );
-  screen.body.menu.textContent = '';
-  fill(screen.body.menu, 'm-host', items);
-  // On a phone the toolbar keeps only the title, so its two panels open from Tools.
-  const from = (panel) => () => screen.panels.open(panel, ui.phoneBar.querySelector?.('[data-k="p-more"]'));
-  const hint = layoutName(view.eff.layout_mode);
-  ui.phoneMore.textContent = '';
-  if (!canHoldItems(view.activeNode)) return;
-  ui.phoneMore.append(
-    menuRow(doc, { key: 'p-layout', label: say('layout'), hint, run: from('layout') }),
-    menuRow(doc, { key: 'p-options', label: say('options'), hint: say('optionsHave'), run: from('options') }),
-    menuRow(doc, { key: 'p-present', label: say('present'), hint: say('presentHas'), run: from('present') }),
-  );
+  drawPhoneBar(ctx, screen);
 }
 
 function drawAdd(ctx, screen) {
@@ -382,7 +340,8 @@ export function renderNoteScreen(ctx, screen, view) {
     screen.fill.more();
     fillOpen(screen);
     if (screen.panels.current() !== 'add') screen.fill.add();
-    renderMenu(ctx, screen, view);
+    drawHostMenu(ctx, screen, leaving);
+    drawTools(ctx, screen, view);
   });
   hintNoteKeys(ctx);
   screen.panels.syncButtons();

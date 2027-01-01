@@ -376,8 +376,15 @@
 }
 
 @container side-frame (max-width: 639.98px) {
-  .tk-side-frame > :is(.tk-side, .tk-side-strip) {
+  .tk-side-frame > .tk-side-strip {
     display: none;
+  }
+
+  /* On a phone it opens from Navigate, and takes the whole screen. */
+  .tk-side {
+    inset-inline-start: 0;
+    width: 100cqw;
+    border-inline-end: 0;
   }
 }
 
@@ -427,9 +434,18 @@
   }
 }
 
-/* Less on screen. Back is in the bar of the note again. */
-[data-tk-less='on'] .tk-side-frame > :is(.tk-side, .tk-side-edge, .tk-side-strip) {
-  display: none;
+/* Less on screen. Back is in the bar of the note again. On a phone the bar only shows when it is asked for. */
+@container side-frame (min-width: 701px) {
+  [data-tk-less='on'] .tk-side-frame > :is(.tk-side, .tk-side-edge, .tk-side-strip) {
+    display: none;
+  }
+}
+
+/* As narrow as this the notes have the bar of a phone, and its Navigate opens the whole side bar. */
+@container side-frame (min-width: 640px) and (max-width: 700.98px) {
+  [data-tk-less='on'] .tk-side-frame > :is(.tk-side-edge, .tk-side-strip) {
+    display: none;
+  }
 }
 
 [data-tk-less='on'] .tk-note-bar > [data-k='back'] {

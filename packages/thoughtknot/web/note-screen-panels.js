@@ -28,7 +28,7 @@ import { researchRow } from './note-research.js';
 import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { undoListRow } from './note-screen-undo-list.js';
-import { usedRow } from './note-screen-used.js';
+import { usedRow } from './note-used-list.js';
 import { openTimeline } from './note-timeline.js';
 import { groundRow } from './note-ground.js';
 import { themeRow } from './note-theme-panel.js';

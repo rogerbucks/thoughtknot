@@ -3,7 +3,8 @@
 
 import { itemCount, untitled } from './common-words.js';
 import { mk } from './note-screen-menus.js';
-import { goToItem, holdersOf, isGroup, openUsed, usesOf } from './note-screen-used.js';
+import { goToItem, holdersOf, isGroup, usesOf } from './note-screen-used.js';
+import { openUsed } from './note-used-list.js';
 import { region } from './region.js';
 import { renderTagEditor } from './tags-ui.js';
 import { wordsFor } from './words.js';

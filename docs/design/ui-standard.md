@@ -261,6 +261,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Words of the screen      | `web/words.js`           | `wordsFor`, in every language                                               |
 | Dates, numbers and money | `web/region.js`          | `region()`                                                                  |
 | Side bar                 | `web/side-bar.js`        | Where to go (#3851). What it lists is read in `web/side-bar-tree.js`, and Back and Up in `web/side-bar-way.js` |
+| Bar on a phone           | `web/note-phone.js`      | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js` |
 | Box for another name     | `web/name-box.js`        | `nameBox`, where the name stands. Enter saves, and Escape does not         |
 | Tabs of views            | `web/note-tabs.js`       | The views of one thing (#3851). What each holds is read in `web/note-views.js` |
 | Saving sign              | `web/save-sign.js`       | What is saved, and what is not                                              |

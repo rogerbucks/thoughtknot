@@ -2,7 +2,7 @@
 // they are under the title, and on a phone at the foot. What does not fit is under "more", and the open one always shows.
 
 import { nameBox, watchPress } from './name-box.js';
-import { barButton, mk, panelButton } from './note-screen-menus.js';
+import { barButton, isPhoneWide, mk, panelButton } from './note-screen-menus.js';
 import { layoutPicture } from './layout-picker.js';
 import { canHaveViews, draftRow, openView, viewsOf } from './note-views.js';
 import { nameOf, putBack, renameView, saveAsNew, saveView, showView } from './note-view-jobs.js';
@@ -28,7 +28,6 @@ const say = wordsFor('noteTabs', {
   putBack: 'Put it back',
 });
 const DAY_MS = 86_400_000;
-const PHONE = 700;
 
 /** What stands before the name of a view: the emoji that the user picked, or the picture of its layout. */
 export function viewSign(doc, view) {
@@ -178,9 +177,9 @@ function drawSaid(ctx, id, { canChange }) {
 }
 
 /** On a phone they stand at the foot, above the bar, also for the keyboard. */
-function place({ hostEl, ui }) {
-  const wide = hostEl.getBoundingClientRect?.().width;
-  const next = wide && wide <= PHONE ? ui.phoneBar : ui.subline;
+function place(ctx) {
+  const { hostEl, ui } = ctx;
+  const next = isPhoneWide(ctx) ? ui.phoneBar : ui.subline;
   if (ui.tabs.nextSibling !== next) hostEl.insertBefore?.(ui.tabs, next);
 }
 
