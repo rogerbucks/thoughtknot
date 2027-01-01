@@ -78,14 +78,10 @@ function readAppAddress(devMode, https) {
 
 export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir = null, https = false } = {}) {
   const meta = readReleaseMetadata(releaseDir);
-  const version = typeof meta?.version === 'string' && meta.version.trim() ? meta.version.trim() : PKG_VERSION;
-  const releaseTag =
-    typeof meta?.tag === 'string' && meta.tag.trim()
-      ? meta.tag.trim()
-      : typeof meta?.releaseTag === 'string' && meta.releaseTag.trim()
-        ? meta.releaseTag.trim()
-        : null;
-  const commit = typeof meta?.commit === 'string' && meta.commit.trim() ? meta.commit.trim() : null;
+  const text = (value) => (typeof value === 'string' && value.trim()) || null;
+  const version = text(meta?.version) ?? PKG_VERSION;
+  const releaseTag = text(meta?.tag) ?? text(meta?.releaseTag);
+  const commit = text(meta?.commit);
   return {
     version,
     mode: process.env.THOUGHTKNOT_TEST_COPY === '1' ? 'test' : devMode ? 'dev' : 'release',
