@@ -102,7 +102,9 @@ Agreed with Roger on 31 December 2026.
 
 **What is in them, and how it is shown**
 
-Agreed with Roger on 1 January 2027. Labels, help and the other languages change after Ship 4 (#3860).
+Agreed with Roger on 1 January 2027 (#3860). Labels, help and the other languages say them. New code does too, and an older name
+in the code changes only when its file is changed anyway. The names of the tools for assistants don't change. Calm view, Full view
+and Accessibility view are names of their own.
 
 | Word       | Means                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------- |

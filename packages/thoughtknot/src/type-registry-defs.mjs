@@ -1,5 +1,6 @@
 // Declarative built-in catalog for all 47 ThoughtKnot collections.
 // Zero external dependencies and zero Node built-in imports so it runs in both Node and the browser UI.
+import { LAYOUTS } from '../web/layout-list.js';
 
 const fld = (key, label, type, extra) => (extra ? { key, label, type, ...extra } : { key, label, type });
 const txt = (key, label, extra) => fld(key, label, 'text', extra);
@@ -25,8 +26,6 @@ const BASE_WORK_FIELDS = [
   tags(),
 ];
 
-const LAYOUTS =
-  'spatial flow columns grid table board calendar schedule hierarchy pivot timeline kanban document'.split(' ');
 const CONTAINER_FIELDS = [
   sel('default_layout', 'Layout', LAYOUTS, { queryable: true }),
   sel('default_chrome', 'Chrome', ['unbounded', 'whisper', 'boxed'], { queryable: true }),

@@ -2,6 +2,7 @@
 // Enforces Content != Placement != Layout, Tier 2 isolation, cycle checks, and AI-only replacement safety.
 
 import crypto from 'node:crypto';
+import { LAYOUTS } from '../web/layout-list.js';
 import { assertWithinReach, promoteNodeToContainer } from './core-constraints.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import {
@@ -14,13 +15,7 @@ import {
   upsertContainerNodeTx,
   validateChildren,
 } from './mcp-container-tools-helpers.mjs';
-import {
-  CONTAINER_CHROME,
-  CONTAINER_KINDS,
-  CONTAINER_LAYOUTS,
-  NESTING_STYLES,
-  PLACEMENT_MODES,
-} from './mcp-container-tools-schema.mjs';
+import { CONTAINER_CHROME, CONTAINER_KINDS, NESTING_STYLES, PLACEMENT_MODES } from './mcp-container-tools-schema.mjs';
 import {
   assertScopedWriteAllowed,
   isCollectionAllowed,
@@ -34,7 +29,7 @@ import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { handleTableToolCall } from './table-mcp.mjs';
 
 const KIND_SET = new Set(CONTAINER_KINDS);
-const LAYOUT_SET = new Set(CONTAINER_LAYOUTS);
+const LAYOUT_SET = new Set(LAYOUTS);
 const CHROME_SET = new Set(CONTAINER_CHROME);
 const NESTING_SET = new Set(NESTING_STYLES);
 const MODE_SET = new Set(PLACEMENT_MODES);

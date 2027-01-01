@@ -7,7 +7,7 @@ import { updateViewOverride } from '../src/core-repo-crud.mjs';
 import { createField } from '../src/core-repo-fields.mjs';
 import { listHistory } from '../src/core-repo-history.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
-import { LAYOUTS } from '../web/layout-picker.js';
+import { LAYOUTS } from '../web/layout-list.js';
 import { drawParts } from '../web/note-history.js';
 import { ME, openVault, user } from './baseline-vault.mjs';
 import { makeFakeDoc } from './fake-dom.mjs';

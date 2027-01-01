@@ -453,7 +453,7 @@ test('Research Containers & Narratives lists topic containers with its kind, ite
     containers.map((c) => [c.id, c.layoutLabel, c.childCount]),
     [
       ['c1', 'Grid', 1],
-      ['p1', 'Flow', 2],
+      ['p1', 'List', 2],
       ['s1', 'Chart', 0],
       ['n-comp', 'Tabs', 0],
       ['g1', 'Canvas', 0],

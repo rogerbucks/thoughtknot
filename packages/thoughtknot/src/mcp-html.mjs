@@ -8,16 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { validateKeychainAccount, validateKeychainIdentifier } from './core-security.mjs';
 import { buildLanguageJs, buildStage2CssBundle, buildStage2JsBundle, STAGE2_CSS_FILES } from './mcp-stage2-bundle.mjs';
 import { isPlainObject } from './schema.mjs';
+import {
+  PAGE_MODULE_PATHS,
+  inlineRouterModule,
+  inlineTypeRegistry,
+  inlineViewRegistry,
+  inlineWorkbackCore,
+} from './mcp-page-modules.mjs';
 import { applyLook } from './text-size-css.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(THIS_DIR, '..');
-const ROUTER_PATH = path.resolve(THIS_DIR, 'router.mjs');
-const TYPE_REGISTRY_DEFS_PATH = path.resolve(THIS_DIR, 'type-registry-defs.mjs');
-const TYPE_REGISTRY_PATH = path.resolve(THIS_DIR, 'type-registry.mjs');
-const VIEW_REGISTRY_PATH = path.resolve(THIS_DIR, 'view-registry.mjs');
-const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, 'workback-graph.mjs');
-const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, 'workback-planner.mjs');
 const MCP_SHELL_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-shell.html');
 const MCP_APP_JS_PATH = path.resolve(THIS_DIR, '..', 'web', 'mcp-app.js');
 const HTML_CACHE_MAX = 16;
@@ -98,34 +99,6 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
 
 function escapeHtmlScript(code, name = '') {
   return String(code || '').replace(/<\/script/gi, '<\\/script') + (name && `\n//# sourceURL=${name}`);
-}
-
-function inlineRouterModule() {
-  return fs.readFileSync(ROUTER_PATH, 'utf8').replace(/\bexport\s+function\b/g, 'function');
-}
-
-function stripEsmModule(src) {
-  return src
-    .replace(/^import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];?\s*$/gm, '')
-    .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
-    .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
-}
-
-function inlineTypeRegistry() {
-  const defs = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_DEFS_PATH, 'utf8'));
-  const reg = stripEsmModule(fs.readFileSync(TYPE_REGISTRY_PATH, 'utf8'));
-  return `(function () {\n${defs}\n${reg}\n  window.__TK_TYPE_REGISTRY__ = { BUILTIN_TYPES, registerDataType, getTypeDef, listTypes, deriveCollectionLists, buildDefaultRecord, extractSearchableText, getQueryableFieldKeys, roleForCollection, defaultLayoutForCollection };\n})();`;
-}
-
-function inlineViewRegistry() {
-  const reg = stripEsmModule(fs.readFileSync(VIEW_REGISTRY_PATH, 'utf8'));
-  return `(function () {\n${reg}\n  window.__TK_VIEW_REGISTRY__ = { BUILTIN_VIEWS, registerView, getViewDef, listViews, getContextModes, getLensLabels };\n})();`;
-}
-
-function inlineWorkbackCore() {
-  const graph = stripEsmModule(fs.readFileSync(WORKBACK_GRAPH_PATH, 'utf8'));
-  const planner = stripEsmModule(fs.readFileSync(WORKBACK_CORE_PATH, 'utf8'));
-  return `(function () {\n${graph}\n${planner}\n  window.__TK_WORKBACK_CORE__ = { classifyWorkbackReadiness, buildWorkbackGraph, computeWorkbackPlan, formatWorkbackSummary };\n})();`;
 }
 
 function computeFontVersionKey(baseWeb) {
@@ -214,16 +187,7 @@ const STATIC_CSS_FILES = [
   'icon.svg',
 ];
 
-const SRC_BUNDLE_PATHS = [
-  ROUTER_PATH,
-  TYPE_REGISTRY_DEFS_PATH,
-  TYPE_REGISTRY_PATH,
-  VIEW_REGISTRY_PATH,
-  WORKBACK_GRAPH_PATH,
-  WORKBACK_CORE_PATH,
-  MCP_SHELL_PATH,
-  MCP_APP_JS_PATH,
-];
+const SRC_BUNDLE_PATHS = [...PAGE_MODULE_PATHS, MCP_SHELL_PATH, MCP_APP_JS_PATH];
 
 /** Every script in the web folder. A new file or a new import then changes the key, with no list to keep. */
 function listWebScripts(baseWeb) {

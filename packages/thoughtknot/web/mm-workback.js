@@ -63,7 +63,7 @@
     workBackEngine: 'Work-back engine is not loaded yet.',
     workBackPlanning: 'Work-Back Planning',
     planBackwardsFrom: 'Plan backwards from one or more goals to today · propose, never auto-apply',
-    workBackPlan: 'Work-back plan views',
+    workBackPlan: 'Parts of the work-back plan',
   });
 
   const GOAL_STORES = ['goals', 'strategic_goals', 'outcomes'];
