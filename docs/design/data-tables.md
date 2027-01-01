@@ -232,6 +232,9 @@ Definitions are not: all notes share one list of fields, and each data table has
   uses one, by name, count or refusal. What it suggests waits in Review.
 - Storage stays as it is, and no database update is expected.
 
+**With it, the base of boards and KPIs** (agreed by Roger on 1 January 2027, #3885): Goal, Measure with a target, unit and period,
+Owner or role, and Driver link. How each one is stored is not designed yet, so the line above about storage does not cover them.
+
 ## History
 
 - **One request is one line**, such as "Added 4,120 rows to Prices", with who, when, why and the job. It opens the cells a
