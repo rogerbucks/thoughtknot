@@ -106,7 +106,7 @@ As built with workspaces (#3553, step 6), for an AI that works through a connect
   their own can't be marked.
 - **Each trusted AI is asked about once,** on the same screen: "May it use finance?" No, Ask me or Yes.
 - **History** keeps who was allowed what, and which topics were marked. Only the user reads it, and it can't be put back
-  from there. The History screen opens in the first workspace only, so far.
+  from there. Each workspace has its own, and only of what is about it.
 - A watcher may still match on the name and maker of an asset, and never says its value.
 - An AI can't see or change the mark.
 - **The app can't see that an ordinary note is about money.** The screen says so beside the setting.
