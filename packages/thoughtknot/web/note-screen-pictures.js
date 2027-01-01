@@ -19,7 +19,7 @@ import {
 import { openTab } from './layout-registry.js';
 import { canHoldItems } from './note-page.js';
 import { readPen } from './ink-style.js';
-import { barButton, menuRow, mk } from './note-screen-menus.js';
+import { barButton, isPhoneWide, menuRow, mk } from './note-screen-menus.js';
 import { placesOf } from './note-screen-used.js';
 import { isAllAreas } from './research-scope.js';
 import { linesOf } from './word-ink.js';
@@ -340,7 +340,7 @@ export function keepOn(ctx, el, lines = []) {
   const layout = isPage && holds ? ctx.screen.lastView.eff.layout_mode : null;
   // A note without items has no tab.
   const tab = layout === 'tabs' ? tabOf(local, targetId) : null;
-  const thin = isPage && Boolean(ui.phoneBar.offsetParent);
+  const thin = isPage && isPhoneWide(ctx);
   const size = sizeOf(el);
   const on = isPage && holds ? itemsUnder(el, lines) : [];
   const kept = {

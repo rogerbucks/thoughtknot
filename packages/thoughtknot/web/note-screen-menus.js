@@ -120,6 +120,15 @@ export function barButton(doc, { key, label, text = null, iconName = null, cls =
   return b;
 }
 
+/**
+ * Whether the notes show as on a phone. It goes by the width, as the styles do, and not by the bar at the foot: that steps aside
+ * while the user draws or types.
+ */
+export const isPhoneWide = ({ hostEl }) => {
+  const wide = hostEl.getBoundingClientRect?.().width;
+  return Boolean(wide) && wide <= 700;
+};
+
 export const isMac = () => /Mac|iP(?:hone|ad)/.test(globalThis.navigator?.platform || '');
 
 /** Tells which keys do the same as a button, for people who see it and for screen readers. */

@@ -174,6 +174,7 @@ export async function openRealScreen(
   };
   // The bar beside the notes is in the host too, and the notes have a part of it.
   ws.inner().hostEl.getClientRects = () => hostEl.getClientRects();
+  if (width) ws.inner().hostEl.getBoundingClientRect = () => hostEl.getBoundingClientRect();
   Object.defineProperty(ws.inner().hostEl, 'clientWidth', {
     configurable: true,
     get: () => hostEl.clientWidth,

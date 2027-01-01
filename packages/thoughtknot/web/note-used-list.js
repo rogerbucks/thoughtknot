@@ -113,7 +113,14 @@ export function linkedButton(ctx, node) {
   if (linkedTo(uses).length === 0) return null;
   const { count, title } = signOf(uses);
   const button = barButton(ctx.doc, {
-    ...{ key: 'linked', label: title, text: region().number(count), iconName: 'joined', cls: 'tk-linked', menu: true },
+    ...{
+      key: 'linked',
+      label: title,
+      text: region().number(count),
+      iconName: 'joined',
+      cls: 'tk-linked-count',
+      menu: true,
+    },
     run: (b) => openUsed(ctx, node, b),
   });
   Object.assign(button.dataset, { panel: 'used', each: '1' });

@@ -1,6 +1,8 @@
 // The bar at the foot of a phone (#3851): Navigate, Tools and Search. Pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { keepOn } from '../web/note-screen-pictures.js';
+import { screenKind } from '../web/note-screen-zoom-menu.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -135,4 +137,18 @@ test('the number of linked notes is beside the name of the note, and opens the f
   assert.ok(fx.byKey('used-to-34') && !fx.byKey('used-more-to'));
   await fx.go('used-to-34');
   assert.equal(fx.ws.getActiveContainerId(), 'n34');
+});
+
+test('it is still a phone while the bar steps aside for the pens or for typing', async (t) => {
+  for (const [width, isPhone] of [
+    [390, true],
+    [1190, false],
+  ]) {
+    const fx = await openRealScreen(t, 'jobs', { area: true, width });
+    const ctx = fx.ws.inner();
+    Object.assign(ctx.ui.phoneBar, { offsetParent: null, getClientRects: () => [] });
+    assert.equal(screenKind(ctx) === 'phone', isPhone, `the zoom at ${width}`);
+    const page = fx.all().find((el) => el.classList.contains('is-root'));
+    assert.equal(Boolean(keepOn(ctx, page).kept.thin), isPhone, `a drawing on the page at ${width}`);
+  }
 });

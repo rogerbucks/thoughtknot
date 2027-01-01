@@ -20,7 +20,16 @@ import { commentPin } from './note-screen-comments.js';
 import { openToDos } from './note-screen-to-do.js';
 import { bindWork } from './note-screen-bind.js';
 import { renderCheckBox, toggleInTable } from './note-screen-check.js';
-import { barButton, createPanels, editTitle, keepFocus, menuHeading, mk, panelButton } from './note-screen-menus.js';
+import {
+  barButton,
+  createPanels,
+  editTitle,
+  isPhoneWide,
+  keepFocus,
+  menuHeading,
+  mk,
+  panelButton,
+} from './note-screen-menus.js';
 import { bindKeeping } from './note-screen-keep.js';
 import { PANELS, panelTitle } from './note-screen-titles.js';
 import { freshenMore, layoutName, renderLayoutPanel, renderLookSection, renderMoreTop } from './note-screen-panels.js';
@@ -123,8 +132,7 @@ export function createNoteScreen(ctx, hostEl, host = {}) {
       ui[part].setAttribute('aria-label', say(key));
     groupings.textContent = say('groupings');
     // On a phone it opens from the button that is called Tools.
-    const isPhone = ui.phoneBar.getClientRects?.().length > 0;
-    panels.rename((key) => (key === 'more' && isPhone ? say('tools') : panelTitle(key)));
+    panels.rename((key) => (key === 'more' && isPhoneWide(ctx) ? say('tools') : panelTitle(key)));
   };
 
   /** Closes the open panel, unless it `stays`, then does the job. A failure is shown in words. */
