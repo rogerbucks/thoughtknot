@@ -1,5 +1,5 @@
 // Stage 2 Core Workspace surface for /api/core/:zone/* (#3115 Slices 4-5).
-import { focusKept, isTitlesOnly, keepView } from './all-notes.js';
+import { isTitlesOnly, keepView } from './all-notes.js';
 import { showsOwnInk } from './container-render-views.js';
 import { renderContainerTree } from './container-renderer.js';
 import {
@@ -21,21 +21,18 @@ import { privateClosed } from './note-research-private.js';
 import { ALL_AREAS } from './research-scope.js';
 import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
-import { acceptDrops, arrive, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
+import { acceptDrops, backTo, canHoldItems, openNote, renderNothingHere, saveTitle } from './note-page.js';
 import { capture } from './note-files.js';
-import { renderDetails } from './note-details.js';
+import { renderInspectorPanel } from './note-details.js';
 import { createNoteScreen, renderNoteScreen } from './note-screen.js';
-import { arriveAtSpot } from './note-link.js';
 import { drawInNotes } from './note-embed.js';
 import { holdField } from './note-fields.js';
 import { wayToOthers } from './other-records.js';
 import { layoutsNow, shutIn } from './note-screen-mini.js';
-import { showSizes } from './note-screen-space.js';
 import { isTyping } from './note-screen-edit.js';
-import { glide } from './note-screen-glide.js';
-import { drawMinimap, holdView, showOrder, viewNow } from './note-screen-canvas.js';
+import { viewNow } from './note-screen-canvas.js';
 import { lineChanged, openLine } from './note-screen-line-panel.js';
-import { linesOfChosen, showLinks } from './note-screen-lines.js';
+import { linesOfChosen } from './note-screen-lines.js';
 import { bindInk, drawAllPictures, hiddenInk, looseLinks, waitsForPen } from './note-screen-ink.js';
 import { endLine, keepPenFor, stopDrawing } from './note-pen-off.js';
 import { readPlacesAgain } from './note-embed-places.js';
@@ -44,11 +41,12 @@ import { createSaveState, isOffline } from './save-state.js';
 import { placeItemBar } from './note-screen-item.js';
 import { catchUp } from './note-screen-keep.js';
 import { mk } from './note-screen-menus.js';
+import { afterPlaces } from './note-after-places.js';
 import { beginDrawn, endDrawn, onlyMoved, takeMoved } from './note-moved.js';
 import { drawThese } from './note-screen-pictures.js';
 import { sayNotOpened, showNoNote, vaultChange } from './note-vault-change.js';
 import { createDoors } from './note-screen-undo.js';
-import { afterChoosing, afterItems, showTimeline } from './note-timeline.js';
+import { afterChoosing, showTimeline } from './note-timeline.js';
 import { buildMaps, makeTreeCallbacks, renderFocusSection, runSlash } from './stage2-workspace-actions.js';
 import { buildQuickLookSummary, computeBreadcrumbTrail, createQuickLookController } from './uxin-nav-and-preview.js';
 import {
@@ -59,42 +57,10 @@ import {
 } from './view-overrides.js';
 import { say } from './stage2-workspace-words.js';
 
-function renderInspectorPanel(ctx, nodesById, activeNode) {
-  if (!ctx.inspectorEl || ctx.screen.host.isPanelTaken?.()) return;
-  const saveTags = async (at, opts) => {
-    await ctx.asStep(() => ctx.api(`${ctx.coreBase()}/nodes/${at}`, opts));
-    await ctx.loadStage();
-  };
-  const node = nodesById.get(ctx.local.selectedNodeId) || (activeNode?._virtual ? null : activeNode) || null;
-  renderDetails(ctx, ctx.inspectorEl, node, {
-    onFilterByTag: (tag) => ctx.onFilterByTag(tag),
-    onAddTag: (id, tag) => saveTags(`${encodeURIComponent(id)}/tags`, { method: 'POST', body: { tags: [tag] } }),
-    onRemoveTag: (id, tag) =>
-      saveTags(`${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }),
-  });
-}
-
 /** The bars with no note in them, for an empty vault and until the first notes arrive. */
 function renderEmptyScreen(ctx) {
   const activeNode = { id: ALL_AREAS, title: say('notes'), _virtual: true };
   renderNoteScreen(ctx, ctx.screen, { activeNode, trail: [], eff: resolveEffectiveView(activeNode, null) });
-}
-
-/** What goes by where the items are, once all of them are there or went somewhere else. */
-function afterPlaces(ctx) {
-  showSizes(ctx);
-  // Lines can need room before the start as well, so the view is held after them.
-  showLinks(ctx);
-  holdView(ctx);
-  showOrder(ctx);
-  drawMinimap(ctx);
-  afterItems(ctx);
-  placeItemBar(ctx, ctx.screen);
-  arrive(ctx);
-  arriveAtSpot(ctx);
-  glide(ctx);
-  focusKept(ctx);
-  ctx.lookForMotion?.();
 }
 
 /** Draws the open note. `moved` is what moved on it when nothing else changed, and then its items stay (#3942). */
