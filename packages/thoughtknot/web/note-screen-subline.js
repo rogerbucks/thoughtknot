@@ -1,5 +1,6 @@
 // The line under the toolbar of the note screen: what is on, such as a filter or a sort, and how to turn it off (#3346).
 
+import { keepFocus } from './all-notes.js';
 import { canHoldItems, renderUnsaved } from './note-page.js';
 import { researchLine } from './note-research.js';
 import { renderChips } from './note-rules-panel.js';
@@ -80,7 +81,10 @@ export function renderSubline(ctx, view) {
         key: 'reset-view',
         label: words('goBackSaved'),
         text: words('undo'),
-        run: () => ctx.setOverride(null),
+        run: () => {
+          keepFocus(ctx, 'reset-view', 'all-full-text');
+          ctx.setOverride(null);
+        },
       }),
     );
   }
