@@ -14,7 +14,7 @@ How each language speaks to the user:
 | Simplified Chinese | Verb: 保存 | 你, and only where it can't be left out |
 
 ThoughtKnot, Markdown, JSON, SQLCipher, Fastmail, oMLX and the names of keys stay as they are. Workspace, Topic and Area
-follow the names in Ship 10.
+follow the names in Ship 4.
 
 | English | German | Arabic | Japanese | Simplified Chinese |
 |---|---|---|---|---|

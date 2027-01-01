@@ -1,6 +1,6 @@
 ---
 title: 'Research steps: from question to thesis'
-status: agreed with Roger on 31 December 2026 as Ship 11. The parts marked Proposed are open. Being built
+status: agreed with Roger on 31 December 2026 as Ship 11, now Ship 4. The parts marked Proposed are open. Being built
 issue: '#3573, #3457, #3509, #3553'
 scope: the research words, their states, likelihood, confidence and rationale, evidence that contradicts, assistants, privacy, and the switch for each workspace
 ---
@@ -16,7 +16,7 @@ see the [roadmap](roadmap.md).
 |---|---|
 | Use the standard research words | Roger |
 | Include confidence, how likely a statement is to be supported or refuted, and the rationale | Roger |
-| All of it is Ship 11 | Roger |
+| All of it is Ship 4, which was Ship 11 before 1 January 2027 | Roger |
 | Everything marked _Proposed_ below | Claude. Roger tries it in 🟠 TEST |
 
 ## The words
@@ -131,7 +131,7 @@ the user which evidence against it is left out, on the user's own screen. A copi
 
 ### What the code does today (31 December 2026)
 
-A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 5). A note that the user trusts is listed there with
+A disagreement marks both notes in the Review list and lowers neither (step 1, Ship 2). A note that the user trusts is listed there with
 what disagrees with it, and its check and score stay. The screens have no button that makes a `contradicts` link.
 
 ## Assistants

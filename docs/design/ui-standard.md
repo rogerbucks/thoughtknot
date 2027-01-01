@@ -68,7 +68,7 @@ Agreed with Roger on 31 December 2026.
 | **Topic**         | What notes and containers are about, inside a workspace. The code already calls it `topic` |
 | **Private vault** | The locked part of a workspace, for private notes. An assistant never reads it            |
 
-Until Ship 10 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
+Until Ship 4 (#3553), some screens still say Area or Workspace for a topic. That ship changes the labels together, so leave
 the old ones alone before then. A new screen says Topic, never Area.
 
 ## 2d. Corners
