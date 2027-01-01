@@ -10,8 +10,9 @@ function cellsOf({ drafts, pending, lost }, seen) {
   return [...typed.values(), ...lost].map(({ field, value }) => readCell(field, value).text);
 }
 
-/** `base` is where that vault is, such as /api/core/research/. */
-export function unsavedIn(local, base) {
+/** `base` is where that vault is, such as /api/core/research/. `part` asks for one kind only, such as 'toDoDrafts'. */
+export function unsavedIn(everything, base, part = null) {
+  const local = part ? { unsaved: new Map(), [part]: everything[part] } : everything;
   const { unsaved, drafts = [], reasonDrafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
   const { toDoDrafts = [], dataTables = [], researchDrafts = [] } = local;
   const seen = new Set();

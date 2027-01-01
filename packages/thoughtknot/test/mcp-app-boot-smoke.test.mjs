@@ -655,7 +655,10 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
   ctx.createSaveNow = createSaveNow;
   ctx.sayWhatLocks = async () => {};
   ctx.createRecover = () => ({ open() {}, addTo: () => () => {} });
-  ctx.createPrivateSetup = () => ({ open() {}, showsKey: () => null });
+  ctx.createPrivateSetup = (options) => {
+    seen.setup = options;
+    return { open() {}, showsKey: () => null };
+  };
   ctx.EventSource = class {
     addEventListener() {}
     close() {}
@@ -666,6 +669,7 @@ async function bootWebApp(indexHtml, respond, { first = async () => signedOut, l
       openSlashPalette() {},
       load: async () => {},
       async leaveVault() {},
+      unsavedIn: () => [],
       enterVault() {},
       privateClosed() {},
       hide() {},
@@ -799,6 +803,38 @@ test('at the press on Lock, private notes go out of sight before a slow file is 
   await locking;
   assert.deepEqual([covers(), asked.length], [0, 2]);
   assert.equal('tkCovered' in ctx.document.body.dataset, false);
+});
+
+test('browser app: Sign Out asks first about a private to-do that was typed and not added', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const asked = [];
+  const answer = async (url) => {
+    asked.push(String(url));
+    return { ok: true, status: 200, json: async () => ({ records: [], privateVault: {} }) };
+  };
+  const { byId, state, ctx, workspace } = await bootWebApp(indexHtml, answer, { first: answer });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  workspace.unsavedIn = (base, part) => (base === '/api/core/private/' && part === 'toDoDrafts' ? ['Dig'] : []);
+  state.authenticated = true;
+  await byId.get('btn-auth').onclick();
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  assert.ok(all(ctx.document.body).some((el) => el.textContent === 'Sign out anyway'));
+  assert.ok(!asked.some((url) => url.endsWith('/api/auth/logout')), 'nobody is signed out yet');
+});
+
+test('browser app: the set-up does not say Private when its notes did not come', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  let isGone = false;
+  const answer = async (url) => {
+    if (isGone && String(url).includes('/api/zones/private/')) throw new TypeError('Failed to fetch');
+    const privateVault = { initialised: true, unlocked: true };
+    return { ok: true, status: 200, json: async () => ({ records: [], privateVault }) };
+  };
+  const { state, setup } = await bootWebApp(indexHtml, answer, { first: answer });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  isGone = true;
+  await assert.rejects(setup.onOpened(), /Private did not open/);
+  assert.ok(state);
 });
 
 test('a late answer for one vault does not show in the other', async () => {
@@ -1343,7 +1379,7 @@ test('in the Antigravity app, signing out lets go of the open note, and the next
     loadNotes: mark('read'),
     getCachedNodes: () => [],
     getNotes: () => ({
-      hasTypedToDo: () => isHalfTyped,
+      unsavedIn: (base, part) => (isHalfTyped && base === '/api/core/private/' && part === 'toDoDrafts' ? ['Dig'] : []),
       leaveVault: mark('leave'),
       enterVault: mark('empty'),
     }),

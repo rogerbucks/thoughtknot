@@ -385,3 +385,14 @@ test('when the user stays on the emptied page, a button on it starts it again', 
   button.onclick();
   assert.equal(view.reloads, 2);
 });
+
+test('the typed and not added to-dos of one vault can be asked for alone', () => {
+  const local = {
+    unsaved: new Map([['/api/core/private/a', { title: 'A title' }]]),
+    toDoDrafts: new Map([['/api/core/research/b', 'Dig']]),
+  };
+  const toDos = () => unsavedIn(local, '/api/core/private/', 'toDoDrafts');
+  assert.deepEqual(toDos(), []);
+  local.toDoDrafts.set('/api/core/private/c', 'Ring the bank');
+  assert.deepEqual(toDos(), ['Ring the bank']);
+});

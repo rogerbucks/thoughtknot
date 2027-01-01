@@ -303,7 +303,7 @@ export function createUnsent() {
         tellPrivate();
       };
       /** The notes stay covered, and the user chooses: `again` does it once more. */
-      const failed = (err, again, label = say('again')) => {
+      const failed = (err, again, { label = say('again'), isRisky = false } = {}) => {
         const button = (label, look, run) => {
           const one = mk(doc, 'button', `tk-less-btn${look}`, label);
           return Object.assign(one, { type: 'button', onclick: run });
@@ -329,13 +329,14 @@ export function createUnsent() {
         el.addEventListener('keydown', (ev) => ev.stopPropagation());
         el.textContent = '';
         el.append(box);
-        retry.focus?.();
+        // Where going on loses something, a key that is still held from Sign Out must land on the way back.
+        (isRisky ? show : retry).focus?.();
       };
       return Object.assign(uncover, { failed });
     },
     /** Before a Sign Out that loses something typed. `goOn` runs only if the user says so. */
     askToDrop(doc, goOn) {
-      this.cover(doc, 'unadded').failed(null, goOn, say('signOutAnyway'));
+      this.cover(doc, 'unadded').failed(null, goOn, { label: say('signOutAnyway'), isRisky: true });
     },
     /** The page is emptied, with every cover on it, and what comes next has to be seen. */
     uncoverAll(doc) {

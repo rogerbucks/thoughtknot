@@ -496,7 +496,15 @@ test('before a sign out that loses something typed, it asks, and goes on only if
   const press = (label) => all(page.doc.body).find((el) => el._text === label).onclick(); // prettier-ignore
   let went = 0;
   const ask = () => files.askToDrop(page.doc, () => void (went += 1));
+  const focused = [];
+  const make = page.doc.createElement;
+  page.doc.createElement = (tag) => {
+    const el = make(tag);
+    el.focus = () => focused.push(el._text);
+    return el;
+  };
   ask();
+  assert.deepEqual(focused, ['Show my notes'], 'a held Enter does not lose the to-do');
   assert.match(page.words(), /to-do that you typed was not added/);
   press('Show my notes');
   assert.deepEqual([went, 'tkCovered' in page.doc.body.dataset], [0, false]);

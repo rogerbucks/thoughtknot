@@ -2071,7 +2071,11 @@ function showZone(nextZone, { isStill = false } = {}) {
   updateHistoryButtons();
   renderAll();
   const isLoaded = loadZone();
-  zoneLoaded = isLoaded.catch(() => {});
+  // Whether the notes came, for whoever has to know.
+  zoneLoaded = isLoaded.then(
+    () => true,
+    () => false,
+  );
   void window.__TK_REMINDERS__?.refresh();
   if (prevZone === nextZone) return;
   closeRecordPage();
@@ -2335,7 +2339,7 @@ if (el.authPasskeyBtn) {
 
 async function signOut({ isSure = false } = {}) {
   // Private words are not shown once signed out, so a to-do that was typed and not added is asked about first.
-  if (!isSure && stage2Workspace?.hasTypedToDo('/api/core/private/'))
+  if (!isSure && stage2Workspace?.unsavedIn('/api/core/private/', 'toDoDrafts').length)
     return void unsent.askToDrop(document, () => signOut({ isSure: true }));
   // Everything goes from the screen at the press. What was typed or recorded is saved first.
   const uncover = unsent.cover(document, 'signOut');
@@ -2399,9 +2403,9 @@ async function openNewPrivate() {
   el.zoneSelect.value = 'private';
   await el.zoneSelect.onchange();
   // What the set-up says comes after what this says.
-  await zoneLoaded;
-  // A server that stopped in between leaves Research on the screen, and "you are in Private" would not be true.
-  if (state.zone !== 'private') throw new Error(say('privateNotShown'));
+  // A server that stopped in between leaves no private notes on the screen, and "you are in Private" would not be true.
+  const isShown = await zoneLoaded;
+  if (!isShown || state.zone !== 'private') throw new Error(say('privateNotShown'));
 }
 
 /** The note screen waits on its own for a vault that was locked. */
