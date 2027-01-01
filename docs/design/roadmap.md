@@ -16,7 +16,7 @@ date or a ship elsewhere differs, this page wins.
   its day. What has merged by then is in. The rest goes into the next ship, so a ship leaves on time.
 - **From Ship 3, only three kinds of fault hold PROD.** See [what holds PROD](../agents/SHIPPING.md#what-holds-prod).
 - **Dates after Ship 3 depend on Sara,** who builds from Ship 4 on. Roger decided on 1 January 2027 that Claude hands over on Sat
-  2 Jan at 12 noon. See [ROLES.md](../agents/ROLES.md).
+  2 Jan at 3 PM. See [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
