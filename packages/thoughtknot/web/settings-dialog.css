@@ -413,19 +413,19 @@ dialog::backdrop {
 .tk-settings-badge.is-ok {
   color: var(--tks-ok);
   border-color: var(--tks-ok);
-  background: color-mix(in srgb, var(--tks-ok) 12%, transparent);
+  background: color-mix(in srgb, var(--tks-ok) 9%, transparent);
 }
 
 .tk-settings-badge.is-warn {
   color: var(--tks-warn);
   border-color: var(--tks-warn);
-  background: color-mix(in srgb, var(--tks-warn) 12%, transparent);
+  background: color-mix(in srgb, var(--tks-warn) 9%, transparent);
 }
 
 .tk-settings-badge.is-risk {
   color: var(--tks-risk);
   border-color: var(--tks-risk);
-  background: color-mix(in srgb, var(--tks-risk) 12%, transparent);
+  background: color-mix(in srgb, var(--tks-risk) 9%, transparent);
 }
 
 .tk-settings-callout {

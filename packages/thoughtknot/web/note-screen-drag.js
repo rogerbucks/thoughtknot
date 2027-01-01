@@ -3,6 +3,7 @@
 // On a map it goes anywhere (`note-screen-map-drag.js`).
 // The menus do the same.
 
+import { rowGrabbed } from './data-table-drag.js';
 import { isFixed, isShownInWords, placeAround } from './note-embed-line.js';
 import { spotOf } from './item-place.js';
 import { boxOf, flipAs, slotOf } from './item-size.js';
@@ -143,7 +144,11 @@ export function bindDragging(ctx) {
     label.textContent =
       now?.say ??
       drag.refused ??
-      (choice && !choice.run ? choice.say : choice ? say('hold', { what: choice.say }) : say('dragHint'));
+      (choice && !choice.run
+        ? choice.say
+        : choice
+          ? say('hold', { what: choice.say })
+          : (drag.what.hint ?? say('dragHint')));
     hint.textContent = now && !isReady && choice?.run ? say('hold', { what: choice.say }) : '';
     drawSpot(ctx, line, spot && !spot.lit && now && !isOnMap && (now === at || spot.isDeeper) ? spot : null);
     chip.classList.toggle('is-ready', Boolean(now?.run));
@@ -162,6 +167,12 @@ export function bindDragging(ctx) {
   const aim = () => {
     drag.isStale = false;
     const under = doc.elementFromPoint?.(drag.x, drag.y);
+    // A row of a data table only goes to another lane or day of it.
+    if (drag.what.aim) {
+      const { spot = null, at = null } = drag.what.aim(under, drag) ?? {};
+      Object.assign(drag, { spot: at?.run ? spot : null, at, refused: at && !at.run ? at.say : null });
+      return void draw();
+    }
     const isKept = isInTree(drag.what, under) || isInLinks(drag.what, under) || isOnHill(drag.what, under);
     const target = isKept ? null : noteUnder(ctx, drag.what, drag, under);
     if (target?.note.id !== drag.target?.note.id) {
@@ -227,9 +238,11 @@ export function bindDragging(ctx) {
     hostEl.classList.add('is-dragging');
     ui.scroll.scrollTop += el.getBoundingClientRect().top - top;
     const ids = new Set(what.nodes.map((n) => n.id));
-    const lifted = [...ui.treeHost.querySelectorAll(ITEM)].filter(
-      (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
-    );
+    const lifted = what.aim
+      ? [el]
+      : [...ui.treeHost.querySelectorAll(ITEM)].filter(
+          (one) => ids.has(one.dataset.nodeId) && holderOf(one) === what.from && !isShownInWords(one),
+        );
     for (const one of lifted) one.classList.add('is-lifted');
     drag = { what, el, id, isTouch, x, y, alt, chip, label, hint, line, copy, lifted, kept: {}, maps: new Map() };
     hostEl.setPointerCapture?.(id);
@@ -250,7 +263,7 @@ export function bindDragging(ctx) {
     for (const el of [chip, line, copy?.box]) el?.remove();
     drawLines(ctx, null);
     linesAlong(ctx, null);
-    if (go && copy) {
+    if (go && copy && !what.aim) {
       const [left, top] = shown;
       holdPlaces(ctx, new Map(what.nodes.map((n) => [n.id, { x: left, y: top }])));
     }
@@ -260,7 +273,14 @@ export function bindDragging(ctx) {
     // The browser still sends a press for the button or finger that was let go. It is not meant for what is there.
     swallow = true;
     setTimeout(() => (swallow = false), HOLD_MS);
-    void free(ctx, go ? () => ctx.screen.run(go) : null);
+    void free(ctx, go ? () => (what.aim ? go() : ctx.screen.run(go)) : null);
+  };
+
+  const grab = (ev, { what, el, isTouch, byButton = null }) => {
+    // The browser's own way of dragging would take over.
+    el.draggable = false;
+    press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
+    if (isTouch && !byButton) press.timer = setTimeout(lift, HOLD_MS);
   };
 
   const start = (ev) => {
@@ -269,9 +289,11 @@ export function bindDragging(ctx) {
     if (press || drag) return void end();
     // A pen scrolls a touch screen as a finger does, so it has to hold first too.
     const byButton = ev.target.closest('[data-k="item-move"]');
+    const ofTable = byButton ? null : rowGrabbed(ev.target, ev.clientX);
     const isTouch = ev.pointerType !== 'mouse';
     if (ev.button || ev.shiftKey || ev.ctrlKey || ev.metaKey || !canPick(ctx)) return;
-    if (!byButton && ev.target.closest(CONTROL)) return;
+    if (!byButton && !ofTable && ev.target.closest(CONTROL)) return;
+    if (ofTable) return void grab(ev, { ...ofTable, isTouch });
     const editing = ev.target.closest('[contenteditable="true"]');
     const el = byButton ? ui.treeHost.querySelector('.is-selected') : ev.target.closest(ITEM);
     // The open note's own words are for selecting, and so are words that are being edited.
@@ -281,10 +303,7 @@ export function bindDragging(ctx) {
     what.lane = laneOf(what.from, el);
     // The button is not on a day, so then it is the first one of the item.
     what.day = dayGrabbed(what.from, el, byButton ? startOf(el) : ev.clientX);
-    // The browser's own way of dragging would take over.
-    el.draggable = false;
-    press = { what, el, isTouch, byButton, id: ev.pointerId, x: ev.clientX, y: ev.clientY, alt: ev.altKey };
-    if (isTouch && !byButton) press.timer = setTimeout(lift, HOLD_MS);
+    grab(ev, { what, el, isTouch, byButton });
   };
 
   const move = (ev) => {

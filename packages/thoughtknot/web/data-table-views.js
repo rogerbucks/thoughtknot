@@ -2,6 +2,8 @@
 // items of a small screen of their own, so the layouts of notes draw them as they draw notes. The table stays the one place
 // where they are kept: pressing a row opens the same panel as its number in the table does.
 
+import { barsBy, drawGroups, pickBy } from './data-table-bars.js';
+import { letRowsMove } from './data-table-drag.js';
 import { lookAgain, modelOf, reload, waysOf } from './data-table-model.js';
 import { openRow } from './data-table-row.js';
 import { lostRows, readCell } from './data-table-save.js';
@@ -144,6 +146,8 @@ function markRows(view, body) {
     delete el.dataset.names;
     el.dataset.k = `data-item-${view.nth}-${view.marks.has(id) ? `${view.marks.size}-` : ''}${id}`;
     if (!view.marks.has(id)) view.marks.set(id, el);
+    el.classList.add('tk-dtv-item');
+    el.dataset.item = id;
     if (waiting.has(id)) el.append(mk(view.ctx.doc, 'span', 'tk-f-why', say('notSaved')));
     if (el.tagName === 'BUTTON') continue;
     el.setAttribute('role', 'button');
@@ -220,8 +224,15 @@ function drawPivot(ctx, { node, places, nodesById }) {
   return isBare ? say('needsValue') : [renderPivot(ctx, node, { items: places }, nodesById)];
 }
 
-function drawBars(ctx, { node, places, nodesById, pick, drawChart }) {
+function drawBars(ctx, { view, node, places, nodesById, pick, drawChart }) {
   const numbers = ctx.local.fields.filter(({ kind }) => isNumberKind(kind));
+  const axis = barsBy(ctx, chartOf(ctx, node));
+  view.hasGroups = axis !== null;
+  pickBy(ctx, axis, pick);
+  if (axis) {
+    const size = measuresOf(ctx, node.id, [...nodesById.values()]).size ?? numbers[0] ?? null;
+    return drawGroups(view, ctx, { axis, size, how: chartOf(ctx, node).how, numbers, pick });
+  }
   if (numbers.length === 0) return say('needsNumber');
   const { size } = measuresOf(ctx, node.id, [...nodesById.values()]);
   if (!size) return say('needsValue');
@@ -237,12 +248,15 @@ function drawBars(ctx, { node, places, nodesById, pick, drawChart }) {
   return ctx.local.activeContainerId ? drawn.slice(-1) : drawn;
 }
 
+const chartOf = (ctx, node) => optionsOf(ctx, node.id).measures;
+
 const DRAWS = { board: drawBoard, calendar: drawDated, schedule: drawDated, pivot: drawPivot, chart: drawBars };
 
 /** What a view shows, with the choices for it above. Words alone say what is missing. */
 function drawRows(view, got) {
   const { ctx, node, as } = view;
   const screen = screenFor(view, got);
+  view.screen = screen;
   const [, ...items] = screen.local.nodes;
   const pickers = [];
   const changes = {};
@@ -251,7 +265,7 @@ function drawRows(view, got) {
     changes[key] = change;
   };
   const nodesById = new Map(items.map((item) => [item.id, item]));
-  const job = { node, as, places: screen.local.placements, nodesById, pick };
+  const job = { view, node, as, places: screen.local.placements, nodesById, pick };
   Object.assign(job, { drawChart: view.drawChart, isCut: got.count > got.rows.length });
   const drawn = DRAWS[as](screen, job);
   const parts = typeof drawn === 'string' ? [mk(ctx.doc, 'p', 'tk-embed-say', drawn)] : drawn;
@@ -272,7 +286,7 @@ function aboutRows(view, { count, all }) {
   const isFiltered = waysOf(ctx, model).filter.rules.length > 0 && count < all;
   return [
     isFiltered && count > 0 && say('some', { count, all }),
-    count > MOST[as] && !IS_WHOLE[as] && say('first', { shown: MOST[as], count }),
+    count > MOST[as] && !IS_WHOLE[as] && !view.hasGroups && say('first', { shown: MOST[as], count }),
   ].filter(Boolean);
 }
 
@@ -295,8 +309,8 @@ function drawAll(view, { isTold = false } = {}) {
   const isSame = got.key === view.drawnKey;
   // Only its name is kept: the rows go when the vault is left.
   view.drawnKey = got.key;
-  state.append(...aboutRows(view, got).map(line));
-  if (isTold && isSame) return;
+  const about = () => state.append(...aboutRows(view, got).map(line));
+  if (isTold && isSame) return void about();
   const { count, all } = got;
   const [was] = body.querySelectorAll(SCROLLERS);
   const at = was && { scrollLeft: was.scrollLeft, scrollTop: was.scrollTop };
@@ -307,6 +321,8 @@ function drawAll(view, { isTold = false } = {}) {
     else body.append(...drawRows(view, got));
     markRows(view, body);
   });
+  // Once it is drawn, because bars for groups cover all rows.
+  about();
   const [now] = body.querySelectorAll(SCROLLERS);
   if (now && at) Object.assign(now, at);
 }
@@ -327,6 +343,7 @@ export function renderDataView(ctx, node, { as, nth = 0, isFixed = false, kept =
   view.draw = () => (ctx.local.press ? void ctx.local.press.then(told) : told());
   view.drawNow = () => drawAll(view);
   view.rows = () => model.last.get(as)?.rows ?? [];
+  letRowsMove(view);
   // Two presses on a row are about the row, and don't open the table.
   body.ondblclick = (ev) => ev.stopPropagation();
   // Else they would be about the table as a whole, which is the item of the note here.
