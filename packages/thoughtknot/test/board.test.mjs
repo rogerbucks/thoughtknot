@@ -240,7 +240,7 @@ const type = (fx, words, key = null) => {
 test('the picker knows other words, and Enter takes the first', async (t) => {
   const fx = await openRealScreen(t, 'jobs');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 33);
+  assert.equal(tiles(fx, 'layout-').length, 34);
   type(fx, 'kanban');
   assert.deepEqual(tiles(fx, 'layout-'), ['board']);
   type(fx, 'zebra');
@@ -253,7 +253,7 @@ test('the picker knows other words, and Enter takes the first', async (t) => {
   assert.deepEqual(tiles(fx, 'layout-'), ['table', 'dashboard', 'compare', 'pivot', 'chart', 'scatter', 'blocks']);
   await fx.press('layout');
   await fx.press('layout');
-  assert.equal(tiles(fx, 'layout-').length, 33, 'it opens with all of them again');
+  assert.equal(tiles(fx, 'layout-').length, 34, 'it opens with all of them again');
 });
 
 test('the layouts that suit the items come first, with the reason', () => {

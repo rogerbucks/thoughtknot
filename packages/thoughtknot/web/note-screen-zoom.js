@@ -8,6 +8,7 @@ import { clampZoom, computeContainerFitScale, stepZoom } from './container-nav-b
 import { endView, scrollCanvas } from './note-screen-canvas.js';
 import { followItem } from './note-screen-item.js';
 import { fillZoom, keptFor, percent, screenKind } from './note-screen-zoom-menu.js';
+import { LEAST_OVERVIEW, overviewZoom } from './note-overview-zoom.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteScreenZoom', {
@@ -33,7 +34,7 @@ const ITEM = '[data-node-id]';
 const LEAST = 0.25;
 /** A canvas has no edge, so it can take more than that to see all of it. */
 const LEAST_CANVAS = 0.05;
-const leastOf = (mode) => (mode === 'spatial' ? LEAST_CANVAS : LEAST);
+const leastOf = (mode) => ({ spatial: LEAST_CANVAS, overview: LEAST_OVERVIEW })[mode] ?? LEAST;
 const FULL = Object.freeze({ by: 1, how: null });
 const { floor, max, min } = Math;
 
@@ -88,17 +89,20 @@ function boxOfPicked({ ui }) {
 }
 
 /** The ways to zoom. `set` gives the note a zoom, and `how` says what for. */
-function createJobs(ctx, { now, set, isPicture, least }) {
+function createJobs(ctx, { now, set, isPicture, least, levels }) {
   const { ui } = ctx;
   /** Zooms, and keeps what is at `at` on the screen where it is. That is the middle when nothing points at anything. */
   const to = (by, at = null) => {
     const { left, top, width, height } = ui.scroll.getBoundingClientRect();
     const back = holdAt(ctx, at ?? [left + width / 2, top + height / 3]);
-    set(clampZoom(by, least()));
+    set(clampZoom(by, least(), levels()?.most()));
     back();
     followItem(ctx);
   };
-  const step = (way) => to(stepZoom(now().by, way, undefined, least()));
+  const step = (way) => {
+    const { by } = now();
+    if (!levels()?.press(way, by)) to(stepZoom(by, way, levels()?.factor, least()));
+  };
 
   /** Shows all of the note, or all of its width. Words are never made larger for that. */
   const fit = (how = 'fit', { isAgain = false } = {}) => {
@@ -153,12 +157,13 @@ export function createZoom(ctx, screen) {
     const { by, how } = now();
     const { treeHost } = ui;
     // Without a width of its own the note takes the room there is, and its words wrap again.
-    const isAsDrawn = by < 1 || (mode !== 'spatial' && (how === 'item' || PICTURES.has(mode)));
+    const isAsDrawn = (by < 1 && mode !== 'overview') || (mode !== 'spatial' && (how === 'item' || PICTURES.has(mode)));
     treeHost.style.zoom = by === 1 ? '' : String(by);
     treeHost.style.width = by !== 1 && isAsDrawn ? `${by * 100}%` : '';
     // A map can be wider than that, and in the middle it would go off the side.
     treeHost.style.marginInline = by < 1 && mode !== 'spatial' ? 'auto' : '';
     hostEl.classList?.toggle('is-note-zoomed', by !== 1);
+    hostEl.classList?.toggle('is-overview', mode === 'overview');
     nav?.setZoom(by);
     const { zoomPct } = nav?.buttons ?? {};
     zoomPct?.setAttribute('aria-label', say('zoomNow', { percent: percent(by) }));
@@ -173,7 +178,10 @@ export function createZoom(ctx, screen) {
     show();
   };
 
-  const jobs = createJobs(ctx, { now, set, isPicture: () => PICTURES.has(mode), least: () => leastOf(mode) });
+  const ofOverview = overviewZoom(ctx);
+  const levels = () => (mode === 'overview' ? ofOverview : null);
+  const least = () => leastOf(mode);
+  const jobs = createJobs(ctx, { now, set, isPicture: () => PICTURES.has(mode), least, levels });
 
   /** Before a note is drawn: it gets the zoom it had, or the one that it is kept to open at. */
   const start = ({ activeNode, eff }) => {
@@ -236,7 +244,7 @@ export function createZoom(ctx, screen) {
     }).observe(ui.scroll);
   }
   ui.treeHost.addEventListener?.('load', jobs.again, true);
-  const zoom = { ...jobs, nav, now, start, within: (by) => clampZoom(by, leastOf(mode)) };
+  const zoom = { ...jobs, nav, now, start, levels, within: (by) => clampZoom(by, least(), levels()?.most()) };
   screen.fill.zoom = () => fillZoom(ctx, screen, zoom);
   return zoom;
 }

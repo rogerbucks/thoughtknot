@@ -7,6 +7,7 @@ export const LAYOUT_KINDS = Object.freeze({
   read: Object.freeze(['document', 'fold', 'flashcards']),
   plan: Object.freeze(['board', 'checklist', 'steps', 'cycle', 'bydate', 'calendar', 'schedule', 'hill']),
   think: Object.freeze([
+    'overview',
     'spatial',
     'mind',
     'network',

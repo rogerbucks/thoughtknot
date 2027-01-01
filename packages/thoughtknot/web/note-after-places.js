@@ -4,6 +4,7 @@
 import { focusKept } from './all-notes.js';
 import { canvasOf, canShrink } from './item-place.js';
 import { placeFor } from './item-size.js';
+import { showOverview } from './note-overview.js';
 import { arriveAtSpot } from './note-link.js';
 import { takeMoved } from './note-moved.js';
 import { arrive } from './note-page.js';
@@ -31,6 +32,7 @@ export function afterPlaces(ctx) {
 function afterBoxes(ctx) {
   // Lines can need room before the start as well, so the view is held after them.
   showLinks(ctx);
+  showOverview(ctx);
   holdView(ctx);
   showOrder(ctx);
   afterItems(ctx);

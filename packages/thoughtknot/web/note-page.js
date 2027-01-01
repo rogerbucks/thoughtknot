@@ -265,7 +265,7 @@ function drawnOn(local, id) {
 }
 
 /** Leaves the note that is open for another one, which is drawn next. Gives where that one starts. */
-export function turnTo(ctx, opened, back) {
+export function turnTo(ctx, opened, back, zoomed = null) {
   const { local, ui } = ctx;
   const id = drawnOn(local, opened);
   // A drawing is no page. It opens where it is, and is selected there.
@@ -275,8 +275,11 @@ export function turnTo(ctx, opened, back) {
   if (id !== local.activeContainerId) void ctx.stopEditing?.();
   recordStep(ctx, id, back);
   if (id !== local.activeContainerId) local.openedAt = Date.now();
-  local.leftAt.set(local.activeContainerId, { top: ui.scroll.scrollTop, item: plain ? id : null });
+  local.leftAt.set(local.activeContainerId, {
+    ...{ top: ui.scroll.scrollTop, item: plain ? id : null, zoomed: local.zoomed },
+  });
   const was = (back && local.leftAt.get(id)) || { top: 0, item: null };
+  local.zoomed = zoomed ?? was.zoomed ?? null;
   Object.assign(local, {
     activeContainerId: id,
     selectedNodeId: was.item,
@@ -290,8 +293,8 @@ export function turnTo(ctx, opened, back) {
 }
 
 /** Opens a note at its top. Going back returns to the same place, with the item that was opened still selected. */
-export function openNote(ctx, opened, back) {
-  turnTo(ctx, opened, back);
+export function openNote(ctx, opened, back, zoomed) {
+  turnTo(ctx, opened, back, zoomed);
   ctx.renderStage();
 }
 

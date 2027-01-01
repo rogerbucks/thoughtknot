@@ -8,6 +8,8 @@ import { isDated, renderDates } from './note-dates.js';
 import { renderCompare } from './note-compare.js';
 import { isMeasured, renderMeasures } from './note-measures.js';
 import { isLinked, renderLinks } from './note-links.js';
+import { drawTile } from './note-overview.js';
+import { treeOf } from './side-bar-tree.js';
 import { renderTree } from './note-tree.js';
 import { renderPivot } from './note-pivot.js';
 import { arranged, itemsIn, leaveNew, optionsOf } from './note-options.js';
@@ -228,7 +230,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
     if (open && node?.role === 'container' && id !== local.activeContainerId) return void ctx.openNote(id);
     ctx.selectItem(id);
   };
-  return {
+  const callbacks = {
     renderFields: (node) => renderFieldRow(ctx, node),
     nameFields: (node, values, how) => nameFields(ctx, node, values, how),
     onSelect: (id) => selectAndInspect(id, { open: false }),
@@ -268,6 +270,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       if (data.mode === 'pivot') return renderPivot(ctx, node, data, nodesById);
       return isDated(data.mode) ? renderDates(ctx, node, data, nodesById) : null;
     },
+    drawTile: (node) => drawTile(ctx, node, treeOf(ctx).kidsOf(node.id).length, callbacks),
     renderTable: (node, data, how) => renderNoteTable(ctx, node, data, how),
     renderData: (node, how) => renderDataTable(ctx, node, how),
     renderRowOf: (node) => renderRowOf(ctx, node),
@@ -294,6 +297,7 @@ export function makeTreeCallbacks(ctx, nodesById, activeNode) {
       setStatus(say('tabAdded'));
     },
   };
+  return callbacks;
 }
 
 export { buildMaps };

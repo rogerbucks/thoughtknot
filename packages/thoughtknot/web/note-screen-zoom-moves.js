@@ -5,7 +5,7 @@ import { bindBand } from './note-screen-band.js';
 import { isBehind } from './note-screen-undo.js';
 import { bindViewPan } from './view-pan.js';
 
-const { hypot, max, min } = Math;
+const { abs, hypot, max, min } = Math;
 /** What is empty: the note itself and the room around its items. */
 const EMPTY =
   '.tk-note-scroll, .tk-stage2-body, .tk-tree-host, .is-root, .is-root > .tk-container-body, .is-root > .tk-container-body > .tk-slot, .is-root > .tk-container-body > .tk-lane, .is-root > .tk-container-body > .tk-lane > .tk-slot';
@@ -37,22 +37,27 @@ function createStretch({ ui }, zoom) {
     start(at) {
       const { by } = zoom.now();
       const { left, top } = treeHost.getBoundingClientRect();
-      held = { by, from: at, at, scale: 1 };
+      held = { by, from: at, at, scale: 1, past: 1 };
       treeHost.style.transformOrigin = `${(at[0] - left) / by}px ${(at[1] - top) / by}px`;
     },
-    /** `scale` is how large it is next to what it was at the start, and `at` is where that place is now. */
-    move(at, scale) {
+    /**
+     * `scale` is how large it is next to what it was at the start, and `at` is where that place is now. `past` is how much
+     * further it was meant to go than the zoom goes.
+     */
+    move(at, scale, past = null) {
       const { by, from } = held;
-      Object.assign(held, { at, scale: zoom.within(by * scale) / by });
+      const now = zoom.within(by * scale);
+      Object.assign(held, { at, past: past ?? (by * scale) / now, scale: now / by });
       const [x, y] = [0, 1].map((i) => (at[i] - from[i]) / by);
       treeHost.style.transform = `translate(${x}px, ${y}px) scale(${held.scale})`;
       zoom.nav?.setZoom(by * held.scale);
     },
     end() {
       if (!held) return;
-      const { by, from, at, scale } = held;
+      const { by, from, at, scale, past } = held;
       held = null;
       Object.assign(treeHost.style, { transform: '', transformOrigin: '' });
+      if (zoom.levels?.()?.pass(past)) return;
       if (scale !== 1) zoom.to(by * scale, from);
       scroll.scrollLeft -= at[0] - from[0];
       scroll.scrollTop -= at[1] - from[1];
@@ -64,6 +69,7 @@ function bindWheel({ ui }, zoom, stretch) {
   let far = 0;
   let at = null;
   let scale = 1;
+  let past = 1;
   let timer = null;
   const settle = () => {
     clearTimeout(timer);
@@ -75,13 +81,18 @@ function bindWheel({ ui }, zoom, stretch) {
     if (!from || hypot(from[0] - at.x, from[1] - at.y) > SLIP) settle();
     if (!stretch.isOn()) {
       scale = 1;
+      past = 1;
       at.from = [at.x, at.y];
       stretch.start(at.from);
     }
     const { by } = zoom.now();
-    scale = zoom.within(by * scale * max(0.88, min(1.13, Math.exp(-far * 0.0045)))) / by;
+    const want = by * scale * max(0.88, min(1.13, Math.exp(-far * 0.0045)));
+    scale = zoom.within(want) / by;
+    // Turning the wheel on at the end of the zoom adds up, and turning it back starts again.
+    const over = want / (scale * by);
+    past = abs(over - 1) < 0.01 ? 1 : past * over;
     far = 0;
-    stretch.move(at.from, scale);
+    stretch.move(at.from, scale, past);
     clearTimeout(timer);
     timer = setTimeout(settle, SETTLE_MS);
   });

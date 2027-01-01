@@ -218,6 +218,18 @@ export const HELP_TOPICS = Object.freeze([
     run: 'layout',
   },
   {
+    id: 'overview',
+    title: 'See a topic from further away',
+    also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',
+    steps: [
+      'Open a topic, press Layout and choose Overview. Each note is a small picture, in the box of its group.',
+      'Press - to zoom out. At the end of it you see the level above, and + takes you back in.',
+      'Drag a picture to another group to move it. Press Links to hide or show the lines.',
+    ],
+    at: ['notes'],
+    run: 'layout',
+  },
+  {
     id: 'overlap',
     title: 'See what tags have in common',
     also: 'overlap venn diagram circles both common shared tags',

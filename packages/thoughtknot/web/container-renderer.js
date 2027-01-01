@@ -158,6 +158,8 @@ function mountChild(
   parentEl.appendChild(slot);
   sizeSlot(slot, placement);
   if (spatialBox) placeSpatialSlot(slot, spatialBox);
+  const tile = parentLayout === 'overview' && callbacks.drawTile?.(child);
+  if (tile) return void slot.appendChild(tile);
   const mapMode = resolveEmbeddedMapMode({ childNode: child, placement, parentNode, parentLayoutMode: parentLayout });
   if (mapMode) {
     const count = callbacks.countIn?.(child.id) || (ctx.placementsByParent.get(child.id)?.length ?? 0);

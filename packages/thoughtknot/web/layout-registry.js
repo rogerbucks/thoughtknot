@@ -162,6 +162,9 @@ registerLayout('document', {
   compute: ({ placements }) => ({ mode: 'document', items: sortByOrder(placements) }),
 });
 
+/** The items as small pictures, with the groups as boxes around their own (`note-overview.js`). */
+registerLayout('overview', { compute: ({ placements }) => ({ mode: 'overview', items: sortByOrder(placements) }) });
+
 registerLayout('flow', {
   spatial: false,
   compute({ placements }) {

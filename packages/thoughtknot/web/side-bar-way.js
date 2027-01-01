@@ -29,13 +29,14 @@ function otherTopic(ctx, id) {
   return tree.isTopic(top) && top !== rootNodeId ? scopeOf(tree, top) : null;
 }
 
-/** Opens a note from the side bar, in its own topic. `back` is for a way the user came already. */
-export function goTo(ctx, id, { back = false, view = null } = {}) {
+/** Opens a note from the side bar, in its own topic. `back` is for a way the user came already, and `zoomed` for a level. */
+export function goTo(ctx, id, { back = false, view = null, zoomed = null } = {}) {
   const { local } = ctx;
   // In a narrow window the bar lies over the note that is opened.
   ctx.side.isLaidOver = false;
   const isHere = id === local.activeContainerId;
-  if (view && isHere && !back) return showView(ctx, view);
+  // The bar that lay over it has to go, also when nothing else changes.
+  if (view && isHere && !back) return view === openViewId(ctx, id) ? ctx.renderStage() : showView(ctx, view);
   if (view && view !== openViewId(ctx, id)) {
     setOpenView(ctx, id, view);
     keepLast(ctx, id);
@@ -43,8 +44,8 @@ export function goTo(ctx, id, { back = false, view = null } = {}) {
   // What is being typed in the note that stays open would keep it from being drawn again.
   if (isHere) void ctx.stopEditing?.();
   const topic = otherTopic(ctx, id);
-  if (!topic) return ctx.openNote(id, { back });
-  const start = turnTo(ctx, id, back);
+  if (!topic) return ctx.openNote(id, { back, zoomed });
+  const start = turnTo(ctx, id, back, zoomed);
   // All research is no note, so there is nothing to look for in it.
   if (!isAllAreas(id)) Object.assign(local, { pendingFocusContainerId: id, pendingStart: start });
   return ctx.onAreaChange(topic);

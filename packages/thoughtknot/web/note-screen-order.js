@@ -38,6 +38,7 @@ const IN_ORDER = [
   'table',
   'main',
   'gallery',
+  'overview',
   'fold',
   'checklist',
   'steps',

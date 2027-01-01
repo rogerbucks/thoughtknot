@@ -63,7 +63,7 @@
 [data-tk-less='on'] .tk-note-tools > :not([data-k='add'], .tk-less-only),
 [data-tk-less='on'] .tk-note-phone > [data-k='p-more'],
 [data-tk-less='on'] .tk-note-floats > [data-k='pen']:not([aria-pressed='true']),
-[data-tk-less='on'] .tk-note-screen:not(.is-note-zoomed) .tk-note-zoom,
+[data-tk-less='on'] .tk-note-screen:not(.is-note-zoomed, .is-overview) .tk-note-zoom,
 [data-tk-less='on'] .tk-minimap-host,
 [data-tk-less='on'] .tk-altitude-pill,
 [data-tk-less='on'] .tk-note-screen .tk-used,

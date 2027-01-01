@@ -126,6 +126,9 @@ const say = wordsFor('layouts', {
   network: 'Network',
   networkHint: 'how all of it links',
   networkWords: 'graph connections relations relationships web links',
+  overview: 'Overview',
+  overviewHint: 'small pictures, from further away',
+  overviewWords: 'zoom out birds eye map thumbnails all at once',
   overlap: 'Overlap',
   overlapHint: 'what tags have in common',
   overlapWords: 'venn diagram circles common both shared tags',
@@ -155,6 +158,8 @@ const PICTURES = Object.freeze({
   calendar:
     '2,2,60,5,2,10,11,10,14,10,11,10,26,10,11,10,38,10,11,10,51,10,11,10,2,22,11,10,14,22,11,10,26,22,11,10,38,22,11,10,51,22,11,10,2,34,11,8,14,34,11,8',
   schedule: '2,4,24,7,14,14,20,7,24,24,26,7,40,34,20,7',
+  overview:
+    '2,2,36,18,6,6,8,10,16,6,8,10,26,6,8,10,42,2,20,18,46,6,12,10,2,24,60,18,6,28,10,10,20,28,10,10,34,28,10,10',
   spatial: '3,4,22,12,38,2,22,12,18,26,24,14,25,10,13,2,30,14,2,12',
   compare:
     '2,2,14,6,18,2,21,6,41,2,21,6,2,11,14,8,18,11,21,8,41,11,21,8,2,22,14,8,18,22,21,8,41,22,21,8,2,33,14,8,18,33,21,8,41,33,21,8',
