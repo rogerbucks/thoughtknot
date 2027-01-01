@@ -74,19 +74,21 @@ export function putBackText(stored, text) {
 export const suggestedIn = (raw) => parse(raw)[SUGGESTED];
 
 /** Anyone may suggest. A new suggestion by someone else waits its turn once many notes hold one. */
-function checkSuggested(before, after, others) {
+function checkSuggested(before, after, others, isOn) {
   const [was, now] = [before, after].map(suggestedIn);
   if (now === undefined || isDeepStrictEqual(was, now)) return;
   if (!isWholeSuggestion(now)) {
     throw new Refusal('schema', `"${SUGGESTED}" holds a step, "refute", "result", "likelihood" or "missing", as text.`);
   }
+  // With the steps off the user would not see it, and it would still take one of the places.
+  if (!isOn) throw new Refusal('forbidden', 'Research steps are off in this workspace. Leave the suggestion out.');
   if (was !== undefined || others < MOST_SUGGESTED) return;
   throw new Refusal('forbidden', `${MOST_SUGGESTED} notes already hold a suggestion. The user looks at those first.`);
 }
 
-function check(before, after, others) {
+function check(before, after, others, isOn) {
   if (whoWrites().kind === 'copy') return 0;
-  if (!isByMe()) checkSuggested(before, after, others);
+  if (!isByMe()) checkSuggested(before, after, others, isOn === 1);
   const [was, now] = [before, after].map(heldIn);
   if (isDeepStrictEqual(was, now)) return 0;
   if (!isByMe()) {
@@ -131,15 +133,17 @@ export function guardResearch(db) {
     checkLink({ before, after, isSame: isSame === 1, isHidden: isHidden === 1 }),
   );
   // The others are counted only when a note gets its first suggestion, so no other save reads every note.
-  const has = (row) => `instr(coalesce(${row}.content_json, ''), '"${SUGGESTED}"') > 0`;
+  const has = (row) => `CASE WHEN json_valid(${row}.content_json)
+    THEN json_type(${row}.content_json, '$.${SUGGESTED}') IS 'object' ELSE 0 END`;
   const count = `(SELECT count(*) FROM main.nodes WHERE deleted_at IS NULL AND id <> NEW.id
     AND CASE WHEN json_valid(content_json) THEN json_type(content_json, '$.${SUGGESTED}') END = 'object')`;
   const others = (isNew) => `CASE WHEN ${isNew} THEN ${count} ELSE 0 END`;
+  const isOn = `(SELECT value FROM main.vault_meta WHERE key = 'research_steps') IS 'on'`;
   db.exec(`CREATE TEMP TRIGGER tk_research_new BEFORE INSERT ON main.nodes
-      BEGIN SELECT tk_research(NULL, NEW.content_json, ${others(has('NEW'))}); END;
+      BEGIN SELECT tk_research(NULL, NEW.content_json, ${others(has('NEW'))}, ${isOn}); END;
     CREATE TEMP TRIGGER tk_research_set BEFORE UPDATE OF content_json ON main.nodes
       WHEN NEW.content_json IS NOT OLD.content_json
-      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json, ${others(`${has('NEW')} AND NOT ${has('OLD')}`)}); END;
+      BEGIN SELECT tk_research(OLD.content_json, NEW.content_json, ${others(`(${has('NEW')}) AND NOT (${has('OLD')})`)}, ${isOn}); END;
     CREATE TEMP TRIGGER tk_research_link_new BEFORE INSERT ON main.edges
       BEGIN SELECT tk_research_link(NULL, NEW.properties_json, 0, 0); END;
     CREATE TEMP TRIGGER tk_research_link_set BEFORE UPDATE ON main.edges

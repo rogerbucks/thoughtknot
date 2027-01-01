@@ -93,3 +93,25 @@ test('what can’t be read is left out', () => {
   assert.equal(readSuggestion({ step: 'proof', likelihood: { is: 'likely' } }), null);
   assert.deepEqual(readSuggestion({ refute: 'A dry June', more: 1 }), { refute: 'A dry June' });
 });
+
+test('a part that does not fit the step is refused, and stays', async (t) => {
+  const v = open(t);
+  await v.suggest('claim', { step: 'finding', likelihood: { is: 'likely', why: 'Two gauges' } });
+  v.use('step');
+  assert.throws(() => v.use('likelihood'), /does not fit/);
+  assert.equal(v.read().suggested.likelihood.is, 'likely');
+  v.use('likelihood', false);
+});
+
+test('with the steps off nothing can be suggested, and the limit counts a real suggestion only', async (t) => {
+  const v = open(t);
+  user(() => setSteps(v.db, false));
+  await assert.rejects(v.suggest('claim', { step: 'finding' }), /are off/);
+  user(() => setSteps(v.db, true));
+  for (let n = 0; n < MOST_SUGGESTED; n += 1) {
+    v.add(`n${n}`);
+    await v.suggest(`n${n}`, { step: 'finding' });
+  }
+  await v.change('claim', { content_json: { text: 'research_suggested', more: { research_suggested: 1 } } });
+  await assert.rejects(v.suggest('claim', { step: 'finding' }), /already hold a suggestion/);
+});

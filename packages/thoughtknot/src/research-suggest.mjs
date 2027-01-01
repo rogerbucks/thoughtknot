@@ -26,7 +26,12 @@ export function useSuggestion(repo, { id, rev, part, use }, ctx = {}) {
     if (use && part !== 'step' && part !== 'missing' && !heldIn(node.content_json))
       throw new Refusal('schema', 'Say first what step the note is.');
     // What is still missing is only to read, so there is nothing to take over.
-    if (use && part !== 'missing') node = settle(joined, { id, rev, change: { [part]: found[part] } }, ctx);
+    if (use && part !== 'missing') {
+      node = settle(joined, { id, rev, change: { [part]: found[part] } }, ctx);
+      // A part that does not fit the step is dropped on the way. The refusal takes the whole change back.
+      if (heldIn(node.content_json)?.[part] === undefined)
+        throw new Refusal('schema', 'This does not fit the step of the note. Change the step first, or dismiss it.');
+    }
     const content_json = without(JSON.parse(node.content_json), part);
     return joined.updateNode(id, node.rev, { content_json }, { ...ctx, coalesceWindowMs: 0 });
   }).result;

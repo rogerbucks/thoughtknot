@@ -18,6 +18,7 @@ const say = wordsFor('research', {
   against: '{count} against',
   rests: 'rests on {count}',
   toCheck: '{count} to check',
+  suggested: 'Suggestion to look at',
   againstThis: 'Against this',
   forThis: 'For this',
   restsOn: 'This rests on',
@@ -103,7 +104,7 @@ const count = (key, n) => say(key, { count: region().number(n) });
 export function researchLine(ctx, note) {
   void ask(ctx, note);
   const found = known(ctx, note);
-  if (!found || (found.links.length === 0 && !found.step && !hasMarks(found))) return [];
+  if (!found || (found.links.length === 0 && !found.step && !found.suggested && !hasMarks(found))) return [];
   const mine = found.links.filter((one) => one.isMine);
   const of = (at) => mine.filter(isOf(GROUPS[at])).length;
   const [against, agree, rests] = [of(0), of(1), of(2)];
@@ -111,6 +112,7 @@ export function researchLine(ctx, note) {
   const parts = [
     ...markWords(found),
     ...stepWords(found),
+    ...(found.suggested ? [say('suggested')] : []),
     ...(agree + against > 0 ? [count('for', agree), count('against', against)] : []),
     ...(rests > 0 ? [count('rests', rests)] : []),
     ...(waiting > 0 ? [count('toCheck', waiting)] : []),
