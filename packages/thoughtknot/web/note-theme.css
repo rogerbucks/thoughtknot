@@ -269,16 +269,16 @@
   &[data-look-box-fill='stripes']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
-      color-mix(in srgb, var(--look-tint) 14%, transparent) 0 10px,
-      transparent 10px 20px
+      color-mix(in srgb, var(--look-tint) 14%, transparent) var(--tk-slide, 0px) calc(var(--tk-slide, 0px) + 10px),
+      transparent calc(var(--tk-slide, 0px) + 10px) calc(var(--tk-slide, 0px) + 20px)
     );
   }
 
   &[data-look-box-fill='hatch']:not(.tk-r-tint, .look-ground) {
     background-image: repeating-linear-gradient(
       135deg,
-      color-mix(in srgb, var(--look-tint) 26%, transparent) 0 1px,
-      transparent 1px 7px
+      color-mix(in srgb, var(--look-tint) 26%, transparent) var(--tk-slide, 0px) calc(var(--tk-slide, 0px) + 1px),
+      transparent calc(var(--tk-slide, 0px) + 1px) calc(var(--tk-slide, 0px) + 7px)
     );
   }
 

@@ -337,6 +337,15 @@ test('a hypothesis starts again in the other workspace, also in a frozen copy', 
       ...{ rootNodeId: all.item.id, placementId: all.place.id, expectedPlacementRev: 1 },
       updatePlacementFn: updatePlacement,
     });
+    // As an older app lets someone else write one, and change a link that the user stood behind.
+    const theirs = '{"research":{"step":"thesis"}}';
+    const edge = repo.createEdge({ from_id: all.item.id, to_id: all.main.id, kind: 'supports' }, { actorKind: 'ai' });
+    writingAs({ kind: 'copy' }, () => {
+      const { content_json: was } = repo.getNode(all.main.id);
+      const after = JSON.stringify({ ...JSON.parse(was), ...JSON.parse(theirs) });
+      tools.db.prepare('UPDATE nodes SET content_json = ? WHERE id = ?').run(after, all.main.id);
+      tools.db.prepare('UPDATE edges SET properties_json = ? WHERE id = ?').run('{"why":"x","research":{}}', edge.id);
+    });
     return all;
   });
   const { openId } = (await copy(first, { ids: [made.main.id] }, { code: a })).json;
@@ -347,6 +356,9 @@ test('a hypothesis starts again in the other workspace, also in a frozen copy', 
     const frozen = db.prepare('SELECT payload_json FROM snapshots WHERE id = ?').pluck().get(place.frozen_snapshot_id);
     assert.match(frozen, /A dry June/);
     assert.doesNotMatch(frozen, /It rained|supported/);
+    assert.equal(JSON.parse(repo.getNode(openId).content_json).research, undefined, 'the user did not write that one');
+    const link = db.prepare("SELECT properties_json FROM edges WHERE kind = 'supports'").pluck().get();
+    assert.deepEqual(JSON.parse(link), { why: 'x' });
   });
 });
 

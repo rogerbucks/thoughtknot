@@ -380,6 +380,7 @@ function finishLate(ctx) {
     ctx.timeline?.inner.cameLate();
     ctx.timeline?.paint();
     ctx.drawItemBar?.();
+    ctx.lookForMotion?.();
   });
 }
 

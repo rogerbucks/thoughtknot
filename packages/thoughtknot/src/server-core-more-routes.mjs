@@ -11,6 +11,7 @@ import { handleCoreMarkRoutes } from './server-core-mark-routes.mjs';
 import { handleCoreReasonRoutes } from './server-core-reason-routes.mjs';
 import { handleCoreReminderRoutes } from './server-core-reminder-routes.mjs';
 import { handleCorePlaceRoutes } from './server-core-place-routes.mjs';
+import { handleCoreResearchRoutes } from './server-core-research-routes.mjs';
 import { handleCoreReviewRoutes } from './server-core-review-routes.mjs';
 import { handleCoreRevisionRoutes } from './server-core-revision-routes.mjs';
 import { handleCoreSlice5Routes } from './server-core-slice5-routes.mjs';
@@ -23,6 +24,7 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreStepRoutes,
   handleCoreReviewRoutes,
   handleCoreReasonRoutes,
+  handleCoreResearchRoutes,
   handleCoreGroupRoutes,
   handleCoreMarkRoutes,
   handleCorePlaceRoutes,

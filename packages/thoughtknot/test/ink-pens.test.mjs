@@ -115,8 +115,8 @@ test('own pens are kept on the device, and trying something out changes none of 
   again.remove();
   assert.equal(again.current().id, 'chalk');
   held.set('tk-pens', '{"list":[{"id":"x","color":"red","width":3}]}');
-  assert.equal(createPens(storage).all().length, 6, 'one that makes no sense is left out');
-  assert.equal(createPens({ getItem: () => JSON.parse('{') }).all().length, 6);
+  assert.equal(createPens(storage).all().length, 7, 'one that makes no sense is left out');
+  assert.equal(createPens({ getItem: () => JSON.parse('{') }).all().length, 7);
 });
 
 test('a colour of the theme is a name, never what was stored, and a faint one is said', () => {

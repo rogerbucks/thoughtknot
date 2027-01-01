@@ -69,6 +69,7 @@ export function openVault(t, name = 'vault') {
   };
   return {
     vaultRoot,
+    store,
     coordinator,
     rpc,
     db,

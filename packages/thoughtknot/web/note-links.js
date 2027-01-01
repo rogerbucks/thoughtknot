@@ -285,7 +285,7 @@ export function dropInLinks(ctx, { nodes }, { links: { node, isMind } }) {
 }
 
 /** Fills a menu with items to choose from, by name. */
-function chooseItem(ctx, body, { title, key, can, run }) {
+export function chooseItem(ctx, body, { title, key, can, run }) {
   const { doc } = ctx;
   body.textContent = '';
   const input = mk(doc, 'input', 'tk-nm-input');

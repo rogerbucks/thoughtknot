@@ -24,6 +24,7 @@ import { moveRows } from './note-screen-move.js';
 import { shapeRow } from './note-screen-pictures.js';
 import { removeRows } from './note-screen-remove.js';
 import { historyRow } from './note-history.js';
+import { researchRow } from './note-research.js';
 import { reviewRow } from './note-review.js';
 import { renderUndoRows, undoThis } from './note-screen-undo.js';
 import { usedRow } from './note-screen-used.js';
@@ -274,6 +275,7 @@ export function renderMoreTop(ctx, body, view) {
     wayRows(ctx, body, { note: activeNode, key: 'note-way' });
     allMiniRows(ctx, body, { note: activeNode, run });
     reasonRow(ctx, body, { node: activeNode, key: 'note-reason' });
+    researchRow(ctx, body, activeNode);
     const remarks = commentsRow(ctx, activeNode, 'note-comments');
     if (remarks) body.appendChild(menuRow(doc, remarks));
     marksRow(ctx, body, activeNode, 'note-marks');

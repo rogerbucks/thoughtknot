@@ -206,7 +206,7 @@ switch. It goes by who is writing (`whoWrites()`), never by what the saved row s
   says "The statement changed since", asks for a Recheck, and does not show the older result as today's.
 - **A likelihood is one value with its rationale and date,** and so are a result and "What would refute it". So Undo takes all of it back or none.
 - **Links have the same guard.** Only the user changes or removes a supports, contradicts or rests-on link that they made or accepted. One
-  by an assistant counts for nothing until the user has looked. A note that is deleted does not clear the Recheck that it caused.
+  by an assistant counts for nothing until the user has looked. Anyone may still delete a note, and its links go with it. A note that is deleted does not clear the Recheck that it caused.
 - **A challenge is opened by the link itself,** in the same step, by a trigger on the table of links. So no route can forget it. Links from
   before this ship get theirs when the vault is opened.
 - **Only an entry by the user says how a challenge stands.** One by an assistant can open a new challenge and do nothing else.

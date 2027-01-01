@@ -605,7 +605,7 @@ test('a value of a note in the Bin says so in words, and is saved once the note 
   assert.ok(line(), 'it is still in the Bin');
   bin(null);
   await again();
-  for (let i = 0; i < 50 && line(); i += 1) await settle();
+  for (let i = 0; i < 50 && (line() || !fx.props('gate')[field.key]); i += 1) await settle();
   assert.equal(fx.props('gate')[field.key], rusty);
   assert.deepEqual([next.ws.inner().saving.state(), next.storage.kept.size], ['saved', 0]);
 });
