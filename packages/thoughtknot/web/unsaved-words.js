@@ -13,7 +13,7 @@ function cellsOf({ drafts, pending, lost }, seen) {
 /** `base` is where that vault is, such as /api/core/research/. */
 export function unsavedIn(local, base) {
   const { unsaved, drafts = [], reasonDrafts = [], fieldDrafts = [], formulaDrafts = [], timelineTyping = [] } = local;
-  const { toDoDrafts = [], dataTables = [] } = local;
+  const { toDoDrafts = [], dataTables = [], researchDrafts = [] } = local;
   const seen = new Set();
   const all = [
     // Titles and text, and a line that was drawn, which has a name instead of words.
@@ -25,6 +25,8 @@ export function unsavedIn(local, base) {
     // Comments, and what was typed for a new to-do.
     ...drafts,
     ...toDoDrafts,
+    // The forms of the research steps.
+    ...[...researchDrafts].map(([key, it]) => [key, typeof it === 'string' ? it : it.text || it.why]),
     // Cells of data tables: refused, in a row that is gone, or still on their way.
     ...[...dataTables].flatMap(([key, model]) => cellsOf(model, seen).map((words) => [key, words])),
     // Reasons.

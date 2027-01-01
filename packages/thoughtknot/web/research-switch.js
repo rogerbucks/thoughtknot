@@ -11,7 +11,10 @@ const say = wordsFor('researchSwitch', {
 
 const AT = '/api/core/research/research/switch';
 
-/** `host.ask(path, options)` goes through the user's own door. It is left out beside an assistant. */
+/**
+ * `host.ask(path, options)` goes through the user's own door. It is left out beside an assistant. `host.changed` reads the
+ * notes again.
+ */
 export function createResearchSwitch({ doc, host, setStatus }) {
   const mk = (tag, cls, text = '') => {
     const el = doc.createElement(tag);
@@ -35,6 +38,9 @@ export function createResearchSwitch({ doc, host, setStatus }) {
       try {
         box.checked = (await host.ask(AT, options)).isOn;
         box.disabled = false;
+        // The note that is open shows it at once.
+        // A failure to read them again does not take back a change that was saved.
+        if (options) await Promise.resolve(host.changed?.()).catch((err) => setStatus(err.message));
       } catch (err) {
         // Only a change that was refused is taken back. A read that failed leaves the box as it was, and shut.
         if (options) box.checked = !box.checked;

@@ -1,6 +1,7 @@
 // Typing on the note screen that is not saved yet (#3497): it is kept until it is, also when the connection drops or the
 // app closes, and it is saved later without asking. Only when the same words changed somewhere else does the user choose.
 
+import { restoreDraft } from './research-drafts.js';
 import { restoreCell, saveCells } from './data-table-keep.js';
 import { readCell, saveCell } from './data-table-save.js';
 import { createKeptTyping } from './kept-typing.js';
@@ -127,6 +128,10 @@ async function bringBack(ctx, base) {
       );
     } else if (data.kind === 'comment' && !local.drafts.has(data.key)) {
       local.drafts.restore(data.key, data.value);
+    } else if (data.kind === 'research') {
+      // It is in its form again. Like a comment, it is only saved when the user presses Save.
+      restoreDraft(ctx, data);
+      continue;
     } else if (data.kind === 'reason') {
       if (!local.reasonDrafts.has(data.key)) local.reasonDrafts.restore(data.key, data.value);
       ctx.saving.unsaved(name);
