@@ -124,12 +124,12 @@ export const addView = (ctx, layout) =>
   });
 
 /**
- * Shows the items of another note in the open view, or its own again with null. The first tab always shows the note itself,
- * so there it is a new view, which starts out as that note is kept.
+ * Shows the items of another note in the open view, or its own again with null. With `isNew`, and on the first tab, which
+ * always shows the note itself, it is a new view, which starts out as that note is kept.
  */
-export function showFrom(ctx, from, name = '') {
+export function showFrom(ctx, from, { name = '', isNew = false } = {}) {
   const id = noteOf(ctx);
-  if (!openView(ctx, id).isFirst) return setOptions(ctx, id, () => ({ from }));
+  if (!isNew && !openView(ctx, id).isFirst) return setOptions(ctx, id, () => ({ from }));
   if (from === null) return Promise.resolve();
   return job(ctx, async () => {
     const views = viewsOf(ctx, id);

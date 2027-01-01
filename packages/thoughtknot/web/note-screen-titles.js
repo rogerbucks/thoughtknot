@@ -9,6 +9,7 @@ export const PANELS = Object.freeze({
   'view-icon': 'Icon of the view',
   'add-view': 'Add a view',
   'data-from': 'Data from',
+  'new-from': 'Data from',
   options: 'Options',
   more: 'More',
   add: 'Add',

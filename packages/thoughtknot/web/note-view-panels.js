@@ -120,7 +120,8 @@ function fillAdd(ctx, body) {
     local.placements.filter((p) => p.parent_id === local.activeContainerId && !p.deleted_at).map((p) => p.child_id),
   );
   const button = () => ctx.ui.tabRow.querySelector?.('[data-k="view-add"]');
-  if (!body.children.length) body.append(dataFromRow(ctx, button), mk(doc, 'p', 'tk-nm-note', say('how')));
+  if (!body.children.length)
+    body.append(dataFromRow(ctx, button, { isNew: true }), mk(doc, 'p', 'tk-nm-note', say('how')));
   renderLayoutPicker(ctx, body, {
     mode: null,
     nodes: local.nodes.filter((node) => inside.has(node.id)),

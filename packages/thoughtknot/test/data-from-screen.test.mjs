@@ -259,3 +259,19 @@ test('a row that is typed just before another view opens goes in the note that w
   await typeAndGo('For plan', rows(fx, 'app:view')[0].id);
   assert.deepEqual([titles('jobs').includes('For plan'), titles('plan')], [false, ['own', 'For plan']]);
 });
+
+test('Data from under + makes a new view each time, and in the menu of a tab it changes that view', async (t) => {
+  const fx = await start(t);
+  const note = { role: 'container', kind: 'note', title: 'shed', topic: 'garden' };
+  fx.repo.createNode({ id: 'shed', ...note }, ME);
+  fx.repo.createPlacement({ parent_id: 'shed', child_id: 'fence', order_idx: 0 }, ME);
+  await fx.ws.load();
+  await fx.choose('jobs');
+  await fx.choose('shed');
+  const from = () => rows(fx, 'app:view').map((row) => row.deltas.from);
+  const open = fx.ws.inner().local.dataFrom.id;
+  assert.deepEqual([from(), open, rows(fx, 'app:draft')], [['jobs', 'shed'], 'shed', []]);
+  await fx.pressKeyed('data-from');
+  await fx.pressKeyed('from-note-jobs');
+  assert.deepEqual([from(), rows(fx, 'app:draft')[0].deltas.from], [['jobs', 'shed'], 'jobs']);
+});

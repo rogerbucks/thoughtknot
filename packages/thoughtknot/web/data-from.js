@@ -25,6 +25,8 @@ const say = wordsFor('dataFrom', {
   more: { one: '{count} more. Type a name to narrow it down.', other: '{count} more. Type a name to narrow it down.' },
 });
 const PANEL = 'data-from';
+/** The same list under +, where a choice is always a new view. */
+const NEW = 'new-from';
 const MOST_LISTED = 40;
 const nameOf = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || untitled();
 
@@ -39,13 +41,16 @@ function sourcesFor(ctx, id, query) {
     .sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
 }
 
-function fill(ctx, body) {
+function fill(ctx, panel) {
   const { doc, local, screen } = ctx;
+  const body = screen.body[panel];
+  screen.body[panel === NEW ? PANEL : NEW].textContent = '';
   const id = local.activeContainerId;
-  const now = sourceOf(ctx, id);
+  const isNew = panel === NEW || openView(ctx, id).isFirst;
+  const now = panel === NEW ? null : sourceOf(ctx, id);
   const pick = (from) => () => {
     screen.panels.close();
-    void showFrom(ctx, from, from && nameOf(ctx, from));
+    void showFrom(ctx, from, { name: from && nameOf(ctx, from), isNew: panel === NEW });
   };
   const input = mk(doc, 'input', 'tk-nm-input');
   Object.assign(input, { type: 'search', placeholder: say('find'), value: body.querySelector?.('input')?.value ?? '' });
@@ -73,27 +78,28 @@ function fill(ctx, body) {
   body.textContent = '';
   body.append(
     ...(name ? [menuRow(doc, { key: 'data-from-open', label: say('open', { name }), hint: say('openHint'), run: open })] : []), // prettier-ignore
-    menuRow(doc, { key: 'data-from-own', label: say('own'), checked: !now, run: pick(null) }),
+    ...(panel === NEW ? [] : [menuRow(doc, { key: 'data-from-own', label: say('own'), checked: !now, run: pick(null) })]), // prettier-ignore
     input,
     list,
-    ...(openView(ctx, id).isFirst ? [mk(doc, 'p', 'tk-nm-note', say('newView'))] : []),
+    ...(isNew ? [mk(doc, 'p', 'tk-nm-note', say('newView'))] : []),
   );
 }
 
 export function bindDataFrom(ctx, screen) {
-  screen.fill[PANEL] = () => fill(ctx, screen.body[PANEL]);
+  for (const panel of [PANEL, NEW]) screen.fill[panel] = () => fill(ctx, panel);
 }
 
 /** The row in the menu of a tab, and in that for a new one. `button` is what the panel stands beside. */
-export function dataFromRow(ctx, button) {
+export function dataFromRow(ctx, button, { isNew = false } = {}) {
   const { doc, local, screen } = ctx;
   const now = sourceOf(ctx, local.activeContainerId);
-  const hint = now?.isHere ? nameOf(ctx, now.id) : say('own');
+  // A new view has none yet.
+  const hint = isNew ? null : now?.isHere ? nameOf(ctx, now.id) : say('own');
   return menuRow(doc, {
     key: 'view-data-from',
     label: say('row'),
     hint,
-    run: () => screen.panels.open(PANEL, button()),
+    run: () => screen.panels.open(isNew ? NEW : PANEL, button()),
   });
 }
 
