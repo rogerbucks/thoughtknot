@@ -1,6 +1,8 @@
 // proves: security_contract, baselines
 // What speaks against a note (#3573): it is opened by the link, stays until the user answers it, and goes up to what rests
 // on the note. No assistant reads any of it, or can answer.
+import { wordsOf } from '../src/evidence.mjs';
+import { sha256Canonical } from '../src/core-repo-helpers.mjs';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import test from 'node:test';
@@ -287,4 +289,21 @@ test('no assistant finds an entry, in the log or anywhere else', async (t) => {
     await v.tool('thoughtknot_get', { collection: 'notes', id: 'claim' }),
   ];
   for (const one of asked) assert.doesNotMatch(JSON.stringify(one), /zebra words|"challenges"/);
+});
+
+test('an answer saved by an earlier version, which took in every key of the source, still stands', (t) => {
+  const v = open(t, 'claim', 'doubt');
+  v.join('contradicts', 'doubt', 'claim');
+  const doubt = () => v.sql.prepare("SELECT * FROM nodes WHERE id = 'doubt'").get();
+  v.sql.prepare("UPDATE nodes SET content_json = json_set(content_json, '$.role', 'Aside') WHERE id = 'doubt'").run();
+  v.answer('claim', { kind: 'keep', why: 'One bed' });
+  const [now, then] = [wordsOf(doubt()), wordsOf(doubt(), { skip: [] })].map((words) => sha256Canonical([words]));
+  assert.notEqual(now, then);
+  const changed = v.sql
+    .prepare('UPDATE revisions SET diff_json = replace(diff_json, ?, ?) WHERE instr(diff_json, ?) > 0')
+    .run(now, then, now);
+  assert.equal(changed.changes, 1);
+  assert.equal(v.on('claim')[0].back, null);
+  v.type('doubt', 'A dry June');
+  assert.equal(v.on('claim')[0].back, 'evidence');
 });
