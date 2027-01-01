@@ -225,6 +225,14 @@ test('the test copy has workspaces of its own, for the page and the plugin, and 
   assert.equal(listed().length, 1);
   assert.notEqual(listed()[0].code, old.code);
   assert.equal((await fetch(`${at}/app`, { headers: (await signedIn()).headers })).status, 200);
+
+  // Adding the sample notes stopped part-way: the next start begins again, and so do the workspaces.
+  await stopTest(home);
+  const [half] = listed();
+  fs.writeFileSync(path.join(home, 'adding-sample-notes'), '');
+  await start(root, home, port);
+  assert.equal(listed().length, 1);
+  assert.notEqual(listed()[0].code, half.code);
 });
 
 test('the plugin for Antigravity runs on the test vault, whatever Antigravity itself is set to', async (t) => {

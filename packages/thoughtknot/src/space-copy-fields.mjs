@@ -172,15 +172,17 @@ const numbered = (name, n) => `${name.slice(0, NAME_WITH_NUMBER)} (${n})`;
 
 /**
  * Also one that an earlier copy had to give a number, such as "Cost (2)". Else each copy would make one more. Only numbers
- * that `freeName` would have given count, so a field such as "Revenue (2024)" is not taken for "Revenue".
+ * that `freeName` would have given count, so a field such as "Revenue (2024)" is not taken for "Revenue". And two fields
+ * that are copied never end up as one: a field there is taken once, and one that has the name of another of them is its.
  */
-function twinOf(field, there, ids) {
+function twinOf(field, there, ids, others) {
   const named = (name) => there.filter((one) => same(one.name, name));
   const found = named(field.name);
   if (found.length === 0) return null;
   for (let n = 2, more = named(numbered(field.name, n)); more.length > 0; n += 1, more = named(numbered(field.name, n)))
-    found.push(...more);
-  return found.find((one) => isTwin(field, one, ids)) ?? null;
+    found.push(...more.filter((one) => !others.some((other) => same(other.name, one.name))));
+  const taken = new Set(ids.values());
+  return found.find((one) => !taken.has(one.id) && isTwin(field, one, ids)) ?? null;
 }
 
 function freeName(name, there) {
@@ -231,7 +233,12 @@ export function bringFields(joined, fields, ctx) {
   let made = 0;
   for (const field of fields) {
     const there = listFields(joined.db);
-    const twin = twinOf(field, there, ids);
+    const twin = twinOf(
+      field,
+      there,
+      ids,
+      fields.filter((other) => other !== field),
+    );
     let found = twin;
     if (twin && field.kind === 'choice') {
       const more = joinChoices(field, twin);

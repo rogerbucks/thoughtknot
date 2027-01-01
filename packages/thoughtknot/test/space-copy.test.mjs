@@ -196,6 +196,22 @@ test('a field that needs a number there gets it once, and the next copy uses it'
   assert.deepEqual(names.sort(), ['Cost', 'Stage', 'Stage (2)']);
 });
 
+test('two fields of a note stay two, also when one is named as a numbered copy of the other', async (t) => {
+  const { first, a, inside, live, copy } = await start(t);
+  const main = await inside(first, ({ studioDb, repo }) => {
+    const one = createField(studioDb, { name: 'Stage', kind: 'text' });
+    const two = createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+    return note(repo, 'Main', { properties_json: { [one.key]: 'alpha', [two.key]: 'beta' } });
+  });
+  await inside(a, ({ studioDb }) => {
+    createField(studioDb, { name: 'Stage', kind: 'number' });
+    createField(studioDb, { name: 'Stage (2)', kind: 'text' });
+  });
+  await copy(first, { ids: [main.id] }, { code: a });
+  const [row] = await live(a);
+  assert.deepEqual(Object.values(JSON.parse(row.properties_json)).sort(), ['alpha', 'beta']);
+});
+
 test('a field with a year in its name is not taken for a numbered copy', async (t) => {
   const { first, a, inside, copy } = await start(t);
   const main = await inside(first, ({ studioDb, repo }) => {

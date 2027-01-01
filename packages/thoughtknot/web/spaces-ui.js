@@ -536,7 +536,11 @@ export function createSpaces({ doc, api, setStatus, go, saving = null, space = g
           // It has to be read before the page loads again, and nothing on the page from before can be used until then.
           hold(true);
           const next = button(say('restoredOpen'), 'tk-less-btn is-main', open);
-          show(nameOf(one), null, mk(doc, 'p', '', said), next);
+          const why = mk(doc, 'p', '', said);
+          why.id = 'tk-space-stricter';
+          // Read out with the button, which is where a screen reader is.
+          next.setAttribute('aria-describedby', why.id);
+          show(nameOf(one), null, why, next);
           return next.focus();
         }
         drawAll();
