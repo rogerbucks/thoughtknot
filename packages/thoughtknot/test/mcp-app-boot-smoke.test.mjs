@@ -1127,6 +1127,34 @@ test('the panel of a record saves only what the user changed, says when it was r
   assert.deepEqual([saves.length, saves[1]?.collection, sign()], [2, 'assets', 'saved'], 'at the first press');
 });
 
+test('browser app: a press near the top edge of a note on the whiteboard keeps it selected (#3906)', async () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+  const { byId, state } = await bootWebApp(indexHtml, async () => ({
+    ...{ ok: true, status: 200 },
+    json: async () => ({ records: [] }),
+  }));
+  const canvas = byId.get('canvas-wrap');
+  const press = (from, to) => {
+    canvas.dispatchEvent({ type: 'pointerdown', target: from });
+    canvas.dispatchEvent({ type: 'click', target: to });
+  };
+  const buttons = ['btn-open-note', 'btn-delete-selected'].map((id) => byId.get(id));
+  state.items = [{ id: 'n1', name: 'Test', topic: 'garden' }];
+  state.selectedId = 'n1';
+  press({ id: 'n1' }, canvas);
+  assert.equal(state.selectedId, 'n1', 'the press began on the note');
+  press(canvas, canvas);
+  assert.equal(state.selectedId, null, 'a press on the empty whiteboard lets go');
+  // A button that comes and goes can add a row, and then the note moves away from the mouse.
+  assert.deepEqual(
+    buttons.map((one) => [one.disabled, Boolean(one.hidden)]),
+    [
+      [true, false],
+      [true, false],
+    ],
+  );
+});
+
 test('browser app: a note pressed in Research opens in the note screen, and Back returns there (#3675)', async () => {
   const indexHtml = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
   const answer = async (url) => ({

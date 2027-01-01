@@ -395,8 +395,9 @@ function updateHistoryButtons() {
       state.relations.some((r) => r.id === state.selectedId) ||
       state.boardels.some((b) => b.id === state.selectedId)),
   );
-  el.btnDeleteSelected.hidden = !hasSelection;
-  if (el.btnOpenNote) el.btnOpenNote.hidden = !state.items.some((i) => i.id === state.selectedId);
+  // They keep their place. One that came and went would push the whiteboard down under the mouse.
+  el.btnDeleteSelected.disabled = !hasSelection;
+  if (el.btnOpenNote) el.btnOpenNote.disabled = !state.items.some((i) => i.id === state.selectedId);
 }
 
 function pushHistory(entry) {
@@ -1903,8 +1904,11 @@ async function saveStroke() {
   setStatus(say('savedInk', { id, count: rec.pts.length }));
 }
 
+// A press on a note that ends beside it is not a press on the empty whiteboard.
+let pressedOn = el.canvasWrap;
+el.canvasWrap.addEventListener('pointerdown', (ev) => (pressedOn = ev.target), true);
 el.canvasWrap.addEventListener('click', (ev) => {
-  if (state.tool === 'select' && ev.target === el.canvasWrap) {
+  if (state.tool === 'select' && ev.target === el.canvasWrap && pressedOn === el.canvasWrap) {
     state.selectedId = null;
     renderAll();
   }
