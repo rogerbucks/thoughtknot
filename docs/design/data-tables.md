@@ -1,6 +1,6 @@
 ---
 title: 'Data: tables in a container or a note, and how they are changed'
-status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built
+status: concept agreed with Roger on 31 December 2026. The parts marked Proposed are open. Steps 1 to 5b are built. Steps 6 and 7, and the rest of 5b, are not
 issue: '#3542, #3541, #3459, #3457, #3521, #3349'
 scope: the two kinds of table, sets of linked tables, using them elsewhere, the requests that change them, history and storage
 ---
@@ -19,6 +19,7 @@ shows it inside a note. For when it ships, see the [roadmap](roadmap.md).
 | Tables, columns and rows are added and removed by requests that the app carries out, and each one is in History | Roger                             |
 | The database part gets its own adversarial review, on the design and on the built change                        | Roger                             |
 | An assistant never sends a database command                                                                     | Claude, as a safety rule          |
+| A property is the same on a note and in a table. It is defined once, in the glossary of the workspace           | Roger                             |
 | Everything marked _Proposed_ below                                                                              | Claude. Roger tries it in 🟠 TEST |
 
 ## Two kinds of table _(Proposed)_
@@ -185,13 +186,51 @@ This is the rule of #3521, for cells.
 | Use         | What it does                                                                                  |
 | ----------- | --------------------------------------------------------------------------------------------- |
 | Embedded    | The stored line of #3459, `[Shown here: table](tk:note/ID?as=table)`, with the table's own id |
-| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 describes               |
+| Data source | Any layout, chart or calculation reads rows from it, in the way #3349 and #3841 describe      |
 
 - There is one way to read: a request with columns, filters, sort, groups, totals and a page. It is checked against the
   table's own columns and is never database code.
 - Values are compared and added with the same code as fields, with exact decimals. The database's own number conversion is
   never used, because it reads `1,234.50` as 1.
 - A place Follows or is Frozen by the rule in #3457.
+
+### For analysis: what is there, and what is not
+
+Read in the code on 1 January 2027. The parts that are missing come after Ship 4, in the order of the [roadmap](roadmap.md). They are
+Claude's suggestions, except "Data from", full pivot tables, the waterfall chart, and the two engines, which Roger asked for or
+agreed to.
+
+| To             | There today, for a data table                                                               | Not there                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Find**       | Filters with all or any, sorting by one column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, sorting by a second column (#3840) |
+| **Calculate**  | Totals under a column: sum, average, middle, lowest, highest, counts                        | Formula columns, which notes have. Values from a linked table, this period against last, running totals (#3844)       |
+| **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row                       | Bars for a group, weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
+| **Understand** | Values that don't fit are marked, counted and left out of totals. A filter finds empty ones | A summary of each column, and a check for missing, doubled and odd values (#3845)                                     |
+| **Trust**      | History of each change, a place Frozen with its date, and the rows behind a pivot number    | Where the data came from, and a single figure in a sentence (#3841)                                                   |
+| **Ask**        | Nothing                                                                                     | A question in plain words that sets the controls. Private data only with an AI on this device (#3846)                 |
+| **Take out**   | CSV with the rows that the filter leaves. A note as a picture or PDF                        | One chart as a picture, the numbers of a pivot as a file (#3840)                                                      |
+
+Reshaping into a new table is #3842, a linked source is #3580, and an engine of the user's own is #3843.
+
+## Properties and the glossary
+
+Agreed by Roger on 1 January 2027, and not built. It comes after Ship 4 and before calculations (#3844), and needs a privacy review
+before any code. The details are Claude's. All of them are in #3847.
+
+A field on a note and a column in a table are the same thing: a **property**. Kinds of value, filters and totals are shared already.
+Definitions are not: all notes share one list of fields, and each data table has columns of its own.
+
+- **A definition is an entry in the glossary of the workspace.** It has a name, its meaning in plain words and, if wanted, other
+  names, a kind, and choices, a currency or a unit. The glossary of today grows by these. There is no second one. It is a note
+  with the Table layout, and each entry is a note.
+- **A field or column links to an entry when the user says so.** Nothing is linked by its name alone. Until then it works as today.
+- It keeps a copy of the definition, and can have a heading of its own, such as Previous supplier.
+- **Changing an entry** first says where it is used, and is one step of Undo. No value is changed or converted. What doesn't fit
+  is kept and marked.
+- **Removing an entry** takes nothing away from a note or table. They go on with their copy, and say so.
+- **Private and research each have their own entries.** An assistant may read research entries, and never learns that a data table
+  uses one, by name, count or refusal. What it suggests waits in Review.
+- Storage stays as it is, and no database update is expected.
 
 ## History
 
@@ -281,6 +320,8 @@ says so.
 - Headings, and the place in the table such as "row 40 of 4,120", are read aloud. It works at 200% text size.
 
 ## Order of work
+
+Steps 1 to 5b are in `main` since 1 January 2027, except what "How step 5b is built" names as not built. Steps 6 and 7 are to do.
 
 | Step | What                                                                                                | Seen by the user |
 | ---- | --------------------------------------------------------------------------------------------------- | ---------------- |

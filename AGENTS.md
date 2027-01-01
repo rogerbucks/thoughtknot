@@ -23,6 +23,9 @@ Every UI change must update the Antigravity app in the same PR — never land br
 changes. In the browser, the main page (`/`) is the one front door, and the `/app` screens fold into it over time: see #3349,
 section 8, before you add a screen to only one of them.
 
+Put a new function together from the parts that exist, or extend a part for everyone. Never build a one-off screen without
+Roger's yes. Answer the three questions in the [screen standard](docs/design/ui-standard.md), section 2g, in the issue first.
+
 Every new or changed screen follows the [screen standard](docs/design/ui-standard.md): accessibility, text size and shared
 parts. What each ship holds, and what still waits for Roger, is in the [roadmap](docs/design/roadmap.md).
 

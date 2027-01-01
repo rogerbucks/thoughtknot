@@ -104,6 +104,38 @@ are bold. Colour is never the only sign.
   vault (`web/kept-look.js`). They are no note: assistants can't read them, and an export leaves them out.
 - When neither works, Settings says that the choices go back when the window closes.
 
+## 2g. New functions are put together from shared parts
+
+Roger's rule, 1 January 2027: a new function is made from the parts that the app already has. When a part can't do it, **extend
+that part in a general way, so that every function gains.** Don't build a screen for one function only.
+
+The parts are kinds of note, fields, links, layouts, saved views, data tables, Review and History, and the controls in section 3.
+
+**Answer three questions in the issue of each new feature, before any code:**
+
+1. **Can the parts we have do it in an easy, friction-less, innovative way?** Name the parts. Working but clumsy counts as no.
+2. If not, what is missing or clumsy?
+3. How is that part improved for everyone, and what else gains from it?
+
+An exception needs Roger's yes, with the reason in the issue. The first example is the RAID log, #3838.
+
+## 2h. Pressing, letting go and moving
+
+Roger's rules from trying Ship 2, 1 January 2027. They are the same with a mouse, a finger and a pen.
+
+| The user | What happens | Issue |
+|---|---|---|
+| Presses once | The item is selected and can be edited in place. It doesn't open | #3835 |
+| Presses twice, or presses Enter | It opens, front and centre | #3835, #3675 |
+| Presses outside | It lets go, and what was typed is saved | #3848 |
+| Wants to move it | The screen shows that it can be moved, and how | #3848, #3849 |
+
+- **Nothing that appears by itself covers a button.** It says why it shows, and has a way to close it (#3848).
+- **A link to a note and an attached file have signs of their own.** The paperclip is for files only (#3853).
+- The pen and + buttons are in every view, in the same place. The + button says where the new note goes (#3853).
+
+An issue that is still open is agreed and not in the app yet.
+
 ## 3. One set of parts
 
 Use these before you make a new one. Older screens move over when they are next changed.
