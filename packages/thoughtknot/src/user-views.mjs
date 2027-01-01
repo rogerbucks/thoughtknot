@@ -12,7 +12,7 @@ export const PIN_OWNER = 'app:pin';
 /**
  * What the user saved at a level above its own (#3851): a pointer at that level, and never a copy. `to` is the note, picture or
  * table that it goes to, and `of` the view of it, or null for the thing itself. `kept` is a dated copy of it, where the
- * user wanted it as it was.
+ * user wanted it as it was. With `n` it is not in a list: the place of that number in the words of the note shows that view.
  */
 export const POINTER_OWNER = 'app:pointer';
 /** What is in the list of the user and is no change of the note it is beside. */
@@ -50,10 +50,13 @@ const readOf = (raw, key = 'of') => {
     return null;
   }
 };
+/** Whether a pointer says what a place in the words of a note shows, and is in no list. */
+export const isOfPlace = (raw) => readOf(raw, 'n') !== null;
+
 /** What a row is of, as one text. Two rows of one note with the same are the same draft, pin or pointer. */
 const readKey = (raw) => {
   const read = (key) => (raw && typeof raw === 'object' ? raw[key] : readOf(raw, key)) ?? null;
-  return JSON.stringify(['to', 'of', 'kept'].map(read));
+  return JSON.stringify(['to', 'of', 'kept', 'n'].map(read));
 };
 const isOfView = (owner) => [DRAFT_OWNER, PIN_OWNER, POINTER_OWNER].includes(owner);
 
@@ -87,7 +90,9 @@ export function onlyOneOf(db, noteId, owner, deltas) {
 export function assertHasView(db, noteId, owner, deltas) {
   if (!isOfView(owner)) return;
   const isPointer = owner === POINTER_OWNER;
-  const { of = null, to = null, kept = null } = deltas ?? {};
+  const { of = null, to = null, kept = null, n = null } = deltas ?? {};
+  if (n !== null && !(isPointer && Number.isInteger(n) && n >= 0 && n < 1000 && of !== null && kept === null))
+    throw new Refusal('schema', 'A place shows a saved view.');
   // A note can hold a dated copy of itself.
   const isNowhere = typeof to !== 'string' || (to === noteId && kept === null) || !isNoteLive(db, to);
   if (isPointer && (isNowhere || (kept !== null && !isCopyOf(db, kept, to))))

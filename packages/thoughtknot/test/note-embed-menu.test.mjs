@@ -2,6 +2,7 @@
 // Placing something in the words of a note, showing it another way and taking it out, on the real screen (#3459).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { softDeleteViewOverride } from '../src/core-repo-crud.mjs';
 import { writeEmbed } from '../web/note-embed-line.js';
 import { openPlaceMenu, placesToShow } from '../web/note-embed-menu.js';
 import { withLine } from '../web/note-embed-put.js';
@@ -259,4 +260,133 @@ test('a new table from "Show in the words" stands in the words, and one Undo tak
   await wait(200);
   assert.equal(fx.stored(), 'Words.\n');
   assert.ok(!fx.repo.getNode(id) || fx.repo.getNode(id).deleted_at);
+});
+
+const FILTER = { any: false, rules: [{ id: 'r1', field: 'name', op: 'has', value: 'gate' }] };
+async function withView(t, words, look = { layout: 'table', filter: FILTER }) {
+  const fx = await open(t, words);
+  const row = { target_container_id: 'jobs', owner_id: 'app:view', persistence: 'saved', name: 'Only the gate' };
+  const view = fx.repo.createViewOverride(
+    { ...row, deltas_json: { v: 1, at: 1, ...look } },
+    { actorKind: 'human', actorId: 'human' },
+  );
+  await fx.ws.load();
+  await wait();
+  const rows = (box) => box.querySelectorAll('tr').length;
+  const find = "SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:pointer' AND deleted_at IS NULL";
+  const all = () => fx.db.db.prepare(find).pluck().all();
+  const pointers = () => all().map((text) => JSON.parse(text));
+  return Object.assign(fx, { view, rows, pointers });
+}
+
+test('a place shows a saved view, and the words say nothing of it', async (t) => {
+  const fx = await withView(t, `One.\n\n${line('jobs', 'table')}`);
+  const before = fx.stored();
+  const all = fx.rows(fx.boxes()[0]);
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  assert.equal(fx.stored(), before, 'an assistant reads the words, and hears of no view');
+  const [{ to, of, n }] = fx.pointers();
+  assert.deepEqual([to, of, n], ['jobs', fx.view.id, 0]);
+  const [box] = fx.boxes();
+  assert.match(fx.words(box), /jobs: Only the gate/i);
+  assert.ok(fx.rows(box) < all, 'with its filter');
+  assert.ok(box.classList.contains('is-fixed'));
+  // The note itself, and the lists of the side bar, are as they were.
+  assert.equal(fx.keys('side-').filter((k) => k.includes('saved:')).length, 0);
+  await fx.press('embed-open-jobs');
+  assert.equal(fx.ws.inner().local.activeContainerId, 'jobs');
+  assert.ok(
+    fx
+      .all()
+      .find((el) => el.dataset.view === fx.view.id)
+      .classList.contains('is-open'),
+  );
+});
+
+test('two places of one note show two things, and each goes back to how the note is kept', async (t) => {
+  const fx = await withView(t, `${line('jobs', 'table')}\n\n${line('jobs', 'table')}`);
+  await fx.choose(fx.boxes()[1]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  assert.equal(fx.stored(), `${line('jobs', 'table')}\n\n${writeEmbed({ id: 'jobs', as: 'table', n: 1 })}`);
+  const [one, two] = fx.boxes().map(fx.rows);
+  assert.ok(two < one);
+  await fx.choose(fx.boxes()[1]);
+  await fx.press('embed-as-board');
+  assert.equal(fx.pointers().length, 0);
+  assert.ok(!fx.boxes()[1].classList.contains('is-fixed'));
+});
+
+test('a place shows the note as it is kept when the view goes, and Undo brings both back', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const some = fx.rows(fx.boxes()[0]);
+  await fx.choose(fx.boxes()[0]);
+  await fx.press('embed-out');
+  assert.equal(fx.pointers().length, 0, 'what it showed goes with the place');
+  await fx.pressKey('z');
+  await wait();
+  assert.equal(fx.rows(fx.boxes()[0]), some);
+  softDeleteViewOverride(fx.db, fx.view.id, { actorKind: 'human', actorId: 'human' });
+  await fx.ws.load();
+  await wait();
+  assert.ok(!fx.boxes()[0].classList.contains('is-fixed'));
+});
+
+test('a place that is added starts as the note is kept, also beside one with a view and after one was typed away', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const { numberToAdd } = await import('../web/note-embed-view.js');
+  const { addEmbed } = await import('../web/note-embed-put.js');
+  const ctx = fx.ws.inner();
+  const noteId = ctx.local.activeContainerId;
+  const n = numberToAdd(ctx, noteId, 'jobs');
+  assert.equal(n, 1);
+  await addEmbed(ctx, noteId, { id: 'jobs', as: 'table', n });
+  await wait();
+  assert.deepEqual(
+    fx.boxes().map((box) => box.classList.contains('is-fixed')),
+    [true, false],
+  );
+  assert.equal(numberToAdd(ctx, noteId, 'gate'), null, 'another note needs none');
+});
+
+test('a hierarchy of a saved view has what was put under what in the note', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'), { layout: 'hierarchy' });
+  const ctx = fx.ws.inner();
+  const { saveOptions } = await import('../web/note-options.js');
+  await saveOptions(ctx, 'jobs', () => ({ tree: { way: 'across', under: { seeds: 'gate' } } }));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const inner = fx.words(fx.boxes()[0].querySelectorAll('.tk-tree-list').at(-1));
+  assert.match(inner, /seeds/);
+  assert.doesNotMatch(inner, /gate/);
+});
+
+test('a pasted copy of a place keeps the view when the other one goes back to how the note is kept', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const id = fx.ws.inner().local.activeContainerId;
+  const note = `${line('jobs', 'table')}\n\n${line('jobs', 'table')}`;
+  fx.repo.updateNode(id, fx.repo.getNode(id).rev, { content_json: { note } }, { actorKind: 'human', actorId: 'human' });
+  await fx.ws.load();
+  await wait();
+  const fixed = () => fx.boxes().map((box) => box.classList.contains('is-fixed'));
+  assert.deepEqual(fixed(), [true, true]);
+  await fx.choose(fx.boxes()[1]);
+  await fx.press('embed-as-board');
+  assert.deepEqual(fixed(), [true, false]);
+});
+
+test('the list of changes says that a place shows another view, and not that something was saved', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const row = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:pointer'").get();
+  const { plainWords } = await import('../src/settings-log.mjs');
+  const of = (op) => plainWords([{ table_name: 'view_overrides', record_id: row.id, op }], () => row);
+  assert.deepEqual(['insert', 'delete'].map(of), ['Changed a view in', 'Changed a view in']);
 });

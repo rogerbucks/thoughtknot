@@ -26,7 +26,9 @@ export function savedIn(ctx, level) {
   return (ctx.local.savedHere ?? [])
     .flatMap((row) => {
       if (row.target_container_id !== level) return [];
-      const { to, of = null, at = 0, kept = null, on, as, look } = parse(row.deltas_json);
+      const { to, of = null, at = 0, kept = null, on, as, look, n = null } = parse(row.deltas_json);
+      // A place in the words that shows a view (note-embed-view.js) is no list.
+      if (n !== null) return [];
       // Only the user gets a dated copy, and the app beside an assistant does not.
       if (!tree.nodesById.has(to) || (kept && !ctx.userApi())) return [];
       const view = of ? viewsOf(ctx, to).find((one) => one.id === of) : null;

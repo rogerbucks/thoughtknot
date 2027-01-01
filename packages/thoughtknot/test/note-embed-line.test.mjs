@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hideEmbeds } from '../src/embed-privacy.mjs';
-import { EMBED_VIEWS, readEmbed, writeEmbed } from '../web/note-embed-line.js';
+import { EMBED_VIEWS, embedIdsIn, readEmbed, writeEmbed } from '../web/note-embed-line.js';
 
 test('a line that shows a note reads back as it was written, and has an id and a view and nothing else', () => {
   for (const as of EMBED_VIEWS) {
@@ -49,4 +49,12 @@ test('a line is hidden however it was written, also inside JSON that is kept as 
     '[Shown here: table of contents](https://example.com)',
   ])
     assert.equal(hide(own), own);
+});
+
+test('the second place of a note has a number, and the first reads as it always did', () => {
+  const two = writeEmbed({ id: 'jobs', as: 'table', n: 2, kept: 'snap-1' });
+  assert.equal(two, '[Shown here: table](tk:note/jobs?as=table&n=2&kept=snap-1)');
+  assert.deepEqual(readEmbed(two), { id: 'jobs', as: 'table', n: 2, kept: 'snap-1' });
+  assert.deepEqual(embedIdsIn(two), ['jobs']);
+  assert.equal(readEmbed('[x](tk:note/jobs?as=table&n=0)'), null);
 });

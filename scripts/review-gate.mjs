@@ -177,6 +177,7 @@ export const RISKY = {
     `${WEB}note-used-list.js`,
     `${WEB}note-tabs.js`,
     `${WEB}note-view*`,
+    `${WEB}note-embed-view.js`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],

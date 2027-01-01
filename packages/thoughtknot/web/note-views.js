@@ -73,6 +73,12 @@ export function canHaveViews({ local }, id) {
   return Boolean(note) && !note._virtual && note.role !== 'element' && note.kind !== 'dataset';
 }
 
+/** The options of all notes, with this look for one of them: a place or a dated copy shows that note so. */
+export const lookingLike = ({ local }, id, look) => [
+  ...local.noteOptions.filter((row) => row.target_container_id !== id),
+  { target_container_id: id, owner_id: 'app:options', deltas_json: look },
+];
+
 export const isOf = (id) => (row) => row.target_container_id === id;
 export const draftRow = ({ local }, id, of) =>
   (local.viewDrafts ?? []).find((row) => row.target_container_id === id && parse(row.deltas_json).of === of);
