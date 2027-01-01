@@ -6,15 +6,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { sha256File } from '../src/backup-restore.mjs';
+import { sha256Canonical } from '../src/core-repo-helpers.mjs';
 import { bringWorkspaces, showWorkspacesKey } from '../src/recovery-key.mjs';
 import { createStudioServer } from '../src/server.mjs';
-import { backUpSpaces } from '../src/space-backup.mjs';
+import { backUpSpaces, keyInside } from '../src/space-backup.mjs';
 import { spacePaths, spaceRoot } from '../src/space-files.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { listPath, requireSpaceList, saveLook } from '../src/space-list.mjs';
 import { withListLock } from '../src/space-locks.mjs';
 import { isKeySaved, readAppKey, sayAppKey, wrapAgain } from '../src/space-recovery.mjs';
 import { openSpace } from '../src/spaces.mjs';
+import { openResearchDb } from '../src/sqlite-engine.mjs';
 import { createVirtualP256Authenticator } from './fake-passkey.mjs';
 
 const ACCESS_CODE = crypto.randomUUID();
@@ -363,4 +366,68 @@ test('another Mac gets a workspace with only private notes, and its name once th
   assert.equal((await here('/api/host/vault/unlock', { passphrase })).status, 200);
   assert.equal((await viewOf()).name, 'Mangosteen matters');
   assert.match(JSON.stringify((await here('/api/core/private/nodes')).json), /Figs/);
+});
+
+test('another Mac gets the older copy of a workspace when the newest is broken, and is told when it was made', async (t) => {
+  const old = await mac(t);
+  const a = await make(old, 'Client A');
+  const backupRoot = path.join(old.home, 'backups');
+  const backUp = (day) =>
+    backUpSpaces(old.app, { firstRoot: old.vaultRoot, backupRoot, now: new Date(Date.UTC(2027, 0, day)) });
+  await old.write(a, 'heron');
+  backUp(1);
+  const dir = path.join(backupRoot, 'spaces', a);
+  const [older] = fs.readdirSync(dir);
+  await old.write(a, 'ibis');
+  backUp(2);
+  const newest = fs.readdirSync(dir).find((name) => name !== older);
+  fs.writeFileSync(path.join(dir, newest, 'research.sqlite'), 'nothing');
+
+  const fresh = await mac(t);
+  await make(fresh, 'Client B');
+  const key = sayAppKey(old.app.keyStore.find());
+  const said = bringWorkspaces({ app: fresh.app, backupRoot, terminal: terminalWith(key) });
+  assert.match(said, /newest copy of its research notes did not pass the check\. The one from 2027-01-01 00:00 UTC/);
+  assert.deepEqual(titlesIn(fresh.app, a), ['heron']);
+});
+
+test('a newest copy in a newer format stops the workspace, and no older copy takes its place', async (t) => {
+  const old = await mac(t);
+  const a = await make(old, 'Client A');
+  const backupRoot = path.join(old.home, 'backups');
+  const backUp = (day) =>
+    backUpSpaces(old.app, { firstRoot: old.vaultRoot, backupRoot, now: new Date(Date.UTC(2027, 0, day)) });
+  await old.write(a, 'heron');
+  backUp(1);
+  const dir = path.join(backupRoot, 'spaces', a);
+  const [older] = fs.readdirSync(dir);
+  await old.write(a, 'ibis');
+  backUp(2);
+  const newest = path.join(
+    dir,
+    fs.readdirSync(dir).find((name) => name !== older),
+  );
+  // As a newer ThoughtKnot on the other Mac would have left it.
+  const file = path.join(newest, 'research.sqlite');
+  const db = openResearchDb({ dbPath: file, keyProvider: keyInside(newest, old.app), isAsItIs: true });
+  // Newer than this one knows, and not safe for it to open.
+  db.writeImmediate((raw) => {
+    const set = raw.prepare('INSERT OR REPLACE INTO vault_meta (key, value) VALUES (?, ?)');
+    set.run('schema_version', '999');
+    set.run('oldest_reader_version', '999');
+  });
+  db.close();
+  const manifestPath = path.join(newest, 'backup-manifest.json');
+  const { manifest_sha256: _was, ...body } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  body.db_sha256 = sha256File(file);
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...body, manifest_sha256: sha256Canonical(body) }));
+
+  const fresh = await mac(t);
+  await make(fresh, 'Client B');
+  const key = sayAppKey(old.app.keyStore.find());
+  assert.throws(
+    () => bringWorkspaces({ app: fresh.app, backupRoot, terminal: terminalWith(key) }),
+    /0 of 1[^]*newer ThoughtKnot/,
+  );
+  assert.equal(fs.existsSync(spaceRoot(fresh.app.spacesRoot, a)), false);
 });
