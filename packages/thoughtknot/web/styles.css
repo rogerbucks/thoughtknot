@@ -701,8 +701,15 @@ dialog::backdrop {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
-  .host-controls > * {
+  :is(.host-controls, .host-home) > * {
     flex: 0 0 auto;
+  }
+  /* Settings and Sign out stay in sight. The link to the other page is the one that slides. */
+  #zone-select {
+    max-width: 120px;
+  }
+  #link-unified-app {
+    order: 1;
   }
   .sidebar .nav-list {
     flex-direction: row;
