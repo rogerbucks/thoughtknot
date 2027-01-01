@@ -1,6 +1,6 @@
 ---
 title: 'Secure, trusted and untrusted AI: what each one may do'
-status: levels, the local AI and "a level for each job" agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built, and step 2 without the Finance mark. No AI has a level yet
+status: levels, the local AI and "a level for each job" agreed with Roger on 31 December 2026. The parts marked Proposed are open. Step 1 is built, and step 2 with the Finance mark. They count once workspaces are switched on
 issue: '#3584, #3553, #3457'
 scope: the three levels, the kinds of work, who sets them, how a local AI is proved to be local, what it may read, and what happens to its answers
 ---
@@ -101,7 +101,12 @@ As built with workspaces (#3553, step 6), for an AI that works through a connect
   ordinary note names in its own words, and gaps in the numbers of the history. Taking such an id out of the note would lose it at
   the next save.
 - **Two records with the same id,** one of them finance: comments and history that name only the id are left out for both.
-- _(Not built)_ The Finance mark on a topic. Until then only the four types count, so nothing says "finance topic" yet.
+- **The Finance mark on a topic** is set in the browser, under Workspaces, then Assistants, then "Finance topics". It is
+  kept where no AI can read or change it. Taking a mark off asks for the passkey or access code. Notes without a topic of
+  their own can't be marked.
+- **Each trusted AI is asked about once,** on the same screen: "May it use finance?" No, Ask me or Yes.
+- **History** keeps who was allowed what, and which topics were marked. Only the user reads it, and it can't be put back
+  from there. The History screen opens in the first workspace only, so far.
 - A watcher may still match on the name and maker of an asset, and never says its value.
 - An AI can't see or change the mark.
 - **The app can't see that an ordinary note is about money.** The screen says so beside the setting.

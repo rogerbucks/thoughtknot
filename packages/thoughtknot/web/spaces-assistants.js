@@ -36,6 +36,13 @@ const say = wordsFor('workspace-assistants', {
   ended: 'Ended on {when}. Make a new one to go on.',
   ends: 'until {when}',
   finance: 'Use finance',
+  financeAsk: 'May {name} use finance?',
+  financeAskHint:
+    'Spend, assets, contracts and Finance topics, but never private notes. Your answer counts in every workspace that it can use.',
+  financeNoTopics: 'There is no topic to mark yet. Notes without a topic of their own can not be marked.',
+  financeTopics: 'Finance topics',
+  financeTopicsHint:
+    'An assistant without "Use finance" sees nothing of a marked topic. The app can not tell that any other note is about money.',
   everywhere: 'What you change here counts in every workspace that it can use: {names}.',
   give: 'Let it in',
   giveTitle: 'Let {name} in?',
@@ -217,6 +224,27 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
       return line;
     });
 
+  /** Asked once of each trusted one, and one at a time. "Ask me" is where it starts, and is an answer too. */
+  function financeCard(code, after) {
+    const open = now.assistants.filter((each) => each.isFinanceOpen && each.spaces.includes(code));
+    // Antigravity first, which the user knows by name.
+    const one = open.find(({ kind }) => kind === 'plugin') ?? open[0];
+    if (!one) return null;
+    const card = mk(doc, 'section', 'tk-space-ask');
+    const name = nameOfOne(one);
+    const answers = ANSWERS.map((answer) => {
+      const b = button(say(answer), 'tk-less-btn', act(`/${one.id}/jobs`, { answers: { finance: answer } }, after));
+      b.setAttribute('aria-label', `${b.textContent}: ${say('financeAsk', { name })}`);
+      return b;
+    });
+    card.append(
+      mk(doc, 'strong', '', say('financeAsk', { name })),
+      mk(doc, 'small', '', say('financeAskHint')),
+      row(...answers),
+    );
+    return card;
+  }
+
   // --- The assistants of one workspace ---
 
   function lineOf(one, code) {
@@ -260,10 +288,14 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
       say('accessOf', { name: nameOf(space) }),
       back,
       ...cards(again, code),
+      financeCard(code, again),
       isEmpty ? hint(say('none')) : null,
       list,
       now.accepts[code]?.includes('untrusted') && !space.isFirst ? strangers(code, again) : null,
-      row(button(say('new'), 'tk-less-btn is-main', () => void attempt(() => drawNew(code, again)))),
+      row(
+        button(say('new'), 'tk-less-btn is-main', () => void attempt(() => drawNew(code, again))),
+        button(say('financeTopics'), 'tk-less-btn', () => void attempt(() => drawFinance(code, again))),
+      ),
     );
     win.focusFirst();
   }
@@ -412,6 +444,43 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     win.focusBack();
   }
 
+  // --- The topics that are about money ---
+
+  /** A box to tick, and the words beside it. */
+  function tick(value, words, isOn) {
+    const line = mk(doc, 'label', 'tk-space-look');
+    const check = mk(doc, 'input');
+    Object.assign(check, { type: 'checkbox', value, checked: isOn });
+    line.append(check, mk(doc, 'span', 'tk-space-words', words));
+    return { line, check };
+  }
+
+  async function drawFinance(code, back) {
+    const { topics } = await api(`${ROUTE}/topics/${code}`);
+    const box = mk(doc, 'fieldset', 'tk-space-pick');
+    box.append(mk(doc, 'legend', '', say('financeTopics')));
+    // The notes that have no topic of their own can't be marked.
+    const boxes = topics
+      .filter(({ id }) => id !== 'workspace-main')
+      .map(({ id, title, isFinance }) => {
+        const { line, check } = tick(id, title, isFinance);
+        box.append(line);
+        return check;
+      });
+    const save = async () => {
+      const marked = boxes.filter((one) => one.checked).map((one) => one.value);
+      if (!(await send(`/finance-topics/${code}`, { topics: marked }, draw))) return;
+      back();
+      tell(say('saved'));
+    };
+    const all = boxes.length ? form([box], save, say('save')) : hint(say('financeNoTopics'));
+    const draw = () => {
+      show(say('financeTopics'), back, hint(say('financeTopicsHint')), all);
+      win.focusBack();
+    };
+    draw();
+  }
+
   // --- A new outside assistant ---
 
   async function drawNew(code, back) {
@@ -427,10 +496,7 @@ export function createAssistants({ doc, api, win, nameOf, spaces, onChange }) {
     const box = mk(doc, 'fieldset', 'tk-space-pick');
     box.append(mk(doc, 'legend', '', say('topics')));
     const boxes = topics.map(({ id, title }) => {
-      const line = mk(doc, 'label', 'tk-space-look');
-      const check = mk(doc, 'input');
-      Object.assign(check, { type: 'checkbox', value: id, checked: false });
-      line.append(check, mk(doc, 'span', 'tk-space-words', title ?? say('mainTopic')));
+      const { line, check } = tick(id, title ?? say('mainTopic'), false);
       box.append(line);
       return check;
     });

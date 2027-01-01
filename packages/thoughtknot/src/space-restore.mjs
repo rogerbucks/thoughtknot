@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { keyInside, readBackupNotes, spaceBackupDir, wasOpened } from './space-backup.mjs';
 import { restoreVaultBackup, verifyVaultBackup } from './backup-restore.mjs';
+import { addFinanceTopics, readFinanceTopics } from './finance-topics.mjs';
 import { IN_USE, takeForRestore } from './safe-restore.mjs';
 import { Refusal } from './schema.mjs';
 import { isRealFolder, isSpaceCode, readJsonIfThere, readSpaceFile, realPlace, spacePaths } from './space-files.mjs';
@@ -97,14 +98,17 @@ function keepHalf(half, root, made) {
   }
 }
 
-/** How it works now, or null when these notes can't be read. That never stops a restore: it can be what the restore is for. */
-function workflowNow(app, code) {
+/**
+ * How it works now, or null when these notes can't be read, and which topics are about money. Notes that can't be read never
+ * stop a restore: it can be what the restore is for.
+ */
+function strictNow(app, code) {
   let space = null;
   try {
     space = openSpace({ ...app, code, isAlone: true, readonly: true, anyFormat: true });
-    return readWorkflow(space.db);
+    return { workflow: readWorkflow(space.db), marks: readFinanceTopics(space.db) };
   } catch {
-    return null;
+    return { workflow: null, marks: [] };
   } finally {
     space?.close();
   }
@@ -115,17 +119,19 @@ function workflowNow(app, code) {
  * are not less strict than those before, and when nobody knows how those were, they are strict. This is done in the new
  * folder before it takes its place, so a crash can't leave them less strict.
  */
-function keepStrict(app, code, root, before) {
-  if (before === 'straight') return {};
+function keepStrict(app, code, root, { workflow, marks }) {
+  if (workflow === 'straight' && marks.length === 0) return {};
   const appKey = requireAppKey(app.keyStore, requireSpaceList(app).appKeyId);
   let masterKey = null;
   let db = null;
   try {
     masterKey = readSpaceKey(root, code, appKey);
     db = openResearchDb({ dbPath: spacePaths(root).research, masterKey });
-    const isLess = readWorkflow(db) !== 'check';
+    // Nor does a topic that is about money now lose its mark.
+    addFinanceTopics(db.db, marks);
+    const isLess = workflow !== 'straight' && readWorkflow(db) !== 'check';
     if (isLess) setWorkflow(db, 'check');
-    return { format: getLatestSchemaVersion(), isNowChecked: isLess && before === null };
+    return { format: getLatestSchemaVersion(), isNowChecked: isLess && workflow === null };
   } finally {
     db?.close();
     masterKey?.fill(0);
@@ -167,7 +173,7 @@ export async function restoreSpace(
 
   const done = await runAlone(app, code, { during: 'restoring', waitMs }, () => {
     const made = newFolderOf(app.spacesRoot, code);
-    const before = picked.research ? workflowNow(app, code) : 'straight';
+    const before = picked.research ? strictNow(app, code) : { workflow: 'straight', marks: [] };
     let isSwapped = false;
     try {
       // From a restore that a crash stopped. Only copies are in it.

@@ -257,6 +257,8 @@ export function withoutParts(snapshot, leaveOut) {
     parts && Object.fromEntries(Object.entries(parts).filter(([k]) => !names.includes(k)));
   return {
     ...snapshot,
+    // So that the finance screen says so, and doesn't look empty.
+    isFinanceLeftOut: true,
     derived: without(snapshot.derived, FINANCE_SUMS),
     missionStores: without(snapshot.missionStores, TYPES_BY_JOB.finance),
   };

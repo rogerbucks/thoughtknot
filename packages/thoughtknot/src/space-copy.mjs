@@ -6,6 +6,7 @@ import { hideNode, showNode } from './core-repo-bin.mjs';
 import { bringIn } from './core-repo-bring-in.mjs';
 import { nowUtcZ } from './core-repo-helpers.mjs';
 import { Refusal, tierForZone } from './schema.mjs';
+import { financeAmong, markCopiedTopic, readFinanceTopics } from './finance-topics.mjs';
 import { bringFields, readFields, wordsInFormulas } from './space-copy-fields.mjs';
 import { assertFilesThere, copyFiles } from './space-copy-files.mjs';
 import { GENERAL, collect, printOf, topicNode, topicsIn, whatCanGo } from './space-copy-read.mjs';
@@ -134,6 +135,7 @@ function writeCopy(from, to, found, { copyId, files, topic }) {
     const log = { ...USER, recordedAt: now, txId: crypto.randomUUID() };
     bringIn(db, rows, { ...log, tier: tierForZone(to.zone) });
     const nodes = rows.nodes.map(({ id }) => id);
+    if (to.zone === 'research') keepFinance(from.raw, db, found, ids);
     const result = {
       ...{ copyId, notes: nodes.length, files: files.files.size, missingFiles: files.missing.length },
       ...{ newFields: fields.made, openId: ids.get(found.start[0]), to: { code: to.code, zone: to.zone } },
@@ -148,6 +150,24 @@ function writeCopy(from, to, found, { copyId, files, topic }) {
     writeRecord(db, copyId, { side: 'copy', record });
     return { record, isTwin: false };
   }).result;
+}
+
+/**
+ * What is in a Finance topic (#3584) is not copied to where an AI without Finance would read it. A whole topic takes its mark
+ * with it. Anything else goes only into a topic that is marked there. It throws, so nothing of the copy is kept.
+ */
+function keepFinance(from, db, found, ids) {
+  const money = financeAmong(from, found.ids);
+  if (money.length === 0) return;
+  const own = topicThere(found, ids);
+  if (own && readFinanceTopics({ db: from }).includes(found.topic)) markCopiedTopic(db, own);
+  const there = money.map((id) => ids.get(id) ?? id);
+  if (financeAmong(db, there).length < there.length) {
+    throw new Refusal(
+      'precondition',
+      'Some of this is in a Finance topic. Copy the whole topic, or pick a topic there that is marked as Finance.',
+    );
+  }
 }
 
 /** The topic that came along with its own record. General is there in every workspace already. */

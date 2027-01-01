@@ -21,6 +21,7 @@ import { challengesOf } from '../src/research-challenges.mjs';
 import { joinSteps } from '../src/research-links.mjs';
 import { setResearch, setSteps, stepOf } from '../src/research-steps.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { addFinanceTopics, financeAmong, readFinanceTopics } from '../src/finance-topics.mjs';
 import { withoutChoices } from '../src/space-copy-fields.mjs';
 import { FileAppKey } from '../src/space-keys.mjs';
 import { createSpace } from '../src/spaces.mjs';
@@ -894,4 +895,26 @@ test('sources that the user saw with a note are not new after a move was taken b
   assert.deepEqual(await seen(), []);
   assert.equal((await copies(first, '/undo', { copyId })).json.isUndone, true);
   assert.deepEqual(await seen(), ['decided']);
+});
+
+test('what is in a Finance topic is not copied to where its mark would be lost (#3584)', async (t) => {
+  const { a, b, inside, live, copy } = await start(t);
+  const ids = await inside(a, ({ repo, db }) => {
+    const topic = repo.createNode({ id: 'money', role: 'container', kind: 'topics', title: 'Money', topic: 'money' });
+    const pay = note(repo, 'Salary', { topic: 'money' });
+    addFinanceTopics(db, [topic.id]);
+    return [pay.id];
+  });
+  const loose = await copy(a, { ids }, { code: b });
+  assert.equal(loose.status, 428, JSON.stringify(loose.json));
+  assert.match(loose.json.error, /Finance topic/);
+  assert.deepEqual(await live(b), []);
+
+  const whole = await copy(a, { topic: 'money' }, { code: b });
+  assert.equal(whole.status, 201, JSON.stringify(whole.json));
+  await inside(b, ({ db }) => {
+    const pay = db.prepare("SELECT id, topic FROM nodes WHERE title = 'Salary'").get();
+    assert.deepEqual(readFinanceTopics({ db }), [pay.topic]);
+    assert.deepEqual(financeAmong(db, [pay.id]), [pay.id]);
+  });
 });
