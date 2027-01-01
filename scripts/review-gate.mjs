@@ -163,6 +163,8 @@ export const RISKY = {
     `${WEB}mm-chrome.js`,
     `${WEB}words.js`,
     `${WEB}region.js`,
+    `${WEB}note-tabs.js`,
+    `${WEB}note-view*`,
   ],
   // It must never hold what a note says, and no assistant may read it (#3533).
   'the problem log': [`${SRC}problem-*`, `${WEB}problem-*`, `${SRC}app-check.mjs`, `${SRC}job-problems.mjs`],

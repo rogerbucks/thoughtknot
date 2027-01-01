@@ -6,6 +6,7 @@ import { barButton, icon, menuRow, mk } from './note-screen-menus.js';
 import { bindTabDrag } from './note-tab-drag.js';
 import { addView, moveView, nameOf, removeView, saveAsNew, setIcon, showView } from './note-view-jobs.js';
 import { nameView, viewSign } from './note-tabs.js';
+import { oneSign } from './region.js';
 import { canHaveViews, openView, viewsOf } from './note-views.js';
 import { wordsFor } from './words.js';
 
@@ -24,12 +25,6 @@ const say = wordsFor('noteViewPanels', {
   use: 'Use it',
 });
 const EMOJI = '⭐ ❤️ 🔥 ✅ ⏰ 📅 💰 🧾 🏠 🌱 🔨 🎨 📌 📷 📦 🚚 👋 👩‍🔧 🎯 🧠 ⚠️ ❓ 🎉 🔒'.split(' ');
-
-/** The first sign of what was typed, which can be made of several parts. */
-function oneSign(text) {
-  const [first] = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text.trim());
-  return first?.segment ?? null;
-}
 
 function fillMenu(ctx, body) {
   const { doc, local, screen, ui } = ctx;

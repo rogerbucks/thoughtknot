@@ -453,12 +453,12 @@ test('a second view of a tree can go down when the first one goes another way', 
   const { optionsOf, setOptions } = await import('../web/note-options.js');
   const ctx = fx.ws.inner();
   const way = (to) => setOptions(ctx, 'jobs', ({ tree }) => ({ tree: { ...tree, way: to } }));
-  await way('right');
+  await way('across');
   await fx.press('view-save');
   await fx.add('hierarchy', 'Down');
   assert.equal(optionsOf(ctx, 'jobs').tree.way, 'down');
-  await way('right');
-  assert.equal(optionsOf(ctx, 'jobs').tree.way, 'right');
+  await way('across');
+  assert.equal(optionsOf(ctx, 'jobs').tree.way, 'across');
   await way('down');
   assert.deepEqual([optionsOf(ctx, 'jobs').tree.way, draftIn(fx)], ['down', null]);
 });
