@@ -34,7 +34,7 @@ const PARTS = new Set(rows.map(({ file }) => file));
 const makes = (tag) =>
   new RegExp(
     `(?<![\\w$.?])(?![\\w$.?]*\\b(?:closest|matches|querySelector|querySelectorAll|includes|has)\\()` +
-      `[\\w$.?]+\\(\\s*(?:\\w+,\\s*)?(['"\`])${tag}\\1`,
+      `[\\w$.?]+\\(\\s*(?:[\\w$.?]+,\\s*)?(['"\`])${tag}\\1`,
   );
 const RULES = [
   {
@@ -78,7 +78,13 @@ test('a new screen file makes no button, menu or window of its own, and is not t
 
 test('the check finds each way to make one, and leaves older files and fair use alone', () => {
   const home = {
-    button: ["document.createElement('button')", "mk(doc, 'button', 'x')", "mk('button')", 'el(`button`)'],
+    button: [
+      "document.createElement('button')",
+      "mk(doc, 'button', 'x')",
+      "mk(ctx.doc, 'button', 'x')",
+      "mk('button')",
+      'el(`button`)',
+    ],
     window: [
       "doc.createElement('dialog')",
       "mk(doc, 'dialog', 'x')",
