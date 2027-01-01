@@ -7,7 +7,7 @@ import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
 import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
-import { onlyOthers, othersPlace, renderFacts } from './other-records.js';
+import { isOthers, onlyOthers, othersPlace, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
@@ -44,8 +44,8 @@ const say = wordsFor('notePage', {
   discard: 'Discard',
 });
 
-/** Whether a note is one that holds others. A plain note becomes one when the first item is put in it. */
-export const canHoldItems = (node) => node?.role !== 'element';
+/** Whether a note is one that holds others. A plain note becomes one with its first item. Other records are only a list. */
+export const canHoldItems = (node) => node?.role !== 'element' && !isOthers(node?.id);
 
 /** Pressing the heading of a group selects the group. Its words can be changed once it is selected. */
 export function asGroupHeading(title, { depth, select }) {
@@ -131,7 +131,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     box.appendChild(
       barButton(doc, { key: 'none-clear-own', label: say('clearFilter'), text: say('clearFilter'), run }),
     );
-  } else if (canHoldItems(activeNode) && shown?.hiddenCount > 0) {
+  } else if (shown?.hiddenCount > 0 && (canHoldItems(activeNode) || isOthers(activeNode.id))) {
     line(say('nothingMatches'));
     if (shown.canClear !== false) {
       box.appendChild(

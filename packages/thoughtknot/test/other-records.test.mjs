@@ -97,3 +97,35 @@ test('what is added while the other records are open goes in their topic', async
   const { whereToAdd } = await import('../web/stage2-slash-actions.js');
   assert.equal(whereToAdd(fx.ws.inner().local).id, 'garden');
 });
+
+test('the list of other records offers nothing that needs a note, and its records still open', async (t) => {
+  const fx = await open(t);
+  for (const key of ['add', 'new-note', 'layout', 'more-freeze', 'note-link']) assert.ok(fx.byKey(key), key);
+  await fx.press('others');
+  await rest();
+  const gone = ['add', 'p-add', 'new-note', 'layout', 'options', 'present', 'more-freeze', 'note-link', 'note-delete'];
+  assert.deepEqual(gone.filter((key) => fx.byKey(key)), []); // prettier-ignore
+  assert.ok(fx.byKey('more-undo') && fx.byKey('more-bin'), 'the rest of the menu stays');
+  const { runSlash } = await import('../web/stage2-workspace-actions.js');
+  const before = fx.ws.getNodes().length;
+  await runSlash(fx.ws.inner(), { action: { type: 'create_element', kind: 'note' } });
+  await fx.ws.load();
+  assert.equal(fx.ws.getNodes().length, before, 'a typed command adds nothing either');
+});
+
+test('when the last of the open records goes, the topic opens', async (t) => {
+  const fx = await open(t);
+  const { local } = fx.ws.inner();
+  await fx.press('others');
+  await rest();
+  fx.ws.inner().openNote(`${ALL}|spend_ongoing`);
+  await rest();
+  const into = (id) => fx.repo.createPlacement({ id: `jobs>${id}`, parent_id: 'jobs', child_id: id, order_idx: 9 });
+  into('water');
+  await fx.ws.load();
+  assert.equal(local.activeContainerId, ALL, 'there are risks left');
+  for (const id of ['frost', 'roof']) into(id);
+  await fx.ws.load();
+  assert.equal(local.activeContainerId, 'garden');
+  assert.ok(fx.byKey('add'));
+});

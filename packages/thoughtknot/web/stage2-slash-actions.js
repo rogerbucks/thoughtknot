@@ -431,7 +431,8 @@ export function createSlashHandlers(ctx, applyAutoLayout) {
     },
     freeze_snapshot: async () => {
       if (!local.activeContainerId) return;
-      if (isAllAreas(local.activeContainerId)) return void setStatus(say('openFirst'));
+      if (isAllAreas(local.activeContainerId) || areaOfOthers(local.activeContainerId))
+        return void setStatus(say('openFirst'));
       await asUser(`${coreBase()}/snapshots`, {
         method: 'POST',
         body: { freeze: true, root_node_id: local.activeContainerId },

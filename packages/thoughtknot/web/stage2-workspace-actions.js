@@ -193,7 +193,9 @@ const NEEDS_ITEMS = new Set(
 export async function runSlash(ctx, cmd) {
   try {
     // Some commands add to the open note, and some arrange what is in it.
-    const open = ctx.local.nodes.find((n) => n.id === ctx.local.activeContainerId);
+    const openId = ctx.local.activeContainerId;
+    // A list that is not stored is known by its id only.
+    const open = ctx.local.nodes.find((n) => n.id === openId) ?? { id: openId };
     const type = cmd?.action?.type;
     if (!canHoldItems(open) && ADDS.has(type) && !canTakeItems(ctx, open)) {
       return void ctx.setStatus?.(say('cantHold'));

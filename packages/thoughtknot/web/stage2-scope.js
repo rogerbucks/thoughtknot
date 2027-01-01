@@ -1,7 +1,7 @@
 // Works out what an open container shows for the chosen research area and filter (#3336).
 
 import { evaluateFocusFilter, normalizeFocusFilter } from './focus-filter.js';
-import { countOthers } from './other-records.js';
+import { areaOfOthers, countOthers, othersOf } from './other-records.js';
 import { ALL_AREAS, areaLabel, pruneToFilter } from './research-scope.js';
 import { buildScopedMaps, isMirroredTopicNode } from './stage2-slash-actions.js';
 
@@ -50,11 +50,19 @@ export function clearFilter(ctx) {
   changeFilter(ctx, ctx.onAreaChange ? { topic: normalizeFocusFilter(ctx.local.focusFilter).topic } : null);
 }
 
+/** When the last of the other records that are open has gone, its topic opens, so that nothing acts on a list that isn't there. */
+function leaveGone(local, nodesById) {
+  const area = areaOfOthers(local.activeContainerId);
+  if (!area || nodesById.has(local.activeContainerId)) return;
+  local.activeContainerId = [othersOf(area), area].find((id) => nodesById.has(id)) ?? local.rootNodeId;
+}
+
 /** Works out what the open container shows for the current filter, and how many items that is. */
 export function scopeActiveContainer(ctx) {
   const { local } = ctx;
   const { nodesById: storedNodes, placementsByParent: stored } = buildMaps(local);
   const maps = buildScopedMaps(local, storedNodes, stored);
+  leaveGone(local, maps.nodesById);
   const activeId = maps.nodesById.has(local.activeContainerId) ? local.activeContainerId : local.rootNodeId;
   const evaluation = evaluateFocusFilter({
     nodes: local.nodes,
