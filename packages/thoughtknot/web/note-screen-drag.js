@@ -115,7 +115,7 @@ function copyOf(ctx, el, { x, y, byButton }) {
 /** Just inside the edge where an item starts. */
 function startOf(el) {
   const { left, right } = el.getBoundingClientRect();
-  return el.ownerDocument.defaultView?.getComputedStyle?.(el).direction === 'rtl' ? right - 2 : left + 2;
+  return el.ownerDocument.defaultView?.getComputedStyle?.(el).direction === 'rtl' ? right - 1 : left + 1;
 }
 
 export function bindDragging(ctx) {
