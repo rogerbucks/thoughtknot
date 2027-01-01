@@ -90,6 +90,7 @@ export function getRuntimeInfo({ devMode = false, hotReload = false, releaseDir 
     version,
     mode: process.env.THOUGHTKNOT_TEST_COPY === '1' ? 'test' : devMode ? 'dev' : 'release',
     releaseTag,
+    ship: Number(meta?.ship) || null,
     commit,
     hotReload: Boolean(hotReload),
     appAddress: readAppAddress(devMode, https),
