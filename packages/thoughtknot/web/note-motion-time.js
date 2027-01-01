@@ -45,8 +45,16 @@ function isAbout(one, mover, { parts, groups }) {
 /** What a timeline does to it at a time: `start`, `stop` or a pace, or nothing. It is still until it is started. */
 export function doesAt(all, mover, { ms, ...more }) {
   const its = all.filter((one) => isAbout(one, mover, more));
-  const last = its.findLast((one) => timeFor(one, ms) >= one.at);
-  return last?.does ?? (its[0]?.does === 'start' ? 'stop' : null);
+  const since = ({ clock = null, at }) => (ms.since ? ms.since(clock, at) : timeFor({ clock }, ms) - at);
+  const first = ({ clock = null, at }) => ms.first?.(clock, at) ?? at;
+  let last = null;
+  for (const one of its) {
+    const ago = since(one);
+    if (ago !== null && ago >= 0 && !(ago > last?.ago)) last = { ago, does: one.does };
+  }
+  if (last) return last.does;
+  const begins = its.reduce((least, one) => (!least || first(one) < first(least) ? one : least), null);
+  return begins?.does === 'start' ? 'stop' : null;
 }
 
 /** How many times its own speed that is. Nothing comes by more than three times in a second, and it does so `times` a round. */

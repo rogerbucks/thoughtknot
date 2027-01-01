@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isInkEffect } from '../web/ink-effect.js';
+import { timesAt } from '../web/group-clocks.js';
 import { doesAt, motionIn, rateFor, showMotion } from '../web/note-motion-time.js';
 
 const cue = (id, at, target, ink) => ({ id, at_ms: at, duration_ms: 300, target_node_id: target, props_json: { ink: { v: 1, kind: 'motion', ...ink } } }); // prettier-ignore
@@ -61,6 +62,20 @@ test('a speed is next to the one it has, and never more than three times in a se
     1020,
     'each of the three takes of a wobble counts',
   );
+});
+
+test('what a group with its own time does counts once that has begun, and the latest change is the one that counts', () => {
+  const groups = new Map();
+  const clip = { id: 'g', how: 'follow', at: 1000, rate: 2, one: 1000, rounds: 1 };
+  const inGroup = { clock: 'g', does: 'start', item: true };
+  const all = motionIn([
+    cue('a', 0, 'box', inGroup),
+    cue('b', 400, 'box', { does: 'stop', item: true, clock: 'g' }),
+    cue('c', 1100, 'box', { does: 'fast', item: true }),
+  ]);
+  const at = (ms, more) => doesAt(all, { item: 'box' }, { groups, ms: timesAt({ clips: [{ ...clip, ...more }] }, ms) });
+  assert.deepEqual([0, 999, 1000, 1100, 1200, 5000].map((ms) => at(ms)), ['stop', 'stop', 'start', 'fast', 'stop', 'stop']); // prettier-ignore
+  assert.deepEqual([0, 1100].map((ms) => at(ms, { how: 'press' })), [null, 'fast'], 'a click has not come yet'); // prettier-ignore
 });
 
 test('it is held, goes on, and is let go of when the timeline is gone', () => {

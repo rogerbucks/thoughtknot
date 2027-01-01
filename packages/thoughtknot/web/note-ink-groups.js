@@ -90,21 +90,26 @@ function renderMembers(ctx, tl, { id, group }) {
         (now) => {
           const { deltas, all: cues } = now;
           const own = groupOf(now.groups, isIn ? one.id : id);
+          // The time that it runs on is that of this group, or of one round it.
+          const timed = own && now.groups.get(ownOf(own) ? own.id : clockFor(now.groups, own.id));
           if (isIn) {
             const groups = withoutMember(deltas.groups, one.id, inUse(cues));
-            if (!groups) return null;
-            // What goes on alone has no time of the group to run on any more.
-            const ids = own.has.length > 2 ? withInside(now.groups, one.id) : null;
-            return { set: { groups }, cues: { update: goOutside(now, own.id, { now: tl.now(), ids }) } };
+            if (!groups || !timed) return groups && { set: { groups } };
+            // What is not in there any more has no time of the group to run on.
+            const after = readGroups(groups);
+            const left = new Set(after.has(timed.id) && !after.get(timed.id).apart ? withInside(after, timed.id) : []);
+            // Effects on a group that is no more stay with what is left of it.
+            const isLeft = (each) => left.has(each) || after.get(each)?.of.every((its) => left.has(its));
+            const ids = withInside(now.groups, timed.id).filter((each) => !isLeft(each));
+            return { set: { groups }, cues: { update: goOutside(now, timed.id, { now: tl.now(), ids }) } };
           }
           const groups = withMember(deltas.groups, { id, add: one.id, newId });
-          const isInside = groups && own && ownOf(own);
-          if (!isInside) return groups && { set: { groups } };
+          if (!groups || !timed) return groups && { set: { groups } };
           const next = { ...now, groups: readGroups(groups) };
-          const { from, update } = goInside(next, own.id, withInside(now.groups, one.id));
+          const { from, update } = goInside(next, timed.id, withInside(now.groups, one.id));
           // It begins with what is first in it now.
-          const isEarlier = ownOf(own).how !== 'press' && from < ownOf(own).at;
-          const begun = (each) => (each.id === own.id ? { ...each, own: { ...each.own, at: from } } : each);
+          const isEarlier = ownOf(timed).how !== 'press' && from < ownOf(timed).at;
+          const begun = (each) => (each.id === timed.id ? { ...each, own: { ...each.own, at: from } } : each);
           return { set: { groups: isEarlier ? groups.map(begun) : groups }, cues: { update } };
         },
         isIn ? null : say('done'),

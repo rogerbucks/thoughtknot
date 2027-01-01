@@ -27,6 +27,8 @@ function show(ctx) {
   const run = () => {
     local.isStill = !local.isStill;
     show(ctx);
+    // What moves begins anew, so a timeline has to hold it again.
+    ctx.timeline?.paint?.();
     ui.motionHost.querySelector('[data-k="motion"]')?.focus();
   };
   const button = barButton(doc, { key: 'motion', label: say(key), iconName: key, run });

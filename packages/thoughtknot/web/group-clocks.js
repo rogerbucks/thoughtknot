@@ -77,7 +77,25 @@ export function timesAt({ clips = [] }, ms, { pressed = null, open = null, isCal
     const run = clip.how === 'press' ? (pressed?.get(clip.id) ?? 0) : ms - clip.at;
     at.set(clip.id, clip.id === open?.id ? open.ms : timeInside(clip, run, isCalm));
   }
-  return (clock = null) => (clock === null ? ms : (at.get(clock) ?? 0));
+  const when = (clock = null) => (clock === null ? ms : (at.get(clock) ?? 0));
+  const clipOf = (id) => clips.find((clip) => clip.id === id);
+  /** How long ago something at a time on a clock was, on the time of the note. Null when it has not come yet. */
+  when.since = (clock, its) => {
+    const clip = clipOf(clock);
+    const isOpen = clip && clip.id === open?.id;
+    const run = !clip ? ms : isOpen ? open.ms / clip.rate : clip.how === 'press' ? pressed?.get(clip.id) : ms - clip.at;
+    if (!(run >= 0) || when(clock) < its) return null;
+    if (!clip) return ms - its;
+    const isOver = !isOpen && run * clip.rate > clip.one * clip.rounds;
+    return (when(clock) - its) / clip.rate + (isOver ? run - (clip.one * clip.rounds) / clip.rate : 0);
+  };
+  /** When that first comes, on the time of the note. A click can be at any time, so that is after all others. */
+  when.first = (clock, its) => {
+    const clip = clipOf(clock);
+    if (!clip) return its;
+    return clip.how === 'press' ? Infinity : clip.at + its / clip.rate;
+  };
+  return when;
 }
 
 /**

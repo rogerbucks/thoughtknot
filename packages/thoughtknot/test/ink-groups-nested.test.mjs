@@ -138,6 +138,22 @@ test('in the panel a group goes in a group, and each of them can be chosen', asy
   assert.equal(tl.chosenItem().id, inner);
   await press('tl-group-one');
   assert.equal(tl.chosenItem().id, 'new-well');
+  // With a time of its own for the outer one, what goes in or out of the inner one changes its time too.
+  const clocks = () => Object.fromEntries(tl.data.all.map((one) => [one.target_node_id, clockOf(one)]));
+  await press('tl-fx-leave');
+  const time = (own) => tl.change((now) => ({ set: { groups: now.deltas.groups.map((one) => (one.id === outer ? { ...one, own } : one)) }, cues: { update: own ? goInside(now, outer).update : [] } })); // prettier-ignore
+  await time({ how: 'follow', at: 0 });
+  await rest();
+  assert.equal(clocks()['new-well'], outer);
+  await fx.select('new-gate');
+  await press('tl-group-1');
+  if (!fx.byKey('tl-in-new-well')) await press('tl-group-change');
+  await press('tl-in-new-well');
+  assert.deepEqual([tl.data.groups.has(inner), clocks()['new-well']], [false, null]);
+  await press('more-undo');
+  assert.equal(clocks()['new-well'], outer);
+  await time(undefined);
+  await fx.select('new-well');
   await press('tl-group-1');
   await press('tl-ungroup');
   assert.deepEqual(tl.data.groups.get(outer).has, ['new-well', 'new-gate', 'new-pond']);
