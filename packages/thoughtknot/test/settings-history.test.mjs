@@ -7,7 +7,6 @@ import test from 'node:test';
 import { AppSettingsStore } from '../src/app-settings.mjs';
 import { NAMED } from '../src/settings-log.mjs';
 import { readSettings } from '../src/reminders.mjs';
-import { CHANGE_FASTMAIL_KEY_TOOL, handleChangeFastmailKeyTool } from '../src/secret-prompt.mjs';
 import { compactRevisions } from '../src/core-revisions.mjs';
 import { LANGUAGE_TOOL } from '../src/language-settings.mjs';
 import { handleLanguageTool, saveReminderSettings } from '../src/settings-save.mjs';
@@ -196,25 +195,14 @@ test('what can be put back is, also when another value of the same save is not k
   assert.deepEqual(await parts(), saidBefore, 'with each value, also of the way of working');
 });
 
-test('the key window and the Antigravity window write in the history too', async (t) => {
+test('the Antigravity window writes in the history too', async (t) => {
   const app = await open(t);
   const { appSettings } = app.srv;
   const { coordinator } = app;
-  const secretPrompt = {
-    platform: 'darwin',
-    execFileImpl: (_c, _a, _o, done) => done(null, 'key:fmu1-abcdefabcdefabcdef', ''),
-  };
-  const said = await handleChangeFastmailKeyTool(
-    1,
-    CHANGE_FASTMAIL_KEY_TOOL,
-    {},
-    { isAppWindow: true, appSettings, coordinator, secretPrompt },
-  );
-  assert.equal(said.result.structuredContent.state, 'saved', JSON.stringify(said));
   handleLanguageTool(1, LANGUAGE_TOOL, { region: { clock: '24' } }, { isAppWindow: true, appSettings, coordinator });
   assert.deepEqual(
     (await app.list()).map(({ label }) => label),
-    ['Changed the setting "Clock"', 'Changed the setting "Fastmail key"'],
+    ['Changed the setting "Clock"'],
   );
 });
 

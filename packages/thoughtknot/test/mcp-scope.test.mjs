@@ -51,7 +51,6 @@ const HARD_DISABLED_TOOLS = [
   'thoughtknot_save_watcher',
   'thoughtknot_run_watcher',
   'thoughtknot_test_connection',
-  'thoughtknot_change_fastmail_key',
   'thoughtknot_propose_page',
   'thoughtknot_compose_page',
 ];
