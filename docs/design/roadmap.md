@@ -124,7 +124,6 @@ No dates yet. Features keep shipping after Ship 5.
   the limits of a place first. After Workspaces (#3553), and settled together with the website (#3561, #3875)
 - An idea, **not agreed**: erase something for good, with its copies, history and dated versions. It starts from the Bin, and needs a
   privacy review before any code (#3874)
-- An idea with no details yet: notes for music, such as sheet music, chords and lyrics (Claude's reading, #3882)
 - Conditional formatting: more ways to colour and mark items by what they hold (#3579)
 - Linked data sources: a table that reads from a spreadsheet, a file or a web feed. The Security list on `/app`
   becomes one of them (#3580)
