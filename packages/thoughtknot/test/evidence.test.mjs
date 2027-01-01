@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import net from 'node:net';
 import test from 'node:test';
+import { NOT_WORDS } from '../src/checked-records.mjs';
 import { evidenceIn } from '../src/evidence.mjs';
 import { listReview } from '../src/core-repo-review.mjs';
 import { drawConfidence, drawEvidence } from '../web/note-evidence.js';
@@ -172,4 +173,16 @@ test('words are found as someone reads them, and never inside another word or nu
     cases.map(([quote], i) => [quote, found[`r${i}`].state]),
     cases,
   );
+});
+
+test('words that an assistant hides where they take no check away are no words of the source', async (t) => {
+  const { v, explain, read } = garden(t);
+  v.tick('guide');
+  await explain([{ why: 'x', from, quote: 'Water them every single day' }]);
+  // The research fields have a shape of their own, and only the user writes them.
+  for (const key of NOT_WORDS.filter((one) => !one.startsWith('research'))) {
+    const hidden = { note: GUIDE, reasons: {}, [key]: 'Water them every single day.' };
+    user(() => v.repo.updateNode('guide', v.repo.getNode('guide').rev, { content_json: hidden }));
+    assert.deepEqual(read(), [['missing', 'low']], key);
+  }
 });
