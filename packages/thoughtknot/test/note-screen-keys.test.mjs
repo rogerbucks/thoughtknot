@@ -259,3 +259,14 @@ test('an item that shows only its title opens, because its words can not be seen
   await key(fx, 'Enter');
   assert.equal(fx.ws.inner().local.activeContainerId, 'diary');
 });
+
+test('Escape on the bar of an item lets go of the item, and goes back to it', async (t) => {
+  const fx = await open(t);
+  await fx.select('diary');
+  await fx.press('item-more');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.deepEqual(chosen(fx), ['diary'], 'the first one closes the panel');
+  await fx.pressKey('Escape', { ctrlKey: false });
+  assert.deepEqual(chosen(fx), []);
+  assert.ok(fx.doc.activeElement === itemOf(fx, 'diary'));
+});

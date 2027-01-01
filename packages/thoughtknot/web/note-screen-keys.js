@@ -75,6 +75,12 @@ export function focusStop(ctx) {
   });
 }
 
+/** Puts the focus on an item, so that the arrow keys go on from there. */
+export function focusItem(ctx, id) {
+  const el = itemsIn(ctx).find((one) => one.dataset.nodeId === id && !isHidden(one));
+  if (el) stopOf(el).focus({ preventScroll: true });
+}
+
 /** The nearest item above or below, by where they are on the page. */
 function beside(all, from, isDown) {
   const a = from.getBoundingClientRect();

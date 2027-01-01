@@ -575,3 +575,41 @@ test('a column with as many different values as there can be choices becomes one
   const { columns } = await fx.api('/api/core/research/data/read', { method: 'POST', body: { table: fx.id } });
   assert.deepEqual([columns[0].kind, columns[0].choices.length], ['choice', 200]);
 });
+
+for (const [key, kept] of [
+  ['mine', 'Daisy'],
+  ['theirs', 'Tulip'],
+]) {
+  test(`in the panel of a row, a value changed on two devices has a button for each: ${key}`, async (t) => {
+    const fx = await openData(t);
+    await fx.tap(fx.cell(0, 'Plant'));
+    await fx.key(fx.cell(0, 'Plant'), 'F2');
+    const columns = [{ id: 'c_1', kind_rev: 1 }];
+    await fx.ask([{ op: 'change_rows', table: fx.id, columns, rows: [{ row: 1, set: ['Tulip'], was: ['Rose'] }] }]);
+    const box = fx.box(0, 'Plant');
+    box.value = 'Daisy';
+    box.oninput();
+    await fx.key(box, 'Enter');
+    await fx.tap(fx.number(0));
+    await fx.press(`data-${key}-1-c_1`);
+    // The made-up page drops the focus when the panel is drawn twice, as it is for a save. A browser does not.
+    if (key === 'theirs') assert.equal(fx.doc.activeElement.dataset.k, 'data-value-1-c_1');
+    await settle();
+    assert.equal((await fx.read())[0].c_1, kept);
+    assert.equal(fx.text(0, 'Plant'), kept);
+    assert.ok(!fx.byKey(`data-${key}-1-c_1`), 'the question is gone');
+  });
+}
+
+test('a column of choices without any says where to add them', async (t) => {
+  const columns = [
+    { name: 'Plant', kind: 'text' },
+    { name: 'Bed', kind: 'choice', choices: [] },
+  ];
+  const fx = await openData(t, { columns, rows: [['Rose', null]] });
+  await fx.tap(fx.cell(0, 'Bed'));
+  await fx.key(fx.cell(0, 'Bed'), 'F2');
+  const [, hint] = fx.box(0, 'Bed').children;
+  assert.match(hint.textContent, /No choices yet/);
+  assert.equal(hint.disabled, true);
+});
