@@ -43,7 +43,17 @@ export function newOnes(before, now) {
 /** Whether to show it unasked. `saved` is where the user was, or that they have seen it. */
 export const isWanted = (saved, notes) => (saved === undefined ? notes.length === 0 : Number.isInteger(saved));
 
-export function createWelcome({ doc, list, prefs, readNotes, isNote, openNote, openPalette, setStatus }) {
+export function createWelcome({
+  doc,
+  list,
+  prefs,
+  readNotes,
+  isNote,
+  openNote,
+  openPalette,
+  setStatus,
+  space = globalThis.__TK_SPACE__,
+}) {
   let card = null;
   let release = null;
   let timer = null;
@@ -197,6 +207,8 @@ export function createWelcome({ doc, list, prefs, readNotes, isNote, openNote, o
       const saved = prefs().getPrefs()[PREF];
       if (saved === DONE || card) return;
       const notes = await read();
+      // A new workspace is empty, and whoever made it is no new person. Help still opens the welcome there.
+      if (space?.isFirst() === false) return;
       if (!card && isWanted(saved, notes)) go(Math.min(saved ?? 0, COUNT));
     },
     /** A note was opened from the search. */

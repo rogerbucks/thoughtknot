@@ -113,6 +113,20 @@ test('the welcome comes by itself only to someone with no notes, or who was half
   assert.ok(!isWanted('done', []));
 });
 
+test('in a new workspace the welcome does not come by itself', async () => {
+  const doc = Object.assign(makeFakeDoc(), { querySelectorAll: () => [], querySelector: () => null });
+  doc.body = doc.createElement('body');
+  doc.documentElement = doc.createElement('html');
+  const welcome = createWelcome({
+    ...{ doc, list: { can: () => true }, isNote: () => true, openNote() {}, openPalette() {}, setStatus: assert.fail },
+    prefs: () => ({ getPrefs: () => ({}), setPref() {} }),
+    readNotes: async () => ({ nodes: [] }),
+    space: { isFirst: () => false },
+  });
+  await welcome.offer();
+  assert.equal(welcome.isOpen(), false);
+});
+
 test('an old note that was just changed is not taken for the new one', () => {
   const old = { id: 'a', created_at: '2026-12-02' };
   const older = { id: 'b', created_at: '2026-12-01' };
