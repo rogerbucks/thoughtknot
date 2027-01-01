@@ -3,12 +3,15 @@
 (function () {
   const say = window.__TK_WORDS__.wordsFor('mmWatchers', {
     cisaKev: 'CISA KEV (JSON)',
+    cveKevDelta: 'CVE + KEV Immediate Stream',
     eGCyber: 'e.g. Cyber Alerts (CISA KEV)',
     rssFeedHttps: 'RSS Feed (HTTPS)',
     atomFeedHttps: 'Atom Feed (HTTPS)',
     jsonFeedHttps: 'JSON Feed (HTTPS)',
     fastmailMailboxJmap: 'Fastmail Mailbox (JMAP)',
     securityFastmailOnly: 'Security (Fastmail only)',
+    every15Minutes: 'Every 15 minutes',
+    customCadence: 'Custom interval',
     hourly: 'Hourly',
     everyHours: 'Every 6 hours',
     daily: 'Daily',
@@ -18,6 +21,8 @@
     criticalOnly: 'Critical only',
     macosNodeTailscale: 'macos, node, tailscale, chrome, openssl',
     matchAgainstThoughtknot: 'Match against ThoughtKnot Assets',
+    matchAreasOfInterest: 'Match logged Areas of Interest notes',
+    areasOfInterest: 'Areas of interest',
     enableScheduledRuns: 'Enable scheduled runs',
     notCheckedReview: 'Not Checked (Review Inbox)',
     workingTrustedAuto: 'Working · Trusted (Auto-Fade)',
@@ -133,6 +138,7 @@
       source: { adapter: 'rss', url: '', allowed_hosts: [], mailbox: '', max_items: 20 },
       applicability: {
         use_assets: true,
+        use_interests: true,
         keywords: [],
         min_severity: 'medium',
         only_exploited: false,
@@ -179,6 +185,7 @@
     trust: w.trust_level || 'not checked',
     ttl: String(w.working_ttl_days ?? 30),
     assets: w.applicability?.use_assets !== false,
+    interests: w.applicability?.use_interests !== false,
     macos: Boolean(w.notifications?.macos_notify),
     enabled: Boolean(w.enabled),
   });
@@ -202,6 +209,7 @@
 
     const adapterSel = mk('select');
     for (const [val, lbl] of [
+      ['cve_delta', say('cveKevDelta')],
       ['cisa_kev', say('cisaKev')],
       ['rss', say('rssFeedHttps')],
       ['atom', say('atomFeedHttps')],
@@ -226,13 +234,16 @@
     mailboxInp.value = now.mailbox;
     mailboxInp.placeholder = say('securityFastmailOnly');
 
-    const cadenceSel = mk('select');
-    for (const [val, lbl] of [
+    const cadenceOptions = [
+      ['15m', say('every15Minutes')],
       ['hourly', say('hourly')],
       ['6h', say('everyHours')],
       ['daily', say('daily')],
       ['weekly', say('weekly')],
-    ]) {
+      ...(now.cadence === 'custom' ? [['custom', say('customCadence')]] : []),
+    ];
+    const cadenceSel = mk('select');
+    for (const [val, lbl] of cadenceOptions) {
       const o = mk('option', '', lbl);
       o.value = val;
       o.selected = now.cadence === val;
@@ -273,6 +284,14 @@
     const assetsLbl = mk('label');
     assetsLbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;';
     assetsLbl.append(assetsChk, mk('span', '', say('matchAgainstThoughtknot')));
+
+    const interestsChk = mk('input');
+    interestsChk.type = 'checkbox';
+    interestsChk.checked = now.interests;
+    const interestsLbl = mk('label');
+    interestsLbl.style.cssText =
+      'display:flex;align-items:center;gap:6px;font-size:calc(12px * var(--tk-text-scale, 1));';
+    interestsLbl.append(interestsChk, mk('span', '', say('matchAreasOfInterest')));
 
     const enabledChk = mk('input');
     enabledChk.type = 'checkbox';
@@ -362,6 +381,7 @@
       buildLabeledField(say('fastmailAlertEmail'), alertEmailInp),
       buildLabeledField(say('captureTrustLevel'), trustLevelSel),
       buildLabeledField(say('workingAutoFade'), ttlInp),
+      interestsLbl,
       assetsLbl,
       macosLbl,
       enabledLbl,
@@ -385,7 +405,10 @@
         enabled: enabledChk.checked,
         trust_level: trustLevelSel.value,
         ...(trustLevelSel.value === 'working' ? { working_ttl_days: parseWorkingTtlDays(ttlInp.value) } : {}),
-        schedule: { cadence: cadenceSel.value },
+        schedule:
+          cadenceSel.value === 'custom' && d.schedule?.interval_minutes
+            ? { cadence: 'custom', interval_minutes: d.schedule.interval_minutes }
+            : { cadence: cadenceSel.value },
         source: {
           adapter: adapterSel.value,
           url: urlInp.value.trim(),
@@ -395,6 +418,7 @@
         },
         applicability: {
           use_assets: assetsChk.checked,
+          use_interests: interestsChk.checked,
           keywords,
           min_severity: minSevSel.value,
           only_exploited: Boolean(d.applicability?.only_exploited),
@@ -438,6 +462,7 @@
       ['email', say('fastmailAlertEmail'), alertEmailInp],
       ['trust', say('captureTrustLevel'), trustLevelSel],
       ['ttl', say('workingAutoFade'), ttlInp],
+      ['interests', say('areasOfInterest'), interestsChk],
       ['assets', say('stackAssets'), assetsChk],
       ['macos', say('macosNotification'), macosChk],
       ['enabled', say('enabled'), enabledChk],

@@ -153,6 +153,15 @@ function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, 
     );
   }
 
+  const nextInterests = payload?.applicability?.use_interests !== false;
+  const prevInterests = existing ? existing?.applicability?.use_interests !== false : true;
+  if (existing && (emailTo || prevEmail) && nextInterests && !prevInterests) {
+    throw new Refusal(
+      'trust',
+      'Enabling watcher use_interests when email alerts are configured requires approval in the local ThoughtKnot host UI.',
+    );
+  }
+
   assertMailSourceUnchanged({ payload, existing, templateId });
 
   const nextTrustLevel = payload?.trust_level || 'not checked';

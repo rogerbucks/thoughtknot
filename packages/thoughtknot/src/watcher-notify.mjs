@@ -30,7 +30,36 @@ function selectAlertFindings(assessed, minPriority) {
     .sort((a, b) => (PRIORITY_ORDER[b.priority] ?? 0) - (PRIORITY_ORDER[a.priority] ?? 0));
 }
 
-function buildAlertSummaryText(watcher, eligible, artefactId) {
+function stripNoteLinks(value) {
+  return String(value ?? '').replace(/\[([^\]]+)\]\(tk:note\/[^)]+\)/g, '$1');
+}
+
+function collectProtectedAssets(assessed = [], hiddenAssetLabels = []) {
+  const out = new Set();
+  for (const label of Array.isArray(hiddenAssetLabels) ? hiddenAssetLabels : []) {
+    const s = String(label || '')
+      .trim()
+      .toLowerCase();
+    if (s.length >= 3) out.add(s);
+  }
+  for (const row of Array.isArray(assessed) ? assessed : []) {
+    for (const asset of row?.matched_assets || []) {
+      const s = String(asset || '')
+        .trim()
+        .toLowerCase();
+      if (s.length >= 3) out.add(s);
+    }
+  }
+  return [...out];
+}
+
+function mentionsProtectedAsset(text, protectedAssets) {
+  const low = String(text || '').toLowerCase();
+  if (!low || !protectedAssets.length) return false;
+  return protectedAssets.some((asset) => low.includes(asset));
+}
+
+function buildAlertSummaryText(watcher, eligible, artefactId, executiveSummary = '', protectedAssets = []) {
   const top = eligible[0];
   const topTitle = sanitiseSingleLine(top?.item?.title || 'Advisory', 120);
   const topPrio = String(top?.priority || 'high').toUpperCase();
@@ -41,21 +70,35 @@ function buildAlertSummaryText(watcher, eligible, artefactId) {
   const suffix = eligible.length > 1 ? ` (+${eligible.length - 1} more)` : '';
   const body = sanitiseSingleLine(`${watcher?.name || watcher?.id || 'Watcher'}: ${topTitle}${suffix}`, 240);
   const includeAssets = Boolean(watcher?.notifications?.include_matched_assets);
+  const cleanSummary = executiveSummary ? sanitiseSingleLine(stripNoteLinks(executiveSummary), 360) : '';
+  const safeExec =
+    cleanSummary && (includeAssets || !mentionsProtectedAsset(cleanSummary, protectedAssets)) ? cleanSummary : '';
   const lines = [
     `ThoughtKnot Watcher Alert: ${sanitiseSingleLine(watcher?.name || watcher?.id || 'Watcher', 120)}`,
     `Matching findings: ${eligible.length}`,
     artefactId ? `Analysis Artefact: items/${artefactId}` : '',
     'Trust status: not checked (review in ThoughtKnot before confirming)',
+    ...(safeExec ? ['', `Summary: ${safeExec}`] : []),
     '',
     ...eligible.slice(0, 10).map((row) => {
       const prio = String(row.priority || 'high').toUpperCase();
       const itemTitle = sanitiseSingleLine(row.item?.title || row.reference_id || 'Advisory', 160);
       const cves = row.item?.cve_ids?.length ? ` [${row.item.cve_ids.join(', ')}]` : '';
       const assets = includeAssets && row.matched_assets?.length ? ` — assets: ${row.matched_assets.join(', ')}` : '';
-      return `- [${prio}] ${itemTitle}${cves}${assets}`;
+      const safeAreaLabels = (row.matched_interests || [])
+        .map((a) => sanitiseSingleLine(a.label, 60))
+        .filter((lbl) => lbl && (includeAssets || !mentionsProtectedAsset(lbl, protectedAssets)));
+      const areas = safeAreaLabels.length ? ` — areas: ${safeAreaLabels.join(', ')}` : '';
+      const rawImp = row.implications ? sanitiseSingleLine(stripNoteLinks(row.implications), 280) : '';
+      const showImp =
+        rawImp &&
+        (safeAreaLabels.length > 0 || includeAssets) &&
+        (includeAssets || !mentionsProtectedAsset(rawImp, protectedAssets));
+      const impLine = showImp ? `\n  Implications: ${rawImp}` : '';
+      return `- [${prio}] ${itemTitle}${cves}${areas}${assets}${impLine}`;
     }),
     eligible.length > 10 ? `- ...and ${eligible.length - 10} more finding(s)` : '',
-  ].filter((line) => line !== '');
+  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
   return { title, body, subject: title, textBody: lines.join('\n') };
 }
 
@@ -204,6 +247,8 @@ export async function dispatchWatcherNotifications({
   watcher,
   assessed = [],
   artefactId = null,
+  executiveSummary = '',
+  hiddenAssetLabels = [],
   settingsStore = null,
   fetchImpl = globalThis.fetch,
   execFileImpl = execFileSync,
@@ -226,7 +271,8 @@ export async function dispatchWatcherNotifications({
     return result;
   }
 
-  const msg = buildAlertSummaryText(watcher, eligible, artefactId);
+  const protectedAssets = collectProtectedAssets(assessed, hiddenAssetLabels);
+  const msg = buildAlertSummaryText(watcher, eligible, artefactId, executiveSummary, protectedAssets);
   // macOS keeps what a notification said, so one from the private vault doesn't say what was found.
   if (settingsStore?.hidesWords) {
     // Mail goes through other computers too.

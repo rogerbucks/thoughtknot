@@ -1,18 +1,22 @@
-// Declarative Watcher definitions, starter templates, validation, and schedule helpers (recipes collection).
+// Declarative Watcher definitions, validation, and schedule helpers (recipes collection).
 import { Refusal, isPlainObject, isSafeId } from './schema.mjs';
 import { assertSafeFeedUrl } from './watcher-safety.mjs';
+import { DEFAULT_NOTIFICATIONS, PUBLIC_GOVERNMENT_ALERT_HOSTS, WATCHER_TEMPLATES } from './watcher-templates.mjs';
 import { DEFAULT_WORKING_TTL_DAYS, MAX_WORKING_TTL_DAYS } from './working-trust.mjs';
+
+export { DEFAULT_NOTIFICATIONS, WATCHER_TEMPLATES };
 
 export const WATCHER_TRUST_LEVELS = Object.freeze(['not checked', 'working']);
 
 export const CADENCE_MINUTES = Object.freeze({
+  '15m': 15,
   hourly: 60,
   '6h': 360,
   daily: 1440,
   weekly: 10080,
 });
 
-export const SUPPORTED_ADAPTERS = Object.freeze(['cisa_kev', 'rss', 'atom', 'json_feed', 'fastmail']);
+export const SUPPORTED_ADAPTERS = Object.freeze(['cisa_kev', 'cve_delta', 'rss', 'atom', 'json_feed', 'fastmail']);
 export const PRIORITY_ORDER = Object.freeze({
   not_applicable: 0,
   low: 1,
@@ -20,155 +24,6 @@ export const PRIORITY_ORDER = Object.freeze({
   high: 3,
   critical: 4,
 });
-
-export const DEFAULT_NOTIFICATIONS = Object.freeze({
-  min_priority: 'high',
-  macos_notify: false,
-  email_to: '',
-});
-
-export const WATCHER_TEMPLATES = Object.freeze([
-  {
-    template_id: 'cyber-cisa-kev',
-    name: 'Cyber Alerts · CISA Known Exploited (KEV)',
-    description: 'Daily pull of actively exploited vulnerabilities from CISA KEV, matched against your Assets.',
-    schedule: { cadence: 'daily', interval_minutes: 1440 },
-    source: {
-      adapter: 'cisa_kev',
-      url: 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
-      allowed_hosts: ['www.cisa.gov'],
-      mailbox: '',
-      max_items: 25,
-    },
-    applicability: {
-      use_assets: true,
-      keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'tailscale'],
-      min_severity: 'medium',
-      only_exploited: false,
-      skip_empty: true,
-    },
-    analysis: {
-      mode: 'deterministic',
-      model: '',
-      preset_id: 'tufte-doc',
-      raise_risks_at: 'high',
-      raise_signals_at: 'medium',
-    },
-    notifications: { ...DEFAULT_NOTIFICATIONS },
-  },
-  {
-    template_id: 'cyber-acsc',
-    name: 'Cyber Alerts · ACSC Advisories (Australia)',
-    description: 'Daily pull of Australian Cyber Security Centre alerts into sources/ with asset triage.',
-    schedule: { cadence: 'daily', interval_minutes: 1440 },
-    source: {
-      adapter: 'rss',
-      url: 'https://www.cyber.gov.au/rss.xml',
-      allowed_hosts: ['www.cyber.gov.au', 'cyber.gov.au'],
-      mailbox: '',
-      max_items: 20,
-    },
-    applicability: {
-      use_assets: true,
-      keywords: ['macos', 'apple', 'node', 'chrome', 'router', 'vpn'],
-      min_severity: 'medium',
-      only_exploited: false,
-      skip_empty: true,
-    },
-    analysis: {
-      mode: 'deterministic',
-      model: '',
-      preset_id: 'tufte-doc',
-      raise_risks_at: 'high',
-      raise_signals_at: 'medium',
-    },
-    notifications: { ...DEFAULT_NOTIFICATIONS },
-  },
-  {
-    template_id: 'cyber-ncsc-uk',
-    name: 'Cyber Alerts · UK NCSC Advisories',
-    description: 'Daily pull of UK National Cyber Security Centre alerts into sources/ with asset triage.',
-    schedule: { cadence: 'daily', interval_minutes: 1440 },
-    source: {
-      adapter: 'rss',
-      url: 'https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml',
-      allowed_hosts: ['www.ncsc.gov.uk', 'ncsc.gov.uk'],
-      mailbox: '',
-      max_items: 20,
-    },
-    applicability: {
-      use_assets: true,
-      keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'vpn'],
-      min_severity: 'medium',
-      only_exploited: false,
-      skip_empty: true,
-    },
-    analysis: {
-      mode: 'deterministic',
-      model: '',
-      preset_id: 'tufte-doc',
-      raise_risks_at: 'high',
-      raise_signals_at: 'medium',
-    },
-    notifications: { ...DEFAULT_NOTIFICATIONS },
-  },
-  {
-    template_id: 'fastmail-alerts',
-    name: 'Fastmail Mailbox · Security & Vendor Alerts',
-    description: 'Scheduled Fastmail JMAP pull into sources/ with Tier 1 skip markers and applicability triage.',
-    schedule: { cadence: 'hourly', interval_minutes: 60 },
-    source: {
-      adapter: 'fastmail',
-      url: '',
-      allowed_hosts: [],
-      mailbox: 'Security',
-      max_items: 25,
-    },
-    applicability: {
-      use_assets: true,
-      keywords: ['security', 'advisory', 'vulnerability', 'breach', 'patch'],
-      min_severity: 'medium',
-      only_exploited: false,
-      skip_empty: true,
-    },
-    analysis: {
-      mode: 'deterministic',
-      model: '',
-      preset_id: 'tufte-doc',
-      raise_risks_at: 'high',
-      raise_signals_at: 'medium',
-    },
-    notifications: { ...DEFAULT_NOTIFICATIONS },
-  },
-  {
-    template_id: 'custom-https-feed',
-    name: 'Custom HTTPS Feed Watcher',
-    description: 'Any allowlisted HTTPS RSS, Atom, or JSON feed captured safely to sources/ and analysed.',
-    schedule: { cadence: 'daily', interval_minutes: 1440 },
-    source: {
-      adapter: 'rss',
-      url: '',
-      allowed_hosts: [],
-      mailbox: '',
-      max_items: 20,
-    },
-    applicability: {
-      use_assets: true,
-      keywords: [],
-      min_severity: 'low',
-      only_exploited: false,
-      skip_empty: true,
-    },
-    analysis: {
-      mode: 'deterministic',
-      model: '',
-      preset_id: 'tufte-doc',
-      raise_risks_at: 'high',
-      raise_signals_at: 'medium',
-    },
-    notifications: { ...DEFAULT_NOTIFICATIONS },
-  },
-]);
 
 export function resolveIntervalMinutes(schedule = {}) {
   const cadence = String(schedule?.cadence || 'daily').toLowerCase();
@@ -263,16 +118,58 @@ function assertFeedUrlOrThrow(id, adapter, url, allowedHosts) {
   return assertSafeFeedUrl(url, allowedHosts);
 }
 
-const PUBLIC_ALERT_HOSTS = new Set(WATCHER_TEMPLATES.flatMap((t) => t.source.allowed_hosts));
+const PUBLIC_ALERT_HOSTS = new Set(PUBLIC_GOVERNMENT_ALERT_HOSTS);
+const OFFICIAL_CVE_HOSTS = new Set(['raw.githubusercontent.com', 'www.cisa.gov']);
 
 /**
- * True for a feed that can only come from the government alert sites in the templates. What they publish is public, so
- * words such as "password reset" don't mark private data there. Mail and any other feed can hold private text.
+ * True only for government alert feeds or the official CVEProject/cvelistV5 delta stream. Arbitrary GitHub raw URLs,
+ * mail, and custom feeds can hold private text and keep full Tier 1 marker checks.
  */
 export function isPublicAlertFeed(source) {
-  if (source.adapter === 'fastmail' || !source.url) return false;
-  const hosts = [new URL(source.url).hostname, ...source.allowed_hosts].map((h) => String(h).toLowerCase());
+  if (!source || source.adapter === 'fastmail' || !source.url) return false;
+  let parsed;
+  try {
+    parsed = new URL(source.url);
+  } catch {
+    return false;
+  }
+  const hosts = [parsed.hostname, ...(source.allowed_hosts || [])].map((h) => String(h).toLowerCase());
+  if (source.adapter === 'cve_delta') {
+    return (
+      parsed.hostname.toLowerCase() === 'raw.githubusercontent.com' &&
+      parsed.pathname.startsWith('/CVEProject/cvelistV5/') &&
+      hosts.every((h) => OFFICIAL_CVE_HOSTS.has(h))
+    );
+  }
   return hosts.every((h) => PUBLIC_ALERT_HOSTS.has(h));
+}
+
+const CVE_CURSOR_ID_RE = /^CVE-\d{4}-\d{4,12}$/;
+
+function normaliseWatcherProperties(propIn, existingProps) {
+  const prev = isPlainObject(existingProps) ? existingProps : {};
+  if (!isPlainObject(propIn)) return Object.keys(prev).length ? { ...prev } : undefined;
+  const out = { ...prev };
+  if (propIn.cve_delta_cursor === null || typeof propIn.cve_delta_cursor === 'string') {
+    const raw = propIn.cve_delta_cursor;
+    out.cve_delta_cursor = raw && Number.isFinite(Date.parse(raw)) ? new Date(Date.parse(raw)).toISOString() : null;
+  }
+  if (Array.isArray(propIn.cve_delta_cursor_seen)) {
+    out.cve_delta_cursor_seen = propIn.cve_delta_cursor_seen
+      .map((s) => String(s || '').trim())
+      .filter((s) => CVE_CURSOR_ID_RE.test(s))
+      .slice(0, 400);
+  }
+  if (isPlainObject(propIn.cve_delta_skipped)) {
+    const skipped = {};
+    for (const [id, iso] of Object.entries(propIn.cve_delta_skipped).slice(0, 60)) {
+      if (CVE_CURSOR_ID_RE.test(id) && typeof iso === 'string' && Number.isFinite(Date.parse(iso))) {
+        skipped[id] = new Date(Date.parse(iso)).toISOString();
+      }
+    }
+    out.cve_delta_skipped = skipped;
+  }
+  return out;
 }
 
 export function normaliseWatcherRecord(input = {}, existing = null) {
@@ -308,6 +205,9 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
   const workingTtlDays = hasTtl
     ? normaliseWorkingTtlDays(input.working_ttl_days, existing?.working_ttl_days ?? DEFAULT_WORKING_TTL_DAYS)
     : undefined;
+  const maxCap = adapter === 'cve_delta' ? 400 : 100;
+
+  const nextProperties = normaliseWatcherProperties(input.properties, existing?.properties);
 
   return {
     ...(existing || {}),
@@ -331,10 +231,11 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
       url: safeUrl,
       allowed_hosts: allowedHosts,
       mailbox,
-      max_items: Math.max(1, Math.min(Number(srcIn.max_items) || 25, 100)),
+      max_items: Math.max(1, Math.min(Number(srcIn.max_items) || 25, maxCap)),
     },
     applicability: {
       use_assets: appIn.use_assets !== false,
+      use_interests: appIn.use_interests !== false,
       keywords: cleanStringList(appIn.keywords),
       min_severity: normalisePriorityLevel(appIn.min_severity, 'medium'),
       only_exploited: Boolean(appIn.only_exploited),
@@ -348,6 +249,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
       raise_signals_at: normalisePriorityLevel(anaIn.raise_signals_at, 'medium'),
     },
     notifications: normaliseNotifications(notifIn, existing?.notifications),
+    ...(nextProperties !== undefined ? { properties: nextProperties } : {}),
     last_status: String(input.last_status ?? existing?.last_status ?? 'idle'),
     last_summary: input.last_summary !== undefined ? input.last_summary : (existing?.last_summary ?? null),
     rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
