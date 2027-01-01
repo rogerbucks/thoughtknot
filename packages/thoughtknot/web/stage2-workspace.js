@@ -378,7 +378,7 @@ export function createStage2Workspace({
     toggleInkDrawMode: (force) => [ctx.inkController.toggleDrawMode(force), renderStage(ctx)][0],
     stopDrawing: () => stopDrawing(ctx),
     api: ctx.api,
-    unsavedIn: (base) => unsavedIn(local, base),
+    unsavedIn: (base, part) => unsavedIn(local, base, part),
     getRootNodeId: () => local.rootNodeId,
     getActiveContainerId: () => local.activeContainerId,
     getNodes: () => local.nodes,

@@ -167,7 +167,7 @@ function keepFinance(from, db, found, ids) {
   if (financeAmong(db, there).length < there.length) {
     throw new Refusal(
       'precondition',
-      'Some of this counts as finance. Copy all of what it is part of, or pick a Finance topic there.',
+      'Some of this counts as finance. Copy all of what it is part of, or pick a Finance topic there. To mark one, open Assistants in that workspace, then Finance topics. General can’t be marked.',
     );
   }
 }
