@@ -184,7 +184,8 @@ export function renderElsewhere(doc, body, { text, url, key }) {
 const FOCUSABLE = 'button:not([disabled]), input, select, [tabindex="0"]';
 
 function findKey(root, key) {
-  return key ? root.querySelector?.(`[data-k="${key}"]`) || null : null;
+  // A key can have quotes of its own, such as that of a number in a pivot.
+  return key ? root.querySelector?.(`[data-k="${key.replace(/["\\]/g, '\\$&')}"]`) || null : null;
 }
 
 /** Runs `draw` and puts focus back on the same control, because drawing replaces it. */

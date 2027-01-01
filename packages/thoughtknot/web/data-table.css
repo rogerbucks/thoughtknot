@@ -402,3 +402,34 @@
   outline: 2px solid var(--tk-brand);
   outline-offset: -2px;
 }
+
+/* A table as a board, a calendar and the like, in the words of a note. */
+.tk-dtv {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tk-dtv-body {
+  min-width: 0;
+}
+
+.tk-dtv-state:empty {
+  display: none;
+}
+
+.tk-dtv [data-k^='data-item-'] {
+  cursor: pointer;
+}
+
+.tk-dtv-card {
+  display: grid;
+  gap: 2px;
+}
+
+.tk-dtv-value {
+  overflow-wrap: anywhere;
+  color: var(--tk-muted);
+  font-size: calc(13px * var(--tk-text-scale, 1));
+}

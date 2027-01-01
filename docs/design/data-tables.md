@@ -520,6 +520,30 @@ Each screen comes to the browser and the Antigravity app together.
 - Known: a copy doesn't hold the notes of rows. A table that is an item in a frozen note isn't held. A copy of a note in
   another workspace loses the place, as it does the table.
 
+### How step 5b is built
+
+- **A data table in the words of a note can show as a table, a board, a calendar, a schedule, a pivot or a chart.** The line names
+  it, such as `?as=board`, and the menu of the place offers all six. `web/data-table-views.js` draws the five that are new.
+- **The layouts of notes draw them.** The rows are made into items of a small screen of their own, with the columns as its
+  fields, and the code for notes draws that. So a view of a table and one of notes look and count the same.
+- A row is no note, so it can't be chosen, dragged or linked there. Pressing one opens the panel that its number in the table
+  opens, and a change in it is a normal request with its own line in the history.
+- The choices (lanes, dates, what a pivot adds up, which number the bars show) stand above the view. They are kept in the
+  options of the table, as its sort and filter are, so each place of the table has the same. A Frozen place keeps those of
+  its day.
+- The server sorts and filters. A board and a schedule draw the first 500 rows, and a chart the first 100, and say so. The lanes of such
+  a board have no count or sum. A pivot
+  and a calendar need all rows: up to 20,000, and above that they say that the table needs a filter.
+- A view reads the rows apart from the table itself (`isWhole` in `web/data-table-model.js`), and each reads again when a
+  change is made in the other (`twinsToo`). Values that wait to be saved are one list for both.
+- **Not built:** dragging a row to another lane or day; these views on the page of the table itself; bars for a group, such as
+  the sum for each bed; a pivot over more than 20,000 rows, which the server could add up; rows of a table in a formula
+  of a note.
+- Known: in a pivot, two linked rows with the same name count as one group.
+- Traps: nothing drawn for a row may keep `data-node-id`, or the screen takes it for a note. What a link says is changed into
+  plain words before the layouts see it. A new option that a view keeps must be named in `optionsOf` in
+  `src/baseline-places.mjs`, or a Frozen place loses it.
+
 ### Notes for the build
 
 From the reviewers, for the step that each belongs to.

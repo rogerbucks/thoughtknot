@@ -13,6 +13,8 @@ const say = wordsFor('dataTable', {
 });
 
 const PAGE = 100;
+/** A view that needs all rows asks for more of them at a time. */
+const LARGE_PAGE = 1000;
 /** Pages that stay in memory. The ones furthest from what is in sight go first. */
 const MOST_PAGES = 60;
 /** Requests at the same time, so that a quick scroll through a long table doesn't ask for all of it. */
@@ -42,20 +44,29 @@ export function regionToSend() {
   return cleanRegion({ language, region: country, ...set });
 }
 
-/** `kept` names a dated copy of the table, which a frozen place shows. It is read in the same way and never changes. */
-export function modelOf(ctx, id, kept = null) {
+/**
+ * `kept` names a dated copy of the table, which a frozen place shows. It is read in the same way and never changes. With
+ * `isWhole` it is for a board, a chart and the like, which need all rows and not those in sight.
+ */
+export function modelOf(ctx, id, kept = null, { isWhole = false } = {}) {
   const { local } = ctx;
-  const key = `${ctx.coreBase()}/${id}${kept ? `/${kept}` : ''}`;
+  const shared = `${ctx.coreBase()}/${id}${kept ? `/${kept}` : ''}`;
+  const key = `${shared}${isWhole ? '/whole' : ''}`;
   const all = (local.dataTables ??= new Map());
   if (!all.has(key)) {
+    // What is typed and not saved yet is the table's, wherever it was typed.
+    const drafts = all.get(isWhole ? shared : `${shared}/whole`)?.drafts ?? new Map();
     all.set(key, {
       ...{ id, kept, base: ctx.coreBase(), title: '', fields: null, all: 0, count: 0, totals: [], asAt: null },
-      ...{ pages: new Map(), links: new Map(), views: new Set(), drafts: new Map(), why: null },
+      ...{ pages: new Map(), links: new Map(), views: new Set(), drafts, why: null },
       // `turn` goes up when what is shown is out of date, and `fresh` is the turn that the pages are from.
       ...{ turn: 1, fresh: 0, asked: new Set(), want: [0, 1], query: null, shown: ctx.shown, version: 0 },
       ...{ top: 0, side: 0, at: null, range: null, ends: [], edit: null, lost: [], words: null },
       // Values on their way to the server, and how many of them have had an answer.
       ...{ pending: new Map(), answered: 0, isLeft: false },
+      // The last rows that each view had, and where the user is in it.
+      ...{ isWhole, page: isWhole ? LARGE_PAGE : PAGE, last: new Map(), touched: 0 },
+      ...{ pivotAt: new Map(), monthIn: new Map(), folded: new Set() },
     });
   }
   return Object.assign(all.get(key), { isLeft: false });
@@ -68,6 +79,7 @@ export function leaveTables({ dataTables: all }) {
     if (model.drafts.size + model.pending.size + model.lost.length === 0) all.delete(key);
     model.pages.clear();
     model.links.clear();
+    model.last.clear();
     model.views.clear();
     Object.assign(model, {
       turn: model.turn + 1,
@@ -195,7 +207,7 @@ async function readPage(ctx, model, start) {
   try {
     // The names of the columns come first, because what is asked of one that has gone since is refused.
     if (!model.fields) takeHead(model, await askRows(ctx, model, { limit: 1, region: regionToSend() }));
-    const out = await askRows(ctx, model, { ...queryOf(ctx, model), from: start, limit: PAGE });
+    const out = await askRows(ctx, model, { ...queryOf(ctx, model), from: start, limit: model.page });
     if (turn !== model.turn) return;
     // A cell was saved while this was on its way, so it can hold the value from before. It is asked again.
     if (answered !== model.answered) return void (isOld = true);
@@ -229,7 +241,7 @@ export function ensure(ctx, model, first, last) {
   model.want = [first, last];
   if (model.why || model.isLeft) return;
   const end = model.fresh === model.turn ? Math.min(last, model.count - 1) : first;
-  for (let start = Math.max(0, first - (first % PAGE)); start <= Math.max(0, end); start += PAGE) {
+  for (let start = Math.max(0, first - (first % model.page)); start <= Math.max(0, end); start += model.page) {
     if (model.asked.size >= MOST_ASKED) return;
     const isHere = model.fresh === model.turn && (model.pages.has(start) || model.count === 0);
     if (!isHere && !model.asked.has(`${model.turn}/${start}`)) void readPage(ctx, model, start);
@@ -263,6 +275,20 @@ export async function readHead(ctx, model) {
   else takeHead(model, out);
 }
 
+/** The same table as a board or a chart elsewhere on the screen reads its rows again, and so does the table of such a view. */
+export function twinsToo(ctx, { id, kept = null, isWhole = false }, act = again) {
+  for (const one of ctx.local.dataTables?.values() ?? []) {
+    const isTwin = one.id === id && !one.kept && !kept && one.isWhole !== isWhole;
+    if (isTwin && one.fields && !one.isLeft) act(ctx, one);
+  }
+}
+
+/** Reads a table again that is on the screen. Any other one is read when it is shown next. */
+export function again(ctx, model) {
+  if ([...model.views].some((view) => !view.isGone())) reload(ctx, model);
+  else Object.assign(model, { shown: null, query: null });
+}
+
 /** Looks whether the notes were read again since, or the user sorts or filters another way now. */
 export function lookAgain(ctx, model) {
   const query = model.fields ? JSON.stringify(queryOf(ctx, model)) : null;
@@ -277,7 +303,7 @@ export function lookAgain(ctx, model) {
 export const nowOf = (view) =>
   [...view.model.views].findLast((one) => one.nth === view.nth && one.wrap.isConnected) ?? view;
 
-export const rowAt = (model, i) => model.pages.get(i - (i % PAGE))?.[i % PAGE] ?? null;
+export const rowAt = (model, i) => model.pages.get(i - (i % model.page))?.[i % model.page] ?? null;
 
 /**
  * The rows from one place to another as the user sees them, with their values. Those that are not here are read, and only
