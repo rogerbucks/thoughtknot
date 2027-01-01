@@ -467,6 +467,14 @@ test('notes that come late go below, so the row about to be chosen stays', async
   arrive([one('garden late too')]);
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(names(), ['garden late too', 'garden late', 'look here']);
+
+  assert.equal(at('tk-palette-said').textContent, '');
+  palette.addSource({ id: 'e', find: async () => Promise.reject(new Error('the server is gone')) });
+  input.oninput();
+  arrive([]);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(names(), ['garden late', 'look here']);
+  assert.match(at('tk-palette-said').textContent, /Not everything was searched: the server is gone/);
 });
 
 test('a note that is not among those loaded says so, in the notes themselves', async (t) => {

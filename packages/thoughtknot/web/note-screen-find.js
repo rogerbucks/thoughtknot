@@ -356,7 +356,6 @@ export function createFind(ctx, screen) {
   return { open, close, forget, toggle: () => (find.isOpen ? close() : open()), isOpen: () => find.isOpen };
 }
 
-/** The button that opens it. */
 /** The round button searches everything. Only where the app has no palette, it looks in this note. */
 export const searchButton = (ctx, screen) => {
   const run = () => openPalette() || screen.find.toggle();
