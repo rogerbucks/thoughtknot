@@ -50,6 +50,9 @@ const readOf = (raw, key = 'of') => {
     return null;
   }
 };
+/** Whether a pointer says what a place in the words of a note shows, and is in no list. */
+export const isOfPlace = (raw) => readOf(raw, 'n') !== null;
+
 /** What a row is of, as one text. Two rows of one note with the same are the same draft, pin or pointer. */
 const readKey = (raw) => {
   const read = (key) => (raw && typeof raw === 'object' ? raw[key] : readOf(raw, key)) ?? null;

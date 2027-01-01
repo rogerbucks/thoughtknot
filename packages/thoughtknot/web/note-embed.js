@@ -28,7 +28,7 @@ import { arrangeNote, columnsOf, groupsIn, leftIn } from './note-options.js';
 import { layoutHere, viewHere } from './note-embed-view.js';
 import { nameOf as viewName } from './note-view-jobs.js';
 import { goTo } from './side-bar-way.js';
-import { lookingLike } from './note-views.js';
+import { deltasOf, lookingLike } from './note-views.js';
 import { drawInk } from './note-embed-ink.js';
 import { renderPivot } from './note-pivot.js';
 import { barButton, icon, mk } from './note-screen-menus.js';
@@ -279,7 +279,7 @@ function colour(ctx, node, box, nodesById) {
 function drawOriginal(real, given, { el, as: asked, nth, nodesById: now, got, saved = null, hasWords = false }) {
   const isFixed = Boolean(saved) || (Boolean(got) && !isLive(got));
   const ctx = isFixed ? screenOf(real, got) : real;
-  if (saved) ctx.local.noteOptions = lookingLike(real, given.id, saved.look);
+  if (saved) ctx.local.noteOptions = lookingLike(real, given.id, deltasOf(real, given.id, { ...saved, draft: null }));
   const as = saved ? layoutHere(saved.look.layout, got.items.length > 0) : asked;
   const open = () => (saved ? goTo(real, given.id, { view: saved.id }) : ctx.openNote(given.id));
   const { doc, local } = ctx;

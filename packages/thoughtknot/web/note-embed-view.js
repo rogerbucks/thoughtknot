@@ -78,6 +78,9 @@ async function showViewHere(ctx, line, view) {
 
 /** Shows it as it is kept, in this layout. */
 export async function showAsKept(ctx, line, as) {
+  const n = numberFor(ctx, line);
+  // A copy of the line has the same number, and goes on with the view.
+  if (n !== (line.n ?? null) && rowsOf(ctx, line).length > 0) return changeLine(ctx, line, { as, n });
   await dropView(ctx, line);
   if (as !== line.as) return showAs(ctx, line, as);
   await ctx.loadStage();

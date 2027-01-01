@@ -263,11 +263,11 @@ test('a new table from "Show in the words" stands in the words, and one Undo tak
 });
 
 const FILTER = { any: false, rules: [{ id: 'r1', field: 'name', op: 'has', value: 'gate' }] };
-async function withView(t, words) {
+async function withView(t, words, look = { layout: 'table', filter: FILTER }) {
   const fx = await open(t, words);
   const row = { target_container_id: 'jobs', owner_id: 'app:view', persistence: 'saved', name: 'Only the gate' };
   const view = fx.repo.createViewOverride(
-    { ...row, deltas_json: { v: 1, at: 1, layout: 'table', filter: FILTER } },
+    { ...row, deltas_json: { v: 1, at: 1, ...look } },
     { actorKind: 'human', actorId: 'human' },
   );
   await fx.ws.load();
@@ -351,4 +351,42 @@ test('a place that is added starts as the note is kept, also beside one with a v
     [true, false],
   );
   assert.equal(numberToAdd(ctx, noteId, 'gate'), null, 'another note needs none');
+});
+
+test('a hierarchy of a saved view has what was put under what in the note', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'), { layout: 'hierarchy' });
+  const ctx = fx.ws.inner();
+  const { saveOptions } = await import('../web/note-options.js');
+  await saveOptions(ctx, 'jobs', () => ({ tree: { way: 'across', under: { seeds: 'gate' } } }));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const inner = fx.words(fx.boxes()[0].querySelectorAll('.tk-tree-list').at(-1));
+  assert.match(inner, /seeds/);
+  assert.doesNotMatch(inner, /gate/);
+});
+
+test('a pasted copy of a place keeps the view when the other one goes back to how the note is kept', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const id = fx.ws.inner().local.activeContainerId;
+  const note = `${line('jobs', 'table')}\n\n${line('jobs', 'table')}`;
+  fx.repo.updateNode(id, fx.repo.getNode(id).rev, { content_json: { note } }, { actorKind: 'human', actorId: 'human' });
+  await fx.ws.load();
+  await wait();
+  const fixed = () => fx.boxes().map((box) => box.classList.contains('is-fixed'));
+  assert.deepEqual(fixed(), [true, true]);
+  await fx.choose(fx.boxes()[1]);
+  await fx.press('embed-as-board');
+  assert.deepEqual(fixed(), [true, false]);
+});
+
+test('the list of changes says that a place shows another view, and not that something was saved', async (t) => {
+  const fx = await withView(t, line('jobs', 'table'));
+  await fx.choose(fx.boxes()[0]);
+  await fx.press(`embed-view-${fx.view.id}`);
+  const row = fx.db.db.prepare("SELECT * FROM view_overrides WHERE owner_id = 'app:pointer'").get();
+  const { plainWords } = await import('../src/settings-log.mjs');
+  const of = (op) => plainWords([{ table_name: 'view_overrides', record_id: row.id, op }], () => row);
+  assert.deepEqual(['insert', 'delete'].map(of), ['Changed a view in', 'Changed a view in']);
 });

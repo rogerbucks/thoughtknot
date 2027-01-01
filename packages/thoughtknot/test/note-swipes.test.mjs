@@ -131,6 +131,14 @@ test('there is none while the user types or has words selected', async (t) => {
   assert.equal(fx.screen.panels.current(), 'navigate');
 });
 
+for (const layout of ['fold', 'calendar', 'pivot'])
+  test(`a swipe goes on from a ${layout}, which is only read`, async (t) => {
+    const fx = await start(t, { look: { layout } });
+    await fx.press(`view-${fx.views[0]}`);
+    await fx.swipe(fx.ui.scroll, ...LEFT);
+    assert.equal(fx.view(), fx.views[1]);
+  });
+
 for (const layout of ['spatial', 'board', 'overview'])
   test(`there is no swipe to another view on a ${layout}`, async (t) => {
     const fx = await start(t, { look: { layout } });
