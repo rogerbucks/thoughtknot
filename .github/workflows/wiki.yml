@@ -1,0 +1,42 @@
+# Copies the wiki/ folder to the GitHub wiki when it changes on main, so the wiki is edited by pull request like everything else.
+# It never deletes a page. The pages that are only on GitHub are about the retired version, and Roger decides when they go.
+# GitHub makes a wiki's repository only once someone has saved a first page on the Wiki tab. Until then this fails and says so.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: [wiki/**, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    name: Update the wiki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write         # the wiki is part of the repository's contents
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copy the pages and push them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIKI: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+        run: |
+          gh auth setup-git
+          git clone -q "$WIKI" "$RUNNER_TEMP/wiki" || { echo "::error::The wiki has no first page yet. Save one on the Wiki tab, then run this again."; exit 1; }
+          cp wiki/*.md "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          if git diff --cached --quiet; then echo "The wiki is up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update from ${GITHUB_SHA::7}"
+          git push -q

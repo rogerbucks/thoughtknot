@@ -42,6 +42,10 @@ label:
 
 `gh api -X POST repos/{owner}/{repo}/issues/N/labels -f 'labels[]=assessing'`
 
+## Wiki
+
+Edit the `wiki/` folder, never the wiki on GitHub. A merge to `main` publishes it. It never deletes a page on GitHub.
+
 ## Pull requests
 
 Work in a sibling git worktree (never edit the primary checkout directly). Merge commits only, never squash. Sign off
