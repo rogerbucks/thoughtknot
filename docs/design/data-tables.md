@@ -202,7 +202,7 @@ agreed to.
 
 | To             | There today, for a data table                                                               | Not there                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Find**       | Filters with all or any, sorting by one column, search in all rows                          | Views with a name, one filter for a page, a filter for each place (#3841). Top 10, sorting by a second column (#3840) |
+| **Find**       | Filters with all or any, sorting by one column, search in all rows                          | Views with a name (#3851), one filter for a page, a filter for each place (#3841). Top 10, sorting by a second column (#3840) |
 | **Calculate**  | Totals under a column: sum, average, middle, lowest, highest, counts                        | Formula columns, which notes have. Values from a linked table, this period against last, running totals (#3844)       |
 | **Show**       | Board, calendar, schedule, pivot, and a chart with a bar for each row                       | Bars for a group, weeks, quarters and years, lines over time, full pivots (#3840). Colour rules (#3579)               |
 | **Understand** | Values that don't fit are marked, counted and left out of totals. A filter finds empty ones | A summary of each column, and a check for missing, doubled and odd values (#3845)                                     |

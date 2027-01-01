@@ -12,10 +12,12 @@ date or a ship elsewhere differs, this page wins.
 
 - Every ship reaches 🟠 TEST first, with made-up notes. The dates below are for TEST, by 6 PM Brisbane time.
 - 🟢 PROD comes later, and only when Roger says so. See [SHIPPING.md](../agents/SHIPPING.md).
-- Ships 3 and 4 are each cut from `main` at 12 noon Brisbane time on their day. What has merged by then is in. The rest goes
-  into the next ship, so a ship leaves on time.
+- **Ship 3 is cut on Fri 1 Jan, by 4 PM Brisbane time.** Ship 4 is cut at 12 noon on its day. What has merged by then is in. The
+  rest goes into the next ship, so a ship leaves on time.
+- **PROD goes straight to Ship 3.** Roger chose on 1 January 2027 to wait for it, so Ship 2 stays in TEST. From Ship 3, only three
+  kinds of fault hold PROD. See [what holds PROD](../agents/SHIPPING.md#what-holds-prod).
 - **Dates after Ship 3 depend on Sara,** who builds from Ship 4 on. Roger decided on 1 January 2027 that Claude hands over on Sat
-  2 Jan at 12 noon, once Ship 3 is cut. See [ROLES.md](../agents/ROLES.md).
+  2 Jan at 12 noon. See [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
@@ -44,7 +46,7 @@ old numbers.**
 
 **Ship 1, in TEST.** Fields and tables (#3346), search, editing in place, map and zoom.
 
-**Ship 2, in TEST.** The version for PROD has the fixes from its reviews too.
+**Ship 2, in TEST.** It reaches PROD as part of Ship 3.
 
 | Part | Holds |
 |---|---|
@@ -61,14 +63,15 @@ old numbers.**
 
 | Ship | Merged | To do |
 |---|---|---|
-| 3, movement and drawing | Move, change shape, frames, joints, groups with a timeline of their own, and moving styles (#3402). A background for a note (#3401) | Video and sound clips, and a timeline that starts and stops what moves (#3402). Merge shapes, and pictures as textures (#3495) |
+| 3, movement and drawing | Move, change shape, frames, joints, groups with a timeline of their own, and moving styles (#3402). A timeline that starts and stops what moves (#3402). Merge shapes (#3495). A background for a note (#3401) | Video and sound clips (#3402). Pictures as textures (#3495) |
+| 3, from Roger's try-out of Ship 2 | One press selects, a double press or Enter opens, the top of the page stays still, and areas, groups and notes look different in a list (#3835) | A press outside lets go, a Move button, and the look inside a closed group stays out of the way (#3848). The pyramid, the pen and + buttons in every view, and a clear sign for linked notes (#3853) |
 | 3, languages | Right-to-left menus (#3471). Every text in Arabic, German, Japanese and Simplified Chinese, as drafts (#3472) | A fluent person checks each language before it goes to PROD (#3472). Top-to-bottom writing (#3454). The rest of theming (#3380) |
 | 3, review and files | Review of looks, movement and rules. The sources behind each reason, and how sure it is (#3457). Replacing a file while the earlier one is kept, and the history of settings (#3509). Faster search and zoom in large notes | |
 | Reliability, paused for Sara to pick up | | Checks on a Mac and in Safari's engine (#3535). Keep it fast: a version that makes the app clearly slower is stopped (#3538) |
 | 3, data (#3542, [design](data-tables.md)) | Data tables: make, show, change, import and export them, link their rows, and give a row a note. Show one as a board, calendar, schedule, pivot or chart, and freeze a place on a dated copy. Every table, column and row that is added or removed is in History | Dragging a row to another lane or day, a bar for each group, the assistants' tool after its privacy review, and changing a note table into a data table |
 | 4, Workspaces (#3553, [design](workspaces.md)) | Separate, walled-off groups for different purposes, each with its own workflow. Built, and switched off until Ship 4. Screens then call today's Area, or Workspace, a **Topic**. See [the words](ui-standard.md#2c-words-for-places) | Switching them on |
 | 4, AI trust levels (#3584, [design](ai-levels.md)) | The user sets how far each AI is trusted, for each kind of work. Built, and switched on together with Workspaces | The Finance mark on a topic, and who was allowed what in History. A privacy review of its own. The local AI that reads private notes is later, without a date |
-| 4, research steps (#3573, [design](research-steps.md)) | The switch, and links that support or contradict a note, with a reason. Switched off until all parts are in | Hypothesis, finding and thesis, likelihood and confidence, then Challenged notes that come back to the user |
+| 4, research steps (#3573, [design](research-steps.md)) | Links that support or contradict a note, with a reason. Hypothesis, finding and thesis, likelihood and confidence. Evidence against a note stays until the user answers it. Switched off until all parts are in | Private notes as evidence, after a privacy review. What an assistant may suggest, the view of the steps, and the switch in Settings |
 | 5, website (#3561, [design](website.md)) | | A read-only public website from chosen notes, first thoughtknot.app. Nothing goes online without Roger's yes |
 
 There is no version number to wait for. The first aim is working storage and basic AI: assistants can find, read and add
@@ -81,14 +84,19 @@ than TEST, because serious faults are fixed first, and then these dates move too
 
 | Notes | From about | After |
 |---|---|---|
-| Research notes and files | Sat 2 Jan | Ship 2 |
-| Private notes. No cloud AI ever reads them | Sun 3 Jan | Ship 2 |
+| Research notes and files | As soon as Ship 3 is in PROD | Ship 3 |
+| Private notes. No cloud AI ever reads them | As soon as Ship 3 is in PROD | Ship 3 |
 | Client and finance notes | Wed 6 Jan, if Ship 4 keeps its date | Ship 4 |
 
 ## Later
 
 No dates yet. Features keep shipping after Ship 5.
 
+- From Roger's try-out of Ship 2: connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a
+  drawing belongs to (#3834), and moving research areas, with drawings kept inside the border of their note (#3849). Aimed at
+  Ship 4, if there is room
+- A diary view: what was done each day, with the small changes under a headline. It works without AI, and AI can write the headline.
+  After the data work below (#3852)
 - Split view: two notes side by side, only when the user asks. It takes the place of Compare Split in
   Publish. Then tabs and up to four panes. Full docking is an idea to
   decide on after those (#3674)
@@ -121,7 +129,7 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 | Order | What | Needs first |
 |---|---|---|
-| 1 | **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
+| 1 | **Saved views** first: explore freely, and save a view under a name when it is worth it (#3851). Then **Data from:** every view says which data it shows and lets the user choose it, with its own filter, sort and group. Every layout links to default properties, and the user can change them. An import can leave out rows and columns (#3841) | Ship 4 |
 | 2 | **Live search:** a note that fills itself from a saved search | 1 |
 | 3 | **Calculations:** a note filled with worked-out numbers, "Show me why", and what-ifs that the user sets | |
 | 4 | **Better shared layouts:** line, stacked, waterfall and flow charts, planned against actual, full pivot tables, rows on a board (#3840) | 1 |
@@ -136,12 +144,12 @@ rule in the [screen standard](ui-standard.md#2g-new-functions-are-put-together-f
 
 ### Data for analysis, proposed order
 
-Claude's proposal. Roger has approved 2, and "Data from" itself. The rest is not reviewed. It follows Ship 4 and moves no ship. What is there today is in the
+Claude's proposal. Roger has approved 2, and "Data from" itself, and asked for saved views. The rest is not reviewed. It follows Ship 4 and moves no ship. What is there today is in the
 [data design](data-tables.md#for-analysis-what-is-there-and-what-is-not).
 
 | Order | What | Why there |
 |---|---|---|
-| 1 | **Data from,** with views that have a name and one filter for a page (#3841) | Everything else reads its data this way |
+| 1 | **Saved views** (#3851), then **Data from** and one filter for a page (#3841) | Everything else reads its data this way |
 | 2 | **One set of properties** for notes, containers, pages and rows, each defined once in the glossary of the workspace ([design](data-tables.md#properties-and-the-glossary), #3847) | Needs workspaces, and a privacy review before any code. Then formulas, colours and checks are built once |
 | 3 | **Calculate in tables:** formula columns, values from linked tables, this period against last (#3844) | Without it, most questions need a spreadsheet |
 | 4 | **Charts and pivots by group,** with weeks, quarters and years (#3840), and colours in data tables (#3579) | Shows the answers of 3 |

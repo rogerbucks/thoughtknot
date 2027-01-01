@@ -30,6 +30,8 @@ put to him in full, or came later. Nothing here changes a stored note.
 | To-dos and comments go inside a note, to mark what to think through or fix                           | Roger                       |
 | A note opens in the view that was used last                                                          | Roger, on Claude's proposal |
 | Every layout links to default properties, and the user can change which ones                         | Roger                       |
+| A view doesn't save itself while the user explores, and no work is lost. Not built yet (#3851)       | Roger                       |
+| The border of a note takes in everything in it, drawings too. Not built yet (#3849)                  | Roger                       |
 | Right-to-left and top-to-bottom writing are both in the plan. Top-to-bottom English is for later     | Roger                       |
 | Anything in a note can be sized and turned, notes inside it too                                      | Roger                       |
 
@@ -50,6 +52,9 @@ A note is what is in it, and its links. It is not a page, a screen or a file.
 
 - A note opens in the view that was used last, on every device: the one that is picked is kept with the note at once, and
   Undo goes back (Roger, 31 December 2026). A new note opens as a Document.
+  **This is how it works today, and it changes with saved views (#3851).** Roger decided on 1 January 2027 that a view doesn't save
+  itself while the user explores. A change of the look is then a draft that is kept by itself, so nothing is lost, and the saved
+  view stays as it was. Words, values and drawings are still saved at once.
 - Its name is its first heading, or its first words when it has none. Moving other things on the canvas never renames it.
 - A nested note shown in full inside another shows the notes in it as one line each, so nothing nests without end.
 
