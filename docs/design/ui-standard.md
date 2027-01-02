@@ -232,6 +232,30 @@ while the user types, draws, presents or has words selected. Add a new one in `w
 Not there yet: the selection box on Ideate and in the full drawing view, moving the full drawing view with two fingers
 or the right button, moving Ideate with a finger, and the mission map.
 
+## 2k. Keys and editing
+
+Agreed with Roger on 2 January 2027 (#3989). The same on every screen.
+
+| The user                  | Always means                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Presses once              | Selects. Nothing opens (2h)                                                      |
+| Presses again, same place | Edits the words there                                                            |
+| Presses twice             | Opens it                                                                         |
+| Enter                     | Goes in: opens a card, edits a cell. ⌘ or Ctrl with Enter always opens           |
+| F2                        | Edits                                                                            |
+| Escape                    | Steps out one level. **What was typed is kept**                                  |
+| Delete                    | Removes it, with Undo. A note or a record goes to the Bin (2j)                   |
+| ⌘Z, ⇧⌘Z and Ctrl+Y        | Undo and Redo, of what is on the screen. In a box, of the words in it            |
+| Drags it                  | Moves it. A finger holds first. Escape cancels, and a button does the same       |
+| Shift or ⌘ and a press    | Adds to the selection                                                            |
+| Right-click               | Never the only way to do anything                                                |
+
+In a window or a menu with a button of its own, such as Save or Add, Escape closes it without doing the job. Escape also
+leaves out a half-typed search for something to link, because that is no value yet.
+
+Not there yet: the two kinds of table don't answer a press alike, and a data table selects several with Shift only (#3994). Some
+older `/app` screens open on one press and drag in the browser's own way (#3995).
+
 ## 2i. Where the display choices are kept
 
 - They are kept in the browser. A window that may keep nothing, such as the app in Antigravity, keeps them in the research
@@ -296,7 +320,7 @@ Use these before you make a new one. Older screens move over when they are next 
 | Save this                  | `web/save-this.js`          | A name, and the level to keep it at, in any menu (#3851). What is saved at a level is read in `web/saved-here.js`, and a dated copy opens with `web/kept-copy.js` |
 | Zoom between levels        | `web/note-overview-zoom.js` | Zooming out of Overview opens the level above, and zooming in goes back. That level shows so only for now                                                         |
 | Bar on a phone             | `web/note-phone.js`         | Navigate, Tools and Search, always these three. What is around a note is in `web/note-navigate.js`                                                                |
-| Box for another name       | `web/name-box.js`           | `nameBox`, where the name stands. Enter saves, and Escape does not                                                                                                |
+| Box for another name       | `web/name-box.js`           | `nameBox`, where the name stands. Enter, Escape and leaving it save                                                                                                |
 | Tabs of views              | `web/note-tabs.js`          | The views of one thing (#3851). What each holds is read in `web/note-views.js`                                                                                    |
 | Saving sign                | `web/save-sign.js`          | What is saved, and what is not                                                                                                                                    |
 | Form with a Save button    | `web/kept-form.js`          | `forms.open`, which keeps what is typed                                                                                                                           |

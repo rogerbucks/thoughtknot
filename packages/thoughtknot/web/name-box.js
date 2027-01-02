@@ -1,12 +1,12 @@
-// A box to type another name in, where the name stands: for a tab (#3851) and for a row of the side bar. Enter and leaving it
-// save, and Escape does not.
+// A box to type another name in, where the name stands: for a tab (#3851) and for a row of the side bar. Enter, Escape and
+// leaving it all save, as everywhere that words are typed (#3989).
 
 import { mk } from './note-screen-menus.js';
 
 const MOST = 80;
 
 /**
- * `end` gets the text, or null when it stays as it was, and draws again. `isPressed` says whether the mouse is down on
+ * `end` gets the text, and draws again. `isPressed` says whether the mouse is down on
  * something beside it.
  */
 export function nameBox(doc, { key, label, value, cls = '', most = MOST, isPressed, end, after = null }) {
@@ -15,24 +15,24 @@ export function nameBox(doc, { key, label, value, cls = '', most = MOST, isPress
   box.dataset.k = key;
   box.setAttribute('aria-label', label);
   let isOver = false;
-  const finish = (isKept) => {
+  const finish = () => {
     if (isOver) return;
     isOver = true;
-    end(isKept ? box.value : null);
+    end(box.value);
   };
   box.onkeydown = (ev) => {
     // The arrow keys and the rest are for the text.
     ev.stopPropagation?.();
     if (ev.isComposing || !['Enter', 'Escape'].includes(ev.key)) return;
     ev.preventDefault?.();
-    finish(ev.key === 'Enter');
+    finish();
     after?.();
   };
   // A press on another button takes the focus first. Drawing again waits until that press is done, or the button would be
   // gone before it is let go.
   box.onblur = () => {
-    if (!isPressed()) return finish(true);
-    doc.defaultView.addEventListener('mouseup', () => setTimeout(() => finish(true)), { once: true });
+    if (!isPressed()) return finish();
+    doc.defaultView.addEventListener('mouseup', () => setTimeout(finish), { once: true });
   };
   return box;
 }
