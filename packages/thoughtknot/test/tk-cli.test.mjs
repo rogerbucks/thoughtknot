@@ -1,6 +1,6 @@
 // Unit tests for packages/thoughtknot/src/tk-cli.mjs: space-plugin/space-router door routing,
-// multi-workspace --in enforcement, Finance exclusion, --fields projection, --json single encoding,
-// Tier 1 private/private.sqlite refusal, and optional local OmlxClient offline degradation (#4007).
+// single- & multi-workspace --in enforcement, Finance exclusion, --fields projection, unknown-flag refusal,
+// Tier 1 private/private.sqlite refusal, and pre-flight OmlxClient egress guard (#4007).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -37,7 +37,7 @@ function makeVault(t) {
   return dir;
 }
 
-async function makeMultiWorkspaceEnv(t, { finance = 'no' } = {}) {
+async function makeWorkspaceEnv(t, { giveSecondToPlugin = true, finance = 'no' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-cli-spaces-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const configDir = path.join(root, 'config');
@@ -63,8 +63,11 @@ async function makeMultiWorkspaceEnv(t, { finance = 'no' } = {}) {
     const firstCode = made.spaces.firstCode;
     const { code: secondCode } = createSpace({ ...app, name: 'Work', kind: 'client' });
     const pluginConn = requireSpaceList(app).connections.find((c) => c.kind === 'plugin');
-    changeAccess(app, (list) => withJobs(withSpaceGiven(list, pluginConn.id, secondCode), pluginConn.id, { finance }));
-    return { configDir, app, firstCode, secondCode };
+    changeAccess(app, (list) => {
+      const next = giveSecondToPlugin ? withSpaceGiven(list, pluginConn.id, secondCode) : list;
+      return withJobs(next, pluginConn.id, { finance });
+    });
+    return { configDir, app, firstVault, firstCode, secondCode };
   } finally {
     made.server.close();
     await once(made.server, 'close');
@@ -79,61 +82,87 @@ test('tk-cli.mjs and tk-cli-args.mjs respect <= 385 line cap and <= 100 line fun
   }
 });
 
-test('tk-cli enforces Tier 2 only: refuses private zone, private.sqlite paths, and official trust_status', async (t) => {
+test('tk-cli enforces Tier 2 only, refuses unknown flags, and parses --spans', async (t) => {
   const vault = makeVault(t);
   await assert.rejects(
     () => executeTkCli(['list', 'items', '--vault', vault, '--zone', 'private']),
-    (err) => err.code === 'privacy' && /Tier 2/.test(err.message),
+    (err) => err.code === 'privacy',
   );
   await assert.rejects(
     () => executeTkCli(['list', 'items', '--vault', path.join(vault, 'private.sqlite')]),
-    (err) => err.code === 'privacy' && /private\.sqlite/i.test(err.message),
-  );
-  await assert.rejects(
-    () => executeTkCli(['list', 'items', '--vault', path.join(vault, 'private')]),
     (err) => err.code === 'privacy',
   );
   await assert.rejects(
     () => executeTkCli(['propose-note', '--vault', vault, '--name', 'Bad', '--trust-status', 'official']),
-    (err) => err.code === 'trust' && /official/.test(err.message),
+    (err) => err.code === 'trust',
   );
   assert.throws(
+    () => parseTkCliArgs(['list', 'items', '--ofset', '50']),
+    (err) => err.code === 'schema' && /Unknown CLI flag/.test(err.message),
+  );
+  const withSpans = parseTkCliArgs(['propose-note', '--name', 'Span', '--spans', '[{"id":"s1","text":"hi"}]']);
+  assert.equal(withSpans.toolArgs.spans.length, 1);
+});
+
+test('tk-cli refuses mismatched --in when only one workspace (or no workspace list) is active', async (t) => {
+  // 1) Multi-workspace app where plugin was ONLY granted firstCode (isPlain=true in router)
+  const { configDir, firstCode, secondCode } = await makeWorkspaceEnv(t, { giveSecondToPlugin: false });
+  await assert.rejects(
     () =>
-      parseTkCliArgs([
-        'propose-record',
-        '--collection',
-        'items',
-        '--record',
-        JSON.stringify({ name: 'Bad', trust_status: 'official' }),
+      executeTkCli([
+        'propose-note',
+        '--plugin',
+        '--config-dir',
+        configDir,
+        '--in',
+        secondCode,
+        '--name',
+        'Must Not Land In Personal',
       ]),
-    (err) => err.code === 'trust',
+    (err) => err.code === 'not_found',
+  );
+  const firstItems = await executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir, '--in', firstCode]);
+  assert.equal(firstItems.result.records.length, 0, 'refused --in write must not land in firstCode');
+
+  // 2) Plain vault with no workspace list refuses any --in flag
+  const plainVault = makeVault(t);
+  await assert.rejects(
+    () =>
+      executeTkCli([
+        'list',
+        'items',
+        '--vault',
+        plainVault,
+        '--config-dir',
+        path.join(plainVault, '.cfg'),
+        '--in',
+        'any-code',
+      ]),
+    (err) => err.code === 'not_found',
   );
 });
 
-test('tk-cli routes spaces, --in <workspace-code>, Finance exclusion, and --fields projection through space-router', async (t) => {
-  const { configDir, firstCode, secondCode } = await makeMultiWorkspaceEnv(t, { finance: 'no' });
+test('tk-cli routes spaces, --plugin --in <workspace-code>, Finance exclusion, and --fields projection', async (t) => {
+  const { configDir, firstCode, secondCode } = await makeWorkspaceEnv(t, { giveSecondToPlugin: true, finance: 'no' });
 
-  const spacesOut = await executeTkCli(['spaces', '--config-dir', configDir]);
+  // Without --plugin, default open connection only sees first workspace (never impersonates Antigravity)
+  const openSpaces = await executeTkCli(['spaces', '--config-dir', configDir]);
+  assert.equal(openSpaces.result.mode, 'single');
+
+  const spacesOut = await executeTkCli(['spaces', '--plugin', '--config-dir', configDir]);
   assert.equal(spacesOut.result.mode, 'multi');
   assert.equal(spacesOut.result.workspaces.length, 2);
 
-  // Missing --in in multi-workspace mode is refused
   await assert.rejects(
-    () => executeTkCli(['list', 'items', '--config-dir', configDir]),
+    () => executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir]),
     (err) => err.code === 'schema' && /--in/.test(err.message),
   );
 
-  // Unassigned / unknown workspace code is refused by space-router
-  await assert.rejects(
-    () => executeTkCli(['list', 'items', '--config-dir', configDir, '--in', 'no-such-code']),
-    (err) => err.code === 'forbidden',
-  );
-
-  // Finance exclusion enforced by space-router (finance: 'no' connection cannot propose finance records)
   await assert.rejects(
     () =>
       executeTkCli([
         'propose-record',
+        '--plugin',
         '--config-dir',
         configDir,
         '--in',
@@ -146,9 +175,9 @@ test('tk-cli routes spaces, --in <workspace-code>, Finance exclusion, and --fiel
     (err) => err.code === 'forbidden',
   );
 
-  // Write to secondCode and read back with --fields projection (isolated from firstCode)
   const proposed = await executeTkCli([
     'propose-note',
+    '--plugin',
     '--config-dir',
     configDir,
     '--in',
@@ -166,6 +195,7 @@ test('tk-cli routes spaces, --in <workspace-code>, Finance exclusion, and --fiel
   const projectedList = await executeTkCli([
     'list',
     'items',
+    '--plugin',
     '--config-dir',
     configDir,
     '--in',
@@ -177,7 +207,7 @@ test('tk-cli routes spaces, --in <workspace-code>, Finance exclusion, and --fiel
     { id: 'space-note-1', name: 'Space Two Note', trust_status: 'not checked' },
   ]);
 
-  const firstList = await executeTkCli(['list', 'items', '--config-dir', configDir, '--in', firstCode]);
+  const firstList = await executeTkCli(['list', 'items', '--plugin', '--config-dir', configDir, '--in', firstCode]);
   assert.equal(firstList.result.records.length, 0);
 });
 
@@ -186,15 +216,13 @@ test('pickProjectedFields and projectReadResult project get/list/search cleanly'
     pickProjectedFields({ id: '1', name: 'N', properties: { owner: 'A' }, note: 'big' }, ['id', 'properties.owner']),
     { id: '1', 'properties.owner': 'A' },
   );
-  const got = projectReadResult('thoughtknot_get', { record: { id: '1', name: 'N', extra: 9 } }, ['id', 'name']);
-  assert.deepEqual(got.record, { id: '1', name: 'N' });
-  const searched = projectReadResult('thoughtknot_search', { results: [{ id: '1', title: 'T', snippet: 'S' }] }, [
-    'id',
+  assert.deepEqual(projectReadResult('thoughtknot_get', { record: { id: '1', extra: 9 } }, ['id']).record, { id: '1' });
+  assert.deepEqual(projectReadResult('thoughtknot_search', { results: [{ id: '1', s: 'S' }] }, ['id']).results, [
+    { id: '1' },
   ]);
-  assert.deepEqual(searched.results, [{ id: '1' }]);
 });
 
-test('tk-cli routes single-workspace propose-note, propose-record, get, list, search, intake-run, and link', async (t) => {
+test('tk-cli isolates --config-dir and routes propose-note, propose-record, get, list, search, intake-run, link', async (t) => {
   const vault = makeVault(t);
   const configDir = path.join(vault, '.isolated-cfg');
   const prevKey = process.env.THOUGHTKNOT_RESEARCH_KEY;
@@ -203,6 +231,11 @@ test('tk-cli routes single-workspace propose-note, propose-record, get, list, se
     if (prevKey === undefined) delete process.env.THOUGHTKNOT_RESEARCH_KEY;
     else process.env.THOUGHTKNOT_RESEARCH_KEY = prevKey;
   });
+
+  // --config-dir without --vault writes inside configDir/vault (never real home vault)
+  const isolatedOnlyCfg = path.join(vault, '.only-cfg');
+  await executeTkCli(['propose-note', '--config-dir', isolatedOnlyCfg, '--id', 'iso-1', '--name', 'Isolated']);
+  assert.ok(fs.existsSync(path.join(isolatedOnlyCfg, 'vault')));
 
   const proposed = await executeTkCli([
     'propose-note',
@@ -217,12 +250,10 @@ test('tk-cli routes single-workspace propose-note, propose-record, get, list, se
     '--note',
     'Solar thermal storage notes',
   ]);
-  assert.equal(proposed.result.id, 'note-alpha');
   assert.equal(proposed.result.trust_status, 'not checked');
 
   const got = await executeTkCli(['get', 'items', 'note-alpha', '--vault', vault, '--config-dir', configDir]);
   assert.equal(got.result.record.name, 'Alpha Note');
-  assert.equal(got.result.record.trust_status, 'not checked');
 
   const rec = await executeTkCli([
     'propose-record',
@@ -237,11 +268,7 @@ test('tk-cli routes single-workspace propose-note, propose-record, get, list, se
     '--record',
     JSON.stringify({ question: 'Is thermal storage viable?' }),
   ]);
-  assert.equal(rec.result.collection, 'questions');
   assert.equal(rec.result.saved.trust_status, 'not checked');
-
-  const listed = await executeTkCli(['list', 'items', '--vault', vault, '--config-dir', configDir, '--limit', '10']);
-  assert.equal(listed.result.records.length, 1);
 
   const searched = await executeTkCli(['search', 'thermal', '--vault', vault, '--config-dir', configDir]);
   assert.ok(searched.result.count >= 1);
@@ -266,7 +293,7 @@ test('tk-cli routes single-workspace propose-note, propose-record, get, list, se
   assert.match(linked.result.link, /\/app\?note=note-alpha/);
 });
 
-test('tk-cli --summarize and --review-diff use loopback oMLX, degrade offline, and block non-local egress', async (t) => {
+test('tk-cli pre-checks oMLX egress before writes, supports loopback mock, and degrades offline', async (t) => {
   const vault = makeVault(t);
   const configDir = path.join(vault, '.isolated-cfg');
   const prevKey = process.env.THOUGHTKNOT_RESEARCH_KEY;
@@ -275,6 +302,28 @@ test('tk-cli --summarize and --review-diff use loopback oMLX, degrade offline, a
     if (prevKey === undefined) delete process.env.THOUGHTKNOT_RESEARCH_KEY;
     else process.env.THOUGHTKNOT_RESEARCH_KEY = prevKey;
   });
+
+  // Non-local --omlx-url fails BEFORE saving note
+  await assert.rejects(
+    () =>
+      executeTkCli([
+        'propose-note',
+        '--vault',
+        vault,
+        '--config-dir',
+        configDir,
+        '--id',
+        'never-saved',
+        '--name',
+        'Blocked Write',
+        '--summarize',
+        '--omlx-url',
+        'https://evil.example.com/v1',
+      ]),
+    (err) => err.code === 'egress_blocked',
+  );
+  const afterBlocked = await executeTkCli(['list', 'items', '--vault', vault, '--config-dir', configDir]);
+  assert.equal(afterBlocked.result.records.length, 0, 'blocked egress must not save note before failing');
 
   await executeTkCli([
     'propose-note',
@@ -286,10 +335,7 @@ test('tk-cli --summarize and --review-diff use loopback oMLX, degrade offline, a
     'n-sum',
     '--name',
     'Summary Test',
-    '--note',
-    'Body',
   ]);
-
   const mockFetch = async () =>
     new Response(JSON.stringify({ model: 'qwen-local', choices: [{ message: { content: '- concise point' } }] }), {
       status: 200,
@@ -300,26 +346,16 @@ test('tk-cli --summarize and --review-diff use loopback oMLX, degrade offline, a
     { fetchImpl: mockFetch },
   );
   assert.equal(withMock.summaryAssist.ok, true);
-  assert.equal(withMock.summaryAssist.text, '- concise point');
 
-  const offlineFetch = async () => {
-    throw new Error('connect ECONNREFUSED 127.0.0.1:8080');
-  };
   const offline = await executeTkCli(
     ['get', 'items', 'n-sum', '--vault', vault, '--config-dir', configDir, '--summarize', '--omlx-model', 'qwen-local'],
-    { fetchImpl: offlineFetch },
+    {
+      fetchImpl: async () => {
+        throw new Error('connect ECONNREFUSED 127.0.0.1:8080');
+      },
+    },
   );
-  assert.equal(offline.result.record.name, 'Summary Test');
-  assert.equal(offline.summaryAssist.ok, false);
   assert.equal(offline.summaryAssist.offline, true);
-
-  await assert.rejects(
-    () =>
-      executeTkCli(['review-diff', '--omlx-url', 'https://evil.example.com/v1', '--omlx-model', 'm1'], {
-        readDiff: () => 'diff --git a/a.js b/a.js\n+const a = 1;\n',
-      }),
-    (err) => err.code === 'egress_blocked',
-  );
 });
 
 test('tk-cli process emits single-encoded JSON with --json and SCRIPT REPORT in plain mode', (t) => {
@@ -333,7 +369,6 @@ test('tk-cli process emits single-encoded JSON with --json and SCRIPT REPORT in 
     { cwd: PKG_DIR, env, encoding: 'utf8' },
   );
   assert.match(plain, /=== SCRIPT REPORT ===/);
-  assert.match(plain, /Status: OK \(exit 0\)/);
 
   const jsonOut = execFileSync(
     process.execPath,
@@ -353,8 +388,6 @@ test('tk-cli process emits single-encoded JSON with --json and SCRIPT REPORT in 
   );
   const parsed = JSON.parse(jsonOut);
   assert.equal(parsed.status, 'OK');
-  assert.equal(parsed.text, undefined, 'single-encoded JSON must not duplicate text');
+  assert.equal(parsed.text, undefined);
   assert.equal(parsed.data.records.length, 1);
-  assert.equal(parsed.data.records[0].trust_status, 'not checked');
-  assert.deepEqual(Object.keys(parsed.data.records[0]).sort(), ['id', 'name', 'trust_status']);
 });

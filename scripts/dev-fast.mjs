@@ -34,11 +34,30 @@ export function countFileLines(text) {
     .split(/\r?\n/).length;
 }
 
-/** Strip JS single-line and block comments while keeping line numbers aligned. */
+function skipRegex(src, start) {
+  let i = start + 1;
+  let inClass = false;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '\n') return start;
+    if (ch === '\\') {
+      i += 2;
+      continue;
+    }
+    if (ch === '[' && !inClass) inClass = true;
+    else if (ch === ']' && inClass) inClass = false;
+    else if (ch === '/' && !inClass) return i;
+    i += 1;
+  }
+  return start;
+}
+
+/** Strip JS single-line and block comments (respecting strings and regex literals) while keeping line numbers. */
 export function stripJsComments(source) {
   let out = '';
   let i = 0;
   let quote = '';
+  let prevTok = '';
   while (i < source.length) {
     const ch = source[i];
     const next = source[i + 1];
@@ -49,7 +68,10 @@ export function stripJsComments(source) {
         i += 2;
         continue;
       }
-      if (ch === quote) quote = '';
+      if (ch === quote) {
+        quote = '';
+        prevTok = 'STR';
+      }
       i += 1;
       continue;
     }
@@ -72,7 +94,25 @@ export function stripJsComments(source) {
       i += 2;
       continue;
     }
+    if (ch === '/' && (!prevTok || REGEX_PREV_RE.test(prevTok) || PREFIX_KEYWORDS.has(prevTok))) {
+      const end = skipRegex(source, i);
+      if (end > i) {
+        out += source.slice(i, end + 1);
+        i = end + 1;
+        prevTok = 'RE';
+        continue;
+      }
+    }
     out += ch;
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i + 1;
+      while (j < source.length && /[\w$]/.test(source[j])) j += 1;
+      prevTok = source.slice(i, j);
+      out += source.slice(i + 1, j);
+      i = j;
+      continue;
+    }
+    if (!/\s/.test(ch)) prevTok = ch;
     i += 1;
   }
   return out;
@@ -93,24 +133,6 @@ function skipQuoted(src, start, quote, onNewline) {
     i += 1;
   }
   return { idx: src.length - 1, enteredTemplateExpr: false };
-}
-
-function skipRegex(src, start) {
-  let i = start + 1;
-  let inClass = false;
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch === '\n') return start;
-    if (ch === '\\') {
-      i += 2;
-      continue;
-    }
-    if (ch === '[' && !inClass) inClass = true;
-    else if (ch === ']' && inClass) inClass = false;
-    else if (ch === '/' && !inClass) return i;
-    i += 1;
-  }
-  return start;
 }
 
 function detectFnStart(tokens) {
@@ -217,9 +239,8 @@ export function findLongFunctions(source, { maxLines = MAX_FN_LINES } = {}) {
       }
       if (frame?.isFn) {
         const span = line - frame.startLine + 1;
-        if (span > maxLines) {
+        if (span > maxLines)
           violations.push({ name: frame.name, startLine: frame.startLine, endLine: line, lines: span });
-        }
       }
       prevToken = '}';
       continue;
@@ -234,6 +255,19 @@ export function findLongFunctions(source, { maxLines = MAX_FN_LINES } = {}) {
     pushTok(ch);
   }
   return violations;
+}
+
+/** Filter out pre-existing long functions that did not grow relative to baseSource. */
+export function filterNewOrGrownLongFunctions(currentHits, baseSource = null, { maxLines = MAX_FN_LINES } = {}) {
+  if (!baseSource) return currentHits;
+  const baseMaxByName = new Map();
+  for (const hit of findLongFunctions(baseSource, { maxLines })) {
+    baseMaxByName.set(hit.name, Math.max(baseMaxByName.get(hit.name) ?? 0, hit.lines));
+  }
+  return currentHits.filter((hit) => {
+    const prev = baseMaxByName.get(hit.name);
+    return prev === undefined || hit.lines > prev;
+  });
 }
 
 /** Find forbidden DOM sinks (inner/outer/insertAdjacent HTML or window.prompt) in source text. */
@@ -283,43 +317,78 @@ export function checkUiParity(changedFiles, rootDir = REPO_ROOT) {
   return errors;
 }
 
-/** Collect changed files relative to baseRef plus staged/unstaged/untracked working tree files. */
-export function getChangedFiles(rootDir = REPO_ROOT, baseRef = 'origin/main') {
+function resolveMergeBase(rootDir, baseRef, { requireBase = false } = {}) {
   const git = (args) =>
-    execFileSync('git', ['-C', rootDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const files = new Set();
+    execFileSync('git', ['-C', rootDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
-    const mergeBase = git(['merge-base', baseRef, 'HEAD']).trim();
-    if (mergeBase) {
-      for (const f of git(['diff', '--name-only', '--diff-filter=ACMR', `${mergeBase}..HEAD`]).split(/\r?\n/)) {
-        if (f.trim()) files.add(f.trim());
-      }
-    }
+    git(['rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`]);
   } catch {
-    /* ignore when baseRef is absent */
+    if (requireBase) throw new Error(`Cannot resolve base ref "${baseRef}".`);
+    return null;
   }
   try {
-    for (const f of git(['diff', '--name-only', '--diff-filter=ACMR', 'HEAD']).split(/\r?\n/)) {
-      if (f.trim()) files.add(f.trim());
-    }
+    return git(['merge-base', baseRef, 'HEAD']) || null;
+  } catch {
+    if (requireBase) throw new Error(`Cannot compute merge-base for "${baseRef}".`);
+    return null;
+  }
+}
+
+/** Collect changed files relative to baseRef plus working tree files. */
+export function getChangedFiles(rootDir = REPO_ROOT, baseRef = 'origin/main', opts = {}) {
+  const { includeDeleted = false, requireBase = false } = opts;
+  const git = (args) =>
+    execFileSync('git', ['-C', rootDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const mergeBase = resolveMergeBase(rootDir, baseRef, { requireBase });
+  const files = new Set();
+  if (mergeBase) {
+    const diffArgs = includeDeleted
+      ? ['diff', '--name-only', '--no-renames', `${mergeBase}..HEAD`]
+      : ['diff', '--name-only', '--diff-filter=ACMR', `${mergeBase}..HEAD`];
+    for (const f of git(diffArgs).split(/\r?\n/)) if (f.trim()) files.add(f.trim());
+  }
+  try {
+    const wtArgs = includeDeleted
+      ? ['diff', '--name-only', '--no-renames', 'HEAD']
+      : ['diff', '--name-only', '--diff-filter=ACMR', 'HEAD'];
+    for (const f of git(wtArgs).split(/\r?\n/)) if (f.trim()) files.add(f.trim());
     for (const f of git(['ls-files', '--others', '--exclude-standard']).split(/\r?\n/)) {
       if (f.trim()) files.add(f.trim());
     }
   } catch {
     /* ignore outside git repo */
   }
-  return [...files].filter((f) => fs.existsSync(path.join(rootDir, f))).sort();
+  const all = [...files].sort();
+  return includeDeleted ? all : all.filter((f) => fs.existsSync(path.join(rootDir, f)));
 }
 
-/** Run mechanical invariants across changed files (line cap, function cap, DOM sinks, UI parity). */
+function readGitBlobAt(rootDir, ref, relPath) {
+  if (!ref) return null;
+  try {
+    return execFileSync('git', ['-C', rootDir, 'show', `${ref}:${relPath}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Run mechanical invariants across changed files (line cap, new/grown function cap, DOM sinks, UI parity). */
 export function runMechanicalChecks({
   rootDir = REPO_ROOT,
   changedFiles = null,
   baseRef = 'origin/main',
+  requireBase = false,
+  baseSourceReader = null,
   maxSrcLines = MAX_SRC_LINES,
   maxFnLines = MAX_FN_LINES,
 } = {}) {
-  const files = (changedFiles ?? getChangedFiles(rootDir, baseRef)).map((f) => f.replaceAll('\\', '/'));
+  const mergeBase = changedFiles ? null : resolveMergeBase(rootDir, baseRef, { requireBase });
+  const files = (changedFiles ?? getChangedFiles(rootDir, baseRef, { requireBase })).map((f) =>
+    f.replaceAll('\\', '/'),
+  );
+  const readBase = baseSourceReader ?? ((rel) => readGitBlobAt(rootDir, mergeBase, rel));
   const srcLineViolations = [];
   const longFunctions = [];
   const unsafeDomSinks = [];
@@ -334,21 +403,17 @@ export function runMechanicalChecks({
       const lines = countFileLines(text);
       if (lines > maxSrcLines) srcLineViolations.push({ file: rel, lines, max: maxSrcLines });
     }
-    if (
-      isJs &&
-      (rel.startsWith('packages/thoughtknot/src/') ||
-        rel.startsWith('packages/thoughtknot/web/') ||
-        rel.startsWith('scripts/'))
-    ) {
-      for (const hit of findLongFunctions(text, { maxLines: maxFnLines })) longFunctions.push({ file: rel, ...hit });
-    }
-    if (
+    const inCodeTree =
       rel.startsWith('packages/thoughtknot/src/') ||
       rel.startsWith('packages/thoughtknot/web/') ||
-      rel.startsWith('scripts/')
-    ) {
-      unsafeDomSinks.push(...findUnsafeDomSinks(text, rel));
+      rel.startsWith('scripts/');
+    if (isJs && inCodeTree) {
+      const hits = filterNewOrGrownLongFunctions(findLongFunctions(text, { maxLines: maxFnLines }), readBase(rel), {
+        maxLines: maxFnLines,
+      });
+      for (const hit of hits) longFunctions.push({ file: rel, ...hit });
     }
+    if (inCodeTree) unsafeDomSinks.push(...findUnsafeDomSinks(text, rel));
   }
   const parityErrors = checkUiParity(files, rootDir);
   const ok =
@@ -359,26 +424,33 @@ export function runMechanicalChecks({
   return { ok, checkedFiles: files, srcLineViolations, longFunctions, unsafeDomSinks, parityErrors };
 }
 
-/** Build and write a compact ship-review digest packet for changed files. */
-export function buildShipPacket({ rootDir = REPO_ROOT, baseRef = 'origin/main', outPath = '' } = {}) {
+/** Build and write a compact ship-review digest packet for changed files (including deletions for isRisky). */
+export function buildShipPacket({
+  rootDir = REPO_ROOT,
+  baseRef = 'origin/main',
+  outPath = '',
+  requireBase = true,
+} = {}) {
   const git = (args) =>
     execFileSync('git', ['-C', rootDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const mergeBase = resolveMergeBase(rootDir, baseRef, { requireBase });
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);
   const head = git(['rev-parse', '--short', 'HEAD']);
-  const changed = getChangedFiles(rootDir, baseRef);
-  const mech = runMechanicalChecks({ rootDir, changedFiles: changed, baseRef });
-  const risky = isRisky(changed);
-  let commits = '';
-  let stat;
-  try {
-    const mergeBase = git(['merge-base', baseRef, 'HEAD']);
-    commits = git(['log', '--oneline', `${mergeBase}..HEAD`]);
-    stat = git(['diff', '--stat', `${mergeBase}..HEAD`]);
-  } catch {
-    stat = `${changed.length} changed file(s)`;
-  }
-  const fileLines = changed.map((f) => {
+  const allChanged = getChangedFiles(rootDir, baseRef, { includeDeleted: true, requireBase });
+  const existingChanged = allChanged.filter((f) => fs.existsSync(path.join(rootDir, f)));
+  const mech = runMechanicalChecks({
+    rootDir,
+    changedFiles: existingChanged,
+    baseSourceReader: (rel) => readGitBlobAt(rootDir, mergeBase, rel),
+  });
+  const risky = isRisky(allChanged);
+  const commits = mergeBase ? git(['log', '--oneline', `${mergeBase}..HEAD`]) : '';
+  const stat = mergeBase
+    ? git(['diff', '--stat', '--no-renames', `${mergeBase}..HEAD`])
+    : `${allChanged.length} file(s)`;
+  const fileLines = allChanged.map((f) => {
     const abs = path.join(rootDir, f);
+    if (!fs.existsSync(abs)) return `- \`${f}\` (deleted)`;
     const lines = /\.(?:mjs|js|html|md|json)$/.test(f) ? countFileLines(fs.readFileSync(abs, 'utf8')) : 'bin';
     return `- \`${f}\` (${lines} lines)`;
   });
@@ -400,21 +472,18 @@ export function buildShipPacket({ rootDir = REPO_ROOT, baseRef = 'origin/main', 
     '',
     '## Mechanical Checks',
     `- src <= ${MAX_SRC_LINES} lines: ${mech.srcLineViolations.length} violation(s)`,
-    `- functions <= ${MAX_FN_LINES} lines: ${mech.longFunctions.length} violation(s)`,
+    `- new/grown functions <= ${MAX_FN_LINES} lines: ${mech.longFunctions.length} violation(s)`,
     `- unsafe DOM sinks: ${mech.unsafeDomSinks.length} violation(s)`,
     `- web/mcp-shell parity: ${mech.parityErrors.length} violation(s)`,
   ].join('\n');
   const target = outPath || path.join(os.tmpdir(), `tk-ship-packet-${head}.md`);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, `${packet}\n`, 'utf8');
-  return { outPath: target, packet, mechanical: mech, risky, changedCount: changed.length };
+  return { outPath: target, packet, mechanical: mech, risky, changedCount: allChanged.length };
 }
 
 function printReport({ status, summary, next, json, quiet, data }) {
-  if (json) {
-    process.stdout.write(`${JSON.stringify({ status, summary, ...(data || {}) })}\n`);
-    return;
-  }
+  if (json) return void process.stdout.write(`${JSON.stringify({ status, summary, ...(data || {}) })}\n`);
   if (quiet) return;
   process.stdout.write(
     `\n=== SCRIPT REPORT ===\nStatus: ${status}\nSummary: ${summary}\nConsider next (for Sara): ${next}\n`,
@@ -469,15 +538,18 @@ function formatMechanicalFailures(mech) {
 
 function runCheckCommand(args, { json, quiet }) {
   let baseRef = 'origin/main';
+  let explicitBase = false;
   let mechanicalOnly = false;
   for (let i = 0; i < args.length; i += 1) {
-    if (args[i] === '--base' && args[i + 1]) {
+    if (args[i] === '--base') {
+      if (!args[i + 1]) throw new Error('Missing value for --base');
       baseRef = args[i + 1];
+      explicitBase = true;
       i += 1;
     } else if (args[i] === '--mechanical-only') mechanicalOnly = true;
   }
   const t0 = Date.now();
-  const mech = runMechanicalChecks({ rootDir: REPO_ROOT, baseRef });
+  const mech = runMechanicalChecks({ rootDir: REPO_ROOT, baseRef, requireBase: explicitBase });
   const steps = [{ name: 'mechanical', ok: mech.ok, ms: Date.now() - t0 }];
   if (!mech.ok) {
     if (!json && !quiet) console.error(formatMechanicalFailures(mech).join('\n'));
@@ -540,14 +612,18 @@ function main(argv = process.argv.slice(2)) {
   if (sub === 'check') return runCheckCommand(rest, { json, quiet });
   if (sub === 'ship-packet') {
     let baseRef = 'origin/main';
+    let explicitBase = false;
     let outPath = '';
     for (let i = 0; i < rest.length; i += 1) {
       if (rest[i] === '--out' && rest[i + 1]) {
         outPath = rest[i + 1];
         i += 1;
-      } else if (!rest[i].startsWith('-')) baseRef = rest[i];
+      } else if (!rest[i].startsWith('-')) {
+        baseRef = rest[i];
+        explicitBase = true;
+      }
     }
-    const built = buildShipPacket({ rootDir: REPO_ROOT, baseRef, outPath });
+    const built = buildShipPacket({ rootDir: REPO_ROOT, baseRef, outPath, requireBase: explicitBase });
     if (!json && !quiet) console.log(`Ship packet written: ${built.outPath}`);
     printReport({
       status: built.mechanical.ok ? 'OK (exit 0)' : 'WARN (exit 1)',

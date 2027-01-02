@@ -1,4 +1,4 @@
-// Pure CLI argument parsing, Tier 2 input guards, and --fields projection for tk-cli.mjs (#4007).
+// Pure CLI argument parsing, strict flag allowlists, Tier 2 input guards, and --fields projection for tk-cli.mjs (#4007).
 import fs from 'node:fs';
 import { Refusal, isPlainObject } from './schema.mjs';
 
@@ -15,11 +15,37 @@ export const COMMAND_TO_TOOL = new Map([
   ['link', 'thoughtknot_link'],
 ]);
 
-function readJsonOrStdin(raw, label) {
+const COMMON_CMD_FLAGS = ['why', 'job', 'started-from', 'trust-status', 'topic'];
+const ALLOWED_CMD_FLAGS = {
+  spaces: new Set(COMMON_CMD_FLAGS),
+  search: new Set([...COMMON_CMD_FLAGS, 'query', 'collection', 'goal-id', 'limit', 'pieces']),
+  list: new Set([...COMMON_CMD_FLAGS, 'collection', 'limit', 'offset']),
+  get: new Set([...COMMON_CMD_FLAGS, 'collection', 'id']),
+  'propose-note': new Set([
+    ...COMMON_CMD_FLAGS,
+    'name',
+    'id',
+    'note',
+    'parent-id',
+    'goal-ids',
+    'properties',
+    'spans',
+    'x',
+    'y',
+    'order-idx',
+  ]),
+  'propose-record': new Set([...COMMON_CMD_FLAGS, 'collection', 'id', 'reason', 'record', 'records']),
+  'intake-run': new Set([...COMMON_CMD_FLAGS, 'collection', 'ocr-mode', 'goal-id']),
+  link: new Set([...COMMON_CMD_FLAGS, 'note', 'words', 'at']),
+  'review-diff': new Set([]),
+};
+
+function readJsonOrStdin(raw, label, { expectArray = false } = {}) {
   const text = raw === '-' ? fs.readFileSync(0, 'utf8') : raw;
   try {
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object') throw new Error('expected JSON object or array');
+    if (expectArray && !Array.isArray(parsed)) throw new Error('expected JSON array');
     return parsed;
   } catch (err) {
     throw new Refusal('schema', `Invalid JSON for ${label}: ${err.message}`);
@@ -91,6 +117,10 @@ const copyDefined = (dst, pairs) => {
 };
 
 function buildToolArgs(command, rest, flags) {
+  const allowed = ALLOWED_CMD_FLAGS[command];
+  for (const key of Object.keys(flags)) {
+    if (!allowed?.has(key)) throw new Refusal('schema', `Unknown CLI flag for ${command}: --${key}`);
+  }
   const args = {};
   copyDefined(args, [
     ['why', flags.why],
@@ -135,6 +165,7 @@ function buildToolArgs(command, rest, flags) {
           .filter(Boolean),
       ],
       ['properties', flags.properties ? readJsonOrStdin(flags.properties, '--properties') : undefined],
+      ['spans', flags.spans ? readJsonOrStdin(flags.spans, '--spans', { expectArray: true }) : undefined],
       ['x', flags.x !== undefined ? Number(flags.x) : undefined],
       ['y', flags.y !== undefined ? Number(flags.y) : undefined],
       ['order_idx', flags['order-idx'] !== undefined ? Number(flags['order-idx']) : undefined],
@@ -146,7 +177,7 @@ function buildToolArgs(command, rest, flags) {
       ['id', flags.id],
       ['reason', flags.reason],
       ['record', flags.record ? readJsonOrStdin(flags.record, '--record') : undefined],
-      ['records', flags.records ? readJsonOrStdin(flags.records, '--records') : undefined],
+      ['records', flags.records ? readJsonOrStdin(flags.records, '--records', { expectArray: true }) : undefined],
     ]);
   } else if (command === 'intake-run') {
     copyDefined(args, [
@@ -176,6 +207,7 @@ const OPT_MAP = {
   'omlx-model': 'omlxModel',
 };
 const BOOL_MAP = {
+  '--plugin': 'isPlugin',
   '--dev': 'devMode',
   '--json': 'json',
   '--quiet': 'quiet',
@@ -192,6 +224,7 @@ export function parseTkCliArgs(argv = []) {
     vaultRoot: '',
     configDir: '',
     configPath: '',
+    isPlugin: false,
     devMode: false,
     zone: 'research',
     json: false,
@@ -212,7 +245,9 @@ export function parseTkCliArgs(argv = []) {
       const eq = raw.indexOf('=');
       const key = eq > 0 ? raw.slice(2, eq) : raw.slice(2);
       const val = eq > 0 ? raw.slice(eq + 1) : argv[++i];
-      if (val === undefined) throw new Refusal('schema', `Missing value for --${key}`);
+      if (val === undefined || (eq < 0 && String(val).startsWith('--'))) {
+        throw new Refusal('schema', `Missing value for --${key}`);
+      }
       if (key === 'fields') {
         opts.fields = String(val)
           .split(',')
@@ -221,11 +256,14 @@ export function parseTkCliArgs(argv = []) {
         if (!opts.fields.length) throw new Refusal('schema', '--fields must list at least one field name.');
       } else if (OPT_MAP[key]) opts[OPT_MAP[key]] = val;
       else flags[key] = val;
+    } else if (raw.startsWith('-')) {
+      throw new Refusal('schema', `Unknown CLI flag: ${raw}`);
     } else positional.push(raw);
   }
   opts.command = positional[0] || (opts.reviewDiff ? 'review-diff' : '');
   const rest = positional.slice(1);
   if (opts.command === 'review-diff') {
+    for (const key of Object.keys(flags)) throw new Refusal('schema', `Unknown CLI flag for review-diff: --${key}`);
     opts.reviewDiff = true;
     if (rest[0]) opts.baseRef = rest[0];
     return { opts, toolName: null, toolArgs: {} };
