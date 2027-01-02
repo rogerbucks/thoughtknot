@@ -18,6 +18,7 @@ import {
 } from './stage2-fallback.js';
 import { buildScopedMaps, sayIfNotOpen, syncRootForTopicAndFocus } from './stage2-slash-actions.js';
 import { privateClosed } from './note-research-private.js';
+import { noteOpen } from './app-screens.js';
 import { ALL_AREAS } from './research-scope.js';
 import { unsavedIn } from './unsaved-words.js';
 import { clearFilter, listAreas } from './stage2-scope.js';
@@ -258,9 +259,7 @@ export function createStage2Workspace({
     ...createDoors({ api: listened, userApi: () => saving.listen(findUser()), getZone, saving }),
     checkUrl: host.checkUrl || (() => ''),
     onChecked: host.onChecked || (async () => {}),
-    inkController: null,
-    slashPalette: null,
-    quickLook: null,
+    ...{ inkController: null, slashPalette: null, quickLook: null },
     loadStage: (how) => loadStage(ctx, { moved: how?.moved === true }),
     renderStage: () => renderStage(ctx),
     renderInspector: (nodesById, activeNode) => {
@@ -304,13 +303,7 @@ export function createStage2Workspace({
       return ctx.applyTemporaryOverride({ ...rest, ...(layout ? { layout_mode: layout } : {}) });
     },
     toggleCalmMode: () => {
-      const eff = resolveEffectiveView(
-        shownNote(
-          ctx,
-          local.nodes.find((n) => n.id === local.activeContainerId),
-        ),
-        local.activeOverride,
-      );
+      const eff = resolveEffectiveView(shownNote(ctx, noteOpen(local)), local.activeOverride);
       const { activeContainerId: id, activeOverride: now, beforeCalm: was } = local;
       if (eff.calmMode) return ctx.setOverride(was?.id === id ? was.now : null);
       local.beforeCalm = { id, now };

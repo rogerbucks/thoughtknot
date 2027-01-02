@@ -23,6 +23,7 @@ import {
   remember,
 } from './note-screen-pictures.js';
 import { readWords } from './note-words.js';
+import { isScreen } from './app-screens.js';
 import { isAllAreas } from './research-scope.js';
 import { isOnlyRow } from './all-notes.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
@@ -36,6 +37,7 @@ const say = wordsFor('noteScreenInk', {
   linesYouDrew: { one: 'the line you drew', other: '{count} lines you drew' },
   openNoteArea: 'Open a note or a topic to draw. All research can not hold drawings.',
   openNoteList: 'Open a note or a topic to draw. This list can not hold drawings.',
+  openNoteScreen: 'Make your own copy to draw here. This screen can not hold drawings.',
 });
 
 /** Drawings from before this was kept have no box, so they are round their words as they are round a square. */
@@ -344,9 +346,10 @@ export function bindInk(ctx) {
     // All research is not a stored record, so ink needs a card, a page or an area to belong to.
     canStart: (ev) => {
       const id = ev.target?.closest?.('[data-node-id]')?.dataset?.nodeId || local.activeContainerId;
-      if (!isAllAreas(id) && !isOnlyRow(id)) return true;
-      ctx.setStatus(say(isAllAreas(id) ? 'openNoteArea' : 'openNoteList'));
-      return false;
+      const refusals = { openNoteArea: isAllAreas, openNoteScreen: isScreen, openNoteList: isOnlyRow };
+      const why = Object.keys(refusals).find((key) => refusals[key](id));
+      if (why) ctx.setStatus(say(why));
+      return !why;
     },
   });
 }

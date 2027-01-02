@@ -2,6 +2,7 @@
 // and Move right in the menu of a tab do the same.
 
 import { moveAfter } from './note-view-jobs.js';
+import { canChangeViews } from './note-views.js';
 
 const STARTS = 6;
 
@@ -31,7 +32,13 @@ export function bindTabDrag(ctx, host, { isAcross, handle = null }) {
   };
   host.addEventListener?.('pointerdown', (ev) => {
     const el = ev.target.closest?.('[data-view]');
-    if (!el || ev.button > 0 || !ctx.userApi() || ev.target.closest('input, .tk-view-dots')) return;
+    if (
+      !el ||
+      ev.button > 0 ||
+      !canChangeViews(ctx, ctx.local.activeContainerId) ||
+      ev.target.closest('input, .tk-view-dots')
+    )
+      return;
     if (handle && !ev.target.closest(handle)) return;
     held = { el, id: el.dataset.view, from: at(ev), after: null, isOn: false };
   });
