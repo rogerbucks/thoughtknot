@@ -5,13 +5,16 @@ import { listPlaceableElements, nextChildOrderIndex } from './containers-ui.js';
 import { renderNewTable } from './new-table.js';
 import { choosePlace } from './note-embed-menu.js';
 import { chooseFiles } from './note-files.js';
+import { isScreen } from './app-screens.js';
+import { liveOf, readLive } from './live-search.js';
 import { canHoldItems } from './note-page.js';
+import { titleOfKind } from './record-kinds.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { namesakes, partNote, tellApart, whereItIs } from './note-screen-used.js';
 import { openTimeline } from './note-timeline.js';
 import { isAllAreas } from './research-scope.js';
-import { createSlashHandlers, isMirroredTopicNode, whereToAdd } from './stage2-slash-actions.js';
+import { createSlashHandlers, isMirroredTopicNode, liveToAdd, whereToAdd } from './stage2-slash-actions.js';
 import { tidyMap } from './note-screen-map-tidy.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { sortOf } from './whats-listed.js';
@@ -33,6 +36,7 @@ const say = wordsFor('noteScreenAdd', {
   makeAnother: 'Make another',
   newNote: 'New note: {name}',
   alreadyThoughtknot: 'Already in ThoughtKnot',
+  addTo: 'Add to',
   nameNewNote: 'Name a new note, or find one you have',
   note: 'Note',
   wordsPhotosFiles: 'words, photos, files',
@@ -166,6 +170,9 @@ function renderChooser(ctx, body, run) {
   input.focus?.();
 }
 
+/** Beside a list of records, a note is still a note. It goes in the open note itself. */
+const inNote = ({ local }) => (liveToAdd(local) ? { isSet: true } : {});
+
 /** What to offer for a typed name: the ones that have it first, then a new one, then others that contain it. */
 function renderNamed(ctx, list, name, run) {
   const { doc, local } = ctx;
@@ -185,7 +192,7 @@ function renderNamed(ctx, list, name, run) {
     const where = isHere(n) ? say('noteAlready') : tellApart(local, n) || say('noNote');
     list.appendChild(mk(doc, 'p', 'tk-nm-note', say('one', { where })));
   }
-  const make = () => run(() => createThing(ctx, 'create_element', { kind: 'note', title: name }));
+  const make = () => run(() => createThing(ctx, 'create_element', { kind: 'note', title: name, ...inNote(ctx) }));
   row({ key: 'add-named', label: same.length > 0 ? say('makeAnother') : say('newNote', { name }), run: make });
   if (partNote(local)) list.appendChild(mk(doc, 'p', 'tk-nm-note', partNote(local)));
   const others = usable.filter((n) => !same.includes(n)).slice(0, MAX_NAMED);
@@ -197,9 +204,24 @@ function renderNamed(ctx, list, name, run) {
   }
 }
 
+/** A new record of each kind that the open view lists by itself (#3930). It shows there, and is placed nowhere. */
+function addRecords(ctx, body, run) {
+  const live = liveToAdd(ctx.local);
+  if (!live) return;
+  const { kinds, topic } = readLive(live);
+  body.append(menuHeading(ctx.doc, say('addTo')));
+  for (const kind of kinds) {
+    const action = { kind: 'note', into: liveOf([kind], topic) };
+    const make = () => run(() => createThing(ctx, 'create_element', action, (id) => ctx.openNote(id)));
+    body.append(menuRow(ctx.doc, { key: `add-record-${kind}`, label: titleOfKind(kind), run: make }));
+  }
+}
+
 export function renderAddPanel(ctx, body, { run: runIn, onNewNote }) {
   const { doc, local } = ctx;
   body.textContent = '';
+  addRecords(ctx, body, runIn);
+  if (isScreen(local.activeContainerId)) return;
   const inAll = isAllAreas(local.activeContainerId);
   const input = mk(doc, 'input', 'tk-nm-input');
   input.type = 'text';
@@ -247,7 +269,7 @@ export function renderAddPanel(ctx, body, { run: runIn, onNewNote }) {
     'add-blank',
     say('blankNote'),
     say('opensReadyType'),
-    write({ kind: 'note' }, (id) => ctx.openNote(id)),
+    write({ kind: 'note', ...inNote(ctx) }, (id) => ctx.openNote(id)),
   );
   row(
     'add-text',

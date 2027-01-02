@@ -75,7 +75,7 @@ export function drawTools(ctx, screen, view) {
     );
   else if (isOfRows) body.append(row('p-layout', say('layout'), opens('layout'), layoutName(view.eff.layout_mode)));
   const isDrawing = Boolean(ctx.inkController?.getState().drawMode);
-  const canHold = screen.canHoldHere();
+  const canHold = screen.canAddHere();
   const { activeContainerId: id } = ctx.local;
   const draw = closing(() => ctx.toggleDraw(undefined, { picks: true }));
   body.append(

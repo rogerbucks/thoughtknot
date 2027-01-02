@@ -1,4 +1,5 @@
 // The round + button beside the pen. It makes a note where the user is, and says where that is (#3853).
+import { screenNote } from './app-screens.js';
 import { dropInLane, laneOf } from './note-group-drop.js';
 import { groupsIn } from './note-options.js';
 import { createThing } from './note-screen-add.js';
@@ -34,7 +35,8 @@ export function newNotePlace(ctx) {
   const selected = nodeOf(local.selectedNodeId);
   const near = selected ? [selected, nodeOf(local.selectedIn)] : [nodeOf(local.picked?.holder)];
   const into = near.find((n) => n?.role === 'container' && canTakeItems(ctx, n));
-  return into ?? whereToAdd(local);
+  // One of the app's own screens is no place, but it has lanes, and says which records are made there.
+  return into ?? whereToAdd(local) ?? screenNote(local.activeContainerId);
 }
 
 /** A board of its own, and not one that is shown in the words of a note. */

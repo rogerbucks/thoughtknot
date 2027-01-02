@@ -178,3 +178,33 @@ test('a fact of a record has no name or kind to change, and can be taken off tha
   await fx.pressKeyed('field-off');
   assert.equal(JSON.parse(fx.repo.getNode('frost').content_json).severity, undefined);
 });
+
+test('only records can be added to a screen: of each kind in its list, and in the lane that was pressed', async (t) => {
+  const fx = await start(t);
+  const count = () => fx.db.db.prepare('SELECT count(*) AS n FROM nodes').get().n;
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  await fx.pressKeyed('add');
+  assert.equal(fx.byKey('add-group'), undefined);
+  assert.equal(fx.byKey('add-name'), undefined);
+  await fx.pressKeyed('add-record-outcomes');
+  const made = fx.db.db.prepare("SELECT * FROM nodes WHERE kind = 'outcomes' AND id <> 'full'").all();
+  assert.deepEqual(
+    made.map((one) => one.topic),
+    ['garden'],
+  );
+  await fx.ws.focusContainer(STRATEGY);
+  await untilQuiet();
+  await fx.pressKeyed(`view-${STRATEGY}|situations`);
+  const { runSlash } = await import('../web/stage2-workspace-actions.js');
+  const before = count();
+  await runSlash(fx.ctx, { action: { type: 'create_container', kind: 'section' } });
+  assert.equal(count(), before, 'a group would be in no note');
+  const { kind } = fx.ctx.local.nodes.find((n) => n.id === 'frost');
+  const lane = fx.all().find((el) => el.classList.contains('tk-lane') && /high/i.test(fx.words(el)));
+  fx.ctx.local.laneAt = { note: STRATEGY, key: lane.dataset.lane };
+  await fx.pressKeyed('new-note');
+  const [risk, ...others] = fx.db.db.prepare('SELECT * FROM nodes WHERE kind = ? AND id <> ?').all(kind, 'frost');
+  const first = risk ?? fx.db.db.prepare("SELECT * FROM nodes WHERE kind IN ('situations', 'issues')").get();
+  assert.equal(others.length, 0);
+  assert.equal(JSON.parse(first.content_json).severity, 'high');
+});

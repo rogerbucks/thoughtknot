@@ -258,3 +258,26 @@ test('a view that looked in a topic goes for good when the topic does', async (t
   dropSourced(fx.db.db, ['garden']);
   assert.equal(rows(fx, 'app:view').length, 0);
 });
+
+test('beside a list of records, a record and a blank note can both be added, and each is what it says', async (t) => {
+  const fx = await start(t);
+  const placed = () =>
+    fx.db.db
+      .prepare("SELECT n.kind FROM placements p JOIN nodes n ON n.id = p.child_id WHERE p.parent_id = 'plan'")
+      .pluck()
+      .all();
+  const at = placed().length;
+  await fx.choose('risks');
+  await fx.pressKeyed('add');
+  await fx.pressKeyed('add-blank');
+  assert.equal(placed().length, at + 1, 'the note is in the open one');
+  const risks = () => fx.db.db.prepare("SELECT COUNT(*) FROM nodes WHERE kind = 'risks'").pluck().get();
+  assert.equal(risks(), 2);
+  fx.ctx.openNote('plan');
+  await untilQuiet();
+  const before = placed().length;
+  await fx.pressKeyed('add');
+  await fx.pressKeyed('add-record-risks');
+  assert.equal(risks(), 3);
+  assert.equal(placed().length, before);
+});
