@@ -137,7 +137,6 @@
       const res = await callTool('thoughtknot_app_snapshot', {});
       if (res?.structuredContent) onSnapshot?.(res.structuredContent);
     };
-
     const ensureStage2 = () => {
       if (stage2Ws) return stage2Ws;
       const mod = window.__TK_STAGE2_WORKSPACE__;
@@ -165,8 +164,7 @@
           // The rest of the app keeps its own copies, and would save an older one over a new check.
           onChecked: readAgain,
           onClose: () => closeNotesOverlay(),
-          // Strategy has a screen of its own here, so only what the user chose opens instead.
-          startsWith: () => 'chosen',
+          startsWith: () => 'chosen', // Strategy has a screen of its own here.
           onNewNote,
           onToggleDetails: (open) => {
             if (els.stage2Side) els.stage2Side.hidden = !open;
