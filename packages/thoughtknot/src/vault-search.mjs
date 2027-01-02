@@ -4,7 +4,8 @@ import { maybePiece, readHolders } from './core-repo-listed.mjs';
 import { plainSnippet, showsPlaces } from './embed-privacy.mjs';
 import { withoutReasons } from './reasons.mjs';
 import { onlyReadable } from './search-readable.mjs';
-import { rowCollection, sanitizeFts } from './sqlite-vault-helpers.mjs';
+import { rowCollection } from './sqlite-vault-helpers.mjs';
+import { wordsToFind } from './search-lines.mjs';
 
 /** The words around a match. A reason can name what this assistant may not read, so none is quoted here. */
 function snippetOf({ content_json: raw, _snippet: found }, query) {
@@ -50,7 +51,7 @@ export function searchVault(
     everyMatch = false,
   } = {},
 ) {
-  const words = sanitizeFts(rawQuery);
+  const words = wordsToFind(db, rawQuery);
   if (!words) return [];
   const visible = all([
     ...(Array.isArray(allowedCollections) ? [oneOf(COLLECTION, allowedCollections)] : []),
@@ -73,12 +74,12 @@ export function searchVault(
     .prepare(
       `SELECT n.*, snippet(nodes_fts,1,'[',']','...',14) AS _snippet, bm25(nodes_fts) AS _rank
        FROM nodes_fts JOIN nodes n ON n.rowid=nodes_fts.rowid
-       WHERE nodes_fts MATCH ? AND n.deleted_at IS NULL AND ${visible.sql}
+       WHERE ${words.sql} AND n.deleted_at IS NULL AND ${visible.sql}
          AND ((${wanted.sql})${flat ? '' : ` OR ${maybePiece('n')}`})
        ORDER BY ${maybePiece('n')}, _rank LIMIT ${MAX_MATCHES}`,
     )
-    .all(words, ...visible.params, ...wanted.params);
-  const rows = onlyReadable(matching, words);
+    .all(...words.params, ...visible.params, ...wanted.params);
+  const rows = onlyReadable(matching, words.onlyPlain);
   // Notes are read first, so that a drawing with many pieces never crowds them out.
   rows.sort((a, b) => a._rank - b._rank);
   const matches = rows.map((node) => ({ node }));
