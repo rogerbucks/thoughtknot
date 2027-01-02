@@ -223,9 +223,10 @@ export function buildWorkbackGraph({ stores = {}, relations = [] } = {}) {
  * Traces a goal's backward dependency chain deterministically:
  * - Removes DFS back-edges to yield an acyclic DAG and explicit cycle list.
  * - Uses bounded iterative relaxation so tightened deadlines propagate across diamonds.
+ * - Takes the day from `triedDays`, where there is one, in place of an item's own.
  * - Computes critical path via O(V + E) memoized longest-path on the DAG.
  */
-export function traceGoalChain(goal, graph, deadline) {
+export function traceGoalChain(goal, graph, deadline, triedDays = {}) {
   const color = new Map();
   const reach = new Set([goal.id]);
   const dagPrereqs = new Map();
@@ -267,7 +268,7 @@ export function traceGoalChain(goal, graph, deadline) {
       const dur = pn?.durationDays || 1;
       let changed = false;
       // It has to be ready for what comes after it, and on its own day where that is earlier. What is done has no day left.
-      const own = pn && !WB_MET.has(pn.status) ? pn.due : '';
+      const own = pn && !WB_MET.has(pn.status) ? wbIsoDate(triedDays?.[pid]) || pn.due : '';
       const finish = pStart && own ? (own < pStart ? own : pStart) : pStart || pn?.due || '';
       if (finish && (!lf.has(pid) || finish < lf.get(pid))) {
         lf.set(pid, finish);

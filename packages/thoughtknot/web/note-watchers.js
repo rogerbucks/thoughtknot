@@ -206,7 +206,9 @@ function drawOne(ctx, base, watcher, { isOpen = false, fresh = null, words: told
   const isNew = Boolean(fresh);
   const drafts = draftsOf(ctx, base);
   const onType = (key, value) => {
-    const typed = { ...drafts.get(fresh.kind)?.typed, [key]: value };
+    // What was typed last comes last, because an address brings the sites that may be read.
+    const { [key]: _was, ...others } = drafts.get(fresh.kind)?.typed ?? {};
+    const typed = { ...others, [key]: value };
     const now = withTyped(fresh.watcher, typed);
     for (const part of Object.keys(watcher)) delete watcher[part];
     Object.assign(watcher, now);

@@ -12,7 +12,7 @@ import { openAddSource } from './note-add-source.js';
 import { openDraftGoals } from './note-draft-goals.js';
 import { openWorkBack } from './note-work-back.js';
 import { openWatchers } from './note-watchers.js';
-import { addWhatIf } from './what-if.js';
+import { addWhatIf, onceAtATime } from './what-if.js';
 import { nameOf, renameView, showView } from './note-view-jobs.js';
 import { bindTabDrag } from './note-tab-drag.js';
 import { wordsFor } from './words.js';
@@ -168,7 +168,8 @@ const TOOLS = {
   draftGoals: openDraftGoals,
   addSource: openAddSource,
   watchers: openWatchers,
-  whatIf: (ctx) => ctx.screen.run(() => addWhatIf(ctx)),
+  // The one that is being made counts from the press, and not from when its turn comes.
+  whatIf: (ctx) => onceAtATime(ctx, 'whatIfPressed', () => ctx.screen.run(() => addWhatIf(ctx))),
 };
 
 /** An assistant's window has no door of the user's, and these go in by it. */

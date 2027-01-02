@@ -586,6 +586,13 @@ test('a second press makes no second copy or what-if, and who has gone on stays 
   assert.equal(named('My Strategy'), 1);
   ctx.openNote(STRATEGY);
   await untilQuiet();
+  await Promise.all([fx.press('screen-whatIf'), fx.press('screen-whatIf')]);
+  await untilQuiet();
+  assert.equal(named('What if'), 1, 'two quick presses');
+  fx.db.db.prepare("UPDATE nodes SET title = 'Before' WHERE title = 'What if'").run();
+  await ctx.loadStage();
+  ctx.openNote(STRATEGY);
+  await untilQuiet();
   const making = Promise.all([addWhatIf(ctx), addWhatIf(ctx), copyScreen(ctx, STRATEGY)]);
   ctx.openNote('*screen:plan');
   await making;
