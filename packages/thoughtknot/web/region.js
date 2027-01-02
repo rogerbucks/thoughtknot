@@ -275,6 +275,24 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     return at ? inWords('medium')(at, { timeStyle: 'short', ...clock, ...zone }) : '';
   };
 
+  /** Relative time from `now` in the user's locale, falling back to `dayOfInstant` if `RelativeTimeFormat` is absent. */
+  const relative = (instant, now = new Date()) => {
+    const at = instantOf(instant);
+    const ref = instantOf(now);
+    if (!at || !ref) return '';
+    if (typeof Intl.RelativeTimeFormat !== 'function') return dayOfInstant(instant);
+    const diffSec = Math.round((at.getTime() - ref.getTime()) / 1000);
+    const abs = Math.abs(diffSec);
+    const rtf = kept(Intl.RelativeTimeFormat, { numeric: 'auto', style: 'long' });
+    if (abs < 60) return rtf.format(0, 'second');
+    if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
+    if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
+    if (abs < 86400 * 7) return rtf.format(Math.round(diffSec / 86400), 'day');
+    if (abs < 86400 * 30) return rtf.format(Math.round(diffSec / (86400 * 7)), 'week');
+    if (abs < 86400 * 365) return rtf.format(Math.round(diffSec / (86400 * 30)), 'month');
+    return rtf.format(Math.round(diffSec / (86400 * 365)), 'year');
+  };
+
   const firstDay = Number(set.firstDay ?? weekStart(locale));
 
   return Object.freeze({
@@ -340,6 +358,7 @@ export function makeRegion(saved = {}, device = deviceNow()) {
     today,
     time,
     moment,
+    relative,
     /** The twelve months of the ordinary calendar, January first. Styles: short, long, narrow. */
     months: (style = 'long') =>
       Array.from({ length: 12 }, (_, i) =>

@@ -6,7 +6,7 @@ import { isScreen } from './app-screens.js';
 import { clearFilterOf, groupsIn, leftIn } from './note-options.js';
 import { renderExternalRefCard } from './altitude-and-media-ui.js';
 import { keptOf } from './kept-ink.js';
-import { extractContainerLeadInfo, renderContainerLeadBody } from './container-render-views.js';
+import { extractContainerLeadInfo, renderContainerLeadBody, renderUpdatedTime } from './container-render-views.js';
 import { renderUnifiedMultimediaBody } from './multimedia-block-view.js';
 import { isOthers, onlyOthers, renderFacts } from './other-records.js';
 import { returnToField } from './note-fields.js';
@@ -44,6 +44,8 @@ const say = wordsFor('notePage', {
   letGo: 'Let go of {what}',
   letGoWords: 'Let go of the words',
   discard: 'Discard',
+  updated: 'Updated {ago} · {when}',
+  updatedJustNow: 'Updated just now · {when}',
 });
 
 /** Whether a note is one that holds others. A plain note becomes one with its first item. Other records are only a list. */
@@ -79,15 +81,23 @@ export function summaryOf(node) {
 /** The classes of the open one. A note is a sheet of paper. A topic, and a list that is made from others, is not. */
 export const rootLook = (node) => ` is-root${node._virtual || isMirroredTopicNode(node) ? '' : ' is-sheet'}`;
 
+const renderUpdatedLine = (doc, node) =>
+  renderUpdatedTime(doc, node, 'tk-note-updated', ({ isRecent, when, relative }) => ({
+    text: isRecent ? say('updatedJustNow', { when }) : say('updated', { ago: relative(), when }),
+    title: when,
+  }));
+
 /** Draws the open note's own part. `view` carries what the tree was drawn with: edges, strokes, zone and callbacks. */
 export function renderNotePage(doc, node, frame, view) {
   const { callbacks } = view;
   const page = mk(doc, 'div', 'tk-note-page');
+  const isRoot = frame.classList?.contains('is-root') && !node._virtual;
+  if (isRoot) page.append(...[renderUpdatedLine(doc, node)].filter(Boolean));
   const tags = extractNodeTags(node);
   if (tags.length > 0) {
     page.appendChild(renderTagChips({ doc, tags, readOnly: true, onClickTag: callbacks.onFilterByTag }));
   }
-  const fields = frame.classList?.contains('is-root') && !node._virtual && callbacks.renderFields?.(node);
+  const fields = isRoot && callbacks.renderFields?.(node);
   if (fields) page.appendChild(fields);
   page.append(...[renderFacts(doc, node)].filter(Boolean));
   const rowOf = node.kind === 'row_note' && callbacks.renderRowOf?.(node);
@@ -98,13 +108,12 @@ export function renderNotePage(doc, node, frame, view) {
     page.appendChild(callbacks.renderData(node, { readOnly: view.readOnly }));
   } else if (!node._virtual) {
     // With no blocks, the words here would be the summary a second time.
-    const showBlocks = blocksOf(node).length > 0 || !summaryOf(node);
     const body = renderUnifiedMultimediaBody({
       ...view,
       doc,
       node,
       asPage: true,
-      showBlocks,
+      showBlocks: blocksOf(node).length > 0 || !summaryOf(node),
       hasFieldRow: Boolean(fields),
     });
     if (body.children.length > 0) page.appendChild(body);
@@ -124,7 +133,7 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
   // A note that was just made in a lane has a value already, and is still there to be written in.
   const isJustMade = ctx.local.justMade === activeNode.id;
   const isMore = (el) =>
-    !['tk-fields', 'tk-dt-of'].some((cls) => el.classList.contains(cls)) ||
+    !['tk-fields', 'tk-dt-of', 'tk-note-updated'].some((cls) => el.classList.contains(cls)) ||
     (!isJustMade && el.querySelector('input, select, textarea'));
   const hasOwn = [...(page?.children || [])].some(isMore) || Boolean(ui.treeHost.querySelector?.('.tk-container-lead'));
   const box = mk(doc, 'div', 'tk-note-none');

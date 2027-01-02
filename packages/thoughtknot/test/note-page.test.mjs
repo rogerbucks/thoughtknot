@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderContainerTree } from '../web/container-renderer.js';
-import { showsOwnInk } from '../web/container-render-views.js';
+import { renderLeafElement, showsOwnInk } from '../web/container-render-views.js';
+import { renderNotePage } from '../web/note-page.js';
 import { renderWorkspaceInk } from '../web/ink-anywhere.js';
 import { renderUnifiedMultimediaBody } from '../web/multimedia-block-view.js';
 import { createStage2Workspace } from '../web/stage2-workspace.js';
@@ -422,4 +423,78 @@ test('beside an assistant, keeping a copy is not offered, because only the user 
   assert.ok(own.byKey('more-freeze'));
   const other = await open('diary', { host: { userApi: () => null } });
   assert.equal(other.byKey('more-freeze'), undefined);
+});
+
+test('open real note shows updated timestamp line, while virtual and undated notes omit it', async () => {
+  const recentIso = new Date(Date.now() - 5_000).toISOString();
+  const olderIso = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+  const nodes = [
+    holder('garden', {
+      updated_at: olderIso,
+      content_json: { text: 'All beds.' },
+      properties_json: { tags: ['spring'] },
+    }),
+    plain('diary', { updated_at: recentIso }),
+    plain('undated'),
+  ];
+  const placements = [
+    { id: 'p-1', parent_id: 'garden', child_id: 'diary', order_idx: 0, rev: 1 },
+    { id: 'p-2', parent_id: 'garden', child_id: 'undated', order_idx: 1, rev: 1 },
+  ];
+  const fx = await open('garden', { nodes, placements });
+  const [page] = fx.byClass('tk-note-page');
+  const [updatedEl] = fx.all(page).filter((el) => el.classList.contains('tk-note-updated'));
+  assert.equal(updatedEl.tagName, 'TIME');
+  assert.equal(updatedEl.getAttribute('datetime'), olderIso);
+  assert.ok(updatedEl.title.length > 0);
+  assert.match(updatedEl.textContent, /^Updated .+ · /);
+  assert.equal(page.children[0], updatedEl);
+
+  await fx.ws.focusContainer('diary');
+  const [recentEl] = fx.byClass('tk-note-updated');
+  assert.match(recentEl.textContent, /^Updated just now · /);
+  assert.equal(fx.byClass('tk-write-here').length, 1, 'empty note with updated_at still offers writing');
+
+  await fx.ws.focusContainer('undated');
+  assert.equal(fx.byClass('tk-note-updated').length, 0);
+
+  const doc = makeFakeDoc();
+  const virtualFrame = doc.createElement('div');
+  virtualFrame.classList.add('is-root');
+  renderNotePage(doc, { id: 'v-1', _virtual: true, updated_at: recentIso }, virtualFrame, { callbacks: {} });
+  assert.equal(virtualFrame.querySelectorAll('.tk-note-updated').length, 0);
+});
+
+test('renderLeafElement shows compact updated age with full timestamp tooltip when updated_at is set', () => {
+  const doc = makeFakeDoc();
+  const recentIso = new Date(Date.now() - 5_000).toISOString();
+  const olderIso = new Date(Date.now() - 2 * 86400 * 1000).toISOString();
+
+  const card = renderLeafElement(doc, plain('c1', { title: 'Card 1', updated_at: olderIso }), {
+    readOnly: true,
+    altitude: { band: 'strategy', explicit: true },
+    callbacks: {},
+  });
+  const head = card.querySelector('.tk-element-head');
+  const time = head.querySelector('.tk-element-updated');
+  assert.equal(time.tagName, 'TIME');
+  assert.equal(time.getAttribute('datetime'), olderIso);
+  assert.match(time.title, /^Updated /);
+  assert.ok(time.textContent.length > 0);
+  assert.equal(head.children.at(-1), time);
+
+  const recentCard = renderLeafElement(doc, plain('c2', { updated_at: recentIso }), {
+    readOnly: true,
+    callbacks: {},
+  });
+  assert.equal(recentCard.querySelector('.tk-element-updated').textContent, 'Just now');
+
+  const undated = renderLeafElement(doc, plain('c3'), { readOnly: true, callbacks: {} });
+  assert.equal(undated.querySelector('.tk-element-updated'), null);
+
+  const virtual = renderLeafElement(doc, plain('c4', { _virtual: true, updated_at: recentIso }), {
+    readOnly: true,
+    callbacks: {},
+  });
+  assert.equal(virtual.querySelector('.tk-element-updated'), null);
 });

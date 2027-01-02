@@ -75,6 +75,23 @@ test('a stored day never moves with the time zone, and one that is not a day com
   assert.equal(on('en-AU').moment(null), '');
 });
 
+test('relative formats instants from seconds to years and returns empty for invalid inputs', () => {
+  const au = on('en-AU');
+  const now = new Date('2027-01-15T12:00:00Z');
+  assert.equal(au.relative('2027-01-15T11:59:30Z', now), 'now');
+  assert.equal(au.relative('2027-01-15T11:55:00Z', now), '5 minutes ago');
+  assert.equal(au.relative('2027-01-15T09:00:00Z', now), '3 hours ago');
+  assert.equal(au.relative('2027-01-14T12:00:00Z', now), 'yesterday');
+  assert.equal(au.relative('2027-01-12T12:00:00Z', now), '3 days ago');
+  assert.equal(au.relative('2027-01-01T12:00:00Z', now), '2 weeks ago');
+  assert.equal(au.relative('2026-11-16T12:00:00Z', now), '2 months ago');
+  assert.equal(au.relative('2025-01-15T12:00:00Z', now), '2 years ago');
+  assert.equal(au.relative(null, now), '');
+  assert.equal(au.relative('', now), '');
+  assert.equal(au.relative('not-a-date', now), '');
+  assert.equal(au.relative('2027-01-15T12:00:00Z', 'bad'), '');
+});
+
 test('a saved setting that makes no sense is left out', () => {
   const saved = { language: '??', region: 'Brisbane', clock: '25', timeZone: 'Mars/Base', currency: 'dollars', x: 1 };
   assert.deepEqual(cleanRegion(saved), {});
