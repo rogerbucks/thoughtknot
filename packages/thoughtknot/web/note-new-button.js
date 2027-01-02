@@ -76,6 +76,10 @@ const labelOf = (ctx) => {
   return lane ? say('newInLane', { note: quoted(place), lane: lane.name }) : say('newIn', { note: quoted(place) });
 };
 
+/** The same for a menu, which only says where when it makes a record and no note. */
+export const newLabel = (ctx) =>
+  liveToAdd(ctx.local, { into: newNotePlace(ctx)?.id }) ? labelOf(ctx) : say('newNote');
+
 async function makeNote(ctx) {
   const place = newNotePlace(ctx);
   const into = place?.id;

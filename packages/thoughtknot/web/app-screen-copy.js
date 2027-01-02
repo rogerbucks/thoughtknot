@@ -43,7 +43,9 @@ export async function copyScreen(ctx, id) {
         if (view.id === open) setOpenView(ctx, made, row.id);
       }
       // The rest of what was tried is kept beside a note, for all of its tabs.
-      await keepBeside(ctx, made, withoutLook(views.find((view) => view.id === open).draft ?? {}));
+      // Where two tabs differ, the open one counts.
+      const inOrder = views.toSorted((a, b) => (a.id === open) - (b.id === open));
+      await keepBeside(ctx, made, Object.assign({}, ...inOrder.map((view) => withoutLook(view.draft ?? {}))));
       await ctx.loadStage();
     });
     await goTo(ctx, made);

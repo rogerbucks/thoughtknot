@@ -233,7 +233,14 @@ test('More offers nothing for a screen that only a stored note can do', async (t
   await fx.pressKeyed('more');
   for (const key of ['note-archive', 'note-earlier', 'more-freeze', 'note-delete', 'note-remind', 'note-comments'])
     assert.equal(fx.byKey(key), undefined, key);
-  assert.ok(fx.byKey('more-copy'), 'it can be printed');
+  await fx.pressKeyed('more-copy');
+  assert.ok(fx.byKey('copy-do'), 'it can be printed');
+  await fx.pressKeyed('copy-text');
+  assert.ok(fx.byKey('copy-do'));
+  const { noteAsMarkdown } = await import('../web/note-markdown.js');
+  const { screenNote } = await import('../web/app-screens.js');
+  const { text } = noteAsMarkdown(fx.ctx, screenNote(STRATEGY), 'hierarchy');
+  for (const words of ['# Strategy', 'Eat from the garden', 'Harvest']) assert.ok(text.includes(words), text);
   assert.equal(rows(fx).length, 0);
 });
 
@@ -245,13 +252,16 @@ test('a setting that a note keeps beside it is tried with the look, and goes wit
   assert.equal(optionsOf(fx.ctx, STRATEGY).magnets, false);
   assert.equal(optionsOf(fx.ctx, STRATEGY).linked.centre, 'eat');
   assert.equal(rows(fx).length, 0);
+  await fx.pressKeyed(`view-${STRATEGY}|records`);
   await fx.pressKeyed('screen-copy');
   const kept = rows(fx).filter((row) => row.owner_id === 'app:options');
   assert.deepEqual(
     kept.map((row) => JSON.parse(row.deltas_json).magnets),
     [false],
   );
-  assert.equal(optionsOf(fx.ctx, fx.ctx.local.activeContainerId).linked.centre, 'eat');
+  // The middle is a part of how the one tab looks.
+  const [map] = rows(fx).filter((row) => row.owner_id === 'app:view');
+  assert.equal(JSON.parse(map.deltas_json).linked.centre, 'eat');
 });
 
 test('a list that fills itself is not kept as a dated copy, and it says why', async (t) => {
@@ -259,4 +269,21 @@ test('a list that fills itself is not kept as a dated copy, and it says why', as
   const { copyNow } = await import('../web/kept-copy.js');
   await fx.pressKeyed(`side-${STRATEGY}`);
   await assert.rejects(copyNow(fx.ctx, STRATEGY), /fills itself/);
+});
+
+test('another layout and back again, and Undo of something else, leave the screen open', async (t) => {
+  const fx = await start(t);
+  const { pickLayout } = await import('../web/note-layout-keep.js');
+  const { refresh } = await import('../web/note-screen-undo.js');
+  await fx.pressKeyed(`side-${STRATEGY}`);
+  for (const mode of ['table', 'hierarchy']) {
+    pickLayout(fx.ctx, mode);
+    await fx.ctx.local.optionsSaved;
+    await untilQuiet();
+  }
+  assert.equal(fx.byKey('screen-putBack'), undefined, 'it is as it was');
+  await refresh(fx.ctx);
+  await untilQuiet();
+  assert.equal(fx.ctx.local.activeContainerId, STRATEGY);
+  assert.deepEqual(fx.shown(), ['eat', 'full', 'harvest']);
 });

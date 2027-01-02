@@ -55,6 +55,9 @@ export const screenNote = (id) =>
     ? { id, role: 'container', kind: 'app_screen', title: screenTitle(id), default_layout: 'flow', _virtual: true }
     : null;
 
+/** The note that is open, also where that is a screen, which is in no list of stored notes. */
+export const noteOpen = ({ nodes, activeContainerId: id }) => nodes.find((n) => n.id === id) ?? screenNote(id);
+
 /** Adds the screens to the notes that can be opened. */
 export function addScreens(nodesById) {
   for (const id of SCREEN_IDS) nodesById.set(id, screenNote(id));

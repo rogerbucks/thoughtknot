@@ -5,7 +5,7 @@ import { helpItem } from './app-help.js';
 import { openPalette } from './app-palette.js';
 import { layoutName } from './layout-picker.js';
 import { everythingButton } from './less-on-screen.js';
-import { makeNewNote } from './note-new-button.js';
+import { makeNewNote, newLabel } from './note-new-button.js';
 import { bindKept } from './kept-copy.js';
 import { bindNavigate } from './note-navigate.js';
 import { canHoldItems } from './note-page.js';
@@ -85,7 +85,7 @@ export function drawTools(ctx, screen, view) {
       ? [
           row(
             'p-note',
-            say('newNote'),
+            newLabel(ctx),
             closing(() => makeNewNote(ctx, screen)),
           ),
           row('p-add', say('addOther'), opens('add'), say('addHas')),
