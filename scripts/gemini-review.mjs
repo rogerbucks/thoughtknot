@@ -4,7 +4,7 @@
 // Fetches PR metadata/comments and diff via `gh`, sends a bounded diff (risky files first) to the Gemini REST API with
 // structured JSON output, and writes the review JSON and execution status file without exposing API keys in URLs/logs.
 //
-// Env: GEMINI_API_KEY (required), GEMINI_REVIEW_MODEL (default: gemini-2.5-pro),
+// Env: GEMINI_API_KEY (required), GEMINI_REVIEW_MODEL (default: gemini-3.8-flash),
 //      REPO, PR_NUMBER, REVIEW_OUT, EXECUTION_FILE
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTH_ERROR_RE, QUOTA_ERROR_RE, isRisky } from './review-gate.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-pro';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_MAX_DIFF_CHARS = 180_000;
 
 export const REVIEW_RESPONSE_SCHEMA = {
@@ -270,7 +270,6 @@ export async function callGeminiReview({
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: REVIEW_RESPONSE_SCHEMA,
-        temperature: 0.1,
       },
     }),
     signal: AbortSignal.timeout(timeoutMs),

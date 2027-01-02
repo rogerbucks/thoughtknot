@@ -121,7 +121,7 @@ test('quota exhaustion inspects only SDK result error fields and ignores untrust
 
 test('quota exhaustion handles Gemini status objects strictly for quota vs auth/invalid-key errors', () => {
   const statusJson = (obj) => JSON.stringify({ type: 'gemini_review', ...obj });
-  assert.equal(isQuotaExhausted(statusJson({ ok: true, model: 'gemini-2.5-pro' })), false);
+  assert.equal(isQuotaExhausted(statusJson({ ok: true, model: 'gemini-3.8-flash' })), false);
   assert.equal(
     isQuotaExhausted(
       statusJson({

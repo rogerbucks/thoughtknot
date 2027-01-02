@@ -95,7 +95,7 @@ test('callGeminiReview sends key only in header, enforces responseSchema, ignore
 
   const result = await callGeminiReview({
     apiKey: fakeKey,
-    model: 'gemini-2.5-pro',
+    model: DEFAULT_GEMINI_MODEL,
     prompt: 'Review this diff',
     fetchImpl: async (url, init) => {
       calls.push({ url, init });
@@ -127,7 +127,8 @@ test('callGeminiReview sends key only in header, enforces responseSchema, ignore
   assert.equal(sentBody.generationConfig.responseMimeType, 'application/json');
   assert.deepEqual(sentBody.generationConfig.responseSchema, REVIEW_RESPONSE_SCHEMA);
   assert.deepEqual(result.review, validReview);
-  assert.equal(result.model, 'gemini-2.5-pro');
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.8-flash');
+  assert.equal(result.model, DEFAULT_GEMINI_MODEL);
 
   await assert.rejects(
     () =>
