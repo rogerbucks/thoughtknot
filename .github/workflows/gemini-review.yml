@@ -138,11 +138,16 @@ jobs:
             echo "::error::Gemini review step exited with outcome '${GEMINI_OUTCOME}', so the result does not count."
             exit 1
           fi
-          # Only when REVIEW produced no valid structured verdict (never on a serious finding!) and main's own trusted
-          # gate supports `quota`, check whether Gemini hit rate or quota limits.
+          # Only when REVIEW produced no valid structured verdict (never on a serious finding!) and the gate supports
+          # Gemini `quota` detection (using the temporary PR copy only while main lacks `gemini_review`), check whether
+          # Gemini hit rate or quota limits.
           has_structured=$(python3 -I -c 'import json, os; r = json.loads(os.environ.get("REVIEW") or "null"); print("true" if isinstance(r, dict) and isinstance(r.get("summary"), str) and isinstance(r.get("findings"), list) else "false")' 2>/dev/null || echo "false")
-          if [ "$has_structured" != "true" ] && [ -f from-main/scripts/review-gate.mjs ] && grep -q "command === 'quota'" from-main/scripts/review-gate.mjs 2>/dev/null; then
-            is_quota=$(node from-main/scripts/review-gate.mjs quota || echo "false")
+          quota_gate=from-main/scripts/review-gate.mjs
+          if [ ! -f "$quota_gate" ] || ! grep -q "gemini_review" "$quota_gate" 2>/dev/null; then
+            quota_gate=/tmp/pr-review-scripts/review-gate.mjs
+          fi
+          if [ "$has_structured" != "true" ] && [ -f "$quota_gate" ] && grep -q "command === 'quota'" "$quota_gate" 2>/dev/null; then
+            is_quota=$(node "$quota_gate" quota || echo "false")
             if [ "$is_quota" = "true" ]; then
               echo "quota_fallback=true" >> "$GITHUB_OUTPUT"
               echo "::error title=Gemini quota exhausted::Gemini hit a rate or quota limit before producing a review. Flagging review-quota-fallback for SHA-matched backup review."
