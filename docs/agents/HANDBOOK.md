@@ -43,8 +43,17 @@ Roger approved this plan on 22 Dec 2026: great quality at lower cost.
 | Fixed, scripted checks, and the review of each pull request | Hydrogen / flash      | Sonnet (default) |
 | Read-only checks that are easy to verify, and wide searches | flash or flash_lite   | Haiku (default)  |
 
-- **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
-  search would fill it. Otherwise it costs more and loses detail.
+- **Keep the main session thin (~25K-35K tokens).** Any task reading `>3` files or writing `>150` lines delegates
+  discovery to a read-only `scout`/`research` helper (`flash` / Haiku, returning `<600` tokens) and delegates
+  multi-file worktree edits plus `npm run test:one` / `npm run check:fast` loops to an execution helper (`flash` /
+  Sonnet for routine work, `pro` / Opus for deep architecture or security, returning `<400` tokens). Prefer targeted
+  file edits over full-file rewrites so tool transcripts stay small.
+- **Reuse one ship-review digest:** Run `node scripts/dev-fast.mjs ship-packet` once and feed that digest to the tiered
+  ship reviewers (`2` data/security gates on `pro` / Opus, `8` quality/UX gates on `flash` / Sonnet) rather than
+  re-reading the repository ten times.
+- **Protect the prompt cache:** Never switch models mid-session once context exceeds `50K` tokens (switching models
+  invalidates ~90% of the prompt KV cache; delegate or start a fresh session on the target model instead). Compact or
+  hand off before parking an `>80K`-token session idle for more than `10` minutes.
 - **Name the model for every helper.** Without one it runs on the session's own model. Antigravity uses
   `.agents/agents/`: `scout` searches on `flash`, and `reviewer` looks at a risky change on `pro`. Claude Code uses
   `.claude/agents/`: `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.
