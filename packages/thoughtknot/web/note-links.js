@@ -8,7 +8,7 @@ import { mindOf, ringOf } from './link-graph.js';
 import { saveMany } from './note-many.js';
 import { optionsOf, saveOptions, setOptions } from './note-options.js';
 import { barButton, menuHeading, menuRow, mk } from './note-screen-menus.js';
-import { allLinks, isLink } from './note-screen-used.js';
+import { allLinks } from './note-screen-used.js';
 import { UPWARD } from './note-tree.js';
 import { wordsFor } from './words.js';
 
@@ -31,6 +31,7 @@ const say = wordsFor('note-links', {
   linkTo: 'Link to...',
   linkTitle: 'Link {name} to',
   unlink: 'Take away the link to {name}',
+  heldInside: 'The link with {name} is in the record or table itself, and is changed there.',
   unlinkFrom: 'Take away the link from {name}',
   toMiddle: 'Put in the middle',
   noteMiddle: 'Put the note in the middle',
@@ -235,7 +236,7 @@ export function litPicked({ local, ui }) {
 
 /** The links between two items, whichever way they go. */
 const linksBetween = ({ local }, a, b) =>
-  local.edges.filter((e) => isLink(e) && ((e.from_id === a && e.to_id === b) || (e.from_id === b && e.to_id === a)));
+  allLinks(local).filter((e) => (e.from_id === a && e.to_id === b) || (e.from_id === b && e.to_id === a));
 
 /** Makes these links, given as `[from, to]` items, as one step. */
 function linkAll(ctx, pairs) {
@@ -330,11 +331,16 @@ export function linkRows(ctx, body, { el, node, from, run }) {
     const link = (other) => run(() => linkAll(ctx, [[node, other]]));
     row('to', say('linkTo'), () => chooseItem(ctx, body, { title, key: 'link-to', can, run: link }));
   }
-  for (const other of beside)
-    for (const [from, edges] of Map.groupBy(linksBetween(ctx, node.id, other.id), (edge) => edge.from_id)) {
+  for (const other of beside) {
+    const links = linksBetween(ctx, node.id, other.id);
+    // What a record or a data table says itself is changed there.
+    const own = links.filter((edge) => ctx.local.edges.includes(edge));
+    if (links.length > own.length) body.append(mk(doc, 'p', 'tk-nm-note', say('heldInside', { name: nameOf(other) })));
+    for (const [from, edges] of Map.groupBy(own, (edge) => edge.from_id)) {
       const word = from === node.id ? 'unlink' : 'unlinkFrom';
       row(`off-${edges[0].id}`, say(word, { name: nameOf(other) }), () => run(() => unlink(ctx, edges)));
     }
+  }
 }
 
 /** What is in the middle, how far out it goes and whether the rest shows, under the layouts in the picker. */

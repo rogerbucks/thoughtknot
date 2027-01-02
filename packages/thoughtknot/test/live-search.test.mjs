@@ -367,3 +367,56 @@ test('each tab of a screen of the app shows kinds and facts that there are', () 
       for (const one of named) assert.ok(facts.has(one), `${id} ${name} has ${one}`);
     }
 });
+
+test('a question and a glossary word that are renamed say the same in the record, unless they said something else', async (t) => {
+  const fx = await start(t);
+  const make = (id, kind, title, content) =>
+    fx.repo.createNode(
+      {
+        id,
+        role: 'element',
+        kind,
+        title,
+        topic: 'garden',
+        content_json: content,
+        properties_json: { _mission_store: kind },
+      },
+      ME,
+    );
+  const rename = (id, title) => fx.repo.updateNode(id, fx.repo.getNode(id).rev, { title }, ME);
+  make('q', 'questions', 'New question', { question: 'New question' });
+  make('w', 'glossary', 'New word', { term: 'New word', definition: 'x' });
+  make('old', 'questions', 'old-7', { question: 'When does it rain?' });
+  rename('q', 'Who waters it?');
+  rename('w', 'Loam');
+  rename('old', 'Rain');
+  assert.equal(fx.content('q').question, 'Who waters it?');
+  assert.deepEqual(fx.content('w'), { term: 'Loam', definition: 'x' });
+  assert.equal(fx.content('old').question, 'When does it rain?');
+});
+
+test('records that are linked in themselves are not linked twice, and the menu says where that link is', async (t) => {
+  const fx = await start(t);
+  const { dropInLinks, linkRows } = await import('../web/note-links.js');
+  const { setOptions } = await import('../web/note-options.js');
+  const record = { role: 'element', topic: 'garden' };
+  const of = (kind) => ({ properties_json: { _mission_store: kind, _legacy_collection: kind } });
+  fx.repo.createNode(
+    { ...record, id: 'full', kind: 'outcomes', title: 'Full', content_json: {}, ...of('outcomes') },
+    ME,
+  );
+  const content_json = { title: 'Dig', outcome_id: 'full' };
+  fx.repo.createNode({ ...record, id: 'dig', kind: 'goals', title: 'Dig', content_json, ...of('goals') }, ME);
+  await fx.ws.load();
+  await fx.choose('goals');
+  await setOptions(fx.ctx, 'plan', () => ({ from: liveOf(['goals', 'outcomes']) }));
+  await fx.ctx.changeLook({ layout: 'network' });
+  await untilQuiet();
+  const node = (id) => fx.ctx.local.nodes.find((one) => one.id === id);
+  const drop = dropInLinks(fx.ctx, { nodes: [node('dig')] }, { links: { node: node('full'), isMind: false } });
+  assert.equal(drop.run, null);
+  const body = fx.ctx.doc.createElement('div');
+  const el = { closest: (what) => (what === '.tk-linked' ? {} : null) };
+  linkRows(fx.ctx, body, { el, node: node('dig'), from: 'plan', run: (go) => go() });
+  assert.match(fx.words(body), /The link with Full is in the record/);
+});
