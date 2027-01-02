@@ -299,11 +299,11 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'strategy',
     title: 'See your strategy',
-    also: 'goals outcomes map hill situations risks records objectives plan my own copy',
+    also: 'goals outcomes map banded map hill situations risks records objectives plan my own copy trace',
     steps: [
-      'Press Strategy at the top of the side bar. It has a tab for the map, the hill, the situations and all records.',
-      'You can try another layout, filter or order. Put it back shows it as it was.',
-      'Press Make my own copy to keep your changes. The copy is a note of yours.',
+      'Press Strategy at the top of the side bar. Its Map tab opens as a Banded map, with tabs for the hill, situations and records.',
+      'Hover or focus any card on the Banded map to trace its connecting lines. Click selects it, and double-click or Enter opens it.',
+      'You can try another layout, filter or order. Press Make my own copy to keep your changes.',
     ],
     at: ['notes'],
   },
@@ -535,11 +535,11 @@ export const HELP_TOPICS = Object.freeze([
   {
     id: 'hierarchy',
     title: 'Show what belongs under what',
-    also: 'hierarchy tree org chart family outline organisation parent child',
+    also: 'hierarchy tree org chart family outline banded map organisation parent child trace',
     steps: [
       'Open a note that holds other notes, press Layout and choose Hierarchy.',
-      'It starts from the links between them. Drag one onto another to put it under that one.',
-      'Press the small button beside an item to fold away what is under it.',
+      'Choose Top down, Left to right, Outline, or Banded map. In Banded map, hover or focus a card to trace its connecting lines.',
+      'Drag an item onto another to put it under that one, or press the small button beside it to fold away what is under it.',
     ],
     at: ['notes'],
     run: 'layout',

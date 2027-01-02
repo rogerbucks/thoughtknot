@@ -295,7 +295,12 @@ test('nothing is moved in the map of a screen, and it says why, because a screen
   const fx = await start(t);
   const { dropInTree, treeUnder } = await import('../web/note-tree.js');
   await fx.pressKeyed(`side-${STRATEGY}`);
-  const item = (id) => fx.all().find((el) => el.dataset.nodeId === id && el.classList.contains('tk-mini'));
+  const item = (id) =>
+    fx
+      .all()
+      .find(
+        (el) => el.dataset.nodeId === id && (el.classList.contains('tk-mini') || el.classList.contains('tk-band-card')),
+      );
   const node = fx.ctx.local.nodes.find((n) => n.id === 'harvest');
   const what = { nodes: [node], from: STRATEGY };
   const found = treeUnder(fx.ctx, what, item('eat'), { x: 1, y: 1 });

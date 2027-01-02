@@ -2,14 +2,15 @@
 // What the user puts elsewhere is kept in the options of the note, and no link and no item changes with it.
 
 import { boxOf } from './item-size.js';
-import { isScreen } from './app-screens.js';
+import { STRATEGY, isScreen } from './app-screens.js';
 import { WAYS, renderTreeLayout } from './layout-tree.js';
+import { buildGenericBands, buildStrategyBands } from './layout-tree-bands-data.js';
 import { itemsIn, optionsOf, saveOptions, setOptions, sortOf } from './note-options.js';
 import { menuHeading, menuRow, mk } from './note-screen-menus.js';
 import { undoThis } from './note-screen-undo.js';
 import { showUndoToast } from './uxin-capture-and-tabs.js';
 import { kindWithFacts, recordLinks } from './record-facts.js';
-import { RANK, TIES } from './record-scores.js';
+import { RANK, TIES, scoresIn } from './record-scores.js';
 import { liveHere, placesShown, showsOthers } from './note-views.js';
 import { wordsFor } from './words.js';
 
@@ -18,6 +19,7 @@ const say = wordsFor('note-tree', {
   down: 'Top down',
   across: 'Left to right',
   outline: 'Outline',
+  bands: 'Banded map',
   phone: 'With little room it always shows as an outline.',
   links: 'Arrange it from the links again',
   under: 'Put under {name}',
@@ -156,7 +158,25 @@ export function renderTree(ctx, note, { items: places }, nodesById) {
       ctx.renderStage();
     },
   };
-  return renderTreeLayout(ctx.doc, { way: optionsOf(ctx, note.id).tree.way, branches }, { callbacks });
+  const way = optionsOf(ctx, note.id).tree.way;
+  let model = null;
+  if (way === 'bands') {
+    const scores = scoresIn(local);
+    if (note.id === STRATEGY) {
+      const edges = [...local.edges, ...recordLinks(local)];
+      model = buildStrategyBands({
+        rootId: note.id,
+        rootTitle: note.title,
+        places,
+        nodesById,
+        allNodes: local.nodes,
+        edges,
+        placements: local.placements,
+        scores,
+      });
+    } else model = buildGenericBands({ rootId: note.id, rootTitle: note.title, branches, scores });
+  }
+  return renderTreeLayout(ctx.doc, { way, branches, model }, { callbacks });
 }
 
 /** What to keep: all of it as it is now, with these items under `above`. */
@@ -218,7 +238,10 @@ export function treeUnder(ctx, what, under, { x, y }) {
   const tree = under.closest('.tk-tree');
   const ids = what.nodes.map((n) => n.id);
   const { up } = treeOf(ctx, what.from);
-  const item = under.closest('.tk-mini') ?? under.closest('.tk-tree-line')?.querySelector('.tk-mini');
+  const item =
+    under.closest('.tk-mini') ??
+    under.closest('.tk-band-card') ??
+    under.closest('.tk-tree-line')?.querySelector('.tk-mini');
   const spot = { isWide: false, isAfter: true, isDeeper: false };
   // A screen of the app's own keeps nothing, so a move there would only seem to work.
   if (isScreen(what.from)) return { ...spot, lit: tree, box: boxOf(tree), tree: { say: say('own'), isRefused: true } };

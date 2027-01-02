@@ -73,7 +73,8 @@ const SCREENS = {
     views: {
       map: {
         layout: 'hierarchy',
-        from: liveOf(['strategic_goals', 'outcomes', 'outcome_specs', 'goals']),
+        treeWay: 'bands',
+        from: liveOf(['strategic_goals', 'outcomes', 'goals']),
       },
       hill: { layout: 'hill', from: liveOf(['goals']), measures: { hill: '*fact:hill_pos' } },
       situations: {

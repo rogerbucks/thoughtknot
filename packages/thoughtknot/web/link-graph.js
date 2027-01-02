@@ -198,7 +198,7 @@ export function ringOf(ids, arrows) {
 
 /** How a hierarchy stands: which way it goes, and what is under what where the user chose that. */
 const tidyTree = (tree) => ({
-  way: ['down', 'across', 'outline'].includes(tree?.way) ? tree.way : 'down',
+  way: ['down', 'across', 'outline', 'bands'].includes(tree?.way) ? tree.way : 'down',
   under: Object.fromEntries(
     Object.entries(tree?.under ?? {}).filter(([, above]) => above === null || typeof above === 'string'),
   ),
