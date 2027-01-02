@@ -166,6 +166,16 @@ export function factFields(kinds, nodes = []) {
   return [{ ...asField({ id: KIND, key: KIND, name: fieldName(LABELS.kind), kind: 'choice' }, choices), isFixed: true }, ...all]; // prettier-ignore
 }
 
+/**
+ * A field by its id. Those for facts are only in the list while a list of records is open, and what waits to be saved is saved
+ * from anywhere. So they are also found for a record, or for the kinds of one that is not stored yet.
+ */
+export function fieldWith({ fields }, id, { node = null, kinds = [kindWithFacts(node)].filter(Boolean) } = {}) {
+  const here = (fields ?? []).find((field) => field.id === id);
+  if (here || !isFact(id) || kinds.length === 0) return here;
+  return factFields(kinds, node ? [node] : []).find((field) => field.id === id);
+}
+
 /** What to keep in a record for a fact that was set, as `[name, value]`. Null where a record of this kind has none such. */
 export function factToKeep(node, id, raw) {
   const kind = kindWithFacts(node);

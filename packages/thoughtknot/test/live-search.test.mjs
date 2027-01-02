@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BUILTIN_TYPES } from '../src/type-registry-defs.mjs';
-import { isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
+import { SCREEN_IDS, screenViews } from '../web/app-screens.js';
+import { isGivenTitle, newTitle } from '../web/common-words.js';
+import { LIVE_KINDS, isLive, liveNodes, liveOf, readLive } from '../web/live-search.js';
 import { FACTS_OF, factFields, factsIn } from '../web/record-facts.js';
-import { placesShown } from '../web/note-views.js';
+import { openView, placesShown } from '../web/note-views.js';
 import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
 
 const ME = { actorKind: 'human', actorId: 'human' };
@@ -280,4 +282,88 @@ test('beside a list of records, a record and a blank note can both be added, and
   await fx.pressKeyed('add-record-risks');
   assert.equal(risks(), 3);
   assert.equal(placed().length, before);
+});
+
+test('looking in another topic keeps the order, the filter and the columns, and other kinds do not', async (t) => {
+  const fx = await start(t);
+  const { setOptions, optionsOf } = await import('../web/note-options.js');
+  await fx.choose('risks');
+  await setOptions(fx.ctx, 'plan', () => ({
+    ...{ columns: ['*fact:severity'], sort: [{ field: '*fact:severity', part: null, down: true }] },
+    ...{ filter: { any: false, rules: [{ field: '*fact:status', op: 'is', value: ['open'] }] } },
+  }));
+  const now = () => {
+    const { columns, sort, filter } = optionsOf(fx.ctx, 'plan');
+    return [columns, sort.length, filter.rules.length];
+  };
+  for (const key of ['data-from-topic', 'data-from-all']) {
+    await fx.pressKeyed('data-from');
+    await fx.pressKeyed(key);
+    assert.deepEqual(now(), [['*fact:severity'], 1, 1], key);
+  }
+  await fx.pressKeyed('data-from');
+  await fx.pressKeyed('from-kind-goals');
+  assert.deepEqual(now(), [null, 0, 0]);
+});
+
+test('what had to wait is saved in the record, also when another note is open by then', async (t) => {
+  const fx = await start(t);
+  fx.repo.createNode({ id: 'bills', role: 'container', kind: 'note', title: 'bills', topic: 'garden' }, ME);
+  await fx.ws.load();
+  await fx.choose('risks');
+  const { saveField } = await import('../web/note-fields-data.js');
+  const { catchUp } = await import('../web/note-screen-keep.js');
+  const status = fx.ctx.local.fields.find((one) => one.id === '*fact:status');
+  const fail = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  fx.before = fail;
+  await saveField(fx.ctx, 'frost', status, 'closed');
+  fx.ctx.local.newRowCol = '*fact:owner';
+  await fx.pressKeyed('new-row');
+  const box = fx.byKey('box-new-row');
+  box.value = 'Bea';
+  box.oninput();
+  box.onkeydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await untilQuiet();
+  fx.before = null;
+  fx.ctx.openNote('bills');
+  await untilQuiet();
+  assert.ok(!fx.ctx.local.fields.some((one) => one.id === '*fact:status'));
+  await catchUp(fx.ctx);
+  for (const one of [...fx.ctx.local.unsaved.values()]) await one.again();
+  await untilQuiet();
+  assert.equal(fx.content('frost').status, 'closed');
+  const made = fx.db.db.prepare("SELECT * FROM nodes WHERE kind = 'risks' AND id NOT IN ('frost', 'slugs')").get();
+  assert.deepEqual([made.title, JSON.parse(made.content_json).owner], ['New risk', 'Bea']);
+});
+
+test('a copy in words has the records, and a dated copy is refused with a reason', async (t) => {
+  const fx = await start(t);
+  const { noteAsMarkdown } = await import('../web/note-markdown.js');
+  const { copyNow } = await import('../web/kept-copy.js');
+  const plan = () => fx.ctx.local.nodes.find((one) => one.id === 'plan');
+  await fx.choose('risks');
+  assert.match(noteAsMarkdown(fx.ctx, plan(), 'flow').text, /Frost/);
+  await assert.rejects(copyNow(fx.ctx, 'plan', openView(fx.ctx, 'plan')), /fills itself/);
+  await fx.pressKeyed('view-first');
+  assert.doesNotMatch(noteAsMarkdown(fx.ctx, plan(), 'flow').text, /Frost/);
+});
+
+test('each kind has a name for a new one, which gives way to the first words', () => {
+  for (const kind of LIVE_KINDS) {
+    assert.ok(isGivenTitle(newTitle(kind)), kind);
+  }
+});
+
+test('each tab of a screen of the app shows kinds and facts that there are', () => {
+  for (const id of SCREEN_IDS)
+    for (const { look, name } of screenViews(id, 'first')) {
+      const live = readLive(look.from);
+      assert.ok(live, `${id} ${name}`);
+      const facts = new Set(factFields(live.kinds).map((field) => field.id));
+      const named = [...(look.columns ?? []), ...(look.sort ?? []).map((one) => one.field)];
+      named.push(...[look.group?.field, look.measures?.hill].filter(Boolean));
+      for (const one of named) assert.ok(facts.has(one), `${id} ${name} has ${one}`);
+    }
 });

@@ -81,6 +81,10 @@ const sayNew = wordsFor('newTitles', {
   risks: 'New risk',
   issues: 'New issue',
   situations: 'New situation',
+  people: 'New person',
+  glossary: 'New word',
+  sources: 'New reference',
+  feeds: 'New signal',
   other: 'New {kind}',
 });
 export const newTitle = (kind) =>

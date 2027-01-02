@@ -293,7 +293,10 @@ export const itemsHome = (source, id) => (source?.isHere && !isLive(source.id) ?
 export function withFrom(ctx, id, view, from) {
   const was = { ...view.look, ...view.draft }.from ?? null;
   const isNote = (one) => one === null || ctx.local.nodes.some((n) => n.id === one && !isTable(n));
-  if (was === from || (isNote(was) && isNote(from))) return { from };
+  // Another topic has the same kinds of records, and those have the same fields.
+  const kindsOf = (one) => readLive(one)?.kinds.join();
+  const isSameKinds = isLive(was) && kindsOf(was) === kindsOf(from);
+  if (was === from || isSameKinds || (isNote(was) && isNote(from))) return { from };
   const isSaved = (view.look.from ?? null) === from;
   return { from, ...Object.fromEntries(OF_FIELDS.map((key) => [key, (isSaved && view.look[key]) || null])) };
 }

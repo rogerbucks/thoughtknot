@@ -6,7 +6,8 @@ import { noteOf, whenReleased } from './note-fields-data.js';
 import { NAME } from './note-rules.js';
 import { barButton, mk } from './note-screen-menus.js';
 import { keyOf, saveNew, takesLetters } from './note-table-edit.js';
-import { isLive } from './live-search.js';
+import { isLive, readLive } from './live-search.js';
+import { fieldWith } from './record-facts.js';
 import { isOffline } from './save-state.js';
 import { liveToAdd, topicToAdd, whereToAdd } from './stage2-slash-actions.js';
 import { wordsFor } from './words.js';
@@ -50,7 +51,7 @@ const newLine = (col, text = '', { into = null, topic = null } = {}) => ({
 const queueOf = ({ local }, at) => local.newRows?.get(keyIn(at)) ?? local.unsaved.get(keyIn(at))?.row ?? null;
 
 /** Its column can be deleted by now. Then the words go in the name, so they are not lost and hold up no other row. */
-const colOf = ({ local }, id) => local.fields.find((field) => field.id === id) ?? NAME;
+const colOf = ({ local }, { col, into }) => fieldWith(local, col, { kinds: readLive(into)?.kinds }) ?? NAME;
 
 /** The rows that are not stored yet stand beside the button, also when the table is not drawn again. */
 function showQueue(ctx, at, more = []) {
@@ -169,7 +170,7 @@ const hasTopic = ({ local }, topic) =>
 
 /** Stores one line, and throws when it can't. A value that is refused goes on waiting in its own cell. */
 async function store(ctx, row, line) {
-  const col = colOf(ctx, line.col);
+  const col = colOf(ctx, line);
   const make = async () => {
     if (!isLive(line.into) && !noteOf(ctx, line.into ?? row.noteId)) throw new Error(say('gone'));
     const title = col === NAME ? line.text.trim() : undefined;
@@ -254,7 +255,7 @@ function goOn({ doc, ui }, { next }) {
 async function finish(ctx, draft, { closes = true, next = null } = {}) {
   const { local, saving } = ctx;
   const { line } = draft;
-  draft.line = newLine(colOf(ctx, line.col), '', line);
+  draft.line = newLine(colOf(ctx, line), '', line);
   if (closes && local.rowDrafts?.get(draft.noteId) === draft) local.rowDrafts.delete(draft.noteId);
   if (isBlank(line)) return void keepDraft(ctx, draft);
   const row = queueOf(ctx, draft) ?? { base: draft.base, noteId: draft.noteId, lines: [] };
@@ -296,7 +297,7 @@ function lookAfter(ctx, draft, wasGone = false) {
 function drawBox(table, draft, holder, button) {
   const { ctx } = table;
   const { doc } = ctx;
-  const col = colOf(ctx, draft.line.col);
+  const col = colOf(ctx, draft.line);
   const box = mk(doc, 'input', 'tk-t-box tk-t-new-box');
   box.type = 'text';
   box.dir = 'auto';
