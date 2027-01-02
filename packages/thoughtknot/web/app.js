@@ -619,6 +619,9 @@ function connectEvents() {
       return;
     }
     if (evt?.type === 'save-now') return void saveNow(evt).catch(() => {});
+    if (evt && ['notes_changed', 'external_change'].includes(evt.type) && evt.zone === state.zone)
+      stage2Workspace?.changedElsewhere(evt);
+    if (evt?.type === 'notes_changed') return;
     refreshStatus().catch(() => {});
     if (evt && (evt.type === 'save' || evt.type === 'delete') && evt.zone === state.zone && !state.activeStroke) {
       loadTopicData().catch(() => {});
@@ -3234,7 +3237,10 @@ const stage2Workspace = el.stage2Wrap
         unlock: () => el.btnVaultLock.click(),
         // On a phone the row of views is hidden while a note is open, so it is in the note's own menu.
         menu: () =>
-          [el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview, el.btnVaultLock, el.btnSettings]
+          [
+            ...[el.btnViewCanvas, el.btnViewPublisher, el.btnViewResearch, el.btnViewReview],
+            ...[el.btnVaultLock, el.btnSettings, state.authenticated ? el.btnAuth : null],
+          ]
             .filter((b) => b && !b.hidden)
             .map((b) => ({ label: b.textContent.replace('⚙ ', ''), run: () => b.click() }))
             .concat(fieldsOfOpenNote()),

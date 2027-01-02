@@ -81,6 +81,19 @@ export function rulesAbout(db, table) {
   };
 }
 
+/** How many saved views of notes that stay show something that is in the Bin. They go for good with it. */
+export function viewsOfBin(db) {
+  const inBin = new Set(db.prepare('SELECT id FROM nodes WHERE deleted_at IS NOT NULL').pluck().all());
+  const rows = db
+    .prepare(
+      `SELECT id, target_container_id AS note, deltas_json FROM view_overrides WHERE ${IS_VIEW} AND deleted_at IS NULL`,
+    )
+    .all();
+  const going = rows.filter((row) => !inBin.has(row.note) && inBin.has(sourceIn(row.deltas_json)));
+  // A change that isn't saved yet can be what shows it, and counts as its view.
+  return new Set(going.map((row) => readAs(row.deltas_json).of ?? row.id)).size;
+}
+
 /**
  * A view of something that is gone for good goes for good with it: its filter and its name can repeat what was in there. One
  * that shows something else by now stays, without the history in which it did.

@@ -186,15 +186,6 @@ export function openSpaceName(appKey, code, sealed) {
   return unsealWith(appKey, 'name', code, sealed).toString('utf8');
 }
 
-/** The mail and alert settings of a workspace (space-settings.mjs). */
-export function sealSpaceSettings(appKey, code, settings) {
-  return sealWith(appKey, 'settings', code, Buffer.from(JSON.stringify(settings), 'utf8'));
-}
-
-export function openSpaceSettings(appKey, code, sealed) {
-  return JSON.parse(unsealWith(appKey, 'settings', code, sealed).toString('utf8'));
-}
-
 /** Keeps the key of a workspace in its folder, wrapped by this app key. */
 export function wrapSpaceKey(root, code, appKey, key) {
   writeJsonSafely(spacePaths(root).key, {

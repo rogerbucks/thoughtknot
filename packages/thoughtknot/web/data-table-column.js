@@ -28,6 +28,7 @@ import { CURRENCIES, region } from './region.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('dataColumn', {
+  all: 'Columns',
   name: 'Name of the column',
   filterBy: 'Filter by this',
   total: 'Total',
@@ -271,7 +272,7 @@ export function openColumns(view, button, how = {}) {
     const add = () => openNewColumn(view, button, { isFresh: true });
     body.append(menuRow(doc, { key: 'data-add-another', label: say('addAnother'), run: add }));
   };
-  openPanel(view, 'data-column', button, fill, how);
+  openPanel(view, 'data-column', button, fill, { ...how, title: () => say('all') });
 }
 
 /** The panel of one column, from its heading. */
@@ -330,7 +331,8 @@ export function openColumn(view, id, button, how = {}) {
       menuRow(doc, { key: 'data-add-another', label: say('addAnother'), run: add }),
     );
   };
-  openPanel(view, 'data-column', button, fill, how);
+  const title = () => model.fields.find((f) => f.id === id)?.name || say('all');
+  openPanel(view, 'data-column', button, fill, { ...how, title });
 }
 
 /** A new column: its name, and then its kind. */
@@ -371,5 +373,5 @@ export function openNewColumn(view, button, how = {}) {
     };
     body.append(input, told, menuHeading(doc, say('newKind')), kinds);
   };
-  openPanel(view, 'data-column', button, fill, how);
+  openPanel(view, 'data-column', button, fill, { ...how, title: () => say('addAnother') });
 }

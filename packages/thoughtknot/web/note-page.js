@@ -130,7 +130,10 @@ export function renderNothingHere(ctx, { activeNode, shown, isEmpty, onClearFilt
     box.appendChild(
       barButton(doc, { key: 'none-clear-own', label: say('clearFilter'), text: say('clearFilter'), run }),
     );
-  } else if (shown?.hiddenCount + shown?.hiddenOthers > 0 && (canHoldItems(activeNode) || isOthers(activeNode.id))) {
+  } else if (
+    shown?.hiddenCount + (shown?.others > 0 ? 0 : shown?.hiddenOthers) > 0 &&
+    (canHoldItems(activeNode) || isOthers(activeNode.id))
+  ) {
     line(say('nothingMatches'));
     if (shown.canClear !== false) {
       box.appendChild(

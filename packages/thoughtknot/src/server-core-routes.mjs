@@ -22,7 +22,7 @@ import { decodeRouteParam } from './core-security.mjs';
 import { freezeContainerSnapshot, getSnapshot, listSnapshots, withoutBinned } from './core-repo-snapshots.mjs';
 import { closeEphemeralSurface, sweepEphemeralSurfaces } from './ephemeral-surfaces.mjs';
 import { Refusal, isPlainObject } from './schema.mjs';
-import { MORE_ROUTES, READS } from './server-core-more-routes.mjs';
+import { MORE_ROUTES, READS, watchChange } from './server-core-more-routes.mjs';
 import { readJsonBody, sendJson } from './server-static.mjs';
 import { assertActorAllowed } from './sqlite-engine.mjs';
 import { listViewOverrides } from './user-views.mjs';
@@ -377,9 +377,9 @@ export async function handleCoreRoutes(ctx) {
   const isUndone = (entry) => method !== 'GET' && wasUndone(studioDb.db, entry);
   Object.assign(req, { _device: named('by'), _step: named('step'), _isUndone: isUndone });
   if (m[1] === 'private' && method !== 'GET' && !READS.has(m[2])) store?.keyRing?.requireKey(); // Only a change keeps Private open.
-  // In a workspace, `sess` is a copy with a token of its own.
-  const about = { appSettings: ctx.appSettings, coordinator, sessions, sess: ctx.signIn ?? ctx.sess };
+  const about = { appSettings: ctx.appSettings, coordinator, sessions, sess: ctx.signIn ?? ctx.sess }; // In a workspace, `sess` is a copy.
   const vault = { store, zone: m[1], studioDb, repo, actorCtxFrom, requireExpectedRev, ...about };
-  for (const fn of ROUTE_HANDLERS) if (await fn({ req, res, method, rest: m[2], url, ...vault })) return true;
+  const changed = watchChange({ method, sseClients: ctx.sseClients, studioDb, zone: m[1], by: req._device });
+  for (const fn of ROUTE_HANDLERS) if (await fn({ req, res, method, rest: m[2], url, ...vault })) return changed();
   return false;
 }

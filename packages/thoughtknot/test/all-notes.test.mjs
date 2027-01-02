@@ -132,14 +132,21 @@ test('Open all opens and Fold all closes, also what a filter or a new note had o
   await both();
 });
 
-test('the search in a note says that a closed note has a match', async (t) => {
+test('the search in the list of everything opens the closed notes that have a match', async (t) => {
   const fx = await openAll(t);
   await fx.pressKey('f');
   const box = fx.byKey('find-words');
   box.value = 'hinge';
   box.oninput();
   const count = fx.all().find((el) => el.className === 'tk-find-count');
-  assert.match(count.textContent, /1 hidden/);
+  assert.doesNotMatch(count.textContent, /hidden/);
+  const button = () => fx.byKey('find-closed');
+  assert.equal(button().hidden, false);
+  assert.match(fx.words(button()), /1 in closed notes/);
+  await fx.press('find-closed');
+  await rest();
+  assert.equal(isShut(fx, 'garden'), false);
+  assert.equal(button().hidden, true, 'what was opened is not offered again');
 });
 
 test('the row for everything else is no note: Enter and a press open and close it', async (t) => {

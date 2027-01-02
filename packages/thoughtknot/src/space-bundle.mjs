@@ -110,7 +110,7 @@ export const toolsForNew = (rpc) => ({
 
 /** Everything that one new workspace needs, made from its open database. `close` throws all of it away. */
 export function makeBundle(space, shared) {
-  const { app, appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers } = shared;
+  const { appSettings, omlx, problems, fetchImpl, dbPollMs, autoLockMs, lockOthers } = shared;
   // The database is open already and was checked, so no key is handed on.
   const keyProvider = { openDb: () => space.db };
   const coordinator = new StudioSqliteCoordinator({ vaultRoot: space.root, keyProvider });
@@ -120,7 +120,7 @@ export function makeBundle(space, shared) {
   if (hasPrivate) wirePrivate(space, store, coordinator, { lockOthers, onReady: copyCheck.start });
   const getSetupStatus = () => ({ needsSetup: false, issues: [] });
   const pageBase = `/s/${space.code}`;
-  const settingsStore = settingsOfSpace(appSettings, app, space.code);
+  const settingsStore = settingsOfSpace(appSettings);
   const forTools = { pageBase, problems, omlx, settingsStore, fetchImpl };
   const rpc = createStudioMcpHandler({ ...forTools, vaultRoot: space.root, store, coordinator, getSetupStatus });
   const studioRpc = toolsForNew(rpc);

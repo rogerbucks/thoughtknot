@@ -17,7 +17,7 @@ import { resolveSpacesRoot } from '../src/space-files.mjs';
 import { appPlaces } from '../src/space-keys.mjs';
 import { changeSpaceState, requireSpaceList } from '../src/space-list.mjs';
 import { tryAlone } from '../src/space-locks.mjs';
-import { settingsOfSpace, spaceSettingsPath } from '../src/space-settings.mjs';
+import { settingsOfSpace } from '../src/space-settings.mjs';
 import { adoptFirstSpace, createSpace, openSpace } from '../src/spaces.mjs';
 import { openResearchDb } from '../src/sqlite-engine.mjs';
 import { StudioSqliteCoordinator } from '../src/sqlite-mission-adapter.mjs';
@@ -58,50 +58,37 @@ function threeSpaces(t) {
   return { home, app, env: { ...env, THOUGHTKNOT_RESEARCH_KEY: keyHex }, vaultRoot, first, a, b, appSettings };
 }
 
-test('mail and alerts are set for each workspace, and none means none', (t) => {
-  const { app, a, b, appSettings } = threeSpaces(t);
-  const [ofA, ofB] = [a, b].map((code) => settingsOfSpace(appSettings, app, code));
-  const mail = ({ fastmailMailbox, watcherAllowedEmails }) => [fastmailMailbox, watcherAllowedEmails];
-  assert.deepEqual(mail(ofA.getSettings()), ['', []]);
-  assert.equal(ofA.getSecret('fastmailToken'), '');
-  assert.equal(ofA.listSecretStatus().secrets.fastmailToken.configured, false);
+test('mail and alerts are set once for all workspaces, and only in Settings', (t) => {
+  const { appSettings } = threeSpaces(t);
+  appSettings.updateSettings({ watcherAllowedEmails: ['desk@example.com'] });
+  appSettings.setSecret('sqlcipherToken', 'door-of-the-first');
+  const ofA = settingsOfSpace(appSettings);
+  const { fastmailMailbox, watcherAllowedEmails, tier1Markers, omlxUrl } = ofA.getSettings();
+  assert.deepEqual([fastmailMailbox, watcherAllowedEmails], ['First mail', ['desk@example.com']]);
   assert.deepEqual(
-    [ofA.getSettings().tier1Markers, ofA.getSettings().omlxUrl, ofA.getSecret('omlxApiKey')],
+    [tier1Markers, omlxUrl, ofA.getSecret('omlxApiKey')],
     [['mango'], 'http://127.0.0.1:9/v1', 'model-key'],
-    'the words that mark private text and the model are the same for all',
   );
+  assert.equal(ofA.getSecret('fastmailToken'), 'token-of-the-first');
+  appSettings.setSecret('fastmailToken', 'a-new-token');
+  assert.equal(ofA.getSecret('fastmailToken'), 'a-new-token', 'a change counts at once');
 
-  ofA.updateSettings({ fastmailMailbox: 'Client A mail', watcherAllowedEmails: ['Desk@Example.com'] });
-  ofA.setSecret('fastmailToken', 'token-of-client-a');
-  ofB.setSecret('fastmailToken', 'token-of-client-b');
-  assert.deepEqual(mail(ofA.getSettings()), ['Client A mail', ['desk@example.com']]);
-  assert.deepEqual(
-    [ofA, ofB].map((one) => one.getSecret('fastmailToken')),
-    ['token-of-client-a', 'token-of-client-b'],
-  );
-  assert.equal(mail(ofB.getSettings())[0], '');
-  assert.equal(appSettings.getSecret('fastmailToken'), 'token-of-the-first');
-  assert.equal(appSettings.getSettings().fastmailMailbox, 'First mail');
-  const file = fs.readFileSync(spaceSettingsPath(app.configDir), 'utf8');
-  assert.doesNotMatch(file, /Client A mail|token-of|example\.com/, 'a mailbox or an address can name a client');
+  // The door to the first workspace stays its own, and so do the names that can tell who a client is.
+  assert.equal(ofA.getSecret('sqlcipherToken'), '');
+  assert.deepEqual([ofA.getSettings().vaultRoot, ofA.getSettings().sqlcipherUrl], ['', '']);
+  const told = ofA.getPublicSnapshot();
+  assert.equal(told.secrets.fastmailToken.configured, true);
+  assert.equal(told.secrets.sqlcipherToken, undefined);
+  assert.doesNotMatch(JSON.stringify(told), /First mail|desk@example|a-new-token/);
 
-  // What belongs to the whole app is not changed from here.
-  assert.throws(() => ofA.updateSettings({ omlxUrl: 'http://127.0.0.1:1/v1' }), { code: 'unavailable' });
-  assert.throws(() => ofA.setSecret('omlxApiKey', 'x'), { code: 'unavailable' });
-  ofA.deleteSecret('fastmailToken');
-  assert.equal(ofA.getSecret('fastmailToken'), '');
-  assert.equal(ofB.getSecret('fastmailToken'), 'token-of-client-b');
-
-  // A copy of one under another code doesn't open, and a damaged file gives none.
-  const mixed = JSON.parse(fs.readFileSync(spaceSettingsPath(app.configDir), 'utf8'));
-  mixed.spaces[a] = mixed.spaces[b];
-  fs.writeFileSync(spaceSettingsPath(app.configDir), JSON.stringify(mixed));
-  assert.throws(() => ofA.getSecret('fastmailToken'), { code: 'unavailable' });
-  fs.writeFileSync(spaceSettingsPath(app.configDir), '{');
-  assert.throws(() => ofB.getSecret('fastmailToken'), { code: 'unavailable' });
-  assert.deepEqual(mail(ofB.getSettings()), ['', []]);
-  ofB.setSecret('fastmailToken', 'again');
-  assert.equal(ofB.getSecret('fastmailToken'), 'again');
+  for (const change of [
+    () => ofA.updateSettings({ fastmailMailbox: 'x' }),
+    () => ofA.setSecret('fastmailToken', 'x'),
+    () => ofA.deleteSecret('fastmailToken'),
+    () => ofA.applyUpdate({ secrets: { fastmailToken: 'x' } }),
+  ])
+    assert.throws(change, { code: 'unavailable' });
+  assert.equal(appSettings.getSecret('fastmailToken'), 'a-new-token');
 });
 
 const RSS = `<rss><channel><title>ACSC</title><item><title>Node.js CVE-2026-8888</title><link>https://www.cyber.gov.au/n</link><description>Update Node.js. Critical.</description></item></channel></rss>`;
@@ -158,8 +145,8 @@ test('the watcher job runs what is due in each workspace, and one that fails sto
     { code: b, ran: 2, errors: 1, total: 2 },
   ]);
   assert.deepEqual(resultOf(app, a, 'feed'), { status: 'completed', found: 1 });
-  assert.equal(resultOf(app, b, 'mail').status, 'error', 'it has no key, and the one of the first is not used');
-  assert.doesNotMatch(asked.join(), /token-of-the-first/);
+  assert.equal(resultOf(app, b, 'mail').status, 'error', 'this is no mail server');
+  assert.match(asked.join(), /token-of-the-first/, 'the mail key is the same for all');
   assert.deepEqual(
     (await run()).map((one) => one.ran),
     [0, 0],
@@ -221,11 +208,10 @@ function answerOfMail(body) {
 }
 
 test('a notice or a mail from another workspace says no word of it', async (t) => {
-  const { app, a, appSettings } = threeSpaces(t);
+  const { appSettings } = threeSpaces(t);
   const said = [];
-  const settingsStore = settingsOfSpace(appSettings, app, a);
-  settingsStore.updateSettings({ watcherAllowedEmails: ['desk@example.com'] });
-  settingsStore.setSecret('fastmailToken', 'token-of-client-a');
+  const settingsStore = settingsOfSpace(appSettings);
+  appSettings.updateSettings({ watcherAllowedEmails: ['desk@example.com'] });
   const mailed = [];
   await dispatchWatcherNotifications({
     watcher: {

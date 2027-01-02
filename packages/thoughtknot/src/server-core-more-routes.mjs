@@ -43,5 +43,7 @@ export const MORE_ROUTES = Object.freeze([
   handleCoreReminderRoutes,
 ]);
 
+export { watchChange } from './tell-windows.mjs';
+
 /** What is sent as a POST and only reads, because what is asked for is too long for an address. */
 export const READS = new Set(['/nodes/query', '/data/read', '/data/row', '/data/notes', '/data/links']);
