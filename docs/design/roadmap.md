@@ -15,7 +15,7 @@ date or a ship elsewhere differs, this page wins.
 - **Ships 1 to 4 are in 🟢 PROD,** Ship 4 since Sat 2 Jan. **Ship 5 is in 🟠 TEST.** What has merged when a ship is cut is in it. The
   rest goes into the next ship.
 - **From Ship 3, only three kinds of fault hold PROD.** See [what holds PROD](../agents/SHIPPING.md#what-holds-prod).
-- **Claude built Ships 4 and 5.** The handover to Sara is planned for Sat 2 Jan at 3 PM. See [ROLES.md](../agents/ROLES.md).
+- **Claude built Ships 4 and 5.** No full handover yet: Claude finishes the current work, and Finance goes to Sara once Ship 5 is done. See [ROLES.md](../agents/ROLES.md).
 - **Coding does not wait for Roger to approve a mock-up.** Roger reviews each ship in TEST, and what needs to change goes into
   the next one. A mock-up is an optional preview. Roger's OK is still needed before PROD, and before anything that can't be undone.
 
@@ -107,7 +107,7 @@ agreed place keeps its order against other agreed places in the same run of work
 | 6 | **Shared parts and words merged. Clues still to do.** **Shared parts** for every new screen (#3854), one word for each thing (#3860), and clues on empty screens (#3859). Before saved views | Agreed |
 | 7 | **Merged, in TEST.** **Saved views** (#3851), then **Data from** (#3841), with the rest of #3870 | Agreed, #3870 proposed |
 | 8 | **In a draft pull request.** **The older `/app` screens move, ship 1:** every area but Finance, with the views and functions that are missing, and the user picks the start page. Strategy is built first (#3930, #3349). After saved views, by Roger's choice. See [the order](#the-app-functions-in-order) | Agreed |
-| 9 | **Ship 2: Finance** moves, once its numbers match the old cards to the cent and each AI has its own finance setting (#3930) | Agreed |
+| 9 | **For Sara, once Ship 5 is done.** **Ship 2: Finance** moves, once its numbers match the old cards to the cent and each AI has its own finance setting (#3930) | Agreed |
 | 10 | **Discussion paper,** after research steps and the Ship 3 leftovers (#3855) | Agreed |
 | 11 | **Reliability:** checks on a Mac and in Safari's engine (#3535), and stopping a version that makes the app slower (#3538) | Proposed |
 | 12 | **From trying the app:** connect notes by drawing a line (#3832), a clear way to start a note on `/app` (#3833), which note a drawing belongs to (#3834), and moving research areas (#3849). Into Ship 4 if there is room | Proposed |
