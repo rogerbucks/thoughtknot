@@ -76,8 +76,6 @@ export const seg = (doc, label, ...rows) => {
   return box;
 };
 
-export const filterKey = ({ model, nth }) => `data-filter-${model.id}|${nth}`;
-
 export const changeFilter = ({ ctx, model }, fn) =>
   setOptions(ctx, model.id, (kept) => {
     const next = fn(waysIn(model, kept).filter);
@@ -93,44 +91,41 @@ export const addRule = (view, field) =>
 export const clearFilter = (view) => changeFilter(view, () => ({ any: false, rules: [] }));
 
 /** Which rows show. */
-export function openFilter(view, button) {
+export function fillFilter(view, body) {
   const { ctx, model } = view;
   const { doc } = ctx;
-  const fill = (body) => {
-    const { any, rules } = waysOf(ctx, model).filter;
-    for (const [i, rule] of rules.entries()) {
-      const put = (patch) =>
-        changeFilter(view, (now) => {
-          const next = changeRule(now.rules, rule.id, patch);
-          return next && { ...now, rules: next };
-        });
-      const remove = async () => {
-        await put(null);
-        // The last rule took its buttons with it.
-        if (!body.contains(doc.activeElement)) body.querySelector('[data-k="data-f-add"]')?.focus();
-      };
-      body.append(ruleEditor(ctx, rule, { key: `data-f-${i}`, fields: model.fields, forColour: false, put, remove }));
-    }
-    const setAny = (value) => () => void changeFilter(view, (now) => ({ ...now, any: value }));
-    if (rules.length > 1) {
-      const both = [
-        menuRow(doc, { key: 'data-f-all', label: say('all'), checked: !any, run: setAny(false) }),
-        menuRow(doc, { key: 'data-f-any', label: say('any'), checked: any, run: setAny(true) }),
-      ];
-      body.append(seg(doc, say('howMany'), ...both));
-    }
-    const label = say(rules.length > 0 ? 'filterMore' : 'filterAdd');
-    if (model.fields.length > 0)
-      body.append(menuRow(doc, { key: 'data-f-add', label, run: () => void addRule(view, model.fields[0]) }));
-    const clear = async () => {
-      await clearFilter(view);
+  const { any, rules } = waysOf(ctx, model).filter;
+  for (const [i, rule] of rules.entries()) {
+    const put = (patch) =>
+      changeFilter(view, (now) => {
+        const next = changeRule(now.rules, rule.id, patch);
+        return next && { ...now, rules: next };
+      });
+    const remove = async () => {
+      await put(null);
+      // The last rule took its buttons with it.
       if (!body.contains(doc.activeElement)) body.querySelector('[data-k="data-f-add"]')?.focus();
     };
-    if (rules.length > 0)
-      body.append(
-        menuRow(doc, { key: 'data-f-clear', label: say('clear'), run: () => void clear() }),
-        mk(doc, 'p', 'tk-nm-note', say('showing', { count: model.count, all: model.all })),
-      );
+    body.append(ruleEditor(ctx, rule, { key: `data-f-${i}`, fields: model.fields, forColour: false, put, remove }));
+  }
+  const setAny = (value) => () => void changeFilter(view, (now) => ({ ...now, any: value }));
+  if (rules.length > 1) {
+    const both = [
+      menuRow(doc, { key: 'data-f-all', label: say('all'), checked: !any, run: setAny(false) }),
+      menuRow(doc, { key: 'data-f-any', label: say('any'), checked: any, run: setAny(true) }),
+    ];
+    body.append(seg(doc, say('howMany'), ...both));
+  }
+  const label = say(rules.length > 0 ? 'filterMore' : 'filterAdd');
+  if (model.fields.length > 0)
+    body.append(menuRow(doc, { key: 'data-f-add', label, run: () => void addRule(view, model.fields[0]) }));
+  const clear = async () => {
+    await clearFilter(view);
+    if (!body.contains(doc.activeElement)) body.querySelector('[data-k="data-f-add"]')?.focus();
   };
-  openPanel(view, 'data-filter', button, fill, { isFresh: ctx.screen.panels.current() !== 'data-filter' });
+  if (rules.length > 0)
+    body.append(
+      menuRow(doc, { key: 'data-f-clear', label: say('clear'), run: () => void clear() }),
+      mk(doc, 'p', 'tk-nm-note', say('showing', { count: model.count, all: model.all })),
+    );
 }
