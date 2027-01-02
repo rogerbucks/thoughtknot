@@ -154,6 +154,10 @@ function normaliseWatcherProperties(propIn, existingProps) {
     const raw = propIn.cve_delta_cursor;
     out.cve_delta_cursor = raw && Number.isFinite(Date.parse(raw)) ? new Date(Date.parse(raw)).toISOString() : null;
   }
+  if (propIn.cve_delta_cursor_offset !== undefined) {
+    const offset = Number(propIn.cve_delta_cursor_offset);
+    out.cve_delta_cursor_offset = Number.isInteger(offset) && offset >= 0 ? offset : 0;
+  }
   if (Array.isArray(propIn.cve_delta_cursor_seen)) {
     out.cve_delta_cursor_seen = propIn.cve_delta_cursor_seen
       .map((s) => String(s || '').trim())
@@ -235,7 +239,7 @@ export function normaliseWatcherRecord(input = {}, existing = null) {
     },
     applicability: {
       use_assets: appIn.use_assets !== false,
-      use_interests: appIn.use_interests !== false,
+      use_interests: Boolean(appIn.use_interests),
       keywords: cleanStringList(appIn.keywords),
       min_severity: normalisePriorityLevel(appIn.min_severity, 'medium'),
       only_exploited: Boolean(appIn.only_exploited),

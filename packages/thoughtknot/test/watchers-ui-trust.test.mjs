@@ -302,3 +302,74 @@ test('Watcher cards render Working badge and template cloning preserves trust se
   assert.equal(ttlInp.value, '21');
   assert.equal(ttlInp.disabled, false);
 });
+
+test('Watchers form sets cve_delta defaults on adapter change and shows Areas of Interest hint', async () => {
+  const savedCalls = [];
+  const { api, document } = loadWatchersUi();
+  let root = document.createElement('div');
+  const ctx = {
+    activeTopic: 'topic-alpha',
+    watchers: [
+      normaliseWatcherRecord({
+        id: 'watch-rss-existing',
+        topic: 'topic-alpha',
+        name: 'Existing RSS',
+        schedule: { cadence: 'daily', interval_minutes: 1440 },
+        source: {
+          adapter: 'rss',
+          url: 'https://www.cisa.gov/feed.xml',
+          allowed_hosts: ['www.cisa.gov'],
+          max_items: 20,
+        },
+      }),
+    ],
+    templates: [],
+    items: [],
+    sources: [],
+    risks: [],
+    callTool: async (name, args) => {
+      savedCalls.push({ name, args });
+      return {};
+    },
+    onSnapshot: async () => {},
+    setStatus: () => {},
+    onRerender: () => {
+      root = document.createElement('div');
+      api.renderWatchersLens(root, ctx);
+    },
+  };
+
+  api.renderWatchersLens(root, ctx);
+  findButton(root, '+ New Watcher').onclick();
+  let form = walk(root, (n) => n.tagName === 'form')[0];
+  assert.ok(
+    walk(form, (n) => String(n.textContent || '').includes('Keywords: / Stack:')).length > 0,
+    'Expected Areas of Interest format hint',
+  );
+  findFieldControl(form, 'Watcher ID').value = 'watch-cve-new';
+  findFieldControl(form, 'Name').value = 'New CVE Stream';
+  findFieldControl(form, 'HTTPS Feed URL').value =
+    'https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/deltaLog.json';
+  findFieldControl(form, 'Allowed Hosts (SSRF guard)').value = 'raw.githubusercontent.com, www.cisa.gov';
+  let adapterSel = findFieldControl(form, 'Source Adapter');
+  let cadenceSel = findFieldControl(form, 'Schedule Cadence');
+  adapterSel.value = 'cve_delta';
+  adapterSel.onchange();
+  assert.equal(cadenceSel.value, '15m');
+  await form.onsubmit({ preventDefault() {} });
+  assert.equal(savedCalls[0].args.watcher.schedule.cadence, '15m');
+  assert.equal(savedCalls[0].args.watcher.source.max_items, 100);
+  assert.equal(savedCalls[0].args.watcher.applicability.use_interests, false);
+
+  // Switching an existing watcher to cve_delta updates max_items (20 -> 100) and cadence (daily -> 15m)
+  findButton(root, '✎ Edit').onclick();
+  form = walk(root, (n) => n.tagName === 'form')[0];
+  adapterSel = findFieldControl(form, 'Source Adapter');
+  cadenceSel = findFieldControl(form, 'Schedule Cadence');
+  adapterSel.value = 'cve_delta';
+  adapterSel.onchange();
+  assert.equal(cadenceSel.value, '15m');
+  await form.onsubmit({ preventDefault() {} });
+  assert.equal(savedCalls[1].args.watcher.schedule.cadence, '15m');
+  assert.equal(savedCalls[1].args.watcher.source.max_items, 100);
+});

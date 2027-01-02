@@ -57,7 +57,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
     },
     applicability: {
       use_assets: true,
-      use_interests: true,
+      use_interests: false,
       keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'tailscale'],
       min_severity: 'medium',
       only_exploited: false,
@@ -86,7 +86,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
     },
     applicability: {
       use_assets: true,
-      use_interests: true,
+      use_interests: false,
       keywords: ['macos', 'apple', 'node', 'chrome', 'router', 'vpn'],
       min_severity: 'medium',
       only_exploited: false,
@@ -115,7 +115,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
     },
     applicability: {
       use_assets: true,
-      use_interests: true,
+      use_interests: false,
       keywords: ['macos', 'apple', 'node', 'chrome', 'openssl', 'vpn'],
       min_severity: 'medium',
       only_exploited: false,
@@ -144,7 +144,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
     },
     applicability: {
       use_assets: true,
-      use_interests: true,
+      use_interests: false,
       keywords: ['security', 'advisory', 'vulnerability', 'breach', 'patch'],
       min_severity: 'medium',
       only_exploited: false,
@@ -173,7 +173,7 @@ export const WATCHER_TEMPLATES = Object.freeze([
     },
     applicability: {
       use_assets: true,
-      use_interests: true,
+      use_interests: false,
       keywords: [],
       min_severity: 'low',
       only_exploited: false,

@@ -305,7 +305,7 @@ async function readFeed(
   const allAssets = [...store.list(zone, 'assets'), ...extraAssets];
   const storeAssets = stored.applicability?.use_assets ? allAssets : [];
   const storeInterests =
-    stored.applicability?.use_interests !== false
+    stored.applicability?.use_interests === true
       ? collectAreasOfInterest(store, { zone, topic: stored.topic || 'workspace-main' })
       : [];
   const assess = (item) =>

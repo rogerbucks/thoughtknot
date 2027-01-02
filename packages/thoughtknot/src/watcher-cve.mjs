@@ -30,7 +30,7 @@ function severityFromScore(score, exploited) {
   return exploited ? 'high' : '';
 }
 
-function selectOrderedDeltaBatch(log, sinceMs, seenAtCursor, skippedMap, nowMs, maxItems) {
+function selectOrderedDeltaBatch(log, sinceMs, cursorOffset, seenAtCursor, skippedMap, nowMs, maxItems) {
   const byId = new Map();
   for (const [id, firstIso] of Object.entries(skippedMap)) {
     const firstMs = Date.parse(firstIso);
@@ -38,34 +38,48 @@ function selectOrderedDeltaBatch(log, sinceMs, seenAtCursor, skippedMap, nowMs, 
       byId.set(id, { id, retryFirstIso: firstIso });
     }
   }
+  const hasInProgress = cursorOffset > 0 || seenAtCursor.size > 0;
   const valid = (Array.isArray(log) ? log : [])
     .map((e) => ({ entry: e, ms: Date.parse(String(e?.fetchTime || '')) }))
-    .filter((x) => Number.isFinite(x.ms) && (x.ms > sinceMs || (x.ms === sinceMs && seenAtCursor.size > 0)))
+    .filter((x) => Number.isFinite(x.ms) && (x.ms > sinceMs || (x.ms === sinceMs && hasInProgress)))
     .sort((a, b) => a.ms - b.ms);
 
-  let nextCursorIso = Number.isFinite(sinceMs) && seenAtCursor.size > 0 ? new Date(sinceMs).toISOString() : null;
-  let nextSeen = seenAtCursor.size > 0 ? new Set(seenAtCursor) : new Set();
+  let nextCursorIso = Number.isFinite(sinceMs) && hasInProgress ? new Date(sinceMs).toISOString() : null;
+  let nextCursorOffset = hasInProgress ? cursorOffset : 0;
+  let nextCursorSeen = cursorOffset === 0 && seenAtCursor.size > 0 ? [...seenAtCursor].slice(0, 400) : [];
 
   for (const { entry, ms } of valid) {
     const entryIso = new Date(ms).toISOString();
-    if (nextCursorIso !== entryIso) nextSeen = new Set();
+    const isResumed = ms === sinceMs;
+    const startIdx = isResumed ? cursorOffset : 0;
     const rows = [...(entry.new || []), ...(entry.updated || [])];
-    for (const row of rows) {
-      const id = String(row?.cveId || '').trim();
+    for (let idx = startIdx; idx < rows.length; idx += 1) {
+      const id = String(rows[idx]?.cveId || '').trim();
       if (!CVE_ID_RE.test(id)) continue;
-      if (ms === sinceMs && seenAtCursor.has(id)) continue;
+      if (isResumed && seenAtCursor.has(id)) continue;
       if (byId.size >= maxItems && !byId.has(id)) {
-        return nextSeen.size > 0
-          ? { changes: [...byId.values()], nextCursorIso: entryIso, nextCursorSeen: [...nextSeen].slice(0, 400) }
-          : { changes: [...byId.values()], nextCursorIso, nextCursorSeen: [] };
+        if (idx > 0) {
+          return {
+            changes: [...byId.values()],
+            nextCursorIso: entryIso,
+            nextCursorOffset: idx,
+            nextCursorSeen: [],
+          };
+        }
+        return {
+          changes: [...byId.values()],
+          nextCursorIso,
+          nextCursorOffset,
+          nextCursorSeen,
+        };
       }
       byId.set(id, { id, retryFirstIso: skippedMap[id] || null });
-      nextSeen.add(id);
     }
     nextCursorIso = entryIso;
-    nextSeen = new Set();
+    nextCursorOffset = 0;
+    nextCursorSeen = [];
   }
-  return { changes: [...byId.values()], nextCursorIso, nextCursorSeen: [] };
+  return { changes: [...byId.values()], nextCursorIso, nextCursorOffset: 0, nextCursorSeen: [] };
 }
 
 async function fetchChangedCves(changes, { allowedHosts, fetchImpl, nowIso }) {
@@ -147,6 +161,8 @@ export async function pickCveDeltaItems(store, { zone, watcher, fetchImpl, nowIs
     : Number.isFinite(prevRunMs)
       ? Math.min(prevRunMs, nowMs)
       : nowMs - FIRST_RUN_WINDOW_MS;
+  const rawOffset = Number(props.cve_delta_cursor_offset);
+  const cursorOffset = Number.isInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
   const seenAtCursor = new Set(Array.isArray(props.cve_delta_cursor_seen) ? props.cve_delta_cursor_seen : []);
   const skippedMap = isPlainObject(props.cve_delta_skipped) ? props.cve_delta_skipped : {};
   const kevSinceDate = new Date(Math.min(sinceMs, nowMs) - KEV_LOOKBACK_MS).toISOString().slice(0, 10);
@@ -161,10 +177,17 @@ export async function pickCveDeltaItems(store, { zone, watcher, fetchImpl, nowIs
   }
   const kevMap = new Map(kevItems.map((k) => [k.external_id, k]));
 
-  const deltaFetched = await fetchFeedSafely({ url, allowedHosts, maxBytes: MAX_DELTA_BYTES, fetchImpl });
+  const deltaFetched = await fetchFeedSafely({
+    url,
+    allowedHosts,
+    maxBytes: MAX_DELTA_BYTES,
+    timeoutMs: 300_000,
+    fetchImpl,
+  });
   const batch = selectOrderedDeltaBatch(
     JSON.parse(deltaFetched.text),
     sinceMs,
+    cursorOffset,
     seenAtCursor,
     skippedMap,
     nowMs,
@@ -232,6 +255,7 @@ export async function pickCveDeltaItems(store, { zone, watcher, fetchImpl, nowIs
     scanned: candidates.length,
     nextProperties: {
       cve_delta_cursor: batch.nextCursorIso || props.cve_delta_cursor || null,
+      cve_delta_cursor_offset: batch.nextCursorOffset,
       cve_delta_cursor_seen: batch.nextCursorSeen,
       cve_delta_skipped: nextSkipped,
     },

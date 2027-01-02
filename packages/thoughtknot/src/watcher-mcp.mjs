@@ -153,8 +153,8 @@ function assertMcpWatcherAuthoringAllowed({ raw, payload, existing, templateId, 
     );
   }
 
-  const nextInterests = payload?.applicability?.use_interests !== false;
-  const prevInterests = existing ? existing?.applicability?.use_interests !== false : true;
+  const nextInterests = Boolean(payload?.applicability?.use_interests);
+  const prevInterests = Boolean(existing?.applicability?.use_interests);
   if (existing && (emailTo || prevEmail) && nextInterests && !prevInterests) {
     throw new Refusal(
       'trust',

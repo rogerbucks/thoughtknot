@@ -36,16 +36,77 @@ function splitTerms(raw) {
   ];
 }
 
-function readAllMarkdownFields(noteText, labelPattern) {
-  const re = new RegExp(`^\\s*(?:[-*]\\s*)?\\*{0,2}${labelPattern}\\*{0,2}\\s*:\\s*(.+)$`, 'gim');
+const ANY_FIELD_HEADER_RE = /^\s*(?:[-*]\s*)?(?:#{1,6}\s*)?\*{0,2}(?:[a-z][a-z0-9 /-]{0,40})\s*:\*{0,2}(?:\s|$)/i;
+const BULLET_LINE_RE = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/;
+const TITLE_STOPWORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'into',
+  'this',
+  'that',
+  'area',
+  'areas',
+  'interest',
+  'interests',
+  'watch',
+  'watcher',
+  'note',
+  'notes',
+  'cyber',
+  'security',
+  'stack',
+  'alert',
+  'alerts',
+]);
+
+function readAllMarkdownFields(noteText, labelPattern, { multilineList = false } = {}) {
+  const lines = String(noteText || '').split(/\r?\n/);
+  const headerRe = new RegExp(`^\\s*(?:[-*]\\s*)?(?:#{1,6}\\s*)?\\*{0,2}${labelPattern}\\*{0,2}\\s*:[ \\t]*(.*)$`, 'i');
   const values = [];
-  for (const m of String(noteText || '').matchAll(re)) {
-    const cleaned = String(m[1] || '')
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = headerRe.exec(lines[i]);
+    if (!m) continue;
+    const inlineVal = String(m[1] || '')
       .replace(/\*{1,2}/g, '')
       .trim();
-    if (cleaned) values.push(cleaned);
+    if (inlineVal) values.push(inlineVal);
+    if (!multilineList) continue;
+    let sawBullet = false;
+    let blankRun = 0;
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const next = lines[j];
+      if (!next.trim()) {
+        if (inlineVal || sawBullet || blankRun >= 1) break;
+        blankRun += 1;
+        continue;
+      }
+      if (ANY_FIELD_HEADER_RE.test(next) || /^\s*#{1,6}\s+/.test(next)) break;
+      const bm = BULLET_LINE_RE.exec(next);
+      if (!bm) break;
+      const itemVal = String(bm[1] || '')
+        .replace(/\*{1,2}/g, '')
+        .trim();
+      if (itemVal) values.push(itemVal);
+      sawBullet = true;
+      i = j;
+    }
   }
   return values;
+}
+
+function deriveTitleAndTagTerms(item, tags) {
+  const nonMarkerTags = tags.filter((t) => !INTEREST_TAGS.has(t));
+  const rawTitle = cleanLine(item.name || item.title || '', 140);
+  const segments = splitTerms(rawTitle.replace(/[&/|·—–()[\]]+/g, ','));
+  const tokens = rawTitle
+    .toLowerCase()
+    .split(/[^a-z0-9.+_-]+/)
+    .map((s) => s.replace(/^[.+-]+|[.+-]+$/g, ''))
+    .filter((s) => isValidTerm(s) && !TITLE_STOPWORDS.has(s));
+  return [...new Set([...splitTerms(nonMarkerTags), ...segments, ...tokens])];
 }
 
 function collectNoteTags(rec) {
@@ -89,17 +150,17 @@ function resolveActionTier(rawTier) {
   return 'immediate-personal';
 }
 
-function parseInterestNote(item) {
+function parseInterestNote(item, { isExplicit = false, tags = [] } = {}) {
   const note = String(item.note || '');
   const meta = isPlainObject(item.properties?.area_of_interest) ? item.properties.area_of_interest : {};
   const label = cleanLine(item.name || item.title || item.id, 140);
   if (!label) return null;
   const mdKeywords = [
-    ...readAllMarkdownFields(note, '(?:keywords?|stack)'),
-    ...readAllMarkdownFields(note, 'vendors?'),
-    ...readAllMarkdownFields(note, 'products?'),
+    ...readAllMarkdownFields(note, '(?:keywords?|stack)', { multilineList: true }),
+    ...readAllMarkdownFields(note, 'vendors?', { multilineList: true }),
+    ...readAllMarkdownFields(note, 'products?', { multilineList: true }),
   ].join(', ');
-  const terms = [
+  let terms = [
     ...new Set([
       ...splitTerms(meta.keywords),
       ...splitTerms(meta.vendors),
@@ -107,6 +168,9 @@ function parseInterestNote(item) {
       ...splitTerms(mdKeywords),
     ]),
   ];
+  if (terms.length === 0 && isExplicit) {
+    terms = deriveTitleAndTagTerms(item, tags);
+  }
   if (terms.length === 0) return null;
   const rawTier = cleanLine(meta.action_tier || readAllMarkdownFields(note, 'action tier')[0] || '', 80);
   const exposure = cleanLine(
@@ -137,11 +201,12 @@ export function collectAreasOfInterest(store, { zone = 'research', topic = 'work
     const hasExplicitKind = item.kind === 'area_of_interest' || item.properties?.kind === 'area_of_interest';
     const hasMeta = isPlainObject(item.properties?.area_of_interest);
     const hasTag = tags.some((t) => INTEREST_TAGS.has(t));
+    const isExplicit = hasExplicitKind || hasMeta || hasTag;
     const inGroup = placedChildren.has(item.id);
-    if (!hasExplicitKind && !hasMeta && !hasTag && !inGroup) continue;
+    if (!isExplicit && !inGroup) continue;
     const sameTopic = !item.topic || item.topic === topic;
-    if (!sameTopic && !hasExplicitKind && !hasMeta && !hasTag) continue;
-    const parsed = parseInterestNote(item);
+    if (!sameTopic && !isExplicit) continue;
+    const parsed = parseInterestNote(item, { isExplicit, tags });
     if (parsed) out.push(parsed);
   }
   return out;
