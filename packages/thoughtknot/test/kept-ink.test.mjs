@@ -2,7 +2,8 @@
 // Arrows, sketches and big rings, and the shape that what they are on keeps for them (#3382).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxRound, fitKept, isBeside, keptOf, mostlyOn, pictureItem } from '../web/kept-ink.js';
+import { boxRound, isBeside, mostlyOn, pictureItem } from '../web/ink-under.js';
+import { fitKept, keptOf } from '../web/kept-ink.js';
 import { bindInkSurfacePointers, createGlobalInkController } from '../web/ink-anywhere.js';
 import { hiddenInk, looseLinks, readInk, saveInk, waitsForPen } from '../web/note-screen-ink.js';
 import { picturesOf } from '../web/note-screen-pictures.js';

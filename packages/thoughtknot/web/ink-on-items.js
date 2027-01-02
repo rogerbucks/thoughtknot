@@ -143,10 +143,37 @@ export function anchorsRubbed(anchors, items, { before, after }, shift, by) {
 /** Those that are not on the screen now can come back, so they are kept, after the ones that are. */
 const withGone = (anchors, items, now) => [...now, ...anchors.filter((one) => !matchOf(one, items))].slice(0, MOST);
 
+const sizeOf = (el) => ({
+  ...{ left: el.clientLeft, top: el.clientTop },
+  size: { width: el.offsetWidth, height: el.offsetHeight },
+});
+const startNow = (body) => [body.offsetLeft || 0, body.offsetTop || 0].map(Math.round);
+/** What was measured of the canvas that only gets other places now. */
+let still = null;
+
+/**
+ * Runs `run`, in which the items of this canvas get other places while nothing above it changes. So where it starts is
+ * measured only before that: in between, the browser would have to lay out the page for it (#3962).
+ */
+export function whileStill(root, run) {
+  const body = canvasOf(root);
+  const room = roomBefore(body);
+  still = { root, body, base: startNow(body).map((n, i) => n - room[i]), at: sizeOf(root) };
+  try {
+    return run();
+  } finally {
+    still = null;
+  }
+}
+
+/** The border of what is drawn on, and its size. For a canvas with drawings that are not `isFree` only the first counts. */
+export const edgeAndSize = (el, isFree) => (still?.root === el && !isFree ? still.at : sizeOf(el));
+
 /** Where the start of a canvas is in its note, or null where the note is none. */
 export function startOf(root) {
   const body = canvasOf(root);
-  return body && [body.offsetLeft || 0, body.offsetTop || 0].map(Math.round);
+  if (body && still?.body === body) return roomBefore(body).map((n, i) => still.base[i] + n);
+  return body && startNow(body);
 }
 
 /**

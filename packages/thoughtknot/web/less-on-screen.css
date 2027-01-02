@@ -19,7 +19,7 @@
 [data-tk-less='on'] #btnAttach,
 [data-tk-less='on'] #themeMenuBtn:not(:has(#settingsAlertDot:not([hidden]))),
 [data-tk-less='on'] .mm-header-card .ui-zoom-ctrl,
-[data-tk-less='on'] .mm-status-bar span + span,
+[data-tk-less='on'] .mm-status-tier,
 [data-tk-less='on'] #btnFloatingInk:not([aria-pressed='true']),
 [data-tk-less='on'] .mm-dash-strip,
 [data-tk-less='on'] #globalInkBar,

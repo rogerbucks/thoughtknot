@@ -7,7 +7,8 @@ import test from 'node:test';
 import { placeFor } from '../web/item-size.js';
 import { boxAt, isSettled, pullTo } from '../web/item-map.js';
 import { showAt, showBack, spotOf } from '../web/item-place.js';
-import { onItems } from '../web/kept-ink.js';
+import { edgeAndSize, startOf, whileStill } from '../web/ink-on-items.js';
+import { onItems } from '../web/ink-under.js';
 import { ringsOn } from '../web/note-screen-map-ink.js';
 import { dropOnMap } from '../web/note-screen-map-drag.js';
 import { mapFor, moveOnMap } from '../web/note-screen-map.js';
@@ -38,6 +39,37 @@ test('a drawing looks along its line only for the items that are near it', () =>
   assert.deepEqual(few.on, near);
   assert.deepEqual(many.on, near);
   assert.equal(many.reads, few.reads, '1,000 items far away cost nothing more');
+});
+
+test('a drawing of more lines gives its items in their own order', () => {
+  const [a, b, c] = [0, 300, 600].map((left) => ({ at: { left, top: 0, right: left + 200, bottom: 100 } }));
+  const over = (left) => [[left + 20, 50], [left + 90, 50], [left + 180, 50]]; // prettier-ignore
+  assert.deepEqual(onItems([over(600), over(0)], [a, b, c]), [a, c]);
+  assert.deepEqual(onItems([over(300)], [a, b, c]), [b]);
+  assert.deepEqual(onItems([over(900)], [a, b, c]), []);
+});
+
+test('where a canvas starts is measured once while only its items get other places', () => {
+  let reads = 0;
+  const body = {
+    ...{ classList: { contains: (name) => name === 'layout-body-spatial' }, offsetTop: 30 },
+    get offsetLeft() {
+      reads += 1;
+      return 12;
+    },
+  };
+  const root = { children: [body], clientLeft: 1, clientTop: 1, offsetWidth: 900, offsetHeight: 700 };
+  const inside = whileStill(root, () => [startOf(root), startOf(root), edgeAndSize(root, false).size.width]);
+  assert.deepEqual(inside, [[12, 30], [12, 30], 900]); // prettier-ignore
+  assert.equal(reads, 1);
+  assert.deepEqual([startOf(root), reads], [[12, 30], 2], 'and after that it is measured again');
+});
+
+test('no style is about a tag that comes after another tag', () => {
+  // Whatever is then put into a page, such as a menu, makes the browser look at every one of those again (#3962).
+  for (const [name, css] of sheets)
+    for (const [, selector] of css.matchAll(/([^{};]+)\{/g))
+      assert.doesNotMatch(selector, /(^|[\s>,(])[a-z]+\s*[+~]\s*[a-z]+(?![\w-])/, `${name}: name them with a class`);
 });
 
 test('no style makes the browser look at every item again when one is picked up', () => {

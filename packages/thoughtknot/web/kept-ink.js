@@ -4,19 +4,18 @@
 // open note, `w` is how wide that was, and `layout` is the layout that a page had. When `free` is set it can change shape.
 
 import { openEdges } from './ink-edges.js';
-import { shiftOf, startOf } from './ink-on-items.js';
+import { edgeAndSize, shiftOf, startOf } from './ink-on-items.js';
 import { changePicture, picture } from './ink-picture.js';
+import { boxOf } from './ink-under.js';
 import { canvasOf, reachOnMap, roomBefore, scaleOn, whenPlaced } from './item-place.js';
 
-const { min, max, hypot } = Math;
+const { min, max } = Math;
 /** Words smaller than this, in pixels, can't be read. What would make them smaller scrolls sideways instead. */
 const READABLE = 12;
 const WORDS = '.tk-md';
 const GROWS = ['load', 'loadedmetadata', 'toggle'];
 /** The room under the lowest line of an item, in pixels. */
 const UNDER = 8;
-/** How far a stroke has to go over an item to be on it, in pixels. A slip over an edge is not. */
-const SLIP = 20;
 /** How far below a closed item a ring drawn round it can reach, in pixels. */
 const ROUND = 32;
 
@@ -29,108 +28,6 @@ export function keptOf(node) {
   } catch {
     return null;
   }
-}
-
-const around = (points) => {
-  const [xs, ys] = [0, 1].map((n) => points.map((at) => at[n]));
-  const [least, most] = [min, max].map((fn) => (all) => all.reduce((a, b) => fn(a, b)));
-  return { left: least(xs), right: most(xs), top: least(ys), bottom: most(ys) };
-};
-
-/** How much of a stroke is inside a box, in pixels. */
-function lengthIn(points, { left, right, top, bottom }) {
-  let long = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
-    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
-    if (x > left && x < right && y > top && y < bottom) long += hypot(bx - ax, by - ay);
-  }
-  return long;
-}
-
-/** The items that a line goes over or round, and for how long it is on each. */
-function under(points, items) {
-  const size = around(points);
-  const isRound = ({ left, right, top, bottom }) => {
-    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
-    return x > size.left && x < size.right && y > size.top && y < size.bottom;
-  };
-  // Most items are nowhere near it, and a line can have hundreds of points.
-  const isNear = ({ left, right, top, bottom }) =>
-    left < size.right && right > size.left && top < size.bottom && bottom > size.top;
-  return items
-    .filter(({ at }) => isNear(at))
-    .map((item) => ({ item, long: lengthIn(points, item.at), isRound: isRound(item.at) }))
-    .filter(({ long, isRound: is }) => is || long >= SLIP);
-}
-
-/** A ring ends about where it began. */
-function isRing(points) {
-  const { left, right, top, bottom } = around(points);
-  const [[ax, ay], [bx, by]] = [points[0], points.at(-1)];
-  return points.length > 3 && hypot(bx - ax, by - ay) < max(right - left, bottom - top) / 3;
-}
-
-/** The items a line belongs to. A ring round some items also goes over the edges of those beside them. */
-function belongsTo(points, items) {
-  const all = under(points, items);
-  const inside = isRing(points) ? all.filter(({ isRound }) => isRound) : [];
-  return inside.length > 0 ? inside : all;
-}
-
-/** The items that a drawing of one or more lines is on. */
-export const onItems = (lines, items) => {
-  const on = new Set(lines.flatMap((points) => belongsTo(points, items).map(({ item }) => item)));
-  return items.filter((item) => on.has(item));
-};
-
-/**
- * The one item that a picture is on, or null when it is on the whole note: over two items or more, or on none. `items`
- * have their box in `at`, and what is inside another one comes after it.
- */
-export function pictureItem(points, items) {
-  const size = around(points);
-  const isIn = ({ left, right, top, bottom }) =>
-    size.left >= left && size.right <= right && size.top >= top && size.bottom <= bottom;
-  const inside = items.filter(({ at }) => isIn(at)).at(-1);
-  if (inside) return inside;
-  const on = under(points, items);
-  // A short one can be on an edge, with less than that on any item.
-  if (on.length === 0 && max(size.right - size.left, size.bottom - size.top) < SLIP * 2) return mostlyOn(points, items);
-  const outer = on.filter(({ item }) => !on.some((other) => other.item !== item && other.item.el?.contains(item.el)));
-  if (outer.length !== 1) return null;
-  // One that comes from outside it, such as from the words of the note, goes over the whole note.
-  const [{ item, long, isRound: isIt }] = outer;
-  return isIt || long * 2 >= lengthOf(points) ? item : null;
-}
-
-const lengthOf = (points) => lengthIn(points, { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity });
-
-/** The item that most of a stroke is on, for where nothing can be drawn on the whole. */
-export function mostlyOn(points, items) {
-  const all = items.map((item) => ({ item, long: lengthIn(points, item.at) }));
-  // What is inside another one is as long there, and comes after it.
-  return all.reduce((best, one) => (one.long > 0 && one.long >= (best?.long ?? 0) ? one : best), null)?.item ?? null;
-}
-
-/** Whether a stroke is close to the lines before it, all of them in the same measure. */
-export function isBeside(points, box, gap) {
-  const at = around(points);
-  return (
-    at.left < box.right + gap && at.right > box.left - gap && at.top < box.bottom + gap && at.bottom > box.top - gap
-  );
-}
-
-/** The box round the points of a stroke, and of what was there before it. */
-export function boxRound(points, box = null) {
-  const at = around(points);
-  if (!box) return at;
-  return {
-    left: min(at.left, box.left),
-    right: max(at.right, box.right),
-    top: min(at.top, box.top),
-    bottom: max(at.bottom, box.bottom),
-  };
 }
 
 /** What `el` has room in, in its own pixels. */
@@ -158,7 +55,7 @@ function showWhole({ el, w, room, least, drawings }, shifts) {
   const lows = drawings.flatMap(({ isFree, lines }, i) =>
     lines.map(
       ({ points, size, width }) =>
-        around(points).bottom * (isFree ? el.offsetHeight : size.height) + shifts[i][1] + width,
+        boxOf(points).bottom * (isFree ? el.offsetHeight : size.height) + shifts[i][1] + width,
     ),
   );
   const style = el.ownerDocument.defaultView.getComputedStyle(slot);
@@ -176,7 +73,7 @@ function holdLines({ el, w, drawings }) {
   const lows = drawings.flatMap(({ isFree, lines }) =>
     !w || isFree
       ? []
-      : lines.map(({ points, size, width }) => around(points).bottom * size.height + (width || 0) + UNDER),
+      : lines.map(({ points, size, width }) => boxOf(points).bottom * size.height + (width || 0) + UNDER),
   );
   // Also when there is none, because it would take the one of the note around it.
   el.style.setProperty?.('--tk-ink-low', `${Math.ceil(max(0, ...lows))}px`);
@@ -185,18 +82,22 @@ function holdLines({ el, w, drawings }) {
 /** Where the lines of what is held for one go, and how large it is. */
 function measure(one) {
   const { el } = one;
-  const size = { width: el.offsetWidth, height: el.offsetHeight };
+  const edge = edgeAndSize(
+    el,
+    one.drawings.some(({ isFree }) => isFree),
+  );
+  const { size } = edge;
   const shifts = one.drawings.map(({ on, isFree, isLoose, start, lines }) =>
     on && lines[0] ? shiftOf(el, on, lines[0].size, { now: isFree ? size : undefined, isLoose, start }) : [0, 0],
   );
-  return { one, left: el.clientLeft, top: el.clientTop, size, shifts };
+  return { one, ...edge, shifts };
 }
 
 /** Whether a line goes over the edge of what it is on, and not only by the width of the pen. */
 const goesOver = ({ one: { drawings }, left, top, size, shifts }) =>
   drawings.some(({ lines, isFree }, i) =>
     lines.some(({ points, size: own }) => {
-      const at = around(points);
+      const at = boxOf(points);
       const by = isFree ? size : own;
       const [x, y] = [shifts[i][0] - left, shifts[i][1] - top];
       const { width: w, height: h } = size;
@@ -214,7 +115,7 @@ function cutWhenShut({ one: { el, drawings, svg }, top, size, shifts }) {
   const isFar = ({ lines, isFree }, i) =>
     lines.some(
       ({ points, size: own }) =>
-        around(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > size.height + ROUND,
+        boxOf(points).bottom * (isFree ? size : own).height + shifts[i][1] - top > size.height + ROUND,
     );
   svg?.classList.toggle('is-cut', isShut && drawings.some(isFar));
 }
@@ -229,7 +130,7 @@ function makeReach({ el, drawings }, shifts) {
   const out = (n, before) => (n < 0 ? min(0, n + before) : n);
   const boxes = drawings.flatMap(({ lines }, i) =>
     lines.map(({ points, size }) => {
-      const { left, right, top, bottom } = around(points);
+      const { left, right, top, bottom } = boxOf(points);
       const [dx, dy] = [shifts[i][0] - x, shifts[i][1] - y];
       return {
         ...{ l: out(left * size.width + dx, x - roomX), r: right * size.width + dx },
@@ -336,14 +237,16 @@ export function drawKeptInk(all, again = null) {
 }
 
 /**
- * Takes over what is stored now of these drawings on a canvas, which are drawn there once its items have their places.
- * False when the canvas does not show all of them yet, and then they have to be drawn from the start.
+ * Takes over which drawings a canvas has now, by `ids` from the oldest on, and what is stored of those in `changed`. They
+ * are drawn there once its items have their places. False when they have to be drawn from the start.
  */
-export function changeKept(el, drawings) {
+export function changeKept(el, ids, changed) {
   const one = held.get(el);
-  const isIn = ({ id, on }) => one.drawings.some((was) => was.id === id && Boolean(was.on) === Boolean(on));
-  if (one?.el !== el || !one.svg || one.w || !canvasOf(el) || !drawings.every(isIn)) return false;
-  one.drawings = one.drawings.map((was) => drawings.find(({ id }) => id === was.id) ?? was);
+  if (one?.el !== el || !one.svg || one.w || !canvasOf(el)) return false;
+  const was = new Map(one.drawings.map((drawing) => [drawing.id, drawing]));
+  const now = ids.map((id) => changed.find((drawing) => drawing.id === id) ?? was.get(id));
+  if (!now.every((drawing) => drawing?.on)) return false;
+  one.drawings = now;
   // They can be as far from their start as they were.
   one.key = null;
   return true;
@@ -359,6 +262,18 @@ export function dropKept(el) {
     if (one.grew) for (const type of GROWS) el.removeEventListener?.(type, one.grew, true);
     held.delete(key);
   }
+}
+
+/** The same, and it is as if nothing was ever drawn on it. */
+export function clearKept(el) {
+  dropKept(el);
+  whenPlaced(el, () => {});
+  el.classList.remove('has-kept-ink');
+  Object.assign(el.style, { width: '', zoom: '' });
+  el.style.removeProperty?.('--tk-ink-low');
+  const slot = el.parentElement;
+  slot.classList.remove('holds-shape', 'is-wide');
+  slot.style.removeProperty?.('--tk-ink-foot');
 }
 
 /** Draws them again where their items are now, once those have their sizes. */

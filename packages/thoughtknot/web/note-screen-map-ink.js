@@ -4,7 +4,7 @@
 import { canvasIn, heldOf, itemsIn, shiftOf } from './ink-on-items.js';
 import { canvasOf, spotOf } from './item-place.js';
 import { placeFor } from './item-size.js';
-import { onItems } from './kept-ink.js';
+import { onItems } from './ink-under.js';
 import { frameOf, picturesOf } from './note-screen-pictures.js';
 import { linesOf } from './word-ink.js';
 import { wordsFor } from './words.js';
@@ -16,8 +16,16 @@ const say = wordsFor('noteScreenMapInk', {
   },
 });
 
-/** The points of a line that is stored as a part of what it was drawn on, in pixels. */
-const pointsOf = ({ points, size }, [dx, dy]) => points.map(([x, y]) => [x * size.width + dx, y * size.height + dy]);
+const shifted = new WeakMap();
+/** The points of a line that is stored as a part of what it was drawn on, in pixels. They are the same for the same shift. */
+function pointsOf({ points, size }, [dx, dy]) {
+  const by = [dx, dy, size.width, size.height];
+  const was = shifted.get(points);
+  if (was && by.every((n, i) => n === was.by[i])) return was.all;
+  const all = points.map(([x, y]) => [x * size.width + dx, y * size.height + dy]);
+  shifted.set(points, { by, all });
+  return all;
+}
 
 /**
  * The drawings over two items or more of a note, each with those items. For one that does not remember its items it looks
@@ -89,9 +97,9 @@ export function keptTogether(ctx, frame, ids, layout, { items, rings } = ringsOn
 
 /**
  * The drawings that do not follow by themselves, each with the places of the items that it was over before something was
- * moved. `restOf` says where those were.
+ * moved. `restOf` says where those were. One with none of those that are `isMoving` stays, and is left out.
  */
-export function behindOn({ local, ui }, frame, restOf) {
+export function behindOn({ local, ui }, frame, restOf, isMoving) {
   const older = picturesOf(local, frame.dataset.nodeId).filter(
     ({ kept }) => kept.as === 'page' && kept.layout === 'spatial' && !kept.on && !kept.free,
   );
@@ -103,9 +111,12 @@ export function behindOn({ local, ui }, frame, restOf) {
     const [left, top] = [item.at.left + was.l - now.l, item.at.top + was.t - now.t];
     return { ...item, at: { left, top, right: left + was.r - was.l, bottom: top + was.b - was.t } };
   });
+  // Most drawings are nowhere near what moves. A ring that is round others can seem to be on these, but never the reverse.
+  const moving = items.filter(({ slot }) => isMoving(slot));
   return older.flatMap(({ id, kept }) => {
     const by = shiftOf(frame, [], null, { start: kept.start });
     const lines = linesOf(local.inkStrokes, id).map((line) => pointsOf(line, by));
+    if (onItems(lines, moving).length === 0) return [];
     const slots = onItems(lines, items).flatMap(({ slot }) => (spotOf(slot) ? [slot] : []));
     return slots.length > 0 ? [{ id, slots }] : [];
   });

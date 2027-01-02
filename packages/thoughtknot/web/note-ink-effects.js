@@ -6,7 +6,7 @@ import { edgesOf, openEdge, shutEdge } from './ink-edges.js';
 import { copyLine, fillFor, fillOn, penOn } from './ink-line.js';
 import { asDrawn } from './ink-order.js';
 import { groupBox, linesOf, shifted } from './group-boxes.js';
-import { boxRound } from './kept-ink.js';
+import { boxRound } from './ink-under.js';
 import { cellsOf, planMorphs, shapeNow } from './ink-morphs.js';
 import { moveAt, planMoves } from './ink-moves.js';
 import { isJointed, swung } from './ink-joints.js';

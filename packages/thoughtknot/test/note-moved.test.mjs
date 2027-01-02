@@ -113,6 +113,18 @@ test('the view stays where it is when the canvas gets smaller', async (t) => {
   reachOnMap(canvas, [{ l: 0, t: 0, r: 5000, b: 5000 }]);
   assert.equal(canShrink(canvas, slots.slice(1)), true, 'a line goes further than all of them');
   reachOnMap(canvas, []);
+  await fx.move('diary', 300, 0);
+  await fx.move('jobs', -20, 300);
+  const [low, high] = ['jobs', 'diary'].map(fx.slotOf);
+  assert.ok(spotOf(low).b > spotOf(high).b && spotOf(high).r > spotOf(low).r);
+  fx.repo.createNode({ id: 'middle', role: 'element', kind: 'note', title: 'Middle', topic: 'garden' });
+  fx.repo.createPlacement({ parent_id: 'garden', child_id: 'middle', order_idx: 30, x: 40, y: 200, w: 100, h: 60 });
+  await ctx.loadStage();
+  const now = mapFor(ctx, 'garden');
+  assert.equal(canShrink(now, [fx.slotOf('middle')]), false, 'two others go further');
+  reachOnMap(now, [{ l: -200, t: 0, r: 0, b: 10 }]);
+  assert.equal(canShrink(now, [fx.slotOf('middle')]), true, 'there is room before the start');
+  reachOnMap(now, []);
 });
 
 test('a drawing that moved is drawn again, and the others in the same picture stay', async (t) => {
@@ -153,6 +165,66 @@ test('a drawing that moved is drawn again, and the others in the same picture st
   assert.equal(onlyMoved(ctx, all).inks.length, 1);
   store({ w: 500 });
   assert.equal(onlyMoved(ctx, all), null);
+});
+
+test('a drawing that goes onto an item, off it and back draws only those again', async (t) => {
+  const fx = await open(t);
+  const { ctx } = fx;
+  const page = { as: 'page', w: 1000, layout: 'spatial', sized: true, start: [0, 0] };
+  const stroke = (y) => ({ path_json: [[0.5, y], [0.55, y], [0.6, y]], color: '#1a1a1a', width: 3, ref_w: 1000, ref_h: 500 }); // prettier-ignore
+  const draw = async (y) => {
+    const body = { target_id: 'garden', anchor_space: 'container', strokes: [stroke(y)], kept: page };
+    return (await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body })).ink_node.id;
+  };
+  const [stays, goes] = [await draw(0.5), await draw(0.7)];
+  await fx.ws.load();
+  const holdersOf = (id) =>
+    fx
+      .all()
+      .filter((el) => el.tagName?.toLowerCase() === 'polyline' && el.dataset.drawing === id)
+      .map((el) => el.parentNode.parentNode.dataset.nodeId);
+  const lineOf = (id) => fx.all().find((el) => el.tagName?.toLowerCase() === 'polyline' && el.dataset.drawing === id);
+  const item = (id) => fx.all().find((el) => el.dataset.nodeId === id);
+  const [frame, still, { edges }] = [fx.frame(), lineOf(stays), ctx.local];
+  const put = async (target, kept) => {
+    const { rev } = fx.repo.getNode(goes);
+    const isPage = target === 'garden';
+    const content = { anchor_space: isPage ? 'container' : 'element', target_id: target };
+    const props = { ...JSON.parse(fx.repo.getNode(goes).properties_json), kept };
+    fx.repo.updateNode(goes, rev, { content_json: content, properties_json: props });
+    fx.db.db.prepare("DELETE FROM edges WHERE from_id = ? AND kind = 'annotates'").run(goes);
+    fx.repo.createEdge({ from_id: goes, to_id: target, kind: 'annotates', anchor_space: content.anchor_space });
+    await ctx.loadStage({ moved: true });
+  };
+  const card = { as: 'card', w: 200, sized: true };
+  await put('jobs', card);
+  assert.ok(fx.frame() === frame, 'the items stayed');
+  assert.deepEqual([holdersOf(goes), holdersOf(stays)], [['jobs'], ['garden']]);
+  assert.ok(item('jobs').classList.contains('has-kept-ink') && lineOf(stays) === still);
+  assert.ok(ctx.local.edges === edges, 'who waits for an answer looks whether it is the same list');
+  assert.equal(edges.find((one) => one.from_id === goes && !one.deleted_at).to_id, 'jobs');
+  await put('diary', card);
+  assert.ok(fx.frame() === frame && !item('jobs').classList.contains('has-kept-ink'));
+  assert.ok(!fx.slotOf('jobs').classList.contains('holds-shape'), 'as if nothing was ever drawn on it');
+  assert.deepEqual(holdersOf(goes), ['diary']);
+  await put('garden', page);
+  assert.ok(fx.frame() === frame && lineOf(stays) === still);
+  assert.deepEqual(holdersOf(goes), ['garden']);
+  const order = fx.all().filter((el) => el.tagName?.toLowerCase() === 'polyline').map((el) => el.dataset.drawing); // prettier-ignore
+  // Drawn as a whole, it says the same.
+  ctx.renderStage();
+  assert.deepEqual(fx.all().filter((el) => el.tagName?.toLowerCase() === 'polyline').map((el) => el.dataset.drawing), order); // prettier-ignore
+  // Any other link, or a drawing that shows in another layout, is more than a move.
+  const all = () => Object.fromEntries(ctx.lists.map((name) => [name, structuredClone(ctx.local[name])]));
+  const other = all();
+  other.edges.push({ ...other.edges[0], id: 'edge-new', kind: 'relates_to' });
+  assert.equal(onlyMoved(ctx, other), null);
+  const away = all();
+  Object.assign(
+    away.edges.find((one) => one.from_id === goes),
+    { id: 'edge-new', to_id: 'jobs' },
+  );
+  assert.equal(onlyMoved(ctx, away), null, 'a link to an item, for a drawing that is on the note');
 });
 
 test('anything else that changed meanwhile draws all of it', async (t) => {

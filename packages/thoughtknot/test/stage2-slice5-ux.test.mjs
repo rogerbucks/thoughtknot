@@ -238,6 +238,14 @@ test('UXIN A (Minimap + Breadcrumbs) and UXIN B (Quick-Look Preview for collapse
   renderSpatialMinimap({ doc, targetEl: mmEl, model, visible: true });
   assert.equal(mmEl.hidden, false);
   assert.ok(mmEl.querySelector('svg.tk-minimap-svg'));
+  const two = [placements[0], { ...placements[0], id: 'p3', x: 500 }];
+  renderSpatialMinimap({
+    doc,
+    targetEl: mmEl,
+    model: computeMinimapModel({ placements: two, nodesById }),
+    visible: true,
+  });
+  assert.equal(mmEl.querySelector('svg.tk-minimap-svg').children.length, 2, 'one shape for both, and the view');
 
   const qlCollapsed = buildQuickLookSummary({
     targetType: 'collapsed_container',
