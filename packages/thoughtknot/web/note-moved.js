@@ -14,7 +14,7 @@ import { frameOf, shownAs } from './note-screen-pictures.js';
 const MOVES = Object.freeze({
   placements: ['x', 'y', 'rev', 'updated_at'],
   inkStrokes: 'min_x min_y max_x max_y path_json width ref_w ref_h rev updated_at'.split(' '),
-  nodes: ['properties_json', 'fingerprint', 'rev', 'updated_at'],
+  nodes: ['properties_json', 'content_json', 'fingerprint', 'rev', 'updated_at'],
 });
 const idOf = (row) => row.id ?? row.stroke_id;
 const isThing = (one) => typeof one === 'object' && one !== null;
@@ -60,9 +60,45 @@ function movedRows(was, now, may) {
 }
 
 const propsOf = ({ properties_json: raw }) => (typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw ?? {}));
-/** A drawing that moved remembers other places of its items. What it is on, and how it keeps its shape, is the same. */
-function isMovedInk([was, now]) {
+
+/**
+ * The links that say what a drawing is on, which are there on one side only: `gone` and `come`. Null when anything else
+ * about the links is another one.
+ */
+function movedLinks(was, now) {
+  if (was === now) return [];
+  if (!Array.isArray(was) || !Array.isArray(now)) return null;
+  const [before, after] = [was, now].map((rows) => new Map(rows.map((row) => [row.id, row])));
+  const [gone, come] = [was.filter(({ id }) => !after.has(id)), now.filter(({ id }) => !before.has(id))];
+  const isLeft = (row) => before.has(row.id) && after.has(row.id);
+  const [a, b] = [was.filter(isLeft), now.filter(isLeft)];
+  if (!a.every((row, i) => isPlainSame(row, b[i]) || isSame(row, b[i]))) return null;
+  const all = [...gone, ...come];
+  if (!all.every(({ kind, deleted_at: at }) => kind === 'annotates' && !at)) return null;
+  return all.map((row) => ({ from_id: row.from_id, to_id: row.to_id, isGone: after.get(row.id) !== row }));
+}
+
+/** On an empty part of a canvas, or on one item. */
+const isOnOne = (row, links, note) => {
+  const { as, layout } = keptOf(row);
+  return links.every(({ to_id: to }) => (to === note ? as === 'page' && layout === 'spatial' : as === 'card'));
+};
+
+/**
+ * A drawing that moved remembers other places of its items. What it is on, and how it keeps its shape, is the same, unless
+ * it went from the canvas `note` to an item on it, or back. Then `links` are other ones.
+ */
+function isMovedInk([was, now], links, note) {
   if (was.kind !== 'ink' || !keptOf(was) || !keptOf(now)) return false;
+  const own = links.filter(({ from_id: id }) => id === now.id);
+  if (own.length > 0) {
+    const [{ kept: _was, ...a }, { kept: _now, ...b }] = [was, now].map(propsOf);
+    const [gone, come] = [own.filter(({ isGone }) => isGone), own.filter(({ isGone }) => !isGone)];
+    return (
+      gone.length === 1 && come.length === 1 && isSame(a, b) && isOnOne(was, gone, note) && isOnOne(now, come, note)
+    );
+  }
+  if (!isSame(was.content_json, now.content_json)) return false;
   const [a, b] = [was, now].map((row) => {
     const { kept, ...rest } = propsOf(row);
     const { on, start, ...shape } = kept;
@@ -88,8 +124,9 @@ export function endDrawn(ctx, drawn) {
 }
 
 /**
- * What moved since the items were drawn, when nothing else changed: `places` and `lines` as `[was, now]`, and the
- * `pictures` that those lines are in. Null when they have to be drawn again. `all` is what was read now.
+ * What moved since the items were drawn, when nothing else changed: `places` and `lines` as `[was, now]`, the `links` of
+ * drawings that are on something else now, and the `pictures` that those lines are in. Null when they have to be drawn
+ * again. `all` is what was read now.
  */
 export function onlyMoved(ctx, all) {
   const { local, ui } = ctx;
@@ -99,13 +136,16 @@ export function onlyMoved(ctx, all) {
   // Something on it, such as a data table, reads itself again when it is drawn, and is in none of the lists.
   if (ctx.readsItself) return null;
   if (drawn.note !== local.activeContainerId || optionsOf(ctx, drawn.note).sort.length > 0) return null;
-  const { placements, inkStrokes, nodes, ...others } = all;
+  const { placements, inkStrokes, nodes, edges, ...others } = all;
   if (Object.keys(all).length !== Object.keys(drawn.read).length) return null;
   if (!Object.entries(others).every(([name, now]) => isSame(drawn.read[name], now))) return null;
   const [places, lines, inks] = Object.entries({ placements, inkStrokes, nodes }).map(([name, now]) =>
     movedRows(drawn.read[name], now, MOVES[name]),
   );
-  if (!places || !lines || !inks?.every(isMovedInk)) return null;
+  const links = movedLinks(drawn.read.edges, edges);
+  if (!places || !lines || !inks || !links?.every(({ from_id: id }) => inks.some(([, row]) => row.id === id)))
+    return null;
+  if (!inks.every((ink) => isMovedInk(ink, links, drawn.note))) return null;
   // After a save that failed, drawing all of it takes away what was only tried.
   if (places.length + lines.length + inks.length === 0) return null;
   // So does a size that was tried and never saved: then a box has another row than the one it was drawn with.
@@ -118,8 +158,9 @@ export function onlyMoved(ctx, all) {
   const drawings = new Set([...lines.map(([, row]) => row.ink_node_id), ...inks.map(([, row]) => row.id)]);
   // One that is shown in the words of an item as well is not drawn by its picture alone.
   if (drawings.size > 0 && drawn.frame.querySelector('.tk-embed-ink')) return null;
-  const pictures = drawings.size > 0 && !isShown(local) ? null : shownAs(ctx, drawings, 'spatial');
-  return pictures && { places, lines, inks, pictures };
+  const holders = new Set(links.map(({ to_id: id }) => id));
+  const pictures = drawings.size > 0 && !isShown(local) ? null : shownAs(ctx, drawings, 'spatial', holders);
+  return pictures && { places, lines, inks, links, pictures };
 }
 
 /**
@@ -129,11 +170,17 @@ export function onlyMoved(ctx, all) {
  * The buttons in an item keep the row that they were drawn with, and save with its version. So that row takes over what
  * is new. The lists stay the same ones too, because an item that waits for an answer looks whether they are.
  */
-export function takeMoved({ local }, { read }, { places, lines, inks }) {
+export function takeMoved({ local }, { read }, { places, lines, inks, links }) {
   for (const [name, rows] of Object.entries({ placements: places, inkStrokes: lines, nodes: inks })) {
     const order = new Map(local[name].map((row, i) => [idOf(row), i]));
     for (const [was, now] of rows) for (const key of MOVES[name]) if (key in now) was[key] = now[key];
     if (rows.length > 0) read[name].sort((a, b) => order.get(idOf(a)) - order.get(idOf(b)));
+  }
+  if (links.length > 0) {
+    const old = new Map(read.edges.map((row) => [row.id, row]));
+    const now = local.edges.map((row) => old.get(row.id) ?? row);
+    read.edges.length = 0;
+    for (const row of now) read.edges.push(row);
   }
   Object.assign(local, read);
   forgetCanvases();

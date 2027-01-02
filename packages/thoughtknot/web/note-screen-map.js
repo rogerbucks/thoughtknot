@@ -112,7 +112,9 @@ export function changesOn(ctx, body, own) {
  * makes way for something that got larger. The others follow by themselves.
  */
 function drawingsAlong(ctx, body, own) {
-  return behindOn(ctx, body.parentElement, restOf).flatMap(({ id, slots }) => {
+  // A note that the words of this one show is among them, and has no place on the canvas.
+  const isMoving = (slot) => Boolean(spotOf(slot)) && (own.has(keyOf(slot)) || spotOf(slot) !== restOf(slot));
+  return behindOn(ctx, body.parentElement, restOf, isMoving).flatMap(({ id, slots }) => {
     const by = ['l', 't'].map((way, n) => {
       // One that turns on the spot takes nothing along.
       const cornerOf = (box, at = box[way]) => round(at + insetOf(box)[n]);
