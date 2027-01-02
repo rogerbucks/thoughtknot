@@ -251,6 +251,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'live-list',
+    title: 'Make a list that fills itself',
+    also: 'live records goals outcomes risks issues situations saved search query automatic smart list report',
+    steps: [
+      'Press + beside the tabs, then Data from. Under Records, choose a kind, such as Goals or Risks.',
+      'Choose one topic or all of them. New records of that kind show in the view by themselves.',
+      'A change that you make here, such as another status, is made in the record itself.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

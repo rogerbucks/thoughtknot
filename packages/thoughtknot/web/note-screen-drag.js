@@ -22,6 +22,7 @@ import { canTakeItems } from './note-screen-used.js';
 import { isInLinks } from './note-links.js';
 import { isOnHill } from './note-measures.js';
 import { isInTree } from './note-tree.js';
+import { isLive } from './live-search.js';
 import { showsOthers } from './note-views.js';
 import { itemCount, quoted, untitled } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -30,6 +31,7 @@ const say = wordsFor('noteScreenDrag', {
   dragHint: 'Drag between items, or hold over a note',
   hold: 'Hold: {what}',
   elsewhere: 'To move it, open {note}',
+  records: 'This list fills itself, so nothing is moved in it',
 });
 
 const HOLD_MS = 350;
@@ -216,7 +218,7 @@ export function bindDragging(ctx) {
     const spot = lane ?? (showsOthers(ctx.local, beside?.note?.id) ? null : beside);
     const at = lane ? dropInLane(ctx, drag.what, lane, drag.alt) : spot && dropAt(ctx, drag.what, spot, drag.alt);
     const { dataFrom } = ctx.local;
-    drag.refused = lane && at && !at.run ? at.say : isShown && !at ? say('elsewhere', { note: quoted(ctx.local.nodes.find((n) => n.id === dataFrom.id)) }) : null; // prettier-ignore
+    drag.refused = lane && at && !at.run ? at.say : isShown && !at ? (isLive(dataFrom.id) ? say('records') : say('elsewhere', { note: quoted(ctx.local.nodes.find((n) => n.id === dataFrom.id)) })) : null; // prettier-ignore
     // Held over a note that shows its items, it goes to the exact place in it.
     const isIn = at && spot.isDeeper && spot.note === target?.note;
     const choice = isIn ? at : target && dropOn(ctx, drag.what, target.note, drag.alt);

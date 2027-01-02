@@ -15,6 +15,7 @@ import { buildMaps } from './stage2-scope.js';
 import { buildScopedMaps } from './stage2-slash-actions.js';
 import { plainTables } from './text-table.js';
 import { extractNodeTags } from './tags-ui.js';
+import { placesShown, showsOthers, showsRows } from './note-views.js';
 import { wordsFor } from './words.js';
 
 const say = wordsFor('noteAsText', {
@@ -60,7 +61,10 @@ const ORDERS = {
 
 /** The items of a note as it shows them: in its own order, and without what its own filter hides. */
 function itemsOf(ctx, node, layout, maps, left) {
-  const places = (maps.placementsByParent.get(node.id) ?? []).filter((p) => !p.deleted_at);
+  // What the open view shows from elsewhere is in no place of this note.
+  const isFromElsewhere = showsOthers(ctx.local, node.id) && !showsRows(ctx, node);
+  const all = isFromElsewhere ? placesShown(ctx.local, node.id) : (maps.placementsByParent.get(node.id) ?? []);
+  const places = all.filter((p) => !p.deleted_at);
   const at = ORDERS[layout] ?? ((p) => p.order_idx || 0);
   const own = [...places].sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : 1));
   const nodes = inOrder(ctx, node.id, own, maps.nodesById)

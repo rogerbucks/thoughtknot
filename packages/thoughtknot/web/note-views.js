@@ -4,7 +4,9 @@
 // The first view is how the note itself is kept: its layout, and the options beside it. A note that has no other view reads
 // as it did before there were any.
 
+import { isScreen, screenViews } from './app-screens.js';
 import { TABLE_LAYOUTS } from './layout-list.js';
+import { isLive, livePlaces, readLive } from './live-search.js';
 
 export const FIRST = 'first';
 const OWNER = { view: 'app:view', draft: 'app:draft', first: 'app:first', pin: 'app:pin', pointer: 'app:pointer' };
@@ -44,7 +46,7 @@ export const lookIn = (deltas) => {
   return look;
 };
 const withoutKeys = (all, keys) => pick(all, (key) => !keys.includes(key));
-const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
+export const withoutLook = (deltas) => pick(deltas, (key) => !LOOK.has(key));
 
 const MOST = 1000;
 async function readRows(read, url) {
@@ -80,16 +82,29 @@ export const isTable = (note) => note?.kind === 'dataset';
 
 /** Whether a note can have more than one view: it is kept, and it holds items, or it is a data table with its rows. */
 export function canHaveViews({ local }, id) {
+  if (isScreen(id)) return true;
   const note = local.nodes.find((n) => n.id === id);
   return Boolean(note) && !note._virtual && (note.role !== 'element' || isTable(note));
 }
+
+/** Whether the user can add views to a note and change the ones that it has. Those of the app itself stay as they are. */
+export const canChangeViews = (ctx, id) => Boolean(ctx.userApi()) && canHaveViews(ctx, id) && !isScreen(id);
 
 /** A topic lists what belongs to it, and that has no place in it. */
 const isTopic = (note) => note?.kind === 'topics' || Boolean(parse(note?.properties_json)._legacy_collection);
 
 /** Whether a view of `id` can show what is in this note: it is here, and holds items of its own, or rows. */
 export const canShowFrom = (ctx, from, id) =>
-  from !== id && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || n.kind === 'grouping')); // prettier-ignore
+  from !== id && !isScreen(from) && canHaveViews(ctx, from) && !ctx.local.nodes.some((n) => n.id === from && (isTopic(n) || n.deleted_at || n.kind === 'grouping')); // prettier-ignore
+
+/** Whether a live search can be shown: it can be read, and the topic that it looks in is here. */
+const canShowLive = ({ local }, from) => {
+  const live = readLive(from);
+  return Boolean(live) && (live.topic === null || local.nodes.some((n) => n.id === live.topic && !n.deleted_at));
+};
+
+/** The live search that the open note shows, or null (#3930). */
+export const liveHere = (local, id) => (showsOthers(local, id) && isLive(local.dataFrom.id) ? local.dataFrom.id : null);
 
 /** Whether the open note shows the items of another one. They have no place here, so none can be given one here. */
 export const showsOthers = ({ dataFrom }, id) => Boolean(dataFrom?.isHere) && dataFrom.note === id;
@@ -105,9 +120,10 @@ export const optionsHome = ({ local }, id) =>
     : id;
 
 /** The live places of the items that a note shows, which are those of another one where its view says so. */
-export const placesShown = ({ placements, dataFrom }, id) => {
-  const holder = showsOthers({ dataFrom }, id) ? dataFrom.id : id;
-  return placements.filter((p) => p.parent_id === holder && !p.deleted_at);
+export const placesShown = (local, id) => {
+  const holder = showsOthers(local, id) ? local.dataFrom.id : id;
+  if (isLive(holder)) return livePlaces(local, holder, id);
+  return local.placements.filter((p) => p.parent_id === holder && !p.deleted_at);
 };
 
 /** The options of all notes, with this look for one of them: a place or a dated copy shows that note so. */
@@ -146,8 +162,25 @@ const byPlace = (a, b) => a.at - b.at || a.nth - b.nth;
  * The views of a note, in the order of their tabs. `look` is what is saved, and `draft` what was changed since, or null.
  * `name` is null for a first tab that goes by its layout.
  */
+/** What was tried in a tab of one of the app's own screens, while the app is open. */
+const triedKey = (ctx, id, view) => `${keyOf(ctx, id)}|${view}`;
+
+export function trySo(ctx, id, view, look) {
+  const { local } = ctx;
+  const next = new Map(local.screenTried);
+  const key = triedKey(ctx, id, view);
+  if (look && Object.keys(look).length > 0) next.set(key, look);
+  else next.delete(key);
+  local.screenTried = next;
+}
+
 export function viewsOf(ctx, id) {
   const { local } = ctx;
+  if (isScreen(id))
+    return screenViews(id, FIRST).map((view) => ({
+      ...view,
+      draft: local.screenTried?.get(triedKey(ctx, id, view.id)) ?? null,
+    }));
   const first = (local.firstTabs ?? []).find(isOf(id)) ?? null;
   const told = parse(first?.deltas_json);
   const look = firstLook(ctx, id);
@@ -185,7 +218,7 @@ export function setOpenView(ctx, id, view) {
 export function openViewId(ctx, id) {
   const { local } = ctx;
   const isThere = (view) =>
-    view === FIRST || [local.views ?? [], oldViews(ctx, id)].some((all) => all.some((row) => row.id === view && isOf(id)(row))); // prettier-ignore
+    view === FIRST || (isScreen(id) && screenViews(id, FIRST).some((one) => one.id === view)) || [local.views ?? [], oldViews(ctx, id)].some((all) => all.some((row) => row.id === view && isOf(id)(row))); // prettier-ignore
   const tried = local.openViews?.get(keyOf(ctx, id)) ?? [local.lastViews?.[id] ?? FIRST];
   return tried.find(isThere) ?? FIRST;
 }
@@ -202,6 +235,7 @@ export function openView(ctx, id) {
 }
 
 const isPlain = ({ local }, id) =>
+  !isScreen(id) &&
   ![local.views, local.viewDrafts].some((rows) => rows?.some(isOf(id))) &&
   !local.viewOverrides?.some((row) => isOf(id)(row) && row.persistence === 'saved');
 
@@ -222,6 +256,7 @@ const PARTS = [
   'viewOverrides',
   'openViews',
   'lastViews',
+  'screenTried',
 ];
 /**
  * The options a note shows with. Only the open note shows a view or a draft. One that is inside it shows as it is kept.
@@ -243,8 +278,13 @@ export const deltasOf = (ctx, id, view) => compose(ctx, id, view, readRow(ctx.lo
 /** The note that a view shows the items of, or null for its own. `isHere` is false when that one can't be shown now. */
 export function sourceOf(ctx, id, view = openView(ctx, id)) {
   const from = { ...view?.look, ...view?.draft }.from ?? null;
-  return from === null ? null : { note: id, id: from, isHere: canShowFrom(ctx, from, id) };
+  return from === null
+    ? null
+    : { note: id, id: from, isHere: isLive(from) ? canShowLive(ctx, from) : canShowFrom(ctx, from, id) };
 }
+
+/** The note that what is about its items is kept in. What a live search shows is in no note, so that stays in the open one. */
+export const itemsHome = (source, id) => (source?.isHere && !isLive(source.id) ? source.id : id);
 
 /**
  * What changes when a view goes to another source. Each data table has columns of its own, under the same ids as the next one,
@@ -253,7 +293,10 @@ export function sourceOf(ctx, id, view = openView(ctx, id)) {
 export function withFrom(ctx, id, view, from) {
   const was = { ...view.look, ...view.draft }.from ?? null;
   const isNote = (one) => one === null || ctx.local.nodes.some((n) => n.id === one && !isTable(n));
-  if (was === from || (isNote(was) && isNote(from))) return { from };
+  // Another topic has the same kinds of records, and those have the same fields.
+  const kindsOf = (one) => readLive(one)?.kinds.join();
+  const isSameKinds = isLive(was) && kindsOf(was) === kindsOf(from);
+  if (was === from || isSameKinds || (isNote(was) && isNote(from))) return { from };
   const isSaved = (view.look.from ?? null) === from;
   return { from, ...Object.fromEntries(OF_FIELDS.map((key) => [key, (isSaved && view.look[key]) || null])) };
 }
@@ -261,7 +304,8 @@ export function withFrom(ctx, id, view, from) {
 function compose(ctx, id, view, own) {
   const now = { ...view.look, ...view.draft };
   const source = sourceOf(ctx, id, view);
-  const theirs = source?.isHere ? readRow(ctx.local.noteOptions.find(isOf(source.id))) : null;
+  const home = itemsHome(source, id);
+  const theirs = home === id ? null : readRow(ctx.local.noteOptions.find(isOf(home)));
   const kept = theirs ? { ...withoutKeys(own, OF_ITEMS), ...pick(theirs, (key) => OF_ITEMS.includes(key)) } : own; // prettier-ignore
   const deltas = { ...withoutLook(kept), ...now };
   // Rows can't be a list or a canvas.
@@ -277,7 +321,8 @@ function compose(ctx, id, view, own) {
 /** The note as its open view shows it, for whatever goes by the layout of a note. */
 export function shownNote(ctx, note) {
   const { local } = ctx;
-  if (!note || note._virtual || note.id !== local.activeContainerId || !local.views) return note;
+  if (!note || (note._virtual && !isScreen(note.id)) || note.id !== local.activeContainerId || !local.views)
+    return note;
   if (isPlain(ctx, note.id)) return isTable(note) ? { ...note, default_layout: firstLook(ctx, note.id).layout } : note;
   const now = deltasNow(ctx, note.id, local.noteOptions.find(isOf(note.id)));
   const shown = Object.entries(IN_NOTE).map(([key, [field]]) => [field, now[key] ?? note[field]]);
@@ -286,6 +331,7 @@ export function shownNote(ctx, note) {
 
 /** Nothing is in it yet, so there is nothing that a draft would keep as it was. */
 export function isBlank({ local }, id) {
+  if (isScreen(id)) return false;
   const note = local.nodes.find((n) => n.id === id);
   return !isTopic(note) && !isTable(note) && !local.placements.some((p) => p.parent_id === id && !p.deleted_at);
 }

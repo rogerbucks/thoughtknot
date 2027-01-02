@@ -5,6 +5,7 @@ import { findBy } from './list-index.js';
 import { embedIdsIn } from './note-embed-line.js';
 import { fromTables } from './row-link-lines.js';
 import { LINK_FIELD, ROW_LINK } from './row-links.js';
+import { recordLinks } from './record-facts.js';
 import { region } from './region.js';
 import { untitled } from './common-words.js';
 import { wordsFor } from './words.js';
@@ -50,8 +51,11 @@ export const say = wordsFor('noteScreenUsed', {
 const NOT_LINKS = new Set(['annotates', 'at_altitude', ROW_LINK, LINK_FIELD]);
 /** A link between two items that the user made, or an assistant proposed. */
 export const isLink = (edge) => !edge.deleted_at && !NOT_LINKS.has(edge.kind);
-/** Those links, and what the data tables say: columns that point to another table, and fields of notes that link to one. */
-export const allLinks = (local) => [...local.edges.filter(isLink), ...fromTables(local)];
+/**
+ * Those links, what the data tables say: columns that point to another table, and fields of notes that link to one, and what
+ * records say, such as the outcome that a goal is for.
+ */
+export const allLinks = (local) => [...local.edges.filter(isLink), ...fromTables(local), ...recordLinks(local)];
 const NOT_ITEMS = new Set(['grouping', 'ink', 'altitude_band', 'journal']);
 const FIRST_WORDS = 32;
 export const titleOf = (node) => node?.title || untitled();
