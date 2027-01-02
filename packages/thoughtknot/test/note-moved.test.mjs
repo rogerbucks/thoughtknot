@@ -210,6 +210,24 @@ test('a drawing that goes onto an item, off it and back draws only those again',
   await put('garden', page);
   assert.ok(fx.frame() === frame && lineOf(stays) === still);
   assert.deepEqual(holdersOf(goes), ['garden']);
+  // The last one on the canvas takes the room along that it had there, also before the start.
+  const canvas = () => mapFor(ctx, 'garden');
+  const room = () => [canvas().style.left, canvas().style.minHeight, fx.frame().style.minWidth];
+  const narrow = room();
+  fx.db.db.prepare('UPDATE ink_strokes SET deleted_at = ? WHERE ink_node_id = ?').run('2027-01-01', stays);
+  const far = (x, y) => fx.db.db.prepare('UPDATE ink_strokes SET path_json = ? WHERE ink_node_id = ?').run(JSON.stringify([[x, y], [x + 0.1, y]]), goes); // prettier-ignore
+  far(-0.9, 9);
+  await ctx.loadStage();
+  const [alone, wide] = [fx.frame(), room()];
+  assert.ok(wide[0] !== '' && wide[1] !== narrow[1]);
+  await put('jobs', card);
+  assert.ok(fx.frame() === alone);
+  const after = room();
+  ctx.renderStage();
+  assert.deepEqual(after, room(), 'as much as when it is drawn as a whole');
+  assert.equal(after[0], '');
+  far(0.5, 0.7);
+  await put('garden', page);
   const order = fx.all().filter((el) => el.tagName?.toLowerCase() === 'polyline').map((el) => el.dataset.drawing); // prettier-ignore
   // Drawn as a whole, it says the same.
   ctx.renderStage();

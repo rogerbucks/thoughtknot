@@ -269,6 +269,8 @@ export function dropKept(el) {
 /** The same, and it is as if nothing was ever drawn on it. */
 export function clearKept(el) {
   dropKept(el);
+  // On a canvas it takes the room along that was there for it.
+  if (canvasOf(el)) reachOnMap(canvasOf(el), []);
   whenPlaced(el, () => {});
   el.classList.remove('has-kept-ink');
   Object.assign(el.style, { width: '', zoom: '' });
