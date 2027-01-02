@@ -308,6 +308,93 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'scores',
+    title: 'See how far an outcome is, and why',
+    also: 'score percent progress target outcome specs show me why calculation average scorecard',
+    steps: [
+      'Open Strategy and press Scores.',
+      'Press a score to see what it was worked out from. Press a part to go further down.',
+      'A goal needs its progress. A target needs a number for now, and one for what it has to be.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'app-screens',
+    title: 'See all your plans, risks and sources',
+    also: 'strategy dashboard today overview plan governance references watchers screens workload priorities calendar timeline decisions library',
+    steps: [
+      'In the side bar, press Strategy, Dashboard, Plan, Governance, References or Watchers. Dashboard, Plan and Governance show once there is something in them.',
+      'The tabs show the same records in other ways. What you change there is changed in the record itself.',
+      'Press Make my own copy for one that you can set up your own way.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'set-up-watchers',
+    title: 'Set up a watcher',
+    also: 'watch monitor alert signal feed check automatic news run turn on off',
+    steps: [
+      'Open Watchers in the side bar and press Set up watchers.',
+      'Press one to change its name, to turn it on or off, or to run it now.',
+      'What it finds is on the Watchers screen.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'add-source',
+    title: 'Add a source with its text',
+    also: 'reference capture letter statement email document evidence paste cite',
+    steps: [
+      'Open References in the side bar and press Add a source.',
+      'Give it a title and paste the words in it. The rest can wait.',
+      'It is not checked until you check it. One that is there already is not added twice.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'work-back',
+    title: 'Work back from a goal',
+    also: 'plan deadline critical path prerequisites blocked start by late first next step',
+    steps: [
+      'Open Strategy and press Work back. It shows what is held up, and what to do next.',
+      'Choose one goal to see the day that each thing has to start by. You can try another date, and it is not saved.',
+      'Press a step at the foot to add it to your work.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'draft-goals',
+    title: 'Draft goals from your notes',
+    also: 'mission generate suggest risks questions research checked',
+    steps: [
+      'Open Strategy and press Draft goals. It lists a goal for each note that you checked, and a risk for each open question.',
+      'Press one to leave it out, then press Add. They are drafts until you check them.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'what-if',
+    title: 'Try other numbers in a what-if',
+    also: 'what if scenario sandbox simulate difference numbers compare plan estimate',
+    steps: [
+      'Press Add, then What-if. It opens as a small table.',
+      'Fill in what something is now, what it could be, and how many times it counts.',
+      'The difference is worked out, with the total at the foot. It stays until you delete it.',
+    ],
+    at: ['notes'],
+  },
+  {
+    id: 'start-page',
+    title: 'Choose what opens first',
+    also: 'start page home default landing opening screen launch first note strategy pin',
+    steps: [
+      'In the side bar, press the three dots of a note or a topic. In a note, use the menu of a tab.',
+      'Press Open here at start. It is pinned to the side bar too.',
+      'Until you choose, Strategy opens, once you have a goal, an outcome or a risk.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'overview',
     title: 'See a topic from further away',
     also: 'overview zoom out level above birds eye pictures thumbnails map whole topic groups links lines',

@@ -1,5 +1,4 @@
-// Declarative built-in catalog for all 48 ThoughtKnot collections.
-// Zero external dependencies and zero Node built-in imports so it runs in both Node and the browser UI.
+// Declarative built-in catalog for all 48 ThoughtKnot collections, with no imports of Node or packages: a browser runs it too.
 import { LAYOUTS } from '../web/layout-list.js';
 
 const fld = (key, label, type, extra) => (extra ? { key, label, type, ...extra } : { key, label, type });
@@ -227,9 +226,14 @@ export const BUILTIN_TYPES = [
   ]),
   mkType('outcome_specs', 'Outcome Specs', '📏', 'mission', { r: 1, w: 1, live: 1, cite: 'planning' }, [
     ...BASE_WORK_FIELDS,
+    qsel('kind', 'Must or Wish', ['required', 'desired']),
     qtxt('metric', 'Metric', { searchable: true }),
     qtxt('baseline', 'Baseline'),
+    qtxt('current', 'Now'),
+    qtxt('threshold', 'Has to Be'),
     qtxt('target', 'Target'),
+    txt('flex_lever', 'What Can Give'),
+    txt('why', 'Why'),
   ]),
   mkType('recurring_items', 'Recurring', '🔄', 'mission', { r: 1, w: 1, live: 1, cite: 'planning' }, [
     ...BASE_WORK_FIELDS,

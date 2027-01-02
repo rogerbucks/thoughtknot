@@ -1,6 +1,8 @@
 // Changing the cells of a table (#3346): one in place, or several that are pasted from a spreadsheet.
 
 import { canHaveFields, formulaOf, readValue, takesFormula } from './field-values.js';
+import { openScore } from './note-score-panel.js';
+import { SCORE } from './record-facts.js';
 import { makeBox } from './note-fields.js';
 import { formulaButton, openFieldFormula } from './note-formula-jobs.js';
 import {
@@ -185,6 +187,7 @@ export function startCell(table, cell, letter = null) {
   const { local } = ctx;
   // A letter doesn't say yes or no, so only a press, Enter or Space changes the tick.
   if (cell.col === CHECKED) return void (letter === null && ctx.toggleRow(cell.node));
+  if (cell.col.id === SCORE) return void openScore(ctx, cell.node.id, cell.td);
   if (formulaOf(cell.col)) {
     // Every row has the same formula, so it is changed for all of them.
     return void openFieldFormula(ctx, { nodes: [cell.node], fieldId: cell.col.id, button: cell.td });
