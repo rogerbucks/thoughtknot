@@ -491,3 +491,365 @@
   font-weight: 600;
   font-size: calc(14px * var(--tk-text-scale, 1));
 }
+
+/* Live finance calculation views. */
+.tk-calc-view {
+  display: grid;
+  gap: 16px;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-controls {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(12px * var(--tk-corner, 1));
+  background: var(--tk-card);
+}
+
+.tk-calc-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tk-calc-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+  gap: 12px;
+}
+
+.tk-calc-field {
+  display: grid;
+  gap: 4px;
+}
+
+.tk-calc-label {
+  color: var(--tk-ink);
+  font-weight: 600;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(8px * var(--tk-corner, 1));
+  background: var(--tk-base);
+  color: var(--tk-ink);
+  font: inherit;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-calc-hint {
+  color: var(--tk-muted);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-range-hint {
+  color: var(--tk-risk);
+  font-weight: 600;
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-input[aria-invalid='true'] {
+  border-color: var(--tk-risk);
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .tk-calc-input {
+    font-size: max(16px, calc(16px * var(--tk-text-scale, 1)));
+  }
+}
+
+.tk-calc-results {
+  display: grid;
+  gap: 16px;
+}
+
+.tk-calc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tk-calc-headline {
+  display: grid;
+  flex: 1 1 14em;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(12px * var(--tk-corner, 1));
+  background: var(--tk-card);
+}
+
+.tk-calc-headline-label {
+  color: var(--tk-muted);
+  font-weight: 600;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-headline-value {
+  color: var(--tk-ink);
+  font-weight: 700;
+  font-size: calc(22px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-calc-trust-summary {
+  margin: 0;
+  color: var(--tk-muted);
+  font-size: calc(12px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11em, 1fr));
+  gap: 8px;
+}
+
+.tk-calc-chart {
+  display: grid;
+  gap: 12px;
+}
+
+.tk-calc-beyond-horizon {
+  display: grid;
+  gap: 8px;
+}
+
+:is(.tk-calc-table, .tk-calc-currency-table, .tk-calc-beyond-table, .tk-calc-proof-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+
+  & caption {
+    padding-block-end: 8px;
+    color: var(--tk-muted);
+    font-weight: 600;
+    font-size: calc(13px * var(--tk-text-scale, 1));
+    text-align: start;
+  }
+
+  & :is(th, td) {
+    padding: 8px 10px;
+    border-block-end: 1px solid var(--tk-border);
+  }
+
+  & th {
+    color: var(--tk-muted);
+    font-weight: 600;
+    text-align: start;
+  }
+
+  & td {
+    color: var(--tk-ink);
+  }
+
+  & tfoot :is(th, td) {
+    border-block-start: 2px solid var(--tk-border);
+    color: var(--tk-ink);
+    font-weight: 700;
+  }
+}
+
+.tk-calc-proof-total {
+  margin: 0;
+  color: var(--tk-ink);
+  font-weight: 700;
+  font-size: calc(16px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-calc-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+
+  &.is-checked {
+    color: var(--tk-ok);
+  }
+
+  &.is-unchecked {
+    color: var(--tk-warn);
+  }
+}
+
+.tk-calc-empty,
+.tk-calc-loading,
+.tk-calc-excluded {
+  padding: 16px;
+  border: 1px dashed var(--tk-border);
+  border-radius: calc(12px * var(--tk-corner, 1));
+  background: var(--tk-card);
+  color: var(--tk-muted);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+.tk-calc-error {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--tk-risk);
+  border-radius: calc(12px * var(--tk-corner, 1));
+  background: var(--tk-card);
+  color: var(--tk-ink);
+  font-size: calc(14px * var(--tk-text-scale, 1));
+}
+
+/* Stacked bar chart. */
+.tk-stacked {
+  display: grid;
+  gap: 12px;
+}
+
+.tk-stacked-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(8px * var(--tk-corner, 1));
+  background: var(--tk-card);
+}
+
+.tk-stacked-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+}
+
+.tk-stacked-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tk-ink);
+}
+
+.tk-stacked-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(3px * var(--tk-corner, 1));
+}
+
+.tk-stacked-table,
+.tk-stacked-negatives-table {
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+
+  & caption {
+    padding-block-end: 6px;
+    color: var(--tk-muted);
+    font-weight: 600;
+    font-size: calc(13px * var(--tk-text-scale, 1));
+    text-align: start;
+  }
+
+  & :is(th, td) {
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--tk-border);
+  }
+
+  & tbody th {
+    color: var(--tk-ink);
+    font-weight: 500;
+  }
+
+  & tfoot :is(th, td) {
+    border-block-start: 2px solid var(--tk-border);
+    color: var(--tk-ink);
+    font-weight: 700;
+  }
+}
+
+/* Waterfall chart. */
+.tk-wf {
+  display: grid;
+  gap: 12px;
+}
+
+.tk-wf-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--tk-border);
+  border-radius: calc(12px * var(--tk-corner, 1));
+  background: var(--tk-card);
+
+  & .tk-wf-sign {
+    font-weight: 700;
+    font-size: calc(12px * var(--tk-text-scale, 1));
+  }
+
+  & .tk-wf-step-label {
+    font-size: calc(11px * var(--tk-text-scale, 1));
+  }
+}
+
+.tk-wf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(13px * var(--tk-text-scale, 1));
+}
+
+.tk-wf-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tk-ink);
+}
+
+.tk-wf-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: calc(3px * var(--tk-corner, 1));
+}
+
+.tk-wf-table {
+  font-size: calc(14px * var(--tk-text-scale, 1));
+  font-variant-numeric: tabular-nums;
+
+  & caption {
+    padding-block-end: 6px;
+    color: var(--tk-muted);
+    font-weight: 600;
+    font-size: calc(13px * var(--tk-text-scale, 1));
+    text-align: start;
+  }
+
+  & :is(th, td) {
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--tk-border);
+  }
+
+  & tbody th {
+    color: var(--tk-ink);
+    font-weight: 500;
+  }
+
+  & tr.is-total :is(th, td) {
+    border-block-start: 2px solid var(--tk-border);
+    color: var(--tk-ink);
+    font-weight: 700;
+  }
+}

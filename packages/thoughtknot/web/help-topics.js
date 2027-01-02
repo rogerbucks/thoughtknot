@@ -859,6 +859,17 @@ export const HELP_TOPICS = Object.freeze([
     ],
     at: ['lensMission'],
   },
+  {
+    id: 'finance-calc',
+    title: 'See live finance rollups and what-if plans',
+    also: 'finance rollup rollups cashflow spend assets contracts what-if scenario stress lean ongoing one-off show me why',
+    steps: [
+      'Press + beside the tabs, then Data from. Under Finance rollups, choose Cashflow projection, 12-month spend, Assets & net equity, or Contracts & expiry.',
+      'Switch between Base, Stress (+15%), and Lean (-15%), or type numbers into Ongoing % and One-off % to test a what-if plan.',
+      'Press Show me why to see the calculation breakdown, totals, and whether each source row is checked.',
+    ],
+    at: ['notes'],
+  },
 ]);
 
 const words = Object.fromEntries(

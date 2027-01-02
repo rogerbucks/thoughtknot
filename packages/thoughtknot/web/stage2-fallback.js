@@ -11,6 +11,33 @@ const say = wordsFor('cannotOpenNotes', {
 
 const HERE = '\u0000';
 
+function createInkLocalState() {
+  return {
+    queue: Promise.resolve(),
+    waiting: 0,
+    unseen: [],
+    last: null,
+    live: null,
+    isDown: false,
+    isHeld: false,
+    isOwed: false,
+    picked: null,
+    also: [],
+    cameFrom: null,
+    isAdding: false,
+    looped: 0,
+    draft: null,
+    isRubbing: false,
+    isSaving: false,
+    saving: null,
+    draftAt: null,
+    copy: 0,
+    full: null,
+    resting: null,
+    began: 0,
+  };
+}
+
 export function createStage2LocalState() {
   return {
     nodes: [],
@@ -18,31 +45,10 @@ export function createStage2LocalState() {
     edges: [],
     viewOverrides: [],
     dataTables: new Map(),
+    calcExplorer: new Map(),
+    calcPayloads: new Map(),
     inkStrokes: [],
-    ink: {
-      queue: Promise.resolve(),
-      waiting: 0,
-      unseen: [],
-      last: null,
-      live: null,
-      isDown: false,
-      isHeld: false,
-      isOwed: false,
-      picked: null,
-      also: [],
-      cameFrom: null,
-      isAdding: false,
-      looped: 0,
-      draft: null,
-      isRubbing: false,
-      isSaving: false,
-      saving: null,
-      draftAt: null,
-      copy: 0,
-      full: null,
-      resting: null,
-      began: 0,
-    },
+    ink: createInkLocalState(),
     isHolding: false,
     timelines: [],
     timelineCues: [],

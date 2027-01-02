@@ -20,6 +20,7 @@ import { holdLeftOut } from './item-place.js';
 import { PLACE, compareKeys, keysFor } from './note-sort.js';
 import {
   IN_NOTE,
+  calcHere,
   canHaveViews,
   deltasNow,
   deltasOf,
@@ -388,6 +389,7 @@ function withSource(ctx, placementsByParent) {
   if (!local.dataFrom?.isHere) return placementsByParent;
   const { id: from } = local.dataFrom;
   if (live) return new Map(placementsByParent).set(id, livePlaces(local, live, id));
+  if (calcHere(local, id)) return new Map(placementsByParent).set(id, []);
   if (showsRows(ctx, { id })) {
     // A data table is there as a whole, in the one place that the note has then. Its rows are no items.
     const whole = {

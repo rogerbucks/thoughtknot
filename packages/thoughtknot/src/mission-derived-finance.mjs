@@ -25,8 +25,11 @@ import {
 } from './mission-derived-math.mjs';
 
 export { extractMonth, round2, toMonthlyAmount, unwrapMissionRecord };
+export { computeFinanceCalcView } from './mission-derived-finance-views.mjs';
 
 const LIQUID_RE = /cash|bank|savings|offset|liquid|deposit|everyday|checking|current/i;
+const addCents = (a, b) => fromCents(toCents(a) + toCents(b));
+const scale = (v, f) => (f === 1 ? v : round2(v * f));
 
 /** Detects the primary currency from live finance records, defaulting to AUD. */
 export function detectCurrency(stores, fallback = 'AUD') {
@@ -48,6 +51,19 @@ function isLiquidAsset(rec) {
   if (tier === 'liquid' || tier === 'cash') return true;
   if (tier === 'illiquid' || tier === 'locked') return false;
   return LIQUID_RE.test(`${rec.category || ''} ${rec.kind || ''} ${rec.type || ''}`);
+}
+
+/** Summarizes record verification counts without filtering out unchecked records. */
+export function summarizeTrust(rawRows = []) {
+  const records = rawRows.map(unwrapMissionRecord).filter(Boolean);
+  const checked = records.filter((rec) => rec.trust_status === 'official').length;
+  return { checked, not_checked: records.length - checked, total: records.length };
+}
+
+/** Counts how many months in the given YYYY-MM array fall within the line's active window. */
+export function countActiveMonths(line, months) {
+  return months.filter((ym) => (!line.startMonth || ym >= line.startMonth) && (!line.endMonth || ym <= line.endMonth))
+    .length;
 }
 
 /** Computes assets balance sheet rollup with mixed-currency segregation. */
@@ -76,54 +92,50 @@ export function computeAssetsRollup(rawAssets = [], currency = 'AUD') {
   const byCurrency = {};
   for (const item of items) {
     const b = byCurrency[item.currency] || { gross: 0, debt: 0, net_equity: 0, liquid_cash: 0, count: 0 };
-    b.gross = fromCents(toCents(b.gross) + toCents(item.gross_value));
-    b.debt = fromCents(toCents(b.debt) + toCents(item.debt));
-    b.net_equity = fromCents(toCents(b.net_equity) + toCents(item.net_equity));
-    if (item.liquid) b.liquid_cash = fromCents(toCents(b.liquid_cash) + toCents(item.net_equity));
+    b.gross = addCents(b.gross, item.gross_value);
+    b.debt = addCents(b.debt, item.debt);
+    b.net_equity = addCents(b.net_equity, item.net_equity);
+    if (item.liquid) b.liquid_cash = addCents(b.liquid_cash, item.net_equity);
     b.count += 1;
     byCurrency[item.currency] = b;
   }
-  const primary = byCurrency[primaryCur] || { gross: 0, debt: 0, net_equity: 0, liquid_cash: 0 };
+  const p = byCurrency[primaryCur] || { gross: 0, debt: 0, net_equity: 0, liquid_cash: 0 };
   return {
     currency: primaryCur,
     items,
     by_currency: byCurrency,
     mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
-    liquid_cash: primary.liquid_cash,
-    totals: {
-      gross: primary.gross,
-      debt: primary.debt,
-      net_equity: primary.net_equity,
-      gross_value: primary.gross,
-      total_debt: primary.debt,
-    },
+    liquid_cash: p.liquid_cash,
+    trust_summary: summarizeTrust(rawAssets),
+    totals: { gross: p.gross, debt: p.debt, net_equity: p.net_equity, gross_value: p.gross, total_debt: p.debt },
   };
 }
 
-function projectScenarioMonths({
-  ongoingLines,
-  oneOffLines,
-  openingCash,
-  todayMonth,
-  totalMonths,
-  ongoingFactor,
-  oneOffFactor,
-  floor,
-}) {
+function projectScenarioMonths(opts) {
+  const { ongoingLines, oneOffLines, openingCash, todayMonth, totalMonths, ongoingFactor, oneOffFactor, floor } = opts;
+  if (!Number.isFinite(ongoingFactor) || ongoingFactor < 0 || !Number.isFinite(oneOffFactor) || oneOffFactor < 0) {
+    throw new RangeError('Scenario factors must be finite non-negative numbers.');
+  }
   const rows = [];
   let runningCents = toCents(openingCash);
   const floorCents = toCents(floor);
+  const bill = (id, label, kind, amount) => ({ id, label, kind, amount });
   for (let i = 0; i < totalMonths; i += 1) {
     const month = addMonths(todayMonth, i);
     const active = ongoingLines.filter(
-      (ln) => (!ln.startMonth || month >= ln.startMonth) && (!ln.endMonth || month <= ln.endMonth),
+      (l) => (!l.startMonth || month >= l.startMonth) && (!l.endMonth || month <= l.endMonth),
     );
-    const oneOffs = oneOffLines.filter((ln) => ln.month === month);
+    const oneOffs = oneOffLines.filter((l) => l.month === month);
     const cashInCents =
       active.filter((l) => l.inflow).reduce((s, l) => s + toCents(l.monthly), 0) +
       oneOffs.filter((l) => l.inflow).reduce((s, l) => s + toCents(l.amount), 0);
-    const ongoingCents = toCents(sumMoney(active.filter((l) => !l.inflow).map((l) => l.monthly)) * ongoingFactor);
-    const oneOffCents = toCents(sumMoney(oneOffs.filter((l) => !l.inflow).map((l) => l.amount)) * oneOffFactor);
+    const ongoingScaled = sumMoney(active.filter((l) => !l.inflow).map((l) => l.monthly)) * ongoingFactor;
+    const oneOffScaled = sumMoney(oneOffs.filter((l) => !l.inflow).map((l) => l.amount)) * oneOffFactor;
+    if (!Number.isFinite(ongoingScaled) || !Number.isFinite(oneOffScaled)) {
+      throw new RangeError('Scenario projection overflow.');
+    }
+    const ongoingCents = toCents(ongoingScaled);
+    const oneOffCents = toCents(oneOffScaled);
     const totalOutCents = ongoingCents + oneOffCents;
     const netDeltaCents = cashInCents - totalOutCents;
     runningCents += netDeltaCents;
@@ -135,18 +147,12 @@ function projectScenarioMonths({
       category: ln.category || 'one-off',
     }));
     const bills = [
-      ...active.map((l) => ({
-        id: l.id,
-        label: l.label,
-        kind: l.inflow ? 'income' : 'ongoing',
-        amount: l.inflow ? l.monthly : round2(l.monthly * ongoingFactor),
-      })),
-      ...oneOffs.map((l) => ({
-        id: l.id,
-        label: l.label,
-        kind: l.inflow ? 'income' : 'one-off',
-        amount: l.inflow ? l.amount : round2(l.amount * oneOffFactor),
-      })),
+      ...active.map((l) =>
+        bill(l.id, l.label, l.inflow ? 'income' : 'ongoing', l.inflow ? l.monthly : round2(l.monthly * ongoingFactor)),
+      ),
+      ...oneOffs.map((l) =>
+        bill(l.id, l.label, l.inflow ? 'income' : 'one-off', l.inflow ? l.amount : round2(l.amount * oneOffFactor)),
+      ),
     ];
     rows.push({
       month,
@@ -169,16 +175,18 @@ function projectScenarioMonths({
 }
 
 /** Computes multi-scenario monthly cashflow projection, crunch flags, and cash waterfall summary. */
-export function computeSpendPlan({
-  ongoingRows = [],
-  oneOffRows = [],
-  assetsRollup,
-  currency = 'AUD',
-  now = new Date(),
-  today = null,
-  horizonMonths = 24,
-  cashFloor = 0,
-}) {
+export function computeSpendPlan(opts = {}) {
+  const {
+    ongoingRows = [],
+    oneOffRows = [],
+    assetsRollup,
+    currency = 'AUD',
+    now = new Date(),
+    today = null,
+    horizonMonths = 24,
+    cashFloor = 0,
+    customScenario = null,
+  } = opts;
   const primaryCur = normCurrency(currency, 'AUD');
   const todayMonth = resolveTodayMonth(today, now);
   const safeFloor = round2(num(cashFloor, 0));
@@ -202,6 +210,26 @@ export function computeSpendPlan({
     { id: 'stress', label: 'Stress (+15%)', ongoing_factor: 1.15, one_off_factor: 1.1, cash_floor: safeFloor },
     { id: 'lean', label: 'Lean (-15%)', ongoing_factor: 0.85, one_off_factor: 1.0, cash_floor: safeFloor },
   ];
+  if (customScenario && typeof customScenario === 'object') {
+    const ongoingFactor = Number(customScenario.ongoingFactor);
+    const oneOffFactor = Number(customScenario.oneOffFactor);
+    if (
+      Number.isFinite(ongoingFactor) &&
+      ongoingFactor >= 0 &&
+      ongoingFactor <= 5 &&
+      Number.isFinite(oneOffFactor) &&
+      oneOffFactor >= 0 &&
+      oneOffFactor <= 5
+    ) {
+      scenarios.push({
+        id: customScenario.id || 'custom',
+        label: customScenario.label || 'Custom',
+        ongoing_factor: ongoingFactor,
+        one_off_factor: oneOffFactor,
+        cash_floor: safeFloor,
+      });
+    }
+  }
   const monthlyByScenario = {};
   for (const sc of scenarios) {
     monthlyByScenario[sc.id] = projectScenarioMonths({
@@ -241,6 +269,7 @@ export function computeSpendPlan({
     beyond_horizon_lines: beyondHorizonLines,
     by_currency: byCurrency,
     mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
+    trust_summary: summarizeTrust([...ongoingRows, ...oneOffRows]),
     crunch_months: baseRows.filter((r) => r.crunch).map((r) => r.month),
     scenarios,
     monthly_by_scenario: monthlyByScenario,
@@ -261,55 +290,48 @@ export function computeSpendPlan({
 }
 
 /** Computes annualized 12-month spend rollup grouped by theme and segregated by currency. */
-export function computeSpend12m({ spendPlan, currency = 'AUD', today = null, now = null }) {
+export function computeSpend12m(opts = {}) {
+  const { spendPlan, currency = 'AUD', today = null, now = null, ongoingFactor = 1, oneOffFactor = 1 } = opts;
   const primaryCur = normCurrency(currency || spendPlan?.currency, 'AUD');
   const todayMonth = spendPlan?.today_month || resolveTodayMonth(today, now || new Date());
-  const ongoingOut = (spendPlan?.ongoing_lines || []).filter((l) => !l.inflow);
-  const oneOffOut = (spendPlan?.one_off_lines || []).filter((l) => !l.inflow);
+  const safeOngoing = Number.isFinite(Number(ongoingFactor)) && Number(ongoingFactor) >= 0 ? Number(ongoingFactor) : 1;
+  const safeOneOff = Number.isFinite(Number(oneOffFactor)) && Number(oneOffFactor) >= 0 ? Number(oneOffFactor) : 1;
+  const months12 = Array.from({ length: 12 }, (_, i) => addMonths(todayMonth, i));
+  const empty = { ongoing_annual: 0, one_off_12m: 0, one_off_beyond_horizon: 0, total_observed: 0 };
   const byCurrency = {};
-  const ensure = (cur) =>
-    byCurrency[cur] ||
-    (byCurrency[cur] = { ongoing_annual: 0, one_off_12m: 0, one_off_beyond_horizon: 0, total_observed: 0 });
+  const ensure = (cur) => byCurrency[cur] || (byCurrency[cur] = { ...empty });
   const themeMap = new Map();
   const addTheme = (theme, amount, count = 1) => {
     const key = String(theme || 'General');
     const cur = themeMap.get(key) || { theme: key, txns: 0, total_observed: 0 };
     cur.txns += count;
-    cur.total_observed = fromCents(toCents(cur.total_observed) + toCents(amount));
+    cur.total_observed = addCents(cur.total_observed, amount);
     themeMap.set(key, cur);
   };
-  for (const l of ongoingOut) {
+  for (const l of (spendPlan?.ongoing_lines || []).filter((r) => !r.inflow)) {
     const cur = normCurrency(l.currency, primaryCur);
-    let activeMonths = 0;
-    for (let i = 0; i < 12; i += 1) {
-      const ym = addMonths(todayMonth, i);
-      if ((!l.startMonth || ym >= l.startMonth) && (!l.endMonth || ym <= l.endMonth)) activeMonths += 1;
-    }
+    const activeMonths = countActiveMonths(l, months12);
     if (activeMonths === 0) continue;
-    const annual = round2(l.monthly * activeMonths);
+    const annual = scale(l.monthly, safeOngoing === 1 ? activeMonths : safeOngoing * activeMonths);
     const b = ensure(cur);
-    b.ongoing_annual = fromCents(toCents(b.ongoing_annual) + toCents(annual));
-    b.total_observed = fromCents(toCents(b.total_observed) + toCents(annual));
+    b.ongoing_annual = addCents(b.ongoing_annual, annual);
+    b.total_observed = addCents(b.total_observed, annual);
     if (cur === primaryCur) addTheme(l.category || 'Ongoing', annual, activeMonths);
   }
-  for (const l of oneOffOut) {
+  for (const l of (spendPlan?.one_off_lines || []).filter((r) => !r.inflow)) {
     const cur = normCurrency(l.currency, primaryCur);
     const offset = monthsBetween(todayMonth, l.month || todayMonth);
+    const scaledAmount = scale(l.amount, safeOneOff);
     const b = ensure(cur);
     if (offset >= 0 && offset < 12) {
-      b.one_off_12m = fromCents(toCents(b.one_off_12m) + toCents(l.amount));
-      b.total_observed = fromCents(toCents(b.total_observed) + toCents(l.amount));
-      if (cur === primaryCur) addTheme(l.category || 'One-off', l.amount, 1);
+      b.one_off_12m = addCents(b.one_off_12m, scaledAmount);
+      b.total_observed = addCents(b.total_observed, scaledAmount);
+      if (cur === primaryCur) addTheme(l.category || 'One-off', scaledAmount, 1);
     } else if (offset >= PROJECTION_MAX_MONTHS) {
-      b.one_off_beyond_horizon = fromCents(toCents(b.one_off_beyond_horizon) + toCents(l.amount));
+      b.one_off_beyond_horizon = addCents(b.one_off_beyond_horizon, scaledAmount);
     }
   }
-  const primary = byCurrency[primaryCur] || {
-    ongoing_annual: 0,
-    one_off_12m: 0,
-    one_off_beyond_horizon: 0,
-    total_observed: 0,
-  };
+  const primary = byCurrency[primaryCur] || { ...empty };
   const themes = [...themeMap.values()]
     .map((t) => ({ ...t, monthly_avg: round2(t.total_observed / 12) }))
     .sort((a, b) => b.total_observed - a.total_observed);
@@ -321,6 +343,9 @@ export function computeSpend12m({ spendPlan, currency = 'AUD', today = null, now
     one_off_beyond_horizon: primary.one_off_beyond_horizon,
     by_currency: byCurrency,
     mixed_currency_warning: buildMixedCurrencyWarning(primaryCur, Object.keys(byCurrency)),
+    trust_summary:
+      spendPlan?.trust_summary ??
+      summarizeTrust([...(spendPlan?.ongoing_lines || []), ...(spendPlan?.one_off_lines || [])]),
     themes,
     sources: [],
     transactions: [],
@@ -346,8 +371,14 @@ export function computeContractsRollup(rawContracts = [], currency = 'AUD', now 
         currency: normCurrency(c.currency, primaryCur),
         end_date: endRaw,
         days_until_expiry: daysUntilExpiry,
+        expired: daysUntilExpiry !== null && daysUntilExpiry < 0,
         expiring_soon: daysUntilExpiry !== null && daysUntilExpiry >= 0 && daysUntilExpiry <= 90,
       };
     });
-  return { currency: primaryCur, items, expiring_soon: items.filter((c) => c.expiring_soon) };
+  return {
+    currency: primaryCur,
+    items,
+    expiring_soon: items.filter((c) => c.expiring_soon),
+    trust_summary: summarizeTrust(rawContracts),
+  };
 }

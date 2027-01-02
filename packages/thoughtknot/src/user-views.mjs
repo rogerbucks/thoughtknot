@@ -1,5 +1,6 @@
 // The saved views of a note, and what the user tries on one before it is saved (#3851). Each is a row of its own beside the
 // note. They are only for the user: no assistant is told of one, or of how many there are, and none can change one.
+import { isCalc } from '../web/calc-source.js';
 import { readLive } from '../web/live-search.js';
 import { Refusal } from './schema.mjs';
 
@@ -154,12 +155,23 @@ export function listUserViews(db, jobs, { refs = new Set(), fields = [], titles 
   const owners = new Set(jobs.filter(isViewJob).flatMap((job) => OWNERS_OF[job]));
   const ids = new Set([...refs, ...fields]);
   const told = titles.map((title) => title.trim().toLowerCase()).filter(Boolean);
+  const hideCalc = jobs.includes('finance');
   const all = db.prepare(
     `SELECT id, owner_id, name, deltas_json FROM main.view_overrides WHERE owner_id IN (${USER_VIEWS_SQL})`,
   );
   for (const row of all.all()) {
-    const isNamed = () => ids.has(readLive(readOf(row.deltas_json, 'from'))?.topic) || namesOne(row.deltas_json, ids) || wordsIn([row.name, JSON.parse(row.deltas_json)]).some((word) => told.some((title) => word.includes(title))); // prettier-ignore
-    if (owners.has(row.owner_id) || (ids.size + told.length > 0 && isNamed())) add.run(row.id);
+    const from = readOf(row.deltas_json, 'from');
+    const isNamed = () => ids.has(readLive(from)?.topic) || namesOne(row.deltas_json, ids) || wordsIn([row.name, JSON.parse(row.deltas_json)]).some((word) => told.some((title) => word.includes(title))); // prettier-ignore
+    if (owners.has(row.owner_id) || (hideCalc && isCalc(from)) || (ids.size + told.length > 0 && isNamed())) {
+      add.run(row.id);
+    }
+  }
+  if (hideCalc) {
+    for (const row of db.prepare('SELECT id, name, deltas_json FROM main.view_overrides').all()) {
+      if ((row.deltas_json && /\*calc:/i.test(row.deltas_json)) || (row.name && /\*calc:/i.test(row.name))) {
+        add.run(row.id);
+      }
+    }
   }
   // A pin or a pointer would still tell of the view that it is of.
   db.prepare(

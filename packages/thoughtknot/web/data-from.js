@@ -3,6 +3,7 @@
 // stands in the view, which only the user reads. The note itself, its first tab, always shows its own.
 
 import { isScreen } from './app-screens.js';
+import { CALC_KINDS, calcOf, isCalc, readCalc } from './calc-source.js';
 import { untitled } from './common-words.js';
 import { isLive, liveNodes, liveOf, LIVE_KINDS, readLive } from './live-search.js';
 import { showFrom } from './note-view-jobs.js';
@@ -28,6 +29,11 @@ const say = wordsFor('dataFrom', {
   openHint: 'to change what is in it',
   newView: 'It opens as a new view. Nothing is copied or moved.',
   records: 'Records, kept up to date',
+  calcHeading: 'Finance rollups',
+  calcCashflow: 'Cashflow projection',
+  calcSpend12m: '12-month spend',
+  calcAssets: 'Assets & net equity',
+  calcContracts: 'Contracts & expiry',
   recordsIn: '{kinds} in {topic}',
   onlyIn: 'Only in {topic}',
   allTopics: 'In all topics',
@@ -41,8 +47,18 @@ const PANEL = 'data-from';
 const NEW = 'new-from';
 const MOST_LISTED = 40;
 const titleIn = ({ local }, id) => local.nodes.find((n) => n.id === id)?.title || untitled();
+const CALC_LABEL_KEY = Object.freeze({
+  cashflow: 'calcCashflow',
+  spend_12m: 'calcSpend12m',
+  assets: 'calcAssets',
+  contracts: 'calcContracts',
+});
 /** The name of what a view shows: a note, or the kinds of records that a live search is for (#3930). */
 function nameOf(ctx, id) {
+  if (isCalc(id)) {
+    const { kind } = readCalc(id) ?? {};
+    return kind && CALC_LABEL_KEY[kind] ? say(CALC_LABEL_KEY[kind]) : id;
+  }
   if (!isLive(id)) return titleIn(ctx, id);
   const { kinds = [], topic = null } = readLive(id) ?? {};
   const names = region().list(kinds.map(titleOfKind));
@@ -117,19 +133,26 @@ function fill(ctx, panel) {
       const checked = readLive(now?.id)?.kinds.join() === kind;
       return menuRow(doc, { key: `from-kind-${kind}`, label: name, hint: say('found', { count }), checked, run: pick(liveOf([kind])) }); // prettier-ignore
     });
+    const wanted = input.value.trim().toLowerCase();
+    const calcs = CALC_KINDS.map((kind) => ({ kind, source: calcOf(kind), name: say(CALC_LABEL_KEY[kind]) }))
+      .filter(({ name }) => name.toLowerCase().includes(wanted))
+      .map(({ kind, source, name }) =>
+        menuRow(doc, { key: `from-calc-${kind}`, label: name, checked: now?.id === source, run: pick(source) }),
+      );
     list.textContent = '';
     list.append(
       ...(records.length > 0 ? [menuHeading(doc, say('records')), ...records] : []),
-      ...(records.length > 0 && rows.length > 0 ? [menuHeading(doc, say('notes'))] : []),
+      ...(calcs.length > 0 ? [menuHeading(doc, say('calcHeading')), ...calcs] : []),
+      ...((records.length > 0 || calcs.length > 0) && rows.length > 0 ? [menuHeading(doc, say('notes'))] : []),
       ...rows,
-      ...(rows.length + records.length === 0 ? [mk(doc, 'p', 'tk-nm-note', say('none'))] : []),
+      ...(rows.length + records.length + calcs.length === 0 ? [mk(doc, 'p', 'tk-nm-note', say('none'))] : []),
       ...(left > 0 ? [mk(doc, 'p', 'tk-nm-note', say('more', { count: left }))] : []),
     );
   };
   input.oninput = draw;
   draw();
   const open = () => (screen.panels.close({ refocus: false }), void goTo(ctx, now.id));
-  const name = now?.isHere && !isLive(now.id) && nameOf(ctx, now.id);
+  const name = now?.isHere && !isLive(now.id) && !isCalc(now.id) && nameOf(ctx, now.id);
   body.textContent = '';
   body.append(
     ...(name ? [menuRow(doc, { key: 'data-from-open', label: say('open', { name }), hint: say('openHint'), run: open })] : []), // prettier-ignore
@@ -170,7 +193,7 @@ export function dataLine(ctx, note) {
   if (!from.isHere) return [mk(doc, 'span', '', say('gone')), ...(isUser ? [button(say('choose'))] : [])];
   const text = say('from', { name: nameOf(ctx, from.id) });
   if (isUser) return [button(text)];
-  if (isLive(from.id)) return [mk(doc, 'span', '', text)];
+  if (isLive(from.id) || isCalc(from.id)) return [mk(doc, 'span', '', text)];
   const run = () => void goTo(ctx, from.id);
   return [barButton(doc, { key: 'data-from', label: text, text, run })];
 }

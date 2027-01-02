@@ -2711,6 +2711,7 @@
         getTopic: () => state.activeTopic,
         getScope: () => state.researchScope,
         onScopeChange: (scope) => setResearchScope(scope),
+        isFinanceLeftOut: () => Boolean(state.isFinanceLeftOut),
         keeping,
         getAppAddress: () => state.runtime?.appAddress,
         getFrom: () => screenName(VIEW_REG?.getLensLabels?.()[state.lens]) ?? PAGE?.recordWords('lastScreen'),

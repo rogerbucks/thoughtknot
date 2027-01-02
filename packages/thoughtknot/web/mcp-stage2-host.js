@@ -81,6 +81,7 @@
     getTopic,
     getScope,
     onScopeChange = null,
+    isFinanceLeftOut = false,
     getAppAddress = null,
     onSnapshot,
     setStatus,
@@ -122,9 +123,7 @@
         visible: inkVisible && !onStage2,
       });
       if (els.globalInkBar) els.globalInkBar.hidden = !inkActive && count === 0;
-      if (els.globalInkStatus) {
-        els.globalInkStatus.textContent = say(inkActive ? 'drawing' : 'count', { count });
-      }
+      if (els.globalInkStatus) els.globalInkStatus.textContent = say(inkActive ? 'drawing' : 'count', { count });
       if (els.btnGlobalInkVis) els.btnGlobalInkVis.textContent = say(inkVisible ? 'hide' : 'show');
       if (els.globalInkOverlay) {
         els.globalInkOverlay.hidden = onStage2 || (!inkActive && (!inkVisible || count === 0));
@@ -155,12 +154,10 @@
           // One sign and one store of typing for the whole page.
           saving: keeping?.saving,
           kept: keeping?.kept,
+          isFinanceLeftOut,
           // The bridge above acts as an assistant. On the user's own local page, their jobs go in by its own door.
           userApi: () => (typeof window.__tkHostApi === 'function' ? window.__tkHostApi : null),
-          checkUrl: (id) => {
-            const address = getAppAddress?.();
-            return address ? `${address}/app?note=${encodeURIComponent(id)}` : '';
-          },
+          checkUrl: (id) => (getAppAddress?.() ? `${getAppAddress()}/app?note=${encodeURIComponent(id)}` : ''),
           // The rest of the app keeps its own copies, and would save an older one over a new check.
           onChecked: readAgain,
           onClose: () => closeNotesOverlay(),

@@ -156,5 +156,7 @@ export const readMeasures = (raw) => ({
       isId(raw?.[key]) ? raw[key] : null,
     ]),
   ),
+  ...(isId(raw?.stackBy) && { stackBy: raw.stackBy }),
+  ...(isId(raw?.wfBy) && { wfBy: raw.wfBy }),
   items: Array.isArray(raw?.items) ? raw.items.filter(isId).slice(0, MOST_COMPARED) : null,
 });

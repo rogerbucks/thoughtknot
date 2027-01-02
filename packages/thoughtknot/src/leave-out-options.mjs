@@ -19,17 +19,32 @@ const asPart = (text) => {
 };
 
 const isEmpty = (value) => isPart(value) && Object.keys(value).length === 0;
+const hasCalcText = (value) => typeof value === 'string' && /\*calc:/i.test(value);
+
+function withoutWhere(value, matcher, isTold = true) {
+  // Other words of the user can look like JSON as well, and stay as they are.
+  const inText = typeof value === 'string' && matcher.hasText(value) ? asPart(value) : null;
+  if (inText) return JSON.stringify(withoutWhere(inText, matcher, isTold));
+  if (Array.isArray(value)) {
+    return value.filter((one) => !matcher.matchVal(one)).map((one) => withoutWhere(one, matcher, isTold));
+  }
+  if (!isPart(value)) return value;
+  const kept = Object.entries(value).filter(([key, one]) => !matcher.matchKey(key) && !matcher.matchVal(one));
+  const next = kept.map(([key, one]) => [key, withoutWhere(one, matcher, isTold), one]);
+  return Object.fromEntries(next.filter(([, one, was]) => !(isTold && isEmpty(one) && !isEmpty(was))));
+}
 
 /** A setting without what names such a record. With `isTold` a group that has nothing left goes too, or it would tell. */
 export function without(value, refs, isTold = true) {
-  // Other words of the user can look like JSON as well, and stay as they are.
-  const inText = typeof value === 'string' && namesOne(value, refs) ? asPart(value) : null;
-  if (inText) return JSON.stringify(without(inText, refs, isTold));
-  if (Array.isArray(value)) return value.filter((one) => !refs.has(one)).map((one) => without(one, refs, isTold));
-  if (!isPart(value)) return value;
-  const kept = Object.entries(value).filter(([key, one]) => !namesOne(key, refs) && !refs.has(one));
-  const next = kept.map(([key, one]) => [key, without(one, refs, isTold), one]);
-  return Object.fromEntries(next.filter(([, one, was]) => !(isTold && isEmpty(one) && !isEmpty(was))));
+  return withoutWhere(
+    value,
+    {
+      hasText: (text) => namesOne(text, refs),
+      matchKey: (key) => namesOne(key, refs),
+      matchVal: (one) => refs.has(one),
+    },
+    isTold,
+  );
 }
 
 /** What an AI saves, with what it could not see put back where it was. */
@@ -76,10 +91,10 @@ export function optionsToSave(db, was, now) {
 const told = new WeakMap();
 const MOST_SETS = 4;
 /** The entries that name one of them. Only the new ones are read, for each of the last few sets that were left out. */
-function namedInHistory(db, refs, from) {
+function namedInHistory(db, refs, from, hideCalc = false) {
   if (!told.has(from)) told.set(from, new Map());
   const sets = told.get(from);
-  const key = [...refs].sort().join();
+  const key = `${hideCalc ? 'calc|' : ''}${[...refs].sort().join()}`;
   const count = db.prepare("SELECT COUNT(*) FROM main.revisions WHERE table_name = 'view_overrides' AND rev_id > ?").pluck(); // prettier-ignore
   const known = sets.get(key);
   // When entries were joined or removed, all of them are read again.
@@ -87,7 +102,9 @@ function namedInHistory(db, refs, from) {
   const found = isWhole ? known : { last: 0, all: 0, ids: [] };
   const read = db.prepare("SELECT rev_id, diff_json FROM main.revisions WHERE rev_id > ? AND table_name = 'view_overrides' ORDER BY rev_id"); // prettier-ignore
   for (const [rev, diff] of read.raw().iterate(found.last)) {
-    if (diff && namesOne(diff, refs)) found.ids.push(String(rev));
+    if (diff && ((refs.size > 0 && namesOne(diff, refs)) || (hideCalc && hasCalcText(diff)))) {
+      found.ids.push(String(rev));
+    }
     found.last = rev;
     found.all += 1;
   }
@@ -98,12 +115,20 @@ function namedInHistory(db, refs, from) {
 }
 
 /** Lists the options that name one of `refs`, as they are given, and the entries in their history, which are left out. */
-export function listOptions(db, refs, from) {
-  if (refs.size === 0) return;
+export function listOptions(db, refs, from, jobs = []) {
+  const hideCalc = jobs.includes('finance');
+  if (refs.size === 0 && !hideCalc) return;
   const add = db.prepare('INSERT INTO temp.left_out_options VALUES (?, ?)');
   const all = db.prepare("SELECT id, deltas_json FROM main.view_overrides WHERE owner_id <> 'app:drawing'").raw();
-  for (const [id, deltas] of all.all()) if (deltas && namesOne(deltas, refs)) add.run(id, without(deltas, refs));
-  const ids = JSON.stringify(namedInHistory(db, refs, from));
+  const matcher = {
+    hasText: (text) => (refs.size > 0 && namesOne(text, refs)) || (hideCalc && hasCalcText(text)),
+    matchKey: (key) => (refs.size > 0 && namesOne(key, refs)) || (hideCalc && hasCalcText(key)),
+    matchVal: (one) => (refs.size > 0 && refs.has(one)) || (hideCalc && hasCalcText(one)),
+  };
+  for (const [id, deltas] of all.all()) {
+    if (deltas && matcher.hasText(deltas)) add.run(id, withoutWhere(deltas, matcher));
+  }
+  const ids = JSON.stringify(namedInHistory(db, refs, from, hideCalc));
   db.prepare('INSERT INTO temp.left_out_told SELECT value FROM json_each(?)').run(ids);
 }
 
