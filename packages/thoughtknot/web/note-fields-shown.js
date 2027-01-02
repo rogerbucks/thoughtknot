@@ -23,6 +23,8 @@ export function fieldsRow(ctx, body, note) {
   if (!prefs()?.setPref || note._virtual || !canHaveFields(note)) return;
   const run = () => {
     prefs().setPref(PREF, !showsFields());
+    // What links to rows was not read again while nobody saw it.
+    ctx.renderStage();
     keepFocus(ctx.doc, ctx.hostEl, () => ctx.screen.fill.more());
   };
   body.append(menuRow(ctx.doc, { key: 'more-show-fields', label: say('show'), checked: showsFields(), run }));

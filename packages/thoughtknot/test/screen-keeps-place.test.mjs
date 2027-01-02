@@ -11,7 +11,12 @@ const rest = () => new Promise((go) => setTimeout(go));
 
 test('what is let go is saved one after the other, and never while something is held', async () => {
   const drawn = [];
-  const ctx = { local: { ink: { isOwed: false } }, renderStage: () => drawn.push('drawn') };
+  const said = [];
+  const ctx = {
+    local: { ink: { isOwed: false } },
+    renderStage: () => drawn.push('drawn'),
+    setStatus: (words) => said.push(words),
+  };
   const done = [];
   const ends = [];
   const save = (name) => () => new Promise((go) => ends.push(() => go(done.push(name))));
@@ -32,11 +37,27 @@ test('what is let go is saved one after the other, and never while something is 
   assert.equal(ends.length, 2);
   assert.ok(drawn.length > 0, 'it starts from what was saved');
   assert.deepEqual(opened, [], 'another note waits for what was let go');
+  assert.match(said.join(), /Saving what you moved/);
   ends[1]();
   await rest();
   assert.deepEqual([done, opened], [['first', 'second'], ['note']]);
   afterDrops(ctx, () => opened.push('at once'));
   assert.equal(opened.at(-1), 'at once');
+});
+
+test('a drop starts from what was saved while it was in the hand, also when nothing is being saved any more', async () => {
+  const order = [];
+  const ctx = { local: { ink: { isOwed: false } } };
+  ctx.renderStage = () => {
+    ctx.local.ink.isOwed = false;
+    order.push('drawn');
+  };
+  await inTurn(ctx, async () => void order.push('first'));
+  hold(ctx);
+  // The answer to the first save came in, and waits for the hand.
+  ctx.local.ink.isOwed = true;
+  await free(ctx, () => inTurn(ctx, async () => void order.push('second')));
+  assert.deepEqual(order, ['first', 'drawn', 'second']);
 });
 
 test('the message with Undo stands at the foot, above the bars that are there', () => {

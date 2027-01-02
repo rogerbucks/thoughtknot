@@ -20,6 +20,8 @@ const wording = wordsFor('noteLink', {
   noteGone: 'The note that this link goes to is not here. It can be in the Bin, or in other notes.',
   copyLink: 'Copy link',
   copyLinkNote: 'Copy link to this note',
+  privateHasNone: 'A private note has no link, so that it stays private.',
+  openOneFirst: 'Open a note first. A link goes to one note.',
   copyLinkItem: 'Copy link to this item',
   wordsLinkNote: 'The words of this link are in this note, but this view does not show them.',
   wordsLinkWere: 'The words of this link were taken out.',
@@ -101,12 +103,21 @@ export function holderOf(ctx, id) {
   return nodeOf(ctx, open) ? open : id;
 }
 
-/** The row for it in the menu of a note or an item. */
+/** The button in the bar of the notes. It keeps its place, and where there is no link it says why when it is pressed. */
+export function noteLinkButton(ctx, node) {
+  const whyNot = node._virtual ? 'openOneFirst' : canLink(ctx) ? null : 'privateHasNone';
+  const run = () => (whyNot ? say(ctx, wording(whyNot)) : void copyLink(ctx, node.id));
+  const button = barButton(ctx.doc, { key: 'note-link', label: wording('copyLinkNote'), iconName: 'link', run });
+  if (whyNot) button.setAttribute('aria-disabled', 'true');
+  return button;
+}
+
+/** The row for it in the menu of an item. */
 export function linkRow(ctx, body, { node, key, run }) {
   if (node._virtual || !canLink(ctx)) return;
   const holder = holderOf(ctx, node.id);
-  const label = key === 'note-link' ? wording('copyLinkNote') : wording('copyLinkItem');
-  body.appendChild(menuRow(ctx.doc, { key, label, run: () => run(() => copyLink(ctx, holder, node.id)) }));
+  const copy = () => run(() => copyLink(ctx, holder, node.id));
+  body.appendChild(menuRow(ctx.doc, { key, label: wording('copyLinkItem'), run: copy }));
 }
 
 function paint({ doc }, range) {

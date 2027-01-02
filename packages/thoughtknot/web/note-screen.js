@@ -10,6 +10,7 @@ import { hintNoteKeys, offerNoteActions } from './note-screen-actions.js';
 import { createThing, renderAddPanel } from './note-screen-add.js';
 import { newNoteButton } from './note-new-button.js';
 import { openList } from './note-screen-bin.js';
+import { noteLinkButton } from './note-link.js';
 import { openReview, reviewButton } from './note-review.js';
 import { canHoldItems } from './note-page.js';
 import { recordWords } from './record-page.js';
@@ -282,7 +283,7 @@ function renderTopBar(ctx, screen, view) {
     everythingButton(doc, 'everything'),
     ...(screen.canHoldHere() ? [addButton(screen, doc, 'add')] : []),
   );
-  ui.toolbar.append(where, ctx.saveSign, helpButton(doc), right);
+  ui.toolbar.append(where, ctx.saveSign, noteLinkButton(ctx, view.activeNode), helpButton(doc), right);
   if (host.onClose) {
     ui.toolbar.appendChild(
       barButton(doc, {

@@ -292,7 +292,6 @@ export function renderMoreTop(ctx, body, view) {
     shapeRow(ctx, body, { node: activeNode, as: 'page', key: 'note-shape', layoutMode: view.layoutMode, run });
     remindRow(ctx, body, { node: activeNode, key: 'note-remind', run });
     if (!activeNode._virtual) body.appendChild(usedRow(ctx, activeNode, 'note-used'));
-    linkRow(ctx, body, { node: activeNode, key: 'note-link', run });
     // Only the user can keep a copy, so an assistant's window does not offer it.
     if (ctx.userApi()) {
       body.appendChild(

@@ -164,6 +164,10 @@
   background: var(--tk-well);
 }
 
+.tk-note-screen .tk-nb[data-k='note-link'][aria-disabled='true'] {
+  opacity: 0.45;
+}
+
 .tk-note-screen .tk-nb[aria-expanded='true'],
 .tk-note-screen .tk-nb[aria-pressed='true'] {
   color: var(--tk-brand);
@@ -1436,7 +1440,7 @@
 
 /* Where there is little room, the name of the note comes first. The way up is the Back button, a box with a tick says it
    without words, and the words of the buttons are in their tooltips. */
-@container note-screen (max-width: 1000px) {
+@container note-screen (max-width: 1100px) {
   .tk-note-path,
   .tk-note-bar .tk-nc:not(.has-new) .tk-nb-text,
   .tk-note-tools .tk-nb:not(.is-main, .tk-less-only) .tk-nb-text {
@@ -1470,6 +1474,7 @@
 @container note-screen (max-width: 700px) {
   .tk-note-bar {
     min-height: 54px;
+    gap: 0;
     padding: 4px 6px;
   }
 
