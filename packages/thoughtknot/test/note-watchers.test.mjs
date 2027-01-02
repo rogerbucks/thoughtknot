@@ -136,11 +136,18 @@ test('what is typed for a new watcher is still there after going away, until it 
   ctx.screen.panels.close();
   await press('screen-watchers');
   assert.match(fx.words(fx.byKey('watcher-new-custom-https-feed')), /Not added yet/);
+  // Another topic is open by now.
+  const [home] = ctx.local.nodes.filter((node) => node.topic === 'garden');
+  ctx.local.nodes.push({ ...home, id: 'shed', topic: 'shed', title: 'Shed' });
+  ctx.local.rootNodeId = 'shed';
+  await press('screen-watchers');
   await press('watcher-new-custom-https-feed');
   assert.equal(fx.byKey('watcher-name').value, 'Frost');
+  assert.match(fx.panel('watchers'), /goes in the topic garden/i);
   await press('watcher-add');
   const [made] = held.values();
   assert.equal(made.name, 'Frost');
+  assert.equal(made.topic, 'garden', 'where it was begun');
   assert.deepEqual(made.source.allowed_hosts, ['weather.example.org'], 'and not each half of the address');
   await press('watcher-back');
   assert.doesNotMatch(fx.words(fx.byKey('watcher-new-custom-https-feed')), /Not added yet/);
