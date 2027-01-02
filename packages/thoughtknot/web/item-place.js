@@ -147,7 +147,7 @@ function atFullSize(body, measure) {
 }
 
 /** Shows an item of a map somewhere else than in its place (#3962). */
-function showAt(slot, { l, t }) {
+export function showAt(slot, { l, t }) {
   const { l: wasL, t: wasT } = spotOf(slot);
   slot.style.translate = `${l - wasL}px ${t - wasT}px`;
   shown.add(slot);
@@ -156,7 +156,7 @@ function showAt(slot, { l, t }) {
 /** Whether it shows where it was let go, and has not got its place there yet. */
 export const isOnItsWay = (slot) => shown.has(slot);
 
-function showBack(slots) {
+export function showBack(slots) {
   for (const slot of slots) if (shown.delete(slot)) slot.style.translate = '';
 }
 
@@ -192,7 +192,11 @@ function goOn(slots, placeOf) {
     const goal = goals.get(id);
     if (!goal) continue;
     if (goal.isOver) goals.delete(id);
-    else showAt((goal.slot = slot), goal.to);
+    else {
+      if (goal.slot !== slot) showBack([goal.slot]);
+      goal.slot = slot;
+      showAt(slot, goal.to);
+    }
   }
 }
 

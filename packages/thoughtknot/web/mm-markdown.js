@@ -214,7 +214,9 @@
     if (!found) return null;
     const [address, host, page, id, at] = found;
     if (host !== globalThis.location?.host && !THIS_COMPUTER_RE.test(host)) return null;
-    if (page !== (globalThis.__TK_SPACE__?.page('/app') ?? '/app')) return null;
+    // The first workspace has two addresses: the plain one, and the one with its code that the browser shows.
+    const space = globalThis.__TK_SPACE__;
+    if (![space?.page('/app') ?? '/app', space?.code && `/s/${space.code}/app`].includes(page)) return null;
     try {
       return { address, id: decodeURIComponent(id), at: at ? decodeURIComponent(at) : null };
     } catch {

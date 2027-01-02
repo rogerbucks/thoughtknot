@@ -3,7 +3,7 @@
 // was typed and could not be saved always shows (web/note-fields.css).
 
 import { canHaveFields } from './field-values.js';
-import { menuRow } from './note-screen-menus.js';
+import { keepFocus, menuRow } from './note-screen-menus.js';
 import { switchAction, switchCard } from './settings-switch.js';
 import { wordsFor } from './words.js';
 
@@ -23,7 +23,7 @@ export function fieldsRow(ctx, body, note) {
   if (!prefs()?.setPref || note._virtual || !canHaveFields(note)) return;
   const run = () => {
     prefs().setPref(PREF, !showsFields());
-    ctx.screen.fill.more();
+    keepFocus(ctx.doc, ctx.hostEl, () => ctx.screen.fill.more());
   };
   body.append(menuRow(ctx.doc, { key: 'more-show-fields', label: say('show'), checked: showsFields(), run }));
 }

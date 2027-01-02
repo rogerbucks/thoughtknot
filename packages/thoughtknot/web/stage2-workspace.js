@@ -351,9 +351,12 @@ export function createStage2Workspace({
     ...vaultChange(ctx, () => renderEmptyScreen(ctx)),
     /** Opens a note, and with `at` goes to that spot in it. `from` is the screen it was opened from: its name, and `run`. */
     focusContainer(id, at = null, from = null) {
-      Object.assign(local, { cameFrom: from && { ...from, id: String(id) }, steps: from ? [] : local.steps });
-      Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
-      return loadStage(ctx);
+      const go = () => {
+        Object.assign(local, { cameFrom: from && { ...from, id: String(id) }, steps: from ? [] : local.steps });
+        Object.assign(local, { pendingFocusContainerId: id ? String(id) : null, wantSpot: at });
+        return loadStage(ctx);
+      };
+      return local.drops > 0 ? new Promise((done) => afterDrops(ctx, () => done(go()))) : go();
     },
     /** The notes were left, so the next time they open there is no screen to go back to. */
     forgetWay: () => void (local.cameFrom = null),

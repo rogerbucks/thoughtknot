@@ -15,7 +15,7 @@ import { wordsFor } from './words.js';
 const say = wordsFor('noteOptionsOn', {
   title: 'On in this view',
   none: 'No filter, sort, group or colours.',
-  button: '{name}. On: {what}',
+  counted: '{name}. On: {what}',
   change: '{label}: {text}. Change',
   sorted: 'Sorted by',
   sortedBy: 'Sorted by {name}, {way}',
@@ -111,5 +111,5 @@ export function drawWhatIsOn(ctx, view) {
   const own = chips.map((el) => el.dataset.own).filter(Boolean);
   const buttons = [ui.toolbar.querySelector?.('[data-k="options"]'), ui.phoneBar?.querySelector?.('[data-k="p-more"]')];
   for (const button of buttons.filter(Boolean))
-    showCount(doc, button, own.length, (name) => say('button', { name, what: own.join(', ') }));
+    showCount(doc, button, own.length, (name) => say('counted', { name, what: own.join(', ') }));
 }

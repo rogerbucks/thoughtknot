@@ -83,14 +83,13 @@ function tabOf(ctx, view, { isOpen, canChange }) {
   button.prepend(viewSign(doc, view));
   if (view.draft || isHeld) button.append(mk(doc, 'span', 'tk-view-dot'));
   tab.append(button);
-  if (isOpen && canChange)
-    tab.append(
-      panelButton(screen, doc, 'view-menu', 'view', {
-        label: say(view.draft ? 'menuChanged' : 'menu'),
-        iconName: 'more',
-        cls: 'tk-view-dots',
-      }),
-    );
+  if (isOpen && canChange) {
+    const label = say(view.draft ? 'menuChanged' : 'menu');
+    const dots = panelButton(screen, doc, 'view-menu', 'view', { label, iconName: 'more', cls: 'tk-view-dots' });
+    // Words beside it would change with the view, and move the other tabs.
+    dots.dataset.tkNoWords = '';
+    tab.append(dots);
+  }
   return tab;
 }
 

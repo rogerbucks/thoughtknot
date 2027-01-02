@@ -146,7 +146,7 @@ export async function keepLook(ctx, id, viewId, look, { isSame, isFound = false 
   const next = { ...view.draft, ...look };
   for (const key of Object.keys(next)) if (isSame(key, next, view.look)) delete next[key];
   const row = draftRow(ctx, id, view.id);
-  if (Object.keys(next).length === 0) return row ? void (await remove(ctx, row)) : undefined;
+  if (Object.keys(next).length === 0) return row ? void (await remove(ctx, row, { isAsSeen: true })) : undefined;
   // What a newer app keeps in it stays.
   const kept = row ? parse(row.deltas_json) : {};
   for (const key of Object.keys(lookIn(kept))) delete kept[key];

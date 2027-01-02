@@ -330,9 +330,16 @@ export function fillColours(ctx, note, isTable) {
 /** What something is grouped by, and what else it can be. `set` gets a field and which part of it counts, or null. */
 export function groupRules({ doc }, { now, fields, set, none = say('noGroups') }) {
   const box = [];
+  box.push(menuRow(doc, { key: 'group-none', label: none, checked: !now, run: () => set(null) }));
+  for (const field of fields) {
+    const checked = now?.field === field;
+    const run = () => set(checked ? null : { field });
+    box.push(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
+  }
+  // Under the list, so that what was pressed stays under the pointer.
   const parts = now ? partsFor(now.field) : [];
   if (parts.length > 0) {
-    const seg = mk(doc, 'div', 'tk-nm-seg');
+    const seg = mk(doc, 'div', 'tk-nm-seg tk-o-under');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', say('whichPartOf', { name: now.field.name }));
     for (const [part, label] of parts) {
@@ -340,12 +347,6 @@ export function groupRules({ doc }, { now, fields, set, none = say('noGroups') }
       seg.append(menuRow(doc, { key: `group-part-${part ?? 'all'}`, label, checked: now.part === part, run }));
     }
     box.push(seg);
-  }
-  box.push(menuRow(doc, { key: 'group-none', label: none, checked: !now, run: () => set(null) }));
-  for (const field of fields) {
-    const checked = now?.field === field;
-    const run = () => set(checked ? null : { field });
-    box.push(menuRow(doc, { key: `group-by-${field.id}`, label: field.name, checked, run }));
   }
   return box;
 }

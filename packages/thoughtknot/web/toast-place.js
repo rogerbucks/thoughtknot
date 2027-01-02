@@ -2,7 +2,7 @@
 // covers no button and moves nothing.
 
 const BARS =
-  '.tk-note-item, .tk-mark-bar, .tk-note-phone, .tk-views, .tk-note-floats, .tk-note-zoom, .tk-find, .tk-minimap-host, .tk-ink-foot, .tk-pen-bar, .tk-timeline-host';
+  '.tk-note-item, .tk-mark-bar, .tk-note-phone, .tk-views, .tk-note-floats > *, .tk-note-zoom, .tk-find, .tk-minimap-host, .tk-ink-foot, .tk-pen-bar, .tk-timeline-host';
 const EDGE = 16;
 const GAP = 10;
 let now = null;
