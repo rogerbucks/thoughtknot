@@ -269,9 +269,9 @@ test('shared UI bundle inlines workback core and widget with zero unsafe sinks o
       .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '')
       .replace(/\bexport\s+(?=(?:function|const|let|var)\b)/g, '');
   const coreSrc =
-    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-graph.mjs'), 'utf8')) +
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, '../web/workback-graph.js'), 'utf8')) +
     '\n' +
-    stripEsm(fs.readFileSync(path.join(SRC_DIR, 'workback-planner.mjs'), 'utf8'));
+    stripEsm(fs.readFileSync(path.join(SRC_DIR, '../web/workback-planner.js'), 'utf8'));
   const win = {};
   vm.runInNewContext(
     `(function () {\n${coreSrc}\n  window.__TK_WORKBACK_CORE__ = { computeWorkbackPlan, formatWorkbackSummary };\n})();`,
@@ -287,8 +287,8 @@ test('shared UI bundle inlines workback core and widget with zero unsafe sinks o
   // Guards: line counts, zero unsafe HTML sinks, zero banned Studio branding
   const banned = /\b(?:ThoughtKnot Studio|Mission Studio|Visual Studio|Unified Studio|Studio UI|Main Studio)\b/i;
   for (const fp of [
-    path.join(SRC_DIR, 'workback-graph.mjs'),
-    path.join(SRC_DIR, 'workback-planner.mjs'),
+    path.join(SRC_DIR, '../web/workback-graph.js'),
+    path.join(SRC_DIR, '../web/workback-planner.js'),
     path.join(SRC_DIR, 'workback-mcp.mjs'),
     path.join(SRC_DIR, 'mcp-tool-dispatch.mjs'),
     path.join(SRC_DIR, 'mcp-tools-schema.mjs'),

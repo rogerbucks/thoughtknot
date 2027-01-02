@@ -185,6 +185,7 @@ export const RISKY = {
     `${WEB}record-facts.js`,
     `${WEB}note-draft-goals.js`,
     `${WEB}kept-back.js`,
+    `${WEB}work-back.js`,
     `${WEB}note-chart-style.js`,
     `${WEB}note-flow.js`,
     `${WEB}note-line.js`,

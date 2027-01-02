@@ -9,6 +9,7 @@ import { isScreen, screenTools } from './app-screens.js';
 import { copyScreen, putScreenBack } from './app-screen-copy.js';
 import { canChangeViews, canHaveViews, openView, viewsOf } from './note-views.js';
 import { openDraftGoals } from './note-draft-goals.js';
+import { openWorkBack } from './note-work-back.js';
 import { addWhatIf } from './what-if.js';
 import { nameOf, renameView, showView } from './note-view-jobs.js';
 import { bindTabDrag } from './note-tab-drag.js';
@@ -28,6 +29,7 @@ const say = wordsFor('noteTabs', {
   own: 'This screen keeps itself up to date.',
   ownTried: 'You changed how this tab looks. It stays so until you close the app.',
   copy: 'Make my own copy',
+  workBack: 'Work back',
   draftGoals: 'Draft goals',
   whatIf: 'What if',
 });
@@ -158,6 +160,7 @@ function drawRow(ctx, id, { canChange }) {
 }
 
 const TOOLS = {
+  workBack: openWorkBack,
   draftGoals: openDraftGoals,
   whatIf: (ctx) => ctx.screen.run(() => addWhatIf(ctx)),
 };

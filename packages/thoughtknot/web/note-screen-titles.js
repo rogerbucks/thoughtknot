@@ -33,6 +33,7 @@ export const PANELS = Object.freeze({
   line: 'Lines',
   comments: 'Comments',
   score: 'Show me why',
+  'work-back': 'Work back',
   'draft-goals': 'Draft goals',
   why: 'How we got here',
   research: 'Evidence',

@@ -26,7 +26,7 @@ const down = (field) => ({ ...by(field), down: true });
 const SCREENS = {
   [STRATEGY]: {
     name: 'strategy',
-    tools: ['draftGoals', 'whatIf'],
+    tools: ['workBack', 'draftGoals', 'whatIf'],
     views: {
       map: {
         layout: 'hierarchy',

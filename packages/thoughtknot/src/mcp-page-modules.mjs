@@ -9,8 +9,8 @@ const LAYOUT_LIST_PATH = path.resolve(THIS_DIR, '../web/layout-list.js');
 const TYPE_REGISTRY_DEFS_PATH = path.resolve(THIS_DIR, 'type-registry-defs.mjs');
 const TYPE_REGISTRY_PATH = path.resolve(THIS_DIR, 'type-registry.mjs');
 const VIEW_REGISTRY_PATH = path.resolve(THIS_DIR, 'view-registry.mjs');
-const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, 'workback-graph.mjs');
-const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, 'workback-planner.mjs');
+const WORKBACK_GRAPH_PATH = path.resolve(THIS_DIR, '../web/workback-graph.js');
+const WORKBACK_CORE_PATH = path.resolve(THIS_DIR, '../web/workback-planner.js');
 /** The page is made again when one of these changes. */
 export const PAGE_MODULE_PATHS = Object.freeze([
   ROUTER_PATH,

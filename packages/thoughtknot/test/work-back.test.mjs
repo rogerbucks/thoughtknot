@@ -1,0 +1,132 @@
+// "Work back" and "Draft goals" on Strategy (#3930), pressed in the real screen with the real routes behind it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { draftsIn } from '../web/note-draft-goals.js';
+import { openGoals, workBack } from '../web/work-back.js';
+import { openRealScreen, untilQuiet } from './note-screen-fixture.mjs';
+
+const ME = { actorKind: 'human', actorId: 'human' };
+const record = (kind, id, content) => ({
+  ...{ id, role: 'element', kind, title: content.title, topic: 'garden', content_json: content },
+  properties_json: { _mission_store: kind, _legacy_collection: kind },
+});
+const wait = async () => {
+  await untilQuiet();
+  await new Promise((go) => setTimeout(go, 50));
+  await untilQuiet();
+};
+const GARDEN = [
+  record('outcomes', 'soil', { title: 'Better soil' }),
+  record('goals', 'beds', { title: 'Dig', outcome_id: 'soil', due: '2027-03-01', duration_days: 20, status: 'active' }),
+  record('now', 'spade', { title: 'Buy a spade', goal_id: 'beds', status: 'open', owner: 'Ben' }),
+  record('risks', 'rot', { title: 'Rot', goal_id: 'beds', severity: 'medium', status: 'open' }),
+];
+const names = (list) => list.map(({ node }) => node.title);
+
+test('working back gives the day to start by, and counts an outcome and its goal as one', () => {
+  const local = { nodes: GARDEN, edges: [] };
+  const plan = workBack(
+    local,
+    openGoals(local).map(({ id }) => id),
+    { today: '2027-01-02' },
+  );
+  assert.deepEqual(names(plan.first.next), ['Buy a spade']);
+  assert.deepEqual(names(plan.first.shared), []);
+  assert.equal(plan.first.next[0].node.latestStart, '2027-02-08');
+  assert.ok(!plan.nodes.some(({ id }) => id === 'rot'), 'a small risk is no step on the way');
+  const sooner = workBack(local, ['beds'], { dates: { beds: '2027-02-01' }, today: '2027-01-02' });
+  assert.equal(sooner.first.next[0].node.latestStart, '2027-01-11');
+});
+
+test('a high risk holds its goal up', () => {
+  const risk = record('risks', 'frost', { title: 'Frost', goal_id: 'beds', severity: 'high', status: 'open' });
+  const local = { nodes: [...GARDEN, risk], edges: [] };
+  const plan = workBack(local, ['beds'], { today: '2027-01-02' });
+  assert.deepEqual(names(plan.first.blocked), ['Dig']);
+});
+
+test('a step is added to the work, linked and not checked, and is offered once', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  for (const one of GARDEN) fx.repo.createNode(one, ME);
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  ctx.openNote('*screen:strategy');
+  await wait();
+  await fx.press('screen-workBack');
+  const key = 'work-step-wb-prop-set_deadline-soil';
+  await fx.press(key);
+  await wait();
+  const made = ctx.local.nodes.find((node) => node.title === 'Set a date for Better soil');
+  assert.equal(made.trust_status, 'not checked');
+  assert.equal(made.topic, 'garden');
+  assert.ok(ctx.local.edges.some((e) => e.from_id === made.id && e.to_id === 'soil' && e.kind === 'derived_from'));
+  await fx.press('screen-workBack');
+  assert.equal(fx.byKey(key) ?? null, null);
+});
+
+test('goals are drafted from what was checked, in its own topic, and only once', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  fx.repo.createNode(record('questions', 'when', { title: 'When?', question: 'When is the last frost?' }), ME);
+  fx.repo.createNode(record('questions', 'known', { title: 'Who?', question: 'Who digs?', answer: 'Ben' }), ME);
+  await fx.ws.load();
+  const ctx = fx.ws.inner();
+  ctx.openNote('*screen:strategy');
+  await wait();
+  assert.deepEqual(
+    draftsIn(ctx.local).map(({ title }) => title),
+    ['No answer yet: When is the last frost?'],
+  );
+  await fx.press('screen-draftGoals');
+  await fx.press('draft-add');
+  await wait();
+  const made = ctx.local.nodes.find(({ kind }) => kind === 'risks');
+  assert.equal(made.topic, 'garden');
+  assert.equal(made.trust_status, 'not checked');
+  assert.deepEqual(draftsIn(ctx.local), []);
+  await fx.toastButton('Undo').onclick({ stopPropagation() {} });
+  await wait();
+  assert.equal(fx.repo.getNode(made.id), null);
+});
+
+test('a note that was not checked drafts nothing, and one that was drafts a goal', () => {
+  const note = (id, trust) => ({ id, kind: 'note', role: 'element', title: id, topic: 'garden', trust_status: trust });
+  const local = { nodes: [note('a', 'official'), note('b', 'not checked')], edges: [], rootNodeId: '*all' };
+  assert.deepEqual(
+    draftsIn(local).map(({ title, kind }) => [title, kind]),
+    [['a', 'goals']],
+  );
+});
+
+test('nothing is drafted from what no assistant gets, because a draft repeats its words', () => {
+  const note = (id, more = {}) => ({
+    ...{ id, kind: 'note', role: 'element', title: id, topic: 'garden', trust_status: 'official' },
+    ...more,
+  });
+  const nodes = [
+    note('open'),
+    note('row', { kind: 'row_note' }),
+    note('marked', { properties_json: JSON.stringify({ a: [{ privacy_tier: ' Private ' }] }) }),
+    note('from-row'),
+    note('from-that'),
+    note('from-open'),
+    note('from-gone'),
+    note('from-elsewhere'),
+    note('elsewhere', { topic: 'money' }),
+    note('in-marked'),
+    note('in-both'),
+  ];
+  const edge = (from_id, to_id) => ({ from_id, to_id, kind: 'derived_from' });
+  const edges = [
+    edge('from-row', 'row'),
+    edge('from-that', 'from-row'),
+    edge('from-open', 'open'),
+    edge('from-gone', 'gone'),
+    edge('from-elsewhere', 'elsewhere'),
+  ];
+  const place = (child_id, parent_id) => ({ child_id, parent_id });
+  const placements = [place('in-marked', 'marked'), place('in-both', 'marked'), place('in-both', 'open')];
+  const local = { nodes, edges, placements, rootNodeId: 'open' };
+  const titles = (how) => draftsIn(local, how).map(({ title }) => title);
+  assert.deepEqual(titles(), ['open', 'from-open', 'in-both']);
+  assert.equal(titles({ isPrivate: true }).length, 10, 'no assistant reads Private, so there is nothing to keep back');
+});

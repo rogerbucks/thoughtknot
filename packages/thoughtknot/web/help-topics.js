@@ -319,6 +319,17 @@ export const HELP_TOPICS = Object.freeze([
     at: ['notes'],
   },
   {
+    id: 'work-back',
+    title: 'Work back from a goal',
+    also: 'plan deadline critical path prerequisites blocked start by late first next step',
+    steps: [
+      'Open Strategy and press Work back. It shows what is held up, and what to do next.',
+      'Choose one goal to see the day that each thing has to start by. You can try another date, and it is not saved.',
+      'Press a step at the foot to add it to your work.',
+    ],
+    at: ['notes'],
+  },
+  {
     id: 'draft-goals',
     title: 'Draft goals from your notes',
     also: 'mission generate suggest risks questions research checked',
