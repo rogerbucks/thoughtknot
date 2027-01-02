@@ -14,6 +14,7 @@ import { AppSettingsStore } from '../src/app-settings.mjs';
 import { buildMcpAppHtml } from '../src/mcp-html.mjs';
 import { createStudioMcpHandler } from '../src/mcp-server.mjs';
 import { createStudioServer } from '../src/server.mjs';
+import { createLegacyEntryCheck, KEYCHAIN_PAIRS } from '../src/setup-repair-inspect.mjs';
 import { inspectSetupState, runMigrateLegacy, runPointToFolder, runStartFresh } from '../src/setup-repair.mjs';
 
 process.env.THOUGHTKNOT_DISABLE_KEYCHAIN = '1';
@@ -51,6 +52,28 @@ function dispatchHttp(server, { method = 'GET', url = '/', headers = {}, body } 
     server.emit('request', req, res);
   });
 }
+
+test('the Keychain is asked once about what is in order, and again about what is not (#4004)', () => {
+  const asked = [];
+  const entries = {};
+  const look = createLegacyEntryCheck((service) => {
+    asked.push(service);
+    return entries[service] ?? 'no';
+  });
+  const [settings, research] = KEYCHAIN_PAIRS;
+  const answers = (result) => [result.map((pair) => pair.legacy), asked.splice(0)];
+
+  entries[settings.legacy] = 'yes';
+  entries[research.legacy] = 'unknown';
+  const all = [settings.legacy, settings.canonical, research.legacy];
+  assert.deepEqual(answers(look()), [[settings.legacy], all]);
+  assert.deepEqual(answers(look()), [[settings.legacy], all], 'neither is in order yet');
+
+  entries[settings.canonical] = 'yes';
+  delete entries[research.legacy];
+  assert.deepEqual(answers(look()), [[], all], 'Recheck sees what was put right');
+  assert.deepEqual(answers(look()), [[], []], 'and then nothing is asked any more');
+});
 
 test('inspectSetupState detects legacy vault, split-brain vault, legacy/split config, legacy env vars (no value leak), and Keychain', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-setup-inspect-'));
