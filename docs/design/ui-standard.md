@@ -12,8 +12,8 @@ their own in `docs/design/note-page.md`, and colours are being reviewed in #3380
 
 ## Principles
 
-Roger set the first two on 1 January 2027, and accepted the rest the same day. **Ship reviews check them from Ship 4.** An issue
-number means that the app does not do it yet.
+Roger set the first two on 1 January 2027, accepted 3 to 8 the same day, and set the ninth on 2 January. **Ship reviews check
+them from Ship 4.** An issue number means that the app does not do it yet.
 
 | Principle                                      | What it asks of a screen                                                                                                                               | Who can check it                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
@@ -25,6 +25,20 @@ number means that the app does not do it yet.
 | **6. Plain words only**                        | Words from section 2c, and no inner names (#3864)                                                                                                      | A test for known words, then a person |
 | **7. Don't ask what the app can work out**     | Fill in the likely answer, and let the user change it                                                                                                  | A person                              |
 | **8. Offer, never nag**                        | "Not now" is remembered. The app never guesses that someone needs help                                                                                 | A person                              |
+| **9. What you are using stays where it is** | Nothing that appears by itself moves or covers it. See [Nothing moves under you](#nothing-moves-under-you) (#3990) | A test, then a person |
+
+### Nothing moves under you
+
+Roger's rule, 2 January 2027 (#3990). The app does not do all of this yet.
+
+- **No new row above the content.** A bar or a line does not come and go over what the user is working on.
+- **A state is a mark or a count** on something that is already there, and its details open when pressed. A filter that is on
+  stays in sight as a count.
+- **A message floats in one place at the foot,** and covers no button.
+- **A bar never wraps by itself.** What does not fit goes under More. Words in a note still wrap.
+
+What the user asks to open may move things, but what was pressed stays put. A warning that protects data, such as not saved,
+offline or locked, uses the saving sign, which has a fixed place.
 
 **For the code behind it:**
 
@@ -64,8 +78,9 @@ is a setting, **Settings › Appearance › Accessibility view**, which is off f
 - Accessibility view starts at 100%.
 - A size set from a script needs it by hand: `calc(12px * var(--tk-text-scale, 1))`.
 - A box with words in it has no fixed height. Use `min-height`, and let words wrap. Never cut them off.
-- A bar at the foot of a phone takes a second row when its words need it. It never goes sideways, so every button is seen.
-- A message stands under the bar of the note (`--note-bar`), so it never covers a button of that bar.
+- A bar does not take a second row, and never goes sideways. What does not fit goes under More, so every button can be reached
+  ([Nothing moves under you](#nothing-moves-under-you)).
+- A message floats at the foot, above any bar there, so it never covers a button ([Nothing moves under you](#nothing-moves-under-you)).
 - Try each screen at 200%, at 390 px and 1440 px wide.
 - Words on a map, or drawn in a chart, keep their size. Give them a zoom, or the same facts in a table.
 
