@@ -335,6 +335,16 @@ test('iterative relaxation propagates tightened deadlines across diamond prerequ
   assert.equal(byId.get('n-x').latestStart, '2026-06-11');
   assert.equal(byId.get('n-y').latestFinish, '2026-06-11');
   assert.equal(byId.get('n-y').latestStart, '2026-06-08');
+
+  // An item has to be ready on its own day, and another day that is tried takes the place of that.
+  const own = { ...stores, now: stores.now.map((one) => (one.id === 'n-x' ? { ...one, due: '2026-06-05' } : one)) };
+  const startOf = (targetDates) =>
+    computeWorkbackPlan({ goalIds: ['g-d'], stores: own, today: '2026-06-01', targetDates }).nodes.find(
+      (n) => n.id === 'n-x',
+    ).latestStart;
+  assert.equal(startOf({}), '2026-06-03');
+  assert.equal(startOf({ 'n-x': '2026-06-09' }), '2026-06-07');
+  assert.equal(startOf({ 'n-x': '2026-06-30' }), '2026-06-11');
 });
 
 test('cyclic diamond graph completes fast (<50ms) and surfaces cycle warnings in summary', () => {

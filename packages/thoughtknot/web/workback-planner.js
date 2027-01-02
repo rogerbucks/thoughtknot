@@ -240,7 +240,7 @@ export function computeWorkbackPlan({
   const edgeMap = new Map();
   const [gFin, gStart, goalUsers] = [new Map(), new Map(), new Map()];
   for (const g of targets) {
-    const ch = traceGoalChain(g, graph, wbIsoDate(targetDates?.[g.id]) || g.due || '');
+    const ch = traceGoalChain(g, graph, wbIsoDate(targetDates?.[g.id]) || g.due || '', targetDates);
     const { goalId, deadline, nodeIds, edges, criticalPath, criticalDays } = ch;
     chains.push({ goalId, deadline, nodeIds, edges, criticalPath, criticalDays });
     for (const e of edges) edgeMap.set(`${e.from}->${e.to}`, e);

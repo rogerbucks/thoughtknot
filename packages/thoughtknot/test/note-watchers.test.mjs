@@ -123,6 +123,23 @@ test('a setting and a button pressed right after it are both kept, and a run com
   assert.equal(held.get('kev').enabled, true);
 });
 
+test('an address that is changed after the sites were can be added', async (t) => {
+  const { fx, held, press } = await open(t);
+  const type = (key, value) => {
+    const box = fx.byKey(`watcher-${key}`);
+    box.value = value;
+    box.oninput();
+  };
+  await press('watcher-new-custom-https-feed');
+  type('url', 'https://one.example.org/f.xml');
+  type('hosts', 'one.example.org, three.example.org');
+  type('url', 'https://two.example.org/f.xml');
+  await press('watcher-add');
+  const [made] = held.values();
+  assert.equal(made.source.url, 'https://two.example.org/f.xml');
+  assert.ok(['two.example.org', 'three.example.org'].every((one) => made.source.allowed_hosts.includes(one)));
+});
+
 test('what is typed for a new watcher is still there after going away, until it is added', async (t) => {
   const { fx, ctx, held, press } = await open(t);
   const type = (key, value) => {
