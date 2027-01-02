@@ -394,6 +394,24 @@ test('an item that was pressed or dragged can be dragged again', async (t) => {
   assert.equal(el.draggable, true, 'after a drag that was called off');
 });
 
+test('an item moves on a canvas whose own words show another note, with a drawing beside the items', async (t) => {
+  await useWords(t);
+  const fx = await open(t);
+  canWrite(fx);
+  const { rev } = fx.repo.getNode('garden');
+  fx.repo.updateNode('garden', rev, { content_json: { note: writeEmbed({ id: 'allotment', as: 'card' }) } });
+  const strokes = [{ path_json: [[0.8, 0.8], [0.85, 0.85], [0.9, 0.9]], color: '#1a1a1a', width: 3, ref_w: 1000, ref_h: 500 }]; // prettier-ignore
+  const kept = { as: 'page', w: 1000, layout: 'spatial', sized: true, start: [0, 0] };
+  const body = { target_id: 'garden', anchor_space: 'container', strokes, kept };
+  await fx.api(`${HERE}/ink/annotate?by=another-one`, { method: 'POST', body });
+  await fx.ws.load();
+  await untilQuiet();
+  const shown = fx.all().find((el) => el.classList.contains('tk-embed-box') && el.dataset.nodeId === 'allotment');
+  assert.ok(shown && !fx.slotOf('allotment'), 'it has no place on the canvas');
+  await fx.move('jobs', 0, 400);
+  assert.deepEqual(isRight(fx, 'jobs').slice(0, 2), [40, 440]);
+});
+
 test('a drawing that the words of an item show as well is right there too', async (t) => {
   await useWords(t);
   const fx = await open(t);

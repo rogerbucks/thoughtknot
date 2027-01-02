@@ -245,7 +245,9 @@ export function changeKept(el, ids, changed) {
   if (one?.el !== el || !one.svg || one.w || !canvasOf(el)) return false;
   const was = new Map(one.drawings.map((drawing) => [drawing.id, drawing]));
   const now = ids.map((id) => changed.find((drawing) => drawing.id === id) ?? was.get(id));
-  if (!now.every((drawing) => drawing?.on)) return false;
+  // Only those with items, or a place on the canvas, go along with it.
+  const isAsIt = (drawing) => Boolean(drawing?.on) === (was.has(drawing?.id) ? Boolean(was.get(drawing.id).on) : true);
+  if (!now.every((drawing) => drawing && isAsIt(drawing))) return false;
   one.drawings = now;
   // They can be as far from their start as they were.
   one.key = null;
