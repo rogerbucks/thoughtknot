@@ -53,6 +53,7 @@
     workBackHow: 'Trace prerequisites backwards from active goals to today.',
     workBack: '⏪ Work-Back Plan',
     hillInkSaved: 'Saved Ink-on-Hill stroke.',
+    promotedObjective: 'Promoted objective to mission {id}.',
     addRecord: '+ Add Record',
     newRecord: 'New {kind}',
     noneInTopic: 'No records in this topic yet. Select a store above to add one.',
@@ -275,6 +276,7 @@
     boardels: [],
     goals: [],
     outcomes: [],
+    objectives: [],
     now: [],
     risks: [],
     issues: [],
@@ -652,6 +654,7 @@
     state.boardels = byTopic(snap.boardels);
     state.goals = Array.isArray(snap.goals) ? snap.goals : [];
     state.outcomes = Array.isArray(snap.outcomes) ? snap.outcomes : [];
+    state.objectives = Array.isArray(snap.objectives) ? snap.objectives : [];
     state.now = Array.isArray(snap.now) ? snap.now : [];
     state.risks = Array.isArray(snap.risks) ? snap.risks : [];
     state.issues = Array.isArray(snap.issues) ? snap.issues : [];
@@ -868,6 +871,38 @@
           outcomes: getStoreList('outcomes'),
           goals: goalsList,
           onSelect: (storeName, rec) => openRecord(storeName, rec),
+        }),
+      );
+    }
+    const objShelf = window.__TK_STAGE2_MODULES__?.['./objectives-shelf.js'];
+    if (objShelf && state.lens === 'mission') {
+      stack.appendChild(
+        objShelf.renderObjectivesShelf({
+          doc: document,
+          objectives: getStoreList('objectives'),
+          outcomes: getStoreList('outcomes'),
+          strategicGoals: getStoreList('strategic_goals'),
+          goals: goalsList,
+          schedule: getStoreList('schedule'),
+          onSelect: (storeName, rec) => openRecord(storeName, rec),
+          onAddObjective: async () => {
+            const id = uid('obj');
+            const record = makeRecord('objectives', id, state.activeTopic);
+            const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record });
+            applySnapshot(res.structuredContent);
+            const created = getStoreList('objectives').find((r) => r.id === id) || record;
+            void openRecord('objectives', created);
+          },
+          onPromoteObjective: async (obj) => {
+            const { outcomeRecord, updatedObjective } = objShelf.buildPromotedOutcome(obj, {
+              outcomeId: obj.promoted_outcome_id || uid('outcome'),
+              activeTopic: state.activeTopic,
+            });
+            await callTool('thoughtknot_app_save', { collection: 'outcomes', record: outcomeRecord });
+            const res = await callTool('thoughtknot_app_save', { collection: 'objectives', record: updatedObjective });
+            applySnapshot(res.structuredContent);
+            setStatus(say('promotedObjective', { id: outcomeRecord.id }));
+          },
         }),
       );
     }

@@ -42,7 +42,7 @@ function openVault(prefix = 'tk-roles-') {
 }
 
 test('type-registry exposes canonical role and defaultLayout for all built-in types and r/w container collections', () => {
-  assert.equal(BUILTIN_TYPES.length, 47);
+  assert.equal(BUILTIN_TYPES.length, 48);
 
   for (const def of BUILTIN_TYPES) {
     const registered = getTypeDef(def.id);

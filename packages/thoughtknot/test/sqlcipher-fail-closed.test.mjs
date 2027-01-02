@@ -230,9 +230,9 @@ test('Unconfigured local-only mode keeps DEFAULT_SETTINGS.sqlcipherUrl inert and
     const afterDel = await callTool(mcp, 6, 'thoughtknot_list', { collection: 'now' });
     assert.equal(afterDel.result.structuredContent.count, 0);
 
-    // Local-vault fallback populates ALL 16 LIVE_MISSION_STORES dynamically in snapshot
+    // Local-vault fallback populates ALL 17 LIVE_MISSION_STORES dynamically in snapshot
     const allLiveStores = deriveCollectionLists().LIVE_MISSION_STORES;
-    assert.equal(allLiveStores.length, 16);
+    assert.equal(allLiveStores.length, 17);
     for (const s of allLiveStores) {
       assert.ok(Array.isArray(snap.missionStores[s]), `local snapshot missing missionStores.${s}`);
     }
