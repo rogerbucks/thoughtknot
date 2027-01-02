@@ -1,6 +1,7 @@
 // What-ifs that the user sets and keeps (#3930), pressed in the real screen with the real routes behind it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { STRATEGY } from '../web/app-screens.js';
 import { optionsOf } from '../web/note-options.js';
 import { formulaOf } from '../web/field-values.js';
 import { addWhatIf } from '../web/what-if.js';
@@ -68,4 +69,28 @@ test('a second one uses the same fields, and a field of another kind is left alo
     .sort();
   assert.deepEqual(names, ['Difference', 'Now', 'Now 2', 'Times', 'What if it is']);
   assert.ok(formulaOf(field(fx, 'Difference')));
+});
+
+test('on Strategy the buttons for a what-if and for drafts do their work', async (t) => {
+  const fx = await openRealScreen(t, 'garden', { area: true, width: 1440 });
+  const goal = { id: 'dig', role: 'element', kind: 'goals', title: 'Dig', topic: 'garden' };
+  const properties_json = { _mission_store: 'goals', _legacy_collection: 'goals' };
+  fx.repo.createNode({ ...goal, properties_json }, { actorKind: 'human', actorId: 'human' });
+  await fx.ws.load();
+  const open = async () => {
+    await fx.press(`side-${STRATEGY}`);
+    await wait();
+  };
+  await open();
+  await fx.press('screen-draftGoals');
+  assert.match(fx.panel('draft-goals'), /nothing to draft/);
+  await open();
+  await fx.press('screen-whatIf');
+  await wait();
+  const { local } = fx.ws.inner();
+  const made = local.nodes.find((one) => one.title === 'What if');
+  assert.equal(local.activeContainerId, made.id);
+  assert.equal(made.topic, 'garden');
+  const { parent_id } = local.placements.find((one) => one.child_id === made.id);
+  assert.equal(parent_id, local.rootNodeId, 'it is in the topic that is open');
 });

@@ -20,8 +20,8 @@ const AMOUNT = /^\s*(>=|<=|≥|≤|>|<)?\s*([^\d\s.,+-]{0,3})\s*([+-]?\d[\d,]*(?
 export function readAmount(raw) {
   const [, sign = '', before = '', digits, after = ''] = AMOUNT.exec(String(raw ?? '')) ?? [];
   if (!digits || (digits.includes(',') && !/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits))) return null;
-  const isMost = ['<', '<=', '≤'].includes(sign);
-  return { number: Number(digits.replaceAll(',', '')), unit: `${before}${after}`.trim().toLowerCase(), isMost };
+  const limit = ['<', '<=', '≤'].includes(sign) ? 'most' : sign && 'least';
+  return { number: Number(digits.replaceAll(',', '')), unit: `${before}${after}`.trim().toLowerCase(), limit };
 }
 
 const whole = (share) => Math.round(Math.min(1, Math.max(0, share)) * 100);
@@ -38,16 +38,19 @@ function ofTarget(record) {
   const [start, now, goal] = [used.start, used.now, used.goal].map(readAmount);
   if (!now || !goal) return { value: null, how: 'noNumbers', used };
   if (now.unit !== goal.unit || (start && start.unit !== goal.unit)) return { value: null, how: 'units', used };
-  const how = start ? 'fromStart' : 'toGoal';
   // "At most 5" is met by anything under it, wherever it started.
-  if (goal.isMost && now.number <= goal.number) return { value: 100, how: 'within', used };
-  if (start) {
+  const isMost = goal.limit === 'most';
+  const meets = ({ number }) => (isMost ? number <= goal.number : number >= goal.number);
+  if (goal.limit && meets(now)) return { value: 100, how: isMost ? 'within' : 'reached', used };
+  // What started on the right side of its limit and then crossed it has no way to go, only an amount that it is off.
+  if (start && !(goal.limit && meets(start))) {
     if (start.number === goal.number) return { value: now.number === goal.number ? 100 : null, how: 'sameStart', used };
-    return { value: whole((now.number - start.number) / (goal.number - start.number)), how, used };
+    return { value: whole((now.number - start.number) / (goal.number - start.number)), how: 'fromStart', used };
   }
-  if (goal.isMost) return { value: whole(goal.number / now.number), how: 'over', used };
+  if (isMost) return { value: whole(Math.max(0, goal.number) / now.number), how: 'over', used };
+  if (goal.limit && goal.number <= 0) return { value: 0, how: 'toGoal', used };
   if (goal.number <= 0) return { value: null, how: 'noNumbers', used };
-  return { value: whole(now.number / goal.number), how, used };
+  return { value: whole(now.number / goal.number), how: 'toGoal', used };
 }
 
 function ofGoal(record) {

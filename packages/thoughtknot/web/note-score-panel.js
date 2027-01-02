@@ -18,6 +18,7 @@ const say = wordsFor('scorePanel', {
   fromStart: 'This is how far it has come from where it started to where it has to be.',
   toGoal: 'This is how much there is now of what there has to be.',
   within: 'It is within the most that it can be.',
+  reached: 'It is at the least that it has to be, or over it.',
   over: 'It is over the most that it can be, so the score goes down.',
   sameStart: 'It started where it has to be, so there is no way to go.',
   noNumbers: 'It needs one number for now, and one for what it has to be.',

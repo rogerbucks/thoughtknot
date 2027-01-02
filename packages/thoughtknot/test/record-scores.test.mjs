@@ -15,14 +15,14 @@ const record = (kind, id, content) => ({
 const score = (kind, content) => scoresIn({ nodes: [record(kind, 'x', content)] }).get('x');
 
 test('an amount is one number with its unit, and nothing is guessed', () => {
-  for (const [text, number, unit, isMost] of [
-    ['40%', 40, '%', false],
-    ['≥ 1,200 kg', 1200, 'kg', false],
-    ['<= 5 days', 5, 'days', true],
-    [12.5, 12.5, '', false],
-    ['-3', -3, '', false],
+  for (const [text, number, unit, limit] of [
+    ['40%', 40, '%', ''],
+    ['≥ 1,200 kg', 1200, 'kg', 'least'],
+    ['<= 5 days', 5, 'days', 'most'],
+    [12.5, 12.5, '', ''],
+    ['-3', -3, '', ''],
   ])
-    assert.deepEqual(readAmount(text), { number, unit, isMost }, String(text));
+    assert.deepEqual(readAmount(text), { number, unit, limit }, String(text));
   for (const text of ['', null, 'soon', '3 to 5', '2027-06-01', '1,2 kg', 'Q3 2027'])
     assert.equal(readAmount(text), null, String(text));
 });
@@ -40,6 +40,15 @@ test('a target scores by how far it has come, and says why when it can not', () 
   assert.deepEqual(says(of('10', '5 kg', '50')), [null, 'units']);
   assert.deepEqual(says(of('10', 'soon', '50')), [null, 'noNumbers']);
   assert.deepEqual(says(of('5', '4', '5')), [null, 'sameStart']);
+  // A limit that was met at the start, and is not any more.
+  assert.deepEqual(says(of('0', '50', '<= 5')), [10, 'over']);
+  assert.deepEqual(says(of('2', '10', '<= 5')), [50, 'over']);
+  assert.deepEqual(says(of('95', '45', '>= 90')), [50, 'toGoal']);
+  assert.deepEqual(says(of('20', '10', '<= 5')), [67, 'fromStart'], 'from the wrong side it is a way to go');
+  assert.deepEqual(says(of('95', '92', '>= 90')), [100, 'reached']);
+  assert.deepEqual(says(of('95', '97', '>= 90')), [100, 'reached']);
+  assert.deepEqual(says(of('-9', '-3', '<= -5')), [0, 'over']);
+  assert.deepEqual(says(of('3', '-4', '>= 0')), [0, 'toGoal']);
 });
 
 test('an outcome is the average of what is part of it, and what has no score does not count', () => {

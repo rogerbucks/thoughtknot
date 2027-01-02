@@ -1,6 +1,7 @@
 // A what-if (#3930): a table that works out what other numbers would change. It is made of the parts that any table has, so the
 // user sets its rows, changes how it is worked out, and finds it again later. Nothing else changes with it.
 
+import { isScreen } from './app-screens.js';
 import { formulaOf } from './field-values.js';
 import { storedFormula } from './formula-parse.js';
 import { saveOptions } from './note-options.js';
@@ -41,11 +42,13 @@ export async function addWhatIf(ctx) {
     kind: 'number',
   }));
   const root = local.nodes.find((n) => n.id === local.rootNodeId);
+  // One of the app's own screens holds nothing, so there it goes in the topic that is open.
+  const home = whereToAdd(isScreen(local.activeContainerId) ? { ...local, activeContainerId: null } : local);
   const body = {
     ...{
       title: say('title'),
       columns,
-      parent_id: whereToAdd(local)?.id ?? null,
+      parent_id: home?.id ?? null,
       topic: root?.topic || 'workspace-main',
     },
     rows: [
