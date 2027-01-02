@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveConfigDir } from './mcp-html.mjs';
 import { resolveMcpScope } from './mcp-scope.mjs';
 import { OmlxClient, assertEgressAllowed } from './omlx-client.mjs';
 import { factsOf, isExpected } from './problem-log.mjs';
@@ -134,16 +135,21 @@ async function invokeDoorTool(handler, app, { opts, isPlugin, toolName: baseTool
     }),
   );
   const result = projectReadResult(baseToolName, res.structuredContent ?? null, opts.fields);
-  const [main = '', ...notices] = res.content?.map((c) => c.text) ?? [];
+  const lines = res.content?.map((c) => c.text) ?? [];
+  // With more than one workspace, a change says first where it was saved (space-router.mjs). That is not the answer.
+  const where = isMulti && /^Saved in .+\.$/.test(lines[0] ?? '') ? lines.splice(0, 1) : [];
+  const [main = '', ...rest] = lines;
+  const notices = [...where, ...rest];
   const textOutput = [opts.fields ? JSON.stringify(result) : main, ...notices].join('\n');
   return { invokedTool, isMulti, result, notices, textOutput };
 }
 
 /**
  * The vault of a settings folder that was named, or '' where the settings say it. Without that, the notes in the home of
- * the user would be used, which is never what a folder of its own is for.
+ * the user would be used, which is never what a folder of its own is for. The app's own folder keeps its usual vault.
  */
 function vaultBeside(configDir, configPath) {
+  if (realPlace(configDir) === realPlace(resolveConfigDir(undefined, {}))) return '';
   let named = '';
   if (fs.existsSync(configPath)) {
     try {
