@@ -820,7 +820,12 @@ test('a view that fills itself goes along without its filter, and one of a topic
       repo.createViewOverride(
         {
           ...{ target_container_id: main.id, owner_id: 'app:view', persistence: 'saved', name: from },
-          deltas_json: { v: 1, layout: 'table', from: '*live:risks', filter },
+          deltas_json: {
+            ...{ v: 1, layout: 'table', from: '*live:risks', filter, group: { field: '*fact:status', part: null } },
+            colours: [{ id: 'c', field: '*fact:owner', op: 'is', value: 'Tapir', tone: 'red' }],
+            looks: { '*fact:owner': { Tapir: 'red' } },
+            totals: { '*fact:owner': '="Tapir"' },
+          },
         },
         { actorKind: 'human', actorId: 'human' },
       );
@@ -839,7 +844,7 @@ test('a view that fills itself goes along without its filter, and one of a topic
     const all = db.prepare("SELECT deltas_json FROM view_overrides WHERE owner_id = 'app:view'").pluck().all();
     assert.deepEqual(
       all.map((one) => JSON.parse(one)),
-      [{ v: 1, layout: 'table', from: '*live:risks' }],
+      [{ v: 1, layout: 'table', from: '*live:risks', group: { field: '*fact:status', part: null } }],
     );
   });
 });
